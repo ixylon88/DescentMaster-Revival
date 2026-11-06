@@ -27,13 +27,15 @@ named *Descent Master 2.0*; versions of this new project are separate.
 The project has reconstructed four VB3 forms (86 controls), extracted 44
 procedures from the original Windows executable, and cross-checked historic
 Descent I/II save layouts. The external, private research archive has reached
-**version 11**; its latest change repairs 10 decompiler-generated groups of
-adjacent Visual Basic `Case` labels. The technical reconstruction is **not
+**version 12**; it now includes a byte-level startup evidence trace alongside
+the v11 repair of 10 decompiler-generated Visual Basic `Case` groups. The technical reconstruction is **not
 compiler-validated** and must not be used to modify real saves.
 
 - [Research status](docs/reverse-engineering/PROGRESS.md)
 - [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
+- [Startup P-code evidence (v12)](docs/reverse-engineering/STARTUP_PCODE_V12.md)
 - [Outstanding startup analysis](docs/reverse-engineering/STARTUP_AUDIT.md)
+- [Branch workflow](docs/BRANCHING.md)
 
 Our private research archives and sample save files are intentionally **not
 committed** here. Descriptions of the historical logic do not constitute
