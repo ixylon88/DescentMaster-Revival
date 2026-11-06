@@ -1,10 +1,10 @@
 # DescentMaster-Revival — proposed repository and release layout
 
-The proposed repository does not yet exist. Use **one repository** but **three
+This repository exists. Continue using **one repository** with **three
 independently versioned release streams**, tied together by a common
 compatibility matrix and the same documentation.
 
-## Suggested tracked layout
+## Tracked layout
 
 ```text
 README.md
