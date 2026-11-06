@@ -1,0 +1,19 @@
+# Historical binaries / redistributed third-party content
+*.exe
+*.dll
+*.7z
+*.zip
+*.sg[0-9]
+*.SG[0-9]
+*.plr
+*.PLR
+*.FRX
+Originals/
+Recovered_VB3/
+# python/build
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+.DS_Store
