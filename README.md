@@ -21,3 +21,28 @@ repository until distribution rights have been clarified.
 
 See [release policy](docs/RELEASE_POLICY.md). The historical program was
 named *Descent Master 2.0*; versions of this new project are separate.
+
+## Research progress
+
+The project has reconstructed four VB3 forms (86 controls), extracted 44
+procedures from the original Windows executable, and cross-checked historic
+Descent I/II save layouts. The external, private research archive has reached
+**version 11**; its latest change repairs 10 decompiler-generated groups of
+adjacent Visual Basic `Case` labels. The technical reconstruction is **not
+compiler-validated** and must not be used to modify real saves.
+
+- [Research status](docs/reverse-engineering/PROGRESS.md)
+- [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
+- [Outstanding startup analysis](docs/reverse-engineering/STARTUP_AUDIT.md)
+
+Our private research archives and sample save files are intentionally **not
+committed** here. Descriptions of the historical logic do not constitute
+redistribution permission for any executable or decompiled source.
+
+## Acknowledgements
+
+Descent Master 2.0 was created by **Scott Early / StarPoint Software**
+(1995–1996). The modern [vb3dec](https://github.com/jrmcpeek/vb3dec) project
+by Jamie McPeek enabled substantial recovery of its Visual Basic 3 P-code.
+Analysis notes and independent tooling for this revival project have been
+prepared with assistance from **OpenAI ChatGPT**, subject to maintainer review.
