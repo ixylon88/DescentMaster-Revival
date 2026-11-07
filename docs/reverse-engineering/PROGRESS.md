@@ -12,11 +12,12 @@ not an official release of the original program.
 | Descent I and II saved-game structure | Original C definitions and eight user-provided files | Key headers verified; format-dependent |
 | GameSettings Select Case groups | Ten adjacent groups in decompiler output | Repaired in private v11 reviewed snapshot |
 | Startup application-directory expression | Three raw P-code property reads `0xC002` | Unresolved; candidate `App.Path`, see [v12 trace](STARTUP_PCODE_V12.md) |
+| VB3 compiler candidate | Rebind four reviewed form modules into project; normalize filenames and references | **Staged in private v13; no compiler run** |
 | Recompiled VB3 executable | Requires an actual compiler/build and runtime test | **Not accomplished** |
 | Patched original executable | Will require licensed distribution strategy and binary verification | **Not accomplished** |
 | Modern standalone editor | Planned, independent implementation | **Not started** |
 
-The private **v12** archive has passed 109 Python regression tests as well as
+The private **v13** archive has passed 124 Python regression tests as well as
 byte-for-byte consistency checks for the extracted P-code. These tests are
 run against the private research archive and are **not currently CI tests
 of this GitHub repository**.
