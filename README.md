@@ -26,16 +26,20 @@ named *Descent Master 2.0*; versions of this new project are separate.
 
 The project has reconstructed four VB3 forms (86 controls), extracted 44
 procedures from the original Windows executable, and cross-checked historic
-Descent I/II save layouts. The external, private research archive has reached
-**version 13**; the new experimental compiler project embeds the reviewed
-form event procedures instead of the raw decompiler versions. The technical
-reconstruction is **not compiler-validated** and must not be used to modify real saves.
+Descent I/II save layouts. The private research archive reached **version 13**;
+subsequent experimental VB3 builds have now **compiled and executed in the
+tester's VB3 installation**. Reading Descent I saves and reading/writing
+Descent II saves have been reported, but the complete save-writing path is
+**not yet independently validated**. Only expendable save copies should be used.
 
 - [Research status](docs/reverse-engineering/PROGRESS.md)
 - [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
 - [Startup P-code evidence (v12)](docs/reverse-engineering/STARTUP_PCODE_V12.md)
 - [Outstanding startup analysis](docs/reverse-engineering/STARTUP_AUDIT.md)
 - [VB3 experimental project assembly (v13)](docs/reverse-engineering/V13_COMPILER_STAGING.md)
+- [Runtime and VB3 compiler findings](docs/reverse-engineering/VB3_RUNTIME_STATUS.md)
+- [Historical laser-level round-trip anomaly](docs/reverse-engineering/LASER_LEVEL_ROUNDTRIP.md)
+- [Form properties, window titles, icons](docs/reverse-engineering/FORM_PROPERTIES_AND_TITLES.md)
 - [Branch workflow](docs/BRANCHING.md)
 
 Our private research archives and sample save files are intentionally **not
