@@ -1,5 +1,13 @@
 # DescentMaster-Revival
 
+## Original author and reconstruction tooling
+
+**Historical original:** **Scott Early / StarPoint Software**, *Descent Master 2.0* (1995–1996).
+
+**Visual Basic 3 decompiler:** **Jamie McPeek — [vb3dec](https://github.com/jrmcpeek/vb3dec)**. His tool was essential to recover the form and P-code structure used in this research. Thank you!
+
+Recovered source is a **reconstruction**, not Scott Early's lost original BASIC source. The new descriptive identifier names are created by this project. Original program defects and decompiler recovery limitations are documented separately.
+
 Historical research and future reimplementation of **Descent Master 2.0**.
 Original editor: **Scott Early, StarPoint Software (1995–1996)**.
 
@@ -40,6 +48,8 @@ Descent II saves have been reported, but the complete save-writing path is
 - [Runtime and VB3 compiler findings](docs/reverse-engineering/VB3_RUNTIME_STATUS.md)
 - [Historical laser-level round-trip anomaly](docs/reverse-engineering/LASER_LEVEL_ROUNDTRIP.md)
 - [Form properties, window titles, icons](docs/reverse-engineering/FORM_PROPERTIES_AND_TITLES.md)
+- [Private v26 corrected/readable experiment (research plan)](docs/reverse-engineering/V26_PRIVATE_FIX_PLAN.md)
+- [Upstream vb3dec findings and contribution plan](docs/reverse-engineering/VB3DEC_UPSTREAM.md)
 - [Branch workflow](docs/BRANCHING.md)
 
 Our private research archives and sample save files are intentionally **not
