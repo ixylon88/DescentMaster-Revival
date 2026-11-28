@@ -41,9 +41,13 @@ try {
     & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
-    # Disable the MSVC-generated manifest to avoid a duplicate ID 1 resource.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $gui app.res /Fe:DmsEditor32.exe /link /MANIFEST:NO /SUBSYSTEM:WINDOWS,4.0 user32.lib kernel32.lib comdlg32.lib
-    if ($LASTEXITCODE -ne 0) { throw 'Win32 application build failed.' }
+    # Compile C sources separately: /TC must not treat the binary .res as C.
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $gui
+    if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
+
+    # Link the resource directly; disable the auto-manifest to avoid duplicate ID 1.
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,4.0 /MANIFEST:NO dms_probe.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
 
     # Verify the *built EXE*, not just the source XML.
     $manifestArgument = '/inputresource:' + (Join-Path $output 'DmsEditor32.exe') + ';#1'
