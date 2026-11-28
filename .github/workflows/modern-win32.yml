@@ -1,0 +1,53 @@
+name: Descent Save Editor - Win32 and C89
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/modern-win32.yml"
+  pull_request:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/modern-win32.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-c89:
+    name: Portable core - strict C89
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with strict ANSI C89 and run tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_probe.c modern/tests/test_probe.c \
+            -o /tmp/dms-probe-tests
+          /tmp/dms-probe-tests
+
+  win32:
+    name: Win32 x86 - static CRT - build and test
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native x86 application and run unit tests
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x86 -host_arch=x64
+          where cl.exe
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-Win32.ps1
+          if errorlevel 1 exit /b 1
+      - name: Publish x86 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Win32-x86
+          path: modern/out/DmsEditor32.exe
+          if-no-files-found: error
+          retention-days: 14

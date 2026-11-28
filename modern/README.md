@@ -1,3 +1,77 @@
-# modern
+# Descent Save Editor — independent implementation
 
-Planned; no third-party files distributed here.
+This directory contains **new, independently written C89 code** for a future
+Descent I/II save-game editor. This is not Scott Early's original Descent
+Master application, nor a redistribution of the recovered VB3 source.
+
+## Planned targets and sequence
+
+1. **Win32 x86**: Windows 95/98/ME and suitable NT-family versions. First
+   deliverable: a read-only native WinAPI prototype. Historical OS support is
+   a *goal*, not yet confirmed.
+2. **Win16**: Windows 3.1/3.11, sharing the C89 core.
+3. **DOS 16-bit**: an independent character-mode editor with the same core,
+   ideally producing a single real-mode DOS executable without an extender.
+
+The DOS build is deliberately planned **last**, but its memory constraints
+influence the core from the beginning. Avoid unrestricted dynamic memory,
+platform APIs in the core, large local arrays, C99 features, and objects above
+16-bit segment limits. Save files must eventually be handled incrementally.
+
+Open Watcom is a possible compiler family for Win16 and DOS. Visual C++ 6.0
+is a potential compiler for the historic Win32 target. Building with a modern
+MSVC toolchain **does not guarantee** that the resulting executable runs on
+Windows 95, even when linking /MT or setting an old PE subsystem version.
+Actual historical compiler and OS runtime tests are required.
+
+## Current status: milestone 0 — read only
+
+- core/dms_probe.[ch] reads a 4-byte header and obtains the file size.
+- win32/main.c is a small WinAPI-only graphical program. It allows the
+  user to pick a file and displays the byte count and a printable header.
+- tests/test_probe.c uses synthetic files only and tests failure paths.
+- **No save-format detection, parsing, modification or writing is implemented**.
+  The magic bytes are displayed but not interpreted.
+- No third-party source, binaries, save games, icons or historical resources
+  are distributed.
+
+## Building and testing
+
+From an **x86 Visual Studio Developer Command Prompt**, execute:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-Win32.ps1
+
+The script compiles and runs a C89 test executable, then builds the Win32 GUI.
+The /MT option selects the static MSVC CRT. The application intentionally
+uses only native WinAPI facilities (including the OS common file dialog),
+not MFC, .NET or a separate runtime installation.
+
+Output: modern/out/DmsEditor32.exe. Build products are ignored by Git.
+
+The Win32 CI verifies compilation/tests against a current MSVC toolchain.
+**No actual Windows 95 compatibility claim is made until an appropriate
+legacy-toolchain build has been tested on that system.**
+
+## Continuous integration
+
+The GitHub Actions workflow in .github/workflows/modern-win32.yml:
+
+- Runs strict ANSI C89 core tests with GCC on Ubuntu.
+- Compiles and tests native Win32 x86 using MSVC on Windows Server 2022.
+- Makes DmsEditor32.exe available as the Actions artifact
+  **DescentSaveEditor-Win32-x86** for 14 days.
+
+Open a pull request against dev and inspect its Checks section or the Actions
+tab. Download the Windows executable from the successful workflow run
+under **Artifacts**.
+
+The uploaded binary is a **test build**, not an independently verified
+Windows 95/98/NT compatible release. It does not include a DPI-awareness
+manifest; modern Windows may bitmap-scale the UI and make text look blurry.
+
+## Next milestone
+
+Implement and test independent, *read-only* Descent I/II save-file version
+recognition with explicit length and boundary checks, using documented format
+observations. Add write support only after golden round-trip fixtures and
+additional safety review.
