@@ -19,6 +19,15 @@ try {
     $core = Join-Path $root 'core\dms_probe.c'
     $tests = Join-Path $root 'tests\test_probe.c'
     $gui = Join-Path $root 'win32\main.c'
+    $resource = Join-Path $root 'win32\app.rc'
+    $resourceDir = Join-Path $root 'win32'
+
+    if (-not (Get-Command rc.exe -ErrorAction SilentlyContinue)) {
+        throw 'rc.exe not found. Start a Visual Studio Developer Command Prompt.'
+    }
+    if (-not (Get-Command mt.exe -ErrorAction SilentlyContinue)) {
+        throw 'mt.exe not found. Install the Windows SDK manifest tools.'
+    }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $tests /Fe:dms-probe-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 core test build failed.' }
@@ -28,10 +37,26 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 core tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $gui /Fe:DmsEditor32.exe /link /SUBSYSTEM:WINDOWS,4.0 user32.lib kernel32.lib comdlg32.lib
+    # Resource ID 1, type 24 is the conventional embedded executable manifest.
+    & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
+    if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
+
+    # Disable the MSVC-generated manifest to avoid a duplicate ID 1 resource.
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $gui app.res /Fe:DmsEditor32.exe /link /MANIFEST:NO /SUBSYSTEM:WINDOWS,4.0 user32.lib kernel32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application build failed.' }
 
-    Write-Host 'Built modern/out/DmsEditor32.exe (read-only prototype).'
+    # Verify the *built EXE*, not just the source XML.
+    $manifestArgument = '/inputresource:' + (Join-Path $output 'DmsEditor32.exe') + ';#1'
+    & mt.exe -nologo $manifestArgument '-out:embedded-manifest.xml'
+    if ($LASTEXITCODE -ne 0) { throw 'Built EXE has no readable embedded manifest.' }
+
+    $embeddedManifest = Get-Content -LiteralPath 'embedded-manifest.xml' -Raw
+    if ($embeddedManifest -notmatch '<dpiAware(?:\s[^>]*)?>\s*true\s*</dpiAware>') {
+        throw 'The embedded EXE manifest is missing dpiAware=true.'
+    }
+
+    Write-Host 'Built modern/out/DmsEditor32.exe (read-only, system-DPI aware).'
+    Write-Host 'Verified embedded DPI manifest (RT_MANIFEST, ID 1).'
     Write-Host 'No additional runtime DLLs are intentionally linked; inspect imports before retro-OS compatibility claims.'
 }
 finally {

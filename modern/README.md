@@ -69,8 +69,22 @@ tab. Download the Windows executable from the successful workflow run
 under **Artifacts**.
 
 The uploaded binary is a **test build**, not an independently verified
-Windows 95/98/NT compatible release. It does not include a DPI-awareness
-manifest; modern Windows may bitmap-scale the UI and make text look blurry.
+Windows 95/98/NT compatible release.
+
+### System-DPI awareness
+
+The Win32 EXE embeds an application manifest containing `dpiAware=true`.
+The UI sizes its window, controls and dialog font using the system DPI and
+legacy Win32 APIs (`GetDeviceCaps`, `MulDiv`, `CreateFontA`); no newer
+DPI-specific API is imported. The build verifies that the setting is
+actually embedded in the resulting EXE.
+
+The mode is **system-DPI-aware**, not per-monitor aware. When moving the
+window between monitors with different scaling, Windows may still rescale
+it. Older Windows versions should ignore the modern manifest setting, but
+actual runtime compatibility needs testing with an appropriate historical
+compiler build. Test 100%, 125%, 150%, and 200% system scaling on modern
+Windows; check font clarity and absence of clipped controls.
 
 ## Next milestone
 
