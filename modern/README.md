@@ -56,10 +56,13 @@ legacy-toolchain build has been tested on that system.**
 
 The GitHub Actions workflow in .github/workflows/modern-win32.yml:
 
-- Runs strict ANSI C89 core tests with GCC on Ubuntu.
-- Compiles and tests native Win32 x86 using MSVC on Windows Server 2022.
-- Makes DmsEditor32.exe available as the Actions artifact
-  **DescentSaveEditor-Win32-x86** for 14 days.
+| Check | Purpose |
+| --- | --- |
+| **C89 Conformance** (GCC/Linux) | Enforce strict ANSI C89 language rules and run core tests; keep the shared code suitable for DOS, Win16 and Win32. |
+| **Win32 Build & Tests** (MSVC/x86) | Compile and test the Windows version and upload `DmsEditor32.exe` as an artifact (14 days). |
+
+**Conformance refers to the C language, not a portable EXE.** It does not
+prove DOS/Win16/Win32 compatibility; each target needs its own build and tests.
 
 Open a pull request against dev and inspect its Checks section or the Actions
 tab. Download the Windows executable from the successful workflow run

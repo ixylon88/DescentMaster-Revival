@@ -1,4 +1,4 @@
-name: Descent Save Editor - Win32 and C89
+name: Descent Save Editor - C89 Conformance and Win32
 
 on:
   push:
@@ -17,12 +17,12 @@ permissions:
   contents: read
 
 jobs:
-  portable-c89:
-    name: Portable core - strict C89
+  c89-conformance:
+    name: C89 Conformance - GCC/Linux
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Compile with strict ANSI C89 and run tests
+      - name: Check C89 language rules and run core tests
         shell: bash
         run: |
           set -euo pipefail
@@ -32,7 +32,7 @@ jobs:
           /tmp/dms-probe-tests
 
   win32:
-    name: Win32 x86 - static CRT - build and test
+    name: Win32 Build & Tests - MSVC/x86
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
