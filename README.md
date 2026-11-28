@@ -21,6 +21,12 @@ reconstruct its behavior, and eventually ship a modern, independent editor.
 * `legacy-patch/` — proposed patches to the original executable.
 * `modern/` — planned independent port.
 
+The new editor's [CI](modern/README.md#continuous-integration) has two checks:
+**C89 Conformance** (GCC/Linux: language rules and core tests) and
+**Win32 Build & Tests** (MSVC/x86: Windows build, tests and downloadable EXE).
+C89 checks help keep the core suitable for DOS, Win16 and Win32; actual
+compatibility requires builds and tests on each target.
+
 Neither the game assets, original executable, Visual Basic runtime, nor user
 saves are included. Recovered third-party source must not be added to a public
 repository until distribution rights have been clarified.
