@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force -Path $output | Out-Null
 Push-Location $output
 try {
     $core = Join-Path $root 'core\dms_probe.c'
+    $format = Join-Path $root 'core\dms_format.c'
+    $formatTests = Join-Path $root 'tests\test_formats.c'
     $tests = Join-Path $root 'tests\test_probe.c'
     $gui = Join-Path $root 'win32\main.c'
     $resource = Join-Path $root 'win32\app.rc'
@@ -29,7 +31,7 @@ try {
         throw 'mt.exe not found. Install the Windows SDK manifest tools.'
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $tests /Fe:dms-probe-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $tests /Fe:dms-probe-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 core test build failed.' }
 
     if (-not $SkipTests) {
@@ -37,16 +39,24 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 core tests failed.' }
     }
 
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $formatTests /Fe:dms-format-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 format test build failed.' }
+
+    if (-not $SkipTests) {
+        & .\dms-format-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 format tests failed.' }
+    }
+
     # Resource ID 1, type 24 is the conventional embedded executable manifest.
     & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $format $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Link the resource directly; disable the auto-manifest to avoid duplicate ID 1.
-    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,4.0 /MANIFEST:NO dms_probe.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,4.0 /MANIFEST:NO dms_probe.obj dms_format.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
 
     # Verify the *built EXE*, not just the source XML.

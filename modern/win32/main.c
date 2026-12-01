@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../core/dms_probe.h"
+#include "../core/dms_format.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -66,7 +67,9 @@ static void show_file_dialog(HWND window)
     char file_name[MAX_PATH];
     DmsProbeResult probe;
     DmsProbeStatus status;
-    char message[256];
+    char message[320];
+    DmsFormatKind kind;
+    unsigned long version;
     char magic[5];
     DWORD dialog_error;
 
@@ -93,11 +96,13 @@ static void show_file_dialog(HWND window)
         return;
     }
 
+    kind = dms_identify_format(&probe, &version);
     dms_format_magic(probe.magic, magic);
-    sprintf(message, "Read-only inspection successful.\r\n"
-                     "Size: %lu bytes\r\nFirst four bytes: %s\r\n"
-                     "Game format not identified yet; no file was modified.",
-            probe.file_size, magic);
+    sprintf(message, "Header: %s\r\n"
+                     "Signature: %s  |  Version: %lu  |  Size: %lu bytes\r\n"
+                     "Header check only; file integrity not verified.\r\n"
+                     "Read-only: no file was modified.",
+            dms_format_kind_name(kind), magic, version, probe.file_size);
     SetWindowTextA(status_control, message);
 }
 
