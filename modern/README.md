@@ -24,14 +24,24 @@ MSVC toolchain **does not guarantee** that the resulting executable runs on
 Windows 95, even when linking /MT or setting an old PE subsystem version.
 Actual historical compiler and OS runtime tests are required.
 
-## Current status: milestone 0 — read only
+## Current status: milestone 1 — read-only header identification
 
-- core/dms_probe.[ch] reads a 4-byte header and obtains the file size.
-- win32/main.c is a small WinAPI-only graphical program. It allows the
-  user to pick a file and displays the byte count and a printable header.
-- tests/test_probe.c uses synthetic files only and tests failure paths.
-- **No save-format detection, parsing, modification or writing is implemented**.
-  The magic bytes are displayed but not interpreted.
+- `core/dms_probe.[ch]` reads at most eight header bytes and the file size.
+- `core/dms_format.[ch]` recognizes **observed** formats by signature and
+  little-endian header version, without relying on file extensions:
+
+  | Signature | Header version | Classification |
+  | --- | ---: | --- |
+  | `DGSS` | 7 (32-bit) | Descent I save |
+  | `DGSS` | 22 (32-bit) | Descent II save |
+  | `RLPD` | 7 (16-bit) | Descent I player |
+  | `RLPD` | 24 (16-bit) | Descent II player |
+
+- `win32/main.c` displays classification, file size and header version.
+- `tests/test_formats.c` checks known, unsupported, truncated and unknown
+  synthetic headers, including that the file bytes remain unchanged.
+- Header classification **does not validate the whole save** or distinguish
+  game variants (shareware, demo, registered). More versions may exist.
 - No third-party source, binaries, save games, icons or historical resources
   are distributed.
 
@@ -88,7 +98,6 @@ Windows; check font clarity and absence of clipped controls.
 
 ## Next milestone
 
-Implement and test independent, *read-only* Descent I/II save-file version
-recognition with explicit length and boundary checks, using documented format
-observations. Add write support only after golden round-trip fixtures and
-additional safety review.
+Implement *read-only* field and layout validation, with explicit bounds
+checking for each observed save-game variant. Only add editing and writing
+after round-trip regression tests and a review of failure-safe file updates.

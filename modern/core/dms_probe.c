@@ -8,7 +8,8 @@ DmsProbeStatus dms_probe_file(const char *file_name, DmsProbeResult *result)
     FILE *input;
     long file_size;
     size_t bytes_read;
-    unsigned char magic[4];
+    unsigned char header[8];
+    unsigned int header_size;
 
     if (file_name == NULL || result == NULL || file_name[0] == '\0') {
         return DMS_PROBE_INVALID_ARGUMENT;
@@ -38,15 +39,21 @@ DmsProbeStatus dms_probe_file(const char *file_name, DmsProbeResult *result)
         return DMS_PROBE_TOO_SHORT;
     }
 
-    bytes_read = fread(magic, 1U, sizeof(magic), input);
-    if (bytes_read != sizeof(magic)) {
+    /* The format identifier occupies at most eight bytes, never the whole file. */
+    header_size = (unsigned int)((file_size < 8L) ? file_size : 8L);
+    bytes_read = fread(header, 1U, header_size, input);
+    if (bytes_read != (size_t)header_size) {
         fclose(input);
         return DMS_PROBE_READ_FAILED;
     }
 
     fclose(input);
     result->file_size = (unsigned long)file_size;
-    memcpy(result->magic, magic, sizeof(magic));
+    memcpy(result->magic, header, 4U);
+    result->version_bytes = header_size - 4U;
+    if (result->version_bytes > 0U) {
+        memcpy(result->version, header + 4, result->version_bytes);
+    }
     return DMS_PROBE_OK;
 }
 

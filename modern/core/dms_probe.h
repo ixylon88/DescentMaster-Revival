@@ -15,6 +15,8 @@ typedef enum DmsProbeStatus {
 typedef struct DmsProbeResult {
     unsigned long file_size;
     unsigned char magic[4];
+    unsigned char version[4];
+    unsigned int version_bytes;
 } DmsProbeResult;
 
 DmsProbeStatus dms_probe_file(const char *file_name, DmsProbeResult *result);
