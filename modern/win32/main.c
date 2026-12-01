@@ -7,6 +7,7 @@
 
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
+#include "../core/dms_fields.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -18,7 +19,7 @@
 /* System-DPI scaling uses Win32 functions available on legacy Windows. */
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 480
-#define DMS_CLIENT_HEIGHT 180
+#define DMS_CLIENT_HEIGHT 230
 
 static HWND status_control = NULL;
 static HFONT ui_font = NULL;
@@ -67,7 +68,9 @@ static void show_file_dialog(HWND window)
     char file_name[MAX_PATH];
     DmsProbeResult probe;
     DmsProbeStatus status;
-    char message[320];
+    char message[512];
+    DmsSaveFields fields;
+    DmsFieldsStatus field_status;
     DmsFormatKind kind;
     unsigned long version;
     char magic[5];
@@ -98,11 +101,35 @@ static void show_file_dialog(HWND window)
 
     kind = dms_identify_format(&probe, &version);
     dms_format_magic(probe.magic, magic);
-    sprintf(message, "Header: %s\r\n"
-                     "Signature: %s  |  Version: %lu  |  Size: %lu bytes\r\n"
-                     "Header check only; file integrity not verified.\r\n"
-                     "Read-only: no file was modified.",
-            dms_format_kind_name(kind), magic, version, probe.file_size);
+
+    if (kind == DMS_FORMAT_DESCENT1_SAVE ||
+        kind == DMS_FORMAT_DESCENT2_SAVE) {
+        field_status = dms_read_save_fields(file_name, &fields);
+        if (field_status == DMS_FIELDS_OK) {
+            sprintf(message, "%s\r\n"
+                             "Description: %s | Mission: %s\r\n"
+                             "Level: %ld | Lives: %u\r\n"
+                             "Energy: %.2f | Shields: %.2f\r\n"
+                             "Read-only preview; full file not validated.",
+                    dms_format_kind_name(fields.format),
+                    fields.description, fields.mission,
+                    fields.current_level, fields.lives,
+                    fields.energy, fields.shields);
+        } else {
+            sprintf(message, "%s\r\n"
+                             "Fields unavailable: %s\r\n"
+                             "No file was modified.",
+                    dms_format_kind_name(kind),
+                    dms_fields_status_text(field_status));
+        }
+    } else {
+        sprintf(message, "Header: %s\r\n"
+                         "Signature: %s | Version: %lu | Size: %lu bytes\r\n"
+                         "Field preview only supports known DGSS saves.\r\n"
+                         "No file was modified.",
+                dms_format_kind_name(kind), magic, version, probe.file_size);
+    }
+
     SetWindowTextA(status_control, message);
 }
 
@@ -123,7 +150,7 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             status_control = CreateWindowA(
                 "STATIC", "Select a file to inspect its header (read only).",
                 WS_CHILD | WS_VISIBLE | SS_LEFT,
-                scale_x(16), scale_y(60), scale_x(445), scale_y(105),
+                scale_x(16), scale_y(60), scale_x(445), scale_y(155),
                 window, NULL, (HINSTANCE)GetModuleHandleA(NULL), NULL);
 
             apply_ui_font(open_button);

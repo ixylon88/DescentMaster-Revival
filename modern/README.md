@@ -24,7 +24,7 @@ MSVC toolchain **does not guarantee** that the resulting executable runs on
 Windows 95, even when linking /MT or setting an old PE subsystem version.
 Actual historical compiler and OS runtime tests are required.
 
-## Current status: milestone 1 — read-only header identification
+## Current status: milestone 2 — read-only save-field preview
 
 - `core/dms_probe.[ch]` reads at most eight header bytes and the file size.
 - `core/dms_format.[ch]` recognizes **observed** formats by signature and
@@ -40,6 +40,12 @@ Actual historical compiler and OS runtime tests are required.
 - `win32/main.c` displays classification, file size and header version.
 - `tests/test_formats.c` checks known, unsupported, truncated and unknown
   synthetic headers, including that the file bytes remain unchanged.
+- `core/dms_fields.[ch]` reads confirmed **description, mission, level,
+  lives, energy and shields** from known DGSS save formats only. It checks
+  file lengths before field reads and never opens a file for writing.
+- `tests/test_fields.c` covers signed levels, 16.16 fixed-point values,
+  both game formats, truncated files, and byte-exact preservation.
+- [Field offsets and limitations](../docs/file-formats/FIELD_READER.md).
 - Header classification **does not validate the whole save** or distinguish
   game variants (shareware, demo, registered). More versions may exist.
 - No third-party source, binaries, save games, icons or historical resources
@@ -98,6 +104,6 @@ Windows; check font clarity and absence of clipped controls.
 
 ## Next milestone
 
-Implement *read-only* field and layout validation, with explicit bounds
-checking for each observed save-game variant. Only add editing and writing
-after round-trip regression tests and a review of failure-safe file updates.
+Expand read-only layout checks and compare real values with the independently
+reconstructed historical editor. Only add editing and writing after
+round-trip regression tests and a review of failure-safe file updates.
