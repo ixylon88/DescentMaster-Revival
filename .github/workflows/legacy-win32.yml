@@ -1,0 +1,52 @@
+name: Descent Save Editor - Legacy Win32 (experimental)
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/legacy-win32.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/legacy-win32.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-win32:
+    name: Legacy Win32 - Open Watcom/x86
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Open Watcom 2.0 for NT/x86
+        uses: open-watcom/setup-watcom@f0c24a936512429598af01e37fb4a96e8faece74 # v1
+        with:
+          version: "2.0"
+          tag: "2026-11-01-Build"
+          target: "nt"
+      - name: Compile and run regression tests; inspect PE header
+        shell: pwsh
+        run: |
+          ./modern/Build-LegacyWin32.ps1
+      - name: Record imported DLLs and Windows API functions
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x86 -host_arch=x64
+          where dumpbin.exe
+          if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditorLegacy32.exe > modern\out-legacy\PE-imports.txt
+          if errorlevel 1 exit /b 1
+          type modern\out-legacy\PE-imports.txt
+      - name: Publish experimental legacy executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Legacy-Win32-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditorLegacy32.exe
+            modern/out-legacy/PE-imports.txt
+          if-no-files-found: error
+          retention-days: 14
