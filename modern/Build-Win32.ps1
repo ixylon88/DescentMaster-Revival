@@ -65,9 +65,58 @@ try {
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $format $fields $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
-    # Link the resource directly; disable the auto-manifest to avoid duplicate ID 1.
-    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,4.0 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
+    # Request its lowest supported Win32 GUI subsystem, not a legacy-OS build.
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
+
+    # Read the generated PE header, never assume the linker honored its flags.
+    $exePath = Join-Path $output 'DmsEditor32.exe'
+    $peReader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($exePath))
+    try {
+        if ($peReader.BaseStream.Length -lt 0x100 -or $peReader.ReadUInt16() -ne 0x5A4D) {
+            throw 'Built EXE has no valid DOS MZ header.'
+        }
+
+        $peReader.BaseStream.Position = 0x3C
+        $peOffset = [long]$peReader.ReadUInt32()
+        if ($peOffset -gt $peReader.BaseStream.Length - 24) {
+            throw 'Built EXE has an invalid PE header offset.'
+        }
+
+        $peReader.BaseStream.Position = $peOffset
+        if ($peReader.ReadUInt32() -ne 0x00004550 -or
+            $peReader.ReadUInt16() -ne 0x014C) {
+            throw 'Built EXE is not a PE32 x86 executable.'
+        }
+
+        $peReader.BaseStream.Position = $peOffset + 20
+        $optionalHeaderSize = $peReader.ReadUInt16()
+        if ($optionalHeaderSize -lt 70 -or
+            $peOffset + 24 + $optionalHeaderSize -gt $peReader.BaseStream.Length) {
+            throw 'Built EXE has an incomplete PE optional header.'
+        }
+
+        $peReader.BaseStream.Position = $peOffset + 24
+        if ($peReader.ReadUInt16() -ne 0x010B) {
+            throw 'Built EXE does not use the PE32 optional-header format.'
+        }
+
+        $peReader.BaseStream.Position = $peOffset + 24 + 48
+        $subsystemMajor = $peReader.ReadUInt16()
+        $subsystemMinor = $peReader.ReadUInt16()
+        $peReader.BaseStream.Position = $peOffset + 24 + 68
+        $subsystemKind = $peReader.ReadUInt16()
+
+        if ($subsystemKind -ne 2 -or $subsystemMajor -ne 5 -or $subsystemMinor -ne 1) {
+            throw "Unexpected PE subsystem: type $subsystemKind, version $subsystemMajor.$subsystemMinor (expected Windows GUI 5.1)."
+        }
+    }
+    finally {
+        $peReader.Dispose()
+    }
+
+    Write-Host 'Verified PE32/x86 Windows GUI subsystem version 5.01.'
 
     # Verify the *built EXE*, not just the source XML.
     $manifestArgument = '/inputresource:' + (Join-Path $output 'DmsEditor32.exe') + ';#1'
