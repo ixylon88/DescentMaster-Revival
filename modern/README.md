@@ -110,7 +110,7 @@ The pinned Open Watcom GitHub Actions environment builds this variant in
 `.github/workflows/legacy-win32.yml` and publishes a separately named
 `EXPERIMENTAL` artifact after all tests pass. The artifact also
 contains `PE-imports.txt` with imported DLL names and API entry points
-captured by LLVM. Review the imports before testing on historical Windows;
+captured by Microsoft's `dumpbin` (inspection only, not compilation). Review the imports before testing on historical Windows;
 the presence of an old subsystem value is not sufficient. Maintain the
 modern MSVC build and checks independently.
 
