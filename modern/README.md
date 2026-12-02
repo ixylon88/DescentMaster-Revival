@@ -114,6 +114,21 @@ captured by Microsoft's `dumpbin` (inspection only, not compilation). Review the
 the presence of an old subsystem value is not sufficient. Maintain the
 modern MSVC build and checks independently.
 
+### Dedicated Windows 9x test profile
+
+The known Windows 2000 startup-tested `DmsEditorLegacy32.exe` continues to use
+Open Watcom's `nt_win` linker profile. A **second executable**,
+`DmsEditorWin9x32.exe`, uses Watcom's `win95` profile, with otherwise
+identical C89 and Win32 source. CI publishes it in the separately labeled
+`DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact, with its own
+`PE-imports-Win9x.txt` for review.
+
+**A Win95-targeted linker setting is not proof of Windows 95/98/ME
+compatibility.** Windows 2000 has been reported to launch the `nt_win`
+profile, but reading the correct values there has not yet been confirmed.
+See the [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md)
+for a short, stepwise VM verification and the current OS status.
+
 ## Continuous integration
 
 The GitHub Actions workflow in .github/workflows/modern-win32.yml:
