@@ -86,6 +86,31 @@ The Win32 CI verifies compilation/tests against a current MSVC toolchain.
 **No actual Windows 95 compatibility claim is made until an appropriate
 legacy-toolchain build has been tested on that system.**
 
+## Experimental legacy Win32 build (issue #10)
+
+The separate `Build-LegacyWin32.ps1` script uses **Open Watcom 2.0** with its
+Win32 (NT) target to compile the **same** C89 core and native Win32 GUI source.
+It builds and runs the existing three synthetic test suites on the build host,
+then checks the *linked* EXE for x86, PE32, Windows GUI and an older (4.x
+or earlier) subsystem version. There is no runtime installation bundled,
+historical executable, game data, or decompiled VB3 source.
+
+From a PowerShell window with the Open Watcom NT/x86 environment configured:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-LegacyWin32.ps1
+
+Output: `modern/out-legacy/DmsEditorLegacy32.exe`. The legacy build
+intentionally omits the modern DPI manifest and modern Microsoft linker.
+It is an **experimental artifact**, not a verified Windows 95/98/ME/2000
+release. An old PE subsystem number does not establish compatibility:
+imported operating-system functions, runtime requirements and actual OS
+behavior still need inspection and VM testing.
+
+The pinned Open Watcom GitHub Actions environment builds this variant in
+`.github/workflows/legacy-win32.yml` and publishes a separately named
+`EXPERIMENTAL` artifact after all tests pass. Maintain the modern MSVC
+build and checks independently.
+
 ## Continuous integration
 
 The GitHub Actions workflow in .github/workflows/modern-win32.yml:
