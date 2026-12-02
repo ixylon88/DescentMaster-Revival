@@ -24,6 +24,24 @@ MSVC toolchain **does not guarantee** that the resulting executable runs on
 Windows 95, even when linking /MT or setting an old PE subsystem version.
 Actual historical compiler and OS runtime tests are required.
 
+### Executable header compatibility
+
+A Windows 2000 tester reported that the December 1, 2026 MSVC/x86 build
+runs on Windows 10 but is rejected on Windows 2000 as **not a valid Win32
+application** ([issue #10](https://github.com/ixylon88/DescentMaster-Revival/issues/10)).
+The build log contained **LNK4010**: modern MSVC did not accept the requested
+\`/SUBSYSTEM:WINDOWS,4.0\` and selected its default instead. This is a strong
+candidate for the loader failure, not proof that no other compatibility
+issues exist.
+
+The **modern** MSVC/x86 build now requests its supported minimum GUI subsystem
+version **5.01** and parses the finished EXE to verify the *actual* PE32/x86,
+Windows GUI and subsystem-version fields. **Version 5.01 does not make the
+binary compatible with Windows 2000 (5.00)**; nor does a correct subsystem
+version guarantee compatible OS API imports or runtime dependencies.
+A separate legacy Win32 build must use a suitable historical toolchain and
+undergo Windows 2000 and Windows 95/98/ME runtime tests.
+
 ## Current status: milestone 1 — read-only header identification
 
 - `core/dms_probe.[ch]` reads at most eight header bytes and the file size.
