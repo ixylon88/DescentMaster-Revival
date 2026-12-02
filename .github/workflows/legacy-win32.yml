@@ -32,10 +32,19 @@ jobs:
         shell: pwsh
         run: |
           ./modern/Build-LegacyWin32.ps1
+      - name: Record imported DLLs and Windows API functions
+        shell: pwsh
+        run: |
+          $readobj = Get-Command llvm-readobj.exe -ErrorAction Stop
+          & $readobj.Source --coff-imports modern/out-legacy/DmsEditorLegacy32.exe |
+            Tee-Object -FilePath modern/out-legacy/PE-imports.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect PE imports.' }
       - name: Publish experimental legacy executable
         uses: actions/upload-artifact@v4
         with:
           name: DescentSaveEditor-Legacy-Win32-x86-EXPERIMENTAL
-          path: modern/out-legacy/DmsEditorLegacy32.exe
+          path: |
+            modern/out-legacy/DmsEditorLegacy32.exe
+            modern/out-legacy/PE-imports.txt
           if-no-files-found: error
           retention-days: 14
