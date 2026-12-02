@@ -30,7 +30,7 @@ A Windows 2000 tester reported that the December 1, 2026 MSVC/x86 build
 runs on Windows 10 but is rejected on Windows 2000 as **not a valid Win32
 application** ([issue #10](https://github.com/ixylon88/DescentMaster-Revival/issues/10)).
 The build log contained **LNK4010**: modern MSVC did not accept the requested
-\`/SUBSYSTEM:WINDOWS,4.0\` and selected its default instead. This is a strong
+`/SUBSYSTEM:WINDOWS,4.0` and selected its default instead. This is a strong
 candidate for the loader failure, not proof that no other compatibility
 issues exist.
 
