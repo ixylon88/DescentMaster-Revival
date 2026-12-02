@@ -119,8 +119,21 @@ try {
     }
     Assert-LegacyPe -ExePath $exe
 
-    Write-Host 'Legacy Win32 executable built; historical OS runtime compatibility is NOT YET VERIFIED.'
-    Write-Host 'Inspect PE imports and test startup in a Windows 2000 VM before claiming support.'
+    # The Win95 linker profile is distinct from the known-working NT/Win2000
+    # profile. Both use the identical independent C89 core and Win32 GUI.
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
+                               '-fe=DmsEditorWin9x32.exe',
+                               $probe, $format, $fields, $gui)) -Description 'Win9x-targeted GUI compilation'
+
+    $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
+    if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
+        throw 'Win9x-targeted executable was not produced.'
+    }
+    Assert-LegacyPe -ExePath $win9xExe
+
+    Write-Host 'Win2000-tested profile: DmsEditorLegacy32.exe (nt_win).'
+    Write-Host 'Untested Win95/98/ME profile: DmsEditorWin9x32.exe (win95).'
+    Write-Host 'Both PE headers passed; runtime behavior on Windows 9x remains UNVERIFIED.'
 }
 finally {
     Pop-Location
