@@ -1,0 +1,127 @@
+[CmdletBinding()]
+param(
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Open Watcom 2.0 is expected on PATH with its NT headers and libraries set up.
+if (-not (Get-Command 'wcl386.exe' -ErrorAction SilentlyContinue)) {
+    throw 'wcl386.exe not found. Configure the Open Watcom 2.0 NT environment.'
+}
+
+$root = $PSScriptRoot
+$output = Join-Path $root 'out-legacy'
+New-Item -ItemType Directory -Force -Path $output | Out-Null
+
+function Invoke-Watcom {
+    param([string[]]$Arguments, [string]$Description)
+
+    & wcl386.exe @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Description failed (wcl386 exit code $LASTEXITCODE)."
+    }
+}
+
+function Assert-LegacyPe {
+    param([string]$ExePath)
+
+    # Check the bytes of the *linked* executable, not the requested flags.
+    $reader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($ExePath))
+    try {
+        if ($reader.BaseStream.Length -lt 256 -or $reader.ReadUInt16() -ne 0x5A4D) {
+            throw 'Missing MZ executable header.'
+        }
+
+        $reader.BaseStream.Position = 0x3C
+        $offset = [long]$reader.ReadUInt32()
+        if ($offset -lt 64 -or $offset -gt $reader.BaseStream.Length - 24) {
+            throw 'Invalid PE header offset.'
+        }
+
+        $reader.BaseStream.Position = $offset
+        if ($reader.ReadUInt32() -ne 0x00004550) {
+            throw 'Missing PE signature.'
+        }
+
+        if ($reader.ReadUInt16() -ne 0x014C) {
+            throw 'Legacy Win32 build must be x86 (0x014C).'
+        }
+
+        $reader.BaseStream.Position = $offset + 20
+        $optionalSize = $reader.ReadUInt16()
+        if ($optionalSize -lt 70 -or
+            $offset + 24 + $optionalSize -gt $reader.BaseStream.Length) {
+            throw 'Invalid PE optional header size.'
+        }
+
+        $reader.BaseStream.Position = $offset + 24
+        if ($reader.ReadUInt16() -ne 0x010B) {
+            throw 'Legacy Win32 build must use PE32, not PE32+.'
+        }
+
+        $reader.BaseStream.Position = $offset + 24 + 48
+        $major = [int]$reader.ReadUInt16()
+        $minor = [int]$reader.ReadUInt16()
+
+        $reader.BaseStream.Position = $offset + 24 + 68
+        $kind = $reader.ReadUInt16()
+
+        Write-Host "Legacy PE: machine=x86, format=PE32, subsystem=$kind, version=$major.$minor"
+
+        # Windows 95/98/ME and Windows 2000 cannot run newer-subsystem binaries.
+        if ($kind -ne 2 -or $major -gt 4) {
+            throw 'Legacy build must have Windows GUI subsystem version 4.x or older.'
+        }
+    }
+    finally {
+        $reader.Dispose()
+    }
+}
+
+$probe = Join-Path $root 'core\dms_probe.c'
+$format = Join-Path $root 'core\dms_format.c'
+$fields = Join-Path $root 'core\dms_fields.c'
+$gui = Join-Path $root 'win32\main.c'
+$tests = @(
+    @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
+    @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
+    @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' }
+)
+
+Push-Location $output
+try {
+    foreach ($test in $tests) {
+        $name = "dms-$($test.Name)-tests.exe"
+        $sources = @($probe, $format, $test.Source)
+        if ($test.Name -eq 'fields') {
+            $sources = @($probe, $format, $fields, $test.Source)
+        }
+
+        Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt', "-fe=$name") + $sources) -Description "$name compilation"
+
+        if (-not $SkipTests) {
+            & (Join-Path $output $name)
+            if ($LASTEXITCODE -ne 0) {
+                throw "$name regression tests failed."
+            }
+        }
+    }
+
+    # The legacy variant intentionally has no embedded DPI manifest.
+    # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe',
+                               $probe, $format, $fields, $gui)) -Description 'Legacy Win32 GUI compilation'
+
+    $exe = Join-Path $output 'DmsEditorLegacy32.exe'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw 'Legacy executable was not produced.'
+    }
+    Assert-LegacyPe -ExePath $exe
+
+    Write-Host 'Legacy Win32 executable built; historical OS runtime compatibility is NOT YET VERIFIED.'
+    Write-Host 'Inspect PE imports and test startup in a Windows 2000 VM before claiming support.'
+}
+finally {
+    Pop-Location
+}
