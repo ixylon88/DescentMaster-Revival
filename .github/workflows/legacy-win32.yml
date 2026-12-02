@@ -32,7 +32,7 @@ jobs:
         shell: pwsh
         run: |
           ./modern/Build-LegacyWin32.ps1
-      - name: Record imported DLLs and Windows API functions
+      - name: Record imports from both linked executables
         shell: cmd
         run: |
           for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x86 -host_arch=x64
@@ -40,13 +40,25 @@ jobs:
           if errorlevel 1 exit /b 1
           dumpbin.exe /imports modern\out-legacy\DmsEditorLegacy32.exe > modern\out-legacy\PE-imports.txt
           if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditorWin9x32.exe > modern\out-legacy\PE-imports-Win9x.txt
+          if errorlevel 1 exit /b 1
           type modern\out-legacy\PE-imports.txt
-      - name: Publish experimental legacy executable
+          type modern\out-legacy\PE-imports-Win9x.txt
+      - name: Publish Windows 2000-tested legacy profile
         uses: actions/upload-artifact@v4
         with:
           name: DescentSaveEditor-Legacy-Win32-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditorLegacy32.exe
             modern/out-legacy/PE-imports.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Windows 9x test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Win9x-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditorWin9x32.exe
+            modern/out-legacy/PE-imports-Win9x.txt
           if-no-files-found: error
           retention-days: 14
