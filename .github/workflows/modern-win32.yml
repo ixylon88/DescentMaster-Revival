@@ -34,6 +34,11 @@ jobs:
             modern/core/dms_probe.c modern/core/dms_format.c \
             modern/tests/test_formats.c -o /tmp/dms-format-tests
           /tmp/dms-format-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_probe.c modern/core/dms_format.c \
+            modern/core/dms_fields.c modern/tests/test_fields.c \
+            -o /tmp/dms-fields-tests
+          /tmp/dms-fields-tests
 
   win32:
     name: Win32 Build & Tests - MSVC/x86

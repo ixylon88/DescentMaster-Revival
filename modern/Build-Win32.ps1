@@ -18,6 +18,8 @@ Push-Location $output
 try {
     $core = Join-Path $root 'core\dms_probe.c'
     $format = Join-Path $root 'core\dms_format.c'
+    $fields = Join-Path $root 'core\dms_fields.c'
+    $fieldsTests = Join-Path $root 'tests\test_fields.c'
     $formatTests = Join-Path $root 'tests\test_formats.c'
     $tests = Join-Path $root 'tests\test_probe.c'
     $gui = Join-Path $root 'win32\main.c'
@@ -47,17 +49,25 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 format tests failed.' }
     }
 
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fieldsTests /Fe:dms-fields-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 fields test build failed.' }
+
+    if (-not $SkipTests) {
+        & .\dms-fields-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 fields tests failed.' }
+    }
+
     # Resource ID 1, type 24 is the conventional embedded executable manifest.
     & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $format $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $format $fields $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
     # Request its lowest supported Win32 GUI subsystem, not a legacy-OS build.
-    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
 
     # Read the generated PE header, never assume the linker honored its flags.
