@@ -1,0 +1,41 @@
+name: Descent Save Editor - Legacy Win32 (experimental)
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/legacy-win32.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/legacy-win32.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-win32:
+    name: Legacy Win32 - Open Watcom/x86
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Open Watcom 2.0 for NT/x86
+        uses: open-watcom/setup-watcom@f0c24a936512429598af01e37fb4a96e8faece74 # v1
+        with:
+          version: "2.0"
+          tag: "2026-11-01-Build"
+          target: "nt"
+      - name: Compile and run regression tests; inspect PE header
+        shell: pwsh
+        run: |
+          ./modern/Build-LegacyWin32.ps1
+      - name: Publish experimental legacy executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Legacy-Win32-x86-EXPERIMENTAL
+          path: modern/out-legacy/DmsEditorLegacy32.exe
+          if-no-files-found: error
+          retention-days: 14
