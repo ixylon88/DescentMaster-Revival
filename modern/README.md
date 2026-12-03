@@ -123,11 +123,13 @@ identical C89 and Win32 source. CI publishes it in the separately labeled
 `DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact, with its own
 `PE-imports-Win9x.txt` for review.
 
-**A Win95-targeted linker setting is not proof of Windows 95/98/ME
-compatibility.** Windows 2000 has been reported to launch the `nt_win`
-profile, but reading the correct values there has not yet been confirmed.
-See the [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md)
-for a short, stepwise VM verification and the current OS status.
+**A Win95-targeted linker setting alone is not proof of OS compatibility.**
+The tester confirmed startup with the `nt_win` profile on Windows 2000 and
+reported both legacy binaries working following the Windows 98 test request.
+The Windows 98 edition and whether displayed save values match the game
+have not yet been independently confirmed. See the
+[manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
+current OS evidence and the next read-only comparison.
 
 ## Continuous integration
 
