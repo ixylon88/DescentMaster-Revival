@@ -7,12 +7,12 @@
 | Windows 10 | Modern MSVC/x86 | Starts (user report) | Program startup; not a release certification |
 | Windows 2000 | Open Watcom `nt_win` | Starts (user report, 2026-12-02) | **Startup only**; save-field values not yet confirmed |
 | Windows 95 | Open Watcom `win95` | Not yet tested | Target, not a support claim |
-| Windows 98 / 98 SE | Open Watcom `win95` | Not yet tested | Target, not a support claim |
+| Windows 98 / 98 SE | Open Watcom `win95` | Starts (user report after Win98 test request, 2026-12-03) | **Startup only**; 98 edition and save values not yet documented |
 | Windows ME | Open Watcom `win95` | Not yet tested | Target, not a support claim |
 
 Do not mark an OS supported based on build success or an old PE header alone.
-The G DATA heuristic finding is separate and does not establish malware or
-safety; check its outcome before executing any build that remains flagged.
+G DATA has reportedly whitelisted the specific submitted binary
+(2026-12-03). New build hashes may still require separate verification.
 
 ## Minimal VM smoke test (one OS at a time)
 
@@ -33,6 +33,25 @@ and ME later. Prefer a VM snapshot and copies of game saves.
 
 Only the first two steps are needed for the next checkpoint. Field checking
 can follow after a successful program launch. No write functions exist yet.
+
+## Next checkpoint: real save-field comparison
+
+After successful startup, use **copies** of one known Descent I SG (header
+`DGSS` v7) and one known Descent II SG (`DGSS` v22). For each file, compare
+the six values displayed by the independent reader against the game or
+historical editor: description, mission, level, lives, energy and shields.
+Report mismatches by **field and game version**, not by uploading the save.
+
+| Save | Expected/source values | Program output | Result |
+| --- | --- | --- | --- |
+| Descent I DGSS v7 | Record locally | Record locally | Not yet checked |
+| Descent II DGSS v22 | Record locally | Record locally | Not yet checked |
+
+For stronger preservation evidence, compare SHA-256 digests of the original
+save copy before and after opening it in the reader (on the host if needed).
+Do not place real saves, personal save paths, or third-party game content
+in GitHub issues or the repository. A displayed value is **not yet proof of
+full save validity**.
 
 ## Artifact and technical evidence
 
