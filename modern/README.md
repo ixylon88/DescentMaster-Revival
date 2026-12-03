@@ -61,6 +61,10 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
 - `core/dms_fields.[ch]` reads confirmed **description, mission, level,
   lives, energy and shields** from known DGSS save formats only. It checks
   file lengths before field reads and never opens a file for writing.
+- `win32/main.c` presents these values in separate **Savegame** and
+  **Player values** groups. Unsupported files show the recognized header but
+  never fill the fields with guessed values; a canceled file dialog retains
+  the previous preview. No game data or write functionality is added.
 - `tests/test_fields.c` covers signed levels, 16.16 fixed-point values,
   both game formats, truncated files, and byte-exact preservation.
 - [Field offsets and limitations](../docs/file-formats/FIELD_READER.md).
@@ -68,6 +72,21 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
   game variants (shareware, demo, registered). More versions may exist.
 - No third-party source, binaries, save games, icons or historical resources
   are distributed.
+
+## Read-only overview test (next GUI milestone)
+
+Both the modern x86 EXE and the Open Watcom `nt_win` / `win95` builds
+share the same classic Win32 interface. After launching the new build, open
+a **copy** of a real Descent I or II save. Confirm that the two separate
+groups show **description, mission, current level** and **lives, energy,
+shields**. Compare numbers with the game or historical editor; a successful
+header check is not proof of correct game-save values.
+
+Open an unsupported or truncated file and verify that previous values are
+cleared (no stale fields). Cancel the file dialog and verify that the
+previously displayed file stays selected. Weapon data is deliberately
+**not** decoded yet and no save editing is possible. See the
+[manual legacy VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ## Building and testing
 
