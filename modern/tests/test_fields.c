@@ -137,10 +137,110 @@ static void test_invalid_cases(void)
           "error description available");
 }
 
+
+/* Boundary cases must work on both 32-bit Watcom and modern C89 compilers. */
+static void test_text_boundaries(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int mission_offset = descent2 ? 0x16A8U : 0x13A8U;
+    char expected_description[21];
+    char expected_mission[10];
+
+    prepare_fixture(descent2);
+    memset(fixture + 8U, 'X', 20U);
+    memset(fixture + mission_offset, 'M', 9U);
+    check(write_fixture(size), "full-length text fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "full-length text save accepted");
+
+    memset(expected_description, 'X', 20U);
+    expected_description[20] = '\0';
+    memset(expected_mission, 'M', 9U);
+    expected_mission[9] = '\0';
+
+    if (status == DMS_FIELDS_OK) {
+        check(strcmp(values.description, expected_description) == 0,
+              "20-byte description is terminated safely");
+        check(strcmp(values.mission, expected_mission) == 0,
+              "9-byte mission is terminated safely");
+    }
+    check(remove("dms_fields_test.tmp") == 0, "full-length fixture removed");
+
+    prepare_fixture(descent2);
+    fixture[8U] = 1U;
+    fixture[9U] = 127U;
+    fixture[10U] = (unsigned char)'Q';
+    fixture[11U] = 0U;
+    fixture[mission_offset] = 31U;
+    fixture[mission_offset + 1U] = 0U;
+
+    check(write_fixture(size), "control-character fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "control-character save accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(strcmp(values.description, "..Q") == 0,
+              "non-printable description bytes replaced safely");
+        check(strcmp(values.mission, ".") == 0,
+              "non-printable mission byte replaced safely");
+    }
+    check(remove("dms_fields_test.tmp") == 0, "control-character fixture removed");
+}
+
+static void test_signed_boundaries(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int block_offset = descent2 ? 0x16A4U : 0x13A4U;
+
+    prepare_fixture(descent2);
+    put_i32(block_offset + 13U, -2147483647L - 1L);
+    put_i32(block_offset + 57U, -2147483647L - 1L);
+    put_i32(block_offset + 61U, 2147483647L);
+
+    check(write_fixture(size), "signed 32-bit boundary fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "signed boundary save accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(values.current_level == (-2147483647L - 1L),
+              "minimum signed 32-bit level preserved");
+        check(values.energy == -32768.0,
+              "minimum signed 16.16 energy decoded");
+        check(values.shields == 2147483647.0 / 65536.0,
+              "maximum signed 16.16 shields decoded");
+    }
+    check(remove("dms_fields_test.tmp") == 0, "signed boundary fixture removed");
+}
+
+static void test_failure_output_cleared(void)
+{
+    DmsSaveFields values;
+    DmsSaveFields empty;
+    DmsFieldsStatus status;
+
+    prepare_fixture(0);
+    check(write_fixture(0x13E5U), "D1 one-byte-truncated fixture created");
+
+    memset(&values, 0xA5, sizeof(values));
+    memset(&empty, 0, sizeof(empty));
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_TOO_SHORT, "D1 one-byte-truncated save rejected");
+    check(memcmp(&values, &empty, sizeof(values)) == 0,
+          "failed field read leaves no stale results");
+    check(remove("dms_fields_test.tmp") == 0, "D1 truncated fixture removed");
+}
+
 int main(void)
 {
     test_valid(0);
     test_valid(1);
+    test_text_boundaries(0);
+    test_text_boundaries(1);
+    test_signed_boundaries(0);
+    test_signed_boundaries(1);
+    test_failure_output_cleared();
     test_invalid_cases();
 
     if (failures != 0) {

@@ -26,6 +26,11 @@ explicit error. This is **not** a full save-format validator, does not
 differentiate D2 demo and registered variants, and does not yet read PLR
 player-file contents.
 
-Real saves remain private; synthetic fixtures are tested in CI. Windows 95,
-Win16 and DOS compatibility require additional builds and tests. The
-separate G DATA heuristic report on the generated x86 EXE is unresolved.
+Real saves remain private; synthetic fixtures are tested in CI,
+including maximum-length text, control-character sanitization, signed 32-bit
+boundaries, truncation and read-only behavior. **The field values displayed
+from real D1/D2 saves have not yet been cross-checked in the modern editor.**
+Use [the private save-value comparison checklist](../testing/LEGACY_WIN32_VM_TESTS.md)
+before implementing write support. Windows 95, Win16 and DOS compatibility
+requires additional builds and runtime tests. G DATA reportedly whitelisted
+the previously submitted binary; new executable hashes are separate.
