@@ -1,4 +1,4 @@
-/* Minimal read-only Win32 shell. System DPI aware; no MFC or C++ runtime. */
+/* Read-only Win32 save overview. Native API only; shared C89 reader unchanged. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
@@ -16,12 +16,23 @@
 #define DMS_BUTTON_OPEN 1001
 #define DMS_WINDOW_CLASS "DmsEditorWin32"
 
-/* System-DPI scaling uses Win32 functions available on legacy Windows. */
 #define DMS_DEFAULT_DPI 96
-#define DMS_CLIENT_WIDTH 480
-#define DMS_CLIENT_HEIGHT 230
+#define DMS_CLIENT_WIDTH 580
+#define DMS_CLIENT_HEIGHT 393
+#define DMS_FIELD_COUNT 6
 
+enum DmsFieldIndex {
+    DMS_FIELD_DESCRIPTION = 0,
+    DMS_FIELD_MISSION,
+    DMS_FIELD_LEVEL,
+    DMS_FIELD_LIVES,
+    DMS_FIELD_ENERGY,
+    DMS_FIELD_SHIELDS
+};
+
+static HWND file_control = NULL;
 static HWND status_control = NULL;
+static HWND field_controls[DMS_FIELD_COUNT];
 static HFONT ui_font = NULL;
 static int system_dpi_x = DMS_DEFAULT_DPI;
 static int system_dpi_y = DMS_DEFAULT_DPI;
@@ -62,75 +73,190 @@ static void apply_ui_font(HWND control)
     }
 }
 
+static HWND create_control(HWND parent, const char *window_class,
+                           const char *caption, DWORD style,
+                           int x, int y, int width, int height,
+                           HMENU control_id)
+{
+    HWND control = CreateWindowA(
+        window_class, caption, WS_CHILD | WS_VISIBLE | style,
+        scale_x(x), scale_y(y), scale_x(width), scale_y(height),
+        parent, control_id, (HINSTANCE)GetModuleHandleA(NULL), NULL);
+
+    apply_ui_font(control);
+    return control;
+}
+
+static int create_field_row(HWND window, const char *caption,
+                            int field_index, int y)
+{
+    HWND label = create_control(window, "STATIC", caption, SS_LEFT,
+                                34, y, 112, 22, NULL);
+
+    field_controls[field_index] = create_control(window, "STATIC", "-",
+                                                  SS_LEFT, 153, y, 391, 22, NULL);
+
+    return label != NULL && field_controls[field_index] != NULL;
+}
+
+static void clear_field_values(void)
+{
+    int index;
+
+    for (index = 0; index < DMS_FIELD_COUNT; ++index) {
+        if (field_controls[index] != NULL) {
+            SetWindowTextA(field_controls[index], "-");
+        }
+    }
+}
+
+static void show_field_values(const DmsSaveFields *fields)
+{
+    char number[64];
+
+    SetWindowTextA(field_controls[DMS_FIELD_DESCRIPTION], fields->description);
+    SetWindowTextA(field_controls[DMS_FIELD_MISSION], fields->mission);
+
+    sprintf(number, "%ld", fields->current_level);
+    SetWindowTextA(field_controls[DMS_FIELD_LEVEL], number);
+
+    sprintf(number, "%u", fields->lives);
+    SetWindowTextA(field_controls[DMS_FIELD_LIVES], number);
+
+    sprintf(number, "%.2f", fields->energy);
+    SetWindowTextA(field_controls[DMS_FIELD_ENERGY], number);
+
+    sprintf(number, "%.2f", fields->shields);
+    SetWindowTextA(field_controls[DMS_FIELD_SHIELDS], number);
+}
+
+static const char *file_name_only(const char *path)
+{
+    const char *name = path;
+    const char *separator = strrchr(path, '\\');
+    const char *slash = strrchr(path, '/');
+
+    if (separator != NULL) {
+        name = separator + 1;
+    }
+    if (slash != NULL && slash >= name) {
+        name = slash + 1;
+    }
+
+    return name;
+}
+
 static void show_file_dialog(HWND window)
 {
     OPENFILENAMEA dialog;
     char file_name[MAX_PATH];
+    char message[400];
     DmsProbeResult probe;
-    DmsProbeStatus status;
-    char message[512];
+    DmsProbeStatus probe_status;
+    DmsFormatKind kind;
     DmsSaveFields fields;
     DmsFieldsStatus field_status;
-    DmsFormatKind kind;
     unsigned long version;
     char magic[5];
-    DWORD dialog_error;
 
     memset(&dialog, 0, sizeof(dialog));
     memset(file_name, 0, sizeof(file_name));
+
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = window;
-    dialog.lpstrFilter = "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
+                         "All files (*.*)\0*.*\0\0";
     dialog.lpstrFile = file_name;
     dialog.nMaxFile = sizeof(file_name);
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
 
     if (!GetOpenFileNameA(&dialog)) {
-        dialog_error = CommDlgExtendedError();
-        if (dialog_error != 0U) {
+        if (CommDlgExtendedError() != 0U) {
             SetWindowTextA(status_control, "Cannot open the file selection dialog.");
         }
-        return; /* User cancellation leaves previous status intact. */
+        return; /* Cancellation retains the previous preview. */
     }
 
-    status = dms_probe_file(file_name, &probe);
-    if (status != DMS_PROBE_OK) {
-        SetWindowTextA(status_control, dms_probe_status_text(status));
+    clear_field_values();
+    SetWindowTextA(file_control, file_name_only(file_name));
+
+    probe_status = dms_probe_file(file_name, &probe);
+    if (probe_status != DMS_PROBE_OK) {
+        SetWindowTextA(status_control, dms_probe_status_text(probe_status));
         return;
     }
 
     kind = dms_identify_format(&probe, &version);
-    dms_format_magic(probe.magic, magic);
-
-    if (kind == DMS_FORMAT_DESCENT1_SAVE ||
-        kind == DMS_FORMAT_DESCENT2_SAVE) {
-        field_status = dms_read_save_fields(file_name, &fields);
-        if (field_status == DMS_FIELDS_OK) {
-            sprintf(message, "%s\r\n"
-                             "Description: %s | Mission: %s\r\n"
-                             "Level: %ld | Lives: %u\r\n"
-                             "Energy: %.2f | Shields: %.2f\r\n"
-                             "Read-only preview; full file not validated.",
-                    dms_format_kind_name(fields.format),
-                    fields.description, fields.mission,
-                    fields.current_level, fields.lives,
-                    fields.energy, fields.shields);
-        } else {
-            sprintf(message, "%s\r\n"
-                             "Fields unavailable: %s\r\n"
-                             "No file was modified.",
-                    dms_format_kind_name(kind),
-                    dms_fields_status_text(field_status));
-        }
-    } else {
-        sprintf(message, "Header: %s\r\n"
-                         "Signature: %s | Version: %lu | Size: %lu bytes\r\n"
-                         "Field preview only supports known DGSS saves.\r\n"
-                         "No file was modified.",
+    if (kind != DMS_FORMAT_DESCENT1_SAVE &&
+        kind != DMS_FORMAT_DESCENT2_SAVE) {
+        dms_format_magic(probe.magic, magic);
+        sprintf(message, "Header: %s (signature %s, version %lu, size %lu bytes).\r\n"
+                         "No save values available for this file.",
                 dms_format_kind_name(kind), magic, version, probe.file_size);
+        SetWindowTextA(status_control, message);
+        return;
     }
 
+    field_status = dms_read_save_fields(file_name, &fields);
+    if (field_status != DMS_FIELDS_OK) {
+        sprintf(message, "%s\r\nFields unavailable: %s.",
+                dms_format_kind_name(kind),
+                dms_fields_status_text(field_status));
+        SetWindowTextA(status_control, message);
+        return;
+    }
+
+    show_field_values(&fields);
+    sprintf(message, "%s  |  version %lu  |  %lu bytes\r\n"
+                     "Read-only preview loaded. Full save integrity not verified.",
+            dms_format_kind_name(fields.format), version, probe.file_size);
     SetWindowTextA(status_control, message);
+}
+
+static int create_overview(HWND window)
+{
+    HWND open_button;
+    HWND file_label;
+    HWND save_group;
+    HWND player_group;
+    HWND footer;
+
+    open_button = create_control(window, "BUTTON", "Open save...",
+                                 BS_PUSHBUTTON, 16, 14, 136, 29,
+                                 (HMENU)DMS_BUTTON_OPEN);
+    file_label = create_control(window, "STATIC", "File:", SS_LEFT,
+                                166, 20, 32, 23, NULL);
+    file_control = create_control(window, "STATIC", "No file selected",
+                                  SS_LEFT, 204, 20, 351, 23, NULL);
+    status_control = create_control(window, "STATIC",
+                                    "Open a Descent I/II save to inspect its values.",
+                                    SS_LEFT, 16, 57, 548, 43, NULL);
+
+    save_group = create_control(window, "BUTTON", "Savegame",
+                                BS_GROUPBOX, 16, 110, 548, 126, NULL);
+    player_group = create_control(window, "BUTTON", "Player values",
+                                  BS_GROUPBOX, 16, 247, 548, 108, NULL);
+
+    footer = create_control(window, "STATIC",
+                            "Read-only: no files are modified. Weapon details are not yet decoded.",
+                            SS_LEFT, 16, 369, 548, 18, NULL);
+
+    if (open_button == NULL || file_label == NULL || file_control == NULL ||
+        status_control == NULL || save_group == NULL ||
+        player_group == NULL || footer == NULL) {
+        return 0;
+    }
+
+    if (!create_field_row(window, "Description:", DMS_FIELD_DESCRIPTION, 138) ||
+        !create_field_row(window, "Mission:", DMS_FIELD_MISSION, 166) ||
+        !create_field_row(window, "Current level:", DMS_FIELD_LEVEL, 194) ||
+        !create_field_row(window, "Lives:", DMS_FIELD_LIVES, 273) ||
+        !create_field_row(window, "Energy:", DMS_FIELD_ENERGY, 301) ||
+        !create_field_row(window, "Shields:", DMS_FIELD_SHIELDS, 329)) {
+        return 0;
+    }
+
+    return 1;
 }
 
 static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
@@ -140,29 +266,15 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
 
     switch (message) {
         case WM_CREATE:
-        {
-            HWND open_button = CreateWindowA(
-                "BUTTON", "Open file...", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                scale_x(16), scale_y(16), scale_x(136), scale_y(28),
-                window, (HMENU)DMS_BUTTON_OPEN,
-                (HINSTANCE)GetModuleHandleA(NULL), NULL);
+            return create_overview(window) ? 0 : -1;
 
-            status_control = CreateWindowA(
-                "STATIC", "Select a file to inspect its header (read only).",
-                WS_CHILD | WS_VISIBLE | SS_LEFT,
-                scale_x(16), scale_y(60), scale_x(445), scale_y(155),
-                window, NULL, (HINSTANCE)GetModuleHandleA(NULL), NULL);
-
-            apply_ui_font(open_button);
-            apply_ui_font(status_control);
-            return 0;
-        }
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
                 show_file_dialog(window);
                 return 0;
             }
             break;
+
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
@@ -177,14 +289,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     HWND window;
     MSG message;
     RECT client_rect;
-    DWORD window_style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    DWORD window_style = WS_OVERLAPPED | WS_CAPTION |
+                         WS_SYSMENU | WS_MINIMIZEBOX;
 
     (void)previous_instance;
     (void)command_line;
 
     initialize_system_dpi();
 
-    /* "MS Shell Dlg" maps to the system's dialog font on classic Windows. */
+    /* MS Shell Dlg resolves to the classic system dialog font. */
     ui_font = CreateFontA(-MulDiv(9, system_dpi_y, 72),
                           0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
@@ -199,6 +312,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     window_class.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
 
     if (!RegisterClassA(&window_class)) {
+        if (ui_font != NULL) {
+            DeleteObject(ui_font);
+        }
         return 1;
     }
 
@@ -214,7 +330,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         return 1;
     }
 
-    window = CreateWindowA(DMS_WINDOW_CLASS, "Descent Save Editor - Win32 prototype",
+    window = CreateWindowA(DMS_WINDOW_CLASS, "Descent Save Editor - read-only overview",
                            window_style, CW_USEDEFAULT, CW_USEDEFAULT,
                            client_rect.right - client_rect.left,
                            client_rect.bottom - client_rect.top,
