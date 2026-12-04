@@ -15,7 +15,10 @@ layout research and six private SG samples (never committed).
 | Lives | unsigned 8-bit | `0x13E5` | `0x16E5` |
 
 The display stops at the first NUL in the description/mission fields;
-unprintable bytes are represented by periods. *No* assumed game limits
+unprintable bytes are represented by periods. A leading NUL yields an empty
+mission string: the GUI labels this `(empty at expected offset)` rather than
+assuming a mission name. The cause in one real D1 save (missing mission data
+versus alternate layout) has not yet been established. *No* assumed game limits
 are imposed on edited save-game energy, shields, or lives. Signed level
 numbers allow secret levels.
 
