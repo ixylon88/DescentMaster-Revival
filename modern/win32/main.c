@@ -110,15 +110,29 @@ static void clear_field_values(void)
     }
 }
 
+/* The original Descent I 1.5 source stores an empty filename for its
+   built-in mission. Its display name is "Descent: First Strike".
+   Distinguish this inferred label from text actually stored in the save. */
+static const char *mission_display_name(const DmsSaveFields *fields)
+{
+    if (fields->mission[0] != '\0') {
+        return fields->mission;
+    }
+
+    if (fields->format == DMS_FORMAT_DESCENT1_SAVE) {
+        return "Descent: First Strike (built-in, inferred)";
+    }
+
+    return "(empty in save file)";
+}
+
 static void show_field_values(const DmsSaveFields *fields)
 {
     char number[64];
 
     SetWindowTextA(field_controls[DMS_FIELD_DESCRIPTION], fields->description);
-    /* Show the raw-field absence explicitly; never invent a mission name. */
     SetWindowTextA(field_controls[DMS_FIELD_MISSION],
-                   fields->mission[0] != '\0'
-                       ? fields->mission : "(empty at expected offset)");
+                   mission_display_name(fields));
 
     sprintf(number, "%ld", fields->current_level);
     SetWindowTextA(field_controls[DMS_FIELD_LEVEL], number);
