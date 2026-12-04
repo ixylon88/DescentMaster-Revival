@@ -82,11 +82,14 @@ groups show **description, mission, current level** and **lives, energy,
 shields**. Compare numbers with the game or historical editor; a successful
 header check is not proof of correct game-save values.
 
-An empty mission is displayed as `(empty at expected offset)` rather than
-a blank line or an invented mission name. This does **not** distinguish a
-legitimately empty field from a different historical save layout. The tester
-reported one such case among several Descent I saves; the actual cause is
-unverified.
+For a Descent I v7 save with an empty mission filename, the UI
+now shows **`Descent: First Strike (built-in, inferred)`**. The original D1
+source defines this built-in mission without a file name, and saves the
+nine-byte filename field, which explains the blank value reported in one
+real D1 save. This label is an inference from the original game source, not
+saved text. The C89 reader retains the raw empty value and never writes it.
+A blank D2 mission filename continues to be labeled as empty until verified.
+See [field format notes](../docs/file-formats/FIELD_READER.md).
 
 Open an unsupported or truncated file and verify that previous values are
 cleared (no stale fields). Cancel the file dialog and verify that the
