@@ -188,6 +188,32 @@ static void test_text_boundaries(int descent2)
     check(remove("dms_fields_test.tmp") == 0, "control-character fixture removed");
 }
 
+/* An empty mission must be returned as empty, never guessed by the reader. */
+static void test_empty_mission(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int offset = descent2 ? 0x16A8U : 0x13A8U;
+
+    prepare_fixture(descent2);
+    memset(fixture + offset, 0, 9U);
+    check(write_fixture(size), "empty mission fixture created");
+
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "empty mission save accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(values.mission[0] == '\0',
+              "absent mission kept empty, not replaced with guessed text");
+        check(strcmp(values.description, "Test save") == 0,
+              "description remains readable with empty mission");
+        check(values.current_level == (descent2 ? -3L : 27L),
+              "current level remains readable with empty mission");
+    }
+
+    check(remove("dms_fields_test.tmp") == 0, "empty mission fixture removed");
+}
+
 static void test_signed_boundaries(int descent2)
 {
     DmsSaveFields values;
@@ -238,6 +264,8 @@ int main(void)
     test_valid(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
+    test_empty_mission(0);
+    test_empty_mission(1);
     test_signed_boundaries(0);
     test_signed_boundaries(1);
     test_failure_output_cleared();
