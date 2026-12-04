@@ -73,14 +73,23 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
 - No third-party source, binaries, save games, icons or historical resources
   are distributed.
 
-## Read-only overview test (next GUI milestone)
+## Read-only D1/D2 game, ship, weapons and inventory overview
 
 Both the modern x86 EXE and the Open Watcom `nt_win` / `win95` builds
-share the same classic Win32 interface. After launching the new build, open
-a **copy** of a real Descent I or II save. Confirm that the two separate
-groups show **description, mission, current level** and **lives, energy,
-shields**. Compare numbers with the game or historical editor; a successful
-header check is not proof of correct game-save values.
+share the same native Win32 interface, which now has **two pages**:
+**Game & ship** (description, mission, game/version, callsign, level, score,
+time, lives, shields, energy and status) and **Weapons & items**
+(5 primary and 5 secondary weapon slots in D1; 10 each in D2; ammunition
+and inventory flags). The UI contains **no editable controls**.
+
+The core uses source-verified D1/D2 player offsets and decodes the original
+**raw laser-level byte** without clamping or guessing a weapon name.
+Historical Descent Master's special missile-as-primary feature must survive
+future round-trip writes. This PR does not support writing yet.
+
+After launching, open **copies** of real D1 and D2 saves and compare
+every displayed value against the historical editor. A successful header
+check or populated UI is **not** proof of correct values.
 
 For a Descent I v7 save with an empty mission filename, the UI
 now shows **`Descent: First Strike (built-in, inferred)`**. The original D1
@@ -93,9 +102,12 @@ See [field format notes](../docs/file-formats/FIELD_READER.md).
 
 Open an unsupported or truncated file and verify that previous values are
 cleared (no stale fields). Cancel the file dialog and verify that the
-previously displayed file stays selected. Weapon data is deliberately
-**not** decoded yet and no save editing is possible. See the
-[manual legacy VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
+previously displayed file stays selected. Weapon possession, secondary ammunition and Vulcan ammunition are decoded.
+Other primary-ammo slots remain available in the read-only model but are not
+presented as ordinary ammo in the UI. Full game save validation, the optional
+multiplayer/coop layout, exotic laser-level **name mapping** and all writing
+are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
+and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ## Identifying a test build
 
