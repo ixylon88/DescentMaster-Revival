@@ -50,3 +50,67 @@ Use [the private save-value comparison checklist](../testing/LEGACY_WIN32_VM_TES
 before implementing write support. Windows 95, Win16 and DOS compatibility
 requires additional builds and runtime tests. G DATA reportedly whitelisted
 the previously submitted binary; new executable hashes are separate.
+
+## Read-only single-player player block
+
+The released sources provide two different `player` layouts. The independent
+parser reads a small fixed byte range at **D1 `0x13BD` (118 bytes)** and
+**D2 `0x16BD` (142 bytes)**, using explicit little-endian reads. It does not
+cast the file into a compiler-specific C struct.
+
+| Player-relative offset | Descent I v7 | Descent II v22 |
+| --- | --- | --- |
+| `+0` | Callsign (9 bytes) | Callsign (9 bytes) |
+| `+28` | Player flags (`u32`) | Player flags (`u32`) |
+| `+32`, `+36`, `+40` | Energy/shields (`i32` signed 16.16), lives (`u8`) | Same |
+| `+41`, `+42` | Player level (`i8`), laser level (`u8`) | Same |
+| `+46` | Primary/secondary possession flags (`u8` each at `+46`, `+47`) | Primary possession flags (`u16` at `+46`) |
+| `+48` | Primary ammunition (`5 × u16`) | Secondary possession flags (`u16` at `+48`) |
+| `+50` | — | Primary ammunition (`10 × u16`) |
+| `+58` | Secondary ammunition (`5 × u16`) | — |
+| `+70` | — | Secondary ammunition (`10 × u16`) |
+| `+68` / `+92` | D1: last_score/score (`i32`) | D2: last_score/score (`i32`) |
+| `+76` / `+100` | D1: time in level (`i32` 16.16) | D2: time in level (`i32` 16.16) |
+| `+80` / `+104` | D1: time in game (`i32` 16.16) | D2: time in game (`i32` 16.16) |
+| `+116` / `+140` | D1: hours in level/total (`u8` display) | D2: hours in level/total (`u8` display) |
+
+Weapon ownership and ammunition are distinct; special values must **not**
+be limited to ordinary game maxima. In particular `player.laser_level` is
+an unsigned byte and is displayed as **stored raw value**, without mapping
+it to the ordinal shown by a historical VB3 combo-box. This avoids losing
+the nonstandard values used to select missile types as the primary weapon.
+
+The Win32 interface has two read-only pages: **Game & ship** (description,
+mission, game type, callsign, level, player-level byte, score, time,
+shields/energy/lives/cloak/invulnerability) and **Weapons & items**
+(5+5 D1 or 10+10 D2 weapon slots, possession flags, ammo and inventory).
+Inventory bits have **version-specific meanings**: for example D1 bit
+`0x80` is *radar enemies* while D2 bit `0x80` is *ammo rack*. Only source-
+verified supported items are shown for each game.
+
+The time-in-level and time-in-game display currently shows the **16.16
+seconds plus separate saved hour counters**. This keeps both pieces of
+stored information visible without assuming they have the same presentation
+as the historical VB3 application.
+
+**Limits:** These offsets cover the published single-player layout only.
+Descent II multiplayer/coop saves may contain additional structures before
+the player and must **not** be considered validated by this reader.
+Version labels (`DGSS` v7 / v22) do not by themselves prove a full file is
+valid. No editing or writing exists.
+
+References:
+- [Descent I `MAIN/PLAYER.H`](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYER.H)
+- [Descent I `MAIN/STATE.C`](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C)
+- [Descent II `SOURCE/MAIN/PLAYER.H`](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/PLAYER.H)
+- [Descent II `SOURCE/MAIN/STATE.C`](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C)
+- [Descent II `SOURCE/MAIN/WEAPON.H`](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H)
+
+## Validation checkpoint
+
+All parser tests use synthetic DGSS buffers (not original game saves).
+The fixture suite checks both games, all weapon-mask sizes, first and last
+ammunition slots, `u16` ammo 65535, raw nonstandard laser levels, score,
+times, hours, invalid/truncated files and preservation of input bytes.
+**Real saves still need a value-by-value comparison** against the original
+editor, particularly the D2 time displays and unusual laser dropdown.
