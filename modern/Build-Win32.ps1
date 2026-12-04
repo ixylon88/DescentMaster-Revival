@@ -14,6 +14,10 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# Generate the same build identity for modern and historical Win32 targets.
+& (Join-Path $root 'tests\Test-BuildInfo.ps1')
+& (Join-Path $root 'Write-BuildInfo.ps1') -OutputDirectory $output
+
 Push-Location $output
 try {
     $core = Join-Path $root 'core\dms_probe.c'
@@ -62,7 +66,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /c $core $format $fields $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
