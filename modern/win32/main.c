@@ -8,6 +8,7 @@
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
 #include "../core/dms_fields.h"
+#include "dms_build_info.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -306,6 +307,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     HWND window;
     MSG message;
     RECT client_rect;
+    char window_title[128];
     DWORD window_style = WS_OVERLAPPED | WS_CAPTION |
                          WS_SYSMENU | WS_MINIMIZEBOX;
 
@@ -347,7 +349,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         return 1;
     }
 
-    window = CreateWindowA(DMS_WINDOW_CLASS, "Descent Save Editor - read-only overview",
+    sprintf(window_title, "Descent Save Editor - %s", DMS_BUILD_LABEL);
+
+    window = CreateWindowA(DMS_WINDOW_CLASS, window_title,
                            window_style, CW_USEDEFAULT, CW_USEDEFAULT,
                            client_rect.right - client_rect.left,
                            client_rect.bottom - client_rect.top,
