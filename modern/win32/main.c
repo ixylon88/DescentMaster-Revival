@@ -247,7 +247,10 @@ static void display_weapon_values(const DmsSaveFields *fields)
     unsigned int i;
     char label[72];
 
-    sprintf(label, "Stored byte: %u", fields->laser_level);
+    /* The historical VB3 selection displays a one-based list number.
+       Preserve the stored byte; do not confuse 32 in a label with 32 on disk. */
+    sprintf(label, "%u (list #%u)", fields->laser_level,
+            fields->laser_level + 1U);
     SetWindowTextA(laser_field, label);
 
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
