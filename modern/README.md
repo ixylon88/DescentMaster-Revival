@@ -82,6 +82,12 @@ groups show **description, mission, current level** and **lives, energy,
 shields**. Compare numbers with the game or historical editor; a successful
 header check is not proof of correct game-save values.
 
+An empty mission is displayed as `(empty at expected offset)` rather than
+a blank line or an invented mission name. This does **not** distinguish a
+legitimately empty field from a different historical save layout. The tester
+reported one such case among several Descent I saves; the actual cause is
+unverified.
+
 Open an unsupported or truncated file and verify that previous values are
 cleared (no stale fields). Cancel the file dialog and verify that the
 previously displayed file stays selected. Weapon data is deliberately
