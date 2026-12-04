@@ -26,6 +26,12 @@ static void put_i32(unsigned int offset, long value)
     fixture[offset + 3U] = (unsigned char)((bits >> 24) & 0xFFUL);
 }
 
+static void put_i16(unsigned int offset, unsigned int value)
+{
+    fixture[offset] = (unsigned char)(value & 0xFFU);
+    fixture[offset + 1U] = (unsigned char)((value >> 8) & 0xFFU);
+}
+
 static int write_fixture(unsigned int length)
 {
     FILE *output = fopen("dms_fields_test.tmp", "wb");
@@ -52,13 +58,47 @@ static void prepare_fixture(int descent2)
     put_i32(offset + 57U, descent2 ? 98304L : 13107200L); /* 1.5 / 200.0 */
     put_i32(offset + 61U, descent2 ? -65536L : 32768L);   /* -1 / 0.5 */
     fixture[offset + 65U] = (unsigned char)(descent2 ? 145U : 3U);
+
+    /* The rest of the actual player struct, independently of the
+       original historical executables and any private game saves. */
+    {
+        unsigned int base = descent2 ? 0x16BDU : 0x13BDU;
+        unsigned int mask_offset = base + 46U;
+        unsigned int ammo_offset = base + (descent2 ? 50U : 48U);
+        unsigned int count = descent2 ? 10U : 5U;
+        unsigned int stats = base + (descent2 ? 92U : 68U);
+        unsigned int i;
+
+        memcpy(fixture + base, descent2 ? "D2PLAYER" : "D1PLAYER", 8U);
+        put_i32(base + 28U, descent2 ? 0x3CCFUL : 0x00000C47L);
+        fixture[base + 41U] = (unsigned char)(descent2 ? 0xFD : 0x02);
+        fixture[base + 42U] = (unsigned char)(descent2 ? 31U : 32U);
+        if (descent2) {
+            put_i16(mask_offset, 0x0243U);
+            put_i16(mask_offset + 2U, 0x0309U);
+        } else {
+            fixture[mask_offset] = 0x15U;
+            fixture[mask_offset + 1U] = 0x0DU;
+        }
+        for (i = 0U; i < count; ++i) {
+            put_i16(ammo_offset + i * 2U,
+                    i == 1U ? 1175U : 100U + i);
+            put_i16(ammo_offset + count * 2U + i * 2U,
+                    i == 3U ? 65535U : 5U + i);
+        }
+        put_i32(stats + 4U, descent2 ? 8010650L : 23470L);
+        put_i32(stats + 8U, 65L * 65536L);
+        put_i32(stats + 12U, 1543L * 65536L);
+        fixture[base + (descent2 ? 140U : 116U)] = 2U;
+        fixture[base + (descent2 ? 141U : 117U)] = 3U;
+    }
 }
 
 static void test_valid(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x174BU : 0x1433U;
     unsigned char verify[6000];
     FILE *input;
 
@@ -79,6 +119,37 @@ static void test_valid(int descent2)
         check(values.lives == (descent2 ? 145U : 3U), "lives extracted");
         check(values.energy == (descent2 ? 1.5 : 200.0), "energy decoded");
         check(values.shields == (descent2 ? -1.0 : 0.5), "shields decoded");
+        check(strcmp(values.callsign, descent2 ? "D2PLAYER" : "D1PLAYER") == 0,
+              "callsign extracted");
+        check(values.player_flags == (descent2 ? 0x3CCFUL : 0x0C47UL),
+              "player inventory flags extracted");
+        check(values.player_level == (descent2 ? -3 : 2),
+              "signed player level decoded");
+        check(values.laser_level == (descent2 ? 31U : 32U),
+              "nonstandard raw laser byte preserved");
+        check(values.weapon_count == (descent2 ? 10U : 5U),
+              "correct game-specific weapon count");
+        check(values.primary_weapon_flags ==
+              (descent2 ? 0x0243U : 0x15U), "primary weapon ownership");
+        check(values.secondary_weapon_flags ==
+              (descent2 ? 0x0309U : 0x0DU), "secondary weapon ownership");
+        check(values.primary_ammo[1] == 1175U, "vulcan ammo decoded");
+        check(values.secondary_ammo[3] == 65535U,
+              "maximum unsigned missile ammo preserved");
+        check(values.primary_ammo[descent2 ? 9 : 4] ==
+              (unsigned int)(100 + (descent2 ? 9 : 4)),
+              "last primary ammo slot decoded");
+        check(values.secondary_ammo[descent2 ? 9 : 4] ==
+              (unsigned int)(5 + (descent2 ? 9 : 4)),
+              "last secondary ammo slot decoded");
+        check(values.score == (descent2 ? 8010650L : 23470L),
+              "signed player score extracted");
+        check(values.time_level_seconds == 65.0, "level time 16.16 decoded");
+        check(values.time_total_seconds == 1543.0, "total time 16.16 decoded");
+        check(values.hours_level == 2U && values.hours_total == 3U,
+              "hours counters preserved");
+        check(values.primary_ammo[9] == (descent2 ? 109U : 0U),
+              "D1 unused weapon slots remain clear");
     }
 
     input = fopen("dms_fields_test.tmp", "rb");
@@ -143,7 +214,7 @@ static void test_text_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x174BU : 0x1433U;
     unsigned int mission_offset = descent2 ? 0x16A8U : 0x13A8U;
     char expected_description[21];
     char expected_mission[10];
@@ -193,7 +264,7 @@ static void test_empty_mission(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x174BU : 0x1433U;
     unsigned int offset = descent2 ? 0x16A8U : 0x13A8U;
 
     prepare_fixture(descent2);
@@ -218,7 +289,7 @@ static void test_signed_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x174BU : 0x1433U;
     unsigned int block_offset = descent2 ? 0x16A4U : 0x13A4U;
 
     prepare_fixture(descent2);
@@ -238,6 +309,18 @@ static void test_signed_boundaries(int descent2)
               "maximum signed 16.16 shields decoded");
     }
     check(remove("dms_fields_test.tmp") == 0, "signed boundary fixture removed");
+}
+
+static void test_full_player_truncation(int descent2)
+{
+    DmsSaveFields values;
+    unsigned int end = descent2 ? 0x174BU : 0x1433U;
+
+    prepare_fixture(descent2);
+    check(write_fixture(end - 1U), "one byte missing in player block");
+    check(dms_read_save_fields("dms_fields_test.tmp", &values) ==
+          DMS_FIELDS_TOO_SHORT, "incomplete player data rejected");
+    check(remove("dms_fields_test.tmp") == 0, "truncated player fixture removed");
 }
 
 static void test_failure_output_cleared(void)
@@ -262,6 +345,8 @@ int main(void)
 {
     test_valid(0);
     test_valid(1);
+    test_full_player_truncation(0);
+    test_full_player_truncation(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
