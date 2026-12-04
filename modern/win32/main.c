@@ -115,7 +115,10 @@ static void show_field_values(const DmsSaveFields *fields)
     char number[64];
 
     SetWindowTextA(field_controls[DMS_FIELD_DESCRIPTION], fields->description);
-    SetWindowTextA(field_controls[DMS_FIELD_MISSION], fields->mission);
+    /* Show the raw-field absence explicitly; never invent a mission name. */
+    SetWindowTextA(field_controls[DMS_FIELD_MISSION],
+                   fields->mission[0] != '\0'
+                       ? fields->mission : "(empty at expected offset)");
 
     sprintf(number, "%ld", fields->current_level);
     SetWindowTextA(field_controls[DMS_FIELD_LEVEL], number);
