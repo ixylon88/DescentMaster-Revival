@@ -57,6 +57,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DescentSaveEditor-Win32-x86
-          path: modern/out/DmsEditor32.exe
+          path: |
+            modern/out/DmsEditor32.exe
+            modern/out/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 14
