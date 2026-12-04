@@ -14,6 +14,10 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out-legacy'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# Generate the same build identity for modern and historical Win32 targets.
+& (Join-Path $root 'tests\Test-BuildInfo.ps1')
+& (Join-Path $root 'Write-BuildInfo.ps1') -OutputDirectory $output
+
 function Invoke-Watcom {
     param([string[]]$Arguments, [string]$Description)
 
@@ -110,7 +114,7 @@ try {
 
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe',
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
                                $probe, $format, $fields, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditorLegacy32.exe'
@@ -122,7 +126,7 @@ try {
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
-                               '-fe=DmsEditorWin9x32.exe',
+                               '-fe=DmsEditorWin9x32.exe', "-i=$output",
                                $probe, $format, $fields, $gui)) -Description 'Win9x-targeted GUI compilation'
 
     $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
