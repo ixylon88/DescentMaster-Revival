@@ -51,6 +51,7 @@ jobs:
           path: |
             modern/out-legacy/DmsEditorLegacy32.exe
             modern/out-legacy/PE-imports.txt
+            modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 14
       - name: Publish Windows 9x test candidate
@@ -60,5 +61,6 @@ jobs:
           path: |
             modern/out-legacy/DmsEditorWin9x32.exe
             modern/out-legacy/PE-imports-Win9x.txt
+            modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 14
