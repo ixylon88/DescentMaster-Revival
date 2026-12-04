@@ -97,6 +97,30 @@ previously displayed file stays selected. Weapon data is deliberately
 **not** decoded yet and no save editing is possible. See the
 [manual legacy VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
+## Identifying a test build
+
+The title bar includes the provenance of the **actual compiled EXE**:
+
+- Pull-request CI build: `Descent Save Editor - PR #15 | abcdef12`
+- Branch CI build: `Descent Save Editor - dev | abcdef12`
+- Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
+
+The eight hexadecimal digits are the beginning of the source commit hash.
+The PR number increases with new pull requests, while the hash changes with
+new commits even within one PR. For PR checks, GitHub compiles a temporary
+merge of the PR into its target branch. The title deliberately displays the
+**PR head/source commit**, whereas each artifact's `BUILD-INFO.txt` also
+records the **full PR SHA and CI checkout/merge SHA**. These are not
+interchangeable. On a regular branch build the displayed hash is the branch
+commit; local builds identify themselves as local.
+
+`Write-BuildInfo.ps1` creates `dms_build_info.h` alongside the build output,
+and each Win32 compiler includes it without modifying the shared C89 core.
+`tests/Test-BuildInfo.ps1` covers synthetic PR, push and local builds.
+The generated files are not committed. The existing three executable
+variants use the same build-label mechanism. Always test the artifact for the
+specific PR and commit under review rather than reusing an older executable.
+
 ## Building and testing
 
 From an **x86 Visual Studio Developer Command Prompt**, execute:
