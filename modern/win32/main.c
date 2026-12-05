@@ -687,7 +687,7 @@ static int create_overview(HWND window)
     }
 
     return static_text(window,
-        "Read-only | D1: 5+5 weapons | D2: 10+10 weapons | Special laser bytes are preserved.",
+        "Viewer + lives-only NEW copy | D1: 5+5 weapons | D2: 10+10 | Special laser bytes preserved.",
         16, 461, 746, -1) != NULL;
 }
 
