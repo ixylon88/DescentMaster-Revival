@@ -4,7 +4,7 @@
 #include <string.h>
 
 /* Synthetic fixture buffer is static to avoid the limited 16-bit stack. */
-static unsigned char fixture[6000];
+static unsigned char fixture[8192];
 static int checks = 0;
 static int failures = 0;
 
@@ -173,6 +173,8 @@ static void test_valid(int descent2)
               "cheat status decoded independently of score");
         check(values.game_turbo_mode == (descent2 ? 0L : 1L),
               "D1 turbo status and D2 absence distinguished");
+        check(values.has_d2_charge_data == 0,
+              "optional D2 charges absent without verified footer");
         check(values.score == (descent2 ? 8010650L : 23470L),
               "stored score retained even if cheat status is on");
     }
@@ -391,6 +393,102 @@ static void test_d1_cheat_status_independent_of_score(void)
           "cheat-enabled fixture removed");
 }
 
+/* The D2 registered v22 footer is structurally validated before any
+   charge is shown; the normal player preview still works without it. */
+static void test_d2_charge_footer(void)
+{
+    unsigned int size = 0x1757U + 952U;
+    unsigned int start = size - 952U;
+    unsigned int index;
+    unsigned char verify[8192];
+    FILE *input;
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+
+    prepare_fixture(1);
+    put_i32(start, 32768L);  /* 50% afterburner. */
+    for (index = 0U; index < 20U; ++index) {
+        fixture[start + 4U + index] =
+            (unsigned char)(index % 3U == 0U ? 1U : 0U);
+    }
+    put_i32(size - 8U, 1L);       /* First_secret_visit */
+    put_i32(size - 4U, 98304L);   /* 150% Omega, never clamp. */
+
+    check(write_fixture(size), "registered D2 charge fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "registered D2 charge fixture accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 1,
+              "valid registered footer identified");
+        check(fields.afterburner_charge_raw == 32768L,
+              "afterburner signed 16.16 preserved");
+        check(fields.omega_charge_raw == 98304L,
+              "Omega overfilled value preserved without clamp");
+        check(fields.score == 8010650L,
+              "ordinary player data remains readable");
+    }
+
+    input = fopen("dms_fields_test.tmp", "rb");
+    check(input != NULL, "charge fixture can be reopened");
+    if (input != NULL) {
+        check(fread(verify, 1U, size, input) == (size_t)size,
+              "entire registered fixture can be re-read");
+        check(memcmp(verify, fixture, (size_t)size) == 0,
+              "charge detection never modifies the save");
+        check(fclose(input) == 0, "charge fixture handle closed");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "registered charge fixture removed");
+
+    /* Invalid previous-super flags mean the footer might not use the
+       expected registered format. Do not claim random data as charges. */
+    fixture[start + 4U] = 255U;
+    check(write_fixture(size), "unrecognized D2 footer created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "ordinary fields survive bad D2 footer");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 0,
+              "unrecognized D2 footer not displayed");
+        check(fields.afterburner_charge_raw == 0L &&
+              fields.omega_charge_raw == 0L,
+              "unrecognized footer never leaks charge values");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "unrecognized D2 footer removed");
+
+    /* Shareware's 800-segment footer cannot be assumed to have the
+       registered release's 900-segment layout. */
+    prepare_fixture(1);
+    check(write_fixture(0x1757U + 852U),
+          "alternate segment count fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "alternate footer save still readable");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 0,
+              "alternate footer is not silently interpreted as registered");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "alternate footer fixture removed");
+}
+
+static void test_d2_nonboolean_cheat_value(void)
+{
+    DmsSaveFields fields;
+    unsigned int settings = 0x16BDU + 144U;
+
+    prepare_fixture(1);
+    put_i32(settings + 6U, 16909060L);
+    check(write_fixture(0x1757U), "nonboolean D2 cheat fixture created");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK, "unusual D2 cheat value readable");
+    check(fields.cheats_enabled == 16909060L,
+          "nonboolean cheat raw value preserved for diagnosis");
+    check(fields.score == 8010650L,
+          "reading cheats never zeroes saved score");
+    check(remove("dms_fields_test.tmp") == 0,
+          "nonboolean D2 cheat fixture removed");
+}
+
 static void test_failure_output_cleared(void)
 {
     DmsSaveFields values;
@@ -418,6 +516,8 @@ int main(void)
     test_settings_boundaries(0);
     test_settings_boundaries(1);
     test_d1_cheat_status_independent_of_score();
+    test_d2_nonboolean_cheat_value();
+    test_d2_charge_footer();
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
