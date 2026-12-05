@@ -4,7 +4,7 @@
 #include <string.h>
 
 /* Synthetic fixture buffer is static to avoid the limited 16-bit stack. */
-static unsigned char fixture[6000];
+static unsigned char fixture[8192];
 static int checks = 0;
 static int failures = 0;
 
@@ -24,6 +24,12 @@ static void put_i32(unsigned int offset, long value)
     fixture[offset + 1U] = (unsigned char)((bits >> 8) & 0xFFUL);
     fixture[offset + 2U] = (unsigned char)((bits >> 16) & 0xFFUL);
     fixture[offset + 3U] = (unsigned char)((bits >> 24) & 0xFFUL);
+}
+
+static void put_i16(unsigned int offset, unsigned int value)
+{
+    fixture[offset] = (unsigned char)(value & 0xFFU);
+    fixture[offset + 1U] = (unsigned char)((value >> 8) & 0xFFU);
 }
 
 static int write_fixture(unsigned int length)
@@ -52,13 +58,60 @@ static void prepare_fixture(int descent2)
     put_i32(offset + 57U, descent2 ? 98304L : 13107200L); /* 1.5 / 200.0 */
     put_i32(offset + 61U, descent2 ? -65536L : 32768L);   /* -1 / 0.5 */
     fixture[offset + 65U] = (unsigned char)(descent2 ? 145U : 3U);
+
+    /* The rest of the actual player struct, independently of the
+       original historical executables and any private game saves. */
+    {
+        unsigned int base = descent2 ? 0x16BDU : 0x13BDU;
+        unsigned int mask_offset = base + 46U;
+        unsigned int ammo_offset = base + (descent2 ? 50U : 48U);
+        unsigned int count = descent2 ? 10U : 5U;
+        unsigned int stats = base + (descent2 ? 92U : 68U);
+        unsigned int i;
+
+        memcpy(fixture + base, descent2 ? "D2PLAYER" : "D1PLAYER", 8U);
+        put_i32(base + 28U, descent2 ? 0x3CCFUL : 0x00000C47L);
+        fixture[base + 41U] = (unsigned char)(descent2 ? 0xFD : 0x02);
+        fixture[base + 42U] = (unsigned char)(descent2 ? 31U : 32U);
+        if (descent2) {
+            put_i16(mask_offset, 0x0243U);
+            put_i16(mask_offset + 2U, 0x0309U);
+        } else {
+            fixture[mask_offset] = 0x15U;
+            fixture[mask_offset + 1U] = 0x0DU;
+        }
+        for (i = 0U; i < count; ++i) {
+            put_i16(ammo_offset + i * 2U,
+                    i == 1U ? 1175U : 100U + i);
+            put_i16(ammo_offset + count * 2U + i * 2U,
+                    i == 3U ? 65535U : 5U + i);
+        }
+        put_i32(stats + 4U, descent2 ? 8010650L : 23470L);
+        put_i32(stats + 8U, 65L * 65536L);
+        put_i32(stats + 12U, 1543L * 65536L);
+        fixture[base + (descent2 ? 140U : 116U)] = 2U;
+        fixture[base + (descent2 ? 141U : 117U)] = 3U;
+
+        /* The C player record is padded to 120 bytes (D1) / 144 (D2).
+           The following values are saved immediately after that record. */
+        {
+            unsigned int settings = base + (descent2 ? 144U : 120U);
+            fixture[settings] = (unsigned char)(descent2 ? 7U : 247U);
+            fixture[settings + 1U] = (unsigned char)(descent2 ? 9U : 3U);
+            put_i32(settings + 2U, descent2 ? 2L : 4L);
+            put_i32(settings + 6U, descent2 ? 0L : 1L);
+            if (!descent2) {
+                put_i32(settings + 10U, 1L);
+            }
+        }
+    }
 }
 
 static void test_valid(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned char verify[6000];
     FILE *input;
 
@@ -79,6 +132,51 @@ static void test_valid(int descent2)
         check(values.lives == (descent2 ? 145U : 3U), "lives extracted");
         check(values.energy == (descent2 ? 1.5 : 200.0), "energy decoded");
         check(values.shields == (descent2 ? -1.0 : 0.5), "shields decoded");
+        check(strcmp(values.callsign, descent2 ? "D2PLAYER" : "D1PLAYER") == 0,
+              "callsign extracted");
+        check(values.player_flags == (descent2 ? 0x3CCFUL : 0x0C47UL),
+              "player inventory flags extracted");
+        check(values.player_level == (descent2 ? -3 : 2),
+              "signed player level decoded");
+        check(values.laser_level == (descent2 ? 31U : 32U),
+              "nonstandard raw laser byte preserved");
+        check(values.weapon_count == (descent2 ? 10U : 5U),
+              "correct game-specific weapon count");
+        check(values.primary_weapon_flags ==
+              (descent2 ? 0x0243U : 0x15U), "primary weapon ownership");
+        check(values.secondary_weapon_flags ==
+              (descent2 ? 0x0309U : 0x0DU), "secondary weapon ownership");
+        check(values.primary_ammo[1] == 1175U, "vulcan ammo decoded");
+        check(values.secondary_ammo[3] == 65535U,
+              "maximum unsigned missile ammo preserved");
+        check(values.primary_ammo[descent2 ? 9 : 4] ==
+              (unsigned int)(100 + (descent2 ? 9 : 4)),
+              "last primary ammo slot decoded");
+        check(values.secondary_ammo[descent2 ? 9 : 4] ==
+              (unsigned int)(5 + (descent2 ? 9 : 4)),
+              "last secondary ammo slot decoded");
+        check(values.score == (descent2 ? 8010650L : 23470L),
+              "signed player score extracted");
+        check(values.time_level_seconds == 65.0, "level time 16.16 decoded");
+        check(values.time_total_seconds == 1543.0, "total time 16.16 decoded");
+        check(values.hours_level == 2U && values.hours_total == 3U,
+              "hours counters preserved");
+        check(values.primary_ammo[9] == (descent2 ? 109U : 0U),
+              "D1 unused weapon slots remain clear");
+        check(values.selected_primary_weapon == (descent2 ? 7U : 247U),
+              "selected primary weapon preserves unknown raw slot");
+        check(values.selected_secondary_weapon == (descent2 ? 9U : 3U),
+              "selected secondary weapon extracted");
+        check(values.difficulty_level == (descent2 ? 2L : 4L),
+              "difficulty level extracted without normalization");
+        check(values.cheats_enabled == (descent2 ? 0L : 1L),
+              "cheat status decoded independently of score");
+        check(values.game_turbo_mode == (descent2 ? 0L : 1L),
+              "D1 turbo status and D2 absence distinguished");
+        check(values.has_d2_charge_data == 0,
+              "optional D2 charges absent without verified footer");
+        check(values.score == (descent2 ? 8010650L : 23470L),
+              "stored score retained even if cheat status is on");
     }
 
     input = fopen("dms_fields_test.tmp", "rb");
@@ -143,7 +241,7 @@ static void test_text_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned int mission_offset = descent2 ? 0x16A8U : 0x13A8U;
     char expected_description[21];
     char expected_mission[10];
@@ -188,11 +286,37 @@ static void test_text_boundaries(int descent2)
     check(remove("dms_fields_test.tmp") == 0, "control-character fixture removed");
 }
 
+/* An empty mission must be returned as empty, never guessed by the reader. */
+static void test_empty_mission(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
+    unsigned int offset = descent2 ? 0x16A8U : 0x13A8U;
+
+    prepare_fixture(descent2);
+    memset(fixture + offset, 0, 9U);
+    check(write_fixture(size), "empty mission fixture created");
+
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "empty mission save accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(values.mission[0] == '\0',
+              "absent mission kept empty, not replaced with guessed text");
+        check(strcmp(values.description, "Test save") == 0,
+              "description remains readable with empty mission");
+        check(values.current_level == (descent2 ? -3L : 27L),
+              "current level remains readable with empty mission");
+    }
+
+    check(remove("dms_fields_test.tmp") == 0, "empty mission fixture removed");
+}
+
 static void test_signed_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x16E6U : 0x13E6U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned int block_offset = descent2 ? 0x16A4U : 0x13A4U;
 
     prepare_fixture(descent2);
@@ -212,6 +336,157 @@ static void test_signed_boundaries(int descent2)
               "maximum signed 16.16 shields decoded");
     }
     check(remove("dms_fields_test.tmp") == 0, "signed boundary fixture removed");
+}
+
+static void test_full_player_truncation(int descent2)
+{
+    DmsSaveFields values;
+    unsigned int end = descent2 ? 0x174BU : 0x1433U;
+
+    prepare_fixture(descent2);
+    check(write_fixture(end - 1U), "one byte missing in player block");
+    check(dms_read_save_fields("dms_fields_test.tmp", &values) ==
+          DMS_FIELDS_TOO_SHORT, "incomplete player data rejected");
+    check(remove("dms_fields_test.tmp") == 0, "truncated player fixture removed");
+}
+
+static void test_settings_boundaries(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int end = descent2 ? 0x1757U : 0x1443U;
+
+    prepare_fixture(descent2);
+    check(write_fixture(end - 1U), "truncated final settings byte created");
+    memset(&values, 0xA5, sizeof(values));
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_TOO_SHORT,
+          "truncated cheat or turbo setting rejected");
+    check(values.format == 0 && values.score == 0L,
+          "failed settings read never leaks old save values");
+    check(remove("dms_fields_test.tmp") == 0,
+          "truncated settings fixture removed");
+
+    prepare_fixture(descent2);
+    check(write_fixture(end), "exact-size settings fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "exact-size settings accepted");
+    check(remove("dms_fields_test.tmp") == 0,
+          "exact-size settings fixture removed");
+}
+
+static void test_d1_cheat_status_independent_of_score(void)
+{
+    DmsSaveFields values;
+    unsigned int offset = 0x13BDU + 120U;
+
+    prepare_fixture(0);
+    put_i32(offset + 6U, 1L);
+    put_i32(0x13BDU + 68U + 4U, 7654321L);
+    check(write_fixture(0x1443U), "cheat-enabled nonzero-score fixture created");
+
+    check(dms_read_save_fields("dms_fields_test.tmp", &values) ==
+          DMS_FIELDS_OK, "cheat-enabled save accepted");
+    check(values.cheats_enabled == 1L && values.score == 7654321L,
+          "reader preserves stored score rather than forcing zero");
+    check(remove("dms_fields_test.tmp") == 0,
+          "cheat-enabled fixture removed");
+}
+
+/* The D2 registered v22 footer is structurally validated before any
+   charge is shown; the normal player preview still works without it. */
+static void test_d2_charge_footer(void)
+{
+    unsigned int size = 0x1757U + 952U;
+    unsigned int start = size - 952U;
+    unsigned int index;
+    unsigned char verify[8192];
+    FILE *input;
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+
+    prepare_fixture(1);
+    put_i32(start, 32768L);  /* 50% afterburner. */
+    for (index = 0U; index < 20U; ++index) {
+        fixture[start + 4U + index] =
+            (unsigned char)(index % 3U == 0U ? 1U : 0U);
+    }
+    put_i32(size - 8U, 1L);       /* First_secret_visit */
+    put_i32(size - 4U, 98304L);   /* 150% Omega, never clamp. */
+
+    check(write_fixture(size), "registered D2 charge fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "registered D2 charge fixture accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 1,
+              "valid registered footer identified");
+        check(fields.afterburner_charge_raw == 32768L,
+              "afterburner signed 16.16 preserved");
+        check(fields.omega_charge_raw == 98304L,
+              "Omega overfilled value preserved without clamp");
+        check(fields.score == 8010650L,
+              "ordinary player data remains readable");
+    }
+
+    input = fopen("dms_fields_test.tmp", "rb");
+    check(input != NULL, "charge fixture can be reopened");
+    if (input != NULL) {
+        check(fread(verify, 1U, size, input) == (size_t)size,
+              "entire registered fixture can be re-read");
+        check(memcmp(verify, fixture, (size_t)size) == 0,
+              "charge detection never modifies the save");
+        check(fclose(input) == 0, "charge fixture handle closed");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "registered charge fixture removed");
+
+    /* Invalid previous-super flags mean the footer might not use the
+       expected registered format. Do not claim random data as charges. */
+    fixture[start + 4U] = 255U;
+    check(write_fixture(size), "unrecognized D2 footer created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "ordinary fields survive bad D2 footer");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 0,
+              "unrecognized D2 footer not displayed");
+        check(fields.afterburner_charge_raw == 0L &&
+              fields.omega_charge_raw == 0L,
+              "unrecognized footer never leaks charge values");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "unrecognized D2 footer removed");
+
+    /* Shareware's 800-segment footer cannot be assumed to have the
+       registered release's 900-segment layout. */
+    prepare_fixture(1);
+    check(write_fixture(0x1757U + 852U),
+          "alternate segment count fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &fields);
+    check(status == DMS_FIELDS_OK, "alternate footer save still readable");
+    if (status == DMS_FIELDS_OK) {
+        check(fields.has_d2_charge_data == 0,
+              "alternate footer is not silently interpreted as registered");
+    }
+    check(remove("dms_fields_test.tmp") == 0,
+          "alternate footer fixture removed");
+}
+
+static void test_d2_nonboolean_cheat_value(void)
+{
+    DmsSaveFields fields;
+    unsigned int settings = 0x16BDU + 144U;
+
+    prepare_fixture(1);
+    put_i32(settings + 6U, 16909060L);
+    check(write_fixture(0x1757U), "nonboolean D2 cheat fixture created");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK, "unusual D2 cheat value readable");
+    check(fields.cheats_enabled == 16909060L,
+          "nonboolean cheat raw value preserved for diagnosis");
+    check(fields.score == 8010650L,
+          "reading cheats never zeroes saved score");
+    check(remove("dms_fields_test.tmp") == 0,
+          "nonboolean D2 cheat fixture removed");
 }
 
 static void test_failure_output_cleared(void)
@@ -236,8 +511,17 @@ int main(void)
 {
     test_valid(0);
     test_valid(1);
+    test_full_player_truncation(0);
+    test_full_player_truncation(1);
+    test_settings_boundaries(0);
+    test_settings_boundaries(1);
+    test_d1_cheat_status_independent_of_score();
+    test_d2_nonboolean_cheat_value();
+    test_d2_charge_footer();
     test_text_boundaries(0);
     test_text_boundaries(1);
+    test_empty_mission(0);
+    test_empty_mission(1);
     test_signed_boundaries(0);
     test_signed_boundaries(1);
     test_failure_output_cleared();

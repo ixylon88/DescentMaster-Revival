@@ -61,6 +61,10 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
 - `core/dms_fields.[ch]` reads confirmed **description, mission, level,
   lives, energy and shields** from known DGSS save formats only. It checks
   file lengths before field reads and never opens a file for writing.
+- `win32/main.c` presents these values in separate **Savegame** and
+  **Player values** groups. Unsupported files show the recognized header but
+  never fill the fields with guessed values; a canceled file dialog retains
+  the previous preview. No game data or write functionality is added.
 - `tests/test_fields.c` covers signed levels, 16.16 fixed-point values,
   both game formats, truncated files, and byte-exact preservation.
 - [Field offsets and limitations](../docs/file-formats/FIELD_READER.md).
@@ -68,6 +72,99 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
   game variants (shareware, demo, registered). More versions may exist.
 - No third-party source, binaries, save games, icons or historical resources
   are distributed.
+
+## Read-only D1/D2 game, ship, weapons and inventory overview
+
+Both the modern x86 EXE and the Open Watcom `nt_win` / `win95` builds
+share the same native Win32 interface, which now has **two pages**:
+**Game & ship** (description, mission, game/version, callsign, level, score,
+time, lives, shields, energy and status) and **Weapons & items**
+(5 primary and 5 secondary weapon slots in D1; 10 each in D2; ammunition
+and inventory flags). The UI contains **no editable controls**.
+
+The core uses source-verified D1/D2 player offsets and decodes the original
+**raw laser-level byte** without clamping or guessing a weapon name.
+Historical Descent Master's special missile-as-primary feature must survive
+future round-trip writes. This PR does not support writing yet.
+
+The **Game & ship** page also shows the selected primary and secondary weapon
+slots, difficulty, the saved cheat status and (for D1) the turbo setting.
+An unknown selected-weapon index remains visible as a raw number. For D2,
+the **Weapons & items** page distinguishes a headlight that is owned and
+switched on from one that is owned but currently off.
+
+For registered D2 v22 saves, the reader now also attempts to decode the
+**afterburner charge and Omega charge** from a validated 952-byte trailer
+at the end of the file. A missing or unrecognized trailer is clearly
+reported as unavailable, never guessed. The charge display is a percentage
+of 16.16 `F1_0`, and unusual out-of-range values are not clamped.
+Shareware and other suffix layouts require separate research.
+
+Cheat state is interpreted as a boolean (zero/off, nonzero/on); an
+unexpected nonzero integer is shown with its **original hexadecimal value**
+for diagnostic purposes. No game-save bytes are changed.
+The original D1 game zeroes the score at the moment cheats are activated,
+but our reader intentionally does not change a score just because the stored
+cheat flag is on. Reconstructing a score from before cheat activation would
+require a previous save; no such restoration is attempted here.
+
+After launching, open **copies** of real D1 and D2 saves and compare
+every displayed value against the historical editor. A successful header
+check or populated UI is **not** proof of correct values.
+
+For a Descent I v7 save with an empty mission filename, the UI
+now shows **`Descent: First Strike (built-in, inferred)`**. The original D1
+source defines this built-in mission without a file name, and saves the
+nine-byte filename field, which explains the blank value reported in one
+real D1 save. This label is an inference from the original game source, not
+saved text. The C89 reader retains the raw empty value and never writes it.
+A blank D2 mission filename continues to be labeled as empty until verified.
+See [field format notes](../docs/file-formats/FIELD_READER.md).
+
+Open an unsupported or truncated file and verify that previous values are
+cleared (no stale fields). Cancel the file dialog and verify that the
+previously displayed file stays selected. Weapon possession, secondary ammunition and Vulcan ammunition are decoded.
+Other primary-ammo slots remain available in the read-only model but are
+not presented as ordinary ammo in the UI. **Historical laser-level names**
+are now available through a small immutable, English-only lookup compiled
+into the C89 program. The **Weapons & items** page shows the exact raw byte
+and one-based list number plus the selected list's descriptive weapon name.
+The list can be switched between **shareware/registered** for Descent I or
+**demo/registered** for Descent II because the save header does not specify
+the edition. The switch affects the display only; no disk bytes are changed.
+The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
+runtime distribution. Four sparse tables preserve missing numbers, while the
+modern program deliberately does **not** reproduce the old D1 saving bug.
+The labels are textual references, not guarantees about the game's firing
+mechanics. Separate C89 tests verify mapping and important gaps.
+
+Full game save validation, the optional multiplayer/coop layout and all
+writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
+and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
+
+## Identifying a test build
+
+The title bar includes the provenance of the **actual compiled EXE**:
+
+- Pull-request CI build: `Descent Save Editor - PR #15 | abcdef12`
+- Branch CI build: `Descent Save Editor - dev | abcdef12`
+- Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
+
+The eight hexadecimal digits are the beginning of the source commit hash.
+The PR number increases with new pull requests, while the hash changes with
+new commits even within one PR. For PR checks, GitHub compiles a temporary
+merge of the PR into its target branch. The title deliberately displays the
+**PR head/source commit**, whereas each artifact's `BUILD-INFO.txt` also
+records the **full PR SHA and CI checkout/merge SHA**. These are not
+interchangeable. On a regular branch build the displayed hash is the branch
+commit; local builds identify themselves as local.
+
+`Write-BuildInfo.ps1` creates `dms_build_info.h` alongside the build output,
+and each Win32 compiler includes it without modifying the shared C89 core.
+`tests/Test-BuildInfo.ps1` covers synthetic PR, push and local builds.
+The generated files are not committed. The existing three executable
+variants use the same build-label mechanism. Always test the artifact for the
+specific PR and commit under review rather than reusing an older executable.
 
 ## Building and testing
 

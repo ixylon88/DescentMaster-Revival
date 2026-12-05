@@ -10,15 +10,32 @@
 
 #define DMS_D1_MISSION_OFFSET 0x13A8L
 #define DMS_D1_LEVEL_OFFSET   0x13B1L
-#define DMS_D1_ENERGY_OFFSET  0x13DDL
-#define DMS_D1_SHIELDS_OFFSET 0x13E1L
-#define DMS_D1_LIVES_OFFSET   0x13E5L
+/* Player begins after the 9-byte mission, 2 levels and game time. */
+#define DMS_D1_PLAYER_OFFSET  0x13BDL
+#define DMS_D2_PLAYER_OFFSET  0x16BDL
+/* End at the two signed 8-bit hour counters; trailing struct pad is ignored. */
+#define DMS_D1_PLAYER_BYTES 118U
+#define DMS_D2_PLAYER_BYTES 142U
+
+/* Original player C structs are padded to four-byte boundaries.
+   Save code writes the struct, two weapon bytes, difficulty and cheats.
+   Descent I also writes its game turbo switch. */
+#define DMS_D1_PLAYER_DISK_SIZE 120L
+#define DMS_D2_PLAYER_DISK_SIZE 144L
+#define DMS_D1_SETTING_BYTES 14U
+#define DMS_D2_SETTING_BYTES 10U
+
+/* Registered D2 v22 footer, in exact original save order:
+   afterburner fix(4), two ubyte[10] previous-super arrays (20),
+   flash and palette state (5 * i32 = 20), light-subtracted[900],
+   First_secret_visit i32(4), omega fix(4).
+   Shareware can use MAX_SEGMENTS=800 and is deliberately not decoded. */
+#define DMS_D2_REGISTERED_LIGHT_BYTES 900L
+#define DMS_D2_SUPER_FLAGS_BYTES 20U
+#define DMS_D2_CHARGE_FOOTER_BYTES     (4L + (long)DMS_D2_SUPER_FLAGS_BYTES + 20L +      DMS_D2_REGISTERED_LIGHT_BYTES + 4L + 4L)
 
 #define DMS_D2_MISSION_OFFSET 0x16A8L
 #define DMS_D2_LEVEL_OFFSET   0x16B1L
-#define DMS_D2_ENERGY_OFFSET  0x16DDL
-#define DMS_D2_SHIELDS_OFFSET 0x16E1L
-#define DMS_D2_LIVES_OFFSET   0x16E5L
 
 static int read_at(FILE *input, long offset, unsigned char *buffer,
                    size_t length)
@@ -65,6 +82,112 @@ static void copy_display_text(char *destination, const unsigned char *bytes,
     destination[index] = '\0';
 }
 
+static unsigned int read_unsigned_le16(const unsigned char bytes[2])
+{
+    return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8);
+}
+
+/* From PLAYER.H in the released D1 v1.5 and D2 source trees.
+   All offsets are relative to the start of the player block.
+   Never interpret player layouts by casting disk bytes to a C struct. */
+static void decode_player(const unsigned char *data, DmsFormatKind kind,
+                          DmsSaveFields *fields)
+{
+    unsigned int index;
+    unsigned int ammo_offset;
+    unsigned int stats_offset;
+    int descent2 = (kind == DMS_FORMAT_DESCENT2_SAVE);
+
+    copy_display_text(fields->callsign, data, 9U);
+    fields->player_flags = read_unsigned_le32(data + 28U);
+    fields->player_level = data[41] < 128U ? (int)data[41] : (int)data[41] - 256;
+    fields->laser_level = (unsigned int)data[42];
+    fields->weapon_count = descent2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
+
+    /* D1 has two u8 weapon masks, D2 has two u16 weapon masks. */
+    if (descent2) {
+        fields->primary_weapon_flags = read_unsigned_le16(data + 46U);
+        fields->secondary_weapon_flags = read_unsigned_le16(data + 48U);
+        ammo_offset = 50U;
+        stats_offset = 92U;
+    } else {
+        fields->primary_weapon_flags = (unsigned int)data[46];
+        fields->secondary_weapon_flags = (unsigned int)data[47];
+        ammo_offset = 48U;
+        stats_offset = 68U;
+    }
+
+    for (index = 0U; index < fields->weapon_count; ++index) {
+        fields->primary_ammo[index] =
+            read_unsigned_le16(data + ammo_offset + index * 2U);
+        fields->secondary_ammo[index] =
+            read_unsigned_le16(data + ammo_offset +
+                               fields->weapon_count * 2U + index * 2U);
+    }
+
+    fields->score = read_signed_le32(data + stats_offset + 4U);
+    fields->time_level_seconds =
+        (double)read_signed_le32(data + stats_offset + 8U) / 65536.0;
+    fields->time_total_seconds =
+        (double)read_signed_le32(data + stats_offset + 12U) / 65536.0;
+
+    /* D1 includes 24 bytes of statistics after the cloak/invul timers;
+       D2 adds one two-byte KillGoalCount, with alignment to the hour fields. */
+    fields->hours_level = (unsigned int)data[descent2 ? 140U : 116U];
+    fields->hours_total = (unsigned int)data[descent2 ? 141U : 117U];
+
+    fields->energy = (double)read_signed_le32(data + 32U) / 65536.0;
+    fields->shields = (double)read_signed_le32(data + 36U) / 65536.0;
+    fields->lives = (unsigned int)data[40];
+}
+
+/* Only decode the charge footer when its registered-format layout
+   is independently recognizable. A corrupt or variant-specific footer
+   must not produce plausible but false charge levels. The core never
+   changes a save file or interprets random file endings as valid values. */
+static void decode_d2_registered_charges(FILE *input, long file_length,
+                                          long settings_end, DmsSaveFields *fields)
+{
+    long start;
+    unsigned int i;
+    unsigned char fixed_values[12];
+    unsigned char super_flags[DMS_D2_SUPER_FLAGS_BYTES];
+    long first_secret_visit;
+
+    if (file_length < DMS_D2_CHARGE_FOOTER_BYTES) {
+        return;
+    }
+
+    start = file_length - DMS_D2_CHARGE_FOOTER_BYTES;
+    if (start < settings_end) {
+        return;
+    }
+
+    if (!read_at(input, start, fixed_values, 4U) ||
+        !read_at(input, start + 4L, super_flags,
+                 DMS_D2_SUPER_FLAGS_BYTES) ||
+        !read_at(input, file_length - 8L, fixed_values + 4U, 8U)) {
+        return;
+    }
+
+    /* These original arrays store 0 or 1 for each weapon slot. This
+       deliberately rejects arbitrary file suffixes and damaged data. */
+    for (i = 0U; i < DMS_D2_SUPER_FLAGS_BYTES; ++i) {
+        if (super_flags[i] > 1U) {
+            return;
+        }
+    }
+
+    first_secret_visit = read_signed_le32(fixed_values + 4U);
+    if (first_secret_visit != 0L && first_secret_visit != 1L) {
+        return;
+    }
+
+    fields->afterburner_charge_raw = read_signed_le32(fixed_values);
+    fields->omega_charge_raw = read_signed_le32(fixed_values + 8U);
+    fields->has_d2_charge_data = 1;
+}
+
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields)
 {
@@ -75,17 +198,17 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     unsigned long version;
     long mission_offset;
     long level_offset;
-    long energy_offset;
-    long shields_offset;
-    long lives_offset;
+    long player_offset;
+    unsigned int player_bytes;
+    unsigned int setting_bytes;
+    long settings_offset;
     long file_length;
     unsigned char header[8];
     unsigned char description[DMS_DESCRIPTION_LENGTH];
     unsigned char mission[DMS_MISSION_LENGTH];
     unsigned char level[4];
-    unsigned char energy[4];
-    unsigned char shields[4];
-    unsigned char lives[1];
+    unsigned char player[DMS_D2_PLAYER_BYTES];
+    unsigned char settings[DMS_D1_SETTING_BYTES];
     DmsFieldsStatus status;
 
     if (file_name == NULL || fields == NULL || file_name[0] == '\0') {
@@ -113,18 +236,20 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     if (kind == DMS_FORMAT_DESCENT1_SAVE) {
         mission_offset = DMS_D1_MISSION_OFFSET;
         level_offset = DMS_D1_LEVEL_OFFSET;
-        energy_offset = DMS_D1_ENERGY_OFFSET;
-        shields_offset = DMS_D1_SHIELDS_OFFSET;
-        lives_offset = DMS_D1_LIVES_OFFSET;
+        player_offset = DMS_D1_PLAYER_OFFSET;
+        player_bytes = DMS_D1_PLAYER_BYTES;
+        settings_offset = player_offset + DMS_D1_PLAYER_DISK_SIZE;
+        setting_bytes = DMS_D1_SETTING_BYTES;
     } else {
         mission_offset = DMS_D2_MISSION_OFFSET;
         level_offset = DMS_D2_LEVEL_OFFSET;
-        energy_offset = DMS_D2_ENERGY_OFFSET;
-        shields_offset = DMS_D2_SHIELDS_OFFSET;
-        lives_offset = DMS_D2_LIVES_OFFSET;
+        player_offset = DMS_D2_PLAYER_OFFSET;
+        player_bytes = DMS_D2_PLAYER_BYTES;
+        settings_offset = player_offset + DMS_D2_PLAYER_DISK_SIZE;
+        setting_bytes = DMS_D2_SETTING_BYTES;
     }
 
-    if (probe.file_size < (unsigned long)(lives_offset + 1L)) {
+    if (probe.file_size < (unsigned long)(settings_offset + (long)setting_bytes)) {
         return DMS_FIELDS_TOO_SHORT;
     }
 
@@ -137,7 +262,8 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     if (fseek(input, 0L, SEEK_END) != 0 ||
         (file_length = ftell(input)) < 0L) {
         status = DMS_FIELDS_IO_ERROR;
-    } else if ((unsigned long)file_length < (unsigned long)(lives_offset + 1L)) {
+    } else if ((unsigned long)file_length <
+               (unsigned long)(settings_offset + (long)setting_bytes)) {
         status = DMS_FIELDS_TOO_SHORT;
     } else if (!read_at(input, 0L, header, sizeof(header))) {
         status = DMS_FIELDS_IO_ERROR;
@@ -148,9 +274,9 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
                         sizeof(description)) ||
                !read_at(input, mission_offset, mission, sizeof(mission)) ||
                !read_at(input, level_offset, level, sizeof(level)) ||
-               !read_at(input, energy_offset, energy, sizeof(energy)) ||
-               !read_at(input, shields_offset, shields, sizeof(shields)) ||
-               !read_at(input, lives_offset, lives, sizeof(lives))) {
+               !read_at(input, player_offset, player, (size_t)player_bytes) ||
+               !read_at(input, settings_offset, settings,
+                        (size_t)setting_bytes)) {
         status = DMS_FIELDS_IO_ERROR;
     } else {
         fields->format = kind;
@@ -158,9 +284,19 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
                           DMS_DESCRIPTION_LENGTH);
         copy_display_text(fields->mission, mission, DMS_MISSION_LENGTH);
         fields->current_level = read_signed_le32(level);
-        fields->lives = (unsigned int)lives[0];
-        fields->energy = (double)read_signed_le32(energy) / 65536.0;
-        fields->shields = (double)read_signed_le32(shields) / 65536.0;
+        decode_player(player, kind, fields);
+        fields->selected_primary_weapon = (unsigned int)settings[0];
+        fields->selected_secondary_weapon = (unsigned int)settings[1];
+        fields->difficulty_level = read_signed_le32(settings + 2U);
+        fields->cheats_enabled = read_signed_le32(settings + 6U);
+        if (kind == DMS_FORMAT_DESCENT1_SAVE) {
+            fields->game_turbo_mode = read_signed_le32(settings + 10U);
+        }
+        if (kind == DMS_FORMAT_DESCENT2_SAVE) {
+            decode_d2_registered_charges(
+                input, file_length,
+                settings_offset + (long)setting_bytes, fields);
+        }
     }
 
     if (fclose(input) != 0 && status == DMS_FIELDS_OK) {

@@ -3,7 +3,25 @@
 
 #include "dms_format.h"
 
-/* Small, read-only overview for the two recognized DGSS save formats. */
+/* Read-only DGSS v7/v22 player summary; no disk writes or game assets. */
+#define DMS_MAX_WEAPONS 10U
+#define DMS_D1_WEAPONS 5U
+#define DMS_D2_WEAPONS 10U
+
+/* These are the shared player flags from the released game headers. */
+#define DMS_FLAG_INVULNERABLE 1UL
+#define DMS_FLAG_BLUE_KEY 2UL
+#define DMS_FLAG_RED_KEY 4UL
+#define DMS_FLAG_GOLD_KEY 8UL
+#define DMS_FLAG_FULL_MAP 64UL
+#define DMS_FLAG_QUAD_LASERS 1024UL
+#define DMS_FLAG_CLOAKED 2048UL
+/* Descent II only; bit 128 means radar-enemies in Descent I. */
+#define DMS_D2_FLAG_AMMO_RACK 128UL
+#define DMS_D2_FLAG_CONVERTER 256UL
+#define DMS_D2_FLAG_AFTERBURNER 4096UL
+#define DMS_D2_FLAG_HEADLIGHT 8192UL
+#define DMS_D2_FLAG_HEADLIGHT_ON 16384UL
 typedef enum DmsFieldsStatus {
     DMS_FIELDS_OK = 0,
     DMS_FIELDS_INVALID_ARGUMENT,
@@ -21,6 +39,35 @@ typedef struct DmsSaveFields {
     unsigned int lives;
     double energy;
     double shields;
+
+    /* Player struct, different fixed layout in D1 and D2. */
+    char callsign[10];
+    unsigned long player_flags;
+    unsigned int weapon_count;
+    unsigned int laser_level;    /* Exact stored byte; never normalize. */
+    unsigned int primary_weapon_flags;
+    unsigned int secondary_weapon_flags;
+    unsigned int primary_ammo[DMS_MAX_WEAPONS];
+    unsigned int secondary_ammo[DMS_MAX_WEAPONS];
+    long score;
+    double time_level_seconds;    /* Original signed 16.16 fixed point. */
+    double time_total_seconds;
+    unsigned int hours_level;
+    unsigned int hours_total;
+    int player_level;
+
+    /* Immediately after the serialized player structure in DGSS saves.
+       Values remain unmodified, including an unknown weapon slot. */
+    unsigned int selected_primary_weapon;
+    unsigned int selected_secondary_weapon;
+    long difficulty_level;
+    long cheats_enabled;
+    long game_turbo_mode;        /* Only stored by D1; zero for D2. */
+
+    /* Optional D2 registered-format footer, not part of the player block. */
+    int has_d2_charge_data;
+    long afterburner_charge_raw;  /* Signed 16.16; never clamped. */
+    long omega_charge_raw;        /* Signed 16.16; never clamped. */
 } DmsSaveFields;
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,

@@ -39,6 +39,10 @@ jobs:
             modern/core/dms_fields.c modern/tests/test_fields.c \
             -o /tmp/dms-fields-tests
           /tmp/dms-fields-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_laser_labels.c modern/tests/test_laser_labels.c \
+            -o /tmp/dms-laser-tests
+          /tmp/dms-laser-tests
 
   win32:
     name: Win32 Build & Tests - MSVC/x86
@@ -57,6 +61,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DescentSaveEditor-Win32-x86
-          path: modern/out/DmsEditor32.exe
+          path: |
+            modern/out/DmsEditor32.exe
+            modern/out/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 14

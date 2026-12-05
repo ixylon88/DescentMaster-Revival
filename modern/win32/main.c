@@ -1,4 +1,5 @@
-/* Minimal read-only Win32 shell. System DPI aware; no MFC or C++ runtime. */
+/* Read-only Win32 overview for the two independently decoded DGSS layouts.
+   Classic Windows controls only; the shared ANSI C89 reader owns all parsing. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
@@ -8,23 +9,100 @@
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
 #include "../core/dms_fields.h"
+#include "../core/dms_laser_labels.h"
+#include "dms_build_info.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
 #endif
 
-#define DMS_BUTTON_OPEN 1001
 #define DMS_WINDOW_CLASS "DmsEditorWin32"
+#define DMS_BUTTON_OPEN 1001
+#define DMS_BUTTON_INFO 1002
+#define DMS_BUTTON_WEAPONS 1003
+#define DMS_COMBO_LASER_EDITION 1004
 
-/* System-DPI scaling uses Win32 functions available on legacy Windows. */
 #define DMS_DEFAULT_DPI 96
-#define DMS_CLIENT_WIDTH 480
-#define DMS_CLIENT_HEIGHT 230
+#define DMS_CLIENT_WIDTH 780
+#define DMS_CLIENT_HEIGHT 490
+#define DMS_PAGE_INFO 0
+#define DMS_PAGE_WEAPONS 1
+#define DMS_PAGE_COUNT 2
+#define DMS_PAGE_CONTROLS_MAX 80
+#define DMS_INFO_COUNT 9
+#define DMS_SHIP_COUNT 12
+#define DMS_INVENTORY_COUNT 11
 
+enum DmsInfoField {
+    DMS_INFO_DESCRIPTION = 0,
+    DMS_INFO_MISSION,
+    DMS_INFO_GAME,
+    DMS_INFO_PLAYER,
+    DMS_INFO_LEVEL,
+    DMS_INFO_PLAYER_LEVEL,
+    DMS_INFO_SCORE,
+    DMS_INFO_LEVEL_TIME,
+    DMS_INFO_TOTAL_TIME
+};
+
+enum DmsShipField {
+    DMS_SHIP_SHIELDS = 0,
+    DMS_SHIP_ENERGY,
+    DMS_SHIP_LIVES,
+    DMS_SHIP_INVULNERABLE,
+    DMS_SHIP_CLOAKED,
+    DMS_SHIP_SELECTED_PRIMARY,
+    DMS_SHIP_SELECTED_SECONDARY,
+    DMS_SHIP_DIFFICULTY,
+    DMS_SHIP_CHEATS,
+    DMS_SHIP_TURBO,
+    DMS_SHIP_AFTERBURNER_CHARGE,
+    DMS_SHIP_OMEGA_CHARGE
+};
+
+static const char *const primary_names[DMS_MAX_WEAPONS] = {
+    "Laser", "Vulcan cannon", "Spreadfire cannon", "Plasma cannon",
+    "Fusion cannon", "Super laser", "Gauss cannon", "Helix cannon",
+    "Phoenix cannon", "Omega cannon"
+};
+
+static const char *const secondary_names[DMS_MAX_WEAPONS] = {
+    "Concussion", "Homing", "Proximity", "Smart missiles", "Mega",
+    "Flash", "Guided", "Smart mines", "Mercury", "Earthshaker"
+};
+
+static const char *const inventory_names[DMS_INVENTORY_COUNT] = {
+    "Invulnerable", "Cloaked", "Blue key", "Yellow key", "Red key",
+    "Full map", "Quad lasers", "Ammo rack", "Energy converter",
+    "Afterburner", "Headlights"
+};
+
+static const unsigned long inventory_masks[DMS_INVENTORY_COUNT] = {
+    DMS_FLAG_INVULNERABLE, DMS_FLAG_CLOAKED, DMS_FLAG_BLUE_KEY,
+    DMS_FLAG_GOLD_KEY, DMS_FLAG_RED_KEY, DMS_FLAG_FULL_MAP,
+    DMS_FLAG_QUAD_LASERS, DMS_D2_FLAG_AMMO_RACK,
+    DMS_D2_FLAG_CONVERTER, DMS_D2_FLAG_AFTERBURNER,
+    DMS_D2_FLAG_HEADLIGHT
+};
+
+static HWND info_fields[DMS_INFO_COUNT];
+static HWND ship_fields[DMS_SHIP_COUNT];
+static HWND primary_fields[DMS_MAX_WEAPONS];
+static HWND secondary_fields[DMS_MAX_WEAPONS];
+static HWND inventory_fields[DMS_INVENTORY_COUNT];
+static HWND laser_field = NULL;
+static HWND laser_name_control = NULL;
+static HWND laser_edition_control = NULL;
+static DmsSaveFields displayed_fields;
+static int has_displayed_fields = 0;
 static HWND status_control = NULL;
+static HWND file_control = NULL;
+static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
+static int page_control_count[DMS_PAGE_COUNT] = { 0, 0 };
 static HFONT ui_font = NULL;
 static int system_dpi_x = DMS_DEFAULT_DPI;
 static int system_dpi_y = DMS_DEFAULT_DPI;
+static int active_page = DMS_PAGE_INFO;
 
 static int scale_x(int value)
 {
@@ -50,87 +128,533 @@ static void initialize_system_dpi(void)
         if (y > 0) {
             system_dpi_y = y;
         }
-
         ReleaseDC(NULL, screen);
     }
 }
 
-static void apply_ui_font(HWND control)
+static HWND create_control(HWND window, const char *class_name,
+                           const char *caption, DWORD style,
+                           int x, int y, int width, int height,
+                           HMENU identifier, int page)
 {
-    if (control != NULL && ui_font != NULL) {
+    HWND control = CreateWindowA(
+        class_name, caption, WS_CHILD | WS_VISIBLE | style,
+        scale_x(x), scale_y(y), scale_x(width), scale_y(height),
+        window, identifier, (HINSTANCE)GetModuleHandleA(NULL), NULL);
+
+    if (control == NULL) {
+        return NULL;
+    }
+    if (ui_font != NULL) {
         SendMessageA(control, WM_SETFONT, (WPARAM)ui_font, (LPARAM)TRUE);
     }
+    if (page >= 0 && page < DMS_PAGE_COUNT) {
+        if (page_control_count[page] >= DMS_PAGE_CONTROLS_MAX) {
+            DestroyWindow(control);
+            return NULL;
+        }
+        page_controls[page][page_control_count[page]++] = control;
+        if (page != active_page) {
+            ShowWindow(control, SW_HIDE);
+        }
+    }
+    return control;
+}
+
+static HWND static_text(HWND window, const char *text,
+                        int x, int y, int width, int page)
+{
+    return create_control(window, "STATIC", text, SS_LEFT,
+                          x, y, width, 22, NULL, page);
+}
+
+static int create_info_row(HWND window, const char *caption, HWND *value,
+                           int x, int y, int name_width, int total_width,
+                           int page)
+{
+    HWND label = static_text(window, caption, x, y, name_width, page);
+
+    *value = static_text(window, "-", x + name_width + 6,
+                         y, total_width - name_width - 6, page);
+    return label != NULL && *value != NULL;
+}
+
+static void select_page(int page)
+{
+    int i, p;
+    if (page < 0 || page >= DMS_PAGE_COUNT) {
+        return;
+    }
+    active_page = page;
+    for (p = 0; p < DMS_PAGE_COUNT; ++p) {
+        for (i = 0; i < page_control_count[p]; ++i) {
+            ShowWindow(page_controls[p][i],
+                       p == active_page ? SW_SHOW : SW_HIDE);
+        }
+    }
+}
+
+static const char *mission_display_name(const DmsSaveFields *fields)
+{
+    if (fields->mission[0] != '\0') {
+        return fields->mission;
+    }
+    if (fields->format == DMS_FORMAT_DESCENT1_SAVE) {
+        return "Descent: First Strike (inferred)";
+    }
+    return "(empty in save)";
+}
+
+static void set_numeric(HWND control, long value)
+{
+    char text[48];
+    sprintf(text, "%ld", value);
+    SetWindowTextA(control, text);
+}
+
+static void set_double(HWND control, double value)
+{
+    char text[48];
+    sprintf(text, "%.2f", value);
+    SetWindowTextA(control, text);
+}
+
+static void set_selected_weapon(HWND control, unsigned int slot,
+                                unsigned int count,
+                                const char *const *names)
+{
+    char text[64];
+
+    if (slot < count) {
+        sprintf(text, "%u - %s", slot, names[slot]);
+    } else {
+        /* Preserve raw values even for edited or unusual save files. */
+        sprintf(text, "%u (nonstandard)", slot);
+    }
+    SetWindowTextA(control, text);
+}
+
+static void set_toggle(HWND control, long value)
+{
+    char text[48];
+
+    if (value == 0L) {
+        SetWindowTextA(control, "Off (0)");
+    } else if (value == 1L) {
+        SetWindowTextA(control, "On (1)");
+    } else {
+        /* In the original C code any nonzero value is true.
+           Keep the exact 32-bit bytes visible for investigation. */
+        sprintf(text, "On (0x%08lX)",
+                ((unsigned long)value) & 0xFFFFFFFFUL);
+        SetWindowTextA(control, text);
+    }
+}
+
+/* Both original D2 charges use 16.16 fixed point and nominally have a
+   maximum of F1_0 (100%). Display out-of-range values without clamping. */
+static void set_charge(HWND control, long raw_value)
+{
+    char text[48];
+    double percent = (double)raw_value * (100.0 / 65536.0);
+
+    sprintf(text, "%.1f%%", percent);
+    SetWindowTextA(control, text);
+}
+
+static void clear_values(void)
+{
+    unsigned int i;
+
+    for (i = 0U; i < DMS_INFO_COUNT; ++i) {
+        SetWindowTextA(info_fields[i], "-");
+    }
+    for (i = 0U; i < DMS_SHIP_COUNT; ++i) {
+        SetWindowTextA(ship_fields[i], "-");
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        SetWindowTextA(primary_fields[i], "-");
+        SetWindowTextA(secondary_fields[i], "-");
+    }
+    for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
+        SetWindowTextA(inventory_fields[i], "-");
+    }
+    SetWindowTextA(laser_field, "-");
+    SetWindowTextA(laser_name_control, "-");
+    SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
+    has_displayed_fields = 0;
+}
+
+static void display_inventory(const DmsSaveFields *fields)
+{
+    unsigned int i;
+    int d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
+
+    for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
+        if (!d2 && i >= 7U) {
+            SetWindowTextA(inventory_fields[i], "(not in D1)");
+        } else if (d2 && i == 10U) {
+            /* Headlight ownership and whether it is on are distinct bits. */
+            if ((fields->player_flags & DMS_D2_FLAG_HEADLIGHT) == 0UL) {
+                SetWindowTextA(inventory_fields[i], "No");
+            } else {
+                SetWindowTextA(inventory_fields[i],
+                    (fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
+                        ? "Yes (on)" : "Yes (off)");
+            }
+        } else {
+            SetWindowTextA(inventory_fields[i],
+                (fields->player_flags & inventory_masks[i]) != 0UL
+                    ? "Yes" : "No");
+        }
+    }
+}
+
+/* The file's DGSS version does not specify shareware/registered. A user
+   may choose the reference list; this changes names only, never raw data. */
+static void update_laser_label(const DmsSaveFields *fields)
+{
+    DmsLaserEdition edition;
+    const char *name;
+    char label[100];
+    int choice = (int)SendMessageA(laser_edition_control,
+                                   CB_GETCURSEL, 0, 0);
+    int d2 = (fields->format == DMS_FORMAT_DESCENT2_SAVE);
+
+    if (choice == 0) {
+        edition = d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE;
+    } else {
+        edition = d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED;
+    }
+
+    name = dms_laser_name(edition, fields->laser_level);
+    if (name == NULL) {
+        sprintf(label, "#%u - (not listed)", fields->laser_level + 1U);
+    } else {
+        sprintf(label, "%u - %s", fields->laser_level + 1U, name);
+    }
+    SetWindowTextA(laser_name_control, label);
+}
+
+static void select_laser_edition(const DmsSaveFields *fields)
+{
+    int d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
+
+    SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
+    SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
+                 (LPARAM)(d2 ? "Descent II Demo" : "Descent I Shareware"));
+    SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
+                 (LPARAM)(d2 ? "Descent II Registered" : "Descent I Registered"));
+    SendMessageA(laser_edition_control, CB_SETCURSEL, 1U, 0);
+    update_laser_label(fields);
+}
+
+static void display_weapon_values(const DmsSaveFields *fields)
+{
+    unsigned int i;
+    char label[72];
+
+    /* The historical VB3 selection displays a one-based list number.
+       Preserve the stored byte; do not confuse 32 in a label with 32 on disk. */
+    sprintf(label, "Byte %u (list #%u)", fields->laser_level,
+            fields->laser_level + 1U);
+    SetWindowTextA(laser_field, label);
+    select_laser_edition(fields);
+
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        if (i >= fields->weapon_count) {
+            SetWindowTextA(primary_fields[i], "(not in game)");
+            SetWindowTextA(secondary_fields[i], "(not in game)");
+            continue;
+        }
+
+        /* Ownership and ammunition are separate fields in the game. */
+        if (i == 1U) {
+            sprintf(label, "%s; ammo %u",
+                    (fields->primary_weapon_flags & (1U << i))
+                        ? "Yes" : "No", fields->primary_ammo[i]);
+        } else {
+            sprintf(label, "%s",
+                    (fields->primary_weapon_flags & (1U << i))
+                        ? "Yes" : "No");
+        }
+        SetWindowTextA(primary_fields[i], label);
+
+        sprintf(label, "%s; %u",
+                (fields->secondary_weapon_flags & (1U << i))
+                    ? "Yes" : "No", fields->secondary_ammo[i]);
+        SetWindowTextA(secondary_fields[i], label);
+    }
+    display_inventory(fields);
+}
+
+static void display_save_fields(const DmsSaveFields *fields)
+{
+    char duration[72];
+
+    SetWindowTextA(info_fields[DMS_INFO_DESCRIPTION], fields->description);
+    SetWindowTextA(info_fields[DMS_INFO_MISSION], mission_display_name(fields));
+    SetWindowTextA(info_fields[DMS_INFO_GAME],
+                   fields->format == DMS_FORMAT_DESCENT1_SAVE
+                       ? "Descent I (DGSS v7)" : "Descent II (DGSS v22)");
+    SetWindowTextA(info_fields[DMS_INFO_PLAYER], fields->callsign);
+    set_numeric(info_fields[DMS_INFO_LEVEL], fields->current_level);
+    set_numeric(info_fields[DMS_INFO_PLAYER_LEVEL],
+                (long)fields->player_level);
+    set_numeric(info_fields[DMS_INFO_SCORE], fields->score);
+
+    sprintf(duration, "%.0f s + %u h",
+            fields->time_level_seconds, fields->hours_level);
+    SetWindowTextA(info_fields[DMS_INFO_LEVEL_TIME], duration);
+
+    sprintf(duration, "%.0f s + %u h",
+            fields->time_total_seconds, fields->hours_total);
+    SetWindowTextA(info_fields[DMS_INFO_TOTAL_TIME], duration);
+
+    set_double(ship_fields[DMS_SHIP_SHIELDS], fields->shields);
+    set_double(ship_fields[DMS_SHIP_ENERGY], fields->energy);
+    set_numeric(ship_fields[DMS_SHIP_LIVES], (long)fields->lives);
+    SetWindowTextA(ship_fields[DMS_SHIP_INVULNERABLE],
+                   (fields->player_flags & DMS_FLAG_INVULNERABLE)
+                       ? "Yes" : "No");
+    SetWindowTextA(ship_fields[DMS_SHIP_CLOAKED],
+                   (fields->player_flags & DMS_FLAG_CLOAKED)
+                       ? "Yes" : "No");
+
+    set_selected_weapon(ship_fields[DMS_SHIP_SELECTED_PRIMARY],
+                        fields->selected_primary_weapon,
+                        fields->weapon_count, primary_names);
+    set_selected_weapon(ship_fields[DMS_SHIP_SELECTED_SECONDARY],
+                        fields->selected_secondary_weapon,
+                        fields->weapon_count, secondary_names);
+    set_numeric(ship_fields[DMS_SHIP_DIFFICULTY],
+                fields->difficulty_level);
+    set_toggle(ship_fields[DMS_SHIP_CHEATS], fields->cheats_enabled);
+    if (fields->format == DMS_FORMAT_DESCENT1_SAVE) {
+        set_toggle(ship_fields[DMS_SHIP_TURBO], fields->game_turbo_mode);
+    } else {
+        SetWindowTextA(ship_fields[DMS_SHIP_TURBO], "(D1 only)");
+    }
+
+    if (fields->format == DMS_FORMAT_DESCENT2_SAVE &&
+        fields->has_d2_charge_data) {
+        set_charge(ship_fields[DMS_SHIP_AFTERBURNER_CHARGE],
+                   fields->afterburner_charge_raw);
+        set_charge(ship_fields[DMS_SHIP_OMEGA_CHARGE],
+                   fields->omega_charge_raw);
+    } else {
+        const char *note = fields->format == DMS_FORMAT_DESCENT1_SAVE
+                         ? "(D2 only)" : "(unverified footer)";
+        SetWindowTextA(ship_fields[DMS_SHIP_AFTERBURNER_CHARGE], note);
+        SetWindowTextA(ship_fields[DMS_SHIP_OMEGA_CHARGE], note);
+    }
+
+    display_weapon_values(fields);
+}
+
+static const char *base_name(const char *path)
+{
+    const char *part = path;
+    const char *slash = strrchr(path, '/');
+    const char *backslash = strrchr(path, '\\');
+
+    if (slash != NULL) {
+        part = slash + 1;
+    }
+    if (backslash != NULL && backslash >= part) {
+        part = backslash + 1;
+    }
+    return part;
 }
 
 static void show_file_dialog(HWND window)
 {
     OPENFILENAMEA dialog;
     char file_name[MAX_PATH];
+    char message[360];
     DmsProbeResult probe;
-    DmsProbeStatus status;
-    char message[512];
+    DmsProbeStatus probe_status;
+    DmsFormatKind kind;
     DmsSaveFields fields;
     DmsFieldsStatus field_status;
-    DmsFormatKind kind;
     unsigned long version;
-    char magic[5];
-    DWORD dialog_error;
 
     memset(&dialog, 0, sizeof(dialog));
     memset(file_name, 0, sizeof(file_name));
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = window;
-    dialog.lpstrFilter = "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
+                         "All files (*.*)\0*.*\0\0";
     dialog.lpstrFile = file_name;
     dialog.nMaxFile = sizeof(file_name);
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
 
     if (!GetOpenFileNameA(&dialog)) {
-        dialog_error = CommDlgExtendedError();
-        if (dialog_error != 0U) {
-            SetWindowTextA(status_control, "Cannot open the file selection dialog.");
+        if (CommDlgExtendedError() != 0U) {
+            SetWindowTextA(status_control, "Cannot open the file dialog.");
         }
-        return; /* User cancellation leaves previous status intact. */
+        return; /* Cancel retains the previously opened save. */
     }
 
-    status = dms_probe_file(file_name, &probe);
-    if (status != DMS_PROBE_OK) {
-        SetWindowTextA(status_control, dms_probe_status_text(status));
+    clear_values();
+    SetWindowTextA(file_control, base_name(file_name));
+
+    probe_status = dms_probe_file(file_name, &probe);
+    if (probe_status != DMS_PROBE_OK) {
+        SetWindowTextA(status_control, dms_probe_status_text(probe_status));
         return;
     }
 
     kind = dms_identify_format(&probe, &version);
-    dms_format_magic(probe.magic, magic);
-
-    if (kind == DMS_FORMAT_DESCENT1_SAVE ||
-        kind == DMS_FORMAT_DESCENT2_SAVE) {
-        field_status = dms_read_save_fields(file_name, &fields);
-        if (field_status == DMS_FIELDS_OK) {
-            sprintf(message, "%s\r\n"
-                             "Description: %s | Mission: %s\r\n"
-                             "Level: %ld | Lives: %u\r\n"
-                             "Energy: %.2f | Shields: %.2f\r\n"
-                             "Read-only preview; full file not validated.",
-                    dms_format_kind_name(fields.format),
-                    fields.description, fields.mission,
-                    fields.current_level, fields.lives,
-                    fields.energy, fields.shields);
-        } else {
-            sprintf(message, "%s\r\n"
-                             "Fields unavailable: %s\r\n"
-                             "No file was modified.",
-                    dms_format_kind_name(kind),
-                    dms_fields_status_text(field_status));
-        }
-    } else {
-        sprintf(message, "Header: %s\r\n"
-                         "Signature: %s | Version: %lu | Size: %lu bytes\r\n"
-                         "Field preview only supports known DGSS saves.\r\n"
-                         "No file was modified.",
-                dms_format_kind_name(kind), magic, version, probe.file_size);
+    if (kind != DMS_FORMAT_DESCENT1_SAVE &&
+        kind != DMS_FORMAT_DESCENT2_SAVE) {
+        sprintf(message, "%s (version %lu, %lu bytes).\r\n"
+                         "Not a supported DGSS single-player save.",
+                dms_format_kind_name(kind), version, probe.file_size);
+        SetWindowTextA(status_control, message);
+        return;
     }
 
+    field_status = dms_read_save_fields(file_name, &fields);
+    if (field_status != DMS_FIELDS_OK) {
+        sprintf(message, "%s: %s.\r\n"
+                         "The file was not modified.",
+                dms_format_kind_name(kind),
+                dms_fields_status_text(field_status));
+        SetWindowTextA(status_control, message);
+        return;
+    }
+
+    displayed_fields = fields;
+    has_displayed_fields = 1;
+    display_save_fields(&fields);
+    sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
+                     "Read-only preview: single-player layout; full save not validated.",
+            dms_format_kind_name(fields.format), probe.file_size,
+            fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
+}
+
+static int create_info_page(HWND window)
+{
+    static const char *const labels[DMS_INFO_COUNT] = {
+        "Save description:", "Mission:", "Game:", "Player:",
+        "Current level:", "Player level:", "Score:",
+        "Time in level:", "Time in game:"
+    };
+    static const char *const ship_labels[DMS_SHIP_COUNT] = {
+        "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:",
+        "Primary slot:", "Secondary slot:", "Difficulty:", "Cheats:",
+        "Turbo (D1):", "Afterburner:", "Omega charge:"
+    };
+    int i;
+
+    if (create_control(window, "BUTTON", "Game information", BS_GROUPBOX,
+                       16, 106, 430, 343, NULL, DMS_PAGE_INFO) == NULL ||
+        create_control(window, "BUTTON", "Ship & game settings", BS_GROUPBOX,
+                       460, 106, 304, 343, NULL, DMS_PAGE_INFO) == NULL) {
+        return 0;
+    }
+    for (i = 0; i < DMS_INFO_COUNT; ++i) {
+        if (!create_info_row(window, labels[i], &info_fields[i],
+                             31, 135 + i * 30, 117, 400,
+                             DMS_PAGE_INFO)) {
+            return 0;
+        }
+    }
+    for (i = 0; i < DMS_SHIP_COUNT; ++i) {
+        if (!create_info_row(window, ship_labels[i], &ship_fields[i],
+                             475, 135 + i * 26, 119, 276,
+                             DMS_PAGE_INFO)) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static int create_weapons_page(HWND window)
+{
+    unsigned int i;
+    int y;
+
+    if (create_control(window, "BUTTON", "Primary weapons", BS_GROUPBOX,
+                       16, 106, 240, 343, NULL, DMS_PAGE_WEAPONS) == NULL ||
+        create_control(window, "BUTTON", "Secondary weapons", BS_GROUPBOX,
+                       267, 106, 244, 343, NULL, DMS_PAGE_WEAPONS) == NULL ||
+        create_control(window, "BUTTON", "Item inventory", BS_GROUPBOX,
+                       522, 106, 242, 343, NULL, DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+
+    if (static_text(window, "Laser level:", 30, 135, 107, DMS_PAGE_WEAPONS)
+            == NULL) {
+        return 0;
+    }
+    laser_field = static_text(window, "-", 132, 135, 116, DMS_PAGE_WEAPONS);
+    laser_edition_control = create_control(
+        window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
+        30, 157, 214, 105, (HMENU)DMS_COMBO_LASER_EDITION,
+        DMS_PAGE_WEAPONS);
+    laser_name_control = static_text(window, "-", 29, 185, 222,
+                                    DMS_PAGE_WEAPONS);
+    if (laser_field == NULL || laser_edition_control == NULL ||
+        laser_name_control == NULL) {
+        return 0;
+    }
+
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        y = 213 + (int)i * 23;
+        if (!create_info_row(window, primary_names[i],
+                             &primary_fields[i], 29, y, 129, 214,
+                             DMS_PAGE_WEAPONS) ||
+            !create_info_row(window, secondary_names[i],
+                             &secondary_fields[i], 279, 145 + (int)i * 27,
+                             117, 219, DMS_PAGE_WEAPONS)) {
+            return 0;
+        }
+    }
+
+    for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
+        if (!create_info_row(window, inventory_names[i],
+                             &inventory_fields[i], 535, 133 + (int)i * 27,
+                             137, 216, DMS_PAGE_WEAPONS)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int create_overview(HWND window)
+{
+    HWND button;
+
+    button = create_control(window, "BUTTON", "Open save...",
+                            BS_PUSHBUTTON, 16, 14, 122, 29,
+                            (HMENU)DMS_BUTTON_OPEN, -1);
+    if (button == NULL) {
+        return 0;
+    }
+    if (create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
+                       156, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+        create_control(window, "BUTTON", "Weapons & items", BS_PUSHBUTTON,
+                       296, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL) {
+        return 0;
+    }
+
+    file_control = static_text(window, "No file selected", 453, 20, 309, -1);
+    status_control = create_control(window, "STATIC",
+        "Open a Descent I/II save. No file modifications are possible.",
+        SS_LEFT, 16, 56, 744, 42, NULL, -1);
+
+    if (file_control == NULL || status_control == NULL ||
+        !create_info_page(window) || !create_weapons_page(window)) {
+        return 0;
+    }
+
+    return static_text(window,
+        "Read-only | D1: 5+5 weapons | D2: 10+10 weapons | Special laser bytes are preserved.",
+        16, 461, 746, -1) != NULL;
 }
 
 static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
@@ -140,26 +664,23 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
 
     switch (message) {
         case WM_CREATE:
-        {
-            HWND open_button = CreateWindowA(
-                "BUTTON", "Open file...", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                scale_x(16), scale_y(16), scale_x(136), scale_y(28),
-                window, (HMENU)DMS_BUTTON_OPEN,
-                (HINSTANCE)GetModuleHandleA(NULL), NULL);
-
-            status_control = CreateWindowA(
-                "STATIC", "Select a file to inspect its header (read only).",
-                WS_CHILD | WS_VISIBLE | SS_LEFT,
-                scale_x(16), scale_y(60), scale_x(445), scale_y(155),
-                window, NULL, (HINSTANCE)GetModuleHandleA(NULL), NULL);
-
-            apply_ui_font(open_button);
-            apply_ui_font(status_control);
-            return 0;
-        }
+            return create_overview(window) ? 0 : -1;
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
                 show_file_dialog(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_INFO) {
+                select_page(DMS_PAGE_INFO);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_WEAPONS) {
+                select_page(DMS_PAGE_WEAPONS);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
+                HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
+                update_laser_label(&displayed_fields);
                 return 0;
             }
             break;
@@ -177,14 +698,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     HWND window;
     MSG message;
     RECT client_rect;
-    DWORD window_style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    char window_title[128];
+    DWORD window_style = WS_OVERLAPPED | WS_CAPTION |
+                         WS_SYSMENU | WS_MINIMIZEBOX;
 
     (void)previous_instance;
     (void)command_line;
 
     initialize_system_dpi();
-
-    /* "MS Shell Dlg" maps to the system's dialog font on classic Windows. */
     ui_font = CreateFontA(-MulDiv(9, system_dpi_y, 72),
                           0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
@@ -199,6 +720,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     window_class.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
 
     if (!RegisterClassA(&window_class)) {
+        if (ui_font != NULL) {
+            DeleteObject(ui_font);
+        }
         return 1;
     }
 
@@ -214,7 +738,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         return 1;
     }
 
-    window = CreateWindowA(DMS_WINDOW_CLASS, "Descent Save Editor - Win32 prototype",
+    sprintf(window_title, "Descent Save Editor - %s", DMS_BUILD_LABEL);
+    window = CreateWindowA(DMS_WINDOW_CLASS, window_title,
                            window_style, CW_USEDEFAULT, CW_USEDEFAULT,
                            client_rect.right - client_rect.left,
                            client_rect.bottom - client_rect.top,
@@ -237,6 +762,5 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
     if (ui_font != NULL) {
         DeleteObject(ui_font);
     }
-
     return (int)message.wParam;
 }
