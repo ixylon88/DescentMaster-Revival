@@ -80,12 +80,12 @@ share the same native Win32 interface, which now has **two pages**:
 **Game & ship** (description, mission, game/version, callsign, level, score,
 time, lives, shields, energy and status) and **Weapons & items**
 (5 primary and 5 secondary weapon slots in D1; 10 each in D2; ammunition
-and inventory flags). The UI contains **no editable controls**.
+and inventory flags). The original read-only pages remain available; the **first experimental lives-only copy writer** is described below.
 
 The core uses source-verified D1/D2 player offsets and decodes the original
 **raw laser-level byte** without clamping or guessing a weapon name.
 Historical Descent Master's special missile-as-primary feature must survive
-future round-trip writes. This PR does not support writing yet.
+future round-trip writes. The PR #16 copy experiment changes **lives only**.
 
 The **Game & ship** page also shows the selected primary and secondary weapon
 slots, difficulty, the saved cheat status and (for D1) the turbo setting.
@@ -138,9 +138,38 @@ modern program deliberately does **not** reproduce the old D1 saving bug.
 The labels are textual references, not guarantees about the game's firing
 mechanics. Separate C89 tests verify mapping and important gaps.
 
-Full game save validation, the optional multiplayer/coop layout and all
-writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
+Full game save validation, the optional multiplayer/coop layout and
+**general** save-file writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
 and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
+
+## Experimental write milestone: lives in a new copy (PR #16)
+
+For the first write experiment, **Game & ship** has a single editable field:
+**New lives** (0–255). **Save edited copy...** creates an entirely **new**
+save file through native Win32 `CREATE_NEW`; it never replaces the original,
+and it refuses to overwrite any existing destination. The copied data is
+compared **byte-for-byte** with the source, allowing only the single lives
+byte to differ. The resulting copy is opened again by the read-only reader
+to confirm the intended value. On failure, only a newly created partial
+output is removed.
+
+The C89 core only *prepares* a patch (no writing); all disk changes are
+isolated to `win32/dms_save_copy.[ch]`. D1 DGSS v7 is accepted; D2 DGSS
+v22 additionally requires the recognized registered 952-byte footer.
+Unrecognized D2 variants remain read-only. The writer does not change
+weapons, score, laser values, cheats or any other fields.
+
+Both Windows compiler workflows execute native Win32 integration tests for
+the exclusive create, byte-for-byte equality, source preservation, same
+source/destination path rejection, existing-file collisions, invalid values
+and unsupported formats. Strict GCC/C89 continues to test the shared core.
+
+**Not a general Save feature.** New output filename `TEST.SG9` is only a
+test suggestion and may need to follow the game's normal callsign and slot
+convention for the original Descent game to load it. Test disposable saves
+and verify the result in the game before using this feature beyond the VM.
+See [the step-by-step first write test](../docs/testing/FIRST_SAFE_WRITE.md).
+PR #16 must remain unmerged until real game test confirmation.
 
 ## Identifying a test build
 
@@ -264,6 +293,7 @@ Windows; check font clarity and absence of clipped controls.
 
 ## Next milestone
 
-Expand read-only layout checks and compare real values with the independently
-reconstructed historical editor. Only add editing and writing after
-round-trip regression tests and a review of failure-safe file updates.
+Verify the single-field write experiment (new lives-only copy) against
+real D1/D2 test saves in a VM and confirm all other bytes are unchanged.
+Add further editable fields **one at a time**, with independent byte-accurate
+regression and game-load tests before enabling any general Save workflow.
