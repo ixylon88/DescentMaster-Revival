@@ -268,6 +268,15 @@ static void display_inventory(const DmsSaveFields *fields)
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         if (!d2 && i >= 7U) {
             SetWindowTextA(inventory_fields[i], "(not in D1)");
+        } else if (d2 && i == 10U) {
+            /* Headlight ownership and whether it is on are distinct bits. */
+            if ((fields->player_flags & DMS_D2_FLAG_HEADLIGHT) == 0UL) {
+                SetWindowTextA(inventory_fields[i], "No");
+            } else {
+                SetWindowTextA(inventory_fields[i],
+                    (fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
+                        ? "Yes (on)" : "Yes (off)");
+            }
         } else {
             SetWindowTextA(inventory_fields[i],
                 (fields->player_flags & inventory_masks[i]) != 0UL
