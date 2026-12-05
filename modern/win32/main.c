@@ -353,13 +353,15 @@ static void update_laser_label(const DmsSaveFields *fields)
 static void select_laser_edition(const DmsSaveFields *fields)
 {
     int d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
+    DmsSaveEditionHint hint = dms_infer_save_edition(fields);
 
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
     SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
                  (LPARAM)(d2 ? "Descent II Demo" : "Descent I Shareware"));
     SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
                  (LPARAM)(d2 ? "Descent II Registered" : "Descent I Registered"));
-    SendMessageA(laser_edition_control, CB_SETCURSEL, 1U, 0);
+    SendMessageA(laser_edition_control, CB_SETCURSEL,
+                 hint == DMS_SAVE_EDITION_D2_DEMO_MISSION ? 0U : 1U, 0);
     update_laser_label(fields);
 }
 
@@ -408,9 +410,23 @@ static void display_save_fields(const DmsSaveFields *fields)
 
     SetWindowTextA(info_fields[DMS_INFO_DESCRIPTION], fields->description);
     SetWindowTextA(info_fields[DMS_INFO_MISSION], mission_display_name(fields));
-    SetWindowTextA(info_fields[DMS_INFO_GAME],
-                   fields->format == DMS_FORMAT_DESCENT1_SAVE
-                       ? "Descent I (DGSS v7)" : "Descent II (DGSS v22)");
+    /* Source evidence gives an edition hint, not a dedicated magic number.
+       The user can still override the reference-list selection. */
+    {
+        DmsSaveEditionHint hint = dms_infer_save_edition(fields);
+        const char *edition_text;
+
+        if (hint == DMS_SAVE_EDITION_D1_REGISTERED_STYLE) {
+            edition_text = "Descent I v7 (registered-style)";
+        } else if (hint == DMS_SAVE_EDITION_D2_DEMO_MISSION) {
+            edition_text = "Descent II v22 (demo mission)";
+        } else if (hint == DMS_SAVE_EDITION_D2_REGISTERED_FOOTER) {
+            edition_text = "Descent II v22 (registered-like)";
+        } else {
+            edition_text = "Descent II v22 (edition unknown)";
+        }
+        SetWindowTextA(info_fields[DMS_INFO_GAME], edition_text);
+    }
     SetWindowTextA(info_fields[DMS_INFO_PLAYER], fields->callsign);
     set_numeric(info_fields[DMS_INFO_LEVEL], fields->current_level);
     set_numeric(info_fields[DMS_INFO_PLAYER_LEVEL],
