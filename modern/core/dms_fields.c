@@ -25,6 +25,15 @@
 #define DMS_D1_SETTING_BYTES 14U
 #define DMS_D2_SETTING_BYTES 10U
 
+/* Registered D2 v22 footer, in exact original save order:
+   afterburner fix(4), two ubyte[10] previous-super arrays (20),
+   flash and palette state (5 * i32 = 20), light-subtracted[900],
+   First_secret_visit i32(4), omega fix(4).
+   Shareware can use MAX_SEGMENTS=800 and is deliberately not decoded. */
+#define DMS_D2_REGISTERED_LIGHT_BYTES 900L
+#define DMS_D2_SUPER_FLAGS_BYTES 20U
+#define DMS_D2_CHARGE_FOOTER_BYTES     (4L + (long)DMS_D2_SUPER_FLAGS_BYTES + 20L +      DMS_D2_REGISTERED_LIGHT_BYTES + 4L + 4L)
+
 #define DMS_D2_MISSION_OFFSET 0x16A8L
 #define DMS_D2_LEVEL_OFFSET   0x16B1L
 
@@ -132,6 +141,53 @@ static void decode_player(const unsigned char *data, DmsFormatKind kind,
     fields->lives = (unsigned int)data[40];
 }
 
+/* Only decode the charge footer when its registered-format layout
+   is independently recognizable. A corrupt or variant-specific footer
+   must not produce plausible but false charge levels. The core never
+   changes a save file or interprets random file endings as valid values. */
+static void decode_d2_registered_charges(FILE *input, long file_length,
+                                          long settings_end, DmsSaveFields *fields)
+{
+    long start;
+    unsigned int i;
+    unsigned char fixed_values[12];
+    unsigned char super_flags[DMS_D2_SUPER_FLAGS_BYTES];
+    long first_secret_visit;
+
+    if (file_length < DMS_D2_CHARGE_FOOTER_BYTES) {
+        return;
+    }
+
+    start = file_length - DMS_D2_CHARGE_FOOTER_BYTES;
+    if (start < settings_end) {
+        return;
+    }
+
+    if (!read_at(input, start, fixed_values, 4U) ||
+        !read_at(input, start + 4L, super_flags,
+                 DMS_D2_SUPER_FLAGS_BYTES) ||
+        !read_at(input, file_length - 8L, fixed_values + 4U, 8U)) {
+        return;
+    }
+
+    /* These original arrays store 0 or 1 for each weapon slot. This
+       deliberately rejects arbitrary file suffixes and damaged data. */
+    for (i = 0U; i < DMS_D2_SUPER_FLAGS_BYTES; ++i) {
+        if (super_flags[i] > 1U) {
+            return;
+        }
+    }
+
+    first_secret_visit = read_signed_le32(fixed_values + 4U);
+    if (first_secret_visit != 0L && first_secret_visit != 1L) {
+        return;
+    }
+
+    fields->afterburner_charge_raw = read_signed_le32(fixed_values);
+    fields->omega_charge_raw = read_signed_le32(fixed_values + 8U);
+    fields->has_d2_charge_data = 1;
+}
+
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields)
 {
@@ -235,6 +291,11 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
         fields->cheats_enabled = read_signed_le32(settings + 6U);
         if (kind == DMS_FORMAT_DESCENT1_SAVE) {
             fields->game_turbo_mode = read_signed_le32(settings + 10U);
+        }
+        if (kind == DMS_FORMAT_DESCENT2_SAVE) {
+            decode_d2_registered_charges(
+                input, file_length,
+                settings_offset + (long)setting_bytes, fields);
         }
     }
 
