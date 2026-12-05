@@ -43,6 +43,10 @@ jobs:
             modern/core/dms_laser_labels.c modern/tests/test_laser_labels.c \
             -o /tmp/dms-laser-tests
           /tmp/dms-laser-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_save_name.c modern/tests/test_save_name.c \
+            -o /tmp/dms-save-name-tests
+          /tmp/dms-save-name-tests
 
   win32:
     name: Win32 Build & Tests - MSVC/x86
