@@ -147,7 +147,7 @@ try {
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
                                '-fe=DmsEditorWin9x32.exe', "-i=$output",
-                               $probe, $format, $fields, $laser, $gui)) -Description 'Win9x-targeted GUI compilation'
+                               $probe, $format, $fields, $laser, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
     $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
