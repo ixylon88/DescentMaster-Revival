@@ -349,6 +349,31 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
     return DMS_FIELDS_OK;
 }
 
+DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
+{
+    if (fields == NULL) {
+        return DMS_SAVE_EDITION_UNKNOWN;
+    }
+
+    if (fields->format == DMS_FORMAT_DESCENT1_SAVE) {
+        /* The published D1 v7 save writer is under #ifndef SHAREWARE.
+           Other game builds are not excluded by this source evidence. */
+        return DMS_SAVE_EDITION_D1_REGISTERED_STYLE;
+    }
+    if (fields->format == DMS_FORMAT_DESCENT2_SAVE) {
+        if (fields->has_d2_charge_data) {
+            /* Its 900-segment charge footer matches registered layout. */
+            return DMS_SAVE_EDITION_D2_REGISTERED_FOOTER;
+        }
+        if (strcmp(fields->mission, "d2demo") == 0) {
+            /* D2 SHAREWARE mission code uses this fixed name; a custom
+               mission could reuse it, so this is only a hint. */
+            return DMS_SAVE_EDITION_D2_DEMO_MISSION;
+        }
+    }
+    return DMS_SAVE_EDITION_UNKNOWN;
+}
+
 const char *dms_fields_status_text(DmsFieldsStatus status)
 {
     switch (status) {
