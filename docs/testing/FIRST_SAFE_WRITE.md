@@ -32,8 +32,11 @@ so the future DOS and Win16 projects can reuse the pure C89 validation.
 - Launch the correct PR #16 EXE and open **a disposable copy** of a real
   Descent I save. In `Game & ship`, enter `4` in **New lives** and click
   **Save edited copy...**.
-- In the file dialog, choose a path that **does not exist yet**. The test
-  default is `TEST.SG9` in the source directory; rename it if needed.
+- In the file dialog, choose a path that **does not exist yet**. The proposed
+  name inherits the original single-player save slot extension: for example
+  `PLAYER.SG4` suggests `TEST.SG4`. If only a bare name is entered, the
+  correct `.SG4` suffix is appended (including on old Windows). Rename
+  the suggested base name if that destination already exists.
 - The successful result is a new, verified copy. The original save should
   still read exactly the same as before.
 - Open the new copy in this editor. Only `Lives` should be changed. The
