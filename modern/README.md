@@ -124,10 +124,22 @@ See [field format notes](../docs/file-formats/FIELD_READER.md).
 Open an unsupported or truncated file and verify that previous values are
 cleared (no stale fields). Cancel the file dialog and verify that the
 previously displayed file stays selected. Weapon possession, secondary ammunition and Vulcan ammunition are decoded.
-Other primary-ammo slots remain available in the read-only model but are not
-presented as ordinary ammo in the UI. Full game save validation, the optional
-multiplayer/coop layout, exotic laser-level **name mapping** and all writing
-are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
+Other primary-ammo slots remain available in the read-only model but are
+not presented as ordinary ammo in the UI. **Historical laser-level names**
+are now available through a small immutable, English-only lookup compiled
+into the C89 program. The **Weapons & items** page shows the exact raw byte
+and one-based list number plus the selected list's descriptive weapon name.
+The list can be switched between **shareware/registered** for Descent I or
+**demo/registered** for Descent II because the save header does not specify
+the edition. The switch affects the display only; no disk bytes are changed.
+The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
+runtime distribution. Four sparse tables preserve missing numbers, while the
+modern program deliberately does **not** reproduce the old D1 saving bug.
+The labels are textual references, not guarantees about the game's firing
+mechanics. Separate C89 tests verify mapping and important gaps.
+
+Full game save validation, the optional multiplayer/coop layout and all
+writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
 and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ## Identifying a test build
