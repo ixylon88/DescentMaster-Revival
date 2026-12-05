@@ -28,7 +28,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_UNSUPPORTED_FORMAT,
     DMS_FIELDS_TOO_SHORT,
     DMS_FIELDS_IO_ERROR,
-    DMS_FIELDS_CHANGED_DURING_READ
+    DMS_FIELDS_CHANGED_DURING_READ,
+    DMS_FIELDS_VALUE_OUT_OF_RANGE
 } DmsFieldsStatus;
 
 typedef struct DmsSaveFields {
@@ -69,6 +70,18 @@ typedef struct DmsSaveFields {
     long afterburner_charge_raw;  /* Signed 16.16; never clamped. */
     long omega_charge_raw;        /* Signed 16.16; never clamped. */
 } DmsSaveFields;
+
+/* A single byte patch plan, without any file writes. Before/after values
+   are checked again by the Win32 copy writer during streaming. */
+typedef struct DmsLivesPatch {
+    long file_offset;
+    unsigned char original_value;
+    unsigned char new_value;
+} DmsLivesPatch;
+
+DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        DmsLivesPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields);
