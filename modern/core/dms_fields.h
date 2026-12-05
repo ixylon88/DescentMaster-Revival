@@ -63,6 +63,11 @@ typedef struct DmsSaveFields {
     long difficulty_level;
     long cheats_enabled;
     long game_turbo_mode;        /* Only stored by D1; zero for D2. */
+
+    /* Optional D2 registered-format footer, not part of the player block. */
+    int has_d2_charge_data;
+    long afterburner_charge_raw;  /* Signed 16.16; never clamped. */
+    long omega_charge_raw;        /* Signed 16.16; never clamped. */
 } DmsSaveFields;
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
