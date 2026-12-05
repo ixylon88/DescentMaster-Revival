@@ -1,4 +1,6 @@
-/* Conservative Win32 writer: only a newly created copy may be modified. */
+/* Conservative Win32 writer: ONLY a new, exclusively created copy may
+   be modified. Shared streaming/verification for lives and fixed-point
+   player fields; no backup overwrite, no in-place Save. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -10,10 +12,9 @@
 static int write_all(HANDLE destination, const unsigned char *buffer,
                      DWORD length)
 {
-    DWORD done;
+    DWORD done = 0U;
     DWORD written;
 
-    done = 0U;
     while (done < length) {
         written = 0U;
         if (!WriteFile(destination, buffer + done, length - done,
@@ -25,67 +26,90 @@ static int write_all(HANDLE destination, const unsigned char *buffer,
     return 1;
 }
 
-/* Source is held open without FILE_SHARE_WRITE for the full operation.
-   Verify every output byte against it, including the edited offset. */
+/* The plan is sorted by physical offset, but linear search is sufficient
+   for at most nine changed bytes and keeps the implementation clear. */
+static int lookup_patch(const DmsStatsPatch *patch, unsigned long position)
+{
+    unsigned int i;
+
+    for (i = 0U; i < patch->count; ++i) {
+        if ((unsigned long)patch->bytes[i].file_offset == position) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/* Compare every single byte of the original and newly created file.
+   The only permissible differences are the exactly planned patches. */
 static int verify_copy(HANDLE source, const char *destination_path,
-                       const DmsLivesPatch *patch)
+                       const DmsStatsPatch *patch)
 {
     HANDLE destination;
-    unsigned char before[DMS_COPY_BUFFER_SIZE];
-    unsigned char after[DMS_COPY_BUFFER_SIZE];
-    DWORD read_before;
-    DWORD read_after;
+    unsigned char original[DMS_COPY_BUFFER_SIZE];
+    unsigned char copied[DMS_COPY_BUFFER_SIZE];
+    unsigned char seen[DMS_MAX_STATS_PATCH_BYTES];
+    DWORD old_count;
+    DWORD new_count;
     DWORD i;
+    unsigned int j;
     unsigned long position;
-    int seen;
+    int index;
     int valid;
 
-    destination = CreateFileA(destination_path, GENERIC_READ, FILE_SHARE_READ,
-                              NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    destination = CreateFileA(destination_path, GENERIC_READ,
+                              FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
     if (destination == INVALID_HANDLE_VALUE) {
         return 0;
     }
 
     valid = 1;
-    seen = 0;
     position = 0UL;
+    for (j = 0U; j < DMS_MAX_STATS_PATCH_BYTES; ++j) {
+        seen[j] = 0U;
+    }
 
+    SetLastError(NO_ERROR);
     if (SetFilePointer(source, 0L, NULL, FILE_BEGIN) == 0xFFFFFFFFUL &&
         GetLastError() != NO_ERROR) {
         valid = 0;
     }
 
     while (valid) {
-        read_before = 0U;
-        read_after = 0U;
-        if (!ReadFile(source, before, DMS_COPY_BUFFER_SIZE,
-                      &read_before, NULL) ||
-            !ReadFile(destination, after, DMS_COPY_BUFFER_SIZE,
-                      &read_after, NULL) || read_before != read_after) {
+        old_count = 0U;
+        new_count = 0U;
+        if (!ReadFile(source, original, DMS_COPY_BUFFER_SIZE,
+                      &old_count, NULL) ||
+            !ReadFile(destination, copied, DMS_COPY_BUFFER_SIZE,
+                      &new_count, NULL) || old_count != new_count) {
             valid = 0;
             break;
         }
-        if (read_before == 0U) {
+        if (old_count == 0U) {
             break;
         }
-        for (i = 0U; i < read_before; ++i) {
-            if (position + i == (unsigned long)patch->file_offset) {
-                if (before[i] != patch->original_value ||
-                    after[i] != patch->new_value) {
+        for (i = 0U; i < old_count; ++i) {
+            index = lookup_patch(patch, position + i);
+            if (index >= 0) {
+                if (original[i] != patch->bytes[index].original_value ||
+                    copied[i] != patch->bytes[index].new_value) {
                     valid = 0;
                     break;
                 }
-                seen = 1;
-            } else if (before[i] != after[i]) {
+                seen[index] = 1U;
+            } else if (original[i] != copied[i]) {
                 valid = 0;
                 break;
             }
         }
-        position += read_before;
+        position += old_count;
     }
 
-    if (!seen) {
-        valid = 0;
+    for (j = 0U; j < patch->count; ++j) {
+        if (seen[j] == 0U) {
+            valid = 0;
+        }
     }
     if (!CloseHandle(destination)) {
         valid = 0;
@@ -93,22 +117,38 @@ static int verify_copy(HANDLE source, const char *destination_path,
     return valid;
 }
 
-DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
-                                         const char *destination_path,
-                                         unsigned int new_lives)
+static DmsSaveCopyStatus status_for_fields(DmsFieldsStatus status)
+{
+    if (status == DMS_FIELDS_VALUE_OUT_OF_RANGE) {
+        return DMS_SAVE_COPY_LIVES_OUT_OF_RANGE;
+    }
+    if (status == DMS_FIELDS_INVALID_FIXED_VALUE) {
+        return DMS_SAVE_COPY_INVALID_FIXED_VALUE;
+    }
+    return DMS_SAVE_COPY_INVALID_SOURCE;
+}
+
+static DmsSaveCopyStatus write_new_copy(const char *source_path,
+                                        const char *destination_path,
+                                        unsigned int lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        int stats_mode)
 {
     DmsFieldsStatus field_status;
-    DmsSaveFields result_fields;
-    DmsLivesPatch patch;
+    DmsStatsPatch plan;
+    DmsLivesPatch lives_patch;
+    DmsSaveFields result;
     HANDLE source;
     HANDLE destination;
     DWORD source_length;
     DWORD high_length;
     DWORD read_count;
     DWORD i;
+    unsigned int j;
     unsigned long offset;
     unsigned char buffer[DMS_COPY_BUFFER_SIZE];
-    int edited;
+    int index;
     int succeeded;
     int verified;
     DmsSaveCopyStatus status;
@@ -117,28 +157,44 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
         source_path[0] == '\0' || destination_path[0] == '\0') {
         return DMS_SAVE_COPY_INVALID_ARGUMENT;
     }
-    if (new_lives > 255U) {
+    if (lives > 255U) {
         return DMS_SAVE_COPY_LIVES_OUT_OF_RANGE;
     }
+    if (stats_mode && (energy_text == NULL || shields_text == NULL)) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
 
-    /* Keep the original handle open before the parser sees it. Deny writers
-       for this operation so source bytes cannot silently change mid-copy. */
+    /* Open source READ ONLY first and deny write sharing for the entire
+       operation, including the second read and output verification. */
     source = CreateFileA(source_path, GENERIC_READ, FILE_SHARE_READ,
                          NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (source == INVALID_HANDLE_VALUE) {
         return DMS_SAVE_COPY_SOURCE_ERROR;
     }
 
-    status = DMS_SAVE_COPY_OK;
-    destination = INVALID_HANDLE_VALUE;
-    succeeded = 0;
-    field_status = dms_prepare_lives_patch(source_path, new_lives, &patch);
+    plan.count = 0U;
+    plan.energy_raw = 0L;
+    plan.shields_raw = 0L;
+    plan.lives = lives;
+
+    if (stats_mode) {
+        field_status = dms_prepare_stats_patch(source_path, lives,
+                                               energy_text, shields_text,
+                                               &plan);
+    } else {
+        field_status = dms_prepare_lives_patch(source_path, lives,
+                                               &lives_patch);
+        if (field_status == DMS_FIELDS_OK &&
+            lives_patch.original_value != lives_patch.new_value) {
+            plan.bytes[0].file_offset = lives_patch.file_offset;
+            plan.bytes[0].original_value = lives_patch.original_value;
+            plan.bytes[0].new_value = lives_patch.new_value;
+            plan.count = 1U;
+        }
+    }
     if (field_status != DMS_FIELDS_OK) {
-        status = field_status == DMS_FIELDS_VALUE_OUT_OF_RANGE
-               ? DMS_SAVE_COPY_LIVES_OUT_OF_RANGE
-               : DMS_SAVE_COPY_INVALID_SOURCE;
         CloseHandle(source);
-        return status;
+        return status_for_fields(field_status);
     }
 
     SetLastError(NO_ERROR);
@@ -146,15 +202,22 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
     source_length = GetFileSize(source, &high_length);
     if ((source_length == 0xFFFFFFFFUL && GetLastError() != NO_ERROR) ||
         high_length != 0U || source_length > 0x7FFFFFFFUL ||
-        (unsigned long)patch.file_offset >= source_length) {
+        plan.count > DMS_MAX_STATS_PATCH_BYTES) {
         CloseHandle(source);
         return DMS_SAVE_COPY_SOURCE_ERROR;
     }
+    for (j = 0U; j < plan.count; ++j) {
+        if (plan.bytes[j].file_offset < 0L ||
+            (unsigned long)plan.bytes[j].file_offset >= source_length) {
+            CloseHandle(source);
+            return DMS_SAVE_COPY_SOURCE_ERROR;
+        }
+    }
 
-    /* CREATE_NEW also rejects using source_path as destination_path.
-       No overwrite prompt and no overwrite path exist in this writer. */
-    destination = CreateFileA(destination_path, GENERIC_WRITE, 0U, NULL,
-                              CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    /* CREATE_NEW atomically refuses existing destinations, including
+       the same source path. No overwrite and no replace/delete of input. */
+    destination = CreateFileA(destination_path, GENERIC_WRITE, 0U,
+                              NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (destination == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
         CloseHandle(source);
@@ -164,8 +227,8 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
     }
 
     offset = 0UL;
-    edited = 0;
     succeeded = 1;
+    status = DMS_SAVE_COPY_OK;
     for (;;) {
         read_count = 0U;
         if (!ReadFile(source, buffer, DMS_COPY_BUFFER_SIZE,
@@ -178,14 +241,14 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
             break;
         }
         for (i = 0U; i < read_count; ++i) {
-            if (offset + i == (unsigned long)patch.file_offset) {
-                if (buffer[i] != patch.original_value) {
+            index = lookup_patch(&plan, offset + i);
+            if (index >= 0) {
+                if (buffer[i] != plan.bytes[index].original_value) {
                     succeeded = 0;
                     status = DMS_SAVE_COPY_SOURCE_ERROR;
                     break;
                 }
-                buffer[i] = patch.new_value;
-                edited = 1;
+                buffer[i] = plan.bytes[index].new_value;
             }
         }
         if (!succeeded) {
@@ -199,7 +262,7 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
         offset += read_count;
     }
 
-    if (offset != source_length || !edited) {
+    if (offset != source_length) {
         succeeded = 0;
         if (status == DMS_SAVE_COPY_OK) {
             status = DMS_SAVE_COPY_SOURCE_ERROR;
@@ -215,23 +278,44 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
     }
 
     if (succeeded) {
-        verified = verify_copy(source, destination_path, &patch);
+        verified = verify_copy(source, destination_path, &plan);
         if (!verified ||
-            dms_read_save_fields(destination_path, &result_fields) !=
-                DMS_FIELDS_OK || result_fields.lives != new_lives) {
+            dms_read_save_fields(destination_path, &result) != DMS_FIELDS_OK ||
+            result.lives != lives ||
+            (stats_mode &&
+             (result.energy != (double)plan.energy_raw / 65536.0 ||
+              result.shields != (double)plan.shields_raw / 65536.0))) {
             succeeded = 0;
             status = DMS_SAVE_COPY_VERIFY_ERROR;
         }
     }
-
     CloseHandle(source);
+
     if (!succeeded) {
-        /* Never delete a pre-existing file: we only get here after
-           exclusive CREATE_NEW succeeded for this destination. */
+        /* Output was created exclusively with CREATE_NEW in this call.
+           The source and all pre-existing paths have never been touched. */
         DeleteFileA(destination_path);
         return status;
     }
     return DMS_SAVE_COPY_OK;
+}
+
+DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives)
+{
+    return write_new_copy(source_path, destination_path, new_lives,
+                          NULL, NULL, 0);
+}
+
+DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text)
+{
+    return write_new_copy(source_path, destination_path, new_lives,
+                          energy_text, shields_text, 1);
 }
 
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
@@ -241,6 +325,7 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_INVALID_ARGUMENT: return "Invalid source or output path";
         case DMS_SAVE_COPY_INVALID_SOURCE: return "Unsupported or incomplete source save";
         case DMS_SAVE_COPY_LIVES_OUT_OF_RANGE: return "Lives must be between 0 and 255";
+        case DMS_SAVE_COPY_INVALID_FIXED_VALUE: return "Energy/shields: signed number, max 5 decimals, -32768..32767.99998";
         case DMS_SAVE_COPY_SOURCE_ERROR: return "Source file could not be read safely";
         case DMS_SAVE_COPY_DESTINATION_EXISTS: return "Destination already exists; no file overwritten";
         case DMS_SAVE_COPY_DESTINATION_ERROR: return "Could not create or write new save copy";
