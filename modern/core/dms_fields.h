@@ -93,6 +93,30 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
 
+/* A patch is defined at byte granularity. The new stats writer can
+   change at most four bytes each for energy/shields and one lives byte.
+   Only differences are included, so unchanged fields stay untouched. */
+#define DMS_MAX_STATS_PATCH_BYTES 9U
+typedef struct DmsBytePatch {
+    long file_offset;
+    unsigned char original_value;
+    unsigned char new_value;
+} DmsBytePatch;
+
+typedef struct DmsStatsPatch {
+    unsigned int count;
+    DmsBytePatch bytes[DMS_MAX_STATS_PATCH_BYTES];
+    long energy_raw;
+    long shields_raw;
+    unsigned int lives;
+} DmsStatsPatch;
+
+DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        DmsStatsPatch *patch);
+
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields);
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields);
