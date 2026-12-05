@@ -28,7 +28,7 @@
 #define DMS_PAGE_COUNT 2
 #define DMS_PAGE_CONTROLS_MAX 80
 #define DMS_INFO_COUNT 9
-#define DMS_SHIP_COUNT 10
+#define DMS_SHIP_COUNT 12
 #define DMS_INVENTORY_COUNT 11
 
 enum DmsInfoField {
@@ -53,7 +53,9 @@ enum DmsShipField {
     DMS_SHIP_SELECTED_SECONDARY,
     DMS_SHIP_DIFFICULTY,
     DMS_SHIP_CHEATS,
-    DMS_SHIP_TURBO
+    DMS_SHIP_TURBO,
+    DMS_SHIP_AFTERBURNER_CHARGE,
+    DMS_SHIP_OMEGA_CHARGE
 };
 
 static const char *const primary_names[DMS_MAX_WEAPONS] = {
@@ -235,9 +237,23 @@ static void set_toggle(HWND control, long value)
     } else if (value == 1L) {
         SetWindowTextA(control, "On (1)");
     } else {
-        sprintf(text, "%ld (nonstandard)", value);
+        /* In the original C code any nonzero value is true.
+           Keep the exact 32-bit bytes visible for investigation. */
+        sprintf(text, "On (0x%08lX)",
+                ((unsigned long)value) & 0xFFFFFFFFUL);
         SetWindowTextA(control, text);
     }
+}
+
+/* Both original D2 charges use 16.16 fixed point and nominally have a
+   maximum of F1_0 (100%). Display out-of-range values without clamping. */
+static void set_charge(HWND control, long raw_value)
+{
+    char text[48];
+    double percent = (double)raw_value * (100.0 / 65536.0);
+
+    sprintf(text, "%.1f%%", percent);
+    SetWindowTextA(control, text);
 }
 
 static void clear_values(void)
@@ -371,6 +387,19 @@ static void display_save_fields(const DmsSaveFields *fields)
         SetWindowTextA(ship_fields[DMS_SHIP_TURBO], "(D1 only)");
     }
 
+    if (fields->format == DMS_FORMAT_DESCENT2_SAVE &&
+        fields->has_d2_charge_data) {
+        set_charge(ship_fields[DMS_SHIP_AFTERBURNER_CHARGE],
+                   fields->afterburner_charge_raw);
+        set_charge(ship_fields[DMS_SHIP_OMEGA_CHARGE],
+                   fields->omega_charge_raw);
+    } else {
+        const char *note = fields->format == DMS_FORMAT_DESCENT1_SAVE
+                         ? "(D2 only)" : "(unverified footer)";
+        SetWindowTextA(ship_fields[DMS_SHIP_AFTERBURNER_CHARGE], note);
+        SetWindowTextA(ship_fields[DMS_SHIP_OMEGA_CHARGE], note);
+    }
+
     display_weapon_values(fields);
 }
 
@@ -465,7 +494,7 @@ static int create_info_page(HWND window)
     static const char *const ship_labels[DMS_SHIP_COUNT] = {
         "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:",
         "Primary slot:", "Secondary slot:", "Difficulty:", "Cheats:",
-        "Turbo (D1):"
+        "Turbo (D1):", "Afterburner:", "Omega charge:"
     };
     int i;
 
@@ -484,7 +513,7 @@ static int create_info_page(HWND window)
     }
     for (i = 0; i < DMS_SHIP_COUNT; ++i) {
         if (!create_info_row(window, ship_labels[i], &ship_fields[i],
-                             475, 135 + i * 30, 119, 276,
+                             475, 135 + i * 26, 119, 276,
                              DMS_PAGE_INFO)) {
             return 0;
         }
