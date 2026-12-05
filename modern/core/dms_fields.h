@@ -29,7 +29,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_TOO_SHORT,
     DMS_FIELDS_IO_ERROR,
     DMS_FIELDS_CHANGED_DURING_READ,
-    DMS_FIELDS_VALUE_OUT_OF_RANGE
+    DMS_FIELDS_VALUE_OUT_OF_RANGE,
+    DMS_FIELDS_INVALID_FIXED_VALUE
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
