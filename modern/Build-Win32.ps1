@@ -29,6 +29,8 @@ try {
     $formatTests = Join-Path $root 'tests\test_formats.c'
     $tests = Join-Path $root 'tests\test_probe.c'
     $gui = Join-Path $root 'win32\main.c'
+    $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
+    $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
     $resource = Join-Path $root 'win32\app.rc'
     $resourceDir = Join-Path $root 'win32'
 
@@ -71,17 +73,25 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 laser-label tests failed.' }
     }
 
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $copyWriter $copyTests /Fe:dms-save-copy-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration test build failed.' }
+
+    if (-not $SkipTests) {
+        & .\dms-save-copy-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration tests failed.' }
+    }
+
     # Resource ID 1, type 24 is the conventional embedded executable manifest.
     & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $laser $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $laser $copyWriter $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
     # Request its lowest supported Win32 GUI subsystem, not a legacy-OS build.
-    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj dms_laser_labels.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj dms_laser_labels.obj dms_save_copy.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
 
     # Read the generated PE header, never assume the linker honored its flags.
