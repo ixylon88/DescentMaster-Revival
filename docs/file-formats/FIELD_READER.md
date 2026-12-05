@@ -151,6 +151,56 @@ Source references:
 - [D1 cheat activation and score zeroing](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAME.C)
 - [D2 game save writer](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C)
 - [D2 headlight flags](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/PLAYER.H)
+## Optional Descent II registered charge footer
+
+The original D2 v22 `SOURCE/MAIN/STATE.C` serializes the charge values
+**after the variable-length object, wall, trigger and AI sections**, not in
+the `player` structure. The fixed registered-format suffix is ordered as:
+
+| Component | Bytes |
+| --- | ---: |
+| Afterburner charge (`fix` signed 16.16) | 4 |
+| Primary/secondary `last_was_super` arrays (`10 × u8` each) | 20 |
+| Flash time/effect and RGB palette increments (`5 × i32`) | 20 |
+| `Light_subtracted[MAX_SEGMENTS]` (`900 × u8`, registered) | 900 |
+| `First_secret_visit` (`i32`) | 4 |
+| Omega charge (`fix` signed 16.16) | 4 |
+| **Total registered trailer** | **952** |
+
+For a complete, registered D2 v22 save, the parser uses offsets relative
+to the **end of file**: afterburner at `EOF − 952`, Omega at `EOF − 4`.
+Both charge fields use 16.16 fixed point with a nominal maximum of
+`F1_0` (100%). Values are displayed as percentages **without clamping**.
+
+To avoid showing unrelated bytes from unsupported or damaged saves, the
+optional trailer is only recognized when it follows the main player/settings
+block, all twenty `last_was_super` flags are `0` or `1`, and the saved
+`First_secret_visit` value is `0` or `1`. If validation fails, charge
+fields show `(unverified footer)` but the other single-player fields remain
+readable. This is a conservative layout check, **not a full-file validator**.
+
+Original D2 `SEGMENT.H` selects `MAX_SEGMENTS = 900` in registered builds
+and `800` when compiled with `SHAREWARE`; this parser deliberately does not
+decode the 800-segment variant as if it were registered. No alternative
+layout is silently guessed. The user's registered D2 saves still require
+real-file comparison to confirm this interpretation.
+
+References:
+- [D2 original save footer](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C#L835-L866)
+- [D2 original restore footer](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C#L1340-L1404)
+- [D2 segment count and light array](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/SEGMENT.H)
+- [D2 prior-super weapon arrays](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.C)
+
+### D2 cheat status: boolean interpretation, original raw value
+
+`Cheats_enabled` is a 32-bit integer read after difficulty by the original
+D2 restore routine. The game tests it as an on/off condition (zero means
+off, nonzero means on). If the saved value is neither `0` nor `1`, the
+interface now displays **On** and its complete hexadecimal raw value,
+rather than an unexplained large decimal number. It does **not** change
+the stored integer or the player's score. An unusually large value may
+reflect an unusual save or a format discrepancy; without the original
+file bytes we cannot assert its cause.
 ## Validation checkpoint
 
 All parser tests use synthetic DGSS buffers (not original game saves).
