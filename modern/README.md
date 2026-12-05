@@ -131,7 +131,13 @@ into the C89 program. The **Weapons & items** page shows the exact raw byte
 and one-based list number plus the selected list's descriptive weapon name.
 The list can be switched between **shareware/registered** for Descent I or
 **demo/registered** for Descent II because the save header does not specify
-the edition. The switch affects the display only; no disk bytes are changed.
+the edition. The C89 reader now provides cautious, source-based hints:
+D1 v7 is registered-style (published save writer excluded SHAREWARE);
+D2 mission `d2demo` suggests the demo; a recognized 900-segment D2
+registered footer suggests Registered. The UI preselects the matching
+reference list when possible, shows when the edition remains uncertain,
+and still permits manual selection. This changes display only; no bytes
+are modified.
 The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
 runtime distribution. Four sparse tables preserve missing numbers, while the
 modern program deliberately does **not** reproduce the old D1 saving bug.
