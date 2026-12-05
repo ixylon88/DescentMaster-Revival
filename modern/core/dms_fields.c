@@ -137,8 +137,10 @@ static void decode_player(const unsigned char *data, DmsFormatKind kind,
     fields->hours_level = (unsigned int)data[descent2 ? 140U : 116U];
     fields->hours_total = (unsigned int)data[descent2 ? 141U : 117U];
 
-    fields->energy = (double)read_signed_le32(data + 32U) / 65536.0;
-    fields->shields = (double)read_signed_le32(data + 36U) / 65536.0;
+    fields->energy_raw = read_signed_le32(data + 32U);
+    fields->shields_raw = read_signed_le32(data + 36U);
+    fields->energy = (double)fields->energy_raw / 65536.0;
+    fields->shields = (double)fields->shields_raw / 65536.0;
     fields->lives = (unsigned int)data[40];
 }
 
