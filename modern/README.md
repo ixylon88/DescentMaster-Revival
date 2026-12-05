@@ -87,6 +87,17 @@ The core uses source-verified D1/D2 player offsets and decodes the original
 Historical Descent Master's special missile-as-primary feature must survive
 future round-trip writes. This PR does not support writing yet.
 
+The **Game & ship** page also shows the selected primary and secondary weapon
+slots, difficulty, the saved cheat status and (for D1) the turbo setting.
+An unknown selected-weapon index remains visible as a raw number. For D2,
+the **Weapons & items** page distinguishes a headlight that is owned and
+switched on from one that is owned but currently off.
+
+The original D1 game zeroes the score at the moment cheats are activated,
+but our reader intentionally does not change a score just because the stored
+cheat flag is on. Reconstructing a score from before cheat activation would
+require a previous save; no such restoration is attempted here.
+
 After launching, open **copies** of real D1 and D2 saves and compare
 every displayed value against the historical editor. A successful header
 check or populated UI is **not** proof of correct values.
