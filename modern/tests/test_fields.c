@@ -489,6 +489,43 @@ static void test_d2_nonboolean_cheat_value(void)
           "nonboolean D2 cheat fixture removed");
 }
 
+static void test_lives_patch_plan(int descent2)
+{
+    DmsLivesPatch patch;
+    DmsFieldsStatus status;
+    unsigned int end = descent2 ? 0x1757U : 0x1443U;
+
+    prepare_fixture(descent2);
+    check(write_fixture(end), "lives patch fixture created");
+    memset(&patch, 0xA5, sizeof(patch));
+    status = dms_prepare_lives_patch("dms_fields_test.tmp", 255U, &patch);
+    if (!descent2) {
+        check(status == DMS_FIELDS_OK, "D1 lives patch plan accepted");
+        if (status == DMS_FIELDS_OK) {
+            check(patch.file_offset == 0x13E5L,
+                  "D1 lives patch offset is exactly one byte");
+            check(patch.original_value == 3U && patch.new_value == 255U,
+                  "D1 lives patch retains exact old and new bytes");
+        }
+    } else {
+        check(status == DMS_FIELDS_UNSUPPORTED_FORMAT,
+              "D2 without verified registered suffix cannot be edited");
+        check(patch.file_offset == 0L &&
+              patch.original_value == 0U && patch.new_value == 0U,
+              "unverified D2 patch plan remains cleared");
+    }
+
+    check(dms_prepare_lives_patch("dms_fields_test.tmp", 256U, &patch) ==
+          DMS_FIELDS_VALUE_OUT_OF_RANGE,
+          "out-of-range lives rejected by portable planner");
+    check(dms_prepare_lives_patch(NULL, 2U, &patch) ==
+          DMS_FIELDS_INVALID_ARGUMENT, "null path rejected by patch planner");
+    check(dms_prepare_lives_patch("dms_fields_test.tmp", 2U, NULL) ==
+          DMS_FIELDS_INVALID_ARGUMENT, "null patch output rejected");
+
+    check(remove("dms_fields_test.tmp") == 0, "lives plan fixture removed");
+}
+
 static void test_failure_output_cleared(void)
 {
     DmsSaveFields values;
@@ -518,6 +555,8 @@ int main(void)
     test_d1_cheat_status_independent_of_score();
     test_d2_nonboolean_cheat_value();
     test_d2_charge_footer();
+    test_lives_patch_plan(0);
+    test_lives_patch_plan(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
