@@ -28,7 +28,7 @@
 #define DMS_PAGE_COUNT 2
 #define DMS_PAGE_CONTROLS_MAX 80
 #define DMS_INFO_COUNT 9
-#define DMS_SHIP_COUNT 5
+#define DMS_SHIP_COUNT 10
 #define DMS_INVENTORY_COUNT 11
 
 enum DmsInfoField {
@@ -48,7 +48,12 @@ enum DmsShipField {
     DMS_SHIP_ENERGY,
     DMS_SHIP_LIVES,
     DMS_SHIP_INVULNERABLE,
-    DMS_SHIP_CLOAKED
+    DMS_SHIP_CLOAKED,
+    DMS_SHIP_SELECTED_PRIMARY,
+    DMS_SHIP_SELECTED_SECONDARY,
+    DMS_SHIP_DIFFICULTY,
+    DMS_SHIP_CHEATS,
+    DMS_SHIP_TURBO
 };
 
 static const char *const primary_names[DMS_MAX_WEAPONS] = {
@@ -206,6 +211,35 @@ static void set_double(HWND control, double value)
     SetWindowTextA(control, text);
 }
 
+static void set_selected_weapon(HWND control, unsigned int slot,
+                                unsigned int count,
+                                const char *const *names)
+{
+    char text[64];
+
+    if (slot < count) {
+        sprintf(text, "%u - %s", slot, names[slot]);
+    } else {
+        /* Preserve raw values even for edited or unusual save files. */
+        sprintf(text, "%u (nonstandard)", slot);
+    }
+    SetWindowTextA(control, text);
+}
+
+static void set_toggle(HWND control, long value)
+{
+    char text[48];
+
+    if (value == 0L) {
+        SetWindowTextA(control, "Off (0)");
+    } else if (value == 1L) {
+        SetWindowTextA(control, "On (1)");
+    } else {
+        sprintf(text, "%ld (nonstandard)", value);
+        SetWindowTextA(control, text);
+    }
+}
+
 static void clear_values(void)
 {
     unsigned int i;
@@ -313,6 +347,21 @@ static void display_save_fields(const DmsSaveFields *fields)
                    (fields->player_flags & DMS_FLAG_CLOAKED)
                        ? "Yes" : "No");
 
+    set_selected_weapon(ship_fields[DMS_SHIP_SELECTED_PRIMARY],
+                        fields->selected_primary_weapon,
+                        fields->weapon_count, primary_names);
+    set_selected_weapon(ship_fields[DMS_SHIP_SELECTED_SECONDARY],
+                        fields->selected_secondary_weapon,
+                        fields->weapon_count, secondary_names);
+    set_numeric(ship_fields[DMS_SHIP_DIFFICULTY],
+                fields->difficulty_level);
+    set_toggle(ship_fields[DMS_SHIP_CHEATS], fields->cheats_enabled);
+    if (fields->format == DMS_FORMAT_DESCENT1_SAVE) {
+        set_toggle(ship_fields[DMS_SHIP_TURBO], fields->game_turbo_mode);
+    } else {
+        SetWindowTextA(ship_fields[DMS_SHIP_TURBO], "(D1 only)");
+    }
+
     display_weapon_values(fields);
 }
 
@@ -405,13 +454,15 @@ static int create_info_page(HWND window)
         "Time in level:", "Time in game:"
     };
     static const char *const ship_labels[DMS_SHIP_COUNT] = {
-        "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:"
+        "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:",
+        "Primary slot:", "Secondary slot:", "Difficulty:", "Cheats:",
+        "Turbo (D1):"
     };
     int i;
 
     if (create_control(window, "BUTTON", "Game information", BS_GROUPBOX,
                        16, 106, 430, 343, NULL, DMS_PAGE_INFO) == NULL ||
-        create_control(window, "BUTTON", "Ship information", BS_GROUPBOX,
+        create_control(window, "BUTTON", "Ship & game settings", BS_GROUPBOX,
                        460, 106, 304, 343, NULL, DMS_PAGE_INFO) == NULL) {
         return 0;
     }
@@ -430,9 +481,7 @@ static int create_info_page(HWND window)
         }
     }
 
-    return static_text(window,
-        "Values are decoded from the save; the built-in D1 mission name is inferred.",
-        476, 323, 269, DMS_PAGE_INFO) != NULL;
+    return 1;
 }
 
 static int create_weapons_page(HWND window)
