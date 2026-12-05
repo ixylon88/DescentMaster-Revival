@@ -54,6 +54,14 @@ typedef struct DmsSaveFields {
     unsigned int hours_level;
     unsigned int hours_total;
     int player_level;
+
+    /* Immediately after the serialized player structure in DGSS saves.
+       Values remain unmodified, including an unknown weapon slot. */
+    unsigned int selected_primary_weapon;
+    unsigned int selected_secondary_weapon;
+    long difficulty_level;
+    long cheats_enabled;
+    long game_turbo_mode;        /* Only stored by D1; zero for D2. */
 } DmsSaveFields;
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
