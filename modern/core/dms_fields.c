@@ -333,6 +333,14 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
         return status;
     }
 
+    /* A D2 v22 header alone does not distinguish registered single-player
+       from demo, shareware or cooperative layouts. Require the previously
+       validated registered v22 footer before permitting any mutation. */
+    if (fields.format == DMS_FORMAT_DESCENT2_SAVE &&
+        !fields.has_d2_charge_data) {
+        return DMS_FIELDS_UNSUPPORTED_FORMAT;
+    }
+
     patch->file_offset = fields.format == DMS_FORMAT_DESCENT1_SAVE
                        ? DMS_D1_PLAYER_OFFSET + 40L
                        : DMS_D2_PLAYER_OFFSET + 40L;
