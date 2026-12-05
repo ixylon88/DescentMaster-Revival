@@ -518,6 +518,67 @@ static void test_d2_demo_edition_hint(void)
           "unknown save cannot determine edition");
 }
 
+static void test_stats_patch_plan(int descent2)
+{
+    DmsStatsPatch patch;
+    DmsFieldsStatus status;
+    unsigned int base = descent2 ? 0x16BDU : 0x13BDU;
+    unsigned int size = descent2 ? 0x1757U + 952U : 0x1443U;
+
+    prepare_fixture(descent2);
+    if (descent2) {
+        /* Recognized registered tail, including previous-super flags=0
+           and a valid First_secret_visit field. */
+        put_i32(size - 8U, 1L);
+        put_i32(size - 4U, 65536L);
+    }
+    check(write_fixture(size), "stats patch fixture created");
+
+    status = dms_prepare_stats_patch(
+        "dms_fields_test.tmp", 4U,
+        descent2 ? "1.50000" : "200.00000",
+        descent2 ? "-0.50000" : "0.25000", &patch);
+
+    check(status == DMS_FIELDS_OK,
+          "stats plan accepts source-verified signed 16.16 values");
+    if (status == DMS_FIELDS_OK) {
+        check(patch.count == 2U,
+              "unchanged energy omitted and exactly two bytes patched");
+        if (patch.count == 2U) {
+            check(patch.bytes[0].file_offset == (long)base + 37L,
+                  "shields change at exact offset");
+            check(patch.bytes[1].file_offset == (long)base + 40L,
+                  "lives change at exact offset");
+            check(patch.bytes[1].new_value == 4U,
+                  "new lives byte is four");
+        }
+        check(patch.energy_raw ==
+              (descent2 ? 98304L : 13107200L),
+              "energy preserved without conversion or rounding");
+        check(patch.shields_raw ==
+              (descent2 ? -32768L : 16384L),
+              "signed shields decoded to exact raw target");
+    }
+
+    memset(&patch, 0xA5, sizeof(patch));
+    check(dms_prepare_stats_patch("dms_fields_test.tmp", 4U,
+                                  "1,5", "2", &patch) ==
+          DMS_FIELDS_INVALID_FIXED_VALUE,
+          "ambiguous locale comma rejected");
+    check(patch.count == 0U, "bad stats input clears entire patch");
+    check(dms_prepare_stats_patch("dms_fields_test.tmp", 4U,
+                                  "-32768.001", "0", &patch) ==
+          DMS_FIELDS_INVALID_FIXED_VALUE,
+          "negative 16.16 overflow rejected");
+    check(dms_prepare_stats_patch("dms_fields_test.tmp", 4U,
+                                  "0", "0", NULL) ==
+          DMS_FIELDS_INVALID_ARGUMENT,
+          "null patch pointer rejected");
+
+    check(remove("dms_fields_test.tmp") == 0,
+          "stats patch fixture removed");
+}
+
 static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
@@ -587,6 +648,8 @@ int main(void)
     test_d2_demo_edition_hint();
     test_lives_patch_plan(0);
     test_lives_patch_plan(1);
+    test_stats_patch_plan(0);
+    test_stats_patch_plan(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
