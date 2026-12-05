@@ -164,9 +164,13 @@ the exclusive create, byte-for-byte equality, source preservation, same
 source/destination path rejection, existing-file collisions, invalid values
 and unsupported formats. Strict GCC/C89 continues to test the shared core.
 
-**Not a general Save feature.** New output filename `TEST.SG9` is only a
-test suggestion and may need to follow the game's normal callsign and slot
-convention for the original Descent game to load it. Test disposable saves
+**Not a general Save feature.** The save dialog now derives its default
+extension from the opened single-player save (for example `PLAYER.SG4` ->
+`TEST.SG4`), and also appends that extension when a bare filename is typed.
+The old `*.sg?` file filter alone cannot determine an actual extension.
+A nonstandard source filename falls back to `.sg0`; an explicitly typed
+extension is preserved. The original game may require the normal callsign
+and slot naming convention to offer the new file in its load menu. Test disposable saves
 and verify the result in the game before using this feature beyond the VM.
 See [the step-by-step first write test](../docs/testing/FIRST_SAFE_WRITE.md).
 PR #16 must remain unmerged until real game test confirmation.
