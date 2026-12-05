@@ -91,6 +91,19 @@ static void prepare_fixture(int descent2)
         put_i32(stats + 12U, 1543L * 65536L);
         fixture[base + (descent2 ? 140U : 116U)] = 2U;
         fixture[base + (descent2 ? 141U : 117U)] = 3U;
+
+        /* The C player record is padded to 120 bytes (D1) / 144 (D2).
+           The following values are saved immediately after that record. */
+        {
+            unsigned int settings = base + (descent2 ? 144U : 120U);
+            fixture[settings] = (unsigned char)(descent2 ? 7U : 247U);
+            fixture[settings + 1U] = (unsigned char)(descent2 ? 9U : 3U);
+            put_i32(settings + 2U, descent2 ? 2L : 4L);
+            put_i32(settings + 6U, descent2 ? 0L : 1L);
+            if (!descent2) {
+                put_i32(settings + 10U, 1L);
+            }
+        }
     }
 }
 
@@ -98,7 +111,7 @@ static void test_valid(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x174BU : 0x1433U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned char verify[6000];
     FILE *input;
 
@@ -150,6 +163,18 @@ static void test_valid(int descent2)
               "hours counters preserved");
         check(values.primary_ammo[9] == (descent2 ? 109U : 0U),
               "D1 unused weapon slots remain clear");
+        check(values.selected_primary_weapon == (descent2 ? 7U : 247U),
+              "selected primary weapon preserves unknown raw slot");
+        check(values.selected_secondary_weapon == (descent2 ? 9U : 3U),
+              "selected secondary weapon extracted");
+        check(values.difficulty_level == (descent2 ? 2L : 4L),
+              "difficulty level extracted without normalization");
+        check(values.cheats_enabled == (descent2 ? 0L : 1L),
+              "cheat status decoded independently of score");
+        check(values.game_turbo_mode == (descent2 ? 0L : 1L),
+              "D1 turbo status and D2 absence distinguished");
+        check(values.score == (descent2 ? 8010650L : 23470L),
+              "stored score retained even if cheat status is on");
     }
 
     input = fopen("dms_fields_test.tmp", "rb");
@@ -214,7 +239,7 @@ static void test_text_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x174BU : 0x1433U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned int mission_offset = descent2 ? 0x16A8U : 0x13A8U;
     char expected_description[21];
     char expected_mission[10];
@@ -264,7 +289,7 @@ static void test_empty_mission(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x174BU : 0x1433U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned int offset = descent2 ? 0x16A8U : 0x13A8U;
 
     prepare_fixture(descent2);
@@ -289,7 +314,7 @@ static void test_signed_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x174BU : 0x1433U;
+    unsigned int size = descent2 ? 0x1757U : 0x1443U;
     unsigned int block_offset = descent2 ? 0x16A4U : 0x13A4U;
 
     prepare_fixture(descent2);
@@ -323,6 +348,49 @@ static void test_full_player_truncation(int descent2)
     check(remove("dms_fields_test.tmp") == 0, "truncated player fixture removed");
 }
 
+static void test_settings_boundaries(int descent2)
+{
+    DmsSaveFields values;
+    DmsFieldsStatus status;
+    unsigned int end = descent2 ? 0x1757U : 0x1443U;
+
+    prepare_fixture(descent2);
+    check(write_fixture(end - 1U), "truncated final settings byte created");
+    memset(&values, 0xA5, sizeof(values));
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_TOO_SHORT,
+          "truncated cheat or turbo setting rejected");
+    check(values.format == 0 && values.score == 0L,
+          "failed settings read never leaks old save values");
+    check(remove("dms_fields_test.tmp") == 0,
+          "truncated settings fixture removed");
+
+    prepare_fixture(descent2);
+    check(write_fixture(end), "exact-size settings fixture created");
+    status = dms_read_save_fields("dms_fields_test.tmp", &values);
+    check(status == DMS_FIELDS_OK, "exact-size settings accepted");
+    check(remove("dms_fields_test.tmp") == 0,
+          "exact-size settings fixture removed");
+}
+
+static void test_d1_cheat_status_independent_of_score(void)
+{
+    DmsSaveFields values;
+    unsigned int offset = 0x13BDU + 120U;
+
+    prepare_fixture(0);
+    put_i32(offset + 6U, 1L);
+    put_i32(0x13BDU + 68U + 4U, 7654321L);
+    check(write_fixture(0x1443U), "cheat-enabled nonzero-score fixture created");
+
+    check(dms_read_save_fields("dms_fields_test.tmp", &values) ==
+          DMS_FIELDS_OK, "cheat-enabled save accepted");
+    check(values.cheats_enabled == 1L && values.score == 7654321L,
+          "reader preserves stored score rather than forcing zero");
+    check(remove("dms_fields_test.tmp") == 0,
+          "cheat-enabled fixture removed");
+}
+
 static void test_failure_output_cleared(void)
 {
     DmsSaveFields values;
@@ -347,6 +415,9 @@ int main(void)
     test_valid(1);
     test_full_player_truncation(0);
     test_full_player_truncation(1);
+    test_settings_boundaries(0);
+    test_settings_boundaries(1);
+    test_d1_cheat_status_independent_of_score();
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
