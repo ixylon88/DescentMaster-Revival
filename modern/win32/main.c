@@ -9,6 +9,7 @@
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
 #include "../core/dms_fields.h"
+#include "../core/dms_laser_labels.h"
 #include "dms_build_info.h"
 
 #if defined(_WIN64)
@@ -19,6 +20,7 @@
 #define DMS_BUTTON_OPEN 1001
 #define DMS_BUTTON_INFO 1002
 #define DMS_BUTTON_WEAPONS 1003
+#define DMS_COMBO_LASER_EDITION 1004
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -89,6 +91,10 @@ static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND laser_field = NULL;
+static HWND laser_name_control = NULL;
+static HWND laser_edition_control = NULL;
+static DmsSaveFields displayed_fields;
+static int has_displayed_fields = 0;
 static HWND status_control = NULL;
 static HWND file_control = NULL;
 static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
@@ -274,6 +280,9 @@ static void clear_values(void)
         SetWindowTextA(inventory_fields[i], "-");
     }
     SetWindowTextA(laser_field, "-");
+    SetWindowTextA(laser_name_control, "-");
+    SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
+    has_displayed_fields = 0;
 }
 
 static void display_inventory(const DmsSaveFields *fields)
@@ -301,6 +310,45 @@ static void display_inventory(const DmsSaveFields *fields)
     }
 }
 
+/* The file's DGSS version does not specify shareware/registered. A user
+   may choose the reference list; this changes names only, never raw data. */
+static void update_laser_label(const DmsSaveFields *fields)
+{
+    DmsLaserEdition edition;
+    const char *name;
+    char label[100];
+    int choice = (int)SendMessageA(laser_edition_control,
+                                   CB_GETCURSEL, 0, 0);
+    int d2 = (fields->format == DMS_FORMAT_DESCENT2_SAVE);
+
+    if (choice == 0) {
+        edition = d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE;
+    } else {
+        edition = d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED;
+    }
+
+    name = dms_laser_name(edition, fields->laser_level);
+    if (name == NULL) {
+        sprintf(label, "#%u - (not listed)", fields->laser_level + 1U);
+    } else {
+        sprintf(label, "%u - %s", fields->laser_level + 1U, name);
+    }
+    SetWindowTextA(laser_name_control, label);
+}
+
+static void select_laser_edition(const DmsSaveFields *fields)
+{
+    int d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
+
+    SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
+    SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
+                 (LPARAM)(d2 ? "Descent II Demo" : "Descent I Shareware"));
+    SendMessageA(laser_edition_control, CB_ADDSTRING, 0,
+                 (LPARAM)(d2 ? "Descent II Registered" : "Descent I Registered"));
+    SendMessageA(laser_edition_control, CB_SETCURSEL, 1U, 0);
+    update_laser_label(fields);
+}
+
 static void display_weapon_values(const DmsSaveFields *fields)
 {
     unsigned int i;
@@ -308,9 +356,10 @@ static void display_weapon_values(const DmsSaveFields *fields)
 
     /* The historical VB3 selection displays a one-based list number.
        Preserve the stored byte; do not confuse 32 in a label with 32 on disk. */
-    sprintf(label, "%u (list #%u)", fields->laser_level,
+    sprintf(label, "Byte %u (list #%u)", fields->laser_level,
             fields->laser_level + 1U);
     SetWindowTextA(laser_field, label);
+    select_laser_edition(fields);
 
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         if (i >= fields->weapon_count) {
@@ -476,6 +525,8 @@ static void show_file_dialog(HWND window)
         return;
     }
 
+    displayed_fields = fields;
+    has_displayed_fields = 1;
     display_save_fields(&fields);
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
                      "Read-only preview: single-player layout; full save not validated.",
@@ -540,13 +591,20 @@ static int create_weapons_page(HWND window)
             == NULL) {
         return 0;
     }
-    laser_field = static_text(window, "-", 132, 135, 112, DMS_PAGE_WEAPONS);
-    if (laser_field == NULL) {
+    laser_field = static_text(window, "-", 132, 135, 116, DMS_PAGE_WEAPONS);
+    laser_edition_control = create_control(
+        window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
+        30, 157, 214, 105, (HMENU)DMS_COMBO_LASER_EDITION,
+        DMS_PAGE_WEAPONS);
+    laser_name_control = static_text(window, "-", 29, 185, 222,
+                                    DMS_PAGE_WEAPONS);
+    if (laser_field == NULL || laser_edition_control == NULL ||
+        laser_name_control == NULL) {
         return 0;
     }
 
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
-        y = 171 + (int)i * 25;
+        y = 213 + (int)i * 23;
         if (!create_info_row(window, primary_names[i],
                              &primary_fields[i], 29, y, 129, 214,
                              DMS_PAGE_WEAPONS) ||
@@ -618,6 +676,11 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             }
             if (LOWORD(w_param) == DMS_BUTTON_WEAPONS) {
                 select_page(DMS_PAGE_WEAPONS);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
+                HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
+                update_laser_label(&displayed_fields);
                 return 0;
             }
             break;
