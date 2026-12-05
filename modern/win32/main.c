@@ -9,6 +9,7 @@
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
 #include "../core/dms_fields.h"
+#include "../core/dms_save_name.h"
 #include "../core/dms_laser_labels.h"
 #include "dms_build_info.h"
 #include "dms_save_copy.h"
@@ -752,7 +753,12 @@ static void save_lives_as_copy(HWND window)
     }
 
     memset(output_path, 0, sizeof(output_path));
-    strcpy(output_path, "TEST.SG9");
+    if (!dms_suggest_save_name(output_path, sizeof(output_path),
+                               current_save_path)) {
+        MessageBoxA(window, "Cannot prepare the save filename.",
+                    "Save copy", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
     memset(&dialog, 0, sizeof(dialog));
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = window;
@@ -760,6 +766,9 @@ static void save_lives_as_copy(HWND window)
         "Descent saves (*.sg?)\0*.sg?\0All files (*.*)\0*.*\0\0";
     dialog.lpstrFile = output_path;
     dialog.nMaxFile = sizeof(output_path);
+    /* Win32 cannot derive a concrete extension from wildcard *.sg?.
+       Use this source save's real SG slot suffix, e.g. sg3 or SG9. */
+    dialog.lpstrDefExt = dms_source_save_extension(current_save_path);
     if (initial_dir[0] != '\0') {
         dialog.lpstrInitialDir = initial_dir;
     }
@@ -771,6 +780,15 @@ static void save_lives_as_copy(HWND window)
             MessageBoxA(window, "Cannot choose the destination path.",
                         "Save copy", MB_OK | MB_ICONEXCLAMATION);
         }
+        return;
+    }
+
+    /* Some older common dialogs omit the default extension; enforce it
+       after the dialog as well, without changing explicit extensions. */
+    if (!dms_complete_save_name(output_path, sizeof(output_path),
+                                current_save_path)) {
+        MessageBoxA(window, "Filename is too long or incomplete.",
+                    "Save copy", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
 
