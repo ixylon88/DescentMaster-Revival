@@ -28,8 +28,19 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_UNSUPPORTED_FORMAT,
     DMS_FIELDS_TOO_SHORT,
     DMS_FIELDS_IO_ERROR,
-    DMS_FIELDS_CHANGED_DURING_READ
+    DMS_FIELDS_CHANGED_DURING_READ,
+    DMS_FIELDS_VALUE_OUT_OF_RANGE
 } DmsFieldsStatus;
+
+/* Hints rather than claims: DGSS magic/version do not encode edition.
+   D1 v7 is found in the non-SHAREWARE writer; D2 demo uses 'd2demo';
+   the registered 900-segment D2 footer has a distinct layout. */
+typedef enum DmsSaveEditionHint {
+    DMS_SAVE_EDITION_UNKNOWN = 0,
+    DMS_SAVE_EDITION_D1_REGISTERED_STYLE,
+    DMS_SAVE_EDITION_D2_DEMO_MISSION,
+    DMS_SAVE_EDITION_D2_REGISTERED_FOOTER
+} DmsSaveEditionHint;
 
 typedef struct DmsSaveFields {
     DmsFormatKind format;
@@ -70,8 +81,21 @@ typedef struct DmsSaveFields {
     long omega_charge_raw;        /* Signed 16.16; never clamped. */
 } DmsSaveFields;
 
+/* A single byte patch plan, without any file writes. Before/after values
+   are checked again by the Win32 copy writer during streaming. */
+typedef struct DmsLivesPatch {
+    long file_offset;
+    unsigned char original_value;
+    unsigned char new_value;
+} DmsLivesPatch;
+
+DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        DmsLivesPatch *patch);
+
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields);
+DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields);
 const char *dms_fields_status_text(DmsFieldsStatus status);
 
 #endif

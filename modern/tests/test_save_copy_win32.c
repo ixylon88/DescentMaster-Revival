@@ -1,0 +1,224 @@
+/* Native Win32 integration tests for exclusive new-file creation.
+   Every save is synthetic; no game assets or private player files required. */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include "../core/dms_fields.h"
+#include "../win32/dms_save_copy.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static unsigned char fixture[8192];
+static unsigned char result[8192];
+static int failures = 0;
+static int checks = 0;
+
+static void check(int condition, const char *label)
+{
+    ++checks;
+    if (!condition) {
+        ++failures;
+        fprintf(stderr, "FAIL: %s\n", label);
+    }
+}
+
+static void set_i32(unsigned int index, unsigned long number)
+{
+    fixture[index] = (unsigned char)(number & 255UL);
+    fixture[index + 1U] = (unsigned char)((number >> 8) & 255UL);
+    fixture[index + 2U] = (unsigned char)((number >> 16) & 255UL);
+    fixture[index + 3U] = (unsigned char)((number >> 24) & 255UL);
+}
+
+static unsigned int fixture_length(int d2)
+{
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int i;
+
+    for (i = 0U; i < sizeof(fixture); ++i) {
+        fixture[i] = (unsigned char)((i * 17U + 39U) & 0xFFU);
+    }
+    memcpy(fixture, "DGSS", 4U);
+    set_i32(4U, d2 ? 22UL : 7UL);
+    fixture[base + 40U] = 3U;
+    if (d2) {
+        unsigned int suffix = size - 952U;
+        /* D2 registered v22: 20 previous-super flags and the secret-visit
+           sentinel are independently checked by the read-only decoder. */
+        memset(fixture + suffix + 4U, 0, 20U);
+        set_i32(size - 8U, 1UL);
+        set_i32(size - 4U, 65536UL);
+    }
+    return size;
+}
+
+static int save_data(const char *file_name, unsigned int size)
+{
+    FILE *output = fopen(file_name, "wb");
+    int okay;
+
+    if (output == NULL) {
+        return 0;
+    }
+    okay = fwrite(fixture, 1U, size, output) == size;
+    if (fclose(output) != 0) {
+        okay = 0;
+    }
+    return okay;
+}
+
+static int read_data(const char *file_name, unsigned int size)
+{
+    FILE *input = fopen(file_name, "rb");
+    int okay;
+
+    if (input == NULL) {
+        return 0;
+    }
+    okay = fread(result, 1U, size, input) == size;
+    if (okay && fgetc(input) != EOF) {
+        okay = 0; /* Reject unexpected size increases. */
+    }
+    if (fclose(input) != 0) {
+        okay = 0;
+    }
+    return okay;
+}
+
+static void test_save_copy(int d2)
+{
+    const char *source = d2 ? "dms-d2-source.sg0" : "dms-d1-source.sg0";
+    const char *destination = d2 ? "dms-d2-copy.sg1" : "dms-d1-copy.sg1";
+    const char *corrupt = d2 ? "dms-d2-corrupt.sg0" : "dms-d1-corrupt.sg0";
+    const char *outbad = d2 ? "dms-d2-outbad.sg1" : "dms-d1-outbad.sg1";
+    unsigned int size = fixture_length(d2);
+    unsigned int offset = (d2 ? 0x16BDU : 0x13BDU) + 40U;
+    unsigned int i;
+    DmsSaveFields fields;
+    DmsSaveCopyStatus status;
+    unsigned char expected_byte;
+
+    DeleteFileA(source);
+    DeleteFileA(destination);
+    DeleteFileA(corrupt);
+    DeleteFileA(outbad);
+    check(save_data(source, size), "create synthetic source");
+
+    status = dms_save_lives_as_copy(source, destination, 255U);
+    check(status == DMS_SAVE_COPY_OK, "new destination can be created");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(read_data(destination, size), "copy retains exact length");
+        if (read_data(destination, size)) {
+            for (i = 0U; i < size; ++i) {
+                expected_byte = i == offset ? 255U : fixture[i];
+                if (result[i] != expected_byte) {
+                    break;
+                }
+            }
+            check(i == size, "all copied bytes match except edited lives");
+        }
+        check(dms_read_save_fields(destination, &fields) == DMS_FIELDS_OK,
+              "patched save is independently readable");
+        check(fields.lives == 255U, "patched save contains 255 lives");
+    }
+
+    check(read_data(source, size), "original is readable after editing");
+    check(memcmp(fixture, result, size) == 0,
+          "original source bytes remain unchanged");
+
+    status = dms_save_lives_as_copy(source, destination, 7U);
+    check(status == DMS_SAVE_COPY_DESTINATION_EXISTS,
+          "a second request never overwrites an existing copy");
+    if (read_data(destination, size)) {
+        check(result[offset] == 255U, "existing destination remains intact");
+    }
+
+    status = dms_save_lives_as_copy(source, source, 9U);
+    check(status == DMS_SAVE_COPY_DESTINATION_EXISTS,
+          "using the original path as target is blocked");
+    check(read_data(source, size) && result[offset] == 3U,
+          "same-path attempt leaves original unchanged");
+
+    status = dms_save_lives_as_copy(source, outbad, 256U);
+    check(status == DMS_SAVE_COPY_LIVES_OUT_OF_RANGE,
+          "out-of-range lives rejected before creating file");
+    check(GetFileAttributesA(outbad) == INVALID_FILE_ATTRIBUTES,
+          "out-of-range value does not leave a destination");
+
+    /* Header check happens before output file creation. */
+    fixture[4] = 99U;
+    check(save_data(corrupt, size), "create corrupt header source");
+    status = dms_save_lives_as_copy(corrupt, outbad, 20U);
+    check(status == DMS_SAVE_COPY_INVALID_SOURCE,
+          "unsupported version cannot be edited");
+    check(GetFileAttributesA(outbad) == INVALID_FILE_ATTRIBUTES,
+          "unsupported source does not leave a destination");
+
+    check(DeleteFileA(source) != 0, "remove original test source");
+    check(DeleteFileA(destination) != 0, "remove edited test copy");
+    check(DeleteFileA(corrupt) != 0, "remove invalid test source");
+}
+
+static void test_d2_unrecognized_variant_refused(void)
+{
+    const char *source = "dms-d2-unverified.sg0";
+    const char *output = "dms-d2-unverified-copy.sg1";
+    unsigned int size = fixture_length(1);
+    DmsLivesPatch patch;
+
+    DeleteFileA(source);
+    DeleteFileA(output);
+    /* Strip the registered footer: the file remains readable, but its
+       historical D2 edition cannot safely be established for writing. */
+    check(save_data(source, size - 952U),
+          "create unsupported D2 save variant");
+    check(dms_prepare_lives_patch(source, 5U, &patch) ==
+          DMS_FIELDS_UNSUPPORTED_FORMAT,
+          "unrecognized D2 variant is rejected by patch planner");
+    check(dms_save_lives_as_copy(source, output, 5U) ==
+          DMS_SAVE_COPY_INVALID_SOURCE,
+          "unverified D2 source cannot be written");
+    check(GetFileAttributesA(output) == INVALID_FILE_ATTRIBUTES,
+          "unverified D2 attempt produces no file");
+    check(DeleteFileA(source) != 0, "remove unverified D2 fixture");
+}
+
+static void test_patch_plan(int d2)
+{
+    const char *source = "dms-patch-plan.sg0";
+    DmsLivesPatch patch;
+    unsigned int size = fixture_length(d2);
+
+    DeleteFileA(source);
+    check(save_data(source, size), "create patch-planning fixture");
+    check(dms_prepare_lives_patch(source, 0U, &patch) == DMS_FIELDS_OK,
+          "prepare a patch without changing source");
+    check(patch.file_offset == (d2 ? 0x16BDL : 0x13BDL) + 40L,
+          "patch offset matches player's lives byte");
+    check(patch.original_value == 3U && patch.new_value == 0U,
+          "patch old and new byte are exact");
+    check(dms_prepare_lives_patch(source, 256U, &patch) ==
+          DMS_FIELDS_VALUE_OUT_OF_RANGE, "invalid patch never accepted");
+    check(patch.file_offset == 0L, "failed patch clears plan");
+    check(read_data(source, size) && memcmp(result, fixture, size) == 0,
+          "planning alone never writes any byte");
+    check(DeleteFileA(source) != 0, "remove patch-planning fixture");
+}
+
+int main(void)
+{
+    test_patch_plan(0);
+    test_patch_plan(1);
+    test_save_copy(0);
+    test_save_copy(1);
+    test_d2_unrecognized_variant_refused();
+    if (failures) {
+        fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
+                failures, checks);
+        return 1;
+    }
+    printf("PASS: %d Win32 exclusive save-copy checks\n", checks);
+    return 0;
+}
