@@ -51,6 +51,8 @@ typedef struct DmsSaveFields {
     unsigned int lives;
     double energy;
     double shields;
+    long energy_raw;       /* Exact signed 16.16 stored bits. */
+    long shields_raw;
 
     /* Player struct, different fixed layout in D1 and D2. */
     char callsign[10];
