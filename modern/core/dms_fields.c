@@ -308,6 +308,39 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     return status;
 }
 
+/* Plan exactly one byte edit. This C89 function never opens a file for
+   writing; GUI/platform code must create a new destination exclusively. */
+DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        DmsLivesPatch *patch)
+{
+    DmsFieldsStatus status;
+    DmsSaveFields fields;
+
+    if (patch == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    memset(patch, 0, sizeof(*patch));
+    if (source_path == NULL || source_path[0] == '\0') {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    if (requested_lives > 255U) {
+        return DMS_FIELDS_VALUE_OUT_OF_RANGE;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        return status;
+    }
+
+    patch->file_offset = fields.format == DMS_FORMAT_DESCENT1_SAVE
+                       ? DMS_D1_PLAYER_OFFSET + 40L
+                       : DMS_D2_PLAYER_OFFSET + 40L;
+    patch->original_value = (unsigned char)fields.lives;
+    patch->new_value = (unsigned char)requested_lives;
+    return DMS_FIELDS_OK;
+}
+
 const char *dms_fields_status_text(DmsFieldsStatus status)
 {
     switch (status) {
@@ -317,6 +350,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_TOO_SHORT: return "Save file is incomplete";
         case DMS_FIELDS_IO_ERROR: return "Could not read save fields";
         case DMS_FIELDS_CHANGED_DURING_READ: return "Save file changed while reading";
+        case DMS_FIELDS_VALUE_OUT_OF_RANGE: return "Lives must be between 0 and 255";
         default: return "Unknown save-field error";
     }
 }
