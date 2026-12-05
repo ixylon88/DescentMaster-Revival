@@ -201,6 +201,39 @@ rather than an unexplained large decimal number. It does **not** change
 the stored integer or the player's score. An unusually large value may
 reflect an unusual save or a format discrepancy; without the original
 file bytes we cannot assert its cause.
+## Historical laser-level labels (read-only)
+
+The user supplied the original 1990s `DMLASERS.TXT` for validation.
+Rather than ship or parse that external file, the independently written
+lookup module `modern/core/dms_laser_labels.[ch]` embeds a small **static,
+English-only, sparse numeric mapping** for four descriptive reference lists:
+
+| Historical reference list | Entries | Notes |
+| --- | ---: | --- |
+| Descent I shareware | 25 | List number 8 is deliberately missing |
+| Descent I registered | 30 | Extended list up to number 30 |
+| Descent II demo | 19 | Several list numbers are not described |
+| Descent II registered | 36 | Number 32 is `Enemy smart missiles` |
+
+The original game save contains a zero-based unsigned laser byte. To look
+up the *display-only* historical label, the module uses
+`list_number = stored_laser_byte + 1`. Gaps remain gaps; no array-position
+substitution, clamping, or write-time increment is performed. For example
+the D2 registered text for **stored byte 31** is
+**`32 - Enemy smart missiles`**. The full registered descriptive list is
+not itself a definitive specification of the game's projectile mechanism.
+
+The `DGSS` header version cannot reliably distinguish D1 shareware from
+registered, nor D2 demo from registered. Consequently the Win32 UI exposes
+an explicit **reference list selector** for the loaded game's two editions;
+`Registered` is selected initially and users can switch the names without
+changing any saved byte. Unlisted numbers display as `#N - (not listed)`.
+
+The historical file is **not committed, included in downloads, or required**
+at runtime. No translation is applied to the English descriptors, including
+original spelling/capitalization oddities. Source and rights review of the
+historical program remains separate from independently developed code.
+
 ## Validation checkpoint
 
 All parser tests use synthetic DGSS buffers (not original game saves).
