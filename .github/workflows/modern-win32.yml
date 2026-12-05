@@ -36,9 +36,14 @@ jobs:
           /tmp/dms-format-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_probe.c modern/core/dms_format.c \
-            modern/core/dms_fields.c modern/tests/test_fields.c \
+            modern/core/dms_fields.c modern/core/dms_fixed16.c \
+            modern/tests/test_fields.c \
             -o /tmp/dms-fields-tests
           /tmp/dms-fields-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
+            -o /tmp/dms-fixed-tests
+          /tmp/dms-fixed-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_laser_labels.c modern/tests/test_laser_labels.c \
             -o /tmp/dms-laser-tests
