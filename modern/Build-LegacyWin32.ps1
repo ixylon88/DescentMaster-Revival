@@ -86,11 +86,13 @@ function Assert-LegacyPe {
 $probe = Join-Path $root 'core\dms_probe.c'
 $format = Join-Path $root 'core\dms_format.c'
 $fields = Join-Path $root 'core\dms_fields.c'
+$laser = Join-Path $root 'core\dms_laser_labels.c'
 $gui = Join-Path $root 'win32\main.c'
 $tests = @(
     @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
     @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
-    @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' }
+    @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
+    @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' }
 )
 
 Push-Location $output
@@ -100,6 +102,9 @@ try {
         $sources = @($probe, $format, $test.Source)
         if ($test.Name -eq 'fields') {
             $sources = @($probe, $format, $fields, $test.Source)
+        }
+        if ($test.Name -eq 'laser') {
+            $sources = @($laser, $test.Source)
         }
 
         Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt', "-fe=$name") + $sources) -Description "$name compilation"
@@ -115,7 +120,7 @@ try {
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
-                               $probe, $format, $fields, $gui)) -Description 'Legacy Win32 GUI compilation'
+                               $probe, $format, $fields, $laser, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditorLegacy32.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
