@@ -106,6 +106,51 @@ References:
 - [Descent II `SOURCE/MAIN/STATE.C`](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C)
 - [Descent II `SOURCE/MAIN/WEAPON.H`](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H)
 
+## Selected weapons, difficulty and cheat status
+
+The original save writers append several game settings **immediately after
+the complete padded player structure**, which is 120 bytes (D1) or 144
+bytes (D2). The reader uses these source-derived offsets and reads the
+values without clamping or altering the score:
+
+| Field | Descent I DGSS v7 | Descent II DGSS v22 | Stored type |
+| --- | --- | --- | --- |
+| Selected primary weapon slot | `0x1435` | `0x174D` | unsigned 8-bit |
+| Selected secondary weapon slot | `0x1436` | `0x174E` | unsigned 8-bit |
+| Difficulty | `0x1437` | `0x174F` | signed 32-bit |
+| Cheat flag | `0x143B` | `0x1753` | signed 32-bit |
+| Turbo mode | `0x143F` | not stored | signed 32-bit |
+
+These are game settings, *not* extra player bytes. The reader now requires
+the complete settings record before reporting success: end offset
+`0x1443` (D1) or `0x1757` (D2), exclusive. Truncated files return an error.
+
+The selected weapon **slot** is not the same thing as the player's laser
+level or the weapon ownership bitmask. The GUI shows a recognized slot name
+when the raw index is in range, and preserves unknown raw slot numbers
+without rewriting them. Difficulty and cheat status are presented exactly
+as stored. Descent I turbo is presented as stored; Descent II does not
+serialize the corresponding D1 field.
+
+**Cheat flag versus score:** D1 `MAIN/GAME.C` zeroes the player score when
+the cheat-enable sequence completes (`Cheats_enabled = 1` followed by
+`Players[Player_num].score = 0`). That is an *in-game activation side
+effect*, not a validation rule for all files with a nonzero cheat flag.
+Read-only inspection must never force the displayed score to zero. Once
+overwritten, the pre-cheat score cannot be reconstructed from that zero
+without another source such as an earlier save copy. No score restoration
+or editing is implemented in this PR.
+
+**D2 headlight:** `SOURCE/MAIN/PLAYER.H` defines both ownership bit
+`PLAYER_FLAGS_HEADLIGHT` (`0x2000`) and active bit
+`PLAYER_FLAGS_HEADLIGHT_ON` (`0x4000`). The UI presents `No`,
+`Yes (off)` or `Yes (on)` by reading both bits, without changing either.
+
+Source references:
+- [D1 game save writer](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C)
+- [D1 cheat activation and score zeroing](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAME.C)
+- [D2 game save writer](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/STATE.C)
+- [D2 headlight flags](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/PLAYER.H)
 ## Validation checkpoint
 
 All parser tests use synthetic DGSS buffers (not original game saves).
