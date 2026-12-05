@@ -175,6 +175,10 @@ static void test_valid(int descent2)
               "D1 turbo status and D2 absence distinguished");
         check(values.has_d2_charge_data == 0,
               "optional D2 charges absent without verified footer");
+        check(dms_infer_save_edition(&values) ==
+              (descent2 ? DMS_SAVE_EDITION_UNKNOWN :
+                          DMS_SAVE_EDITION_D1_REGISTERED_STYLE),
+              "header alone does not claim D2 demo or registered");
         check(values.score == (descent2 ? 8010650L : 23470L),
               "stored score retained even if cheat status is on");
     }
@@ -420,6 +424,9 @@ static void test_d2_charge_footer(void)
     if (status == DMS_FIELDS_OK) {
         check(fields.has_d2_charge_data == 1,
               "valid registered footer identified");
+        check(dms_infer_save_edition(&fields) ==
+              DMS_SAVE_EDITION_D2_REGISTERED_FOOTER,
+              "verified D2 900-byte footer strongly indicates registered");
         check(fields.afterburner_charge_raw == 32768L,
               "afterburner signed 16.16 preserved");
         check(fields.omega_charge_raw == 98304L,
@@ -489,6 +496,28 @@ static void test_d2_nonboolean_cheat_value(void)
           "nonboolean D2 cheat fixture removed");
 }
 
+static void test_d2_demo_edition_hint(void)
+{
+    DmsSaveFields fields;
+
+    prepare_fixture(1);
+    memcpy(fixture + 0x16A8U, "d2demo", 7U);
+    check(write_fixture(0x1757U), "D2 demo mission fixture created");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK, "D2 demo mission preview readable");
+    check(dms_infer_save_edition(&fields) ==
+          DMS_SAVE_EDITION_D2_DEMO_MISSION,
+          "D2 d2demo mission yields only a demo hint");
+    check(remove("dms_fields_test.tmp") == 0,
+          "D2 demo mission fixture removed");
+
+    memset(&fields, 0, sizeof(fields));
+    check(dms_infer_save_edition(NULL) == DMS_SAVE_EDITION_UNKNOWN,
+          "null fields cannot determine edition");
+    check(dms_infer_save_edition(&fields) == DMS_SAVE_EDITION_UNKNOWN,
+          "unknown save cannot determine edition");
+}
+
 static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
@@ -555,6 +584,7 @@ int main(void)
     test_d1_cheat_status_independent_of_score();
     test_d2_nonboolean_cheat_value();
     test_d2_charge_footer();
+    test_d2_demo_edition_hint();
     test_lives_patch_plan(0);
     test_lives_patch_plan(1);
     test_text_boundaries(0);
