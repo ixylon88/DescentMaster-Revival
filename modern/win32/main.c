@@ -9,6 +9,7 @@
 #include "../core/dms_probe.h"
 #include "../core/dms_format.h"
 #include "../core/dms_fields.h"
+#include "../core/dms_fixed16.h"
 #include "../core/dms_save_name.h"
 #include "../core/dms_laser_labels.h"
 #include "dms_build_info.h"
@@ -25,10 +26,12 @@
 #define DMS_COMBO_LASER_EDITION 1004
 #define DMS_BUTTON_SAVE_COPY 1005
 #define DMS_EDIT_LIVES 1006
+#define DMS_EDIT_ENERGY 1007
+#define DMS_EDIT_SHIELDS 1008
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
-#define DMS_CLIENT_HEIGHT 490
+#define DMS_CLIENT_HEIGHT 545
 #define DMS_PAGE_INFO 0
 #define DMS_PAGE_WEAPONS 1
 #define DMS_PAGE_COUNT 2
@@ -102,6 +105,8 @@ static int has_displayed_fields = 0;
 static HWND status_control = NULL;
 static HWND file_control = NULL;
 static HWND lives_edit_control = NULL;
+static HWND energy_edit_control = NULL;
+static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
 static char current_save_path[MAX_PATH];
 static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
@@ -290,6 +295,12 @@ static void clear_values(void)
     current_save_path[0] = '\0';
     if (lives_edit_control != NULL) {
         SetWindowTextA(lives_edit_control, "");
+    }
+    if (energy_edit_control != NULL) {
+        SetWindowTextA(energy_edit_control, "");
+    }
+    if (shields_edit_control != NULL) {
+        SetWindowTextA(shields_edit_control, "");
     }
     if (save_copy_button != NULL) {
         EnableWindow(save_copy_button, FALSE);
@@ -560,13 +571,26 @@ static void show_file_dialog(HWND window)
     strcpy(current_save_path, file_name);
     {
         char lives_text[8];
+        char energy_text[40];
+        char shields_text[40];
+
         sprintf(lives_text, "%u", fields.lives);
+        if (!dms_format_fixed16(fields.energy_raw, energy_text,
+                                sizeof(energy_text)) ||
+            !dms_format_fixed16(fields.shields_raw, shields_text,
+                                sizeof(shields_text))) {
+            SetWindowTextA(status_control, "Cannot prepare 16.16 input.");
+            current_save_path[0] = '\0';
+            return;
+        }
         SetWindowTextA(lives_edit_control, lives_text);
+        SetWindowTextA(energy_edit_control, energy_text);
+        SetWindowTextA(shields_edit_control, shields_text);
         EnableWindow(save_copy_button, TRUE);
     }
     display_save_fields(&fields);
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
-                     "Read-only preview: single-player layout; full save not validated.",
+                     "Read-only values; edits save as a NEW copy. Full file not validated.",
             dms_format_kind_name(fields.format), probe.file_size,
             fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
@@ -587,9 +611,9 @@ static int create_info_page(HWND window)
     int i;
 
     if (create_control(window, "BUTTON", "Game information", BS_GROUPBOX,
-                       16, 106, 430, 343, NULL, DMS_PAGE_INFO) == NULL ||
+                       16, 106, 430, 389, NULL, DMS_PAGE_INFO) == NULL ||
         create_control(window, "BUTTON", "Ship & game settings", BS_GROUPBOX,
-                       460, 106, 304, 343, NULL, DMS_PAGE_INFO) == NULL) {
+                       460, 106, 304, 389, NULL, DMS_PAGE_INFO) == NULL) {
         return 0;
     }
     for (i = 0; i < DMS_INFO_COUNT; ++i) {
@@ -607,17 +631,28 @@ static int create_info_page(HWND window)
         }
     }
 
-    if (static_text(window, "New lives:", 31, 412, 84,
+    if (static_text(window, "New lives:", 31, 409, 84,
+                    DMS_PAGE_INFO) == NULL ||
+        static_text(window, "Energy:", 31, 446, 76,
+                    DMS_PAGE_INFO) == NULL ||
+        static_text(window, "Shields:", 238, 446, 76,
                     DMS_PAGE_INFO) == NULL) {
         return 0;
     }
     lives_edit_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        118, 410, 58, 25, (HMENU)DMS_EDIT_LIVES, DMS_PAGE_INFO);
+        118, 407, 58, 25, (HMENU)DMS_EDIT_LIVES, DMS_PAGE_INFO);
+    energy_edit_control = create_control(
+        window, "EDIT", "", WS_BORDER | ES_AUTOHSCROLL,
+        114, 442, 110, 25, (HMENU)DMS_EDIT_ENERGY, DMS_PAGE_INFO);
+    shields_edit_control = create_control(
+        window, "EDIT", "", WS_BORDER | ES_AUTOHSCROLL,
+        313, 442, 110, 25, (HMENU)DMS_EDIT_SHIELDS, DMS_PAGE_INFO);
     save_copy_button = create_control(
         window, "BUTTON", "Save edited copy...", BS_PUSHBUTTON,
-        194, 407, 214, 30, (HMENU)DMS_BUTTON_SAVE_COPY, DMS_PAGE_INFO);
-    if (lives_edit_control == NULL || save_copy_button == NULL) {
+        477, 456, 270, 30, (HMENU)DMS_BUTTON_SAVE_COPY, DMS_PAGE_INFO);
+    if (lives_edit_control == NULL || energy_edit_control == NULL ||
+        shields_edit_control == NULL || save_copy_button == NULL) {
         return 0;
     }
     EnableWindow(save_copy_button, FALSE);
@@ -695,7 +730,7 @@ static int create_overview(HWND window)
 
     file_control = static_text(window, "No file selected", 453, 20, 309, -1);
     status_control = create_control(window, "STATIC",
-        "Open a Descent I/II save. No file modifications are possible.",
+        "Open a Descent save. Editing creates a NEW verified copy; no overwrites.",
         SS_LEFT, 16, 56, 744, 42, NULL, -1);
 
     if (file_control == NULL || status_control == NULL ||
@@ -704,8 +739,8 @@ static int create_overview(HWND window)
     }
 
     return static_text(window,
-        "Viewer + lives-only NEW copy | D1: 5+5 weapons | D2: 10+10 | Special laser bytes preserved.",
-        16, 461, 746, -1) != NULL;
+        "NEW copy only | Lives, energy, shields | Original bytes otherwise preserved.",
+        16, 514, 746, -1) != NULL;
 }
 
 /* Parse only ASCII digits with an explicit 0..255 bound. The edit control
@@ -736,7 +771,7 @@ static int parse_lives_input(unsigned int *value)
     return 1;
 }
 
-static void save_lives_as_copy(HWND window)
+static void save_stats_as_copy(HWND window)
 {
     OPENFILENAMEA dialog;
     char output_path[MAX_PATH];
@@ -745,6 +780,10 @@ static void save_lives_as_copy(HWND window)
     char *separator;
     char *slash;
     unsigned int lives;
+    long energy_raw;
+    long shields_raw;
+    char energy_text[40];
+    char shields_text[40];
     DmsSaveCopyStatus status;
 
     if (current_save_path[0] == '\0') {
@@ -753,6 +792,18 @@ static void save_lives_as_copy(HWND window)
     if (!parse_lives_input(&lives)) {
         MessageBoxA(window, "Enter a whole number from 0 to 255.",
                     "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+
+    if (GetWindowTextA(energy_edit_control, energy_text,
+                       sizeof(energy_text)) <= 0 ||
+        GetWindowTextA(shields_edit_control, shields_text,
+                       sizeof(shields_text)) <= 0 ||
+        !dms_parse_fixed16(energy_text, &energy_raw) ||
+        !dms_parse_fixed16(shields_text, &shields_raw)) {
+        MessageBoxA(window, "Energy and shields must be signed decimal values\r\n"
+                    "(-32768 to 32767.99998, up to 5 digits after the dot).",
+                    "Invalid 16.16 value", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
 
@@ -789,7 +840,7 @@ static void save_lives_as_copy(HWND window)
         dialog.lpstrInitialDir = initial_dir;
     }
     dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    dialog.lpstrTitle = "Save NEW lives-edited copy (no overwrite)";
+    dialog.lpstrTitle = "Save NEW edited copy (no overwrite)";
 
     if (!GetSaveFileNameA(&dialog)) {
         if (CommDlgExtendedError() != 0U) {
@@ -809,7 +860,8 @@ static void save_lives_as_copy(HWND window)
     }
 
     EnableWindow(save_copy_button, FALSE);
-    status = dms_save_lives_as_copy(current_save_path, output_path, lives);
+    status = dms_save_stats_as_copy(current_save_path, output_path, lives,
+                                   energy_text, shields_text);
     EnableWindow(save_copy_button, TRUE);
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -819,10 +871,10 @@ static void save_lives_as_copy(HWND window)
     }
 
     sprintf(message, "Verified new copy: %s\r\n"
-                     "Original save unchanged; only lives edited.", output_path);
+                     "Original unchanged; only lives, energy, shields may differ.", output_path);
     MessageBoxA(window, message, "Save copy created",
                 MB_OK | MB_ICONINFORMATION);
-    SetWindowTextA(status_control, "New lives-edited copy verified. Original unchanged.");
+    SetWindowTextA(status_control, "New edited copy byte-verified. Original unchanged.");
 }
 
 static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
@@ -839,7 +891,7 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
-                save_lives_as_copy(window);
+                save_stats_as_copy(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_INFO) {
