@@ -1,4 +1,5 @@
 #include "dms_fields.h"
+#include "dms_fixed16.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -349,6 +350,105 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
     return DMS_FIELDS_OK;
 }
 
+/* Only changed bytes are included; the patch plan never writes to disk.
+   The original source is rechecked during copy and byte-for-byte verification. */
+static void add_changed_byte(DmsStatsPatch *patch, long offset,
+                             unsigned char old_byte, unsigned char new_byte)
+{
+    DmsBytePatch *entry;
+
+    if (old_byte == new_byte) {
+        return;
+    }
+    entry = &patch->bytes[patch->count++];
+    entry->file_offset = offset;
+    entry->original_value = old_byte;
+    entry->new_value = new_byte;
+}
+
+DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        DmsStatsPatch *patch)
+{
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+    FILE *input;
+    long base;
+    unsigned char original[9];
+    unsigned long energy_bits;
+    unsigned long shields_bits;
+    long energy_raw;
+    long shields_raw;
+    unsigned int i;
+
+    if (patch == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    memset(patch, 0, sizeof(*patch));
+
+    if (source_path == NULL || source_path[0] == '\0' ||
+        energy_text == NULL || shields_text == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    if (requested_lives > 255U) {
+        return DMS_FIELDS_VALUE_OUT_OF_RANGE;
+    }
+    if (!dms_parse_fixed16(energy_text, &energy_raw) ||
+        !dms_parse_fixed16(shields_text, &shields_raw)) {
+        return DMS_FIELDS_INVALID_FIXED_VALUE;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        return status;
+    }
+    if (fields.format == DMS_FORMAT_DESCENT2_SAVE &&
+        !fields.has_d2_charge_data) {
+        return DMS_FIELDS_UNSUPPORTED_FORMAT;
+    }
+
+    base = (fields.format == DMS_FORMAT_DESCENT1_SAVE
+            ? DMS_D1_PLAYER_OFFSET : DMS_D2_PLAYER_OFFSET);
+    input = fopen(source_path, "rb");
+    if (input == NULL) {
+        return DMS_FIELDS_IO_ERROR;
+    }
+
+    /* Energy and shields are consecutive 32-bit fields; the lives
+       byte is at player+40. No compiler-dependent struct casts. */
+    status = read_at(input, base + 32L, original, sizeof(original))
+           ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
+    if (fclose(input) != 0) {
+        status = DMS_FIELDS_IO_ERROR;
+    }
+    if (status != DMS_FIELDS_OK) {
+        return status;
+    }
+    if (original[8] != (unsigned char)fields.lives) {
+        return DMS_FIELDS_CHANGED_DURING_READ;
+    }
+
+    energy_bits = (unsigned long)energy_raw;
+    shields_bits = (unsigned long)shields_raw;
+    patch->energy_raw = energy_raw;
+    patch->shields_raw = shields_raw;
+    patch->lives = requested_lives;
+
+    for (i = 0U; i < 4U; ++i) {
+        add_changed_byte(patch, base + 32L + (long)i, original[i],
+                         (unsigned char)((energy_bits >> (8U * i)) & 255UL));
+    }
+    for (i = 0U; i < 4U; ++i) {
+        add_changed_byte(patch, base + 36L + (long)i, original[i + 4U],
+                         (unsigned char)((shields_bits >> (8U * i)) & 255UL));
+    }
+    add_changed_byte(patch, base + 40L, original[8],
+                     (unsigned char)requested_lives);
+    return DMS_FIELDS_OK;
+}
+
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
 {
     if (fields == NULL) {
@@ -384,6 +484,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_IO_ERROR: return "Could not read save fields";
         case DMS_FIELDS_CHANGED_DURING_READ: return "Save file changed while reading";
         case DMS_FIELDS_VALUE_OUT_OF_RANGE: return "Lives must be between 0 and 255";
+        case DMS_FIELDS_INVALID_FIXED_VALUE: return "Invalid signed 16.16 decimal value";
         default: return "Unknown save-field error";
     }
 }
