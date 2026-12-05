@@ -17,6 +17,14 @@
 #define DMS_D1_PLAYER_BYTES 118U
 #define DMS_D2_PLAYER_BYTES 142U
 
+/* Original player C structs are padded to four-byte boundaries.
+   Save code writes the struct, two weapon bytes, difficulty and cheats.
+   Descent I also writes its game turbo switch. */
+#define DMS_D1_PLAYER_DISK_SIZE 120L
+#define DMS_D2_PLAYER_DISK_SIZE 144L
+#define DMS_D1_SETTING_BYTES 14U
+#define DMS_D2_SETTING_BYTES 10U
+
 #define DMS_D2_MISSION_OFFSET 0x16A8L
 #define DMS_D2_LEVEL_OFFSET   0x16B1L
 
@@ -136,12 +144,15 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     long level_offset;
     long player_offset;
     unsigned int player_bytes;
+    unsigned int setting_bytes;
+    long settings_offset;
     long file_length;
     unsigned char header[8];
     unsigned char description[DMS_DESCRIPTION_LENGTH];
     unsigned char mission[DMS_MISSION_LENGTH];
     unsigned char level[4];
     unsigned char player[DMS_D2_PLAYER_BYTES];
+    unsigned char settings[DMS_D1_SETTING_BYTES];
     DmsFieldsStatus status;
 
     if (file_name == NULL || fields == NULL || file_name[0] == '\0') {
@@ -171,14 +182,18 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
         level_offset = DMS_D1_LEVEL_OFFSET;
         player_offset = DMS_D1_PLAYER_OFFSET;
         player_bytes = DMS_D1_PLAYER_BYTES;
+        settings_offset = player_offset + DMS_D1_PLAYER_DISK_SIZE;
+        setting_bytes = DMS_D1_SETTING_BYTES;
     } else {
         mission_offset = DMS_D2_MISSION_OFFSET;
         level_offset = DMS_D2_LEVEL_OFFSET;
         player_offset = DMS_D2_PLAYER_OFFSET;
         player_bytes = DMS_D2_PLAYER_BYTES;
+        settings_offset = player_offset + DMS_D2_PLAYER_DISK_SIZE;
+        setting_bytes = DMS_D2_SETTING_BYTES;
     }
 
-    if (probe.file_size < (unsigned long)(player_offset + (long)player_bytes)) {
+    if (probe.file_size < (unsigned long)(settings_offset + (long)setting_bytes)) {
         return DMS_FIELDS_TOO_SHORT;
     }
 
@@ -192,7 +207,7 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
         (file_length = ftell(input)) < 0L) {
         status = DMS_FIELDS_IO_ERROR;
     } else if ((unsigned long)file_length <
-               (unsigned long)(player_offset + (long)player_bytes)) {
+               (unsigned long)(settings_offset + (long)setting_bytes)) {
         status = DMS_FIELDS_TOO_SHORT;
     } else if (!read_at(input, 0L, header, sizeof(header))) {
         status = DMS_FIELDS_IO_ERROR;
@@ -203,7 +218,9 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
                         sizeof(description)) ||
                !read_at(input, mission_offset, mission, sizeof(mission)) ||
                !read_at(input, level_offset, level, sizeof(level)) ||
-               !read_at(input, player_offset, player, (size_t)player_bytes)) {
+               !read_at(input, player_offset, player, (size_t)player_bytes) ||
+               !read_at(input, settings_offset, settings,
+                        (size_t)setting_bytes)) {
         status = DMS_FIELDS_IO_ERROR;
     } else {
         fields->format = kind;
@@ -212,6 +229,13 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
         copy_display_text(fields->mission, mission, DMS_MISSION_LENGTH);
         fields->current_level = read_signed_le32(level);
         decode_player(player, kind, fields);
+        fields->selected_primary_weapon = (unsigned int)settings[0];
+        fields->selected_secondary_weapon = (unsigned int)settings[1];
+        fields->difficulty_level = read_signed_le32(settings + 2U);
+        fields->cheats_enabled = read_signed_le32(settings + 6U);
+        if (kind == DMS_FORMAT_DESCENT1_SAVE) {
+            fields->game_turbo_mode = read_signed_le32(settings + 10U);
+        }
     }
 
     if (fclose(input) != 0 && status == DMS_FIELDS_OK) {
