@@ -93,6 +93,16 @@ An unknown selected-weapon index remains visible as a raw number. For D2,
 the **Weapons & items** page distinguishes a headlight that is owned and
 switched on from one that is owned but currently off.
 
+For registered D2 v22 saves, the reader now also attempts to decode the
+**afterburner charge and Omega charge** from a validated 952-byte trailer
+at the end of the file. A missing or unrecognized trailer is clearly
+reported as unavailable, never guessed. The charge display is a percentage
+of 16.16 `F1_0`, and unusual out-of-range values are not clamped.
+Shareware and other suffix layouts require separate research.
+
+Cheat state is interpreted as a boolean (zero/off, nonzero/on); an
+unexpected nonzero integer is shown with its **original hexadecimal value**
+for diagnostic purposes. No game-save bytes are changed.
 The original D1 game zeroes the score at the moment cheats are activated,
 but our reader intentionally does not change a score just because the stored
 cheat flag is on. Reconstructing a score from before cheat activation would
