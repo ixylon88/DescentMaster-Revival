@@ -33,7 +33,7 @@ static void set_i32(unsigned int index, unsigned long number)
 
 static unsigned int fixture_length(int d2)
 {
-    unsigned int size = d2 ? 0x1757U : 0x1443U;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
     unsigned int i;
 
@@ -43,6 +43,14 @@ static unsigned int fixture_length(int d2)
     memcpy(fixture, "DGSS", 4U);
     set_i32(4U, d2 ? 22UL : 7UL);
     fixture[base + 40U] = 3U;
+    if (d2) {
+        unsigned int suffix = size - 952U;
+        /* D2 registered v22: 20 previous-super flags and the secret-visit
+           sentinel are independently checked by the read-only decoder. */
+        memset(fixture + suffix + 4U, 0, 20U);
+        set_i32(size - 8U, 1UL);
+        set_i32(size - 4U, 65536UL);
+    }
     return size;
 }
 
@@ -153,6 +161,30 @@ static void test_save_copy(int d2)
     check(DeleteFileA(corrupt) != 0, "remove invalid test source");
 }
 
+static void test_d2_unrecognized_variant_refused(void)
+{
+    const char *source = "dms-d2-unverified.sg0";
+    const char *output = "dms-d2-unverified-copy.sg1";
+    unsigned int size = fixture_length(1);
+    DmsLivesPatch patch;
+
+    DeleteFileA(source);
+    DeleteFileA(output);
+    /* Strip the registered footer: the file remains readable, but its
+       historical D2 edition cannot safely be established for writing. */
+    check(save_data(source, size - 952U),
+          "create unsupported D2 save variant");
+    check(dms_prepare_lives_patch(source, 5U, &patch) ==
+          DMS_FIELDS_UNSUPPORTED_FORMAT,
+          "unrecognized D2 variant is rejected by patch planner");
+    check(dms_save_lives_as_copy(source, output, 5U) ==
+          DMS_SAVE_COPY_INVALID_SOURCE,
+          "unverified D2 source cannot be written");
+    check(GetFileAttributesA(output) == INVALID_FILE_ATTRIBUTES,
+          "unverified D2 attempt produces no file");
+    check(DeleteFileA(source) != 0, "remove unverified D2 fixture");
+}
+
 static void test_patch_plan(int d2)
 {
     const char *source = "dms-patch-plan.sg0";
@@ -181,6 +213,7 @@ int main(void)
     test_patch_plan(1);
     test_save_copy(0);
     test_save_copy(1);
+    test_d2_unrecognized_variant_refused();
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
                 failures, checks);
