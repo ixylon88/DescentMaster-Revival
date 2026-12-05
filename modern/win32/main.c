@@ -11,6 +11,7 @@
 #include "../core/dms_fields.h"
 #include "../core/dms_laser_labels.h"
 #include "dms_build_info.h"
+#include "dms_save_copy.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -21,6 +22,8 @@
 #define DMS_BUTTON_INFO 1002
 #define DMS_BUTTON_WEAPONS 1003
 #define DMS_COMBO_LASER_EDITION 1004
+#define DMS_BUTTON_SAVE_COPY 1005
+#define DMS_EDIT_LIVES 1006
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -97,6 +100,9 @@ static DmsSaveFields displayed_fields;
 static int has_displayed_fields = 0;
 static HWND status_control = NULL;
 static HWND file_control = NULL;
+static HWND lives_edit_control = NULL;
+static HWND save_copy_button = NULL;
+static char current_save_path[MAX_PATH];
 static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
 static int page_control_count[DMS_PAGE_COUNT] = { 0, 0 };
 static HFONT ui_font = NULL;
@@ -280,6 +286,13 @@ static void clear_values(void)
         SetWindowTextA(inventory_fields[i], "-");
     }
     SetWindowTextA(laser_field, "-");
+    current_save_path[0] = '\0';
+    if (lives_edit_control != NULL) {
+        SetWindowTextA(lives_edit_control, "");
+    }
+    if (save_copy_button != NULL) {
+        EnableWindow(save_copy_button, FALSE);
+    }
     SetWindowTextA(laser_name_control, "-");
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
     has_displayed_fields = 0;
@@ -527,6 +540,13 @@ static void show_file_dialog(HWND window)
 
     displayed_fields = fields;
     has_displayed_fields = 1;
+    strcpy(current_save_path, file_name);
+    {
+        char lives_text[8];
+        sprintf(lives_text, "%u", fields.lives);
+        SetWindowTextA(lives_edit_control, lives_text);
+        EnableWindow(save_copy_button, TRUE);
+    }
     display_save_fields(&fields);
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
                      "Read-only preview: single-player layout; full save not validated.",
@@ -570,6 +590,20 @@ static int create_info_page(HWND window)
         }
     }
 
+    if (static_text(window, "New lives:", 31, 412, 84,
+                    DMS_PAGE_INFO) == NULL) {
+        return 0;
+    }
+    lives_edit_control = create_control(
+        window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+        118, 410, 58, 25, (HMENU)DMS_EDIT_LIVES, DMS_PAGE_INFO);
+    save_copy_button = create_control(
+        window, "BUTTON", "Save edited copy...", BS_PUSHBUTTON,
+        194, 407, 214, 30, (HMENU)DMS_BUTTON_SAVE_COPY, DMS_PAGE_INFO);
+    if (lives_edit_control == NULL || save_copy_button == NULL) {
+        return 0;
+    }
+    EnableWindow(save_copy_button, FALSE);
     return 1;
 }
 
@@ -657,6 +691,106 @@ static int create_overview(HWND window)
         16, 461, 746, -1) != NULL;
 }
 
+/* Parse only ASCII digits with an explicit 0..255 bound. The edit control
+   is the only writable value; all other file fields stay opaque. */
+static int parse_lives_input(unsigned int *value)
+{
+    char text[24];
+    unsigned int number;
+    unsigned int i;
+
+    if (GetWindowTextA(lives_edit_control, text, sizeof(text)) <= 0) {
+        return 0;
+    }
+
+    number = 0U;
+    for (i = 0U; text[i] != '\0'; ++i) {
+        unsigned int digit;
+        if (text[i] < '0' || text[i] > '9') {
+            return 0;
+        }
+        digit = (unsigned int)(text[i] - '0');
+        if (number > (255U - digit) / 10U) {
+            return 0;
+        }
+        number = number * 10U + digit;
+    }
+    *value = number;
+    return 1;
+}
+
+static void save_lives_as_copy(HWND window)
+{
+    OPENFILENAMEA dialog;
+    char output_path[MAX_PATH];
+    char initial_dir[MAX_PATH];
+    char message[MAX_PATH + 100];
+    char *separator;
+    char *slash;
+    unsigned int lives;
+    DmsSaveCopyStatus status;
+
+    if (current_save_path[0] == '\0') {
+        return;
+    }
+    if (!parse_lives_input(&lives)) {
+        MessageBoxA(window, "Enter a whole number from 0 to 255.",
+                    "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+
+    strcpy(initial_dir, current_save_path);
+    separator = strrchr(initial_dir, '\\');
+    slash = strrchr(initial_dir, '/');
+    if (slash != NULL && (separator == NULL || slash > separator)) {
+        separator = slash;
+    }
+    if (separator != NULL) {
+        *separator = '\0';
+    } else {
+        initial_dir[0] = '\0';
+    }
+
+    memset(output_path, 0, sizeof(output_path));
+    strcpy(output_path, "TEST.SG9");
+    memset(&dialog, 0, sizeof(dialog));
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFilter =
+        "Descent saves (*.sg?)\0*.sg?\0All files (*.*)\0*.*\0\0";
+    dialog.lpstrFile = output_path;
+    dialog.nMaxFile = sizeof(output_path);
+    if (initial_dir[0] != '\0') {
+        dialog.lpstrInitialDir = initial_dir;
+    }
+    dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    dialog.lpstrTitle = "Save NEW lives-edited copy (no overwrite)";
+
+    if (!GetSaveFileNameA(&dialog)) {
+        if (CommDlgExtendedError() != 0U) {
+            MessageBoxA(window, "Cannot choose the destination path.",
+                        "Save copy", MB_OK | MB_ICONEXCLAMATION);
+        }
+        return;
+    }
+
+    EnableWindow(save_copy_button, FALSE);
+    status = dms_save_lives_as_copy(current_save_path, output_path, lives);
+    EnableWindow(save_copy_button, TRUE);
+
+    if (status != DMS_SAVE_COPY_OK) {
+        MessageBoxA(window, dms_save_copy_status_text(status),
+                    "Copy not created", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+
+    sprintf(message, "Verified new copy: %s\r\n"
+                     "Original save unchanged; only lives edited.", output_path);
+    MessageBoxA(window, message, "Save copy created",
+                MB_OK | MB_ICONINFORMATION);
+    SetWindowTextA(status_control, "New lives-edited copy verified. Original unchanged.");
+}
+
 static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                                            WPARAM w_param, LPARAM l_param)
 {
@@ -668,6 +802,10 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
                 show_file_dialog(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
+                save_lives_as_copy(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_INFO) {
