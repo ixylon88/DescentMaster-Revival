@@ -25,8 +25,10 @@
 #define DMS_TARGET_LABEL "W2K"
 #elif defined(DMS_TARGET_XP)
 #define DMS_TARGET_LABEL "XP"
-#else
+#elif defined(DMS_TARGET_MODERN)
 #define DMS_TARGET_LABEL "Win10/11"
+#else
+#define DMS_TARGET_LABEL "unspecified"
 #endif
 #include "dms_pilot_discovery.h"
 
