@@ -42,8 +42,11 @@ jobs:
           if errorlevel 1 exit /b 1
           dumpbin.exe /imports modern\out-legacy\DmsEditorWin9x32.exe > modern\out-legacy\PE-imports-Win9x.txt
           if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditorXP32.exe > modern\out-legacy\PE-imports-XP.txt
+          if errorlevel 1 exit /b 1
           type modern\out-legacy\PE-imports.txt
           type modern\out-legacy\PE-imports-Win9x.txt
+          type modern\out-legacy\PE-imports-XP.txt
       - name: Publish Windows 2000-tested legacy profile
         uses: actions/upload-artifact@v4
         with:
@@ -61,6 +64,16 @@ jobs:
           path: |
             modern/out-legacy/DmsEditorWin9x32.exe
             modern/out-legacy/PE-imports-Win9x.txt
+            modern/out-legacy/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Windows XP test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-WinXP-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditorXP32.exe
+            modern/out-legacy/PE-imports-XP.txt
             modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 14
