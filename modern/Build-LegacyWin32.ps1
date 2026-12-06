@@ -14,6 +14,11 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out-legacy'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# WCL386 reads supplementary linker directives through an @file.
+# Keep this generated file in the ignored output directory; the actual
+# produced PE subsystem is validated below, not assumed from the flag.
+Set-Content -LiteralPath (Join-Path $output 'xp-runtime.lnk') -Value 'runtime windows=5.01' -Encoding Ascii
+
 # Generate the same build identity for modern and historical Win32 targets.
 & (Join-Path $root 'tests\Test-BuildInfo.ps1')
 & (Join-Path $root 'Write-BuildInfo.ps1') -OutputDirectory $output
@@ -76,17 +81,12 @@ function Assert-LegacyPe {
         if ($kind -ne 2) {
             throw 'Legacy build must use the Windows GUI subsystem.'
         }
-
         if ($XpProfile) {
-            # The XP build requires subsystem 5.01. Check the linked PE, not
-            # just the requested Watcom directive.
             if ($major -ne 5 -or $minor -ne 1) {
-                throw 'Windows XP profile must have GUI subsystem version 5.01.'
+                throw 'XP profile must have Windows GUI subsystem 5.01.'
             }
         } elseif ($major -gt 4) {
-            # The Win9x and Windows 2000 profiles must retain their old
-            # subsystem requirements; do not accidentally raise the floor.
-            throw 'Older legacy builds must have GUI subsystem version 4.x or older.'
+            throw 'Historical legacy builds must have GUI subsystem 4.x or older.'
         }
     }
     finally {
@@ -100,6 +100,9 @@ $fields = Join-Path $root 'core\dms_fields.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
+$pilot = Join-Path $root 'core\dms_pilot_slots.c'
+$pilotDiscovery = Join-Path $root 'win32\dms_pilot_discovery.c'
+$pilotDiscoveryTests = Join-Path $root 'tests\test_pilot_discovery_win32.c'
 $gui = Join-Path $root 'win32\main.c'
 $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
 $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
@@ -109,7 +112,8 @@ $tests = @(
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
-    @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' }
+    @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
+    @{ Name = 'pilot';  Source = Join-Path $root 'tests\test_pilot_slots.c' }
 )
 
 Push-Location $output
@@ -129,6 +133,9 @@ try {
         if ($test.Name -eq 'name') {
             $sources = @($saveName, $test.Source)
         }
+        if ($test.Name -eq 'pilot') {
+            $sources = @($probe, $format, $pilot, $test.Source)
+        }
 
         Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt', "-fe=$name") + $sources) -Description "$name compilation"
 
@@ -143,7 +150,7 @@ try {
     # Run real Win32 filesystem tests: CREATE_NEW, source immutability,
     # exact one-byte diff for D1/D2, and destination collision handling.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
-                                '-fe=dms-save-copy-tests.exe',
+                                '-fe=dms-save-copy-tests.exe', '-dDMS_SAVE_COPY_TESTING',
                                 $probe, $format, $fields, $fixed, $copyWriter,
                                 $copyTests)) -Description 'Win32 save-copy integration tests build'
     if (-not $SkipTests) {
@@ -153,10 +160,21 @@ try {
         }
     }
 
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
+                                '-fe=dms-pilot-discovery-tests.exe',
+                                $probe, $format, $pilot, $pilotDiscovery,
+                                $pilotDiscoveryTests)) -Description 'Pilot directory integration tests build'
+    if (-not $SkipTests) {
+        & (Join-Path $output 'dms-pilot-discovery-tests.exe')
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Win32 pilot discovery integration tests failed.'
+        }
+    }
+
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditor_w2k.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditor_w2k.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -168,7 +186,7 @@ try {
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
                                '-fe=DmsEditor_w9xnt4.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
     $win9xExe = Join-Path $output 'DmsEditor_w9xnt4.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
@@ -176,14 +194,15 @@ try {
     }
     Assert-LegacyPe -ExePath $win9xExe
 
-    # Windows XP is a separate compile/link profile, not a separate
-    # implementation. Keep the same C89 core, Win32 UI and verified-copy
-    # writer; select XP headers and require PE subsystem version 5.01.
+    # XP uses the same C89 parser, Win32 UI and byte-verifying writer.
+    # The @file is the documented way to pass a supplementary WLINK
+    # runtime directive through WCL386 without changing the other profiles.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
-                               '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
-                               '"runtime windows=5.01"',
-                               '-fe=DmsEditor_xp.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
+                                '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                                '@xp-runtime.lnk', '-fe=DmsEditor_xp.exe',
+                                "-i=$output",
+                                $probe, $format, $fields, $fixed, $laser, $saveName,
+                                $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
 
     $xpExe = Join-Path $output 'DmsEditor_xp.exe'
     if (-not (Test-Path -LiteralPath $xpExe -PathType Leaf)) {
@@ -191,11 +210,10 @@ try {
     }
     Assert-LegacyPe -ExePath $xpExe -XpProfile
 
-    Write-Host 'Windows XP test profile: DmsEditor_xp.exe (nt_win; subsystem 5.01).'
+    Write-Host 'Windows XP candidate: DmsEditor_xp.exe (subsystem 5.01; runtime unverified).'
     Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
-    Write-Host 'Win9x/NT4 test profile: DmsEditor_w9xnt4.exe (win95; runtime-tested on Win95/98/ME/NT4).'
-    Write-Host 'All three PE headers passed; Windows XP runtime behavior remains UNVERIFIED.'
-    Write-Host 'Windows 9x compatibility is not established by the PE check alone.'
+    Write-Host 'Win9x/NT4 profile: DmsEditor_w9xnt4.exe (win95; startup tested).'
+    Write-Host 'All three PE headers passed; complete per-OS filesystem behavior remains UNVERIFIED.'
 }
 finally {
     Pop-Location

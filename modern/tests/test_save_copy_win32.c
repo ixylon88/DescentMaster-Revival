@@ -396,6 +396,103 @@ static void test_d2_unrecognized_variant_refused(void)
     check(DeleteFileA(source) != 0, "remove unverified D2 fixture");
 }
 
+static void test_direct_save_with_backup(int d2)
+{
+    const char *source = d2 ? "dms-d2-direct.sg0" : "dms-d1-direct.sg0";
+    unsigned int size = fixture_length(d2);
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int mask = (unsigned int)fixture[base + 46U];
+    char energy[40];
+    char shields[40];
+    char backup1[MAX_PATH];
+    char backup2[MAX_PATH];
+    char failure_backup[MAX_PATH];
+    char staged[MAX_PATH];
+    DmsSaveCopyStatus status;
+
+    if (d2) {
+        mask |= (unsigned int)fixture[base + 47U] << 8U;
+    }
+    DeleteFileA(source);
+    check(save_data(source, size), "direct save source fixture created");
+    check(dms_format_fixed16(98305L, energy, sizeof(energy)),
+          "source energy formatted exactly for direct save");
+    check(dms_format_fixed16(-32768L, shields, sizeof(shields)),
+          "source shields formatted exactly for direct save");
+
+    backup1[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 9U, energy, shields, mask, backup1, sizeof(backup1));
+    check(status == DMS_SAVE_COPY_OK, "direct save creates verified version");
+    check(strncmp(backup1, source, strlen(source)) == 0 &&
+          strstr(backup1, ".sg0-") != NULL &&
+          strstr(backup1, "T") != NULL &&
+          strstr(backup1, "Z") != NULL,
+          "backup uses UTC timestamp suffix on original filename");
+    check(read_data(backup1, size) &&
+          memcmp(result, fixture, size) == 0,
+          "first backup preserves original bytes exactly");
+    check(read_data(source, size) &&
+          result[base + 40U] == 9U,
+          "original SG slot path now holds validated edit");
+
+    backup2[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 10U, energy, shields, mask, backup2, sizeof(backup2));
+    check(status == DMS_SAVE_COPY_OK, "repeated direct save succeeds");
+    check(strcmp(backup1, backup2) != 0,
+          "timestamp collision never overwrites an older backup");
+    check(read_data(backup2, size) &&
+          result[base + 40U] == 9U,
+          "second backup contains preceding version");
+    check(read_data(backup1, size) &&
+          memcmp(result, fixture, size) == 0,
+          "first backup remains untouched after further saves");
+
+    status = dms_save_primary_weapons_with_backup(
+        source, 10U, energy, shields, mask,
+        failure_backup, sizeof(failure_backup));
+    check(status == DMS_SAVE_COPY_NO_CHANGES,
+          "clean values create no superfluous backup");
+    check(failure_backup[0] == '\0',
+          "no-op save has no backup path");
+
+    /* Deliberately fail after original -> timestamp backup has succeeded.
+       The algorithm must restore original -> original name and remove
+       only the newly created staging file. */
+    dms_test_fail_next_stage_move();
+    failure_backup[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 11U, energy, shields, mask,
+        failure_backup, sizeof(failure_backup));
+    check(status == DMS_SAVE_COPY_REPLACE_FAILED,
+          "injected second-rename failure reported");
+    check(failure_backup[0] == '\0',
+          "automatic rollback leaves no recovery-only backup path");
+    check(read_data(source, size) &&
+          result[base + 40U] == 10U,
+          "failed replacement restores original slot filename and bytes");
+    check(read_data(backup1, size) &&
+          memcmp(result, fixture, size) == 0,
+          "rollback does not destroy an earlier backup");
+
+    strcpy(staged, backup2);
+    strcat(staged, ".dms-new");
+    check(GetFileAttributesA(staged) == INVALID_FILE_ATTRIBUTES,
+          "no temporary file left after success or rollback");
+    check(dms_save_primary_weapons_with_backup(
+        source, 12U, "40000", shields, mask,
+        failure_backup, sizeof(failure_backup)) ==
+        DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+        "invalid edit does not begin file rotation");
+    check(read_data(source, size) && result[base + 40U] == 10U,
+          "invalid numeric input preserves original slot");
+
+    check(DeleteFileA(source) != 0, "remove edited direct-save source");
+    check(DeleteFileA(backup1) != 0, "remove first synthetic timestamp backup");
+    check(DeleteFileA(backup2) != 0, "remove second synthetic timestamp backup");
+}
+
 static void test_patch_plan(int d2)
 {
     const char *source = "dms-patch-plan.sg0";
@@ -429,6 +526,8 @@ int main(void)
     test_primary_weapon_copy(0);
     test_primary_weapon_copy(1);
     test_d2_unrecognized_variant_refused();
+    test_direct_save_with_backup(0);
+    test_direct_save_with_backup(1);
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
                 failures, checks);
