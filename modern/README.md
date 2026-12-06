@@ -414,6 +414,8 @@ byte-verified UTC-backup writer; navigation/layout does not alter
 file-format parsing, backup rotation or overwrite rules.
 The experimental **Restore backup...** action stays on Game / ship.
 
+See [the pilot-first UI smoke-test checklist](../docs/testing/PILOT_FIRST_UI.md).
+
 The greyed-out **Vulcan** ownership checkbox is intentional when Vulcan
 is the **currently selected primary weapon**, because the editor forbids
 removing the currently equipped primary or the standard Laser.
