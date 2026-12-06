@@ -48,7 +48,6 @@ int main(void)
     DmsPilotCatalog catalog;
     DmsPilotInfo *pilot;
     char generated[DMS_PILOT_PATH_CAPACITY];
-    HANDLE handle;
 
     CreateDirectoryA(folder, NULL);
     CreateDirectoryA("dms-test-pilot-directory\\Players", NULL);
@@ -105,10 +104,6 @@ int main(void)
           "remove synthetic Players folder");
     check(RemoveDirectoryA(folder) != 0,
           "remove synthetic game folder");
-
-    /* Never leave a handle open in this test runner. */
-    handle = INVALID_HANDLE_VALUE;
-    (void)handle;
 
     if (failures != 0) {
         fprintf(stderr, "FAIL: %d of %d pilot discovery checks\n",
