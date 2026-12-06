@@ -9,6 +9,7 @@
 | Windows 95 | Open Watcom `win95` | Not yet tested | Target, not a support claim |
 | Windows 98 / 98 SE | Open Watcom `win95` | Starts (user report after Win98 test request, 2026-12-03) | **Startup only**; 98 edition and save values not yet documented |
 | Windows ME | Open Watcom `win95` | Not yet tested | Target, not a support claim |
+| Windows XP | Open Watcom `nt_win`, XP subsystem 5.01 | Not yet tested | Dedicated CI candidate; startup and save validation outstanding |
 
 Do not mark an OS supported based on build success or an old PE header alone.
 G DATA has reportedly whitelisted the specific submitted binary
@@ -66,3 +67,14 @@ A PE import list must still be assessed for real API availability on the target
 OS; it is not a substitute for the guest's loader/runtime result.
 Record subsequent manual observations in
 [issue #10](https://github.com/ixylon88/DescentMaster-Revival/issues/10).
+
+## Windows XP candidate
+
+The `DescentSaveEditor-WinXP-x86-EXPERIMENTAL` artifact contains
+`DmsEditorXP32.exe`, `PE-imports-XP.txt` and `BUILD-INFO.txt`.
+Its PE32/x86 GUI subsystem version must equal **5.01**. Verify API
+imports and test actual startup under Windows XP (preferably SP3);
+then open expendable D1/D2 save copies, compare displayed fields,
+exercise safe-copy writing and verify that the source files are unchanged.
+Record the exact XP edition/service pack and any observed failures.
+A CI pass alone is not an XP support claim.
