@@ -181,7 +181,7 @@ try {
     # writer; select XP headers and require PE subsystem version 5.01.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
                                '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
-                               'runtime windows=5.01',
+                               '"runtime windows=5.01"',
                                '-fe=DmsEditorXP32.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
 
