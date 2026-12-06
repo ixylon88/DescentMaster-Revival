@@ -32,6 +32,18 @@ function Invoke-Watcom {
     }
 }
 
+function Assert-TargetLabel {
+    param([string]$ExePath, [string]$Target)
+
+    # Verify the marker embedded in the linked binary, not merely a build
+    # option passed to the compiler. The title retains DMS_BUILD_LABEL.
+    $image = [System.Text.Encoding]::ASCII.GetString(
+        [System.IO.File]::ReadAllBytes($ExePath))
+    if (-not $image.Contains($Target)) {
+        throw "Expected target label '$Target' missing from $ExePath."
+    }
+}
+
 function Assert-LegacyPe {
     param([string]$ExePath, [switch]$XpProfile)
 
@@ -181,6 +193,7 @@ try {
         throw 'Legacy executable was not produced.'
     }
     Assert-LegacyPe -ExePath $exe
+    Assert-TargetLabel -ExePath $exe -Target 'W2K'
 
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
@@ -193,6 +206,7 @@ try {
         throw 'Win9x-targeted executable was not produced.'
     }
     Assert-LegacyPe -ExePath $win9xExe
+    Assert-TargetLabel -ExePath $win9xExe -Target '9x/NT4'
 
     # XP uses the same C89 parser, Win32 UI and byte-verifying writer.
     # The @file is the documented way to pass a supplementary WLINK
@@ -210,6 +224,7 @@ try {
         throw 'Windows XP executable was not produced.'
     }
     Assert-LegacyPe -ExePath $xpExe -XpProfile
+    Assert-TargetLabel -ExePath $xpExe -Target 'XP'
 
     Write-Host 'Windows XP candidate: DmsEditor_xp.exe (subsystem 5.01; runtime unverified).'
     Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
