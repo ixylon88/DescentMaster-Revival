@@ -14,6 +14,11 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out-legacy'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# WCL386 reads supplementary linker directives through an @file.
+# Keep this generated file in the ignored output directory; the actual
+# produced PE subsystem is validated below, not assumed from the flag.
+Set-Content -LiteralPath (Join-Path $output 'xp-runtime.lnk') -Value 'runtime windows=5.01' -Encoding Ascii
+
 # Generate the same build identity for modern and historical Win32 targets.
 & (Join-Path $root 'tests\Test-BuildInfo.ps1')
 & (Join-Path $root 'Write-BuildInfo.ps1') -OutputDirectory $output
@@ -28,7 +33,7 @@ function Invoke-Watcom {
 }
 
 function Assert-LegacyPe {
-    param([string]$ExePath)
+    param([string]$ExePath, [switch]$XpProfile)
 
     # Check the bytes of the *linked* executable, not the requested flags.
     $reader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($ExePath))
@@ -73,9 +78,15 @@ function Assert-LegacyPe {
 
         Write-Host "Legacy PE: machine=x86, format=PE32, subsystem=$kind, version=$major.$minor"
 
-        # Windows 95/98/ME and Windows 2000 cannot run newer-subsystem binaries.
-        if ($kind -ne 2 -or $major -gt 4) {
-            throw 'Legacy build must have Windows GUI subsystem version 4.x or older.'
+        if ($kind -ne 2) {
+            throw 'Legacy build must use the Windows GUI subsystem.'
+        }
+        if ($XpProfile) {
+            if ($major -ne 5 -or $minor -ne 1) {
+                throw 'XP profile must have Windows GUI subsystem 5.01.'
+            }
+        } elseif ($major -gt 4) {
+            throw 'Historical legacy builds must have GUI subsystem 4.x or older.'
         }
     }
     finally {
@@ -162,10 +173,10 @@ try {
 
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditor_w2k.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
-    $exe = Join-Path $output 'DmsEditorLegacy32.exe'
+    $exe = Join-Path $output 'DmsEditor_w2k.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw 'Legacy executable was not produced.'
     }
@@ -174,18 +185,35 @@ try {
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
-                               '-fe=DmsEditorWin9x32.exe', "-i=$output",
+                               '-fe=DmsEditor_w9xnt4.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
-    $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
+    $win9xExe = Join-Path $output 'DmsEditor_w9xnt4.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
         throw 'Win9x-targeted executable was not produced.'
     }
     Assert-LegacyPe -ExePath $win9xExe
 
-    Write-Host 'Win2000-tested profile: DmsEditorLegacy32.exe (nt_win).'
-    Write-Host 'Untested Win95/98/ME profile: DmsEditorWin9x32.exe (win95).'
-    Write-Host 'Both PE headers passed; runtime behavior on Windows 9x remains UNVERIFIED.'
+    # XP uses the same C89 parser, Win32 UI and byte-verifying writer.
+    # The @file is the documented way to pass a supplementary WLINK
+    # runtime directive through WCL386 without changing the other profiles.
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
+                                '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                                '@xp-runtime.lnk', '-fe=DmsEditor_xp.exe',
+                                "-i=$output",
+                                $probe, $format, $fields, $fixed, $laser, $saveName,
+                                $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
+
+    $xpExe = Join-Path $output 'DmsEditor_xp.exe'
+    if (-not (Test-Path -LiteralPath $xpExe -PathType Leaf)) {
+        throw 'Windows XP executable was not produced.'
+    }
+    Assert-LegacyPe -ExePath $xpExe -XpProfile
+
+    Write-Host 'Windows XP candidate: DmsEditor_xp.exe (subsystem 5.01; runtime unverified).'
+    Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
+    Write-Host 'Win9x/NT4 profile: DmsEditor_w9xnt4.exe (win95; startup tested).'
+    Write-Host 'All three PE headers passed; complete per-OS filesystem behavior remains UNVERIFIED.'
 }
 finally {
     Pop-Location
