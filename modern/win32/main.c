@@ -1323,6 +1323,59 @@ static int parse_lives_input(unsigned int *value)
     return 1;
 }
 
+/* Strict, locale-independent unsigned 16-bit ammunition input.
+   Validate even pasted text: ES_NUMBER alone is not a sufficient guard. */
+static int parse_ammunition(HWND control, unsigned long *number)
+{
+    char text[24];
+    unsigned long result = 0UL;
+    unsigned int i;
+    int length;
+
+    if (control == NULL || number == NULL) {
+        return 0;
+    }
+    length = GetWindowTextLengthA(control);
+    if (length <= 0 || length >= (int)sizeof(text) ||
+        GetWindowTextA(control, text, sizeof(text)) != length) {
+        return 0;
+    }
+    for (i = 0U; text[i] != '\0'; ++i) {
+        unsigned int digit;
+        if (text[i] < '0' || text[i] > '9') {
+            return 0;
+        }
+        digit = (unsigned int)(text[i] - '0');
+        if (result > (65535UL - (unsigned long)digit) / 10UL) {
+            return 0;
+        }
+        result = result * 10UL + (unsigned long)digit;
+    }
+    *number = result;
+    return 1;
+}
+
+static int read_ammunition(unsigned long *vulcan,
+                           unsigned long secondary[DMS_MAX_WEAPONS])
+{
+    unsigned int i;
+
+    if (!parse_ammunition(vulcan_ammo_control, vulcan)) {
+        return 0;
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        if (i < displayed_fields.weapon_count) {
+            if (!parse_ammunition(secondary_ammo_controls[i],
+                                  &secondary[i])) {
+                return 0;
+            }
+        } else {
+            secondary[i] = (unsigned long)displayed_fields.secondary_ammo[i];
+        }
+    }
+    return 1;
+}
+
 /* A "dirty" check compares parsed values to the exact loaded bytes,
    never to two-decimal display strings. Invalid numeric input still marks
    the editor dirty so that Save can explain the validation failure. */
@@ -1349,11 +1402,15 @@ static int is_edit_dirty(void)
     long shields_raw;
     char energy[40];
     char shields[40];
+    unsigned long vulcan;
+    unsigned long secondary[DMS_MAX_WEAPONS];
+    unsigned int i;
 
     if (!has_displayed_fields) {
         return 0;
     }
-    if (!parse_lives_input(&lives)) {
+    if (!parse_lives_input(&lives) ||
+        !read_ammunition(&vulcan, secondary)) {
         return 1;
     }
     if (GetWindowTextA(energy_edit_control, energy, sizeof(energy)) <= 0 ||
@@ -1361,6 +1418,15 @@ static int is_edit_dirty(void)
         !dms_parse_fixed16(energy, &energy_raw) ||
         !dms_parse_fixed16(shields, &shields_raw)) {
         return 1;
+    }
+    if (vulcan != (unsigned long)displayed_fields.primary_ammo[1]) {
+        return 1;
+    }
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (secondary[i] !=
+            (unsigned long)displayed_fields.secondary_ammo[i]) {
+            return 1;
+        }
     }
     return lives != displayed_fields.lives ||
            energy_raw != displayed_fields.energy_raw ||
@@ -1379,7 +1445,9 @@ static void update_save_button(void)
 
 static int read_edited_values(HWND window, unsigned int *lives,
                               char energy[40], char shields[40],
-                              unsigned int *primary_flags)
+                              unsigned int *primary_flags,
+                              unsigned long *vulcan,
+                              unsigned long secondary[DMS_MAX_WEAPONS])
 {
     long raw_energy;
     long raw_shields;
@@ -1401,6 +1469,13 @@ static int read_edited_values(HWND window, unsigned int *lives,
                     "Invalid fixed-point value", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
+    if (!read_ammunition(vulcan, secondary)) {
+        MessageBoxA(window,
+                    "Vulcan/Gauss and missile ammunition must be whole numbers "
+                    "between 0 and 65535.",
+                    "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
     *primary_flags = collect_primary_flags();
     return 1;
 }
@@ -1417,6 +1492,8 @@ static void save_direct(HWND window)
     char message[MAX_PATH + 220];
     unsigned int lives;
     unsigned int primary_flags;
+    unsigned long vulcan_ammo;
+    unsigned long secondary_ammo[DMS_MAX_WEAPONS];
     DmsSaveCopyStatus status;
 
     if (!has_displayed_fields || !is_edit_dirty() ||
@@ -1424,7 +1501,8 @@ static void save_direct(HWND window)
         return;
     }
     if (!read_edited_values(window, &lives, energy, shields,
-                            &primary_flags)) {
+                            &primary_flags, &vulcan_ammo,
+                            secondary_ammo)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1432,9 +1510,9 @@ static void save_direct(HWND window)
 
     save_in_progress = 1;
     update_save_button();
-    status = dms_save_primary_weapons_with_backup(
+    status = dms_save_ammunition_with_backup(
         source, lives, energy, shields, primary_flags,
-        backup, sizeof(backup));
+        vulcan_ammo, secondary_ammo, backup, sizeof(backup));
     save_in_progress = 0;
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -1665,7 +1743,11 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             }
             if ((LOWORD(w_param) == DMS_EDIT_LIVES ||
                  LOWORD(w_param) == DMS_EDIT_ENERGY ||
-                 LOWORD(w_param) == DMS_EDIT_SHIELDS) &&
+                 LOWORD(w_param) == DMS_EDIT_SHIELDS ||
+                 LOWORD(w_param) == DMS_EDIT_VULCAN_AMMO ||
+                 (LOWORD(w_param) >= DMS_EDIT_SECONDARY_AMMO_START &&
+                  LOWORD(w_param) <
+                      DMS_EDIT_SECONDARY_AMMO_START + DMS_MAX_WEAPONS)) &&
                 HIWORD(w_param) == EN_CHANGE) {
                 update_save_button();
                 return 0;
