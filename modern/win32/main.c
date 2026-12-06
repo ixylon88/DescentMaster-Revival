@@ -280,9 +280,11 @@ static void clear_values(void)
         SetWindowTextA(ship_fields[i], "-");
     }
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
-        SetWindowTextA(primary_fields[i], "-");
+        SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
+        EnableWindow(primary_fields[i], FALSE);
         SetWindowTextA(secondary_fields[i], "-");
     }
+    SetWindowTextA(vulcan_ammo_control, "-");
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         SetWindowTextA(inventory_fields[i], "-");
     }
@@ -383,30 +385,28 @@ static void display_weapon_values(const DmsSaveFields *fields)
     SetWindowTextA(laser_field, label);
     select_laser_edition(fields);
 
+    /* Read and edit primary possession in the same row. Laser and the
+       selected primary weapon cannot be removed; ammo stays read-only. */
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
-        if (i >= fields->weapon_count) {
-            SetWindowTextA(primary_fields[i], "(not in game)");
+        int available = i < fields->weapon_count;
+        int owned = available &&
+                    (fields->primary_weapon_flags & (1U << i)) != 0U;
+        int locked = i == 0U || i == fields->selected_primary_weapon;
+
+        SendMessageA(primary_fields[i], BM_SETCHECK,
+                     owned ? BST_CHECKED : BST_UNCHECKED, 0);
+        EnableWindow(primary_fields[i], available && !locked);
+        if (!available) {
             SetWindowTextA(secondary_fields[i], "(not in game)");
             continue;
         }
-
-        /* Ownership and ammunition are separate fields in the game. */
-        if (i == 1U) {
-            sprintf(label, "%s; ammo %u",
-                    (fields->primary_weapon_flags & (1U << i))
-                        ? "Yes" : "No", fields->primary_ammo[i]);
-        } else {
-            sprintf(label, "%s",
-                    (fields->primary_weapon_flags & (1U << i))
-                        ? "Yes" : "No");
-        }
-        SetWindowTextA(primary_fields[i], label);
-
         sprintf(label, "%s; %u",
                 (fields->secondary_weapon_flags & (1U << i))
                     ? "Yes" : "No", fields->secondary_ammo[i]);
         SetWindowTextA(secondary_fields[i], label);
     }
+    sprintf(label, "ammo %u", fields->primary_ammo[1]);
+    SetWindowTextA(vulcan_ammo_control, label);
     display_inventory(fields);
 }
 
@@ -690,15 +690,27 @@ static int create_weapons_page(HWND window)
     }
 
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        HWND name;
+
         y = 213 + (int)i * 23;
-        if (!create_info_row(window, primary_names[i],
-                             &primary_fields[i], 29, y, 129, 214,
-                             DMS_PAGE_WEAPONS) ||
+        name = static_text(window, primary_names[i], 29, y, 131,
+                           DMS_PAGE_WEAPONS);
+        primary_fields[i] = create_control(
+            window, "BUTTON", "", BS_AUTOCHECKBOX,
+            163, y, 22, 22, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+            DMS_PAGE_WEAPONS);
+        if (name == NULL || primary_fields[i] == NULL ||
             !create_info_row(window, secondary_names[i],
                              &secondary_fields[i], 279, 145 + (int)i * 27,
                              117, 219, DMS_PAGE_WEAPONS)) {
             return 0;
         }
+        EnableWindow(primary_fields[i], FALSE);
+    }
+    vulcan_ammo_control = static_text(window, "-", 186, 236, 67,
+                                     DMS_PAGE_WEAPONS);
+    if (vulcan_ammo_control == NULL) {
+        return 0;
     }
 
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
@@ -743,8 +755,7 @@ static int create_overview(HWND window)
         16, 461, 746, -1) != NULL;
 }
 
-/* Parse only ASCII digits with an explicit 0..255 bound. The edit control
-   is the only writable value; all other file fields stay opaque. */
+/* Validate the lives edit control using unsigned decimal digits only. */
 static int parse_lives_input(unsigned int *value)
 {
     char text[24];
@@ -785,6 +796,8 @@ static void save_stats_as_copy(HWND window)
     char energy_text[40];
     char shields_text[40];
     DmsSaveCopyStatus status;
+    unsigned int primary_flags;
+    unsigned int i;
 
     if (current_save_path[0] == '\0') {
         return;
@@ -859,9 +872,21 @@ static void save_stats_as_copy(HWND window)
         return;
     }
 
+    /* Keep every unknown mask bit; change only visible checked slots. */
+    primary_flags = displayed_fields.primary_weapon_flags;
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            primary_flags |= 1U << i;
+        } else {
+            primary_flags &= ~(1U << i);
+        }
+    }
+
     EnableWindow(save_copy_button, FALSE);
-    status = dms_save_stats_as_copy(current_save_path, output_path, lives,
-                                   energy_text, shields_text);
+    status = dms_save_primary_weapons_as_copy(
+        current_save_path, output_path, lives,
+        energy_text, shields_text, primary_flags);
     EnableWindow(save_copy_button, TRUE);
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -871,7 +896,7 @@ static void save_stats_as_copy(HWND window)
     }
 
     sprintf(message, "Verified new copy: %s\r\n"
-                     "Original unchanged; only lives, energy, shields may differ.", output_path);
+                     "Original unchanged; only lives, energy, shields and primary ownership may differ.", output_path);
     MessageBoxA(window, message, "Save copy created",
                 MB_OK | MB_ICONINFORMATION);
     SetWindowTextA(status_control, "New edited copy byte-verified. Original unchanged.");
