@@ -16,6 +16,18 @@
 #include "../core/dms_pilot_slots.h"
 #include "dms_build_info.h"
 #include "dms_save_copy.h"
+
+/* This is the build target, not the detected host operating system.
+   Keep it separate from the generated PR/commit provenance label. */
+#if defined(DMS_TARGET_WIN9XNT4)
+#define DMS_TARGET_LABEL "9x/NT4"
+#elif defined(DMS_TARGET_W2K)
+#define DMS_TARGET_LABEL "W2K"
+#elif defined(DMS_TARGET_XP)
+#define DMS_TARGET_LABEL "XP"
+#else
+#define DMS_TARGET_LABEL "Win10/11"
+#endif
 #include "dms_pilot_discovery.h"
 
 #if defined(_WIN64)
@@ -108,6 +120,7 @@ static const unsigned long inventory_masks[DMS_INVENTORY_COUNT] = {
 static HWND info_fields[DMS_INFO_COUNT];
 static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
+static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
@@ -436,6 +449,58 @@ static void select_laser_edition(const DmsSaveFields *fields)
     update_laser_label(fields);
 }
 
+/* The selected primary cannot be deselected. Show that next to the
+   specific weapon, not on a permanently hard-coded Vulcan label. */
+static void set_primary_caption(unsigned int index, int selected)
+{
+    const char *name = primary_names[index];
+    const char *cannon;
+    char short_name[48];
+    char caption[80];
+    HDC dc;
+    HFONT previous = NULL;
+    SIZE extent;
+    RECT bounds;
+    int fits = 0;
+    size_t length;
+
+    if (!selected) {
+        SetWindowTextA(primary_name_controls[index], name);
+        return;
+    }
+
+    /* Abbreviate "... cannon" only for the annotated selected row,
+       retaining the normal full weapon name otherwise. */
+    cannon = strstr(name, " cannon");
+    length = cannon != NULL ? (size_t)(cannon - name) : strlen(name);
+    if (length >= sizeof(short_name)) {
+        length = sizeof(short_name) - 1U;
+    }
+    memcpy(short_name, name, length);
+    short_name[length] = '\0';
+
+    sprintf(caption, "%s (primary weapon)", short_name);
+    dc = GetDC(primary_name_controls[index]);
+    if (dc != NULL) {
+        if (ui_font != NULL) {
+            previous = (HFONT)SelectObject(dc, ui_font);
+        }
+        if (GetClientRect(primary_name_controls[index], &bounds) &&
+            GetTextExtentPoint32A(dc, caption, (int)strlen(caption), &extent)) {
+            fits = extent.cx <= bounds.right - bounds.left - scale_x(2);
+        }
+        if (previous != NULL) {
+            SelectObject(dc, previous);
+        }
+        ReleaseDC(primary_name_controls[index], dc);
+    }
+
+    if (!fits) {
+        sprintf(caption, "%s (selected)", short_name);
+    }
+    SetWindowTextA(primary_name_controls[index], caption);
+}
+
 static void display_weapon_values(const DmsSaveFields *fields)
 {
     unsigned int i;
@@ -459,6 +524,8 @@ static void display_weapon_values(const DmsSaveFields *fields)
         SendMessageA(primary_fields[i], BM_SETCHECK,
                      owned ? BST_CHECKED : BST_UNCHECKED, 0);
         EnableWindow(primary_fields[i], available && !locked);
+        set_primary_caption(i, available &&
+                            i == fields->selected_primary_weapon);
         if (!available) {
             SetWindowTextA(secondary_fields[i], "(not in game)");
             continue;
@@ -785,6 +852,7 @@ static int create_weapons_page(HWND window)
         y = 213 + (int)i * 23;
         name = static_text(window, primary_names[i], 29, y, 131,
                            DMS_PAGE_WEAPONS);
+        primary_name_controls[i] = name;
         primary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
             163, y, 22, 22, (HMENU)(DMS_PRIMARY_CHECK_START + i),
@@ -1671,7 +1739,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         return 1;
     }
 
-    sprintf(window_title, "Descent Save Editor - %s", DMS_BUILD_LABEL);
+    sprintf(window_title, "Descent Save Editor [%s] - %s",
+            DMS_TARGET_LABEL, DMS_BUILD_LABEL);
     window = CreateWindowA(DMS_WINDOW_CLASS, window_title,
                            window_style, CW_USEDEFAULT, CW_USEDEFAULT,
                            client_rect.right - client_rect.left,
