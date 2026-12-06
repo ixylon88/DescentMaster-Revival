@@ -5,6 +5,7 @@
 | Operating system | Profile | Observed result | Scope |
 | --- | --- | --- | --- |
 | Windows 10 | Modern MSVC/x86 | Starts (user report) | Program startup; not a release certification |
+| Windows 10 | Open Watcom `win95`, `nt_win` (W2K) and XP-targeted `nt_win` | All three EXEs run (user report, 2026-12-06) | Cross-version startup confirmed; filesystem and Save/Restore behavior still require separate tests |
 | Windows 2000 | Open Watcom `nt_win` | Starts (user report, 2026-12-02) | **Startup only**; save-field values not yet confirmed |
 | Windows 95 RTM | Open Watcom `win95` **and** `nt_win` | Runs (user report, 2026-12-06) | Both legacy executables reported running; save read/write verification not yet documented |
 | Windows 95 OSR1 | Open Watcom `win95` **and** `nt_win` | Runs (user report, 2026-12-06) | Both legacy executables reported running; save read/write verification not yet documented |
