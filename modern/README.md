@@ -319,6 +319,48 @@ editor when the game is closed. Pilot **Restore backup**, edit, clone,
 move and delete management are separate planned features and are not
 included in this milestone.
 
+### NTFS rename atomicity and per-OS save optimization
+
+**An individual same-volume rename on local NTFS can be an atomic
+namespace operation, but two consecutive renames are not one atomic
+transaction.** In particular, our current sequence
+
+```text
+PILOT.sg0         -> PILOT.sg0-2026-12-06T09-44-22Z
+PILOT.sg0.dms-new -> PILOT.sg0
+```
+
+has a short interval in which the canonical `PILOT.sg0` name is absent.
+If a process/system fails then, the original remains at its timestamped
+backup path, but the game may temporarily find no save in that slot.
+NTFS journaling and an individually atomic rename do **not** make this
+two-step sequence atomic, nor do they alone guarantee that all contents
+are durable across sudden power loss.
+
+Historically, Windows NT 4.0 uses NTFS on-disk version 1.2, while
+Windows 2000 uses NTFS 3.0 (sometimes called *NTFS 5.0* after the OS).
+**The exact filesystem and Win32 API availability both matter:** Windows
+2000 can also run FAT/FAT32, and the currently published Microsoft API
+reference lists Windows XP as the *minimum supported client* for
+`ReplaceFileA` and `MoveFileExA`. That modern support statement is
+not enough to establish which of those APIs can safely be used by our
+historical Windows 2000 binary; compatibility must be checked against
+period documentation, DLL exports and a real Win2000 VM.
+
+A future, separate implementation should investigate whether a verified
+staging file can replace the canonical save using **one suitable
+filesystem-supported replacement operation**, while keeping the original
+in a independently verified, uniquely named backup. Candidate APIs
+include `MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)` and `ReplaceFile`,
+but they have different backup, metadata, failure and compatibility
+semantics; **neither is promised as a crash-safe transaction here**.
+Do not import a new API unconditionally into the Windows 95/98/ME
+executable. Retain the tested `MoveFileA` plus rollback fallback for
+legacy configurations until platform-specific failure tests succeed.
+
+The follow-up is tracked in **[the per-OS atomic replacement
+investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
+
 See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
 PR #19 remains a draft until direct-save and rollback behavior has
 been checked on actual Windows 95C and Windows 2000 VMs.
