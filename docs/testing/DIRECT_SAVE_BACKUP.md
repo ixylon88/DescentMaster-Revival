@@ -3,9 +3,10 @@
 ## Expected behavior
 
 The game recognizes a single-player slot only under its canonical filename,
-e.g. `PILOT.sg0`. Our older **Save edited copy...** action creates a
-separately named file, which is useful for testing but not immediately
-visible as a slot unless copied/replaced appropriately.
+e.g. `PILOT.sg0`. The historical **Save edited copy...** UI action created
+a separate file, which the game did not necessarily recognize as a slot.
+That button has since been removed; its byte-verifying copy implementation
+remains the staging engine for direct Save.
 
 **Save** updates the currently opened canonical game save **only when
 in-memory editable values differ from the last loaded file**. In the
@@ -28,7 +29,7 @@ Dirty means changed *raw values*, not changed textbox spelling:
 **The source file is not renamed until the new file has passed a full
 byte-by-byte validation against the original.**
 
-1. Build the same bounded C89 patch plan used by **Save edited copy...**
+1. Build the same bounded C89 patch plan used by the verified copy engine
    for Lives, Energy, Shields and primary weapon ownership. Reject
    unsupported or unrecognized source layouts (D2 requires validated
    registered-style footer).
