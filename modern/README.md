@@ -325,12 +325,12 @@ identical C89 and Win32 source. CI publishes it in the separately labeled
 `PE-imports-Win9x.txt` for review.
 
 **A Win95-targeted linker setting alone is not proof of OS compatibility.**
-The tester confirmed startup with the `nt_win` profile on Windows 2000 and
-reported both legacy binaries working following the Windows 98 test request.
-Windows NT 4.0 has now also been reported running with the `win95`
-test profile (2026-12-06). Its service pack and full save-operation
-validation are not yet documented. The Windows 98 edition and whether displayed save values match the game
-have not yet been independently confirmed. See the
+The tester confirmed startup with the `nt_win` profile on Windows 2000.
+For the `win95` profile, the tester confirmed runtime execution on
+**Windows 95 OSR2.x, Windows 98 Gold (RTM), Windows 98 SE, and NT 4.0**
+(edition clarification: 2026-12-06). **Windows 95 RTM/OSR1 and Windows ME**
+remain untested. The NT4 service pack and comprehensive read/write save
+verification are not yet documented. See the
 [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
 current OS evidence and the next read-only comparison.
 
