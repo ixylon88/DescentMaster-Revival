@@ -9,6 +9,7 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_INVALID_SOURCE,
     DMS_SAVE_COPY_LIVES_OUT_OF_RANGE,
     DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+    DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
     DMS_SAVE_COPY_SOURCE_ERROR,
     DMS_SAVE_COPY_DESTINATION_EXISTS,
     DMS_SAVE_COPY_DESTINATION_ERROR,
@@ -30,6 +31,16 @@ DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
                                          unsigned int new_lives,
                                          const char *energy_text,
                                          const char *shields_text);
+/* Same exclusive new-copy and byte-verification engine, with primary
+   ownership bits chosen from the on-screen checkboxes. */
+DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags);
+
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status);
 
 #endif
