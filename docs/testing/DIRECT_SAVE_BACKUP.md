@@ -7,11 +7,11 @@ e.g. `PILOT.sg0`. Our older **Save edited copy...** action creates a
 separately named file, which is useful for testing but not immediately
 visible as a slot unless copied/replaced appropriately.
 
-The new **Save** toolbar button therefore updates the currently opened
-canonical game save **only when the in-memory editable values differ from
-the last loaded file**. It appears **third from the left**. The main folder
-picker replaces the original top-left Open-save button; a separate
-**Open individual save...** action remains on the Pilot & saves page.
+**Save** updates the currently opened canonical game save **only when
+in-memory editable values differ from the last loaded file**. In the
+pilot-first layout it appears beside **Open selected save** on
+**Pilots / savegames**. **Open game directory...** is on the left of this
+page, while **Open individual save...** is on the right.
 
 Dirty means changed *raw values*, not changed textbox spelling:
 - Lives: compare unsigned 0–255 integer.
