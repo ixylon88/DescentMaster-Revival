@@ -133,6 +133,11 @@ try {
 
     # Read the generated PE header, never assume the linker honored its flags.
     $exePath = Join-Path $output 'DmsEditor32.exe'
+    $imageText = [System.Text.Encoding]::ASCII.GetString(
+        [System.IO.File]::ReadAllBytes($exePath))
+    if (-not $imageText.Contains('Win10/11')) {
+        throw 'Modern EXE is missing the Win10/11 build-target marker.'
+    }
     $peReader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($exePath))
     try {
         if ($peReader.BaseStream.Length -lt 0x100 -or $peReader.ReadUInt16() -ne 0x5A4D) {
