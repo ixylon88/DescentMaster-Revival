@@ -417,20 +417,28 @@ The experimental **Restore backup...** action stays on Game / ship.
 
 See [the pilot-first UI smoke-test checklist](../docs/testing/PILOT_FIRST_UI.md).
 
-The greyed-out **Vulcan** ownership checkbox is intentional when Vulcan
-is the **currently selected primary weapon**, because the editor forbids
-removing the currently equipped primary or the standard Laser.
-Vulcan ammo is still read-only. A future separate feature may edit
-ammo only after original game constraints and the behavior of
-deselection/zero-ammo are verified.
+An ownership checkbox is intentionally disabled for **whichever primary
+weapon is currently selected** (Vulcan, Fusion, Plasma, etc.); the
+standard Laser is also mandatory. The selected row now gets a dynamic
+`(primary weapon)` annotation where it fits, or `(selected)` as a
+compact fallback. This is not a special restriction on Vulcan.
+Vulcan ammunition remains read-only until the original game's
+possession/ammunition rules are established.
 
 ## Identifying a test build
 
-The title bar includes the provenance of the **actual compiled EXE**:
+The title bar displays both the **intended build target** and
+provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #19 | abcdef12`
-- Branch CI build: `Descent Save Editor - dev | abcdef12`
-- Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
+- Windows 9x / NT 4: `Descent Save Editor [9x/NT4] - PR #23 | abcdef12`
+- Windows 2000: `Descent Save Editor [W2K] - PR #23 | abcdef12`
+- Windows XP: `Descent Save Editor [XP] - PR #23 | abcdef12`
+- Modern Windows: `Descent Save Editor [Win10/11] - dev | abcdef12`
+
+The target marker is selected at **compile time**, not detected from
+the running OS. A W2K-targeted executable may also run under Windows 95;
+the marker still reads `W2K`, since it identifies which binary was tested.
+The existing PR/branch/commit label remains unchanged.
 
 The eight hexadecimal digits are the beginning of the source commit hash.
 The PR number increases with new pull requests, while the hash changes with
