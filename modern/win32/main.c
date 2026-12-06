@@ -731,7 +731,7 @@ static void load_save_path(const char *file_name)
     refreshing_values = 0;
     update_save_button();
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
-                     "Edit fields, then Save with a UTC backup or save a separate copy. Full file not validated.",
+                     "Edit fields, then Save with a verified UTC backup. Unsupported formats remain read-only.",
             dms_format_kind_name(fields.format), probe.file_size,
             fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
