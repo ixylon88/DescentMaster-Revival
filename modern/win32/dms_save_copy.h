@@ -13,7 +13,9 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_SOURCE_ERROR,
     DMS_SAVE_COPY_DESTINATION_EXISTS,
     DMS_SAVE_COPY_DESTINATION_ERROR,
-    DMS_SAVE_COPY_VERIFY_ERROR
+    DMS_SAVE_COPY_VERIFY_ERROR,
+    DMS_SAVE_COPY_REPLACE_FAILED,
+    DMS_SAVE_COPY_ROLLBACK_FAILED
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -40,6 +42,23 @@ DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags);
+
+/* Safely stage and verify a NEW version, then rename the original to
+   a UTC timestamped backup (<save>.sg0-YYYY-MM-DDTHH-MM-SSZ) before
+   moving the verified staged file into the original slot path.
+
+   Never overwrites an existing backup; if replacement fails, attempts
+   to restore the original. On rollback failure, backup_path tells the
+   user where to recover the preserved original manually.
+   The game should be closed while invoking this operation. */
+DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         char *backup_path,
+                                         unsigned int backup_capacity);
 
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status);
 
