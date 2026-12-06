@@ -282,8 +282,46 @@ be tested against an actual cloned pilot before enabling file operations.
 See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md).
 
 **PR #19 must stay unmerged until tested in the user's Windows 95C and
-Windows 2000 VMs.** Existing new-copy editing remains guarded, with no
-in-place overwrites.
+Windows 2000 VMs.** The separate new-copy action remains guarded; direct
+Save with backups is described in the next section.
+
+## Direct Save with UTC backups (draft PR #19)
+
+The native toolbar now places **Game directory...** first and **Save**
+third. The **Save** button is disabled when no editable value differs from
+the loaded game save; changes to Lives, exact signed 16.16 Energy/Shields,
+or known primary ownership bits enable it. Invalid numeric input is treated
+as dirty and rejected when saving. Switching to another file with unsaved
+changes requests confirmation.
+
+Direct Save first writes a new **temporary file in the same directory**
+using the existing safe CREATE_NEW writer, then verifies every byte
+against the original. **Only after this succeeds** does it rename
+the original `PILOT.sg0` to a unique UTC backup such as
+`PILOT.sg0-2026-12-06T09-44-22Z`, and rename the verified temporary file
+to `PILOT.sg0`. An existing backup is never overwritten; second-level
+timestamp collisions receive numeric suffixes. A final byte comparison
+checks the new canonical game save against the preserved backup.
+The separate **Save edited copy...** action remains available.
+
+If either rename or final validation fails, the editor attempts to
+**restore the original filename** and deletes only its own temporary
+output *after* successful rollback. If even restoration fails, the
+timestamped original is preserved and its precise recovery path is
+displayed. A deliberate second-rename failure is exercised by a test-only
+fault injection compiled into native Win32 regression tests, not the
+distributed application.
+
+**Limitations:** This is not a filesystem transaction. Crashes or power
+loss between the two renames can leave the canonical filename temporarily
+absent, although its timestamped backup remains available. Run the
+editor when the game is closed. Pilot **Restore backup**, edit, clone,
+move and delete management are separate planned features and are not
+included in this milestone.
+
+See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
+PR #19 remains a draft until direct-save and rollback behavior has
+been checked on actual Windows 95C and Windows 2000 VMs.
 
 ## Identifying a test build
 
