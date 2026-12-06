@@ -1,5 +1,12 @@
 # PR #18: compact editor and first primary-weapon edits
 
+> **Historical test plan (PR #16–18):** The earlier **Save edited copy...** button
+> is no longer shown in the current UI. These steps document the original
+> milestone. For current builds, use **Save** with expendable copies and
+> verify the automatically generated UTC backup; the exclusive new-copy
+> writer remains covered by automated regression tests.
+
+
 ## Layout
 
 The Game & ship page no longer duplicates editable Lives, Energy and Shields
