@@ -150,8 +150,8 @@ and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ## First write milestone: lives in a new copy (merged PR #16)
 
-For the first write experiment, **Game & ship** has a single editable field:
-**New lives** (0–255). **Save edited copy...** creates an entirely **new**
+Historically, the first write experiment provided a **New lives** field
+(0–255) and a **Save edited copy...** button, which created an entirely **new**
 save file through native Win32 `CREATE_NEW`; it never replaces the original,
 and it refuses to overwrite any existing destination. The copied data is
 compared **byte-for-byte** with the source, allowing only the single lives
@@ -170,9 +170,11 @@ the exclusive create, byte-for-byte equality, source preservation, same
 source/destination path rejection, existing-file collisions, invalid values
 and unsupported formats. Strict GCC/C89 continues to test the shared core.
 
-**Not a general Save feature.** The save dialog now derives its default
-extension from the opened single-player save (for example `PLAYER.SG4` ->
-`TEST.SG4`), and also appends that extension when a bare filename is typed.
+**Historical experiment only.** That earlier copy dialog derived its
+default extension from the opened single-player save (for example
+`PLAYER.SG4` -> `TEST.SG4`), and appended it to bare filenames.
+The **Save edited copy...** button was later removed from the UI;
+the `CREATE_NEW` copy/verification engine remains in use by direct Save.
 The old `*.sg?` file filter alone cannot determine an actual extension.
 A nonstandard source filename falls back to `.sg0`; an explicitly typed
 extension is preserved. The original game may require the normal callsign
@@ -219,8 +221,9 @@ See [the energy and shields VM test plan](../docs/testing/ENERGY_SHIELDS_FIRST_W
 The three duplicate edit controls at the bottom of Game & ship have been
 removed. **Shields, Energy and Lives are now edited directly where their
 values were previously displayed**. The 780×490 client area is restored,
-without reducing any read-only information. The existing Save edited copy
-button remains, and a new output is still required for every operation.
+without reducing any read-only information. At this historical stage,
+the separate Save edited copy button still existed; it was later removed
+when direct Save with a verified UTC backup became available.
 
 The first weapon editing capability uses native **checkboxes in the
 existing Primary weapons rows** on Weapons & items. This is for weapon
@@ -303,7 +306,8 @@ the original `PILOT.sg0` to a unique UTC backup such as
 to `PILOT.sg0`. An existing backup is never overwritten; second-level
 timestamp collisions receive numeric suffixes. A final byte comparison
 checks the new canonical game save against the preserved backup.
-The separate **Save edited copy...** action remains available.
+The separate **Save edited copy...** UI action was removed as redundant;
+the underlying verified exclusive-copy writer and regression tests remain.
 
 If either rename or final validation fails, the editor attempts to
 **restore the original filename** and deletes only its own temporary
@@ -322,8 +326,9 @@ following milestone; it does not make the two-rename process atomic.
 
 ### Restore a previous UTC save backup (experimental)
 
-The **Game & ship** page now provides **Restore backup...** for the open
-single-player save. Choose a previously recorded UTC backup for that
+The **Pilots / savegames** page provides **Restore backup...** directly
+below the pilot list. It works for any open supported single-player save,
+including one opened individually without a selected game directory. Choose a previously recorded UTC backup for that
 **same** save slot. The selected backup is copied to an exclusively created
 staging file and verified in full; the **current** slot is preserved as a
 new UTC-suffixed backup before the selected version is activated.
@@ -418,7 +423,11 @@ after asking before discarding unsaved edits.
 an editable value is dirty. Save still uses the same staged,
 byte-verified UTC-backup writer; navigation/layout does not alter
 file-format parsing, backup rotation or overwrite rules.
-The experimental **Restore backup...** action stays on Game / ship.
+**Restore backup...** is beneath the pilot list, replacing the redundant
+selected-pilot name display. It is enabled when a supported save is loaded
+(even for an independent save file) and disabled when no save is loaded.
+The removed **Save edited copy...** button does not affect the staging,
+byte verification or UTC backup safety logic.
 
 See [the pilot-first UI smoke-test checklist](../docs/testing/PILOT_FIRST_UI.md).
 
