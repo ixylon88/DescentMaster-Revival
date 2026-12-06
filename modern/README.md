@@ -257,12 +257,21 @@ campaign progress, **not a saved-game directory**. D1 pilot versions
 before v7 are a special historical exception and require separate
 migration support.
 
-A new native **Pilot & saves** page selects an existing `.PLR` file,
-identifies D1 v7 or D2 v24 by its `RLPD` header, and shows ten derived
-single-player slots from that same directory. The list clearly separates
-available saves, empty slots, incompatible files, and D2's backup slot.
-Selecting or double-clicking an existing matching save opens it in the
-existing Game & ship editor. This milestone is read-only with respect
+The native **Pilot & saves** page offers a three-stage workflow:
+**choose a Descent game directory**, choose a pilot from the discovered
+`.PLR` list, then open a save from its ten fixed slot entries. Pilots
+are detected in the selected directory and optionally an immediate
+`Players` subdirectory, with no recursive scan and no file writes.
+The C89 reader validates D1 v7 or D2 v24 `RLPD` signatures; unsupported
+pilot formats are not listed. The slot view explicitly includes empty
+slots, incompatible/invalid saves and D2's SG9 backup, with description
+and level for readable saves. Selecting or double-clicking a valid slot
+opens it in **Game & ship**; the direct **Open save...** button remains.
+
+The directory chooser uses the classic Windows 95-compatible
+`SHBrowseForFolderA` API (not the newer Shell UI). Filesystem discovery
+is isolated in `win32/dms_pilot_discovery.[ch]` with Win32 integration
+tests, while slot mapping remains portable ANSI C89. This milestone is read-only with respect
 to the pilot: **no pilot settings, slot assignments or filenames can
 be edited, renamed, cloned or deleted**.
 
