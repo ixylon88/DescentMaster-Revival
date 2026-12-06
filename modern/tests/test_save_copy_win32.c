@@ -348,11 +348,20 @@ static void test_primary_weapon_copy(int d2)
           DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
           "Laser ownership bit cannot be removed");
     check(dms_save_primary_weapons_as_copy(
-              source, bad, 3U, energy, shields, before_mask ^ 0x80U) ==
+              source, bad, 3U, energy, shields, before_mask ^ (d2 ? 0x4000U : 0x80U)) ==
           DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
           "D1/D2 unknown bits cannot be changed");
     check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES,
           "invalid ownership edits create no output");
+    /* The currently equipped Vulcan slot must also be protected. */
+    fixture[settings] = 1U;
+    check(save_data(source, size), "rewrite fixture with Vulcan equipped");
+    check(dms_save_primary_weapons_as_copy(
+              source, bad, 3U, energy, shields, after_mask) ==
+          DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+          "selected primary weapon cannot be removed");
+    check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES,
+          "selected weapon rejection cannot create output");
 
     check(dms_save_primary_weapons_as_copy(
               source, destination, 3U, energy, shields, before_mask) ==
