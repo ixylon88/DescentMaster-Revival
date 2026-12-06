@@ -181,7 +181,7 @@ and verify the result in the game before using this feature beyond the VM.
 See [the step-by-step first write test](../docs/testing/FIRST_SAFE_WRITE.md).
 PR #16 was tested with a VM and merged; PR #17 remains a draft.
 
-## Second write experiment: signed 16.16 energy and shields (draft PR #17)
+## Second write milestone: signed 16.16 energy and shields (merged PR #17)
 
 The first lives-only feature is extended to **Energy** and **Shields** while
 using the exact same `CREATE_NEW` writer; there is still **no in-place Save**
@@ -211,14 +211,46 @@ The same D2 limitation applies: only recognized registered-style DGSS
 v22 saves can be edited, not arbitrary demo/coop files. Weapons, score,
 cheats, raw special laser values and all other bytes are preserved.
 
-**Do not merge PR #17 until real D1/D2 game-load tests confirm the results.**
+**PR #17 passed the user's real-save test and is merged into `dev`.**
 See [the energy and shields VM test plan](../docs/testing/ENERGY_SHIELDS_FIRST_WRITE.md).
+
+## Third write experiment: compact ship fields and primary weapons (draft PR #18)
+
+The three duplicate edit controls at the bottom of Game & ship have been
+removed. **Shields, Energy and Lives are now edited directly where their
+values were previously displayed**. The 780×490 client area is restored,
+without reducing any read-only information. The existing Save edited copy
+button remains, and a new output is still required for every operation.
+
+The first weapon editing capability uses native **checkboxes in the
+existing Primary weapons rows** on Weapons & items. This is for weapon
+ownership only, **not ammunition or currently selected weapon changes**.
+D1 offers 5 known primary slots; D2 offers 10. Standard Laser and the
+currently selected primary are locked against deselection; the C89
+validation repeats those checks even if the UI is bypassed. Vulcan ammo,
+secondary weapon ownership and ammo, laser-level descriptors, and all
+other values remain read-only.
+
+The existing shared C89 patch planner may change at most two more bytes:
+D1's u8 mask at player+46 or D2's u16 mask at player+46. It preserves every
+unrecognized bit and refuses attempts to change reserved bits. Combined
+with Lives, Energy and Shields, the maximum is **11 changed bytes**;
+unchanged values omit their patch entry. The exact same CREATE_NEW-only,
+byte-verifying Win32 writer is reused, with no new write implementation.
+The D2 Registered-style footer requirement remains in force.
+
+Synthetic C89 and native Win32 tests verify single-mask-byte edits, lost
+Laser/current selection rejection, reserved-bit preservation, byte-exact
+no-op copies, and refusal to overwrite existing destinations.
+
+**PR #18 is a draft and must remain open until the user's real-game VM
+test succeeds.** Follow [the primary weapon test instructions](../docs/testing/PRIMARY_WEAPON_FIRST_WRITE.md).
 
 ## Identifying a test build
 
 The title bar includes the provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #17 | abcdef12`
+- Pull-request CI build: `Descent Save Editor - PR #18 | abcdef12`
 - Branch CI build: `Descent Save Editor - dev | abcdef12`
 - Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
 
