@@ -51,16 +51,32 @@ and cannot be a general assertion for all variants.
 
 ## Read-only milestone (PR #19)
 
-A new third page, **Pilot & saves**, lets the user choose an existing
-`.PLR` file. The portable C89 core checks recognized `RLPD` pilot
-version 7 (D1) or 24 (D2) and the normal short pilot filename. It
-generates `<callsign>.sg0` through `<callsign>.sg9` in the *same
-directory*, with the D2 SG9 row explicitly labeled backup.
+The third page, **Pilot & saves**, now starts with the original
+Descent-Master-style workflow: **choose a game directory**, then choose a
+pilot from a **list of recognized .PLR files**. The Win32 code searches the
+selected directory and at most its immediate `Players` subdirectory
+(no recursive scan). Unsupported/unknown pilot formats are skipped. The
+list is sorted by callsign and limited to 64 recognized pilots; the
+limit is shown explicitly if reached.
+
+The portable C89 core checks recognized `RLPD` pilot version 7 (D1)
+or 24 (D2) and the normal short pilot filename. Selecting a pilot
+generates `<callsign>.sg0` through `<callsign>.sg9` in its *actual*
+directory, with **all ten slots displayed**, including empty slots and
+the D2 SG9 automatic backup row.
 
 Each row shows empty, invalid/other-game, or save description and level.
 The game type must match the selected pilot, and an existing slot can
-be opened in the normal editor via button or double-click. Opening
-does not write any file. Older embedded-save PLR versions are
+be opened in the normal editor via button or double-click. The normal
+**Open save...** button remains a separate direct-file option.
+
+The folder selector uses classic `SHBrowseForFolderA` with
+`BIF_RETURNONLYFSDIRS`; it does not require the newer Shell dialog
+introduced after Windows 95. Folder enumeration uses
+`FindFirstFileA/FindNextFileA`. The Windows discovery logic is isolated
+from the portable C89 filename/format parser and has synthetic
+filesystem-based integration tests. Neither folder browsing nor
+opening a pilot changes any file. Older embedded-save PLR versions are
 intentionally reported unsupported rather than silently misread.
 
 ## Future pilot manager, staged safely
