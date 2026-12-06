@@ -340,12 +340,15 @@ are durable across sudden power loss.
 Historically, Windows NT 4.0 uses NTFS on-disk version 1.2, while
 Windows 2000 uses NTFS 3.0 (sometimes called *NTFS 5.0* after the OS).
 **The exact filesystem and Win32 API availability both matter:** Windows
-2000 can also run FAT/FAT32, and the currently published Microsoft API
-reference lists Windows XP as the *minimum supported client* for
-`ReplaceFileA` and `MoveFileExA`. That modern support statement is
-not enough to establish which of those APIs can safely be used by our
-historical Windows 2000 binary; compatibility must be checked against
-period documentation, DLL exports and a real Win2000 VM.
+2000 can also run FAT/FAT32. The *current* Microsoft API reference
+lists Windows XP as the *minimum supported client* for `ReplaceFileA`
+and `MoveFileExA`, but that is **not the first OS to have supplied them**.
+In particular, the historical Microsoft KB274487 explicitly documents a
+`ReplaceFile` implementation and WRITE_DAC permission bug in
+**Windows 2000**, especially on NTFS network shares. Thus the API's
+historical presence is established; its actual file-replacement,
+backup, permissions, failure and crash semantics **remain unverified**
+for this editor and must be validated against Windows 2000 VMs.
 
 A future, separate implementation should investigate whether a verified
 staging file can replace the canonical save using **one suitable
@@ -357,6 +360,10 @@ semantics; **neither is promised as a crash-safe transaction here**.
 Do not import a new API unconditionally into the Windows 95/98/ME
 executable. Retain the tested `MoveFileA` plus rollback fallback for
 legacy configurations until platform-specific failure tests succeed.
+
+References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.com/wiki/index.php/Microsoft_KB_Archive/274487),
+[ReplaceFileA API](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea),
+[MoveFileExA API](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexa).
 
 The follow-up is tracked in **[the per-OS atomic replacement
 investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
