@@ -36,6 +36,8 @@
 #define DMS_BUTTON_PILOT_SLOT_OPEN 1011
 #define DMS_LIST_PILOT_SLOTS 1012
 #define DMS_LIST_PILOTS 1013
+#define DMS_BUTTON_SAVE_DIRECT 1014
+#define DMS_BUTTON_OPEN_FILE 1015
 #define DMS_PRIMARY_CHECK_START 1100
 
 #define DMS_DEFAULT_DPI 96
@@ -119,6 +121,9 @@ static HWND lives_edit_control = NULL;
 static HWND energy_edit_control = NULL;
 static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
+static HWND save_direct_button = NULL;
+static int refreshing_values = 0;
+static int save_in_progress = 0;
 static char current_save_path[MAX_PATH];
 static DmsPilotInfo selected_pilot;
 static DmsPilotCatalog available_pilots;
@@ -925,9 +930,9 @@ static int create_pilot_page(HWND window)
     if (create_control(window, "BUTTON", "Pilot & saved games",
                        BS_GROUPBOX, 16, 106, 748, 343, NULL,
                        DMS_PAGE_PILOT) == NULL ||
-        create_control(window, "BUTTON", "Choose game directory...",
+        create_control(window, "BUTTON", "Open individual save...",
                        BS_PUSHBUTTON, 31, 135, 200, 30,
-                       (HMENU)DMS_BUTTON_PILOT_OPEN,
+                       (HMENU)DMS_BUTTON_OPEN_FILE,
                        DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
@@ -969,27 +974,33 @@ static int create_pilot_page(HWND window)
 
 static int create_overview(HWND window)
 {
-    HWND button;
-
-    button = create_control(window, "BUTTON", "Open save...",
-                            BS_PUSHBUTTON, 16, 14, 122, 29,
-                            (HMENU)DMS_BUTTON_OPEN, -1);
-    if (button == NULL) {
-        return 0;
-    }
-    if (create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
-                       156, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+    /* Folder selection occupies the former Open save... position.
+       Save is third from the left; direct Save is enabled only if dirty. */
+    if (create_control(window, "BUTTON", "Game directory...",
+                       BS_PUSHBUTTON, 16, 14, 182, 29,
+                       (HMENU)DMS_BUTTON_OPEN, -1) == NULL ||
+        create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
+                       206, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+        create_control(window, "BUTTON", "Save", BS_PUSHBUTTON,
+                       344, 14, 85, 29,
+                       (HMENU)DMS_BUTTON_SAVE_DIRECT, -1) == NULL ||
         create_control(window, "BUTTON", "Weapons & items", BS_PUSHBUTTON,
-                       296, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL ||
+                       437, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL ||
         create_control(window, "BUTTON", "Pilot & saves", BS_PUSHBUTTON,
-                       446, 14, 132, 29, (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL) {
+                       585, 14, 165, 29, (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL) {
         return 0;
     }
 
-    file_control = static_text(window, "No save selected", 592, 20, 171, -1);
+    save_direct_button = GetDlgItem(window, DMS_BUTTON_SAVE_DIRECT);
+    if (save_direct_button == NULL) {
+        return 0;
+    }
+    EnableWindow(save_direct_button, FALSE);
+
+    file_control = static_text(window, "No save selected", 16, 55, 744, -1);
     status_control = create_control(window, "STATIC",
-        "Open a Descent save. Editing creates a NEW verified copy; no overwrites.",
-        SS_LEFT, 16, 56, 744, 42, NULL, -1);
+        "Choose a game directory, pilot and save. Direct Save keeps a UTC backup.",
+        SS_LEFT, 16, 76, 744, 27, NULL, -1);
 
     if (file_control == NULL || status_control == NULL ||
         !create_info_page(window) || !create_weapons_page(window) ||
@@ -998,7 +1009,7 @@ static int create_overview(HWND window)
     }
 
     return static_text(window,
-        "NEW verified copy | Ship stats and primary weapons | No overwrite.",
+        "Save = verify + timestamped backup | Save edited copy... = separate file",
         16, 461, 746, -1) != NULL;
 }
 
@@ -1159,15 +1170,15 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             return create_overview(window) ? 0 : -1;
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
-                show_file_dialog(window);
+                choose_game_directory(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_PILOT_PAGE) {
                 select_page(DMS_PAGE_PILOT);
                 return 0;
             }
-            if (LOWORD(w_param) == DMS_BUTTON_PILOT_OPEN) {
-                choose_game_directory(window);
+            if (LOWORD(w_param) == DMS_BUTTON_OPEN_FILE) {
+                show_file_dialog(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_LIST_PILOTS &&
