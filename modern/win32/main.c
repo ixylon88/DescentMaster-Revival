@@ -1143,6 +1143,69 @@ static int read_edited_values(HWND window, unsigned int *lives,
     return 1;
 }
 
+/* One-click save at the original slot name. The existing source is first
+   backed up under a UTC timestamp, then the verified output is moved
+   into the game's expected filename. No Save As dialog is needed. */
+static void save_direct(HWND window)
+{
+    char source[MAX_PATH];
+    char backup[MAX_PATH];
+    char energy[40];
+    char shields[40];
+    char message[MAX_PATH + 220];
+    unsigned int lives;
+    unsigned int primary_flags;
+    DmsSaveCopyStatus status;
+
+    if (!has_displayed_fields || !is_edit_dirty() ||
+        save_in_progress) {
+        return;
+    }
+    if (!read_edited_values(window, &lives, energy, shields,
+                            &primary_flags)) {
+        return;
+    }
+    strcpy(source, current_save_path);
+    backup[0] = '\0';
+
+    save_in_progress = 1;
+    update_save_button();
+    status = dms_save_primary_weapons_with_backup(
+        source, lives, energy, shields, primary_flags,
+        backup, sizeof(backup));
+    save_in_progress = 0;
+
+    if (status != DMS_SAVE_COPY_OK) {
+        if (status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
+            backup[0] != '\0') {
+            sprintf(message, "Automatic restoration failed.\r\n"
+                    "Preserved original backup:\r\n%s\r\n"
+                    "DO NOT overwrite or remove this backup.", backup);
+            MessageBoxA(window, message, "Recovery required",
+                        MB_OK | MB_ICONSTOP);
+        } else {
+            MessageBoxA(window, dms_save_copy_status_text(status),
+                        "Save failed", MB_OK | MB_ICONEXCLAMATION);
+        }
+        update_save_button();
+        return;
+    }
+
+    /* Use a separate source path: load_save_path resets current_save_path. */
+    load_save_path(source);
+    if (pilot_selected) {
+        refresh_pilot_slots();
+    }
+    sprintf(message, "Saved and verified:\r\n%s\r\n\r\n"
+                     "Original preserved at:\r\n%s",
+            source, backup);
+    MessageBoxA(window, message, "Save completed",
+                MB_OK | MB_ICONINFORMATION);
+    SetWindowTextA(status_control,
+                   "Saved with UTC backup. All edited bytes independently verified.");
+    update_save_button();
+}
+
 static void save_stats_as_copy(HWND window)
 {
     OPENFILENAMEA dialog;
@@ -1152,32 +1215,13 @@ static void save_stats_as_copy(HWND window)
     char *separator;
     char *slash;
     unsigned int lives;
-    long energy_raw;
-    long shields_raw;
     char energy_text[40];
     char shields_text[40];
     DmsSaveCopyStatus status;
     unsigned int primary_flags;
-    unsigned int i;
 
-    if (current_save_path[0] == '\0') {
-        return;
-    }
-    if (!parse_lives_input(&lives)) {
-        MessageBoxA(window, "Enter a whole number from 0 to 255.",
-                    "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
-        return;
-    }
-
-    if (GetWindowTextA(energy_edit_control, energy_text,
-                       sizeof(energy_text)) <= 0 ||
-        GetWindowTextA(shields_edit_control, shields_text,
-                       sizeof(shields_text)) <= 0 ||
-        !dms_parse_fixed16(energy_text, &energy_raw) ||
-        !dms_parse_fixed16(shields_text, &shields_raw)) {
-        MessageBoxA(window, "Energy and shields must be signed decimal values\r\n"
-                    "(-32768 to 32767.99998, up to 5 digits after the dot).",
-                    "Invalid 16.16 value", MB_OK | MB_ICONEXCLAMATION);
+    if (!read_edited_values(window, &lives, energy_text,
+                            shields_text, &primary_flags)) {
         return;
     }
 
@@ -1231,17 +1275,6 @@ static void save_stats_as_copy(HWND window)
         MessageBoxA(window, "Filename is too long or incomplete.",
                     "Save copy", MB_OK | MB_ICONEXCLAMATION);
         return;
-    }
-
-    /* Keep every unknown mask bit; change only visible checked slots. */
-    primary_flags = displayed_fields.primary_weapon_flags;
-    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
-        if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
-            BST_CHECKED) {
-            primary_flags |= 1U << i;
-        } else {
-            primary_flags &= ~(1U << i);
-        }
     }
 
     EnableWindow(save_copy_button, FALSE);
@@ -1308,6 +1341,10 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                     pilot_slot_valid[(unsigned int)row]);
                 return 0;
             }
+            if (LOWORD(w_param) == DMS_BUTTON_SAVE_DIRECT) {
+                save_direct(window);
+                return 0;
+            }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
                 save_stats_as_copy(window);
                 return 0;
@@ -1323,6 +1360,19 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
                 update_laser_label(&displayed_fields);
+                return 0;
+            }
+            if ((LOWORD(w_param) == DMS_EDIT_LIVES ||
+                 LOWORD(w_param) == DMS_EDIT_ENERGY ||
+                 LOWORD(w_param) == DMS_EDIT_SHIELDS) &&
+                HIWORD(w_param) == EN_CHANGE) {
+                update_save_button();
+                return 0;
+            }
+            if (LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
+                LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS &&
+                HIWORD(w_param) == BN_CLICKED) {
+                update_save_button();
                 return 0;
             }
             break;
