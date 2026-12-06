@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include "../core/dms_fields.h"
+#include "../core/dms_fixed16.h"
 #include "../win32/dms_save_copy.h"
 
 #include <stdio.h>
@@ -43,6 +44,8 @@ static unsigned int fixture_length(int d2)
     memcpy(fixture, "DGSS", 4U);
     set_i32(4U, d2 ? 22UL : 7UL);
     fixture[base + 40U] = 3U;
+    set_i32(base + 32U, 98305UL); /* 1.500015258789... */
+    set_i32(base + 36U, 0xFFFF8000UL); /* -0.5 exactly. */
     if (d2) {
         unsigned int suffix = size - 952U;
         /* D2 registered v22: 20 previous-super flags and the secret-visit
@@ -161,6 +164,113 @@ static void test_save_copy(int d2)
     check(DeleteFileA(corrupt) != 0, "remove invalid test source");
 }
 
+static void test_stats_copy(int d2)
+{
+    const char *source = d2 ? "dms-d2-stats.sg0" : "dms-d1-stats.sg0";
+    const char *destination = d2 ? "dms-d2-stats.sg1" : "dms-d1-stats.sg1";
+    const char *same = d2 ? "dms-d2-identical.sg2" : "dms-d1-identical.sg2";
+    const char *invalid = d2 ? "dms-d2-invalid.sg3" : "dms-d1-invalid.sg3";
+    unsigned int size = fixture_length(d2);
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int i;
+    unsigned long energy = 19668992UL; /* 300.125 in signed 16.16. */
+    unsigned long shields = 0xFFFF8000UL; /* -0.5; unchanged. */
+    unsigned char expected;
+    char old_energy[32];
+    char old_shields[32];
+    DmsSaveCopyStatus status;
+    DmsSaveFields values;
+
+    DeleteFileA(source);
+    DeleteFileA(destination);
+    DeleteFileA(same);
+    DeleteFileA(invalid);
+    check(save_data(source, size), "create stats source fixture");
+
+    status = dms_save_stats_as_copy(source, destination, 4U,
+                                    "300.12500", "-0.50000");
+    check(status == DMS_SAVE_COPY_OK, "energy/shields/lives copy created");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(read_data(destination, size), "stats copy retains source length");
+        if (read_data(destination, size)) {
+            for (i = 0U; i < size; ++i) {
+                expected = fixture[i];
+                if (i >= base + 32U && i < base + 36U) {
+                    expected = (unsigned char)
+                        ((energy >> (8U * (i - (base + 32U)))) & 255UL);
+                } else if (i >= base + 36U && i < base + 40U) {
+                    expected = (unsigned char)
+                        ((shields >> (8U * (i - (base + 36U)))) & 255UL);
+                } else if (i == base + 40U) {
+                    expected = 4U;
+                }
+                if (result[i] != expected) {
+                    break;
+                }
+            }
+            check(i == size, "only allowed player stats bytes differ");
+        }
+        check(dms_read_save_fields(destination, &values) ==
+              DMS_FIELDS_OK, "stats copy reopens through read-only reader");
+        check(values.lives == 4U, "lives changed to four");
+        check(values.energy_raw == (long)energy,
+              "exact signed 16.16 energy saved");
+        check(values.shields_raw == -32768L,
+              "unchanged negative shields preserved");
+    }
+
+    check(read_data(source, size) && memcmp(result, fixture, size) == 0,
+          "original source byte-for-byte untouched by stats write");
+    check(dms_save_stats_as_copy(source, destination, 7U,
+                                "100", "100") ==
+          DMS_SAVE_COPY_DESTINATION_EXISTS,
+          "stats writer refuses any existing destination");
+    check(dms_save_stats_as_copy(source, source, 7U,
+                                "100", "100") ==
+          DMS_SAVE_COPY_DESTINATION_EXISTS,
+          "stats writer rejects the original path");
+    check(read_data(source, size) && memcmp(result, fixture, size) == 0,
+          "same-path attempt cannot change source");
+
+    check(dms_format_fixed16(98305L, old_energy,
+                             sizeof(old_energy)),
+          "format original sub-unit energy exactly");
+    check(dms_format_fixed16(-32768L, old_shields,
+                             sizeof(old_shields)),
+          "format original negative shields exactly");
+    status = dms_save_stats_as_copy(source, same, 3U,
+                                   old_energy, old_shields);
+    check(status == DMS_SAVE_COPY_OK, "unchanged values accepted");
+    check(read_data(same, size) &&
+          memcmp(result, fixture, size) == 0,
+          "unchanged decimal inputs preserve every single source byte");
+
+    check(dms_save_stats_as_copy(source, invalid, 3U,
+                                "32768", "0") ==
+          DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+          "positive 16.16 overflow rejected");
+    check(GetFileAttributesA(invalid) == INVALID_FILE_ATTRIBUTES,
+          "invalid energy does not create a destination");
+    check(dms_save_stats_as_copy(source, invalid, 3U,
+                                "0", "-32768.00002") ==
+          DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+          "negative 16.16 overflow rejected");
+    check(dms_save_stats_as_copy(source, invalid, 3U,
+                                "1,5", "3") ==
+          DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+          "ambiguous comma decimal rejected");
+    check(dms_save_stats_as_copy(source, invalid, 3U,
+                                "0", "1.123456") ==
+          DMS_SAVE_COPY_INVALID_FIXED_VALUE,
+          "more than five decimal places rejected");
+    check(GetFileAttributesA(invalid) == INVALID_FILE_ATTRIBUTES,
+          "all invalid fixed-point input leaves no new file");
+
+    check(DeleteFileA(source) != 0, "remove stats source fixture");
+    check(DeleteFileA(destination) != 0, "remove stats edited copy");
+    check(DeleteFileA(same) != 0, "remove byte-identical stats copy");
+}
+
 static void test_d2_unrecognized_variant_refused(void)
 {
     const char *source = "dms-d2-unverified.sg0";
@@ -213,6 +323,8 @@ int main(void)
     test_patch_plan(1);
     test_save_copy(0);
     test_save_copy(1);
+    test_stats_copy(0);
+    test_stats_copy(1);
     test_d2_unrecognized_variant_refused();
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",

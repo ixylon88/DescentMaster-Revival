@@ -29,7 +29,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_TOO_SHORT,
     DMS_FIELDS_IO_ERROR,
     DMS_FIELDS_CHANGED_DURING_READ,
-    DMS_FIELDS_VALUE_OUT_OF_RANGE
+    DMS_FIELDS_VALUE_OUT_OF_RANGE,
+    DMS_FIELDS_INVALID_FIXED_VALUE
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -50,6 +51,8 @@ typedef struct DmsSaveFields {
     unsigned int lives;
     double energy;
     double shields;
+    long energy_raw;       /* Exact signed 16.16 stored bits. */
+    long shields_raw;
 
     /* Player struct, different fixed layout in D1 and D2. */
     char callsign[10];
@@ -92,6 +95,30 @@ typedef struct DmsLivesPatch {
 DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
+
+/* A patch is defined at byte granularity. The new stats writer can
+   change at most four bytes each for energy/shields and one lives byte.
+   Only differences are included, so unchanged fields stay untouched. */
+#define DMS_MAX_STATS_PATCH_BYTES 9U
+typedef struct DmsBytePatch {
+    long file_offset;
+    unsigned char original_value;
+    unsigned char new_value;
+} DmsBytePatch;
+
+typedef struct DmsStatsPatch {
+    unsigned int count;
+    DmsBytePatch bytes[DMS_MAX_STATS_PATCH_BYTES];
+    long energy_raw;
+    long shields_raw;
+    unsigned int lives;
+} DmsStatsPatch;
+
+DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        DmsStatsPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields);

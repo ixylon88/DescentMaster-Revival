@@ -42,7 +42,7 @@ version guarantee compatible OS API imports or runtime dependencies.
 A separate legacy Win32 build must use a suitable historical toolchain and
 undergo Windows 2000 and Windows 95/98/ME runtime tests.
 
-## Current status: milestone 2 — read-only save-field preview
+## Read-only foundation — merged PR #15
 
 - `core/dms_probe.[ch]` reads at most eight header bytes and the file size.
 - `core/dms_format.[ch]` recognizes **observed** formats by signature and
@@ -80,7 +80,7 @@ share the same native Win32 interface, which now has **two pages**:
 **Game & ship** (description, mission, game/version, callsign, level, score,
 time, lives, shields, energy and status) and **Weapons & items**
 (5 primary and 5 secondary weapon slots in D1; 10 each in D2; ammunition
-and inventory flags). The original read-only pages remain available; the **first experimental lives-only copy writer** is described below.
+and inventory flags). The original read-only pages remain available; the first safe-copy writer was validated and merged in PR #16; the energy/shields experiment follows below.
 
 The core uses source-verified D1/D2 player offsets and decodes the original
 **raw laser-level byte** without clamping or guessing a weapon name.
@@ -148,7 +148,7 @@ Full game save validation, the optional multiplayer/coop layout and
 **general** save-file writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
 and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
-## Experimental write milestone: lives in a new copy (PR #16)
+## First write milestone: lives in a new copy (merged PR #16)
 
 For the first write experiment, **Game & ship** has a single editable field:
 **New lives** (0–255). **Save edited copy...** creates an entirely **new**
@@ -179,13 +179,46 @@ extension is preserved. The original game may require the normal callsign
 and slot naming convention to offer the new file in its load menu. Test disposable saves
 and verify the result in the game before using this feature beyond the VM.
 See [the step-by-step first write test](../docs/testing/FIRST_SAFE_WRITE.md).
-PR #16 must remain unmerged until real game test confirmation.
+PR #16 was tested with a VM and merged; PR #17 remains a draft.
+
+## Second write experiment: signed 16.16 energy and shields (draft PR #17)
+
+The first lives-only feature is extended to **Energy** and **Shields** while
+using the exact same `CREATE_NEW` writer; there is still **no in-place Save**
+and no overwrite of existing files. Editable `Game & ship` inputs now
+include Lives (0–255), Energy and Shields. Only these three fields can be
+changed. The writer uses a shared ordered byte patch plan and verifies
+**the entire new file** against the original, allowing at most nine changed
+bytes: 4 for energy, 4 for shields, and 1 for lives.
+
+Both attributes use the original game's **signed 32-bit, 16.16 fixed-point**
+representation. To avoid losing bits when showing existing nonintegral
+values, editable inputs are generated directly from the stored integer
+with **five decimal places**, not from the two-decimal read-only display.
+The strict decimal parser is locale-independent (`.` separator, up to
+five fractional digits) and accepts the complete representable range
+**−32768 to approximately +32767.99998**. We do **not** restrict values
+to in-game conventions such as 100 or 200, nor do we clamp unusual values.
+The original integer is retained exactly if the input has not changed.
+
+The parser and formatter are ordinary, independent C89 functions. Their
+tests exercise 65,536 different subunit fixed-point patterns, signed
+boundaries and invalid input. Further C89 tests validate patch offsets;
+MSVC and Open Watcom run native Windows integration tests for D1/D2 copies,
+rounding-free no-op copies, collisions and source immutability.
+
+The same D2 limitation applies: only recognized registered-style DGSS
+v22 saves can be edited, not arbitrary demo/coop files. Weapons, score,
+cheats, raw special laser values and all other bytes are preserved.
+
+**Do not merge PR #17 until real D1/D2 game-load tests confirm the results.**
+See [the energy and shields VM test plan](../docs/testing/ENERGY_SHIELDS_FIRST_WRITE.md).
 
 ## Identifying a test build
 
 The title bar includes the provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #15 | abcdef12`
+- Pull-request CI build: `Descent Save Editor - PR #17 | abcdef12`
 - Branch CI build: `Descent Save Editor - dev | abcdef12`
 - Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
 
