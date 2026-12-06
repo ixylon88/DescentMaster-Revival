@@ -145,6 +145,7 @@ static int save_in_progress = 0;
 static int is_edit_dirty(void);
 static void update_save_button(void);
 static void update_path_displays(void);
+static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
 static DmsPilotInfo selected_pilot;
 static DmsPilotCatalog available_pilots;
@@ -156,6 +157,8 @@ static HWND footer_save_control = NULL;
 static HWND footer_folder_label = NULL;
 static HWND footer_save_label = NULL;
 static HWND pilot_list_control = NULL;
+static HWND pilot_list_label_control = NULL;
+static HWND pilot_slots_label_control = NULL;
 static int pilot_selected = 0;
 static HWND pilot_name_control = NULL;
 static HWND pilot_slots_control = NULL;
@@ -499,7 +502,24 @@ static void set_primary_caption(unsigned int index, int selected)
     }
 
     if (!fits) {
-        sprintf(caption, "%s (selected)", short_name);
+        /* Keep the meaning: the *primary* is locked. If even this is
+           too wide, a short P marker is used for long weapon names. */
+        sprintf(caption, "%s (primary)", short_name);
+        dc = GetDC(primary_name_controls[index]);
+        if (dc != NULL) {
+            previous = ui_font != NULL
+                     ? (HFONT)SelectObject(dc, ui_font) : NULL;
+            if (GetClientRect(primary_name_controls[index], &bounds) &&
+                GetTextExtentPoint32A(dc, caption,
+                                      (int)strlen(caption), &extent) &&
+                extent.cx > bounds.right - bounds.left - scale_x(2)) {
+                sprintf(caption, "%s (P)", short_name);
+            }
+            if (previous != NULL) {
+                SelectObject(dc, previous);
+            }
+            ReleaseDC(primary_name_controls[index], dc);
+        }
     }
     SetWindowTextA(primary_name_controls[index], caption);
 }
@@ -735,7 +755,23 @@ static void show_file_dialog(HWND window)
         }
         return;
     }
+    /* The dialog is for a standalone save, not a pilot's selected slot.
+       Only reset the context after a successful load; cancellation,
+       rejection of dirty edits and unsupported files leave it alone. */
+    if (has_displayed_fields &&
+        lstrcmpiA(current_save_path, file_name) == 0 &&
+        is_edit_dirty() &&
+        MessageBoxA(window,
+            "Reloading this file discards the current unsaved edits. Continue?",
+            "Unsaved changes", MB_YESNO | MB_ICONEXCLAMATION |
+            MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
     load_save_path(file_name);
+    if (has_displayed_fields &&
+        lstrcmpiA(current_save_path, file_name) == 0) {
+        clear_pilot_context();
+    }
 }
 
 static int create_info_page(HWND window)
@@ -754,7 +790,7 @@ static int create_info_page(HWND window)
 
     if (create_control(window, "BUTTON", "Game information", BS_GROUPBOX,
                        16, 106, 430, 343, NULL, DMS_PAGE_INFO) == NULL ||
-        create_control(window, "BUTTON", "Ship & game settings", BS_GROUPBOX,
+        create_control(window, "BUTTON", "Game / ship settings", BS_GROUPBOX,
                        460, 106, 304, 343, NULL, DMS_PAGE_INFO) == NULL) {
         return 0;
     }
@@ -970,6 +1006,36 @@ static void update_path_displays(void)
     }
 }
 
+/* A directly opened SG file is independent of the selected pilot folder.
+   Resetting the pilot context unconditionally avoids false associations,
+   even if a filename happens to be inside that folder. This only changes
+   UI state, never deletes or modifies any files. */
+static void clear_pilot_context(void)
+{
+    unsigned int i;
+
+    selected_game_directory[0] = '\0';
+    pilot_selected = 0;
+    memset(&selected_pilot, 0, sizeof(selected_pilot));
+    available_pilots.count = 0U;
+    available_pilots.truncated = 0;
+    SendMessageA(pilot_list_control, LB_RESETCONTENT, 0, 0);
+    SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
+
+    for (i = 0U; i < DMS_PILOT_MAX_SLOTS; ++i) {
+        pilot_slot_valid[i] = 0;
+        pilot_slot_paths[i][0] = '\0';
+    }
+    SetWindowTextA(pilot_name_control, "Open a game directory to browse pilots");
+    EnableWindow(pilot_list_label_control, FALSE);
+    EnableWindow(pilot_slots_label_control, FALSE);
+    EnableWindow(pilot_name_control, FALSE);
+    EnableWindow(pilot_list_control, FALSE);
+    EnableWindow(pilot_slots_control, FALSE);
+    EnableWindow(pilot_slot_open_button, FALSE);
+    update_path_displays();
+}
+
 static void show_pilot_directory(void)
 {
     unsigned int i;
@@ -978,6 +1044,12 @@ static void show_pilot_directory(void)
 
     pilot_selected = 0;
     SetWindowTextA(pilot_name_control, "Select a pilot");
+    EnableWindow(pilot_list_label_control,
+                 selected_game_directory[0] != '\0');
+    EnableWindow(pilot_slots_label_control,
+                 selected_game_directory[0] != '\0');
+    EnableWindow(pilot_name_control,
+                 selected_game_directory[0] != '\0');
     EnableWindow(pilot_list_control, selected_game_directory[0] != '\0');
     EnableWindow(pilot_slots_control, selected_game_directory[0] != '\0');
     update_path_displays();
@@ -1134,10 +1206,14 @@ static int create_pilot_page(HWND window)
                                     1, DMS_PAGE_PILOT);
     pilot_name_control = static_text(window, "Select a pilot",
                                      31, 405, 315, DMS_PAGE_PILOT);
-    if (static_text(window, "Pilots (.PLR)", 31, 232, 224,
-                    DMS_PAGE_PILOT) == NULL ||
-        static_text(window, "Save slots (D2 SG9 = backup)", 285, 232,
-                    459, DMS_PAGE_PILOT) == NULL) {
+    pilot_list_label_control = static_text(
+        window, "Pilots (.PLR)", 31, 232, 224, DMS_PAGE_PILOT);
+    pilot_slots_label_control = static_text(
+        window, "Save slots (D2 SG9 = backup)", 285, 232,
+        459, DMS_PAGE_PILOT);
+    if (pilot_name_control == NULL ||
+        pilot_list_label_control == NULL ||
+        pilot_slots_label_control == NULL) {
         return 0;
     }
 
@@ -1164,9 +1240,7 @@ static int create_pilot_page(HWND window)
         return 0;
     }
 
-    EnableWindow(pilot_list_control, FALSE);
-    EnableWindow(pilot_slots_control, FALSE);
-    EnableWindow(pilot_slot_open_button, FALSE);
+    clear_pilot_context();
     EnableWindow(save_direct_button, FALSE);
     return 1;
 }
