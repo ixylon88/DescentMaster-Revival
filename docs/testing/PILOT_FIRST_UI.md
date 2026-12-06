@@ -6,7 +6,7 @@ write/verification logic and OS-specific APIs are unchanged.
 ## Initial view
 - [ ] Start with Pilots / savegames selected.
 - [ ] Other tabs read Game / ship and Weapons / items; the Game / ship panel reads Game / ship settings.
-- [ ] Pilot/slot **headings and lists**, Open selected save and Save are visibly disabled.
+- [ ] Pilot/slot **headings and lists**, Open selected save, Save and Restore backup are visibly disabled when no save or folder is selected.
 - [ ] No game folder or individual save path is shown.
 
 ## Folder selection
@@ -36,7 +36,14 @@ write/verification logic and OS-specific APIs are unchanged.
 - [ ] Footer path fields scroll horizontally rather than overlap the status.
 - [ ] Editing a supported field enables Save beside Open selected save.
 - [ ] Save retains its verified UTC backup and resets dirty state.
-- [ ] Restore backup remains on Game / ship.
+- [ ] Restore backup... appears beneath the pilot list, in place of the redundant
+  selected-pilot caption; it is **disabled until a supported save is opened**.
+- [ ] The Save edited copy... button is absent from Game / ship; ordinary
+  Save still writes a verified staging file and UTC backup.
+- [ ] After opening an individual save with no game directory, Restore backup
+  remains available while pilot/slot selection stays disabled.
+- [ ] Restoring a backup preserves the previous current slot under a new
+  UTC suffix and never mutates the selected historical backup.
 - [ ] Laser is mandatory; the **currently selected primary** is disabled
   for deselection regardless of whether it is Vulcan, Fusion, or another
   primary. The selected row shows `(primary weapon)` where it fits,
