@@ -90,6 +90,8 @@ $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
 $pilot = Join-Path $root 'core\dms_pilot_slots.c'
+$pilotDiscovery = Join-Path $root 'win32\dms_pilot_discovery.c'
+$pilotDiscoveryTests = Join-Path $root 'tests\test_pilot_discovery_win32.c'
 $gui = Join-Path $root 'win32\main.c'
 $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
 $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
@@ -147,10 +149,21 @@ try {
         }
     }
 
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
+                                '-fe=dms-pilot-discovery-tests.exe',
+                                $probe, $format, $pilot, $pilotDiscovery,
+                                $pilotDiscoveryTests)) -Description 'Pilot directory integration tests build'
+    if (-not $SkipTests) {
+        & (Join-Path $output 'dms-pilot-discovery-tests.exe')
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Win32 pilot discovery integration tests failed.'
+        }
+    }
+
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditorLegacy32.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -162,7 +175,7 @@ try {
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
                                '-fe=DmsEditorWin9x32.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
     $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
