@@ -139,7 +139,7 @@ try {
     # Run real Win32 filesystem tests: CREATE_NEW, source immutability,
     # exact one-byte diff for D1/D2, and destination collision handling.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
-                                '-fe=dms-save-copy-tests.exe',
+                                '-fe=dms-save-copy-tests.exe', '-dDMS_SAVE_COPY_TESTING',
                                 $probe, $format, $fields, $fixed, $copyWriter,
                                 $copyTests)) -Description 'Win32 save-copy integration tests build'
     if (-not $SkipTests) {
