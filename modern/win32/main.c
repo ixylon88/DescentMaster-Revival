@@ -351,6 +351,7 @@ static void clear_values(void)
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(primary_fields[i], FALSE);
+        SetWindowTextA(primary_name_controls[i], primary_names[i]);
         SetWindowTextA(secondary_fields[i], "-");
     }
     SetWindowTextA(vulcan_ammo_control, "-");
