@@ -30,6 +30,14 @@ write/verification logic and OS-specific APIs are unchanged.
 - [ ] Editing a supported field enables Save beside Open selected save.
 - [ ] Save retains its verified UTC backup and resets dirty state.
 - [ ] Restore backup remains on Game / ship.
-- [ ] Laser/current primary are still locked; Vulcan ammunition is still read-only.
+- [ ] Laser is mandatory; the **currently selected primary** is disabled
+  for deselection regardless of whether it is Vulcan, Fusion, or another
+  primary. The selected row shows `(primary weapon)` where it fits or
+  `(selected)` where space is limited.
+- [ ] Vulcan ammunition remains read-only.
+- [ ] Window title shows the **compiled target profile** `[9x/NT4]`,
+  `[W2K]`, or `[XP]` without removing the PR/commit label. On modern
+  builds it shows `[Win10/11]`; the marker must not change depending
+  on the host OS used to run the same binary.
 
 Actual Windows 95/98/ME and NT4 compatibility requires runtime testing.
