@@ -17,7 +17,8 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_NO_CHANGES,
     DMS_SAVE_COPY_REPLACE_FAILED,
     DMS_SAVE_COPY_ROLLBACK_FAILED,
-    DMS_SAVE_COPY_INVALID_BACKUP
+    DMS_SAVE_COPY_INVALID_BACKUP,
+    DMS_SAVE_COPY_INVALID_AMMUNITION
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -59,6 +60,32 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         char *backup_path,
+                                         unsigned int backup_capacity);
+
+/* Extended Save and Save-copy use exactly the same existing
+   CREATE_NEW, full byte-verification, UTC backup and rollback code.
+   Only Vulcan/Gauss primary ammo (u16 slot 1) and each supported
+   secondary ammo count (D1: 5, D2: 10) are additionally editable.
+   Values are raw 0..65535, with no automatic ownership changes. */
+DmsSaveCopyStatus dms_save_ammunition_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS]);
+
+DmsSaveCopyStatus dms_save_ammunition_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                          char *backup_path,
                                          unsigned int backup_capacity);
 
