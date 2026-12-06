@@ -324,15 +324,18 @@ identical C89 and Win32 source. CI publishes it in the separately labeled
 `DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` artifact, with its own
 `PE-imports-Win9x.txt` for review.
 
-**A Win95-targeted linker setting alone is not proof of OS compatibility.**
-The tester confirmed startup with the `nt_win` profile on Windows 2000.
-For the `win95` profile, the tester confirmed runtime execution on
-**Windows 95 OSR2.x, Windows 98 Gold (RTM), Windows 98 SE, and NT 4.0**
-(edition clarification: 2026-12-06). **Windows 95 RTM/OSR1 and Windows ME**
-remain untested. The NT4 service pack and comprehensive read/write save
-verification are not yet documented. See the
-[manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
-current OS evidence and the next read-only comparison.
+**A linker target alone is not proof of operating-system compatibility.**
+The tester reports `DmsEditor_w9xnt4.exe` running on **Windows 95 RTM,
+OSR1, OSR2.x, Windows 98 Gold (RTM), Windows 98 SE, Windows ME and NT 4.0**
+(test reports clarified 2026-12-06). Unexpectedly, the `nt_win` profile
+(`DmsEditor_w2k.exe`) was also reported running on **Windows 95 RTM and
+OSR1**, in addition to the earlier Windows 2000 startup test. A conservative
+PE subsystem version and compatible API imports can permit cross-family
+startup even with an `nt_win` linker setting. That does not prove all
+filesystem operations or future changes work identically. Comprehensive
+save read/write verification and the exact NT4 service pack are not yet
+documented. See the
+[manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ### Dedicated Windows XP CI profile
 
