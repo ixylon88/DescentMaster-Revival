@@ -300,7 +300,7 @@ From a PowerShell window with the Open Watcom NT/x86 environment configured:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-LegacyWin32.ps1
 
-Output: `modern/out-legacy/DmsEditorLegacy32.exe`. The legacy build
+Output: `modern/out-legacy/DmsEditor_w2k.exe`. The legacy build
 intentionally omits the modern DPI manifest and modern Microsoft linker.
 It is an **experimental artifact**, not a verified Windows 95/98/ME/2000
 release. An old PE subsystem number does not establish compatibility:
@@ -315,11 +315,11 @@ captured by Microsoft's `dumpbin` (inspection only, not compilation). Review the
 the presence of an old subsystem value is not sufficient. Maintain the
 modern MSVC build and checks independently.
 
-### Dedicated Windows 9x test profile
+### Dedicated Windows 9x / NT4 test profile
 
-The known Windows 2000 startup-tested `DmsEditorLegacy32.exe` continues to use
+The known Windows 2000 startup-tested `DmsEditor_w2k.exe` continues to use
 Open Watcom's `nt_win` linker profile. A **second executable**,
-`DmsEditorWin9x32.exe`, uses Watcom's `win95` profile, with otherwise
+`DmsEditor_w9xnt4.exe`, uses Watcom's `win95` profile, with otherwise
 identical C89 and Win32 source. CI publishes it in the separately labeled
 `DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact, with its own
 `PE-imports-Win9x.txt` for review.
@@ -327,15 +327,18 @@ identical C89 and Win32 source. CI publishes it in the separately labeled
 **A Win95-targeted linker setting alone is not proof of OS compatibility.**
 The tester confirmed startup with the `nt_win` profile on Windows 2000 and
 reported both legacy binaries working following the Windows 98 test request.
-The Windows 98 edition and whether displayed save values match the game
+Windows NT 4.0 is another intended target of this test candidate, but
+has not been runtime-tested. The Windows 98 edition and whether displayed save values match the game
 have not yet been independently confirmed. See the
 [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
 current OS evidence and the next read-only comparison.
 
 ### Dedicated Windows XP CI profile
 
-The same Open Watcom build now also compiles
-`modern/out-legacy/DmsEditorXP32.exe` using the `nt_win` GUI linker
+The executable names use the target-platform suffixes `_w9xnt4`,
+`_w2k`, and `_xp`; names are target labels, not compatibility
+certifications. The same Open Watcom build now also compiles
+`modern/out-legacy/DmsEditor_xp.exe` using the `nt_win` GUI linker
 profile with XP-oriented `WINVER` / `_WIN32_WINNT` macros and an
 explicit PE GUI subsystem version **5.01**. The linked PE header is
 inspected; the profile does **not** fork the C89 core, native Win32 GUI,
