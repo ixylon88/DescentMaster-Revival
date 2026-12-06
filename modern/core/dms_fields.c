@@ -451,6 +451,93 @@ DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
     return DMS_FIELDS_OK;
 }
 
+/* Augment the existing stats plan instead of adding another file writer.
+   Only five D1 or ten D2 primary weapon slots have defined meanings;
+   preserve all other bits exactly as stored. */
+DmsFieldsStatus dms_prepare_primary_weapon_patch(
+                                        const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        unsigned int selected_flags,
+                                        DmsStatsPatch *patch)
+{
+    DmsFieldsStatus status;
+    DmsSaveFields fields;
+    FILE *input;
+    long player_start;
+    unsigned char saved[2];
+    unsigned int current_mask;
+    unsigned int known_mask;
+    unsigned int changed_bits;
+    unsigned int i;
+    unsigned int byte_count;
+
+    if (patch == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+
+    status = dms_prepare_stats_patch(source_path, requested_lives,
+                                     energy_text, shields_text, patch);
+    if (status != DMS_FIELDS_OK) {
+        return status;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        memset(patch, 0, sizeof(*patch));
+        return status;
+    }
+
+    byte_count = fields.format == DMS_FORMAT_DESCENT1_SAVE ? 1U : 2U;
+    known_mask = (1U << fields.weapon_count) - 1U;
+    current_mask = fields.primary_weapon_flags;
+    changed_bits = current_mask ^ selected_flags;
+
+    /* Unknown flags are not a feature toggle: no change is allowed. */
+    if ((changed_bits & ~known_mask) != 0U ||
+        (selected_flags & ~((1U << (byte_count * 8U)) - 1U)) != 0U ||
+        (changed_bits & 1U) != 0U ||
+        (fields.selected_primary_weapon < fields.weapon_count &&
+         (current_mask & (1U << fields.selected_primary_weapon)) != 0U &&
+         (selected_flags & (1U << fields.selected_primary_weapon)) == 0U)) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_UNSAFE_WEAPON_SELECTION;
+    }
+
+    player_start = (fields.format == DMS_FORMAT_DESCENT1_SAVE)
+                 ? DMS_D1_PLAYER_OFFSET : DMS_D2_PLAYER_OFFSET;
+
+    input = fopen(source_path, "rb");
+    if (input == NULL) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_IO_ERROR;
+    }
+    memset(saved, 0, sizeof(saved));
+    status = read_at(input, player_start + 46L, saved, byte_count)
+           ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
+    if (fclose(input) != 0) {
+        status = DMS_FIELDS_IO_ERROR;
+    }
+    if (status != DMS_FIELDS_OK ||
+        (byte_count == 1U
+         ? (unsigned int)saved[0]
+         : read_unsigned_le16(saved)) != current_mask) {
+        memset(patch, 0, sizeof(*patch));
+        return status == DMS_FIELDS_OK
+             ? DMS_FIELDS_CHANGED_DURING_READ : status;
+    }
+
+    for (i = 0U; i < byte_count; ++i) {
+        add_changed_byte(patch, player_start + 46L + (long)i,
+                         saved[i],
+                         (unsigned char)((selected_flags >> (i * 8U)) & 255U));
+    }
+    patch->primary_weapon_flags = selected_flags;
+    patch->primary_weapon_flags_requested = 1;
+    return DMS_FIELDS_OK;
+}
+
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
 {
     if (fields == NULL) {
@@ -487,6 +574,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_CHANGED_DURING_READ: return "Save file changed while reading";
         case DMS_FIELDS_VALUE_OUT_OF_RANGE: return "Lives must be between 0 and 255";
         case DMS_FIELDS_INVALID_FIXED_VALUE: return "Invalid signed 16.16 decimal value";
+        case DMS_FIELDS_UNSAFE_WEAPON_SELECTION: return "Cannot change unknown flags, Laser, or the selected primary weapon";
         default: return "Unknown save-field error";
     }
 }

@@ -125,6 +125,9 @@ static DmsSaveCopyStatus status_for_fields(DmsFieldsStatus status)
     if (status == DMS_FIELDS_INVALID_FIXED_VALUE) {
         return DMS_SAVE_COPY_INVALID_FIXED_VALUE;
     }
+    if (status == DMS_FIELDS_UNSAFE_WEAPON_SELECTION) {
+        return DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION;
+    }
     return DMS_SAVE_COPY_INVALID_SOURCE;
 }
 
@@ -133,7 +136,9 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
                                         unsigned int lives,
                                         const char *energy_text,
                                         const char *shields_text,
-                                        int stats_mode)
+                                        int stats_mode,
+                                        int weapons_mode,
+                                        unsigned int primary_weapon_flags)
 {
     DmsFieldsStatus field_status;
     DmsStatsPatch plan;
@@ -177,7 +182,11 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
     plan.shields_raw = 0L;
     plan.lives = lives;
 
-    if (stats_mode) {
+    if (weapons_mode) {
+        field_status = dms_prepare_primary_weapon_patch(
+            source_path, lives, energy_text, shields_text,
+            primary_weapon_flags, &plan);
+    } else if (stats_mode) {
         field_status = dms_prepare_stats_patch(source_path, lives,
                                                energy_text, shields_text,
                                                &plan);
@@ -283,8 +292,10 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
             dms_read_save_fields(destination_path, &result) != DMS_FIELDS_OK ||
             result.lives != lives ||
             (stats_mode &&
-             (result.energy != (double)plan.energy_raw / 65536.0 ||
-              result.shields != (double)plan.shields_raw / 65536.0))) {
+             (result.energy_raw != plan.energy_raw ||
+              result.shields_raw != plan.shields_raw)) ||
+            (weapons_mode &&
+             result.primary_weapon_flags != plan.primary_weapon_flags)) {
             succeeded = 0;
             status = DMS_SAVE_COPY_VERIFY_ERROR;
         }
@@ -305,7 +316,7 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
                                          unsigned int new_lives)
 {
     return write_new_copy(source_path, destination_path, new_lives,
-                          NULL, NULL, 0);
+                          NULL, NULL, 0, 0, 0U);
 }
 
 DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
@@ -315,7 +326,20 @@ DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
                                          const char *shields_text)
 {
     return write_new_copy(source_path, destination_path, new_lives,
-                          energy_text, shields_text, 1);
+                          energy_text, shields_text, 1, 0, 0U);
+}
+
+DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags)
+{
+    return write_new_copy(source_path, destination_path, new_lives,
+                          energy_text, shields_text,
+                          1, 1, primary_weapon_flags);
 }
 
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
@@ -326,6 +350,7 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_INVALID_SOURCE: return "Unsupported or incomplete source save";
         case DMS_SAVE_COPY_LIVES_OUT_OF_RANGE: return "Lives must be between 0 and 255";
         case DMS_SAVE_COPY_INVALID_FIXED_VALUE: return "Energy/shields: signed number, max 5 decimals, -32768..32767.99998";
+        case DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION: return "Cannot disable Laser, the selected weapon, or change unknown weapon bits";
         case DMS_SAVE_COPY_SOURCE_ERROR: return "Source file could not be read safely";
         case DMS_SAVE_COPY_DESTINATION_EXISTS: return "Destination already exists; no file overwritten";
         case DMS_SAVE_COPY_DESTINATION_ERROR: return "Could not create or write new save copy";

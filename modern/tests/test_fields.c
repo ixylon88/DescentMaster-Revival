@@ -579,6 +579,74 @@ static void test_stats_patch_plan(int descent2)
           "stats patch fixture removed");
 }
 
+static void test_primary_weapon_patch_plan(int d2)
+{
+    DmsStatsPatch patch;
+    DmsFieldsStatus status;
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int settings = base + (d2 ? 144U : 120U);
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int before_mask = d2 ? 0xA243U : 0x95U;
+    unsigned int after_mask = d2 ? 0xA247U : 0x97U;
+    const char *energy = d2 ? "1.50000" : "200";
+    const char *shields = d2 ? "-1" : "0.5";
+
+    prepare_fixture(d2);
+    fixture[base + 46U] = (unsigned char)(before_mask & 255U);
+    if (d2) {
+        fixture[base + 47U] = (unsigned char)(before_mask >> 8);
+        put_i32(size - 8U, 1L); /* Recognized registered D2 suffix. */
+    }
+    fixture[settings] = 0U; /* Laser currently selected. */
+    check(write_fixture(size), "primary patch test fixture created");
+
+    status = dms_prepare_primary_weapon_patch(
+        "dms_fields_test.tmp", d2 ? 145U : 3U,
+        energy, shields, after_mask, &patch);
+    check(status == DMS_FIELDS_OK, "known primary slot can be granted");
+    if (status == DMS_FIELDS_OK) {
+        check(patch.count == 1U, "only one changed mask byte planned");
+        if (patch.count == 1U) {
+            check(patch.bytes[0].file_offset == (long)base + 46L,
+                  "mask byte offset is correct");
+            check(patch.bytes[0].original_value ==
+                  (unsigned char)(before_mask & 255U),
+                  "original mask byte preserved in plan");
+            check(patch.bytes[0].new_value ==
+                  (unsigned char)(after_mask & 255U),
+                  "new mask byte exact");
+        }
+        check(patch.primary_weapon_flags == after_mask,
+              "chosen full mask includes all unknown bits");
+        check(patch.primary_weapon_flags_requested,
+              "plan indicates optional primary ownership validation");
+    }
+
+    check(dms_prepare_primary_weapon_patch(
+              "dms_fields_test.tmp", d2 ? 145U : 3U,
+              energy, shields, before_mask ^ 1U, &patch) ==
+          DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+          "standard Laser bit may not be removed");
+    check(patch.count == 0U, "invalid mask clears patch");
+    check(dms_prepare_primary_weapon_patch(
+              "dms_fields_test.tmp", d2 ? 145U : 3U,
+              energy, shields,
+              before_mask ^ (d2 ? 0x4000U : 0x80U), &patch) ==
+          DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+          "unrecognized bit changes rejected");
+
+    fixture[settings] = 0U; /* Check the currently selected laser. */
+    check(write_fixture(size), "rewrite primary selection fixture");
+    check(dms_prepare_primary_weapon_patch(
+              "dms_fields_test.tmp", d2 ? 145U : 3U,
+              energy, shields, before_mask ^ 1U, &patch) ==
+          DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+          "equipped Laser bit cannot be toggled");
+
+    check(remove("dms_fields_test.tmp") == 0,
+          "primary patch fixture removed");
+}
+
 static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
@@ -650,6 +718,8 @@ int main(void)
     test_lives_patch_plan(1);
     test_stats_patch_plan(0);
     test_stats_patch_plan(1);
+    test_primary_weapon_patch_plan(0);
+    test_primary_weapon_patch_plan(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
