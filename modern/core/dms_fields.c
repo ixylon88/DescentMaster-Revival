@@ -538,6 +538,118 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
     return DMS_FIELDS_OK;
 }
 
+/* The original player struct stores arrays of unsigned 16-bit
+   ammunition counts. Vulcan/Gauss uses primary_ammo[1] for both guns.
+   All secondary slots are serialized consecutively after primary ammo.
+   Build onto the same ordered, size-bounded byte patch as the other edits. */
+DmsFieldsStatus dms_prepare_ammunition_patch(
+                                        const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        unsigned int selected_primary_flags,
+                                        unsigned long vulcan_ammo,
+                                        const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                        DmsStatsPatch *patch)
+{
+    DmsFieldsStatus status;
+    DmsSaveFields fields;
+    unsigned char raw_ammo[DMS_MAX_WEAPONS * 4U];
+    unsigned int count;
+    unsigned int i;
+    unsigned int j;
+    long base;
+    long ammo_start;
+    FILE *input;
+
+    if (patch == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    memset(patch, 0, sizeof(*patch));
+    if (secondary_ammo == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    if (vulcan_ammo > 65535UL) {
+        return DMS_FIELDS_INVALID_AMMUNITION;
+    }
+
+    status = dms_prepare_primary_weapon_patch(
+        source_path, requested_lives, energy_text, shields_text,
+        selected_primary_flags, patch);
+    if (status != DMS_FIELDS_OK) {
+        return status;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        memset(patch, 0, sizeof(*patch));
+        return status;
+    }
+
+    count = fields.weapon_count;
+    if (count != DMS_D1_WEAPONS && count != DMS_D2_WEAPONS) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_UNSUPPORTED_FORMAT;
+    }
+    for (i = 0U; i < count; ++i) {
+        if (secondary_ammo[i] > 65535UL) {
+            memset(patch, 0, sizeof(*patch));
+            return DMS_FIELDS_INVALID_AMMUNITION;
+        }
+    }
+
+    base = fields.format == DMS_FORMAT_DESCENT1_SAVE
+         ? DMS_D1_PLAYER_OFFSET : DMS_D2_PLAYER_OFFSET;
+    ammo_start = base + (fields.format == DMS_FORMAT_DESCENT1_SAVE
+                       ? 48L : 50L);
+    input = fopen(source_path, "rb");
+    if (input == NULL) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_IO_ERROR;
+    }
+    status = read_at(input, ammo_start, raw_ammo, (size_t)count * 4U)
+           ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
+    if (fclose(input) != 0) {
+        status = DMS_FIELDS_IO_ERROR;
+    }
+    if (status != DMS_FIELDS_OK ||
+        read_unsigned_le16(raw_ammo + 2U) != fields.primary_ammo[1]) {
+        memset(patch, 0, sizeof(*patch));
+        return status == DMS_FIELDS_OK
+             ? DMS_FIELDS_CHANGED_DURING_READ : status;
+    }
+
+    /* Reject a source changed since the first field decoding, before
+       making any plan or allowing an output file to be created. */
+    for (i = 0U; i < count; ++i) {
+        if (read_unsigned_le16(raw_ammo + count * 2U + i * 2U) !=
+            fields.secondary_ammo[i]) {
+            memset(patch, 0, sizeof(*patch));
+            return DMS_FIELDS_CHANGED_DURING_READ;
+        }
+    }
+
+    for (j = 0U; j < 2U; ++j) {
+        add_changed_byte(patch, ammo_start + 2L + (long)j,
+                         raw_ammo[2U + j],
+                         (unsigned char)((vulcan_ammo >> (j * 8U)) & 255UL));
+    }
+    for (i = 0U; i < count; ++i) {
+        unsigned int slot = count * 2U + i * 2U;
+
+        for (j = 0U; j < 2U; ++j) {
+            add_changed_byte(patch, ammo_start + (long)slot + (long)j,
+                             raw_ammo[slot + j],
+                             (unsigned char)((secondary_ammo[i] >>
+                                               (j * 8U)) & 255UL));
+        }
+        patch->secondary_ammo[i] = (unsigned int)secondary_ammo[i];
+    }
+    patch->vulcan_ammo = (unsigned int)vulcan_ammo;
+    patch->ammunition_requested = 1;
+    return DMS_FIELDS_OK;
+}
+
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
 {
     if (fields == NULL) {
@@ -575,6 +687,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_VALUE_OUT_OF_RANGE: return "Lives must be between 0 and 255";
         case DMS_FIELDS_INVALID_FIXED_VALUE: return "Invalid signed 16.16 decimal value";
         case DMS_FIELDS_UNSAFE_WEAPON_SELECTION: return "Cannot change unknown flags, Laser, or the selected primary weapon";
+        case DMS_FIELDS_INVALID_AMMUNITION: return "Ammunition must be a whole number from 0 to 65535";
         default: return "Unknown save-field error";
     }
 }
