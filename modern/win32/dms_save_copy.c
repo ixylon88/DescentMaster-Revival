@@ -423,7 +423,6 @@ static DmsSaveCopyStatus choose_rotation_paths(const char *source_path,
     char prefix[MAX_PATH];
     char ordinal[8];
     unsigned int index;
-    size_t prefix_length;
 
     if (source_path == NULL || backup_path == NULL ||
         backup_capacity == 0U || stage_path == NULL) {
@@ -442,7 +441,6 @@ static DmsSaveCopyStatus choose_rotation_paths(const char *source_path,
             (unsigned int)utc.wMinute, (unsigned int)utc.wSecond);
     strcpy(prefix, source_path);
     strcat(prefix, suffix);
-    prefix_length = strlen(prefix);
 
     for (index = 0U; index < 100U; ++index) {
         strcpy(stage_path, prefix);
@@ -464,7 +462,6 @@ static DmsSaveCopyStatus choose_rotation_paths(const char *source_path,
 
     backup_path[0] = '\0';
     stage_path[0] = '\0';
-    (void)prefix_length;
     return DMS_SAVE_COPY_DESTINATION_EXISTS;
 }
 
