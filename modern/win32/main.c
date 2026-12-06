@@ -3,6 +3,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
+#include <shlobj.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -15,6 +16,7 @@
 #include "../core/dms_pilot_slots.h"
 #include "dms_build_info.h"
 #include "dms_save_copy.h"
+#include "dms_pilot_discovery.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -33,6 +35,7 @@
 #define DMS_BUTTON_PILOT_OPEN 1010
 #define DMS_BUTTON_PILOT_SLOT_OPEN 1011
 #define DMS_LIST_PILOT_SLOTS 1012
+#define DMS_LIST_PILOTS 1013
 #define DMS_PRIMARY_CHECK_START 1100
 
 #define DMS_DEFAULT_DPI 96
@@ -118,6 +121,10 @@ static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
 static char current_save_path[MAX_PATH];
 static DmsPilotInfo selected_pilot;
+static DmsPilotCatalog available_pilots;
+static char selected_game_directory[MAX_PATH];
+static HWND pilot_directory_control = NULL;
+static HWND pilot_list_control = NULL;
 static int pilot_selected = 0;
 static HWND pilot_name_control = NULL;
 static HWND pilot_slots_control = NULL;
@@ -793,42 +800,105 @@ static void refresh_pilot_slots(void)
     EnableWindow(pilot_slot_open_button, pilot_slot_valid[0]);
 }
 
-static void open_pilot_dialog(HWND window)
+static void show_pilot_directory(void)
 {
-    OPENFILENAMEA dialog;
-    char path[MAX_PATH];
-    DmsPilotInfo pilot;
-    DmsPilotStatus status;
+    unsigned int i;
+    char text[88];
+    DmsPilotInfo *pilot;
 
-    memset(&dialog, 0, sizeof(dialog));
-    memset(path, 0, sizeof(path));
-    dialog.lStructSize = sizeof(dialog);
-    dialog.hwndOwner = window;
-    dialog.lpstrFilter = "Descent pilots (*.plr)\0*.plr\0"
-                         "All files (*.*)\0*.*\0\0";
-    dialog.lpstrFile = path;
-    dialog.nMaxFile = sizeof(path);
-    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+    pilot_selected = 0;
+    SetWindowTextA(pilot_name_control, "Select a pilot");
+    SetWindowTextA(pilot_directory_control, selected_game_directory);
+    SendMessageA(pilot_list_control, LB_RESETCONTENT, 0, 0);
+    SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
+    EnableWindow(pilot_slot_open_button, FALSE);
+    for (i = 0U; i < DMS_PILOT_MAX_SLOTS; ++i) {
+        pilot_slot_valid[i] = 0;
+        pilot_slot_paths[i][0] = '\0';
+    }
 
-    if (!GetOpenFileNameA(&dialog)) {
-        if (CommDlgExtendedError() != 0U) {
-            SetWindowTextA(status_control, "Cannot select a pilot file.");
-        }
+    for (i = 0U; i < available_pilots.count; ++i) {
+        pilot = &available_pilots.entries[i];
+        sprintf(text, "%s  (%s)%s", pilot->callsign,
+                pilot->kind == DMS_FORMAT_DESCENT1_PLAYER
+                    ? "Descent I" : "Descent II",
+                strstr(pilot->directory, "Players\\") != NULL ||
+                strstr(pilot->directory, "players\\") != NULL
+                    ? "  [Players]" : "");
+        SendMessageA(pilot_list_control, LB_ADDSTRING, 0, (LPARAM)text);
+    }
+
+    if (available_pilots.count == 0U) {
+        SetWindowTextA(pilot_name_control, "No supported .PLR pilots found");
+        SetWindowTextA(status_control,
+                       "Folder selected, but no supported D1 v7 or D2 v24 pilots were found.");
+    } else if (available_pilots.truncated) {
+        SetWindowTextA(status_control,
+                       "Pilot list capped at 64 entries. Select one to view its fixed save slots.");
+    } else {
+        SetWindowTextA(status_control,
+                       "Choose a pilot, then choose one of its fixed SG slots. Pilot files are read-only.");
+    }
+}
+
+/* Use the classic Shell folder browser, available on Windows 95.
+   Do not use BIF_NEWDIALOGSTYLE: it is not supported on early systems. */
+static void choose_game_directory(HWND window)
+{
+    BROWSEINFOA browse;
+    LPITEMIDLIST folder_id;
+    LPMALLOC allocator;
+    char folder[MAX_PATH];
+    char display[MAX_PATH];
+
+    memset(&browse, 0, sizeof(browse));
+    memset(folder, 0, sizeof(folder));
+    memset(display, 0, sizeof(display));
+    browse.hwndOwner = window;
+    browse.pszDisplayName = display;
+    browse.lpszTitle = "Select the Descent game directory containing pilots";
+    browse.ulFlags = BIF_RETURNONLYFSDIRS;
+
+    folder_id = SHBrowseForFolderA(&browse);
+    if (folder_id == NULL) {
+        return; /* Cancel keeps the previously selected directory. */
+    }
+
+    if (!SHGetPathFromIDListA(folder_id, folder)) {
+        folder[0] = '\0';
+    }
+    if (SUCCEEDED(SHGetMalloc(&allocator))) {
+        allocator->lpVtbl->Free(allocator, folder_id);
+        allocator->lpVtbl->Release(allocator);
+    }
+
+    if (folder[0] == '\0' ||
+        !dms_discover_pilots(folder, &available_pilots)) {
+        MessageBoxA(window, "Could not read the selected game directory.",
+                    "Pilot directory", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
 
-    status = dms_pilot_open(path, &pilot);
-    if (status != DMS_PILOT_OK) {
-        MessageBoxA(window, dms_pilot_status_text(status),
-                    "Pilot file not selected", MB_OK | MB_ICONEXCLAMATION);
+    strcpy(selected_game_directory, folder);
+    show_pilot_directory();
+    select_page(DMS_PAGE_PILOT);
+}
+
+static void choose_pilot_from_list(void)
+{
+    LRESULT row;
+
+    row = SendMessageA(pilot_list_control, LB_GETCURSEL, 0, 0);
+    if (row == LB_ERR || row < 0 ||
+        row >= (LRESULT)available_pilots.count) {
         return;
     }
-    selected_pilot = pilot;
+
+    selected_pilot = available_pilots.entries[(unsigned int)row];
     pilot_selected = 1;
     refresh_pilot_slots();
-    select_page(DMS_PAGE_PILOT);
     SetWindowTextA(status_control,
-                   "Pilot selected. Slots derive from its name; PLR itself contains settings, not these saves.");
+                   "Pilot selected. SG slots are files named from this callsign, not an index inside PLR.");
 }
 
 static void open_pilot_slot(void)
@@ -855,29 +925,44 @@ static int create_pilot_page(HWND window)
     if (create_control(window, "BUTTON", "Pilot & saved games",
                        BS_GROUPBOX, 16, 106, 748, 343, NULL,
                        DMS_PAGE_PILOT) == NULL ||
-        create_control(window, "BUTTON", "Choose pilot (.PLR)...",
-                       BS_PUSHBUTTON, 31, 135, 184, 30,
+        create_control(window, "BUTTON", "Choose game directory...",
+                       BS_PUSHBUTTON, 31, 135, 200, 30,
                        (HMENU)DMS_BUTTON_PILOT_OPEN,
                        DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
-    pilot_name_control = static_text(window, "No pilot selected",
-                                     231, 143, 510, DMS_PAGE_PILOT);
+
+    pilot_directory_control = static_text(window, "No directory selected",
+                                           243, 143, 503, DMS_PAGE_PILOT);
+    pilot_name_control = static_text(window, "Select a pilot",
+                                     31, 408, 254, DMS_PAGE_PILOT);
+    if (static_text(window, "Pilots (.PLR)", 31, 181, 224,
+                    DMS_PAGE_PILOT) == NULL ||
+        static_text(window, "Save slots (including empty slots)", 285, 181,
+                    440, DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+
+    pilot_list_control = create_control(
+        window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
+        31, 201, 234, 193, (HMENU)DMS_LIST_PILOTS,
+        DMS_PAGE_PILOT);
     pilot_slots_control = create_control(
         window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
-        31, 179, 714, 213, (HMENU)DMS_LIST_PILOT_SLOTS,
+        285, 201, 460, 193, (HMENU)DMS_LIST_PILOT_SLOTS,
         DMS_PAGE_PILOT);
     pilot_slot_open_button = create_control(
         window, "BUTTON", "Open selected save", BS_PUSHBUTTON,
-        31, 402, 191, 31, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
+        535, 401, 210, 32, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
         DMS_PAGE_PILOT);
-    if (pilot_name_control == NULL || pilot_slots_control == NULL ||
+    if (pilot_directory_control == NULL || pilot_name_control == NULL ||
+        pilot_list_control == NULL || pilot_slots_control == NULL ||
         pilot_slot_open_button == NULL ||
-        static_text(window,
-                    "D1: SG0-SG9 | D2: SG0-SG8 + SG9 backup | Read-only pilot index",
-                    235, 410, 507, DMS_PAGE_PILOT) == NULL) {
+        static_text(window, "D2 slot SG9 = autosave backup",
+                    292, 410, 240, DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
+
     EnableWindow(pilot_slot_open_button, FALSE);
     return 1;
 }
@@ -1082,7 +1167,13 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_PILOT_OPEN) {
-                open_pilot_dialog(window);
+                choose_game_directory(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOTS &&
+                (HIWORD(w_param) == LBN_SELCHANGE ||
+                 HIWORD(w_param) == LBN_DBLCLK)) {
+                choose_pilot_from_list();
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_PILOT_SLOT_OPEN) {
