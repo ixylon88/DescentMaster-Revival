@@ -38,6 +38,7 @@
 #define DMS_LIST_PILOTS 1013
 #define DMS_BUTTON_SAVE_DIRECT 1014
 #define DMS_BUTTON_OPEN_FILE 1015
+#define DMS_BUTTON_RESTORE_BACKUP 1016
 #define DMS_PRIMARY_CHECK_START 1100
 
 #define DMS_DEFAULT_DPI 96
@@ -121,6 +122,7 @@ static HWND lives_edit_control = NULL;
 static HWND energy_edit_control = NULL;
 static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
+static HWND restore_backup_button = NULL;
 static HWND save_direct_button = NULL;
 static int refreshing_values = 0;
 static int save_in_progress = 0;
@@ -332,6 +334,9 @@ static void clear_values(void)
     }
     if (save_copy_button != NULL) {
         EnableWindow(save_copy_button, FALSE);
+    }
+    if (restore_backup_button != NULL) {
+        EnableWindow(restore_backup_button, FALSE);
     }
     SetWindowTextA(laser_name_control, "-");
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
@@ -602,6 +607,7 @@ static void load_save_path(const char *file_name)
     has_displayed_fields = 1;
     strcpy(current_save_path, file_name);
     EnableWindow(save_copy_button, TRUE);
+    EnableWindow(restore_backup_button, TRUE);
     refreshing_values = 1;
     display_save_fields(&fields);
     refreshing_values = 0;
@@ -704,11 +710,17 @@ static int create_info_page(HWND window)
     save_copy_button = create_control(
         window, "BUTTON", "Save edited copy...", BS_PUSHBUTTON,
         35, 411, 241, 30, (HMENU)DMS_BUTTON_SAVE_COPY, DMS_PAGE_INFO);
+    restore_backup_button = create_control(
+        window, "BUTTON", "Restore backup...", BS_PUSHBUTTON,
+        290, 411, 145, 30, (HMENU)DMS_BUTTON_RESTORE_BACKUP,
+        DMS_PAGE_INFO);
     if (lives_edit_control == NULL || energy_edit_control == NULL ||
-        shields_edit_control == NULL || save_copy_button == NULL) {
+        shields_edit_control == NULL || save_copy_button == NULL ||
+        restore_backup_button == NULL) {
         return 0;
     }
     EnableWindow(save_copy_button, FALSE);
+    EnableWindow(restore_backup_button, FALSE);
     return 1;
 }
 
@@ -1206,6 +1218,135 @@ static void save_direct(HWND window)
     update_save_button();
 }
 
+
+/* Restore a UTC backup of the open save. The filesystem layer enforces
+   same-slot naming, format checks, staging, exact comparison and rollback.
+   The original backup selected by the user is never modified. */
+static void restore_backup_dialog(HWND window)
+{
+    OPENFILENAMEA dialog;
+    DmsSaveCopyStatus status;
+    DmsSaveFields backup_fields;
+    char selected_backup[MAX_PATH];
+    char current_backup[MAX_PATH];
+    char directory[MAX_PATH];
+    char source[MAX_PATH];
+    char message[MAX_PATH * 2 + 320];
+    char *slash;
+    char *other;
+
+    if (save_in_progress || !has_displayed_fields) {
+        return;
+    }
+    if (is_edit_dirty() &&
+        MessageBoxA(window,
+            "There are unsaved edits. Restoring a backup will discard them. Continue?",
+            "Unsaved edits", MB_YESNO | MB_ICONEXCLAMATION |
+            MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+    strcpy(source, current_save_path);
+    strcpy(directory, source);
+    slash = strrchr(directory, '\\');
+    other = strrchr(directory, '/');
+    if (other != NULL && (slash == NULL || other > slash)) {
+        slash = other;
+    }
+    if (slash != NULL) {
+        *slash = '\0';
+    } else {
+        directory[0] = '\0';
+    }
+
+    memset(selected_backup, 0, sizeof(selected_backup));
+    memset(&dialog, 0, sizeof(dialog));
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFilter =
+        "Descent timestamped backups (*.sg?-*)\0*.sg?-*\0"
+        "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFile = selected_backup;
+    dialog.nMaxFile = sizeof(selected_backup);
+    dialog.lpstrTitle = "Select a UTC backup of the OPEN save";
+    if (directory[0] != '\0') {
+        dialog.lpstrInitialDir = directory;
+    }
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST |
+                   OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+    if (!GetOpenFileNameA(&dialog)) {
+        if (CommDlgExtendedError() != 0U) {
+            MessageBoxA(window, "Could not select a backup file.",
+                        "Restore backup", MB_OK | MB_ICONEXCLAMATION);
+        }
+        return;
+    }
+
+    if (dms_read_save_fields(selected_backup, &backup_fields) !=
+        DMS_FIELDS_OK) {
+        MessageBoxA(window, "The selected backup cannot be read as a known save.",
+                    "Restore rejected", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    sprintf(message,
+            "Restore selected backup?\r\n\r\n"
+            "Backup: %s\r\n"
+            "Save slot: %s\r\n\r\n"
+            "Backup description: %.20s\r\n"
+            "Backup level: %ld\r\n\r\n"
+            "The CURRENT save will first be preserved under a NEW UTC backup.\r\n"
+            "The selected backup will remain untouched.\r\n"
+            "Close Descent before restoring.",
+            selected_backup, source, backup_fields.description,
+            backup_fields.current_level);
+    if (MessageBoxA(window, message, "Confirm restore",
+                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+    current_backup[0] = '\0';
+    save_in_progress = 1;
+    update_save_button();
+    EnableWindow(restore_backup_button, FALSE);
+    status = dms_restore_save_from_backup(
+        source, selected_backup, current_backup, sizeof(current_backup));
+    save_in_progress = 0;
+    EnableWindow(restore_backup_button, TRUE);
+
+    if (status == DMS_SAVE_COPY_NO_CHANGES) {
+        MessageBoxA(window, "The selected backup is byte-identical to the current save. No change.",
+                    "Restore not needed", MB_OK | MB_ICONINFORMATION);
+        update_save_button();
+        return;
+    }
+    if (status != DMS_SAVE_COPY_OK) {
+        if (status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
+            current_backup[0] != '\0') {
+            sprintf(message,
+                "Automatic rollback failed!\r\n"
+                "The previous save is preserved at:\r\n%s\r\n"
+                "Do not remove or overwrite this backup.", current_backup);
+            MessageBoxA(window, message, "Recovery required",
+                        MB_OK | MB_ICONSTOP);
+        } else {
+            MessageBoxA(window, dms_save_copy_status_text(status),
+                        "Restore failed", MB_OK | MB_ICONEXCLAMATION);
+        }
+        update_save_button();
+        return;
+    }
+    load_save_path(source);
+    if (pilot_selected) {
+        refresh_pilot_slots();
+    }
+    sprintf(message, "Backup restored and byte-verified.\r\n"
+                     "The previous current save was preserved at:\r\n%s",
+            current_backup);
+    MessageBoxA(window, message, "Restore complete",
+                MB_OK | MB_ICONINFORMATION);
+    SetWindowTextA(status_control,
+                   "Backup restored; previous current save preserved as UTC backup.");
+    update_save_button();
+}
+
 static void save_stats_as_copy(HWND window)
 {
     OPENFILENAMEA dialog;
@@ -1347,6 +1488,10 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
                 save_stats_as_copy(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_RESTORE_BACKUP) {
+                restore_backup_dialog(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_INFO) {
