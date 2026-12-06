@@ -50,7 +50,7 @@ jobs:
       - name: Publish Windows 2000-tested legacy profile
         uses: actions/upload-artifact@v4
         with:
-          name: DescentSaveEditor-Legacy-Win32-x86-EXPERIMENTAL
+          name: DescentSaveEditor-w2k-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditor_w2k.exe
             modern/out-legacy/PE-imports.txt
@@ -60,7 +60,7 @@ jobs:
       - name: Publish Windows 9x test candidate
         uses: actions/upload-artifact@v4
         with:
-          name: DescentSaveEditor-Win9x-x86-EXPERIMENTAL
+          name: DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditor_w9xnt4.exe
             modern/out-legacy/PE-imports-Win9x.txt
@@ -70,7 +70,7 @@ jobs:
       - name: Publish Windows XP test candidate
         uses: actions/upload-artifact@v4
         with:
-          name: DescentSaveEditor-WinXP-x86-EXPERIMENTAL
+          name: DescentSaveEditor-xp-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditor_xp.exe
             modern/out-legacy/PE-imports-XP.txt
