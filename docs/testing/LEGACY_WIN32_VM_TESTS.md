@@ -7,10 +7,14 @@
 | Windows 10 | Modern MSVC/x86 | Starts (user report) | Program startup; not a release certification |
 | Windows 2000 | Open Watcom `nt_win` | Starts (user report, 2026-12-02) | **Startup only**; save-field values not yet confirmed |
 | Windows 95 | Open Watcom `win95` | Not yet tested | Target, not a support claim |
-| Windows NT 4.0 | Open Watcom `win95` | Not yet tested | Included in `_w9xnt4` candidate name; loader/API compatibility unverified |
+| Windows NT 4.0 | Open Watcom `win95` | Runs (user report, 2026-12-06) | Runtime execution reported; full save read/write validation not yet documented |
 | Windows 98 / 98 SE | Open Watcom `win95` | Starts (user report after Win98 test request, 2026-12-03) | **Startup only**; 98 edition and save values not yet documented |
 | Windows ME | Open Watcom `win95` | Not yet tested | Target, not a support claim |
 | Windows XP | Open Watcom `nt_win`, XP subsystem 5.01 | Not yet tested | Dedicated CI candidate; startup and save validation outstanding |
+
+The `DmsEditor_w9xnt4.exe` candidate is now also reported working on
+Windows NT 4.0 (2026-12-06). This is direct runtime evidence, but the NT4
+service pack and comprehensive save-operation testing are not yet recorded.
 
 Do not mark an OS supported based on build success or an old PE header alone.
 G DATA has reportedly whitelisted the specific submitted binary
