@@ -403,11 +403,16 @@ Paths are scrollable/selectable/copyable without truncating or colliding
 with adjacent labels. The compact footer repeats the game directory and
 selected save paths in separate horizontally scrollable fields.
 
-The pilot and SG-slot lists remain **disabled until a game directory is
-selected**. Opening an individual save without a game directory does not
-enable them. Opening a game directory clears any prior individual save
-selection, after asking before discarding unsaved edits. Cancelling that
-choice preserves the previous selection.
+The **Pilots (.PLR)** and **Save slots** headings and list controls are
+disabled until a game directory is selected. Opening an individual save
+always detaches the previous game-directory/pilot context **after a
+successful file load**, even when the individual save happens to reside
+inside the old directory. No attempt is made to guess whether it belongs
+to a previously selected pilot. This KISS rule prevents misleading
+pilot/slot associations. Cancelled or failed file selection does not
+detach the folder; unsaved edits are confirmed before changing files.
+Opening a game directory clears the previous individual-save selection,
+after asking before discarding unsaved edits.
 
 **Save** is next to **Open selected save**, but remains disabled until
 an editable value is dirty. Save still uses the same staged,
@@ -420,10 +425,15 @@ See [the pilot-first UI smoke-test checklist](../docs/testing/PILOT_FIRST_UI.md)
 An ownership checkbox is intentionally disabled for **whichever primary
 weapon is currently selected** (Vulcan, Fusion, Plasma, etc.); the
 standard Laser is also mandatory. The selected row now gets a dynamic
-`(primary weapon)` annotation where it fits, or `(selected)` as a
-compact fallback. This is not a special restriction on Vulcan.
+`(primary weapon)` annotation where it fits, otherwise `(primary)`;
+very long names use `(P)` only when neither phrase fits. This is not a special restriction on Vulcan.
 Vulcan ammunition remains read-only until the original game's
-possession/ammunition rules are established.
+possession/ammunition rules are established. Primary weapon names are
+defined together in the `primary_names` table in `main.c` (intentionally
+hardcoded); the selected-primary suffix is produced by one shared
+formatting function rather than separately in each weapon row.
+Other classic Win32 UI captions are kept near their control definitions.
+The related group caption is **Game / ship settings**.
 
 ## Identifying a test build
 
