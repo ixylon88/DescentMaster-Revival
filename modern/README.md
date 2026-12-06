@@ -327,8 +327,9 @@ identical C89 and Win32 source. CI publishes it in the separately labeled
 **A Win95-targeted linker setting alone is not proof of OS compatibility.**
 The tester confirmed startup with the `nt_win` profile on Windows 2000 and
 reported both legacy binaries working following the Windows 98 test request.
-Windows NT 4.0 is another intended target of this test candidate, but
-has not been runtime-tested. The Windows 98 edition and whether displayed save values match the game
+Windows NT 4.0 has now also been reported running with the `win95`
+test profile (2026-12-06). Its service pack and full save-operation
+validation are not yet documented. The Windows 98 edition and whether displayed save values match the game
 have not yet been independently confirmed. See the
 [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
 current OS evidence and the next read-only comparison.
