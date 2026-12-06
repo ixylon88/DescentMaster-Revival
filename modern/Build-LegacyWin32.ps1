@@ -28,7 +28,7 @@ function Invoke-Watcom {
 }
 
 function Assert-LegacyPe {
-    param([string]$ExePath)
+    param([string]$ExePath, [switch]$XpProfile)
 
     # Check the bytes of the *linked* executable, not the requested flags.
     $reader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($ExePath))
@@ -73,9 +73,20 @@ function Assert-LegacyPe {
 
         Write-Host "Legacy PE: machine=x86, format=PE32, subsystem=$kind, version=$major.$minor"
 
-        # Windows 95/98/ME and Windows 2000 cannot run newer-subsystem binaries.
-        if ($kind -ne 2 -or $major -gt 4) {
-            throw 'Legacy build must have Windows GUI subsystem version 4.x or older.'
+        if ($kind -ne 2) {
+            throw 'Legacy build must use the Windows GUI subsystem.'
+        }
+
+        if ($XpProfile) {
+            # The XP build requires subsystem 5.01. Check the linked PE, not
+            # just the requested Watcom directive.
+            if ($major -ne 5 -or $minor -ne 1) {
+                throw 'Windows XP profile must have GUI subsystem version 5.01.'
+            }
+        } elseif ($major -gt 4) {
+            # The Win9x and Windows 2000 profiles must retain their old
+            # subsystem requirements; do not accidentally raise the floor.
+            throw 'Older legacy builds must have GUI subsystem version 4.x or older.'
         }
     }
     finally {
@@ -165,9 +176,26 @@ try {
     }
     Assert-LegacyPe -ExePath $win9xExe
 
+    # Windows XP is a separate compile/link profile, not a separate
+    # implementation. Keep the same C89 core, Win32 UI and verified-copy
+    # writer; select XP headers and require PE subsystem version 5.01.
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
+                               '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                               'runtime windows=5.01',
+                               '-fe=DmsEditorXP32.exe', "-i=$output",
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
+
+    $xpExe = Join-Path $output 'DmsEditorXP32.exe'
+    if (-not (Test-Path -LiteralPath $xpExe -PathType Leaf)) {
+        throw 'Windows XP executable was not produced.'
+    }
+    Assert-LegacyPe -ExePath $xpExe -XpProfile
+
+    Write-Host 'Windows XP test profile: DmsEditorXP32.exe (nt_win; subsystem 5.01).'
     Write-Host 'Win2000-tested profile: DmsEditorLegacy32.exe (nt_win).'
     Write-Host 'Untested Win95/98/ME profile: DmsEditorWin9x32.exe (win95).'
-    Write-Host 'Both PE headers passed; runtime behavior on Windows 9x remains UNVERIFIED.'
+    Write-Host 'All three PE headers passed; Windows XP runtime behavior remains UNVERIFIED.'
+    Write-Host 'Windows 9x compatibility is not established by the PE check alone.'
 }
 finally {
     Pop-Location
