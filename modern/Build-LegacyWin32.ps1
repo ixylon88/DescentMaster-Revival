@@ -155,10 +155,10 @@ try {
 
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditor_w2k.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
-    $exe = Join-Path $output 'DmsEditorLegacy32.exe'
+    $exe = Join-Path $output 'DmsEditor_w2k.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw 'Legacy executable was not produced.'
     }
@@ -167,10 +167,10 @@ try {
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
-                               '-fe=DmsEditorWin9x32.exe', "-i=$output",
+                               '-fe=DmsEditor_w9xnt4.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
-    $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
+    $win9xExe = Join-Path $output 'DmsEditor_w9xnt4.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {
         throw 'Win9x-targeted executable was not produced.'
     }
@@ -182,18 +182,18 @@ try {
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
                                '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
                                '"runtime windows=5.01"',
-                               '-fe=DmsEditorXP32.exe', "-i=$output",
+                               '-fe=DmsEditor_xp.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Windows XP GUI compilation'
 
-    $xpExe = Join-Path $output 'DmsEditorXP32.exe'
+    $xpExe = Join-Path $output 'DmsEditor_xp.exe'
     if (-not (Test-Path -LiteralPath $xpExe -PathType Leaf)) {
         throw 'Windows XP executable was not produced.'
     }
     Assert-LegacyPe -ExePath $xpExe -XpProfile
 
-    Write-Host 'Windows XP test profile: DmsEditorXP32.exe (nt_win; subsystem 5.01).'
-    Write-Host 'Win2000-tested profile: DmsEditorLegacy32.exe (nt_win).'
-    Write-Host 'Untested Win95/98/ME profile: DmsEditorWin9x32.exe (win95).'
+    Write-Host 'Windows XP test profile: DmsEditor_xp.exe (nt_win; subsystem 5.01).'
+    Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
+    Write-Host 'Untested Win95/98/ME profile: DmsEditor_w9xnt4.exe (win95).'
     Write-Host 'All three PE headers passed; Windows XP runtime behavior remains UNVERIFIED.'
     Write-Host 'Windows 9x compatibility is not established by the PE check alone.'
 }
