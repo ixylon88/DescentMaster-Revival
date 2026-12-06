@@ -443,6 +443,35 @@ modern MSVC build and checks independently.
 
 ### Dedicated Windows 9x test profile
 
+### Win9x versus Legacy: same code, different linker profiles
+
+The two Open Watcom builds are **not two independently maintained
+editors**. `Build-LegacyWin32.ps1` passes the **same C89 core sources,
+Win32 GUI source (`win32/main.c`) and save/backup implementation** to
+the same Open Watcom 2.0 compiler for both outputs. Only the linker
+target profile and output EXE name differ:
+
+| Property | Windows 95/98/ME build | Windows NT/2000 legacy build |
+| --- | --- | --- |
+| Source files and behavior | Shared | Shared |
+| Compiler | Open Watcom 2.0 (`wcl386`) | Open Watcom 2.0 (`wcl386`) |
+| Linker option | `-l=win95` | `-l=nt_win` |
+| Executable | `DmsEditorWin9x32.exe` | `DmsEditorLegacy32.exe` |
+| Verified PE format | x86 / PE32 / GUI subsystem 4.0 | x86 / PE32 / GUI subsystem 4.0 |
+| OS compatibility | Test separately on Win9x | Test separately on NT/2000 |
+
+The target profiles can produce different executable startup/runtime
+linkage and imported dependencies. **Do not assume that their actual
+DLL import tables differ without comparing the generated binaries.**
+CI publishes per-build PE import reports precisely for this reason.
+Both outputs retain independent regression tests and VM checks; a
+compatible PE header alone does not prove execution on an older OS.
+
+The third output, `DmsEditor32.exe`, uses the **same C/Win32 source
+files** but modern MSVC instead of Open Watcom, a PE GUI subsystem
+version of 5.1 and a system-DPI-aware manifest. It is **not** the
+Windows 2000/9x-compatible build.
+
 The known Windows 2000 startup-tested `DmsEditorLegacy32.exe` continues to use
 Open Watcom's `nt_win` linker profile. A **second executable**,
 `DmsEditorWin9x32.exe`, uses Watcom's `win95` profile, with otherwise
