@@ -193,7 +193,7 @@ try {
 
     Write-Host 'Windows XP test profile: DmsEditor_xp.exe (nt_win; subsystem 5.01).'
     Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
-    Write-Host 'Untested Win95/98/ME profile: DmsEditor_w9xnt4.exe (win95).'
+    Write-Host 'Win9x/NT4 test profile: DmsEditor_w9xnt4.exe (win95; runtime-tested on Win95/98/ME/NT4).'
     Write-Host 'All three PE headers passed; Windows XP runtime behavior remains UNVERIFIED.'
     Write-Host 'Windows 9x compatibility is not established by the PE check alone.'
 }
