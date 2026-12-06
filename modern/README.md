@@ -545,8 +545,9 @@ after linking. The common source and regression tests are unchanged.
 CI publishes `DescentSaveEditor-xp-x86-EXPERIMENTAL` including the
 executable, `PE-imports-XP.txt`, and build metadata, separately from
 `DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` and
-`DescentSaveEditor-w2k-x86-EXPERIMENTAL`. XP runtime support remains
-**unverified** until a real XP VM test. Filename suffixes indicate intended
+`DescentSaveEditor-w2k-x86-EXPERIMENTAL`. The XP build has **started successfully in the user's XP test**
+(2026-12-06). Full file saving, restoration and fault recovery on XP
+remain to be verified before claiming complete XP support. Filename suffixes indicate intended
 targets, not hard runtime limits. Descent-Win64 and the modern MSVC
 Windows 10/11 editor remain independent and unchanged.
 
