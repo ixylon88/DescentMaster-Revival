@@ -321,7 +321,7 @@ The known Windows 2000 startup-tested `DmsEditor_w2k.exe` continues to use
 Open Watcom's `nt_win` linker profile. A **second executable**,
 `DmsEditor_w9xnt4.exe`, uses Watcom's `win95` profile, with otherwise
 identical C89 and Win32 source. CI publishes it in the separately labeled
-`DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact, with its own
+`DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` artifact, with its own
 `PE-imports-Win9x.txt` for review.
 
 **A Win95-targeted linker setting alone is not proof of OS compatibility.**
@@ -346,7 +346,7 @@ or verified-copy writer.
 
 The legacy workflow runs the existing regression suite, records
 `PE-imports-XP.txt`, and uploads
-`DescentSaveEditor-WinXP-x86-EXPERIMENTAL` separately. The import
+`DescentSaveEditor-xp-x86-EXPERIMENTAL` separately. The import
 list and header cannot establish XP runtime compatibility; startup
 and real-save tests in an XP guest remain mandatory.
 
