@@ -53,7 +53,9 @@ write/verification logic and OS-specific APIs are unchanged.
   weapon, while every other optional checkbox remains editable.
 - [ ] Long selected weapon names use the compact label when needed;
   no label text overlaps a checkbox or ammunition value.
-- [ ] Vulcan ammunition remains read-only.
+- [ ] In the later ammunition PR #25, Vulcan/Gauss ammunition and D1/D2
+  missile ammunition become editable. Test their 0..65535 input limits
+  with the separate AMMUNITION_FIRST_WRITE.md checklist.
 - [ ] Window title shows the **compiled target profile** `[9x/NT4]`,
   `[W2K]`, or `[XP]` without removing the PR/commit label. On modern
   builds it shows `[Win10/11]`; the marker must not change depending
