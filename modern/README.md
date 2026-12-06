@@ -436,13 +436,43 @@ weapon is currently selected** (Vulcan, Fusion, Plasma, etc.); the
 standard Laser is also mandatory. The selected row now gets a dynamic
 `(primary weapon)` annotation where it fits, otherwise `(primary)`;
 very long names use `(P)` only when neither phrase fits. This is not a special restriction on Vulcan.
-Vulcan ammunition remains read-only until the original game's
-possession/ammunition rules are established. Primary weapon names are
-defined together in the `primary_names` table in `main.c` (intentionally
-hardcoded); the selected-primary suffix is produced by one shared
-formatting function rather than separately in each weapon row.
+Vulcan ammunition and the 5 D1 / 10 D2 secondary ammo counts
+are editable in the next experimental milestone without changing any
+ownership bits implicitly. Primary weapon names are defined together in
+the `primary_names` table in `main.c` (intentionally hardcoded); the
+selected-primary suffix is produced by one shared formatting function
+rather than separately in each weapon row.
 Other classic Win32 UI captions are kept near their control definitions.
 The related group caption is **Game / ship settings**.
+
+## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
+
+The **Weapons / items** page now presents one editable **Vulcan/Gauss
+ammunition** count next to the Vulcan checkbox and separate editable
+**secondary ammunition** counts beside each missile ownership indicator.
+The number of supported secondary slots is **five for D1** and **ten
+for registered D2**; unavailable rows remain disabled. No ownership
+checkbox changes automatically when ammunition changes.
+
+Each value uses the actual on-disk unsigned 16-bit representation
+(0..65535), without guessing the original game's lower or equipment-
+dependent maximum. The D2 Gauss cannon uses the existing Vulcan reserve,
+not a separate number. The format logic still refuses unrecognized D2
+layouts. Invalid input prevents any filesystem rotation, and a no-op
+leaves the backup count unchanged.
+
+The same ANSI C89 byte planner, Win32 exclusive staging writer, full
+byte comparison, UTC timestamped backup and rollback path are reused
+for all additional fields. The maximum edit plan is now 33 bytes:
+9 stat + 2 primary mask + 2 Vulcan + 20 secondary. All other bytes,
+unused primary ammo slots, unknown flags and the original file length
+are preserved. Restore still rolls back to any verified UTC generation.
+We intentionally do **not** set ammunition to zero when a weapon is
+unchecked, because the original game's interpretation of an unowned
+weapon with nonzero ammo has not yet been verified.
+
+See [the D1/D2 ammunition test checklist](../docs/testing/AMMUNITION_FIRST_WRITE.md).
+Actual game-load validation is required before merging this milestone.
 
 ## Identifying a test build
 
