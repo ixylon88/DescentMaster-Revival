@@ -5,6 +5,7 @@
 | Operating system | Profile | Observed result | Scope |
 | --- | --- | --- | --- |
 | Windows 10 | Modern MSVC/x86 | Starts (user report) | Program startup; not a release certification |
+| Windows 10 | Open Watcom `win95`, `nt_win` (W2K) and XP-targeted `nt_win` | All three EXEs run (user report, 2026-12-06) | Cross-version startup confirmed; filesystem and Save/Restore behavior still require separate tests |
 | Windows 2000 | Open Watcom `nt_win` | Starts (user report, 2026-12-02) | **Startup only**; save-field values not yet confirmed |
 | Windows 95 RTM | Open Watcom `win95` **and** `nt_win` | Runs (user report, 2026-12-06) | Both legacy executables reported running; save read/write verification not yet documented |
 | Windows 95 OSR1 | Open Watcom `win95` **and** `nt_win` | Runs (user report, 2026-12-06) | Both legacy executables reported running; save read/write verification not yet documented |
@@ -12,7 +13,7 @@
 | Windows NT 4.0 | Open Watcom `win95` | Runs (user report, 2026-12-06) | Runtime execution reported; full save read/write validation not yet documented |
 | Windows 98 Gold (RTM) / SE | Open Watcom `win95` | Runs (user report, confirmed editions 2026-12-06) | Runtime execution reported for both editions; full save read/write validation not yet documented |
 | Windows ME | Open Watcom `win95` | Runs (user report, 2026-12-06) | Runtime execution reported for the 9x build; W2K build on ME not separately established |
-| Windows XP | Open Watcom `nt_win`, XP subsystem 5.01 | Not yet tested | Dedicated CI candidate; startup and save validation outstanding |
+| Windows XP | Open Watcom `nt_win`, XP subsystem 5.01 | Starts (user report, 2026-12-06) | XP runtime start reported; save and restore operations still require end-to-end VM verification |
 
 The `DmsEditor_w9xnt4.exe` candidate is reported running on **Windows 95
 RTM, OSR1, OSR2.x; Windows 98 Gold (RTM) and SE; Windows ME; and NT 4.0**

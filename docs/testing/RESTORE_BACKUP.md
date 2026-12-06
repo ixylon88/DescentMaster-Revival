@@ -4,9 +4,12 @@
 
 A normal **Save** stores the original `PILOT.sg0` as
 `PILOT.sg0-YYYY-MM-DDTHH-MM-SSZ` (optionally followed by `-1`,
-`-2`, etc.). **Restore backup...** on the **Game & ship** page allows
+`-2`, etc.). **Restore backup...** below the **Pilots (.PLR)** list on the
+**Pilots / savegames** page allows
 selection of one of those historical versions for the **currently open**
-single-player save. The selection dialog supports standard Windows 95
+single-player save. This is also available when a save was opened individually
+and no game directory or pilot is selected; only the loaded save determines
+which timestamped backup is valid. The selection dialog supports standard Windows 95
 common-file-dialog behavior.
 
 The entire selected backup is restored without trying to reconstruct

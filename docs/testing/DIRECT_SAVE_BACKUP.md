@@ -3,15 +3,16 @@
 ## Expected behavior
 
 The game recognizes a single-player slot only under its canonical filename,
-e.g. `PILOT.sg0`. Our older **Save edited copy...** action creates a
-separately named file, which is useful for testing but not immediately
-visible as a slot unless copied/replaced appropriately.
+e.g. `PILOT.sg0`. The historical **Save edited copy...** UI action created
+a separate file, which the game did not necessarily recognize as a slot.
+That button has since been removed; its byte-verifying copy implementation
+remains the staging engine for direct Save.
 
-The new **Save** toolbar button therefore updates the currently opened
-canonical game save **only when the in-memory editable values differ from
-the last loaded file**. It appears **third from the left**. The main folder
-picker replaces the original top-left Open-save button; a separate
-**Open individual save...** action remains on the Pilot & saves page.
+**Save** updates the currently opened canonical game save **only when
+in-memory editable values differ from the last loaded file**. In the
+pilot-first layout it appears beside **Open selected save** on
+**Pilots / savegames**. **Open game directory...** is on the left of this
+page, while **Open individual save...** is on the right.
 
 Dirty means changed *raw values*, not changed textbox spelling:
 - Lives: compare unsigned 0–255 integer.
@@ -28,7 +29,7 @@ Dirty means changed *raw values*, not changed textbox spelling:
 **The source file is not renamed until the new file has passed a full
 byte-by-byte validation against the original.**
 
-1. Build the same bounded C89 patch plan used by **Save edited copy...**
+1. Build the same bounded C89 patch plan used by the verified copy engine
    for Lives, Energy, Shields and primary weapon ownership. Reject
    unsupported or unrecognized source layouts (D2 requires validated
    registered-style footer).

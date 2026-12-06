@@ -32,6 +32,18 @@ function Invoke-Watcom {
     }
 }
 
+function Assert-TargetLabel {
+    param([string]$ExePath, [string]$Target)
+
+    # Verify the marker embedded in the linked binary, not merely a build
+    # option passed to the compiler. The title retains DMS_BUILD_LABEL.
+    $image = [System.Text.Encoding]::ASCII.GetString(
+        [System.IO.File]::ReadAllBytes($ExePath))
+    if (-not $image.Contains($Target)) {
+        throw "Expected target label '$Target' missing from $ExePath."
+    }
+}
+
 function Assert-LegacyPe {
     param([string]$ExePath, [switch]$XpProfile)
 
@@ -173,7 +185,7 @@ try {
 
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditor_w2k.exe', "-i=$output",
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-dDMS_TARGET_W2K', '-fe=DmsEditor_w2k.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditor_w2k.exe'
@@ -181,10 +193,11 @@ try {
         throw 'Legacy executable was not produced.'
     }
     Assert-LegacyPe -ExePath $exe
+    Assert-TargetLabel -ExePath $exe -Target 'W2K'
 
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95', '-dDMS_TARGET_WIN9XNT4',
                                '-fe=DmsEditor_w9xnt4.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
@@ -193,12 +206,14 @@ try {
         throw 'Win9x-targeted executable was not produced.'
     }
     Assert-LegacyPe -ExePath $win9xExe
+    Assert-TargetLabel -ExePath $win9xExe -Target '9x/NT4'
 
     # XP uses the same C89 parser, Win32 UI and byte-verifying writer.
     # The @file is the documented way to pass a supplementary WLINK
     # runtime directive through WCL386 without changing the other profiles.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
                                 '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                                '-dDMS_TARGET_XP',
                                 '@xp-runtime.lnk', '-fe=DmsEditor_xp.exe',
                                 "-i=$output",
                                 $probe, $format, $fields, $fixed, $laser, $saveName,
@@ -209,6 +224,7 @@ try {
         throw 'Windows XP executable was not produced.'
     }
     Assert-LegacyPe -ExePath $xpExe -XpProfile
+    Assert-TargetLabel -ExePath $xpExe -Target 'XP'
 
     Write-Host 'Windows XP candidate: DmsEditor_xp.exe (subsystem 5.01; runtime unverified).'
     Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'

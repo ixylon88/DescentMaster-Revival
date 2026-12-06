@@ -1,5 +1,12 @@
 # Test plan: energy and shields in a verified NEW save copy (PR #17)
 
+> **Historical test plan (PR #16–18):** The earlier **Save edited copy...** button
+> is no longer shown in the current UI. These steps document the original
+> milestone. For current builds, use **Save** with expendable copies and
+> verify the automatically generated UTC backup; the exclusive new-copy
+> writer remains covered by automated regression tests.
+
+
 The first successful lives-only new-copy writer (PR #16) has been extended
 without introducing an in-place Save. **The original file is always opened
 read-only and never overwritten; an existing output file is refused.**

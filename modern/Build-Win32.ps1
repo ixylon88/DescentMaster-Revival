@@ -123,7 +123,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $fixed $laser $saveName $pilot $pilotDiscovery $copyWriter $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /DDMS_TARGET_MODERN "/I$output" /c $core $format $fields $fixed $laser $saveName $pilot $pilotDiscovery $copyWriter $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
@@ -133,6 +133,11 @@ try {
 
     # Read the generated PE header, never assume the linker honored its flags.
     $exePath = Join-Path $output 'DmsEditor32.exe'
+    $imageText = [System.Text.Encoding]::ASCII.GetString(
+        [System.IO.File]::ReadAllBytes($exePath))
+    if (-not $imageText.Contains('Win10/11')) {
+        throw 'Modern EXE is missing the Win10/11 build-target marker.'
+    }
     $peReader = [System.IO.BinaryReader]::new([System.IO.File]::OpenRead($exePath))
     try {
         if ($peReader.BaseStream.Length -lt 0x100 -or $peReader.ReadUInt16() -ne 0x5A4D) {

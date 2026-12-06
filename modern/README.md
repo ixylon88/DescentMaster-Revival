@@ -150,8 +150,8 @@ and the [manual VM test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md).
 
 ## First write milestone: lives in a new copy (merged PR #16)
 
-For the first write experiment, **Game & ship** has a single editable field:
-**New lives** (0–255). **Save edited copy...** creates an entirely **new**
+Historically, the first write experiment provided a **New lives** field
+(0–255) and a **Save edited copy...** button, which created an entirely **new**
 save file through native Win32 `CREATE_NEW`; it never replaces the original,
 and it refuses to overwrite any existing destination. The copied data is
 compared **byte-for-byte** with the source, allowing only the single lives
@@ -170,9 +170,11 @@ the exclusive create, byte-for-byte equality, source preservation, same
 source/destination path rejection, existing-file collisions, invalid values
 and unsupported formats. Strict GCC/C89 continues to test the shared core.
 
-**Not a general Save feature.** The save dialog now derives its default
-extension from the opened single-player save (for example `PLAYER.SG4` ->
-`TEST.SG4`), and also appends that extension when a bare filename is typed.
+**Historical experiment only.** That earlier copy dialog derived its
+default extension from the opened single-player save (for example
+`PLAYER.SG4` -> `TEST.SG4`), and appended it to bare filenames.
+The **Save edited copy...** button was later removed from the UI;
+the `CREATE_NEW` copy/verification engine remains in use by direct Save.
 The old `*.sg?` file filter alone cannot determine an actual extension.
 A nonstandard source filename falls back to `.sg0`; an explicitly typed
 extension is preserved. The original game may require the normal callsign
@@ -219,8 +221,9 @@ See [the energy and shields VM test plan](../docs/testing/ENERGY_SHIELDS_FIRST_W
 The three duplicate edit controls at the bottom of Game & ship have been
 removed. **Shields, Energy and Lives are now edited directly where their
 values were previously displayed**. The 780×490 client area is restored,
-without reducing any read-only information. The existing Save edited copy
-button remains, and a new output is still required for every operation.
+without reducing any read-only information. At this historical stage,
+the separate Save edited copy button still existed; it was later removed
+when direct Save with a verified UTC backup became available.
 
 The first weapon editing capability uses native **checkboxes in the
 existing Primary weapons rows** on Weapons & items. This is for weapon
@@ -246,7 +249,7 @@ no-op copies, and refusal to overwrite existing destinations.
 **PR #18 is a draft and must remain open until the user's real-game VM
 test succeeds.** Follow [the primary weapon test instructions](../docs/testing/PRIMARY_WEAPON_FIRST_WRITE.md).
 
-## Pilot and save-slot browser (draft PR #19)
+## Pilot and save-slot browser (merged PR #19)
 
 The original game does not scan arbitrary `.SG?` filenames. It derives
 each filename from the selected `.PLR` pilot's callsign: for example
@@ -281,14 +284,15 @@ not yet assume rewriting internal save callsigns is needed. This must
 be tested against an actual cloned pilot before enabling file operations.
 See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md).
 
-**PR #19 must stay unmerged until tested in the user's Windows 95C and
-Windows 2000 VMs.** The separate new-copy action remains guarded; direct
-Save with backups is described in the next section.
+**PR #19 is merged.** Full runtime and save verification on historical
+Windows versions remains necessary. Direct Save with backups is described
+in the next section.
 
 ## Direct Save with UTC backups (merged PR #19)
 
-The native toolbar now places **Game directory...** first and **Save**
-third. The **Save** button is disabled when no editable value differs from
+The pilot page now places **Save** next to **Open selected save**, while
+**Open game directory...** is on that page's top left. The **Save** button
+is disabled when no editable value differs from
 the loaded game save; changes to Lives, exact signed 16.16 Energy/Shields,
 or known primary ownership bits enable it. Invalid numeric input is treated
 as dirty and rejected when saving. Switching to another file with unsaved
@@ -302,7 +306,8 @@ the original `PILOT.sg0` to a unique UTC backup such as
 to `PILOT.sg0`. An existing backup is never overwritten; second-level
 timestamp collisions receive numeric suffixes. A final byte comparison
 checks the new canonical game save against the preserved backup.
-The separate **Save edited copy...** action remains available.
+The separate **Save edited copy...** UI action was removed as redundant;
+the underlying verified exclusive-copy writer and regression tests remain.
 
 If either rename or final validation fails, the editor attempts to
 **restore the original filename** and deletes only its own temporary
@@ -321,8 +326,9 @@ following milestone; it does not make the two-rename process atomic.
 
 ### Restore a previous UTC save backup (experimental)
 
-The **Game & ship** page now provides **Restore backup...** for the open
-single-player save. Choose a previously recorded UTC backup for that
+The **Pilots / savegames** page provides **Restore backup...** directly
+below the pilot list. It works for any open supported single-player save,
+including one opened individually without a selected game directory. Choose a previously recorded UTC backup for that
 **same** save slot. The selected backup is copied to an exclusively created
 staging file and verified in full; the **current** slot is preserved as a
 new UTC-suffixed backup before the selected version is activated.
@@ -391,13 +397,67 @@ See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
 PR #19 was merged. Full save/rollback testing on historical
 Windows installations remains necessary.
 
+## Pilot-first navigation and file context (experimental)
+
+The three navigation buttons are ordered **Pilots / savegames**,
+**Game / ship**, **Weapons / items**, with the pilot page shown first.
+On Pilots / savegames, **Open game directory...** and
+**Open individual save...** appear at the top of their respective columns,
+each with a multiline, read-only full-path display directly below.
+Paths are scrollable/selectable/copyable without truncating or colliding
+with adjacent labels. The compact footer repeats the game directory and
+selected save paths in separate horizontally scrollable fields.
+
+The **Pilots (.PLR)** and **Save slots** headings and list controls are
+disabled until a game directory is selected. Opening an individual save
+always detaches the previous game-directory/pilot context **after a
+successful file load**, even when the individual save happens to reside
+inside the old directory. No attempt is made to guess whether it belongs
+to a previously selected pilot. This KISS rule prevents misleading
+pilot/slot associations. Cancelled or failed file selection does not
+detach the folder; unsaved edits are confirmed before changing files.
+Opening a game directory clears the previous individual-save selection,
+after asking before discarding unsaved edits.
+
+**Save** is next to **Open selected save**, but remains disabled until
+an editable value is dirty. Save still uses the same staged,
+byte-verified UTC-backup writer; navigation/layout does not alter
+file-format parsing, backup rotation or overwrite rules.
+**Restore backup...** is beneath the pilot list, replacing the redundant
+selected-pilot name display. It is enabled when a supported save is loaded
+(even for an independent save file) and disabled when no save is loaded.
+The removed **Save edited copy...** button does not affect the staging,
+byte verification or UTC backup safety logic.
+
+See [the pilot-first UI smoke-test checklist](../docs/testing/PILOT_FIRST_UI.md).
+
+An ownership checkbox is intentionally disabled for **whichever primary
+weapon is currently selected** (Vulcan, Fusion, Plasma, etc.); the
+standard Laser is also mandatory. The selected row now gets a dynamic
+`(primary weapon)` annotation where it fits, otherwise `(primary)`;
+very long names use `(P)` only when neither phrase fits. This is not a special restriction on Vulcan.
+Vulcan ammunition remains read-only until the original game's
+possession/ammunition rules are established. Primary weapon names are
+defined together in the `primary_names` table in `main.c` (intentionally
+hardcoded); the selected-primary suffix is produced by one shared
+formatting function rather than separately in each weapon row.
+Other classic Win32 UI captions are kept near their control definitions.
+The related group caption is **Game / ship settings**.
+
 ## Identifying a test build
 
-The title bar includes the provenance of the **actual compiled EXE**:
+The title bar displays both the **intended build target** and
+provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #19 | abcdef12`
-- Branch CI build: `Descent Save Editor - dev | abcdef12`
-- Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
+- Windows 9x / NT 4: `Descent Save Editor [9x/NT4] - PR #23 | abcdef12`
+- Windows 2000: `Descent Save Editor [W2K] - PR #23 | abcdef12`
+- Windows XP: `Descent Save Editor [XP] - PR #23 | abcdef12`
+- Modern Windows: `Descent Save Editor [Win10/11] - dev | abcdef12`
+
+The target marker is selected at **compile time**, not detected from
+the running OS. A W2K-targeted executable may also run under Windows 95;
+the marker still reads `W2K`, since it identifies which binary was tested.
+The existing PR/branch/commit label remains unchanged.
 
 The eight hexadecimal digits are the beginning of the source commit hash.
 The PR number increases with new pull requests, while the hash changes with
@@ -512,8 +572,9 @@ after linking. The common source and regression tests are unchanged.
 CI publishes `DescentSaveEditor-xp-x86-EXPERIMENTAL` including the
 executable, `PE-imports-XP.txt`, and build metadata, separately from
 `DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` and
-`DescentSaveEditor-w2k-x86-EXPERIMENTAL`. XP runtime support remains
-**unverified** until a real XP VM test. Filename suffixes indicate intended
+`DescentSaveEditor-w2k-x86-EXPERIMENTAL`. The XP build has **started successfully in the user's XP test**
+(2026-12-06). Full file saving, restoration and fault recovery on XP
+remain to be verified before claiming complete XP support. Filename suffixes indicate intended
 targets, not hard runtime limits. Descent-Win64 and the modern MSVC
 Windows 10/11 editor remain independent and unchanged.
 
