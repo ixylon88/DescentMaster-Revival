@@ -271,6 +271,98 @@ static void test_stats_copy(int d2)
     check(DeleteFileA(same) != 0, "remove byte-identical stats copy");
 }
 
+static void test_primary_weapon_copy(int d2)
+{
+    const char *source = d2 ? "dms-d2-primary.sg0" : "dms-d1-primary.sg0";
+    const char *destination = d2 ? "dms-d2-primary.sg1" : "dms-d1-primary.sg1";
+    const char *unchanged = d2 ? "dms-d2-primary-noop.sg2" :
+                                "dms-d1-primary-noop.sg2";
+    const char *bad = d2 ? "dms-d2-primary-invalid.sg3" :
+                           "dms-d1-primary-invalid.sg3";
+    unsigned int size = fixture_length(d2);
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int settings = base + (d2 ? 144U : 120U);
+    unsigned int before_mask = d2 ? 0xF003U : 0xC3U;
+    unsigned int after_mask = d2 ? 0xF005U : 0xC5U;
+    unsigned int i;
+    unsigned char expected;
+    char energy[40];
+    char shields[40];
+    DmsSaveFields values;
+    DmsSaveCopyStatus status;
+
+    DeleteFileA(source);
+    DeleteFileA(destination);
+    DeleteFileA(unchanged);
+    DeleteFileA(bad);
+
+    fixture_length(d2);
+    fixture[base + 46U] = (unsigned char)(before_mask & 255U);
+    if (d2) {
+        fixture[base + 47U] = (unsigned char)(before_mask >> 8);
+    }
+    fixture[settings] = 0U; /* Laser remains selected and cannot be disabled. */
+    check(save_data(source, size), "primary-weapon fixture created");
+    check(dms_format_fixed16(98305L, energy, sizeof(energy)),
+          "exact original energy formatted");
+    check(dms_format_fixed16(-32768L, shields, sizeof(shields)),
+          "exact original shields formatted");
+
+    status = dms_save_primary_weapons_as_copy(
+        source, destination, 3U, energy, shields, after_mask);
+    check(status == DMS_SAVE_COPY_OK, "primary weapons saved to new copy");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(read_data(destination, size), "primary copy has same byte count");
+        if (read_data(destination, size)) {
+            for (i = 0U; i < size; ++i) {
+                expected = fixture[i];
+                if (i == base + 46U) {
+                    expected = (unsigned char)(after_mask & 255U);
+                } else if (d2 && i == base + 47U) {
+                    expected = (unsigned char)(after_mask >> 8);
+                }
+                if (result[i] != expected) {
+                    break;
+                }
+            }
+            check(i == size,
+                  "only primary mask bytes differ; unknown bits preserved");
+        }
+        check(dms_read_save_fields(destination, &values) == DMS_FIELDS_OK,
+              "primary copy parses");
+        check(values.primary_weapon_flags == after_mask,
+              "new ownership mask reads back exactly");
+    }
+
+    check(read_data(source, size) && memcmp(result, fixture, size) == 0,
+          "source left byte-exact after primary weapon edit");
+
+    check(dms_save_primary_weapons_as_copy(
+              source, unchanged, 3U, energy, shields, before_mask) ==
+          DMS_SAVE_COPY_OK, "unchanged primary flags save succeeds");
+    check(read_data(unchanged, size) && memcmp(result, fixture, size) == 0,
+          "no-op primary flags copy is byte-for-byte identical");
+
+    check(dms_save_primary_weapons_as_copy(
+              source, bad, 3U, energy, shields, before_mask ^ 1U) ==
+          DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+          "Laser ownership bit cannot be removed");
+    check(dms_save_primary_weapons_as_copy(
+              source, bad, 3U, energy, shields, before_mask ^ 0x80U) ==
+          DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+          "D1/D2 unknown bits cannot be changed");
+    check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES,
+          "invalid ownership edits create no output");
+
+    check(dms_save_primary_weapons_as_copy(
+              source, destination, 3U, energy, shields, before_mask) ==
+          DMS_SAVE_COPY_DESTINATION_EXISTS,
+          "primary writer never overwrites existing output");
+    check(DeleteFileA(source) != 0, "remove primary fixture");
+    check(DeleteFileA(destination) != 0, "remove primary edited copy");
+    check(DeleteFileA(unchanged) != 0, "remove primary no-op copy");
+}
+
 static void test_d2_unrecognized_variant_refused(void)
 {
     const char *source = "dms-d2-unverified.sg0";
@@ -325,6 +417,8 @@ int main(void)
     test_save_copy(1);
     test_stats_copy(0);
     test_stats_copy(1);
+    test_primary_weapon_copy(0);
+    test_primary_weapon_copy(1);
     test_d2_unrecognized_variant_refused();
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
