@@ -391,6 +391,36 @@ See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
 PR #19 has been merged. Comprehensive save/rollback testing on
 historical Windows installations remains required.
 
+## Pilot-first navigation and file context (experimental)
+
+The three navigation buttons are ordered **Pilots / savegames**,
+**Game / ship**, **Weapons / items**, with the pilot page shown first.
+On Pilots / savegames, **Open game directory...** and
+**Open individual save...** appear at the top of their respective columns,
+each with a multiline, read-only full-path display directly below.
+Paths are scrollable/selectable/copyable without truncating or colliding
+with adjacent labels. The compact footer repeats the game directory and
+selected save paths in separate horizontally scrollable fields.
+
+The pilot and SG-slot lists remain **disabled until a game directory is
+selected**. Opening an individual save without a game directory does not
+enable them. Opening a game directory clears any prior individual save
+selection, after asking before discarding unsaved edits. Cancelling that
+choice preserves the previous selection.
+
+**Save** is next to **Open selected save**, but remains disabled until
+an editable value is dirty. Save still uses the same staged,
+byte-verified UTC-backup writer; navigation/layout does not alter
+file-format parsing, backup rotation or overwrite rules.
+The experimental **Restore backup...** action stays on Game / ship.
+
+The greyed-out **Vulcan** ownership checkbox is intentional when Vulcan
+is the **currently selected primary weapon**, because the editor forbids
+removing the currently equipped primary or the standard Laser.
+Vulcan ammo is still read-only. A future separate feature may edit
+ammo only after original game constraints and the behavior of
+deselection/zero-ammo are verified.
+
 ## Identifying a test build
 
 The title bar includes the provenance of the **actual compiled EXE**:
