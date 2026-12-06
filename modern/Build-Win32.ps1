@@ -123,7 +123,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $fixed $laser $saveName $pilot $pilotDiscovery $copyWriter $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /DDMS_TARGET_MODERN "/I$output" /c $core $format $fields $fixed $laser $saveName $pilot $pilotDiscovery $copyWriter $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
