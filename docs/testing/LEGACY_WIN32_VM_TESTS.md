@@ -21,7 +21,7 @@ G DATA has reportedly whitelisted the specific submitted binary
 Start with **Windows 98** if its VM is already available, then test Windows 95
 and ME later. Prefer a VM snapshot and copies of game saves.
 
-1. Download the `DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact from the
+1. Download the `DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` artifact from the
    successful GitHub Actions run; extract **`DmsEditor_w9xnt4.exe`**.
 2. Launch the EXE on Windows 98. Record whether its main window appears.
    If Windows rejects the EXE, record the *exact* error message and OS version.
@@ -71,7 +71,7 @@ Record subsequent manual observations in
 
 ## Windows XP candidate
 
-The `DescentSaveEditor-WinXP-x86-EXPERIMENTAL` artifact contains
+The `DescentSaveEditor-xp-x86-EXPERIMENTAL` artifact contains
 `DmsEditor_xp.exe`, `PE-imports-XP.txt` and `BUILD-INFO.txt`.
 Its PE32/x86 GUI subsystem version must equal **5.01**. Verify API
 imports and test actual startup under Windows XP (preferably SP3);
