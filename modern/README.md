@@ -246,11 +246,41 @@ no-op copies, and refusal to overwrite existing destinations.
 **PR #18 is a draft and must remain open until the user's real-game VM
 test succeeds.** Follow [the primary weapon test instructions](../docs/testing/PRIMARY_WEAPON_FIRST_WRITE.md).
 
+## Pilot and save-slot browser (draft PR #19)
+
+The original game does not scan arbitrary `.SG?` filenames. It derives
+each filename from the selected `.PLR` pilot's callsign: for example
+`PILOT.PLR` maps to `PILOT.SG0`, `PILOT.SG1`, and so on. Descent I
+uses ten normal slots, SG0–SG9; Descent II uses SG0–SG8 and reserves SG9
+for an autosave backup. The modern `.PLR` file stores pilot settings and
+campaign progress, **not a saved-game directory**. D1 pilot versions
+before v7 are a special historical exception and require separate
+migration support.
+
+A new native **Pilot & saves** page selects an existing `.PLR` file,
+identifies D1 v7 or D2 v24 by its `RLPD` header, and shows ten derived
+single-player slots from that same directory. The list clearly separates
+available saves, empty slots, incompatible files, and D2's backup slot.
+Selecting or double-clicking an existing matching save opens it in the
+existing Game & ship editor. This milestone is read-only with respect
+to the pilot: **no pilot settings, slot assignments or filenames can
+be edited, renamed, cloned or deleted**.
+
+Future pilot-clone support must copy/rename the complete appropriate set
+of PLR, SG, optionally MG and D2 secret-level/backup files. The code does
+not yet assume rewriting internal save callsigns is needed. This must
+be tested against an actual cloned pilot before enabling file operations.
+See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md).
+
+**PR #19 must stay unmerged until tested in the user's Windows 95C and
+Windows 2000 VMs.** Existing new-copy editing remains guarded, with no
+in-place overwrites.
+
 ## Identifying a test build
 
 The title bar includes the provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #18 | abcdef12`
+- Pull-request CI build: `Descent Save Editor - PR #19 | abcdef12`
 - Branch CI build: `Descent Save Editor - dev | abcdef12`
 - Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
 
