@@ -61,6 +61,11 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
                                          char *backup_path,
                                          unsigned int backup_capacity);
 
+#ifdef DMS_SAVE_COPY_TESTING
+/* Available only in synthetic Win32 test binaries. */
+void dms_test_fail_next_stage_move(void);
+#endif
+
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status);
 
 #endif
