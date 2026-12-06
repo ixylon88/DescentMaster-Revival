@@ -16,7 +16,8 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_VERIFY_ERROR,
     DMS_SAVE_COPY_NO_CHANGES,
     DMS_SAVE_COPY_REPLACE_FAILED,
-    DMS_SAVE_COPY_ROLLBACK_FAILED
+    DMS_SAVE_COPY_ROLLBACK_FAILED,
+    DMS_SAVE_COPY_INVALID_BACKUP
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -60,6 +61,16 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
                                          unsigned int primary_weapon_flags,
                                          char *backup_path,
                                          unsigned int backup_capacity);
+
+/* Restore a previous UTC-suffixed copy of this precise SG slot.
+   Stage, byte-verify and retain the current slot as a NEW UTC backup
+   before activation. The selected historical backup is never changed.
+   Only valid, compatible and already-populated canonical slots are
+   accepted. Returns the new backup path on success or rollback failure. */
+DmsSaveCopyStatus dms_restore_save_from_backup(const char *slot_path,
+                                                const char *selected_backup,
+                                                char *current_backup_path,
+                                                unsigned int backup_capacity);
 
 #ifdef DMS_SAVE_COPY_TESTING
 /* Available only in synthetic Win32 test binaries. */

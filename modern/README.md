@@ -285,7 +285,7 @@ See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AN
 Windows 2000 VMs.** The separate new-copy action remains guarded; direct
 Save with backups is described in the next section.
 
-## Direct Save with UTC backups (draft PR #19)
+## Direct Save with UTC backups (merged PR #19)
 
 The native toolbar now places **Game directory...** first and **Save**
 third. The **Save** button is disabled when no editable value differs from
@@ -315,9 +315,28 @@ distributed application.
 **Limitations:** This is not a filesystem transaction. Crashes or power
 loss between the two renames can leave the canonical filename temporarily
 absent, although its timestamped backup remains available. Run the
-editor when the game is closed. Pilot **Restore backup**, edit, clone,
-move and delete management are separate planned features and are not
-included in this milestone.
+editor when the game is closed. Pilot editing, clone, move and delete management remain separate
+planned features. Verified **Restore backup...** is developed in the
+following milestone; it does not make the two-rename process atomic.
+
+### Restore a previous UTC save backup (experimental)
+
+The **Game & ship** page now provides **Restore backup...** for the open
+single-player save. Choose a previously recorded UTC backup for that
+**same** save slot. The selected backup is copied to an exclusively created
+staging file and verified in full; the **current** slot is preserved as a
+new UTC-suffixed backup before the selected version is activated.
+Both Direct Save and Restore reuse the same Windows 95-compatible
+activation and rollback implementation. A byte-identical restoration is
+a no-op. On rollback failure the exact recovery path is displayed.
+
+The UI requires explicit confirmation and warns about unsaved edits.
+There is no silent overwrite or deletion of older backup generations.
+Restoration currently requires a valid existing canonical D1/D2 save;
+it does not yet repair missing/corrupt slots. This remains a non-atomic
+two-rename operation, and the game must be closed while saving.
+
+See [Restore backup tests and limitations](../docs/testing/RESTORE_BACKUP.md).
 
 ### NTFS rename atomicity and per-OS save optimization
 
@@ -369,8 +388,8 @@ The follow-up is tracked in **[the per-OS atomic replacement
 investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
 
 See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
-PR #19 has been merged; direct-save and rollback behavior still has
-been checked on actual Windows 95C and Windows 2000 VMs.
+PR #19 was merged. Full save/rollback testing on historical
+Windows installations remains necessary.
 
 ## Identifying a test build
 
