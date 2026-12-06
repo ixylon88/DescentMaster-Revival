@@ -1030,7 +1030,11 @@ static void open_pilot_slot(void)
         return;
     }
     load_save_path(pilot_slot_paths[(unsigned int)row]);
-    if (has_displayed_fields) {
+    /* A declined unsaved-edit warning leaves the previous save selected;
+       do not navigate as though the requested slot was opened. */
+    if (has_displayed_fields &&
+        lstrcmpiA(current_save_path,
+                  pilot_slot_paths[(unsigned int)row]) == 0) {
         select_page(DMS_PAGE_INFO);
     }
 }
