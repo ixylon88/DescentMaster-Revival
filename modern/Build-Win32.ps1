@@ -27,6 +27,8 @@ try {
     $fixedTests = Join-Path $root 'tests\test_fixed16.c'
     $laser = Join-Path $root 'core\dms_laser_labels.c'
     $saveName = Join-Path $root 'core\dms_save_name.c'
+    $pilot = Join-Path $root 'core\dms_pilot_slots.c'
+    $pilotTests = Join-Path $root 'tests\test_pilot_slots.c'
     $saveNameTests = Join-Path $root 'tests\test_save_name.c'
     $laserTests = Join-Path $root 'tests\test_laser_labels.c'
     $fieldsTests = Join-Path $root 'tests\test_fields.c'
@@ -100,17 +102,24 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 fixed-point tests failed.' }
     }
 
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $pilot $pilotTests /Fe:dms-pilot-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 pilot test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-pilot-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 pilot tests failed.' }
+    }
+
     # Resource ID 1, type 24 is the conventional embedded executable manifest.
     & rc.exe /nologo "/I$resourceDir" /fo app.res $resource
     if ($LASTEXITCODE -ne 0) { throw 'Win32 manifest resource compilation failed.' }
 
     # Compile C sources separately: /TC must not treat the binary .res as C.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $fixed $laser $saveName $copyWriter $gui
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS "/I$output" /c $core $format $fields $fixed $laser $saveName $pilot $copyWriter $gui
     if ($LASTEXITCODE -ne 0) { throw 'Win32 source compilation failed.' }
 
     # Modern MSVC x86 cannot target Windows 4.0 (LNK4010 silently selects 6.0).
     # Request its lowest supported Win32 GUI subsystem, not a legacy-OS build.
-    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj dms_fixed16.obj dms_laser_labels.obj dms_save_name.obj dms_save_copy.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
+    & link.exe /nologo /OUT:DmsEditor32.exe /SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO dms_probe.obj dms_format.obj dms_fields.obj dms_fixed16.obj dms_laser_labels.obj dms_save_name.obj dms_pilot_slots.obj dms_save_copy.obj main.obj app.res user32.lib kernel32.lib gdi32.lib comdlg32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Win32 application link failed.' }
 
     # Read the generated PE header, never assume the linker honored its flags.
