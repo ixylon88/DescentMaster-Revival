@@ -173,7 +173,7 @@ try {
 
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditor_w2k.exe', "-i=$output",
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-dDMS_TARGET_W2K', '-fe=DmsEditor_w2k.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditor_w2k.exe'
@@ -184,7 +184,7 @@ try {
 
     # The Win95 linker profile is distinct from the known-working NT/Win2000
     # profile. Both use the identical independent C89 core and Win32 GUI.
-    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95', '-dDMS_TARGET_WIN9XNT4',
                                '-fe=DmsEditor_w9xnt4.exe', "-i=$output",
                                $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
@@ -199,6 +199,7 @@ try {
     # runtime directive through WCL386 without changing the other profiles.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win',
                                 '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                                '-dDMS_TARGET_XP',
                                 '@xp-runtime.lnk', '-fe=DmsEditor_xp.exe',
                                 "-i=$output",
                                 $probe, $format, $fields, $fixed, $laser, $saveName,
