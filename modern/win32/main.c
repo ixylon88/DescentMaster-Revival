@@ -12,6 +12,7 @@
 #include "../core/dms_fixed16.h"
 #include "../core/dms_save_name.h"
 #include "../core/dms_laser_labels.h"
+#include "../core/dms_pilot_slots.h"
 #include "dms_build_info.h"
 #include "dms_save_copy.h"
 
@@ -28,6 +29,10 @@
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
+#define DMS_BUTTON_PILOT_PAGE 1009
+#define DMS_BUTTON_PILOT_OPEN 1010
+#define DMS_BUTTON_PILOT_SLOT_OPEN 1011
+#define DMS_LIST_PILOT_SLOTS 1012
 #define DMS_PRIMARY_CHECK_START 1100
 
 #define DMS_DEFAULT_DPI 96
@@ -35,7 +40,8 @@
 #define DMS_CLIENT_HEIGHT 490
 #define DMS_PAGE_INFO 0
 #define DMS_PAGE_WEAPONS 1
-#define DMS_PAGE_COUNT 2
+#define DMS_PAGE_PILOT 2
+#define DMS_PAGE_COUNT 3
 #define DMS_PAGE_CONTROLS_MAX 80
 #define DMS_INFO_COUNT 9
 #define DMS_SHIP_COUNT 12
@@ -111,8 +117,15 @@ static HWND energy_edit_control = NULL;
 static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
 static char current_save_path[MAX_PATH];
+static DmsPilotInfo selected_pilot;
+static int pilot_selected = 0;
+static HWND pilot_name_control = NULL;
+static HWND pilot_slots_control = NULL;
+static HWND pilot_slot_open_button = NULL;
+static char pilot_slot_paths[DMS_PILOT_MAX_SLOTS][MAX_PATH];
+static int pilot_slot_valid[DMS_PILOT_MAX_SLOTS];
 static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
-static int page_control_count[DMS_PAGE_COUNT] = { 0, 0 };
+static int page_control_count[DMS_PAGE_COUNT] = { 0, 0, 0 };
 static HFONT ui_font = NULL;
 static int system_dpi_x = DMS_DEFAULT_DPI;
 static int system_dpi_y = DMS_DEFAULT_DPI;
@@ -514,10 +527,10 @@ static const char *base_name(const char *path)
     return part;
 }
 
-static void show_file_dialog(HWND window)
+/* Load any path selected explicitly or through the pilot slot browser.
+   The source remains the only editable input; writes still create NEW files. */
+static void load_save_path(const char *file_name)
 {
-    OPENFILENAMEA dialog;
-    char file_name[MAX_PATH];
     char message[360];
     DmsProbeResult probe;
     DmsProbeStatus probe_status;
@@ -525,23 +538,6 @@ static void show_file_dialog(HWND window)
     DmsSaveFields fields;
     DmsFieldsStatus field_status;
     unsigned long version;
-
-    memset(&dialog, 0, sizeof(dialog));
-    memset(file_name, 0, sizeof(file_name));
-    dialog.lStructSize = sizeof(dialog);
-    dialog.hwndOwner = window;
-    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
-                         "All files (*.*)\0*.*\0\0";
-    dialog.lpstrFile = file_name;
-    dialog.nMaxFile = sizeof(file_name);
-    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-
-    if (!GetOpenFileNameA(&dialog)) {
-        if (CommDlgExtendedError() != 0U) {
-            SetWindowTextA(status_control, "Cannot open the file dialog.");
-        }
-        return; /* Cancel retains the previously opened save. */
-    }
 
     clear_values();
     SetWindowTextA(file_control, base_name(file_name));
@@ -582,6 +578,30 @@ static void show_file_dialog(HWND window)
             dms_format_kind_name(fields.format), probe.file_size,
             fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
+}
+
+static void show_file_dialog(HWND window)
+{
+    OPENFILENAMEA dialog;
+    char file_name[MAX_PATH];
+
+    memset(&dialog, 0, sizeof(dialog));
+    memset(file_name, 0, sizeof(file_name));
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
+                         "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFile = file_name;
+    dialog.nMaxFile = sizeof(file_name);
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    if (!GetOpenFileNameA(&dialog)) {
+        if (CommDlgExtendedError() != 0U) {
+            SetWindowTextA(status_control, "Cannot open the file dialog.");
+        }
+        return;
+    }
+    load_save_path(file_name);
 }
 
 static int create_info_page(HWND window)
@@ -723,6 +743,145 @@ static int create_weapons_page(HWND window)
     return 1;
 }
 
+/* Display files associated by the *original game's naming rule*:
+   PILOT.PLR -> PILOT.SG0..SG9. No editable index is stored in PLR v7/v24. */
+static void refresh_pilot_slots(void)
+{
+    unsigned int slot;
+    char label[300];
+    char pilot_label[160];
+    DmsSaveFields fields;
+    DmsFormatKind expected;
+
+    if (!pilot_selected) {
+        return;
+    }
+    expected = selected_pilot.kind == DMS_FORMAT_DESCENT1_PLAYER
+             ? DMS_FORMAT_DESCENT1_SAVE : DMS_FORMAT_DESCENT2_SAVE;
+    sprintf(pilot_label, "%s - %s (PLR)",
+            selected_pilot.callsign,
+            expected == DMS_FORMAT_DESCENT1_SAVE
+                ? "Descent I" : "Descent II");
+    SetWindowTextA(pilot_name_control, pilot_label);
+
+    SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
+    for (slot = 0U; slot < DMS_PILOT_MAX_SLOTS; ++slot) {
+        const char *note = dms_pilot_is_backup_slot(&selected_pilot, slot)
+                         ? " [automatic backup]" : "";
+
+        pilot_slot_valid[slot] = 0;
+        pilot_slot_paths[slot][0] = '\0';
+        if (!dms_pilot_slot_path(&selected_pilot, slot,
+                                pilot_slot_paths[slot],
+                                sizeof(pilot_slot_paths[slot]))) {
+            sprintf(label, "Slot %u%s - path too long", slot, note);
+        } else if (GetFileAttributesA(pilot_slot_paths[slot]) ==
+                   INVALID_FILE_ATTRIBUTES) {
+            sprintf(label, "Slot %u%s - empty", slot, note);
+        } else if (dms_read_save_fields(pilot_slot_paths[slot], &fields) !=
+                   DMS_FIELDS_OK || fields.format != expected) {
+            sprintf(label, "Slot %u%s - incompatible or damaged file",
+                    slot, note);
+        } else {
+            pilot_slot_valid[slot] = 1;
+            sprintf(label, "Slot %u%s - %s (level %ld)",
+                    slot, note, fields.description, fields.current_level);
+        }
+        SendMessageA(pilot_slots_control, LB_ADDSTRING, 0, (LPARAM)label);
+    }
+    SendMessageA(pilot_slots_control, LB_SETCURSEL, 0, 0);
+    EnableWindow(pilot_slot_open_button, pilot_slot_valid[0]);
+}
+
+static void open_pilot_dialog(HWND window)
+{
+    OPENFILENAMEA dialog;
+    char path[MAX_PATH];
+    DmsPilotInfo pilot;
+    DmsPilotStatus status;
+
+    memset(&dialog, 0, sizeof(dialog));
+    memset(path, 0, sizeof(path));
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFilter = "Descent pilots (*.plr)\0*.plr\0"
+                         "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFile = path;
+    dialog.nMaxFile = sizeof(path);
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    if (!GetOpenFileNameA(&dialog)) {
+        if (CommDlgExtendedError() != 0U) {
+            SetWindowTextA(status_control, "Cannot select a pilot file.");
+        }
+        return;
+    }
+
+    status = dms_pilot_open(path, &pilot);
+    if (status != DMS_PILOT_OK) {
+        MessageBoxA(window, dms_pilot_status_text(status),
+                    "Pilot file not selected", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    selected_pilot = pilot;
+    pilot_selected = 1;
+    refresh_pilot_slots();
+    select_page(DMS_PAGE_PILOT);
+    SetWindowTextA(status_control,
+                   "Pilot selected. Slots derive from its name; PLR itself contains settings, not these saves.");
+}
+
+static void open_pilot_slot(void)
+{
+    LRESULT row;
+
+    if (!pilot_selected) {
+        return;
+    }
+    row = SendMessageA(pilot_slots_control, LB_GETCURSEL, 0, 0);
+    if (row == LB_ERR || row < 0 ||
+        row >= (LRESULT)DMS_PILOT_MAX_SLOTS ||
+        !pilot_slot_valid[(unsigned int)row]) {
+        return;
+    }
+    load_save_path(pilot_slot_paths[(unsigned int)row]);
+    if (has_displayed_fields) {
+        select_page(DMS_PAGE_INFO);
+    }
+}
+
+static int create_pilot_page(HWND window)
+{
+    if (create_control(window, "BUTTON", "Pilot & saved games",
+                       BS_GROUPBOX, 16, 106, 748, 343, NULL,
+                       DMS_PAGE_PILOT) == NULL ||
+        create_control(window, "BUTTON", "Choose pilot (.PLR)...",
+                       BS_PUSHBUTTON, 31, 135, 184, 30,
+                       (HMENU)DMS_BUTTON_PILOT_OPEN,
+                       DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+    pilot_name_control = static_text(window, "No pilot selected",
+                                     231, 143, 510, DMS_PAGE_PILOT);
+    pilot_slots_control = create_control(
+        window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
+        31, 179, 714, 213, (HMENU)DMS_LIST_PILOT_SLOTS,
+        DMS_PAGE_PILOT);
+    pilot_slot_open_button = create_control(
+        window, "BUTTON", "Open selected save", BS_PUSHBUTTON,
+        31, 402, 191, 31, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
+        DMS_PAGE_PILOT);
+    if (pilot_name_control == NULL || pilot_slots_control == NULL ||
+        pilot_slot_open_button == NULL ||
+        static_text(window,
+                    "D1: SG0-SG9 | D2: SG0-SG8 + SG9 backup | Read-only pilot index",
+                    235, 410, 507, DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+    EnableWindow(pilot_slot_open_button, FALSE);
+    return 1;
+}
+
 static int create_overview(HWND window)
 {
     HWND button;
@@ -736,17 +895,20 @@ static int create_overview(HWND window)
     if (create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
                        156, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
         create_control(window, "BUTTON", "Weapons & items", BS_PUSHBUTTON,
-                       296, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL) {
+                       296, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL ||
+        create_control(window, "BUTTON", "Pilot & saves", BS_PUSHBUTTON,
+                       446, 14, 132, 29, (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL) {
         return 0;
     }
 
-    file_control = static_text(window, "No file selected", 453, 20, 309, -1);
+    file_control = static_text(window, "No save selected", 592, 20, 171, -1);
     status_control = create_control(window, "STATIC",
         "Open a Descent save. Editing creates a NEW verified copy; no overwrites.",
         SS_LEFT, 16, 56, 744, 42, NULL, -1);
 
     if (file_control == NULL || status_control == NULL ||
-        !create_info_page(window) || !create_weapons_page(window)) {
+        !create_info_page(window) || !create_weapons_page(window) ||
+        !create_pilot_page(window)) {
         return 0;
     }
 
@@ -913,6 +1075,32 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
                 show_file_dialog(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_PILOT_PAGE) {
+                select_page(DMS_PAGE_PILOT);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_PILOT_OPEN) {
+                open_pilot_dialog(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_PILOT_SLOT_OPEN) {
+                open_pilot_slot();
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOT_SLOTS &&
+                HIWORD(w_param) == LBN_DBLCLK) {
+                open_pilot_slot();
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOT_SLOTS &&
+                HIWORD(w_param) == LBN_SELCHANGE) {
+                LRESULT row = SendMessageA(pilot_slots_control,
+                                          LB_GETCURSEL, 0, 0);
+                EnableWindow(pilot_slot_open_button,
+                    row >= 0 && row < (LRESULT)DMS_PILOT_MAX_SLOTS &&
+                    pilot_slot_valid[(unsigned int)row]);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
