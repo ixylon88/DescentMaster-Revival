@@ -43,6 +43,8 @@
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
+#define DMS_EDIT_VULCAN_AMMO 1017
+#define DMS_EDIT_SECONDARY_AMMO_START 1200
 #define DMS_BUTTON_PILOT_PAGE 1009
 #define DMS_BUTTON_PILOT_OPEN 1010
 #define DMS_BUTTON_PILOT_SLOT_OPEN 1011
@@ -123,6 +125,7 @@ static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
+static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND laser_field = NULL;
 static HWND laser_name_control = NULL;
@@ -354,8 +357,11 @@ static void clear_values(void)
         EnableWindow(primary_fields[i], FALSE);
         SetWindowTextA(primary_name_controls[i], primary_names[i]);
         SetWindowTextA(secondary_fields[i], "-");
+        SetWindowTextA(secondary_ammo_controls[i], "");
+        EnableWindow(secondary_ammo_controls[i], FALSE);
     }
-    SetWindowTextA(vulcan_ammo_control, "-");
+    SetWindowTextA(vulcan_ammo_control, "");
+    EnableWindow(vulcan_ammo_control, FALSE);
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         SetWindowTextA(inventory_fields[i], "-");
     }
@@ -543,16 +549,21 @@ static void display_weapon_values(const DmsSaveFields *fields)
         set_primary_caption(i, available &&
                             i == fields->selected_primary_weapon);
         if (!available) {
-            SetWindowTextA(secondary_fields[i], "(not in game)");
+            SetWindowTextA(secondary_fields[i], "(D1 only)");
+            SetWindowTextA(secondary_ammo_controls[i], "");
+            EnableWindow(secondary_ammo_controls[i], FALSE);
             continue;
         }
-        sprintf(label, "%s; %u",
-                (fields->secondary_weapon_flags & (1U << i))
-                    ? "Yes" : "No", fields->secondary_ammo[i]);
-        SetWindowTextA(secondary_fields[i], label);
+        SetWindowTextA(secondary_fields[i],
+                       (fields->secondary_weapon_flags & (1U << i))
+                           ? "Yes" : "No");
+        sprintf(label, "%u", fields->secondary_ammo[i]);
+        SetWindowTextA(secondary_ammo_controls[i], label);
+        EnableWindow(secondary_ammo_controls[i], TRUE);
     }
-    sprintf(label, "ammo %u", fields->primary_ammo[1]);
+    sprintf(label, "%u", fields->primary_ammo[1]);
     SetWindowTextA(vulcan_ammo_control, label);
+    EnableWindow(vulcan_ammo_control, TRUE);
     display_inventory(fields);
 }
 
@@ -867,8 +878,22 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
+    /* All editable ammo counts are unsigned 16-bit disk fields.
+       The Vulcan/Gauss reserve is one shared value (primary slot 1).
+       Column headers keep ownership separate from ammo. */
+    if (static_text(window, "Ammo", 188, 212, 65,
+                    DMS_PAGE_WEAPONS) == NULL ||
+        static_text(window, "Owned", 397, 123, 44,
+                    DMS_PAGE_WEAPONS) == NULL ||
+        static_text(window, "Ammo", 445, 123, 62,
+                    DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         HWND name;
+        HWND secondary_name;
+        int second_y = 145 + (int)i * 27;
 
         y = 213 + (int)i * 23;
         name = static_text(window, primary_names[i], 29, y, 131,
@@ -878,19 +903,31 @@ static int create_weapons_page(HWND window)
             window, "BUTTON", "", BS_AUTOCHECKBOX,
             163, y, 22, 22, (HMENU)(DMS_PRIMARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
+        secondary_name = static_text(window, secondary_names[i],
+                                     279, second_y, 117, DMS_PAGE_WEAPONS);
+        secondary_fields[i] = static_text(window, "-", 399, second_y,
+                                          44, DMS_PAGE_WEAPONS);
+        secondary_ammo_controls[i] = create_control(
+            window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+            445, second_y, 62, 23,
+            (HMENU)(DMS_EDIT_SECONDARY_AMMO_START + i),
+            DMS_PAGE_WEAPONS);
         if (name == NULL || primary_fields[i] == NULL ||
-            !create_info_row(window, secondary_names[i],
-                             &secondary_fields[i], 279, 145 + (int)i * 27,
-                             117, 219, DMS_PAGE_WEAPONS)) {
+            secondary_name == NULL || secondary_fields[i] == NULL ||
+            secondary_ammo_controls[i] == NULL) {
             return 0;
         }
         EnableWindow(primary_fields[i], FALSE);
+        EnableWindow(secondary_ammo_controls[i], FALSE);
     }
-    vulcan_ammo_control = static_text(window, "-", 186, 236, 67,
-                                     DMS_PAGE_WEAPONS);
+    vulcan_ammo_control = create_control(
+        window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+        188, 236, 65, 23, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        DMS_PAGE_WEAPONS);
     if (vulcan_ammo_control == NULL) {
         return 0;
     }
+    EnableWindow(vulcan_ammo_control, FALSE);
 
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         if (!create_info_row(window, inventory_names[i],
