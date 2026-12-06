@@ -30,7 +30,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_IO_ERROR,
     DMS_FIELDS_CHANGED_DURING_READ,
     DMS_FIELDS_VALUE_OUT_OF_RANGE,
-    DMS_FIELDS_INVALID_FIXED_VALUE
+    DMS_FIELDS_INVALID_FIXED_VALUE,
+    DMS_FIELDS_UNSAFE_WEAPON_SELECTION
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -96,10 +97,10 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
 
-/* A patch is defined at byte granularity. The new stats writer can
-   change at most four bytes each for energy/shields and one lives byte.
-   Only differences are included, so unchanged fields stay untouched. */
-#define DMS_MAX_STATS_PATCH_BYTES 9U
+/* One shared byte-level plan for stats and primary weapon ownership.
+   At most 4 energy + 4 shields + 1 lives + 2 weapon-mask bytes.
+   Unchanged values never appear in the patch. */
+#define DMS_MAX_STATS_PATCH_BYTES 11U
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -112,12 +113,25 @@ typedef struct DmsStatsPatch {
     long energy_raw;
     long shields_raw;
     unsigned int lives;
+    unsigned int primary_weapon_flags;
+    int primary_weapon_flags_requested;
 } DmsStatsPatch;
 
 DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         const char *energy_text,
                                         const char *shields_text,
+                                        DmsStatsPatch *patch);
+
+/* Extends the same verified copy plan with the original primary-weapon
+   ownership mask (D1 u8, D2 u16). Unknown bits must be preserved.
+   Current selected weapon and the Laser bit cannot be deselected. */
+DmsFieldsStatus dms_prepare_primary_weapon_patch(
+                                        const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        unsigned int selected_flags,
                                         DmsStatsPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
