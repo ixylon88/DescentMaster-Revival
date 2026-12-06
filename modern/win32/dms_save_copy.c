@@ -470,6 +470,7 @@ static DmsSaveCopyStatus choose_rotation_paths(const char *source_path,
 static int belongs_to_slot(const char *slot, const char *backup)
 {
     const char *suffix;
+    char backup_slot[MAX_PATH];
     unsigned int i;
     size_t length;
 
@@ -477,7 +478,15 @@ static int belongs_to_slot(const char *slot, const char *backup)
         return 0;
     }
     length = strlen(slot);
-    if (strncmp(slot, backup, length) != 0) {
+    if (length >= MAX_PATH || strlen(backup) < length + 21U) {
+        return 0;
+    }
+
+    /* Win32 paths are normally case-insensitive. Compare only the exact
+       canonical prefix; suffix parsing below rejects other slot names. */
+    memcpy(backup_slot, backup, length);
+    backup_slot[length] = '\0';
+    if (lstrcmpiA(slot, backup_slot) != 0) {
         return 0;
     }
     suffix = backup + length;
