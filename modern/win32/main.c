@@ -124,6 +124,9 @@ static HWND save_copy_button = NULL;
 static HWND save_direct_button = NULL;
 static int refreshing_values = 0;
 static int save_in_progress = 0;
+
+static int is_edit_dirty(void);
+static void update_save_button(void);
 static char current_save_path[MAX_PATH];
 static DmsPilotInfo selected_pilot;
 static DmsPilotCatalog available_pilots;
@@ -298,6 +301,9 @@ static void clear_values(void)
 {
     unsigned int i;
 
+    refreshing_values = 1;
+    has_displayed_fields = 0;
+
     for (i = 0U; i < DMS_INFO_COUNT; ++i) {
         SetWindowTextA(info_fields[i], "-");
     }
@@ -329,7 +335,10 @@ static void clear_values(void)
     }
     SetWindowTextA(laser_name_control, "-");
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
-    has_displayed_fields = 0;
+    if (save_direct_button != NULL) {
+        EnableWindow(save_direct_button, FALSE);
+    }
+    refreshing_values = 0;
 }
 
 static void display_inventory(const DmsSaveFields *fields)
@@ -551,6 +560,15 @@ static void load_save_path(const char *file_name)
     DmsFieldsStatus field_status;
     unsigned long version;
 
+    if (has_displayed_fields && !save_in_progress &&
+        lstrcmpiA(current_save_path, file_name) != 0 &&
+        is_edit_dirty() &&
+        MessageBoxA(GetActiveWindow(),
+            "Unsaved edits will be discarded. Open another save?",
+            "Unsaved changes", MB_YESNO | MB_ICONEXCLAMATION) != IDYES) {
+        return;
+    }
+
     clear_values();
     SetWindowTextA(file_control, base_name(file_name));
 
@@ -584,7 +602,10 @@ static void load_save_path(const char *file_name)
     has_displayed_fields = 1;
     strcpy(current_save_path, file_name);
     EnableWindow(save_copy_button, TRUE);
+    refreshing_values = 1;
     display_save_fields(&fields);
+    refreshing_values = 0;
+    update_save_button();
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
                      "Read-only values; edits save as a NEW copy. Full file not validated.",
             dms_format_kind_name(fields.format), probe.file_size,
@@ -1037,6 +1058,88 @@ static int parse_lives_input(unsigned int *value)
         number = number * 10U + digit;
     }
     *value = number;
+    return 1;
+}
+
+/* A "dirty" check compares parsed values to the exact loaded bytes,
+   never to two-decimal display strings. Invalid numeric input still marks
+   the editor dirty so that Save can explain the validation failure. */
+static unsigned int collect_primary_flags(void)
+{
+    unsigned int flags = displayed_fields.primary_weapon_flags;
+    unsigned int i;
+
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            flags |= 1U << i;
+        } else {
+            flags &= ~(1U << i);
+        }
+    }
+    return flags;
+}
+
+static int is_edit_dirty(void)
+{
+    unsigned int lives;
+    long energy_raw;
+    long shields_raw;
+    char energy[40];
+    char shields[40];
+
+    if (!has_displayed_fields) {
+        return 0;
+    }
+    if (!parse_lives_input(&lives)) {
+        return 1;
+    }
+    if (GetWindowTextA(energy_edit_control, energy, sizeof(energy)) <= 0 ||
+        GetWindowTextA(shields_edit_control, shields, sizeof(shields)) <= 0 ||
+        !dms_parse_fixed16(energy, &energy_raw) ||
+        !dms_parse_fixed16(shields, &shields_raw)) {
+        return 1;
+    }
+    return lives != displayed_fields.lives ||
+           energy_raw != displayed_fields.energy_raw ||
+           shields_raw != displayed_fields.shields_raw ||
+           collect_primary_flags() != displayed_fields.primary_weapon_flags;
+}
+
+static void update_save_button(void)
+{
+    if (save_direct_button != NULL) {
+        EnableWindow(save_direct_button,
+                     !save_in_progress && !refreshing_values &&
+                     is_edit_dirty());
+    }
+}
+
+static int read_edited_values(HWND window, unsigned int *lives,
+                              char energy[40], char shields[40],
+                              unsigned int *primary_flags)
+{
+    long raw_energy;
+    long raw_shields;
+
+    if (current_save_path[0] == '\0' || !has_displayed_fields) {
+        return 0;
+    }
+    if (!parse_lives_input(lives)) {
+        MessageBoxA(window, "Enter whole lives from 0 to 255.",
+                    "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    if (GetWindowTextA(energy_edit_control, energy, 40) <= 0 ||
+        GetWindowTextA(shields_edit_control, shields, 40) <= 0 ||
+        !dms_parse_fixed16(energy, &raw_energy) ||
+        !dms_parse_fixed16(shields, &raw_shields)) {
+        MessageBoxA(window, "Energy and shields must be signed decimals "
+                    "with up to five digits after the dot.",
+                    "Invalid fixed-point value", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    *primary_flags = collect_primary_flags();
     return 1;
 }
 
