@@ -76,16 +76,14 @@ Synthetic native Win32 tests cover both D1 and registered D2:
 The test-only injection flag is enabled for the MSVC and Open Watcom
 native test executables, **not** for production EXEs.
 
-## Future Restore backup feature
+## Restore backup follow-up
 
-A separate milestone will show the chronological backups associated with
-the selected pilot and slot. Restore should:
-- validate the selected backup and its game type;
-- preserve the current slot as another timestamped backup;
-- write and verify a new canonical file before making it active;
-- support a preview and explicit confirmation;
-- offer deletion only after independent coverage of corrupt, duplicate
-  and orphaned backups.
+A separate experimental milestone adds a **Restore backup...** button,
+full byte verification of the selected historical backup, a new UTC
+backup of the previous current slot and the same rollback engine used
+for direct Save. It does not delete older backups or guarantee
+transactional replacement. See
+[RESTORE_BACKUP.md](RESTORE_BACKUP.md) for tests and scope.
 
 **PR #19 remains Draft until real Windows 95C and Windows 2000 VM tests
 confirm the folder UI, backup naming and source restoration.**
