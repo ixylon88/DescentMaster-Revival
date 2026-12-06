@@ -1,5 +1,12 @@
 # First safe write experiment: change lives in a NEW save copy
 
+> **Historical test plan (PR #16–18):** The earlier **Save edited copy...** button
+> is no longer shown in the current UI. These steps document the original
+> milestone. For current builds, use **Save** with expendable copies and
+> verify the automatically generated UTC backup; the exclusive new-copy
+> writer remains covered by automated regression tests.
+
+
 **Scope:** PR #16 only. No in-place Save feature, no backup-overwrite
 workflow, no other field editing. This is a deliberately narrow prototype.
 
