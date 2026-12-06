@@ -9,6 +9,17 @@
 
 #define DMS_COPY_BUFFER_SIZE 4096U
 
+#ifdef DMS_SAVE_COPY_TESTING
+/* Test-only fault injection: simulate a failed second rename after the
+   original was already moved to the timestamped backup. No production
+   build includes this flag or global state. */
+static int dms_test_fail_stage_move = 0;
+void dms_test_fail_next_stage_move(void)
+{
+    dms_test_fail_stage_move = 1;
+}
+#endif
+
 static int write_all(HANDLE destination, const unsigned char *buffer,
                      DWORD length)
 {
@@ -530,15 +541,29 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
         return status;
     }
 
-    if (!MoveFileA(staged, source_path)) {
-        status = restore_backup(source_path, backup_path, staged, 0)
+    /* The second rename is deliberately injectable in integration tests.
+       A failure here must restore the original name and remove our stage. */
+    {
+        int stage_move_succeeded;
+#ifdef DMS_SAVE_COPY_TESTING
+        if (dms_test_fail_stage_move) {
+            dms_test_fail_stage_move = 0;
+            stage_move_succeeded = 0;
+        } else
+#endif
+        {
+            stage_move_succeeded = MoveFileA(staged, source_path) != 0;
+        }
+        if (!stage_move_succeeded) {
+            status = restore_backup(source_path, backup_path, staged, 0)
                ? DMS_SAVE_COPY_REPLACE_FAILED
                : DMS_SAVE_COPY_ROLLBACK_FAILED;
         if (status != DMS_SAVE_COPY_ROLLBACK_FAILED) {
             DeleteFileA(staged);
             backup_path[0] = '\0';
         }
-        return status;
+            return status;
+        }
     }
 
     if (!verify_patch_paths(backup_path, source_path, &plan) ||
