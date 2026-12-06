@@ -89,6 +89,9 @@ $fields = Join-Path $root 'core\dms_fields.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
+$pilot = Join-Path $root 'core\dms_pilot_slots.c'
+$pilotDiscovery = Join-Path $root 'win32\dms_pilot_discovery.c'
+$pilotDiscoveryTests = Join-Path $root 'tests\test_pilot_discovery_win32.c'
 $gui = Join-Path $root 'win32\main.c'
 $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
 $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
@@ -98,7 +101,8 @@ $tests = @(
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
-    @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' }
+    @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
+    @{ Name = 'pilot';  Source = Join-Path $root 'tests\test_pilot_slots.c' }
 )
 
 Push-Location $output
@@ -118,6 +122,9 @@ try {
         if ($test.Name -eq 'name') {
             $sources = @($saveName, $test.Source)
         }
+        if ($test.Name -eq 'pilot') {
+            $sources = @($probe, $format, $pilot, $test.Source)
+        }
 
         Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt', "-fe=$name") + $sources) -Description "$name compilation"
 
@@ -132,7 +139,7 @@ try {
     # Run real Win32 filesystem tests: CREATE_NEW, source immutability,
     # exact one-byte diff for D1/D2, and destination collision handling.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
-                                '-fe=dms-save-copy-tests.exe',
+                                '-fe=dms-save-copy-tests.exe', '-dDMS_SAVE_COPY_TESTING',
                                 $probe, $format, $fields, $fixed, $copyWriter,
                                 $copyTests)) -Description 'Win32 save-copy integration tests build'
     if (-not $SkipTests) {
@@ -142,10 +149,21 @@ try {
         }
     }
 
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
+                                '-fe=dms-pilot-discovery-tests.exe',
+                                $probe, $format, $pilot, $pilotDiscovery,
+                                $pilotDiscoveryTests)) -Description 'Pilot directory integration tests build'
+    if (-not $SkipTests) {
+        & (Join-Path $output 'dms-pilot-discovery-tests.exe')
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Win32 pilot discovery integration tests failed.'
+        }
+    }
+
     # The legacy variant intentionally has no embedded DPI manifest.
     # Do not add the modern SDK resource/linker, which breaks old-OS targeting.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt_win', '-fe=DmsEditorLegacy32.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Legacy Win32 GUI compilation'
 
     $exe = Join-Path $output 'DmsEditorLegacy32.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
@@ -157,7 +175,7 @@ try {
     # profile. Both use the identical independent C89 core and Win32 GUI.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=win95',
                                '-fe=DmsEditorWin9x32.exe', "-i=$output",
-                               $probe, $format, $fields, $fixed, $laser, $saveName, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
+                               $probe, $format, $fields, $fixed, $laser, $saveName, $pilot, $pilotDiscovery, $copyWriter, $gui)) -Description 'Win9x-targeted GUI compilation'
 
     $win9xExe = Join-Path $output 'DmsEditorWin9x32.exe'
     if (-not (Test-Path -LiteralPath $win9xExe -PathType Leaf)) {

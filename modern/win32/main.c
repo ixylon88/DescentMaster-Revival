@@ -3,6 +3,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commdlg.h>
+#include <shlobj.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,8 +13,10 @@
 #include "../core/dms_fixed16.h"
 #include "../core/dms_save_name.h"
 #include "../core/dms_laser_labels.h"
+#include "../core/dms_pilot_slots.h"
 #include "dms_build_info.h"
 #include "dms_save_copy.h"
+#include "dms_pilot_discovery.h"
 
 #if defined(_WIN64)
 #error This target must be compiled for Win32 (x86).
@@ -28,6 +31,13 @@
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
+#define DMS_BUTTON_PILOT_PAGE 1009
+#define DMS_BUTTON_PILOT_OPEN 1010
+#define DMS_BUTTON_PILOT_SLOT_OPEN 1011
+#define DMS_LIST_PILOT_SLOTS 1012
+#define DMS_LIST_PILOTS 1013
+#define DMS_BUTTON_SAVE_DIRECT 1014
+#define DMS_BUTTON_OPEN_FILE 1015
 #define DMS_PRIMARY_CHECK_START 1100
 
 #define DMS_DEFAULT_DPI 96
@@ -35,7 +45,8 @@
 #define DMS_CLIENT_HEIGHT 490
 #define DMS_PAGE_INFO 0
 #define DMS_PAGE_WEAPONS 1
-#define DMS_PAGE_COUNT 2
+#define DMS_PAGE_PILOT 2
+#define DMS_PAGE_COUNT 3
 #define DMS_PAGE_CONTROLS_MAX 80
 #define DMS_INFO_COUNT 9
 #define DMS_SHIP_COUNT 12
@@ -110,9 +121,26 @@ static HWND lives_edit_control = NULL;
 static HWND energy_edit_control = NULL;
 static HWND shields_edit_control = NULL;
 static HWND save_copy_button = NULL;
+static HWND save_direct_button = NULL;
+static int refreshing_values = 0;
+static int save_in_progress = 0;
+
+static int is_edit_dirty(void);
+static void update_save_button(void);
 static char current_save_path[MAX_PATH];
+static DmsPilotInfo selected_pilot;
+static DmsPilotCatalog available_pilots;
+static char selected_game_directory[MAX_PATH];
+static HWND pilot_directory_control = NULL;
+static HWND pilot_list_control = NULL;
+static int pilot_selected = 0;
+static HWND pilot_name_control = NULL;
+static HWND pilot_slots_control = NULL;
+static HWND pilot_slot_open_button = NULL;
+static char pilot_slot_paths[DMS_PILOT_MAX_SLOTS][MAX_PATH];
+static int pilot_slot_valid[DMS_PILOT_MAX_SLOTS];
 static HWND page_controls[DMS_PAGE_COUNT][DMS_PAGE_CONTROLS_MAX];
-static int page_control_count[DMS_PAGE_COUNT] = { 0, 0 };
+static int page_control_count[DMS_PAGE_COUNT] = { 0, 0, 0 };
 static HFONT ui_font = NULL;
 static int system_dpi_x = DMS_DEFAULT_DPI;
 static int system_dpi_y = DMS_DEFAULT_DPI;
@@ -273,6 +301,9 @@ static void clear_values(void)
 {
     unsigned int i;
 
+    refreshing_values = 1;
+    has_displayed_fields = 0;
+
     for (i = 0U; i < DMS_INFO_COUNT; ++i) {
         SetWindowTextA(info_fields[i], "-");
     }
@@ -304,7 +335,10 @@ static void clear_values(void)
     }
     SetWindowTextA(laser_name_control, "-");
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
-    has_displayed_fields = 0;
+    if (save_direct_button != NULL) {
+        EnableWindow(save_direct_button, FALSE);
+    }
+    refreshing_values = 0;
 }
 
 static void display_inventory(const DmsSaveFields *fields)
@@ -514,10 +548,10 @@ static const char *base_name(const char *path)
     return part;
 }
 
-static void show_file_dialog(HWND window)
+/* Load any path selected explicitly or through the pilot slot browser.
+   The source remains the only editable input; writes still create NEW files. */
+static void load_save_path(const char *file_name)
 {
-    OPENFILENAMEA dialog;
-    char file_name[MAX_PATH];
     char message[360];
     DmsProbeResult probe;
     DmsProbeStatus probe_status;
@@ -526,21 +560,13 @@ static void show_file_dialog(HWND window)
     DmsFieldsStatus field_status;
     unsigned long version;
 
-    memset(&dialog, 0, sizeof(dialog));
-    memset(file_name, 0, sizeof(file_name));
-    dialog.lStructSize = sizeof(dialog);
-    dialog.hwndOwner = window;
-    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
-                         "All files (*.*)\0*.*\0\0";
-    dialog.lpstrFile = file_name;
-    dialog.nMaxFile = sizeof(file_name);
-    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-
-    if (!GetOpenFileNameA(&dialog)) {
-        if (CommDlgExtendedError() != 0U) {
-            SetWindowTextA(status_control, "Cannot open the file dialog.");
-        }
-        return; /* Cancel retains the previously opened save. */
+    if (has_displayed_fields && !save_in_progress &&
+        lstrcmpiA(current_save_path, file_name) != 0 &&
+        is_edit_dirty() &&
+        MessageBoxA(GetActiveWindow(),
+            "Unsaved edits will be discarded. Open another save?",
+            "Unsaved changes", MB_YESNO | MB_ICONEXCLAMATION) != IDYES) {
+        return;
     }
 
     clear_values();
@@ -576,12 +602,39 @@ static void show_file_dialog(HWND window)
     has_displayed_fields = 1;
     strcpy(current_save_path, file_name);
     EnableWindow(save_copy_button, TRUE);
+    refreshing_values = 1;
     display_save_fields(&fields);
+    refreshing_values = 0;
+    update_save_button();
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
                      "Read-only values; edits save as a NEW copy. Full file not validated.",
             dms_format_kind_name(fields.format), probe.file_size,
             fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
+}
+
+static void show_file_dialog(HWND window)
+{
+    OPENFILENAMEA dialog;
+    char file_name[MAX_PATH];
+
+    memset(&dialog, 0, sizeof(dialog));
+    memset(file_name, 0, sizeof(file_name));
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFilter = "Descent saves (*.sg?;*.mg?)\0*.sg?;*.mg?\0"
+                         "All files (*.*)\0*.*\0\0";
+    dialog.lpstrFile = file_name;
+    dialog.nMaxFile = sizeof(file_name);
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+
+    if (!GetOpenFileNameA(&dialog)) {
+        if (CommDlgExtendedError() != 0U) {
+            SetWindowTextA(status_control, "Cannot open the file dialog.");
+        }
+        return;
+    }
+    load_save_path(file_name);
 }
 
 static int create_info_page(HWND window)
@@ -723,35 +776,261 @@ static int create_weapons_page(HWND window)
     return 1;
 }
 
+/* Display files associated by the *original game's naming rule*:
+   PILOT.PLR -> PILOT.SG0..SG9. No editable index is stored in PLR v7/v24. */
+static void refresh_pilot_slots(void)
+{
+    unsigned int slot;
+    char label[300];
+    char pilot_label[160];
+    DmsSaveFields fields;
+    DmsFormatKind expected;
+
+    if (!pilot_selected) {
+        return;
+    }
+    expected = selected_pilot.kind == DMS_FORMAT_DESCENT1_PLAYER
+             ? DMS_FORMAT_DESCENT1_SAVE : DMS_FORMAT_DESCENT2_SAVE;
+    sprintf(pilot_label, "%s - %s (PLR)",
+            selected_pilot.callsign,
+            expected == DMS_FORMAT_DESCENT1_SAVE
+                ? "Descent I" : "Descent II");
+    SetWindowTextA(pilot_name_control, pilot_label);
+
+    SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
+    for (slot = 0U; slot < DMS_PILOT_MAX_SLOTS; ++slot) {
+        const char *note = dms_pilot_is_backup_slot(&selected_pilot, slot)
+                         ? " [automatic backup]" : "";
+
+        pilot_slot_valid[slot] = 0;
+        pilot_slot_paths[slot][0] = '\0';
+        if (!dms_pilot_slot_path(&selected_pilot, slot,
+                                pilot_slot_paths[slot],
+                                sizeof(pilot_slot_paths[slot]))) {
+            sprintf(label, "Slot %u%s - path too long", slot, note);
+        } else if (GetFileAttributesA(pilot_slot_paths[slot]) ==
+                   INVALID_FILE_ATTRIBUTES) {
+            sprintf(label, "Slot %u%s - empty", slot, note);
+        } else if (dms_read_save_fields(pilot_slot_paths[slot], &fields) !=
+                   DMS_FIELDS_OK || fields.format != expected) {
+            sprintf(label, "Slot %u%s - incompatible or damaged file",
+                    slot, note);
+        } else {
+            pilot_slot_valid[slot] = 1;
+            sprintf(label, "Slot %u%s - %s (level %ld)",
+                    slot, note, fields.description, fields.current_level);
+        }
+        SendMessageA(pilot_slots_control, LB_ADDSTRING, 0, (LPARAM)label);
+    }
+    SendMessageA(pilot_slots_control, LB_SETCURSEL, 0, 0);
+    EnableWindow(pilot_slot_open_button, pilot_slot_valid[0]);
+}
+
+static void show_pilot_directory(void)
+{
+    unsigned int i;
+    char text[88];
+    DmsPilotInfo *pilot;
+
+    pilot_selected = 0;
+    SetWindowTextA(pilot_name_control, "Select a pilot");
+    SetWindowTextA(pilot_directory_control, selected_game_directory);
+    SendMessageA(pilot_list_control, LB_RESETCONTENT, 0, 0);
+    SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
+    EnableWindow(pilot_slot_open_button, FALSE);
+    for (i = 0U; i < DMS_PILOT_MAX_SLOTS; ++i) {
+        pilot_slot_valid[i] = 0;
+        pilot_slot_paths[i][0] = '\0';
+    }
+
+    for (i = 0U; i < available_pilots.count; ++i) {
+        pilot = &available_pilots.entries[i];
+        sprintf(text, "%s  (%s)%s", pilot->callsign,
+                pilot->kind == DMS_FORMAT_DESCENT1_PLAYER
+                    ? "Descent I" : "Descent II",
+                strstr(pilot->directory, "Players\\") != NULL ||
+                strstr(pilot->directory, "players\\") != NULL
+                    ? "  [Players]" : "");
+        SendMessageA(pilot_list_control, LB_ADDSTRING, 0, (LPARAM)text);
+    }
+
+    if (available_pilots.count == 0U) {
+        SetWindowTextA(pilot_name_control, "No supported .PLR pilots found");
+        SetWindowTextA(status_control,
+                       "Folder selected, but no supported D1 v7 or D2 v24 pilots were found.");
+    } else if (available_pilots.truncated) {
+        SetWindowTextA(status_control,
+                       "Pilot list capped at 64 entries. Select one to view its fixed save slots.");
+    } else {
+        SetWindowTextA(status_control,
+                       "Choose a pilot, then choose one of its fixed SG slots. Pilot files are read-only.");
+    }
+}
+
+/* Use the classic Shell folder browser, available on Windows 95.
+   Do not use BIF_NEWDIALOGSTYLE: it is not supported on early systems. */
+static void choose_game_directory(HWND window)
+{
+    BROWSEINFOA browse;
+    LPITEMIDLIST folder_id;
+    LPMALLOC allocator;
+    char folder[MAX_PATH];
+    char display[MAX_PATH];
+
+    memset(&browse, 0, sizeof(browse));
+    memset(folder, 0, sizeof(folder));
+    memset(display, 0, sizeof(display));
+    browse.hwndOwner = window;
+    browse.pszDisplayName = display;
+    browse.lpszTitle = "Select the Descent game directory containing pilots";
+    browse.ulFlags = BIF_RETURNONLYFSDIRS;
+
+    folder_id = SHBrowseForFolderA(&browse);
+    if (folder_id == NULL) {
+        return; /* Cancel keeps the previously selected directory. */
+    }
+
+    if (!SHGetPathFromIDListA(folder_id, folder)) {
+        folder[0] = '\0';
+    }
+    if (SUCCEEDED(SHGetMalloc(&allocator))) {
+        allocator->lpVtbl->Free(allocator, folder_id);
+        allocator->lpVtbl->Release(allocator);
+    }
+
+    if (folder[0] == '\0' ||
+        !dms_discover_pilots(folder, &available_pilots)) {
+        MessageBoxA(window, "Could not read the selected game directory.",
+                    "Pilot directory", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+
+    strcpy(selected_game_directory, folder);
+    show_pilot_directory();
+    select_page(DMS_PAGE_PILOT);
+}
+
+static void choose_pilot_from_list(void)
+{
+    LRESULT row;
+
+    row = SendMessageA(pilot_list_control, LB_GETCURSEL, 0, 0);
+    if (row == LB_ERR || row < 0 ||
+        row >= (LRESULT)available_pilots.count) {
+        return;
+    }
+
+    selected_pilot = available_pilots.entries[(unsigned int)row];
+    pilot_selected = 1;
+    refresh_pilot_slots();
+    SetWindowTextA(status_control,
+                   "Pilot selected. SG slots are files named from this callsign, not an index inside PLR.");
+}
+
+static void open_pilot_slot(void)
+{
+    LRESULT row;
+
+    if (!pilot_selected) {
+        return;
+    }
+    row = SendMessageA(pilot_slots_control, LB_GETCURSEL, 0, 0);
+    if (row == LB_ERR || row < 0 ||
+        row >= (LRESULT)DMS_PILOT_MAX_SLOTS ||
+        !pilot_slot_valid[(unsigned int)row]) {
+        return;
+    }
+    load_save_path(pilot_slot_paths[(unsigned int)row]);
+    if (has_displayed_fields) {
+        select_page(DMS_PAGE_INFO);
+    }
+}
+
+static int create_pilot_page(HWND window)
+{
+    if (create_control(window, "BUTTON", "Pilot & saved games",
+                       BS_GROUPBOX, 16, 106, 748, 343, NULL,
+                       DMS_PAGE_PILOT) == NULL ||
+        create_control(window, "BUTTON", "Open individual save...",
+                       BS_PUSHBUTTON, 31, 135, 200, 30,
+                       (HMENU)DMS_BUTTON_OPEN_FILE,
+                       DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+
+    pilot_directory_control = static_text(window, "No directory selected",
+                                           243, 143, 503, DMS_PAGE_PILOT);
+    pilot_name_control = static_text(window, "Select a pilot",
+                                     31, 408, 254, DMS_PAGE_PILOT);
+    if (static_text(window, "Pilots (.PLR)", 31, 181, 224,
+                    DMS_PAGE_PILOT) == NULL ||
+        static_text(window, "Save slots (including empty slots)", 285, 181,
+                    440, DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+
+    pilot_list_control = create_control(
+        window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
+        31, 201, 234, 193, (HMENU)DMS_LIST_PILOTS,
+        DMS_PAGE_PILOT);
+    pilot_slots_control = create_control(
+        window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
+        285, 201, 460, 193, (HMENU)DMS_LIST_PILOT_SLOTS,
+        DMS_PAGE_PILOT);
+    pilot_slot_open_button = create_control(
+        window, "BUTTON", "Open selected save", BS_PUSHBUTTON,
+        535, 401, 210, 32, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
+        DMS_PAGE_PILOT);
+    if (pilot_directory_control == NULL || pilot_name_control == NULL ||
+        pilot_list_control == NULL || pilot_slots_control == NULL ||
+        pilot_slot_open_button == NULL ||
+        static_text(window, "D2 slot SG9 = autosave backup",
+                    292, 410, 240, DMS_PAGE_PILOT) == NULL) {
+        return 0;
+    }
+
+    EnableWindow(pilot_slot_open_button, FALSE);
+    return 1;
+}
+
 static int create_overview(HWND window)
 {
-    HWND button;
-
-    button = create_control(window, "BUTTON", "Open save...",
-                            BS_PUSHBUTTON, 16, 14, 122, 29,
-                            (HMENU)DMS_BUTTON_OPEN, -1);
-    if (button == NULL) {
-        return 0;
-    }
-    if (create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
-                       156, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+    /* Folder selection occupies the former Open save... position.
+       Save is third from the left; direct Save is enabled only if dirty. */
+    if (create_control(window, "BUTTON", "Game directory...",
+                       BS_PUSHBUTTON, 16, 14, 182, 29,
+                       (HMENU)DMS_BUTTON_OPEN, -1) == NULL ||
+        create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
+                       206, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+        create_control(window, "BUTTON", "Save", BS_PUSHBUTTON,
+                       344, 14, 85, 29,
+                       (HMENU)DMS_BUTTON_SAVE_DIRECT, -1) == NULL ||
         create_control(window, "BUTTON", "Weapons & items", BS_PUSHBUTTON,
-                       296, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL) {
+                       437, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL ||
+        create_control(window, "BUTTON", "Pilot & saves", BS_PUSHBUTTON,
+                       585, 14, 165, 29, (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL) {
         return 0;
     }
 
-    file_control = static_text(window, "No file selected", 453, 20, 309, -1);
+    save_direct_button = GetDlgItem(window, DMS_BUTTON_SAVE_DIRECT);
+    if (save_direct_button == NULL) {
+        return 0;
+    }
+    EnableWindow(save_direct_button, FALSE);
+
+    file_control = static_text(window, "No save selected", 16, 55, 744, -1);
     status_control = create_control(window, "STATIC",
-        "Open a Descent save. Editing creates a NEW verified copy; no overwrites.",
-        SS_LEFT, 16, 56, 744, 42, NULL, -1);
+        "Choose a game directory, pilot and save. Direct Save keeps a UTC backup.",
+        SS_LEFT, 16, 76, 744, 27, NULL, -1);
 
     if (file_control == NULL || status_control == NULL ||
-        !create_info_page(window) || !create_weapons_page(window)) {
+        !create_info_page(window) || !create_weapons_page(window) ||
+        !create_pilot_page(window)) {
         return 0;
     }
 
     return static_text(window,
-        "NEW verified copy | Ship stats and primary weapons | No overwrite.",
+        "Save = verify + timestamped backup | Save edited copy... = separate file",
         16, 461, 746, -1) != NULL;
 }
 
@@ -782,6 +1061,151 @@ static int parse_lives_input(unsigned int *value)
     return 1;
 }
 
+/* A "dirty" check compares parsed values to the exact loaded bytes,
+   never to two-decimal display strings. Invalid numeric input still marks
+   the editor dirty so that Save can explain the validation failure. */
+static unsigned int collect_primary_flags(void)
+{
+    unsigned int flags = displayed_fields.primary_weapon_flags;
+    unsigned int i;
+
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            flags |= 1U << i;
+        } else {
+            flags &= ~(1U << i);
+        }
+    }
+    return flags;
+}
+
+static int is_edit_dirty(void)
+{
+    unsigned int lives;
+    long energy_raw;
+    long shields_raw;
+    char energy[40];
+    char shields[40];
+
+    if (!has_displayed_fields) {
+        return 0;
+    }
+    if (!parse_lives_input(&lives)) {
+        return 1;
+    }
+    if (GetWindowTextA(energy_edit_control, energy, sizeof(energy)) <= 0 ||
+        GetWindowTextA(shields_edit_control, shields, sizeof(shields)) <= 0 ||
+        !dms_parse_fixed16(energy, &energy_raw) ||
+        !dms_parse_fixed16(shields, &shields_raw)) {
+        return 1;
+    }
+    return lives != displayed_fields.lives ||
+           energy_raw != displayed_fields.energy_raw ||
+           shields_raw != displayed_fields.shields_raw ||
+           collect_primary_flags() != displayed_fields.primary_weapon_flags;
+}
+
+static void update_save_button(void)
+{
+    if (save_direct_button != NULL) {
+        EnableWindow(save_direct_button,
+                     !save_in_progress && !refreshing_values &&
+                     is_edit_dirty());
+    }
+}
+
+static int read_edited_values(HWND window, unsigned int *lives,
+                              char energy[40], char shields[40],
+                              unsigned int *primary_flags)
+{
+    long raw_energy;
+    long raw_shields;
+
+    if (current_save_path[0] == '\0' || !has_displayed_fields) {
+        return 0;
+    }
+    if (!parse_lives_input(lives)) {
+        MessageBoxA(window, "Enter whole lives from 0 to 255.",
+                    "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    if (GetWindowTextA(energy_edit_control, energy, 40) <= 0 ||
+        GetWindowTextA(shields_edit_control, shields, 40) <= 0 ||
+        !dms_parse_fixed16(energy, &raw_energy) ||
+        !dms_parse_fixed16(shields, &raw_shields)) {
+        MessageBoxA(window, "Energy and shields must be signed decimals "
+                    "with up to five digits after the dot.",
+                    "Invalid fixed-point value", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    *primary_flags = collect_primary_flags();
+    return 1;
+}
+
+/* One-click save at the original slot name. The existing source is first
+   backed up under a UTC timestamp, then the verified output is moved
+   into the game's expected filename. No Save As dialog is needed. */
+static void save_direct(HWND window)
+{
+    char source[MAX_PATH];
+    char backup[MAX_PATH];
+    char energy[40];
+    char shields[40];
+    char message[MAX_PATH + 220];
+    unsigned int lives;
+    unsigned int primary_flags;
+    DmsSaveCopyStatus status;
+
+    if (!has_displayed_fields || !is_edit_dirty() ||
+        save_in_progress) {
+        return;
+    }
+    if (!read_edited_values(window, &lives, energy, shields,
+                            &primary_flags)) {
+        return;
+    }
+    strcpy(source, current_save_path);
+    backup[0] = '\0';
+
+    save_in_progress = 1;
+    update_save_button();
+    status = dms_save_primary_weapons_with_backup(
+        source, lives, energy, shields, primary_flags,
+        backup, sizeof(backup));
+    save_in_progress = 0;
+
+    if (status != DMS_SAVE_COPY_OK) {
+        if (status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
+            backup[0] != '\0') {
+            sprintf(message, "Automatic restoration failed.\r\n"
+                    "Preserved original backup:\r\n%s\r\n"
+                    "DO NOT overwrite or remove this backup.", backup);
+            MessageBoxA(window, message, "Recovery required",
+                        MB_OK | MB_ICONSTOP);
+        } else {
+            MessageBoxA(window, dms_save_copy_status_text(status),
+                        "Save failed", MB_OK | MB_ICONEXCLAMATION);
+        }
+        update_save_button();
+        return;
+    }
+
+    /* Use a separate source path: load_save_path resets current_save_path. */
+    load_save_path(source);
+    if (pilot_selected) {
+        refresh_pilot_slots();
+    }
+    sprintf(message, "Saved and verified:\r\n%s\r\n\r\n"
+                     "Original preserved at:\r\n%s",
+            source, backup);
+    MessageBoxA(window, message, "Save completed",
+                MB_OK | MB_ICONINFORMATION);
+    SetWindowTextA(status_control,
+                   "Saved with UTC backup. All edited bytes independently verified.");
+    update_save_button();
+}
+
 static void save_stats_as_copy(HWND window)
 {
     OPENFILENAMEA dialog;
@@ -791,32 +1215,13 @@ static void save_stats_as_copy(HWND window)
     char *separator;
     char *slash;
     unsigned int lives;
-    long energy_raw;
-    long shields_raw;
     char energy_text[40];
     char shields_text[40];
     DmsSaveCopyStatus status;
     unsigned int primary_flags;
-    unsigned int i;
 
-    if (current_save_path[0] == '\0') {
-        return;
-    }
-    if (!parse_lives_input(&lives)) {
-        MessageBoxA(window, "Enter a whole number from 0 to 255.",
-                    "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
-        return;
-    }
-
-    if (GetWindowTextA(energy_edit_control, energy_text,
-                       sizeof(energy_text)) <= 0 ||
-        GetWindowTextA(shields_edit_control, shields_text,
-                       sizeof(shields_text)) <= 0 ||
-        !dms_parse_fixed16(energy_text, &energy_raw) ||
-        !dms_parse_fixed16(shields_text, &shields_raw)) {
-        MessageBoxA(window, "Energy and shields must be signed decimal values\r\n"
-                    "(-32768 to 32767.99998, up to 5 digits after the dot).",
-                    "Invalid 16.16 value", MB_OK | MB_ICONEXCLAMATION);
+    if (!read_edited_values(window, &lives, energy_text,
+                            shields_text, &primary_flags)) {
         return;
     }
 
@@ -872,17 +1277,6 @@ static void save_stats_as_copy(HWND window)
         return;
     }
 
-    /* Keep every unknown mask bit; change only visible checked slots. */
-    primary_flags = displayed_fields.primary_weapon_flags;
-    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
-        if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
-            BST_CHECKED) {
-            primary_flags |= 1U << i;
-        } else {
-            primary_flags &= ~(1U << i);
-        }
-    }
-
     EnableWindow(save_copy_button, FALSE);
     status = dms_save_primary_weapons_as_copy(
         current_save_path, output_path, lives,
@@ -912,7 +1306,43 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             return create_overview(window) ? 0 : -1;
         case WM_COMMAND:
             if (LOWORD(w_param) == DMS_BUTTON_OPEN) {
+                choose_game_directory(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_PILOT_PAGE) {
+                select_page(DMS_PAGE_PILOT);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_OPEN_FILE) {
                 show_file_dialog(window);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOTS &&
+                (HIWORD(w_param) == LBN_SELCHANGE ||
+                 HIWORD(w_param) == LBN_DBLCLK)) {
+                choose_pilot_from_list();
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_PILOT_SLOT_OPEN) {
+                open_pilot_slot();
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOT_SLOTS &&
+                HIWORD(w_param) == LBN_DBLCLK) {
+                open_pilot_slot();
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_LIST_PILOT_SLOTS &&
+                HIWORD(w_param) == LBN_SELCHANGE) {
+                LRESULT row = SendMessageA(pilot_slots_control,
+                                          LB_GETCURSEL, 0, 0);
+                EnableWindow(pilot_slot_open_button,
+                    row >= 0 && row < (LRESULT)DMS_PILOT_MAX_SLOTS &&
+                    pilot_slot_valid[(unsigned int)row]);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_BUTTON_SAVE_DIRECT) {
+                save_direct(window);
                 return 0;
             }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_COPY) {
@@ -930,6 +1360,19 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
                 update_laser_label(&displayed_fields);
+                return 0;
+            }
+            if ((LOWORD(w_param) == DMS_EDIT_LIVES ||
+                 LOWORD(w_param) == DMS_EDIT_ENERGY ||
+                 LOWORD(w_param) == DMS_EDIT_SHIELDS) &&
+                HIWORD(w_param) == EN_CHANGE) {
+                update_save_button();
+                return 0;
+            }
+            if (LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
+                LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS &&
+                HIWORD(w_param) == BN_CLICKED) {
+                update_save_button();
                 return 0;
             }
             break;

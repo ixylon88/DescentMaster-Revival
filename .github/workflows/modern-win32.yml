@@ -52,6 +52,11 @@ jobs:
             modern/core/dms_save_name.c modern/tests/test_save_name.c \
             -o /tmp/dms-save-name-tests
           /tmp/dms-save-name-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_probe.c modern/core/dms_format.c \
+            modern/core/dms_pilot_slots.c modern/tests/test_pilot_slots.c \
+            -o /tmp/dms-pilot-tests
+          /tmp/dms-pilot-tests
 
   win32:
     name: Win32 Build & Tests - MSVC/x86

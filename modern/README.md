@@ -246,11 +246,137 @@ no-op copies, and refusal to overwrite existing destinations.
 **PR #18 is a draft and must remain open until the user's real-game VM
 test succeeds.** Follow [the primary weapon test instructions](../docs/testing/PRIMARY_WEAPON_FIRST_WRITE.md).
 
+## Pilot and save-slot browser (draft PR #19)
+
+The original game does not scan arbitrary `.SG?` filenames. It derives
+each filename from the selected `.PLR` pilot's callsign: for example
+`PILOT.PLR` maps to `PILOT.SG0`, `PILOT.SG1`, and so on. Descent I
+uses ten normal slots, SG0–SG9; Descent II uses SG0–SG8 and reserves SG9
+for an autosave backup. The modern `.PLR` file stores pilot settings and
+campaign progress, **not a saved-game directory**. D1 pilot versions
+before v7 are a special historical exception and require separate
+migration support.
+
+The native **Pilot & saves** page offers a three-stage workflow:
+**choose a Descent game directory**, choose a pilot from the discovered
+`.PLR` list, then open a save from its ten fixed slot entries. Pilots
+are detected in the selected directory and optionally an immediate
+`Players` subdirectory, with no recursive scan and no file writes.
+The C89 reader validates D1 v7 or D2 v24 `RLPD` signatures; unsupported
+pilot formats are not listed. The slot view explicitly includes empty
+slots, incompatible/invalid saves and D2's SG9 backup, with description
+and level for readable saves. Selecting or double-clicking a valid slot
+opens it in **Game & ship**; the direct **Open save...** button remains.
+
+The directory chooser uses the classic Windows 95-compatible
+`SHBrowseForFolderA` API (not the newer Shell UI). Filesystem discovery
+is isolated in `win32/dms_pilot_discovery.[ch]` with Win32 integration
+tests, while slot mapping remains portable ANSI C89. This milestone is read-only with respect
+to the pilot: **no pilot settings, slot assignments or filenames can
+be edited, renamed, cloned or deleted**.
+
+Future pilot-clone support must copy/rename the complete appropriate set
+of PLR, SG, optionally MG and D2 secret-level/backup files. The code does
+not yet assume rewriting internal save callsigns is needed. This must
+be tested against an actual cloned pilot before enabling file operations.
+See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md).
+
+**PR #19 must stay unmerged until tested in the user's Windows 95C and
+Windows 2000 VMs.** The separate new-copy action remains guarded; direct
+Save with backups is described in the next section.
+
+## Direct Save with UTC backups (draft PR #19)
+
+The native toolbar now places **Game directory...** first and **Save**
+third. The **Save** button is disabled when no editable value differs from
+the loaded game save; changes to Lives, exact signed 16.16 Energy/Shields,
+or known primary ownership bits enable it. Invalid numeric input is treated
+as dirty and rejected when saving. Switching to another file with unsaved
+changes requests confirmation.
+
+Direct Save first writes a new **temporary file in the same directory**
+using the existing safe CREATE_NEW writer, then verifies every byte
+against the original. **Only after this succeeds** does it rename
+the original `PILOT.sg0` to a unique UTC backup such as
+`PILOT.sg0-2026-12-06T09-44-22Z`, and rename the verified temporary file
+to `PILOT.sg0`. An existing backup is never overwritten; second-level
+timestamp collisions receive numeric suffixes. A final byte comparison
+checks the new canonical game save against the preserved backup.
+The separate **Save edited copy...** action remains available.
+
+If either rename or final validation fails, the editor attempts to
+**restore the original filename** and deletes only its own temporary
+output *after* successful rollback. If even restoration fails, the
+timestamped original is preserved and its precise recovery path is
+displayed. A deliberate second-rename failure is exercised by a test-only
+fault injection compiled into native Win32 regression tests, not the
+distributed application.
+
+**Limitations:** This is not a filesystem transaction. Crashes or power
+loss between the two renames can leave the canonical filename temporarily
+absent, although its timestamped backup remains available. Run the
+editor when the game is closed. Pilot **Restore backup**, edit, clone,
+move and delete management are separate planned features and are not
+included in this milestone.
+
+### NTFS rename atomicity and per-OS save optimization
+
+**An individual same-volume rename on local NTFS can be an atomic
+namespace operation, but two consecutive renames are not one atomic
+transaction.** In particular, our current sequence
+
+```text
+PILOT.sg0         -> PILOT.sg0-2026-12-06T09-44-22Z
+PILOT.sg0.dms-new -> PILOT.sg0
+```
+
+has a short interval in which the canonical `PILOT.sg0` name is absent.
+If a process/system fails then, the original remains at its timestamped
+backup path, but the game may temporarily find no save in that slot.
+NTFS journaling and an individually atomic rename do **not** make this
+two-step sequence atomic, nor do they alone guarantee that all contents
+are durable across sudden power loss.
+
+Historically, Windows NT 4.0 uses NTFS on-disk version 1.2, while
+Windows 2000 uses NTFS 3.0 (sometimes called *NTFS 5.0* after the OS).
+**The exact filesystem and Win32 API availability both matter:** Windows
+2000 can also run FAT/FAT32. The *current* Microsoft API reference
+lists Windows XP as the *minimum supported client* for `ReplaceFileA`
+and `MoveFileExA`, but that is **not the first OS to have supplied them**.
+In particular, the historical Microsoft KB274487 explicitly documents a
+`ReplaceFile` implementation and WRITE_DAC permission bug in
+**Windows 2000**, especially on NTFS network shares. Thus the API's
+historical presence is established; its actual file-replacement,
+backup, permissions, failure and crash semantics **remain unverified**
+for this editor and must be validated against Windows 2000 VMs.
+
+A future, separate implementation should investigate whether a verified
+staging file can replace the canonical save using **one suitable
+filesystem-supported replacement operation**, while keeping the original
+in a independently verified, uniquely named backup. Candidate APIs
+include `MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)` and `ReplaceFile`,
+but they have different backup, metadata, failure and compatibility
+semantics; **neither is promised as a crash-safe transaction here**.
+Do not import a new API unconditionally into the Windows 95/98/ME
+executable. Retain the tested `MoveFileA` plus rollback fallback for
+legacy configurations until platform-specific failure tests succeed.
+
+References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.com/wiki/index.php/Microsoft_KB_Archive/274487),
+[ReplaceFileA API](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea),
+[MoveFileExA API](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexa).
+
+The follow-up is tracked in **[the per-OS atomic replacement
+investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
+
+See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
+PR #19 remains a draft until direct-save and rollback behavior has
+been checked on actual Windows 95C and Windows 2000 VMs.
+
 ## Identifying a test build
 
 The title bar includes the provenance of the **actual compiled EXE**:
 
-- Pull-request CI build: `Descent Save Editor - PR #18 | abcdef12`
+- Pull-request CI build: `Descent Save Editor - PR #19 | abcdef12`
 - Branch CI build: `Descent Save Editor - dev | abcdef12`
 - Local build: `Descent Save Editor - local | abcdef12` (or `unknown commit` without Git)
 
@@ -316,6 +442,35 @@ the presence of an old subsystem value is not sufficient. Maintain the
 modern MSVC build and checks independently.
 
 ### Dedicated Windows 9x test profile
+
+### Win9x versus Legacy: same code, different linker profiles
+
+The two Open Watcom builds are **not two independently maintained
+editors**. `Build-LegacyWin32.ps1` passes the **same C89 core sources,
+Win32 GUI source (`win32/main.c`) and save/backup implementation** to
+the same Open Watcom 2.0 compiler for both outputs. Only the linker
+target profile and output EXE name differ:
+
+| Property | Windows 95/98/ME build | Windows NT/2000 legacy build |
+| --- | --- | --- |
+| Source files and behavior | Shared | Shared |
+| Compiler | Open Watcom 2.0 (`wcl386`) | Open Watcom 2.0 (`wcl386`) |
+| Linker option | `-l=win95` | `-l=nt_win` |
+| Executable | `DmsEditorWin9x32.exe` | `DmsEditorLegacy32.exe` |
+| Verified PE format | x86 / PE32 / GUI subsystem 4.0 | x86 / PE32 / GUI subsystem 4.0 |
+| OS compatibility | Test separately on Win9x | Test separately on NT/2000 |
+
+The target profiles can produce different executable startup/runtime
+linkage and imported dependencies. **Do not assume that their actual
+DLL import tables differ without comparing the generated binaries.**
+CI publishes per-build PE import reports precisely for this reason.
+Both outputs retain independent regression tests and VM checks; a
+compatible PE header alone does not prove execution on an older OS.
+
+The third output, `DmsEditor32.exe`, uses the **same C/Win32 source
+files** but modern MSVC instead of Open Watcom, a PE GUI subsystem
+version of 5.1 and a system-DPI-aware manifest. It is **not** the
+Windows 2000/9x-compatible build.
 
 The known Windows 2000 startup-tested `DmsEditorLegacy32.exe` continues to use
 Open Watcom's `nt_win` linker profile. A **second executable**,

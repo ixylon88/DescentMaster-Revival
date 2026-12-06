@@ -9,6 +9,17 @@
 
 #define DMS_COPY_BUFFER_SIZE 4096U
 
+#ifdef DMS_SAVE_COPY_TESTING
+/* Test-only fault injection: simulate a failed second rename after the
+   original was already moved to the timestamped backup. No production
+   build includes this flag or global state. */
+static int dms_test_fail_stage_move = 0;
+void dms_test_fail_next_stage_move(void)
+{
+    dms_test_fail_stage_move = 1;
+}
+#endif
+
 static int write_all(HANDLE destination, const unsigned char *buffer,
                      DWORD length)
 {
@@ -342,6 +353,234 @@ DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
                           1, 1, primary_weapon_flags);
 }
 
+/* Verify against exactly the source-side plan; do not trust the output
+   simply because a regular save reader can reopen its header. */
+static int verify_patch_paths(const char *original_path,
+                              const char *modified_path,
+                              const DmsStatsPatch *plan)
+{
+    HANDLE original;
+    int valid;
+
+    original = CreateFileA(original_path, GENERIC_READ, FILE_SHARE_READ,
+                           NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (original == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    valid = verify_copy(original, modified_path, plan);
+    if (!CloseHandle(original)) {
+        valid = 0;
+    }
+    return valid;
+}
+
+static int verify_saved_stats(const char *path, const DmsStatsPatch *plan)
+{
+    DmsSaveFields fields;
+
+    if (dms_read_save_fields(path, &fields) != DMS_FIELDS_OK) {
+        return 0;
+    }
+    return fields.lives == plan->lives &&
+           fields.energy_raw == plan->energy_raw &&
+           fields.shields_raw == plan->shields_raw &&
+           fields.primary_weapon_flags == plan->primary_weapon_flags;
+}
+
+/* In case the new save failed verification, move the just-created output
+   back to the unique staging name and restore the timestamped original.
+   NEVER delete the backup when a rollback step cannot be completed. */
+static int restore_backup(const char *source_path, const char *backup_path,
+                          const char *stage_path, int new_file_at_source)
+{
+    if (new_file_at_source &&
+        !MoveFileA(source_path, stage_path)) {
+        return 0;
+    }
+    if (!MoveFileA(backup_path, source_path)) {
+        return 0;
+    }
+
+    /* stage_path can only identify our own exclusive CREATE_NEW output;
+       the original has already been restored under its normal name. */
+    if (new_file_at_source) {
+        DeleteFileA(stage_path);
+    }
+    return 1;
+}
+
+/* The original bytes survive at a UTC timestamp-suffixed path:
+     PILOT.sg0 -> PILOT.sg0-2026-12-06T09-44-22Z
+   If that exact backup exists, append -1, -2, etc. without overwriting.
+   This operation is NOT transactionally atomic on Windows 95/2000.
+   If the system loses power between two moves, the named backup remains
+   recoverable and the source slot may temporarily be absent. */
+DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         char *backup_path,
+                                         unsigned int backup_capacity)
+{
+    DmsStatsPatch plan;
+    DmsFieldsStatus plan_status;
+    DmsSaveCopyStatus status;
+    SYSTEMTIME utc;
+    char suffix[40];
+    char base_backup[MAX_PATH];
+    char staged[MAX_PATH];
+    DWORD attributes;
+    unsigned int index;
+    unsigned int source_length;
+    int unique;
+
+    if (backup_path == NULL || backup_capacity == 0U) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
+    backup_path[0] = '\0';
+    if (source_path == NULL || source_path[0] == '\0' ||
+        energy_text == NULL || shields_text == NULL) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
+
+    /* Need space for both a UTC suffix and a staging suffix without
+       silently truncating Windows 9x MAX_PATH names. */
+    source_length = (unsigned int)strlen(source_path);
+    if (source_length > MAX_PATH - 46U) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
+    attributes = GetFileAttributesA(source_path);
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY))
+            != 0U) {
+        return DMS_SAVE_COPY_SOURCE_ERROR;
+    }
+
+    plan_status = dms_prepare_primary_weapon_patch(
+        source_path, new_lives, energy_text, shields_text,
+        primary_weapon_flags, &plan);
+    if (plan_status != DMS_FIELDS_OK) {
+        return status_for_fields(plan_status);
+    }
+    if (plan.count == 0U) {
+        return DMS_SAVE_COPY_NO_CHANGES;
+    }
+
+    /* GetSystemTime is UTC, so the trailing Z in this name is accurate. */
+    GetSystemTime(&utc);
+    sprintf(suffix, "-%04u-%02u-%02uT%02u-%02u-%02uZ",
+            (unsigned int)utc.wYear, (unsigned int)utc.wMonth,
+            (unsigned int)utc.wDay, (unsigned int)utc.wHour,
+            (unsigned int)utc.wMinute, (unsigned int)utc.wSecond);
+    strcpy(base_backup, source_path);
+    strcat(base_backup, suffix);
+
+    unique = 0;
+    for (index = 0U; index < 100U; ++index) {
+        char ordinal[8];
+        strcpy(staged, base_backup);
+        if (index != 0U) {
+            sprintf(ordinal, "-%u", index);
+            strcat(staged, ordinal);
+        }
+
+        if (GetFileAttributesA(staged) == INVALID_FILE_ATTRIBUTES) {
+            unique = 1;
+            break;
+        }
+    }
+    if (!unique || strlen(staged) + 1U > backup_capacity) {
+        return DMS_SAVE_COPY_DESTINATION_EXISTS;
+    }
+    strcpy(backup_path, staged);
+
+    /* The staging file lives beside the original so MoveFileA never needs
+       a cross-volume move. Its suffix isn't an original-game SG extension. */
+    strcat(staged, ".dms-new");
+    if (GetFileAttributesA(staged) != INVALID_FILE_ATTRIBUTES) {
+        backup_path[0] = '\0';
+        return DMS_SAVE_COPY_DESTINATION_EXISTS;
+    }
+
+    status = dms_save_primary_weapons_as_copy(
+        source_path, staged, new_lives,
+        energy_text, shields_text, primary_weapon_flags);
+    if (status != DMS_SAVE_COPY_OK) {
+        backup_path[0] = '\0';
+        return status;
+    }
+
+    /* Verify again immediately before rotating the original; the
+       stage writer has already completed its own full verification. */
+    if (!verify_patch_paths(source_path, staged, &plan)) {
+        DeleteFileA(staged);
+        backup_path[0] = '\0';
+        return DMS_SAVE_COPY_VERIFY_ERROR;
+    }
+
+    /* CREATE_NEW already checked staging, and MoveFileA never replaces an
+       existing backup. The original name is unavailable between moves. */
+    if (!MoveFileA(source_path, backup_path)) {
+        DeleteFileA(staged);
+        backup_path[0] = '\0';
+        return DMS_SAVE_COPY_REPLACE_FAILED;
+    }
+
+    /* Re-check after renaming to ensure the preserved original really
+       matches the planned bytes. If not, restore it without any edit. */
+    if (!verify_patch_paths(backup_path, staged, &plan)) {
+        status = restore_backup(source_path, backup_path, staged, 0)
+               ? DMS_SAVE_COPY_VERIFY_ERROR
+               : DMS_SAVE_COPY_ROLLBACK_FAILED;
+        if (status != DMS_SAVE_COPY_ROLLBACK_FAILED) {
+            DeleteFileA(staged);
+            backup_path[0] = '\0';
+        }
+        return status;
+    }
+
+    /* The second rename is deliberately injectable in integration tests.
+       A failure here must restore the original name and remove our stage. */
+    {
+        int stage_move_succeeded;
+#ifdef DMS_SAVE_COPY_TESTING
+        if (dms_test_fail_stage_move) {
+            dms_test_fail_stage_move = 0;
+            stage_move_succeeded = 0;
+        } else
+#endif
+        {
+            stage_move_succeeded = MoveFileA(staged, source_path) != 0;
+        }
+        if (!stage_move_succeeded) {
+            status = restore_backup(source_path, backup_path, staged, 0)
+               ? DMS_SAVE_COPY_REPLACE_FAILED
+               : DMS_SAVE_COPY_ROLLBACK_FAILED;
+        if (status != DMS_SAVE_COPY_ROLLBACK_FAILED) {
+            DeleteFileA(staged);
+            backup_path[0] = '\0';
+        }
+            return status;
+        }
+    }
+
+    if (!verify_patch_paths(backup_path, source_path, &plan) ||
+        !verify_saved_stats(source_path, &plan)) {
+        status = restore_backup(source_path, backup_path, staged, 1)
+               ? DMS_SAVE_COPY_VERIFY_ERROR
+               : DMS_SAVE_COPY_ROLLBACK_FAILED;
+        if (status != DMS_SAVE_COPY_ROLLBACK_FAILED) {
+            backup_path[0] = '\0';
+        }
+        return status;
+    }
+
+    /* backup_path deliberately remains populated, even on success. */
+    return DMS_SAVE_COPY_OK;
+}
+
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
 {
     switch (status) {
@@ -355,6 +594,9 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_DESTINATION_EXISTS: return "Destination already exists; no file overwritten";
         case DMS_SAVE_COPY_DESTINATION_ERROR: return "Could not create or write new save copy";
         case DMS_SAVE_COPY_VERIFY_ERROR: return "Byte-for-byte verification of the new copy failed";
+        case DMS_SAVE_COPY_NO_CHANGES: return "There are no edited values to save";
+        case DMS_SAVE_COPY_REPLACE_FAILED: return "Could not replace original slot; original was restored where possible";
+        case DMS_SAVE_COPY_ROLLBACK_FAILED: return "RESTORE FAILED: Original is preserved at the timestamped backup path";
         default: return "Unknown copy error";
     }
 }
