@@ -493,6 +493,97 @@ static void test_direct_save_with_backup(int d2)
     check(DeleteFileA(backup2) != 0, "remove second synthetic timestamp backup");
 }
 
+/* Restore a historical backup without changing it, while preserving
+   the current slot under a fresh UTC backup. Both games use only
+   synthetic save fixtures; no copyrighted game data is required. */
+static void test_backup_restore(int d2)
+{
+    const char *source = d2 ? "dms-d2-restore.sg0" : "dms-d1-restore.sg0";
+    unsigned int size = fixture_length(d2);
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int mask = (unsigned int)fixture[base + 46U];
+    char initial_backup[MAX_PATH];
+    char current_backup[MAX_PATH];
+    char next_backup[MAX_PATH];
+    char energy[40];
+    char shields[40];
+    DmsSaveCopyStatus status;
+
+    if (d2) {
+        mask |= (unsigned int)fixture[base + 47U] << 8U;
+    }
+    check(save_data(source, size), "restore input fixture created");
+    check(dms_format_fixed16(98305L, energy, sizeof(energy)),
+          "restore source energy formatted");
+    check(dms_format_fixed16(-32768L, shields, sizeof(shields)),
+          "restore source shields formatted");
+
+    initial_backup[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 9U, energy, shields, mask,
+        initial_backup, sizeof(initial_backup));
+    check(status == DMS_SAVE_COPY_OK, "restore setup: direct save creates original backup");
+    check(read_data(source, size) && result[base + 40U] == 9U,
+          "restore setup: current slot contains edited lives");
+
+    current_backup[0] = '\0';
+    status = dms_restore_save_from_backup(
+        source, initial_backup, current_backup, sizeof(current_backup));
+    check(status == DMS_SAVE_COPY_OK, "selected UTC backup restores successfully");
+    check(current_backup[0] != '\0' &&
+          strcmp(current_backup, initial_backup) != 0,
+          "restoring creates a fresh backup for the current slot");
+    check(read_data(source, size) &&
+          memcmp(result, fixture, size) == 0,
+          "restored canonical slot equals chosen backup byte for byte");
+    check(read_data(initial_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "selected historical backup is never changed");
+    check(read_data(current_backup, size) &&
+          result[base + 40U] == 9U,
+          "new backup contains the previous current slot");
+
+    next_backup[0] = '\0';
+    status = dms_restore_save_from_backup(
+        source, initial_backup, next_backup, sizeof(next_backup));
+    check(status == DMS_SAVE_COPY_NO_CHANGES && next_backup[0] == '\0',
+          "restoring already-identical data does not create another backup");
+
+    status = dms_restore_save_from_backup(
+        source, "not-this-pilot.sg0-2026-12-06T00-00-00Z",
+        next_backup, sizeof(next_backup));
+    check(status == DMS_SAVE_COPY_INVALID_BACKUP,
+          "backup from unrelated pilot is rejected");
+    check(read_data(source, size) && memcmp(result, fixture, size) == 0,
+          "bad backup selection leaves current slot untouched");
+
+    /* Simulate a failure after the previous current slot has been renamed:
+       it must be moved back, and the selected historical version survives. */
+    dms_test_fail_next_stage_move();
+    next_backup[0] = '\0';
+    status = dms_restore_save_from_backup(
+        source, current_backup, next_backup, sizeof(next_backup));
+    check(status == DMS_SAVE_COPY_REPLACE_FAILED,
+          "restore second-rename failure is reported");
+    check(next_backup[0] == '\0',
+          "successful restore rollback clears emergency recovery path");
+    check(read_data(source, size) &&
+          memcmp(result, fixture, size) == 0,
+          "failed restore keeps exact original canonical slot bytes");
+    check(read_data(current_backup, size) &&
+          result[base + 40U] == 9U,
+          "failed restore leaves selected backup intact");
+    check(read_data(initial_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "restore failure preserves still-older backup");
+
+    check(DeleteFileA(source) != 0, "remove restored canonical synthetic save");
+    check(DeleteFileA(initial_backup) != 0,
+          "remove historical synthetic backup");
+    check(DeleteFileA(current_backup) != 0,
+          "remove previous-current synthetic backup");
+}
+
 static void test_patch_plan(int d2)
 {
     const char *source = "dms-patch-plan.sg0";
@@ -528,6 +619,8 @@ int main(void)
     test_d2_unrecognized_variant_refused();
     test_direct_save_with_backup(0);
     test_direct_save_with_backup(1);
+    test_backup_restore(0);
+    test_backup_restore(1);
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
                 failures, checks);
