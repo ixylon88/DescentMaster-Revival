@@ -388,8 +388,8 @@ The follow-up is tracked in **[the per-OS atomic replacement
 investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
 
 See [direct save and recovery tests](../docs/testing/DIRECT_SAVE_BACKUP.md).
-PR #19 has been merged. Comprehensive save/rollback testing on
-historical Windows installations remains required.
+PR #19 was merged. Full save/rollback testing on historical
+Windows installations remains necessary.
 
 ## Pilot-first navigation and file context (experimental)
 
@@ -441,7 +441,7 @@ commit; local builds identify themselves as local.
 `Write-BuildInfo.ps1` creates `dms_build_info.h` alongside the build output,
 and each Win32 compiler includes it without modifying the shared C89 core.
 `tests/Test-BuildInfo.ps1` covers synthetic PR, push and local builds.
-The generated files are not committed. The existing three executable
+The generated files are not committed. All four Win32 executable
 variants use the same build-label mechanism. Always test the artifact for the
 specific PR and commit under review rather than reusing an older executable.
 
@@ -459,8 +459,8 @@ not MFC, .NET or a separate runtime installation.
 Output: modern/out/DmsEditor32.exe. Build products are ignored by Git.
 
 The Win32 CI verifies compilation/tests against a current MSVC toolchain.
-**No actual Windows 95 compatibility claim is made until an appropriate
-legacy-toolchain build has been tested on that system.**
+Legacy runtime startup has been reported on Windows 95; full read/write
+compatibility and the actual XP profile still require separate tests.
 
 ## Experimental legacy Win32 build (issue #10)
 
@@ -475,7 +475,7 @@ From a PowerShell window with the Open Watcom NT/x86 environment configured:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-LegacyWin32.ps1
 
-Output: `modern/out-legacy/DmsEditorLegacy32.exe`. The legacy build
+Output: `modern/out-legacy/DmsEditor_w2k.exe`. The legacy build
 intentionally omits the modern DPI manifest and modern Microsoft linker.
 It is an **experimental artifact**, not a verified Windows 95/98/ME/2000
 release. An old PE subsystem number does not establish compatibility:
@@ -490,22 +490,22 @@ captured by Microsoft's `dumpbin` (inspection only, not compilation). Review the
 the presence of an old subsystem value is not sufficient. Maintain the
 modern MSVC build and checks independently.
 
-### Dedicated Windows 9x test profile
+### Dedicated Windows 9x / NT4 test profile
 
 ### Win9x versus Legacy: same code, different linker profiles
 
-The two Open Watcom builds are **not two independently maintained
+The three Open Watcom profiles are **not independently maintained
 editors**. `Build-LegacyWin32.ps1` passes the **same C89 core sources,
 Win32 GUI source (`win32/main.c`) and save/backup implementation** to
-the same Open Watcom 2.0 compiler for both outputs. Only the linker
-target profile and output EXE name differ:
+the same Open Watcom 2.0 compiler for both outputs. The original two profiles differ only by the linker
+target and output name; the XP profile also sets its PE subsystem version:
 
 | Property | Windows 95/98/ME build | Windows NT/2000 legacy build |
 | --- | --- | --- |
 | Source files and behavior | Shared | Shared |
 | Compiler | Open Watcom 2.0 (`wcl386`) | Open Watcom 2.0 (`wcl386`) |
 | Linker option | `-l=win95` | `-l=nt_win` |
-| Executable | `DmsEditorWin9x32.exe` | `DmsEditorLegacy32.exe` |
+| Executable | `DmsEditor_w9xnt4.exe` | `DmsEditor_w2k.exe` |
 | Verified PE format | x86 / PE32 / GUI subsystem 4.0 | x86 / PE32 / GUI subsystem 4.0 |
 | OS compatibility | Test separately on Win9x | Test separately on NT/2000 |
 
@@ -513,28 +513,39 @@ The target profiles can produce different executable startup/runtime
 linkage and imported dependencies. **Do not assume that their actual
 DLL import tables differ without comparing the generated binaries.**
 CI publishes per-build PE import reports precisely for this reason.
-Both outputs retain independent regression tests and VM checks; a
+All profiles share the existing regression tests and require VM checks; a
 compatible PE header alone does not prove execution on an older OS.
 
-The third output, `DmsEditor32.exe`, uses the **same C/Win32 source
+The contemporary output, `DmsEditor32.exe`, uses the **same C/Win32 source
 files** but modern MSVC instead of Open Watcom, a PE GUI subsystem
 version of 5.1 and a system-DPI-aware manifest. It is **not** the
 Windows 2000/9x-compatible build.
 
-The known Windows 2000 startup-tested `DmsEditorLegacy32.exe` continues to use
-Open Watcom's `nt_win` linker profile. A **second executable**,
-`DmsEditorWin9x32.exe`, uses Watcom's `win95` profile, with otherwise
-identical C89 and Win32 source. CI publishes it in the separately labeled
-`DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact, with its own
-`PE-imports-Win9x.txt` for review.
+The Windows 2000-targeted `DmsEditor_w2k.exe` uses `nt_win`; the
+`DmsEditor_w9xnt4.exe` uses `win95`. Both share the C89 core,
+pilot/slot scanner, Win32 GUI and verified save/backup writer. The latter
+profile is reported running under **Windows 95 RTM, OSR1, OSR2.x,
+Windows 98 Gold/SE, Windows ME and Windows NT 4.0** (user tests,
+2026-12-06). Unexpectedly, the `nt_win` profile was also reported
+running under Windows 95 RTM and OSR1. Actual API imports and complete
+save/write behavior still require verification; startup success alone is
+not a release guarantee.
 
-**A Win95-targeted linker setting alone is not proof of OS compatibility.**
-The tester confirmed startup with the `nt_win` profile on Windows 2000 and
-reported both legacy binaries working following the Windows 98 test request.
-The Windows 98 edition and whether displayed save values match the game
-have not yet been independently confirmed. See the
-[manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
-current OS evidence and the next read-only comparison.
+### Dedicated Windows XP CI candidate
+
+The third Open Watcom build is `DmsEditor_xp.exe` with `nt_win`,
+`WINVER=0x0501`, `_WIN32_WINNT=0x0501`, and a supplementary
+`runtime windows=5.01` WLINK directive provided in the ignored build
+output directory. The linked **PE32/x86 GUI subsystem 5.01** is verified
+after linking. The common source and regression tests are unchanged.
+
+CI publishes `DescentSaveEditor-xp-x86-EXPERIMENTAL` including the
+executable, `PE-imports-XP.txt`, and build metadata, separately from
+`DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL` and
+`DescentSaveEditor-w2k-x86-EXPERIMENTAL`. XP runtime support remains
+**unverified** until a real XP VM test. Filename suffixes indicate intended
+targets, not hard runtime limits. Descent-Win64 and the modern MSVC
+Windows 10/11 editor remain independent and unchanged.
 
 ## Continuous integration
 
