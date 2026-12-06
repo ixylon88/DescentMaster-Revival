@@ -973,18 +973,21 @@ static void choose_game_directory(HWND window)
         allocator->lpVtbl->Release(allocator);
     }
 
-    if (folder[0] == '\0' ||
-        !dms_discover_pilots(folder, &available_pilots)) {
-        MessageBoxA(window, "Could not read the selected game directory.",
+    if (folder[0] == '\0') {
+        MessageBoxA(window, "Could not resolve the selected game directory.",
                     "Pilot directory", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
-
     if (is_edit_dirty() &&
         MessageBoxA(window,
             "Unsaved edits will be discarded when changing game directories. Continue?",
             "Unsaved changes", MB_YESNO | MB_ICONEXCLAMATION |
             MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+    if (!dms_discover_pilots(folder, &available_pilots)) {
+        MessageBoxA(window, "Could not read the selected game directory.",
+                    "Pilot directory", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
     /* Opening a game folder selects pilots, not an individual save.
