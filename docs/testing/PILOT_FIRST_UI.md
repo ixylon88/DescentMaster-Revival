@@ -5,8 +5,8 @@ write/verification logic and OS-specific APIs are unchanged.
 
 ## Initial view
 - [ ] Start with Pilots / savegames selected.
-- [ ] Other tabs read Game / ship and Weapons / items.
-- [ ] Pilot/slot lists, Open selected save and Save are disabled.
+- [ ] Other tabs read Game / ship and Weapons / items; the Game / ship panel reads Game / ship settings.
+- [ ] Pilot/slot **headings and lists**, Open selected save and Save are visibly disabled.
 - [ ] No game folder or individual save path is shown.
 
 ## Folder selection
@@ -20,7 +20,14 @@ write/verification logic and OS-specific APIs are unchanged.
 ## Individual file
 - [ ] Open individual save... appears top right on the same button row.
 - [ ] Loading a save without a folder displays the full file path and does not enable pilot/slot lists.
-- [ ] Opening an individual save after a directory does not change the folder path.
+- [ ] Opening a valid individual save **after selecting a game directory**
+  clears the former game directory, pilot selection and slot list, including
+  when the file is within the former folder; these are independent modes.
+- [ ] The pilot/slot headings and list controls become visibly grey again.
+- [ ] Cancelling an individual-file dialog or declining unsaved-edit
+  confirmation preserves the folder and pilot selection.
+- [ ] Opening an invalid individual save does not silently assert that it
+  belongs to the selected pilot.
 - [ ] Canceling individual file selection leaves the previous state unchanged.
 
 ## Layout, actions and compatibility
@@ -32,8 +39,8 @@ write/verification logic and OS-specific APIs are unchanged.
 - [ ] Restore backup remains on Game / ship.
 - [ ] Laser is mandatory; the **currently selected primary** is disabled
   for deselection regardless of whether it is Vulcan, Fusion, or another
-  primary. The selected row shows `(primary weapon)` where it fits or
-  `(selected)` where space is limited.
+  primary. The selected row shows `(primary weapon)` where it fits,
+  `(primary)` as the preferred compact label, or `(P)` for very long names.
 - [ ] Switch between saves whose selected primary weapon is Vulcan,
   Fusion, Plasma or another slot. The annotation follows the selected
   weapon, while every other optional checkbox remains editable.
