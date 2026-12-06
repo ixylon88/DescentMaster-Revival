@@ -129,11 +129,17 @@ static int save_in_progress = 0;
 
 static int is_edit_dirty(void);
 static void update_save_button(void);
+static void update_path_displays(void);
 static char current_save_path[MAX_PATH];
 static DmsPilotInfo selected_pilot;
 static DmsPilotCatalog available_pilots;
 static char selected_game_directory[MAX_PATH];
 static HWND pilot_directory_control = NULL;
+static HWND opened_save_control = NULL;
+static HWND footer_folder_control = NULL;
+static HWND footer_save_control = NULL;
+static HWND footer_folder_label = NULL;
+static HWND footer_save_label = NULL;
 static HWND pilot_list_control = NULL;
 static int pilot_selected = 0;
 static HWND pilot_name_control = NULL;
@@ -146,7 +152,7 @@ static int page_control_count[DMS_PAGE_COUNT] = { 0, 0, 0 };
 static HFONT ui_font = NULL;
 static int system_dpi_x = DMS_DEFAULT_DPI;
 static int system_dpi_y = DMS_DEFAULT_DPI;
-static int active_page = DMS_PAGE_INFO;
+static int active_page = DMS_PAGE_PILOT;
 
 static int scale_x(int value)
 {
@@ -212,6 +218,22 @@ static HWND static_text(HWND window, const char *text,
                           x, y, width, 22, NULL, page);
 }
 
+/* Full paths must never be silently truncated. Multiline readonly edits
+   wrap long paths and allow the complete value to be selected/copied.
+   Both the classic EDIT class and these styles work on Windows 95. */
+static HWND path_text(HWND window, int x, int y, int width,
+                      int height, int multiline, int page)
+{
+    DWORD style = ES_READONLY | WS_BORDER;
+    if (multiline) {
+        style |= ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL;
+    } else {
+        style |= ES_AUTOHSCROLL;
+    }
+    return create_control(window, "EDIT", "", style, x, y,
+                          width, height, NULL, page);
+}
+
 static int create_info_row(HWND window, const char *caption, HWND *value,
                            int x, int y, int name_width, int total_width,
                            int page)
@@ -247,6 +269,7 @@ static const char *mission_display_name(const DmsSaveFields *fields)
         return "Descent: First Strike (inferred)";
     }
     return "(empty in save)";
+    update_path_displays();
 }
 
 static void set_numeric(HWND control, long value)
@@ -323,6 +346,7 @@ static void clear_values(void)
     }
     SetWindowTextA(laser_field, "-");
     current_save_path[0] = '\0';
+    update_path_displays();
     if (lives_edit_control != NULL) {
         SetWindowTextA(lives_edit_control, "");
     }
@@ -606,6 +630,7 @@ static void load_save_path(const char *file_name)
     displayed_fields = fields;
     has_displayed_fields = 1;
     strcpy(current_save_path, file_name);
+    update_path_displays();
     EnableWindow(save_copy_button, TRUE);
     EnableWindow(restore_backup_button, TRUE);
     refreshing_values = 1;
@@ -838,6 +863,42 @@ static void refresh_pilot_slots(void)
     EnableWindow(pilot_slot_open_button, pilot_slot_valid[0]);
 }
 
+/* Directory and save paths are distinct states. A folder selection never
+   pretends to have opened an SG file; a direct file can be used without
+   selecting any game directory. Every shown field retains its full text. */
+static void update_path_displays(void)
+{
+    const char *folder = selected_game_directory;
+    const char *save = current_save_path;
+
+    if (pilot_directory_control != NULL) {
+        SetWindowTextA(pilot_directory_control, folder);
+        ShowWindow(pilot_directory_control,
+                   folder[0] != '\0' && active_page == DMS_PAGE_PILOT
+                   ? SW_SHOW : SW_HIDE);
+    }
+    if (opened_save_control != NULL) {
+        SetWindowTextA(opened_save_control, save);
+        ShowWindow(opened_save_control,
+                   save[0] != '\0' && active_page == DMS_PAGE_PILOT
+                   ? SW_SHOW : SW_HIDE);
+    }
+    if (footer_folder_label != NULL) {
+        SetWindowTextA(footer_folder_label, folder[0] != '\0' ? "Folder:" : "");
+    }
+    if (footer_save_label != NULL) {
+        SetWindowTextA(footer_save_label, save[0] != '\0' ? "Save:" : "");
+    }
+    if (footer_folder_control != NULL) {
+        SetWindowTextA(footer_folder_control, folder);
+        ShowWindow(footer_folder_control, folder[0] != '\0' ? SW_SHOW : SW_HIDE);
+    }
+    if (footer_save_control != NULL) {
+        SetWindowTextA(footer_save_control, save);
+        ShowWindow(footer_save_control, save[0] != '\0' ? SW_SHOW : SW_HIDE);
+    }
+}
+
 static void show_pilot_directory(void)
 {
     unsigned int i;
@@ -846,7 +907,9 @@ static void show_pilot_directory(void)
 
     pilot_selected = 0;
     SetWindowTextA(pilot_name_control, "Select a pilot");
-    SetWindowTextA(pilot_directory_control, selected_game_directory);
+    EnableWindow(pilot_list_control, selected_game_directory[0] != '\0');
+    EnableWindow(pilot_slots_control, selected_game_directory[0] != '\0');
+    update_path_displays();
     SendMessageA(pilot_list_control, LB_RESETCONTENT, 0, 0);
     SendMessageA(pilot_slots_control, LB_RESETCONTENT, 0, 0);
     EnableWindow(pilot_slot_open_button, FALSE);
@@ -917,6 +980,17 @@ static void choose_game_directory(HWND window)
         return;
     }
 
+    if (is_edit_dirty() &&
+        MessageBoxA(window,
+            "Unsaved edits will be discarded when changing game directories. Continue?",
+            "Unsaved changes", MB_YESNO | MB_ICONEXCLAMATION |
+            MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+    /* Opening a game folder selects pilots, not an individual save.
+       Clear the old selection and its path so the header stays truthful. */
+    clear_values();
+    SetWindowTextA(file_control, "No save selected");
     strcpy(selected_game_directory, folder);
     show_pilot_directory();
     select_page(DMS_PAGE_PILOT);
@@ -960,79 +1034,82 @@ static void open_pilot_slot(void)
 
 static int create_pilot_page(HWND window)
 {
-    if (create_control(window, "BUTTON", "Pilot & saved games",
+    if (create_control(window, "BUTTON", "Pilots / savegames",
                        BS_GROUPBOX, 16, 106, 748, 343, NULL,
                        DMS_PAGE_PILOT) == NULL ||
+        create_control(window, "BUTTON", "Open game directory...",
+                       BS_PUSHBUTTON, 31, 133, 219, 30,
+                       (HMENU)DMS_BUTTON_OPEN, DMS_PAGE_PILOT) == NULL ||
         create_control(window, "BUTTON", "Open individual save...",
-                       BS_PUSHBUTTON, 31, 135, 200, 30,
-                       (HMENU)DMS_BUTTON_OPEN_FILE,
-                       DMS_PAGE_PILOT) == NULL) {
+                       BS_PUSHBUTTON, 526, 133, 218, 30,
+                       (HMENU)DMS_BUTTON_OPEN_FILE, DMS_PAGE_PILOT) == NULL ||
+        static_text(window, "Game directory:", 31, 167, 320,
+                    DMS_PAGE_PILOT) == NULL ||
+        static_text(window, "Opened save:", 414, 167, 330,
+                    DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
 
-    pilot_directory_control = static_text(window, "No directory selected",
-                                           243, 143, 503, DMS_PAGE_PILOT);
+    pilot_directory_control = path_text(window, 31, 185, 344, 45,
+                                         1, DMS_PAGE_PILOT);
+    opened_save_control = path_text(window, 414, 185, 330, 45,
+                                    1, DMS_PAGE_PILOT);
     pilot_name_control = static_text(window, "Select a pilot",
-                                     31, 408, 254, DMS_PAGE_PILOT);
-    if (static_text(window, "Pilots (.PLR)", 31, 181, 224,
+                                     31, 405, 315, DMS_PAGE_PILOT);
+    if (static_text(window, "Pilots (.PLR)", 31, 232, 224,
                     DMS_PAGE_PILOT) == NULL ||
-        static_text(window, "Save slots (including empty slots)", 285, 181,
-                    440, DMS_PAGE_PILOT) == NULL) {
+        static_text(window, "Save slots (D2 SG9 = backup)", 285, 232,
+                    459, DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
 
     pilot_list_control = create_control(
         window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
-        31, 201, 234, 193, (HMENU)DMS_LIST_PILOTS,
+        31, 253, 234, 135, (HMENU)DMS_LIST_PILOTS,
         DMS_PAGE_PILOT);
     pilot_slots_control = create_control(
         window, "LISTBOX", "", LBS_NOTIFY | WS_BORDER | WS_VSCROLL,
-        285, 201, 460, 193, (HMENU)DMS_LIST_PILOT_SLOTS,
+        285, 253, 459, 135, (HMENU)DMS_LIST_PILOT_SLOTS,
         DMS_PAGE_PILOT);
     pilot_slot_open_button = create_control(
         window, "BUTTON", "Open selected save", BS_PUSHBUTTON,
-        535, 401, 210, 32, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
+        362, 399, 222, 35, (HMENU)DMS_BUTTON_PILOT_SLOT_OPEN,
         DMS_PAGE_PILOT);
-    if (pilot_directory_control == NULL || pilot_name_control == NULL ||
-        pilot_list_control == NULL || pilot_slots_control == NULL ||
-        pilot_slot_open_button == NULL ||
-        static_text(window, "D2 slot SG9 = autosave backup",
-                    292, 410, 240, DMS_PAGE_PILOT) == NULL) {
+    save_direct_button = create_control(
+        window, "BUTTON", "Save", BS_PUSHBUTTON,
+        594, 399, 150, 35, (HMENU)DMS_BUTTON_SAVE_DIRECT,
+        DMS_PAGE_PILOT);
+    if (pilot_directory_control == NULL || opened_save_control == NULL ||
+        pilot_name_control == NULL || pilot_list_control == NULL ||
+        pilot_slots_control == NULL || pilot_slot_open_button == NULL ||
+        save_direct_button == NULL) {
         return 0;
     }
 
+    EnableWindow(pilot_list_control, FALSE);
+    EnableWindow(pilot_slots_control, FALSE);
     EnableWindow(pilot_slot_open_button, FALSE);
+    EnableWindow(save_direct_button, FALSE);
     return 1;
 }
 
 static int create_overview(HWND window)
 {
-    /* Folder selection occupies the former Open save... position.
-       Save is third from the left; direct Save is enabled only if dirty. */
-    if (create_control(window, "BUTTON", "Game directory...",
-                       BS_PUSHBUTTON, 16, 14, 182, 29,
-                       (HMENU)DMS_BUTTON_OPEN, -1) == NULL ||
-        create_control(window, "BUTTON", "Game & ship", BS_PUSHBUTTON,
-                       206, 14, 130, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
-        create_control(window, "BUTTON", "Save", BS_PUSHBUTTON,
-                       344, 14, 85, 29,
-                       (HMENU)DMS_BUTTON_SAVE_DIRECT, -1) == NULL ||
-        create_control(window, "BUTTON", "Weapons & items", BS_PUSHBUTTON,
-                       437, 14, 140, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL ||
-        create_control(window, "BUTTON", "Pilot & saves", BS_PUSHBUTTON,
-                       585, 14, 165, 29, (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL) {
+    /* Navigation order follows the workflow: pick a pilot/save first,
+       then inspect/edit ship values and weapons. */
+    if (create_control(window, "BUTTON", "Pilots / savegames",
+                       BS_PUSHBUTTON, 16, 14, 240, 29,
+                       (HMENU)DMS_BUTTON_PILOT_PAGE, -1) == NULL ||
+        create_control(window, "BUTTON", "Game / ship", BS_PUSHBUTTON,
+                       264, 14, 238, 29, (HMENU)DMS_BUTTON_INFO, -1) == NULL ||
+        create_control(window, "BUTTON", "Weapons / items", BS_PUSHBUTTON,
+                       510, 14, 240, 29, (HMENU)DMS_BUTTON_WEAPONS, -1) == NULL) {
         return 0;
     }
-
-    save_direct_button = GetDlgItem(window, DMS_BUTTON_SAVE_DIRECT);
-    if (save_direct_button == NULL) {
-        return 0;
-    }
-    EnableWindow(save_direct_button, FALSE);
 
     file_control = static_text(window, "No save selected", 16, 55, 744, -1);
     status_control = create_control(window, "STATIC",
-        "Choose a game directory, pilot and save. Direct Save keeps a UTC backup.",
+        "Choose a game folder and save, or open an individual save.",
         SS_LEFT, 16, 76, 744, 27, NULL, -1);
 
     if (file_control == NULL || status_control == NULL ||
@@ -1041,9 +1118,21 @@ static int create_overview(HWND window)
         return 0;
     }
 
-    return static_text(window,
-        "Save = verify + timestamped backup | Save edited copy... = separate file",
-        16, 461, 746, -1) != NULL;
+    /* Compact, nonoverlapping footer: the complete paths remain scrollable
+       and copyable even when the game folder is deeply nested. */
+    footer_folder_label = static_text(window, "", 340, 454, 64, -1);
+    footer_save_label = static_text(window, "", 340, 474, 64, -1);
+    footer_folder_control = path_text(window, 407, 452, 343, 19, 0, -1);
+    footer_save_control = path_text(window, 407, 472, 343, 18, 0, -1);
+    if (footer_folder_label == NULL || footer_save_label == NULL ||
+        footer_folder_control == NULL || footer_save_control == NULL ||
+        static_text(window, "Save creates a verified UTC backup.",
+                    16, 461, 316, -1) == NULL) {
+        return 0;
+    }
+
+    update_path_displays();
+    return 1;
 }
 
 /* Validate the lives edit control using unsigned decimal digits only. */
