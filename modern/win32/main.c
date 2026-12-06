@@ -258,6 +258,7 @@ static void select_page(int page)
                        p == active_page ? SW_SHOW : SW_HIDE);
         }
     }
+    update_path_displays();
 }
 
 static const char *mission_display_name(const DmsSaveFields *fields)
@@ -269,7 +270,6 @@ static const char *mission_display_name(const DmsSaveFields *fields)
         return "Descent: First Strike (inferred)";
     }
     return "(empty in save)";
-    update_path_displays();
 }
 
 static void set_numeric(HWND control, long value)
