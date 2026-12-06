@@ -7,6 +7,7 @@
 | Windows 10 | Modern MSVC/x86 | Starts (user report) | Program startup; not a release certification |
 | Windows 2000 | Open Watcom `nt_win` | Starts (user report, 2026-12-02) | **Startup only**; save-field values not yet confirmed |
 | Windows 95 | Open Watcom `win95` | Not yet tested | Target, not a support claim |
+| Windows NT 4.0 | Open Watcom `win95` | Not yet tested | Included in `_w9xnt4` candidate name; loader/API compatibility unverified |
 | Windows 98 / 98 SE | Open Watcom `win95` | Starts (user report after Win98 test request, 2026-12-03) | **Startup only**; 98 edition and save values not yet documented |
 | Windows ME | Open Watcom `win95` | Not yet tested | Target, not a support claim |
 | Windows XP | Open Watcom `nt_win`, XP subsystem 5.01 | Not yet tested | Dedicated CI candidate; startup and save validation outstanding |
@@ -21,7 +22,7 @@ Start with **Windows 98** if its VM is already available, then test Windows 95
 and ME later. Prefer a VM snapshot and copies of game saves.
 
 1. Download the `DescentSaveEditor-Win9x-x86-EXPERIMENTAL` artifact from the
-   successful GitHub Actions run; extract **`DmsEditorWin9x32.exe`**.
+   successful GitHub Actions run; extract **`DmsEditor_w9xnt4.exe`**.
 2. Launch the EXE on Windows 98. Record whether its main window appears.
    If Windows rejects the EXE, record the *exact* error message and OS version.
 3. If startup succeeds, open a **copy** of one Descent I or II save via
@@ -57,8 +58,8 @@ full save validity**.
 ## Artifact and technical evidence
 
 The unchanged Windows 2000 test profile is
-`DmsEditorLegacy32.exe` (`nt_win`). The Windows 9x candidate is
-`DmsEditorWin9x32.exe` (`win95`). Both compile from the same sources with
+`DmsEditor_w2k.exe` (`nt_win`). The Windows 9x candidate is
+`DmsEditor_w9xnt4.exe` (`win95`). Both compile from the same sources with
 Open Watcom and have independent import lists included in their artifacts.
 The CI also checks that both executables are PE32/x86 GUI programs with an
 older subsystem version and runs the common C89 regression tests.
@@ -71,7 +72,7 @@ Record subsequent manual observations in
 ## Windows XP candidate
 
 The `DescentSaveEditor-WinXP-x86-EXPERIMENTAL` artifact contains
-`DmsEditorXP32.exe`, `PE-imports-XP.txt` and `BUILD-INFO.txt`.
+`DmsEditor_xp.exe`, `PE-imports-XP.txt` and `BUILD-INFO.txt`.
 Its PE32/x86 GUI subsystem version must equal **5.01**. Verify API
 imports and test actual startup under Windows XP (preferably SP3);
 then open expendable D1/D2 save copies, compare displayed fields,
