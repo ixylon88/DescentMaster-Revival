@@ -682,6 +682,20 @@ static void test_ammunition_write_and_restore(int d2)
         65536UL, missiles, backup, sizeof(backup));
     check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
           backup[0] == '\0', "out-of-range Vulcan rejected before rotation");
+    {
+        unsigned long preserved = missiles[0];
+        missiles[0] = 65536UL;
+        status = dms_save_ammunition_with_backup(
+            source, fields.lives, energy, shields, mask,
+            (unsigned long)new_vulcan, missiles, backup, sizeof(backup));
+        check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
+              backup[0] == '\0',
+              "out-of-range secondary ammo rejected before rotation");
+        check(read_data(source, size) &&
+              memcmp(result, fixture, size) == 0,
+              "invalid secondary value cannot modify canonical save");
+        missiles[0] = preserved;
+    }
 
     backup[0] = '\0';
     status = dms_save_ammunition_with_backup(
