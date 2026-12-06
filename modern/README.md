@@ -246,7 +246,7 @@ no-op copies, and refusal to overwrite existing destinations.
 **PR #18 is a draft and must remain open until the user's real-game VM
 test succeeds.** Follow [the primary weapon test instructions](../docs/testing/PRIMARY_WEAPON_FIRST_WRITE.md).
 
-## Pilot and save-slot browser (draft PR #19)
+## Pilot and save-slot browser (merged PR #19)
 
 The original game does not scan arbitrary `.SG?` filenames. It derives
 each filename from the selected `.PLR` pilot's callsign: for example
@@ -281,14 +281,15 @@ not yet assume rewriting internal save callsigns is needed. This must
 be tested against an actual cloned pilot before enabling file operations.
 See [source-verified pilot and save slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md).
 
-**PR #19 must stay unmerged until tested in the user's Windows 95C and
-Windows 2000 VMs.** The separate new-copy action remains guarded; direct
-Save with backups is described in the next section.
+**PR #19 is merged.** Full runtime and save verification on historical
+Windows versions remains necessary. Direct Save with backups is described
+in the next section.
 
 ## Direct Save with UTC backups (merged PR #19)
 
-The native toolbar now places **Game directory...** first and **Save**
-third. The **Save** button is disabled when no editable value differs from
+The pilot page now places **Save** next to **Open selected save**, while
+**Open game directory...** is on that page's top left. The **Save** button
+is disabled when no editable value differs from
 the loaded game save; changes to Lives, exact signed 16.16 Energy/Shields,
 or known primary ownership bits enable it. Invalid numeric input is treated
 as dirty and rejected when saving. Switching to another file with unsaved
