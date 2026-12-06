@@ -81,7 +81,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 laser-label tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fixed $copyWriter $copyTests /Fe:dms-save-copy-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS /DDMS_SAVE_COPY_TESTING $core $format $fields $fixed $copyWriter $copyTests /Fe:dms-save-copy-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration test build failed.' }
 
     if (-not $SkipTests) {
