@@ -266,7 +266,7 @@ commit; local builds identify themselves as local.
 `Write-BuildInfo.ps1` creates `dms_build_info.h` alongside the build output,
 and each Win32 compiler includes it without modifying the shared C89 core.
 `tests/Test-BuildInfo.ps1` covers synthetic PR, push and local builds.
-The generated files are not committed. The existing three executable
+The generated files are not committed. All four Win32 executable
 variants use the same build-label mechanism. Always test the artifact for the
 specific PR and commit under review rather than reusing an older executable.
 
@@ -331,6 +331,25 @@ The Windows 98 edition and whether displayed save values match the game
 have not yet been independently confirmed. See the
 [manual test checklist](../docs/testing/LEGACY_WIN32_VM_TESTS.md) for the
 current OS evidence and the next read-only comparison.
+
+### Dedicated Windows XP CI profile
+
+The same Open Watcom build now also compiles
+`modern/out-legacy/DmsEditorXP32.exe` using the `nt_win` GUI linker
+profile with XP-oriented `WINVER` / `_WIN32_WINNT` macros and an
+explicit PE GUI subsystem version **5.01**. The linked PE header is
+inspected; the profile does **not** fork the C89 core, native Win32 GUI,
+or verified-copy writer.
+
+The legacy workflow runs the existing regression suite, records
+`PE-imports-XP.txt`, and uploads
+`DescentSaveEditor-WinXP-x86-EXPERIMENTAL` separately. The import
+list and header cannot establish XP runtime compatibility; startup
+and real-save tests in an XP guest remain mandatory.
+
+The modern MSVC/x86 variant is retained for contemporary Windows.
+The separate Descent-Win64 project is independent and addresses
+ordinary Descent game formats; it is not replaced by this XP profile.
 
 ## Continuous integration
 
