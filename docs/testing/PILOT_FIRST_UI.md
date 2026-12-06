@@ -34,6 +34,11 @@ write/verification logic and OS-specific APIs are unchanged.
   for deselection regardless of whether it is Vulcan, Fusion, or another
   primary. The selected row shows `(primary weapon)` where it fits or
   `(selected)` where space is limited.
+- [ ] Switch between saves whose selected primary weapon is Vulcan,
+  Fusion, Plasma or another slot. The annotation follows the selected
+  weapon, while every other optional checkbox remains editable.
+- [ ] Long selected weapon names use the compact label when needed;
+  no label text overlaps a checkbox or ammunition value.
 - [ ] Vulcan ammunition remains read-only.
 - [ ] Window title shows the **compiled target profile** `[9x/NT4]`,
   `[W2K]`, or `[XP]` without removing the PR/commit label. On modern
