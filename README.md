@@ -14,11 +14,13 @@ The work has three complementary goals:
    Visual Basic 3 implementation, game-save formats, original behavior and
    known defects. The recovered code is a *reconstruction*, not the author's
    lost original source.
-2. **Investigate a patch for the historical editor.** Where technically
-   feasible and legally permitted, aim to provide a verified, reversible
-   patch for owners of an original executable — ideally with appropriate
-   authorization. No official endorsement or redistribution permission is
-   implied.
+2. **Correct and preserve the historical editor.** Maintain an
+   experimental, corrected Visual Basic 3 reconstruction with identified
+   original-program defects addressed. Investigate a verified, reversible
+   patch for owners of the original executable if technically feasible
+   and legally permitted. This is **not an official or authorized patch**
+   release; publication of either derived build or patch requires a
+   separate rights review.
 3. **Build an independent successor.** Develop an original, lightweight
    Descent I/II save-game editor with a shared **ANSI C89 core** and
    platform-specific frontends. The long-term goal spans **16-bit DOS,
@@ -27,10 +29,19 @@ The work has three complementary goals:
 
 ## Where the project stands
 
-- **Original-editor research:** Historical behavior, P-code and forms have
-  been investigated with the help of **[vb3dec](https://github.com/jrmcpeek/vb3dec)**
-  by **Jamie McPeek**. Experimental VB3 reconstructions have compiled and
-  run, but are not certified replacements for the historical release.
+- **Historical reconstruction and bug fixes:** We have compiled and run
+  experimental Visual Basic 3 reconstructions, using
+  **[vb3dec](https://github.com/jrmcpeek/vb3dec)** by **Jamie McPeek**
+  to investigate the original forms and P-code. A separate, privately
+  maintained **corrected variant** includes researched fixes and usability
+  corrections rather than merely reproducing every historical defect.
+  The documented D1 fixes include the original laser-level increment on
+  saving and incorrect level/lives byte offsets; these corrections are
+  **proposed and not yet fully regression-tested in the original games**.
+  This is functioning experimental work, **not an official release** or
+  a fully validated replacement. The
+  [private corrected-version research notes](docs/reverse-engineering/V26_PRIVATE_FIX_PLAN.md)
+  explain which changes have supporting evidence and which still need tests.
 - **Independent Win32 editor:** Native x86 builds exist for historical
   Windows target profiles (**9x/NT4**, **Windows 2000**, **XP**) as well
   as modern Windows. The shared C89 engine can read recognized D1/D2
@@ -40,8 +51,12 @@ The work has three complementary goals:
 - **DOS and Win16:** The DOS and Windows 3.x frontends are **planned,
   not yet released**. The shared core is deliberately designed with
   legacy compiler and memory constraints in mind.
-- **Original-executable patch:** A possible future release stream, **not
-  yet available** and subject to technical validation and rights review.
+- **Original-executable patch:** A potential way to apply researched
+  corrections to a user's own copy of the original program, with exact
+  version/hash verification, backup and rollback. **No binary patch is
+  currently released or authorized.** Publishing modified historical
+  executables, derived VB3 source, or a patch remains subject to rights
+  review even if the original executable is not bundled.
 
 Explore the work:
 
@@ -54,9 +69,12 @@ Explore the work:
 not a release by Scott Early or StarPoint Software. The repository does
 **not** distribute the original Descent Master executables, VBRUN300.DLL,
 Descent game assets, private save files or recovered third-party source.
-Publication of reconstructed material or an original-executable patch
-requires appropriate rights review. Original and independent code must
-not be treated as having the same license.
+The corrected historical reconstruction is retained privately pending
+publication permission and validation. Publication of reconstructed
+material, modified executable versions **or a stand-alone patch** requires
+appropriate rights review; merely distributing changed bytes instead of
+the original EXE does not by itself establish permission. Original and
+independent code must not be treated as having the same license.
 
 ## Releases
 
@@ -67,11 +85,14 @@ named *Descent Master 2.0*; versions of this new project are separate.
 
 The project has reconstructed four VB3 forms (86 controls), extracted 44
 procedures from the original Windows executable, and cross-checked historic
-Descent I/II save layouts. The private research archive reached **version 13**;
-subsequent experimental VB3 builds have now **compiled and executed in the
-tester's VB3 installation**. Reading Descent I saves and reading/writing
-Descent II saves have been reported, but the complete save-writing path is
-**not yet independently validated**. Only expendable save copies should be used.
+Descent I/II save layouts. The early private research archive reached **version 13**;
+later experimental VB3 builds **compiled and ran in the tester's VB3
+installation**. The project retains a historical-behavior baseline and
+a separate private **v26 corrected candidate**, with isolated proposed
+D1 laser-level and level/lives offset corrections. Reading Descent I
+saves and reading/writing Descent II saves have been reported; comprehensive
+validation of the corrected D1 behavior and the full write path is
+**still outstanding**. Only expendable save copies should be used.
 
 - [Research status](docs/reverse-engineering/PROGRESS.md)
 - [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
