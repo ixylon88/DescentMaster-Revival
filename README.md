@@ -1,35 +1,80 @@
-# DescentMaster-Revival
+# Descent Master Revival
 
-## Original author and reconstruction tooling
+**Preserving a classic Descent save-game editor — and building a future for it.**
 
-**Historical original:** **Scott Early / StarPoint Software**, *Descent Master 2.0* (1995–1996).
+[Descent Master 2.0](docs/reverse-engineering/PROGRESS.md), originally created
+by **Scott Early / StarPoint Software** in **1995–1996**, helped players
+explore and edit save games for *Descent* and *Descent II*. This project
+investigates the original DOS and Windows-era editor, records how it worked,
+and develops ways to keep its capabilities available on classic PCs.
 
-**Visual Basic 3 decompiler:** **Jamie McPeek — [vb3dec](https://github.com/jrmcpeek/vb3dec)**. His tool was essential to recover the form and P-code structure used in this research. Thank you!
+The work has three complementary goals:
 
-Recovered source is a **reconstruction**, not Scott Early's lost original BASIC source. The new descriptive identifier names are created by this project. Original program defects and decompiler recovery limitations are documented separately.
+1. **Preserve and document the original.** Research Descent Master's history,
+   Visual Basic 3 implementation, game-save formats, original behavior and
+   known defects. The recovered code is a *reconstruction*, not the author's
+   lost original source.
+2. **Correct and preserve the historical editor.** Maintain an
+   experimental, corrected Visual Basic 3 reconstruction with identified
+   original-program defects addressed. Investigate a verified, reversible
+   patch for owners of the original executable if technically feasible
+   and legally permitted. This is **not an official or authorized patch**
+   release; publication of either derived build or patch requires a
+   separate rights review.
+3. **Build an independent successor.** Develop an original, lightweight
+   Descent I/II save-game editor with a shared **ANSI C89 core** and
+   platform-specific frontends. The long-term goal spans **16-bit DOS,
+   Windows 3.x and the Windows 9x/NT family through Windows XP**, with
+   contemporary Windows builds also useful for development and testing.
 
-Historical research and future reimplementation of **Descent Master 2.0**.
-Original editor: **Scott Early, StarPoint Software (1995–1996)**.
+## Where the project stands
 
-This repository is a work in progress. It aims to document the legacy editor,
-reconstruct its behavior, and eventually ship a modern, independent editor.
+- **Historical reconstruction and bug fixes:** We have compiled and run
+  experimental Visual Basic 3 reconstructions, using
+  **[vb3dec](https://github.com/jrmcpeek/vb3dec)** by **Jamie McPeek**
+  to investigate the original forms and P-code. A separate, privately
+  maintained **corrected variant** includes researched fixes and usability
+  corrections rather than merely reproducing every historical defect.
+  The documented D1 fixes include the original laser-level increment on
+  saving and incorrect level/lives byte offsets; these corrections are
+  **proposed and not yet fully regression-tested in the original games**.
+  This is functioning experimental work, **not an official release** or
+  a fully validated replacement. The
+  [private corrected-version research notes](docs/reverse-engineering/V26_PRIVATE_FIX_PLAN.md)
+  explain which changes have supporting evidence and which still need tests.
+- **Independent Win32 editor:** Native x86 builds exist for historical
+  Windows target profiles (**9x/NT4**, **Windows 2000**, **XP**) as well
+  as modern Windows. The shared C89 engine can read recognized D1/D2
+  saves and safely write a growing set of verified fields, retaining
+  timestamped backups and supporting restoration. Compatibility and
+  game-load behavior remain subject to real-system testing.
+- **DOS and Win16:** The DOS and Windows 3.x frontends are **planned,
+  not yet released**. The shared core is deliberately designed with
+  legacy compiler and memory constraints in mind.
+- **Original-executable patch:** A potential way to apply researched
+  corrections to a user's own copy of the original program, with exact
+  version/hash verification, backup and rollback. **No binary patch is
+  currently released or authorized.** Publishing modified historical
+  executables, derived VB3 source, or a patch remains subject to rights
+  review even if the original executable is not bundled.
 
-* `docs/` — history, reverse-engineering method, game save formats.
-* `reconstruction/` — archival decompiler output, technical review, readable
-  aliases (**publication subject to rights review**; initially empty).
-* `tools/` — independently authored analysis and test tools.
-* `legacy-patch/` — proposed patches to the original executable.
-* `modern/` — planned independent port.
+Explore the work:
 
-The new editor's [CI](modern/README.md#continuous-integration) has two checks:
-**C89 Conformance** (GCC/Linux: language rules and core tests) and
-**Win32 Build & Tests** (MSVC/x86: Windows build, tests and downloadable EXE).
-C89 checks help keep the core suitable for DOS, Win16 and Win32; actual
-compatibility requires builds and tests on each target.
+- [Modern independent editor, build profiles and tests](modern/README.md)
+- [Historical reverse-engineering progress](docs/reverse-engineering/PROGRESS.md)
+- [Game-save format research](docs/file-formats/FIELD_READER.md)
+- [Release streams and publication safeguards](docs/RELEASE_POLICY.md)
 
-Neither the game assets, original executable, Visual Basic runtime, nor user
-saves are included. Recovered third-party source must not be added to a public
-repository until distribution rights have been clarified.
+**Preservation and rights:** This is an independent, unofficial project,
+not a release by Scott Early or StarPoint Software. The repository does
+**not** distribute the original Descent Master executables, VBRUN300.DLL,
+Descent game assets, private save files or recovered third-party source.
+The corrected historical reconstruction is retained privately pending
+publication permission and validation. Publication of reconstructed
+material, modified executable versions **or a stand-alone patch** requires
+appropriate rights review; merely distributing changed bytes instead of
+the original EXE does not by itself establish permission. Original and
+independent code must not be treated as having the same license.
 
 ## Releases
 
@@ -40,11 +85,14 @@ named *Descent Master 2.0*; versions of this new project are separate.
 
 The project has reconstructed four VB3 forms (86 controls), extracted 44
 procedures from the original Windows executable, and cross-checked historic
-Descent I/II save layouts. The private research archive reached **version 13**;
-subsequent experimental VB3 builds have now **compiled and executed in the
-tester's VB3 installation**. Reading Descent I saves and reading/writing
-Descent II saves have been reported, but the complete save-writing path is
-**not yet independently validated**. Only expendable save copies should be used.
+Descent I/II save layouts. The early private research archive reached **version 13**;
+later experimental VB3 builds **compiled and ran in the tester's VB3
+installation**. The project retains a historical-behavior baseline and
+a separate private **v26 corrected candidate**, with isolated proposed
+D1 laser-level and level/lives offset corrections. Reading Descent I
+saves and reading/writing Descent II saves have been reported; comprehensive
+validation of the corrected D1 behavior and the full write path is
+**still outstanding**. Only expendable save copies should be used.
 
 - [Research status](docs/reverse-engineering/PROGRESS.md)
 - [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
