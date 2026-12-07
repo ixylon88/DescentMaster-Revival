@@ -1,35 +1,62 @@
-# DescentMaster-Revival
+# Descent Master Revival
 
-## Original author and reconstruction tooling
+**Preserving a classic Descent save-game editor — and building a future for it.**
 
-**Historical original:** **Scott Early / StarPoint Software**, *Descent Master 2.0* (1995–1996).
+[Descent Master 2.0](docs/reverse-engineering/PROGRESS.md), originally created
+by **Scott Early / StarPoint Software** in **1995–1996**, helped players
+explore and edit save games for *Descent* and *Descent II*. This project
+investigates the original DOS and Windows-era editor, records how it worked,
+and develops ways to keep its capabilities available on classic PCs.
 
-**Visual Basic 3 decompiler:** **Jamie McPeek — [vb3dec](https://github.com/jrmcpeek/vb3dec)**. His tool was essential to recover the form and P-code structure used in this research. Thank you!
+The work has three complementary goals:
 
-Recovered source is a **reconstruction**, not Scott Early's lost original BASIC source. The new descriptive identifier names are created by this project. Original program defects and decompiler recovery limitations are documented separately.
+1. **Preserve and document the original.** Research Descent Master's history,
+   Visual Basic 3 implementation, game-save formats, original behavior and
+   known defects. The recovered code is a *reconstruction*, not the author's
+   lost original source.
+2. **Investigate a patch for the historical editor.** Where technically
+   feasible and legally permitted, aim to provide a verified, reversible
+   patch for owners of an original executable — ideally with appropriate
+   authorization. No official endorsement or redistribution permission is
+   implied.
+3. **Build an independent successor.** Develop an original, lightweight
+   Descent I/II save-game editor with a shared **ANSI C89 core** and
+   platform-specific frontends. The long-term goal spans **16-bit DOS,
+   Windows 3.x and the Windows 9x/NT family through Windows XP**, with
+   contemporary Windows builds also useful for development and testing.
 
-Historical research and future reimplementation of **Descent Master 2.0**.
-Original editor: **Scott Early, StarPoint Software (1995–1996)**.
+## Where the project stands
 
-This repository is a work in progress. It aims to document the legacy editor,
-reconstruct its behavior, and eventually ship a modern, independent editor.
+- **Original-editor research:** Historical behavior, P-code and forms have
+  been investigated with the help of **[vb3dec](https://github.com/jrmcpeek/vb3dec)**
+  by **Jamie McPeek**. Experimental VB3 reconstructions have compiled and
+  run, but are not certified replacements for the historical release.
+- **Independent Win32 editor:** Native x86 builds exist for historical
+  Windows target profiles (**9x/NT4**, **Windows 2000**, **XP**) as well
+  as modern Windows. The shared C89 engine can read recognized D1/D2
+  saves and safely write a growing set of verified fields, retaining
+  timestamped backups and supporting restoration. Compatibility and
+  game-load behavior remain subject to real-system testing.
+- **DOS and Win16:** The DOS and Windows 3.x frontends are **planned,
+  not yet released**. The shared core is deliberately designed with
+  legacy compiler and memory constraints in mind.
+- **Original-executable patch:** A possible future release stream, **not
+  yet available** and subject to technical validation and rights review.
 
-* `docs/` — history, reverse-engineering method, game save formats.
-* `reconstruction/` — archival decompiler output, technical review, readable
-  aliases (**publication subject to rights review**; initially empty).
-* `tools/` — independently authored analysis and test tools.
-* `legacy-patch/` — proposed patches to the original executable.
-* `modern/` — planned independent port.
+Explore the work:
 
-The new editor's [CI](modern/README.md#continuous-integration) has two checks:
-**C89 Conformance** (GCC/Linux: language rules and core tests) and
-**Win32 Build & Tests** (MSVC/x86: Windows build, tests and downloadable EXE).
-C89 checks help keep the core suitable for DOS, Win16 and Win32; actual
-compatibility requires builds and tests on each target.
+- [Modern independent editor, build profiles and tests](modern/README.md)
+- [Historical reverse-engineering progress](docs/reverse-engineering/PROGRESS.md)
+- [Game-save format research](docs/file-formats/FIELD_READER.md)
+- [Release streams and publication safeguards](docs/RELEASE_POLICY.md)
 
-Neither the game assets, original executable, Visual Basic runtime, nor user
-saves are included. Recovered third-party source must not be added to a public
-repository until distribution rights have been clarified.
+**Preservation and rights:** This is an independent, unofficial project,
+not a release by Scott Early or StarPoint Software. The repository does
+**not** distribute the original Descent Master executables, VBRUN300.DLL,
+Descent game assets, private save files or recovered third-party source.
+Publication of reconstructed material or an original-executable patch
+requires appropriate rights review. Original and independent code must
+not be treated as having the same license.
 
 ## Releases
 
