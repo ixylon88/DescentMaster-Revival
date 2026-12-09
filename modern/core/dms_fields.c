@@ -133,6 +133,23 @@ int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
     return 1;
 }
 
+/* The UI owns grouping; this helper supplies a validated raw value
+   without any file I/O, side effects or implicit possession changes. */
+int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
+                          int secondary, unsigned int slot, int type_max,
+                          unsigned int *raw_value)
+{
+    unsigned int capacity;
+
+    if (raw_value == NULL ||
+        !dms_ammo_game_max(format, player_flags, secondary, slot,
+                           &capacity)) {
+        return 0;
+    }
+    *raw_value = type_max ? 65535U : capacity;
+    return 1;
+}
+
 /* Exact original HUD arithmetic:
    D1 WEAPON.H: VULCAN_AMMO_SCALE = 0x198300/2 (signed fix),
    D2 WEAPON.H: VULCAN_AMMO_SCALE = 0xCC163 (unsigned use).
