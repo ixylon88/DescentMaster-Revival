@@ -226,6 +226,17 @@ try {
     Assert-LegacyPe -ExePath $xpExe -XpProfile
     Assert-TargetLabel -ExePath $xpExe -Target 'XP'
 
+    # A correct PE header does not mean WM_CREATE can initialize the GUI.
+    # Exercise all real Win32 child controls without showing a dialog.
+    if (-not $SkipTests) {
+        & (Join-Path $root 'tests\Test-GuiStartup.ps1') -ExePaths @(
+            $win9xExe, $exe, $xpExe
+        )
+        if (-not $?) {
+            throw 'Legacy Win32 GUI startup smoke tests failed.'
+        }
+    }
+
     Write-Host 'Windows XP candidate: DmsEditor_xp.exe (subsystem 5.01; runtime unverified).'
     Write-Host 'Win2000-tested profile: DmsEditor_w2k.exe (nt_win).'
     Write-Host 'Win9x/NT4 profile: DmsEditor_w9xnt4.exe (win95; startup tested).'
