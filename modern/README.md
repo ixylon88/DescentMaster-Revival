@@ -149,8 +149,8 @@ runtime distribution. Four sparse tables preserve missing numbers, while the
 modern program deliberately does **not** reproduce the old D1 saving bug.
 The labels are textual references, not guarantees about the game's firing
 mechanics. Separate C89 tests verify the direct mapping and important
-gaps. The laser field can be typed or selected from the adjacent
-numeric dropdown (raw 17 means entry 17), without an extra label below.
+gaps. One numbered **Laser level** dropdown replaces the redundant
+raw-number entry and duplicate description: entry 17 stores raw byte 17.
 The base Laser row and its locked checkbox are omitted, while its saved
 ownership bit is untouched. The edition selector is on Pilots / savegames,
 beside the file-opening controls. The shared header displays the validated
