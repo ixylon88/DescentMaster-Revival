@@ -1037,6 +1037,60 @@ DmsFieldsStatus dms_extend_timed_effect_patch(
     return DMS_FIELDS_OK;
 }
 
+/* A laser level is an independent raw u8 in player+42, not a
+   selected/equipped primary slot. Preserve special projectile values.
+   The extension rechecks the source byte before adding one sorted patch. */
+DmsFieldsStatus dms_extend_laser_level_patch(
+                                    const char *source_path,
+                                    unsigned int raw_laser_level,
+                                    DmsStatsPatch *patch)
+{
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+    unsigned char original;
+    long base;
+    FILE *input;
+
+    if (patch == NULL || source_path == NULL ||
+        raw_laser_level > 255U || !patch->ammunition_requested) {
+        if (patch != NULL) {
+            memset(patch, 0, sizeof(*patch));
+        }
+        return DMS_FIELDS_INVALID_LASER_LEVEL;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        memset(patch, 0, sizeof(*patch));
+        return status;
+    }
+
+    base = fields.format == DMS_FORMAT_DESCENT1_SAVE
+         ? DMS_D1_PLAYER_OFFSET : DMS_D2_PLAYER_OFFSET;
+    input = fopen(source_path, "rb");
+    if (input == NULL) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_IO_ERROR;
+    }
+    status = read_at(input, base + 42L, &original, 1U)
+           ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
+    if (fclose(input) != 0) {
+        status = DMS_FIELDS_IO_ERROR;
+    }
+    if (status != DMS_FIELDS_OK ||
+        (unsigned int)original != fields.laser_level) {
+        memset(patch, 0, sizeof(*patch));
+        return status == DMS_FIELDS_OK
+             ? DMS_FIELDS_CHANGED_DURING_READ : status;
+    }
+
+    add_changed_byte(patch, base + 42L, original,
+                     (unsigned char)raw_laser_level);
+    patch->laser_level_requested = 1;
+    patch->requested_laser_level = raw_laser_level;
+    return DMS_FIELDS_OK;
+}
+
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
 {
     if (fields == NULL) {
@@ -1077,6 +1131,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_UNSAFE_INVENTORY_SELECTION: return "Inventory flags may change only known persistent items (not timed effects)";
         case DMS_FIELDS_INVALID_AMMUNITION: return "Ammunition must be a whole number from 0 to 65535";
         case DMS_FIELDS_INVALID_EFFECT_EDIT: return "Timed effect: choose Keep, Off or Renew 30 s (valid GameTime required)";
+        case DMS_FIELDS_INVALID_LASER_LEVEL: return "Laser level must be an unsigned raw byte from 0 to 255";
         default: return "Unknown save-field error";
     }
 }
