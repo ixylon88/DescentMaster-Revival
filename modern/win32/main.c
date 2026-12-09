@@ -40,6 +40,7 @@
 #define DMS_BUTTON_INFO 1002
 #define DMS_BUTTON_WEAPONS 1003
 #define DMS_COMBO_LASER_EDITION 1004
+#define DMS_COMBO_LASER_SELECTION 1018
 #define DMS_EDIT_LASER_LEVEL 1005
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
@@ -146,7 +147,7 @@ static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
 static HWND laser_field = NULL;
-static HWND laser_name_control = NULL;
+static HWND laser_selection_control = NULL;
 static HWND laser_edition_control = NULL;
 static DmsSaveFields displayed_fields;
 static int has_displayed_fields = 0;
@@ -167,6 +168,8 @@ static void update_secondary_ammo_hints(void);
 static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
 static int parse_laser_raw(unsigned int *value);
+static void sync_laser_selection(void);
+static void refresh_laser_choices(const DmsSaveFields *fields);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
@@ -390,8 +393,11 @@ static void clear_values(void)
         }
     }
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
-        SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
-        EnableWindow(primary_fields[i], FALSE);
+        /* Standard Laser ownership has no editable checkbox. */
+        if (primary_fields[i] != NULL) {
+            SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
+            EnableWindow(primary_fields[i], FALSE);
+        }
         SetWindowTextA(primary_name_controls[i], primary_names[i]);
         SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(secondary_fields[i], FALSE);
@@ -433,8 +439,10 @@ static void clear_values(void)
     if (restore_backup_button != NULL) {
         EnableWindow(restore_backup_button, FALSE);
     }
-    SetWindowTextA(laser_name_control, "-");
+    SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
+    EnableWindow(laser_selection_control, FALSE);
     SendMessageA(laser_edition_control, CB_RESETCONTENT, 0, 0);
+    EnableWindow(laser_edition_control, FALSE);
     if (save_direct_button != NULL) {
         EnableWindow(save_direct_button, FALSE);
     }
@@ -477,35 +485,60 @@ static void display_inventory(const DmsSaveFields *fields)
            : "Headlights");
 }
 
-/* The file's DGSS version does not specify shareware/registered. A user
-   may choose the reference list; this changes names only, never raw data. */
-static void update_laser_label(const DmsSaveFields *fields)
+/* Only the reference edition belongs on the pilot page. It changes
+   descriptions, never D1/D2 save bytes or the selected raw laser level. */
+static void sync_laser_selection(void)
+{
+    unsigned int raw;
+
+    if (laser_selection_control == NULL) {
+        return;
+    }
+    if (!parse_laser_raw(&raw)) {
+        SendMessageA(laser_selection_control, CB_SETCURSEL, (WPARAM)-1, 0);
+        return;
+    }
+
+    /* All 256 raw choices are inserted in strict numeric order.
+       Therefore combobox index 17 means actual stored byte 17. */
+    SendMessageA(laser_selection_control, CB_SETCURSEL, (WPARAM)raw, 0);
+}
+
+static void refresh_laser_choices(const DmsSaveFields *fields)
 {
     DmsLaserEdition edition;
     const char *name;
-    char label[100];
+    char caption[100];
+    int choice;
+    int d2;
     unsigned int raw;
-    int choice = (int)SendMessageA(laser_edition_control,
-                                   CB_GETCURSEL, 0, 0);
-    int d2 = (fields->format == DMS_FORMAT_DESCENT2_SAVE);
 
-    if (!parse_laser_raw(&raw)) {
-        SetWindowTextA(laser_name_control, "Invalid raw value (0..255)");
+    if (laser_selection_control == NULL || fields == NULL) {
         return;
     }
+    d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
+    choice = (int)SendMessageA(laser_edition_control, CB_GETCURSEL, 0, 0);
     edition = choice == 0
             ? (d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE)
             : (d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED);
 
-    /* Direct numeric selection: typed raw 17 -> reference #17.
-       The reference list describes values, not an editable list index. */
-    name = dms_laser_name(edition, raw);
-    if (name == NULL) {
-        sprintf(label, "%u - (not listed)", raw);
-    } else {
-        sprintf(label, "%u - %s", raw, name);
+    SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
+    for (raw = 0U; raw <= 255U; ++raw) {
+        name = dms_laser_name(edition, raw);
+        if (name == NULL) {
+            sprintf(caption, "%u - (not listed)", raw);
+        } else {
+            sprintf(caption, "%u - %s", raw, name);
+        }
+        if (SendMessageA(laser_selection_control, CB_ADDSTRING, 0,
+                         (LPARAM)caption) == CB_ERR) {
+            SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
+            EnableWindow(laser_selection_control, FALSE);
+            return;
+        }
     }
-    SetWindowTextA(laser_name_control, label);
+    sync_laser_selection();
+    EnableWindow(laser_selection_control, TRUE);
 }
 
 static void select_laser_edition(const DmsSaveFields *fields)
@@ -520,7 +553,8 @@ static void select_laser_edition(const DmsSaveFields *fields)
                  (LPARAM)(d2 ? "Descent II Registered" : "Descent I Registered"));
     SendMessageA(laser_edition_control, CB_SETCURSEL,
                  hint == DMS_SAVE_EDITION_D2_DEMO_MISSION ? 0U : 1U, 0);
-    update_laser_label(fields);
+    EnableWindow(laser_edition_control, TRUE);
+    refresh_laser_choices(fields);
 }
 
 /* The selected primary cannot be deselected. Show that next to the
@@ -604,17 +638,19 @@ static void display_weapon_values(const DmsSaveFields *fields)
     EnableWindow(laser_field, TRUE);
     select_laser_edition(fields);
 
-    /* Read and edit primary possession in the same row. Laser and the
-       selected primary weapon cannot be removed; ammo stays read-only. */
+    /* Raw laser choice and selected primary ownership are different fields.
+       Standard Laser ownership stays in the saved mask without a checkbox. */
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         int available = i < fields->weapon_count;
         int owned = available &&
                     (fields->primary_weapon_flags & (1U << i)) != 0U;
         int locked = i == 0U || i == fields->selected_primary_weapon;
 
-        SendMessageA(primary_fields[i], BM_SETCHECK,
-                     owned ? BST_CHECKED : BST_UNCHECKED, 0);
-        EnableWindow(primary_fields[i], available && !locked);
+        if (primary_fields[i] != NULL) {
+            SendMessageA(primary_fields[i], BM_SETCHECK,
+                         owned ? BST_CHECKED : BST_UNCHECKED, 0);
+            EnableWindow(primary_fields[i], available && !locked);
+        }
         set_primary_caption(i, available &&
                             i == fields->selected_primary_weapon);
         if (!available) {
@@ -1001,17 +1037,17 @@ static int create_weapons_page(HWND window)
                                  142, 132, 120, 23,
                                  (HMENU)DMS_EDIT_LASER_LEVEL,
                                  DMS_PAGE_WEAPONS);
-    laser_edition_control = create_control(
+    /* The editable raw byte and descriptive choice stay synchronized.
+       No separate read-only label is needed below this dropdown. */
+    laser_selection_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        29, 155, 237, 105, (HMENU)DMS_COMBO_LASER_EDITION,
+        29, 157, 237, 220, (HMENU)DMS_COMBO_LASER_SELECTION,
         DMS_PAGE_WEAPONS);
-    laser_name_control = static_text(window, "-", 29, 181, 237,
-                                    DMS_PAGE_WEAPONS);
-    if (laser_field == NULL || laser_edition_control == NULL ||
-        laser_name_control == NULL) {
+    if (laser_field == NULL || laser_selection_control == NULL) {
         return 0;
     }
     EnableWindow(laser_field, FALSE);
+    EnableWindow(laser_selection_control, FALSE);
 
     if (static_text(window, "Raw", 214, 205, 54,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1036,7 +1072,9 @@ static int create_weapons_page(HWND window)
             window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
             29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
         primary_name_controls[i] = name;
-        primary_fields[i] = create_control(
+        /* Laser (slot 0) is the game's base weapon. Its ownership
+           checkbox was locked and duplicated the laser-level controls. */
+        primary_fields[i] = i == 0U ? NULL : create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
             186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
@@ -1057,13 +1095,16 @@ static int create_weapons_page(HWND window)
         secondary_ammo_status[i] = static_text_single_line(
             window, "", 489, second_y, 68, DMS_PAGE_WEAPONS);
 
-        if (name == NULL || primary_fields[i] == NULL ||
+        if (name == NULL ||
+            (i != 0U && primary_fields[i] == NULL) ||
             secondary_name == NULL || secondary_fields[i] == NULL ||
             secondary_ammo_controls[i] == NULL ||
             secondary_ammo_status[i] == NULL) {
             return 0;
         }
-        EnableWindow(primary_fields[i], FALSE);
+        if (primary_fields[i] != NULL) {
+            EnableWindow(primary_fields[i], FALSE);
+        }
         EnableWindow(secondary_fields[i], FALSE);
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
@@ -1459,14 +1500,27 @@ static int create_pilot_page(HWND window)
                        BS_PUSHBUTTON, 31, 133, 219, 30,
                        (HMENU)DMS_BUTTON_OPEN, DMS_PAGE_PILOT) == NULL ||
         create_control(window, "BUTTON", "Open individual save...",
-                       BS_PUSHBUTTON, 526, 133, 218, 30,
+                       BS_PUSHBUTTON, 285, 133, 218, 30,
                        (HMENU)DMS_BUTTON_OPEN_FILE, DMS_PAGE_PILOT) == NULL ||
+        static_text_single_line(window, "Laser reference edition:",
+                                526, 113, 218, DMS_PAGE_PILOT) == NULL ||
         static_text(window, "Game directory:", 31, 167, 320,
                     DMS_PAGE_PILOT) == NULL ||
         static_text(window, "Opened save:", 414, 167, 330,
                     DMS_PAGE_PILOT) == NULL) {
         return 0;
     }
+
+    /* Reference edition is an interpretation choice, not a save edit.
+       Keep it next to the file-opening controls as requested. */
+    laser_edition_control = create_control(
+        window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
+        526, 138, 218, 160, (HMENU)DMS_COMBO_LASER_EDITION,
+        DMS_PAGE_PILOT);
+    if (laser_edition_control == NULL) {
+        return 0;
+    }
+    EnableWindow(laser_edition_control, FALSE);
 
     pilot_directory_control = path_text(window, 31, 185, 344, 45,
                                          1, DMS_PAGE_PILOT);
@@ -1736,7 +1790,8 @@ static unsigned int collect_primary_flags(void)
     unsigned int flags = displayed_fields.primary_weapon_flags;
     unsigned int i;
 
-    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+    /* Preserve the original base Laser bit: there is no slot-0 checkbox. */
+    for (i = 1U; i < displayed_fields.weapon_count; ++i) {
         if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
             BST_CHECKED) {
             flags |= 1U << i;
@@ -2252,12 +2307,24 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             }
             if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
-                update_laser_label(&displayed_fields);
+                refresh_laser_choices(&displayed_fields);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_COMBO_LASER_SELECTION &&
+                HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields &&
+                !refreshing_values) {
+                LRESULT index = SendMessageA(
+                    laser_selection_control, CB_GETCURSEL, 0, 0);
+                if (index >= 0 && index <= 255) {
+                    char raw[8];
+                    sprintf(raw, "%u", (unsigned int)index);
+                    SetWindowTextA(laser_field, raw);
+                }
                 return 0;
             }
             if (LOWORD(w_param) == DMS_EDIT_LASER_LEVEL &&
                 HIWORD(w_param) == EN_CHANGE && has_displayed_fields) {
-                update_laser_label(&displayed_fields);
+                sync_laser_selection();
                 update_save_button();
                 return 0;
             }
