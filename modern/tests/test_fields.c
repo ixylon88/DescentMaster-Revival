@@ -728,6 +728,39 @@ static void test_ammunition_patch_plan(int d2)
           "ammo patch synthetic fixture removed");
 }
 
+static void test_vulcan_hud_conversion(int d2)
+{
+    DmsFormatKind format = d2 ? DMS_FORMAT_DESCENT2_SAVE :
+                               DMS_FORMAT_DESCENT1_SAVE;
+    unsigned int cap = d2 ? DMS_D2_VULCAN_RAW_MAX :
+                             DMS_D1_VULCAN_RAW_MAX;
+    unsigned int raw;
+    unsigned long rounds;
+
+    check(dms_vulcan_raw_from_hud(format, 10000UL, &raw) &&
+          raw == 784U, "ten thousand shots must store raw 784");
+    check(dms_vulcan_hud_rounds(format, 784U, &rounds) &&
+          rounds == 10000UL, "raw 784 must display 10000 shots");
+    check(dms_vulcan_hud_rounds(format, cap, &rounds) &&
+          rounds == (d2 ? 20000UL : 10000UL),
+          "game-specific maximum shots exactly matches original gauge");
+    check(!dms_vulcan_hud_rounds(format, cap + 1U, &rounds),
+          "above-capacity legacy raw value must not be reinterpreted");
+    check(!dms_vulcan_raw_from_hud(
+              format, d2 ? 20001UL : 10001UL, &raw),
+          "out-of-range HUD request rejected");
+    check(!dms_vulcan_raw_from_hud(format, 10000UL, NULL),
+          "missing result pointer rejected");
+
+    for (raw = 0U; raw <= cap; ++raw) {
+        unsigned int decoded;
+        check(dms_vulcan_hud_rounds(format, raw, &rounds) &&
+              dms_vulcan_raw_from_hud(format, rounds, &decoded) &&
+              decoded == raw,
+              "every legal raw Vulcan value round-trips via HUD units");
+    }
+}
+
 static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
@@ -803,6 +836,8 @@ int main(void)
     test_primary_weapon_patch_plan(1);
     test_ammunition_patch_plan(0);
     test_ammunition_patch_plan(1);
+    test_vulcan_hud_conversion(0);
+    test_vulcan_hud_conversion(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
