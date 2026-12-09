@@ -902,7 +902,7 @@ static int create_weapons_page(HWND window)
        Column headers keep ownership separate from ammo. */
     if (static_text(window, "Shots", 188, 212, 65,
                     DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Owned", 397, 123, 44,
+        static_text(window, "Flag", 397, 123, 44,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Ammo", 445, 123, 62,
                     DMS_PAGE_WEAPONS) == NULL) {
@@ -943,6 +943,11 @@ static int create_weapons_page(HWND window)
         EnableWindow(secondary_fields[i], FALSE);
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
+    if (static_text(window, "Flag + ammunition required", 279, 421,
+                    229, DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_AUTOHSCROLL,
         188, 236, 65, 23, (HMENU)DMS_EDIT_VULCAN_AMMO,
@@ -1404,7 +1409,10 @@ static int parse_vulcan_ammunition(unsigned long *raw)
         return 0;
     }
     if (strncmp(text, "raw:", 4U) == 0) {
-        return parse_ammo_decimal(text + 4, raw);
+        /* Preserve previously saved extraordinary raw values for
+           unrelated edits, but do not create new overflow-prone values. */
+        return parse_ammo_decimal(text + 4, raw) &&
+               *raw == (unsigned long)displayed_fields.primary_ammo[1];
     }
     if (!parse_ammo_decimal(text, &value) ||
         !dms_vulcan_raw_from_hud(displayed_fields.format,
@@ -1551,7 +1559,7 @@ static int read_edited_values(HWND window, unsigned int *lives,
         MessageBoxA(window,
                     "Vulcan/Gauss uses displayed shots: 0..10000 in D1 "
                     "or 0..20000 in D2. Other ammunition is 0..65535. "
-                    "Use raw:N to preserve an unusual raw Vulcan value.",
+                    "Existing unusual values are shown as raw:N (preserve only).",
                     "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
