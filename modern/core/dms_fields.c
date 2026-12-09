@@ -96,6 +96,7 @@ static unsigned int read_unsigned_le16(const unsigned char bytes[2])
    Explicit bitwise arithmetic avoids undefined signed overflow and
    matches both 32-bit Windows targets and 64-bit C89 test hosts. */
 int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            unsigned long player_flags,
                             long *game_shots, int *above_normal_max)
 {
     unsigned long scale;
@@ -112,6 +113,12 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
     } else if (format == DMS_FORMAT_DESCENT2_SAVE) {
         scale = 0xCC163UL;
         normal_max = DMS_D2_VULCAN_RAW_MAX;
+        /* The D2 Ammo Rack doubles both Vulcan/Gauss and missile
+           pickup capacity, but does not change the stored ammo format
+           or the HUD's fixed-point scale. */
+        if ((player_flags & DMS_D2_FLAG_AMMO_RACK) != 0UL) {
+            normal_max *= 2U;
+        }
     } else {
         return 0;
     }
