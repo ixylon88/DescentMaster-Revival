@@ -75,6 +75,7 @@ DmsSaveCopyStatus dms_save_ammunition_as_copy(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS]);
 
@@ -84,6 +85,7 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                          char *backup_path,
