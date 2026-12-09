@@ -133,8 +133,26 @@ int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
     return 1;
 }
 
+int dms_is_d2_bomb_slot(DmsFormatKind format, unsigned int slot)
+{
+    return format == DMS_FORMAT_DESCENT2_SAVE &&
+           (slot == 2U || slot == 7U);
+}
+
+/* The original D2 bomb HUD uses a 5-byte buffer for "B:" + two
+   decimal digits + the terminating NUL. Keep legacy saves readable,
+   but never create an unsafe value via our shared save planner. */
+int dms_ammo_value_safe_for_save(DmsFormatKind format, unsigned int slot,
+                                 unsigned long raw_ammo)
+{
+    return raw_ammo <= 65535UL &&
+           (!dms_is_d2_bomb_slot(format, slot) ||
+            raw_ammo <= DMS_D2_BOMB_SAFE_MAX);
+}
+
 /* The UI owns grouping; this helper supplies a validated raw value
-   without any file I/O, side effects or implicit possession changes. */
+   without file I/O, side effects or implicit possession changes.
+   D2 bomb Type max is the safe maximum, not the u16 maximum. */
 int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
                           int secondary, unsigned int slot, int type_max,
                           unsigned int *raw_value)
@@ -146,7 +164,10 @@ int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
                            &capacity)) {
         return 0;
     }
-    *raw_value = type_max ? 65535U : capacity;
+    *raw_value = type_max
+               ? (secondary && dms_is_d2_bomb_slot(format, slot)
+                  ? DMS_D2_BOMB_SAFE_MAX : 65535U)
+               : capacity;
     return 1;
 }
 
@@ -744,7 +765,11 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     }
 
     for (i = 0U; i < count; ++i) {
-        if (secondary_ammo[i] > 65535UL) {
+        /* Prevent the D2 original-game bomb HUD buffer overflow on
+           every writer entry point, not just on the Type max button.
+           No implicit clamping or silent alteration of old saves. */
+        if (!dms_ammo_value_safe_for_save(fields.format, i,
+                                         secondary_ammo[i])) {
             memset(patch, 0, sizeof(*patch));
             return DMS_FIELDS_INVALID_AMMUNITION;
         }
