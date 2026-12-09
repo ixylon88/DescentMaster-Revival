@@ -636,6 +636,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *energy_text,
                                         const char *shields_text,
                                         unsigned int selected_primary_flags,
+                                        unsigned int selected_secondary_flags,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch)
@@ -643,7 +644,11 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     DmsFieldsStatus status;
     DmsSaveFields fields;
     unsigned char raw_ammo[DMS_MAX_WEAPONS * 4U];
+    unsigned char secondary_mask_bytes[2];
     unsigned int count;
+    unsigned int secondary_mask_bytes_count;
+    unsigned int existing_secondary_flags;
+    unsigned int known_mask;
     unsigned int i;
     unsigned int j;
     long base;
@@ -679,6 +684,27 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
         memset(patch, 0, sizeof(*patch));
         return DMS_FIELDS_UNSUPPORTED_FORMAT;
     }
+    secondary_mask_bytes_count =
+        fields.format == DMS_FORMAT_DESCENT1_SAVE ? 1U : 2U;
+    existing_secondary_flags = fields.secondary_weapon_flags;
+    known_mask = (1U << count) - 1U;
+
+    /* Ownership and quantities are two different serialized fields.
+       Do not infer a flag from ammo (even when nonzero). Do not allow
+       unknown flags to change, or remove the currently equipped missile. */
+    if (((existing_secondary_flags ^ selected_secondary_flags) &
+         ~known_mask) != 0U ||
+        (selected_secondary_flags &
+         ~((1U << (secondary_mask_bytes_count * 8U)) - 1U)) != 0U ||
+        (fields.selected_secondary_weapon < count &&
+         (existing_secondary_flags &
+          (1U << fields.selected_secondary_weapon)) != 0U &&
+         (selected_secondary_flags &
+          (1U << fields.selected_secondary_weapon)) == 0U)) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_UNSAFE_WEAPON_SELECTION;
+    }
+
     for (i = 0U; i < count; ++i) {
         if (secondary_ammo[i] > 65535UL) {
             memset(patch, 0, sizeof(*patch));
@@ -695,12 +721,19 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
         memset(patch, 0, sizeof(*patch));
         return DMS_FIELDS_IO_ERROR;
     }
-    status = read_at(input, ammo_start, raw_ammo, (size_t)count * 4U)
+    status = read_at(input, base + (fields.format ==
+                                  DMS_FORMAT_DESCENT1_SAVE ? 47L : 48L),
+                     secondary_mask_bytes, secondary_mask_bytes_count) &&
+             read_at(input, ammo_start, raw_ammo, (size_t)count * 4U)
            ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
     if (fclose(input) != 0) {
         status = DMS_FIELDS_IO_ERROR;
     }
     if (status != DMS_FIELDS_OK ||
+        (secondary_mask_bytes_count == 1U
+            ? (unsigned int)secondary_mask_bytes[0]
+            : read_unsigned_le16(secondary_mask_bytes)) !=
+                existing_secondary_flags ||
         read_unsigned_le16(raw_ammo + 2U) != fields.primary_ammo[1]) {
         memset(patch, 0, sizeof(*patch));
         return status == DMS_FIELDS_OK
@@ -716,6 +749,17 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
             return DMS_FIELDS_CHANGED_DURING_READ;
         }
     }
+
+    for (j = 0U; j < secondary_mask_bytes_count; ++j) {
+        add_changed_byte(patch, base +
+                         (fields.format == DMS_FORMAT_DESCENT1_SAVE
+                            ? 47L : 48L) + (long)j,
+                         secondary_mask_bytes[j],
+                         (unsigned char)((selected_secondary_flags >>
+                                         (j * 8U)) & 255U));
+    }
+    patch->secondary_weapon_flags = selected_secondary_flags;
+    patch->secondary_weapon_flags_requested = 1;
 
     for (j = 0U; j < 2U; ++j) {
         add_changed_byte(patch, ammo_start + 2L + (long)j,
