@@ -910,6 +910,134 @@ static void test_patch_plan(int d2)
     check(DeleteFileA(source) != 0, "remove patch-planning fixture");
 }
 
+/* Synthetic regression for the same Save/Restore pipeline used by the
+   existing ammo and persistent-inventory editor. */
+static void test_timed_effect_writes(int d2)
+{
+    const char *source = d2 ? "dms-d2-effects.sg0" : "dms-d1-effects.sg0";
+    const char *copy = d2 ? "dms-d2-effects-copy.sg1" :
+                              "dms-d1-effects-copy.sg1";
+    const char *invalid = d2 ? "dms-d2-effects-invalid.sg1" :
+                                 "dms-d1-effects-invalid.sg1";
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
+    unsigned int stamp = base + (d2 ? 108U : 84U);
+    unsigned int size = fixture_length(d2);
+    DmsSaveFields fields;
+    DmsSaveFields updated;
+    DmsTimedEffectEdits edits;
+    unsigned long ammo[DMS_MAX_WEAPONS];
+    char energy[40];
+    char shields[40];
+    char backup[MAX_PATH];
+    char rotated[MAX_PATH];
+    DmsSaveCopyStatus status;
+    unsigned int i;
+
+    DeleteFileA(source);
+    DeleteFileA(copy);
+    DeleteFileA(invalid);
+
+    set_i32(base - 4U, 100UL * 65536UL);
+    set_i32(base + 28U, DMS_FLAG_BLUE_KEY |
+            DMS_FLAG_CLOAKED | DMS_FLAG_INVULNERABLE);
+    set_i32(stamp, 90UL * 65536UL);
+    set_i32(stamp + 4U, 95UL * 65536UL);
+    if (d2) {
+        unsigned int start = base + 50U + count * 2U;
+        fixture[start + 4U] = 7U;
+        fixture[start + 5U] = 0U;
+        fixture[start + 14U] = 8U;
+        fixture[start + 15U] = 0U;
+    }
+    check(save_data(source, size), "timed-effect fixture created");
+    check(dms_read_save_fields(source, &fields) == DMS_FIELDS_OK,
+          "timed-effect source parsed");
+    check(dms_format_fixed16(fields.energy_raw, energy, sizeof(energy)) &&
+          dms_format_fixed16(fields.shields_raw, shields, sizeof(shields)),
+          "unrelated stats retained exactly");
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        ammo[i] = fields.secondary_ammo[i];
+    }
+
+    edits.invulnerable = DMS_EFFECT_OFF;
+    edits.cloaked = DMS_EFFECT_RENEW_30;
+    status = dms_save_timed_effects_as_copy(
+        source, copy, fields.lives, energy, shields,
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], ammo, &edits);
+    check(status == DMS_SAVE_COPY_OK,
+          "timed effects pass exclusive CREATE_NEW + full byte verification");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(dms_read_save_fields(copy, &updated) == DMS_FIELDS_OK &&
+              updated.player_flags ==
+                  (fields.player_flags & ~DMS_FLAG_INVULNERABLE) &&
+              updated.cloak_time_raw == fields.game_time_raw &&
+              updated.invulnerable_time_raw == fields.invulnerable_time_raw,
+              "only desired timed flag and timestamp change");
+        if (read_data(copy, size)) {
+            for (i = 0U; i < size; ++i) {
+                unsigned char expected = fixture[i];
+                if (i == base + 28U) {
+                    expected = (unsigned char)
+                        ((fields.player_flags & ~DMS_FLAG_INVULNERABLE) & 255UL);
+                } else if (i >= stamp && i < stamp + 4U) {
+                    expected = (unsigned char)
+                        (((unsigned long)fields.game_time_raw >>
+                          (8U * (i - stamp))) & 255UL);
+                }
+                if (result[i] != expected) {
+                    break;
+                }
+            }
+            check(i == size,
+                  "only single flag byte and four timer bytes may change");
+        }
+    }
+    check(read_data(source, size) &&
+          memcmp(result, fixture, size) == 0,
+          "timed-effect source remains completely unchanged after copy");
+
+    edits.cloaked = 99U;
+    status = dms_save_timed_effects_as_copy(
+        source, invalid, fields.lives, energy, shields,
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], ammo, &edits);
+    check(status == DMS_SAVE_COPY_INVALID_EFFECT_EDIT &&
+          GetFileAttributesA(invalid) == INVALID_FILE_ATTRIBUTES,
+          "invalid action rejected before creating output");
+    edits.cloaked = DMS_EFFECT_RENEW_30;
+
+    backup[0] = '\0';
+    status = dms_save_timed_effects_with_backup(
+        source, fields.lives, energy, shields,
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], ammo, &edits,
+        backup, sizeof(backup));
+    check(status == DMS_SAVE_COPY_OK,
+          "timed effects reuse direct Save/UTC backup");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(read_data(backup, size) &&
+              memcmp(result, fixture, size) == 0,
+              "UTC backup preserves all original bytes");
+        rotated[0] = '\0';
+        status = dms_restore_save_from_backup(
+            source, backup, rotated, sizeof(rotated));
+        check(status == DMS_SAVE_COPY_OK,
+              "timed effects reuse byte-exact Restore");
+        if (status == DMS_SAVE_COPY_OK) {
+            check(read_data(source, size) &&
+                  memcmp(result, fixture, size) == 0,
+                  "restored original timestamp and flags are exact");
+            DeleteFileA(rotated);
+        }
+        DeleteFileA(backup);
+    }
+    DeleteFileA(source);
+    DeleteFileA(copy);
+    DeleteFileA(invalid);
+}
+
 int main(void)
 {
     test_patch_plan(0);
@@ -925,6 +1053,8 @@ int main(void)
     test_direct_save_with_backup(1);
     test_ammunition_write_and_restore(0);
     test_ammunition_write_and_restore(1);
+    test_timed_effect_writes(0);
+    test_timed_effect_writes(1);
     test_backup_restore(0);
     test_backup_restore(1);
     if (failures) {
