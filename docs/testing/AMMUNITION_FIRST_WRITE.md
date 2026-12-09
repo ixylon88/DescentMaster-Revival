@@ -59,6 +59,14 @@ for unsigned D2. The preview marks values above the normal game
 capacity as **over max**, without modifying or refusing the u16
 value. Avoid extreme values except for testing with throwaway saves.
 
+**Further user observation:** With an over-capacity Vulcan raw value that
+makes the HUD value negative, the game kept firing without running out
+during the observation; the HUD number expanded horizontally. We describe
+this as a *possible practically unlimited-ammo exploit*, not established
+literal infinity. Whether and when the raw reserve eventually reaches zero
+must be checked separately. This behavior belongs to the game's original
+arithmetic, not the editor's save writer. No new UI cheat switch is added.
+
 - Secondary ammo input is a strict 0–65,535 decimal integer.
 - Flags are stored separately; the currently selected secondary weapon
   cannot be removed, and unknown bits are preserved.
