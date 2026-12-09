@@ -156,9 +156,9 @@ const char *dms_laser_name(DmsLaserEdition edition, unsigned int stored_value)
         return NULL;
     }
 
-    /* Descent stores a zero-based laser level. The historical text lists
-       labels using a 1-based numeric prefix, with intentional gaps. */
-    number = stored_value + 1U;
+    /* Maintainer UI convention: raw byte N selects descriptive item N.
+       Keep historical list gaps; never infer a row index from N. */
+    number = stored_value;
     table = &tables[(unsigned int)edition];
     for (i = 0U; i < table->count; ++i) {
         if (table->entries[i].list_number == number) {
