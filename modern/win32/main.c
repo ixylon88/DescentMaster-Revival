@@ -1602,7 +1602,9 @@ static int create_overview(HWND window)
         return 0;
     }
 
-    file_control = static_text(window, "No save selected", 16, 55, 744, -1);
+    /* Shared tab-independent header: validated file name and DGSS version. */
+    file_control = static_text_single_line(
+        window, "No save selected", 16, 55, 744, -1);
     status_control = create_control(window, "STATIC",
         "Choose a game folder and save, or open an individual save.",
         SS_LEFT, 16, 76, 744, 27, NULL, -1);
