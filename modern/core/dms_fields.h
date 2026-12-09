@@ -84,7 +84,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_INVALID_FIXED_VALUE,
     DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
     DMS_FIELDS_INVALID_AMMUNITION,
-    DMS_FIELDS_UNSAFE_INVENTORY_SELECTION
+    DMS_FIELDS_UNSAFE_INVENTORY_SELECTION,
+    DMS_FIELDS_INVALID_EFFECT_EDIT
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -111,6 +112,9 @@ typedef struct DmsSaveFields {
     /* Player struct, different fixed layout in D1 and D2. */
     char callsign[10];
     unsigned long player_flags;
+    long game_time_raw;      /* GameTime fix immediately before the player. */
+    long cloak_time_raw;     /* Effect starting timestamp, signed 16.16. */
+    long invulnerable_time_raw;
     unsigned int weapon_count;
     unsigned int laser_level;    /* Exact stored byte; never normalize. */
     unsigned int primary_weapon_flags;
@@ -155,7 +159,7 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
    2 secondary mask + 2 Vulcan ammo + 20 secondary ammo +
    4 player flags = 39. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
-#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U)
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U + 8U)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -174,6 +178,9 @@ typedef struct DmsStatsPatch {
     int secondary_weapon_flags_requested;
     unsigned long player_flags;
     int player_flags_requested;
+    int timed_effects_requested;
+    long requested_cloak_time_raw;
+    long requested_invulnerable_time_raw;
     int ammunition_requested;
     unsigned int vulcan_ammo;
     unsigned int secondary_ammo[DMS_MAX_WEAPONS];
@@ -213,6 +220,32 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch);
+
+/* Original POWERUP.C starts both effects at GameTime; GAME.C expires
+   each at 30 seconds. Keep is byte-exact; Off clears only its flag;
+   Renew30 sets flag and its start timestamp to the saved GameTime.
+   Never edit a future/abnormal saved timer unless explicitly requested. */
+#define DMS_EFFECT_KEEP 0U
+#define DMS_EFFECT_OFF 1U
+#define DMS_EFFECT_RENEW_30 2U
+
+typedef struct DmsTimedEffectEdits {
+    unsigned int invulnerable;
+    unsigned int cloaked;
+} DmsTimedEffectEdits;
+
+/* Returns zero if the timestamp would misrepresent a remaining duration.
+   A caller separately checks the corresponding player flag. */
+int dms_effect_remaining_seconds(long game_time_raw, long effect_start_raw,
+                                 unsigned int *seconds_remaining);
+
+/* Extend an existing ammunition/ownership plan, not a second writer.
+   Only the two defined effect modes may change timed bits or timestamps.
+   The routine checks the original source bytes again before adding changes. */
+DmsFieldsStatus dms_extend_timed_effect_patch(
+                                    const char *source_path,
+                                    const DmsTimedEffectEdits *effects,
+                                    DmsStatsPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,
                                      DmsSaveFields *fields);
