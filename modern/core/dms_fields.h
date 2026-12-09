@@ -55,7 +55,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_VALUE_OUT_OF_RANGE,
     DMS_FIELDS_INVALID_FIXED_VALUE,
     DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
-    DMS_FIELDS_INVALID_AMMUNITION
+    DMS_FIELDS_INVALID_AMMUNITION,
+    DMS_FIELDS_UNSAFE_INVENTORY_SELECTION
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
