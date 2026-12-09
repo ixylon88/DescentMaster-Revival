@@ -421,10 +421,18 @@ static void display_inventory(const DmsSaveFields *fields)
                     ? "Yes (timed)" : "No");
             continue;
         }
+        /* D1 bits 0x80/0x100 have *different* meanings from D2's
+           ammo rack and converter. Never present them as D2 items. */
+        if (!d2 && i >= 7U) {
+            SendMessageA(inventory_fields[i], BM_SETCHECK,
+                         BST_UNCHECKED, 0);
+            EnableWindow(inventory_fields[i], FALSE);
+            continue;
+        }
         SendMessageA(inventory_fields[i], BM_SETCHECK,
             (fields->player_flags & inventory_masks[i]) != 0UL
                 ? BST_CHECKED : BST_UNCHECKED, 0);
-        EnableWindow(inventory_fields[i], d2 || i < 7U);
+        EnableWindow(inventory_fields[i], TRUE);
     }
     if (d2) {
         SetWindowTextA(headlight_on_status,
