@@ -57,9 +57,11 @@ Reported by the tester during hands-on Descent I/II testing:
 - **Quad lasers (D1/D2): confirmed working** in the original games.
 - **Afterburner (D2): confirmed working** during gameplay.
 - **Energy converter (D2): confirmed working** during gameplay.
-- **Ammo Rack (D2): not yet functionally verified** by the tester.
-  Source research below describes the expected effect; merely saving
-  the possession bit is not a substitute for the in-game pickup test.
+- **Ammo Rack (D2): editor warning confirmed.** The tester reports
+  that the updated equipment-dependent `over max` indication works
+  as expected. Original source confirms the doubled ammo capacity.
+  A separate practical ammo-pickup threshold test was not explicitly
+  reported, so do not mark the pickup limit as game-tested.
 
 These observations confirm the tested gameplay paths but not effect
 timers, the Ammo Rack pickup behavior or the entire historical-Windows
@@ -102,6 +104,20 @@ Observe that simply checking the flag does not fill the ammo.
 Original source:
 - [D2 WEAPON.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.C)
 - [D2 POWERUP.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/POWERUP.H)
+
+## Functional acceptance — 9 December 2026
+
+The tester accepts the persistent inventory editing milestone in PR #29
+as **functionally complete** after checking keys, quad lasers, map,
+headlight state, afterburner, energy converter, and the updated
+Ammo Rack-aware `over max` indicator. No further functional changes
+are requested for this PR. Keep the future UI layout, per-missile
+warnings and Game max / Type max actions in **issue #31**; timed-effect
+editing is deferred to **issue #30**.
+
+The CI smoke tests verify actual linked Win32 startup, C89 field patches
+and native Save/copy/backup/Restore behavior. They are **not** proof
+of every historical Windows version or all untested in-game interactions.
 
 ## Verification and test protocol
 
