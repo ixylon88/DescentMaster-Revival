@@ -62,7 +62,9 @@
 #define DMS_PAGE_WEAPONS 1
 #define DMS_PAGE_PILOT 2
 #define DMS_PAGE_COUNT 3
-#define DMS_PAGE_CONTROLS_MAX 80
+/* Controls are registered per page. The Weapons page uses 83
+   controls with editable ammunition; reserve room for future rows. */
+#define DMS_PAGE_CONTROLS_MAX 128
 #define DMS_INFO_COUNT 9
 #define DMS_SHIP_COUNT 12
 #define DMS_INVENTORY_COUNT 11
@@ -1778,7 +1780,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
                          WS_SYSMENU | WS_MINIMIZEBOX;
 
     (void)previous_instance;
-    (void)command_line;
 
     initialize_system_dpi();
     ui_font = CreateFontA(-MulDiv(9, system_dpi_y, 72),
@@ -1825,6 +1826,18 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
             DeleteObject(ui_font);
         }
         return 1;
+    }
+
+    /* Smoke test the REAL WM_CREATE/child-control path on build hosts.
+       No file is opened or modified; the GUI is not shown. In particular,
+       this catches silent CreateWindowA failures when a page runs out
+       of registered controls. Supported on every legacy Win32 target. */
+    if (command_line != NULL && strcmp(command_line, "--ui-smoke") == 0) {
+        DestroyWindow(window);
+        if (ui_font != NULL) {
+            DeleteObject(ui_font);
+        }
+        return 0;
     }
 
     ShowWindow(window, show_command);
