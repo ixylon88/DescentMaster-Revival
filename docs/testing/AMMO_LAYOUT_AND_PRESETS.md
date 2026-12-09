@@ -106,7 +106,10 @@ Use expendable D1/D2 registered saves:
    happened** until Save is pressed.
 4. Press **Type max** under secondary weapons. Verify each valid slot
    displays `65535` and `over max`, and that invalid D1 rows are
-   untouched.
+   untouched. **Do not load a D2 bomb count of 65535 into the original
+   game as a routine regression test**: the historical bomb HUD may
+   overwrite a five-byte formatting buffer. Field-only/Save/Restore
+   tests on expendable files remain valid.
 5. Use both Vulcan buttons: Game max should enter `784`; Type max
    `65535`. The read-only HUD value and warning must remain accurate.
 6. Repeat with D2 without rack and with **Ammo Rack** checked. Confirm
@@ -115,10 +118,12 @@ Use expendable D1/D2 registered saves:
 7. Verify each inventory label is on a single line with no text clipped
    or controls overlapping at 96 DPI, higher DPI/scaling and a classic
    Windows VM. The selected-primary suffix must remain meaningful.
-8. Save and re-open only expendable files; verify both `Game max`
-   and `Type max` raw bytes round-trip, backups are present and
-   Restore brings the original bytes back. Warn about game runtime
-   peculiarities for `65535` and do not assume it is a usable ammo cap.
+8. Save and re-open only expendable files **in the editor**;
+   verify both `Game max` and `Type max` raw bytes round-trip,
+   backups are present and Restore brings the original bytes back.
+   For in-game tests, favor **Game max**. Avoid unbounded D2 mine/bomb
+   HUD values such as `65535` because of the original buffer risk;
+   `Type max` is not a safe gameplay capacity.
 
 The automated C89 tests verify the pure cap/preset decisions. The
 existing Win32 tests cover safe writer and restoration behavior. The
