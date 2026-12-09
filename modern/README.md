@@ -152,9 +152,11 @@ mechanics. Separate C89 tests verify the direct mapping and important
 gaps. The current Save path uses the same byte-verified UTC backup/Restore
 machinery for the raw laser u8 and timed Cloak/Invulnerable edits;
 [the laser XP test plan](../docs/testing/LASER_LEVEL_FIRST_WRITE.md)
-documents manual acceptance. This latest feature is a separate stacked
-PR based on timed-effects PR #34; neither edits the selected primary
-weapon slot tracked independently in legacy issue #27.
+documents manual acceptance. The direct numbering is a descriptive
+reference choice, not a guaranteed correspondence with the original game's
+zero-based firing logic; practical D1/D2 gameplay verification is required.
+This feature is a stacked PR based on timed-effects PR #34, independent
+of the legacy selected-primary offset tracked in issue #27.
 
 Full game save validation, the optional multiplayer/coop layout and
 **general** save-file writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
