@@ -871,6 +871,15 @@ static void load_save_path(const char *file_name)
         return;
     }
 
+    /* Format/version is a file property, not a tab property.
+       Show it beside the save name in the shared window header only
+       after the complete supported save record was validated. */
+    sprintf(message, "%s  |  DGSS v%lu (%s)",
+            base_name(file_name), version,
+            fields.format == DMS_FORMAT_DESCENT1_SAVE
+                ? "Descent I" : "Descent II");
+    SetWindowTextA(file_control, message);
+
     displayed_fields = fields;
     has_displayed_fields = 1;
     strcpy(current_save_path, file_name);
