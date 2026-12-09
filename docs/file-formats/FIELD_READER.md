@@ -225,7 +225,8 @@ but displayed as `0 - (not listed)`, because the historical text begins
 at 1. This is a UI mapping convention, not a claim that original-game
 projectile IDs or normal-laser semantics are one-based.
 
-The raw edit is limited to **0..255** and patches one byte at D1
+The raw choice is limited to **0..255** in one numbered
+dropdown and patches one byte at D1
 `0x13E7` or D2 `0x16E7`. It never changes the selected primary weapon
 slot (separate from the laser level), clamps unusual projectile
 values, or rewrites descriptive labels into stored bytes. The original
