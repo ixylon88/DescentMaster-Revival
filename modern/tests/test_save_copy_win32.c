@@ -618,6 +618,18 @@ static void test_ammunition_write_and_restore(int d2)
     DeleteFileA(source);
     DeleteFileA(copy);
     fixture_length(d2);
+    if (d2) {
+        unsigned int proximity = ammo_start + count * 2U + 2U * 2U;
+        unsigned int smart_mine = ammo_start + count * 2U + 7U * 2U;
+
+        /* This random-byte fixture previously contained unsafe D2 bomb
+           counts. Normalize only synthetic test data (never user saves),
+           so later tests can isolate one bomb limit at a time. */
+        fixture[proximity] = 7U;
+        fixture[proximity + 1U] = 0U;
+        fixture[smart_mine] = 8U;
+        fixture[smart_mine + 1U] = 0U;
+    }
     /* A valid selected secondary in both games. No ammo count change
        should create or remove any flags by itself. */
     fixture[secondary_mask_offset] = 0x09U;
