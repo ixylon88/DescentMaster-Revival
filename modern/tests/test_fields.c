@@ -829,6 +829,85 @@ static void test_ammunition_patch_plan(int d2)
           "ammo patch synthetic fixture removed");
 }
 
+static void test_ammunition_capacities(void)
+{
+    static const unsigned int d1_caps[DMS_D1_WEAPONS] = {
+        20U, 10U, 10U, 5U, 5U
+    };
+    static const unsigned int d2_caps[DMS_D2_WEAPONS] = {
+        20U, 10U, 10U, 5U, 5U, 20U, 20U, 15U, 10U, 10U
+    };
+    unsigned int max_value;
+    unsigned int preset;
+    unsigned int i;
+    int d2;
+
+    for (d2 = 0; d2 <= 1; ++d2) {
+        DmsFormatKind format = d2 ? DMS_FORMAT_DESCENT2_SAVE :
+                                   DMS_FORMAT_DESCENT1_SAVE;
+        unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
+        unsigned int expected_vulcan =
+            d2 ? DMS_D2_VULCAN_RAW_MAX : DMS_D1_VULCAN_RAW_MAX;
+        unsigned long rack_flags = DMS_D2_FLAG_AMMO_RACK;
+
+        check(dms_ammo_game_max(format, 0UL, 0, 1U, &max_value) &&
+              max_value == expected_vulcan,
+              "Game max Vulcan uses source-derived original capacity");
+        check(dms_ammo_game_max(format, rack_flags, 0, 1U,
+                                &max_value) &&
+              max_value == expected_vulcan * (d2 ? 2U : 1U),
+              "D2 rack doubles Vulcan cap; D1 radar does not");
+        check(dms_ammo_preset_value(format, rack_flags, 0, 1U,
+                                    1, &preset) && preset == 65535U,
+              "Type max Vulcan writes precise unsigned u16 maximum");
+        check(!dms_ammo_game_max(format, 0UL, 0, 0U, &max_value),
+              "game max does not invent Laser ammunition");
+        check(!dms_ammo_preset_value(format, 0UL, 0, 6U,
+                                    0, &preset),
+              "preset rejects invalid primary-ammo slot");
+
+        for (i = 0U; i < count; ++i) {
+            unsigned int base = d2 ? d2_caps[i] : d1_caps[i];
+            check(dms_ammo_game_max(format, 0UL, 1, i, &max_value) &&
+                  max_value == base,
+                  "original-game secondary max matches source array");
+            check(dms_ammo_game_max(format, rack_flags, 1, i,
+                                    &max_value) &&
+                  max_value == base * (d2 ? 2U : 1U),
+                  "rack doubles each D2 secondary but leaves D1 alone");
+            check(dms_ammo_preset_value(format, rack_flags, 1, i,
+                                        0, &preset) &&
+                  preset == base * (d2 ? 2U : 1U),
+                  "Game max preset matches the current carrying capacity");
+            check(dms_ammo_preset_value(format, rack_flags, 1, i,
+                                        1, &preset) && preset == 65535U,
+                  "Type max preset is raw 65535 for each missile");
+        }
+        for (; i < DMS_MAX_WEAPONS; ++i) {
+            preset = 12345U;
+            check(!dms_ammo_preset_value(format, rack_flags, 1, i,
+                                         0, &preset) &&
+                  preset == 12345U,
+                  "unsupported D1 secondary slot is never modified");
+        }
+        check(!dms_ammo_game_max(format, rack_flags, 1,
+                                 count, &max_value),
+              "invalid secondary slot rejected regardless of equipment");
+        check(!dms_ammo_game_max(format, 0UL, 1, 0U, NULL),
+              "null capacity pointer rejected");
+        check(!dms_ammo_preset_value(format, 0UL, 1, 0U,
+                                     0, NULL),
+              "null preset output rejected");
+    }
+
+    check(!dms_ammo_game_max(DMS_FORMAT_UNKNOWN, 0UL, 1, 0U,
+                             &max_value),
+          "unknown format cannot supply a guessed missile maximum");
+    check(!dms_ammo_preset_value(DMS_FORMAT_UNKNOWN, 0UL, 0, 1U,
+                                 1, &preset),
+          "unknown format cannot supply type-max presets");
+}
+
 static void test_vulcan_game_display(int d2)
 {
     DmsFormatKind format = d2 ? DMS_FORMAT_DESCENT2_SAVE :
@@ -977,6 +1056,7 @@ int main(void)
     test_primary_weapon_patch_plan(1);
     test_ammunition_patch_plan(0);
     test_ammunition_patch_plan(1);
+    test_ammunition_capacities();
     test_vulcan_game_display(0);
     test_vulcan_game_display(1);
     test_text_boundaries(0);
