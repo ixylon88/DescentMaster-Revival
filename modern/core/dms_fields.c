@@ -88,6 +88,89 @@ static unsigned int read_unsigned_le16(const unsigned char bytes[2])
     return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8);
 }
 
+/* Original D1/D2 WEAPON.C Secondary_ammo_max and Primary_ammo_max.
+   Only the first five secondary slots are available in Descent I.
+   D2's Ammo Rack doubles the pickup limits; D1 bit 0x80 is radar,
+   never an ammo rack. The stored u16 values are not changed here. */
+int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
+                      int secondary, unsigned int slot,
+                      unsigned int *max_ammo)
+{
+    static const unsigned int secondary_max[DMS_MAX_WEAPONS] = {
+        20U, 10U, 10U, 5U, 5U, 20U, 20U, 15U, 10U, 10U
+    };
+    unsigned int count;
+    unsigned int maximum;
+
+    if (max_ammo == NULL) {
+        return 0;
+    }
+    if (format == DMS_FORMAT_DESCENT1_SAVE) {
+        count = DMS_D1_WEAPONS;
+    } else if (format == DMS_FORMAT_DESCENT2_SAVE) {
+        count = DMS_D2_WEAPONS;
+    } else {
+        return 0;
+    }
+    if (secondary) {
+        if (slot >= count) {
+            return 0;
+        }
+        maximum = secondary_max[slot];
+    } else {
+        if (slot != 1U) {
+            return 0;
+        }
+        maximum = format == DMS_FORMAT_DESCENT1_SAVE
+                ? DMS_D1_VULCAN_RAW_MAX : DMS_D2_VULCAN_RAW_MAX;
+    }
+    if (format == DMS_FORMAT_DESCENT2_SAVE &&
+        (player_flags & DMS_D2_FLAG_AMMO_RACK) != 0UL) {
+        maximum *= 2U;
+    }
+
+    *max_ammo = maximum;
+    return 1;
+}
+
+int dms_is_d2_bomb_slot(DmsFormatKind format, unsigned int slot)
+{
+    return format == DMS_FORMAT_DESCENT2_SAVE &&
+           (slot == 2U || slot == 7U);
+}
+
+/* The original D2 bomb HUD uses a 5-byte buffer for "B:" + two
+   decimal digits + the terminating NUL. Keep legacy saves readable,
+   but never create an unsafe value via our shared save planner. */
+int dms_ammo_value_safe_for_save(DmsFormatKind format, unsigned int slot,
+                                 unsigned long raw_ammo)
+{
+    return raw_ammo <= 65535UL &&
+           (!dms_is_d2_bomb_slot(format, slot) ||
+            raw_ammo <= DMS_D2_BOMB_SAFE_MAX);
+}
+
+/* The UI owns grouping; this helper supplies a validated raw value
+   without file I/O, side effects or implicit possession changes.
+   D2 bomb Type max is the safe maximum, not the u16 maximum. */
+int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
+                          int secondary, unsigned int slot, int type_max,
+                          unsigned int *raw_value)
+{
+    unsigned int capacity;
+
+    if (raw_value == NULL ||
+        !dms_ammo_game_max(format, player_flags, secondary, slot,
+                           &capacity)) {
+        return 0;
+    }
+    *raw_value = type_max
+               ? (secondary && dms_is_d2_bomb_slot(format, slot)
+                  ? DMS_D2_BOMB_SAFE_MAX : 65535U)
+               : capacity;
+    return 1;
+}
+
 /* Exact original HUD arithmetic:
    D1 WEAPON.H: VULCAN_AMMO_SCALE = 0x198300/2 (signed fix),
    D2 WEAPON.H: VULCAN_AMMO_SCALE = 0xCC163 (unsigned use).
@@ -107,21 +190,12 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
         raw_ammo > 65535UL) {
         return 0;
     }
-    if (format == DMS_FORMAT_DESCENT1_SAVE) {
-        scale = 0x198300UL / 2UL;
-        normal_max = DMS_D1_VULCAN_RAW_MAX;
-    } else if (format == DMS_FORMAT_DESCENT2_SAVE) {
-        scale = 0xCC163UL;
-        normal_max = DMS_D2_VULCAN_RAW_MAX;
-        /* The D2 Ammo Rack doubles both Vulcan/Gauss and missile
-           pickup capacity, but does not change the stored ammo format
-           or the HUD's fixed-point scale. */
-        if ((player_flags & DMS_D2_FLAG_AMMO_RACK) != 0UL) {
-            normal_max *= 2U;
-        }
-    } else {
+    if (!dms_ammo_game_max(format, player_flags, 0, 1U,
+                           &normal_max)) {
         return 0;
     }
+    scale = format == DMS_FORMAT_DESCENT1_SAVE
+          ? 0x198300UL / 2UL : 0xCC163UL;
 
     product = (raw_ammo * scale) & 0xFFFFFFFFUL;
     if (format == DMS_FORMAT_DESCENT1_SAVE &&
@@ -691,7 +765,11 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     }
 
     for (i = 0U; i < count; ++i) {
-        if (secondary_ammo[i] > 65535UL) {
+        /* Prevent the D2 original-game bomb HUD buffer overflow on
+           every writer entry point, not just on the Type max button.
+           No implicit clamping or silent alteration of old saves. */
+        if (!dms_ammo_value_safe_for_save(fields.format, i,
+                                         secondary_ammo[i])) {
             memset(patch, 0, sizeof(*patch));
             return DMS_FIELDS_INVALID_AMMUNITION;
         }

@@ -40,6 +40,30 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
 #define DMS_D2_FLAG_AFTERBURNER 4096UL
 #define DMS_D2_FLAG_HEADLIGHT 8192UL
 #define DMS_D2_FLAG_HEADLIGHT_ON 16384UL
+
+/* One source-derived capacity policy shared by both ammo previews and
+   Game max buttons. secondary=0 supports only Vulcan/Gauss (slot 1).
+   secondary=1 supports the 5 D1 or 10 D2 missile indices. D2's
+   Ammo Rack doubles the pickup cap; no saved value is ever clamped. */
+int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
+                      int secondary, unsigned int slot,
+                      unsigned int *max_ammo);
+
+/* D2's original GAUGES.C formats the bomb count into char txt[5]
+   with "B:%02d". Only values 0..99 fit. Both bomb types, Proximity
+   (slot 2) and Smart Mine (slot 7), use this dedicated counter.
+   The protective limit does NOT apply to D1 or other D2 ammo slots. */
+#define DMS_D2_BOMB_SAFE_MAX 99U
+int dms_is_d2_bomb_slot(DmsFormatKind format, unsigned int slot);
+int dms_ammo_value_safe_for_save(DmsFormatKind format, unsigned int slot,
+                                 unsigned long raw_ammo);
+
+/* Side-effect-free value for Game max / Type max action.
+   Type max uses 65535 (u16), EXCEPT D2 bombs which safely stop at 99.
+   Caller owns grouping; no ownership bits or files are changed. */
+int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
+                          int secondary, unsigned int slot, int type_max,
+                          unsigned int *raw_value);
 /* Only stable inventory/ownership bits may be toggled by the first
    inventory editor. Cloak/invulnerability have separate expiration
    timestamps; D2 HEADLIGHT_ON is a distinct preserved state bit. */

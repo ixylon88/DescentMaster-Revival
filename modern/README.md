@@ -445,7 +445,7 @@ rather than separately in each weapon row.
 Other classic Win32 UI captions are kept near their control definitions.
 The related group caption is **Game / ship settings**.
 
-## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
+## Editing Vulcan/Gauss and secondary ammunition (merged PR #25)
 
 The **Weapons / items** page presents a Vulcan/Gauss **Raw** ammo
 textbox with its calculated **In game** value directly underneath, plus
@@ -511,7 +511,7 @@ without displaying the window or opening a save. A nonzero exit code
 or timeout fails CI, including for all three Open Watcom target profiles.
 Earlier PR #25 artifacts must not be used for manual save tests.
 
-## Persistent inventory flags (draft PR #29)
+## Persistent inventory flags (merged PR #29)
 
 The **Item inventory** panel on **Weapons / items** now offers
 source-verified persistent inventory checkboxes for **blue/yellow/red
@@ -548,6 +548,48 @@ behavior is still awaiting a targeted game test.
 
 See [the inventory manual and regression checklist](../docs/testing/INVENTORY_FIRST_WRITE.md).
 Run real D1/D2 gameplay tests with expendable saves before release.
+
+## Ammo layout and Game max / Type max actions (draft PR #32)
+
+The **Weapons / items** page keeps all fields and source-derived D1/D2
+semantics but gives the primary and secondary groups more space. The
+inventory group moves right; its labels use single-line Win32 controls,
+and the real-executable CI startup check verifies the actual font/DPI
+text width to prevent silent wrapping or clipping.
+
+Each secondary ammunition textbox has a live **over max** or **invalid**
+label in the same row. The warning uses the original game's carrying
+limit for its missile type. In D2, toggling the **Ammo rack** checkbox
+immediately doubles those limits (even before Save). In D1, the same
+bit means radar and never changes the carrying limit. Warnings do
+**not** clamp values or change weapon ownership.
+
+Below both ammo groups are **Game max** and **Type max** buttons:
+
+- **Game max:** sets Vulcan/Gauss to raw 784 (D1), 1568 (D2), or 3136
+  (D2 with Ammo Rack); secondary buttons fill all five D1 or ten D2
+  missile rows from the original `Secondary_ammo_max` table. Ammo Rack
+  doubles each D2 missile limit.
+- **Type max:** sets raw `65535` (the unsigned 16-bit storage limit)
+  for Vulcan and other weapons, **except D2 Proximity and Smart Mines**,
+  which are limited to **99**. The original D2 `GAUGES.C` bomb HUD
+  formats `B:99` into a five-byte buffer; larger bomb counts can
+  overwrite memory. A one-line note below the D2 secondary weapon
+  list explains the protective exception. Values above 99 are marked
+  **unsafe** and rejected by both the UI and the shared C89 save planner.
+  An old unusual save remains readable without being silently clamped,
+  but must be corrected before saving further edits. Other Type max
+  ammunition is experimental and can still overflow game HUD displays.
+
+Buttons edit **the visible ammunition fields only**, never ownership,
+selection, game files or backups. The normal **Save** action remains
+necessary and continues to use the single C89 planner, source-byte
+verification, Win32 `CREATE_NEW` stage, UTC backups and Restore.
+Unavailable D1 secondary rows are never modified.
+
+See [the ammo UI acceptance checklist](../docs/testing/AMMO_LAYOUT_AND_PRESETS.md).
+The small Vulcan vertical-alignment improvements are included here;
+further DPI visual review is still required before merging.
 
 ## Identifying a test build
 
