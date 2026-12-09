@@ -447,29 +447,39 @@ The related group caption is **Game / ship settings**.
 
 ## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
 
-The **Weapons / items** page now presents one editable **Vulcan/Gauss
-ammunition** count next to the Vulcan checkbox and separate editable
-**secondary ammunition** counts beside each missile ownership indicator.
-The number of supported secondary slots is **five for D1** and **ten
-for registered D2**; unavailable rows remain disabled. No ownership
-checkbox changes automatically when ammunition changes.
+The **Weapons / items** page presents a Vulcan/Gauss **Shots** field
+and one secondary **Ammo** field and independent **Flag** checkbox per
+missile type. D1 offers five secondary slots; registered D2 offers ten.
+A checked Flag is a stored possession bit, **not** a guarantee that the
+game can fire the missile. The original D1/D2 weapon checks require
+both possession and sufficient ammunition. Zero ammo makes the weapon
+unavailable even when the possession bit remains set.
 
-Each value uses the actual on-disk unsigned 16-bit representation
-(0..65535), without guessing the original game's lower or equipment-
-dependent maximum. The D2 Gauss cannon uses the existing Vulcan reserve,
-not a separate number. The format logic still refuses unrecognized D2
-layouts. Invalid input prevents any filesystem rotation, and a no-op
-leaves the backup count unchanged.
+Vulcan/Gauss is stored as a smaller unsigned 16-bit raw count. The game
+HUD multiplies it by the source-defined 16.16 factor, yielding **10,000
+displayed shots at raw 784** (D1 maximum) or **20,000 at raw 1,568**
+(D2 maximum). The new UI accepts displayed shots (0–10,000 D1;
+0–20,000 D2), chooses the nearest physically representable raw count,
+and reloads the exact HUD value. Existing out-of-capacity values are
+shown as `raw:N` and may only be **preserved**, never newly invented,
+to avoid HUD arithmetic overflow. The Gauss cannon shares the Vulcan
+reserve in D2.
 
-The same ANSI C89 byte planner, Win32 exclusive staging writer, full
-byte comparison, UTC timestamped backup and rollback path are reused
-for all additional fields. The maximum edit plan is now 33 bytes:
-9 stat + 2 primary mask + 2 Vulcan + 20 secondary. All other bytes,
-unused primary ammo slots, unknown flags and the original file length
-are preserved. Restore still rolls back to any verified UTC generation.
-We intentionally do **not** set ammunition to zero when a weapon is
-unchecked, because the original game's interpretation of an unowned
-weapon with nonzero ammo has not yet been verified.
+Secondary quantities remain raw unsigned 16-bit numbers, 0–65,535;
+their stored ownership flags are separately editable. Neither field is
+inferred or auto-cleared from the other. The current selected secondary
+weapon's possession flag is protected against deselection. Unknown bits
+and the original game-specific slot counts are preserved.
+
+The same ANSI C89 patch planner, Win32 exclusive staging writer, full
+byte comparison, UTC timestamped backup and rollback are reused. The
+maximum byte-level plan is **35 bytes**: 9 stats + 2 primary flags +
+2 secondary flags + 2 Vulcan + 20 D2 secondary ammo. All other bytes
+and original file length are preserved. Unrecognized D2 layouts remain
+read-only; invalid input refuses rotation; no-op Save creates no backup.
+
+The game's HUD shows **lives minus one** (reserve ships); the editor
+labels the original saved byte **Lives (total)** without changing it.
 
 See [the D1/D2 ammunition test checklist](../docs/testing/AMMUNITION_FIRST_WRITE.md).
 Actual game-load validation is required before merging this milestone.
