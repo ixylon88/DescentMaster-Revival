@@ -764,36 +764,50 @@ static void test_ammunition_patch_plan(int d2)
           "ammo patch synthetic fixture removed");
 }
 
-static void test_vulcan_hud_conversion(int d2)
+static void test_vulcan_game_display(int d2)
 {
     DmsFormatKind format = d2 ? DMS_FORMAT_DESCENT2_SAVE :
                                DMS_FORMAT_DESCENT1_SAVE;
     unsigned int cap = d2 ? DMS_D2_VULCAN_RAW_MAX :
                              DMS_D1_VULCAN_RAW_MAX;
     unsigned int raw;
-    unsigned long rounds;
+    long displayed;
+    int above_max;
 
-    check(dms_vulcan_raw_from_hud(format, 10000UL, &raw) &&
-          raw == 784U, "ten thousand shots must store raw 784");
-    check(dms_vulcan_hud_rounds(format, 784U, &rounds) &&
-          rounds == 10000UL, "raw 784 must display 10000 shots");
-    check(dms_vulcan_hud_rounds(format, cap, &rounds) &&
-          rounds == (d2 ? 20000UL : 10000UL),
-          "game-specific maximum shots exactly matches original gauge");
-    check(!dms_vulcan_hud_rounds(format, cap + 1U, &rounds),
-          "above-capacity legacy raw value must not be reinterpreted");
-    check(!dms_vulcan_raw_from_hud(
-              format, d2 ? 20001UL : 10001UL, &raw),
-          "out-of-range HUD request rejected");
-    check(!dms_vulcan_raw_from_hud(format, 10000UL, NULL),
-          "missing result pointer rejected");
+    check(dms_vulcan_game_display(format, 0UL, &displayed, &above_max) &&
+          displayed == 0L && !above_max,
+          "zero raw Vulcan is zero displayed shots");
+    check(dms_vulcan_game_display(format, 784UL, &displayed, &above_max) &&
+          displayed == 10000L && !above_max,
+          "raw 784 stays raw in save but displays 10000 in both games");
+    check(dms_vulcan_game_display(format, (unsigned long)cap,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 20000L : 10000L) && !above_max,
+          "original game-specific raw cap reports correct HUD maximum");
+    check(dms_vulcan_game_display(format, 10000UL,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 62018L : -3514L) && above_max,
+          "raw 10000 reproduces original D1/D2 32-bit HUD wraparound");
+    check(dms_vulcan_game_display(format, 65535UL,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 49494L : -16013L) && above_max,
+          "full unsigned 16-bit raw range is accepted and previewed");
+    check(!dms_vulcan_game_display(format, 65536UL,
+                                   &displayed, &above_max),
+          "raw 65536 is rejected by u16 game-display preview");
+    check(!dms_vulcan_game_display(format, 784UL, NULL, &above_max),
+          "null HUD output is rejected");
+    check(!dms_vulcan_game_display(format, 784UL, &displayed, NULL),
+          "null above-limit pointer is rejected");
+    check(!dms_vulcan_game_display(DMS_FORMAT_UNKNOWN, 784UL,
+                                   &displayed, &above_max),
+          "unrecognized game format cannot invent Vulcan HUD scaling");
 
-    for (raw = 0U; raw <= cap; ++raw) {
-        unsigned int decoded;
-        check(dms_vulcan_hud_rounds(format, raw, &rounds) &&
-              dms_vulcan_raw_from_hud(format, rounds, &decoded) &&
-              decoded == raw,
-              "every legal raw Vulcan value round-trips via HUD units");
+    for (raw = 0U; raw <= 65535U; ++raw) {
+        check(dms_vulcan_game_display(format, (unsigned long)raw,
+                                      &displayed, &above_max) &&
+              above_max == (raw > cap),
+              "every legal u16 raw Vulcan value has a game HUD preview");
     }
 }
 
@@ -872,8 +886,8 @@ int main(void)
     test_primary_weapon_patch_plan(1);
     test_ammunition_patch_plan(0);
     test_ammunition_patch_plan(1);
-    test_vulcan_hud_conversion(0);
-    test_vulcan_hud_conversion(1);
+    test_vulcan_game_display(0);
+    test_vulcan_game_display(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);
