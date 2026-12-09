@@ -10,6 +10,12 @@ $ErrorActionPreference = 'Stop'
 # and every child control through WM_CREATE before destroying it. A
 # CreateWindowA/WM_CREATE failure returns a nonzero process exit code.
 # No game files are opened and no interactive dialog should appear.
+# A process environment flag is used in addition to the command line.
+# Older CRTs do not necessarily pass WinMain's lpCmdLine identically.
+$previousSmoke = [Environment]::GetEnvironmentVariable('DMS_GUI_SMOKE', 'Process')
+[Environment]::SetEnvironmentVariable('DMS_GUI_SMOKE', '1', 'Process')
+
+try {
 foreach ($exe in $ExePaths) {
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw "GUI startup test executable not found: $exe"
@@ -38,4 +44,8 @@ foreach ($exe in $ExePaths) {
             $process.Dispose()
         }
     }
+}
+finally {
+    [Environment]::SetEnvironmentVariable(
+        'DMS_GUI_SMOKE', $previousSmoke, 'Process')
 }
