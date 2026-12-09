@@ -598,6 +598,9 @@ static void test_ammunition_write_and_restore(int d2)
     unsigned int i;
     unsigned int j;
     unsigned int mask;
+    unsigned int secondary_before;
+    unsigned int secondary_after;
+    unsigned int secondary_mask_offset = base + (d2 ? 48U : 47U);
     unsigned int expected;
     unsigned int before_vulcan;
     unsigned int new_vulcan;
@@ -613,10 +616,19 @@ static void test_ammunition_write_and_restore(int d2)
     DeleteFileA(source);
     DeleteFileA(copy);
     fixture_length(d2);
+    /* A valid selected secondary in both games. No ammo count change
+       should create or remove any flags by itself. */
+    fixture[secondary_mask_offset] = 0x09U;
+    if (d2) {
+        fixture[secondary_mask_offset + 1U] = 0x02U;
+    }
+    fixture[base + (d2 ? 144U : 120U) + 1U] = 0U;
     check(save_data(source, size), "ammunition fixture created");
     check(dms_read_save_fields(source, &fields) == DMS_FIELDS_OK,
           "read ammunition fixture");
     mask = fields.primary_weapon_flags;
+    secondary_before = fields.secondary_weapon_flags;
+    secondary_after = secondary_before | 0x02U;
     before_vulcan = fields.primary_ammo[1];
     new_vulcan = before_vulcan == 65535U ? 0U : 65535U;
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
@@ -633,7 +645,7 @@ static void test_ammunition_write_and_restore(int d2)
 
     status = dms_save_ammunition_as_copy(
         source, copy, fields.lives, energy, shields, mask,
-        (unsigned long)new_vulcan, missiles);
+        secondary_after, (unsigned long)new_vulcan, missiles);
     check(status == DMS_SAVE_COPY_OK,
           "ammunition new-copy writer verified output");
     if (status == DMS_SAVE_COPY_OK) {
@@ -641,6 +653,11 @@ static void test_ammunition_write_and_restore(int d2)
         if (read_data(copy, size)) {
             for (i = 0U; i < size; ++i) {
                 expected = (unsigned int)fixture[i];
+                if (i == secondary_mask_offset ||
+                    (d2 && i == secondary_mask_offset + 1U)) {
+                    expected = (secondary_after >>
+                        ((i - secondary_mask_offset) * 8U)) & 255U;
+                }
                 if (i == ammo_start + 2U || i == ammo_start + 3U) {
                     j = i - ammo_start - 2U;
                     expected = (new_vulcan >> (j * 8U)) & 255U;
@@ -664,7 +681,8 @@ static void test_ammunition_write_and_restore(int d2)
               fields.secondary_ammo[0] == (unsigned int)missiles[0] &&
               fields.secondary_ammo[count - 1U] ==
                   (unsigned int)missiles[count - 1U] &&
-              fields.primary_weapon_flags == mask,
+              fields.primary_weapon_flags == mask &&
+              fields.secondary_weapon_flags == secondary_after,
               "ammo copy reopens with exact intended values and mask");
     }
     check(read_data(source, size) && memcmp(result, fixture, size) == 0,
@@ -672,14 +690,14 @@ static void test_ammunition_write_and_restore(int d2)
 
     status = dms_save_ammunition_as_copy(
         source, copy, fields.lives, energy, shields, mask,
-        65536UL, missiles);
+        secondary_after, 65536UL, missiles);
     check(status == DMS_SAVE_COPY_INVALID_AMMUNITION ||
           status == DMS_SAVE_COPY_DESTINATION_EXISTS,
           "invalid or colliding ammo copy never replaces output");
     backup[0] = '\0';
     status = dms_save_ammunition_with_backup(
         source, fields.lives, energy, shields, mask,
-        65536UL, missiles, backup, sizeof(backup));
+        secondary_after, 65536UL, missiles, backup, sizeof(backup));
     check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
           backup[0] == '\0', "out-of-range Vulcan rejected before rotation");
     {
@@ -687,7 +705,8 @@ static void test_ammunition_write_and_restore(int d2)
         missiles[0] = 65536UL;
         status = dms_save_ammunition_with_backup(
             source, fields.lives, energy, shields, mask,
-            (unsigned long)new_vulcan, missiles, backup, sizeof(backup));
+            secondary_after, (unsigned long)new_vulcan, missiles,
+            backup, sizeof(backup));
         check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
               backup[0] == '\0',
               "out-of-range secondary ammo rejected before rotation");
@@ -700,19 +719,21 @@ static void test_ammunition_write_and_restore(int d2)
     backup[0] = '\0';
     status = dms_save_ammunition_with_backup(
         source, fields.lives, energy, shields, mask,
-        (unsigned long)new_vulcan, missiles, backup, sizeof(backup));
+        secondary_after, (unsigned long)new_vulcan, missiles,
+        backup, sizeof(backup));
     check(status == DMS_SAVE_COPY_OK, "ammo direct Save succeeds");
     check(read_data(backup, size) &&
           memcmp(result, fixture, size) == 0,
           "ammo direct Save preserves exact previous SG as UTC backup");
     check(dms_read_save_fields(source, &fields) == DMS_FIELDS_OK &&
           fields.primary_ammo[1] == new_vulcan &&
-          fields.secondary_ammo[0] == (unsigned int)missiles[0],
+          fields.secondary_ammo[0] == (unsigned int)missiles[0] &&
+          fields.secondary_weapon_flags == secondary_after,
           "ammo direct Save decodes exact changed values");
     newer_backup[0] = '\0';
     status = dms_save_ammunition_with_backup(
         source, fields.lives, energy, shields, mask,
-        (unsigned long)new_vulcan, missiles,
+        secondary_after, (unsigned long)new_vulcan, missiles,
         newer_backup, sizeof(newer_backup));
     check(status == DMS_SAVE_COPY_NO_CHANGES &&
           newer_backup[0] == '\0',
@@ -724,7 +745,7 @@ static void test_ammunition_write_and_restore(int d2)
     newer_backup[0] = '\0';
     status = dms_save_ammunition_with_backup(
         source, fields.lives, energy, shields, mask,
-        (unsigned long)before_vulcan, missiles,
+        secondary_after, (unsigned long)before_vulcan, missiles,
         newer_backup, sizeof(newer_backup));
     check(status == DMS_SAVE_COPY_REPLACE_FAILED &&
           newer_backup[0] == '\0',
