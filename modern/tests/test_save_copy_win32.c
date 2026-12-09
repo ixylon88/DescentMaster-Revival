@@ -647,6 +647,60 @@ static void test_ammunition_write_and_restore(int d2)
     check(dms_format_fixed16(fields.shields_raw, shields, sizeof(shields)),
           "ammunition shields retain exact fixed16 raw value");
 
+    if (d2) {
+        unsigned int bomb_slots[2];
+        unsigned int index;
+        const char *safe_copy = "dms-d2-bombs-safe-copy.sg7";
+
+        bomb_slots[0] = 2U; /* Proximity */
+        bomb_slots[1] = 7U; /* Smart Mines */
+        DeleteFileA(safe_copy);
+        for (index = 0U; index < 2U; ++index) {
+            unsigned int slot = bomb_slots[index];
+            unsigned long saved_value = missiles[slot];
+
+            missiles[slot] = 99UL;
+            status = dms_save_ammunition_as_copy(
+                source, safe_copy, fields.lives, energy, shields, mask,
+                secondary_after, player_flags_after,
+                (unsigned long)new_vulcan, missiles);
+            check(status == DMS_SAVE_COPY_OK,
+                  "D2 bomb 99 accepted by the shared Win32 copy writer");
+            check(DeleteFileA(safe_copy) != 0,
+                  "D2 safe bomb test copy removed");
+
+            missiles[slot] = 100UL;
+            status = dms_save_ammunition_as_copy(
+                source, safe_copy, fields.lives, energy, shields, mask,
+                secondary_after, player_flags_after,
+                (unsigned long)new_vulcan, missiles);
+            check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
+                  GetFileAttributesA(safe_copy) == INVALID_FILE_ATTRIBUTES,
+                  "D2 bomb 100 rejected before creating staged output");
+            backup[0] = '\\0';
+            status = dms_save_ammunition_with_backup(
+                source, fields.lives, energy, shields, mask,
+                secondary_after, player_flags_after,
+                (unsigned long)new_vulcan, missiles, backup, sizeof(backup));
+            check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
+                  backup[0] == '\\0',
+                  "D2 bomb 100 rejected before backup rotation");
+
+            missiles[slot] = 65535UL;
+            status = dms_save_ammunition_as_copy(
+                source, safe_copy, fields.lives, energy, shields, mask,
+                secondary_after, player_flags_after,
+                (unsigned long)new_vulcan, missiles);
+            check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
+                  GetFileAttributesA(safe_copy) == INVALID_FILE_ATTRIBUTES,
+                  "D2 bomb 65535 rejected without creating a copy");
+            missiles[slot] = saved_value;
+        }
+        check(read_data(source, size) &&
+              memcmp(result, fixture, size) == 0,
+              "D2 bomb safety checks never modify the original save");
+    }
+
     status = dms_save_ammunition_as_copy(
         source, copy, fields.lives, energy, shields, mask,
         secondary_after, player_flags_after, (unsigned long)new_vulcan, missiles);
