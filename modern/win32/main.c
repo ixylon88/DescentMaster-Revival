@@ -1723,10 +1723,20 @@ static int apply_ammo_preset(int secondary, int type_max)
     update_vulcan_game_preview();
     update_secondary_ammo_hints();
     update_save_button();
-    SetWindowTextA(status_control,
-        type_max
-            ? "Type max = raw 65535 (may exceed game limits). Save to apply."
-            : "Game max filled for the current game and equipment. Save to apply.");
+    /* D2's original show_bomb_count uses char txt[5] with sprintf
+       ("B:%02d", count). Type max makes the count five digits and can
+       overflow that original game's HUD buffer. This is not a
+       save-file error, but a reason to warn before running the game. */
+    if (secondary && type_max &&
+        displayed_fields.format == DMS_FORMAT_DESCENT2_SAVE) {
+        SetWindowTextA(status_control,
+            "Type max: D2 bombs above 99 can overflow the original game's HUD buffer. Test copies only.");
+    } else {
+        SetWindowTextA(status_control,
+            type_max
+                ? "Type max = raw 65535 (may exceed game limits). Save to apply."
+                : "Game max filled for this game/equipment. Save to apply.");
+    }
     return 1;
 }
 
