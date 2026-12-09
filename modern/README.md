@@ -447,23 +447,28 @@ The related group caption is **Game / ship settings**.
 
 ## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
 
-The **Weapons / items** page presents a Vulcan/Gauss **Shots** field
-and one secondary **Ammo** field and independent **Flag** checkbox per
+The **Weapons / items** page presents a Vulcan/Gauss **Raw** ammo
+textbox with its calculated **In game** value directly underneath, plus
+one secondary **Ammo** field and an independent **Flag** checkbox per
 missile type. D1 offers five secondary slots; registered D2 offers ten.
 A checked Flag is a stored possession bit, **not** a guarantee that the
 game can fire the missile. The original D1/D2 weapon checks require
 both possession and sufficient ammunition. Zero ammo makes the weapon
 unavailable even when the possession bit remains set.
 
-Vulcan/Gauss is stored as a smaller unsigned 16-bit raw count. The game
-HUD multiplies it by the source-defined 16.16 factor, yielding **10,000
-displayed shots at raw 784** (D1 maximum) or **20,000 at raw 1,568**
-(D2 maximum). The new UI accepts displayed shots (0–10,000 D1;
-0–20,000 D2), chooses the nearest physically representable raw count,
-and reloads the exact HUD value. Existing out-of-capacity values are
-shown as `raw:N` and may only be **preserved**, never newly invented,
-to avoid HUD arithmetic overflow. The Gauss cannon shares the Vulcan
-reserve in D2.
+Vulcan/Gauss ammunition is stored as an **unsigned 16-bit raw count
+(0–65,535)**, which is exactly what the textbox displays and accepts.
+The game multiplies this number by a 16.16 factor when displaying shots:
+**raw 784 → 10,000** for D1 and **raw 1,568 → 20,000** for D2.
+The read-only **In game** preview underneath the textbox updates as
+you type, including the original game's 32-bit arithmetic behavior
+for unusual large raw values (for example **raw 10,000 → −3,514** in
+D1 and **62,018** in D2). Above the original game's normal cap
+(D1: 784; D2: 1,568), the preview displays **over max**.
+This is a warning, not a clamp: every valid u16 raw value can still
+be entered and stored, but the game may handle extreme values oddly.
+No `raw:` text appears inside the textbox. The Gauss cannon shares
+the Vulcan reserve in D2.
 
 Secondary quantities remain raw unsigned 16-bit numbers, 0–65,535;
 their stored ownership flags are separately editable. Neither field is
