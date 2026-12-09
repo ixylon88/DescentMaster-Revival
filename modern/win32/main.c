@@ -1925,8 +1925,10 @@ static int read_edited_values(HWND window, unsigned int *lives,
     cloak_choice = SendMessageA(ship_fields[DMS_SHIP_CLOAKED],
                                 CB_GETCURSEL, 0, 0);
     if (effects == NULL ||
-        invul_choice < 0 || invul_choice > DMS_EFFECT_RENEW_30 ||
-        cloak_choice < 0 || cloak_choice > DMS_EFFECT_RENEW_30) {
+        invul_choice < 0 ||
+        invul_choice > (LRESULT)DMS_EFFECT_RENEW_30 ||
+        cloak_choice < 0 ||
+        cloak_choice > (LRESULT)DMS_EFFECT_RENEW_30) {
         MessageBoxA(window, "Choose Keep, Turn off or Renew 30 s.",
                     "Invalid timed effect", MB_OK | MB_ICONEXCLAMATION);
         return 0;
