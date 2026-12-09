@@ -549,6 +549,41 @@ behavior is still awaiting a targeted game test.
 See [the inventory manual and regression checklist](../docs/testing/INVENTORY_FIRST_WRITE.md).
 Run real D1/D2 gameplay tests with expendable saves before release.
 
+## Ammo layout and Game max / Type max actions (draft PR #32)
+
+The **Weapons / items** page keeps all fields and source-derived D1/D2
+semantics but gives the primary and secondary groups more space. The
+inventory group moves right; its labels use single-line Win32 controls,
+and the real-executable CI startup check verifies the actual font/DPI
+text width to prevent silent wrapping or clipping.
+
+Each secondary ammunition textbox has a live **over max** or **invalid**
+label in the same row. The warning uses the original game's carrying
+limit for its missile type. In D2, toggling the **Ammo rack** checkbox
+immediately doubles those limits (even before Save). In D1, the same
+bit means radar and never changes the carrying limit. Warnings do
+**not** clamp values or change weapon ownership.
+
+Below both ammo groups are **Game max** and **Type max** buttons:
+
+- **Game max:** sets Vulcan/Gauss to raw 784 (D1), 1568 (D2), or 3136
+  (D2 with Ammo Rack); secondary buttons fill all five D1 or ten D2
+  missile rows from the original `Secondary_ammo_max` table. Ammo Rack
+  doubles each D2 missile limit.
+- **Type max:** sets raw `65535` (the unsigned 16-bit storage limit),
+  **not** a normal game capacity. It can cause overflowed/strange in-game
+  displays. Use only with expendable saves.
+
+Buttons edit **the visible ammunition fields only**, never ownership,
+selection, game files or backups. The normal **Save** action remains
+necessary and continues to use the single C89 planner, source-byte
+verification, Win32 `CREATE_NEW` stage, UTC backups and Restore.
+Unavailable D1 secondary rows are never modified.
+
+See [the ammo UI acceptance checklist](../docs/testing/AMMO_LAYOUT_AND_PRESETS.md).
+The small Vulcan vertical-alignment improvements are included here;
+further DPI visual review is still required before merging.
+
 ## Identifying a test build
 
 The title bar displays both the **intended build target** and
