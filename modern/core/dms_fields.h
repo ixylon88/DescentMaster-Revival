@@ -49,9 +49,18 @@ int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
                       int secondary, unsigned int slot,
                       unsigned int *max_ammo);
 
-/* Side-effect-free value for a Game max or Type max action.
-   Type max is 65535 (u16), which may be unsafe in the game. The caller
-   decides which group/rows to change; no possession bits are touched. */
+/* D2's original GAUGES.C formats the bomb count into char txt[5]
+   with "B:%02d". Only values 0..99 fit. Both bomb types, Proximity
+   (slot 2) and Smart Mine (slot 7), use this dedicated counter.
+   The protective limit does NOT apply to D1 or other D2 ammo slots. */
+#define DMS_D2_BOMB_SAFE_MAX 99U
+int dms_is_d2_bomb_slot(DmsFormatKind format, unsigned int slot);
+int dms_ammo_value_safe_for_save(DmsFormatKind format, unsigned int slot,
+                                 unsigned long raw_ammo);
+
+/* Side-effect-free value for Game max / Type max action.
+   Type max uses 65535 (u16), EXCEPT D2 bombs which safely stop at 99.
+   Caller owns grouping; no ownership bits or files are changed. */
 int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
                           int secondary, unsigned int slot, int type_max,
                           unsigned int *raw_value);
