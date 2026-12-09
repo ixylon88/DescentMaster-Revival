@@ -152,6 +152,7 @@ static int save_in_progress = 0;
 static int is_edit_dirty(void);
 static void update_save_button(void);
 static void update_vulcan_game_preview(void);
+static unsigned long collect_inventory_flags(void);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
@@ -1464,6 +1465,7 @@ static void update_vulcan_game_preview(void)
     }
     if (!parse_ammunition(vulcan_ammo_control, &raw) ||
         !dms_vulcan_game_display(displayed_fields.format, raw,
+                                 collect_inventory_flags(),
                                  &game_shots, &above_normal_max)) {
         SetWindowTextA(vulcan_game_value_control, "-");
         SetWindowTextA(vulcan_game_warning_control, "invalid");
@@ -1932,6 +1934,11 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                  (LOWORD(w_param) >= DMS_INVENTORY_CHECK_START &&
                   LOWORD(w_param) <
                       DMS_INVENTORY_CHECK_START + DMS_INVENTORY_COUNT))) {
+                /* Toggling the D2 Ammo Rack changes the normal maximum,
+                   so refresh the warning before the user saves. */
+                if (LOWORD(w_param) == DMS_INVENTORY_CHECK_START + 7) {
+                    update_vulcan_game_preview();
+                }
                 update_save_button();
                 return 0;
             }
