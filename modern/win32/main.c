@@ -1075,6 +1075,49 @@ static int create_weapons_page(HWND window)
                                    DMS_PAGE_WEAPONS) != NULL;
 }
 
+/* CI smoke-test the *real* inventory label widths, not just a
+   successful CreateWindowA. A single-line label must fit completely
+   at the current font and DPI. The headlight label includes ON/OFF. */
+static int inventory_labels_fit(void)
+{
+    unsigned int i;
+
+    for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
+        const char *caption = i == DMS_INVENTORY_COUNT - 1U
+                            ? "Headlights (off)" : inventory_names[i];
+        HWND control = inventory_name_controls[i];
+        RECT bounds;
+        SIZE extent;
+        HDC dc;
+        HFONT previous = NULL;
+        int fits;
+
+        if (control == NULL ||
+            !GetClientRect(control, &bounds)) {
+            return 0;
+        }
+        dc = GetDC(control);
+        if (dc == NULL) {
+            return 0;
+        }
+        if (ui_font != NULL) {
+            previous = (HFONT)SelectObject(dc, ui_font);
+        }
+        fits = GetTextExtentPoint32A(dc, caption, (int)strlen(caption),
+                                      &extent) &&
+               extent.cx + scale_x(3) <= bounds.right - bounds.left &&
+               extent.cy <= bounds.bottom - bounds.top;
+        if (previous != NULL) {
+            SelectObject(dc, previous);
+        }
+        ReleaseDC(control, dc);
+        if (!fits) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Display files associated by the *original game's naming rule*:
    PILOT.PLR -> PILOT.SG0..SG9. No editable index is stored in PLR v7/v24. */
 static void refresh_pilot_slots(void)
@@ -2187,11 +2230,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         /* The environment flag ensures compatibility with differences
            in GUI CRT command-line parsing on old and modern toolchains. */
         if (requested) {
+            int labels_fit = inventory_labels_fit();
+
             DestroyWindow(window);
             if (ui_font != NULL) {
                 DeleteObject(ui_font);
             }
-            return 0;
+            return labels_fit ? 0 : 1;
         }
     }
 
