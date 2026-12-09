@@ -55,6 +55,7 @@
 #define DMS_BUTTON_RESTORE_BACKUP 1016
 #define DMS_PRIMARY_CHECK_START 1100
 #define DMS_SECONDARY_CHECK_START 1300
+#define DMS_INVENTORY_CHECK_START 1400
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -132,6 +133,7 @@ static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
+static HWND headlight_on_status = NULL;
 static HWND laser_field = NULL;
 static HWND laser_name_control = NULL;
 static HWND laser_edition_control = NULL;
@@ -372,8 +374,15 @@ static void clear_values(void)
     SetWindowTextA(vulcan_game_value_control, "-");
     SetWindowTextA(vulcan_game_warning_control, "");
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
-        SetWindowTextA(inventory_fields[i], "-");
+        if (i < 2U) {
+            SetWindowTextA(inventory_fields[i], "-");
+        } else {
+            SendMessageA(inventory_fields[i], BM_SETCHECK,
+                         BST_UNCHECKED, 0);
+            EnableWindow(inventory_fields[i], FALSE);
+        }
     }
+    SetWindowTextA(headlight_on_status, "");
     SetWindowTextA(laser_field, "-");
     current_save_path[0] = '\0';
     update_path_displays();
@@ -397,28 +406,32 @@ static void clear_values(void)
     refreshing_values = 0;
 }
 
+/* Timed invulnerability/cloak are shown read-only: their expiration
+   fields must be handled explicitly before offering an edit. All
+   persistent inventory checkboxes reflect exactly the stored flags. */
 static void display_inventory(const DmsSaveFields *fields)
 {
     unsigned int i;
     int d2 = fields->format == DMS_FORMAT_DESCENT2_SAVE;
 
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
-        if (!d2 && i >= 7U) {
-            SetWindowTextA(inventory_fields[i], "(not in D1)");
-        } else if (d2 && i == 10U) {
-            /* Headlight ownership and whether it is on are distinct bits. */
-            if ((fields->player_flags & DMS_D2_FLAG_HEADLIGHT) == 0UL) {
-                SetWindowTextA(inventory_fields[i], "No");
-            } else {
-                SetWindowTextA(inventory_fields[i],
-                    (fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
-                        ? "Yes (on)" : "Yes (off)");
-            }
-        } else {
+        if (i < 2U) {
             SetWindowTextA(inventory_fields[i],
                 (fields->player_flags & inventory_masks[i]) != 0UL
-                    ? "Yes" : "No");
+                    ? "Yes (timed)" : "No");
+            continue;
         }
+        SendMessageA(inventory_fields[i], BM_SETCHECK,
+            (fields->player_flags & inventory_masks[i]) != 0UL
+                ? BST_CHECKED : BST_UNCHECKED, 0);
+        EnableWindow(inventory_fields[i], d2 || i < 7U);
+    }
+    if (d2) {
+        SetWindowTextA(headlight_on_status,
+            (fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
+                ? "(on)" : "(off)");
+    } else {
+        SetWindowTextA(headlight_on_status, "");
     }
 }
 
@@ -969,13 +982,31 @@ static int create_weapons_page(HWND window)
     EnableWindow(vulcan_ammo_control, FALSE);
 
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
-        if (!create_info_row(window, inventory_names[i],
-                             &inventory_fields[i], 535, 133 + (int)i * 27,
-                             137, 216, DMS_PAGE_WEAPONS)) {
+        int row_y = 133 + (int)i * 27;
+        HWND name = static_text(window, inventory_names[i], 535,
+                                row_y, 143, DMS_PAGE_WEAPONS);
+
+        if (i < 2U) {
+            inventory_fields[i] = static_text(
+                window, "-", 682, row_y, 75, DMS_PAGE_WEAPONS);
+        } else {
+            inventory_fields[i] = create_control(
+                window, "BUTTON", "", BS_AUTOCHECKBOX,
+                695, row_y, 22, 22,
+                (HMENU)(DMS_INVENTORY_CHECK_START + i),
+                DMS_PAGE_WEAPONS);
+        }
+        if (name == NULL || inventory_fields[i] == NULL) {
             return 0;
         }
+        if (i >= 2U) {
+            EnableWindow(inventory_fields[i], FALSE);
+        }
     }
-    return 1;
+    /* Show the separate headlight ON state without modifying it. */
+    headlight_on_status = static_text(
+        window, "", 718, 133 + 10 * 27, 43, DMS_PAGE_WEAPONS);
+    return headlight_on_status != NULL;
 }
 
 /* Display files associated by the *original game's naming rule*:
@@ -1492,6 +1523,27 @@ static unsigned int collect_secondary_flags(void)
     return flags;
 }
 
+static unsigned long collect_inventory_flags(void)
+{
+    unsigned long flags = displayed_fields.player_flags;
+    unsigned int i;
+
+    /* The two timed effects (indices 0, 1) remain read-only. */
+    for (i = 2U; i < DMS_INVENTORY_COUNT; ++i) {
+        if (displayed_fields.format == DMS_FORMAT_DESCENT1_SAVE &&
+            i >= 7U) {
+            continue;
+        }
+        if (SendMessageA(inventory_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            flags |= inventory_masks[i];
+        } else {
+            flags &= ~inventory_masks[i];
+        }
+    }
+    return flags;
+}
+
 static int is_edit_dirty(void)
 {
     unsigned int lives;
@@ -1529,7 +1581,8 @@ static int is_edit_dirty(void)
            energy_raw != displayed_fields.energy_raw ||
            shields_raw != displayed_fields.shields_raw ||
            collect_primary_flags() != displayed_fields.primary_weapon_flags ||
-           collect_secondary_flags() != displayed_fields.secondary_weapon_flags;
+           collect_secondary_flags() != displayed_fields.secondary_weapon_flags ||
+           collect_inventory_flags() != displayed_fields.player_flags;
 }
 
 static void update_save_button(void)
@@ -1545,6 +1598,7 @@ static int read_edited_values(HWND window, unsigned int *lives,
                               char energy[40], char shields[40],
                               unsigned int *primary_flags,
                               unsigned int *secondary_flags,
+                              unsigned long *player_flags,
                               unsigned long *vulcan,
                               unsigned long secondary[DMS_MAX_WEAPONS])
 {
@@ -1579,6 +1633,7 @@ static int read_edited_values(HWND window, unsigned int *lives,
     }
     *primary_flags = collect_primary_flags();
     *secondary_flags = collect_secondary_flags();
+    *player_flags = collect_inventory_flags();
     return 1;
 }
 
@@ -1595,6 +1650,7 @@ static void save_direct(HWND window)
     unsigned int lives;
     unsigned int primary_flags;
     unsigned int secondary_flags;
+    unsigned long player_flags;
     unsigned long vulcan_ammo;
     unsigned long secondary_ammo[DMS_MAX_WEAPONS];
     DmsSaveCopyStatus status;
@@ -1605,7 +1661,7 @@ static void save_direct(HWND window)
     }
     if (!read_edited_values(window, &lives, energy, shields,
                             &primary_flags, &secondary_flags,
-                            &vulcan_ammo, secondary_ammo)) {
+                            &player_flags, &vulcan_ammo, secondary_ammo)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1615,7 +1671,7 @@ static void save_direct(HWND window)
     update_save_button();
     status = dms_save_ammunition_with_backup(
         source, lives, energy, shields, primary_flags,
-        secondary_flags, vulcan_ammo, secondary_ammo,
+        secondary_flags, player_flags, vulcan_ammo, secondary_ammo,
         backup, sizeof(backup));
     save_in_progress = 0;
 
@@ -1864,7 +1920,10 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                   LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS) ||
                  (LOWORD(w_param) >= DMS_SECONDARY_CHECK_START &&
                   LOWORD(w_param) <
-                      DMS_SECONDARY_CHECK_START + DMS_MAX_WEAPONS))) {
+                      DMS_SECONDARY_CHECK_START + DMS_MAX_WEAPONS) ||
+                 (LOWORD(w_param) >= DMS_INVENTORY_CHECK_START &&
+                  LOWORD(w_param) <
+                      DMS_INVENTORY_CHECK_START + DMS_INVENTORY_COUNT))) {
                 update_save_button();
                 return 0;
             }
