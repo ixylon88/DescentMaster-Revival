@@ -127,6 +127,8 @@ static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
+static HWND vulcan_game_value_control = NULL;
+static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
@@ -147,6 +149,7 @@ static int save_in_progress = 0;
 
 static int is_edit_dirty(void);
 static void update_save_button(void);
+static void update_vulcan_game_preview(void);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
@@ -366,6 +369,8 @@ static void clear_values(void)
     }
     SetWindowTextA(vulcan_ammo_control, "");
     EnableWindow(vulcan_ammo_control, FALSE);
+    SetWindowTextA(vulcan_game_value_control, "-");
+    SetWindowTextA(vulcan_game_warning_control, "");
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         SetWindowTextA(inventory_fields[i], "-");
     }
@@ -570,19 +575,13 @@ static void display_weapon_values(const DmsSaveFields *fields)
         SetWindowTextA(secondary_ammo_controls[i], label);
         EnableWindow(secondary_ammo_controls[i], TRUE);
     }
-    {
-        unsigned long shots;
-        if (dms_vulcan_hud_rounds(fields->format,
-                                  fields->primary_ammo[1], &shots)) {
-            sprintf(label, "%lu", shots);
-        } else {
-            /* Preserve unusual old saves without silently clamping or
-               exposing overflowed game HUD numbers as valid shots. */
-            sprintf(label, "raw:%u", fields->primary_ammo[1]);
-        }
-    }
+    /* Always display the exact raw u16 save-file value in the editor.
+       The original game's scaled HUD value is a separate read-only
+       preview below it, never parsed back into the saved bytes. */
+    sprintf(label, "%u", fields->primary_ammo[1]);
     SetWindowTextA(vulcan_ammo_control, label);
     EnableWindow(vulcan_ammo_control, TRUE);
+    update_vulcan_game_preview();
     display_inventory(fields);
 }
 
@@ -900,7 +899,7 @@ static int create_weapons_page(HWND window)
     /* All editable ammo counts are unsigned 16-bit disk fields.
        The Vulcan/Gauss reserve is one shared value (primary slot 1).
        Column headers keep ownership separate from ammo. */
-    if (static_text(window, "Shots", 188, 212, 65,
+    if (static_text(window, "Raw", 188, 212, 65,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Flag", 397, 123, 44,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -948,11 +947,23 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
+    /* The raw field and the calculated in-game HUD value are
+       separate controls, so no "raw:" prefix is ever needed. */
     vulcan_ammo_control = create_control(
-        window, "EDIT", "", WS_BORDER | ES_AUTOHSCROLL,
+        window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
         188, 236, 65, 23, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    if (vulcan_ammo_control == NULL) {
+    if (static_text(window, "In game:", 188, 263, 65,
+                    DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+    vulcan_game_value_control = static_text(
+        window, "-", 188, 283, 65, DMS_PAGE_WEAPONS);
+    vulcan_game_warning_control = static_text(
+        window, "", 188, 303, 65, DMS_PAGE_WEAPONS);
+    if (vulcan_ammo_control == NULL ||
+        vulcan_game_value_control == NULL ||
+        vulcan_game_warning_control == NULL) {
         return 0;
     }
     EnableWindow(vulcan_ammo_control, FALSE);
@@ -1396,31 +1407,33 @@ static int parse_ammunition(HWND control, unsigned long *number)
            parse_ammo_decimal(text, number);
 }
 
-/* Normal input uses the number of SHOTS displayed by the original game.
-   Explicit raw:nnn is accepted for historical out-of-capacity data so
-   unrelated edits do not silently normalize those original bytes. */
-static int parse_vulcan_ammunition(unsigned long *raw)
+/* Live preview of the game's original 32-bit HUD calculation.
+   The raw textbox is always the only editable value; for unusual saved
+   raw counts we show the wrapped game value and flag the over-max state
+   rather than clamp or alter the player's stored ammunition. */
+static void update_vulcan_game_preview(void)
 {
+    unsigned long raw;
+    long game_shots;
+    int above_normal_max;
     char text[24];
-    unsigned long value;
-    unsigned int saved_raw;
 
-    if (!read_ammo_text(vulcan_ammo_control, text)) {
-        return 0;
+    if (!has_displayed_fields) {
+        SetWindowTextA(vulcan_game_value_control, "-");
+        SetWindowTextA(vulcan_game_warning_control, "");
+        return;
     }
-    if (strncmp(text, "raw:", 4U) == 0) {
-        /* Preserve previously saved extraordinary raw values for
-           unrelated edits, but do not create new overflow-prone values. */
-        return parse_ammo_decimal(text + 4, raw) &&
-               *raw == (unsigned long)displayed_fields.primary_ammo[1];
+    if (!parse_ammunition(vulcan_ammo_control, &raw) ||
+        !dms_vulcan_game_display(displayed_fields.format, raw,
+                                 &game_shots, &above_normal_max)) {
+        SetWindowTextA(vulcan_game_value_control, "-");
+        SetWindowTextA(vulcan_game_warning_control, "invalid");
+        return;
     }
-    if (!parse_ammo_decimal(text, &value) ||
-        !dms_vulcan_raw_from_hud(displayed_fields.format,
-                                 value, &saved_raw)) {
-        return 0;
-    }
-    *raw = (unsigned long)saved_raw;
-    return 1;
+    sprintf(text, "%ld", game_shots);
+    SetWindowTextA(vulcan_game_value_control, text);
+    SetWindowTextA(vulcan_game_warning_control,
+                   above_normal_max ? "over max" : "");
 }
 
 static int read_ammunition(unsigned long *vulcan,
@@ -1428,7 +1441,7 @@ static int read_ammunition(unsigned long *vulcan,
 {
     unsigned int i;
 
-    if (!parse_vulcan_ammunition(vulcan)) {
+    if (!parse_ammunition(vulcan_ammo_control, vulcan)) {
         return 0;
     }
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
@@ -1557,9 +1570,10 @@ static int read_edited_values(HWND window, unsigned int *lives,
     }
     if (!read_ammunition(vulcan, secondary)) {
         MessageBoxA(window,
-                    "Vulcan/Gauss uses displayed shots: 0..10000 in D1 "
-                    "or 0..20000 in D2. Other ammunition is 0..65535. "
-                    "Existing unusual values are shown as raw:N (preserve only).",
+                    "Enter raw ammunition as whole numbers from 0 to 65535. "
+                    "The calculated in-game Vulcan/Gauss value appears "
+                    "below its field. Large raw values can exceed the "
+                    "game's normal limit and make the HUD wrap around.",
                     "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
@@ -1839,6 +1853,9 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                   LOWORD(w_param) <
                       DMS_EDIT_SECONDARY_AMMO_START + DMS_MAX_WEAPONS)) &&
                 HIWORD(w_param) == EN_CHANGE) {
+                if (LOWORD(w_param) == DMS_EDIT_VULCAN_AMMO) {
+                    update_vulcan_game_preview();
+                }
                 update_save_button();
                 return 0;
             }
