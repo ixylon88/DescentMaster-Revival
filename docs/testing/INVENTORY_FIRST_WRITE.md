@@ -1,0 +1,76 @@
+# Persistent inventory editing — D1/D2
+
+This experimental PR extends the **same C89 byte planner** and verified
+Win32 Save/backup/Restore code used for the earlier weapons and ammunition
+milestones. The file on disk contains a 32-bit `player.flags` word at
+**D1 0x13BD + 28 = 0x13D9**, or **D2 0x16BD + 28 = 0x16D9**.
+Only the following source-confirmed persistent flags are editable.
+
+| Inventory | Raw flag | D1 | D2 |
+| --- | ---: | :---: | :---: |
+| Blue key | 0x0002 | Yes | Yes |
+| Red key | 0x0004 | Yes | Yes |
+| Yellow/gold key | 0x0008 | Yes | Yes |
+| Full map | 0x0040 | Yes | Yes |
+| Quad lasers | 0x0400 | Yes | Yes |
+| Ammo rack | 0x0080 | **No** | Yes |
+| Energy converter | 0x0100 | **No** | Yes |
+| Afterburner equipment | 0x1000 | **No** | Yes |
+| Headlight ownership | 0x2000 | **No** | Yes |
+
+**Important edition difference:** bit `0x80` means *radar enemies* in
+D1, **not** ammo rack. D1's converter-looking bit also has a distinct
+historical meaning. These D2-only checkboxes are disabled and unselected
+in D1, and the shared C89 writer rejects attempts to modify their bits.
+
+## Intentionally read-only
+
+- `PLAYER_FLAGS_CLOAKED (0x0800)` and
+  `PLAYER_FLAGS_INVULNERABLE (0x0001)` are transient effects with
+  separate in-game expiration timestamps. Display their stored flag
+  but do not toggle it independently of those timestamps.
+- `PLAYER_FLAGS_HEADLIGHT_ON (0x4000)` is a separate D2 on/off state.
+  Show whether it was set, but edit **headlight possession** only.
+  The original ON bit remains byte-exact even when ownership changes.
+- Every other unknown or unrelated player-flag bit is also preserved.
+
+We deliberately do not synthesize gameplay side effects. E.g. obtaining
+afterburner equipment in D2 normally also fills its separate charge
+field in `POWERUP.C`; this first pass **only edits ownership** and
+leaves the existing charge as-is. Likewise, changing keys does not
+alter already-open doors or the map. Those depend on game state.
+
+## Verification and test protocol
+
+The editor uses the same UI Save button, strict source-byte validation,
+exclusive `CREATE_NEW` staging, whole-file byte comparison, UTC backup,
+rollback and Restore. A maximum of **39 changed bytes** may be planned,
+including the four inventory bytes. Only changed individual bytes are
+patched; unknown bits must remain identical.
+
+1. Open **copies** of a registered D1 and D2 single-player save. Record
+   keys, full map, quad lasers and the D2 equipment/charge state.
+2. Toggle one key and Save. Reload in the editor and in the original
+   game; check the correct colored door access.
+3. Toggle full map and quad lasers separately, then together.
+4. With D2, toggle ammo rack, converter, afterburner and headlight
+   ownership. Pay special attention to afterburner charge versus
+   ownership and the independent headlight **(on/off)** indicator.
+5. In D1, check that D2-only inventory rows are unavailable. Never
+   change radar-related D1 bits by toggling D2 equipment.
+6. Confirm that cloak and invulnerability are **display-only**, and
+   that timers, headlight-on state, unusual bits, ammo, weapons and
+   scores remain unchanged when saving inventory.
+7. Test no-op, a valid Save with UTC backup and Restore back to the
+   original, plus one invalid request through native regression tests.
+8. Finally run representative Win95/98/NT4/2000/XP compatibility
+   smoke tests separately; CI verifies build/Win32 startup but not
+   real gameplay on each historical OS.
+
+No copyrighted executables, save files, private VB3 reconstructions or
+third-party original source are included.
+
+Source references:
+- [Descent I PLAYER.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYER.H)
+- [Descent II PLAYER.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/PLAYER.H)
+- [Descent II POWERUP.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/POWERUP.C)
