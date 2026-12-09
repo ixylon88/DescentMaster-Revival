@@ -46,34 +46,42 @@ int main(void)
     check(dms_laser_entry_count(DMS_LASER_D2_REGISTERED) == 36U,
           "all D2 registered entries represented");
 
-    check_label(DMS_LASER_D1_SHAREWARE, 0U, "Laser 1");
-    check_label(DMS_LASER_D1_REGISTERED, 0U, "Laser 1");
-    check_label(DMS_LASER_D2_DEMO, 0U, "Laser 1");
-    check_label(DMS_LASER_D2_REGISTERED, 0U, "Laser 1");
+    /* Exact raw numbers select exact numbered reference entries.
+       The source list starts at 1, but raw 0 is still a legal save value. */
+    check_absent(DMS_LASER_D1_SHAREWARE, 0U);
+    check_absent(DMS_LASER_D1_REGISTERED, 0U);
+    check_absent(DMS_LASER_D2_DEMO, 0U);
+    check_absent(DMS_LASER_D2_REGISTERED, 0U);
+    check_label(DMS_LASER_D1_REGISTERED, 1U, "Laser 1");
+    check_label(DMS_LASER_D2_REGISTERED, 1U, "Laser 1");
 
-    /* Number prefixes in the text file are not list-array positions. */
-    check_absent(DMS_LASER_D1_SHAREWARE, 7U);   /* no number 8 */
-    check_label(DMS_LASER_D1_SHAREWARE, 8U, "Concussion missiles");
-    check_label(DMS_LASER_D1_REGISTERED, 7U, "Concussion missiles");
-    check_label(DMS_LASER_D1_REGISTERED, 16U, "Smart missiles");
-    check_label(DMS_LASER_D1_SHAREWARE, 17U, "Smart missiles");
-    check_label(DMS_LASER_D1_REGISTERED, 29U, "Laser 1");
-    check_absent(DMS_LASER_D1_REGISTERED, 30U);
-    check_label(DMS_LASER_D1_REGISTERED, 6U, "screw up");
+    /* Gaps are numeric, not array positions. In particular raw 17
+       MUST resolve to item 17, never 18. */
+    check_absent(DMS_LASER_D1_SHAREWARE, 8U);
+    check_label(DMS_LASER_D1_SHAREWARE, 9U, "Concussion missiles");
+    check_label(DMS_LASER_D1_REGISTERED, 8U, "Concussion missiles");
+    check_label(DMS_LASER_D1_REGISTERED, 17U, "Smart missiles");
+    check_label(DMS_LASER_D1_SHAREWARE, 17U, "Proximity mines");
+    check_label(DMS_LASER_D1_SHAREWARE, 18U, "Smart missiles");
+    check_label(DMS_LASER_D1_REGISTERED, 30U, "Laser 1");
+    check_absent(DMS_LASER_D1_REGISTERED, 31U);
+    check_label(DMS_LASER_D1_REGISTERED, 7U, "screw up");
 
-    check_absent(DMS_LASER_D2_DEMO, 8U);       /* no number 9 */
-    check_absent(DMS_LASER_D2_DEMO, 9U);       /* no number 10 */
-    check_label(DMS_LASER_D2_REGISTERED, 8U, "Phoenix cannon");
-    check_label(DMS_LASER_D2_REGISTERED, 9U, "Omega cannon");
-    check_label(DMS_LASER_D2_DEMO, 18U, "Bouncing fire balls");
-    check_label(DMS_LASER_D2_REGISTERED, 18U,
+    check_absent(DMS_LASER_D2_DEMO, 9U);
+    check_absent(DMS_LASER_D2_DEMO, 10U);
+    check_label(DMS_LASER_D2_REGISTERED, 9U, "Phoenix cannon");
+    check_label(DMS_LASER_D2_REGISTERED, 10U, "Omega cannon");
+    check_label(DMS_LASER_D2_DEMO, 19U, "Bouncing fire balls");
+    check_label(DMS_LASER_D2_REGISTERED, 19U,
                 "Slow bouncing bullets");
-    check_label(DMS_LASER_D2_REGISTERED, 27U, "Wierd smart mines");
-    check_label(DMS_LASER_D2_REGISTERED, 31U, "Enemy smart missiles");
-    check_absent(DMS_LASER_D2_DEMO, 31U);
-    check_label(DMS_LASER_D2_REGISTERED, 35U, "Homing flash missiles");
+    check_label(DMS_LASER_D2_REGISTERED, 28U, "Wierd smart mines");
+    check_label(DMS_LASER_D2_REGISTERED, 17U, "Fire balls");
+    check_label(DMS_LASER_D2_REGISTERED, 31U, "Fast smart mine trackers");
+    check_label(DMS_LASER_D2_REGISTERED, 32U, "Enemy smart missiles");
+    check_absent(DMS_LASER_D2_DEMO, 32U);
+    check_label(DMS_LASER_D2_REGISTERED, 36U, "Homing flash missiles");
 
-    check_absent(DMS_LASER_D2_REGISTERED, 36U);
+    check_absent(DMS_LASER_D2_REGISTERED, 37U);
     check_absent(DMS_LASER_D2_REGISTERED, 255U);
     check(dms_laser_name((DmsLaserEdition)-1, 0U) == NULL,
           "negative edition rejected");
