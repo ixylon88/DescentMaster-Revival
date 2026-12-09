@@ -57,6 +57,41 @@ primary (Vulcan/Gauss) and secondary groups.
 - Neither button changes ownership flags or saves files automatically.
   The user must press **Save** to persist the changes.
 
+### Practical result and original HUD limitation (9 December 2026)
+
+The tester reports that the revised editor **runs**, secondary ammo
+values are available and functional in the original games when populated
+with **Type max**, and ordinary secondary weapons show their ammunition
+as expected. The exceptions are bomb/mine counters: with five-digit
+stored ammunition the original game displays only part of the count.
+This is an **in-game HUD limitation**, not evidence that the saved u16
+ammo was truncated.
+
+The original D1 and D2 `GAUGES.C` code prints secondary ammunition
+with `%03d` into a narrow hard-coded HUD area. **This format specifies a
+minimum of three digits, not a maximum**; the surrounding display
+coordinates/region cannot reliably accommodate five.
+
+**Additional D2 safety concern:** The separate `show_bomb_count`
+function declares `char txt[5]` but calls
+`sprintf(txt, "B:%02d", count)`. A bomb count of `65535`
+would require **eight bytes including the NUL terminator**, which
+exceeds the five-byte array. Non-release builds cap this value
+to 99; the conditional means release builds may execute this
+formatting without that cap. This is a possible original-game buffer
+overwrite, not merely visual truncation. The editor now warns in its
+status line after applying **secondary Type max** to D2. The preset
+still only edits UI fields and never automatically saves.
+
+Treat Type max as an **experimental raw-value facility**, not a safe
+gameplay maximum. Especially for D2 bombs, prefer **Game max** when
+actually playing. No modification of original-game code or file
+format is part of PR #32.
+
+Original references:
+- [D1 GAUGES.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAUGES.C)
+- [D2 GAUGES.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/GAUGES.C)
+
 ### Manual acceptance
 
 Use expendable D1/D2 registered saves:
