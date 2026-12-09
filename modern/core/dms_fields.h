@@ -8,6 +8,20 @@
 #define DMS_D1_WEAPONS 5U
 #define DMS_D2_WEAPONS 10U
 
+/* Raw Vulcan/Gauss rounds are NOT HUD shots. The original games
+   multiply the raw unsigned 16-bit ammo count by a 16.16 fixed-point
+   scale. Values above the game capacities can overflow that product. */
+#define DMS_D1_VULCAN_RAW_MAX 784U
+#define DMS_D2_VULCAN_RAW_MAX 1568U
+
+/* Returns 0 when the raw value exceeds the original game's capacity
+   and cannot safely be displayed as an ordinary number of shots.
+   Never silently clamps out-of-range raw values. */
+int dms_vulcan_hud_rounds(DmsFormatKind format, unsigned int raw_ammo,
+                          unsigned long *rounds);
+int dms_vulcan_raw_from_hud(DmsFormatKind format, unsigned long rounds,
+                            unsigned int *raw_ammo);
+
 /* These are the shared player flags from the released game headers. */
 #define DMS_FLAG_INVULNERABLE 1UL
 #define DMS_FLAG_BLUE_KEY 2UL
