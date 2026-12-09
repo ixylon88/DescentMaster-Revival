@@ -1150,10 +1150,10 @@ static void test_timed_effects(int d2)
             check((i == 0U ||
                    patch.bytes[i - 1U].file_offset <
                        patch.bytes[i].file_offset) &&
-                  (offset >= (unsigned long)base + 28UL &&
-                   offset < (unsigned long)base + 32UL ||
-                   offset >= (unsigned long)timer_offset &&
-                   offset < (unsigned long)timer_offset + 4UL),
+                  ((offset >= (unsigned long)base + 28UL &&
+                    offset < (unsigned long)base + 32UL) ||
+                   (offset >= (unsigned long)timer_offset &&
+                    offset < (unsigned long)timer_offset + 4UL)),
                   "only sorted flag and cloak timestamp bytes patched");
         }
     }
