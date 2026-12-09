@@ -1832,12 +1832,23 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
        No file is opened or modified; the GUI is not shown. In particular,
        this catches silent CreateWindowA failures when a page runs out
        of registered controls. Supported on every legacy Win32 target. */
-    if (command_line != NULL && strcmp(command_line, "--ui-smoke") == 0) {
-        DestroyWindow(window);
-        if (ui_font != NULL) {
-            DeleteObject(ui_font);
+    {
+        char smoke[8];
+        DWORD smoke_size = GetEnvironmentVariableA(
+            "DMS_GUI_SMOKE", smoke, sizeof(smoke));
+        int requested = (command_line != NULL &&
+                         strcmp(command_line, "--ui-smoke") == 0) ||
+                        (smoke_size == 1U && smoke[0] == '1');
+
+        /* The environment flag ensures compatibility with differences
+           in GUI CRT command-line parsing on old and modern toolchains. */
+        if (requested) {
+            DestroyWindow(window);
+            if (ui_font != NULL) {
+                DeleteObject(ui_font);
+            }
+            return 0;
         }
-        return 0;
     }
 
     ShowWindow(window, show_command);
