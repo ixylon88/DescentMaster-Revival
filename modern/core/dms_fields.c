@@ -88,91 +88,44 @@ static unsigned int read_unsigned_le16(const unsigned char bytes[2])
     return (unsigned int)bytes[0] | ((unsigned int)bytes[1] << 8);
 }
 
-/* Original source: D1 MAIN/WEAPON.H uses 0x198300/2, D2
-   SOURCE/MAIN/WEAPON.H uses 0xCC163; both are 16.16 fixed-point
-   display multipliers. POWERUP.H sets their raw caps to 392*2 / 392*4.
-   The largest permitted multiplication here fits in signed 32 bits,
-   avoiding the original HUD's overflow at artificially huge raw ammo. */
-static int vulcan_scale_and_capacity(DmsFormatKind format,
-                                     unsigned long *scale,
-                                     unsigned int *capacity)
+/* Exact original HUD arithmetic:
+   D1 WEAPON.H: VULCAN_AMMO_SCALE = 0x198300/2 (signed fix),
+   D2 WEAPON.H: VULCAN_AMMO_SCALE = 0xCC163 (unsigned use).
+   The multiplication is effectively modulo 2^32. D1 interprets its
+   result as signed 16.16; D2 interprets it as unsigned 16.16.
+   Explicit bitwise arithmetic avoids undefined signed overflow and
+   matches both 32-bit Windows targets and 64-bit C89 test hosts. */
+int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            long *game_shots, int *above_normal_max)
 {
-    if (scale == NULL || capacity == NULL) {
+    unsigned long scale;
+    unsigned long product;
+    unsigned int normal_max;
+
+    if (game_shots == NULL || above_normal_max == NULL ||
+        raw_ammo > 65535UL) {
         return 0;
     }
     if (format == DMS_FORMAT_DESCENT1_SAVE) {
-        *scale = 0x198300UL / 2UL;
-        *capacity = DMS_D1_VULCAN_RAW_MAX;
-        return 1;
-    }
-    if (format == DMS_FORMAT_DESCENT2_SAVE) {
-        *scale = 0xCC163UL;
-        *capacity = DMS_D2_VULCAN_RAW_MAX;
-        return 1;
-    }
-    return 0;
-}
-
-int dms_vulcan_hud_rounds(DmsFormatKind format, unsigned int raw_ammo,
-                          unsigned long *rounds)
-{
-    unsigned int capacity;
-    unsigned long scale;
-
-    if (rounds == NULL ||
-        !vulcan_scale_and_capacity(format, &scale, &capacity) ||
-        raw_ammo > capacity) {
-        return 0;
-    }
-    *rounds = ((unsigned long)raw_ammo * scale) / 65536UL;
-    return 1;
-}
-
-/* Not every displayed integer is physically representable: one raw unit
-   corresponds to about 12.76 displayed shots. Pick the closest raw value
-   with a monotonic binary search; exact roundtrips are lossless. */
-int dms_vulcan_raw_from_hud(DmsFormatKind format, unsigned long rounds,
-                            unsigned int *raw_ammo)
-{
-    unsigned long scale;
-    unsigned long maximum;
-    unsigned int capacity;
-    unsigned int low;
-    unsigned int high;
-    unsigned int upper;
-    unsigned long lower_rounds;
-    unsigned long upper_rounds;
-
-    if (raw_ammo == NULL ||
-        !vulcan_scale_and_capacity(format, &scale, &capacity)) {
-        return 0;
-    }
-    maximum = ((unsigned long)capacity * scale) / 65536UL;
-    if (rounds > maximum) {
+        scale = 0x198300UL / 2UL;
+        normal_max = DMS_D1_VULCAN_RAW_MAX;
+    } else if (format == DMS_FORMAT_DESCENT2_SAVE) {
+        scale = 0xCC163UL;
+        normal_max = DMS_D2_VULCAN_RAW_MAX;
+    } else {
         return 0;
     }
 
-    low = 0U;
-    high = capacity;
-    while (low < high) {
-        unsigned int middle = low + (high - low) / 2U;
-        unsigned long displayed =
-            ((unsigned long)middle * scale) / 65536UL;
-        if (displayed < rounds) {
-            low = middle + 1U;
-        } else {
-            high = middle;
-        }
+    product = (raw_ammo * scale) & 0xFFFFFFFFUL;
+    if (format == DMS_FORMAT_DESCENT1_SAVE &&
+        (product & 0x80000000UL) != 0UL) {
+        /* Arithmetic right-shift of a negative signed fix. */
+        *game_shots = -1L -
+                      (long)(((~product) & 0xFFFFFFFFUL) / 65536UL);
+    } else {
+        *game_shots = (long)(product / 65536UL);
     }
-    upper = low;
-    if (upper == 0U) {
-        *raw_ammo = 0U;
-        return 1;
-    }
-    lower_rounds = ((unsigned long)(upper - 1U) * scale) / 65536UL;
-    upper_rounds = ((unsigned long)upper * scale) / 65536UL;
-    *raw_ammo = (rounds - lower_rounds <= upper_rounds - rounds)
-              ? upper - 1U : upper;
+    *above_normal_max = raw_ammo > (unsigned long)normal_max;
     return 1;
 }
 
