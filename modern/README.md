@@ -127,8 +127,14 @@ previously displayed file stays selected. Weapon possession, secondary ammunitio
 Other primary-ammo slots remain available in the read-only model but are
 not presented as ordinary ammo in the UI. **Historical laser-level names**
 are now available through a small immutable, English-only lookup compiled
-into the C89 program. The **Weapons & items** page shows the exact raw byte
-and one-based list number plus the selected list's descriptive weapon name.
+into the C89 program. The **Weapons & items** page has an editable
+**raw laser-level byte (0..255)** and an associated description. By the
+maintainer's requested UI rule, raw **17** selects numbered reference
+**17**, not 18, and Save writes byte 17 unchanged. The reference list
+starts at number 1, so raw 0 is shown as `0 - (not listed)`. This
+user-facing number mapping is separate from the original game's
+zero-based normal-laser mechanics; a historical descriptor is not proof
+of in-game projectile behavior.
 The list can be switched between **shareware/registered** for Descent I or
 **demo/registered** for Descent II because the save header does not specify
 the edition. The C89 reader now provides cautious, source-based hints:
@@ -142,7 +148,13 @@ The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
 runtime distribution. Four sparse tables preserve missing numbers, while the
 modern program deliberately does **not** reproduce the old D1 saving bug.
 The labels are textual references, not guarantees about the game's firing
-mechanics. Separate C89 tests verify mapping and important gaps.
+mechanics. Separate C89 tests verify the direct mapping and important
+gaps. The current Save path uses the same byte-verified UTC backup/Restore
+machinery for the raw laser u8 and timed Cloak/Invulnerable edits;
+[the laser XP test plan](../docs/testing/LASER_LEVEL_FIRST_WRITE.md)
+documents manual acceptance. This latest feature is a separate stacked
+PR based on timed-effects PR #34; neither edits the selected primary
+weapon slot tracked independently in legacy issue #27.
 
 Full game save validation, the optional multiplayer/coop layout and
 **general** save-file writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
