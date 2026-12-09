@@ -1521,8 +1521,6 @@ static int create_pilot_page(HWND window)
         create_control(window, "BUTTON", "Open individual save...",
                        BS_PUSHBUTTON, 285, 133, 218, 30,
                        (HMENU)DMS_BUTTON_OPEN_FILE, DMS_PAGE_PILOT) == NULL ||
-        static_text_single_line(window, "Laser reference edition:",
-                                526, 113, 218, DMS_PAGE_PILOT) == NULL ||
         static_text(window, "Game directory:", 31, 167, 320,
                     DMS_PAGE_PILOT) == NULL ||
         static_text(window, "Opened save:", 414, 167, 330,
@@ -1530,11 +1528,11 @@ static int create_pilot_page(HWND window)
         return 0;
     }
 
-    /* Reference edition is an interpretation choice, not a save edit.
-       Keep it next to the file-opening controls as requested. */
+    /* No extra caption needed: the selected Descent I/II edition is
+       explicit in the dropdown. Align it with the other two controls. */
     laser_edition_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        526, 138, 218, 160, (HMENU)DMS_COMBO_LASER_EDITION,
+        526, 133, 218, 160, (HMENU)DMS_COMBO_LASER_EDITION,
         DMS_PAGE_PILOT);
     if (laser_edition_control == NULL) {
         return 0;
