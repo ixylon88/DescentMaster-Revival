@@ -22,7 +22,8 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_INVALID_BACKUP,
     DMS_SAVE_COPY_INVALID_AMMUNITION,
     DMS_SAVE_COPY_UNSAFE_INVENTORY,
-    DMS_SAVE_COPY_INVALID_EFFECT_EDIT
+    DMS_SAVE_COPY_INVALID_EFFECT_EDIT,
+    DMS_SAVE_COPY_INVALID_LASER_LEVEL
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -125,6 +126,38 @@ DmsSaveCopyStatus dms_save_timed_effects_with_backup(
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                          const DmsTimedEffectEdits *effects,
+                                         char *backup_path,
+                                         unsigned int backup_capacity);
+
+/* Raw laser-level edition-independent u8 field at player+42. Retains
+   the same C89 plan and all existing Win32 Save, backup and Restore
+   semantics; timed actions may be supplied or NULL. */
+DmsSaveCopyStatus dms_save_laser_level_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects,
+                                         unsigned int laser_level);
+
+DmsSaveCopyStatus dms_save_laser_level_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects,
+                                         unsigned int laser_level,
                                          char *backup_path,
                                          unsigned int backup_capacity);
 
