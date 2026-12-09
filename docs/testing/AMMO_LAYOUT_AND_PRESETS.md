@@ -51,9 +51,13 @@ primary (Vulcan/Gauss) and secondary groups.
   this fills **all valid rows**, not just the selected missile. D1's
   unavailable sixth through tenth rows remain blank and disabled.
 - **Type max** sets decimal **65535**, the full `unsigned short`
-  on-disk range, regardless of practical game rules. The editor
-  immediately flags these values as `over max`, and the Vulcan HUD
-  may wrap. Treat this as an experimental value on disposable saves.
+  on-disk range, **except D2 Proximity (slot 2) and Smart Mines (slot 7),
+  which are capped at 99 for original-game HUD memory safety**.
+  Other Type max values may exceed their normal pickup limits and
+  display `over max`, and the Vulcan HUD may wrap. The UI shows
+  the D2 bomb exception as a short footnote below the secondary rows.
+  The cap also applies to manually entered D2 bomb values, not just
+  the preset action. Treat the other high raw values as experimental.
 - Neither button changes ownership flags or saves files automatically.
   The user must press **Save** to persist the changes.
 
@@ -72,6 +76,17 @@ with `%03d` into a narrow hard-coded HUD area. **This format specifies a
 minimum of three digits, not a maximum**; the surrounding display
 coordinates/region cannot reliably accommodate five.
 
+**Protective editor change (issue #33):** D2 bomb counts are now limited
+to **99** to fit the five-byte `"B:99"\0` HUD string. This applies
+to **both** D2 Proximity Mines and Smart Mines. `Game max` continues
+to use the original game pickup capacities (including Ammo Rack), while
+`Type max` fills **99** for these two slots and **65535** for
+other secondary ammunition. The shared C89 patch planner rejects
+manual bomb counts of 100 or more, even if the save writer is invoked
+without the GUI. No previous save is silently modified: an old save
+holding an unsafe count remains readable and the editor shows
+`unsafe`, but Save requires correcting the count first.
+
 **Additional D2 safety concern:** The separate `show_bomb_count`
 function declares `char txt[5]` but calls
 `sprintf(txt, "B:%02d", count)`. A bomb count of `65535`
@@ -79,14 +94,14 @@ would require **eight bytes including the NUL terminator**, which
 exceeds the five-byte array. Non-release builds cap this value
 to 99; the conditional means release builds may execute this
 formatting without that cap. This is a possible original-game buffer
-overwrite, not merely visual truncation. The editor now warns in its
-status line after applying **secondary Type max** to D2. The preset
-still only edits UI fields and never automatically saves.
+overwrite, not merely visual truncation. The editor now avoids this condition in newly written saves:
+the D2 bomb footnote and the status line explain the 99-count
+exception to **secondary Type max**. No file is automatically saved.
 
-Treat Type max as an **experimental raw-value facility**, not a safe
-gameplay maximum. Especially for D2 bombs, prefer **Game max** when
-actually playing. No modification of original-game code or file
-format is part of PR #32.
+Type max remains an **experimental raw-value facility** for
+other weapons, not a safe gameplay maximum. D2 bomb counts are
+preventively capped at 99 in our editor; no modification of original-game
+code or save-file format is part of PR #32.
 
 Original references:
 - [D1 GAUGES.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAUGES.C)
@@ -104,12 +119,12 @@ Use expendable D1/D2 registered saves:
 3. Press **Game max** under secondary weapons. Check the five values
    `20,10,10,5,5`. Verify no ownership checkbox changed and **no save
    happened** until Save is pressed.
-4. Press **Type max** under secondary weapons. Verify each valid slot
-   displays `65535` and `over max`, and that invalid D1 rows are
-   untouched. **Do not load a D2 bomb count of 65535 into the original
-   game as a routine regression test**: the historical bomb HUD may
-   overwrite a five-byte formatting buffer. Field-only/Save/Restore
-   tests on expendable files remain valid.
+4. Press **Type max** under secondary weapons. Confirm that every
+   valid **D1** slot shows `65535` and `over max`, and invalid D1
+   rows remain untouched. In **D2**, Proximity and Smart Mines must
+   show **99** (`over max` relative to normal pickup capacity), while
+   the other eight slots show `65535`. Confirm that the in-page
+   note about original-game HUD safety is visible in D2 only.
 5. Use both Vulcan buttons: Game max should enter `784`; Type max
    `65535`. The read-only HUD value and warning must remain accurate.
 6. Repeat with D2 without rack and with **Ammo Rack** checked. Confirm
@@ -118,12 +133,15 @@ Use expendable D1/D2 registered saves:
 7. Verify each inventory label is on a single line with no text clipped
    or controls overlapping at 96 DPI, higher DPI/scaling and a classic
    Windows VM. The selected-primary suffix must remain meaningful.
-8. Save and re-open only expendable files **in the editor**;
-   verify both `Game max` and `Type max` raw bytes round-trip,
-   backups are present and Restore brings the original bytes back.
-   For in-game tests, favor **Game max**. Avoid unbounded D2 mine/bomb
-   HUD values such as `65535` because of the original buffer risk;
-   `Type max` is not a safe gameplay capacity.
+8. With expendable D2 saves, manually enter Proximity and
+   Smart Mine values **0, 99, 100, 65535**. The first two must be
+   accepted; the last two must show `unsafe` and refuse saving.
+   Also check that an existing save with a large bomb count loads
+   without silent clamping, but cannot be saved until corrected.
+9. Save and re-open only expendable files **in the editor**;
+   verify both presets' raw bytes, backups and Restore. For ordinary
+   gameplay, **Game max** remains the recommended setting; very high
+   raw counts for other weapons are still experimental.
 
 The automated C89 tests verify the pure cap/preset decisions. The
 existing Win32 tests cover safe writer and restoration behavior. The
