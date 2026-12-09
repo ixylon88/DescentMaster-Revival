@@ -10,16 +10,20 @@
 
 /* The actual on-disk ammo is an unsigned 16-bit raw value.
    Game HUD shots are derived with a 16.16 multiplier, not stored.
-   Normal gameplay limits are 784 (D1) and 1568 (D2); the editor still
-   allows all u16 raw values and warns if above the normal game maximum. */
+   Normal gameplay limits are 784 (D1) and 1568 (D2), or 3136 in
+   D2 when the Ammo Rack possession flag doubles the carrying capacity.
+   The editor accepts all u16 raw values, but warns above the
+   format-and-equipment-specific pickup maximum. */
 #define DMS_D1_VULCAN_RAW_MAX 784U
 #define DMS_D2_VULCAN_RAW_MAX 1568U
 
 /* Show what the original D1 (signed) or D2 (unsigned) HUD arithmetic
    computes, including its 32-bit wraparound for large raw values.
-   A result above the game's normal ammo capacity is flagged, not clamped.
+   The warning respects the D2 Ammo Rack flag in player_flags.
+   D1's 0x80 radar bit must NOT act as an ammo rack.
    No runtime/compiler-dependent signed-overflow conversions are used. */
 int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            unsigned long player_flags,
                             long *game_shots, int *above_normal_max);
 
 /* These are the shared player flags from the released game headers. */
