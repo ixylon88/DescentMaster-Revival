@@ -41,7 +41,6 @@
 #define DMS_BUTTON_WEAPONS 1003
 #define DMS_COMBO_LASER_EDITION 1004
 #define DMS_COMBO_LASER_SELECTION 1018
-#define DMS_EDIT_LASER_LEVEL 1005
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
@@ -146,7 +145,6 @@ static HWND d2_bomb_safety_note = NULL;
 static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
-static HWND laser_field = NULL;
 static HWND laser_selection_control = NULL;
 static HWND laser_edition_control = NULL;
 static DmsSaveFields displayed_fields;
@@ -168,7 +166,6 @@ static void update_secondary_ammo_hints(void);
 static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
 static int parse_laser_raw(unsigned int *value);
-static void sync_laser_selection(void);
 static void refresh_laser_choices(const DmsSaveFields *fields);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
@@ -425,8 +422,6 @@ static void clear_values(void)
     for (i = 0U; i < 4U; ++i) {
         EnableWindow(ammo_preset_buttons[i], FALSE);
     }
-    SetWindowTextA(laser_field, "");
-    EnableWindow(laser_field, FALSE);
     current_save_path[0] = '\0';
     update_path_displays();
     if (lives_edit_control != NULL) {
@@ -489,31 +484,16 @@ static void display_inventory(const DmsSaveFields *fields)
 
 /* Only the reference edition belongs on the pilot page. It changes
    descriptions, never D1/D2 save bytes or the selected raw laser level. */
-static void sync_laser_selection(void)
-{
-    unsigned int raw;
-
-    if (laser_selection_control == NULL) {
-        return;
-    }
-    if (!parse_laser_raw(&raw)) {
-        SendMessageA(laser_selection_control, CB_SETCURSEL, (WPARAM)-1, 0);
-        return;
-    }
-
-    /* All 256 raw choices are inserted in strict numeric order.
-       Therefore combobox index 17 means actual stored byte 17. */
-    SendMessageA(laser_selection_control, CB_SETCURSEL, (WPARAM)raw, 0);
-}
-
 static void refresh_laser_choices(const DmsSaveFields *fields)
 {
     DmsLaserEdition edition;
     const char *name;
     char caption[100];
+    LRESULT prior_selection;
     int choice;
     int d2;
-    unsigned int raw;
+    unsigned int index;
+    unsigned int selected;
 
     if (laser_selection_control == NULL || fields == NULL) {
         return;
@@ -524,13 +504,26 @@ static void refresh_laser_choices(const DmsSaveFields *fields)
             ? (d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE)
             : (d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED);
 
+    /* Changing the reference edition only replaces the descriptions.
+       Preserve the selected RAW byte, never an ordinal in a sparse list.
+       On loading another save, the empty combo falls back to its byte. */
+    prior_selection = SendMessageA(laser_selection_control,
+                                  CB_GETCURSEL, 0, 0);
+    selected = prior_selection >= 0 && prior_selection <= 255
+             ? (unsigned int)prior_selection : fields->laser_level;
+
     SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
-    for (raw = 0U; raw <= 255U; ++raw) {
-        name = dms_laser_name(edition, raw);
+    for (index = 0U; index <= 255U; ++index) {
+        name = dms_laser_name(edition, index);
         if (name == NULL) {
-            sprintf(caption, "%u - (not listed)", raw);
+            sprintf(caption, "%u - (not listed)", index);
+        } else if (!d2 && index == 7U &&
+                   edition == DMS_LASER_D1_REGISTERED) {
+            /* The tester reports a crash with this legacy entry.
+               Warning only; retain the exact raw byte for round-trips. */
+            sprintf(caption, "%u - %s (may crash)", index, name);
         } else {
-            sprintf(caption, "%u - %s", raw, name);
+            sprintf(caption, "%u - %s", index, name);
         }
         if (SendMessageA(laser_selection_control, CB_ADDSTRING, 0,
                          (LPARAM)caption) == CB_ERR) {
@@ -539,7 +532,8 @@ static void refresh_laser_choices(const DmsSaveFields *fields)
             return;
         }
     }
-    sync_laser_selection();
+    SendMessageA(laser_selection_control, CB_SETCURSEL,
+                 (WPARAM)selected, 0);
     EnableWindow(laser_selection_control, TRUE);
 }
 
@@ -633,11 +627,8 @@ static void display_weapon_values(const DmsSaveFields *fields)
     unsigned int i;
     char label[72];
 
-    /* Raw 0..255 is editable. The reference list deliberately uses the
-       same NUMBER, without the historical Descent Master +1 offset. */
-    sprintf(label, "%u", fields->laser_level);
-    SetWindowTextA(laser_field, label);
-    EnableWindow(laser_field, TRUE);
+    /* One directly numbered drop-down: reference number and saved raw
+       byte agree exactly; no separate textbox or duplicate caption. */
     select_laser_edition(fields);
 
     /* Raw laser choice and selected primary ownership are different fields.
@@ -1041,28 +1032,24 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
-    if (static_text(window, "Laser level:", 29, 132, 106,
-                    DMS_PAGE_WEAPONS) == NULL) {
+    if (static_text_single_line(window, "Laser level:", 29, 133, 88,
+                                DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
-    laser_field = create_control(window, "EDIT", "",
-                                 WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-                                 142, 132, 120, 23,
-                                 (HMENU)DMS_EDIT_LASER_LEVEL,
-                                 DMS_PAGE_WEAPONS);
-    /* The editable raw byte and descriptive choice stay synchronized.
-       No separate read-only label is needed below this dropdown. */
     laser_selection_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        29, 157, 237, 220, (HMENU)DMS_COMBO_LASER_SELECTION,
+        118, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
         DMS_PAGE_WEAPONS);
-    if (laser_field == NULL || laser_selection_control == NULL) {
+    if (laser_selection_control == NULL) {
         return 0;
     }
-    EnableWindow(laser_field, FALSE);
+    /* Expanded list shows long historical names; the closed field
+       remains compact, leaving the primary-weapons layout intact. */
+    SendMessageA(laser_selection_control, CB_SETDROPPEDWIDTH,
+                 (WPARAM)scale_x(304), 0);
     EnableWindow(laser_selection_control, FALSE);
 
-    if (static_text(window, "Raw", 214, 183, 54,
+    if (static_text(window, "Raw", 214, 160, 54,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Flag", 398, 127, 28,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1087,7 +1074,7 @@ static int create_weapons_page(HWND window)
         primary_name_controls[i] = NULL;
         primary_fields[i] = NULL;
         if (i != 0U) {
-            y = 207 + ((int)i - 1) * 20;
+            y = 182 + ((int)i - 1) * 20;
             name = create_control(
                 window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
                 29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
@@ -1132,16 +1119,16 @@ static int create_weapons_page(HWND window)
        HUD calculation and warning remain read-only directly below. */
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        214, 207, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        214, 182, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    if (static_text(window, "In game:", 214, 232, 55,
+    if (static_text(window, "In game:", 214, 207, 55,
                     DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
     vulcan_game_value_control = static_text_single_line(
-        window, "-", 214, 252, 56, DMS_PAGE_WEAPONS);
+        window, "-", 214, 227, 56, DMS_PAGE_WEAPONS);
     vulcan_game_warning_control = static_text_single_line(
-        window, "", 214, 273, 56, DMS_PAGE_WEAPONS);
+        window, "", 214, 248, 56, DMS_PAGE_WEAPONS);
     if (vulcan_ammo_control == NULL ||
         vulcan_game_value_control == NULL ||
         vulcan_game_warning_control == NULL) {
@@ -1704,13 +1691,16 @@ static int parse_ammunition(HWND control, unsigned long *number)
 
 static int parse_laser_raw(unsigned int *value)
 {
-    unsigned long raw;
+    LRESULT selection;
 
-    if (value == NULL || !parse_ammunition(laser_field, &raw) ||
-        raw > 255UL) {
+    if (value == NULL || laser_selection_control == NULL) {
         return 0;
     }
-    *value = (unsigned int)raw;
+    selection = SendMessageA(laser_selection_control, CB_GETCURSEL, 0, 0);
+    if (selection < 0 || selection > 255) {
+        return 0;
+    }
+    *value = (unsigned int)selection;
     return 1;
 }
 
@@ -2001,8 +1991,7 @@ static int read_edited_values(HWND window, unsigned int *lives,
         return 0;
     }
     if (!parse_laser_raw(laser_raw)) {
-        MessageBoxA(window, "Enter a raw laser level from 0 to 255. "
-                    "The reference description uses exactly that number.",
+        MessageBoxA(window, "Choose a laser level from 0 to 255.",
                     "Invalid laser level", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
@@ -2332,18 +2321,13 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             if (LOWORD(w_param) == DMS_COMBO_LASER_SELECTION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields &&
                 !refreshing_values) {
-                LRESULT index = SendMessageA(
-                    laser_selection_control, CB_GETCURSEL, 0, 0);
-                if (index >= 0 && index <= 255) {
-                    char raw[8];
-                    sprintf(raw, "%u", (unsigned int)index);
-                    SetWindowTextA(laser_field, raw);
+                unsigned int raw;
+
+                if (parse_laser_raw(&raw) && raw == 7U &&
+                    displayed_fields.format == DMS_FORMAT_DESCENT1_SAVE) {
+                    SetWindowTextA(status_control,
+                        "Warning: D1 laser value 7 (Screw up) caused a game crash in testing. Save only an expendable copy.");
                 }
-                return 0;
-            }
-            if (LOWORD(w_param) == DMS_EDIT_LASER_LEVEL &&
-                HIWORD(w_param) == EN_CHANGE && has_displayed_fields) {
-                sync_laser_selection();
                 update_save_button();
                 return 0;
             }
