@@ -40,6 +40,23 @@ field in `POWERUP.C`; this first pass **only edits ownership** and
 leaves the existing charge as-is. Likewise, changing keys does not
 alter already-open doors or the map. Those depend on game state.
 
+## Manual game observations — 9 December 2026
+
+Reported by the tester during hands-on Descent I/II testing:
+
+- **Full map (D1): confirmed.** Previously unvisited rooms appear as
+  **blue outlines** on the in-game map when the flag is set.
+- **Full map (D2): confirmed.** Previously unvisited rooms likewise
+  appear as **blue outlines** on the in-game map.
+- **Headlight on (D2): recognized.** The tester confirmed the
+  **lamp-on state** was recognized. Keep this distinct from ownership:
+  the editor permits changing the headlight **possession** flag while
+  the separate saved `HEADLIGHT_ON` bit remains read-only.
+
+These observations validate only the behaviors described above;
+they do not yet certify all other inventory items, effect timers or
+the full historical-Windows compatibility matrix.
+
 ## Verification and test protocol
 
 The editor uses the same UI Save button, strict source-byte validation,
