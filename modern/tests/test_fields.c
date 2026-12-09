@@ -722,6 +722,40 @@ static void test_ammunition_patch_plan(int d2)
         }
     }
 
+    if (d2) {
+        unsigned long previous;
+        unsigned int bomb_slots[2];
+        unsigned int k;
+
+        bomb_slots[0] = 2U;
+        bomb_slots[1] = 7U;
+        for (k = 0U; k < 2U; ++k) {
+            unsigned int bomb = bomb_slots[k];
+            previous = secondary[bomb];
+            secondary[bomb] = 99UL;
+            check(dms_prepare_ammunition_patch(
+                "dms_fields_test.tmp", lives, energy, shields,
+                mask, secondary_after, original_inventory,
+                65535UL, secondary, &patch) == DMS_FIELDS_OK,
+                "D2 bomb count 99 accepted by shared C89 patch planner");
+            secondary[bomb] = 100UL;
+            check(dms_prepare_ammunition_patch(
+                "dms_fields_test.tmp", lives, energy, shields,
+                mask, secondary_after, original_inventory,
+                65535UL, secondary, &patch) == DMS_FIELDS_INVALID_AMMUNITION &&
+                  patch.count == 0U,
+                "D2 bomb 100 rejects complete unsafe patch without bytes");
+            secondary[bomb] = 65535UL;
+            check(dms_prepare_ammunition_patch(
+                "dms_fields_test.tmp", lives, energy, shields,
+                mask, secondary_after, original_inventory,
+                65535UL, secondary, &patch) == DMS_FIELDS_INVALID_AMMUNITION &&
+                  patch.count == 0U,
+                "D2 bomb 65535 rejected by shared save planner");
+            secondary[bomb] = previous;
+        }
+    }
+
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
               mask, secondary_after, original_inventory, 65536UL, secondary, &patch) ==
@@ -880,8 +914,19 @@ static void test_ammunition_capacities(void)
                   preset == base * (d2 ? 2U : 1U),
                   "Game max preset matches the current carrying capacity");
             check(dms_ammo_preset_value(format, rack_flags, 1, i,
-                                        1, &preset) && preset == 65535U,
-                  "Type max preset is raw 65535 for each missile");
+                                        1, &preset) &&
+                  preset == (d2 && (i == 2U || i == 7U)
+                         ? DMS_D2_BOMB_SAFE_MAX : 65535U),
+                  "Type max uses 99 for D2 bombs, raw u16 max otherwise");
+            check(dms_ammo_value_safe_for_save(format, i, 0UL) &&
+                  dms_ammo_value_safe_for_save(format, i, 99UL),
+                  "0 and 99 are safe for all secondary slots");
+            check(dms_ammo_value_safe_for_save(format, i, 100UL) ==
+                  !(d2 && (i == 2U || i == 7U)),
+                  "100 is rejected only for D2 proximity and smart mines");
+            check(dms_ammo_value_safe_for_save(format, i, 65535UL) ==
+                  !(d2 && (i == 2U || i == 7U)),
+                  "full u16 count is rejected only for D2 bomb slots");
         }
         for (; i < DMS_MAX_WEAPONS; ++i) {
             preset = 12345U;
@@ -900,6 +945,14 @@ static void test_ammunition_capacities(void)
               "null preset output rejected");
     }
 
+    check(dms_is_d2_bomb_slot(DMS_FORMAT_DESCENT2_SAVE, 2U) &&
+          dms_is_d2_bomb_slot(DMS_FORMAT_DESCENT2_SAVE, 7U) &&
+          !dms_is_d2_bomb_slot(DMS_FORMAT_DESCENT2_SAVE, 3U) &&
+          !dms_is_d2_bomb_slot(DMS_FORMAT_DESCENT1_SAVE, 2U),
+          "only original D2 proximity and smart mine HUD slots are restricted");
+    check(!dms_ammo_value_safe_for_save(DMS_FORMAT_DESCENT2_SAVE,
+                                        2U, 65536UL),
+          "u16 overflow always rejected independent of HUD limit");
     check(!dms_ammo_game_max(DMS_FORMAT_UNKNOWN, 0UL, 1, 0U,
                              &max_value),
           "unknown format cannot supply a guessed missile maximum");
