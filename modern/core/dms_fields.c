@@ -253,6 +253,9 @@ static void decode_player(const unsigned char *data, DmsFormatKind kind,
         (double)read_signed_le32(data + stats_offset + 8U) / 65536.0;
     fields->time_total_seconds =
         (double)read_signed_le32(data + stats_offset + 12U) / 65536.0;
+    fields->cloak_time_raw = read_signed_le32(data + stats_offset + 16U);
+    fields->invulnerable_time_raw =
+        read_signed_le32(data + stats_offset + 20U);
 
     /* D1 includes 24 bytes of statistics after the cloak/invul timers;
        D2 adds one two-byte KillGoalCount, with alignment to the hour fields. */
@@ -332,6 +335,7 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
     unsigned char description[DMS_DESCRIPTION_LENGTH];
     unsigned char mission[DMS_MISSION_LENGTH];
     unsigned char level[4];
+    unsigned char game_time[4];
     unsigned char player[DMS_D2_PLAYER_BYTES];
     unsigned char settings[DMS_D1_SETTING_BYTES];
     DmsFieldsStatus status;
@@ -399,6 +403,8 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
                         sizeof(description)) ||
                !read_at(input, mission_offset, mission, sizeof(mission)) ||
                !read_at(input, level_offset, level, sizeof(level)) ||
+               !read_at(input, player_offset - 4L, game_time,
+                        sizeof(game_time)) ||
                !read_at(input, player_offset, player, (size_t)player_bytes) ||
                !read_at(input, settings_offset, settings,
                         (size_t)setting_bytes)) {
@@ -409,6 +415,7 @@ DmsFieldsStatus dms_read_save_fields(const char *file_name,
                           DMS_DESCRIPTION_LENGTH);
         copy_display_text(fields->mission, mission, DMS_MISSION_LENGTH);
         fields->current_level = read_signed_le32(level);
+        fields->game_time_raw = read_signed_le32(game_time);
         decode_player(player, kind, fields);
         fields->selected_primary_weapon = (unsigned int)settings[0];
         fields->selected_secondary_weapon = (unsigned int)settings[1];
@@ -857,6 +864,179 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     return DMS_FIELDS_OK;
 }
 
+/* The original code uses fix (signed 16.16), 30 seconds and the
+   difference GameTime - start_time. Do not overflow signed long when
+   examining corrupt, future, or wrapped timestamps. */
+int dms_effect_remaining_seconds(long game_time_raw, long effect_start_raw,
+                                 unsigned int *seconds_remaining)
+{
+    double elapsed;
+
+    if (seconds_remaining == NULL) {
+        return 0;
+    }
+    elapsed = (double)game_time_raw - (double)effect_start_raw;
+    if (elapsed < 0.0 || elapsed > 30.0 * 65536.0) {
+        return 0;
+    }
+    *seconds_remaining =
+        30U - (unsigned int)(elapsed / 65536.0);
+    return 1;
+}
+
+/* Update an existing flag byte instead of adding the same offset twice
+   when the persistent inventory and timed effects share that byte.
+   A reversion to the original byte removes the no-op from the plan. */
+static void replace_planned_byte(DmsStatsPatch *patch, long offset,
+                                 unsigned char old_byte,
+                                 unsigned char new_byte)
+{
+    unsigned int i;
+    unsigned int j;
+
+    for (i = 0U; i < patch->count; ++i) {
+        if (patch->bytes[i].file_offset == offset) {
+            if (new_byte == patch->bytes[i].original_value) {
+                for (j = i + 1U; j < patch->count; ++j) {
+                    patch->bytes[j - 1U] = patch->bytes[j];
+                }
+                --patch->count;
+            } else {
+                patch->bytes[i].new_value = new_byte;
+            }
+            return;
+        }
+    }
+    add_changed_byte(patch, offset, old_byte, new_byte);
+}
+
+DmsFieldsStatus dms_extend_timed_effect_patch(
+                                    const char *source_path,
+                                    const DmsTimedEffectEdits *effects,
+                                    DmsStatsPatch *patch)
+{
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+    unsigned char original_flags[4];
+    unsigned char original_cloak[4];
+    unsigned char original_invulnerable[4];
+    unsigned char original_game_time[4];
+    unsigned long flags;
+    unsigned long cloak_bits;
+    unsigned long invulnerable_bits;
+    long base;
+    long effect_offset;
+    unsigned int i;
+    FILE *input;
+
+    if (patch == NULL || effects == NULL || source_path == NULL) {
+        return DMS_FIELDS_INVALID_ARGUMENT;
+    }
+    if (effects->invulnerable > DMS_EFFECT_RENEW_30 ||
+        effects->cloaked > DMS_EFFECT_RENEW_30 ||
+        !patch->player_flags_requested) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_INVALID_EFFECT_EDIT;
+    }
+    if (effects->invulnerable == DMS_EFFECT_KEEP &&
+        effects->cloaked == DMS_EFFECT_KEEP) {
+        return DMS_FIELDS_OK;
+    }
+
+    status = dms_read_save_fields(source_path, &fields);
+    if (status != DMS_FIELDS_OK) {
+        memset(patch, 0, sizeof(*patch));
+        return status;
+    }
+    base = fields.format == DMS_FORMAT_DESCENT1_SAVE
+         ? DMS_D1_PLAYER_OFFSET : DMS_D2_PLAYER_OFFSET;
+    effect_offset = base + (fields.format == DMS_FORMAT_DESCENT1_SAVE
+                          ? 84L : 108L);
+
+    /* Prevent an offered 30-second renewal from crossing a known D2
+       GameTime wrap boundary (0x7fff - 600 seconds in GAME.C).
+       Use the stricter limit for both variants to avoid rollover claims. */
+    if ((effects->invulnerable == DMS_EFFECT_RENEW_30 ||
+         effects->cloaked == DMS_EFFECT_RENEW_30) &&
+        (fields.game_time_raw < 0L ||
+         fields.game_time_raw > 32136L * 65536L)) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_INVALID_EFFECT_EDIT;
+    }
+
+    input = fopen(source_path, "rb");
+    if (input == NULL) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_IO_ERROR;
+    }
+    status = read_at(input, base - 4L, original_game_time, 4U) &&
+             read_at(input, base + 28L, original_flags, 4U) &&
+             read_at(input, effect_offset, original_cloak, 4U) &&
+             read_at(input, effect_offset + 4L, original_invulnerable, 4U)
+           ? DMS_FIELDS_OK : DMS_FIELDS_IO_ERROR;
+    if (fclose(input) != 0) {
+        status = DMS_FIELDS_IO_ERROR;
+    }
+    if (status != DMS_FIELDS_OK ||
+        read_signed_le32(original_game_time) != fields.game_time_raw ||
+        read_unsigned_le32(original_flags) != fields.player_flags ||
+        read_signed_le32(original_cloak) != fields.cloak_time_raw ||
+        read_signed_le32(original_invulnerable) !=
+            fields.invulnerable_time_raw) {
+        memset(patch, 0, sizeof(*patch));
+        return status == DMS_FIELDS_OK
+             ? DMS_FIELDS_CHANGED_DURING_READ : status;
+    }
+
+    /* The existing inventory planner owns every persistent flag bit.
+       This extension may change only the exact two timed-effect bits. */
+    flags = patch->player_flags;
+    if (effects->cloaked == DMS_EFFECT_OFF) {
+        flags &= ~DMS_FLAG_CLOAKED;
+    } else if (effects->cloaked == DMS_EFFECT_RENEW_30) {
+        flags |= DMS_FLAG_CLOAKED;
+    }
+    if (effects->invulnerable == DMS_EFFECT_OFF) {
+        flags &= ~DMS_FLAG_INVULNERABLE;
+    } else if (effects->invulnerable == DMS_EFFECT_RENEW_30) {
+        flags |= DMS_FLAG_INVULNERABLE;
+    }
+
+    for (i = 0U; i < 4U; ++i) {
+        replace_planned_byte(patch, base + 28L + (long)i,
+                             original_flags[i],
+                             (unsigned char)((flags >> (i * 8U)) & 255UL));
+    }
+    patch->player_flags = flags;
+    patch->timed_effects_requested = 1;
+    patch->requested_cloak_time_raw = fields.cloak_time_raw;
+    patch->requested_invulnerable_time_raw = fields.invulnerable_time_raw;
+
+    /* Switching Off never changes historical timestamps. A renewal
+       writes only the corresponding timestamp, never the GameTime. */
+    if (effects->cloaked == DMS_EFFECT_RENEW_30) {
+        cloak_bits = (unsigned long)fields.game_time_raw;
+        for (i = 0U; i < 4U; ++i) {
+            replace_planned_byte(patch, effect_offset + (long)i,
+                                 original_cloak[i],
+                                 (unsigned char)((cloak_bits >>
+                                                  (8U * i)) & 255UL));
+        }
+        patch->requested_cloak_time_raw = fields.game_time_raw;
+    }
+    if (effects->invulnerable == DMS_EFFECT_RENEW_30) {
+        invulnerable_bits = (unsigned long)fields.game_time_raw;
+        for (i = 0U; i < 4U; ++i) {
+            replace_planned_byte(patch, effect_offset + 4L + (long)i,
+                                 original_invulnerable[i],
+                                 (unsigned char)((invulnerable_bits >>
+                                                  (8U * i)) & 255UL));
+        }
+        patch->requested_invulnerable_time_raw = fields.game_time_raw;
+    }
+    return DMS_FIELDS_OK;
+}
+
 DmsSaveEditionHint dms_infer_save_edition(const DmsSaveFields *fields)
 {
     if (fields == NULL) {
@@ -896,6 +1076,7 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_UNSAFE_WEAPON_SELECTION: return "Cannot change unknown flags, Laser, or the selected weapon";
         case DMS_FIELDS_UNSAFE_INVENTORY_SELECTION: return "Inventory flags may change only known persistent items (not timed effects)";
         case DMS_FIELDS_INVALID_AMMUNITION: return "Ammunition must be a whole number from 0 to 65535";
+        case DMS_FIELDS_INVALID_EFFECT_EDIT: return "Timed effect: choose Keep, Off or Renew 30 s (valid GameTime required)";
         default: return "Unknown save-field error";
     }
 }
