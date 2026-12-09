@@ -880,8 +880,8 @@ static void test_vulcan_game_display(int d2)
                                   DMS_D2_FLAG_AMMO_RACK,
                                   &displayed, &above_max) &&
           above_max == (!d2) &&
-          displayed == (d2 ? 40000L : 40002L),
-          "raw 3136 displays correct shots; D2 rack treats it as normal");
+          displayed == (d2 ? 40000L : -25534L),
+          "raw 3136 uses unsigned D2 HUD but overflows signed D1 HUD");
     check(dms_vulcan_game_display(format, 3137UL,
                                   DMS_D2_FLAG_AMMO_RACK,
                                   &displayed, &above_max) && above_max,
