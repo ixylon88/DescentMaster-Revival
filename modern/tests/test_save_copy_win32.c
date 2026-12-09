@@ -677,13 +677,13 @@ static void test_ammunition_write_and_restore(int d2)
             check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
                   GetFileAttributesA(safe_copy) == INVALID_FILE_ATTRIBUTES,
                   "D2 bomb 100 rejected before creating staged output");
-            backup[0] = '\\0';
+            backup[0] = '\0';
             status = dms_save_ammunition_with_backup(
                 source, fields.lives, energy, shields, mask,
                 secondary_after, player_flags_after,
                 (unsigned long)new_vulcan, missiles, backup, sizeof(backup));
             check(status == DMS_SAVE_COPY_INVALID_AMMUNITION &&
-                  backup[0] == '\\0',
+                  backup[0] == '\0',
                   "D2 bomb 100 rejected before backup rotation");
 
             missiles[slot] = 65535UL;
