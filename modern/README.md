@@ -470,14 +470,16 @@ be entered and stored, but the game may handle extreme values oddly.
 No `raw:` text appears inside the textbox. The Gauss cannon shares
 the Vulcan reserve in D2.
 
-**Observed experiment:** A deliberately excessive raw Vulcan value that
-produces a negative D1 HUD count was reported to continue firing throughout
-the tester's observation, while the HUD number widened. This is an
-experimental **over-capacity/overflow behavior**, not a proven infinite-ammo
-mechanic: a large finite reserve may take a very long time to exhaust.
-The editor intentionally preserves the raw input and shows the calculated
-in-game value separately; it does not introduce an automatic cheat toggle.
-Use expendable saves for this experiment.
+**Over-capacity experiment (corrected observation):** The negative D1
+Vulcan HUD count does **not** imply unlimited ammunition. The tester
+subsequently confirmed that firing actually reduces the stored raw
+ammunition: raw **65,535 → 65,530** corresponds to a calculated D1 HUD
+display of **−16,013 → −16,077**. This matches the original 16.16
+scale and 32-bit wraparound; the negative number is misleading display
+arithmetic, not a second, infinite ammunition pool. The HUD can also
+extend beyond its intended layout. The editor deliberately shows the
+real raw count and calculated game preview separately, without a special
+cheat switch. Use expendable saves when experimenting above game limits.
 
 Secondary quantities remain raw unsigned 16-bit numbers, 0–65,535;
 their stored ownership flags are separately editable. Neither field is
