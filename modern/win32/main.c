@@ -933,7 +933,7 @@ static int create_weapons_page(HWND window)
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
     vulcan_ammo_control = create_control(
-        window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+        window, "EDIT", "", WS_BORDER | ES_AUTOHSCROLL,
         188, 236, 65, 23, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
     if (vulcan_ammo_control == NULL) {
