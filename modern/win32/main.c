@@ -398,7 +398,9 @@ static void clear_values(void)
             SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
             EnableWindow(primary_fields[i], FALSE);
         }
-        SetWindowTextA(primary_name_controls[i], primary_names[i]);
+        if (primary_name_controls[i] != NULL) {
+            SetWindowTextA(primary_name_controls[i], primary_names[i]);
+        }
         SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(secondary_fields[i], FALSE);
         SetWindowTextA(secondary_ammo_controls[i], "");
@@ -651,8 +653,10 @@ static void display_weapon_values(const DmsSaveFields *fields)
                          owned ? BST_CHECKED : BST_UNCHECKED, 0);
             EnableWindow(primary_fields[i], available && !locked);
         }
-        set_primary_caption(i, available &&
-                            i == fields->selected_primary_weapon);
+        if (primary_name_controls[i] != NULL) {
+            set_primary_caption(i, available &&
+                                i == fields->selected_primary_weapon);
+        }
         if (!available) {
             SendMessageA(secondary_fields[i], BM_SETCHECK,
                          BST_UNCHECKED, 0);
@@ -1049,7 +1053,7 @@ static int create_weapons_page(HWND window)
     EnableWindow(laser_field, FALSE);
     EnableWindow(laser_selection_control, FALSE);
 
-    if (static_text(window, "Raw", 214, 205, 54,
+    if (static_text(window, "Raw", 214, 183, 54,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Flag", 398, 127, 28,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1067,17 +1071,23 @@ static int create_weapons_page(HWND window)
         HWND secondary_name;
         int second_y = 153 + (int)i * 25;
 
-        y = 207 + (int)i * 20;
-        name = create_control(
-            window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
-            29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
-        primary_name_controls[i] = name;
-        /* Laser (slot 0) is the game's base weapon. Its ownership
-           checkbox was locked and duplicated the laser-level controls. */
-        primary_fields[i] = i == 0U ? NULL : create_control(
-            window, "BUTTON", "", BS_AUTOCHECKBOX,
-            186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
-            DMS_PAGE_WEAPONS);
+        /* The mandatory base Laser (slot 0) already has its own
+           raw-level selector above. Omit the entire duplicate row.
+           Preserve slot 0 in the original ownership mask. */
+        name = NULL;
+        primary_name_controls[i] = NULL;
+        primary_fields[i] = NULL;
+        if (i != 0U) {
+            y = 207 + ((int)i - 1) * 20;
+            name = create_control(
+                window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
+                29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
+            primary_name_controls[i] = name;
+            primary_fields[i] = create_control(
+                window, "BUTTON", "", BS_AUTOCHECKBOX,
+                186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+                DMS_PAGE_WEAPONS);
+        }
 
         secondary_name = static_text_single_line(
             window, secondary_names[i], 300, second_y, 94,
@@ -1095,8 +1105,8 @@ static int create_weapons_page(HWND window)
         secondary_ammo_status[i] = static_text_single_line(
             window, "", 489, second_y, 68, DMS_PAGE_WEAPONS);
 
-        if (name == NULL ||
-            (i != 0U && primary_fields[i] == NULL) ||
+        if ((i != 0U &&
+             (name == NULL || primary_fields[i] == NULL)) ||
             secondary_name == NULL || secondary_fields[i] == NULL ||
             secondary_ammo_controls[i] == NULL ||
             secondary_ammo_status[i] == NULL) {
@@ -1113,16 +1123,16 @@ static int create_weapons_page(HWND window)
        HUD calculation and warning remain read-only directly below. */
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        214, 227, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        214, 207, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    if (static_text(window, "In game:", 214, 252, 55,
+    if (static_text(window, "In game:", 214, 232, 55,
                     DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
     vulcan_game_value_control = static_text_single_line(
-        window, "-", 214, 271, 56, DMS_PAGE_WEAPONS);
+        window, "-", 214, 252, 56, DMS_PAGE_WEAPONS);
     vulcan_game_warning_control = static_text_single_line(
-        window, "", 214, 292, 56, DMS_PAGE_WEAPONS);
+        window, "", 214, 273, 56, DMS_PAGE_WEAPONS);
     if (vulcan_ammo_control == NULL ||
         vulcan_game_value_control == NULL ||
         vulcan_game_warning_control == NULL) {
