@@ -48,6 +48,13 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
 int dms_ammo_game_max(DmsFormatKind format, unsigned long player_flags,
                       int secondary, unsigned int slot,
                       unsigned int *max_ammo);
+
+/* Side-effect-free value for a Game max or Type max action.
+   Type max is 65535 (u16), which may be unsafe in the game. The caller
+   decides which group/rows to change; no possession bits are touched. */
+int dms_ammo_preset_value(DmsFormatKind format, unsigned long player_flags,
+                          int secondary, unsigned int slot, int type_max,
+                          unsigned int *raw_value);
 /* Only stable inventory/ownership bits may be toggled by the first
    inventory editor. Cloak/invulnerability have separate expiration
    timestamps; D2 HEADLIGHT_ON is a distinct preserved state bit. */
