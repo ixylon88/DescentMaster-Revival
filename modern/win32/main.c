@@ -1307,7 +1307,15 @@ static int laser_dropdown_smoke(void)
     test.format = DMS_FORMAT_DESCENT2_SAVE;
     test.laser_level = 32U;
     select_laser_edition(&test);
-    return laser_smoke_choice(32U, "32 - Enemy smart missiles");
+    if (!laser_smoke_choice(32U, "32 - Enemy smart missiles")) {
+        return 0;
+    }
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 0U, 0);
+    if (!laser_smoke_choice(0U, "0 - (not listed)")) {
+        return 0;
+    }
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 255U, 0);
+    return laser_smoke_choice(255U, "255 - (not listed)");
 }
 
 /* Display files associated by the *original game's naming rule*:
