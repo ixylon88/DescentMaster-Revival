@@ -158,6 +158,10 @@ static int verify_ammunition_fields(const DmsSaveFields *fields,
     if (!plan->ammunition_requested) {
         return 1;
     }
+    if (plan->secondary_weapon_flags_requested &&
+        fields->secondary_weapon_flags != plan->secondary_weapon_flags) {
+        return 0;
+    }
     if (fields->primary_ammo[1] != plan->vulcan_ammo) {
         return 0;
     }
@@ -177,6 +181,7 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
                                         int stats_mode,
                                         int weapons_mode,
                                         unsigned int primary_weapon_flags,
+                                        unsigned int secondary_weapon_flags,
                                         int ammunition_mode,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS])
@@ -226,7 +231,8 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
     if (ammunition_mode) {
         field_status = dms_prepare_ammunition_patch(
             source_path, lives, energy_text, shields_text,
-            primary_weapon_flags, vulcan_ammo, secondary_ammo, &plan);
+            primary_weapon_flags, secondary_weapon_flags,
+            vulcan_ammo, secondary_ammo, &plan);
     } else if (weapons_mode) {
         field_status = dms_prepare_primary_weapon_patch(
             source_path, lives, energy_text, shields_text,
@@ -364,7 +370,7 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
                                          unsigned int new_lives)
 {
     return write_new_copy(source_path, destination_path, new_lives,
-                          NULL, NULL, 0, 0, 0U, 0, 0UL, NULL);
+                          NULL, NULL, 0, 0, 0U, 0U, 0, 0UL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
@@ -375,7 +381,7 @@ DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
 {
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text, 1, 0, 0U,
-                          0, 0UL, NULL);
+                          0U, 0, 0UL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
@@ -388,7 +394,7 @@ DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
 {
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text,
-                          1, 1, primary_weapon_flags, 0, 0UL, NULL);
+                          1, 1, primary_weapon_flags, 0U, 0, 0UL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_ammunition_as_copy(
@@ -398,13 +404,14 @@ DmsSaveCopyStatus dms_save_ammunition_as_copy(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS])
 {
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text, 1, 1,
-                          primary_weapon_flags, 1, vulcan_ammo,
-                          secondary_ammo);
+                          primary_weapon_flags, secondary_weapon_flags,
+                          1, vulcan_ammo, secondary_ammo);
 }
 
 /* Verify against exactly the source-side plan; do not trust the output
@@ -752,6 +759,7 @@ static DmsSaveCopyStatus save_with_backup(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
                                          char *backup_path,
                                          unsigned int backup_capacity,
                                          int ammunition_mode,
@@ -781,7 +789,8 @@ static DmsSaveCopyStatus save_with_backup(
     if (ammunition_mode) {
         plan_status = dms_prepare_ammunition_patch(
             source_path, new_lives, energy_text, shields_text,
-            primary_weapon_flags, vulcan_ammo, secondary_ammo, &plan);
+            primary_weapon_flags, secondary_weapon_flags,
+            vulcan_ammo, secondary_ammo, &plan);
     } else {
         plan_status = dms_prepare_primary_weapon_patch(
             source_path, new_lives, energy_text, shields_text,
@@ -802,7 +811,7 @@ static DmsSaveCopyStatus save_with_backup(
         status = dms_save_ammunition_as_copy(
             source_path, staged, new_lives,
             energy_text, shields_text, primary_weapon_flags,
-            vulcan_ammo, secondary_ammo);
+            secondary_weapon_flags, vulcan_ammo, secondary_ammo);
     } else {
         status = dms_save_primary_weapons_as_copy(
             source_path, staged, new_lives,
@@ -838,7 +847,7 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
                                          unsigned int backup_capacity)
 {
     return save_with_backup(source_path, new_lives, energy_text,
-                            shields_text, primary_weapon_flags,
+                            shields_text, primary_weapon_flags, 0U,
                             backup_path, backup_capacity, 0, 0UL, NULL);
 }
 
@@ -848,6 +857,7 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
                                          const char *energy_text,
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                          char *backup_path,
@@ -855,6 +865,7 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
 {
     return save_with_backup(source_path, new_lives, energy_text,
                             shields_text, primary_weapon_flags,
+                            secondary_weapon_flags,
                             backup_path, backup_capacity, 1,
                             vulcan_ammo, secondary_ammo);
 }
