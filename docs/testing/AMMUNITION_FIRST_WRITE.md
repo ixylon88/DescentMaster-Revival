@@ -34,8 +34,10 @@ original-game behavioral evidence.
 
 ## How Save works
 
-The UI labels Vulcan/Gauss as **Shots** and makes secondary quantity
-and the stored possession **Flag** independently editable. The game may
+The Vulcan/Gauss textbox now shows **Raw** ammunition (0–65,535)
+and a read-only **In game** shot-count preview directly underneath.
+Secondary quantity and the stored possession **Flag** remain
+independently editable. The game may
 report a missile as unavailable when its ammo is zero, even if its
 possession flag is set: both conditions matter. Neither setting is
 implicitly changed when the other is edited.
@@ -48,13 +50,14 @@ Source-defined Vulcan/Gauss raw and displayed maxima:
 | Descent II | 1,568 | 20,000 |
 
 The HUD uses `f2i(raw * VULCAN_AMMO_SCALE)`. D1 defines the scale as
-`0x198300/2`; D2 defines it as `0xCC163`. For example, writing raw
-**10,000** produces an overflowed HUD result (**−3,514** for D1 signed,
-**62,018** for D2 unsigned), matching the tester's observations. The
-editor instead accepts visible shot counts, using nearest raw values.
-For historical files containing an unusual out-of-range raw count it
-shows `raw:N`; this can be retained across unrelated edits but not
-changed to another overflow-prone number.
+`0x198300/2`; D2 defines it as `0xCC163`. **The raw textbox now
+always contains only decimal digits** (for example, `784`); the
+read-only in-game preview shows `10000` below it. A raw value of
+`10000` is also a permitted u16 input and reproduces the original
+game's overflowed HUD result: **−3514** for signed D1, **62018**
+for unsigned D2. The preview marks values above the normal game
+capacity as **over max**, without modifying or refusing the u16
+value. Avoid extreme values except for testing with throwaway saves.
 
 - Secondary ammo input is a strict 0–65,535 decimal integer.
 - Flags are stored separately; the currently selected secondary weapon
