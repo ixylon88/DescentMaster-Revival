@@ -494,6 +494,7 @@ static void refresh_laser_choices(const DmsSaveFields *fields)
     int d2;
     unsigned int index;
     unsigned int selected;
+    LRESULT added;
 
     if (laser_selection_control == NULL || fields == NULL) {
         return;
@@ -525,8 +526,11 @@ static void refresh_laser_choices(const DmsSaveFields *fields)
         } else {
             sprintf(caption, "%u - %s", index, name);
         }
-        if (SendMessageA(laser_selection_control, CB_ADDSTRING, 0,
-                         (LPARAM)caption) == CB_ERR) {
+        /* CBS_SORT is not set: the raw number MUST equal the actual
+           Win32 combobox index, including gaps in the reference list. */
+        added = SendMessageA(laser_selection_control, CB_ADDSTRING, 0,
+                             (LPARAM)caption);
+        if (added < 0 || added != (LRESULT)index) {
             SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
             EnableWindow(laser_selection_control, FALSE);
             return;
@@ -1245,6 +1249,65 @@ static int inventory_labels_fit(void)
     }
     return single_line_label_fits(
         d2_bomb_safety_note, "D2 bombs: max 99 (memory safety)");
+}
+
+/* Exercise the real native Win32 dropdown in GUI smoke tests, not only
+   the portable descriptive tables. This catches inadvertent sorting or
+   a reintroduced index offset on historical compilers. */
+static int laser_smoke_choice(unsigned int raw, const char *expected)
+{
+    char caption[100];
+    LRESULT selection = SendMessageA(laser_selection_control,
+                                    CB_GETCURSEL, 0, 0);
+
+    if (selection != (LRESULT)raw ||
+        SendMessageA(laser_selection_control, CB_GETLBTEXT,
+                     (WPARAM)raw, (LPARAM)caption) < 0) {
+        return 0;
+    }
+    return strcmp(caption, expected) == 0;
+}
+
+static int laser_dropdown_smoke(void)
+{
+    DmsSaveFields test;
+    unsigned int raw;
+
+    memset(&test, 0, sizeof(test));
+    test.format = DMS_FORMAT_DESCENT1_SAVE;
+    test.laser_level = 17U;
+    select_laser_edition(&test);
+    if (SendMessageA(laser_selection_control, CB_GETCOUNT, 0, 0) != 256 ||
+        !laser_smoke_choice(17U, "17 - Smart missiles")) {
+        return 0;
+    }
+
+    /* Switching to Shareware must retain raw index 26 even though
+       the reference names and sparsity differ between editions. */
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 26U, 0);
+    SendMessageA(laser_edition_control, CB_SETCURSEL, 0U, 0);
+    refresh_laser_choices(&test);
+    if (!parse_laser_raw(&raw) || raw != 26U ||
+        !laser_smoke_choice(26U, "26 - Slow green lasers")) {
+        return 0;
+    }
+    SendMessageA(laser_edition_control, CB_SETCURSEL, 1U, 0);
+    refresh_laser_choices(&test);
+    if (!laser_smoke_choice(26U, "26 - Plasma balls")) {
+        return 0;
+    }
+
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 7U, 0);
+    if (!laser_smoke_choice(7U, "7 - Screw up (may crash)")) {
+        return 0;
+    }
+
+    /* A fresh game load resets the choices and chooses its own raw byte. */
+    SendMessageA(laser_selection_control, CB_RESETCONTENT, 0, 0);
+    test.format = DMS_FORMAT_DESCENT2_SAVE;
+    test.laser_level = 32U;
+    select_laser_edition(&test);
+    return laser_smoke_choice(32U, "32 - Enemy smart missiles");
 }
 
 /* Display files associated by the *original game's naming rule*:
@@ -2456,7 +2519,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
         /* The environment flag ensures compatibility with differences
            in GUI CRT command-line parsing on old and modern toolchains. */
         if (requested) {
-            int labels_fit = inventory_labels_fit();
+            int labels_fit = inventory_labels_fit() &&
+                             laser_dropdown_smoke();
 
             DestroyWindow(window);
             if (ui_font != NULL) {
