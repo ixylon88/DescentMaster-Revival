@@ -40,6 +40,7 @@
 #define DMS_BUTTON_INFO 1002
 #define DMS_BUTTON_WEAPONS 1003
 #define DMS_COMBO_LASER_EDITION 1004
+#define DMS_EDIT_LASER_LEVEL 1005
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
@@ -165,6 +166,7 @@ static void update_vulcan_game_preview(void);
 static void update_secondary_ammo_hints(void);
 static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
+static int parse_laser_raw(unsigned int *value);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
@@ -415,7 +417,8 @@ static void clear_values(void)
     for (i = 0U; i < 4U; ++i) {
         EnableWindow(ammo_preset_buttons[i], FALSE);
     }
-    SetWindowTextA(laser_field, "-");
+    SetWindowTextA(laser_field, "");
+    EnableWindow(laser_field, FALSE);
     current_save_path[0] = '\0';
     update_path_displays();
     if (lives_edit_control != NULL) {
@@ -481,21 +484,26 @@ static void update_laser_label(const DmsSaveFields *fields)
     DmsLaserEdition edition;
     const char *name;
     char label[100];
+    unsigned int raw;
     int choice = (int)SendMessageA(laser_edition_control,
                                    CB_GETCURSEL, 0, 0);
     int d2 = (fields->format == DMS_FORMAT_DESCENT2_SAVE);
 
-    if (choice == 0) {
-        edition = d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE;
-    } else {
-        edition = d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED;
+    if (!parse_laser_raw(&raw)) {
+        SetWindowTextA(laser_name_control, "Invalid raw value (0..255)");
+        return;
     }
+    edition = choice == 0
+            ? (d2 ? DMS_LASER_D2_DEMO : DMS_LASER_D1_SHAREWARE)
+            : (d2 ? DMS_LASER_D2_REGISTERED : DMS_LASER_D1_REGISTERED);
 
-    name = dms_laser_name(edition, fields->laser_level);
+    /* Direct numeric selection: typed raw 17 -> reference #17.
+       The reference list describes values, not an editable list index. */
+    name = dms_laser_name(edition, raw);
     if (name == NULL) {
-        sprintf(label, "#%u - (not listed)", fields->laser_level + 1U);
+        sprintf(label, "%u - (not listed)", raw);
     } else {
-        sprintf(label, "%u - %s", fields->laser_level + 1U, name);
+        sprintf(label, "%u - %s", raw, name);
     }
     SetWindowTextA(laser_name_control, label);
 }
@@ -589,11 +597,11 @@ static void display_weapon_values(const DmsSaveFields *fields)
     unsigned int i;
     char label[72];
 
-    /* The historical VB3 selection displays a one-based list number.
-       Preserve the stored byte; do not confuse 32 in a label with 32 on disk. */
-    sprintf(label, "Byte %u (list #%u)", fields->laser_level,
-            fields->laser_level + 1U);
+    /* Raw 0..255 is editable. The reference list deliberately uses the
+       same NUMBER, without the historical Descent Master +1 offset. */
+    sprintf(label, "%u", fields->laser_level);
     SetWindowTextA(laser_field, label);
+    EnableWindow(laser_field, TRUE);
     select_laser_edition(fields);
 
     /* Read and edit primary possession in the same row. Laser and the
@@ -988,8 +996,11 @@ static int create_weapons_page(HWND window)
                     DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
-    laser_field = static_text(window, "-", 142, 132, 120,
-                              DMS_PAGE_WEAPONS);
+    laser_field = create_control(window, "EDIT", "",
+                                 WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+                                 142, 132, 120, 23,
+                                 (HMENU)DMS_EDIT_LASER_LEVEL,
+                                 DMS_PAGE_WEAPONS);
     laser_edition_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
         29, 155, 237, 105, (HMENU)DMS_COMBO_LASER_EDITION,
@@ -1000,6 +1011,7 @@ static int create_weapons_page(HWND window)
         laser_name_control == NULL) {
         return 0;
     }
+    EnableWindow(laser_field, FALSE);
 
     if (static_text(window, "Raw", 214, 205, 54,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1617,6 +1629,18 @@ static int parse_ammunition(HWND control, unsigned long *number)
            parse_ammo_decimal(text, number);
 }
 
+static int parse_laser_raw(unsigned int *value)
+{
+    unsigned long raw;
+
+    if (value == NULL || !parse_ammunition(laser_field, &raw) ||
+        raw > 255UL) {
+        return 0;
+    }
+    *value = (unsigned int)raw;
+    return 1;
+}
+
 /* Secondary counts are u16 raw values, but the original pickup caps
    vary by weapon and D2 Ammo Rack ownership. Show a warning beside
    each editable missile without modifying its value or possession bit.
@@ -1817,6 +1841,7 @@ static int apply_ammo_preset(int secondary, int type_max)
 static int is_edit_dirty(void)
 {
     unsigned int lives;
+    unsigned int laser_raw;
     long energy_raw;
     long shields_raw;
     char energy[40];
@@ -1829,6 +1854,7 @@ static int is_edit_dirty(void)
         return 0;
     }
     if (!parse_lives_input(&lives) ||
+        !parse_laser_raw(&laser_raw) ||
         !read_ammunition(&vulcan, secondary)) {
         return 1;
     }
@@ -1848,6 +1874,7 @@ static int is_edit_dirty(void)
         }
     }
     return lives != displayed_fields.lives ||
+           laser_raw != displayed_fields.laser_level ||
            energy_raw != displayed_fields.energy_raw ||
            shields_raw != displayed_fields.shields_raw ||
            collect_primary_flags() != displayed_fields.primary_weapon_flags ||
@@ -1883,7 +1910,8 @@ static int read_edited_values(HWND window, unsigned int *lives,
                               unsigned long *player_flags,
                               unsigned long *vulcan,
                               unsigned long secondary[DMS_MAX_WEAPONS],
-                              DmsTimedEffectEdits *effects)
+                              DmsTimedEffectEdits *effects,
+                              unsigned int *laser_raw)
 {
     LRESULT invul_choice;
     LRESULT cloak_choice;
@@ -1896,6 +1924,12 @@ static int read_edited_values(HWND window, unsigned int *lives,
     if (!parse_lives_input(lives)) {
         MessageBoxA(window, "Enter whole lives from 0 to 255.",
                     "Invalid lives", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    if (!parse_laser_raw(laser_raw)) {
+        MessageBoxA(window, "Enter a raw laser level from 0 to 255. "
+                    "The reference description uses exactly that number.",
+                    "Invalid laser level", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
     if (GetWindowTextA(energy_edit_control, energy, 40) <= 0 ||
@@ -1949,6 +1983,7 @@ static void save_direct(HWND window)
     char shields[40];
     char message[MAX_PATH + 220];
     unsigned int lives;
+    unsigned int laser_raw;
     unsigned int primary_flags;
     unsigned int secondary_flags;
     unsigned long player_flags;
@@ -1964,7 +1999,7 @@ static void save_direct(HWND window)
     if (!read_edited_values(window, &lives, energy, shields,
                             &primary_flags, &secondary_flags,
                             &player_flags, &vulcan_ammo, secondary_ammo,
-                            &effects)) {
+                            &effects, &laser_raw)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1972,10 +2007,10 @@ static void save_direct(HWND window)
 
     save_in_progress = 1;
     update_save_button();
-    status = dms_save_timed_effects_with_backup(
+    status = dms_save_laser_level_with_backup(
         source, lives, energy, shields, primary_flags,
         secondary_flags, player_flags, vulcan_ammo, secondary_ammo,
-        &effects, backup, sizeof(backup));
+        &effects, laser_raw, backup, sizeof(backup));
     save_in_progress = 0;
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -2218,6 +2253,12 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
                 update_laser_label(&displayed_fields);
+                return 0;
+            }
+            if (LOWORD(w_param) == DMS_EDIT_LASER_LEVEL &&
+                HIWORD(w_param) == EN_CHANGE && has_displayed_fields) {
+                update_laser_label(&displayed_fields);
+                update_save_button();
                 return 0;
             }
             if ((LOWORD(w_param) == DMS_COMBO_TIMED_INVULNERABLE ||
