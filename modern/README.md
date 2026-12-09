@@ -474,6 +474,17 @@ weapon with nonzero ammo has not yet been verified.
 See [the D1/D2 ammunition test checklist](../docs/testing/AMMUNITION_FIRST_WRITE.md).
 Actual game-load validation is required before merging this milestone.
 
+### GUI startup regression protection
+
+The first PR #25 executable builds silently exited on startup because
+the ammo-editor Weapons page created **83** controls against an obsolete
+per-page registry limit of **80**. This is fixed with a capacity of 128.
+Build/test scripts now run the **real linked Win32 executables** with
+`--ui-smoke`, exercising `WM_CREATE` and all child-control creation
+without displaying the window or opening a save. A nonzero exit code
+or timeout fails CI, including for all three Open Watcom target profiles.
+Earlier PR #25 artifacts must not be used for manual save tests.
+
 ## Identifying a test build
 
 The title bar displays both the **intended build target** and
