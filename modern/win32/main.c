@@ -603,8 +603,10 @@ static void display_weapon_values(const DmsSaveFields *fields)
     sprintf(label, "%u", fields->primary_ammo[1]);
     SetWindowTextA(vulcan_ammo_control, label);
     EnableWindow(vulcan_ammo_control, TRUE);
-    update_vulcan_game_preview();
+    /* Initialize the Ammo Rack checkbox before calculating its
+       format/equipment-specific maximum; no stale state on reload. */
     display_inventory(fields);
+    update_vulcan_game_preview();
 }
 
 static void display_save_fields(const DmsSaveFields *fields)
