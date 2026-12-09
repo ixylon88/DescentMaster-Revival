@@ -762,6 +762,12 @@ static void test_ammunition_patch_plan(int d2)
           DMS_FIELDS_OK,
           "zero ammunition does not implicitly clear owned flag");
 
+    /* Restore all synthetic ammo values before asserting that the
+       inventory-only edit changes just one flag byte. */
+    for (i = 0U; i < count; ++i) {
+        secondary[i] = i == 3U ? 65535UL : 5UL + i;
+    }
+
     /* Inventory is one common u32 player.flags; only approved
        persistent bits may be changed. No other offsets may move. */
     status = dms_prepare_ammunition_patch(
