@@ -36,6 +36,15 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
 #define DMS_D2_FLAG_AFTERBURNER 4096UL
 #define DMS_D2_FLAG_HEADLIGHT 8192UL
 #define DMS_D2_FLAG_HEADLIGHT_ON 16384UL
+/* Only stable inventory/ownership bits may be toggled by the first
+   inventory editor. Cloak/invulnerability have separate expiration
+   timestamps; D2 HEADLIGHT_ON is a distinct preserved state bit. */
+#define DMS_INVENTORY_D1_EDITABLE_MASK (DMS_FLAG_BLUE_KEY | \
+    DMS_FLAG_RED_KEY | DMS_FLAG_GOLD_KEY | DMS_FLAG_FULL_MAP | \
+    DMS_FLAG_QUAD_LASERS)
+#define DMS_INVENTORY_D2_EDITABLE_MASK (DMS_INVENTORY_D1_EDITABLE_MASK | \
+    DMS_D2_FLAG_AMMO_RACK | DMS_D2_FLAG_CONVERTER | \
+    DMS_D2_FLAG_AFTERBURNER | DMS_D2_FLAG_HEADLIGHT)
 typedef enum DmsFieldsStatus {
     DMS_FIELDS_OK = 0,
     DMS_FIELDS_INVALID_ARGUMENT,
@@ -112,11 +121,12 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
 
-/* One shared byte-level plan for stats, primary ownership and ammunition.
-   Worst D2 case: 9 ship bytes + 2 primary mask + 2 secondary mask +
-   2 Vulcan ammo bytes + 10 secondary slots x 2 bytes = 35. Unchanged bytes are
+/* One shared byte-level plan for stats, inventory, weapon ownership
+   and ammunition. Worst D2 case: 9 ship bytes + 2 primary mask +
+   2 secondary mask + 2 Vulcan ammo + 20 secondary ammo +
+   4 player flags = 39. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
-#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS)
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -133,6 +143,8 @@ typedef struct DmsStatsPatch {
     int primary_weapon_flags_requested;
     unsigned int secondary_weapon_flags;
     int secondary_weapon_flags_requested;
+    unsigned long player_flags;
+    int player_flags_requested;
     int ammunition_requested;
     unsigned int vulcan_ammo;
     unsigned int secondary_ammo[DMS_MAX_WEAPONS];
@@ -157,9 +169,9 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
 
 /* Extends the same bounded byte plan with the *raw on-disk* u16 ammo
    counts: one shared Vulcan/Gauss reserve and 5 (D1) or 10 (D2)
-   secondary missile counts and their independent ownership flags.
-   All original primary ammo bytes other than Vulcan's are preserved;
-   unknown possession-mask bits remain unchanged. The core does not invent
+   secondary missile counts, independent weapon ownership and approved
+   persistent inventory bits. All other player flags, timed-effect bits,
+   non-Vulcan primary ammo and unknown mask bits are preserved. Do not invent
    per-game ammo capacities or zero ammo when a weapon is absent. */
 DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *source_path,
@@ -168,6 +180,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *shields_text,
                                         unsigned int selected_primary_flags,
                                         unsigned int selected_secondary_flags,
+                                        unsigned long selected_player_flags,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch);
