@@ -52,10 +52,56 @@ Reported by the tester during hands-on Descent I/II testing:
   **lamp-on state** was recognized. Keep this distinct from ownership:
   the editor permits changing the headlight **possession** flag while
   the separate saved `HEADLIGHT_ON` bit remains read-only.
+- **Keys (D1/D2): confirmed working** in the tester's original-game
+  checks. No per-color door/level matrix was recorded separately.
+- **Quad lasers (D1/D2): confirmed working** in the original games.
+- **Afterburner (D2): confirmed working** during gameplay.
+- **Energy converter (D2): confirmed working** during gameplay.
+- **Ammo Rack (D2): not yet functionally verified** by the tester.
+  Source research below describes the expected effect; merely saving
+  the possession bit is not a substitute for the in-game pickup test.
 
-These observations validate only the behaviors described above;
-they do not yet certify all other inventory items, effect timers or
-the full historical-Windows compatibility matrix.
+These observations confirm the tested gameplay paths but not effect
+timers, the Ammo Rack pickup behavior or the entire historical-Windows
+compatibility matrix.
+
+## D2 Ammo Rack: original gameplay rules
+
+The Descent II Ammo Rack **doubles the maximum carrying capacity** of
+both the shared Vulcan/Gauss reserve and all ten secondary missile types.
+The original `POWERUP.H` defines the standard maximum Vulcan raw count
+as `392 * 4 = 1568`; `WEAPON.C` doubles the normal ammunition
+maximum when `PLAYER_FLAGS_AMMO_RACK` is present. The HUD scales
+the stored raw count independently.
+
+| D2 ammunition | Without rack | With rack |
+| --- | ---: | ---: |
+| Vulcan/Gauss raw | 1568 | 3136 |
+| Vulcan/Gauss displayed shots | 20000 | 40000 |
+| Concussion | 20 | 40 |
+| Homing | 10 | 20 |
+| Mega | 5 | 10 |
+
+The rack **does not itself add ammunition**; it raises the game's
+ordinary limit for subsequent pickups. Other secondary limits are
+doubled from the values in the original `Secondary_ammo_max` array.
+
+The editor does not clamp or normalize high stored counts. Its Vulcan
+`over max` **warning now respects the current D2 Ammo Rack
+checkbox**, even before the checkbox is saved: raw 1569 through 3136
+is within the rack capacity, while raw 3137 and above remains
+`over max`. In D1, the same 0x80 player flag means radar enemies
+and **must never** be interpreted as an Ammo Rack. The numeric
+HUD preview remains source-derived, with no other change in scaling.
+
+Recommended remaining manual test: in D2, enable Ammo Rack, save,
+load in the game, consume/pick up Vulcan or missiles beyond their
+normal limits; compare this with the same save without the rack.
+Observe that simply checking the flag does not fill the ammo.
+
+Original source:
+- [D2 WEAPON.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.C)
+- [D2 POWERUP.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/POWERUP.H)
 
 ## Verification and test protocol
 
