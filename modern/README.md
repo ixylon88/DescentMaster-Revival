@@ -511,6 +511,44 @@ without displaying the window or opening a save. A nonzero exit code
 or timeout fails CI, including for all three Open Watcom target profiles.
 Earlier PR #25 artifacts must not be used for manual save tests.
 
+## Persistent inventory flags (draft PR #29)
+
+The **Item inventory** panel on **Weapons / items** now offers
+source-verified persistent inventory checkboxes for **blue/yellow/red
+keys, full map and quad lasers** in D1 and D2; **ammo rack, energy
+converter, afterburner equipment and headlight ownership** are
+additionally editable in registered D2. D2-only options are disabled
+in D1, where some flag bits have entirely different meanings.
+
+**Invulnerability and cloak** remain *read-only*: the original games
+also save effect timestamps, so a checkbox alone cannot safely
+create a lasting timed effect. D2's independent **HEADLIGHT_ON** flag
+is still displayed separately and is preserved without modification.
+The editor changes ownership only; it never fabricates afterburner
+charge, headlight runtime state or any other game-side effect.
+
+This extends the same ordered, byte-verified ANSI C89 edit plan from
+35 to **39 maximum bytes** (4 potential inventory flag bytes).
+Source-checked bit masks prevent unknown, transient and game-specific
+flags from changing. The existing Win32 stage, UTC backup, Restore
+and rollback code is shared unchanged, as are per-platform source files.
+
+The D2 **Ammo Rack** doubles the normal capacity of Vulcan/Gauss
+(raw 1,568 → 3,136, HUD 20,000 → 40,000) and all secondary missile
+slots; it does not automatically fill ammunition. The raw Vulcan
+`over max` hint now follows the live Ammo Rack checkbox. D1's `0x80`
+flag has a different meaning and never doubles its capacity. Ammo
+storage remains unchanged, and out-of-range raw values are still
+accepted with a warning.
+
+**Manual D1/D2 game testing** has confirmed keys, full-map outlines
+and quad lasers; D2 headlight on, afterburner and energy converter
+were also observed working. The Ammo Rack's practical pickup-cap
+behavior is still awaiting a targeted game test.
+
+See [the inventory manual and regression checklist](../docs/testing/INVENTORY_FIRST_WRITE.md).
+Run real D1/D2 gameplay tests with expendable saves before release.
+
 ## Identifying a test build
 
 The title bar displays both the **intended build target** and

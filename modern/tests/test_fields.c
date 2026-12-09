@@ -658,6 +658,7 @@ static void test_ammunition_patch_plan(int d2)
     unsigned int mask = d2 ? 0x0243U : 0x15U;
     unsigned int secondary_before = d2 ? 0x0309U : 0x0DU;
     unsigned int secondary_after = secondary_before | 0x02U;
+    unsigned long original_inventory = d2 ? 0x3CCFUL : 0x0C47UL;
     unsigned int secondary_mask_offset = base + (d2 ? 48U : 47U);
     const char *energy = d2 ? "1.50000" : "200";
     const char *shields = d2 ? "-1" : "0.5";
@@ -682,7 +683,7 @@ static void test_ammunition_patch_plan(int d2)
     check(write_fixture(size), "ammo patch synthetic source created");
     status = dms_prepare_ammunition_patch(
         "dms_fields_test.tmp", lives, energy, shields,
-        mask, secondary_after, 65535UL, secondary, &patch);
+        mask, secondary_after, original_inventory, 65535UL, secondary, &patch);
     check(status == DMS_FIELDS_OK, "ammo patch accepted D1/D2 u16 values");
     if (status == DMS_FIELDS_OK) {
         check(patch.ammunition_requested == 1 &&
@@ -723,14 +724,14 @@ static void test_ammunition_patch_plan(int d2)
 
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
-              mask, secondary_after, 65536UL, secondary, &patch) ==
+              mask, secondary_after, original_inventory, 65536UL, secondary, &patch) ==
           DMS_FIELDS_INVALID_AMMUNITION,
           "u16 Vulcan overflow is rejected");
     check(patch.count == 0U, "invalid Vulcan clears whole patch plan");
     secondary[0] = 65536UL;
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
-              mask, secondary_after, 0UL, secondary, &patch) ==
+              mask, secondary_after, original_inventory, 0UL, secondary, &patch) ==
           DMS_FIELDS_INVALID_AMMUNITION,
           "u16 secondary overflow is rejected");
     check(patch.count == 0U, "invalid missiles clear whole patch plan");
@@ -740,7 +741,7 @@ static void test_ammunition_patch_plan(int d2)
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
               mask, secondary_before & ~(d2 ? 0x0200U : 0x08U),
-              0UL, secondary, &patch) ==
+              original_inventory, 0UL, secondary, &patch) ==
           DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
           "selected secondary ownership cannot be removed");
     check(patch.count == 0U, "unsafe secondary mask clears entire plan");
@@ -748,7 +749,7 @@ static void test_ammunition_patch_plan(int d2)
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
               mask, secondary_before ^ (d2 ? 0x4000U : 0x80U),
-              0UL, secondary, &patch) ==
+              original_inventory, 0UL, secondary, &patch) ==
           DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
           "unknown secondary mask bits cannot be changed");
 
@@ -756,9 +757,73 @@ static void test_ammunition_patch_plan(int d2)
        cannot use the weapon until ammo is available. */
     check(dms_prepare_ammunition_patch(
               "dms_fields_test.tmp", lives, energy, shields,
-              mask, secondary_before, 1175UL, secondary, &patch) ==
+              mask, secondary_before, original_inventory,
+              1175UL, secondary, &patch) ==
           DMS_FIELDS_OK,
           "zero ammunition does not implicitly clear owned flag");
+
+    /* Restore all synthetic ammo values before asserting that the
+       inventory-only edit changes just one flag byte. */
+    for (i = 0U; i < count; ++i) {
+        secondary[i] = i == 3U ? 65535UL : 5UL + i;
+    }
+
+    /* Inventory is one common u32 player.flags; only approved
+       persistent bits may be changed. No other offsets may move. */
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", lives, energy, shields,
+        mask, secondary_before,
+        original_inventory ^ DMS_FLAG_BLUE_KEY,
+        1175UL, secondary, &patch);
+    check(status == DMS_FIELDS_OK,
+          "safe inventory key bit change is accepted");
+    if (status == DMS_FIELDS_OK) {
+        check(patch.player_flags_requested &&
+              patch.player_flags ==
+                  (original_inventory ^ DMS_FLAG_BLUE_KEY),
+              "plan verifies exact requested full inventory mask");
+        check(patch.count == 1U,
+              "inventory-only edit changes exactly one byte");
+        if (patch.count == 1U) {
+            check(patch.bytes[0].file_offset == (long)base + 28L &&
+                  patch.bytes[0].original_value ==
+                      (unsigned char)(original_inventory & 255UL) &&
+                  patch.bytes[0].new_value ==
+                      (unsigned char)((original_inventory ^
+                                       DMS_FLAG_BLUE_KEY) & 255UL),
+                  "inventory byte offset, original and new value exact");
+        }
+    }
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before,
+              original_inventory ^ DMS_FLAG_CLOAKED,
+              1175UL, secondary, &patch) ==
+          DMS_FIELDS_UNSAFE_INVENTORY_SELECTION,
+          "timed cloak cannot be changed without its timestamp");
+    check(patch.count == 0U,
+          "invalid inventory choice leaves no partial patch");
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before,
+              original_inventory ^ DMS_FLAG_INVULNERABLE,
+              1175UL, secondary, &patch) ==
+          DMS_FIELDS_UNSAFE_INVENTORY_SELECTION,
+          "timed invulnerability cannot be changed alone");
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before,
+              original_inventory ^ 0x80000000UL,
+              1175UL, secondary, &patch) ==
+          DMS_FIELDS_UNSAFE_INVENTORY_SELECTION,
+          "high unknown inventory bits are preserved");
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before,
+              original_inventory ^ 0x80UL,
+              1175UL, secondary, &patch) ==
+          (d2 ? DMS_FIELDS_OK : DMS_FIELDS_UNSAFE_INVENTORY_SELECTION),
+          "bit 0x80 is D2 ammo rack but D1 radar; do not conflate");
 
     check(remove("dms_fields_test.tmp") == 0,
           "ammo patch synthetic fixture removed");
@@ -774,40 +839,66 @@ static void test_vulcan_game_display(int d2)
     long displayed;
     int above_max;
 
-    check(dms_vulcan_game_display(format, 0UL, &displayed, &above_max) &&
+    check(dms_vulcan_game_display(format, 0UL, 0UL, &displayed, &above_max) &&
           displayed == 0L && !above_max,
           "zero raw Vulcan is zero displayed shots");
-    check(dms_vulcan_game_display(format, 784UL, &displayed, &above_max) &&
+    check(dms_vulcan_game_display(format, 784UL, 0UL, &displayed, &above_max) &&
           displayed == 10000L && !above_max,
           "raw 784 stays raw in save but displays 10000 in both games");
     check(dms_vulcan_game_display(format, (unsigned long)cap,
-                                  &displayed, &above_max) &&
+                                  0UL, &displayed, &above_max) &&
           displayed == (d2 ? 20000L : 10000L) && !above_max,
           "original game-specific raw cap reports correct HUD maximum");
     check(dms_vulcan_game_display(format, 10000UL,
-                                  &displayed, &above_max) &&
+                                  0UL, &displayed, &above_max) &&
           displayed == (d2 ? 62018L : -3514L) && above_max,
           "raw 10000 reproduces original D1/D2 32-bit HUD wraparound");
     check(dms_vulcan_game_display(format, 65535UL,
-                                  &displayed, &above_max) &&
+                                  0UL, &displayed, &above_max) &&
           displayed == (d2 ? 49494L : -16013L) && above_max,
           "full unsigned 16-bit raw range is accepted and previewed");
     check(!dms_vulcan_game_display(format, 65536UL,
-                                   &displayed, &above_max),
+                                   0UL, &displayed, &above_max),
           "raw 65536 is rejected by u16 game-display preview");
-    check(!dms_vulcan_game_display(format, 784UL, NULL, &above_max),
+    check(!dms_vulcan_game_display(format, 784UL, 0UL, NULL, &above_max),
           "null HUD output is rejected");
-    check(!dms_vulcan_game_display(format, 784UL, &displayed, NULL),
+    check(!dms_vulcan_game_display(format, 784UL, 0UL, &displayed, NULL),
           "null above-limit pointer is rejected");
     check(!dms_vulcan_game_display(DMS_FORMAT_UNKNOWN, 784UL,
-                                   &displayed, &above_max),
+                                   0UL, &displayed, &above_max),
           "unrecognized game format cannot invent Vulcan HUD scaling");
+
+    /* In D2 the Ammo Rack doubles the normal carrying capacity,
+       while D1's same 0x80 bit is radar-related, not an ammo rack.
+       The underlying raw value and 16.16 HUD calculation do not change. */
+    check(dms_vulcan_game_display(format, 1569UL,
+                                  DMS_D2_FLAG_AMMO_RACK,
+                                  &displayed, &above_max) &&
+          above_max == (!d2),
+          "D2 rack raises capacity, D1 radar bit does not");
+    check(dms_vulcan_game_display(format, 3136UL,
+                                  DMS_D2_FLAG_AMMO_RACK,
+                                  &displayed, &above_max) &&
+          above_max == (!d2) &&
+          displayed == (d2 ? 40000L : -25534L),
+          "raw 3136 uses unsigned D2 HUD but overflows signed D1 HUD");
+    check(dms_vulcan_game_display(format, 3137UL,
+                                  DMS_D2_FLAG_AMMO_RACK,
+                                  &displayed, &above_max) && above_max,
+          "raw above doubled D2 rack capacity is over max");
 
     for (raw = 0U; raw <= 65535U; ++raw) {
         check(dms_vulcan_game_display(format, (unsigned long)raw,
-                                      &displayed, &above_max) &&
+                                      0UL, &displayed, &above_max) &&
               above_max == (raw > cap),
               "every legal u16 raw Vulcan value has a game HUD preview");
+        if (d2) {
+            check(dms_vulcan_game_display(format, (unsigned long)raw,
+                                          DMS_D2_FLAG_AMMO_RACK,
+                                          &displayed, &above_max) &&
+                  above_max == (raw > 2U * DMS_D2_VULCAN_RAW_MAX),
+                  "D2 Ammo Rack doubles raw warning threshold");
+        }
     }
 }
 

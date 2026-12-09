@@ -96,6 +96,7 @@ static unsigned int read_unsigned_le16(const unsigned char bytes[2])
    Explicit bitwise arithmetic avoids undefined signed overflow and
    matches both 32-bit Windows targets and 64-bit C89 test hosts. */
 int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            unsigned long player_flags,
                             long *game_shots, int *above_normal_max)
 {
     unsigned long scale;
@@ -112,6 +113,12 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
     } else if (format == DMS_FORMAT_DESCENT2_SAVE) {
         scale = 0xCC163UL;
         normal_max = DMS_D2_VULCAN_RAW_MAX;
+        /* The D2 Ammo Rack doubles both Vulcan/Gauss and missile
+           pickup capacity, but does not change the stored ammo format
+           or the HUD's fixed-point scale. */
+        if ((player_flags & DMS_D2_FLAG_AMMO_RACK) != 0UL) {
+            normal_max *= 2U;
+        }
     } else {
         return 0;
     }
@@ -398,15 +405,24 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
 static void add_changed_byte(DmsStatsPatch *patch, long offset,
                              unsigned char old_byte, unsigned char new_byte)
 {
-    DmsBytePatch *entry;
+    unsigned int position = patch->count;
 
     if (old_byte == new_byte) {
         return;
     }
-    entry = &patch->bytes[patch->count++];
-    entry->file_offset = offset;
-    entry->original_value = old_byte;
-    entry->new_value = new_byte;
+
+    /* Inventory flags are located before the stats bytes on disk.
+       Keep one ordered plan even when independent features are added
+       later; the writer still checks every exact source byte. */
+    while (position > 0U &&
+           patch->bytes[position - 1U].file_offset > offset) {
+        patch->bytes[position] = patch->bytes[position - 1U];
+        --position;
+    }
+    patch->bytes[position].file_offset = offset;
+    patch->bytes[position].original_value = old_byte;
+    patch->bytes[position].new_value = new_byte;
+    ++patch->count;
 }
 
 DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
@@ -590,6 +606,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *shields_text,
                                         unsigned int selected_primary_flags,
                                         unsigned int selected_secondary_flags,
+                                        unsigned long selected_player_flags,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch)
@@ -597,11 +614,13 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     DmsFieldsStatus status;
     DmsSaveFields fields;
     unsigned char raw_ammo[DMS_MAX_WEAPONS * 4U];
+    unsigned char player_flag_bytes[4];
     unsigned char secondary_mask_bytes[2];
     unsigned int count;
     unsigned int secondary_mask_bytes_count;
     unsigned int existing_secondary_flags;
     unsigned int known_mask;
+    unsigned long allowed_inventory_mask;
     unsigned int i;
     unsigned int j;
     long base;
@@ -630,6 +649,19 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
     if (status != DMS_FIELDS_OK) {
         memset(patch, 0, sizeof(*patch));
         return status;
+    }
+
+    /* Inventory uses the common player.flags u32 at player + 28.
+       Most bits (including timed cloak/invulnerability) are deliberately
+       *not* writable. Preserve them even when an approved bit changes. */
+    allowed_inventory_mask = fields.format == DMS_FORMAT_DESCENT1_SAVE
+                           ? DMS_INVENTORY_D1_EDITABLE_MASK
+                           : DMS_INVENTORY_D2_EDITABLE_MASK;
+    if ((selected_player_flags & ~0xFFFFFFFFUL) != 0UL ||
+        ((selected_player_flags ^ fields.player_flags) &
+         ~allowed_inventory_mask) != 0UL) {
+        memset(patch, 0, sizeof(*patch));
+        return DMS_FIELDS_UNSAFE_INVENTORY_SELECTION;
     }
 
     count = fields.weapon_count;
@@ -674,7 +706,9 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
         memset(patch, 0, sizeof(*patch));
         return DMS_FIELDS_IO_ERROR;
     }
-    status = read_at(input, base + (fields.format ==
+    status = read_at(input, base + 28L,
+                     player_flag_bytes, sizeof(player_flag_bytes)) &&
+             read_at(input, base + (fields.format ==
                                   DMS_FORMAT_DESCENT1_SAVE ? 47L : 48L),
                      secondary_mask_bytes, secondary_mask_bytes_count) &&
              read_at(input, ammo_start, raw_ammo, (size_t)count * 4U)
@@ -683,6 +717,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
         status = DMS_FIELDS_IO_ERROR;
     }
     if (status != DMS_FIELDS_OK ||
+        read_unsigned_le32(player_flag_bytes) != fields.player_flags ||
         (secondary_mask_bytes_count == 1U
             ? (unsigned int)secondary_mask_bytes[0]
             : read_unsigned_le16(secondary_mask_bytes)) !=
@@ -702,6 +737,15 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
             return DMS_FIELDS_CHANGED_DURING_READ;
         }
     }
+
+    for (j = 0U; j < 4U; ++j) {
+        add_changed_byte(patch, base + 28L + (long)j,
+                         player_flag_bytes[j],
+                         (unsigned char)((selected_player_flags >>
+                                          (j * 8U)) & 255UL));
+    }
+    patch->player_flags = selected_player_flags;
+    patch->player_flags_requested = 1;
 
     for (j = 0U; j < secondary_mask_bytes_count; ++j) {
         add_changed_byte(patch, base +
@@ -771,7 +815,8 @@ const char *dms_fields_status_text(DmsFieldsStatus status)
         case DMS_FIELDS_CHANGED_DURING_READ: return "Save file changed while reading";
         case DMS_FIELDS_VALUE_OUT_OF_RANGE: return "Lives must be between 0 and 255";
         case DMS_FIELDS_INVALID_FIXED_VALUE: return "Invalid signed 16.16 decimal value";
-        case DMS_FIELDS_UNSAFE_WEAPON_SELECTION: return "Cannot change unknown flags, Laser, or the selected primary weapon";
+        case DMS_FIELDS_UNSAFE_WEAPON_SELECTION: return "Cannot change unknown flags, Laser, or the selected weapon";
+        case DMS_FIELDS_UNSAFE_INVENTORY_SELECTION: return "Inventory flags may change only known persistent items (not timed effects)";
         case DMS_FIELDS_INVALID_AMMUNITION: return "Ammunition must be a whole number from 0 to 65535";
         default: return "Unknown save-field error";
     }

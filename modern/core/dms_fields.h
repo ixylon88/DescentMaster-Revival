@@ -10,16 +10,20 @@
 
 /* The actual on-disk ammo is an unsigned 16-bit raw value.
    Game HUD shots are derived with a 16.16 multiplier, not stored.
-   Normal gameplay limits are 784 (D1) and 1568 (D2); the editor still
-   allows all u16 raw values and warns if above the normal game maximum. */
+   Normal gameplay limits are 784 (D1) and 1568 (D2), or 3136 in
+   D2 when the Ammo Rack possession flag doubles the carrying capacity.
+   The editor accepts all u16 raw values, but warns above the
+   format-and-equipment-specific pickup maximum. */
 #define DMS_D1_VULCAN_RAW_MAX 784U
 #define DMS_D2_VULCAN_RAW_MAX 1568U
 
 /* Show what the original D1 (signed) or D2 (unsigned) HUD arithmetic
    computes, including its 32-bit wraparound for large raw values.
-   A result above the game's normal ammo capacity is flagged, not clamped.
+   The warning respects the D2 Ammo Rack flag in player_flags.
+   D1's 0x80 radar bit must NOT act as an ammo rack.
    No runtime/compiler-dependent signed-overflow conversions are used. */
 int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            unsigned long player_flags,
                             long *game_shots, int *above_normal_max);
 
 /* These are the shared player flags from the released game headers. */
@@ -36,6 +40,15 @@ int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
 #define DMS_D2_FLAG_AFTERBURNER 4096UL
 #define DMS_D2_FLAG_HEADLIGHT 8192UL
 #define DMS_D2_FLAG_HEADLIGHT_ON 16384UL
+/* Only stable inventory/ownership bits may be toggled by the first
+   inventory editor. Cloak/invulnerability have separate expiration
+   timestamps; D2 HEADLIGHT_ON is a distinct preserved state bit. */
+#define DMS_INVENTORY_D1_EDITABLE_MASK (DMS_FLAG_BLUE_KEY | \
+    DMS_FLAG_RED_KEY | DMS_FLAG_GOLD_KEY | DMS_FLAG_FULL_MAP | \
+    DMS_FLAG_QUAD_LASERS)
+#define DMS_INVENTORY_D2_EDITABLE_MASK (DMS_INVENTORY_D1_EDITABLE_MASK | \
+    DMS_D2_FLAG_AMMO_RACK | DMS_D2_FLAG_CONVERTER | \
+    DMS_D2_FLAG_AFTERBURNER | DMS_D2_FLAG_HEADLIGHT)
 typedef enum DmsFieldsStatus {
     DMS_FIELDS_OK = 0,
     DMS_FIELDS_INVALID_ARGUMENT,
@@ -46,7 +59,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_VALUE_OUT_OF_RANGE,
     DMS_FIELDS_INVALID_FIXED_VALUE,
     DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
-    DMS_FIELDS_INVALID_AMMUNITION
+    DMS_FIELDS_INVALID_AMMUNITION,
+    DMS_FIELDS_UNSAFE_INVENTORY_SELECTION
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -112,11 +126,12 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
 
-/* One shared byte-level plan for stats, primary ownership and ammunition.
-   Worst D2 case: 9 ship bytes + 2 primary mask + 2 secondary mask +
-   2 Vulcan ammo bytes + 10 secondary slots x 2 bytes = 35. Unchanged bytes are
+/* One shared byte-level plan for stats, inventory, weapon ownership
+   and ammunition. Worst D2 case: 9 ship bytes + 2 primary mask +
+   2 secondary mask + 2 Vulcan ammo + 20 secondary ammo +
+   4 player flags = 39. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
-#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS)
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -133,6 +148,8 @@ typedef struct DmsStatsPatch {
     int primary_weapon_flags_requested;
     unsigned int secondary_weapon_flags;
     int secondary_weapon_flags_requested;
+    unsigned long player_flags;
+    int player_flags_requested;
     int ammunition_requested;
     unsigned int vulcan_ammo;
     unsigned int secondary_ammo[DMS_MAX_WEAPONS];
@@ -157,9 +174,9 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
 
 /* Extends the same bounded byte plan with the *raw on-disk* u16 ammo
    counts: one shared Vulcan/Gauss reserve and 5 (D1) or 10 (D2)
-   secondary missile counts and their independent ownership flags.
-   All original primary ammo bytes other than Vulcan's are preserved;
-   unknown possession-mask bits remain unchanged. The core does not invent
+   secondary missile counts, independent weapon ownership and approved
+   persistent inventory bits. All other player flags, timed-effect bits,
+   non-Vulcan primary ammo and unknown mask bits are preserved. Do not invent
    per-game ammo capacities or zero ammo when a weapon is absent. */
 DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *source_path,
@@ -168,6 +185,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *shields_text,
                                         unsigned int selected_primary_flags,
                                         unsigned int selected_secondary_flags,
+                                        unsigned long selected_player_flags,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch);
