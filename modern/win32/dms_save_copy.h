@@ -18,7 +18,8 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_REPLACE_FAILED,
     DMS_SAVE_COPY_ROLLBACK_FAILED,
     DMS_SAVE_COPY_INVALID_BACKUP,
-    DMS_SAVE_COPY_INVALID_AMMUNITION
+    DMS_SAVE_COPY_INVALID_AMMUNITION,
+    DMS_SAVE_COPY_UNSAFE_INVENTORY
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -76,6 +77,7 @@ DmsSaveCopyStatus dms_save_ammunition_as_copy(
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
                                          unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS]);
 
@@ -86,6 +88,7 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags,
                                          unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                          char *backup_path,
