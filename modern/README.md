@@ -445,7 +445,7 @@ rather than separately in each weapon row.
 Other classic Win32 UI captions are kept near their control definitions.
 The related group caption is **Game / ship settings**.
 
-## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
+## Editing Vulcan/Gauss and secondary ammunition (merged PR #25)
 
 The **Weapons / items** page presents a Vulcan/Gauss **Raw** ammo
 textbox with its calculated **In game** value directly underneath, plus
@@ -511,7 +511,7 @@ without displaying the window or opening a save. A nonzero exit code
 or timeout fails CI, including for all three Open Watcom target profiles.
 Earlier PR #25 artifacts must not be used for manual save tests.
 
-## Persistent inventory flags (draft PR #29)
+## Persistent inventory flags (merged PR #29)
 
 The **Item inventory** panel on **Weapons / items** now offers
 source-verified persistent inventory checkboxes for **blue/yellow/red
