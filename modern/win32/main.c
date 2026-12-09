@@ -965,12 +965,13 @@ static int create_weapons_page(HWND window)
         int second_y = 153 + (int)i * 25;
 
         y = 207 + (int)i * 20;
-        name = static_text_single_line(
-            window, primary_names[i], 29, y, 154, DMS_PAGE_WEAPONS);
+        name = create_control(
+            window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
+            29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
         primary_name_controls[i] = name;
         primary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
-            186, y, 22, 20, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+            186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
 
         secondary_name = static_text_single_line(
