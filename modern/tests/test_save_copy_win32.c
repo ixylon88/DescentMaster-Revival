@@ -1038,6 +1038,126 @@ static void test_timed_effect_writes(int d2)
     DeleteFileA(invalid);
 }
 
+/* Laser level is an independent u8 at player+42. No list index
+   arithmetic or unrelated primary-weapon/ownership writes are allowed. */
+static void test_laser_level_save_restore(int d2)
+{
+    const char *source = d2 ? "dms-d2-laser.sg0" : "dms-d1-laser.sg0";
+    const char *copy = d2 ? "dms-d2-laser-copy.sg1" :
+                              "dms-d1-laser-copy.sg1";
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
+    unsigned int size = fixture_length(d2);
+    unsigned int selections[] = { 0U, 17U, 32U, 255U };
+    unsigned long missiles[DMS_MAX_WEAPONS];
+    DmsSaveFields fields;
+    DmsSaveFields output;
+    DmsTimedEffectEdits keep;
+    char energy[40];
+    char shields[40];
+    char backup[MAX_PATH];
+    char rotated[MAX_PATH];
+    DmsSaveCopyStatus status;
+    unsigned int i;
+    unsigned int j;
+
+    DeleteFileA(source);
+    DeleteFileA(copy);
+    fixture[base + 42U] = 3U;
+    if (d2) {
+        unsigned int start = base + 50U + count * 2U;
+        /* Both D2 bomb slots must satisfy the existing safety policy. */
+        fixture[start + 4U] = 7U;
+        fixture[start + 5U] = 0U;
+        fixture[start + 14U] = 8U;
+        fixture[start + 15U] = 0U;
+    }
+    check(save_data(source, size), "laser fixture created");
+    check(dms_read_save_fields(source, &fields) == DMS_FIELDS_OK,
+          "raw laser source decoded");
+    check(fields.laser_level == 3U, "initial raw laser value recognized");
+    check(dms_format_fixed16(fields.energy_raw, energy, sizeof(energy)) &&
+          dms_format_fixed16(fields.shields_raw, shields, sizeof(shields)),
+          "unrelated laser fixture fixed16 values formatted");
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        missiles[i] = fields.secondary_ammo[i];
+    }
+    keep.invulnerable = DMS_EFFECT_KEEP;
+    keep.cloaked = DMS_EFFECT_KEEP;
+
+    for (j = 0U; j < sizeof(selections) / sizeof(selections[0]); ++j) {
+        unsigned int raw = selections[j];
+
+        status = dms_save_laser_level_as_copy(
+            source, copy, fields.lives, energy, shields,
+            fields.primary_weapon_flags, fields.secondary_weapon_flags,
+            fields.player_flags, fields.primary_ammo[1], missiles,
+            &keep, raw);
+        check(status == DMS_SAVE_COPY_OK,
+              "u8 laser Save-copy verified by existing writer");
+        if (status == DMS_SAVE_COPY_OK) {
+            check(dms_read_save_fields(copy, &output) == DMS_FIELDS_OK &&
+                  output.laser_level == raw &&
+                  output.selected_primary_weapon ==
+                      fields.selected_primary_weapon &&
+                  output.player_flags == fields.player_flags,
+                  "laser 0/17/32/255 round-trips without primary/flag drift");
+            if (read_data(copy, size)) {
+                for (i = 0U; i < size; ++i) {
+                    unsigned char expected = i == base + 42U
+                                            ? (unsigned char)raw : fixture[i];
+                    if (result[i] != expected) {
+                        break;
+                    }
+                }
+                check(i == size,
+                      "new laser save changes exactly one player byte");
+            }
+        }
+        check(DeleteFileA(copy) != 0,
+              "laser test copy removed before next boundary");
+    }
+    status = dms_save_laser_level_as_copy(
+        source, copy, fields.lives, energy, shields,
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], missiles,
+        &keep, 256U);
+    check(status == DMS_SAVE_COPY_INVALID_LASER_LEVEL &&
+          GetFileAttributesA(copy) == INVALID_FILE_ATTRIBUTES,
+          "raw laser 256 rejected before output creation");
+
+    backup[0] = '\0';
+    status = dms_save_laser_level_with_backup(
+        source, fields.lives, energy, shields,
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], missiles,
+        &keep, 17U, backup, sizeof(backup));
+    check(status == DMS_SAVE_COPY_OK,
+          "raw laser 17 uses existing UTC backup writer");
+    if (status == DMS_SAVE_COPY_OK) {
+        check(dms_read_save_fields(source, &output) == DMS_FIELDS_OK &&
+              output.laser_level == 17U,
+              "direct Save stores precisely raw 17");
+        check(read_data(backup, size) &&
+              memcmp(result, fixture, size) == 0,
+              "backup still contains original laser and unrelated bytes");
+        rotated[0] = '\0';
+        status = dms_restore_save_from_backup(
+            source, backup, rotated, sizeof(rotated));
+        check(status == DMS_SAVE_COPY_OK,
+              "raw laser writer retains original Restore behavior");
+        if (status == DMS_SAVE_COPY_OK) {
+            check(read_data(source, size) &&
+                  memcmp(result, fixture, size) == 0,
+                  "Restore reinstates exact original raw laser byte");
+            DeleteFileA(rotated);
+        }
+        DeleteFileA(backup);
+    }
+    DeleteFileA(source);
+    DeleteFileA(copy);
+}
+
 int main(void)
 {
     test_patch_plan(0);
@@ -1055,6 +1175,8 @@ int main(void)
     test_ammunition_write_and_restore(1);
     test_timed_effect_writes(0);
     test_timed_effect_writes(1);
+    test_laser_level_save_restore(0);
+    test_laser_level_save_restore(1);
     test_backup_restore(0);
     test_backup_restore(1);
     if (failures) {
