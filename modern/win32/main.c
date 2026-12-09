@@ -56,6 +56,10 @@
 #define DMS_PRIMARY_CHECK_START 1100
 #define DMS_SECONDARY_CHECK_START 1300
 #define DMS_INVENTORY_CHECK_START 1400
+#define DMS_BUTTON_PRIMARY_GAME_MAX 1501
+#define DMS_BUTTON_PRIMARY_TYPE_MAX 1502
+#define DMS_BUTTON_SECONDARY_GAME_MAX 1503
+#define DMS_BUTTON_SECONDARY_TYPE_MAX 1504
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -64,8 +68,9 @@
 #define DMS_PAGE_WEAPONS 1
 #define DMS_PAGE_PILOT 2
 #define DMS_PAGE_COUNT 3
-/* Controls are registered per page. The Weapons page uses 83
-   controls with editable ammunition; reserve room for future rows. */
+/* Controls are registered per page, including the additional
+   ammunition status labels and preset buttons. Keep a checked limit
+   so a failed control creation aborts startup instead of hiding bugs. */
 #define DMS_PAGE_CONTROLS_MAX 128
 #define DMS_INFO_COUNT 9
 #define DMS_SHIP_COUNT 12
@@ -132,7 +137,10 @@ static HWND vulcan_game_value_control = NULL;
 static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
+static HWND secondary_ammo_status[DMS_MAX_WEAPONS];
+static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
+static HWND headlight_name_control = NULL;
 static HWND headlight_on_status = NULL;
 static HWND laser_field = NULL;
 static HWND laser_name_control = NULL;
@@ -152,6 +160,8 @@ static int save_in_progress = 0;
 static int is_edit_dirty(void);
 static void update_save_button(void);
 static void update_vulcan_game_preview(void);
+static void update_secondary_ammo_hints(void);
+static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
@@ -241,6 +251,15 @@ static HWND static_text(HWND window, const char *text,
                         int x, int y, int width, int page)
 {
     return create_control(window, "STATIC", text, SS_LEFT,
+                          x, y, width, 22, NULL, page);
+}
+
+/* Label names must stay on one line in the narrower inventory column.
+   SS_LEFTNOWORDWRAP is supported by legacy Win32 static controls. */
+static HWND static_text_single_line(HWND window, const char *text,
+                                     int x, int y, int width, int page)
+{
+    return create_control(window, "STATIC", text, SS_LEFTNOWORDWRAP,
                           x, y, width, 22, NULL, page);
 }
 
@@ -369,6 +388,7 @@ static void clear_values(void)
         EnableWindow(secondary_fields[i], FALSE);
         SetWindowTextA(secondary_ammo_controls[i], "");
         EnableWindow(secondary_ammo_controls[i], FALSE);
+        SetWindowTextA(secondary_ammo_status[i], "");
     }
     SetWindowTextA(vulcan_ammo_control, "");
     EnableWindow(vulcan_ammo_control, FALSE);
@@ -384,6 +404,10 @@ static void clear_values(void)
         }
     }
     SetWindowTextA(headlight_on_status, "");
+    SetWindowTextA(headlight_name_control, "Headlights");
+    for (i = 0U; i < 4U; ++i) {
+        EnableWindow(ammo_preset_buttons[i], FALSE);
+    }
     SetWindowTextA(laser_field, "-");
     current_save_path[0] = '\0';
     update_path_displays();
@@ -435,13 +459,13 @@ static void display_inventory(const DmsSaveFields *fields)
                 ? BST_CHECKED : BST_UNCHECKED, 0);
         EnableWindow(inventory_fields[i], TRUE);
     }
-    if (d2) {
-        SetWindowTextA(headlight_on_status,
-            (fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
-                ? "(on)" : "(off)");
-    } else {
-        SetWindowTextA(headlight_on_status, "");
-    }
+    /* The ON state is deliberately read-only. Display it beside the
+       name, avoiding another narrow text column or line wrapping. */
+    SetWindowTextA(headlight_name_control,
+        d2 ? ((fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
+                ? "Headlights (on)" : "Headlights (off)")
+           : "Headlights");
+    SetWindowTextA(headlight_on_status, "");
 }
 
 /* The file's DGSS version does not specify shareware/registered. A user
