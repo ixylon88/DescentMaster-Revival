@@ -570,9 +570,16 @@ Below both ammo groups are **Game max** and **Type max** buttons:
   (D2 with Ammo Rack); secondary buttons fill all five D1 or ten D2
   missile rows from the original `Secondary_ammo_max` table. Ammo Rack
   doubles each D2 missile limit.
-- **Type max:** sets raw `65535` (the unsigned 16-bit storage limit),
-  **not** a normal game capacity. It can cause overflowed/strange in-game
-  displays. Use only with expendable saves.
+- **Type max:** sets raw `65535` (the unsigned 16-bit storage limit)
+  for Vulcan and other weapons, **except D2 Proximity and Smart Mines**,
+  which are limited to **99**. The original D2 `GAUGES.C` bomb HUD
+  formats `B:99` into a five-byte buffer; larger bomb counts can
+  overwrite memory. A one-line note below the D2 secondary weapon
+  list explains the protective exception. Values above 99 are marked
+  **unsafe** and rejected by both the UI and the shared C89 save planner.
+  An old unusual save remains readable without being silently clamped,
+  but must be corrected before saving further edits. Other Type max
+  ammunition is experimental and can still overflow game HUD displays.
 
 Buttons edit **the visible ammunition fields only**, never ownership,
 selection, game files or backups. The normal **Save** action remains
