@@ -647,6 +647,170 @@ static void test_primary_weapon_patch_plan(int d2)
           "primary patch fixture removed");
 }
 
+static void test_ammunition_patch_plan(int d2)
+{
+    DmsStatsPatch patch;
+    DmsFieldsStatus status;
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
+    unsigned int ammo_start = base + (d2 ? 50U : 48U);
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int mask = d2 ? 0x0243U : 0x15U;
+    unsigned int secondary_before = d2 ? 0x0309U : 0x0DU;
+    unsigned int secondary_after = secondary_before | 0x02U;
+    unsigned int secondary_mask_offset = base + (d2 ? 48U : 47U);
+    const char *energy = d2 ? "1.50000" : "200";
+    const char *shields = d2 ? "-1" : "0.5";
+    unsigned int lives = d2 ? 145U : 3U;
+    unsigned long secondary[DMS_MAX_WEAPONS];
+    unsigned int i;
+    unsigned int vulcan_changes = 0U;
+    unsigned int secondary_changes = 0U;
+    unsigned int mask_changes = 0U;
+
+    prepare_fixture(d2);
+    if (d2) {
+        put_i32(size - 8U, 1L); /* Registered D2, not unverified demo. */
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        secondary[i] = i < count
+                     ? (i == 3U ? 65535UL : 5UL + i) : 0UL;
+    }
+    secondary[0] = 0UL;
+    secondary[count - 1U] = 65535UL;
+
+    check(write_fixture(size), "ammo patch synthetic source created");
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", lives, energy, shields,
+        mask, secondary_after, 65535UL, secondary, &patch);
+    check(status == DMS_FIELDS_OK, "ammo patch accepted D1/D2 u16 values");
+    if (status == DMS_FIELDS_OK) {
+        check(patch.ammunition_requested == 1 &&
+              patch.primary_weapon_flags == mask &&
+              patch.secondary_weapon_flags == secondary_after &&
+              patch.secondary_weapon_flags_requested,
+              "ammo patch retains primary mask and independently updates secondary flag");
+        check(patch.vulcan_ammo == 65535U &&
+              patch.secondary_ammo[count - 1U] == 65535U,
+              "ammo patch retains intended maximum counts");
+        check(patch.count <= DMS_MAX_STATS_PATCH_BYTES,
+              "ammo patch remains inside fixed C89 plan capacity");
+        for (i = 0U; i < patch.count; ++i) {
+            long offset = patch.bytes[i].file_offset;
+            if (offset == (long)secondary_mask_offset ||
+                (d2 && offset == (long)secondary_mask_offset + 1L)) {
+                ++mask_changes;
+            } else if (offset == (long)ammo_start + 2L ||
+                offset == (long)ammo_start + 3L) {
+                ++vulcan_changes;
+            } else if (offset >=
+                       (long)ammo_start + (long)count * 2L &&
+                       offset < (long)ammo_start + (long)count * 4L) {
+                ++secondary_changes;
+            }
+        }
+        check(patch.count == mask_changes + vulcan_changes +
+                              secondary_changes &&
+              mask_changes == 1U && vulcan_changes == 2U &&
+              secondary_changes > 0U,
+              "ammo patch touches only secondary mask, Vulcan and missile u16 bytes");
+        for (i = 1U; i < patch.count; ++i) {
+            check(patch.bytes[i].file_offset >
+                  patch.bytes[i-1U].file_offset,
+                  "new ammo plan retains increasing disk offsets");
+        }
+    }
+
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_after, 65536UL, secondary, &patch) ==
+          DMS_FIELDS_INVALID_AMMUNITION,
+          "u16 Vulcan overflow is rejected");
+    check(patch.count == 0U, "invalid Vulcan clears whole patch plan");
+    secondary[0] = 65536UL;
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_after, 0UL, secondary, &patch) ==
+          DMS_FIELDS_INVALID_AMMUNITION,
+          "u16 secondary overflow is rejected");
+    check(patch.count == 0U, "invalid missiles clear whole patch plan");
+
+    /* The selected secondary has a protected flag, independently of ammo. */
+    secondary[0] = 0UL;
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before & ~(d2 ? 0x0200U : 0x08U),
+              0UL, secondary, &patch) ==
+          DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+          "selected secondary ownership cannot be removed");
+    check(patch.count == 0U, "unsafe secondary mask clears entire plan");
+
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before ^ (d2 ? 0x4000U : 0x80U),
+              0UL, secondary, &patch) ==
+          DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+          "unknown secondary mask bits cannot be changed");
+
+    /* Owned with zero ammo is serializable but the original game
+       cannot use the weapon until ammo is available. */
+    check(dms_prepare_ammunition_patch(
+              "dms_fields_test.tmp", lives, energy, shields,
+              mask, secondary_before, 1175UL, secondary, &patch) ==
+          DMS_FIELDS_OK,
+          "zero ammunition does not implicitly clear owned flag");
+
+    check(remove("dms_fields_test.tmp") == 0,
+          "ammo patch synthetic fixture removed");
+}
+
+static void test_vulcan_game_display(int d2)
+{
+    DmsFormatKind format = d2 ? DMS_FORMAT_DESCENT2_SAVE :
+                               DMS_FORMAT_DESCENT1_SAVE;
+    unsigned int cap = d2 ? DMS_D2_VULCAN_RAW_MAX :
+                             DMS_D1_VULCAN_RAW_MAX;
+    unsigned int raw;
+    long displayed;
+    int above_max;
+
+    check(dms_vulcan_game_display(format, 0UL, &displayed, &above_max) &&
+          displayed == 0L && !above_max,
+          "zero raw Vulcan is zero displayed shots");
+    check(dms_vulcan_game_display(format, 784UL, &displayed, &above_max) &&
+          displayed == 10000L && !above_max,
+          "raw 784 stays raw in save but displays 10000 in both games");
+    check(dms_vulcan_game_display(format, (unsigned long)cap,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 20000L : 10000L) && !above_max,
+          "original game-specific raw cap reports correct HUD maximum");
+    check(dms_vulcan_game_display(format, 10000UL,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 62018L : -3514L) && above_max,
+          "raw 10000 reproduces original D1/D2 32-bit HUD wraparound");
+    check(dms_vulcan_game_display(format, 65535UL,
+                                  &displayed, &above_max) &&
+          displayed == (d2 ? 49494L : -16013L) && above_max,
+          "full unsigned 16-bit raw range is accepted and previewed");
+    check(!dms_vulcan_game_display(format, 65536UL,
+                                   &displayed, &above_max),
+          "raw 65536 is rejected by u16 game-display preview");
+    check(!dms_vulcan_game_display(format, 784UL, NULL, &above_max),
+          "null HUD output is rejected");
+    check(!dms_vulcan_game_display(format, 784UL, &displayed, NULL),
+          "null above-limit pointer is rejected");
+    check(!dms_vulcan_game_display(DMS_FORMAT_UNKNOWN, 784UL,
+                                   &displayed, &above_max),
+          "unrecognized game format cannot invent Vulcan HUD scaling");
+
+    for (raw = 0U; raw <= 65535U; ++raw) {
+        check(dms_vulcan_game_display(format, (unsigned long)raw,
+                                      &displayed, &above_max) &&
+              above_max == (raw > cap),
+              "every legal u16 raw Vulcan value has a game HUD preview");
+    }
+}
+
 static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
@@ -720,6 +884,10 @@ int main(void)
     test_stats_patch_plan(1);
     test_primary_weapon_patch_plan(0);
     test_primary_weapon_patch_plan(1);
+    test_ammunition_patch_plan(0);
+    test_ammunition_patch_plan(1);
+    test_vulcan_game_display(0);
+    test_vulcan_game_display(1);
     test_text_boundaries(0);
     test_text_boundaries(1);
     test_empty_mission(0);

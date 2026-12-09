@@ -8,6 +8,20 @@
 #define DMS_D1_WEAPONS 5U
 #define DMS_D2_WEAPONS 10U
 
+/* The actual on-disk ammo is an unsigned 16-bit raw value.
+   Game HUD shots are derived with a 16.16 multiplier, not stored.
+   Normal gameplay limits are 784 (D1) and 1568 (D2); the editor still
+   allows all u16 raw values and warns if above the normal game maximum. */
+#define DMS_D1_VULCAN_RAW_MAX 784U
+#define DMS_D2_VULCAN_RAW_MAX 1568U
+
+/* Show what the original D1 (signed) or D2 (unsigned) HUD arithmetic
+   computes, including its 32-bit wraparound for large raw values.
+   A result above the game's normal ammo capacity is flagged, not clamped.
+   No runtime/compiler-dependent signed-overflow conversions are used. */
+int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            long *game_shots, int *above_normal_max);
+
 /* These are the shared player flags from the released game headers. */
 #define DMS_FLAG_INVULNERABLE 1UL
 #define DMS_FLAG_BLUE_KEY 2UL
@@ -31,7 +45,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_CHANGED_DURING_READ,
     DMS_FIELDS_VALUE_OUT_OF_RANGE,
     DMS_FIELDS_INVALID_FIXED_VALUE,
-    DMS_FIELDS_UNSAFE_WEAPON_SELECTION
+    DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+    DMS_FIELDS_INVALID_AMMUNITION
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -97,10 +112,11 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         unsigned int requested_lives,
                                         DmsLivesPatch *patch);
 
-/* One shared byte-level plan for stats and primary weapon ownership.
-   At most 4 energy + 4 shields + 1 lives + 2 weapon-mask bytes.
-   Unchanged values never appear in the patch. */
-#define DMS_MAX_STATS_PATCH_BYTES 11U
+/* One shared byte-level plan for stats, primary ownership and ammunition.
+   Worst D2 case: 9 ship bytes + 2 primary mask + 2 secondary mask +
+   2 Vulcan ammo bytes + 10 secondary slots x 2 bytes = 35. Unchanged bytes are
+   omitted; no source file is opened for writing by the C89 planner. */
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -115,6 +131,11 @@ typedef struct DmsStatsPatch {
     unsigned int lives;
     unsigned int primary_weapon_flags;
     int primary_weapon_flags_requested;
+    unsigned int secondary_weapon_flags;
+    int secondary_weapon_flags_requested;
+    int ammunition_requested;
+    unsigned int vulcan_ammo;
+    unsigned int secondary_ammo[DMS_MAX_WEAPONS];
 } DmsStatsPatch;
 
 DmsFieldsStatus dms_prepare_stats_patch(const char *source_path,
@@ -132,6 +153,23 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
                                         const char *energy_text,
                                         const char *shields_text,
                                         unsigned int selected_flags,
+                                        DmsStatsPatch *patch);
+
+/* Extends the same bounded byte plan with the *raw on-disk* u16 ammo
+   counts: one shared Vulcan/Gauss reserve and 5 (D1) or 10 (D2)
+   secondary missile counts and their independent ownership flags.
+   All original primary ammo bytes other than Vulcan's are preserved;
+   unknown possession-mask bits remain unchanged. The core does not invent
+   per-game ammo capacities or zero ammo when a weapon is absent. */
+DmsFieldsStatus dms_prepare_ammunition_patch(
+                                        const char *source_path,
+                                        unsigned int requested_lives,
+                                        const char *energy_text,
+                                        const char *shields_text,
+                                        unsigned int selected_primary_flags,
+                                        unsigned int selected_secondary_flags,
+                                        unsigned long vulcan_ammo,
+                                        const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,

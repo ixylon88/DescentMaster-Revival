@@ -43,6 +43,8 @@
 #define DMS_EDIT_LIVES 1006
 #define DMS_EDIT_ENERGY 1007
 #define DMS_EDIT_SHIELDS 1008
+#define DMS_EDIT_VULCAN_AMMO 1017
+#define DMS_EDIT_SECONDARY_AMMO_START 1200
 #define DMS_BUTTON_PILOT_PAGE 1009
 #define DMS_BUTTON_PILOT_OPEN 1010
 #define DMS_BUTTON_PILOT_SLOT_OPEN 1011
@@ -52,6 +54,7 @@
 #define DMS_BUTTON_OPEN_FILE 1015
 #define DMS_BUTTON_RESTORE_BACKUP 1016
 #define DMS_PRIMARY_CHECK_START 1100
+#define DMS_SECONDARY_CHECK_START 1300
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -60,7 +63,9 @@
 #define DMS_PAGE_WEAPONS 1
 #define DMS_PAGE_PILOT 2
 #define DMS_PAGE_COUNT 3
-#define DMS_PAGE_CONTROLS_MAX 80
+/* Controls are registered per page. The Weapons page uses 83
+   controls with editable ammunition; reserve room for future rows. */
+#define DMS_PAGE_CONTROLS_MAX 128
 #define DMS_INFO_COUNT 9
 #define DMS_SHIP_COUNT 12
 #define DMS_INVENTORY_COUNT 11
@@ -122,7 +127,10 @@ static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
+static HWND vulcan_game_value_control = NULL;
+static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
+static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND laser_field = NULL;
 static HWND laser_name_control = NULL;
@@ -141,6 +149,7 @@ static int save_in_progress = 0;
 
 static int is_edit_dirty(void);
 static void update_save_button(void);
+static void update_vulcan_game_preview(void);
 static void update_path_displays(void);
 static void clear_pilot_context(void);
 static char current_save_path[MAX_PATH];
@@ -353,9 +362,15 @@ static void clear_values(void)
         SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(primary_fields[i], FALSE);
         SetWindowTextA(primary_name_controls[i], primary_names[i]);
-        SetWindowTextA(secondary_fields[i], "-");
+        SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
+        EnableWindow(secondary_fields[i], FALSE);
+        SetWindowTextA(secondary_ammo_controls[i], "");
+        EnableWindow(secondary_ammo_controls[i], FALSE);
     }
-    SetWindowTextA(vulcan_ammo_control, "-");
+    SetWindowTextA(vulcan_ammo_control, "");
+    EnableWindow(vulcan_ammo_control, FALSE);
+    SetWindowTextA(vulcan_game_value_control, "-");
+    SetWindowTextA(vulcan_game_warning_control, "");
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         SetWindowTextA(inventory_fields[i], "-");
     }
@@ -543,16 +558,30 @@ static void display_weapon_values(const DmsSaveFields *fields)
         set_primary_caption(i, available &&
                             i == fields->selected_primary_weapon);
         if (!available) {
-            SetWindowTextA(secondary_fields[i], "(not in game)");
+            SendMessageA(secondary_fields[i], BM_SETCHECK,
+                         BST_UNCHECKED, 0);
+            EnableWindow(secondary_fields[i], FALSE);
+            SetWindowTextA(secondary_ammo_controls[i], "");
+            EnableWindow(secondary_ammo_controls[i], FALSE);
             continue;
         }
-        sprintf(label, "%s; %u",
-                (fields->secondary_weapon_flags & (1U << i))
-                    ? "Yes" : "No", fields->secondary_ammo[i]);
-        SetWindowTextA(secondary_fields[i], label);
+        SendMessageA(secondary_fields[i], BM_SETCHECK,
+                     (fields->secondary_weapon_flags & (1U << i))
+                         ? BST_CHECKED : BST_UNCHECKED, 0);
+        /* The equipped secondary cannot be removed while selected. */
+        EnableWindow(secondary_fields[i],
+                     i != fields->selected_secondary_weapon);
+        sprintf(label, "%u", fields->secondary_ammo[i]);
+        SetWindowTextA(secondary_ammo_controls[i], label);
+        EnableWindow(secondary_ammo_controls[i], TRUE);
     }
-    sprintf(label, "ammo %u", fields->primary_ammo[1]);
+    /* Always display the exact raw u16 save-file value in the editor.
+       The original game's scaled HUD value is a separate read-only
+       preview below it, never parsed back into the saved bytes. */
+    sprintf(label, "%u", fields->primary_ammo[1]);
     SetWindowTextA(vulcan_ammo_control, label);
+    EnableWindow(vulcan_ammo_control, TRUE);
+    update_vulcan_game_preview();
     display_inventory(fields);
 }
 
@@ -720,7 +749,7 @@ static void load_save_path(const char *file_name)
     refreshing_values = 0;
     update_save_button();
     sprintf(message, "%s  |  %lu bytes  |  %u+%u weapon slots\r\n"
-                     "Edit fields, then Save with a UTC backup or save a separate copy. Full file not validated.",
+                     "Edit fields, then Save with a verified UTC backup. Unsupported formats remain read-only.",
             dms_format_kind_name(fields.format), probe.file_size,
             fields.weapon_count, fields.weapon_count);
     SetWindowTextA(status_control, message);
@@ -774,7 +803,7 @@ static int create_info_page(HWND window)
         "Time in level:", "Time in game:"
     };
     static const char *const ship_labels[DMS_SHIP_COUNT] = {
-        "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:",
+        "Shields:", "Energy:", "Lives (total):", "Invulnerable:", "Cloaked:",
         "Primary slot:", "Secondary slot:", "Difficulty:", "Cheats:",
         "Turbo (D1):", "Afterburner:", "Omega charge:"
     };
@@ -867,8 +896,22 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
+    /* All editable ammo counts are unsigned 16-bit disk fields.
+       The Vulcan/Gauss reserve is one shared value (primary slot 1).
+       Column headers keep ownership separate from ammo. */
+    if (static_text(window, "Raw", 188, 212, 65,
+                    DMS_PAGE_WEAPONS) == NULL ||
+        static_text(window, "Flag", 397, 123, 44,
+                    DMS_PAGE_WEAPONS) == NULL ||
+        static_text(window, "Ammo", 445, 123, 62,
+                    DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         HWND name;
+        HWND secondary_name;
+        int second_y = 145 + (int)i * 27;
 
         y = 213 + (int)i * 23;
         name = static_text(window, primary_names[i], 29, y, 131,
@@ -878,19 +921,52 @@ static int create_weapons_page(HWND window)
             window, "BUTTON", "", BS_AUTOCHECKBOX,
             163, y, 22, 22, (HMENU)(DMS_PRIMARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
+        secondary_name = static_text(window, secondary_names[i],
+                                     279, second_y, 117, DMS_PAGE_WEAPONS);
+        secondary_fields[i] = create_control(
+            window, "BUTTON", "", BS_AUTOCHECKBOX,
+            399, second_y, 22, 22,
+            (HMENU)(DMS_SECONDARY_CHECK_START + i),
+            DMS_PAGE_WEAPONS);
+        secondary_ammo_controls[i] = create_control(
+            window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+            445, second_y, 62, 23,
+            (HMENU)(DMS_EDIT_SECONDARY_AMMO_START + i),
+            DMS_PAGE_WEAPONS);
         if (name == NULL || primary_fields[i] == NULL ||
-            !create_info_row(window, secondary_names[i],
-                             &secondary_fields[i], 279, 145 + (int)i * 27,
-                             117, 219, DMS_PAGE_WEAPONS)) {
+            secondary_name == NULL || secondary_fields[i] == NULL ||
+            secondary_ammo_controls[i] == NULL) {
             return 0;
         }
         EnableWindow(primary_fields[i], FALSE);
+        EnableWindow(secondary_fields[i], FALSE);
+        EnableWindow(secondary_ammo_controls[i], FALSE);
     }
-    vulcan_ammo_control = static_text(window, "-", 186, 236, 67,
-                                     DMS_PAGE_WEAPONS);
-    if (vulcan_ammo_control == NULL) {
+    if (static_text(window, "Flag + ammunition required", 279, 421,
+                    229, DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
+
+    /* The raw field and the calculated in-game HUD value are
+       separate controls, so no "raw:" prefix is ever needed. */
+    vulcan_ammo_control = create_control(
+        window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
+        188, 236, 65, 23, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        DMS_PAGE_WEAPONS);
+    if (static_text(window, "In game:", 188, 263, 65,
+                    DMS_PAGE_WEAPONS) == NULL) {
+        return 0;
+    }
+    vulcan_game_value_control = static_text(
+        window, "-", 188, 283, 65, DMS_PAGE_WEAPONS);
+    vulcan_game_warning_control = static_text(
+        window, "", 188, 303, 65, DMS_PAGE_WEAPONS);
+    if (vulcan_ammo_control == NULL ||
+        vulcan_game_value_control == NULL ||
+        vulcan_game_warning_control == NULL) {
+        return 0;
+    }
+    EnableWindow(vulcan_ammo_control, FALSE);
 
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         if (!create_info_row(window, inventory_names[i],
@@ -1286,6 +1362,101 @@ static int parse_lives_input(unsigned int *value)
     return 1;
 }
 
+/* Strict, locale-independent unsigned 16-bit ammunition input.
+   Validate even pasted text: ES_NUMBER alone is not a sufficient guard. */
+static int parse_ammo_decimal(const char *text, unsigned long *number)
+{
+    unsigned long result = 0UL;
+    unsigned int i;
+
+    if (text == NULL || text[0] == '\0' || number == NULL) {
+        return 0;
+    }
+    for (i = 0U; text[i] != '\0'; ++i) {
+        unsigned int digit;
+        if (text[i] < '0' || text[i] > '9') {
+            return 0;
+        }
+        digit = (unsigned int)(text[i] - '0');
+        if (result > (65535UL - (unsigned long)digit) / 10UL) {
+            return 0;
+        }
+        result = result * 10UL + (unsigned long)digit;
+    }
+    *number = result;
+    return 1;
+}
+
+static int read_ammo_text(HWND control, char text[24])
+{
+    int length;
+
+    if (control == NULL) {
+        return 0;
+    }
+    length = GetWindowTextLengthA(control);
+    return length > 0 && length < 24 &&
+           GetWindowTextA(control, text, 24) == length;
+}
+
+static int parse_ammunition(HWND control, unsigned long *number)
+{
+    char text[24];
+
+    return read_ammo_text(control, text) &&
+           parse_ammo_decimal(text, number);
+}
+
+/* Live preview of the game's original 32-bit HUD calculation.
+   The raw textbox is always the only editable value; for unusual saved
+   raw counts we show the wrapped game value and flag the over-max state
+   rather than clamp or alter the player's stored ammunition. */
+static void update_vulcan_game_preview(void)
+{
+    unsigned long raw;
+    long game_shots;
+    int above_normal_max;
+    char text[24];
+
+    if (!has_displayed_fields) {
+        SetWindowTextA(vulcan_game_value_control, "-");
+        SetWindowTextA(vulcan_game_warning_control, "");
+        return;
+    }
+    if (!parse_ammunition(vulcan_ammo_control, &raw) ||
+        !dms_vulcan_game_display(displayed_fields.format, raw,
+                                 &game_shots, &above_normal_max)) {
+        SetWindowTextA(vulcan_game_value_control, "-");
+        SetWindowTextA(vulcan_game_warning_control, "invalid");
+        return;
+    }
+    sprintf(text, "%ld", game_shots);
+    SetWindowTextA(vulcan_game_value_control, text);
+    SetWindowTextA(vulcan_game_warning_control,
+                   above_normal_max ? "over max" : "");
+}
+
+static int read_ammunition(unsigned long *vulcan,
+                           unsigned long secondary[DMS_MAX_WEAPONS])
+{
+    unsigned int i;
+
+    if (!parse_ammunition(vulcan_ammo_control, vulcan)) {
+        return 0;
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        if (i < displayed_fields.weapon_count) {
+            if (!parse_ammunition(secondary_ammo_controls[i],
+                                  &secondary[i])) {
+                return 0;
+            }
+        } else {
+            secondary[i] = (unsigned long)displayed_fields.secondary_ammo[i];
+        }
+    }
+    return 1;
+}
+
 /* A "dirty" check compares parsed values to the exact loaded bytes,
    never to two-decimal display strings. Invalid numeric input still marks
    the editor dirty so that Save can explain the validation failure. */
@@ -1305,6 +1476,22 @@ static unsigned int collect_primary_flags(void)
     return flags;
 }
 
+static unsigned int collect_secondary_flags(void)
+{
+    unsigned int flags = displayed_fields.secondary_weapon_flags;
+    unsigned int i;
+
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (SendMessageA(secondary_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            flags |= 1U << i;
+        } else {
+            flags &= ~(1U << i);
+        }
+    }
+    return flags;
+}
+
 static int is_edit_dirty(void)
 {
     unsigned int lives;
@@ -1312,11 +1499,15 @@ static int is_edit_dirty(void)
     long shields_raw;
     char energy[40];
     char shields[40];
+    unsigned long vulcan;
+    unsigned long secondary[DMS_MAX_WEAPONS];
+    unsigned int i;
 
     if (!has_displayed_fields) {
         return 0;
     }
-    if (!parse_lives_input(&lives)) {
+    if (!parse_lives_input(&lives) ||
+        !read_ammunition(&vulcan, secondary)) {
         return 1;
     }
     if (GetWindowTextA(energy_edit_control, energy, sizeof(energy)) <= 0 ||
@@ -1325,10 +1516,20 @@ static int is_edit_dirty(void)
         !dms_parse_fixed16(shields, &shields_raw)) {
         return 1;
     }
+    if (vulcan != (unsigned long)displayed_fields.primary_ammo[1]) {
+        return 1;
+    }
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (secondary[i] !=
+            (unsigned long)displayed_fields.secondary_ammo[i]) {
+            return 1;
+        }
+    }
     return lives != displayed_fields.lives ||
            energy_raw != displayed_fields.energy_raw ||
            shields_raw != displayed_fields.shields_raw ||
-           collect_primary_flags() != displayed_fields.primary_weapon_flags;
+           collect_primary_flags() != displayed_fields.primary_weapon_flags ||
+           collect_secondary_flags() != displayed_fields.secondary_weapon_flags;
 }
 
 static void update_save_button(void)
@@ -1342,7 +1543,10 @@ static void update_save_button(void)
 
 static int read_edited_values(HWND window, unsigned int *lives,
                               char energy[40], char shields[40],
-                              unsigned int *primary_flags)
+                              unsigned int *primary_flags,
+                              unsigned int *secondary_flags,
+                              unsigned long *vulcan,
+                              unsigned long secondary[DMS_MAX_WEAPONS])
 {
     long raw_energy;
     long raw_shields;
@@ -1364,7 +1568,17 @@ static int read_edited_values(HWND window, unsigned int *lives,
                     "Invalid fixed-point value", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
+    if (!read_ammunition(vulcan, secondary)) {
+        MessageBoxA(window,
+                    "Enter raw ammunition as whole numbers from 0 to 65535. "
+                    "The calculated in-game Vulcan/Gauss value appears "
+                    "below its field. Large raw values can exceed the "
+                    "game's normal limit and make the HUD wrap around.",
+                    "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
     *primary_flags = collect_primary_flags();
+    *secondary_flags = collect_secondary_flags();
     return 1;
 }
 
@@ -1380,6 +1594,9 @@ static void save_direct(HWND window)
     char message[MAX_PATH + 220];
     unsigned int lives;
     unsigned int primary_flags;
+    unsigned int secondary_flags;
+    unsigned long vulcan_ammo;
+    unsigned long secondary_ammo[DMS_MAX_WEAPONS];
     DmsSaveCopyStatus status;
 
     if (!has_displayed_fields || !is_edit_dirty() ||
@@ -1387,7 +1604,8 @@ static void save_direct(HWND window)
         return;
     }
     if (!read_edited_values(window, &lives, energy, shields,
-                            &primary_flags)) {
+                            &primary_flags, &secondary_flags,
+                            &vulcan_ammo, secondary_ammo)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1395,8 +1613,9 @@ static void save_direct(HWND window)
 
     save_in_progress = 1;
     update_save_button();
-    status = dms_save_primary_weapons_with_backup(
+    status = dms_save_ammunition_with_backup(
         source, lives, energy, shields, primary_flags,
+        secondary_flags, vulcan_ammo, secondary_ammo,
         backup, sizeof(backup));
     save_in_progress = 0;
 
@@ -1628,14 +1847,24 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             }
             if ((LOWORD(w_param) == DMS_EDIT_LIVES ||
                  LOWORD(w_param) == DMS_EDIT_ENERGY ||
-                 LOWORD(w_param) == DMS_EDIT_SHIELDS) &&
+                 LOWORD(w_param) == DMS_EDIT_SHIELDS ||
+                 LOWORD(w_param) == DMS_EDIT_VULCAN_AMMO ||
+                 (LOWORD(w_param) >= DMS_EDIT_SECONDARY_AMMO_START &&
+                  LOWORD(w_param) <
+                      DMS_EDIT_SECONDARY_AMMO_START + DMS_MAX_WEAPONS)) &&
                 HIWORD(w_param) == EN_CHANGE) {
+                if (LOWORD(w_param) == DMS_EDIT_VULCAN_AMMO) {
+                    update_vulcan_game_preview();
+                }
                 update_save_button();
                 return 0;
             }
-            if (LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
-                LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS &&
-                HIWORD(w_param) == BN_CLICKED) {
+            if (HIWORD(w_param) == BN_CLICKED &&
+                ((LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
+                  LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS) ||
+                 (LOWORD(w_param) >= DMS_SECONDARY_CHECK_START &&
+                  LOWORD(w_param) <
+                      DMS_SECONDARY_CHECK_START + DMS_MAX_WEAPONS))) {
                 update_save_button();
                 return 0;
             }
@@ -1659,7 +1888,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
                          WS_SYSMENU | WS_MINIMIZEBOX;
 
     (void)previous_instance;
-    (void)command_line;
 
     initialize_system_dpi();
     ui_font = CreateFontA(-MulDiv(9, system_dpi_y, 72),
@@ -1706,6 +1934,29 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
             DeleteObject(ui_font);
         }
         return 1;
+    }
+
+    /* Smoke test the REAL WM_CREATE/child-control path on build hosts.
+       No file is opened or modified; the GUI is not shown. In particular,
+       this catches silent CreateWindowA failures when a page runs out
+       of registered controls. Supported on every legacy Win32 target. */
+    {
+        char smoke[8];
+        DWORD smoke_size = GetEnvironmentVariableA(
+            "DMS_GUI_SMOKE", smoke, sizeof(smoke));
+        int requested = (command_line != NULL &&
+                         strcmp(command_line, "--ui-smoke") == 0) ||
+                        (smoke_size == 1U && smoke[0] == '1');
+
+        /* The environment flag ensures compatibility with differences
+           in GUI CRT command-line parsing on old and modern toolchains. */
+        if (requested) {
+            DestroyWindow(window);
+            if (ui_font != NULL) {
+                DeleteObject(ui_font);
+            }
+            return 0;
+        }
     }
 
     ShowWindow(window, show_command);

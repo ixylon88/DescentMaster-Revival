@@ -436,13 +436,80 @@ weapon is currently selected** (Vulcan, Fusion, Plasma, etc.); the
 standard Laser is also mandatory. The selected row now gets a dynamic
 `(primary weapon)` annotation where it fits, otherwise `(primary)`;
 very long names use `(P)` only when neither phrase fits. This is not a special restriction on Vulcan.
-Vulcan ammunition remains read-only until the original game's
-possession/ammunition rules are established. Primary weapon names are
-defined together in the `primary_names` table in `main.c` (intentionally
-hardcoded); the selected-primary suffix is produced by one shared
-formatting function rather than separately in each weapon row.
+Vulcan ammunition and the 5 D1 / 10 D2 secondary ammo counts
+are editable in the next experimental milestone without changing any
+ownership bits implicitly. Primary weapon names are defined together in
+the `primary_names` table in `main.c` (intentionally hardcoded); the
+selected-primary suffix is produced by one shared formatting function
+rather than separately in each weapon row.
 Other classic Win32 UI captions are kept near their control definitions.
 The related group caption is **Game / ship settings**.
+
+## Editing Vulcan/Gauss and secondary ammunition (draft PR #25)
+
+The **Weapons / items** page presents a Vulcan/Gauss **Raw** ammo
+textbox with its calculated **In game** value directly underneath, plus
+one secondary **Ammo** field and an independent **Flag** checkbox per
+missile type. D1 offers five secondary slots; registered D2 offers ten.
+A checked Flag is a stored possession bit, **not** a guarantee that the
+game can fire the missile. The original D1/D2 weapon checks require
+both possession and sufficient ammunition. Zero ammo makes the weapon
+unavailable even when the possession bit remains set.
+
+Vulcan/Gauss ammunition is stored as an **unsigned 16-bit raw count
+(0–65,535)**, which is exactly what the textbox displays and accepts.
+The game multiplies this number by a 16.16 factor when displaying shots:
+**raw 784 → 10,000** for D1 and **raw 1,568 → 20,000** for D2.
+The read-only **In game** preview underneath the textbox updates as
+you type, including the original game's 32-bit arithmetic behavior
+for unusual large raw values (for example **raw 10,000 → −3,514** in
+D1 and **62,018** in D2). Above the original game's normal cap
+(D1: 784; D2: 1,568), the preview displays **over max**.
+This is a warning, not a clamp: every valid u16 raw value can still
+be entered and stored, but the game may handle extreme values oddly.
+No `raw:` text appears inside the textbox. The Gauss cannon shares
+the Vulcan reserve in D2.
+
+**Over-capacity experiment (corrected observation):** The negative D1
+Vulcan HUD count does **not** imply unlimited ammunition. The tester
+subsequently confirmed that firing actually reduces the stored raw
+ammunition: raw **65,535 → 65,530** corresponds to a calculated D1 HUD
+display of **−16,013 → −16,077**. This matches the original 16.16
+scale and 32-bit wraparound; the negative number is misleading display
+arithmetic, not a second, infinite ammunition pool. The HUD can also
+extend beyond its intended layout. The editor deliberately shows the
+real raw count and calculated game preview separately, without a special
+cheat switch. Use expendable saves when experimenting above game limits.
+
+Secondary quantities remain raw unsigned 16-bit numbers, 0–65,535;
+their stored ownership flags are separately editable. Neither field is
+inferred or auto-cleared from the other. The current selected secondary
+weapon's possession flag is protected against deselection. Unknown bits
+and the original game-specific slot counts are preserved.
+
+The same ANSI C89 patch planner, Win32 exclusive staging writer, full
+byte comparison, UTC timestamped backup and rollback are reused. The
+maximum byte-level plan is **35 bytes**: 9 stats + 2 primary flags +
+2 secondary flags + 2 Vulcan + 20 D2 secondary ammo. All other bytes
+and original file length are preserved. Unrecognized D2 layouts remain
+read-only; invalid input refuses rotation; no-op Save creates no backup.
+
+The game's HUD shows **lives minus one** (reserve ships); the editor
+labels the original saved byte **Lives (total)** without changing it.
+
+See [the D1/D2 ammunition test checklist](../docs/testing/AMMUNITION_FIRST_WRITE.md).
+Actual game-load validation is required before merging this milestone.
+
+### GUI startup regression protection
+
+The first PR #25 executable builds silently exited on startup because
+the ammo-editor Weapons page created **83** controls against an obsolete
+per-page registry limit of **80**. This is fixed with a capacity of 128.
+Build/test scripts now run the **real linked Win32 executables** with
+`--ui-smoke`, exercising `WM_CREATE` and all child-control creation
+without displaying the window or opening a save. A nonzero exit code
+or timeout fails CI, including for all three Open Watcom target profiles.
+Earlier PR #25 artifacts must not be used for manual save tests.
 
 ## Identifying a test build
 
