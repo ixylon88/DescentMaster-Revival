@@ -1,6 +1,8 @@
 #ifndef DMS_SAVE_COPY_H
 #define DMS_SAVE_COPY_H
 
+#include "../core/dms_fields.h"
+
 /* Platform-specific persistence. The portable C89 core prepares bounded
    byte patches; Win32 creates a new output and never overwrites files. */
 typedef enum DmsSaveCopyStatus {
@@ -19,7 +21,8 @@ typedef enum DmsSaveCopyStatus {
     DMS_SAVE_COPY_ROLLBACK_FAILED,
     DMS_SAVE_COPY_INVALID_BACKUP,
     DMS_SAVE_COPY_INVALID_AMMUNITION,
-    DMS_SAVE_COPY_UNSAFE_INVENTORY
+    DMS_SAVE_COPY_UNSAFE_INVENTORY,
+    DMS_SAVE_COPY_INVALID_EFFECT_EDIT
 } DmsSaveCopyStatus;
 
 /* Writes a NEW file only (Win32 CREATE_NEW), byte-identical to source
@@ -91,6 +94,37 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
                                          unsigned long player_flags,
                                          unsigned long vulcan_ammo,
                                          const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         char *backup_path,
+                                         unsigned int backup_capacity);
+
+/* Exact same shared C89 planner and one verified writer/backup/restore
+   engine. Optional timed actions: KEEP (preserve all bits), OFF (clear
+   only effect flag), RENEW_30 (set flag and GameTime start timestamp).
+   These actions are never inferred from display-only on/off text. */
+DmsSaveCopyStatus dms_save_timed_effects_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects);
+
+DmsSaveCopyStatus dms_save_timed_effects_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects,
                                          char *backup_path,
                                          unsigned int backup_capacity);
 
