@@ -59,6 +59,29 @@ closed and use expendable copies when testing.
 No third-party game files, actual private saves, original executables or
 decompiled source are committed.
 
+## PR #25 startup regression and fix
+
+The first PR #25 builds linked and passed data tests but **none of the
+three Win32 GUI executables opened** (reported on December 9, 2026).
+Root cause: `DMS_PAGE_CONTROLS_MAX` in `win32/main.c` was still **80**,
+while the new ammunition-enabled Weapons page registers **83**
+child controls. The last controls failed to register, causing
+`WM_CREATE` to return failure and the whole application window
+to disappear before being shown.
+
+The registry capacity is now **128**. To prevent another false-green
+build, both PowerShell build scripts invoke
+`tests/Test-GuiStartup.ps1` on the actual linked EXEs when tests are
+enabled. The `--ui-smoke` command line constructs the real main window
+and all its controls, destroys it without displaying the interface,
+and returns success **only if WM_CREATE completes**. These tests run
+for Win9x/NT4, W2K, XP and modern MSVC builds.
+
+The original issue does not involve save-file writing. Nevertheless,
+**do not use the earlier PR #25 artifacts**; use a later successful
+build with this GUI-startup check, and verify it visually before
+editing expendable saves.
+
 ## Regression and tomorrow's manual checks
 
 Automated tests exercise both D1 and D2 using synthetic fixtures, including
