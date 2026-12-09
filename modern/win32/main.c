@@ -628,6 +628,7 @@ static void display_weapon_values(const DmsSaveFields *fields)
        format/equipment-specific maximum; no stale state on reload. */
     display_inventory(fields);
     update_vulcan_game_preview();
+    update_secondary_ammo_hints();
 }
 
 static void display_save_fields(const DmsSaveFields *fields)
@@ -1504,6 +1505,36 @@ static int parse_ammunition(HWND control, unsigned long *number)
            parse_ammo_decimal(text, number);
 }
 
+/* Secondary counts are u16 raw values, but the original pickup caps
+   vary by weapon and D2 Ammo Rack ownership. Show a warning beside
+   each editable missile without modifying its value or possession bit.
+   Invalid pasted input is noted even when ES_NUMBER is in use. */
+static void update_secondary_ammo_hints(void)
+{
+    unsigned int i;
+    unsigned long flags = has_displayed_fields
+                        ? collect_inventory_flags() : 0UL;
+
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        unsigned long raw;
+        unsigned int maximum;
+
+        if (!has_displayed_fields ||
+            i >= displayed_fields.weapon_count) {
+            SetWindowTextA(secondary_ammo_status[i], "");
+            continue;
+        }
+        if (!parse_ammunition(secondary_ammo_controls[i], &raw) ||
+            !dms_ammo_game_max(displayed_fields.format, flags, 1,
+                               i, &maximum)) {
+            SetWindowTextA(secondary_ammo_status[i], "invalid");
+        } else {
+            SetWindowTextA(secondary_ammo_status[i],
+                           raw > (unsigned long)maximum ? "over max" : "");
+        }
+    }
+}
+
 /* Live preview of the game's original 32-bit HUD calculation.
    The raw textbox is always the only editable value; for unusual saved
    raw counts we show the wrapped game value and flag the over-max state
@@ -1611,6 +1642,52 @@ static unsigned long collect_inventory_flags(void)
     return flags;
 }
 
+/* Presets are display-only edits until the user presses Save.
+   One action fills Vulcan or all available secondary slots; no
+   possession flag, selected weapon, backup or save is touched here. */
+static int apply_ammo_preset(int secondary, int type_max)
+{
+    unsigned long flags;
+    unsigned int limit;
+    unsigned int i;
+    char text[16];
+
+    if (!has_displayed_fields || save_in_progress ||
+        refreshing_values) {
+        return 0;
+    }
+    flags = collect_inventory_flags();
+    refreshing_values = 1;
+    if (secondary) {
+        for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+            if (!dms_ammo_preset_value(displayed_fields.format, flags,
+                                       1, i, type_max, &limit)) {
+                refreshing_values = 0;
+                return 0;
+            }
+            sprintf(text, "%u", limit);
+            SetWindowTextA(secondary_ammo_controls[i], text);
+        }
+    } else {
+        if (!dms_ammo_preset_value(displayed_fields.format, flags, 0,
+                                   1U, type_max, &limit)) {
+            refreshing_values = 0;
+            return 0;
+        }
+        sprintf(text, "%u", limit);
+        SetWindowTextA(vulcan_ammo_control, text);
+    }
+    refreshing_values = 0;
+    update_vulcan_game_preview();
+    update_secondary_ammo_hints();
+    update_save_button();
+    SetWindowTextA(status_control,
+        type_max
+            ? "Type max = raw 65535 (may exceed game limits). Save to apply."
+            : "Game max filled for the current game and equipment. Save to apply.");
+    return 1;
+}
+
 static int is_edit_dirty(void)
 {
     unsigned int lives;
@@ -1654,10 +1731,18 @@ static int is_edit_dirty(void)
 
 static void update_save_button(void)
 {
+    unsigned int i;
+    int can_edit = has_displayed_fields &&
+                   !save_in_progress && !refreshing_values;
+
     if (save_direct_button != NULL) {
         EnableWindow(save_direct_button,
-                     !save_in_progress && !refreshing_values &&
-                     is_edit_dirty());
+                     can_edit && is_edit_dirty());
+    }
+    for (i = 0U; i < 4U; ++i) {
+        if (ammo_preset_buttons[i] != NULL) {
+            EnableWindow(ammo_preset_buttons[i], can_edit);
+        }
     }
 }
 
@@ -1947,6 +2032,22 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                     pilot_slot_valid[(unsigned int)row]);
                 return 0;
             }
+            if (HIWORD(w_param) == BN_CLICKED) {
+                switch (LOWORD(w_param)) {
+                    case DMS_BUTTON_PRIMARY_GAME_MAX:
+                        apply_ammo_preset(0, 0);
+                        return 0;
+                    case DMS_BUTTON_PRIMARY_TYPE_MAX:
+                        apply_ammo_preset(0, 1);
+                        return 0;
+                    case DMS_BUTTON_SECONDARY_GAME_MAX:
+                        apply_ammo_preset(1, 0);
+                        return 0;
+                    case DMS_BUTTON_SECONDARY_TYPE_MAX:
+                        apply_ammo_preset(1, 1);
+                        return 0;
+                }
+            }
             if (LOWORD(w_param) == DMS_BUTTON_SAVE_DIRECT) {
                 save_direct(window);
                 return 0;
@@ -1978,6 +2079,10 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                 HIWORD(w_param) == EN_CHANGE) {
                 if (LOWORD(w_param) == DMS_EDIT_VULCAN_AMMO) {
                     update_vulcan_game_preview();
+                } else if (LOWORD(w_param) >= DMS_EDIT_SECONDARY_AMMO_START &&
+                           LOWORD(w_param) <
+                               DMS_EDIT_SECONDARY_AMMO_START + DMS_MAX_WEAPONS) {
+                    update_secondary_ammo_hints();
                 }
                 update_save_button();
                 return 0;
@@ -1995,6 +2100,7 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                    so refresh the warning before the user saves. */
                 if (LOWORD(w_param) == DMS_INVENTORY_CHECK_START + 7) {
                     update_vulcan_game_preview();
+                    update_secondary_ammo_hints();
                 }
                 update_save_button();
                 return 0;
