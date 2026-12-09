@@ -24,10 +24,11 @@ The old D1 `ListIndex + 1` write defect is documented separately in
 
 - Raw `player.laser_level` is one unsigned byte: **D1** player
   `0x13BD + 42 = 0x13E7`; **D2** player `0x16BD + 42 = 0x16E7`.
-- Enter a raw decimal value **0..255** under **Weapons & items**,
-  or choose the directly numbered item from the adjacent laser dropdown.
-  Both controls remain synchronized; no separate descriptor is shown below.
-  Empty, negative, nonnumeric and values greater than 255 are rejected.
+- **Weapons & items** now has a single numbered laser dropdown:
+  `Laser level: [17 - Smart missiles]` (D1 Registered), without an
+  extra raw-number field or duplicate descriptor. Its 256 entries
+  represent raw bytes **0..255** in strict numeric order. The shared
+  save planner independently rejects invalid raw values.
 - The historical reference-edition selector is now on the first tab
   **Pilots / savegames**. The **Open individual save...** button sits
   in the middle, with the edition selector on its right. This selector
@@ -70,11 +71,10 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
 1. Open an original save. Note the current raw laser level and
    selected primary weapon. **Save without editing must not change
    the laser byte or any other values.**
-2. Type **17** or choose the dropdown item numbered **17**. The
-   selected item must begin `17 -`, *not `18 -`*. In D1 registered,
-   reference 17 is `Smart missiles`; in D2 registered it is
-   `Fire balls`. Switch the edition selector on the **first tab**,
-   and verify that only the descriptions change, not the saved value.
+2. Choose dropdown entry **17**. The selected item must begin
+   `17 -`, *not `18 -`*. In D1 Registered, reference 17 is
+   `Smart missiles`; in D2 Registered it is `Fire balls`. Switching
+   the edition selector on the **first tab** must preserve raw 17.
 3. Save, reopen and check the raw value is **17**. Inspect the game
    behavior, noting which actual effect/projectile appears.
 4. Repeat with **32** in D2 registered; label should read
@@ -82,8 +82,10 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
    e.g. **255**, can be saved/restored without normalization.
 5. Verify **0** remains representable; it appears as
    `0 - (not listed)` due to the one-based historical text.
-6. Enter invalid values including **256** and pasted letters. The
-   editor must report a validation error and create **no backup**.
+6. Confirm the list contains 0..255 only. The C89 and native
+   Save API tests independently reject raw 256 before making a backup.
+   The D1 Registered entry **7 - Screw up** has caused a game crash in
+   a real-game test. Avoid valuable saves when investigating it.
 7. Confirm selected primary weapon, possession flags, ammunition,
    Cloak/Invulnerable and exact original UTC backup are unchanged
    unless explicitly modified. Test **Restore**.
@@ -93,3 +95,20 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
 Keep this feature separate from the historical VB3 issue #27.
 Do not merge the stacked laser PR before PR #34 is accepted, CI is
 green and basic original-game laser tests are confirmed.
+
+## D1 Registered discoveries (10 Dec 2026)
+
+A real-game test indicates numbered reference **26**, formerly
+`unknown`, fires **Plasma balls** at the Laser weapon's normal
+frequency, and appears slower than conventional Plasma Cannon shots.
+This is a tester observation, not a speed measurement or a guarantee
+for other executables. The D1 Registered labels **Screw up**, **Flares**
+and **Vulcan cannon** have standardized initial capitalization.
+
+The original D1 `LASER.C` passes the raw laser level as the projectile
+type in the Laser firing case, while fire cadence is derived from the
+selected primary weapon. There is no general validity check for
+unusual projectile IDs in the shown fire path. **Screw up (7)**
+crashes the tested game executable; the precise engine-level failure
+point is not yet confirmed. This unusual value stays representable
+for byte-exact round-trip/forensic purposes, with a visible warning.
