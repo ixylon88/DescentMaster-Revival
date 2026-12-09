@@ -631,7 +631,7 @@ static void display_weapon_values(const DmsSaveFields *fields)
     display_inventory(fields);
     SetWindowTextA(d2_bomb_safety_note,
         fields->format == DMS_FORMAT_DESCENT2_SAVE
-          ? "D2 bombs: max 99 (legacy HUD safety)" : "");
+          ? "D2 bombs: max 99 (memory safety)" : "");
     update_vulcan_game_preview();
     update_secondary_ammo_hints();
 }
@@ -1092,6 +1092,37 @@ static int create_weapons_page(HWND window)
 /* CI smoke-test the *real* inventory label widths, not just a
    successful CreateWindowA. A single-line label must fit completely
    at the current font and DPI. The headlight label includes ON/OFF. */
+static int single_line_label_fits(HWND control, const char *caption)
+{
+    RECT bounds;
+    SIZE extent;
+    HDC dc;
+    HFONT previous = NULL;
+    int fits;
+
+    if (control == NULL || !GetClientRect(control, &bounds)) {
+        return 0;
+    }
+    dc = GetDC(control);
+    if (dc == NULL) {
+        return 0;
+    }
+    if (ui_font != NULL) {
+        previous = (HFONT)SelectObject(dc, ui_font);
+    }
+    fits = GetTextExtentPoint32A(dc, caption, (int)strlen(caption),
+                                 &extent) &&
+           extent.cx + scale_x(3) <= bounds.right - bounds.left &&
+           extent.cy <= bounds.bottom - bounds.top;
+    if (previous != NULL) {
+        SelectObject(dc, previous);
+    }
+    ReleaseDC(control, dc);
+    return fits;
+}
+
+/* Measure the same font and DPI used to render inventory and the D2
+   bomb-safety footnote. A start-smoke failure catches actual clipping. */
 static int inventory_labels_fit(void)
 {
     unsigned int i;
@@ -1099,37 +1130,12 @@ static int inventory_labels_fit(void)
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         const char *caption = i == DMS_INVENTORY_COUNT - 1U
                             ? "Headlights (off)" : inventory_names[i];
-        HWND control = inventory_name_controls[i];
-        RECT bounds;
-        SIZE extent;
-        HDC dc;
-        HFONT previous = NULL;
-        int fits;
-
-        if (control == NULL ||
-            !GetClientRect(control, &bounds)) {
-            return 0;
-        }
-        dc = GetDC(control);
-        if (dc == NULL) {
-            return 0;
-        }
-        if (ui_font != NULL) {
-            previous = (HFONT)SelectObject(dc, ui_font);
-        }
-        fits = GetTextExtentPoint32A(dc, caption, (int)strlen(caption),
-                                      &extent) &&
-               extent.cx + scale_x(3) <= bounds.right - bounds.left &&
-               extent.cy <= bounds.bottom - bounds.top;
-        if (previous != NULL) {
-            SelectObject(dc, previous);
-        }
-        ReleaseDC(control, dc);
-        if (!fits) {
+        if (!single_line_label_fits(inventory_name_controls[i], caption)) {
             return 0;
         }
     }
-    return 1;
+    return single_line_label_fits(
+        d2_bomb_safety_note, "D2 bombs: max 99 (memory safety)");
 }
 
 /* Display files associated by the *original game's naming rule*:
