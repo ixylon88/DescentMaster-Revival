@@ -34,15 +34,36 @@ original-game behavioral evidence.
 
 ## How Save works
 
-The UI makes Vulcan/Gauss ammunition editable next to the primary
-checkbox and each existing missile count editable beside its ownership
-indicator. Disabled D1-only rows cannot be edited in D1.
+The UI labels Vulcan/Gauss as **Shots** and makes secondary quantity
+and the stored possession **Flag** independently editable. The game may
+report a missile as unavailable when its ammo is zero, even if its
+possession flag is set: both conditions matter. Neither setting is
+implicitly changed when the other is edited.
 
-- Input is strict decimal integer, no sign, no fractions, 0–65535.
-- Invalid input makes the file dirty but cannot begin a file replacement.
+Source-defined Vulcan/Gauss raw and displayed maxima:
+
+| Game | Raw saved maximum | Game HUD shots maximum |
+| --- | ---: | ---: |
+| Descent I | 784 | 10,000 |
+| Descent II | 1,568 | 20,000 |
+
+The HUD uses `f2i(raw * VULCAN_AMMO_SCALE)`. D1 defines the scale as
+`0x198300/2`; D2 defines it as `0xCC163`. For example, writing raw
+**10,000** produces an overflowed HUD result (**−3,514** for D1 signed,
+**62,018** for D2 unsigned), matching the tester's observations. The
+editor instead accepts visible shot counts, using nearest raw values.
+For historical files containing an unusual out-of-range raw count it
+shows `raw:N`; this can be retained across unrelated edits but not
+changed to another overflow-prone number.
+
+- Secondary ammo input is a strict 0–65,535 decimal integer.
+- Flags are stored separately; the currently selected secondary weapon
+  cannot be removed, and unknown bits are preserved.
+- Invalid input makes the file dirty but cannot begin file replacement.
 - A byte-identical Save is a no-op and creates no new backup.
-- Only changed bytes enter the existing C89 patch plan. At most 33 bytes
-  can differ: 11 existing stat/mask bytes, 2 Vulcan and 20 D2 secondary.
+- Only changed bytes enter the common C89 patch plan. At most **35**
+  bytes differ: 9 stats, 2 primary ownership, 2 secondary ownership,
+  2 Vulcan ammo and 20 D2 secondary ammo.
 - The same Win32 `CREATE_NEW` writer creates and flushes a stage file;
   rereading checks *every byte* against the planned modifications.
 - Existing Save activation preserves the original as a UTC timestamped
