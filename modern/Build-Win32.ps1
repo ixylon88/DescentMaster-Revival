@@ -194,6 +194,16 @@ try {
         throw 'The embedded EXE manifest is missing dpiAware=true.'
     }
 
+    # Confirm that the compiled UI can actually create its main window
+    # and all page controls. This catches regressions where WM_CREATE fails
+    # despite a successful C89, linker and PE-header check.
+    if (-not $SkipTests) {
+        & (Join-Path $root 'tests\Test-GuiStartup.ps1') -ExePaths @($exePath)
+        if (-not $?) {
+            throw 'Modern Win32 GUI startup smoke test failed.'
+        }
+    }
+
     Write-Host 'Built modern/out/DmsEditor32.exe (read-only, system-DPI aware).'
     Write-Host 'Verified embedded DPI manifest (RT_MANIFEST, ID 1).'
     Write-Host 'No additional runtime DLLs are intentionally linked; inspect imports before retro-OS compatibility claims.'
