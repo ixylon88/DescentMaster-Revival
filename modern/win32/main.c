@@ -138,6 +138,7 @@ static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_status[DMS_MAX_WEAPONS];
+static HWND d2_bomb_safety_note = NULL;
 static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
@@ -389,6 +390,7 @@ static void clear_values(void)
         EnableWindow(secondary_ammo_controls[i], FALSE);
         SetWindowTextA(secondary_ammo_status[i], "");
     }
+    SetWindowTextA(d2_bomb_safety_note, "");
     SetWindowTextA(vulcan_ammo_control, "");
     EnableWindow(vulcan_ammo_control, FALSE);
     SetWindowTextA(vulcan_game_value_control, "-");
@@ -627,6 +629,9 @@ static void display_weapon_values(const DmsSaveFields *fields)
     /* Initialize the Ammo Rack checkbox before calculating its
        format/equipment-specific maximum; no stale state on reload. */
     display_inventory(fields);
+    SetWindowTextA(d2_bomb_safety_note,
+        fields->format == DMS_FORMAT_DESCENT2_SAVE
+          ? "D2 bombs: max 99 (legacy HUD safety)" : "");
     update_vulcan_game_preview();
     update_secondary_ammo_hints();
 }
@@ -1021,6 +1026,15 @@ static int create_weapons_page(HWND window)
         return 0;
     }
     EnableWindow(vulcan_ammo_control, FALSE);
+
+    /* Original D2 show_bomb_count uses char txt[5] with "B:%02d".
+       Explain the safety exception directly below the ammo list. */
+    d2_bomb_safety_note = create_control(
+        window, "STATIC", "", SS_LEFTNOWORDWRAP,
+        300, 400, 256, 16, NULL, DMS_PAGE_WEAPONS);
+    if (d2_bomb_safety_note == NULL) {
+        return 0;
+    }
 
     /* Two actions per group, never an immediate file write. */
     ammo_preset_buttons[0] = create_control(
@@ -1566,9 +1580,13 @@ static void update_secondary_ammo_hints(void)
             SetWindowTextA(secondary_ammo_status[i], "");
             continue;
         }
-        if (!parse_ammunition(secondary_ammo_controls[i], &raw) ||
-            !dms_ammo_game_max(displayed_fields.format, flags, 1,
-                               i, &maximum)) {
+        if (!parse_ammunition(secondary_ammo_controls[i], &raw)) {
+            SetWindowTextA(secondary_ammo_status[i], "invalid");
+        } else if (!dms_ammo_value_safe_for_save(displayed_fields.format,
+                                                 i, raw)) {
+            SetWindowTextA(secondary_ammo_status[i], "unsafe");
+        } else if (!dms_ammo_game_max(displayed_fields.format, flags, 1,
+                                      i, &maximum)) {
             SetWindowTextA(secondary_ammo_status[i], "invalid");
         } else {
             SetWindowTextA(secondary_ammo_status[i],
@@ -1618,7 +1636,9 @@ static int read_ammunition(unsigned long *vulcan,
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         if (i < displayed_fields.weapon_count) {
             if (!parse_ammunition(secondary_ammo_controls[i],
-                                  &secondary[i])) {
+                                  &secondary[i]) ||
+                !dms_ammo_value_safe_for_save(displayed_fields.format,
+                                               i, secondary[i])) {
                 return 0;
             }
         } else {
@@ -1723,14 +1743,12 @@ static int apply_ammo_preset(int secondary, int type_max)
     update_vulcan_game_preview();
     update_secondary_ammo_hints();
     update_save_button();
-    /* D2's original show_bomb_count uses char txt[5] with sprintf
-       ("B:%02d", count). Type max makes the count five digits and can
-       overflow that original game's HUD buffer. This is not a
-       save-file error, but a reason to warn before running the game. */
+    /* D2 bomb Type max stops at 99; only other ammunition can be
+       filled to the raw u16 maximum. Save still requires one click. */
     if (secondary && type_max &&
         displayed_fields.format == DMS_FORMAT_DESCENT2_SAVE) {
         SetWindowTextA(status_control,
-            "Type max: D2 bombs above 99 can overflow the original game's HUD buffer. Test copies only.");
+            "Type max: D2 bombs capped at 99 for HUD safety; other ammo 65535. Save to apply.");
     } else {
         SetWindowTextA(status_control,
             type_max
@@ -1829,10 +1847,11 @@ static int read_edited_values(HWND window, unsigned int *lives,
     if (!read_ammunition(vulcan, secondary)) {
         MessageBoxA(window,
                     "Enter raw ammunition as whole numbers from 0 to 65535. "
-                    "The calculated in-game Vulcan/Gauss value appears "
-                    "below its field. Large raw values can exceed the "
-                    "game's normal limit and make the HUD wrap around.",
-                    "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
+                    "In Descent II, Proximity and Smart Mines are limited "
+                    "to 99: the original game's bomb counter has a small "
+                    "buffer and larger values may corrupt memory. "
+                    "The Vulcan/Gauss in-game preview is shown separately.",
+                    "Invalid or unsafe ammunition", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
     *primary_flags = collect_primary_flags();
