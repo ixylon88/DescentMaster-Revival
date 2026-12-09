@@ -770,8 +770,25 @@ static void test_ammunition_write_and_restore(int d2)
               (unsigned char)(new_vulcan & 255U),
           "Restore retains previous edited ammo as another backup");
 
+    /* User-observed D1/D2 behavior: the game treats a zero-ammo
+       missile as unavailable even if the stored ownership bit is set.
+       This editor must preserve both fields independently; zero ammo
+       must not silently alter the ownership mask. */
+    check(DeleteFileA(copy) != 0,
+          "remove first ammo copy before zero-ammo flag test");
+    missiles[0] = 0UL;
+    status = dms_save_ammunition_as_copy(
+        source, copy, fields.lives, energy, shields, mask,
+        secondary_before, (unsigned long)before_vulcan, missiles);
+    check(status == DMS_SAVE_COPY_OK,
+          "zero secondary ammo with owned flag is a valid unchanged-mask edit");
+    check(dms_read_save_fields(copy, &fields) == DMS_FIELDS_OK &&
+          fields.secondary_ammo[0] == 0U &&
+          fields.secondary_weapon_flags == secondary_before,
+          "zero ammo retains independently stored ownership bit");
+
     check(DeleteFileA(source) != 0, "remove restored ammo SG fixture");
-    check(DeleteFileA(copy) != 0, "remove ammo new-copy fixture");
+    check(DeleteFileA(copy) != 0, "remove ammo zero-count copy fixture");
     check(DeleteFileA(backup) != 0, "remove first ammo UTC backup");
     check(DeleteFileA(newer_backup) != 0,
           "remove previous edited ammo UTC backup");
