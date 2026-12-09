@@ -8,19 +8,19 @@
 #define DMS_D1_WEAPONS 5U
 #define DMS_D2_WEAPONS 10U
 
-/* Raw Vulcan/Gauss rounds are NOT HUD shots. The original games
-   multiply the raw unsigned 16-bit ammo count by a 16.16 fixed-point
-   scale. Values above the game capacities can overflow that product. */
+/* The actual on-disk ammo is an unsigned 16-bit raw value.
+   Game HUD shots are derived with a 16.16 multiplier, not stored.
+   Normal gameplay limits are 784 (D1) and 1568 (D2); the editor still
+   allows all u16 raw values and warns if above the normal game maximum. */
 #define DMS_D1_VULCAN_RAW_MAX 784U
 #define DMS_D2_VULCAN_RAW_MAX 1568U
 
-/* Returns 0 when the raw value exceeds the original game's capacity
-   and cannot safely be displayed as an ordinary number of shots.
-   Never silently clamps out-of-range raw values. */
-int dms_vulcan_hud_rounds(DmsFormatKind format, unsigned int raw_ammo,
-                          unsigned long *rounds);
-int dms_vulcan_raw_from_hud(DmsFormatKind format, unsigned long rounds,
-                            unsigned int *raw_ammo);
+/* Show what the original D1 (signed) or D2 (unsigned) HUD arithmetic
+   computes, including its 32-bit wraparound for large raw values.
+   A result above the game's normal ammo capacity is flagged, not clamped.
+   No runtime/compiler-dependent signed-overflow conversions are used. */
+int dms_vulcan_game_display(DmsFormatKind format, unsigned long raw_ammo,
+                            long *game_shots, int *above_normal_max);
 
 /* These are the shared player flags from the released game headers. */
 #define DMS_FLAG_INVULNERABLE 1UL
