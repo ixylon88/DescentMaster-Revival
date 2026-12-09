@@ -140,7 +140,7 @@ static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_status[DMS_MAX_WEAPONS];
 static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
-static HWND headlight_name_control = NULL;
+static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
 static HWND laser_field = NULL;
 static HWND laser_name_control = NULL;
 static HWND laser_edition_control = NULL;
@@ -402,7 +402,7 @@ static void clear_values(void)
             EnableWindow(inventory_fields[i], FALSE);
         }
     }
-    SetWindowTextA(headlight_name_control, "Headlights");
+    SetWindowTextA(inventory_name_controls[DMS_INVENTORY_COUNT - 1U], "Headlights");
     for (i = 0U; i < 4U; ++i) {
         EnableWindow(ammo_preset_buttons[i], FALSE);
     }
@@ -459,7 +459,7 @@ static void display_inventory(const DmsSaveFields *fields)
     }
     /* The ON state is deliberately read-only. Display it beside the
        name, avoiding another narrow text column or line wrapping. */
-    SetWindowTextA(headlight_name_control,
+    SetWindowTextA(inventory_name_controls[DMS_INVENTORY_COUNT - 1U],
         d2 ? ((fields->player_flags & DMS_D2_FLAG_HEADLIGHT_ON) != 0UL
                 ? "Headlights (on)" : "Headlights (off)")
            : "Headlights");
@@ -1052,9 +1052,7 @@ static int create_weapons_page(HWND window)
             window, inventory_names[i], 583, row_y, 139,
             DMS_PAGE_WEAPONS);
 
-        if (i == DMS_INVENTORY_COUNT - 1U) {
-            headlight_name_control = name;
-        }
+        inventory_name_controls[i] = name;
         if (i < 2U) {
             inventory_fields[i] = static_text_single_line(
                 window, "-", 725, row_y, 32, DMS_PAGE_WEAPONS);
