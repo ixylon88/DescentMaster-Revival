@@ -54,6 +54,7 @@
 #define DMS_BUTTON_OPEN_FILE 1015
 #define DMS_BUTTON_RESTORE_BACKUP 1016
 #define DMS_PRIMARY_CHECK_START 1100
+#define DMS_SECONDARY_CHECK_START 1300
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -358,7 +359,8 @@ static void clear_values(void)
         SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(primary_fields[i], FALSE);
         SetWindowTextA(primary_name_controls[i], primary_names[i]);
-        SetWindowTextA(secondary_fields[i], "-");
+        SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
+        EnableWindow(secondary_fields[i], FALSE);
         SetWindowTextA(secondary_ammo_controls[i], "");
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
@@ -551,14 +553,19 @@ static void display_weapon_values(const DmsSaveFields *fields)
         set_primary_caption(i, available &&
                             i == fields->selected_primary_weapon);
         if (!available) {
-            SetWindowTextA(secondary_fields[i], "(D1 only)");
+            SendMessageA(secondary_fields[i], BM_SETCHECK,
+                         BST_UNCHECKED, 0);
+            EnableWindow(secondary_fields[i], FALSE);
             SetWindowTextA(secondary_ammo_controls[i], "");
             EnableWindow(secondary_ammo_controls[i], FALSE);
             continue;
         }
-        SetWindowTextA(secondary_fields[i],
-                       (fields->secondary_weapon_flags & (1U << i))
-                           ? "Yes" : "No");
+        SendMessageA(secondary_fields[i], BM_SETCHECK,
+                     (fields->secondary_weapon_flags & (1U << i))
+                         ? BST_CHECKED : BST_UNCHECKED, 0);
+        /* The equipped secondary cannot be removed while selected. */
+        EnableWindow(secondary_fields[i],
+                     i != fields->selected_secondary_weapon);
         sprintf(label, "%u", fields->secondary_ammo[i]);
         SetWindowTextA(secondary_ammo_controls[i], label);
         EnableWindow(secondary_ammo_controls[i], TRUE);
@@ -917,8 +924,11 @@ static int create_weapons_page(HWND window)
             DMS_PAGE_WEAPONS);
         secondary_name = static_text(window, secondary_names[i],
                                      279, second_y, 117, DMS_PAGE_WEAPONS);
-        secondary_fields[i] = static_text(window, "-", 399, second_y,
-                                          44, DMS_PAGE_WEAPONS);
+        secondary_fields[i] = create_control(
+            window, "BUTTON", "", BS_AUTOCHECKBOX,
+            399, second_y, 22, 22,
+            (HMENU)(DMS_SECONDARY_CHECK_START + i),
+            DMS_PAGE_WEAPONS);
         secondary_ammo_controls[i] = create_control(
             window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
             445, second_y, 62, 23,
@@ -930,6 +940,7 @@ static int create_weapons_page(HWND window)
             return 0;
         }
         EnableWindow(primary_fields[i], FALSE);
+        EnableWindow(secondary_fields[i], FALSE);
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
     vulcan_ammo_control = create_control(
@@ -1444,6 +1455,22 @@ static unsigned int collect_primary_flags(void)
     return flags;
 }
 
+static unsigned int collect_secondary_flags(void)
+{
+    unsigned int flags = displayed_fields.secondary_weapon_flags;
+    unsigned int i;
+
+    for (i = 0U; i < displayed_fields.weapon_count; ++i) {
+        if (SendMessageA(secondary_fields[i], BM_GETCHECK, 0, 0) ==
+            BST_CHECKED) {
+            flags |= 1U << i;
+        } else {
+            flags &= ~(1U << i);
+        }
+    }
+    return flags;
+}
+
 static int is_edit_dirty(void)
 {
     unsigned int lives;
@@ -1480,7 +1507,8 @@ static int is_edit_dirty(void)
     return lives != displayed_fields.lives ||
            energy_raw != displayed_fields.energy_raw ||
            shields_raw != displayed_fields.shields_raw ||
-           collect_primary_flags() != displayed_fields.primary_weapon_flags;
+           collect_primary_flags() != displayed_fields.primary_weapon_flags ||
+           collect_secondary_flags() != displayed_fields.secondary_weapon_flags;
 }
 
 static void update_save_button(void)
@@ -1495,6 +1523,7 @@ static void update_save_button(void)
 static int read_edited_values(HWND window, unsigned int *lives,
                               char energy[40], char shields[40],
                               unsigned int *primary_flags,
+                              unsigned int *secondary_flags,
                               unsigned long *vulcan,
                               unsigned long secondary[DMS_MAX_WEAPONS])
 {
@@ -1527,6 +1556,7 @@ static int read_edited_values(HWND window, unsigned int *lives,
         return 0;
     }
     *primary_flags = collect_primary_flags();
+    *secondary_flags = collect_secondary_flags();
     return 1;
 }
 
@@ -1542,6 +1572,7 @@ static void save_direct(HWND window)
     char message[MAX_PATH + 220];
     unsigned int lives;
     unsigned int primary_flags;
+    unsigned int secondary_flags;
     unsigned long vulcan_ammo;
     unsigned long secondary_ammo[DMS_MAX_WEAPONS];
     DmsSaveCopyStatus status;
@@ -1551,8 +1582,8 @@ static void save_direct(HWND window)
         return;
     }
     if (!read_edited_values(window, &lives, energy, shields,
-                            &primary_flags, &vulcan_ammo,
-                            secondary_ammo)) {
+                            &primary_flags, &secondary_flags,
+                            &vulcan_ammo, secondary_ammo)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1562,7 +1593,8 @@ static void save_direct(HWND window)
     update_save_button();
     status = dms_save_ammunition_with_backup(
         source, lives, energy, shields, primary_flags,
-        vulcan_ammo, secondary_ammo, backup, sizeof(backup));
+        secondary_flags, vulcan_ammo, secondary_ammo,
+        backup, sizeof(backup));
     save_in_progress = 0;
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -1802,9 +1834,12 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
                 update_save_button();
                 return 0;
             }
-            if (LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
-                LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS &&
-                HIWORD(w_param) == BN_CLICKED) {
+            if (HIWORD(w_param) == BN_CLICKED &&
+                ((LOWORD(w_param) >= DMS_PRIMARY_CHECK_START &&
+                  LOWORD(w_param) < DMS_PRIMARY_CHECK_START + DMS_MAX_WEAPONS) ||
+                 (LOWORD(w_param) >= DMS_SECONDARY_CHECK_START &&
+                  LOWORD(w_param) <
+                      DMS_SECONDARY_CHECK_START + DMS_MAX_WEAPONS))) {
                 update_save_button();
                 return 0;
             }
