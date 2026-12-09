@@ -65,7 +65,11 @@ int main(void)
     check_label(DMS_LASER_D1_SHAREWARE, 18U, "Smart missiles");
     check_label(DMS_LASER_D1_REGISTERED, 30U, "Laser 1");
     check_absent(DMS_LASER_D1_REGISTERED, 31U);
-    check_label(DMS_LASER_D1_REGISTERED, 7U, "screw up");
+    check_label(DMS_LASER_D1_REGISTERED, 7U, "Screw up");
+    check_label(DMS_LASER_D1_REGISTERED, 9U, "Flares");
+    check_label(DMS_LASER_D1_REGISTERED, 11U, "Vulcan cannon");
+    check_label(DMS_LASER_D1_REGISTERED, 26U, "Plasma balls");
+    check_label(DMS_LASER_D1_SHAREWARE, 26U, "Slow green lasers");
 
     check_absent(DMS_LASER_D2_DEMO, 9U);
     check_absent(DMS_LASER_D2_DEMO, 10U);
