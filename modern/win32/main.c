@@ -563,7 +563,17 @@ static void display_weapon_values(const DmsSaveFields *fields)
         SetWindowTextA(secondary_ammo_controls[i], label);
         EnableWindow(secondary_ammo_controls[i], TRUE);
     }
-    sprintf(label, "%u", fields->primary_ammo[1]);
+    {
+        unsigned long shots;
+        if (dms_vulcan_hud_rounds(fields->format,
+                                  fields->primary_ammo[1], &shots)) {
+            sprintf(label, "%lu", shots);
+        } else {
+            /* Preserve unusual old saves without silently clamping or
+               exposing overflowed game HUD numbers as valid shots. */
+            sprintf(label, "raw:%u", fields->primary_ammo[1]);
+        }
+    }
     SetWindowTextA(vulcan_ammo_control, label);
     EnableWindow(vulcan_ammo_control, TRUE);
     display_inventory(fields);
@@ -787,7 +797,7 @@ static int create_info_page(HWND window)
         "Time in level:", "Time in game:"
     };
     static const char *const ship_labels[DMS_SHIP_COUNT] = {
-        "Shields:", "Energy:", "Lives:", "Invulnerable:", "Cloaked:",
+        "Shields:", "Energy:", "Lives (total):", "Invulnerable:", "Cloaked:",
         "Primary slot:", "Secondary slot:", "Difficulty:", "Cheats:",
         "Turbo (D1):", "Afterburner:", "Omega charge:"
     };
@@ -883,7 +893,7 @@ static int create_weapons_page(HWND window)
     /* All editable ammo counts are unsigned 16-bit disk fields.
        The Vulcan/Gauss reserve is one shared value (primary slot 1).
        Column headers keep ownership separate from ammo. */
-    if (static_text(window, "Ammo", 188, 212, 65,
+    if (static_text(window, "Shots", 188, 212, 65,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Owned", 397, 123, 44,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1327,19 +1337,12 @@ static int parse_lives_input(unsigned int *value)
 
 /* Strict, locale-independent unsigned 16-bit ammunition input.
    Validate even pasted text: ES_NUMBER alone is not a sufficient guard. */
-static int parse_ammunition(HWND control, unsigned long *number)
+static int parse_ammo_decimal(const char *text, unsigned long *number)
 {
-    char text[24];
     unsigned long result = 0UL;
     unsigned int i;
-    int length;
 
-    if (control == NULL || number == NULL) {
-        return 0;
-    }
-    length = GetWindowTextLengthA(control);
-    if (length <= 0 || length >= (int)sizeof(text) ||
-        GetWindowTextA(control, text, sizeof(text)) != length) {
+    if (text == NULL || text[0] == '\0' || number == NULL) {
         return 0;
     }
     for (i = 0U; text[i] != '\0'; ++i) {
@@ -1357,12 +1360,56 @@ static int parse_ammunition(HWND control, unsigned long *number)
     return 1;
 }
 
+static int read_ammo_text(HWND control, char text[24])
+{
+    int length;
+
+    if (control == NULL) {
+        return 0;
+    }
+    length = GetWindowTextLengthA(control);
+    return length > 0 && length < 24 &&
+           GetWindowTextA(control, text, 24) == length;
+}
+
+static int parse_ammunition(HWND control, unsigned long *number)
+{
+    char text[24];
+
+    return read_ammo_text(control, text) &&
+           parse_ammo_decimal(text, number);
+}
+
+/* Normal input uses the number of SHOTS displayed by the original game.
+   Explicit raw:nnn is accepted for historical out-of-capacity data so
+   unrelated edits do not silently normalize those original bytes. */
+static int parse_vulcan_ammunition(unsigned long *raw)
+{
+    char text[24];
+    unsigned long value;
+    unsigned int saved_raw;
+
+    if (!read_ammo_text(vulcan_ammo_control, text)) {
+        return 0;
+    }
+    if (strncmp(text, "raw:", 4U) == 0) {
+        return parse_ammo_decimal(text + 4, raw);
+    }
+    if (!parse_ammo_decimal(text, &value) ||
+        !dms_vulcan_raw_from_hud(displayed_fields.format,
+                                 value, &saved_raw)) {
+        return 0;
+    }
+    *raw = (unsigned long)saved_raw;
+    return 1;
+}
+
 static int read_ammunition(unsigned long *vulcan,
                            unsigned long secondary[DMS_MAX_WEAPONS])
 {
     unsigned int i;
 
-    if (!parse_ammunition(vulcan_ammo_control, vulcan)) {
+    if (!parse_vulcan_ammunition(vulcan)) {
         return 0;
     }
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
@@ -1473,8 +1520,9 @@ static int read_edited_values(HWND window, unsigned int *lives,
     }
     if (!read_ammunition(vulcan, secondary)) {
         MessageBoxA(window,
-                    "Vulcan/Gauss and missile ammunition must be whole numbers "
-                    "between 0 and 65535.",
+                    "Vulcan/Gauss uses displayed shots: 0..10000 in D1 "
+                    "or 0..20000 in D2. Other ammunition is 0..65535. "
+                    "Use raw:N to preserve an unusual raw Vulcan value.",
                     "Invalid ammunition", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
