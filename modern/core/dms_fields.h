@@ -113,10 +113,10 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
                                         DmsLivesPatch *patch);
 
 /* One shared byte-level plan for stats, primary ownership and ammunition.
-   Worst D2 case: 9 ship bytes + 2 mask bytes + 2 Vulcan ammo bytes +
-   10 secondary ammunition slots x 2 bytes = 33. Unchanged bytes are
+   Worst D2 case: 9 ship bytes + 2 primary mask + 2 secondary mask +
+   2 Vulcan ammo bytes + 10 secondary slots x 2 bytes = 35. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
-#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U * DMS_MAX_WEAPONS)
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -131,6 +131,8 @@ typedef struct DmsStatsPatch {
     unsigned int lives;
     unsigned int primary_weapon_flags;
     int primary_weapon_flags_requested;
+    unsigned int secondary_weapon_flags;
+    int secondary_weapon_flags_requested;
     int ammunition_requested;
     unsigned int vulcan_ammo;
     unsigned int secondary_ammo[DMS_MAX_WEAPONS];
@@ -155,9 +157,9 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
 
 /* Extends the same bounded byte plan with the *raw on-disk* u16 ammo
    counts: one shared Vulcan/Gauss reserve and 5 (D1) or 10 (D2)
-   secondary missile counts. All original primary ammo bytes other than
-   Vulcan's and all weapon possession bits are preserved unless separately
-   requested through the existing primary mask. The core does not invent
+   secondary missile counts and their independent ownership flags.
+   All original primary ammo bytes other than Vulcan's are preserved;
+   unknown possession-mask bits remain unchanged. The core does not invent
    per-game ammo capacities or zero ammo when a weapon is absent. */
 DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *source_path,
@@ -165,6 +167,7 @@ DmsFieldsStatus dms_prepare_ammunition_patch(
                                         const char *energy_text,
                                         const char *shields_text,
                                         unsigned int selected_primary_flags,
+                                        unsigned int selected_secondary_flags,
                                         unsigned long vulcan_ammo,
                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
                                         DmsStatsPatch *patch);
