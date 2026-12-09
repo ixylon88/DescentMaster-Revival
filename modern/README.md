@@ -533,6 +533,19 @@ Source-checked bit masks prevent unknown, transient and game-specific
 flags from changing. The existing Win32 stage, UTC backup, Restore
 and rollback code is shared unchanged, as are per-platform source files.
 
+The D2 **Ammo Rack** doubles the normal capacity of Vulcan/Gauss
+(raw 1,568 → 3,136, HUD 20,000 → 40,000) and all secondary missile
+slots; it does not automatically fill ammunition. The raw Vulcan
+`over max` hint now follows the live Ammo Rack checkbox. D1's `0x80`
+flag has a different meaning and never doubles its capacity. Ammo
+storage remains unchanged, and out-of-range raw values are still
+accepted with a warning.
+
+**Manual D1/D2 game testing** has confirmed keys, full-map outlines
+and quad lasers; D2 headlight on, afterburner and energy converter
+were also observed working. The Ammo Rack's practical pickup-cap
+behavior is still awaiting a targeted game test.
+
 See [the inventory manual and regression checklist](../docs/testing/INVENTORY_FIRST_WRITE.md).
 Run real D1/D2 gameplay tests with expendable saves before release.
 
