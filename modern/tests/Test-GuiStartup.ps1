@@ -45,6 +45,7 @@ foreach ($exe in $ExePaths) {
         }
     }
 }
+}
 finally {
     [Environment]::SetEnvironmentVariable(
         'DMS_GUI_SMOKE', $previousSmoke, 'Process')
