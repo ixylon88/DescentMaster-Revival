@@ -149,7 +149,13 @@ runtime distribution. Four sparse tables preserve missing numbers, while the
 modern program deliberately does **not** reproduce the old D1 saving bug.
 The labels are textual references, not guarantees about the game's firing
 mechanics. Separate C89 tests verify the direct mapping and important
-gaps. The current Save path uses the same byte-verified UTC backup/Restore
+gaps. The laser field can be typed or selected from the adjacent
+numeric dropdown (raw 17 means entry 17), without an extra label below.
+The base Laser row and its locked checkbox are omitted, while its saved
+ownership bit is untouched. The edition selector is on Pilots / savegames,
+beside the file-opening controls. The shared header displays the validated
+DGSS v7/v22 version next to the save name on all tabs. The current Save
+path uses the same byte-verified UTC backup/Restore
 machinery for the raw laser u8 and timed Cloak/Invulnerable edits;
 [the laser XP test plan](../docs/testing/LASER_LEVEL_FIRST_WRITE.md)
 documents manual acceptance. The direct numbering is a descriptive
