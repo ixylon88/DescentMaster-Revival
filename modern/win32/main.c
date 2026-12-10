@@ -1065,13 +1065,13 @@ static int create_weapons_page(HWND window)
 
     /* Keep the actual caption control for DPI-aware alignment tests. */
     laser_level_caption_control = static_text_single_line(
-        window, "Laser level", 29, 133, 72, DMS_PAGE_WEAPONS);
+        window, "Laser level", 32, 133, 72, DMS_PAGE_WEAPONS);
     if (laser_level_caption_control == NULL) {
         return 0;
     }
     laser_selection_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        103, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
+        106, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
         DMS_PAGE_WEAPONS);
     if (laser_selection_control == NULL) {
         return 0;
@@ -1129,16 +1129,16 @@ static int create_weapons_page(HWND window)
             y = 163 + ((int)i - 1) * 19;
             name = create_control(
                 window, "STATIC", primary_weapon_row_name(i), SS_LEFTNOWORDWRAP,
-                65, y, 139, 19, NULL, DMS_PAGE_WEAPONS);
+                32, y, 169, 19, NULL, DMS_PAGE_WEAPONS);
             primary_name_controls[i] = name;
             primary_fields[i] = create_control(
                 window, "BUTTON", "", BS_AUTOCHECKBOX,
-                207, y, 20, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+                205, y, 20, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
                 DMS_PAGE_WEAPONS);
         }
 
         secondary_name = static_text_single_line(
-            window, secondary_names[i], 296, second_y, 90,
+            window, secondary_names[i], 304, second_y, 82,
             DMS_PAGE_WEAPONS);
         secondary_name_controls[i] = secondary_name;
         secondary_fields[i] = create_control(
@@ -1173,10 +1173,10 @@ static int create_weapons_page(HWND window)
        both weapon rows. Put the requested gap after the last weapon. */
     vulcan_shared_caption_control = create_control(
         window, "STATIC", "(*) Vulcan/Gauss", SS_LEFTNOWORDWRAP,
-        29, 350, 190, 20, NULL, DMS_PAGE_WEAPONS);
+        32, 350, 190, 20, NULL, DMS_PAGE_WEAPONS);
     vulcan_raw_caption_control = create_control(
         window, "STATIC", "Raw", SS_LEFTNOWORDWRAP,
-        29, 373, 50, 16, NULL, DMS_PAGE_WEAPONS);
+        32, 373, 50, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_game_caption_control = create_control(
         window, "STATIC", "In game", SS_LEFTNOWORDWRAP,
         92, 373, 70, 16, NULL, DMS_PAGE_WEAPONS);
@@ -1185,7 +1185,7 @@ static int create_weapons_page(HWND window)
         169, 373, 100, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        29, 392, 50, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        32, 392, 50, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
     /* The native edit box insets its text; align both read-only values
        with the same baseline and allow the entire maximum in the hint. */
@@ -1241,7 +1241,7 @@ static int create_weapons_page(HWND window)
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         int row_y = 133 + (int)i * 26;
         HWND name = static_text_single_line(
-            window, inventory_names[i], 583, row_y, 139,
+            window, inventory_names[i], 587, row_y, 135,
             DMS_PAGE_WEAPONS);
 
         inventory_name_controls[i] = name;
