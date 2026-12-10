@@ -1281,6 +1281,16 @@ static int laser_dropdown_smoke(void)
         !laser_smoke_choice(17U, "17 - Smart missiles")) {
         return 0;
     }
+    /* Duplicate descriptive labels must retain different raw IDs, with
+       consistent capitalization and no re-sorting by Windows. */
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 20U, 0);
+    if (!laser_smoke_choice(20U, "20 - Spreadfire shots")) {
+        return 0;
+    }
+    SendMessageA(laser_selection_control, CB_SETCURSEL, 23U, 0);
+    if (!laser_smoke_choice(23U, "23 - Spreadfire shots")) {
+        return 0;
+    }
 
     /* Switching to Shareware must retain raw index 26 even though
        the reference names and sparsity differ between editions. */
