@@ -194,6 +194,27 @@ static int assign_creation_and_write_years(const char *path,
     return ok;
 }
 
+/* WRITE_DAC is relevant to ReplaceFile's ACL merge. Query current
+   access on OUR synthetic fixtures without changing the DACL or owner.
+   This is a permission observation, not an ACL-inheritance test. */
+static void inspect_write_dac(const char *label, const char *path)
+{
+    HANDLE file;
+    DWORD error;
+
+    file = CreateFileA(path, WRITE_DAC,
+                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                       NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        error = GetLastError();
+        note("  %s: WRITE_DAC open denied (error=%lu)\n",
+             label, (unsigned long)error);
+        return;
+    }
+    note("  %s: WRITE_DAC open granted\n", label);
+    CloseHandle(file);
+}
+
 /* Fixture names are fixed, but all live ONLY inside the unique child
    directory created under the explicit --run path. */
 static int fixture_paths(const char *folder, const char *prefix,
@@ -432,6 +453,127 @@ static void test_replace_metadata(const char *folder)
     }
 }
 
+/* ReplaceFile may react differently when its backup filename is
+   ALREADY occupied. This fixture is disposable and is the ONLY context
+   in which we intentionally let the native API touch a pre-existing
+   backup. A second independent copy protects the old bytes during
+   this test. Production must always choose a fresh backup name. */
+static void test_backup_collision(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    char guard[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA with OCCUPIED synthetic backup path\n");
+    if (!create_fixture(folder, "collision", slot, stage, backup) ||
+        !make_path(guard, folder, "collision-preserved-original.tmp") ||
+        !create_text_file(guard, "ORIGINAL: DO NOT LOSE\n") ||
+        !create_text_file(backup, "PREEXISTING BACKUP SENTINEL\n")) {
+        check(0, "prepare collision and independent original guard");
+        return;
+    }
+
+    note("  WARNING: native API may alter only this synthetic sentinel.\n");
+    note("  original WRITE_DAC access before attempt:\n");
+    inspect_write_dac("slot", slot);
+    inspect_write_dac("stage", stage);
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = ok ? 0U : GetLastError();
+    note("  occupied-backup ReplaceFileA returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    note("  pre-existing sentinel survived=%d original now at backup=%d\n",
+         equals_text(backup, "PREEXISTING BACKUP SENTINEL\n"),
+         equals_text(backup, "ORIGINAL: DO NOT LOSE\n"));
+
+    check(equals_text(guard, "ORIGINAL: DO NOT LOSE\n"),
+          "independent original guard survives backup collision");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "successful occupied-backup replacement has new bytes");
+        check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n") ||
+              equals_text(backup, "PREEXISTING BACKUP SENTINEL\n"),
+              "occupied backup outcome has expected synthetic bytes");
+    } else {
+        check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+              equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "failed occupied-backup replacement retains old bytes");
+    }
+}
+
+/* Deny DELETE sharing for the replacement file itself. The old file
+   must remain recoverable even when a rename cannot be completed. */
+static void test_locked_stage(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    HANDLE lock;
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA with replacement STAGE locked\n");
+    if (!create_fixture(folder, "stage-lock", slot, stage, backup)) {
+        check(0, "prepare stage-lock fixtures");
+        return;
+    }
+    lock = CreateFileA(stage, GENERIC_READ, FILE_SHARE_READ,
+                       NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (lock == INVALID_HANDLE_VALUE) {
+        check(0, "open stage without FILE_SHARE_DELETE");
+        return;
+    }
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = ok ? 0U : GetLastError();
+    CloseHandle(lock);
+    note("  locked-stage ReplaceFileA returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "locked-stage attempt retains original at slot or backup");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "successful locked-stage replacement remains exact");
+    }
+}
+
+/* This mimics the DOCUMENTED observable 1177-like state without
+   claiming an actual kernel ReplaceFile failure occurred. Prove that
+   our emergency rule can identify and recover the original when its
+   backup exists and the canonical name is missing. */
+static void test_interrupted_state(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+
+    note("\nCASE: synthetic partial state (old at backup, stage still new)\n");
+    if (!create_fixture(folder, "partial", slot, stage, backup)) {
+        check(0, "create synthetic interrupted-state files");
+        return;
+    }
+    if (!MoveFileA(slot, backup)) {
+        check(0, "construct synthetic missing-canonical state");
+        return;
+    }
+    check(!exists(slot) &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+          "partial-state classifier finds old backup and new stage");
+
+    /* Revert only after proving canonical absent and exact old bytes.
+       Never delete the stage or backup based merely on an error number. */
+    if (!exists(slot) &&
+        equals_text(backup, "ORIGINAL: DO NOT LOSE\n")) {
+        check(MoveFileA(backup, slot) != 0 &&
+              equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+              equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+              "safe synthetic recovery restores canonical original");
+    } else {
+        check(0, "synthetic recovery conditions verified");
+    }
+}
+
 static void test_baseline(const char *folder)
 {
     char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
@@ -600,6 +742,9 @@ int main(int argc, char **argv)
     test_locked_replace(scratch);
     test_readonly_replace(scratch);
     test_replace_metadata(scratch);
+    test_backup_collision(scratch);
+    test_locked_stage(scratch);
+    test_interrupted_state(scratch);
     test_baseline(scratch);
 
     note("\nSummary: %u checks, %u failures. Results and files retained:\n%s\n",
