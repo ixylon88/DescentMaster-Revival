@@ -25,7 +25,7 @@ The old D1 `ListIndex + 1` write defect is documented separately in
 - Raw `player.laser_level` is one unsigned byte: **D1** player
   `0x13BD + 42 = 0x13E7`; **D2** player `0x16BD + 42 = 0x16E7`.
 - **Weapons & items** now has a single numbered laser dropdown:
-  `Laser level: [17 - Smart missiles]` (D1 Registered), without an
+  `Laser level [17 - Smart missiles]` (D1 Registered), without an
   extra raw-number field or duplicate descriptor. Its 256 entries
   represent raw bytes **0..255** in strict numeric order. The shared
   save planner independently rejects invalid raw values.
@@ -99,11 +99,22 @@ green and basic original-game laser tests are confirmed.
 ## D1 Registered discoveries (10 Dec 2026)
 
 A real-game test indicates numbered reference **26**, formerly
-`unknown`, fires **Plasma balls** at the Laser weapon's normal
-frequency, and appears slower than conventional Plasma Cannon shots.
+`unknown`, fires **Plasma balls** at the regular Laser weapon's
+lower firing cadence, rather than the faster Plasma Cannon cadence.
+The projectiles also appear slower than ordinary Plasma Cannon shots.
+The lower cadence was clarified by a subsequent real-game test; projectile
+speed is still only a visual observation, not a measured value.
 This is a tester observation, not a speed measurement or a guarantee
-for other executables. The D1 Registered labels **Screw up**, **Flares**
-and **Vulcan cannon** have standardized initial capitalization.
+for other executables. D1 Registered reference numbers **20** and **23** are both
+described as **Spreadfire shots**. The tester observed no difference
+in practice. The list retains two distinct raw numbers rather than
+silently treating them as the same ID; internal technical differences
+(if any) have not yet been confirmed. The names **Screw up**,
+**Flares**, **Vulcan cannon** and **Spreadfire shots** (20) use
+consistent initial capitals.
+
+The Weapons tab uses `Laser level` without a trailing colon, matching
+the labels of the other primary weapons.
 
 The original D1 `LASER.C` passes the raw laser level as the projectile
 type in the Laser firing case, while fire cadence is derived from the
