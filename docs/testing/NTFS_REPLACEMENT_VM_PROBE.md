@@ -1,18 +1,44 @@
 # Windows 2000 / XP NTFS replacement probe — research only
 
 **Issue:** [#20](https://github.com/ixylon88/DescentMaster-Revival/issues/20)
-**Status:** The isolated console probes run in CI on Windows Server 2022.
-The maintainer has already run the first six-case probe on Windows 2000
-SP4 with Update Rollup 1 (14/14) and separately on Windows XP (13/13).
-The second-round metadata case has now **also passed on both**:
-W2K 16/16, XP 15/15, with exact backup bytes, old Hidden attribute on
-the new canonical file, and the stage's newer last-write time. Both
-fixture creation times were identical, however, so the **third round**
-now sets **different creation dates** and logs attributes on the
-read-only fixture before the operation. These additional observations
-are not yet verified on historical systems. A read-only original was
-replaceable under tested W2K but returned access-denied (error 5) under
-the XP test; the cause is not yet established.
+**Status:** The independent C89/Win32 probes are green in CI on
+Windows Server 2022, **and all three research rounds have been executed
+successfully on real Windows 2000 SP4 with Update Rollup 1 and Windows
+XP SP3 VMs using local NTFS**. Most recent results: W2K **16/16 PASS**,
+XP **15/15 PASS**. The counts differ because the read-only original
+succeeds on W2K but fails on XP; the program verifies byte preservation
+in both cases. A green result is not a crash-durability guarantee.
+
+### Measured Windows 2000 / XP metadata behavior (third round)
+
+The test assigns **distinct** metadata before calling ReplaceFileA:
+original = creation 1999-01-01, modification 2000-01-01, attributes
+HIDDEN|ARCHIVE (0x22); stage = creation 2002-01-01, modification
+2001-01-01, attributes ARCHIVE (0x20). On **both** historical VMs:
+
+| Property | Final canonical file | UTC-style test backup |
+| --- | --- | --- |
+| Bytes | Exact staged replacement | Exact original |
+| Creation time | **1999**, from original | **1999**, from original |
+| Modification time | **2001**, from stage | **2000**, from original |
+| Attributes | **0x22**, HIDDEN|ARCHIVE from original | **0x22**, from original |
+| Staging filename | Removed on success | Not applicable |
+
+Both systems reject a file locked without FILE_SHARE_DELETE (error 32).
+For a READONLY source, **W2K succeeds**, producing canonical+backup
+attributes **0x21** (READONLY|ARCHIVE); **XP rejects** with error 5,
+retaining the original canonical name and attributes **0x01** and
+leaving the new stage **0x20** untouched. This difference is observed,
+not causally attributed to any particular service pack.
+
+The editor's *existing* direct Save and Restore methods already reject
+read-only canonical saves before staging or replacing them. Continue
+that consistent policy under any future NTFS activation strategy.
+
+**Unverified for production:** ACL/WRITE_DAC inheritance, alternate
+data streams, concurrent readers, backup-name races, partial error
+states 1175–1177, abrupt process termination and power-loss durability.
+No replacement API is used by the production Save/Restore code yet.
 
 ## Purpose and safety boundary
 
@@ -110,13 +136,13 @@ existence and whether its contents match the exact old or new text.
    under its backup name.
 
 The automated PASS result means only that the disposable bytes and
-names satisfy the tested assertions. This version does **not** yet
-test ACL/WRITE_DAC inheritance, alternate data streams, remote
-shares, junctions or sudden power loss. The new metadata case **records**
-file attributes and creation/last-write timestamps; it does **not**
-assert preservation across historical OS versions or yet establish an
-acceptable production metadata policy. Follow-up investigations must
-cover these before selecting a production strategy.
+names satisfy the tested assertions. **Creation, modification and
+HIDDEN/READONLY attribute behavior has now been observed on real W2K
+and XP local-NTFS VMs**, as summarized above; it is not universal
+metadata preservation. This version does **not** test ACL/WRITE_DAC,
+alternate data streams, backup collision races, remote shares,
+junctions, concurrent readers, or sudden power loss. Those must be
+addressed before choosing a production replacement policy.
 
 ### Documented ReplaceFile error states
 
@@ -129,8 +155,9 @@ inspecting the exact current file state. Windows 2000 historically
 also had a documented WRITE_DAC problem with ReplaceFile on
 NTFS network shares (KB274487).
 
-Please report the actual OS/SP and send RESULTS.txt from both VMs.
-No real game saves or original binaries are necessary.
+All three historical VM rounds were reported by the maintainer.
+For any **future** probe revision, retain RESULTS.txt from both VMs;
+no real game saves or original binaries are necessary.
 
 **Atomic namespace replacement is not crash-proof durability.**
 The actual OS/filesystem and the backup/recovery behavior must
