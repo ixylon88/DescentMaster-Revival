@@ -353,6 +353,41 @@ static void test_primary_weapon_copy(int d2)
           "D1/D2 unknown bits cannot be changed");
     check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES,
           "invalid ownership edits create no output");
+    if (d2) {
+        unsigned int super_bit = 1U << DMS_D2_SUPER_LASER_SLOT;
+        unsigned int unusual_mask = before_mask | super_bit;
+
+        check(dms_save_primary_weapons_as_copy(
+                  source, bad, 3U, energy, shields, unusual_mask) ==
+              DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+              "D2 Save-copy rejects added Super Laser pseudo-bit");
+        check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES,
+              "rejected D2 pseudo-bit creates no stage or copy");
+
+        fixture[base + 46U] = (unsigned char)(unusual_mask & 255U);
+        check(save_data(source, size), "historical D2 pseudo-bit source created");
+        status = dms_save_primary_weapons_as_copy(
+            source, bad, 3U, energy, shields, after_mask | super_bit);
+        check(status == DMS_SAVE_COPY_OK,
+              "D2 Save-copy permits normal edits preserving set pseudo-bit");
+        check(read_data(bad, size) &&
+              result[base + 46U] == (unsigned char)((after_mask | super_bit) & 255U),
+              "copy retains existing D2 Super Laser pseudo-bit exactly");
+        check(DeleteFileA(bad) != 0,
+              "remove synthetic historical pseudo-bit copy");
+
+        check(dms_save_primary_weapons_as_copy(
+                  source, bad, 3U, energy, shields, after_mask) ==
+              DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+              "D2 Save-copy refuses to clear existing pseudo-bit");
+        check(GetFileAttributesA(bad) == INVALID_FILE_ATTRIBUTES &&
+              read_data(source, size) && memcmp(result, fixture, size) == 0,
+              "rejected D2 pseudo-bit removal leaves all source bytes intact");
+
+        fixture[base + 46U] = (unsigned char)(before_mask & 255U);
+        check(save_data(source, size), "restore original D2 Save-copy fixture");
+    }
+
     /* The currently equipped Vulcan slot must also be protected. */
     fixture[settings] = 1U;
     check(save_data(source, size), "rewrite fixture with Vulcan equipped");
@@ -419,6 +454,21 @@ static void test_direct_save_with_backup(int d2)
           "source energy formatted exactly for direct save");
     check(dms_format_fixed16(-32768L, shields, sizeof(shields)),
           "source shields formatted exactly for direct save");
+
+    if (d2) {
+        char rejected_backup[MAX_PATH];
+        rejected_backup[0] = '\0';
+        check(dms_save_primary_weapons_with_backup(
+                  source, 9U, energy, shields,
+                  mask ^ (1U << DMS_D2_SUPER_LASER_SLOT),
+                  rejected_backup, sizeof(rejected_backup)) ==
+              DMS_SAVE_COPY_UNSAFE_WEAPON_SELECTION,
+              "D2 Direct Save rejects attempted pseudo-bit change");
+        check(rejected_backup[0] == '\0' &&
+              read_data(source, size) &&
+              memcmp(result, fixture, size) == 0,
+              "rejected Direct Save leaves canonical bytes and backup path intact");
+    }
 
     backup1[0] = '\0';
     status = dms_save_primary_weapons_with_backup(
