@@ -4,11 +4,15 @@
 **Status:** The isolated console probes run in CI on Windows Server 2022.
 The maintainer has already run the first six-case probe on Windows 2000
 SP4 with Update Rollup 1 (14/14) and separately on Windows XP (13/13).
-The extra metadata case was **added afterward** and requires new VM runs.
-Both OS versions performed ordinary ReplaceFileA and MoveFileExA with
-exact original backup bytes. A read-only original was replaceable under
-tested W2K but returned access-denied (error 5) under the XP test; the
-cause is not yet established.
+The second-round metadata case has now **also passed on both**:
+W2K 16/16, XP 15/15, with exact backup bytes, old Hidden attribute on
+the new canonical file, and the stage's newer last-write time. Both
+fixture creation times were identical, however, so the **third round**
+now sets **different creation dates** and logs attributes on the
+read-only fixture before the operation. These additional observations
+are not yet verified on historical systems. A read-only original was
+replaceable under tested W2K but returned access-denied (error 5) under
+the XP test; the cause is not yet established.
 
 ## Purpose and safety boundary
 
@@ -88,14 +92,18 @@ existence and whether its contents match the exact old or new text.
    if the move fails.
 3. **Locked file:** original opened without FILE_SHARE_DELETE while
    ReplaceFileA is called. Capture error code and original visibility.
-4. **Read-only original:** observe error and preservation, without
-   assuming identical behavior on W2K, XP or modern Windows.
-5. **Metadata comparison:** give the original a HIDDEN/ARCHIVE
-   attribute and a 2000-01-01 last-write timestamp; give the staging file
-   ARCHIVE and a 2001-01-01 last-write timestamp. Log the original and
-   replacement before the call, and the slot, stage and backup afterwards.
-   The different attributes, creation times and last-write timestamps
-   reveal what each Windows implementation preserves or propagates.
+4. **Read-only original:** record attributes and timestamps
+   **before and after** the call. The first real W2K run succeeded and
+   retained READONLY on both canonical file and backup; XP rejected it
+   with error 5. Capture whether ARCHIVE changes and whether the old
+   file stays accessible, without assuming identical behavior on W2K,
+   XP or modern Windows.
+5. **Metadata comparison:** give the original HIDDEN/ARCHIVE,
+   creation 1999-01-01 and last-write 2000-01-01; give the staging file
+   ARCHIVE, creation 2002-01-01 and last-write 2001-01-01. Log both before
+   the call, then slot/stage/backup afterwards. Unlike the first metadata
+   test, these **distinct creation timestamps** allow us to determine
+   which file's creation date follows the canonical name.
    A platform may reject this case; preserve the old bytes either way.
 6. **Existing baseline:** between the first and second MoveFileA
    operations, the canonical slot name is absent and the original is
