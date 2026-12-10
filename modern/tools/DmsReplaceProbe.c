@@ -215,6 +215,136 @@ static void inspect_write_dac(const char *label, const char *path)
     CloseHandle(file);
 }
 
+/* An in-memory ACL experiment, deliberately separate from the actual
+   filesystem. It uses AccessCheck with the caller's IMPERSONATION token
+   and a synthetic descriptor owned by a DIFFERENT SID. No NTFS DACL,
+   owner, account, privilege or directory permission is ever modified.
+   This verifies that our permissions test can distinguish READ_DATA
+   from WRITE_DAC denial; it does NOT trigger ReplaceFile's ACL merge. */
+static void test_acl_accesscheck_model(void)
+{
+    HANDLE process_token = NULL;
+    HANDLE impersonation = NULL;
+    TOKEN_USER *token_user = NULL;
+    PSID other_owner = NULL;
+    SID_IDENTIFIER_AUTHORITY authority = SECURITY_NT_AUTHORITY;
+    DWORD token_length = 0U;
+    DWORD granted = 0U;
+    DWORD privilege_length;
+    PRIVILEGE_SET privileges;
+    GENERIC_MAPPING mapping;
+    SECURITY_DESCRIPTOR descriptor;
+    PACL acl = NULL;
+    DWORD acl_length;
+    BOOL status;
+    BOOL api_ok;
+    int setup_ok = 0;
+
+    note("\nCASE: memory-only ACL AccessCheck (no disk permissions modified)\n");
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE,
+                          &process_token)) {
+        note("  OpenProcessToken failed: %lu\n",
+             (unsigned long)GetLastError());
+        goto done;
+    }
+    GetTokenInformation(process_token, TokenUser, NULL, 0U, &token_length);
+    if (token_length == 0U) {
+        goto done;
+    }
+    token_user = (TOKEN_USER *)LocalAlloc(LPTR, token_length);
+    if (token_user == NULL ||
+        !GetTokenInformation(process_token, TokenUser, token_user,
+                             token_length, &token_length) ||
+        !DuplicateToken(process_token, SecurityImpersonation,
+                        &impersonation)) {
+        goto done;
+    }
+
+    if (!AllocateAndInitializeSid(&authority, 1U,
+                                  SECURITY_LOCAL_SYSTEM_RID,
+                                  0U, 0U, 0U, 0U, 0U, 0U, 0U,
+                                  &other_owner)) {
+        goto done;
+    }
+    /* If running as LocalSystem, switch to a definitely different
+       synthetic owner SID; no actual OS account is created. */
+    if (EqualSid(other_owner, token_user->User.Sid)) {
+        FreeSid(other_owner);
+        other_owner = NULL;
+        if (!AllocateAndInitializeSid(&authority, 1U,
+                                      0x7FFFFFFFUL,
+                                      0U, 0U, 0U, 0U, 0U, 0U, 0U,
+                                      &other_owner)) {
+            goto done;
+        }
+    }
+
+    acl_length = sizeof(ACL) +
+                 sizeof(ACCESS_ALLOWED_ACE) -
+                 sizeof(DWORD) +
+                 GetLengthSid(token_user->User.Sid);
+    acl = (PACL)LocalAlloc(LPTR, acl_length);
+    if (acl == NULL ||
+        !InitializeAcl(acl, acl_length, ACL_REVISION) ||
+        !AddAccessAllowedAce(acl, ACL_REVISION,
+                             FILE_READ_DATA | READ_CONTROL,
+                             token_user->User.Sid) ||
+        !InitializeSecurityDescriptor(&descriptor,
+                                      SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorOwner(&descriptor, other_owner, FALSE) ||
+        !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE)) {
+        goto done;
+    }
+    setup_ok = 1;
+
+    mapping.GenericRead = FILE_GENERIC_READ;
+    mapping.GenericWrite = FILE_GENERIC_WRITE;
+    mapping.GenericExecute = FILE_GENERIC_EXECUTE;
+    mapping.GenericAll = FILE_ALL_ACCESS;
+
+    privilege_length = sizeof(privileges);
+    granted = 0U;
+    status = FALSE;
+    api_ok = AccessCheck(&descriptor, impersonation, FILE_READ_DATA,
+                         &mapping, &privileges, &privilege_length,
+                         &granted, &status);
+    note("  synthetic non-owner READ_DATA: api=%d allowed=%d granted=0x%08lX\n",
+         api_ok != 0, status != 0, (unsigned long)granted);
+    check(api_ok && status && (granted & FILE_READ_DATA) != 0U,
+          "non-owner synthetic DACL explicitly permits READ_DATA");
+
+    privilege_length = sizeof(privileges);
+    granted = 0U;
+    status = FALSE;
+    api_ok = AccessCheck(&descriptor, impersonation, WRITE_DAC,
+                         &mapping, &privileges, &privilege_length,
+                         &granted, &status);
+    note("  synthetic non-owner WRITE_DAC: api=%d allowed=%d granted=0x%08lX\n",
+         api_ok != 0, status != 0, (unsigned long)granted);
+    check(api_ok && !status,
+          "non-owner synthetic DACL withholds WRITE_DAC");
+
+done:
+    if (!setup_ok) {
+        check(0, "construct memory-only non-owner ACL AccessCheck fixture");
+    }
+    if (acl != NULL) {
+        LocalFree(acl);
+    }
+    if (other_owner != NULL) {
+        FreeSid(other_owner);
+    }
+    if (token_user != NULL) {
+        LocalFree(token_user);
+    }
+    if (impersonation != NULL) {
+        CloseHandle(impersonation);
+    }
+    if (process_token != NULL) {
+        CloseHandle(process_token);
+    }
+}
+
 /* Fixture names are fixed, but all live ONLY inside the unique child
    directory created under the explicit --run path. */
 static int fixture_paths(const char *folder, const char *prefix,
@@ -1212,6 +1342,7 @@ int main(int argc, char **argv)
     note("All fixtures synthetic; NEVER point this at real game files.\n");
     note("NOTE: CI runs on a modern host, not on actual W2K or XP.\n");
 
+    test_acl_accesscheck_model();
     test_replace_success(scratch);
     test_move_replace(scratch);
     test_locked_replace(scratch);
