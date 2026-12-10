@@ -1,10 +1,10 @@
 # Windows 2000 / XP NTFS replacement probe — research only
 
 **Issue:** [#20](https://github.com/ixylon88/DescentMaster-Revival/issues/20)
-**Status:** Seven rounds of synthetic NTFS research have now
-been executed successfully on **real Windows 2000 SP4 + Update Rollup 1**
+**Status:** Eight rounds of synthetic NTFS research have now been
+executed successfully on **real Windows 2000 SP4 + Update Rollup 1**
 and **Windows XP SP3** (in addition to modern Windows CI). Latest
-seventh-round results: **W2K 42/42 PASS; XP 41/41 PASS**. The one-check
+eighth-round results: **W2K 45/45 PASS; XP 44/44 PASS**. The one-check
 difference is the existing read-only-original case: W2K succeeds,
 XP returns error 5 and leaves original intact. These results apply
 only to the tested local NTFS environments and synthetic file fixtures,
@@ -334,9 +334,24 @@ actual Save/Restore integration before any corresponding action is
 allowed with real files. No actual failed kernel ReplaceFile state,
 security-ACL denial, or power-loss crash is simulated by this round.
 
-## Eighth research checkpoint: memory-only ACL model (VM tests pending)
+## Eighth research checkpoint: memory-only ACL model — W2K and XP verified
 
-A new **native Advapi32 AccessCheck** case tests a hypothetical
+**Historical VM results (10 Dec 2026): Windows 2000 SP4 + Update Rollup 1
+45/45 PASS, Windows XP SP3 44/44 PASS.** Both kernels successfully
+evaluated the same non-owner in-memory security descriptor:
+
+- `IsValidSecurityDescriptor` returned true.
+- `AccessCheck(FILE_READ_DATA)` returned success with the requested
+  right granted (`0x00000001`).
+- `AccessCheck(WRITE_DAC)` completed successfully but returned
+  access **denied**, granted mask `0x00000000`.
+
+The count differs only because W2K allows the separate READONLY-file
+replacement test and XP rejects it (both accepted test outcomes).
+These checks do **not** involve a real NTFS permission denial or
+`ReplaceFileA` failing because of WRITE_DAC.
+
+A **native Advapi32 AccessCheck** case tests a hypothetical
 non-owner file security descriptor **entirely in process memory**.
 The descriptor grants the caller `FILE_READ_DATA` but not
 `WRITE_DAC`, and specifies a different owner SID. The probe
@@ -353,10 +368,15 @@ account, and does not require .NET or extra downloaded runtimes.
 Only this separate console probe links the native Windows system
 library `Advapi32.dll`; the production editor binaries do not.
 
-The model is a stepping stone toward an opt-in **two-principal**
-real NTFS test, which must verify effective access and recovery
-without modifying any non-test files. The existing source data
-and ACLs remain untouched by this new case.
+The model is a stepping stone toward an optional **two-principal**
+real NTFS test, which would need to verify effective access and
+recovery without modifying any non-test files. We will not require
+users to create test accounts merely to run the editor; unusual
+rights can be treated conservatively in production with a clear
+error and an intact verified original backup. This does **not**
+make the remaining failure-path and regression tests optional.
+
+The existing source data and ACLs remain untouched by this case.
 
 ## Cases and expected observations
 
@@ -495,10 +515,12 @@ Historically, Windows 2000 also had a documented `WRITE_DAC` issue
 with `ReplaceFile` on NTFS network shares (KB274487), which is one
 reason this research restricts itself to fixed local NTFS disks.
 
-All **seven** historical VM probe rounds have been completed
+All **eight** historical VM probe rounds have been completed
 successfully by the maintainer on W2K and XP. No real game saves or
-original binaries were used. The synthetic recovery matrix is tested,
-but real kernel error 1175/1176/1177 states remain uninduced.
+original binaries were used. The synthetic recovery matrix and
+in-memory ACL decisions are tested, but a real restricted file owner,
+a native WRITE_DAC denial during ReplaceFile, and kernel error
+1175/1176/1177 states remain uninduced.
 
 **Atomic namespace replacement is not crash-proof durability.**
 The actual OS/filesystem and the backup/recovery behavior must
