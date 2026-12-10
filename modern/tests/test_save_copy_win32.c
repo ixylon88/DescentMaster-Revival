@@ -1274,8 +1274,17 @@ static void test_laser_level_save_restore(int d2)
     DeleteFileA(copy);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    /* The legacy integration suite uses fixed fixture names and belongs
+       ONLY in its isolated CI build directory. The opt-in --native-only
+       variant exclusively uses new unique subdirectories and never
+       deletes files outside them; suitable for real W2K/XP VM testing.
+       Without an explicit mode, never touch the filesystem. */
+    if (argc == 2 && strcmp(argv[1], "--native-only") == 0) {
+        test_native_ntfs_save_restore(0);
+        test_native_ntfs_save_restore(1);
+    } else if (argc == 2 && strcmp(argv[1], "--run-all-ci") == 0) {
     test_patch_plan(0);
     test_patch_plan(1);
     test_save_copy(0);
@@ -1297,6 +1306,14 @@ int main(void)
     test_backup_restore(1);
     test_native_ntfs_save_restore(0);
     test_native_ntfs_save_restore(1);
+    } else {
+        fprintf(stderr,
+            "Usage: dms-save-copy-tests.exe --native-only\n"
+            "       (safe for W2K/XP VMs; creates only unique scratch files)\n"
+            "   or: dms-save-copy-tests.exe --run-all-ci\n"
+            "       (CI ISOLATION ONLY: fixed filenames, deletes fixtures!)\n");
+        return 2;
+    }
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
                 failures, checks);
