@@ -575,6 +575,9 @@ static const char *primary_weapon_row_name(unsigned int index)
     if (index == 1U) {
         return "Vulcan cannon (*)";
     }
+    if (index == DMS_D2_SUPER_LASER_SLOT) {
+        return "Super laser (level)";
+    }
     if (index == 6U) {
         return "Gauss cannon (*)";
     }
@@ -597,8 +600,10 @@ static void set_primary_caption(unsigned int index, int selected)
     int fits = 0;
     size_t length;
 
-    if (!selected) {
-        /* Static labels already contain the shared-ammo marker so it is
+    if (!selected || index == DMS_D2_SUPER_LASER_SLOT) {
+        /* The Super Laser is a level-based upgrade, not a separately
+           selected gun; never annotate its internal slot as primary.
+           Static labels already contain the shared-ammo marker so it is
            visible before Load and remains present after Clear. */
         SetWindowTextA(primary_name_controls[index], name);
         return;
@@ -668,7 +673,9 @@ static void display_weapon_values(const DmsSaveFields *fields)
         int available = i < fields->weapon_count;
         int owned = available &&
                     (fields->primary_weapon_flags & (1U << i)) != 0U;
-        int locked = i == 0U || i == fields->selected_primary_weapon;
+        int locked = i == 0U || i == fields->selected_primary_weapon ||
+                     (fields->format == DMS_FORMAT_DESCENT2_SAVE &&
+                      i == DMS_D2_SUPER_LASER_SLOT);
 
         if (primary_fields[i] != NULL) {
             SendMessageA(primary_fields[i], BM_SETCHECK,
@@ -1481,6 +1488,16 @@ static int vulcan_layout_smoke(void)
         return 0;
     }
 
+    /* The D2 pseudo-slot is displayed for legacy byte visibility but
+       must never look like a separately editable Super Laser weapon. */
+    if (GetWindowTextA(
+            primary_name_controls[DMS_D2_SUPER_LASER_SLOT], actual,
+            sizeof(actual)) == 0 ||
+        strcmp(actual, "Super laser (level)") != 0 ||
+        IsWindowEnabled(primary_fields[DMS_D2_SUPER_LASER_SLOT])) {
+        return 0;
+    }
+
     /* Unselected and selected primary labels must retain the shared-ammo
        marker and stay fully visible, including the locked-primary suffix. */
     set_primary_caption(1U, 0);
@@ -2212,6 +2229,12 @@ static unsigned int collect_primary_flags(void)
 
     /* Preserve the original base Laser bit: there is no slot-0 checkbox. */
     for (i = 1U; i < displayed_fields.weapon_count; ++i) {
+        /* Preserve D2's historical pseudo-bit even if it was set in
+           an unusual old save; Laser level is edited separately. */
+        if (displayed_fields.format == DMS_FORMAT_DESCENT2_SAVE &&
+            i == DMS_D2_SUPER_LASER_SLOT) {
+            continue;
+        }
         if (SendMessageA(primary_fields[i], BM_GETCHECK, 0, 0) ==
             BST_CHECKED) {
             flags |= 1U << i;
