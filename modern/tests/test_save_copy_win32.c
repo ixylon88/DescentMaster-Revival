@@ -584,6 +584,122 @@ static void test_backup_restore(int d2)
           "remove previous-current synthetic backup");
 }
 
+/* Absolute local NTFS fixtures exercise the production native activation
+   in BOTH Direct Save and Restore. Legacy relative-path tests above still
+   exercise the original two-MoveFileA rollback and are unchanged.
+   All test files live in a fresh, uniquely named directory. */
+static void test_native_ntfs_save_restore(int d2)
+{
+    char cwd[MAX_PATH];
+    char folder[MAX_PATH];
+    char source[MAX_PATH];
+    char first_backup[MAX_PATH];
+    char interrupted_backup[MAX_PATH];
+    char current_backup[MAX_PATH];
+    char stage[MAX_PATH];
+    char energy[40];
+    char shields[40];
+    DWORD length;
+    unsigned int size = fixture_length(d2);
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int mask = (unsigned int)fixture[base + 46U];
+    DmsSaveCopyStatus status;
+
+    length = GetCurrentDirectoryA(sizeof(cwd), cwd);
+    if (length == 0U || length >= sizeof(cwd) ||
+        strlen(cwd) > MAX_PATH - 92U) {
+        check(0, "native NTFS fixture directory path is short enough");
+        return;
+    }
+    sprintf(folder, "%s\\dms-ntfs-%lu-%lu-%u", cwd,
+            (unsigned long)GetCurrentProcessId(),
+            (unsigned long)GetTickCount(), (unsigned int)d2);
+    if (!CreateDirectoryA(folder, NULL)) {
+        check(0, "create exclusive native NTFS test directory");
+        return;
+    }
+    sprintf(source, "%s\\slot.sg0", folder);
+    if (d2) {
+        mask |= (unsigned int)fixture[base + 47U] << 8U;
+    }
+    check(save_data(source, size), "native: create synthetic DGSS source");
+    check(dms_format_fixed16(98305L, energy, sizeof(energy)) &&
+          dms_format_fixed16(-32768L, shields, sizeof(shields)),
+          "native: exact player values prepared");
+
+    first_backup[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 9U, energy, shields, mask,
+        first_backup, sizeof(first_backup));
+    check(status == DMS_SAVE_COPY_OK &&
+          dms_test_last_activation_was_ntfs(),
+          "native: direct Save uses guarded local-NTFS activation");
+    if (status != DMS_SAVE_COPY_OK) {
+        return; /* Do not blindly delete unexpectedly retained evidence. */
+    }
+    check(read_data(first_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: independent UTC backup is byte-exact original");
+    check(read_data(source, size) && result[base + 40U] == 9U,
+          "native: canonical slot contains saved edit");
+
+    /* Simulate failure at the native commit boundary, AFTER the fresh
+       independent original backup was flushed and fully verified.
+       A genuine partial native error is not induced by this hook. */
+    dms_test_fail_next_ntfs_replace();
+    interrupted_backup[0] = '\0';
+    status = dms_save_primary_weapons_with_backup(
+        source, 10U, energy, shields, mask,
+        interrupted_backup, sizeof(interrupted_backup));
+    check(status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
+          dms_test_last_activation_was_ntfs() &&
+          interrupted_backup[0] != '\0',
+          "native: injected commit failure requires manual recovery review");
+    check(read_data(source, size) && result[base + 40U] == 9U,
+          "native: pre-commit failure leaves current canonical unchanged");
+    check(read_data(interrupted_backup, size) &&
+          result[base + 40U] == 9U,
+          "native: failed commit retains exact independent original backup");
+    check(read_data(first_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: failed commit retains older backup generation");
+
+    strcpy(stage, interrupted_backup);
+    strcat(stage, ".dms-new");
+    check(read_data(stage, size) && result[base + 40U] == 10U,
+          "native: failed commit keeps verified staged output for review");
+
+    /* All failure evidence was checked above and belongs to this
+       exclusive disposable fixture. Remove only those test files. */
+    check(DeleteFileA(stage) != 0, "native: clean synthetic failed stage");
+    check(DeleteFileA(interrupted_backup) != 0,
+          "native: clean synthetic independent failure backup");
+
+    current_backup[0] = '\0';
+    status = dms_restore_save_from_backup(
+        source, first_backup, current_backup, sizeof(current_backup));
+    check(status == DMS_SAVE_COPY_OK &&
+          dms_test_last_activation_was_ntfs(),
+          "native: Restore shares the exact same NTFS activation");
+    check(read_data(source, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: canonical Restore returns exact historical original");
+    check(read_data(current_backup, size) &&
+          result[base + 40U] == 9U,
+          "native: Restore preserves previous current slot in fresh backup");
+    check(read_data(first_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: selected historical backup untouched by Restore");
+
+    check(DeleteFileA(source) != 0, "native: remove synthetic canonical");
+    check(DeleteFileA(first_backup) != 0,
+          "native: remove synthetic first backup");
+    check(DeleteFileA(current_backup) != 0,
+          "native: remove synthetic Restore backup");
+    check(RemoveDirectoryA(folder) != 0,
+          "native: remove exclusive empty fixture folder");
+}
+
 /* Byte-exact D1 and registered D2 ammunition tests.
    The selected primary and possession masks never change implicitly. */
 static void test_ammunition_write_and_restore(int d2)
@@ -1179,6 +1295,8 @@ int main(void)
     test_laser_level_save_restore(1);
     test_backup_restore(0);
     test_backup_restore(1);
+    test_native_ntfs_save_restore(0);
+    test_native_ntfs_save_restore(1);
     if (failures) {
         fprintf(stderr, "FAIL: %d of %d Win32 save-copy checks\n",
                 failures, checks);
