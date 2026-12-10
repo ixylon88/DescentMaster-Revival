@@ -1036,7 +1036,7 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
-    if (static_text_single_line(window, "Laser level:", 29, 133, 88,
+    if (static_text_single_line(window, "Laser level", 29, 133, 88,
                                 DMS_PAGE_WEAPONS) == NULL) {
         return 0;
     }
