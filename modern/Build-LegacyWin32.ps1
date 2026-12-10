@@ -194,7 +194,7 @@ try {
                                 '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
                                 '@xp-runtime.lnk',
                                 '-fe=DmsReplaceProbe_xp.exe',
-                                $replacementProbe)) -Description 'XP NTFS replacement probe build'
+                                $replacementProbe, 'advapi32.lib')) -Description 'XP NTFS replacement probe build'
 
     if (-not $SkipTests) {
         # These execute on the Windows 2022 CI machine, NOT on historical
