@@ -1047,17 +1047,24 @@ static int create_weapons_page(HWND window)
     if (laser_selection_control == NULL) {
         return 0;
     }
-    /* Give the opened list only half a native scrollbar of extra room.
-       Use pixel geometry and GetSystemMetrics (already DPI-adjusted),
-       not a hard-coded logical width that scales twice on XP. */
+    /* Widen the CLOSED control and its popup equally by half the
+       native scrollbar width. Use physical pixels throughout to avoid
+       double DPI scaling; keep the original position and popup height. */
     {
         RECT bounds;
         int extra = GetSystemMetrics(SM_CXVSCROLL) / 2;
+        int widened;
 
-        if (!GetWindowRect(laser_selection_control, &bounds) ||
+        if (!GetWindowRect(laser_selection_control, &bounds)) {
+            return 0;
+        }
+        widened = bounds.right - bounds.left + extra;
+        if (!SetWindowPos(laser_selection_control, NULL, 0, 0,
+                          widened, bounds.bottom - bounds.top,
+                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
+                          SWP_NOSHOWWINDOW) ||
             SendMessageA(laser_selection_control, CB_SETDROPPEDWIDTH,
-                         (WPARAM)(bounds.right - bounds.left + extra),
-                         0) == CB_ERR) {
+                         (WPARAM)widened, 0) == CB_ERR) {
             return 0;
         }
     }
@@ -1286,16 +1293,16 @@ static int laser_dropdown_smoke(void)
     int expected_width;
     unsigned int raw;
 
-    /* Check the precise half-scrollbar increase at the actual DPI.
-       The popup must not jump back to the old 304-logical-pixel width. */
+    /* At the actual DPI, both the closed field and popup must be
+       wider by the SAME half-scrollbar amount, not two increments. */
     if (!GetWindowRect(laser_selection_control, &bounds)) {
         return 0;
     }
-    expected_width = bounds.right - bounds.left +
-                     GetSystemMetrics(SM_CXVSCROLL) / 2;
+    expected_width = scale_x(150) + GetSystemMetrics(SM_CXVSCROLL) / 2;
     popup_width = SendMessageA(laser_selection_control,
                                CB_GETDROPPEDWIDTH, 0, 0);
-    if (popup_width != (LRESULT)expected_width) {
+    if (bounds.right - bounds.left != expected_width ||
+        popup_width != (LRESULT)expected_width) {
         return 0;
     }
 
