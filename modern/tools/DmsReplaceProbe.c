@@ -544,6 +544,121 @@ static void test_preverified_backup_no_api_backup(const char *folder)
     }
 }
 
+/* A held canonical READ handle denies new writers, but shares DELETE
+   so a native replacement may still be possible. This is intentionally
+   OBSERVATIONAL: some Windows versions can reject ReplaceFile because
+   it requests additional access beyond DELETE. Both outcomes must
+   leave an independently verified original backup intact. */
+static void test_guarded_backup_replace(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    HANDLE guard;
+    HANDLE writer;
+    DWORD write_error;
+    DWORD replace_error;
+    BOOL ok;
+
+    note("\nCASE: held READ guard (share READ|DELETE) + copy + ReplaceFile(NULL)\n");
+    if (!create_fixture(folder, "guarded", slot, stage, backup)) {
+        check(0, "create guarded-replacement fixtures");
+        return;
+    }
+    guard = CreateFileA(slot, GENERIC_READ,
+                        FILE_SHARE_READ | FILE_SHARE_DELETE,
+                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (guard == INVALID_HANDLE_VALUE) {
+        check(0, "open canonical file with READ|DELETE sharing");
+        return;
+    }
+
+    SetLastError(0U);
+    writer = CreateFileA(slot, GENERIC_WRITE,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE |
+                         FILE_SHARE_DELETE,
+                         NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    write_error = writer == INVALID_HANDLE_VALUE ? GetLastError() : 0U;
+    note("  concurrent GENERIC_WRITE while READ guard held: opened=%d error=%lu\n",
+         writer != INVALID_HANDLE_VALUE, (unsigned long)write_error);
+    if (writer != INVALID_HANDLE_VALUE) {
+        CloseHandle(writer);
+    }
+    check(writer == INVALID_HANDLE_VALUE,
+          "READ guard prevents in-place concurrent writer");
+
+    if (!CopyFileA(slot, backup, TRUE)) {
+        note("  guarded CopyFileA failed: %lu\n",
+             (unsigned long)GetLastError());
+        check(0, "copy unique original backup while guard held");
+        CloseHandle(guard);
+        return;
+    }
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(slot, "ORIGINAL: DO NOT LOSE\n"),
+          "guarded original and independent backup are identical");
+
+    SetLastError(0U);
+    ok = replace_api(slot, stage, NULL, 0U, NULL, NULL);
+    replace_error = ok ? 0U : GetLastError();
+    note("  guarded ReplaceFileA(NULL backup): success=%d error=%lu\n",
+         ok != 0, (unsigned long)replace_error);
+    CloseHandle(guard);
+    inspect_paths(slot, stage, backup);
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "verified independent backup survives guarded replace");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n") &&
+              !exists(stage),
+              "guarded replacement installs exact new canonical bytes");
+    } else {
+        check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+              equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+              "guarded rejection leaves a discoverable canonical or stage");
+        note("  OBSERVATION: guarded replacement refused; do not assume\n");
+        note("  this share mode permits ReplaceFileA on every Windows version.\n");
+    }
+}
+
+/* Synthetic race demonstrating WHY verification and a source guard are
+   needed: change the original after creating its backup. The backup
+   remains valid but no longer corresponds to the canonical source.
+   Detect that mismatch and refuse to call ReplaceFileA. */
+static void test_source_changed_after_backup(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    HANDLE writer;
+    DWORD written = 0U;
+    char mutation = 'X';
+    int changed;
+
+    note("\nCASE: synthetic source mutation after independent backup\n");
+    if (!create_fixture(folder, "source-race", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE)) {
+        check(0, "prepare source-change test and separate backup");
+        return;
+    }
+    writer = CreateFileA(slot, GENERIC_WRITE, 0U, NULL, OPEN_EXISTING,
+                         FILE_ATTRIBUTE_NORMAL, NULL);
+    if (writer == INVALID_HANDLE_VALUE) {
+        check(0, "open synthetic original for deliberate mutation");
+        return;
+    }
+    changed = WriteFile(writer, &mutation, 1U, &written, NULL) != 0 &&
+              written == 1U &&
+              FlushFileBuffers(writer) != 0;
+    if (!CloseHandle(writer)) {
+        changed = 0;
+    }
+    check(changed, "mutate original after independent backup exists");
+    if (!changed) {
+        return;
+    }
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+          !equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+          "changed source is detected; do NOT invoke replacement");
+    note("  ABORT: backup no longer matches current canonical bytes.\n");
+}
+
 /* Demonstrate that our own backup reservation rejects a collision
    BEFORE ANY rename or native replacement call. Unlike the
    collision experiment above, this policy preserves the sentinel. */
@@ -815,6 +930,8 @@ int main(int argc, char **argv)
     test_replace_metadata(scratch);
     test_backup_collision(scratch);
     test_preverified_backup_no_api_backup(scratch);
+    test_guarded_backup_replace(scratch);
+    test_source_changed_after_backup(scratch);
     test_copy_backup_collision_guard(scratch);
     test_locked_stage(scratch);
     test_interrupted_state(scratch);
