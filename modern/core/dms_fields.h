@@ -7,6 +7,8 @@
 #define DMS_MAX_WEAPONS 10U
 #define DMS_D1_WEAPONS 5U
 #define DMS_D2_WEAPONS 10U
+/* D2's Super Laser is a laser_level upgrade, not a separate owned gun. */
+#define DMS_D2_SUPER_LASER_SLOT 5U
 
 /* The actual on-disk ammo is an unsigned 16-bit raw value.
    Game HUD shots are derived with a 16.16 multiplier, not stored.
