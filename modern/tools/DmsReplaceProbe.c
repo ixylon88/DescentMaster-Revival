@@ -857,6 +857,198 @@ static void test_interrupted_state(const char *folder)
     }
 }
 
+/* All recovery decisions below are deliberately conservative and
+   apply only to our known synthetic fixtures. A REAL save would need
+   its own verified full-byte identity/validator, not these text strings.
+
+   An error code alone never authorizes a destructive rename/delete:
+   actual paths and exact bytes must first be inspected. */
+typedef enum DmsRecoveryDecision {
+    DMS_RECOVERY_MANUAL_REVIEW = 0,
+    DMS_RECOVERY_KEEP_OLD,
+    DMS_RECOVERY_KEEP_NEW,
+    DMS_RECOVERY_COPY_OLD_IF_ABSENT
+} DmsRecoveryDecision;
+
+static const char *recovery_decision_text(DmsRecoveryDecision decision)
+{
+    switch (decision) {
+        case DMS_RECOVERY_KEEP_OLD: return "KEEP_OLD_CANONICAL";
+        case DMS_RECOVERY_KEEP_NEW: return "KEEP_NEW_CANONICAL";
+        case DMS_RECOVERY_COPY_OLD_IF_ABSENT:
+            return "COPY_BACKUP_TO_MISSING_CANONICAL";
+        default: return "MANUAL_REVIEW_NO_MUTATION";
+    }
+}
+
+/* Require a known-good independent original backup in every automated
+   decision. Unknown bytes, unexpected extra stage, and incomplete
+   combinations require manual inspection. Never deduce state from the
+   speculative 1175/1176/1177 label alone. */
+static DmsRecoveryDecision classify_recovery_state(
+    const char *slot, const char *stage, const char *backup)
+{
+    const char *old_bytes = "ORIGINAL: DO NOT LOSE\n";
+    const char *new_bytes = "REPLACEMENT: VERIFIED\n";
+    int old_at_slot = equals_text(slot, old_bytes);
+    int new_at_slot = equals_text(slot, new_bytes);
+    int stage_is_new = equals_text(stage, new_bytes);
+    int backup_is_old = equals_text(backup, old_bytes);
+    int slot_exists = exists(slot);
+    int stage_exists = exists(stage);
+
+    if (!backup_is_old) {
+        return DMS_RECOVERY_MANUAL_REVIEW;
+    }
+    if (old_at_slot && stage_is_new) {
+        return DMS_RECOVERY_KEEP_OLD;
+    }
+    if (new_at_slot && !stage_exists) {
+        return DMS_RECOVERY_KEEP_NEW;
+    }
+    if (!slot_exists && stage_is_new) {
+        return DMS_RECOVERY_COPY_OLD_IF_ABSENT;
+    }
+    return DMS_RECOVERY_MANUAL_REVIEW;
+}
+
+/* One *explicitly allowed* recovery: copy the byte-verified backup to a
+   missing canonical name using failIfExists=TRUE. Even if another
+   process inserts a new canonical file after classification, that file
+   must never be overwritten. The independent backup and stage stay
+   intact for later manual review. No loops, retries, or auto-deletes. */
+static int recover_missing_slot_without_clobber(
+    const char *slot, const char *stage, const char *backup)
+{
+    if (classify_recovery_state(slot, stage, backup) !=
+        DMS_RECOVERY_COPY_OLD_IF_ABSENT) {
+        return 0;
+    }
+    if (!CopyFileA(backup, slot, TRUE)) {
+        note("  SAFE RECOVERY REFUSED: CopyFileA error=%lu\n",
+             (unsigned long)GetLastError());
+        return 0;
+    }
+    return equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+           equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+           equals_text(stage, "REPLACEMENT: VERIFIED\n");
+}
+
+/* These are constructed NAME/BYTE states, not genuine kernel failures
+   with codes 1175, 1176 or 1177. The purpose is to force conservative
+   decisions under deterministic conditions, with zero game data. */
+static void test_recovery_state_matrix(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    char moved[MAX_PATH];
+    DmsRecoveryDecision decision;
+
+    note("\nCASE: synthetic recovery matrix (no genuine 1175/1176/1177)\n");
+
+    /* No rename has occurred; retain original and independent backup. */
+    if (!create_fixture(folder, "state-old", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE)) {
+        check(0, "prepare unchanged synthetic state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  old canonical: %s\n", recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_KEEP_OLD &&
+          equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "known old canonical is kept without mutation");
+
+    /* Successful replacement: only canonical new and independent old
+       backup remain, no stage, so we leave both exactly as they are. */
+    if (!create_fixture(folder, "state-new", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE)) {
+        check(0, "prepare completed synthetic state");
+        return;
+    }
+    if (!replace_api(slot, stage, NULL, 0U, NULL, NULL)) {
+        check(0, "construct completed native replacement state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  new canonical: %s\n", recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_KEEP_NEW &&
+          equals_text(slot, "REPLACEMENT: VERIFIED\n") &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+          !exists(stage),
+          "completed native replacement retained without mutation");
+
+    /* The interrupted state has no canonical file; we preserve the
+       former original under another name plus an independent backup. */
+    if (!create_fixture(folder, "state-absent", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE) ||
+        !make_path(moved, folder, "state-absent-moved-original.tmp") ||
+        !MoveFileA(slot, moved)) {
+        check(0, "construct missing-canonical synthetic state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  missing canonical: %s\n", recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_COPY_OLD_IF_ABSENT,
+          "missing canonical recognized only with exact backup and stage");
+    check(recover_missing_slot_without_clobber(slot, stage, backup) &&
+          equals_text(moved, "ORIGINAL: DO NOT LOSE\n"),
+          "nonclobber recovery restores missing original, preserves backup");
+
+    /* A different file at the canonical name is NEVER overwritten. */
+    if (!create_fixture(folder, "state-intruder", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE) ||
+        !make_path(moved, folder, "state-intruder-moved-original.tmp") ||
+        !MoveFileA(slot, moved) ||
+        !create_text_file(slot, "INTRUDER: DIFFERENT CANONICAL FILE\n")) {
+        check(0, "construct unexpected canonical state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  unknown canonical: %s\n", recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_MANUAL_REVIEW &&
+          !recover_missing_slot_without_clobber(slot, stage, backup) &&
+          equals_text(slot, "INTRUDER: DIFFERENT CANONICAL FILE\n") &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "unknown canonical never overwritten by recovery");
+
+    /* A fake or corrupted backup cannot be trusted, even if the
+       canonical name has disappeared. Preserve everything for review. */
+    if (!create_fixture(folder, "state-badbackup", slot, stage, backup) ||
+        !create_text_file(backup, "CORRUPT: NOT THE ORIGINAL\n") ||
+        !make_path(moved, folder, "state-badbackup-moved-original.tmp") ||
+        !MoveFileA(slot, moved)) {
+        check(0, "construct invalid-backup synthetic state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  invalid backup: %s\n", recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_MANUAL_REVIEW &&
+          !recover_missing_slot_without_clobber(slot, stage, backup) &&
+          !exists(slot) &&
+          equals_text(backup, "CORRUPT: NOT THE ORIGINAL\n") &&
+          equals_text(moved, "ORIGINAL: DO NOT LOSE\n"),
+          "invalid independent backup never used for recovery");
+
+    /* With a missing stage, even a byte-exact backup is insufficient
+       to assert that the intended transaction can be completed. */
+    if (!create_fixture(folder, "state-no-stage", slot, stage, backup) ||
+        !CopyFileA(slot, backup, TRUE) ||
+        !make_path(moved, folder, "state-no-stage-moved-original.tmp") ||
+        !MoveFileA(slot, moved) ||
+        !DeleteFileA(stage)) {
+        check(0, "construct missing stage and missing canonical state");
+        return;
+    }
+    decision = classify_recovery_state(slot, stage, backup);
+    note("  absent stage and canonical: %s\n",
+         recovery_decision_text(decision));
+    check(decision == DMS_RECOVERY_MANUAL_REVIEW &&
+          !recover_missing_slot_without_clobber(slot, stage, backup) &&
+          !exists(slot) &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "unrecognized absent-stage state stays untouched for review");
+}
+
 static void test_baseline(const char *folder)
 {
     char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
@@ -1033,6 +1225,7 @@ int main(int argc, char **argv)
     test_copy_backup_collision_guard(scratch);
     test_locked_stage(scratch);
     test_interrupted_state(scratch);
+    test_recovery_state_matrix(scratch);
     test_baseline(scratch);
 
     note("\nSummary: %u checks, %u failures. Results and files retained:\n%s\n",
