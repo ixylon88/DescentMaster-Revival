@@ -126,3 +126,24 @@ unusual projectile IDs in the shown fire path. **Screw up (7)**
 crashes the tested game executable; the precise engine-level failure
 point is not yet confirmed. This unusual value stays representable
 for byte-exact round-trip/forensic purposes, with a visible warning.
+
+## Dropdown width regression (10 December 2026)
+
+The original combined laser selector displayed an unusually wide popup:
+the closed 150-logical-pixel control forced its dropped list to 304
+logical pixels using `CB_SETDROPPEDWIDTH`. The explicit 304-pixel
+override was removed. The native Win32 popup now uses its ordinary
+control-relative width, and the linked GUI smoke test checks that the
+dropped-list width is no more than 1.5 times the control width.
+
+After opening the XP build, inspect the expanded list at 96 DPI and
+at any scaled DPI in regular use. Long descriptive values may be
+clipped in the compact dropdown; raw numeric IDs remain visible and
+saves use the selected index, not the truncated text. If more room is
+needed, adjust the row's layout instead of forcing a popup wider than
+adjacent controls.
+
+PR #34 was squash-merged to `dev`; the exact source tree of its last
+feature commit matched the resulting `dev` tree. PR #37's branch now
+includes the `dev` squash merge as an additional parent, without
+changing the feature files, so GitHub reports it mergeable.
