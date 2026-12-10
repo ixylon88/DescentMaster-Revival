@@ -366,7 +366,7 @@ and ACLs remain untouched by this new case.
 2. **ReplaceFileA + backup:** replacement name contains the new bytes,
    backup preserves the original bytes and the stage filename is gone.
    If the call fails, inspect all three paths, not merely the return code.
-2. **MoveFileExA + preverified backup:** independent backup exists before
+3. **MoveFileExA + preverified backup:** independent backup exists before
    the namespace replacement. The original must remain recoverable even
    if the move fails.
 4. **Locked file:** original opened without FILE_SHARE_DELETE while
