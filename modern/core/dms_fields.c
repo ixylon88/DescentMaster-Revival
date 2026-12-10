@@ -632,8 +632,12 @@ DmsFieldsStatus dms_prepare_primary_weapon_patch(
     current_mask = fields.primary_weapon_flags;
     changed_bits = current_mask ^ selected_flags;
 
-    /* Unknown flags are not a feature toggle: no change is allowed. */
-    if ((changed_bits & ~known_mask) != 0U ||
+    /* D2 slot 5 is an internal Super Laser pseudo-index. Its real
+       power-up changes player.laser_level, never this ownership bit.
+       Preserve abnormal pre-existing bit 5, but do not let Save toggle it. */
+    if ((fields.format == DMS_FORMAT_DESCENT2_SAVE &&
+         (changed_bits & (1U << DMS_D2_SUPER_LASER_SLOT)) != 0U) ||
+        (changed_bits & ~known_mask) != 0U ||
         (selected_flags & ~((1U << (byte_count * 8U)) - 1U)) != 0U ||
         (changed_bits & 1U) != 0U ||
         (fields.selected_primary_weapon < fields.weapon_count &&
