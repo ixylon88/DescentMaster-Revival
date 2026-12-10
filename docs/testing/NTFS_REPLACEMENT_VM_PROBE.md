@@ -404,24 +404,41 @@ streams, backup-name races between separate processes, remote shares,
 junctions, concurrent readers or sudden power loss. Those must be
 addressed before choosing a production replacement policy.
 
-### Documented ReplaceFile error states
+### Documented ReplaceFile error states (not induced by this probe)
 
-Microsoft describes error codes **1175**, **1176** and **1177** with
-different possible filesystem/name outcomes. The synthetic interrupted
-scenario does **not** demonstrate that Windows produced error 1177.
-The backup collision case is intentionally destructive **only inside
-its unique test folder**; the separate guard preserves a second copy
-of the original data even if the occupied synthetic backup is replaced. In particular, 1177 may
-mean the original moved to the backup and the replacement inherited
-attributes but remains under its temporary name. There must never
-be an automatic blind retry or deletion after a failure without
-inspecting the exact current file state. Windows 2000 historically
-also had a documented WRITE_DAC problem with ReplaceFile on
-NTFS network shares (KB274487).
+Microsoft documents these outcomes for `ReplaceFileA`. The research
+scheme uses **NULL as the native backup argument** and protects an
+independent original copy in a separately reserved name.
 
-All three historical VM rounds were reported by the maintainer.
-For any **future** probe revision, retain RESULTS.txt from both VMs;
-no real game saves or original binaries are necessary.
+| Win32 error | Relevant documented outcome |
+| --- | --- |
+| **1175** (`ERROR_UNABLE_TO_REMOVE_REPLACED`) | The old canonical and staged replacement usually retain their names. |
+| **1176** (`ERROR_UNABLE_TO_MOVE_REPLACEMENT`) | With **NULL** backup argument, the old canonical name may be **absent** while the staged replacement retains its staging name. |
+| **1177** (`ERROR_UNABLE_TO_MOVE_REPLACEMENT_2`) | The new file remains under the staging name but may inherit the original's metadata/streams; the old file has another name, which may not be known if no native backup name was provided. |
+| Other errors | Do not assume the canonical or stage are usable without inspecting and verifying their actual bytes and identities. |
+
+The standalone recovery matrix **constructs filesystem states**, not
+these genuine Win32 failure codes. It deliberately defaults to
+`MANUAL_REVIEW_NO_MUTATION` whenever an independent backup is
+unverifiable, an unexpected file appears, or names/bytes are ambiguous.
+Where it explicitly permits a rescue, copying with
+`CopyFileA(backup, canonical, TRUE)` must **never overwrite** a file
+that appeared at the canonical path in the meantime.
+
+The collision test is intentionally destructive **only to its unique
+synthetic backup sentinel**. In real software, older backup
+generations must never be overwritten. Neither
+`REPLACEFILE_IGNORE_MERGE_ERRORS` nor unsupported
+`REPLACEFILE_WRITE_THROUGH` can serve as a universal integrity
+shortcut: ignoring merge failures can lose original metadata/ACLs.
+
+Historically, Windows 2000 also had a documented `WRITE_DAC` issue
+with `ReplaceFile` on NTFS network shares (KB274487), which is one
+reason this research restricts itself to fixed local NTFS disks.
+
+Six historical VM probe rounds have been reported by the maintainer;
+**the seventh recovery-matrix round is new** and awaits W2K/XP
+validation. No real game saves or original binaries are required.
 
 **Atomic namespace replacement is not crash-proof durability.**
 The actual OS/filesystem and the backup/recovery behavior must
