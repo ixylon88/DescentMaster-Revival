@@ -158,18 +158,28 @@ static void inspect_metadata(const char *label, const char *path)
     CloseHandle(file);
 }
 
-static int assign_write_year(const char *path, WORD year)
+/* Set DIFFERENT creation dates as well as last-write dates. In the
+   previous probe, both fixtures had identical creation FILETIME values
+   because CREATE_NEW was called within the same clock tick. That was
+   insufficient evidence of which creation date ReplaceFileA preserves. */
+static int assign_creation_and_write_years(const char *path,
+                                            WORD created_year,
+                                            WORD written_year)
 {
     SYSTEMTIME when;
-    FILETIME timestamp;
+    FILETIME created, written;
     HANDLE file;
     int ok;
 
     memset(&when, 0, sizeof(when));
-    when.wYear = year;
     when.wMonth = 1U;
     when.wDay = 1U;
-    if (!SystemTimeToFileTime(&when, &timestamp)) {
+    when.wYear = created_year;
+    if (!SystemTimeToFileTime(&when, &created)) {
+        return 0;
+    }
+    when.wYear = written_year;
+    if (!SystemTimeToFileTime(&when, &written)) {
         return 0;
     }
     file = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ,
@@ -177,7 +187,7 @@ static int assign_write_year(const char *path, WORD year)
     if (file == INVALID_HANDLE_VALUE) {
         return 0;
     }
-    ok = SetFileTime(file, NULL, NULL, &timestamp) != 0;
+    ok = SetFileTime(file, &created, NULL, &written) != 0;
     if (!CloseHandle(file)) {
         ok = 0;
     }
@@ -349,6 +359,9 @@ static void test_readonly_replace(const char *folder)
         check(0, "mark test-only slot read-only");
         return;
     }
+    note("  BEFORE read-only replacement:\n");
+    inspect_metadata("readonly case: old slot", slot);
+    inspect_metadata("readonly case: new stage", stage);
     SetLastError(0U);
     ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
     /* GetLastError is meaningful only for a failed Win32 API call.
@@ -370,17 +383,17 @@ static void test_readonly_replace(const char *folder)
     /* Deliberately leave fixtures for manual examination. */
 }
 
-/* Deliberately different source/stage metadata. On W2K and XP,
-   observe which attributes and last-write timestamp follow the final
-   canonical and backup names. Success/failure may differ by OS: the
-   only mandatory invariant is preservation of original bytes. */
+/* Deliberately different source/stage metadata. The previous round
+   already established source Hidden and stage last-write propagation on
+   tested W2K/XP; now use distinct CREATION years, too. Success/failure
+   may differ by OS: original byte recoverability is the invariant. */
 static void test_replace_metadata(const char *folder)
 {
     char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
     BOOL ok;
     DWORD error;
 
-    note("\nCASE: ReplaceFileA with distinct HIDDEN attribute and write times\n");
+    note("\nCASE: ReplaceFileA with distinct HIDDEN, creation and write times\n");
     if (!create_fixture(folder, "metadata", slot, stage, backup)) {
         check(0, "create exclusive metadata fixtures");
         return;
@@ -388,8 +401,8 @@ static void test_replace_metadata(const char *folder)
     if (!SetFileAttributesA(slot, FILE_ATTRIBUTE_HIDDEN |
                                   FILE_ATTRIBUTE_ARCHIVE) ||
         !SetFileAttributesA(stage, FILE_ATTRIBUTE_ARCHIVE) ||
-        !assign_write_year(slot, 2000U) ||
-        !assign_write_year(stage, 2001U)) {
+        !assign_creation_and_write_years(slot, 1999U, 2000U) ||
+        !assign_creation_and_write_years(stage, 2002U, 2001U)) {
         check(0, "prepare distinct fixture attributes and timestamps");
         return;
     }
