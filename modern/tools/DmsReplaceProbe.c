@@ -169,7 +169,9 @@ static void test_replace_success(const char *folder)
     }
     SetLastError(0U);
     ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
-    error = GetLastError();
+    /* GetLastError is meaningful only for a failed Win32 API call.
+       Its contents after success may be unrelated stale thread state. */
+    error = ok ? 0U : GetLastError();
     note("  ReplaceFileA returned=%d GetLastError=%lu\n",
          ok != 0, (unsigned long)error);
     inspect_paths(slot, stage, backup);
@@ -206,7 +208,9 @@ static void test_move_replace(const char *folder)
           "pre-move backup is byte-exact");
     SetLastError(0U);
     ok = move_api(stage, slot, MOVEFILE_REPLACE_EXISTING);
-    error = GetLastError();
+    /* GetLastError is meaningful only for a failed Win32 API call.
+       Its contents after success may be unrelated stale thread state. */
+    error = ok ? 0U : GetLastError();
     note("  MoveFileExA returned=%d GetLastError=%lu\n",
          ok != 0, (unsigned long)error);
     inspect_paths(slot, stage, backup);
@@ -243,7 +247,9 @@ static void test_locked_replace(const char *folder)
     }
     SetLastError(0U);
     ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
-    error = GetLastError();
+    /* GetLastError is meaningful only for a failed Win32 API call.
+       Its contents after success may be unrelated stale thread state. */
+    error = ok ? 0U : GetLastError();
     CloseHandle(lock);
     note("  ReplaceFileA on locked slot returned=%d GetLastError=%lu\n",
          ok != 0, (unsigned long)error);
@@ -276,7 +282,9 @@ static void test_readonly_replace(const char *folder)
     }
     SetLastError(0U);
     ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
-    error = GetLastError();
+    /* GetLastError is meaningful only for a failed Win32 API call.
+       Its contents after success may be unrelated stale thread state. */
+    error = ok ? 0U : GetLastError();
     note("  ReplaceFileA on read-only slot returned=%d GetLastError=%lu\n",
          ok != 0, (unsigned long)error);
     inspect_paths(slot, stage, backup);
@@ -349,12 +357,21 @@ static int inspect_volume(const char *directory, int *eligible)
     }
     memset(&version, 0, sizeof(version));
     version.dwOSVersionInfoSize = sizeof(version);
+    /* Deprecated on modern Windows, but is supported by our actual
+       Windows 2000 / XP test targets. Host can virtualize newer versions. */
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable:4996)
+#endif
     if (GetVersionExA(&version)) {
         note("Host-reported Windows version: %lu.%lu build %lu\n",
              (unsigned long)version.dwMajorVersion,
              (unsigned long)version.dwMinorVersion,
              (unsigned long)version.dwBuildNumber);
     }
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
     note("Volume: %s drive_type=%u flags=0x%08lX\n",
          filesystem, (unsigned int)drive_type, (unsigned long)fs_flags);
     note("Kernel32 exports: ReplaceFileA=%s MoveFileExA=%s\n",
