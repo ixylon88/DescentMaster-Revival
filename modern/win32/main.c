@@ -107,8 +107,8 @@ enum DmsShipField {
 };
 
 static const char *const primary_names[DMS_MAX_WEAPONS] = {
-    "Laser", "Vulcan cannon (*)", "Spreadfire cannon", "Plasma cannon",
-    "Fusion cannon", "Super laser", "Gauss cannon (*)", "Helix cannon",
+    "Laser", "Vulcan cannon", "Spreadfire cannon", "Plasma cannon",
+    "Fusion cannon", "Super laser", "Gauss cannon", "Helix cannon",
     "Phoenix cannon", "Omega cannon"
 };
 
@@ -144,6 +144,7 @@ static HWND secondary_limit_caption_control = NULL;
 static HWND vulcan_game_value_control = NULL;
 static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
+static HWND secondary_name_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_status[DMS_MAX_WEAPONS];
 static HWND d2_bomb_safety_note = NULL;
@@ -167,6 +168,7 @@ static int save_in_progress = 0;
 
 static int is_edit_dirty(void);
 static void update_save_button(void);
+static const char *primary_weapon_row_name(unsigned int index);
 static void update_vulcan_game_preview(void);
 static void update_secondary_ammo_hints(void);
 static void format_ammo_limit(char text[32], unsigned int maximum,
@@ -404,7 +406,8 @@ static void clear_values(void)
             EnableWindow(primary_fields[i], FALSE);
         }
         if (primary_name_controls[i] != NULL) {
-            SetWindowTextA(primary_name_controls[i], primary_names[i]);
+            SetWindowTextA(primary_name_controls[i],
+                           primary_weapon_row_name(i));
         }
         SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(secondary_fields[i], FALSE);
@@ -565,11 +568,24 @@ static void select_laser_edition(const DmsSaveFields *fields)
     refresh_laser_choices(fields);
 }
 
+/* Shared-ammo markers are part of the static weapon-row captions, not
+   added only after loading a save. The Game / ship names stay unchanged. */
+static const char *primary_weapon_row_name(unsigned int index)
+{
+    if (index == 1U) {
+        return "Vulcan cannon (*)";
+    }
+    if (index == 6U) {
+        return "Gauss cannon (*)";
+    }
+    return primary_names[index];
+}
+
 /* The selected primary cannot be deselected. Show that next to the
    specific weapon, not on a permanently hard-coded Vulcan label. */
 static void set_primary_caption(unsigned int index, int selected)
 {
-    const char *name = primary_names[index];
+    const char *name = primary_weapon_row_name(index);
     const char *shared = (index == 1U || index == 6U) ? " (*)" : "";
     const char *cannon;
     char short_name[48];
@@ -1112,7 +1128,7 @@ static int create_weapons_page(HWND window)
         if (i != 0U) {
             y = 163 + ((int)i - 1) * 19;
             name = create_control(
-                window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
+                window, "STATIC", primary_weapon_row_name(i), SS_LEFTNOWORDWRAP,
                 65, y, 139, 19, NULL, DMS_PAGE_WEAPONS);
             primary_name_controls[i] = name;
             primary_fields[i] = create_control(
@@ -1124,6 +1140,7 @@ static int create_weapons_page(HWND window)
         secondary_name = static_text_single_line(
             window, secondary_names[i], 296, second_y, 90,
             DMS_PAGE_WEAPONS);
+        secondary_name_controls[i] = secondary_name;
         secondary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
             391, second_y + 1, 20, 20,
