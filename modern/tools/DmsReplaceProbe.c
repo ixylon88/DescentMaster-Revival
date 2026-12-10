@@ -292,10 +292,13 @@ static void test_acl_accesscheck_model(void)
         !InitializeSecurityDescriptor(&descriptor,
                                       SECURITY_DESCRIPTOR_REVISION) ||
         !SetSecurityDescriptorOwner(&descriptor, other_owner, FALSE) ||
+        !SetSecurityDescriptorGroup(&descriptor, other_owner, FALSE) ||
         !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE)) {
         goto done;
     }
     setup_ok = 1;
+    check(IsValidSecurityDescriptor(&descriptor) != 0,
+          "memory-only ACL descriptor has valid owner, group and DACL");
 
     mapping.GenericRead = FILE_GENERIC_READ;
     mapping.GenericWrite = FILE_GENERIC_WRITE;
@@ -308,6 +311,10 @@ static void test_acl_accesscheck_model(void)
     api_ok = AccessCheck(&descriptor, impersonation, FILE_READ_DATA,
                          &mapping, &privileges, &privilege_length,
                          &granted, &status);
+    if (!api_ok) {
+        note("  AccessCheck(READ_DATA) API error=%lu\n",
+             (unsigned long)GetLastError());
+    }
     note("  synthetic non-owner READ_DATA: api=%d allowed=%d granted=0x%08lX\n",
          api_ok != 0, status != 0, (unsigned long)granted);
     check(api_ok && status && (granted & FILE_READ_DATA) != 0U,
@@ -319,6 +326,10 @@ static void test_acl_accesscheck_model(void)
     api_ok = AccessCheck(&descriptor, impersonation, WRITE_DAC,
                          &mapping, &privileges, &privilege_length,
                          &granted, &status);
+    if (!api_ok) {
+        note("  AccessCheck(WRITE_DAC) API error=%lu\n",
+             (unsigned long)GetLastError());
+    }
     note("  synthetic non-owner WRITE_DAC: api=%d allowed=%d granted=0x%08lX\n",
          api_ok != 0, status != 0, (unsigned long)granted);
     check(api_ok && !status,
