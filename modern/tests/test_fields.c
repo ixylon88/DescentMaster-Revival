@@ -1071,6 +1071,128 @@ static void test_lives_patch_plan(int descent2)
     check(remove("dms_fields_test.tmp") == 0, "lives plan fixture removed");
 }
 
+/* Two timed effects share the inventory flag word but have independent
+   signed 16.16 start timestamps. A successful plan must never contain
+   duplicate file offsets or touch unrelated bytes. */
+static void test_timed_effects(int d2)
+{
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int timer_offset = base + (d2 ? 108U : 84U);
+    unsigned long secondary[DMS_MAX_WEAPONS];
+    DmsTimedEffectEdits actions;
+    DmsStatsPatch patch;
+    DmsSaveFields fields;
+    DmsFieldsStatus status;
+    unsigned int i;
+    unsigned int seconds;
+    unsigned long requested_flags;
+
+    prepare_fixture(d2);
+    put_i32(base - 4U, 100L * 65536L);
+    put_i32(timer_offset, 90L * 65536L);
+    put_i32(timer_offset + 4U, 95L * 65536L);
+    if (d2) {
+        put_i32(size - 8U, 1L);
+    }
+    check(write_fixture(size), "timed effects synthetic source created");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK, "timed fields read");
+    check(fields.game_time_raw == 100L * 65536L &&
+          fields.cloak_time_raw == 90L * 65536L &&
+          fields.invulnerable_time_raw == 95L * 65536L,
+          "D1/D2 fixed16 game and effect timestamps decoded");
+    check(dms_effect_remaining_seconds(
+              fields.game_time_raw, fields.cloak_time_raw, &seconds) &&
+          seconds == 20U, "cloak 20 seconds remaining");
+    check(dms_effect_remaining_seconds(
+              fields.game_time_raw, fields.invulnerable_time_raw, &seconds) &&
+          seconds == 25U, "invulnerability 25 seconds remaining");
+    check(!dms_effect_remaining_seconds(
+              fields.game_time_raw, fields.game_time_raw + 65536L, &seconds),
+          "future timestamp cannot be mistaken for remaining time");
+    check(!dms_effect_remaining_seconds(
+              fields.game_time_raw, 0L, &seconds),
+          "expired timestamp does not claim a remaining duration");
+    check(!dms_effect_remaining_seconds(
+              fields.game_time_raw, fields.cloak_time_raw, NULL),
+          "null timer preview rejected");
+
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        secondary[i] = (unsigned long)fields.secondary_ammo[i];
+    }
+    requested_flags = fields.player_flags ^ DMS_FLAG_BLUE_KEY;
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", fields.lives,
+        d2 ? "1.5" : "200", d2 ? "-1" : "0.5",
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        requested_flags, (unsigned long)fields.primary_ammo[1],
+        secondary, &patch);
+    check(status == DMS_FIELDS_OK,
+          "shared ammo planner accepts independent persistent flag change");
+    actions.invulnerable = DMS_EFFECT_OFF;
+    actions.cloaked = DMS_EFFECT_RENEW_30;
+    if (status == DMS_FIELDS_OK) {
+        status = dms_extend_timed_effect_patch(
+            "dms_fields_test.tmp", &actions, &patch);
+        check(status == DMS_FIELDS_OK,
+              "timed effect extension follows original planner");
+        check(patch.timed_effects_requested &&
+              patch.player_flags == (requested_flags & ~DMS_FLAG_INVULNERABLE) &&
+              patch.requested_cloak_time_raw == fields.game_time_raw &&
+              patch.requested_invulnerable_time_raw ==
+                  fields.invulnerable_time_raw,
+              "Off clears only its flag; Renew sets GameTime; other stamp kept");
+        check(patch.count <= DMS_MAX_STATS_PATCH_BYTES,
+              "timed effect plan fits bounded C89 array");
+        for (i = 0U; i < patch.count; ++i) {
+            unsigned long offset = (unsigned long)patch.bytes[i].file_offset;
+            check((i == 0U ||
+                   patch.bytes[i - 1U].file_offset <
+                       patch.bytes[i].file_offset) &&
+                  ((offset >= (unsigned long)base + 28UL &&
+                    offset < (unsigned long)base + 32UL) ||
+                   (offset >= (unsigned long)timer_offset &&
+                    offset < (unsigned long)timer_offset + 4UL)),
+                  "only sorted flag and cloak timestamp bytes patched");
+        }
+    }
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK &&
+          fields.cloak_time_raw == 90L * 65536L,
+          "portable planner never writes source");
+
+    /* An invalid action must invalidate the entire combined plan. */
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", fields.lives,
+        d2 ? "1.5" : "200", d2 ? "-1" : "0.5",
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, (unsigned long)fields.primary_ammo[1],
+        secondary, &patch);
+    actions.cloaked = 99U;
+    check(status == DMS_FIELDS_OK &&
+          dms_extend_timed_effect_patch(
+              "dms_fields_test.tmp", &actions, &patch) ==
+              DMS_FIELDS_INVALID_EFFECT_EDIT &&
+          patch.count == 0U,
+          "invalid effect choice rejects all patched bytes");
+    actions.cloaked = DMS_EFFECT_KEEP;
+    actions.invulnerable = DMS_EFFECT_KEEP;
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", fields.lives,
+        d2 ? "1.5" : "200", d2 ? "-1" : "0.5",
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, (unsigned long)fields.primary_ammo[1],
+        secondary, &patch);
+    check(status == DMS_FIELDS_OK &&
+          dms_extend_timed_effect_patch(
+              "dms_fields_test.tmp", &actions, &patch) == DMS_FIELDS_OK &&
+          patch.count == 0U && !patch.timed_effects_requested,
+          "Keep both effects preserves even preexisting timestamps and bits");
+    check(remove("dms_fields_test.tmp") == 0,
+          "timed effects synthetic source removed");
+}
+
 static void test_failure_output_cleared(void)
 {
     DmsSaveFields values;
@@ -1110,6 +1232,8 @@ int main(void)
     test_ammunition_patch_plan(0);
     test_ammunition_patch_plan(1);
     test_ammunition_capacities();
+    test_timed_effects(0);
+    test_timed_effects(1);
     test_vulcan_game_display(0);
     test_vulcan_game_display(1);
     test_text_boundaries(0);

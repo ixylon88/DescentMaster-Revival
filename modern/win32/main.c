@@ -60,6 +60,8 @@
 #define DMS_BUTTON_PRIMARY_TYPE_MAX 1502
 #define DMS_BUTTON_SECONDARY_GAME_MAX 1503
 #define DMS_BUTTON_SECONDARY_TYPE_MAX 1504
+#define DMS_COMBO_TIMED_INVULNERABLE 1505
+#define DMS_COMBO_TIMED_CLOAKED 1506
 
 #define DMS_DEFAULT_DPI 96
 #define DMS_CLIENT_WIDTH 780
@@ -378,7 +380,12 @@ static void clear_values(void)
         SetWindowTextA(info_fields[i], "-");
     }
     for (i = 0U; i < DMS_SHIP_COUNT; ++i) {
-        SetWindowTextA(ship_fields[i], "-");
+        if (i == DMS_SHIP_INVULNERABLE || i == DMS_SHIP_CLOAKED) {
+            SendMessageA(ship_fields[i], CB_RESETCONTENT, 0, 0);
+            EnableWindow(ship_fields[i], FALSE);
+        } else {
+            SetWindowTextA(ship_fields[i], "-");
+        }
     }
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         SendMessageA(primary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
@@ -636,6 +643,32 @@ static void display_weapon_values(const DmsSaveFields *fields)
     update_secondary_ammo_hints();
 }
 
+/* An existing unusual timestamp must survive unchanged unless the user
+   selects an explicit action. An unknown remaining time is NOT reported
+   as a definite number of seconds. Both controls default to Keep. */
+static void display_timed_effect(HWND combo, const DmsSaveFields *fields,
+                                 unsigned long flag, long start_raw)
+{
+    unsigned int remaining;
+    char caption[48];
+
+    if ((fields->player_flags & flag) == 0UL) {
+        strcpy(caption, "Keep (off)");
+    } else if (dms_effect_remaining_seconds(
+                   fields->game_time_raw, start_raw, &remaining)) {
+        sprintf(caption, "Keep (~%u s)", remaining);
+    } else {
+        strcpy(caption, "Keep (on, time ?)");
+    }
+
+    SendMessageA(combo, CB_RESETCONTENT, 0, 0);
+    SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)caption);
+    SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)"Turn off");
+    SendMessageA(combo, CB_ADDSTRING, 0, (LPARAM)"Renew 30 s");
+    SendMessageA(combo, CB_SETCURSEL, 0, 0);
+    EnableWindow(combo, TRUE);
+}
+
 static void display_save_fields(const DmsSaveFields *fields)
 {
     char duration[72];
@@ -687,12 +720,12 @@ static void display_save_fields(const DmsSaveFields *fields)
         }
         set_numeric(lives_edit_control, (long)fields->lives);
     }
-    SetWindowTextA(ship_fields[DMS_SHIP_INVULNERABLE],
-                   (fields->player_flags & DMS_FLAG_INVULNERABLE)
-                       ? "Yes" : "No");
-    SetWindowTextA(ship_fields[DMS_SHIP_CLOAKED],
-                   (fields->player_flags & DMS_FLAG_CLOAKED)
-                       ? "Yes" : "No");
+
+    display_timed_effect(ship_fields[DMS_SHIP_INVULNERABLE], fields,
+                         DMS_FLAG_INVULNERABLE,
+                         fields->invulnerable_time_raw);
+    display_timed_effect(ship_fields[DMS_SHIP_CLOAKED], fields,
+                         DMS_FLAG_CLOAKED, fields->cloak_time_raw);
 
     set_selected_weapon(ship_fields[DMS_SHIP_SELECTED_PRIMARY],
                         fields->selected_primary_weapon,
@@ -903,6 +936,23 @@ static int create_info_page(HWND window)
             } else {
                 shields_edit_control = ship_fields[i];
             }
+        } else if (i == DMS_SHIP_INVULNERABLE ||
+                   i == DMS_SHIP_CLOAKED) {
+            if (static_text(window, ship_labels[i], 475, y, 119,
+                            DMS_PAGE_INFO) == NULL) {
+                return 0;
+            }
+            ship_fields[i] = create_control(
+                window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
+                600, y, 150, 112,
+                (HMENU)(i == DMS_SHIP_INVULNERABLE
+                        ? DMS_COMBO_TIMED_INVULNERABLE
+                        : DMS_COMBO_TIMED_CLOAKED),
+                DMS_PAGE_INFO);
+            if (ship_fields[i] == NULL) {
+                return 0;
+            }
+            EnableWindow(ship_fields[i], FALSE);
         } else if (!create_info_row(window, ship_labels[i],
                                     &ship_fields[i], 475, y, 119, 276,
                                     DMS_PAGE_INFO)) {
@@ -1084,7 +1134,7 @@ static int create_weapons_page(HWND window)
             EnableWindow(inventory_fields[i], FALSE);
         }
     }
-    return static_text_single_line(window, "Timed effects: read-only",
+    return static_text_single_line(window, "Timed: Game / ship tab",
                                    583, 423, 171,
                                    DMS_PAGE_WEAPONS) != NULL;
 }
@@ -1802,7 +1852,11 @@ static int is_edit_dirty(void)
            shields_raw != displayed_fields.shields_raw ||
            collect_primary_flags() != displayed_fields.primary_weapon_flags ||
            collect_secondary_flags() != displayed_fields.secondary_weapon_flags ||
-           collect_inventory_flags() != displayed_fields.player_flags;
+           collect_inventory_flags() != displayed_fields.player_flags ||
+           SendMessageA(ship_fields[DMS_SHIP_INVULNERABLE],
+                        CB_GETCURSEL, 0, 0) != 0 ||
+           SendMessageA(ship_fields[DMS_SHIP_CLOAKED],
+                        CB_GETCURSEL, 0, 0) != 0;
 }
 
 static void update_save_button(void)
@@ -1828,8 +1882,11 @@ static int read_edited_values(HWND window, unsigned int *lives,
                               unsigned int *secondary_flags,
                               unsigned long *player_flags,
                               unsigned long *vulcan,
-                              unsigned long secondary[DMS_MAX_WEAPONS])
+                              unsigned long secondary[DMS_MAX_WEAPONS],
+                              DmsTimedEffectEdits *effects)
 {
+    LRESULT invul_choice;
+    LRESULT cloak_choice;
     long raw_energy;
     long raw_shields;
 
@@ -1863,6 +1920,21 @@ static int read_edited_values(HWND window, unsigned int *lives,
     *primary_flags = collect_primary_flags();
     *secondary_flags = collect_secondary_flags();
     *player_flags = collect_inventory_flags();
+    invul_choice = SendMessageA(ship_fields[DMS_SHIP_INVULNERABLE],
+                                CB_GETCURSEL, 0, 0);
+    cloak_choice = SendMessageA(ship_fields[DMS_SHIP_CLOAKED],
+                                CB_GETCURSEL, 0, 0);
+    if (effects == NULL ||
+        invul_choice < 0 ||
+        invul_choice > (LRESULT)DMS_EFFECT_RENEW_30 ||
+        cloak_choice < 0 ||
+        cloak_choice > (LRESULT)DMS_EFFECT_RENEW_30) {
+        MessageBoxA(window, "Choose Keep, Turn off or Renew 30 s.",
+                    "Invalid timed effect", MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+    }
+    effects->invulnerable = (unsigned int)invul_choice;
+    effects->cloaked = (unsigned int)cloak_choice;
     return 1;
 }
 
@@ -1882,6 +1954,7 @@ static void save_direct(HWND window)
     unsigned long player_flags;
     unsigned long vulcan_ammo;
     unsigned long secondary_ammo[DMS_MAX_WEAPONS];
+    DmsTimedEffectEdits effects;
     DmsSaveCopyStatus status;
 
     if (!has_displayed_fields || !is_edit_dirty() ||
@@ -1890,7 +1963,8 @@ static void save_direct(HWND window)
     }
     if (!read_edited_values(window, &lives, energy, shields,
                             &primary_flags, &secondary_flags,
-                            &player_flags, &vulcan_ammo, secondary_ammo)) {
+                            &player_flags, &vulcan_ammo, secondary_ammo,
+                            &effects)) {
         return;
     }
     strcpy(source, current_save_path);
@@ -1898,10 +1972,10 @@ static void save_direct(HWND window)
 
     save_in_progress = 1;
     update_save_button();
-    status = dms_save_ammunition_with_backup(
+    status = dms_save_timed_effects_with_backup(
         source, lives, energy, shields, primary_flags,
         secondary_flags, player_flags, vulcan_ammo, secondary_ammo,
-        backup, sizeof(backup));
+        &effects, backup, sizeof(backup));
     save_in_progress = 0;
 
     if (status != DMS_SAVE_COPY_OK) {
@@ -2144,6 +2218,12 @@ static LRESULT CALLBACK editor_window_proc(HWND window, UINT message,
             if (LOWORD(w_param) == DMS_COMBO_LASER_EDITION &&
                 HIWORD(w_param) == CBN_SELCHANGE && has_displayed_fields) {
                 update_laser_label(&displayed_fields);
+                return 0;
+            }
+            if ((LOWORD(w_param) == DMS_COMBO_TIMED_INVULNERABLE ||
+                 LOWORD(w_param) == DMS_COMBO_TIMED_CLOAKED) &&
+                HIWORD(w_param) == CBN_SELCHANGE) {
+                update_save_button();
                 return 0;
             }
             if ((LOWORD(w_param) == DMS_EDIT_LIVES ||

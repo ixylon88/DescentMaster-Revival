@@ -147,6 +147,9 @@ static DmsSaveCopyStatus status_for_fields(DmsFieldsStatus status)
     if (status == DMS_FIELDS_UNSAFE_INVENTORY_SELECTION) {
         return DMS_SAVE_COPY_UNSAFE_INVENTORY;
     }
+    if (status == DMS_FIELDS_INVALID_EFFECT_EDIT) {
+        return DMS_SAVE_COPY_INVALID_EFFECT_EDIT;
+    }
     return DMS_SAVE_COPY_INVALID_SOURCE;
 }
 
@@ -167,6 +170,12 @@ static int verify_ammunition_fields(const DmsSaveFields *fields,
     }
     if (plan->player_flags_requested &&
         fields->player_flags != plan->player_flags) {
+        return 0;
+    }
+    if (plan->timed_effects_requested &&
+        (fields->cloak_time_raw != plan->requested_cloak_time_raw ||
+         fields->invulnerable_time_raw !=
+             plan->requested_invulnerable_time_raw)) {
         return 0;
     }
     if (fields->primary_ammo[1] != plan->vulcan_ammo) {
@@ -192,7 +201,8 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
                                         unsigned long player_flags,
                                         int ammunition_mode,
                                         unsigned long vulcan_ammo,
-                                        const unsigned long secondary_ammo[DMS_MAX_WEAPONS])
+                                        const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                        const DmsTimedEffectEdits *effects)
 {
     DmsFieldsStatus field_status;
     DmsStatsPatch plan;
@@ -241,6 +251,10 @@ static DmsSaveCopyStatus write_new_copy(const char *source_path,
             source_path, lives, energy_text, shields_text,
             primary_weapon_flags, secondary_weapon_flags,
             player_flags, vulcan_ammo, secondary_ammo, &plan);
+        if (field_status == DMS_FIELDS_OK && effects != NULL) {
+            field_status = dms_extend_timed_effect_patch(
+                source_path, effects, &plan);
+        }
     } else if (weapons_mode) {
         field_status = dms_prepare_primary_weapon_patch(
             source_path, lives, energy_text, shields_text,
@@ -378,7 +392,7 @@ DmsSaveCopyStatus dms_save_lives_as_copy(const char *source_path,
                                          unsigned int new_lives)
 {
     return write_new_copy(source_path, destination_path, new_lives,
-                          NULL, NULL, 0, 0, 0U, 0U, 0UL, 0, 0UL, NULL);
+                          NULL, NULL, 0, 0, 0U, 0U, 0UL, 0, 0UL, NULL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
@@ -389,7 +403,7 @@ DmsSaveCopyStatus dms_save_stats_as_copy(const char *source_path,
 {
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text, 1, 0, 0U,
-                          0U, 0UL, 0, 0UL, NULL);
+                          0U, 0UL, 0, 0UL, NULL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
@@ -403,7 +417,7 @@ DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text,
                           1, 1, primary_weapon_flags, 0U, 0UL,
-                          0, 0UL, NULL);
+                          0, 0UL, NULL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_ammunition_as_copy(
@@ -421,7 +435,30 @@ DmsSaveCopyStatus dms_save_ammunition_as_copy(
     return write_new_copy(source_path, destination_path, new_lives,
                           energy_text, shields_text, 1, 1,
                           primary_weapon_flags, secondary_weapon_flags,
-                          player_flags, 1, vulcan_ammo, secondary_ammo);
+                          player_flags, 1, vulcan_ammo, secondary_ammo, NULL);
+}
+
+DmsSaveCopyStatus dms_save_timed_effects_as_copy(
+                                         const char *source_path,
+                                         const char *destination_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects)
+{
+    if (effects == NULL) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
+    return write_new_copy(source_path, destination_path, new_lives,
+                          energy_text, shields_text, 1, 1,
+                          primary_weapon_flags, secondary_weapon_flags,
+                          player_flags, 1, vulcan_ammo, secondary_ammo,
+                          effects);
 }
 
 /* Verify against exactly the source-side plan; do not trust the output
@@ -775,7 +812,8 @@ static DmsSaveCopyStatus save_with_backup(
                                          unsigned int backup_capacity,
                                          int ammunition_mode,
                                          unsigned long vulcan_ammo,
-                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS])
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects)
 {
     DmsStatsPatch plan;
     DmsFieldsStatus plan_status;
@@ -802,6 +840,10 @@ static DmsSaveCopyStatus save_with_backup(
             source_path, new_lives, energy_text, shields_text,
             primary_weapon_flags, secondary_weapon_flags,
             player_flags, vulcan_ammo, secondary_ammo, &plan);
+        if (plan_status == DMS_FIELDS_OK && effects != NULL) {
+            plan_status = dms_extend_timed_effect_patch(
+                source_path, effects, &plan);
+        }
     } else {
         plan_status = dms_prepare_primary_weapon_patch(
             source_path, new_lives, energy_text, shields_text,
@@ -819,11 +861,19 @@ static DmsSaveCopyStatus save_with_backup(
         return status;
     }
     if (ammunition_mode) {
-        status = dms_save_ammunition_as_copy(
-            source_path, staged, new_lives,
-            energy_text, shields_text, primary_weapon_flags,
-            secondary_weapon_flags, player_flags,
-            vulcan_ammo, secondary_ammo);
+        if (effects != NULL) {
+            status = dms_save_timed_effects_as_copy(
+                source_path, staged, new_lives,
+                energy_text, shields_text, primary_weapon_flags,
+                secondary_weapon_flags, player_flags,
+                vulcan_ammo, secondary_ammo, effects);
+        } else {
+            status = dms_save_ammunition_as_copy(
+                source_path, staged, new_lives,
+                energy_text, shields_text, primary_weapon_flags,
+                secondary_weapon_flags, player_flags,
+                vulcan_ammo, secondary_ammo);
+        }
     } else {
         status = dms_save_primary_weapons_as_copy(
             source_path, staged, new_lives,
@@ -860,7 +910,7 @@ DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
 {
     return save_with_backup(source_path, new_lives, energy_text,
                             shields_text, primary_weapon_flags, 0U, 0UL,
-                            backup_path, backup_capacity, 0, 0UL, NULL);
+                            backup_path, backup_capacity, 0, 0UL, NULL, NULL);
 }
 
 DmsSaveCopyStatus dms_save_ammunition_with_backup(
@@ -880,7 +930,31 @@ DmsSaveCopyStatus dms_save_ammunition_with_backup(
                             shields_text, primary_weapon_flags,
                             secondary_weapon_flags, player_flags,
                             backup_path, backup_capacity, 1,
-                            vulcan_ammo, secondary_ammo);
+                            vulcan_ammo, secondary_ammo, NULL);
+}
+
+DmsSaveCopyStatus dms_save_timed_effects_with_backup(
+                                         const char *source_path,
+                                         unsigned int new_lives,
+                                         const char *energy_text,
+                                         const char *shields_text,
+                                         unsigned int primary_weapon_flags,
+                                         unsigned int secondary_weapon_flags,
+                                         unsigned long player_flags,
+                                         unsigned long vulcan_ammo,
+                                         const unsigned long secondary_ammo[DMS_MAX_WEAPONS],
+                                         const DmsTimedEffectEdits *effects,
+                                         char *backup_path,
+                                         unsigned int backup_capacity)
+{
+    if (effects == NULL) {
+        return DMS_SAVE_COPY_INVALID_ARGUMENT;
+    }
+    return save_with_backup(source_path, new_lives, energy_text,
+                            shields_text, primary_weapon_flags,
+                            secondary_weapon_flags, player_flags,
+                            backup_path, backup_capacity, 1,
+                            vulcan_ammo, secondary_ammo, effects);
 }
 
 /* Reinstall one validated timestamped backup into the canonical SG slot.
@@ -970,6 +1044,7 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_ROLLBACK_FAILED: return "RESTORE FAILED: Original is preserved at the timestamped backup path";
         case DMS_SAVE_COPY_INVALID_BACKUP: return "The selected file is not a backup for this save slot";
         case DMS_SAVE_COPY_INVALID_AMMUNITION: return "Ammunition must be 0..65535";
+        case DMS_SAVE_COPY_INVALID_EFFECT_EDIT: return "Timed effect: choose Keep, Off or Renew 30 s (valid GameTime required)";
         default: return "Unknown copy error";
     }
 }
