@@ -131,23 +131,54 @@ existence and whether its contents match the exact old or new text.
    test, these **distinct creation timestamps** allow us to determine
    which file's creation date follows the canonical name.
    A platform may reject this case; preserve the old bytes either way.
-6. **Existing baseline:** between the first and second MoveFileA
-   operations, the canonical slot name is absent and the original is
-   under its backup name.
+6. **Already occupied backup name:** creates a synthetic
+   `collision-backup.tmp` containing an obvious sentinel and a separate
+   untouched guard copy of the original, then invokes `ReplaceFileA`.
+   **Only this disposable sentinel may be overwritten by the experiment.**
+   Log whether the native API rejects the call, preserves the sentinel,
+   or replaces it with original bytes. This tests why the production
+   writer must use a genuinely unique, reserved backup name—not merely
+   assume `ReplaceFileA` protects an occupied backup path.
+7. **Locked replacement stage:** open the new file without
+   `FILE_SHARE_DELETE`, then invoke `ReplaceFileA` with the usual
+   original and unused backup paths. Inspect all paths and the exact
+   original bytes after the call.
+8. **WRITE_DAC access observation:** the collision scenario attempts
+   an access check with `CreateFileA(..., WRITE_DAC, ...)` on the
+   synthetic slot and stage. This **does not change their ACLs** and
+   does not prove that ACL merging preserves all security descriptors.
+9. **Synthetic interrupted/1177-like state:** use a deliberate
+   `MoveFileA` to put the original under a backup name while leaving
+   the staged replacement untouched, leaving the canonical name
+   absent. Verify the old and staged bytes; restore the original
+   using `MoveFileA` only when its verified backup exists and the
+   canonical name is still absent. This is a **model of a possible
+   recovery state**, NOT an induced genuine 1177 kernel error.
+10. **Existing baseline:** between the first and second `MoveFileA`
+    operations, the canonical slot name is absent and the original is
+    under its backup name.
 
 The automated PASS result means only that the disposable bytes and
 names satisfy the tested assertions. **Creation, modification and
 HIDDEN/READONLY attribute behavior has now been observed on real W2K
 and XP local-NTFS VMs**, as summarized above; it is not universal
-metadata preservation. This version does **not** test ACL/WRITE_DAC,
-alternate data streams, backup collision races, remote shares,
-junctions, concurrent readers, or sudden power loss. Those must be
+metadata preservation. The extra collision, locked-stage, WRITE_DAC
+access and synthetic-recovery cases have been added **after** those
+historical runs; obtain new W2K/XP results before drawing conclusions.
+This version still does **not** test an actual denial of WRITE_DAC via
+modified ACLs, genuine 1175/1176/1177 kernel failures, alternate data
+streams, backup-name races between separate processes, remote shares,
+junctions, concurrent readers or sudden power loss. Those must be
 addressed before choosing a production replacement policy.
 
 ### Documented ReplaceFile error states
 
 Microsoft describes error codes **1175**, **1176** and **1177** with
-different possible filesystem/name outcomes. In particular, 1177 may
+different possible filesystem/name outcomes. The synthetic interrupted
+scenario does **not** demonstrate that Windows produced error 1177.
+The backup collision case is intentionally destructive **only inside
+its unique test folder**; the separate guard preserves a second copy
+of the original data even if the occupied synthetic backup is replaced. In particular, 1177 may
 mean the original moved to the backup and the replacement inherited
 attributes but remains under its temporary name. There must never
 be an automatic blind retry or deletion after a failure without
