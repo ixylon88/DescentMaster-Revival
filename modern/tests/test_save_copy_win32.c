@@ -675,6 +675,34 @@ static void test_native_ntfs_save_restore(int d2)
     check(DeleteFileA(interrupted_backup) != 0,
           "native: clean synthetic independent failure backup");
 
+    /* Exercise the same failure boundary during RESTORE, preserving
+       the current canonical and selected historical backup unchanged. */
+    dms_test_fail_next_ntfs_replace();
+    current_backup[0] = '\0';
+    status = dms_restore_save_from_backup(
+        source, first_backup, current_backup, sizeof(current_backup));
+    check(status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
+          dms_test_last_activation_was_ntfs() &&
+          current_backup[0] != '\0',
+          "native: injected Restore failure reports independent backup");
+    check(read_data(source, size) && result[base + 40U] == 9U,
+          "native: failed Restore retains exact previous current slot");
+    check(read_data(current_backup, size) &&
+          result[base + 40U] == 9U,
+          "native: failed Restore leaves byte-exact current-slot backup");
+    check(read_data(first_backup, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: failed Restore never changes selected historical backup");
+    strcpy(stage, current_backup);
+    strcat(stage, ".dms-new");
+    check(read_data(stage, size) &&
+          memcmp(result, fixture, size) == 0,
+          "native: failed Restore keeps exact staged historical bytes");
+    check(DeleteFileA(stage) != 0,
+          "native: remove inspected synthetic Restore failed stage");
+    check(DeleteFileA(current_backup) != 0,
+          "native: remove inspected synthetic Restore backup");
+
     current_backup[0] = '\0';
     status = dms_restore_save_from_backup(
         source, first_backup, current_backup, sizeof(current_backup));
