@@ -93,7 +93,7 @@ try {
     # Independent W2K/XP NTFS capability and failure-path probe. This
     # experiment is NOT linked into DmsEditor32.exe or its Save writer.
     # Windows CI runs only on the 2022 host; historical VM tests are separate.
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $replacementProbe /Fe:DmsReplaceProbe_modern.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $replacementProbe advapi32.lib /Fe:DmsReplaceProbe_modern.exe
     if ($LASTEXITCODE -ne 0) { throw 'NTFS replacement probe build failed.' }
     if (-not $SkipTests) {
         & .\DmsReplaceProbe_modern.exe --run $output
