@@ -1047,8 +1047,20 @@ static int create_weapons_page(HWND window)
     if (laser_selection_control == NULL) {
         return 0;
     }
-    /* Do not force a 304-pixel popup for a 150-pixel combo. The native
-       Win32 default matches the closed control's width on legacy OSes. */
+    /* Give the opened list only half a native scrollbar of extra room.
+       Use pixel geometry and GetSystemMetrics (already DPI-adjusted),
+       not a hard-coded logical width that scales twice on XP. */
+    {
+        RECT bounds;
+        int extra = GetSystemMetrics(SM_CXVSCROLL) / 2;
+
+        if (!GetWindowRect(laser_selection_control, &bounds) ||
+            SendMessageA(laser_selection_control, CB_SETDROPPEDWIDTH,
+                         (WPARAM)(bounds.right - bounds.left + extra),
+                         0) == CB_ERR) {
+            return 0;
+        }
+    }
     EnableWindow(laser_selection_control, FALSE);
 
     if (static_text(window, "Raw", 214, 160, 54,
@@ -1271,17 +1283,19 @@ static int laser_dropdown_smoke(void)
     DmsSaveFields test;
     RECT bounds;
     LRESULT popup_width;
+    int expected_width;
     unsigned int raw;
 
-    /* The popup should no longer span roughly twice the closed control.
-       Verify actual native Win32 geometry, including DPI scaling. */
+    /* Check the precise half-scrollbar increase at the actual DPI.
+       The popup must not jump back to the old 304-logical-pixel width. */
     if (!GetWindowRect(laser_selection_control, &bounds)) {
         return 0;
     }
+    expected_width = bounds.right - bounds.left +
+                     GetSystemMetrics(SM_CXVSCROLL) / 2;
     popup_width = SendMessageA(laser_selection_control,
                                CB_GETDROPPEDWIDTH, 0, 0);
-    if (popup_width <= 0 ||
-        popup_width > 3L * (bounds.right - bounds.left) / 2L) {
+    if (popup_width != (LRESULT)expected_width) {
         return 0;
     }
 
