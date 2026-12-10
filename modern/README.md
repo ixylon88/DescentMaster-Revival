@@ -400,7 +400,7 @@ for the production editor**.
 
 ### Target-specific Save/Restore integrity on Windows 2000 and XP (experimental)
 
-**Implementation candidate in PR #42, not yet historically VM-approved:**
+**Implementation candidate in PR #42, historically VM smoke-tested but not yet merged:**
 The *same shared* Save/Restore activation function now selects the
 following two strategies at runtime. The target binary label alone
 does not determine which filesystem path is used.
@@ -431,9 +431,11 @@ This improves the normal single-call namespace replacement but is
 **not a full transaction**: a filename change can race the final identity
 check, permissions/ACL handling depends on the actual OS and caller,
 and flushes do not guarantee survival of sudden power loss. The game
-should be closed while saving or restoring. The native path has passed
-modern-host synthetic integration tests; actual W2K SP4 / XP SP3 editor
-acceptance remains mandatory before this PR is merged.
+should be closed while saving or restoring. The native path has passed modern-host synthetic integration tests and
+isolated production-writer `--native-only` checks on actual Windows 2000
+SP4 + Update Rollup 1 and Windows XP SP3 NTFS VMs (**54/54 PASS each**,
+10 December 2026). These results do not cover all GUI interactions,
+ACL denial, races or abrupt power loss.
 
 The objective is **better continuity of the canonical `.sg?` save name
 during replacement**, not merely the availability of additional Kernel32
@@ -457,13 +459,12 @@ The editor must fail closed when a native replacement cannot merge
 permissions safely; it never uses ignore-ACL or ignore-merge flags.
 The unit and integration tests cover synthetic file bytes, native
 commit failure injection, the existing legacy rollback and backups.
-A production release still requires target-OS VM checks for new
-Save/Restore code, especially ACL-sensitive or ambiguous failures.
+Final release review must still distinguish tested Save/Restore outcomes
+from untested ACL-sensitive, concurrent and partially completed failures.
 
 This is tracked under [Issue #20](https://github.com/ixylon88/DescentMaster-Revival/issues/20).
-Until the experimental path has passed the historical VM acceptance
-and is merged, the *released* editor still uses the original two-rename
-writer. The two-rename warning above remains applicable to every
+Until the experimental path is merged, the *released* editor still uses
+the original two-rename writer. The two-rename warning above remains applicable to every
 environment where the conservative fallback is selected.
 
 References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.com/wiki/index.php/Microsoft_KB_Archive/274487),
