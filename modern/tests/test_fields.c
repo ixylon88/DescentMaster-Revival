@@ -635,6 +635,39 @@ static void test_primary_weapon_patch_plan(int d2)
           DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
           "unrecognized bit changes rejected");
 
+    if (d2) {
+        unsigned int super_bit = 1U << DMS_D2_SUPER_LASER_SLOT;
+        unsigned int unusual_mask = before_mask | super_bit;
+
+        /* The D2 pseudo-weapon bit is not a possession upgrade. */
+        check(dms_prepare_primary_weapon_patch(
+                  "dms_fields_test.tmp", 145U,
+                  energy, shields, unusual_mask, &patch) ==
+              DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+              "D2 Super Laser pseudo-bit cannot be granted");
+        check(patch.count == 0U, "pseudo-bit rejection clears patch plan");
+
+        /* A historic save may already have this bit set. Normal edits
+           must preserve it; clearing it is equally forbidden. */
+        fixture[base + 46U] = (unsigned char)(unusual_mask & 255U);
+        check(write_fixture(size), "D2 unusual Super Laser mask fixture created");
+        status = dms_prepare_primary_weapon_patch(
+            "dms_fields_test.tmp", 145U, energy, shields,
+            after_mask | super_bit, &patch);
+        check(status == DMS_FIELDS_OK &&
+              patch.primary_weapon_flags == (after_mask | super_bit) &&
+              patch.count == 1U,
+              "ordinary primary edit preserves historical D2 pseudo-bit");
+        check(dms_prepare_primary_weapon_patch(
+                  "dms_fields_test.tmp", 145U,
+                  energy, shields, after_mask, &patch) ==
+              DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
+              "existing D2 Super Laser pseudo-bit cannot be cleared");
+        check(patch.count == 0U, "pseudo-bit clearing creates no patch");
+        fixture[base + 46U] = (unsigned char)(before_mask & 255U);
+        check(write_fixture(size), "restore original D2 primary mask fixture");
+    }
+
     fixture[settings] = 0U; /* Check the currently selected laser. */
     check(write_fixture(size), "rewrite primary selection fixture");
     check(dms_prepare_primary_weapon_patch(
