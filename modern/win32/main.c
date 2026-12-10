@@ -136,6 +136,9 @@ static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
+static HWND vulcan_raw_caption_control = NULL;
+static HWND vulcan_game_caption_control = NULL;
+static HWND vulcan_status_caption_control = NULL;
 static HWND vulcan_game_value_control = NULL;
 static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
@@ -1070,9 +1073,7 @@ static int create_weapons_page(HWND window)
     }
     EnableWindow(laser_selection_control, FALSE);
 
-    if (static_text(window, "Raw", 214, 160, 54,
-                    DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Flag", 398, 127, 28,
+    if (static_text(window, "Flag", 398, 127, 28,
                     DMS_PAGE_WEAPONS) == NULL ||
         static_text(window, "Ammo", 426, 127, 56,
                     DMS_PAGE_WEAPONS) == NULL ||
@@ -1136,21 +1137,29 @@ static int create_weapons_page(HWND window)
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
 
-    /* The stored raw 16-bit value stays editable; its original-game
-       HUD calculation and warning remain read-only directly below. */
+    /* The raw Vulcan/Gauss count and two read-only values belong together.
+       A compact aligned row below the weapon list avoids the old vertical
+       stack inside the narrow checkbox column. No file logic changes. */
+    vulcan_raw_caption_control = static_text_single_line(
+        window, "Vulcan/Gauss", 29, 366, 102, DMS_PAGE_WEAPONS);
+    vulcan_game_caption_control = static_text_single_line(
+        window, "In game", 142, 366, 63, DMS_PAGE_WEAPONS);
+    vulcan_status_caption_control = static_text_single_line(
+        window, "Status", 213, 366, 56, DMS_PAGE_WEAPONS);
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        214, 182, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        29, 390, 102, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    if (static_text(window, "In game:", 214, 207, 55,
-                    DMS_PAGE_WEAPONS) == NULL) {
-        return 0;
-    }
+    /* Static text starts slightly lower than the EDIT box because the
+       native text-edit control vertically insets its text. */
     vulcan_game_value_control = static_text_single_line(
-        window, "-", 214, 227, 56, DMS_PAGE_WEAPONS);
+        window, "-", 142, 393, 63, DMS_PAGE_WEAPONS);
     vulcan_game_warning_control = static_text_single_line(
-        window, "", 214, 248, 56, DMS_PAGE_WEAPONS);
-    if (vulcan_ammo_control == NULL ||
+        window, "", 213, 393, 56, DMS_PAGE_WEAPONS);
+    if (vulcan_raw_caption_control == NULL ||
+        vulcan_game_caption_control == NULL ||
+        vulcan_status_caption_control == NULL ||
+        vulcan_ammo_control == NULL ||
         vulcan_game_value_control == NULL ||
         vulcan_game_warning_control == NULL) {
         return 0;
