@@ -110,15 +110,17 @@ existence and whether its contents match the exact old or new text.
 
 ## Fourth research round: backup collisions and recoverability
 
-The new cases were added **after** the W2K 16/16 and XP 15/15
-third-round results. Run the newly packaged probes on both historical
-VMs; the existing RESULTS.txt files from earlier rounds do not contain
-this evidence.
+The fourth research round has now **also been tested on actual Windows
+2000 SP4 (28/28 PASS) and Windows XP SP3 (27/27 PASS)**, as well as the
+modern CI host. The one-check difference is the previously established
+read-only replacement behavior. The findings below apply to the
+historical systems as well as the modern CI host.
 
-**Modern Windows Server 2022 CI observation (not yet W2K/XP):**
+**Confirmed observations across both tested historical NTFS VMs:**
 
 - Native `ReplaceFileA` with an **already occupied backup pathname**
-  returned success and **overwrote the old synthetic backup sentinel**.
+  returned success and **overwrote the old synthetic backup sentinel on
+  W2K and XP**, not merely on modern Windows.
   The immediately replaced original was saved, but the *older* backup
   content was lost. The test kept another separate original guard.
 - Creating a backup first with `CopyFileA(source,backup,TRUE)`
@@ -135,9 +137,32 @@ this evidence.
   an independent backup could be restored to an absent canonical name.
   It did **not** induce a real kernel 1177 result.
 
-Both modern-host Open Watcom profiles and MSVC passed **27/27** probe
-assertions in this round. Real W2K/XP outcomes could differ (including
-read-only behavior); no production code or actual save file is involved.
+Both modern-host Open Watcom profiles and MSVC passed **27/27**
+probe assertions; actual W2K reported **28/28** and XP **27/27**.
+No production code or actual game save file is involved.
+
+## Fifth research round: concurrent source protection (awaiting W2K/XP)
+
+The next standalone build introduces **two extra, synthetic-only cases**:
+
+- Open an original fixture for `GENERIC_READ` with
+  `FILE_SHARE_READ | FILE_SHARE_DELETE`, and confirm that a second
+  `GENERIC_WRITE` open is rejected. While the read guard is still open,
+  create and verify an independent backup and attempt
+  `ReplaceFileA(slot, stage, NULL, 0, ...)`. Some Windows implementations
+  may refuse to replace a file while such a handle is open. **Both
+  outcomes are accepted as observations**, provided the original
+  backup remains exact and recoverable; inspect the API error.
+- Deliberately change the original synthetic file **after** creating
+  the independent backup and confirm the mismatch is detected. This
+  demonstration must **refuse to attempt replacement**; it is not a
+  concurrent process stress test and cannot prove elimination of
+  time-of-check/time-of-use races.
+
+The editor's productive Save/Restore logic remains unchanged. Do not
+infer that `FILE_SHARE_DELETE` alone guarantees a lock-free,
+crash-safe atomic replacement; only the actual historic OS tests and
+subsequent production-specific verification can establish a safe policy.
 
 ## Cases and expected observations
 
@@ -198,7 +223,16 @@ read-only behavior); no production code or actual save file is involved.
    using `MoveFileA` only when its verified backup exists and the
    canonical name is still absent. This is a **model of a possible
    recovery state**, NOT an induced genuine 1177 kernel error.
-12. **Existing baseline:** between the first and second `MoveFileA`
+12. **Held READ guard with DELETE sharing:** confirms that a second
+    writer cannot open the source while the guard is held; tests
+    whether ReplaceFileA may atomically replace the canonical name
+    **while the read guard remains open**. Logs error and exact backup.
+    The result may be success or rejection depending on the OS.
+13. **Source changed after backup:** deliberately mutates one byte of
+    the synthetic original after copying it to the independent backup,
+    detects that backup and current source no longer match, and does
+    **not** call ReplaceFileA.
+14. **Existing baseline:** between the first and second `MoveFileA`
     operations, the canonical slot name is absent and the original is
     under its backup name.
 
@@ -206,11 +240,12 @@ The automated PASS result means only that the disposable bytes and
 names satisfy the tested assertions. **Creation, modification and
 HIDDEN/READONLY attribute behavior has now been observed on real W2K
 and XP local-NTFS VMs**, as summarized above; it is not universal
-metadata preservation. The extra collision, collision-safe backup copy, locked-stage,
-WRITE_DAC access and synthetic-recovery cases have been added **after**
-those historical runs; obtain new W2K/XP results before drawing
-conclusions. Importantly, the direct `ReplaceFileA` collision experiment
-may overwrite its **disposable** pre-existing backup sentinel. Do not
+metadata preservation. The collision, collision-safe backup copy, locked-stage, WRITE_DAC
+access and synthetic-recovery cases have now been **confirmed on both
+W2K and XP**. The newer read-guard and source-mutation scenarios still
+require historical VM testing. Importantly, the direct `ReplaceFileA`
+collision experiment **overwrites its disposable pre-existing backup
+sentinel on both W2K and XP**. Do not
 use this behavior with production backups; even a non-overwriting
 `CopyFileA(..., TRUE)` backup must be flushed, independently verified,
 and protected from concurrent edits before production use.
