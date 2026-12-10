@@ -156,9 +156,30 @@ const char *dms_laser_name(DmsLaserEdition edition, unsigned int stored_value)
         return NULL;
     }
 
-    /* Maintainer UI convention: raw byte N selects descriptive item N.
-       Keep historical list gaps; never infer a row index from N. */
-    number = stored_value;
+    /* The original list numbers are descriptive, not uniformly raw
+       projectile IDs. D1 passes laser_level directly to the firing
+       routine: 0..3 are Lasers 1..4, while later registered IDs such
+       as 17 (Smart missiles) already match the numbered references.
+       Raw D1 value 4 is not source-verified: never label it Laser 4. */
+    if (stored_value <= 3U) {
+        static const char *const normal_lasers[4] = {
+            "Laser 1", "Laser 2", "Laser 3", "Laser 4"
+        };
+        return normal_lasers[stored_value];
+    }
+    if ((edition == DMS_LASER_D1_SHAREWARE ||
+         edition == DMS_LASER_D1_REGISTERED) && stored_value == 4U) {
+        return NULL;
+    }
+
+    /* D2's 0..3 fire ordinary Lasers, then 4/5 fire Super Laser
+       projectiles 30/31; from raw 6 the projectile ID is raw+26.
+       The historical D2 reference entries are numbered from 1, so
+       their entry number is always the raw level plus one.
+       This is display-only: the saved raw byte is NEVER offset. */
+    number = (edition == DMS_LASER_D2_DEMO ||
+              edition == DMS_LASER_D2_REGISTERED)
+           ? stored_value + 1U : stored_value;
     table = &tables[(unsigned int)edition];
     for (i = 0U; i < table->count; ++i) {
         if (table->entries[i].list_number == number) {
