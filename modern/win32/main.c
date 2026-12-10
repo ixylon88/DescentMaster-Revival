@@ -1900,10 +1900,22 @@ static int parse_laser_raw(unsigned int *value)
     return 1;
 }
 
-/* Secondary counts are u16 raw values, but the original pickup caps
-   vary by weapon and D2 Ammo Rack ownership. Show a warning beside
-   each editable missile without modifying its value or possession bit.
-   Invalid pasted input is noted even when ES_NUMBER is in use. */
+/* Keep the original-game cap visible even if no warning is active.
+   Above it, show both the warning and the cap (e.g. "over max (5)").
+   The actual u16 value is never clamped or silently rewritten. */
+static void format_ammo_limit(char text[32], unsigned int maximum,
+                              int above_normal_max)
+{
+    if (above_normal_max) {
+        sprintf(text, "over max (%u)", maximum);
+    } else {
+        sprintf(text, "%u", maximum);
+    }
+}
+
+/* Show original game caps next to every secondary ammo field, including
+   live D2 Ammo Rack adjustments. Unsafe D2 bomb values remain a separate
+   save-blocking warning; 99 is the memory-safety ceiling, not a pickup cap. */
 static void update_secondary_ammo_hints(void)
 {
     unsigned int i;
@@ -1913,24 +1925,29 @@ static void update_secondary_ammo_hints(void)
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         unsigned long raw;
         unsigned int maximum;
+        char hint[32];
 
         if (!has_displayed_fields ||
             i >= displayed_fields.weapon_count) {
             SetWindowTextA(secondary_ammo_status[i], "");
             continue;
         }
-        if (!parse_ammunition(secondary_ammo_controls[i], &raw)) {
-            SetWindowTextA(secondary_ammo_status[i], "invalid");
+        if (!dms_ammo_game_max(displayed_fields.format, flags, 1,
+                                i, &maximum) ||
+            !parse_ammunition(secondary_ammo_controls[i], &raw)) {
+            strcpy(hint, "invalid");
         } else if (!dms_ammo_value_safe_for_save(displayed_fields.format,
                                                  i, raw)) {
-            SetWindowTextA(secondary_ammo_status[i], "unsafe");
-        } else if (!dms_ammo_game_max(displayed_fields.format, flags, 1,
-                                      i, &maximum)) {
-            SetWindowTextA(secondary_ammo_status[i], "invalid");
+            if (dms_is_d2_bomb_slot(displayed_fields.format, i)) {
+                sprintf(hint, "unsafe (%u)", DMS_D2_BOMB_SAFE_MAX);
+            } else {
+                strcpy(hint, "unsafe");
+            }
         } else {
-            SetWindowTextA(secondary_ammo_status[i],
-                           raw > (unsigned long)maximum ? "over max" : "");
+            format_ammo_limit(hint, maximum,
+                              raw > (unsigned long)maximum);
         }
+        SetWindowTextA(secondary_ammo_status[i], hint);
     }
 }
 
@@ -1941,27 +1958,32 @@ static void update_secondary_ammo_hints(void)
 static void update_vulcan_game_preview(void)
 {
     unsigned long raw;
+    unsigned long flags;
+    unsigned int maximum;
     long game_shots;
     int above_normal_max;
-    char text[24];
+    char text[32];
+    char hint[32];
 
     if (!has_displayed_fields) {
         SetWindowTextA(vulcan_game_value_control, "-");
         SetWindowTextA(vulcan_game_warning_control, "");
         return;
     }
+    flags = collect_inventory_flags();
     if (!parse_ammunition(vulcan_ammo_control, &raw) ||
-        !dms_vulcan_game_display(displayed_fields.format, raw,
-                                 collect_inventory_flags(),
-                                 &game_shots, &above_normal_max)) {
+        !dms_vulcan_game_display(displayed_fields.format, raw, flags,
+                                 &game_shots, &above_normal_max) ||
+        !dms_ammo_game_max(displayed_fields.format, flags, 0, 1U,
+                            &maximum)) {
         SetWindowTextA(vulcan_game_value_control, "-");
         SetWindowTextA(vulcan_game_warning_control, "invalid");
         return;
     }
     sprintf(text, "%ld", game_shots);
+    format_ammo_limit(hint, maximum, above_normal_max);
     SetWindowTextA(vulcan_game_value_control, text);
-    SetWindowTextA(vulcan_game_warning_control,
-                   above_normal_max ? "over max" : "");
+    SetWindowTextA(vulcan_game_warning_control, hint);
 }
 
 static int read_ammunition(unsigned long *vulcan,
