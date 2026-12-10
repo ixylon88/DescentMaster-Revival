@@ -107,8 +107,8 @@ enum DmsShipField {
 };
 
 static const char *const primary_names[DMS_MAX_WEAPONS] = {
-    "Laser", "Vulcan cannon", "Spreadfire cannon", "Plasma cannon",
-    "Fusion cannon", "Super laser", "Gauss cannon", "Helix cannon",
+    "Laser", "Vulcan cannon (*)", "Spreadfire cannon", "Plasma cannon",
+    "Fusion cannon", "Super laser", "Gauss cannon (*)", "Helix cannon",
     "Phoenix cannon", "Omega cannon"
 };
 
@@ -151,6 +151,7 @@ static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
 static HWND laser_selection_control = NULL;
+static HWND laser_level_caption_control = NULL;
 static HWND laser_edition_control = NULL;
 static DmsSaveFields displayed_fields;
 static int has_displayed_fields = 0;
@@ -581,8 +582,9 @@ static void set_primary_caption(unsigned int index, int selected)
     size_t length;
 
     if (!selected) {
-        sprintf(caption, "%s%s", name, shared);
-        SetWindowTextA(primary_name_controls[index], caption);
+        /* Static labels already contain the shared-ammo marker so it is
+           visible before Load and remains present after Clear. */
+        SetWindowTextA(primary_name_controls[index], name);
         return;
     }
 
@@ -1045,13 +1047,15 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
-    if (static_text_single_line(window, "Laser level", 29, 133, 88,
-                                DMS_PAGE_WEAPONS) == NULL) {
+    /* Keep the actual caption control for DPI-aware alignment tests. */
+    laser_level_caption_control = static_text_single_line(
+        window, "Laser level", 29, 133, 72, DMS_PAGE_WEAPONS);
+    if (laser_level_caption_control == NULL) {
         return 0;
     }
     laser_selection_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        118, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
+        103, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
         DMS_PAGE_WEAPONS);
     if (laser_selection_control == NULL) {
         return 0;
@@ -1109,11 +1113,11 @@ static int create_weapons_page(HWND window)
             y = 163 + ((int)i - 1) * 19;
             name = create_control(
                 window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
-                29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
+                65, y, 139, 19, NULL, DMS_PAGE_WEAPONS);
             primary_name_controls[i] = name;
             primary_fields[i] = create_control(
                 window, "BUTTON", "", BS_AUTOCHECKBOX,
-                186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+                207, y, 20, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
                 DMS_PAGE_WEAPONS);
         }
 
@@ -1122,7 +1126,7 @@ static int create_weapons_page(HWND window)
             DMS_PAGE_WEAPONS);
         secondary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
-            390, second_y, 20, 22,
+            391, second_y + 1, 20, 20,
             (HMENU)(DMS_SECONDARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
         secondary_ammo_controls[i] = create_control(
