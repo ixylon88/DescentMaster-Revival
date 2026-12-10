@@ -1,10 +1,10 @@
 # Windows 2000 / XP NTFS replacement probe — research only
 
 **Issue:** [#20](https://github.com/ixylon88/DescentMaster-Revival/issues/20)
-**Status:** Six rounds of synthetic NTFS research have now been
-executed successfully on **real Windows 2000 SP4 + Update Rollup 1**
+**Status:** Seven rounds of synthetic NTFS research have now
+been executed successfully on **real Windows 2000 SP4 + Update Rollup 1**
 and **Windows XP SP3** (in addition to modern Windows CI). Latest
-sixth-round results: **W2K 35/35 PASS; XP 34/34 PASS**. The one-check
+seventh-round results: **W2K 42/42 PASS; XP 41/41 PASS**. The one-check
 difference is the existing read-only-original case: W2K succeeds,
 XP returns error 5 and leaves original intact. These results apply
 only to the tested local NTFS environments and synthetic file fixtures,
@@ -269,9 +269,17 @@ An atomic-looking namespace replacement is **not** a guarantee
 against process termination or power loss. Those outcomes would
 require their own explicit fault-injection and storage tests.
 
-## Seventh research round: conservative recovery state matrix (VM tests pending)
+## Seventh research round: conservative recovery state matrix — both VMs verified
 
-The standalone probe now builds **six deliberate combinations of exact
+The maintainer has now reproduced all six recovery states on real
+**Windows 2000 SP4 (42/42 PASS)** and **Windows XP SP3 (41/41 PASS)**.
+Both systems selected the same conservative decisions, with no failed
+checks. In the one permitted automatic recovery case, a byte-verified
+independent backup was copied to a missing canonical name with
+`CopyFileA(..., TRUE)`, preserving backup and stage; unknown canonical,
+invalid backup and absent-stage states were left unchanged.
+
+The standalone probe builds **six deliberate combinations of exact
 synthetic file bytes and pathnames**, representing possible states around
 a replacement. It does **not** induce Windows kernel error 1175, 1176
 or 1177, and none of these fixtures is a real Descent save.
@@ -436,9 +444,10 @@ Historically, Windows 2000 also had a documented `WRITE_DAC` issue
 with `ReplaceFile` on NTFS network shares (KB274487), which is one
 reason this research restricts itself to fixed local NTFS disks.
 
-Six historical VM probe rounds have been reported by the maintainer;
-**the seventh recovery-matrix round is new** and awaits W2K/XP
-validation. No real game saves or original binaries are required.
+All **seven** historical VM probe rounds have been completed
+successfully by the maintainer on W2K and XP. No real game saves or
+original binaries were used. The synthetic recovery matrix is tested,
+but real kernel error 1175/1176/1177 states remain uninduced.
 
 **Atomic namespace replacement is not crash-proof durability.**
 The actual OS/filesystem and the backup/recovery behavior must
