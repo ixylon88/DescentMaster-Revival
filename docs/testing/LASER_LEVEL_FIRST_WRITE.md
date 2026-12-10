@@ -2,18 +2,23 @@
 
 ## Why the offset matters
 
-The modern Descent I/II save editor previously displayed the descriptive
-`DMLASERS.TXT` reference number as `stored_laser_level + 1`. The
-maintainer requested **direct numeric correspondence**: entering **17**
-must select the historical reference **17**, *not 18*, and must write the
-raw byte **17** on Save and read the same value on reopening.
+In issue #36 the modern editor implemented a user-requested raw-byte
+dropdown (0..255), with each item displaying the same-numbered historical
+`DMLASERS.TXT` reference. This corrected a separate read/write offset
+bug but **did not establish that every label matched the actual game**.
 
-This is a user-interface convention for the **historical descriptive
-reference**. The original game uses zero-based laser-level data for
-ordinary lasers (e.g. raw 0 is normal Laser 1); a matching reference-list
-number does **not** establish what projectile an unusual raw value will
-actually produce in each executable. Raw 0 therefore displays
-`0 - (not listed)` because historical text entries begin at 1.
+**Correction — issue #46 (10 December 2026):** In D1 and D2, raw 0..3
+actually fire **Laser 1..4**. The previous labels were off by one
+(e.g. raw 3 wrongly said Laser 3). D1 Registered's special raw IDs,
+including **17 = Smart missiles**, must NOT be globally shifted.
+D1 raw 4 has no verified name. In D2, raw 4/5 fire Super Laser 5/6
+and subsequent projectile IDs follow the engine's one-based
+reference table at entry `raw+1`. These are **descriptive changes
+only**, not changes to the stored raw byte or selected primary weapon.
+
+The independent C89 editor uses a version-specific lookup; the user's
+private corrected VB3 editor has its own `DMLASERS.TXT` source and
+is not distributed in this repository.
 
 The feature does not change the selected/equipped primary-weapon slot.
 The separate historic VB3 2.0a off-by-one problem remains Issue #27.
@@ -39,9 +44,12 @@ The old D1 `ListIndex + 1` write defect is documented separately in
   beside the file name: `SAVE.sg0 | DGSS v7 (Descent I)` or
   `SAVE.sg0 | DGSS v22 (Descent II)`. Unsupported and incomplete
   files never display an asserted validated version.
-- The description is an independent sparse numeric table. Missing
-  numbers remain `(not listed)`. In particular, **17 always displays
-  numbered reference 17** and Save writes exactly `0x11` (17).
+- The description is an independent sparse numeric reference table
+  plus a small game-specific mapping: raw **0..3 = Laser 1..4** for
+  D1/D2; raw **4/5 = Super Laser 5/6** for D2; D1 Registered raw
+  **17 = Smart missiles** remains unchanged. D1 raw 4 stays
+  `(not listed)` pending evidence. Save writes exactly the chosen
+  raw byte; e.g. `17` becomes `0x11`, regardless of its label.
 - No selected-primary value, ownership bit, weapon-ammo value, clock,
   or unknown field is changed as a side effect.
 - The existing C89 patch plan extends by at most **one byte** at
@@ -53,8 +61,10 @@ The old D1 `ListIndex + 1` write defect is documented separately in
 
 ## Automated checks
 
-- C89 tests for direct sparse lookup: D1 shareware and registered,
-  D2 demo and registered, missing entries, raw **0, 1, 17, 31, 32, 255**.
+- C89 tests for source-grounded labels: D1 shareware and registered,
+  D2 demo and registered, missing entries, D1 normal raw **0..3**,
+  D1 special **17**, D2 Super Laser **4/5**, and selected high raw
+  values including **31, 32, 255**.
 - C89 patch plan tests for D1/D2 offsets, unchanged raw values, exact
   requested value, invalid **256**, no unrelated byte entries.
 - Win32 integrated Save-copy and Save-with-backup/Restore tests:
@@ -71,17 +81,19 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
 1. Open an original save. Note the current raw laser level and
    selected primary weapon. **Save without editing must not change
    the laser byte or any other values.**
-2. Choose dropdown entry **17**. The selected item must begin
-   `17 -`, *not `18 -`*. In D1 Registered, reference 17 is
-   `Smart missiles`; in D2 Registered it is `Fire balls`. Switching
-   the edition selector on the **first tab** must preserve raw 17.
+2. Choose dropdown raw value **17**. The item begins `17 -`.
+   In D1 Registered it is `Smart missiles`; in D2 Registered,
+   after the version-specific mapping, it is `Weak white laser`.
+   Switching the edition selector on the **first tab** must preserve
+   the exact raw value.
 3. Save, reopen and check the raw value is **17**. Inspect the game
    behavior, noting which actual effect/projectile appears.
-4. Repeat with **32** in D2 registered; label should read
-   `32 - Enemy smart missiles`. Also check unusual unlisted values,
-   e.g. **255**, can be saved/restored without normalization.
-5. Verify **0** remains representable; it appears as
-   `0 - (not listed)` due to the one-based historical text.
+4. In D2 Registered check **4 = Super laser 5**, **5 = Super laser 6**,
+   **31 = Enemy smart missiles** and **32 = Enemy earthshakers**.
+   Also check unusual unlisted values, e.g. **255**, can be saved/restored
+   without normalization.
+5. Verify **0 = Laser 1** and **3 = Laser 4** in both games.
+   D1 raw **4** remains `4 - (not listed)` until independently identified.
 6. Confirm the list contains 0..255 only. The C89 and native
    Save API tests independently reject raw 256 before making a backup.
    The D1 Registered entry **7 - Screw up** has caused a game crash in
