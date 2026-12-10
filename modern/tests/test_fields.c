@@ -1193,6 +1193,83 @@ static void test_timed_effects(int d2)
           "timed effects synthetic source removed");
 }
 
+/* Raw laser level is a u8 independent of the equipped primary slot.
+   Exact numeric entry N must write N, even when N has no reference name. */
+static void test_laser_level_edit(int d2)
+{
+    unsigned int base = d2 ? 0x16BDU : 0x13BDU;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int values[] = { 0U, 1U, 17U, 31U, 32U, 255U };
+    unsigned long ammo[DMS_MAX_WEAPONS];
+    DmsSaveFields fields;
+    DmsStatsPatch plan;
+    DmsFieldsStatus status;
+    unsigned int i;
+    unsigned int n;
+
+    prepare_fixture(d2);
+    if (d2) {
+        put_i32(size - 8U, 1L);
+    }
+    check(write_fixture(size), "raw laser source fixture created");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK, "raw laser source fields decoded");
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        ammo[i] = fields.secondary_ammo[i];
+    }
+    for (n = 0U; n < sizeof(values) / sizeof(values[0]); ++n) {
+        unsigned int raw = values[n];
+        status = dms_prepare_ammunition_patch(
+            "dms_fields_test.tmp", fields.lives,
+            d2 ? "1.5" : "200", d2 ? "-1" : "0.5",
+            fields.primary_weapon_flags, fields.secondary_weapon_flags,
+            fields.player_flags, fields.primary_ammo[1],
+            ammo, &plan);
+        check(status == DMS_FIELDS_OK, "laser test base patch accepted");
+        if (status != DMS_FIELDS_OK) {
+            continue;
+        }
+        status = dms_extend_laser_level_patch(
+            "dms_fields_test.tmp", raw, &plan);
+        check(status == DMS_FIELDS_OK &&
+              plan.laser_level_requested &&
+              plan.requested_laser_level == raw,
+              "requested raw laser level preserved verbatim");
+        if (status != DMS_FIELDS_OK) {
+            continue;
+        }
+        if (raw == fields.laser_level) {
+            check(plan.count == 0U,
+                  "unchanged raw laser level produces no byte patch");
+        } else {
+            check(plan.count == 1U &&
+                  plan.bytes[0].file_offset == (long)base + 42L &&
+                  plan.bytes[0].original_value ==
+                      (unsigned char)fields.laser_level &&
+                  plan.bytes[0].new_value == (unsigned char)raw,
+                  "only player+42 changes to requested laser byte");
+        }
+        check(plan.count <= DMS_MAX_STATS_PATCH_BYTES,
+              "laser patch stays within bounded plan");
+    }
+    status = dms_prepare_ammunition_patch(
+        "dms_fields_test.tmp", fields.lives,
+        d2 ? "1.5" : "200", d2 ? "-1" : "0.5",
+        fields.primary_weapon_flags, fields.secondary_weapon_flags,
+        fields.player_flags, fields.primary_ammo[1], ammo, &plan);
+    check(status == DMS_FIELDS_OK &&
+          dms_extend_laser_level_patch(
+              "dms_fields_test.tmp", 256U, &plan) ==
+              DMS_FIELDS_INVALID_LASER_LEVEL && plan.count == 0U,
+          "raw laser 256 invalidates complete byte plan");
+    check(dms_read_save_fields("dms_fields_test.tmp", &fields) ==
+          DMS_FIELDS_OK &&
+          fields.laser_level == (d2 ? 31U : 32U),
+          "laser planner never writes or renumbers source");
+    check(remove("dms_fields_test.tmp") == 0,
+          "laser fixture removed");
+}
+
 static void test_failure_output_cleared(void)
 {
     DmsSaveFields values;
@@ -1234,6 +1311,8 @@ int main(void)
     test_ammunition_capacities();
     test_timed_effects(0);
     test_timed_effects(1);
+    test_laser_level_edit(0);
+    test_laser_level_edit(1);
     test_vulcan_game_display(0);
     test_vulcan_game_display(1);
     test_text_boundaries(0);

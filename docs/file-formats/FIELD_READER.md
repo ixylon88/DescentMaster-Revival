@@ -201,7 +201,7 @@ rather than an unexplained large decimal number. It does **not** change
 the stored integer or the player's score. An unusually large value may
 reflect an unusual save or a format discrepancy; without the original
 file bytes we cannot assert its cause.
-## Historical laser-level labels (read-only)
+## Historical laser-level reference labels and editable raw value
 
 The user supplied the original 1990s `DMLASERS.TXT` for validation.
 Rather than ship or parse that external file, the independently written
@@ -215,13 +215,23 @@ English-only, sparse numeric mapping** for four descriptive reference lists:
 | Descent II demo | 19 | Several list numbers are not described |
 | Descent II registered | 36 | Number 32 is `Enemy smart missiles` |
 
-The original game save contains a zero-based unsigned laser byte. To look
-up the *display-only* historical label, the module uses
-`list_number = stored_laser_byte + 1`. Gaps remain gaps; no array-position
-substitution, clamping, or write-time increment is performed. For example
-the D2 registered text for **stored byte 31** is
-**`32 - Enemy smart missiles`**. The full registered descriptive list is
-not itself a definitive specification of the game's projectile mechanism.
+The game save contains a **zero-based unsigned laser byte** for its
+ordinary laser levels. At the maintainer's request, the modern editor
+now uses **direct numeric lookup in the historic descriptive reference**:
+`list_number = stored_laser_byte`, with no additional +1. Thus typing
+raw **17** displays list number **17** and saves raw **17**; D2 registered
+raw **32** displays **`32 - Enemy smart missiles`**. Raw 0 is valid
+but displayed as `0 - (not listed)`, because the historical text begins
+at 1. This is a UI mapping convention, not a claim that original-game
+projectile IDs or normal-laser semantics are one-based.
+
+The raw choice is limited to **0..255** in one numbered
+dropdown and patches one byte at D1
+`0x13E7` or D2 `0x16E7`. It never changes the selected primary weapon
+slot (separate from the laser level), clamps unusual projectile
+values, or rewrites descriptive labels into stored bytes. The original
+full descriptive list is not independently verified as a specification
+of every game's projectile mechanism.
 
 The `DGSS` header version cannot reliably distinguish D1 shareware from
 registered, nor D2 demo from registered. Consequently the Win32 UI exposes
@@ -238,7 +248,10 @@ historical program remains separate from independently developed code.
 
 All parser tests use synthetic DGSS buffers (not original game saves).
 The fixture suite checks both games, all weapon-mask sizes, first and last
-ammunition slots, `u16` ammo 65535, raw nonstandard laser levels, score,
-times, hours, invalid/truncated files and preservation of input bytes.
+ammunition slots, `u16` ammo 65535, raw nonstandard laser levels (including
+17/32/255), score, times, hours, invalid/truncated files and preservation
+of input bytes. Raw laser editing uses the existing shared C89 byte planner
+and verified backup/Restore writer, documented in
+[the XP laser acceptance guide](../testing/LASER_LEVEL_FIRST_WRITE.md).
 **Real saves still need a value-by-value comparison** against the original
 editor, particularly the D2 time displays and unusual laser dropdown.

@@ -85,7 +85,8 @@ typedef enum DmsFieldsStatus {
     DMS_FIELDS_UNSAFE_WEAPON_SELECTION,
     DMS_FIELDS_INVALID_AMMUNITION,
     DMS_FIELDS_UNSAFE_INVENTORY_SELECTION,
-    DMS_FIELDS_INVALID_EFFECT_EDIT
+    DMS_FIELDS_INVALID_EFFECT_EDIT,
+    DMS_FIELDS_INVALID_LASER_LEVEL
 } DmsFieldsStatus;
 
 /* Hints rather than claims: DGSS magic/version do not encode edition.
@@ -159,7 +160,7 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
    2 secondary mask + 2 Vulcan ammo + 20 secondary ammo +
    4 player flags = 39. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
-#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U + 8U)
+#define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U + 8U + 1U)
 typedef struct DmsBytePatch {
     long file_offset;
     unsigned char original_value;
@@ -178,6 +179,8 @@ typedef struct DmsStatsPatch {
     int secondary_weapon_flags_requested;
     unsigned long player_flags;
     int player_flags_requested;
+    int laser_level_requested;
+    unsigned int requested_laser_level;
     int timed_effects_requested;
     long requested_cloak_time_raw;
     long requested_invulnerable_time_raw;
@@ -245,6 +248,15 @@ int dms_effect_remaining_seconds(long game_time_raw, long effect_start_raw,
 DmsFieldsStatus dms_extend_timed_effect_patch(
                                     const char *source_path,
                                     const DmsTimedEffectEdits *effects,
+                                    DmsStatsPatch *patch);
+
+/* Raw player.laser_level is a single unsigned byte at player+42 for
+   both D1 and D2. Extend the same sorted source-verified byte plan.
+   Accept 0..255 exactly, including unusual projectile/laser IDs.
+   This does NOT change the separately saved active primary weapon. */
+DmsFieldsStatus dms_extend_laser_level_patch(
+                                    const char *source_path,
+                                    unsigned int raw_laser_level,
                                     DmsStatsPatch *patch);
 
 DmsFieldsStatus dms_read_save_fields(const char *file_name,

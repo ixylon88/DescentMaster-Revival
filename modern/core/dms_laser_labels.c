@@ -46,11 +46,11 @@ static const LaserEntry d1_registered[] = {
     { 4U, "Laser 4" },
     { 5U, "Yellow drone's fireballs" },
     { 6U, "Reactor's red fireballs" },
-    { 7U, "screw up" },
+    { 7U, "Screw up" },
     { 8U, "Concussion missiles" },
-    { 9U, "flares" },
+    { 9U, "Flares" },
     { 10U, "Blue drone lasers" },
-    { 11U, "vulcan cannon" },
+    { 11U, "Vulcan cannon" },
     { 12U, "Spreadfire cannon" },
     { 13U, "Plasma cannon" },
     { 14U, "Fusion cannon" },
@@ -59,13 +59,13 @@ static const LaserEntry d1_registered[] = {
     { 17U, "Smart missiles" },
     { 18U, "Mega missiles" },
     { 19U, "Smart missile's trackers" },
-    { 20U, "spreadfire shots" },
+    { 20U, "Spreadfire shots" },
     { 21U, "Slow homing missiles" },
     { 22U, "Slow concussion missiles" },
     { 23U, "Spreadfire shots" },
     { 24U, "Slow red lasers" },
     { 25U, "Slow green lasers" },
-    { 26U, "unknown" },
+    { 26U, "Plasma balls" },
     { 27U, "Enemy fireballs" },
     { 28U, "Mega missiles" },
     { 29U, "Smart missile blobs" },
@@ -156,9 +156,9 @@ const char *dms_laser_name(DmsLaserEdition edition, unsigned int stored_value)
         return NULL;
     }
 
-    /* Descent stores a zero-based laser level. The historical text lists
-       labels using a 1-based numeric prefix, with intentional gaps. */
-    number = stored_value + 1U;
+    /* Maintainer UI convention: raw byte N selects descriptive item N.
+       Keep historical list gaps; never infer a row index from N. */
+    number = stored_value;
     table = &tables[(unsigned int)edition];
     for (i = 0U; i < table->count; ++i) {
         if (table->entries[i].list_number == number) {
