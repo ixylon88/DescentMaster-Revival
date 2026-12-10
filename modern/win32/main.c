@@ -1047,10 +1047,8 @@ static int create_weapons_page(HWND window)
     if (laser_selection_control == NULL) {
         return 0;
     }
-    /* Expanded list shows long historical names; the closed field
-       remains compact, leaving the primary-weapons layout intact. */
-    SendMessageA(laser_selection_control, CB_SETDROPPEDWIDTH,
-                 (WPARAM)scale_x(304), 0);
+    /* Do not force a 304-pixel popup for a 150-pixel combo. The native
+       Win32 default matches the closed control's width on legacy OSes. */
     EnableWindow(laser_selection_control, FALSE);
 
     if (static_text(window, "Raw", 214, 160, 54,
@@ -1271,7 +1269,21 @@ static int laser_smoke_choice(unsigned int raw, const char *expected)
 static int laser_dropdown_smoke(void)
 {
     DmsSaveFields test;
+    RECT bounds;
+    LRESULT popup_width;
     unsigned int raw;
+
+    /* The popup should no longer span roughly twice the closed control.
+       Verify actual native Win32 geometry, including DPI scaling. */
+    if (!GetWindowRect(laser_selection_control, &bounds)) {
+        return 0;
+    }
+    popup_width = SendMessageA(laser_selection_control,
+                               CB_GETDROPPEDWIDTH, 0, 0);
+    if (popup_width <= 0 ||
+        popup_width > 3L * (bounds.right - bounds.left) / 2L) {
+        return 0;
+    }
 
     memset(&test, 0, sizeof(test));
     test.format = DMS_FORMAT_DESCENT1_SAVE;
