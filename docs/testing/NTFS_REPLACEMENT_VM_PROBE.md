@@ -141,9 +141,26 @@ Both modern-host Open Watcom profiles and MSVC passed **27/27**
 probe assertions; actual W2K reported **28/28** and XP **27/27**.
 No production code or actual game save file is involved.
 
-## Fifth research round: concurrent source protection (awaiting W2K/XP)
+## Fifth research round: concurrent source protection
 
-The next standalone build introduces **two extra, synthetic-only cases**:
+**Historical validation completed:** On Windows 2000 SP4 + Update Rollup 1,
+the fifth-generation probe passed **34/34** checks; on Windows XP SP3
+it passed **33/33**. The one-count difference is again the
+read-only-original result, not a failing assertion.
+
+On both tested historical NTFS systems the held READ guard
+(`FILE_SHARE_READ | FILE_SHARE_DELETE`) denied a second
+`GENERIC_WRITE` open with error **32**, while
+`ReplaceFileA(slot, stage, NULL, ...)` still succeeded with
+the same guard handle open and an independently verified
+original backup. Deliberately changing one source byte after
+backing it up was detected and the replacement was not attempted.
+
+A read guard with `FILE_SHARE_DELETE` does **not** necessarily
+prevent a different process renaming the entire file, however.
+The sixth probe round below specifically examines that limitation.
+
+The fifth round includes **two synthetic-only cases**:
 
 - Open an original fixture for `GENERIC_READ` with
   `FILE_SHARE_READ | FILE_SHARE_DELETE`, and confirm that a second
@@ -163,6 +180,30 @@ The editor's productive Save/Restore logic remains unchanged. Do not
 infer that `FILE_SHARE_DELETE` alone guarantees a lock-free,
 crash-safe atomic replacement; only the actual historic OS tests and
 subsequent production-specific verification can establish a safe policy.
+
+## Sixth research round: guarded filename substitution (awaiting VMs)
+
+The new isolated test opens a synthetic original by handle with
+`FILE_SHARE_READ | FILE_SHARE_DELETE`, retaining its
+`BY_HANDLE_FILE_INFORMATION` identity. Then it deliberately tries
+to rename the original into an adjacent synthetic filename and
+create a **different** file at the original path. Where that rename
+is allowed, it checks that the new canonical path's NTFS volume/file
+index differs from the still-held old handle, and explicitly
+**does not call ReplaceFileA**.
+
+This is a sequential simulation rather than an actual hostile racing
+process, and a rejection of the rename is a legitimate observation
+on a Windows version. The exact original stays in an independently
+verified backup and in the renamed fixture when the rename succeeds.
+The test uses no real game files or user-selected file names.
+
+**This exposes the limit of the read guard:** it blocks direct writes,
+but sharing delete can permit another process to change which file
+the canonical name points to. A production scheme therefore requires
+a coherent concurrency/identity policy, not just a byte comparison
+made once before a rename. Actual cross-process testing and a safe
+failure-path design are still required.
 
 ## Cases and expected observations
 
@@ -232,7 +273,12 @@ subsequent production-specific verification can establish a safe policy.
     the synthetic original after copying it to the independent backup,
     detects that backup and current source no longer match, and does
     **not** call ReplaceFileA.
-14. **Existing baseline:** between the first and second `MoveFileA`
+14. **Synthetic filename substitution under READ|DELETE guard:**
+    retain the original file identity, attempt to rename the guarded
+    file, create a different canonical file if the rename succeeds,
+    and detect the changed NTFS identity rather than overwriting the
+    interloper. No ReplaceFile call is made in this case.
+15. **Existing baseline:** between the first and second `MoveFileA`
     operations, the canonical slot name is absent and the original is
     under its backup name.
 
@@ -242,8 +288,9 @@ HIDDEN/READONLY attribute behavior has now been observed on real W2K
 and XP local-NTFS VMs**, as summarized above; it is not universal
 metadata preservation. The collision, collision-safe backup copy, locked-stage, WRITE_DAC
 access and synthetic-recovery cases have now been **confirmed on both
-W2K and XP**. The newer read-guard and source-mutation scenarios still
-require historical VM testing. Importantly, the direct `ReplaceFileA`
+W2K and XP**. The read-guard and source-mutation cases have now passed on both
+W2K and XP. The newer synthetic filename-substitution scenario
+still requires historical VM testing. Importantly, the direct `ReplaceFileA`
 collision experiment **overwrites its disposable pre-existing backup
 sentinel on both W2K and XP**. Do not
 use this behavior with production backups; even a non-overwriting
