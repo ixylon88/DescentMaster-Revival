@@ -52,12 +52,16 @@ NT/x86 test harness and their own matching production-editor EXE.
 4. The test creates **new uniquely named child directories**, synthetic
    Descent 1 and Descent 2 DGSS files, and then exercises *actual*
    production Direct Save and Restore against those files.
-5. It checks that a native commit failure injected **after independently
-   verifying the backup but before calling ReplaceFileA** leaves:
-   - current canonical DGSS file unchanged;
-   - new and older backups byte-exact;
-   - staged replacement byte-exact;
+5. It checks that native commit failures injected **after independently
+   verifying the backup but before calling ReplaceFileA** during BOTH
+   Direct Save and Restore leave:
+   - the current canonical DGSS file unchanged;
+   - newly made and older/selected backups byte-exact;
+   - the staged replacement byte-exact;
    - a recovery-required status with the preserved backup path.
+   A later successful Restore must still recover the exact selected
+   historical version. This simulates a **pre-commit** failure, not a
+   kernel 1175/1176/1177 partial error.
    All successful files are removed only from the new, private test
    directories. Failed tests may retain their private evidence.
 6. Send the command output and reported OS version. Never share personal
