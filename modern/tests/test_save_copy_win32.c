@@ -1242,7 +1242,7 @@ static void test_laser_level_save_restore(int d2)
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
     unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
     unsigned int size = fixture_length(d2);
-    unsigned int selections[] = { 0U, 17U, 32U, 255U };
+    unsigned int selections[] = { 0U, 4U, 5U, 17U, 32U, 255U };
     unsigned long missiles[DMS_MAX_WEAPONS];
     DmsSaveFields fields;
     DmsSaveFields output;
@@ -1260,6 +1260,10 @@ static void test_laser_level_save_restore(int d2)
     fixture[base + 42U] = 3U;
     if (d2) {
         unsigned int start = base + 50U + count * 2U;
+        /* Legacy pseudo-bit is intentionally set: changing raw levels
+           must not rewrite the independent primary ownership mask. */
+        fixture[base + 46U] |=
+            (unsigned char)(1U << DMS_D2_SUPER_LASER_SLOT);
         /* Both D2 bomb slots must satisfy the existing safety policy. */
         fixture[start + 4U] = 7U;
         fixture[start + 5U] = 0U;
@@ -1294,8 +1298,9 @@ static void test_laser_level_save_restore(int d2)
                   output.laser_level == raw &&
                   output.selected_primary_weapon ==
                       fields.selected_primary_weapon &&
-                  output.player_flags == fields.player_flags,
-                  "laser 0/17/32/255 round-trips without primary/flag drift");
+                  output.player_flags == fields.player_flags &&
+                  output.primary_weapon_flags == fields.primary_weapon_flags,
+                  "laser 0/4/5/17/32/255 round-trips without ownership drift");
             if (read_data(copy, size)) {
                 for (i = 0U; i < size; ++i) {
                     unsigned char expected = i == base + 42U
