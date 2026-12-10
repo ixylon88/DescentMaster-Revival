@@ -136,9 +136,11 @@ static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
+static HWND vulcan_shared_caption_control = NULL;
 static HWND vulcan_raw_caption_control = NULL;
 static HWND vulcan_game_caption_control = NULL;
-static HWND vulcan_status_caption_control = NULL;
+static HWND vulcan_limit_caption_control = NULL;
+static HWND secondary_limit_caption_control = NULL;
 static HWND vulcan_game_value_control = NULL;
 static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
@@ -565,6 +567,7 @@ static void select_laser_edition(const DmsSaveFields *fields)
 static void set_primary_caption(unsigned int index, int selected)
 {
     const char *name = primary_names[index];
+    const char *shared = (index == 1U || index == 6U) ? " (*)" : "";
     const char *cannon;
     char short_name[48];
     char caption[80];
@@ -576,7 +579,8 @@ static void set_primary_caption(unsigned int index, int selected)
     size_t length;
 
     if (!selected) {
-        SetWindowTextA(primary_name_controls[index], name);
+        sprintf(caption, "%s%s", name, shared);
+        SetWindowTextA(primary_name_controls[index], caption);
         return;
     }
 
@@ -590,7 +594,7 @@ static void set_primary_caption(unsigned int index, int selected)
     memcpy(short_name, name, length);
     short_name[length] = '\0';
 
-    sprintf(caption, "%s (primary weapon)", short_name);
+    sprintf(caption, "%s (primary weapon)%s", short_name, shared);
     dc = GetDC(primary_name_controls[index]);
     if (dc != NULL) {
         if (ui_font != NULL) {
@@ -609,7 +613,7 @@ static void set_primary_caption(unsigned int index, int selected)
     if (!fits) {
         /* Keep the meaning: the *primary* is locked. If even this is
            too wide, a short P marker is used for long weapon names. */
-        sprintf(caption, "%s (primary)", short_name);
+        sprintf(caption, "%s (primary)%s", short_name, shared);
         dc = GetDC(primary_name_controls[index]);
         if (dc != NULL) {
             previous = ui_font != NULL
@@ -618,7 +622,7 @@ static void set_primary_caption(unsigned int index, int selected)
                 GetTextExtentPoint32A(dc, caption,
                                       (int)strlen(caption), &extent) &&
                 extent.cx > bounds.right - bounds.left - scale_x(2)) {
-                sprintf(caption, "%s (P)", short_name);
+                sprintf(caption, "%s (P)%s", short_name, shared);
             }
             if (previous != NULL) {
                 SelectObject(dc, previous);
@@ -1073,17 +1077,21 @@ static int create_weapons_page(HWND window)
     }
     EnableWindow(laser_selection_control, FALSE);
 
-    if (static_text(window, "Flag", 398, 127, 28,
+    if (static_text(window, "Flag", 390, 127, 22,
                     DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Ammo", 426, 127, 56,
+        static_text(window, "Ammo", 415, 127, 50,
                     DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Limit", 489, 127, 68,
-                    DMS_PAGE_WEAPONS) == NULL) {
+        (secondary_limit_caption_control = static_text_single_line(
+             window, "Limit", 470, 127, 90,
+             DMS_PAGE_WEAPONS)) == NULL) {
         return 0;
     }
+    /* Read-only limit headings are subdued, unlike editable ammo fields. */
+    EnableWindow(secondary_limit_caption_control, FALSE);
 
-    /* Compact 20-pixel primary rows leave room for both preset buttons.
-       Secondary rows retain 25 pixels so the full 10-slot D2 list fits. */
+    /* Start just below the closed laser selector. Using 19-pixel primary
+       rows moves free space to the intentional gap before shared ammo;
+       secondary rows stay at 25 pixels for the complete D2 weapon list. */
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         HWND name;
         HWND secondary_name;
@@ -1096,7 +1104,7 @@ static int create_weapons_page(HWND window)
         primary_name_controls[i] = NULL;
         primary_fields[i] = NULL;
         if (i != 0U) {
-            y = 182 + ((int)i - 1) * 20;
+            y = 163 + ((int)i - 1) * 19;
             name = create_control(
                 window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
                 29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
@@ -1108,20 +1116,20 @@ static int create_weapons_page(HWND window)
         }
 
         secondary_name = static_text_single_line(
-            window, secondary_names[i], 300, second_y, 94,
+            window, secondary_names[i], 296, second_y, 90,
             DMS_PAGE_WEAPONS);
         secondary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
-            398, second_y, 22, 22,
+            390, second_y, 20, 22,
             (HMENU)(DMS_SECONDARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
         secondary_ammo_controls[i] = create_control(
             window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-            426, second_y, 56, 22,
+            415, second_y, 50, 22,
             (HMENU)(DMS_EDIT_SECONDARY_AMMO_START + i),
             DMS_PAGE_WEAPONS);
         secondary_ammo_status[i] = static_text_single_line(
-            window, "", 489, second_y, 68, DMS_PAGE_WEAPONS);
+            window, "", 470, second_y, 90, DMS_PAGE_WEAPONS);
 
         if ((i != 0U &&
              (name == NULL || primary_fields[i] == NULL)) ||
@@ -1137,34 +1145,42 @@ static int create_weapons_page(HWND window)
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
 
-    /* The raw Vulcan/Gauss count and two read-only values belong together.
-       A compact aligned row below the weapon list avoids the old vertical
-       stack inside the narrow checkbox column. No file logic changes. */
-    vulcan_raw_caption_control = static_text_single_line(
-        window, "Vulcan/Gauss", 29, 366, 102, DMS_PAGE_WEAPONS);
-    vulcan_game_caption_control = static_text_single_line(
-        window, "In game", 142, 366, 63, DMS_PAGE_WEAPONS);
-    vulcan_status_caption_control = static_text_single_line(
-        window, "Status", 213, 366, 56, DMS_PAGE_WEAPONS);
+    /* Both primary guns share the same stored raw u16 ammunition. The
+       ASCII (*) marker is legible with Win9x fonts and also appears on
+       both weapon rows. Put the requested gap after the last weapon. */
+    vulcan_shared_caption_control = create_control(
+        window, "STATIC", "(*) Vulcan/Gauss", SS_LEFTNOWORDWRAP,
+        29, 350, 190, 20, NULL, DMS_PAGE_WEAPONS);
+    vulcan_raw_caption_control = create_control(
+        window, "STATIC", "Raw", SS_LEFTNOWORDWRAP,
+        29, 373, 52, 16, NULL, DMS_PAGE_WEAPONS);
+    vulcan_game_caption_control = create_control(
+        window, "STATIC", "In game", SS_LEFTNOWORDWRAP,
+        92, 373, 70, 16, NULL, DMS_PAGE_WEAPONS);
+    vulcan_limit_caption_control = create_control(
+        window, "STATIC", "Limit", SS_LEFTNOWORDWRAP,
+        169, 373, 100, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        29, 390, 102, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        29, 392, 52, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    /* Static text starts slightly lower than the EDIT box because the
-       native text-edit control vertically insets its text. */
+    /* The native edit box insets its text; align both read-only values
+       with the same baseline and allow the entire maximum in the hint. */
     vulcan_game_value_control = static_text_single_line(
-        window, "-", 142, 393, 63, DMS_PAGE_WEAPONS);
+        window, "-", 92, 394, 70, DMS_PAGE_WEAPONS);
     vulcan_game_warning_control = static_text_single_line(
-        window, "", 213, 393, 56, DMS_PAGE_WEAPONS);
-    if (vulcan_raw_caption_control == NULL ||
+        window, "", 169, 394, 100, DMS_PAGE_WEAPONS);
+    if (vulcan_shared_caption_control == NULL ||
+        vulcan_raw_caption_control == NULL ||
         vulcan_game_caption_control == NULL ||
-        vulcan_status_caption_control == NULL ||
+        vulcan_limit_caption_control == NULL ||
         vulcan_ammo_control == NULL ||
         vulcan_game_value_control == NULL ||
         vulcan_game_warning_control == NULL) {
         return 0;
     }
     EnableWindow(vulcan_ammo_control, FALSE);
+    EnableWindow(vulcan_limit_caption_control, FALSE);
 
     /* Original D2 show_bomb_count uses char txt[5] with "B:%02d".
        Explain the safety exception directly below the ammo list. */
