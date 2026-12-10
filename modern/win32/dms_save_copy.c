@@ -829,7 +829,17 @@ static DmsReplaceFileProc find_ntfs_replacement(const char *slot_path)
 
     memset(&os, 0, sizeof(os));
     os.dwOSVersionInfoSize = sizeof(os);
-    if (!GetVersionExA(&os) ||
+    /* Windows 2000/XP require this legacy native version API.
+       Modern Windows may compatibility-virtualize its major/minor. */
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable:4996)
+#endif
+    length = GetVersionExA(&os) != 0 ? 1U : 0U;
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+    if (length == 0U ||
         os.dwPlatformId != VER_PLATFORM_WIN32_NT ||
         os.dwMajorVersion < 5U) {
         return NULL;
