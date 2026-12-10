@@ -2,7 +2,13 @@
 
 **Issue:** [#20](https://github.com/ixylon88/DescentMaster-Revival/issues/20)
 **Status:** The isolated console probes run in CI on Windows Server 2022.
-Actual Windows 2000 / XP VM behavior is still **unverified**.
+The maintainer has already run the first six-case probe on Windows 2000
+SP4 with Update Rollup 1 (14/14) and separately on Windows XP (13/13).
+The extra metadata case was **added afterward** and requires new VM runs.
+Both OS versions performed ordinary ReplaceFileA and MoveFileExA with
+exact original backup bytes. A read-only original was replaceable under
+tested W2K but returned access-denied (error 5) under the XP test; the
+cause is not yet established.
 
 ## Purpose and safety boundary
 
@@ -84,15 +90,25 @@ existence and whether its contents match the exact old or new text.
    ReplaceFileA is called. Capture error code and original visibility.
 4. **Read-only original:** observe error and preservation, without
    assuming identical behavior on W2K, XP or modern Windows.
-5. **Existing baseline:** between the first and second MoveFileA
+5. **Metadata comparison:** give the original a HIDDEN/ARCHIVE
+   attribute and a 2000-01-01 last-write timestamp; give the staging file
+   ARCHIVE and a 2001-01-01 last-write timestamp. Log the original and
+   replacement before the call, and the slot, stage and backup afterwards.
+   The different attributes, creation times and last-write timestamps
+   reveal what each Windows implementation preserves or propagates.
+   A platform may reject this case; preserve the old bytes either way.
+6. **Existing baseline:** between the first and second MoveFileA
    operations, the canonical slot name is absent and the original is
    under its backup name.
 
 The automated PASS result means only that the disposable bytes and
 names satisfy the tested assertions. This version does **not** yet
-test ACL/WRITE_DAC inheritance, alternate data streams, exact creation
-times, remote shares, junctions or sudden power loss. Follow-up
-investigations must cover these before selecting a production strategy.
+test ACL/WRITE_DAC inheritance, alternate data streams, remote
+shares, junctions or sudden power loss. The new metadata case **records**
+file attributes and creation/last-write timestamps; it does **not**
+assert preservation across historical OS versions or yet establish an
+acceptable production metadata policy. Follow-up investigations must
+cover these before selecting a production strategy.
 
 ### Documented ReplaceFile error states
 
