@@ -392,9 +392,11 @@ and `MoveFileExA`, but that is **not the first OS to have supplied them**.
 In particular, the historical Microsoft KB274487 explicitly documents a
 `ReplaceFile` implementation and WRITE_DAC permission bug in
 **Windows 2000**, especially on NTFS network shares. Thus the API's
-historical presence is established; its actual file-replacement,
-backup, permissions, failure and crash semantics **remain unverified**
-for this editor and must be validated against Windows 2000 VMs.
+historical presence is established. Separate, synthetic local-NTFS
+file-replacement and backup tests have since succeeded on actual
+Windows 2000 SP4 and Windows XP SP3 VMs; however, ACL-denial,
+ambiguous failures, concurrency and crash semantics **remain unverified
+for the production editor**.
 
 ### Target-specific save integrity on Windows 2000 and XP (planned)
 
@@ -410,7 +412,7 @@ that safe**. The target policy for Direct Save *and* Restore is:
 | Build / environment | Intended save activation |
 | --- | --- |
 | Windows 9x / NT4 compatibility build | Retain the verified, conservative `MoveFileA` and rollback path. Never add unconditional imports unavailable on supported old systems. |
-| Windows 2000 and Windows XP builds on **verified local NTFS** | Prefer a separately tested native replacement operation, with a unique, byte-verified UTC backup of the previous save, followed by exact post-replacement verification. `ReplaceFileA` (including its backup argument) is a leading candidate; `MoveFileExA(MOVEFILE_REPLACE_EXISTING)` requires comparison. |
+| Windows 2000 and Windows XP builds on **verified local NTFS** | Investigate a single native replacement operation, preceded by a **separately created, uniquely named, non-overwriting and byte-verified backup**. A promising tested combination is `CopyFileA(..., TRUE)` for the backup and `ReplaceFileA(..., NULL)` for replacement; `MoveFileExA(MOVEFILE_REPLACE_EXISTING)` is another tested candidate. Neither is yet approved for production. |
 | Windows 2000 / XP on **FAT/FAT32**, network shares, or unsupported/problematic configurations | Use the existing conservative path when the replacement is not proven suitable. Never infer NTFS from the Windows version alone. |
 | Windows 10/11 | Consider the same verified modern replacement path, conditional on filesystem/API suitability, while retaining the tested fallback. |
 
@@ -422,15 +424,21 @@ reached stable storage. Preserve the existing exclusively created and
 flushed staging file, full byte comparison, unique original backup,
 failure reporting and recovery guarantees.
 
-Before enabling a new path, test its exact Windows 2000 **and** XP
-semantics on expendable local NTFS save files: backup creation,
-attributes/ACLs and WRITE_DAC, collision handling, read-only/locked
-files, sharing and network paths, failure injection, and whether the
-canonical name or original bytes can become inaccessible. A failed
-replacement must never trigger a blind fallback that might overwrite
-or lose the last verified original. Test FAT/FAT32 and legacy Windows
-separately. Document only the guarantees actually demonstrated on each
-operating-system/filesystem combination.
+The standalone experiments on Windows 2000 **and** XP have already
+confirmed normal replacement, metadata behavior, occupied-backup
+collisions, file locking and conservative synthetic recovery states.
+Critically, `ReplaceFileA` **can overwrite an existing backup filename**
+when passed that name directly: never rely on its backup argument for
+no-clobber protection. A read handle that shares `FILE_SHARE_DELETE`
+also does **not** exclude a competing rename of the canonical filename.
+
+Before enabling a production path, validate actual ACL/WRITE_DAC
+denial, failure injection and incomplete kernel operations, backup
+durability, source identity and concurrent access, and full Save/Restore
+regressions. A failed replacement must never trigger a blind fallback
+that might overwrite or lose the last verified original. Test
+FAT/FAT32 and legacy Windows separately. Document only guarantees
+demonstrated on each operating-system/filesystem combination.
 
 This is tracked under [Issue #20](https://github.com/ixylon88/DescentMaster-Revival/issues/20).
 Until that investigation is complete and an implementation has passed
