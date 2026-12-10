@@ -2455,7 +2455,8 @@ static void save_direct(HWND window)
     char backup[MAX_PATH];
     char energy[40];
     char shields[40];
-    char message[MAX_PATH + 220];
+    /* Both source and backup paths appear in the success message. */
+    char message[MAX_PATH * 2 + 220];
     unsigned int lives;
     unsigned int laser_raw;
     unsigned int primary_flags;
