@@ -161,8 +161,9 @@ machinery for the raw laser u8 and timed Cloak/Invulnerable edits;
 documents manual acceptance. The direct numbering is a descriptive
 reference choice, not a guaranteed correspondence with the original game's
 zero-based firing logic; practical D1/D2 gameplay verification is required.
-This feature is a stacked PR based on timed-effects PR #34, independent
-of the legacy selected-primary offset tracked in issue #27.
+This laser feature is based on the now-merged timed-effects PR #34
+and targets `dev`, independent of the legacy selected-primary offset
+tracked in issue #27.
 
 Full game save validation, the optional multiplayer/coop layout and
 **general** save-file writing are **not** supported. See [the player layout](../docs/file-formats/FIELD_READER.md)
