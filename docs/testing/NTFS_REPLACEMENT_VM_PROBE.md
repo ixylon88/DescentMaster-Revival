@@ -269,6 +269,39 @@ An atomic-looking namespace replacement is **not** a guarantee
 against process termination or power loss. Those outcomes would
 require their own explicit fault-injection and storage tests.
 
+## Seventh research round: conservative recovery state matrix (VM tests pending)
+
+The standalone probe now builds **six deliberate combinations of exact
+synthetic file bytes and pathnames**, representing possible states around
+a replacement. It does **not** induce Windows kernel error 1175, 1176
+or 1177, and none of these fixtures is a real Descent save.
+
+| Constructed state | Probe decision | Mutation allowed? |
+| --- | --- | --- |
+| Canonical contains exact original, stage contains new, independent backup contains exact original | KEEP_OLD_CANONICAL | **None** |
+| Canonical contains exact new, stage absent, independent backup contains exact original | KEEP_NEW_CANONICAL | **None** |
+| Canonical missing, stage contains new, independent backup contains exact original | COPY_BACKUP_TO_MISSING_CANONICAL | **One non-overwriting CopyFileA** from backup; reverify both files |
+| Canonical contains an unexpected third-party file | MANUAL_REVIEW_NO_MUTATION | **None; never overwrite the unknown file** |
+| Canonical missing and independent backup bytes invalid | MANUAL_REVIEW_NO_MUTATION | **None; cannot trust backup** |
+| Canonical missing, independent backup exact, but stage absent | MANUAL_REVIEW_NO_MUTATION | **None; unexpected state not automatically resolved** |
+
+The only automatic rescue is explicitly constrained: classify exact
+synthetic bytes first, copy the independent original backup into a
+**missing** canonical name with `CopyFileA(..., TRUE)`, and validate
+the copied bytes. A second process creating the canonical name before
+the copy will cause `CopyFileA` to fail rather than overwrite it.
+The old backup and the stage are never removed or renamed by the
+new recovery function. Unexpected combinations are retained for manual
+investigation; no speculative retry follows an error number.
+
+**Important:** This is an isolated *decision-model test*, not production
+code. The current implementation recognizes fixed, synthetic text
+strings. Production must use independent validated DGSS bytes,
+consistent file identity, explicit status reporting, and tests of the
+actual Save/Restore integration before any corresponding action is
+allowed with real files. No actual failed kernel ReplaceFile state,
+security-ACL denial, or power-loss crash is simulated by this round.
+
 ## Cases and expected observations
 
 1. **ReplaceFileA + backup:** replacement name contains the new bytes,
@@ -342,7 +375,11 @@ require their own explicit fault-injection and storage tests.
     file, create a different canonical file if the rename succeeds,
     and detect the changed NTFS identity rather than overwriting the
     interloper. No ReplaceFile call is made in this case.
-15. **Existing baseline:** between the first and second `MoveFileA`
+15. **Conservative six-state recovery matrix:** construct the
+    exact old/new/absent/unknown/corrupt combinations described above.
+    The only recovery copies exact original backup bytes into an
+    **absent** canonical filename with a non-overwriting API.
+16. **Existing baseline:** between the first and second `MoveFileA`
     operations, the canonical slot name is absent and the original is
     under its backup name.
 
