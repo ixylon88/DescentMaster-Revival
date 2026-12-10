@@ -411,6 +411,15 @@ References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.co
 [ReplaceFileA API](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea),
 [MoveFileExA API](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexa).
 
+**Standalone experimental NTFS probe (not production):** The
+[Windows 2000/XP replacement VM test guide](../docs/testing/NTFS_REPLACEMENT_VM_PROBE.md)
+describes the separate console programs built for the two legacy profiles.
+They probe ReplaceFileA, MoveFileExA with a verified independent backup, and
+locked/read-only error cases using only freshly created disposable files.
+The normal editor binaries **do not call these APIs** for Save or Restore.
+CI exercises probes on a modern Windows runner; actual W2K/XP NTFS behavior
+must be confirmed separately in VMs before any production change.
+
 The follow-up is tracked in **[the per-OS atomic replacement
 investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
 
