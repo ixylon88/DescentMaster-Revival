@@ -189,7 +189,7 @@ try {
     # imports in the production editor or the legacy Win9x profile.
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
                                 '-fe=DmsReplaceProbe_w2k.exe',
-                                $replacementProbe)) -Description 'W2K NTFS replacement probe build'
+                                $replacementProbe, 'advapi32.lib')) -Description 'W2K NTFS replacement probe build'
     Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
                                 '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
                                 '@xp-runtime.lnk',
