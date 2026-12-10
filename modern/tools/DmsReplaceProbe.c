@@ -659,6 +659,103 @@ static void test_source_changed_after_backup(const char *folder)
     note("  ABORT: backup no longer matches current canonical bytes.\n");
 }
 
+/* Demonstrate that FILE_SHARE_DELETE permits another process to
+   potentially rename the canonical file EVEN while our read guard
+   rejects in-place writes. All names are synthetic, in our scratch
+   folder. Do not replace the interloper: detect a changed file identity
+   and fail closed. This is a sequential simulation, not an actual
+   concurrent race/atomicity proof. */
+static void test_guarded_name_swap(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    char moved[MAX_PATH];
+    HANDLE guard;
+    HANDLE named;
+    BY_HANDLE_FILE_INFORMATION old_info;
+    BY_HANDLE_FILE_INFORMATION current_info;
+    BOOL moved_ok;
+    DWORD error;
+    int identity_same;
+
+    note("\nCASE: synthetic name swap while READ|DELETE guard remains open\n");
+    if (!create_fixture(folder, "name-swap", slot, stage, backup) ||
+        !make_path(moved, folder, "name-swap-moved-original.tmp") ||
+        !CopyFileA(slot, backup, TRUE)) {
+        check(0, "prepare synthetic name-swap fixture with verified backup");
+        return;
+    }
+    if (!equals_text(backup, "ORIGINAL: DO NOT LOSE\n")) {
+        check(0, "name-swap original backup is exact");
+        return;
+    }
+
+    guard = CreateFileA(slot, GENERIC_READ,
+                        FILE_SHARE_READ | FILE_SHARE_DELETE,
+                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (guard == INVALID_HANDLE_VALUE) {
+        check(0, "open READ|DELETE guard for synthetic name swap");
+        return;
+    }
+    if (!GetFileInformationByHandle(guard, &old_info)) {
+        check(0, "read original file identity by handle");
+        CloseHandle(guard);
+        return;
+    }
+
+    SetLastError(0U);
+    moved_ok = MoveFileA(slot, moved);
+    error = moved_ok ? 0U : GetLastError();
+    note("  rename of guarded canonical name: success=%d error=%lu\n",
+         moved_ok != 0, (unsigned long)error);
+    if (!moved_ok) {
+        check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+              equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "guarded name swap rejected with both originals intact");
+        CloseHandle(guard);
+        return;
+    }
+
+    if (!create_text_file(slot, "INTRUDER: DIFFERENT CANONICAL FILE\n")) {
+        check(0, "construct a different canonical file after rename");
+        CloseHandle(guard);
+        return;
+    }
+    named = CreateFileA(slot, GENERIC_READ,
+                        FILE_SHARE_READ | FILE_SHARE_DELETE,
+                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (named == INVALID_HANDLE_VALUE) {
+        check(0, "open new canonical name for identity comparison");
+        CloseHandle(guard);
+        return;
+    }
+    if (!GetFileInformationByHandle(named, &current_info)) {
+        check(0, "read new canonical file identity");
+        CloseHandle(named);
+        CloseHandle(guard);
+        return;
+    }
+
+    identity_same =
+        old_info.dwVolumeSerialNumber == current_info.dwVolumeSerialNumber &&
+        old_info.nFileIndexHigh == current_info.nFileIndexHigh &&
+        old_info.nFileIndexLow == current_info.nFileIndexLow;
+    note("  original file index=%08lX:%08lX; canonical now=%08lX:%08lX\n",
+         (unsigned long)old_info.nFileIndexHigh,
+         (unsigned long)old_info.nFileIndexLow,
+         (unsigned long)current_info.nFileIndexHigh,
+         (unsigned long)current_info.nFileIndexLow);
+    check(!identity_same &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(moved, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(slot, "INTRUDER: DIFFERENT CANONICAL FILE\n") &&
+          equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+          "replaced canonical file identity detected: ABORT without ReplaceFile");
+    note("  ABORT: the name no longer identifies the guarded original.\n");
+
+    CloseHandle(named);
+    CloseHandle(guard);
+}
+
 /* Demonstrate that our own backup reservation rejects a collision
    BEFORE ANY rename or native replacement call. Unlike the
    collision experiment above, this policy preserves the sentinel. */
@@ -932,6 +1029,7 @@ int main(int argc, char **argv)
     test_preverified_backup_no_api_backup(scratch);
     test_guarded_backup_replace(scratch);
     test_source_changed_after_backup(scratch);
+    test_guarded_name_swap(scratch);
     test_copy_backup_collision_guard(scratch);
     test_locked_stage(scratch);
     test_interrupted_state(scratch);
