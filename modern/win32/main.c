@@ -168,6 +168,8 @@ static int is_edit_dirty(void);
 static void update_save_button(void);
 static void update_vulcan_game_preview(void);
 static void update_secondary_ammo_hints(void);
+static void format_ammo_limit(char text[32], unsigned int maximum,
+                              int above_normal_max);
 static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
 static int parse_laser_raw(unsigned int *value);
@@ -1153,7 +1155,7 @@ static int create_weapons_page(HWND window)
         29, 350, 190, 20, NULL, DMS_PAGE_WEAPONS);
     vulcan_raw_caption_control = create_control(
         window, "STATIC", "Raw", SS_LEFTNOWORDWRAP,
-        29, 373, 52, 16, NULL, DMS_PAGE_WEAPONS);
+        29, 373, 50, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_game_caption_control = create_control(
         window, "STATIC", "In game", SS_LEFTNOWORDWRAP,
         92, 373, 70, 16, NULL, DMS_PAGE_WEAPONS);
@@ -1162,7 +1164,7 @@ static int create_weapons_page(HWND window)
         169, 373, 100, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        29, 392, 52, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        29, 392, 50, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
     /* The native edit box insets its text; align both read-only values
        with the same baseline and allow the entire maximum in the hint. */
@@ -1293,61 +1295,122 @@ static int inventory_labels_fit(void)
         d2_bomb_safety_note, "D2 bombs: max 99 (memory safety)");
 }
 
-/* Verify actual control rectangles and text extents at this machine's DPI.
-   The common ammunition row must stay below all primary weapon labels and
-   above the preset buttons. This is a geometry test, not a save-file test. */
+/* Check native control rectangles and text widths on modern and legacy
+   Windows with the actual font and host DPI. The ammo badge and the live
+   limit values must not clip or overlap neighbouring weapon controls. */
 static int vulcan_layout_smoke(void)
 {
-    RECT raw_caption, game_caption, status_caption;
-    RECT raw, game, warning, last_weapon, buttons;
-    int baseline_offset;
+    RECT shared, raw_caption, game_caption, limit_caption, secondary_limit;
+    RECT raw, game, warning, first_weapon, last_weapon, buttons, secondary_ammo;
+    RECT laser;
+    char actual[80];
+    char formatted[32];
 
-    if (!GetWindowRect(vulcan_raw_caption_control, &raw_caption) ||
+    if (!GetWindowRect(vulcan_shared_caption_control, &shared) ||
+        !GetWindowRect(vulcan_raw_caption_control, &raw_caption) ||
         !GetWindowRect(vulcan_game_caption_control, &game_caption) ||
-        !GetWindowRect(vulcan_status_caption_control, &status_caption) ||
+        !GetWindowRect(vulcan_limit_caption_control, &limit_caption) ||
+        !GetWindowRect(secondary_limit_caption_control, &secondary_limit) ||
         !GetWindowRect(vulcan_ammo_control, &raw) ||
         !GetWindowRect(vulcan_game_value_control, &game) ||
         !GetWindowRect(vulcan_game_warning_control, &warning) ||
+        !GetWindowRect(primary_name_controls[1], &first_weapon) ||
         !GetWindowRect(primary_name_controls[DMS_MAX_WEAPONS - 1U],
                        &last_weapon) ||
-        !GetWindowRect(ammo_preset_buttons[0], &buttons)) {
+        !GetWindowRect(secondary_ammo_controls[0], &secondary_ammo) ||
+        !GetWindowRect(ammo_preset_buttons[0], &buttons) ||
+        !GetWindowRect(laser_selection_control, &laser)) {
         return 0;
     }
-
-    baseline_offset = game.top - raw.top;
-    if (raw_caption.top != game_caption.top ||
-        raw_caption.top != status_caption.top ||
-        game.top != warning.top ||
-        baseline_offset < scale_y(2) ||
-        baseline_offset > scale_y(4) ||
-        raw_caption.left != raw.left ||
-        game_caption.left != game.left ||
-        status_caption.left != warning.left ||
-        raw.right >= game.left || game.right >= warning.left ||
-        last_weapon.bottom >= raw_caption.top ||
+    /* Laser's rect includes the DROP height, not its closed height:
+       compare the top origins only. 19px primary rows leave the bigger
+       gap after Omega, not before Vulcan. */
+    if (first_weapon.top - laser.top < scale_y(28) ||
+        first_weapon.top - laser.top > scale_y(36) ||
+        shared.top - last_weapon.bottom < scale_y(12) ||
+        shared.top - last_weapon.bottom > scale_y(20) ||
+        shared.bottom >= raw_caption.top ||
+        raw_caption.top != game_caption.top ||
+        raw_caption.top != limit_caption.top ||
         raw_caption.bottom >= raw.top ||
         game_caption.bottom >= game.top ||
-        status_caption.bottom >= warning.top ||
+        limit_caption.bottom >= warning.top ||
+        raw.left != raw_caption.left ||
+        game.left != game_caption.left ||
+        warning.left != limit_caption.left ||
+        raw.right >= game.left ||
+        game.right >= warning.left ||
+        game.top != warning.top ||
+        game.top - raw.top < scale_y(1) ||
+        game.top - raw.top > scale_y(3) ||
+        raw.right - raw.left != secondary_ammo.right - secondary_ammo.left ||
         raw.bottom >= buttons.top ||
         game.bottom >= buttons.top ||
-        warning.bottom >= buttons.top) {
+        warning.bottom >= buttons.top ||
+        IsWindowEnabled(vulcan_limit_caption_control) ||
+        IsWindowEnabled(secondary_limit_caption_control)) {
         return 0;
     }
 
-    /* Ensure that the real font can render every fixed caption and the
-       largest realistic preview/hint without truncation at scaled DPI. */
-    return single_line_label_fits(vulcan_raw_caption_control,
-                                  "Vulcan/Gauss") &&
-           single_line_label_fits(vulcan_game_caption_control,
-                                  "In game") &&
-           single_line_label_fits(vulcan_status_caption_control,
-                                  "Status") &&
-           single_line_label_fits(vulcan_game_value_control,
-                                  "-16077") &&
-           single_line_label_fits(vulcan_game_warning_control,
-                                  "over max") &&
-           single_line_label_fits(vulcan_game_warning_control,
-                                  "invalid");
+    if (!single_line_label_fits(vulcan_shared_caption_control,
+                                "(*) Vulcan/Gauss") ||
+        !single_line_label_fits(vulcan_raw_caption_control, "Raw") ||
+        !single_line_label_fits(vulcan_game_caption_control, "In game") ||
+        !single_line_label_fits(vulcan_limit_caption_control, "Limit") ||
+        !single_line_label_fits(secondary_limit_caption_control, "Limit") ||
+        !single_line_label_fits(vulcan_game_value_control, "-16077") ||
+        !single_line_label_fits(vulcan_game_warning_control,
+                                "over max (3136)") ||
+        !single_line_label_fits(vulcan_game_warning_control, "invalid") ||
+        !single_line_label_fits(secondary_ammo_status[0],
+                                "over max (40)") ||
+        !single_line_label_fits(secondary_ammo_status[2],
+                                "unsafe (99)")) {
+        return 0;
+    }
+
+    /* Unselected and selected primary labels must retain the shared-ammo
+       marker and stay fully visible, including the locked-primary suffix. */
+    set_primary_caption(1U, 0);
+    set_primary_caption(6U, 0);
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Vulcan cannon (*)") != 0 ||
+        !single_line_label_fits(primary_name_controls[1], actual) ||
+        GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Gauss cannon (*)") != 0 ||
+        !single_line_label_fits(primary_name_controls[6], actual)) {
+        return 0;
+    }
+    set_primary_caption(1U, 1);
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strstr(actual, " (*)") == NULL ||
+        !single_line_label_fits(primary_name_controls[1], actual)) {
+        return 0;
+    }
+    set_primary_caption(1U, 0);
+    set_primary_caption(6U, 1);
+    if (GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strstr(actual, " (*)") == NULL ||
+        !single_line_label_fits(primary_name_controls[6], actual)) {
+        return 0;
+    }
+    set_primary_caption(6U, 0);
+
+    /* Same formatter is used for both original-game cap columns. */
+    format_ammo_limit(formatted, 5U, 1);
+    if (strcmp(formatted, "over max (5)") != 0) {
+        return 0;
+    }
+    format_ammo_limit(formatted, 3136U, 1);
+    if (strcmp(formatted, "over max (3136)") != 0) {
+        return 0;
+    }
+    format_ammo_limit(formatted, 40U, 0);
+    return strcmp(formatted, "40") == 0;
 }
 
 /* Exercise the real native Win32 dropdown in GUI smoke tests, not only
