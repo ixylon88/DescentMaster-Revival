@@ -115,6 +115,75 @@ static int equals_text(const char *path, const char *expected)
     return valid;
 }
 
+/* Native attributes and write times are research observations, not
+   preservation guarantees. A successful file replacement may keep
+   metadata from the replaced file, the stage, or a platform-dependent
+   combination. Log actual states before claiming any policy. */
+static void inspect_metadata(const char *label, const char *path)
+{
+    DWORD attributes = GetFileAttributesA(path);
+    HANDLE file;
+    FILETIME created, accessed, written;
+
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        note("  %s metadata: missing (error=%lu)\n", label,
+             (unsigned long)GetLastError());
+        return;
+    }
+    note("  %s metadata: attributes=0x%08lX readonly=%d hidden=%d archive=%d\n",
+         label, (unsigned long)attributes,
+         (attributes & FILE_ATTRIBUTE_READONLY) != 0U,
+         (attributes & FILE_ATTRIBUTE_HIDDEN) != 0U,
+         (attributes & FILE_ATTRIBUTE_ARCHIVE) != 0U);
+
+    file = CreateFileA(path, FILE_READ_ATTRIBUTES,
+                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                       NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        note("  %s metadata: open failed (error=%lu)\n", label,
+             (unsigned long)GetLastError());
+        return;
+    }
+    if (GetFileTime(file, &created, &accessed, &written)) {
+        note("  %s metadata: creation=%08lX:%08lX write=%08lX:%08lX\n",
+             label,
+             (unsigned long)created.dwHighDateTime,
+             (unsigned long)created.dwLowDateTime,
+             (unsigned long)written.dwHighDateTime,
+             (unsigned long)written.dwLowDateTime);
+    } else {
+        note("  %s metadata: GetFileTime failed (error=%lu)\n", label,
+             (unsigned long)GetLastError());
+    }
+    CloseHandle(file);
+}
+
+static int assign_write_year(const char *path, WORD year)
+{
+    SYSTEMTIME when;
+    FILETIME timestamp;
+    HANDLE file;
+    int ok;
+
+    memset(&when, 0, sizeof(when));
+    when.wYear = year;
+    when.wMonth = 1U;
+    when.wDay = 1U;
+    if (!SystemTimeToFileTime(&when, &timestamp)) {
+        return 0;
+    }
+    file = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ,
+                       NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    ok = SetFileTime(file, NULL, NULL, &timestamp) != 0;
+    if (!CloseHandle(file)) {
+        ok = 0;
+    }
+    return ok;
+}
+
 /* Fixture names are fixed, but all live ONLY inside the unique child
    directory created under the explicit --run path. */
 static int fixture_paths(const char *folder, const char *prefix,
@@ -288,6 +357,9 @@ static void test_readonly_replace(const char *folder)
     note("  ReplaceFileA on read-only slot returned=%d GetLastError=%lu\n",
          ok != 0, (unsigned long)error);
     inspect_paths(slot, stage, backup);
+    inspect_metadata("readonly case: slot", slot);
+    inspect_metadata("readonly case: stage", stage);
+    inspect_metadata("readonly case: backup", backup);
     check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
           equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
           "readonly-file attempt retains original in slot or backup");
@@ -296,6 +368,55 @@ static void test_readonly_replace(const char *folder)
               "successful readonly-file replacement has new bytes");
     }
     /* Deliberately leave fixtures for manual examination. */
+}
+
+/* Deliberately different source/stage metadata. On W2K and XP,
+   observe which attributes and last-write timestamp follow the final
+   canonical and backup names. Success/failure may differ by OS: the
+   only mandatory invariant is preservation of original bytes. */
+static void test_replace_metadata(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA with distinct HIDDEN attribute and write times\n");
+    if (!create_fixture(folder, "metadata", slot, stage, backup)) {
+        check(0, "create exclusive metadata fixtures");
+        return;
+    }
+    if (!SetFileAttributesA(slot, FILE_ATTRIBUTE_HIDDEN |
+                                  FILE_ATTRIBUTE_ARCHIVE) ||
+        !SetFileAttributesA(stage, FILE_ATTRIBUTE_ARCHIVE) ||
+        !assign_write_year(slot, 2000U) ||
+        !assign_write_year(stage, 2001U)) {
+        check(0, "prepare distinct fixture attributes and timestamps");
+        return;
+    }
+    note("  BEFORE replacement:\n");
+    inspect_metadata("old slot", slot);
+    inspect_metadata("new stage", stage);
+
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = ok ? 0U : GetLastError();
+    note("  metadata ReplaceFileA returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    note("  AFTER replacement:\n");
+    inspect_metadata("slot", slot);
+    inspect_metadata("stage", stage);
+    inspect_metadata("backup", backup);
+
+    check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "metadata test original bytes remain recoverable");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n") &&
+              equals_text(backup, "ORIGINAL: DO NOT LOSE\n") &&
+              !exists(stage),
+              "metadata test successful replacement and backup exact");
+    }
 }
 
 static void test_baseline(const char *folder)
@@ -465,6 +586,7 @@ int main(int argc, char **argv)
     test_move_replace(scratch);
     test_locked_replace(scratch);
     test_readonly_replace(scratch);
+    test_replace_metadata(scratch);
     test_baseline(scratch);
 
     note("\nSummary: %u checks, %u failures. Results and files retained:\n%s\n",
