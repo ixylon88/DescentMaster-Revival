@@ -59,7 +59,7 @@ static const LaserEntry d1_registered[] = {
     { 17U, "Smart missiles" },
     { 18U, "Mega missiles" },
     { 19U, "Smart missile's trackers" },
-    { 20U, "spreadfire shots" },
+    { 20U, "Spreadfire shots" },
     { 21U, "Slow homing missiles" },
     { 22U, "Slow concussion missiles" },
     { 23U, "Spreadfire shots" },
