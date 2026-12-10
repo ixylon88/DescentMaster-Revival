@@ -1324,14 +1324,14 @@ static int vulcan_layout_smoke(void)
     RECT shared, raw_caption, game_caption, limit_caption, secondary_limit;
     RECT raw, game, warning, first_weapon, last_weapon, buttons, secondary_ammo;
     RECT laser, laser_caption, primary_check, secondary_name, secondary_check;
-    RECT secondary_limit_row;
+    RECT secondary_limit_row, inventory_name, name_row, check_row;
     char actual[80];
     char formatted[32];
     long origin_x;
-    long primary_center_delta;
-    long secondary_center_delta;
-    int primary_baseline_delta;
-    int secondary_baseline_delta;
+    long laser_center_delta;
+    long primary_baseline_delta;
+    long secondary_baseline_delta;
+    long primary_inset, secondary_inset, inventory_inset;
     unsigned int i;
 
     if (!GetWindowRect(vulcan_shared_caption_control, &shared) ||
@@ -1352,29 +1352,38 @@ static int vulcan_layout_smoke(void)
         !GetWindowRect(primary_fields[1], &primary_check) ||
         !GetWindowRect(secondary_name_controls[0], &secondary_name) ||
         !GetWindowRect(secondary_fields[0], &secondary_check) ||
-        !GetWindowRect(secondary_ammo_status[0],
-                       &secondary_limit_row)) {
+        !GetWindowRect(secondary_ammo_status[0], &secondary_limit_row) ||
+        !GetWindowRect(inventory_name_controls[0], &inventory_name)) {
         return 0;
     }
 
-    /* The laser label/selector gap should be smaller than before, the
-       primary label/checkbox pair centered in its 265px group, and the
-       entire secondary name/checkbox/ammo/limit line centered in 276px.
-       Checkbox glyphs share the row's vertical centre. */
-    origin_x = laser_caption.left - scale_x(29);
-    primary_center_delta = first_weapon.left + primary_check.right -
-                           (2L * origin_x + 2L * scale_x(16) +
-                            scale_x(265));
-    secondary_center_delta = secondary_name.left +
-                             secondary_limit_row.right -
-                             (2L * origin_x + 2L * scale_x(288) +
-                              scale_x(276));
+    /* The entire Laser label/selector line is centred in the primary
+       group. Every primary weapon name and the shared-ammo title begin
+       at the same left edge, rather than indenting just the weapon rows.
+       All three groups use the SAME 16-unit left inset. */
+    origin_x = laser_caption.left - scale_x(32);
+    laser_center_delta = laser_caption.left + laser.right -
+                         (2L * origin_x + scale_x(16) + scale_x(281));
+    primary_inset = laser_caption.left - origin_x - scale_x(16);
+    secondary_inset = secondary_name.left - origin_x - scale_x(288);
+    inventory_inset = inventory_name.left - origin_x - scale_x(571);
     primary_baseline_delta = first_weapon.top + first_weapon.bottom -
                              primary_check.top - primary_check.bottom;
     secondary_baseline_delta = secondary_name.top + secondary_name.bottom -
                                secondary_check.top - secondary_check.bottom;
 
-    if (laser.left <= laser_caption.right ||
+    if (laser_center_delta < -2 || laser_center_delta > 2 ||
+        primary_inset < scale_x(16) - 2 ||
+        primary_inset > scale_x(16) + 2 ||
+        secondary_inset < primary_inset - 2 ||
+        secondary_inset > primary_inset + 2 ||
+        inventory_inset < primary_inset - 2 ||
+        inventory_inset > primary_inset + 2 ||
+        first_weapon.left != laser_caption.left ||
+        shared.left != laser_caption.left ||
+        raw_caption.left != laser_caption.left ||
+        raw.left != laser_caption.left ||
+        laser.left <= laser_caption.right ||
         laser.left - laser_caption.right > scale_x(5) ||
         !single_line_label_fits(laser_level_caption_control,
                                 "Laser level") ||
@@ -1383,13 +1392,35 @@ static int vulcan_layout_smoke(void)
         secondary_check.left <= secondary_name.right ||
         secondary_check.left - secondary_name.right > scale_x(7) ||
         secondary_check.right >= secondary_ammo.left ||
-        primary_center_delta < -scale_x(8) ||
-        primary_center_delta > scale_x(8) ||
-        secondary_center_delta < -scale_x(8) ||
-        secondary_center_delta > scale_x(8) ||
+        secondary_limit_row.right > origin_x + scale_x(564) ||
         primary_baseline_delta < -3 || primary_baseline_delta > 3 ||
         secondary_baseline_delta < -3 || secondary_baseline_delta > 3) {
         return 0;
+    }
+
+    /* Regression check the left edge and complete text of every weapon
+       name, not merely the first row, so a future re-layout cannot
+       silently reintroduce unequal indentation or clipped captions. */
+    for (i = 1U; i < DMS_MAX_WEAPONS; ++i) {
+        if (!GetWindowRect(primary_name_controls[i], &name_row) ||
+            !GetWindowRect(primary_fields[i], &check_row) ||
+            name_row.left != laser_caption.left ||
+            check_row.left <= name_row.right ||
+            check_row.left - name_row.right > scale_x(6)) {
+            return 0;
+        }
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        if (!GetWindowRect(secondary_name_controls[i], &name_row) ||
+            !GetWindowRect(secondary_fields[i], &check_row) ||
+            name_row.left != secondary_name.left ||
+            check_row.left <= name_row.right ||
+            !single_line_label_fits(secondary_name_controls[i],
+                                    secondary_names[i]) ||
+            !GetWindowRect(inventory_name_controls[i], &name_row) ||
+            name_row.left != inventory_name.left) {
+            return 0;
+        }
     }
 
     /* Laser's rect includes the DROP height, not its closed height:
