@@ -218,6 +218,30 @@ claim** that this observed identity check constitutes an atomic
 compare-and-replace transaction; actual cross-process tests and a
 fail-safe production design are still required.
 
+## Remaining implementation milestones
+
+The seventh research round confirmed six safe recovery decisions on
+historical W2K/XP NTFS. The remaining work is grouped into **three
+engineering gates, not an open-ended sequence of test rounds**:
+
+1. **Permission/failure policy:** get trustworthy ACL/WRITE_DAC
+   evidence; define a non-clobber recovery outcome for every
+   recognized filename/backup condition; explicitly report
+   ambiguous native outcomes without unsafe retry.
+2. **Shared production implementation:** introduce the tested NTFS
+   activation *once* in the existing common Save/Restore writer
+   with suitable-volume detection, byte-exact independent backup,
+   source validation, and a conservative fallback for non-NTFS
+   or unsupported configurations.
+3. **Acceptance:** run all synthetic failure-injection/regression
+   tests, inspect imports and target-specific builds, validate on
+   real W2K SP4 / XP SP3 VMs and check backup restoration. Do not
+   claim power-loss durability without separate destructive VM
+   fault tests.
+
+These are milestones, not a guarantee of exactly three commits or
+three more VM runs.
+
 ## Production adoption gates (not implemented)
 
 The real editor already uses a shared, byte-verified stage and backup
@@ -310,30 +334,57 @@ actual Save/Restore integration before any corresponding action is
 allowed with real files. No actual failed kernel ReplaceFile state,
 security-ACL denial, or power-loss crash is simulated by this round.
 
+## Eighth research checkpoint: memory-only ACL model (VM tests pending)
+
+A new **native Advapi32 AccessCheck** case tests a hypothetical
+non-owner file security descriptor **entirely in process memory**.
+The descriptor grants the caller `FILE_READ_DATA` but not
+`WRITE_DAC`, and specifies a different owner SID. The probe
+uses a duplicated impersonation token for the access check.
+
+Expected results: reading is permitted, while changing the DACL
+is denied for the hypothetical **non-owner**. This avoids the
+misleading experiment of denying WRITE_DAC to the file owner, who
+normally has that right implicitly.
+
+**This is not a real filesystem ACL denial or a ReplaceFile test.**
+It never alters ACLs or owners of any NTFS files, creates no user
+account, and does not require .NET or extra downloaded runtimes.
+Only this separate console probe links the native Windows system
+library `Advapi32.dll`; the production editor binaries do not.
+
+The model is a stepping stone toward an opt-in **two-principal**
+real NTFS test, which must verify effective access and recovery
+without modifying any non-test files. The existing source data
+and ACLs remain untouched by this new case.
+
 ## Cases and expected observations
 
-1. **ReplaceFileA + backup:** replacement name contains the new bytes,
+1. **Memory-only non-owner ACL check:** show that READ_DATA is
+   granted while WRITE_DAC is withheld by a synthetic in-memory
+   descriptor, with no file or account permission changes.
+2. **ReplaceFileA + backup:** replacement name contains the new bytes,
    backup preserves the original bytes and the stage filename is gone.
    If the call fails, inspect all three paths, not merely the return code.
 2. **MoveFileExA + preverified backup:** independent backup exists before
    the namespace replacement. The original must remain recoverable even
    if the move fails.
-3. **Locked file:** original opened without FILE_SHARE_DELETE while
+4. **Locked file:** original opened without FILE_SHARE_DELETE while
    ReplaceFileA is called. Capture error code and original visibility.
-4. **Read-only original:** record attributes and timestamps
+5. **Read-only original:** record attributes and timestamps
    **before and after** the call. The first real W2K run succeeded and
    retained READONLY on both canonical file and backup; XP rejected it
    with error 5. Capture whether ARCHIVE changes and whether the old
    file stays accessible, without assuming identical behavior on W2K,
    XP or modern Windows.
-5. **Metadata comparison:** give the original HIDDEN/ARCHIVE,
+6. **Metadata comparison:** give the original HIDDEN/ARCHIVE,
    creation 1999-01-01 and last-write 2000-01-01; give the staging file
    ARCHIVE, creation 2002-01-01 and last-write 2001-01-01. Log both before
    the call, then slot/stage/backup afterwards. Unlike the first metadata
    test, these **distinct creation timestamps** allow us to determine
    which file's creation date follows the canonical name.
    A platform may reject this case; preserve the old bytes either way.
-6. **Already occupied backup name:** creates a synthetic
+7. **Already occupied backup name:** creates a synthetic
    `collision-backup.tmp` containing an obvious sentinel and a separate
    untouched guard copy of the original, then invokes `ReplaceFileA`.
    **Only this disposable sentinel may be overwritten by the experiment.**
@@ -341,7 +392,7 @@ security-ACL denial, or power-loss crash is simulated by this round.
    or replaces it with original bytes. This tests why the production
    writer must use a genuinely unique, reserved backup name—not merely
    assume `ReplaceFileA` protects an occupied backup path.
-7. **Separately reserved, byte-verified backup:** create a new
+8. **Separately reserved, byte-verified backup:** create a new
    independent original backup using `CopyFileA(slot, backup, TRUE)`,
    check the exact old bytes, then call `ReplaceFileA(slot, stage,
    NULL, 0, ...)`. Because the API receives **no backup pathname**,
@@ -349,45 +400,45 @@ security-ACL denial, or power-loss crash is simulated by this round.
    can still leave the canonical slot absent; the verified backup is
    preserved as the recovery source. This is a research alternative,
    not a production guarantee or a crash-proof transaction.
-8. **Explicit collision rejection:** create a synthetic occupied backup
+9. **Explicit collision rejection:** create a synthetic occupied backup
    with a sentinel, then attempt `CopyFileA(slot, backup, TRUE)`.
    The copy must be rejected **without modifying the sentinel**, and
    no native replacement is invoked. This checks a safer backup-name
    reservation policy before activation.
-9. **Locked replacement stage:** open the new file without
+10. **Locked replacement stage:** open the new file without
    `FILE_SHARE_DELETE`, then invoke `ReplaceFileA` with the usual
    original and unused backup paths. Inspect all paths and the exact
    original bytes after the call.
-10. **WRITE_DAC access observation:** the collision scenario attempts
+11. **WRITE_DAC access observation:** the collision scenario attempts
    an access check with `CreateFileA(..., WRITE_DAC, ...)` on the
    synthetic slot and stage. This **does not change their ACLs** and
    does not prove that ACL merging preserves all security descriptors.
-11. **Synthetic interrupted/1177-like state:** use a deliberate
+12. **Synthetic interrupted/1177-like state:** use a deliberate
    `MoveFileA` to put the original under a backup name while leaving
    the staged replacement untouched, leaving the canonical name
    absent. Verify the old and staged bytes; restore the original
    using `MoveFileA` only when its verified backup exists and the
    canonical name is still absent. This is a **model of a possible
    recovery state**, NOT an induced genuine 1177 kernel error.
-12. **Held READ guard with DELETE sharing:** confirms that a second
+13. **Held READ guard with DELETE sharing:** confirms that a second
     writer cannot open the source while the guard is held; tests
     whether ReplaceFileA may atomically replace the canonical name
     **while the read guard remains open**. Logs error and exact backup.
     The result may be success or rejection depending on the OS.
-13. **Source changed after backup:** deliberately mutates one byte of
+14. **Source changed after backup:** deliberately mutates one byte of
     the synthetic original after copying it to the independent backup,
     detects that backup and current source no longer match, and does
     **not** call ReplaceFileA.
-14. **Synthetic filename substitution under READ|DELETE guard:**
+15. **Synthetic filename substitution under READ|DELETE guard:**
     retain the original file identity, attempt to rename the guarded
     file, create a different canonical file if the rename succeeds,
     and detect the changed NTFS identity rather than overwriting the
     interloper. No ReplaceFile call is made in this case.
-15. **Conservative six-state recovery matrix:** construct the
+16. **Conservative six-state recovery matrix:** construct the
     exact old/new/absent/unknown/corrupt combinations described above.
     The only recovery copies exact original backup bytes into an
     **absent** canonical filename with a non-overwriting API.
-16. **Existing baseline:** between the first and second `MoveFileA`
+17. **Existing baseline:** between the first and second `MoveFileA`
     operations, the canonical slot name is absent and the original is
     under its backup name.
 
