@@ -93,8 +93,11 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
    test machine.
 
 Keep this feature separate from the historical VB3 issue #27.
-Do not merge the stacked laser PR before PR #34 is accepted, CI is
-green and basic original-game laser tests are confirmed.
+Timed-effects PR #34 has been merged into `dev`; the laser feature now
+targets that branch directly. The tester confirmed the new dropdown
+works in the original game under XP, including examination of values
+20, 23 and 26. Further per-edition and GUI/DPI acceptance remains
+worth checking before merging PR #37.
 
 ## D1 Registered discoveries (10 Dec 2026)
 
