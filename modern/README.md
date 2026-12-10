@@ -151,6 +151,17 @@ The labels are textual references, not guarantees about the game's firing
 mechanics. Separate C89 tests verify the direct mapping and important
 gaps. One numbered **Laser level** dropdown replaces the redundant
 raw-number entry and duplicate description: entry 17 stores raw byte 17.
+D2's **Super Laser 5/6** is not another independently owned weapon:
+ordinary `LASER_INDEX=0` uses saved raw `player.laser_level=4/5` to
+fire the D2 Super Laser projectiles (IDs 30/31). The game's internal
+`SUPER_LASER_INDEX=5` is a special pseudo-slot, not an editable
+ownership flag. The Win32 row therefore reads **Super laser (level)**,
+with its checkbox disabled; the C89 save planner rejects any attempt
+to toggle D2 primary mask bit 5, but preserves an existing unusual
+value byte-for-byte. The raw laser-level selector remains separately
+editable and is not automatically normalized. See
+[issue #43](https://github.com/ixylon88/DescentMaster-Revival/issues/43).
+
 The base Laser row and its locked checkbox are omitted, while its saved
 ownership bit is untouched. The edition selector is on Pilots / savegames,
 beside the file-opening controls. The shared header displays the validated
