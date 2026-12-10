@@ -1277,6 +1277,63 @@ static int inventory_labels_fit(void)
         d2_bomb_safety_note, "D2 bombs: max 99 (memory safety)");
 }
 
+/* Verify actual control rectangles and text extents at this machine's DPI.
+   The common ammunition row must stay below all primary weapon labels and
+   above the preset buttons. This is a geometry test, not a save-file test. */
+static int vulcan_layout_smoke(void)
+{
+    RECT raw_caption, game_caption, status_caption;
+    RECT raw, game, warning, last_weapon, buttons;
+    int baseline_offset;
+
+    if (!GetWindowRect(vulcan_raw_caption_control, &raw_caption) ||
+        !GetWindowRect(vulcan_game_caption_control, &game_caption) ||
+        !GetWindowRect(vulcan_status_caption_control, &status_caption) ||
+        !GetWindowRect(vulcan_ammo_control, &raw) ||
+        !GetWindowRect(vulcan_game_value_control, &game) ||
+        !GetWindowRect(vulcan_game_warning_control, &warning) ||
+        !GetWindowRect(primary_name_controls[DMS_MAX_WEAPONS - 1U],
+                       &last_weapon) ||
+        !GetWindowRect(ammo_preset_buttons[0], &buttons)) {
+        return 0;
+    }
+
+    baseline_offset = game.top - raw.top;
+    if (raw_caption.top != game_caption.top ||
+        raw_caption.top != status_caption.top ||
+        game.top != warning.top ||
+        baseline_offset < scale_y(2) ||
+        baseline_offset > scale_y(4) ||
+        raw_caption.left != raw.left ||
+        game_caption.left != game.left ||
+        status_caption.left != warning.left ||
+        raw.right >= game.left || game.right >= warning.left ||
+        last_weapon.bottom >= raw_caption.top ||
+        raw_caption.bottom >= raw.top ||
+        game_caption.bottom >= game.top ||
+        status_caption.bottom >= warning.top ||
+        raw.bottom >= buttons.top ||
+        game.bottom >= buttons.top ||
+        warning.bottom >= buttons.top) {
+        return 0;
+    }
+
+    /* Ensure that the real font can render every fixed caption and the
+       largest realistic preview/hint without truncation at scaled DPI. */
+    return single_line_label_fits(vulcan_raw_caption_control,
+                                  "Vulcan/Gauss") &&
+           single_line_label_fits(vulcan_game_caption_control,
+                                  "In game") &&
+           single_line_label_fits(vulcan_status_caption_control,
+                                  "Status") &&
+           single_line_label_fits(vulcan_game_value_control,
+                                  "-16077") &&
+           single_line_label_fits(vulcan_game_warning_control,
+                                  "over max") &&
+           single_line_label_fits(vulcan_game_warning_control,
+                                  "invalid");
+}
+
 /* Exercise the real native Win32 dropdown in GUI smoke tests, not only
    the portable descriptive tables. This catches inadvertent sorting or
    a reintroduced index offset on historical compilers. */
@@ -2580,6 +2637,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
            in GUI CRT command-line parsing on old and modern toolchains. */
         if (requested) {
             int labels_fit = inventory_labels_fit() &&
+                             vulcan_layout_smoke() &&
                              laser_dropdown_smoke();
 
             DestroyWindow(window);
