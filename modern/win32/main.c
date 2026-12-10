@@ -1061,8 +1061,8 @@ static int create_weapons_page(HWND window)
         widened = bounds.right - bounds.left + extra;
         if (!SetWindowPos(laser_selection_control, NULL, 0, 0,
                           widened, bounds.bottom - bounds.top,
-                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
-                          SWP_NOSHOWWINDOW) ||
+                          SWP_NOMOVE | SWP_NOZORDER |
+                          SWP_NOACTIVATE) ||
             SendMessageA(laser_selection_control, CB_SETDROPPEDWIDTH,
                          (WPARAM)widened, 0) == CB_ERR) {
             return 0;
