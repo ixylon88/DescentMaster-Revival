@@ -108,6 +108,37 @@ Open RESULTS.txt under the unique DmsNtfsProbe-* folder after each test.
 For each scenario it records immediate GetLastError, every file name's
 existence and whether its contents match the exact old or new text.
 
+## Fourth research round: backup collisions and recoverability
+
+The new cases were added **after** the W2K 16/16 and XP 15/15
+third-round results. Run the newly packaged probes on both historical
+VMs; the existing RESULTS.txt files from earlier rounds do not contain
+this evidence.
+
+**Modern Windows Server 2022 CI observation (not yet W2K/XP):**
+
+- Native `ReplaceFileA` with an **already occupied backup pathname**
+  returned success and **overwrote the old synthetic backup sentinel**.
+  The immediately replaced original was saved, but the *older* backup
+  content was lost. The test kept another separate original guard.
+- Creating a backup first with `CopyFileA(source,backup,TRUE)`
+  succeeded when the backup pathname was free and preserved exact old
+  bytes through subsequent `ReplaceFileA(source,stage,NULL,0,...)`.
+- When the backup name was occupied, `CopyFileA(...,TRUE)` returned
+  Win32 error **80** and left the existing sentinel, source and stage
+  unchanged. This is a candidate for a no-overwrite backup reservation,
+  but must later be combined with flush/verification and concurrent-edit
+  protection.
+- A stage locked without DELETE sharing caused `ReplaceFileA` to
+  fail with error **32**, preserving original and stage.
+- The **synthetic** partial-state model verified that exact old bytes in
+  an independent backup could be restored to an absent canonical name.
+  It did **not** induce a real kernel 1177 result.
+
+Both modern-host Open Watcom profiles and MSVC passed **27/27** probe
+assertions in this round. Real W2K/XP outcomes could differ (including
+read-only behavior); no production code or actual save file is involved.
+
 ## Cases and expected observations
 
 1. **ReplaceFileA + backup:** replacement name contains the new bytes,
