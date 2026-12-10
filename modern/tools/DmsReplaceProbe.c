@@ -503,6 +503,77 @@ static void test_backup_collision(const char *folder)
     }
 }
 
+/* A non-overwriting, independently verified original backup removes
+   the collision risk from ReplaceFileA's lpBackupFileName parameter:
+   reserve the path with CopyFileA(..., TRUE), validate bytes, THEN
+   call ReplaceFileA with a NULL backup argument. This is a RESEARCH
+   candidate only; crash/ACL/concurrency semantics still need review. */
+static void test_preverified_backup_no_api_backup(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: CopyFileA(fail-if-exists) backup + ReplaceFileA(NULL backup)\n");
+    if (!create_fixture(folder, "copy-then-replace", slot, stage, backup)) {
+        check(0, "prepare separately-backed replacement fixtures");
+        return;
+    }
+    if (!CopyFileA(slot, backup, TRUE)) {
+        check(0, "reserve distinct backup with CopyFileA(fail-if-exists)");
+        return;
+    }
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "non-overwriting backup is exact before replacement");
+    SetLastError(0U);
+    ok = replace_api(slot, stage, NULL, 0U, NULL, NULL);
+    error = ok ? 0U : GetLastError();
+    note("  ReplaceFileA(NULL backup) returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "independent original backup survives all API outcomes");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n") &&
+              !exists(stage),
+              "NULL-backup ReplaceFileA installs exact new bytes");
+    } else {
+        note("  RECOVERY REQUIRED if canonical missing: original at %s\n",
+             backup);
+    }
+}
+
+/* Demonstrate that our own backup reservation rejects a collision
+   BEFORE ANY rename or native replacement call. Unlike the
+   collision experiment above, this policy preserves the sentinel. */
+static void test_copy_backup_collision_guard(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL copied;
+    DWORD error;
+
+    note("\nCASE: CopyFileA(fail-if-exists) backup collision guard\n");
+    if (!create_fixture(folder, "copy-collision", slot, stage, backup) ||
+        !create_text_file(backup, "PREEXISTING BACKUP SENTINEL\n")) {
+        check(0, "prepare never-overwritten backup collision");
+        return;
+    }
+    SetLastError(0U);
+    copied = CopyFileA(slot, backup, TRUE);
+    error = copied ? 0U : GetLastError();
+    note("  CopyFileA(failIfExists) returned=%d GetLastError=%lu\n",
+         copied != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+
+    check(!copied, "occupied backup path correctly rejects copy");
+    check(equals_text(backup, "PREEXISTING BACKUP SENTINEL\n"),
+          "existing UTC-style backup sentinel stays byte-exact");
+    check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") &&
+          equals_text(stage, "REPLACEMENT: VERIFIED\n"),
+          "failed backup reservation leaves canonical and stage untouched");
+}
+
 /* Deny DELETE sharing for the replacement file itself. The old file
    must remain recoverable even when a rename cannot be completed. */
 static void test_locked_stage(const char *folder)
@@ -743,6 +814,8 @@ int main(int argc, char **argv)
     test_readonly_replace(scratch);
     test_replace_metadata(scratch);
     test_backup_collision(scratch);
+    test_preverified_backup_no_api_backup(scratch);
+    test_copy_backup_collision_guard(scratch);
     test_locked_stage(scratch);
     test_interrupted_state(scratch);
     test_baseline(scratch);
