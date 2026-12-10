@@ -398,23 +398,44 @@ Windows 2000 SP4 and Windows XP SP3 VMs; however, ACL-denial,
 ambiguous failures, concurrency and crash semantics **remain unverified
 for the production editor**.
 
-### Target-specific save integrity on Windows 2000 and XP (planned)
+### Target-specific Save/Restore integrity on Windows 2000 and XP (experimental)
 
-**Not yet implemented:** All current builds—including `DmsEditor_w2k.exe`,
-`DmsEditor_xp.exe` and modern Windows—still use the same two-`MoveFileA`
-activation sequence described above. A build's W2K/XP label **does not
-currently indicate a stronger save operation**.
+**Implementation candidate in PR #42, historically VM smoke-tested but not yet merged:**
+The *same shared* Save/Restore activation function now selects the
+following two strategies at runtime. The target binary label alone
+does not determine which filesystem path is used.
 
-The intended improvement is to take advantage of the newer Windows file
-replacement APIs **where the actual OS, filesystem and permissions make
-that safe**. The target policy for Direct Save *and* Restore is:
-
-| Build / environment | Intended save activation |
+| Build / environment | Save and Restore activation |
 | --- | --- |
-| Windows 9x / NT4 compatibility build | Retain the verified, conservative `MoveFileA` and rollback path. Never add unconditional imports unavailable on supported old systems. |
-| Windows 2000 and Windows XP builds on **verified local NTFS** | Investigate a single native replacement operation, preceded by a **separately created, uniquely named, non-overwriting and byte-verified backup**. A promising tested combination is `CopyFileA(..., TRUE)` for the backup and `ReplaceFileA(..., NULL)` for replacement; `MoveFileExA(MOVEFILE_REPLACE_EXISTING)` is another tested candidate. Neither is yet approved for production. |
-| Windows 2000 / XP on **FAT/FAT32**, network shares, or unsupported/problematic configurations | Use the existing conservative path when the replacement is not proven suitable. Never infer NTFS from the Windows version alone. |
-| Windows 10/11 | Consider the same verified modern replacement path, conditional on filesystem/API suitability, while retaining the tested fallback. |
+| Windows 9x / NT4 compatibility build | Original two-`MoveFileA` activation and reversible rollback. No modern native replacement API is imported. |
+| Windows 2000 / XP, or newer NT, with **absolute, canonical paths on fixed local NTFS**, no reparse-point parents/files and an available `ReplaceFileA` export | Use the guarded, native NTFS strategy described below. |
+| FAT/FAT32, UNC/network drives, reparse-point paths, unavailable native APIs or older Windows | Keep the original tested two-`MoveFileA` strategy. Never infer NTFS from Windows version alone. |
+
+On the **native NTFS path**, the editor still creates the staged save with
+`CREATE_NEW`, flushes and verifies its bytes. It opens a read handle
+sharing READ and DELETE (not WRITE), creates an *independent*
+`CopyFileA(slot, backup, TRUE)` UTC backup that cannot overwrite a
+previous backup, flushes it and verifies exact source/backup bytes.
+It checks the canonical file identity against the held handle and
+revalidates the prepared edit or chosen Restore backup. Finally it
+calls `ReplaceFileA(slot, stage, NULL, 0, NULL, NULL)` once and verifies
+the resulting canonical save.
+
+**After a native commit attempt, there is no blind retry or automatic
+fallback.** On a failure or ambiguous post-check the independent
+backup and any remaining stage are retained, the operation reports
+a recovery-required status and the GUI displays the backup path.
+The user must inspect the filesystem state before trying again.
+
+This improves the normal single-call namespace replacement but is
+**not a full transaction**: a filename change can race the final identity
+check, permissions/ACL handling depends on the actual OS and caller,
+and flushes do not guarantee survival of sudden power loss. The game
+should be closed while saving or restoring. The native path has passed modern-host synthetic integration tests and
+isolated production-writer `--native-only` checks on actual Windows 2000
+SP4 + Update Rollup 1 and Windows XP SP3 NTFS VMs (**54/54 PASS each**,
+10 December 2026). These results do not cover all GUI interactions,
+ACL denial, races or abrupt power loss.
 
 The objective is **better continuity of the canonical `.sg?` save name
 during replacement**, not merely the availability of additional Kernel32
@@ -432,18 +453,19 @@ when passed that name directly: never rely on its backup argument for
 no-clobber protection. A read handle that shares `FILE_SHARE_DELETE`
 also does **not** exclude a competing rename of the canonical filename.
 
-Before enabling a production path, validate actual ACL/WRITE_DAC
-denial, failure injection and incomplete kernel operations, backup
-durability, source identity and concurrent access, and full Save/Restore
-regressions. A failed replacement must never trigger a blind fallback
-that might overwrite or lose the last verified original. Test
-FAT/FAT32 and legacy Windows separately. Document only guarantees
-demonstrated on each operating-system/filesystem combination.
+A controlled *real* ACL/WRITE_DAC denial by a separate owner
+remains a deferred research issue ([#41](https://github.com/ixylon88/DescentMaster-Revival/issues/41)).
+The editor must fail closed when a native replacement cannot merge
+permissions safely; it never uses ignore-ACL or ignore-merge flags.
+The unit and integration tests cover synthetic file bytes, native
+commit failure injection, the existing legacy rollback and backups.
+Final release review must still distinguish tested Save/Restore outcomes
+from untested ACL-sensitive, concurrent and partially completed failures.
 
 This is tracked under [Issue #20](https://github.com/ixylon88/DescentMaster-Revival/issues/20).
-Until that investigation is complete and an implementation has passed
-regression and VM testing, the **current two-rename warning above remains
-applicable to every build**, including Windows 2000 and XP.
+Until the experimental path is merged, the *released* editor still uses
+the original two-rename writer. The two-rename warning above remains applicable to every
+environment where the conservative fallback is selected.
 
 References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.com/wiki/index.php/Microsoft_KB_Archive/274487),
 [ReplaceFileA API](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea),
@@ -454,9 +476,11 @@ References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.co
 describes the separate console programs built for the two legacy profiles.
 They probe ReplaceFileA, MoveFileExA with a verified independent backup, and
 locked/read-only error cases using only freshly created disposable files.
-The normal editor binaries **do not call these APIs** for Save or Restore.
-CI exercises probes on a modern Windows runner; actual W2K/XP NTFS behavior
-must be confirmed separately in VMs before any production change.
+The standalone research probes remain independent of the actual
+editor. PR #42 has additionally implemented the conditional native
+path in the shared Save/Restore writer; regression and manual VM
+testing of this **new production path** must not be confused with
+earlier research-probe VM results.
 
 The follow-up is tracked in **[the per-OS atomic replacement
 investigation](https://github.com/ixylon88/DescentMaster-Revival/issues/20)**.
@@ -488,9 +512,9 @@ Opening a game directory clears the previous individual-save selection,
 after asking before discarding unsaved edits.
 
 **Save** is next to **Open selected save**, but remains disabled until
-an editable value is dirty. Save still uses the same staged,
-byte-verified UTC-backup writer; navigation/layout does not alter
-file-format parsing, backup rotation or overwrite rules.
+an editable value is dirty. Both the legacy and experimental NTFS
+activation reuse the same staged, byte-verified UTC-backup writer;
+navigation/layout does not alter file-format parsing or overwrite rules.
 **Restore backup...** is beneath the pilot list, replacing the redundant
 selected-pilot name display. It is enabled when a supported save is loaded
 (even for an independent save file) and disabled when no save is loaded.

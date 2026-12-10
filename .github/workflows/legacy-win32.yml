@@ -47,6 +47,18 @@ jobs:
           type modern\out-legacy\PE-imports.txt
           type modern\out-legacy\PE-imports-Win9x.txt
           type modern\out-legacy\PE-imports-XP.txt
+          rem Native NTFS replacement must be resolved dynamically; never
+          rem add a mandatory ReplaceFileA import to ANY historical editor.
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports-Win9x.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports-XP.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          exit /b 0
       - name: Publish Windows 2000-tested legacy profile
         uses: actions/upload-artifact@v4
         with:
@@ -54,6 +66,7 @@ jobs:
           path: |
             modern/out-legacy/DmsEditor_w2k.exe
             modern/out-legacy/DmsReplaceProbe_w2k.exe
+            modern/out-legacy/dms-save-copy-tests.exe
             modern/out-legacy/PE-imports.txt
             modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
@@ -75,6 +88,7 @@ jobs:
           path: |
             modern/out-legacy/DmsEditor_xp.exe
             modern/out-legacy/DmsReplaceProbe_xp.exe
+            modern/out-legacy/dms-save-copy-tests.exe
             modern/out-legacy/PE-imports-XP.txt
             modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error

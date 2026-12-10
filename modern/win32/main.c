@@ -2455,7 +2455,8 @@ static void save_direct(HWND window)
     char backup[MAX_PATH];
     char energy[40];
     char shields[40];
-    char message[MAX_PATH + 220];
+    /* Both source and backup paths appear in the success message. */
+    char message[MAX_PATH * 2 + 220];
     unsigned int lives;
     unsigned int laser_raw;
     unsigned int primary_flags;
@@ -2490,9 +2491,10 @@ static void save_direct(HWND window)
     if (status != DMS_SAVE_COPY_OK) {
         if (status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
             backup[0] != '\0') {
-            sprintf(message, "Automatic restoration failed.\r\n"
-                    "Preserved original backup:\r\n%s\r\n"
-                    "DO NOT overwrite or remove this backup.", backup);
+            sprintf(message, "Save could not be completed or verified.\r\n"
+                    "The preserved prior version is at:\r\n%s\r\n\r\n"
+                    "Check the current save and backup before retrying.\r\n"
+                    "DO NOT overwrite or remove the backup.", backup);
             MessageBoxA(window, message, "Recovery required",
                         MB_OK | MB_ICONSTOP);
         } else {
@@ -2621,9 +2623,10 @@ static void restore_backup_dialog(HWND window)
         if (status == DMS_SAVE_COPY_ROLLBACK_FAILED &&
             current_backup[0] != '\0') {
             sprintf(message,
-                "Automatic rollback failed!\r\n"
-                "The previous save is preserved at:\r\n%s\r\n"
-                "Do not remove or overwrite this backup.", current_backup);
+                "Restore could not be completed or verified.\r\n"
+                "The previous current save is preserved at:\r\n%s\r\n\r\n"
+                "Check the current save and backup before retrying.\r\n"
+                "Do not remove or overwrite the backup.", current_backup);
             MessageBoxA(window, message, "Recovery required",
                         MB_OK | MB_ICONSTOP);
         } else {

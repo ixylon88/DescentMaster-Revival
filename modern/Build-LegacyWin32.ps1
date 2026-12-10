@@ -167,9 +167,13 @@ try {
                                 $probe, $format, $fields, $fixed, $copyWriter,
                                 $copyTests)) -Description 'Win32 save-copy integration tests build'
     if (-not $SkipTests) {
-        & (Join-Path $output 'dms-save-copy-tests.exe')
+        & (Join-Path $output 'dms-save-copy-tests.exe') --run-all-ci
         if ($LASTEXITCODE -ne 0) {
             throw 'Win32 save-copy integration tests failed.'
+        }
+        & (Join-Path $output 'dms-save-copy-tests.exe') --native-only
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Isolated native NTFS Save/Restore tests failed.'
         }
     }
 

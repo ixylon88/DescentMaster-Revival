@@ -86,8 +86,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration test build failed.' }
 
     if (-not $SkipTests) {
-        & .\dms-save-copy-tests.exe
+        & .\dms-save-copy-tests.exe --run-all-ci
         if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration tests failed.' }
+        & .\dms-save-copy-tests.exe --native-only
+        if ($LASTEXITCODE -ne 0) { throw 'Isolated native NTFS Save/Restore tests failed.' }
     }
 
     # Independent W2K/XP NTFS capability and failure-path probe. This
