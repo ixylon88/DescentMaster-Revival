@@ -136,9 +136,15 @@ static HWND ship_fields[DMS_SHIP_COUNT];
 static HWND primary_fields[DMS_MAX_WEAPONS];
 static HWND primary_name_controls[DMS_MAX_WEAPONS];
 static HWND vulcan_ammo_control = NULL;
+static HWND vulcan_shared_caption_control = NULL;
+static HWND vulcan_raw_caption_control = NULL;
+static HWND vulcan_game_caption_control = NULL;
+static HWND vulcan_limit_caption_control = NULL;
+static HWND secondary_limit_caption_control = NULL;
 static HWND vulcan_game_value_control = NULL;
 static HWND vulcan_game_warning_control = NULL;
 static HWND secondary_fields[DMS_MAX_WEAPONS];
+static HWND secondary_name_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_controls[DMS_MAX_WEAPONS];
 static HWND secondary_ammo_status[DMS_MAX_WEAPONS];
 static HWND d2_bomb_safety_note = NULL;
@@ -146,6 +152,7 @@ static HWND ammo_preset_buttons[4];
 static HWND inventory_fields[DMS_INVENTORY_COUNT];
 static HWND inventory_name_controls[DMS_INVENTORY_COUNT];
 static HWND laser_selection_control = NULL;
+static HWND laser_level_caption_control = NULL;
 static HWND laser_edition_control = NULL;
 static DmsSaveFields displayed_fields;
 static int has_displayed_fields = 0;
@@ -161,8 +168,11 @@ static int save_in_progress = 0;
 
 static int is_edit_dirty(void);
 static void update_save_button(void);
+static const char *primary_weapon_row_name(unsigned int index);
 static void update_vulcan_game_preview(void);
 static void update_secondary_ammo_hints(void);
+static void format_ammo_limit(char text[32], unsigned int maximum,
+                              int above_normal_max);
 static int apply_ammo_preset(int secondary, int type_max);
 static unsigned long collect_inventory_flags(void);
 static int parse_laser_raw(unsigned int *value);
@@ -396,7 +406,8 @@ static void clear_values(void)
             EnableWindow(primary_fields[i], FALSE);
         }
         if (primary_name_controls[i] != NULL) {
-            SetWindowTextA(primary_name_controls[i], primary_names[i]);
+            SetWindowTextA(primary_name_controls[i],
+                           primary_weapon_row_name(i));
         }
         SendMessageA(secondary_fields[i], BM_SETCHECK, BST_UNCHECKED, 0);
         EnableWindow(secondary_fields[i], FALSE);
@@ -557,11 +568,25 @@ static void select_laser_edition(const DmsSaveFields *fields)
     refresh_laser_choices(fields);
 }
 
+/* Shared-ammo markers are part of the static weapon-row captions, not
+   added only after loading a save. The Game / ship names stay unchanged. */
+static const char *primary_weapon_row_name(unsigned int index)
+{
+    if (index == 1U) {
+        return "Vulcan cannon (*)";
+    }
+    if (index == 6U) {
+        return "Gauss cannon (*)";
+    }
+    return primary_names[index];
+}
+
 /* The selected primary cannot be deselected. Show that next to the
    specific weapon, not on a permanently hard-coded Vulcan label. */
 static void set_primary_caption(unsigned int index, int selected)
 {
-    const char *name = primary_names[index];
+    const char *name = primary_weapon_row_name(index);
+    const char *shared = (index == 1U || index == 6U) ? " (*)" : "";
     const char *cannon;
     char short_name[48];
     char caption[80];
@@ -573,6 +598,8 @@ static void set_primary_caption(unsigned int index, int selected)
     size_t length;
 
     if (!selected) {
+        /* Static labels already contain the shared-ammo marker so it is
+           visible before Load and remains present after Clear. */
         SetWindowTextA(primary_name_controls[index], name);
         return;
     }
@@ -587,7 +614,7 @@ static void set_primary_caption(unsigned int index, int selected)
     memcpy(short_name, name, length);
     short_name[length] = '\0';
 
-    sprintf(caption, "%s (primary weapon)", short_name);
+    sprintf(caption, "%s (primary weapon)%s", short_name, shared);
     dc = GetDC(primary_name_controls[index]);
     if (dc != NULL) {
         if (ui_font != NULL) {
@@ -606,7 +633,7 @@ static void set_primary_caption(unsigned int index, int selected)
     if (!fits) {
         /* Keep the meaning: the *primary* is locked. If even this is
            too wide, a short P marker is used for long weapon names. */
-        sprintf(caption, "%s (primary)", short_name);
+        sprintf(caption, "%s (primary)%s", short_name, shared);
         dc = GetDC(primary_name_controls[index]);
         if (dc != NULL) {
             previous = ui_font != NULL
@@ -615,7 +642,7 @@ static void set_primary_caption(unsigned int index, int selected)
                 GetTextExtentPoint32A(dc, caption,
                                       (int)strlen(caption), &extent) &&
                 extent.cx > bounds.right - bounds.left - scale_x(2)) {
-                sprintf(caption, "%s (P)", short_name);
+                sprintf(caption, "%s (P)%s", short_name, shared);
             }
             if (previous != NULL) {
                 SelectObject(dc, previous);
@@ -1036,13 +1063,15 @@ static int create_weapons_page(HWND window)
         return 0;
     }
 
-    if (static_text_single_line(window, "Laser level", 29, 133, 88,
-                                DMS_PAGE_WEAPONS) == NULL) {
+    /* Keep the actual caption control for DPI-aware alignment tests. */
+    laser_level_caption_control = static_text_single_line(
+        window, "Laser level", 32, 133, 72, DMS_PAGE_WEAPONS);
+    if (laser_level_caption_control == NULL) {
         return 0;
     }
     laser_selection_control = create_control(
         window, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL,
-        118, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
+        106, 131, 150, 235, (HMENU)DMS_COMBO_LASER_SELECTION,
         DMS_PAGE_WEAPONS);
     if (laser_selection_control == NULL) {
         return 0;
@@ -1070,19 +1099,21 @@ static int create_weapons_page(HWND window)
     }
     EnableWindow(laser_selection_control, FALSE);
 
-    if (static_text(window, "Raw", 214, 160, 54,
+    if (static_text(window, "Flag", 390, 127, 22,
                     DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Flag", 398, 127, 28,
+        static_text(window, "Ammo", 415, 127, 50,
                     DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Ammo", 426, 127, 56,
-                    DMS_PAGE_WEAPONS) == NULL ||
-        static_text(window, "Limit", 489, 127, 68,
-                    DMS_PAGE_WEAPONS) == NULL) {
+        (secondary_limit_caption_control = static_text_single_line(
+             window, "Limit", 470, 127, 90,
+             DMS_PAGE_WEAPONS)) == NULL) {
         return 0;
     }
+    /* Read-only limit headings are subdued, unlike editable ammo fields. */
+    EnableWindow(secondary_limit_caption_control, FALSE);
 
-    /* Compact 20-pixel primary rows leave room for both preset buttons.
-       Secondary rows retain 25 pixels so the full 10-slot D2 list fits. */
+    /* Start just below the closed laser selector. Using 19-pixel primary
+       rows moves free space to the intentional gap before shared ammo;
+       secondary rows stay at 25 pixels for the complete D2 weapon list. */
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         HWND name;
         HWND secondary_name;
@@ -1095,32 +1126,33 @@ static int create_weapons_page(HWND window)
         primary_name_controls[i] = NULL;
         primary_fields[i] = NULL;
         if (i != 0U) {
-            y = 182 + ((int)i - 1) * 20;
+            y = 163 + ((int)i - 1) * 19;
             name = create_control(
-                window, "STATIC", primary_names[i], SS_LEFTNOWORDWRAP,
-                29, y, 154, 19, NULL, DMS_PAGE_WEAPONS);
+                window, "STATIC", primary_weapon_row_name(i), SS_LEFTNOWORDWRAP,
+                32, y, 169, 19, NULL, DMS_PAGE_WEAPONS);
             primary_name_controls[i] = name;
             primary_fields[i] = create_control(
                 window, "BUTTON", "", BS_AUTOCHECKBOX,
-                186, y, 22, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
+                205, y, 20, 19, (HMENU)(DMS_PRIMARY_CHECK_START + i),
                 DMS_PAGE_WEAPONS);
         }
 
         secondary_name = static_text_single_line(
-            window, secondary_names[i], 300, second_y, 94,
+            window, secondary_names[i], 304, second_y, 82,
             DMS_PAGE_WEAPONS);
+        secondary_name_controls[i] = secondary_name;
         secondary_fields[i] = create_control(
             window, "BUTTON", "", BS_AUTOCHECKBOX,
-            398, second_y, 22, 22,
+            391, second_y + 1, 20, 20,
             (HMENU)(DMS_SECONDARY_CHECK_START + i),
             DMS_PAGE_WEAPONS);
         secondary_ammo_controls[i] = create_control(
             window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-            426, second_y, 56, 22,
+            415, second_y, 50, 22,
             (HMENU)(DMS_EDIT_SECONDARY_AMMO_START + i),
             DMS_PAGE_WEAPONS);
         secondary_ammo_status[i] = static_text_single_line(
-            window, "", 489, second_y, 68, DMS_PAGE_WEAPONS);
+            window, "", 470, second_y, 90, DMS_PAGE_WEAPONS);
 
         if ((i != 0U &&
              (name == NULL || primary_fields[i] == NULL)) ||
@@ -1136,26 +1168,42 @@ static int create_weapons_page(HWND window)
         EnableWindow(secondary_ammo_controls[i], FALSE);
     }
 
-    /* The stored raw 16-bit value stays editable; its original-game
-       HUD calculation and warning remain read-only directly below. */
+    /* Both primary guns share the same stored raw u16 ammunition. The
+       ASCII (*) marker is legible with Win9x fonts and also appears on
+       both weapon rows. Put the requested gap after the last weapon. */
+    vulcan_shared_caption_control = create_control(
+        window, "STATIC", "(*) Vulcan/Gauss", SS_LEFTNOWORDWRAP,
+        32, 350, 190, 20, NULL, DMS_PAGE_WEAPONS);
+    vulcan_raw_caption_control = create_control(
+        window, "STATIC", "Raw", SS_LEFTNOWORDWRAP,
+        32, 373, 50, 16, NULL, DMS_PAGE_WEAPONS);
+    vulcan_game_caption_control = create_control(
+        window, "STATIC", "In game", SS_LEFTNOWORDWRAP,
+        92, 373, 70, 16, NULL, DMS_PAGE_WEAPONS);
+    vulcan_limit_caption_control = create_control(
+        window, "STATIC", "Limit", SS_LEFTNOWORDWRAP,
+        169, 373, 100, 16, NULL, DMS_PAGE_WEAPONS);
     vulcan_ammo_control = create_control(
         window, "EDIT", "", WS_BORDER | ES_NUMBER | ES_AUTOHSCROLL,
-        214, 182, 54, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
+        32, 392, 50, 22, (HMENU)DMS_EDIT_VULCAN_AMMO,
         DMS_PAGE_WEAPONS);
-    if (static_text(window, "In game:", 214, 207, 55,
-                    DMS_PAGE_WEAPONS) == NULL) {
-        return 0;
-    }
+    /* The native edit box insets its text; align both read-only values
+       with the same baseline and allow the entire maximum in the hint. */
     vulcan_game_value_control = static_text_single_line(
-        window, "-", 214, 227, 56, DMS_PAGE_WEAPONS);
+        window, "-", 92, 394, 70, DMS_PAGE_WEAPONS);
     vulcan_game_warning_control = static_text_single_line(
-        window, "", 214, 248, 56, DMS_PAGE_WEAPONS);
-    if (vulcan_ammo_control == NULL ||
+        window, "", 169, 394, 100, DMS_PAGE_WEAPONS);
+    if (vulcan_shared_caption_control == NULL ||
+        vulcan_raw_caption_control == NULL ||
+        vulcan_game_caption_control == NULL ||
+        vulcan_limit_caption_control == NULL ||
+        vulcan_ammo_control == NULL ||
         vulcan_game_value_control == NULL ||
         vulcan_game_warning_control == NULL) {
         return 0;
     }
     EnableWindow(vulcan_ammo_control, FALSE);
+    EnableWindow(vulcan_limit_caption_control, FALSE);
 
     /* Original D2 show_bomb_count uses char txt[5] with "B:%02d".
        Explain the safety exception directly below the ammo list. */
@@ -1193,7 +1241,7 @@ static int create_weapons_page(HWND window)
     for (i = 0U; i < DMS_INVENTORY_COUNT; ++i) {
         int row_y = 133 + (int)i * 26;
         HWND name = static_text_single_line(
-            window, inventory_names[i], 583, row_y, 139,
+            window, inventory_names[i], 587, row_y, 135,
             DMS_PAGE_WEAPONS);
 
         inventory_name_controls[i] = name;
@@ -1266,6 +1314,233 @@ static int inventory_labels_fit(void)
     }
     return single_line_label_fits(
         d2_bomb_safety_note, "D2 bombs: max 99 (memory safety)");
+}
+
+/* Check native control rectangles and text widths on modern and legacy
+   Windows with the actual font and host DPI. The ammo badge and the live
+   limit values must not clip or overlap neighbouring weapon controls. */
+static int vulcan_layout_smoke(void)
+{
+    RECT shared, raw_caption, game_caption, limit_caption, secondary_limit;
+    RECT raw, game, warning, first_weapon, last_weapon, buttons, secondary_ammo;
+    RECT laser, laser_caption, primary_check, secondary_name, secondary_check;
+    RECT secondary_limit_row, inventory_name, name_row, check_row;
+    char actual[80];
+    char formatted[32];
+    long origin_x;
+    long laser_center_delta;
+    long primary_baseline_delta;
+    long secondary_baseline_delta;
+    long primary_inset, secondary_inset, inventory_inset;
+    unsigned int i;
+
+    if (!GetWindowRect(vulcan_shared_caption_control, &shared) ||
+        !GetWindowRect(vulcan_raw_caption_control, &raw_caption) ||
+        !GetWindowRect(vulcan_game_caption_control, &game_caption) ||
+        !GetWindowRect(vulcan_limit_caption_control, &limit_caption) ||
+        !GetWindowRect(secondary_limit_caption_control, &secondary_limit) ||
+        !GetWindowRect(vulcan_ammo_control, &raw) ||
+        !GetWindowRect(vulcan_game_value_control, &game) ||
+        !GetWindowRect(vulcan_game_warning_control, &warning) ||
+        !GetWindowRect(primary_name_controls[1], &first_weapon) ||
+        !GetWindowRect(primary_name_controls[DMS_MAX_WEAPONS - 1U],
+                       &last_weapon) ||
+        !GetWindowRect(secondary_ammo_controls[0], &secondary_ammo) ||
+        !GetWindowRect(ammo_preset_buttons[0], &buttons) ||
+        !GetWindowRect(laser_selection_control, &laser) ||
+        !GetWindowRect(laser_level_caption_control, &laser_caption) ||
+        !GetWindowRect(primary_fields[1], &primary_check) ||
+        !GetWindowRect(secondary_name_controls[0], &secondary_name) ||
+        !GetWindowRect(secondary_fields[0], &secondary_check) ||
+        !GetWindowRect(secondary_ammo_status[0], &secondary_limit_row) ||
+        !GetWindowRect(inventory_name_controls[0], &inventory_name)) {
+        return 0;
+    }
+
+    /* The entire Laser label/selector line is centred in the primary
+       group. Every primary weapon name and the shared-ammo title begin
+       at the same left edge, rather than indenting just the weapon rows.
+       All three groups use the SAME 16-unit left inset. */
+    origin_x = laser_caption.left - scale_x(32);
+    laser_center_delta = laser_caption.left + laser.right -
+                         (2L * origin_x + scale_x(16) + scale_x(281));
+    primary_inset = laser_caption.left - origin_x - scale_x(16);
+    secondary_inset = secondary_name.left - origin_x - scale_x(288);
+    inventory_inset = inventory_name.left - origin_x - scale_x(571);
+    primary_baseline_delta = first_weapon.top + first_weapon.bottom -
+                             primary_check.top - primary_check.bottom;
+    secondary_baseline_delta = secondary_name.top + secondary_name.bottom -
+                               secondary_check.top - secondary_check.bottom;
+
+    if (laser_center_delta < -2 || laser_center_delta > 2 ||
+        primary_inset < scale_x(16) - 2 ||
+        primary_inset > scale_x(16) + 2 ||
+        secondary_inset < primary_inset - 2 ||
+        secondary_inset > primary_inset + 2 ||
+        inventory_inset < primary_inset - 2 ||
+        inventory_inset > primary_inset + 2 ||
+        first_weapon.left != laser_caption.left ||
+        shared.left != laser_caption.left ||
+        raw_caption.left != laser_caption.left ||
+        raw.left != laser_caption.left ||
+        laser.left <= laser_caption.right ||
+        laser.left - laser_caption.right > scale_x(5) ||
+        !single_line_label_fits(laser_level_caption_control,
+                                "Laser level") ||
+        primary_check.left <= first_weapon.right ||
+        primary_check.left - first_weapon.right > scale_x(6) ||
+        secondary_check.left <= secondary_name.right ||
+        secondary_check.left - secondary_name.right > scale_x(7) ||
+        secondary_check.right >= secondary_ammo.left ||
+        secondary_limit_row.right > origin_x + scale_x(564) ||
+        primary_baseline_delta < -3 || primary_baseline_delta > 3 ||
+        secondary_baseline_delta < -3 || secondary_baseline_delta > 3) {
+        return 0;
+    }
+
+    /* Regression check the left edge and complete text of every weapon
+       name, not merely the first row, so a future re-layout cannot
+       silently reintroduce unequal indentation or clipped captions. */
+    for (i = 1U; i < DMS_MAX_WEAPONS; ++i) {
+        if (!GetWindowRect(primary_name_controls[i], &name_row) ||
+            !GetWindowRect(primary_fields[i], &check_row) ||
+            name_row.left != laser_caption.left ||
+            check_row.left <= name_row.right ||
+            check_row.left - name_row.right > scale_x(6)) {
+            return 0;
+        }
+    }
+    for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
+        if (!GetWindowRect(secondary_name_controls[i], &name_row) ||
+            !GetWindowRect(secondary_fields[i], &check_row) ||
+            name_row.left != secondary_name.left ||
+            check_row.left <= name_row.right ||
+            !single_line_label_fits(secondary_name_controls[i],
+                                    secondary_names[i]) ||
+            !GetWindowRect(inventory_name_controls[i], &name_row) ||
+            name_row.left != inventory_name.left) {
+            return 0;
+        }
+    }
+
+    /* Laser's rect includes the DROP height, not its closed height:
+       compare the top origins only. 19px primary rows leave the bigger
+       gap after Omega, not before Vulcan. */
+    if (first_weapon.top - laser.top < scale_y(28) ||
+        first_weapon.top - laser.top > scale_y(36) ||
+        shared.top - last_weapon.bottom < scale_y(12) ||
+        shared.top - last_weapon.bottom > scale_y(20) ||
+        shared.bottom >= raw_caption.top ||
+        raw_caption.top != game_caption.top ||
+        raw_caption.top != limit_caption.top ||
+        raw_caption.bottom >= raw.top ||
+        game_caption.bottom >= game.top ||
+        limit_caption.bottom >= warning.top ||
+        raw.left != raw_caption.left ||
+        game.left != game_caption.left ||
+        warning.left != limit_caption.left ||
+        raw.right >= game.left ||
+        game.right >= warning.left ||
+        game.top != warning.top ||
+        game.top - raw.top < scale_y(1) ||
+        game.top - raw.top > scale_y(3) ||
+        raw.right - raw.left != secondary_ammo.right - secondary_ammo.left ||
+        raw.bottom >= buttons.top ||
+        game.bottom >= buttons.top ||
+        warning.bottom >= buttons.top ||
+        IsWindowEnabled(vulcan_limit_caption_control) ||
+        IsWindowEnabled(secondary_limit_caption_control)) {
+        return 0;
+    }
+
+    if (!single_line_label_fits(vulcan_shared_caption_control,
+                                "(*) Vulcan/Gauss") ||
+        !single_line_label_fits(vulcan_raw_caption_control, "Raw") ||
+        !single_line_label_fits(vulcan_game_caption_control, "In game") ||
+        !single_line_label_fits(vulcan_limit_caption_control, "Limit") ||
+        !single_line_label_fits(secondary_limit_caption_control, "Limit") ||
+        !single_line_label_fits(vulcan_game_value_control, "-16077") ||
+        !single_line_label_fits(vulcan_game_warning_control,
+                                "over max (3136)") ||
+        !single_line_label_fits(vulcan_game_warning_control, "invalid") ||
+        !single_line_label_fits(secondary_ammo_status[0],
+                                "over max (40)") ||
+        !single_line_label_fits(secondary_ammo_status[2],
+                                "unsafe (99)")) {
+        return 0;
+    }
+
+    /* Verify the markers are already present immediately after startup,
+       before any file has ever been loaded or captions refreshed. */
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Vulcan cannon (*)") != 0 ||
+        GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Gauss cannon (*)") != 0) {
+        return 0;
+    }
+
+    /* Unselected and selected primary labels must retain the shared-ammo
+       marker and stay fully visible, including the locked-primary suffix. */
+    set_primary_caption(1U, 0);
+    set_primary_caption(6U, 0);
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Vulcan cannon (*)") != 0 ||
+        !single_line_label_fits(primary_name_controls[1], actual) ||
+        GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Gauss cannon (*)") != 0 ||
+        !single_line_label_fits(primary_name_controls[6], actual)) {
+        return 0;
+    }
+    set_primary_caption(1U, 1);
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strstr(actual, " (*)") == NULL ||
+        !single_line_label_fits(primary_name_controls[1], actual)) {
+        return 0;
+    }
+    set_primary_caption(1U, 0);
+    set_primary_caption(6U, 1);
+    if (GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strstr(actual, " (*)") == NULL ||
+        !single_line_label_fits(primary_name_controls[6], actual)) {
+        return 0;
+    }
+    set_primary_caption(6U, 0);
+
+    /* Narrower but centred primary labels must fit for every edition,
+       whether the slot is currently selected or only owned. */
+    for (i = 1U; i < DMS_MAX_WEAPONS; ++i) {
+        set_primary_caption(i, 0);
+        if (GetWindowTextA(primary_name_controls[i], actual,
+                           sizeof(actual)) == 0 ||
+            !single_line_label_fits(primary_name_controls[i], actual)) {
+            return 0;
+        }
+        set_primary_caption(i, 1);
+        if (GetWindowTextA(primary_name_controls[i], actual,
+                           sizeof(actual)) == 0 ||
+            !single_line_label_fits(primary_name_controls[i], actual)) {
+            return 0;
+        }
+        set_primary_caption(i, 0);
+    }
+
+    /* Same formatter is used for both original-game cap columns. */
+    format_ammo_limit(formatted, 5U, 1);
+    if (strcmp(formatted, "over max (5)") != 0) {
+        return 0;
+    }
+    format_ammo_limit(formatted, 3136U, 1);
+    if (strcmp(formatted, "over max (3136)") != 0) {
+        return 0;
+    }
+    format_ammo_limit(formatted, 40U, 0);
+    return strcmp(formatted, "40") == 0;
 }
 
 /* Exercise the real native Win32 dropdown in GUI smoke tests, not only
@@ -1818,10 +2093,22 @@ static int parse_laser_raw(unsigned int *value)
     return 1;
 }
 
-/* Secondary counts are u16 raw values, but the original pickup caps
-   vary by weapon and D2 Ammo Rack ownership. Show a warning beside
-   each editable missile without modifying its value or possession bit.
-   Invalid pasted input is noted even when ES_NUMBER is in use. */
+/* Keep the original-game cap visible even if no warning is active.
+   Above it, show both the warning and the cap (e.g. "over max (5)").
+   The actual u16 value is never clamped or silently rewritten. */
+static void format_ammo_limit(char text[32], unsigned int maximum,
+                              int above_normal_max)
+{
+    if (above_normal_max) {
+        sprintf(text, "over max (%u)", maximum);
+    } else {
+        sprintf(text, "%u", maximum);
+    }
+}
+
+/* Show original game caps next to every secondary ammo field, including
+   live D2 Ammo Rack adjustments. Unsafe D2 bomb values remain a separate
+   save-blocking warning; 99 is the memory-safety ceiling, not a pickup cap. */
 static void update_secondary_ammo_hints(void)
 {
     unsigned int i;
@@ -1831,24 +2118,29 @@ static void update_secondary_ammo_hints(void)
     for (i = 0U; i < DMS_MAX_WEAPONS; ++i) {
         unsigned long raw;
         unsigned int maximum;
+        char hint[32];
 
         if (!has_displayed_fields ||
             i >= displayed_fields.weapon_count) {
             SetWindowTextA(secondary_ammo_status[i], "");
             continue;
         }
-        if (!parse_ammunition(secondary_ammo_controls[i], &raw)) {
-            SetWindowTextA(secondary_ammo_status[i], "invalid");
+        if (!dms_ammo_game_max(displayed_fields.format, flags, 1,
+                                i, &maximum) ||
+            !parse_ammunition(secondary_ammo_controls[i], &raw)) {
+            strcpy(hint, "invalid");
         } else if (!dms_ammo_value_safe_for_save(displayed_fields.format,
                                                  i, raw)) {
-            SetWindowTextA(secondary_ammo_status[i], "unsafe");
-        } else if (!dms_ammo_game_max(displayed_fields.format, flags, 1,
-                                      i, &maximum)) {
-            SetWindowTextA(secondary_ammo_status[i], "invalid");
+            if (dms_is_d2_bomb_slot(displayed_fields.format, i)) {
+                sprintf(hint, "unsafe (%u)", DMS_D2_BOMB_SAFE_MAX);
+            } else {
+                strcpy(hint, "unsafe");
+            }
         } else {
-            SetWindowTextA(secondary_ammo_status[i],
-                           raw > (unsigned long)maximum ? "over max" : "");
+            format_ammo_limit(hint, maximum,
+                              raw > (unsigned long)maximum);
         }
+        SetWindowTextA(secondary_ammo_status[i], hint);
     }
 }
 
@@ -1859,27 +2151,32 @@ static void update_secondary_ammo_hints(void)
 static void update_vulcan_game_preview(void)
 {
     unsigned long raw;
+    unsigned long flags;
+    unsigned int maximum;
     long game_shots;
     int above_normal_max;
-    char text[24];
+    char text[32];
+    char hint[32];
 
     if (!has_displayed_fields) {
         SetWindowTextA(vulcan_game_value_control, "-");
         SetWindowTextA(vulcan_game_warning_control, "");
         return;
     }
+    flags = collect_inventory_flags();
     if (!parse_ammunition(vulcan_ammo_control, &raw) ||
-        !dms_vulcan_game_display(displayed_fields.format, raw,
-                                 collect_inventory_flags(),
-                                 &game_shots, &above_normal_max)) {
+        !dms_vulcan_game_display(displayed_fields.format, raw, flags,
+                                 &game_shots, &above_normal_max) ||
+        !dms_ammo_game_max(displayed_fields.format, flags, 0, 1U,
+                            &maximum)) {
         SetWindowTextA(vulcan_game_value_control, "-");
         SetWindowTextA(vulcan_game_warning_control, "invalid");
         return;
     }
     sprintf(text, "%ld", game_shots);
+    format_ammo_limit(hint, maximum, above_normal_max);
     SetWindowTextA(vulcan_game_value_control, text);
-    SetWindowTextA(vulcan_game_warning_control,
-                   above_normal_max ? "over max" : "");
+    SetWindowTextA(vulcan_game_warning_control, hint);
 }
 
 static int read_ammunition(unsigned long *vulcan,
@@ -2571,6 +2868,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous_instance,
            in GUI CRT command-line parsing on old and modern toolchains. */
         if (requested) {
             int labels_fit = inventory_labels_fit() &&
+                             vulcan_layout_smoke() &&
                              laser_dropdown_smoke();
 
             DestroyWindow(window);
