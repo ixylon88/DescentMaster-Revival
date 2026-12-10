@@ -118,6 +118,7 @@ $pilotDiscoveryTests = Join-Path $root 'tests\test_pilot_discovery_win32.c'
 $gui = Join-Path $root 'win32\main.c'
 $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
 $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
+$replacementProbe = Join-Path $root 'tools\DmsReplaceProbe.c'
 $tests = @(
     @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
     @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
@@ -180,6 +181,31 @@ try {
         & (Join-Path $output 'dms-pilot-discovery-tests.exe')
         if ($LASTEXITCODE -ne 0) {
             throw 'Win32 pilot discovery integration tests failed.'
+        }
+    }
+
+    # Separate console probes for the two NT-class targets. They load
+    # ReplaceFileA and MoveFileExA via GetProcAddress, never as mandatory
+    # imports in the production editor or the legacy Win9x profile.
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
+                                '-fe=DmsReplaceProbe_w2k.exe',
+                                $replacementProbe, 'advapi32.lib')) -Description 'W2K NTFS replacement probe build'
+    Invoke-Watcom -Arguments (@('-zq', '-bt=nt', '-l=nt',
+                                '-dWINVER=0x0501', '-d_WIN32_WINNT=0x0501',
+                                '@xp-runtime.lnk',
+                                '-fe=DmsReplaceProbe_xp.exe',
+                                $replacementProbe, 'advapi32.lib')) -Description 'XP NTFS replacement probe build'
+
+    if (-not $SkipTests) {
+        # These execute on the Windows 2022 CI machine, NOT on historical
+        # Windows 2000/XP. Those runs require the user VM checklist.
+        & (Join-Path $output 'DmsReplaceProbe_w2k.exe') --run $output
+        if ($LASTEXITCODE -ne 0) {
+            throw 'W2K-profile replacement probe failed on CI host.'
+        }
+        & (Join-Path $output 'DmsReplaceProbe_xp.exe') --run $output
+        if ($LASTEXITCODE -ne 0) {
+            throw 'XP-profile replacement probe failed on CI host.'
         }
     }
 

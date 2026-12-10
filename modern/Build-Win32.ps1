@@ -39,6 +39,7 @@ try {
     $gui = Join-Path $root 'win32\main.c'
     $copyWriter = Join-Path $root 'win32\dms_save_copy.c'
     $copyTests = Join-Path $root 'tests\test_save_copy_win32.c'
+    $replacementProbe = Join-Path $root 'tools\DmsReplaceProbe.c'
     $resource = Join-Path $root 'win32\app.rc'
     $resourceDir = Join-Path $root 'win32'
 
@@ -87,6 +88,16 @@ try {
     if (-not $SkipTests) {
         & .\dms-save-copy-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'Win32 save-copy integration tests failed.' }
+    }
+
+    # Independent W2K/XP NTFS capability and failure-path probe. This
+    # experiment is NOT linked into DmsEditor32.exe or its Save writer.
+    # Windows CI runs only on the 2022 host; historical VM tests are separate.
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $replacementProbe /Fe:DmsReplaceProbe_modern.exe /link advapi32.lib
+    if ($LASTEXITCODE -ne 0) { throw 'NTFS replacement probe build failed.' }
+    if (-not $SkipTests) {
+        & .\DmsReplaceProbe_modern.exe --run $output
+        if ($LASTEXITCODE -ne 0) { throw 'Modern-host NTFS probe failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $saveName $saveNameTests /Fe:dms-name-tests.exe

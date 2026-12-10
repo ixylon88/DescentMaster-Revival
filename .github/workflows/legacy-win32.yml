@@ -53,6 +53,7 @@ jobs:
           name: DescentSaveEditor-w2k-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditor_w2k.exe
+            modern/out-legacy/DmsReplaceProbe_w2k.exe
             modern/out-legacy/PE-imports.txt
             modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
@@ -73,6 +74,7 @@ jobs:
           name: DescentSaveEditor-xp-x86-EXPERIMENTAL
           path: |
             modern/out-legacy/DmsEditor_xp.exe
+            modern/out-legacy/DmsReplaceProbe_xp.exe
             modern/out-legacy/PE-imports-XP.txt
             modern/out-legacy/BUILD-INFO.txt
           if-no-files-found: error
