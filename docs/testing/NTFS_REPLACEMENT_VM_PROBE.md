@@ -16,7 +16,7 @@ original = creation 1999-01-01, modification 2000-01-01, attributes
 HIDDEN|ARCHIVE (0x22); stage = creation 2002-01-01, modification
 2001-01-01, attributes ARCHIVE (0x20). On **both** historical VMs:
 
-| Property | Final canonical file | UTC-style test backup |
+| Property | Final canonical file | Probe backup (`*-backup.tmp`) |
 | --- | --- | --- |
 | Bytes | Exact staged replacement | Exact original |
 | Creation time | **1999**, from original | **1999**, from original |
