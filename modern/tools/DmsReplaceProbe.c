@@ -1,0 +1,460 @@
+/* Independent Windows 2000 / XP NTFS file-replacement experiment.
+   This is NOT linked into the Descent editor or its Save/Restore writer.
+   --probe never writes; --run <directory> uses only a uniquely created
+   disposable child directory. Keep all output for human VM inspection. */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+
+#ifndef MOVEFILE_REPLACE_EXISTING
+#define MOVEFILE_REPLACE_EXISTING 0x00000001UL
+#endif
+
+typedef BOOL (WINAPI *DmsReplaceFileA)(LPCSTR, LPCSTR, LPCSTR,
+                                       DWORD, LPVOID, LPVOID);
+typedef BOOL (WINAPI *DmsMoveFileExA)(LPCSTR, LPCSTR, DWORD);
+
+static DmsReplaceFileA replace_api = NULL;
+static DmsMoveFileExA move_api = NULL;
+static FILE *transcript = NULL;
+static unsigned int checks = 0U;
+static unsigned int failed = 0U;
+
+static void note(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    vprintf(format, args);
+    va_end(args);
+    if (transcript != NULL) {
+        va_start(args, format);
+        vfprintf(transcript, format, args);
+        va_end(args);
+        fflush(transcript);
+    }
+}
+
+static void check(int passed, const char *description)
+{
+    ++checks;
+    if (!passed) {
+        ++failed;
+    }
+    note("%s: %s\n", passed ? "PASS" : "FAIL", description);
+}
+
+static int exists(const char *path)
+{
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+static int make_path(char *target, const char *folder, const char *leaf)
+{
+    size_t length = strlen(folder);
+    size_t name_length = strlen(leaf);
+
+    if (length + name_length + 2U >= MAX_PATH) {
+        return 0;
+    }
+    strcpy(target, folder);
+    if (length > 0U && folder[length - 1U] != '\\') {
+        strcat(target, "\\");
+    }
+    strcat(target, leaf);
+    return 1;
+}
+
+static int create_text_file(const char *path, const char *contents)
+{
+    DWORD written = 0U;
+    DWORD length = (DWORD)strlen(contents);
+    HANDLE file = CreateFileA(path, GENERIC_WRITE, 0U, NULL,
+                              CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    int valid;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    valid = WriteFile(file, contents, length, &written, NULL) != 0 &&
+            written == length;
+    if (valid) {
+        valid = FlushFileBuffers(file) != 0;
+    }
+    if (!CloseHandle(file)) {
+        valid = 0;
+    }
+    return valid;
+}
+
+static int equals_text(const char *path, const char *expected)
+{
+    char buffer[128];
+    DWORD count = 0U;
+    DWORD expected_length = (DWORD)strlen(expected);
+    DWORD length;
+    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    int valid;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    length = GetFileSize(file, NULL);
+    valid = length == expected_length && length < sizeof(buffer);
+    if (valid) {
+        valid = ReadFile(file, buffer, sizeof(buffer), &count, NULL) != 0 &&
+                count == expected_length &&
+                memcmp(buffer, expected, expected_length) == 0;
+    }
+    if (!CloseHandle(file)) {
+        valid = 0;
+    }
+    return valid;
+}
+
+/* Fixture names are fixed, but all live ONLY inside the unique child
+   directory created under the explicit --run path. */
+static int fixture_paths(const char *folder, const char *prefix,
+                         char *slot, char *stage, char *backup)
+{
+    char suffix[64];
+
+    sprintf(suffix, "%s-slot.tmp", prefix);
+    if (!make_path(slot, folder, suffix)) {
+        return 0;
+    }
+    sprintf(suffix, "%s-stage.tmp", prefix);
+    if (!make_path(stage, folder, suffix)) {
+        return 0;
+    }
+    sprintf(suffix, "%s-backup.tmp", prefix);
+    return make_path(backup, folder, suffix);
+}
+
+static int create_fixture(const char *folder, const char *prefix,
+                          char *slot, char *stage, char *backup)
+{
+    return fixture_paths(folder, prefix, slot, stage, backup) &&
+           create_text_file(slot, "ORIGINAL: DO NOT LOSE\n") &&
+           create_text_file(stage, "REPLACEMENT: VERIFIED\n");
+}
+
+static void inspect_paths(const char *slot, const char *stage,
+                          const char *backup)
+{
+    note("  slot: exists=%d old=%d new=%d\n", exists(slot),
+         equals_text(slot, "ORIGINAL: DO NOT LOSE\n"),
+         equals_text(slot, "REPLACEMENT: VERIFIED\n"));
+    note("  stage: exists=%d old=%d new=%d\n", exists(stage),
+         equals_text(stage, "ORIGINAL: DO NOT LOSE\n"),
+         equals_text(stage, "REPLACEMENT: VERIFIED\n"));
+    note("  backup: exists=%d old=%d new=%d\n", exists(backup),
+         equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+         equals_text(backup, "REPLACEMENT: VERIFIED\n"));
+}
+
+static void test_replace_success(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA with original backup, flags=0\n");
+    if (!create_fixture(folder, "replace", slot, stage, backup)) {
+        check(0, "create exclusive ReplaceFile fixtures");
+        return;
+    }
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = GetLastError();
+    note("  ReplaceFileA returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    check(ok != 0, "ReplaceFileA replacement succeeded");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "canonical path has new exact bytes");
+        check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "backup has exact original bytes");
+        check(!exists(stage), "staging name retired");
+    } else {
+        check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+              equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "after failed ReplaceFile, old bytes remain discoverable");
+    }
+}
+
+static void test_move_replace(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: MoveFileExA(REPLACE_EXISTING) with preverified backup\n");
+    if (!create_fixture(folder, "move-ex", slot, stage, backup)) {
+        check(0, "create exclusive MoveFileEx fixtures");
+        return;
+    }
+    if (!CopyFileA(slot, backup, TRUE)) {
+        check(0, "create never-overwritten original backup before move");
+        return;
+    }
+    check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "pre-move backup is byte-exact");
+    SetLastError(0U);
+    ok = move_api(stage, slot, MOVEFILE_REPLACE_EXISTING);
+    error = GetLastError();
+    note("  MoveFileExA returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    check(ok != 0, "MoveFileExA replacement succeeded");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "MoveFileEx canonical path has new bytes");
+        check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "MoveFileEx independent backup retained original bytes");
+        check(!exists(stage), "MoveFileEx staged name retired");
+    } else {
+        check(equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+              "original backup remains on MoveFileEx failure");
+    }
+}
+
+static void test_locked_replace(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    HANDLE lock;
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA when the existing slot denies DELETE sharing\n");
+    if (!create_fixture(folder, "locked", slot, stage, backup)) {
+        check(0, "create exclusive locked-slot fixtures");
+        return;
+    }
+    lock = CreateFileA(slot, GENERIC_READ, FILE_SHARE_READ, NULL,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (lock == INVALID_HANDLE_VALUE) {
+        check(0, "obtain test-only lock on slot");
+        return;
+    }
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = GetLastError();
+    CloseHandle(lock);
+    note("  ReplaceFileA on locked slot returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    /* This test records whether a platform rejects or proceeds. The
+       universal invariant is preservation of the original byte string. */
+    check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "locked-file attempt preserves original in slot or backup");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "successful locked-file replacement remains exact");
+    }
+}
+
+static void test_readonly_replace(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    BOOL ok;
+    DWORD error;
+
+    note("\nCASE: ReplaceFileA on a read-only original\n");
+    if (!create_fixture(folder, "readonly", slot, stage, backup)) {
+        check(0, "create exclusive readonly fixtures");
+        return;
+    }
+    if (!SetFileAttributesA(slot, FILE_ATTRIBUTE_READONLY)) {
+        check(0, "mark test-only slot read-only");
+        return;
+    }
+    SetLastError(0U);
+    ok = replace_api(slot, stage, backup, 0U, NULL, NULL);
+    error = GetLastError();
+    note("  ReplaceFileA on read-only slot returned=%d GetLastError=%lu\n",
+         ok != 0, (unsigned long)error);
+    inspect_paths(slot, stage, backup);
+    check(equals_text(slot, "ORIGINAL: DO NOT LOSE\n") ||
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "readonly-file attempt retains original in slot or backup");
+    if (ok) {
+        check(equals_text(slot, "REPLACEMENT: VERIFIED\n"),
+              "successful readonly-file replacement has new bytes");
+    }
+    /* Deliberately leave fixtures for manual examination. */
+}
+
+static void test_baseline(const char *folder)
+{
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+
+    note("\nCASE: existing two-MoveFileA baseline (missing-name interval)\n");
+    if (!create_fixture(folder, "baseline", slot, stage, backup)) {
+        check(0, "create exclusive baseline fixtures");
+        return;
+    }
+    if (!MoveFileA(slot, backup)) {
+        check(0, "baseline first rename to backup");
+        return;
+    }
+    check(!exists(slot) && equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "between renames canonical name is absent, original at backup");
+    if (!MoveFileA(stage, slot)) {
+        check(0, "baseline second rename to canonical slot");
+        return;
+    }
+    check(equals_text(slot, "REPLACEMENT: VERIFIED\n") &&
+          equals_text(backup, "ORIGINAL: DO NOT LOSE\n"),
+          "baseline completes with both byte-exact files");
+}
+
+static int inspect_volume(const char *directory, int *eligible)
+{
+    char absolute[MAX_PATH];
+    char root[4];
+    char filesystem[64];
+    DWORD fs_flags = 0U;
+    DWORD length;
+    UINT drive_type;
+    OSVERSIONINFOA version;
+
+    *eligible = 0;
+    length = GetFullPathNameA(directory, sizeof(absolute), absolute, NULL);
+    if (length == 0U || length >= sizeof(absolute) ||
+        strlen(absolute) > MAX_PATH - 78U) {
+        note("ERROR: invalid or too-long working directory\n");
+        return 0;
+    }
+    note("Directory: %s\n", absolute);
+    if (absolute[1] != ':' || absolute[2] != '\\') {
+        note("ERROR: only local drive-letter paths are supported; no UNC\n");
+        return 0;
+    }
+    root[0] = absolute[0];
+    root[1] = ':';
+    root[2] = '\\';
+    root[3] = '\0';
+    drive_type = GetDriveTypeA(root);
+    if (!GetVolumeInformationA(root, NULL, 0U, NULL, NULL, &fs_flags,
+                               filesystem, sizeof(filesystem))) {
+        note("ERROR: GetVolumeInformationA failed: %lu\n",
+             (unsigned long)GetLastError());
+        return 0;
+    }
+    memset(&version, 0, sizeof(version));
+    version.dwOSVersionInfoSize = sizeof(version);
+    if (GetVersionExA(&version)) {
+        note("Host-reported Windows version: %lu.%lu build %lu\n",
+             (unsigned long)version.dwMajorVersion,
+             (unsigned long)version.dwMinorVersion,
+             (unsigned long)version.dwBuildNumber);
+    }
+    note("Volume: %s drive_type=%u flags=0x%08lX\n",
+         filesystem, (unsigned int)drive_type, (unsigned long)fs_flags);
+    note("Kernel32 exports: ReplaceFileA=%s MoveFileExA=%s\n",
+         replace_api != NULL ? "yes" : "no",
+         move_api != NULL ? "yes" : "no");
+
+    *eligible = drive_type == DRIVE_FIXED &&
+                lstrcmpiA(filesystem, "NTFS") == 0;
+    if (!*eligible) {
+        note("NOT ELIGIBLE: only a fixed local NTFS volume may run tests.\n");
+    }
+    return 1;
+}
+
+static int unique_scratch(const char *parent, char *scratch)
+{
+    char absolute[MAX_PATH];
+    char leaf[72];
+    DWORD length;
+    unsigned int i;
+
+    length = GetFullPathNameA(parent, sizeof(absolute), absolute, NULL);
+    if (length == 0U || length >= sizeof(absolute)) {
+        return 0;
+    }
+    for (i = 0U; i < 100U; ++i) {
+        sprintf(leaf, "DmsNtfsProbe-%lu-%lu-%u",
+                (unsigned long)GetCurrentProcessId(),
+                (unsigned long)GetTickCount(), i);
+        if (!make_path(scratch, absolute, leaf)) {
+            return 0;
+        }
+        if (CreateDirectoryA(scratch, NULL)) {
+            return 1;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+    int eligible;
+    char scratch[MAX_PATH];
+    char log_path[MAX_PATH];
+
+    if (kernel == NULL) {
+        fprintf(stderr, "ERROR: Kernel32 not available\n");
+        return 2;
+    }
+    replace_api = (DmsReplaceFileA)GetProcAddress(kernel, "ReplaceFileA");
+    move_api = (DmsMoveFileExA)GetProcAddress(kernel, "MoveFileExA");
+
+    if (argc == 2 && strcmp(argv[1], "--probe") == 0) {
+        note("MODE: read-only capability probe (current directory)\n");
+        return inspect_volume(".", &eligible) ? 0 : 2;
+    }
+    if (argc != 3 || (strcmp(argv[1], "--run") != 0 &&
+                       strcmp(argv[1], "--probe") != 0)) {
+        fprintf(stderr, "Usage: DmsReplaceProbe.exe --probe [directory]\n");
+        fprintf(stderr, "   or: DmsReplaceProbe.exe --run <LOCAL-NTFS-DIRECTORY>\n");
+        fprintf(stderr, "--probe never writes. --run creates only a fresh\n");
+        fprintf(stderr, "DmsNtfsProbe-* child folder with disposable files.\n");
+        return 2;
+    }
+    if (!inspect_volume(argv[2], &eligible)) {
+        return 2;
+    }
+    if (strcmp(argv[1], "--probe") == 0) {
+        return 0;
+    }
+    if (!eligible || replace_api == NULL || move_api == NULL) {
+        note("REFUSED: local NTFS plus both exported APIs required.\n");
+        return 3;
+    }
+    if (!unique_scratch(argv[2], scratch) ||
+        !make_path(log_path, scratch, "RESULTS.txt")) {
+        note("ERROR: cannot create independent scratch folder\n");
+        return 3;
+    }
+    transcript = fopen(log_path, "wb");
+    note("MODE: disposable-file NTFS replacement experiments\n");
+    note("Scratch (NOT deleted): %s\n", scratch);
+    note("All fixtures synthetic; NEVER point this at real game files.\n");
+    note("NOTE: CI runs on a modern host, not on actual W2K or XP.\n");
+
+    test_replace_success(scratch);
+    test_move_replace(scratch);
+    test_locked_replace(scratch);
+    test_readonly_replace(scratch);
+    test_baseline(scratch);
+
+    note("\nSummary: %u checks, %u failures. Results and files retained:\n%s\n",
+         checks, failed, scratch);
+    if (transcript != NULL) {
+        fclose(transcript);
+        transcript = NULL;
+    }
+    return failed == 0U ? 0 : 1;
+}
