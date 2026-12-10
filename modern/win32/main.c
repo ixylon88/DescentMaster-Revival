@@ -1603,6 +1603,10 @@ static int laser_dropdown_smoke(void)
     test.laser_level = 17U;
     select_laser_edition(&test);
     if (SendMessageA(laser_selection_control, CB_GETCOUNT, 0, 0) != 256 ||
+        !laser_smoke_choice(0U, "0 - Laser 1") ||
+        !laser_smoke_choice(1U, "1 - Laser 2") ||
+        !laser_smoke_choice(3U, "3 - Laser 4") ||
+        !laser_smoke_choice(4U, "4 - (not listed)") ||
         !laser_smoke_choice(17U, "17 - Smart missiles")) {
         return 0;
     }
@@ -1642,11 +1646,18 @@ static int laser_dropdown_smoke(void)
     test.format = DMS_FORMAT_DESCENT2_SAVE;
     test.laser_level = 32U;
     select_laser_edition(&test);
-    if (!laser_smoke_choice(32U, "32 - Enemy smart missiles")) {
+    if (!laser_smoke_choice(0U, "0 - Laser 1") ||
+        !laser_smoke_choice(3U, "3 - Laser 4") ||
+        !laser_smoke_choice(4U, "4 - Super laser 5") ||
+        !laser_smoke_choice(5U, "5 - Super laser 6") ||
+        !laser_smoke_choice(6U, "6 - Gauss cannon") ||
+        !laser_smoke_choice(31U, "31 - Enemy smart missiles") ||
+        !laser_smoke_choice(32U, "32 - Enemy earthshakers")) {
         return 0;
     }
     SendMessageA(laser_selection_control, CB_SETCURSEL, 0U, 0);
-    if (!laser_smoke_choice(0U, "0 - (not listed)")) {
+    if (!laser_smoke_choice(0U, "0 - Laser 1") ||
+        !parse_laser_raw(&raw) || raw != 0U) {
         return 0;
     }
     SendMessageA(laser_selection_control, CB_SETCURSEL, 255U, 0);
