@@ -958,15 +958,23 @@ static DmsSaveCopyStatus activate_ntfs_stage(
             DeleteFileA(stage_path);
             return DMS_SAVE_COPY_DESTINATION_EXISTS;
         }
-        /* Unknown failed-copy side effects are left intact for review. */
-        return DMS_SAVE_COPY_ROLLBACK_FAILED;
+        /* The original has NOT been replaced. An unverified partial
+           copy may remain; never describe it as a preserved backup. */
+        return DMS_SAVE_COPY_REPLACE_FAILED;
     }
 
     if (!flush_verified_backup(backup_path) ||
-        !files_equal(slot_path, backup_path) ||
-        !same_file_identity(guard, slot_path) ||
+        !files_equal(slot_path, backup_path)) {
+        CloseHandle(guard);
+        /* The original remains canonical; this backup has NOT passed
+           verification and must never be presented as trustworthy. */
+        return DMS_SAVE_COPY_REPLACE_FAILED;
+    }
+    if (!same_file_identity(guard, slot_path) ||
         !validator(backup_path, stage_path, context)) {
         CloseHandle(guard);
+        /* The independent backup is now flushed and byte-verified;
+           retain it and the stage for inspection, without fallback. */
         return DMS_SAVE_COPY_ROLLBACK_FAILED;
     }
 
@@ -1332,7 +1340,7 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_DESTINATION_ERROR: return "Could not create or write new save copy";
         case DMS_SAVE_COPY_VERIFY_ERROR: return "Byte-for-byte verification of the new copy failed";
         case DMS_SAVE_COPY_NO_CHANGES: return "There are no edited values to save";
-        case DMS_SAVE_COPY_REPLACE_FAILED: return "Could not replace original slot; original was restored where possible";
+        case DMS_SAVE_COPY_REPLACE_FAILED: return "Could not replace original slot; check original and any temporary files before retrying";
         case DMS_SAVE_COPY_ROLLBACK_FAILED: return "Save/Restore could not be safely completed. Check the preserved backup path before retrying";
         case DMS_SAVE_COPY_INVALID_BACKUP: return "The selected file is not a backup for this save slot";
         case DMS_SAVE_COPY_INVALID_AMMUNITION: return "Ammunition must be 0..65535";
