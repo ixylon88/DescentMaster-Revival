@@ -1232,7 +1232,7 @@ static void test_laser_level_edit(int d2)
 {
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
     unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
-    unsigned int values[] = { 0U, 1U, 17U, 31U, 32U, 255U };
+    unsigned int values[] = { 0U, 1U, 4U, 5U, 17U, 31U, 32U, 255U };
     unsigned long ammo[DMS_MAX_WEAPONS];
     DmsSaveFields fields;
     DmsStatsPatch plan;
