@@ -46,17 +46,33 @@ int main(void)
     check(dms_laser_entry_count(DMS_LASER_D2_REGISTERED) == 36U,
           "all D2 registered entries represented");
 
-    /* Exact raw numbers select exact numbered reference entries.
-       The source list starts at 1, but raw 0 is still a legal save value. */
-    check_absent(DMS_LASER_D1_SHAREWARE, 0U);
-    check_absent(DMS_LASER_D1_REGISTERED, 0U);
-    check_absent(DMS_LASER_D2_DEMO, 0U);
-    check_absent(DMS_LASER_D2_REGISTERED, 0U);
-    check_label(DMS_LASER_D1_REGISTERED, 1U, "Laser 1");
-    check_label(DMS_LASER_D2_REGISTERED, 1U, "Laser 1");
+    /* Normal laser levels are zero-based in both original engines.
+       Display names follow raw projectile behaviour, not list labels. */
+    check_label(DMS_LASER_D1_SHAREWARE, 0U, "Laser 1");
+    check_label(DMS_LASER_D1_REGISTERED, 0U, "Laser 1");
+    check_label(DMS_LASER_D2_DEMO, 0U, "Laser 1");
+    check_label(DMS_LASER_D2_REGISTERED, 0U, "Laser 1");
+    check_label(DMS_LASER_D1_REGISTERED, 1U, "Laser 2");
+    check_label(DMS_LASER_D1_REGISTERED, 2U, "Laser 3");
+    check_label(DMS_LASER_D1_REGISTERED, 3U, "Laser 4");
+    check_label(DMS_LASER_D1_SHAREWARE, 3U, "Laser 4");
+    check_label(DMS_LASER_D2_REGISTERED, 1U, "Laser 2");
+    check_label(DMS_LASER_D2_REGISTERED, 2U, "Laser 3");
+    check_label(DMS_LASER_D2_REGISTERED, 3U, "Laser 4");
+    check_absent(DMS_LASER_D1_REGISTERED, 4U);
+    check_absent(DMS_LASER_D1_SHAREWARE, 4U);
 
-    /* Gaps are numeric, not array positions. In particular raw 17
-       MUST resolve to item 17, never 18. */
+    /* D2's first Super Laser levels are raw 4/5; raw 6 is the
+       Gauss projectile. Never confuse levels with ownership flags. */
+    check_label(DMS_LASER_D2_REGISTERED, 4U, "Super laser 5");
+    check_label(DMS_LASER_D2_REGISTERED, 5U, "Super laser 6");
+    check_label(DMS_LASER_D2_REGISTERED, 6U, "Gauss cannon");
+    check_label(DMS_LASER_D2_DEMO, 4U, "Super laser 5");
+    check_label(DMS_LASER_D2_DEMO, 5U, "Super laser 6");
+    check_label(DMS_LASER_D2_DEMO, 6U, "Gauss cannon");
+
+    /* D1 special projectile IDs remain unchanged: raw 17 is already
+       Smart missiles. Do not globally shift the D1 descriptor list. */
     check_absent(DMS_LASER_D1_SHAREWARE, 8U);
     check_label(DMS_LASER_D1_SHAREWARE, 9U, "Concussion missiles");
     check_label(DMS_LASER_D1_REGISTERED, 8U, "Concussion missiles");
@@ -73,20 +89,24 @@ int main(void)
     check_label(DMS_LASER_D1_REGISTERED, 26U, "Plasma balls");
     check_label(DMS_LASER_D1_SHAREWARE, 26U, "Slow green lasers");
 
+    /* D2 descriptions are historical one-based references, so the
+       original engine's raw projectile selection uses entry raw+1. */
+    check_absent(DMS_LASER_D2_DEMO, 8U);
     check_absent(DMS_LASER_D2_DEMO, 9U);
-    check_absent(DMS_LASER_D2_DEMO, 10U);
-    check_label(DMS_LASER_D2_REGISTERED, 9U, "Phoenix cannon");
-    check_label(DMS_LASER_D2_REGISTERED, 10U, "Omega cannon");
-    check_label(DMS_LASER_D2_DEMO, 19U, "Bouncing fire balls");
-    check_label(DMS_LASER_D2_REGISTERED, 19U,
+    check_label(DMS_LASER_D2_DEMO, 10U, "Flash missiles");
+    check_label(DMS_LASER_D2_REGISTERED, 8U, "Phoenix cannon");
+    check_label(DMS_LASER_D2_REGISTERED, 9U, "Omega cannon");
+    check_label(DMS_LASER_D2_DEMO, 18U, "Bouncing fire balls");
+    check_absent(DMS_LASER_D2_DEMO, 19U);
+    check_label(DMS_LASER_D2_REGISTERED, 18U,
                 "Slow bouncing bullets");
-    check_label(DMS_LASER_D2_REGISTERED, 28U, "Wierd smart mines");
-    check_label(DMS_LASER_D2_REGISTERED, 17U, "Fire balls");
-    check_label(DMS_LASER_D2_REGISTERED, 31U, "Fast smart mine trackers");
-    check_label(DMS_LASER_D2_REGISTERED, 32U, "Enemy smart missiles");
+    check_label(DMS_LASER_D2_REGISTERED, 28U, "Earthshaker trackers");
+    check_label(DMS_LASER_D2_REGISTERED, 17U, "Weak white laser");
+    check_label(DMS_LASER_D2_REGISTERED, 31U, "Enemy smart missiles");
+    check_label(DMS_LASER_D2_REGISTERED, 32U, "Enemy earthshakers");
     check_absent(DMS_LASER_D2_DEMO, 32U);
-    check_label(DMS_LASER_D2_REGISTERED, 36U, "Homing flash missiles");
-
+    check_label(DMS_LASER_D2_REGISTERED, 35U, "Homing flash missiles");
+    check_absent(DMS_LASER_D2_REGISTERED, 36U);
     check_absent(DMS_LASER_D2_REGISTERED, 37U);
     check_absent(DMS_LASER_D2_REGISTERED, 255U);
     check(dms_laser_name((DmsLaserEdition)-1, 0U) == NULL,
