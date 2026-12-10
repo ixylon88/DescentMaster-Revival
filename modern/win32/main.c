@@ -1488,6 +1488,16 @@ static int vulcan_layout_smoke(void)
         return 0;
     }
 
+    /* The D2 pseudo-slot is displayed for legacy byte visibility but
+       must never look like a separately editable Super Laser weapon. */
+    if (GetWindowTextA(
+            primary_name_controls[DMS_D2_SUPER_LASER_SLOT], actual,
+            sizeof(actual)) == 0 ||
+        strcmp(actual, "Super laser (level)") != 0 ||
+        IsWindowEnabled(primary_fields[DMS_D2_SUPER_LASER_SLOT])) {
+        return 0;
+    }
+
     /* Unselected and selected primary labels must retain the shared-ammo
        marker and stay fully visible, including the locked-primary suffix. */
     set_primary_caption(1U, 0);
