@@ -392,20 +392,58 @@ and `MoveFileExA`, but that is **not the first OS to have supplied them**.
 In particular, the historical Microsoft KB274487 explicitly documents a
 `ReplaceFile` implementation and WRITE_DAC permission bug in
 **Windows 2000**, especially on NTFS network shares. Thus the API's
-historical presence is established; its actual file-replacement,
-backup, permissions, failure and crash semantics **remain unverified**
-for this editor and must be validated against Windows 2000 VMs.
+historical presence is established. Separate, synthetic local-NTFS
+file-replacement and backup tests have since succeeded on actual
+Windows 2000 SP4 and Windows XP SP3 VMs; however, ACL-denial,
+ambiguous failures, concurrency and crash semantics **remain unverified
+for the production editor**.
 
-A future, separate implementation should investigate whether a verified
-staging file can replace the canonical save using **one suitable
-filesystem-supported replacement operation**, while keeping the original
-in a independently verified, uniquely named backup. Candidate APIs
-include `MoveFileEx(..., MOVEFILE_REPLACE_EXISTING)` and `ReplaceFile`,
-but they have different backup, metadata, failure and compatibility
-semantics; **neither is promised as a crash-safe transaction here**.
-Do not import a new API unconditionally into the Windows 95/98/ME
-executable. Retain the tested `MoveFileA` plus rollback fallback for
-legacy configurations until platform-specific failure tests succeed.
+### Target-specific save integrity on Windows 2000 and XP (planned)
+
+**Not yet implemented:** All current builds—including `DmsEditor_w2k.exe`,
+`DmsEditor_xp.exe` and modern Windows—still use the same two-`MoveFileA`
+activation sequence described above. A build's W2K/XP label **does not
+currently indicate a stronger save operation**.
+
+The intended improvement is to take advantage of the newer Windows file
+replacement APIs **where the actual OS, filesystem and permissions make
+that safe**. The target policy for Direct Save *and* Restore is:
+
+| Build / environment | Intended save activation |
+| --- | --- |
+| Windows 9x / NT4 compatibility build | Retain the verified, conservative `MoveFileA` and rollback path. Never add unconditional imports unavailable on supported old systems. |
+| Windows 2000 and Windows XP builds on **verified local NTFS** | Investigate a single native replacement operation, preceded by a **separately created, uniquely named, non-overwriting and byte-verified backup**. A promising tested combination is `CopyFileA(..., TRUE)` for the backup and `ReplaceFileA(..., NULL)` for replacement; `MoveFileExA(MOVEFILE_REPLACE_EXISTING)` is another tested candidate. Neither is yet approved for production. |
+| Windows 2000 / XP on **FAT/FAT32**, network shares, or unsupported/problematic configurations | Use the existing conservative path when the replacement is not proven suitable. Never infer NTFS from the Windows version alone. |
+| Windows 10/11 | Consider the same verified modern replacement path, conditional on filesystem/API suitability, while retaining the tested fallback. |
+
+The objective is **better continuity of the canonical `.sg?` save name
+during replacement**, not merely the availability of additional Kernel32
+exports. Even a single supported namespace replacement is **not** a
+power-loss-proof transaction or a guarantee that file contents have
+reached stable storage. Preserve the existing exclusively created and
+flushed staging file, full byte comparison, unique original backup,
+failure reporting and recovery guarantees.
+
+The standalone experiments on Windows 2000 **and** XP have already
+confirmed normal replacement, metadata behavior, occupied-backup
+collisions, file locking and conservative synthetic recovery states.
+Critically, `ReplaceFileA` **can overwrite an existing backup filename**
+when passed that name directly: never rely on its backup argument for
+no-clobber protection. A read handle that shares `FILE_SHARE_DELETE`
+also does **not** exclude a competing rename of the canonical filename.
+
+Before enabling a production path, validate actual ACL/WRITE_DAC
+denial, failure injection and incomplete kernel operations, backup
+durability, source identity and concurrent access, and full Save/Restore
+regressions. A failed replacement must never trigger a blind fallback
+that might overwrite or lose the last verified original. Test
+FAT/FAT32 and legacy Windows separately. Document only guarantees
+demonstrated on each operating-system/filesystem combination.
+
+This is tracked under [Issue #20](https://github.com/ixylon88/DescentMaster-Revival/issues/20).
+Until that investigation is complete and an implementation has passed
+regression and VM testing, the **current two-rename warning above remains
+applicable to every build**, including Windows 2000 and XP.
 
 References: [historical Microsoft KB274487 (archive)](https://www.betaarchive.com/wiki/index.php/Microsoft_KB_Archive/274487),
 [ReplaceFileA API](https://learn.microsoft.com/en-us/windows/desktop/api/winbase/nf-winbase-replacefilea),
