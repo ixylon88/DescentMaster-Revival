@@ -16,9 +16,19 @@
    original was already moved to the timestamped backup. No production
    build includes this flag or global state. */
 static int dms_test_fail_stage_move = 0;
+static int dms_test_fail_ntfs_replace = 0;
+static int dms_test_used_ntfs_activation = 0;
 void dms_test_fail_next_stage_move(void)
 {
     dms_test_fail_stage_move = 1;
+}
+void dms_test_fail_next_ntfs_replace(void)
+{
+    dms_test_fail_ntfs_replace = 1;
+}
+int dms_test_last_activation_was_ntfs(void)
+{
+    return dms_test_used_ntfs_activation;
 }
 #endif
 
@@ -781,6 +791,206 @@ static int validate_restore_stage(const char *preserved_old,
            dms_read_save_fields(candidate, &fields) == DMS_FIELDS_OK;
 }
 
+/* Windows 2000+ / local NTFS only. All Windows 9x/NT4 and FAT/remote
+   configurations retain the original reversible two-rename sequence.
+   This is a runtime capability check, not an import-time dependency. */
+typedef BOOL (WINAPI *DmsReplaceFileProc)(LPCSTR, LPCSTR, LPCSTR,
+                                          DWORD, LPVOID, LPVOID);
+
+#ifndef FILE_ATTRIBUTE_REPARSE_POINT
+#define FILE_ATTRIBUTE_REPARSE_POINT 0x00000400UL
+#endif
+
+static DmsReplaceFileProc find_ntfs_replacement(const char *slot_path)
+{
+#if defined(DMS_TARGET_WIN9XNT4)
+    (void)slot_path;
+    return NULL;
+#else
+    OSVERSIONINFOA os;
+    char full[MAX_PATH];
+    char root[4];
+    char fs[32];
+    char *part;
+    DWORD length;
+    DWORD attrs;
+    HMODULE kernel;
+    DmsReplaceFileProc replace_file;
+
+    if (slot_path == NULL || strlen(slot_path) < 4U ||
+        slot_path[1] != ':' || slot_path[2] != '\\') {
+        return NULL;
+    }
+    length = GetFullPathNameA(slot_path, sizeof(full), full, NULL);
+    if (length == 0U || length >= sizeof(full) ||
+        lstrcmpiA(full, slot_path) != 0) {
+        return NULL; /* Reject relative, dot-segment and noncanonical paths. */
+    }
+
+    memset(&os, 0, sizeof(os));
+    os.dwOSVersionInfoSize = sizeof(os);
+    if (!GetVersionExA(&os) ||
+        os.dwPlatformId != VER_PLATFORM_WIN32_NT ||
+        os.dwMajorVersion < 5U) {
+        return NULL;
+    }
+    root[0] = full[0];
+    root[1] = ':';
+    root[2] = '\\';
+    root[3] = '\0';
+    if (GetDriveTypeA(root) != DRIVE_FIXED ||
+        !GetVolumeInformationA(root, NULL, 0U, NULL, NULL,
+                               NULL, fs, sizeof(fs)) ||
+        lstrcmpiA(fs, "NTFS") != 0) {
+        return NULL;
+    }
+
+    /* On a drive-letter NTFS root, explicitly reject junctions, mounted
+       directories, symbolic links and files with reparse attributes.
+       GetVolumeInformation(root) alone does not establish the target
+       filesystem across a mount-point boundary. */
+    part = full + 3;
+    while (*part != '\0') {
+        if (*part == '\\') {
+            *part = '\0';
+            attrs = GetFileAttributesA(full);
+            *part = '\\';
+            if (attrs == INVALID_FILE_ATTRIBUTES ||
+                (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0U ||
+                (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0U) {
+                return NULL;
+            }
+        }
+        ++part;
+    }
+    attrs = GetFileAttributesA(full);
+    if (attrs == INVALID_FILE_ATTRIBUTES ||
+        (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY |
+                  FILE_ATTRIBUTE_REPARSE_POINT)) != 0U) {
+        return NULL;
+    }
+
+    kernel = GetModuleHandleA("kernel32.dll");
+    if (kernel == NULL) {
+        return NULL;
+    }
+    replace_file = (DmsReplaceFileProc)GetProcAddress(kernel,
+                                                       "ReplaceFileA");
+    return replace_file;
+#endif
+}
+
+static int same_file_identity(HANDLE held, const char *path)
+{
+    HANDLE current;
+    BY_HANDLE_FILE_INFORMATION before;
+    BY_HANDLE_FILE_INFORMATION now;
+    int equal = 0;
+
+    current = CreateFileA(path, GENERIC_READ,
+                          FILE_SHARE_READ | FILE_SHARE_DELETE,
+                          NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (current == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    if (GetFileInformationByHandle(held, &before) &&
+        GetFileInformationByHandle(current, &now) &&
+        before.dwVolumeSerialNumber == now.dwVolumeSerialNumber &&
+        before.nFileIndexHigh == now.nFileIndexHigh &&
+        before.nFileIndexLow == now.nFileIndexLow) {
+        equal = 1;
+    }
+    CloseHandle(current);
+    return equal;
+}
+
+static int flush_verified_backup(const char *backup_path)
+{
+    HANDLE file;
+    int valid;
+
+    file = CreateFileA(backup_path, GENERIC_WRITE,
+                       FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    valid = FlushFileBuffers(file) != 0;
+    if (!CloseHandle(file)) {
+        valid = 0;
+    }
+    return valid;
+}
+
+/* Native commit is used only after the stage was independently verified.
+   A read guard blocks in-place writers on tested W2K/XP installations,
+   but FILE_SHARE_DELETE also permits name changes; verify exact bytes
+   and file identity immediately before commit. This is NOT a kernel-
+   level compare-and-swap and does not promise race-free namespace changes.
+
+   A no-overwrite CopyFileA creates an independent UTC backup. NEVER pass
+   its name to ReplaceFileA: the native backup parameter can overwrite an
+   older backup. After an attempted native commit, never automatically
+   retry, rename or delete anything if a path/byte state is uncertain. */
+static DmsSaveCopyStatus activate_ntfs_stage(
+    const char *slot_path, const char *backup_path, const char *stage_path,
+    DmsStageValidator validator, const void *context,
+    DmsReplaceFileProc replace_file)
+{
+    HANDLE guard;
+    DWORD error;
+    int backed_up;
+    int replaced;
+
+    guard = CreateFileA(slot_path, GENERIC_READ,
+                        FILE_SHARE_READ | FILE_SHARE_DELETE,
+                        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (guard == INVALID_HANDLE_VALUE) {
+        DeleteFileA(stage_path);
+        return DMS_SAVE_COPY_REPLACE_FAILED;
+    }
+    backed_up = CopyFileA(slot_path, backup_path, TRUE) != 0;
+    if (!backed_up) {
+        error = GetLastError();
+        CloseHandle(guard);
+        if (error == ERROR_FILE_EXISTS ||
+            error == ERROR_ALREADY_EXISTS) {
+            DeleteFileA(stage_path);
+            return DMS_SAVE_COPY_DESTINATION_EXISTS;
+        }
+        /* Unknown failed-copy side effects are left intact for review. */
+        return DMS_SAVE_COPY_ROLLBACK_FAILED;
+    }
+
+    if (!flush_verified_backup(backup_path) ||
+        !files_equal(slot_path, backup_path) ||
+        !same_file_identity(guard, slot_path) ||
+        !validator(backup_path, stage_path, context)) {
+        CloseHandle(guard);
+        return DMS_SAVE_COPY_ROLLBACK_FAILED;
+    }
+
+#ifdef DMS_SAVE_COPY_TESTING
+    if (dms_test_fail_ntfs_replace) {
+        dms_test_fail_ntfs_replace = 0;
+        replaced = 0;
+    } else
+#endif
+    {
+        replaced = replace_file(slot_path, stage_path, NULL,
+                                0U, NULL, NULL) != 0;
+    }
+    CloseHandle(guard);
+
+    /* Original is still at the independent UTC backup even if the
+       native kernel call reported a partially completed replacement.
+       No blind second rename, copy, rollback or deletion is safe. */
+    if (!replaced || !validator(backup_path, slot_path, context)) {
+        return DMS_SAVE_COPY_ROLLBACK_FAILED;
+    }
+    return DMS_SAVE_COPY_OK;
+}
+
 /* One common activation and rollback sequence for ordinary Save and
    Restore. The validator checks either the planned patch or exact bytes.
    The backup remains discoverable if automatic rollback fails. */
@@ -791,7 +1001,20 @@ static DmsSaveCopyStatus activate_verified_stage(const char *slot_path,
                                                   const void *context)
 {
     DmsSaveCopyStatus status;
+    DmsReplaceFileProc native_replace;
     int moved;
+
+#ifdef DMS_SAVE_COPY_TESTING
+    dms_test_used_ntfs_activation = 0;
+#endif
+    native_replace = find_ntfs_replacement(slot_path);
+    if (native_replace != NULL) {
+#ifdef DMS_SAVE_COPY_TESTING
+        dms_test_used_ntfs_activation = 1;
+#endif
+        return activate_ntfs_stage(slot_path, backup_path, stage_path,
+                                   validator, context, native_replace);
+    }
 
     if (!MoveFileA(slot_path, backup_path)) {
         DeleteFileA(stage_path);
@@ -1110,7 +1333,7 @@ const char *dms_save_copy_status_text(DmsSaveCopyStatus status)
         case DMS_SAVE_COPY_VERIFY_ERROR: return "Byte-for-byte verification of the new copy failed";
         case DMS_SAVE_COPY_NO_CHANGES: return "There are no edited values to save";
         case DMS_SAVE_COPY_REPLACE_FAILED: return "Could not replace original slot; original was restored where possible";
-        case DMS_SAVE_COPY_ROLLBACK_FAILED: return "RESTORE FAILED: Original is preserved at the timestamped backup path";
+        case DMS_SAVE_COPY_ROLLBACK_FAILED: return "Save/Restore could not be safely completed. Check the preserved backup path before retrying";
         case DMS_SAVE_COPY_INVALID_BACKUP: return "The selected file is not a backup for this save slot";
         case DMS_SAVE_COPY_INVALID_AMMUNITION: return "Ammunition must be 0..65535";
         case DMS_SAVE_COPY_INVALID_EFFECT_EDIT: return "Timed effect: choose Keep, Off or Renew 30 s (valid GameTime required)";
