@@ -1323,9 +1323,16 @@ static int vulcan_layout_smoke(void)
 {
     RECT shared, raw_caption, game_caption, limit_caption, secondary_limit;
     RECT raw, game, warning, first_weapon, last_weapon, buttons, secondary_ammo;
-    RECT laser;
+    RECT laser, laser_caption, primary_check, secondary_name, secondary_check;
+    RECT secondary_limit_row;
     char actual[80];
     char formatted[32];
+    long origin_x;
+    long primary_center_delta;
+    long secondary_center_delta;
+    int primary_baseline_delta;
+    int secondary_baseline_delta;
+    unsigned int i;
 
     if (!GetWindowRect(vulcan_shared_caption_control, &shared) ||
         !GetWindowRect(vulcan_raw_caption_control, &raw_caption) ||
@@ -1340,9 +1347,51 @@ static int vulcan_layout_smoke(void)
                        &last_weapon) ||
         !GetWindowRect(secondary_ammo_controls[0], &secondary_ammo) ||
         !GetWindowRect(ammo_preset_buttons[0], &buttons) ||
-        !GetWindowRect(laser_selection_control, &laser)) {
+        !GetWindowRect(laser_selection_control, &laser) ||
+        !GetWindowRect(laser_level_caption_control, &laser_caption) ||
+        !GetWindowRect(primary_fields[1], &primary_check) ||
+        !GetWindowRect(secondary_name_controls[0], &secondary_name) ||
+        !GetWindowRect(secondary_fields[0], &secondary_check) ||
+        !GetWindowRect(secondary_ammo_status[0],
+                       &secondary_limit_row)) {
         return 0;
     }
+
+    /* The laser label/selector gap should be smaller than before, the
+       primary label/checkbox pair centered in its 265px group, and the
+       entire secondary name/checkbox/ammo/limit line centered in 276px.
+       Checkbox glyphs share the row's vertical centre. */
+    origin_x = laser_caption.left - scale_x(29);
+    primary_center_delta = first_weapon.left + primary_check.right -
+                           (2L * origin_x + 2L * scale_x(16) +
+                            scale_x(265));
+    secondary_center_delta = secondary_name.left +
+                             secondary_limit_row.right -
+                             (2L * origin_x + 2L * scale_x(288) +
+                              scale_x(276));
+    primary_baseline_delta = first_weapon.top + first_weapon.bottom -
+                             primary_check.top - primary_check.bottom;
+    secondary_baseline_delta = secondary_name.top + secondary_name.bottom -
+                               secondary_check.top - secondary_check.bottom;
+
+    if (laser.left <= laser_caption.right ||
+        laser.left - laser_caption.right > scale_x(5) ||
+        !single_line_label_fits(laser_level_caption_control,
+                                "Laser level") ||
+        primary_check.left <= first_weapon.right ||
+        primary_check.left - first_weapon.right > scale_x(6) ||
+        secondary_check.left <= secondary_name.right ||
+        secondary_check.left - secondary_name.right > scale_x(7) ||
+        secondary_check.right >= secondary_ammo.left ||
+        primary_center_delta < -scale_x(8) ||
+        primary_center_delta > scale_x(8) ||
+        secondary_center_delta < -scale_x(8) ||
+        secondary_center_delta > scale_x(8) ||
+        primary_baseline_delta < -3 || primary_baseline_delta > 3 ||
+        secondary_baseline_delta < -3 || secondary_baseline_delta > 3) {
+        return 0;
+    }
+
     /* Laser's rect includes the DROP height, not its closed height:
        compare the top origins only. 19px primary rows leave the bigger
        gap after Omega, not before Vulcan. */
@@ -1390,6 +1439,17 @@ static int vulcan_layout_smoke(void)
         return 0;
     }
 
+    /* Verify the markers are already present immediately after startup,
+       before any file has ever been loaded or captions refreshed. */
+    if (GetWindowTextA(primary_name_controls[1], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Vulcan cannon (*)") != 0 ||
+        GetWindowTextA(primary_name_controls[6], actual,
+                       sizeof(actual)) == 0 ||
+        strcmp(actual, "Gauss cannon (*)") != 0) {
+        return 0;
+    }
+
     /* Unselected and selected primary labels must retain the shared-ammo
        marker and stay fully visible, including the locked-primary suffix. */
     set_primary_caption(1U, 0);
@@ -1420,6 +1480,24 @@ static int vulcan_layout_smoke(void)
         return 0;
     }
     set_primary_caption(6U, 0);
+
+    /* Narrower but centred primary labels must fit for every edition,
+       whether the slot is currently selected or only owned. */
+    for (i = 1U; i < DMS_MAX_WEAPONS; ++i) {
+        set_primary_caption(i, 0);
+        if (GetWindowTextA(primary_name_controls[i], actual,
+                           sizeof(actual)) == 0 ||
+            !single_line_label_fits(primary_name_controls[i], actual)) {
+            return 0;
+        }
+        set_primary_caption(i, 1);
+        if (GetWindowTextA(primary_name_controls[i], actual,
+                           sizeof(actual)) == 0 ||
+            !single_line_label_fits(primary_name_controls[i], actual)) {
+            return 0;
+        }
+        set_primary_caption(i, 0);
+    }
 
     /* Same formatter is used for both original-game cap columns. */
     format_ammo_limit(formatted, 5U, 1);
