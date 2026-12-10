@@ -1,13 +1,14 @@
 # Windows 2000 / XP NTFS replacement probe — research only
 
 **Issue:** [#20](https://github.com/ixylon88/DescentMaster-Revival/issues/20)
-**Status:** The independent C89/Win32 probes are green in CI on
-Windows Server 2022, **and all three research rounds have been executed
-successfully on real Windows 2000 SP4 with Update Rollup 1 and Windows
-XP SP3 VMs using local NTFS**. Most recent results: W2K **16/16 PASS**,
-XP **15/15 PASS**. The counts differ because the read-only original
-succeeds on W2K but fails on XP; the program verifies byte preservation
-in both cases. A green result is not a crash-durability guarantee.
+**Status:** Six rounds of synthetic NTFS research have now been
+executed successfully on **real Windows 2000 SP4 + Update Rollup 1**
+and **Windows XP SP3** (in addition to modern Windows CI). Latest
+sixth-round results: **W2K 35/35 PASS; XP 34/34 PASS**. The one-check
+difference is the existing read-only-original case: W2K succeeds,
+XP returns error 5 and leaves original intact. These results apply
+only to the tested local NTFS environments and synthetic file fixtures,
+not crash durability, ACL inheritance or race-free production writes.
 
 ### Measured Windows 2000 / XP metadata behavior (third round)
 
@@ -181,9 +182,19 @@ infer that `FILE_SHARE_DELETE` alone guarantees a lock-free,
 crash-safe atomic replacement; only the actual historic OS tests and
 subsequent production-specific verification can establish a safe policy.
 
-## Sixth research round: guarded filename substitution (awaiting VMs)
+## Sixth research round: guarded filename substitution — W2K and XP verified
 
-The new isolated test opens a synthetic original by handle with
+**Historical validation completed (10 Dec 2026):** Windows 2000
+SP4 + Update Rollup 1 passed **35/35** checks; Windows XP SP3 passed
+**34/34**. Both systems allowed renaming the original while it was
+held open with FILE_SHARE_READ | FILE_SHARE_DELETE. On XP, the guarded
+original had file index `00010000:00004D3D` and the replacement
+canonical name `00010000:00004D40`. On W2K, these indices were
+`00010000:00007EDF` and `00010000:00007EE2`. The probe detected
+the different identity, left the independent original backup intact,
+and explicitly **aborted without calling ReplaceFileA**.
+
+The isolated test opens a synthetic original by handle with
 `FILE_SHARE_READ | FILE_SHARE_DELETE`, retaining its
 `BY_HANDLE_FILE_INFORMATION` identity. Then it deliberately tries
 to rename the original into an adjacent synthetic filename and
@@ -198,12 +209,65 @@ on a Windows version. The exact original stays in an independently
 verified backup and in the renamed fixture when the rename succeeds.
 The test uses no real game files or user-selected file names.
 
-**This exposes the limit of the read guard:** it blocks direct writes,
-but sharing delete can permit another process to change which file
-the canonical name points to. A production scheme therefore requires
-a coherent concurrency/identity policy, not just a byte comparison
-made once before a rename. Actual cross-process testing and a safe
-failure-path design are still required.
+**This demonstrates the limit of the read guard on both historical
+systems:** it blocks direct writes, but sharing delete permits a second
+operation to change which file the canonical name identifies. Comparing
+volume serial number and file index detects a **completed** swap, not a
+swap that happens immediately after the check (TOCTOU). There is **no
+claim** that this observed identity check constitutes an atomic
+compare-and-replace transaction; actual cross-process tests and a
+fail-safe production design are still required.
+
+## Production adoption gates (not implemented)
+
+The real editor already uses a shared, byte-verified stage and backup
+rotation path for Save **and** Restore. Any native NTFS upgrade must
+reuse that entry point and preserve its existing **READONLY rejection**.
+The current production writer is not modified by this research PR.
+
+1. **Do not clobber older backups.** Reserve a unique, independent
+   timestamped backup using a non-overwriting operation, flush and
+   re-open to verify the full original byte stream, and keep it
+   recoverable even if the native commit or validation fails.
+   `ReplaceFileA` with an **occupied** backup argument overwrote an
+   existing synthetic backup on both historical Windows VMs.
+   Using `ReplaceFileA(slot, stage, NULL)` avoids handing the native
+   call the independently reserved backup name.
+2. **Guard and validate the source.** The READ|DELETE-share guard
+   blocks tested in-place writers on W2K and XP, and ordinary
+   ReplaceFileA succeeded while it was open. But it **does not**
+   block a pathname swap. Compare the held file's identity with
+   the path and verify exact source/backup bytes before committing;
+   document the residual race between the last check and ReplaceFileA.
+   Do not promise a full compare-and-swap guarantee.
+3. **Fail closed on unexpected states.** Once `ReplaceFileA` fails
+   or returns a special error, inspect actual source/stage/backup
+   paths and byte-validate any recovery source; **never blindly
+   delete, retry, or overwrite** an existing backup. Account for
+   documented partial error states 1175, 1176 and 1177, including
+   a potentially absent canonical pathname.
+4. **Test ACLs and metadata.** The default synthetic test user has
+   WRITE_DAC in both systems, but denied WRITE_DAC and ACL transfer
+   are not yet tested. Avoid the unsupported XP flag
+   `REPLACEFILE_IGNORE_ACL_ERRORS`; an ACL policy must not silently
+   discard access restrictions. Check NTFS alternate data streams
+   where relevant, and preserve the intended creation/modified-time
+   behavior.
+5. **Restrict applicability.** Use only on confirmed suitable local
+   NTFS targets with the required native export and normal file
+   permissions. Never advertise the same guarantee for FAT/FAT32,
+   Windows 9x/NT4, UNC/mapped shares or reparse-point paths.
+   Retain the existing tested conservative fallback.
+6. **Regression-test the actual Save and Restore integration.**
+   Inject errors at each stage, compare complete synthetic DGSS
+   bytes, verify backup generations/restore and confirm that
+   a missing canonical file is never silently interpreted as
+   a successfully saved game. Keep manual W2K/XP VM verification
+   separate from modern CI.
+
+An atomic-looking namespace replacement is **not** a guarantee
+against process termination or power loss. Those outcomes would
+require their own explicit fault-injection and storage tests.
 
 ## Cases and expected observations
 
@@ -288,9 +352,10 @@ HIDDEN/READONLY attribute behavior has now been observed on real W2K
 and XP local-NTFS VMs**, as summarized above; it is not universal
 metadata preservation. The collision, collision-safe backup copy, locked-stage, WRITE_DAC
 access and synthetic-recovery cases have now been **confirmed on both
-W2K and XP**. The read-guard and source-mutation cases have now passed on both
-W2K and XP. The newer synthetic filename-substitution scenario
-still requires historical VM testing. Importantly, the direct `ReplaceFileA`
+W2K and XP**. The read-guard, source-mutation, and synthetic
+filename-substitution cases have now passed on both W2K and XP.
+These sequential tests still do **not** prove absence of a concurrent
+swap immediately after a successful identity check. Importantly, the direct `ReplaceFileA`
 collision experiment **overwrites its disposable pre-existing backup
 sentinel on both W2K and XP**. Do not
 use this behavior with production backups; even a non-overwriting
