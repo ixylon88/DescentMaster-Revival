@@ -139,22 +139,35 @@ existence and whether its contents match the exact old or new text.
    or replaces it with original bytes. This tests why the production
    writer must use a genuinely unique, reserved backup name—not merely
    assume `ReplaceFileA` protects an occupied backup path.
-7. **Locked replacement stage:** open the new file without
+7. **Separately reserved, byte-verified backup:** create a new
+   independent original backup using `CopyFileA(slot, backup, TRUE)`,
+   check the exact old bytes, then call `ReplaceFileA(slot, stage,
+   NULL, 0, ...)`. Because the API receives **no backup pathname**,
+   it cannot overwrite that independently created backup. A failure
+   can still leave the canonical slot absent; the verified backup is
+   preserved as the recovery source. This is a research alternative,
+   not a production guarantee or a crash-proof transaction.
+8. **Explicit collision rejection:** create a synthetic occupied backup
+   with a sentinel, then attempt `CopyFileA(slot, backup, TRUE)`.
+   The copy must be rejected **without modifying the sentinel**, and
+   no native replacement is invoked. This checks a safer backup-name
+   reservation policy before activation.
+9. **Locked replacement stage:** open the new file without
    `FILE_SHARE_DELETE`, then invoke `ReplaceFileA` with the usual
    original and unused backup paths. Inspect all paths and the exact
    original bytes after the call.
-8. **WRITE_DAC access observation:** the collision scenario attempts
+10. **WRITE_DAC access observation:** the collision scenario attempts
    an access check with `CreateFileA(..., WRITE_DAC, ...)` on the
    synthetic slot and stage. This **does not change their ACLs** and
    does not prove that ACL merging preserves all security descriptors.
-9. **Synthetic interrupted/1177-like state:** use a deliberate
+11. **Synthetic interrupted/1177-like state:** use a deliberate
    `MoveFileA` to put the original under a backup name while leaving
    the staged replacement untouched, leaving the canonical name
    absent. Verify the old and staged bytes; restore the original
    using `MoveFileA` only when its verified backup exists and the
    canonical name is still absent. This is a **model of a possible
    recovery state**, NOT an induced genuine 1177 kernel error.
-10. **Existing baseline:** between the first and second `MoveFileA`
+12. **Existing baseline:** between the first and second `MoveFileA`
     operations, the canonical slot name is absent and the original is
     under its backup name.
 
@@ -162,9 +175,14 @@ The automated PASS result means only that the disposable bytes and
 names satisfy the tested assertions. **Creation, modification and
 HIDDEN/READONLY attribute behavior has now been observed on real W2K
 and XP local-NTFS VMs**, as summarized above; it is not universal
-metadata preservation. The extra collision, locked-stage, WRITE_DAC
-access and synthetic-recovery cases have been added **after** those
-historical runs; obtain new W2K/XP results before drawing conclusions.
+metadata preservation. The extra collision, collision-safe backup copy, locked-stage,
+WRITE_DAC access and synthetic-recovery cases have been added **after**
+those historical runs; obtain new W2K/XP results before drawing
+conclusions. Importantly, the direct `ReplaceFileA` collision experiment
+may overwrite its **disposable** pre-existing backup sentinel. Do not
+use this behavior with production backups; even a non-overwriting
+`CopyFileA(..., TRUE)` backup must be flushed, independently verified,
+and protected from concurrent edits before production use.
 This version still does **not** test an actual denial of WRITE_DAC via
 modified ACLs, genuine 1175/1176/1177 kernel failures, alternate data
 streams, backup-name races between separate processes, remote shares,
