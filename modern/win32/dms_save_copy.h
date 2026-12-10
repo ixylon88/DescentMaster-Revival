@@ -51,14 +51,20 @@ DmsSaveCopyStatus dms_save_primary_weapons_as_copy(
                                          const char *shields_text,
                                          unsigned int primary_weapon_flags);
 
-/* Safely stage and verify a NEW version, then rename the original to
-   a UTC timestamped backup (<save>.sg0-YYYY-MM-DDTHH-MM-SSZ) before
-   moving the verified staged file into the original slot path.
+/* Safely stage and verify a NEW version, preserve the previous save
+   under a unique UTC timestamped backup (<save>.sg0-YYYY-MM-DDTHH-MM-SSZ),
+   and activate the verified staged file.
 
-   Never overwrites an existing backup; if replacement fails, attempts
-   to restore the original. On rollback failure, backup_path tells the
-   user where to recover the preserved original manually.
-   The game should be closed while invoking this operation. */
+   Suitable local NTFS on Windows 2000+ uses a separately flushed and
+   byte-verified no-overwrite backup plus one native ReplaceFileA call,
+   when supported. Win9x/NT4, FAT, network and unsupported paths keep
+   the conservative two-MoveFileA implementation and its tested rollback.
+
+   A native replacement failure is never blindly retried or rolled back:
+   the independently verified backup remains available in backup_path,
+   and the user must inspect ambiguous paths before any further changes.
+   Neither path guarantees power-loss durability or complete protection
+   against concurrent pathname replacement. Close the game first. */
 DmsSaveCopyStatus dms_save_primary_weapons_with_backup(
                                          const char *source_path,
                                          unsigned int new_lives,
@@ -174,6 +180,8 @@ DmsSaveCopyStatus dms_restore_save_from_backup(const char *slot_path,
 #ifdef DMS_SAVE_COPY_TESTING
 /* Available only in synthetic Win32 test binaries. */
 void dms_test_fail_next_stage_move(void);
+void dms_test_fail_next_ntfs_replace(void);
+int dms_test_last_activation_was_ntfs(void);
 #endif
 
 const char *dms_save_copy_status_text(DmsSaveCopyStatus status);
