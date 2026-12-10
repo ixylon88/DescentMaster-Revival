@@ -1,6 +1,6 @@
 # Native NTFS Save/Restore: production-writer VM acceptance (experimental)
 
-**Status:** Candidate in [Draft PR #42](https://github.com/ixylon88/DescentMaster-Revival/pull/42). Not merged/released. The separate [NTFS research probe](NTFS_REPLACEMENT_VM_PROBE.md) is already tested on W2K and XP, but **those probe results are not acceptance of the changed editor writer**.
+**Status (10 December 2026):** Candidate in [PR #42](https://github.com/ixylon88/DescentMaster-Revival/pull/42), not merged or released. The new shared *production* writer has passed its isolated `--native-only` suite on actual Windows 2000 SP4 + Update Rollup 1 and XP SP3 NTFS VMs (**54/54 checks on each**, maintainer-reported), in addition to green CI. These tests are distinct from the earlier [NTFS research probe](NTFS_REPLACEMENT_VM_PROBE.md) and do not establish crash-durability or race/ACL safety.
 
 ## What changed
 
@@ -81,8 +81,9 @@ directory. **Never run `--run-all-ci` on a user's desktop or save folder.**
   added to the Win9x/NT4 editor.
 - Confirm legacy relative-path/fallback regression tests and the new
   absolute NTFS tests pass under both MSVC and Open Watcom on CI.
-- Confirm the standalone `--native-only` mode succeeds under **actual**
-  W2K and XP, not only modern-host Windows runners.
+- **Completed 10 December 2026:** the standalone `--native-only` mode
+  passed **54/54** checks on both actual W2K SP4 + Update Rollup 1 and
+  XP SP3 NTFS VMs. The user-reported results are recorded in PR #42.
 - Check on-screen success/recovery messages and that **Save AND Restore**
   preserve the previous current slot and the selected historical backup
   in the intended locations. User review on a VM must use expendable
