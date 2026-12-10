@@ -132,14 +132,15 @@ for byte-exact round-trip/forensic purposes, with a visible warning.
 The original combined laser selector displayed an unusually wide popup:
 the closed 150-logical-pixel control forced its dropped list to 304
 logical pixels using `CB_SETDROPPEDWIDTH`. That override was removed.
-After the user tested the compact dropdown, the popup was increased by
-**half the native vertical-scrollbar width** using
-`GetSystemMetrics(SM_CXVSCROLL) / 2`. The closed field and all other
-control positions are unchanged. Since the system metric and control
-rectangle are both in physical pixels, this also avoids double DPI scaling.
+The final layout increases **both the closed combo field and the opened
+list** by exactly **half the native vertical-scrollbar width**, computed
+with `GetSystemMetrics(SM_CXVSCROLL) / 2`. The horizontal position,
+list height and other controls are unchanged. The native pixel
+measurement avoids double DPI scaling.
 
-The linked GUI smoke test checks the exact requested dropdown width
-on the Win32 target. For example, a 17-pixel scrollbar adds 8 pixels
+The linked GUI smoke test checks that both widths agree and equal the
+original closed control width plus the half-scrollbar increment.
+For example, a 17-pixel scrollbar adds 8 pixels
 (integer division). On XP, inspect the expanded list at 96 DPI and
 at any scaled DPI in regular use. Long descriptive values can still
 be clipped; numeric IDs remain visible, and Save uses the selected
