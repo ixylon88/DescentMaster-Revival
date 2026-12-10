@@ -68,6 +68,8 @@ int main(void)
     check_label(DMS_LASER_D1_REGISTERED, 7U, "Screw up");
     check_label(DMS_LASER_D1_REGISTERED, 9U, "Flares");
     check_label(DMS_LASER_D1_REGISTERED, 11U, "Vulcan cannon");
+    check_label(DMS_LASER_D1_REGISTERED, 20U, "Spreadfire shots");
+    check_label(DMS_LASER_D1_REGISTERED, 23U, "Spreadfire shots");
     check_label(DMS_LASER_D1_REGISTERED, 26U, "Plasma balls");
     check_label(DMS_LASER_D1_SHAREWARE, 26U, "Slow green lasers");
 
