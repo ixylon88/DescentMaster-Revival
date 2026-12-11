@@ -76,14 +76,14 @@ static void test_topology(void)
 
 int main(void)
 {
-    unsigned char data[152];
+    unsigned char data[156];
     DmsD1Geometry g;
     unsigned int i;
     /* Side 0 external; other five are boundary sides. No wall or overlay. */
     memset(data, 0, sizeof(data));
     data[0] = 1U; data[1] = 254U; data[2] = 255U;
     for (i = 0U; i < 8U; ++i) data[3U + 2U*i] = (unsigned char)i;
-    check(read_fixture(data, sizeof(data), &g), "exact segment layout");
+    check(read_fixture(data, 152U, &g), "exact segment layout");
     check(g.segments == 1U && g.boundary[0] == 62U && g.external[0] == 1U, "side masks");
     check(dms_d1_geometry_texture(&g, 0U, 0U, 255U, 584U, 1056U, 0U), "external ignores texture");
     check(!dms_d1_geometry_texture(&g, 0U, 1U, 4U, 584U, 1056U, 0U), "boundary overrides open wall");
@@ -95,19 +95,33 @@ int main(void)
     check(!dms_d1_geometry_texture(&g, 0U, 0U, 2U, 584U, 1056U, 0U), "door may render");
     check(!dms_d1_geometry_texture(&g, 0U, 0U, 3U, 584U, 1056U, 0U), "illusion may render later");
     check(!dms_d1_geometry_texture(&g, 1U, 0U, 4U, 584U, 0U, 0U), "segment out of range");
-    check(!read_fixture(data, sizeof(data)-1U, &g) && !g.segments, "truncated section clears output");
+    check(!read_fixture(data, 152U-1U, &g) && !g.segments, "truncated section clears output");
     data[1] = 0U; data[2] = 0U;
-    check(!read_fixture(data, sizeof(data), &g), "self child");
+    check(!read_fixture(data, 152U, &g), "self child");
     data[1] = 1U;
-    check(!read_fixture(data, sizeof(data), &g), "child out of range");
+    check(!read_fixture(data, 152U, &g), "child out of range");
     data[1] = 254U; data[2] = 255U; data[3] = 8U;
-    check(!read_fixture(data, sizeof(data), &g), "vertex out of range");
+    check(!read_fixture(data, 152U, &g), "vertex out of range");
     data[3] = 1U;
-    check(!read_fixture(data, sizeof(data), &g), "duplicate vertex");
+    check(!read_fixture(data, 152U, &g), "duplicate vertex");
     data[3] = 0U; data[21] = 128U;
-    check(!read_fixture(data, sizeof(data), &g), "reserved wall mask bit");
+    check(!read_fixture(data, 152U, &g), "reserved wall mask bit");
     data[21] = 0U;
-    check(read_fixture(data, sizeof(data), &g), "restored fixture");
+    check(read_fixture(data, 152U, &g), "restored fixture");
+    /* Four-byte special descriptor before static light. Stale serialized
+       matcen_num/value are replaced by the original activation order. */
+    memmove(data + 23U, data + 19U, 133U);
+    data[0] |= 64U;
+    data[19] = 4U; data[20] = data[21] = data[22] = 255U;
+    check(read_fixture(data, 156U, &g) && g.stations == 1U &&
+        g.robot_centers == 1U && g.robot_station[0] == 0U &&
+        g.station_segment[0] == 0U && g.station_type[0] == 4U,
+        "robot center activation ignores saved index fields");
+    data[19] = 1U;
+    check(read_fixture(data, 156U, &g) && g.stations == 1U &&
+        !g.robot_centers && g.station_type[0] == 1U, "fuel station activation");
+    data[19] = 5U;
+    check(!read_fixture(data, 156U, &g) && !g.stations, "unknown special type");
     test_topology();
     memset(&g, 0, sizeof(g));
     g.segments = 3U;

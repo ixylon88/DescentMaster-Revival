@@ -82,45 +82,71 @@ static void expect(unsigned int size, const char *entry, DmsLevelStatus wanted,
     check(same, "read leaves fixture byte-identical");
 }
 
-static void geometry_rdl(unsigned char *p)
+static unsigned int geometry_rdl(unsigned char *p, int robot)
 {
-    unsigned int i;
-    memset(p, 0, 280U);
+    unsigned int i, game = robot ? 277U : 273U;
+    unsigned int end = game + 119U + (robot ? 16U : 0U);
+    memset(p, 0, end);
     memcpy(p, "LVLP", 4U);
     put32(p + 4U, 1UL);
     put32(p + 8U, 20UL);
-    put32(p + 12U, 273UL);
-    put32(p + 16U, 280UL);
+    put32(p + 12U, game);
+    put32(p + 16U, end);
     p[21] = 8U;
     p[23] = 1U;
-    p[121] = 1U; /* side zero has an external child */
+    p[121] = robot ? 65U : 1U; /* side zero has an external child */
     p[122] = 254U; p[123] = 255U;
     for (i = 0U; i < 8U; ++i) p[124U + 2U*i] = (unsigned char)i;
+    if (robot) p[140] = 4U;
+    p[game] = 5U; p[game + 1U] = 103U; p[game + 2U] = 25U;
+    put32(p + game + 4U, 119UL);
+    put32(p + game + 107U, game + 119U);
+    put32(p + game + 111U, robot ? 1UL : 0UL);
+    put32(p + game + 115U, 16UL);
+    return end;
 }
 
 static void test_geometry(void)
 {
     DmsLevelMetadata m;
     DmsD1Geometry g;
-    geometry_rdl(data);
-    check(write_data(280U), "geometry loose fixture");
+    unsigned int n = geometry_rdl(data, 0);
+    check(write_data(n), "geometry loose fixture");
     check(dms_read_d1_level_geometry(path, NULL, &m, &g) == DMS_LEVEL_OK &&
         m.vertices == 8U && g.segments == 1U &&
-        g.boundary[0] == 62U && g.external[0] == 1U, "loose geometry");
+        g.boundary[0] == 62U && g.external[0] == 1U && !g.stations, "loose geometry");
     put32(data + 12U, 272UL);
-    check(write_data(280U), "short mine fixture");
+    check(write_data(n), "short mine fixture");
     check(dms_read_d1_level_geometry(path, NULL, &m, &g) == DMS_LEVEL_MALFORMED &&
         !m.segments && !g.segments, "mine boundary enforced");
     memset(data, 0, sizeof(data));
     memcpy(data, "DHF", 3U);
     memcpy(data + 3U, "LEVEL01.RDL", 11U);
-    put32(data + 16U, 280UL);
-    geometry_rdl(data + 20U);
-    check(write_data(300U), "geometry HOG fixture");
+    n = geometry_rdl(data + 20U, 1);
+    put32(data + 16U, n);
+    check(write_data(n + 20U), "geometry HOG fixture");
     check(dms_read_d1_level_geometry(path, "level01.rdl", &m, &g) == DMS_LEVEL_OK &&
-        g.segments == 1U && g.boundary[0] == 62U, "HOG geometry relative offsets");
+        g.segments == 1U && g.boundary[0] == 62U && g.robot_centers == 1U &&
+        g.robot_original_segment[0] == 0U && g.robot_station[0] == 0U,
+        "HOG geometry and matcen relative offsets");
     check(dms_read_d1_level_geometry(path, "missing.rdl", &m, &g) ==
         DMS_LEVEL_NOT_FOUND && !m.segments && !g.segments, "missing geometry clears output");
+    n = geometry_rdl(data, 1);
+    put32(data + 277U + 111U, 0UL);
+    check(write_data(n) && dms_read_d1_level_geometry(path, NULL, &m, &g) ==
+        DMS_LEVEL_MALFORMED && !g.segments, "matcen count mismatch");
+    n = geometry_rdl(data, 1);
+    put32(data + 277U + 107U, n - 15U);
+    check(write_data(n) && dms_read_d1_level_geometry(path, NULL, &m, &g) ==
+        DMS_LEVEL_MALFORMED && !g.segments, "matcen record crosses game-data boundary");
+    n = geometry_rdl(data, 1);
+    data[408] = 1U;
+    check(write_data(n) && dms_read_d1_level_geometry(path, NULL, &m, &g) ==
+        DMS_LEVEL_MALFORMED && !g.segments, "original matcen segment out of range");
+    n = geometry_rdl(data, 1);
+    data[279] = 24U;
+    check(write_data(n) && dms_read_d1_level_geometry(path, NULL, &m, &g) ==
+        DMS_LEVEL_UNSUPPORTED && !g.segments, "unverified game header version");
 }
 
 int main(int argc, char **argv)

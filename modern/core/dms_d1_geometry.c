@@ -89,7 +89,23 @@ static int segment(MineReader *r, unsigned int index, unsigned int vertices,
         if (v[i] >= vertices) return 0;
         for (j = 0U; j < i; ++j) if (v[j] == v[i]) return 0;
     }
-    if ((mask & 64U) && !take(r, b, 4U)) return 0;
+    if (mask & 64U) {
+        unsigned int special;
+        if (!take(r, b, 4U)) return 0;
+        special = b[0];
+        /* fuelcen_activate assigns station and robot indices in segment order,
+           replacing the serialized matcen_num and value fields. */
+        if (special > 4U) return 0;
+        if (special) {
+            if (out->stations >= 50U) return 0;
+            if (special == 4U) {
+                if (out->robot_centers >= 20U) return 0;
+                out->robot_station[out->robot_centers++] = (unsigned short)out->stations;
+            }
+            out->station_type[out->stations] = (unsigned char)special;
+            out->station_segment[out->stations++] = (unsigned short)index;
+        }
+    }
     if (!take(r, b, 2U) || !take(r, &walls, 1U) || (walls & 192U)) return 0;
     for (i = 0U; i < 6U; ++i) {
         bit = (unsigned char)(1U << i);

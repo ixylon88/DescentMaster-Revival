@@ -13,7 +13,10 @@ from inspect_d1_side_textures import mine_sides, inspect, u32, take
 
 class Geometry(C.Structure):
     _fields_ = [('segments', C.c_uint), ('boundary', C.c_ubyte * 900),
-                ('external', C.c_ubyte * 900), ('children', (C.c_ushort * 6) * 900)]
+                ('external', C.c_ubyte * 900), ('children', (C.c_ushort * 6) * 900),
+                ('stations', C.c_uint), ('robot_centers', C.c_uint),
+                ('station_segment', C.c_ushort * 50), ('robot_station', C.c_ushort * 20),
+                ('station_type', C.c_ubyte * 50), ('robot_original_segment', C.c_ushort * 20)]
 
 
 class StructureReport(C.Structure):
@@ -108,6 +111,60 @@ def check_integrated(lib, save_path, pig, level, save, mutation):
     return 1
 
 
+def compare_original_centers(save, rdl, pos):
+    # Independent evidence: read the original packed v25 matcen records.
+    game = u32(rdl, 12)
+    offset, count, width = struct.unpack_from('<III', rdl, game + 107)
+    robots = u32(save, pos + 8)
+    if count != robots or width != 16:
+        raise ValueError('original and saved robot center table shape differ')
+    robot_start = pos + 12
+    station_count = robot_start + robots * 16 + 42
+    stations = u32(save, station_count)
+    station_start = station_count + 4
+    differences = []
+    for i in range(count):
+        original = struct.unpack_from('<H', rdl, offset + i * width + 12)[0]
+        saved, station = struct.unpack_from('<HH', save, robot_start + i * 16 + 12)
+        if original != saved or station >= stations:
+            raise ValueError('saved robot center differs from original segment or station range')
+        actual = u32(save, station_start + station * 40 + 4)
+        if saved != actual:
+            differences.append((i, original, actual))
+    return differences
+
+
+def check_center_mutations(lib, pig, level, save, pos, segments):
+    # Change valid, in-range values without modifying the record lengths.
+    robots = u32(save, pos + 8)
+    robot_start = pos + 12
+    station_count = robot_start + robots * 16 + 42
+    stations = u32(save, station_count)
+    station_start = station_count + 4
+    changes = []
+    if robots:
+        original, station = struct.unpack_from('<HH', save, robot_start + 12)
+        changes.append((robot_start + 12, '<H', (original + 1) % segments, b'robot centers'))
+        if stations > 1:
+            changes.append((robot_start + 14, '<H', (station + 1) % stations, b'robot centers'))
+    if stations:
+        kind, segment = struct.unpack_from('<II', save, station_start)
+        changes.append((station_start, '<I', kind % 4 + 1, b'fuel centers'))
+        changes.append((station_start + 4, '<I', (segment + 1) % segments, b'fuel centers'))
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = Path(tmp) / 'invalid.sg'
+        for offset, fmt, value, section in changes:
+            damaged = bytearray(save)
+            struct.pack_into(fmt, damaged, offset, value)
+            bad.write_bytes(damaged)
+            report = StructureReport()
+            status = lib.dms_check_d1_geometry(os.fsencode(bad), os.fsencode(pig),
+                                              os.fsencode(level), None, C.byref(report))
+            if status != 7 or report.section != section:
+                raise ValueError(f'{level.name}: center mutation status {status}, {report.section}')
+    return len(changes)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('library', type=Path, help='compiled geometry and AI helper shared library')
@@ -133,8 +190,8 @@ def main():
         lib.dms_check_d1_geometry.argtypes = [C.c_char_p] * 4 + [C.POINTER(StructureReport)]
         pig_hash = hashlib.sha256(args.pig.read_bytes()).digest()
     checked = mutations = ignored = topology_mutations = connections = 0
-    integrated = integrated_negatives = integrated_failures = 0
-    paths = steps = same = ai_negatives = 0
+    integrated = integrated_negatives = integrated_failures = center_negatives = 0
+    paths = steps = same = ai_negatives = legacy_centers = 0
     files = sorted(f for f in args.saves.iterdir() if f.is_file())
     if not files:
         raise ValueError('no save copies supplied')
@@ -203,6 +260,10 @@ def main():
                     raise ValueError(f'{f.name}: invalid boundary texture accepted')
                 mutations += 2
                 mutated = True
+        differences = compare_original_centers(save, rdl, pos)
+        legacy_centers += len(differences)
+        if differences:
+            print(f'{f.name}: original/saved matcen segment vs station segment {differences}')
         p_count, s_count, same_count, neg_count, mutation = check_ai(lib, g, save, pos, u32(save, 5183), f.name)
         paths += p_count
         steps += s_count
@@ -211,6 +272,7 @@ def main():
         if args.pig is not None:
             try:
                 integrated_negatives += check_integrated(lib, f, args.pig, level, save, mutation)
+                center_negatives += check_center_mutations(lib, args.pig, level, save, pos, g.segments)
                 integrated += 1
             except ValueError as exc:
                 print(f'INTEGRATED FAILURE: {exc}')
@@ -228,12 +290,14 @@ def main():
         print(f'{f.name}: {len(sides)} sides, {len(outliers)} original outliers')
     print(f'{len(files)} save/level pairs; {checked} sides; {mutations} negative checks; {ignored} outliers')
     print(f'{connections} directed internal links; {topology_mutations} broken return links rejected')
+    print(f'{legacy_centers} legacy center segment discrepancies confirmed in original RDL records')
     print(f'{paths} allocated AI paths; {steps} steps ({same} same-segment); {ai_negatives} invalid in-range transitions rejected')
     if args.pig is not None:
         if hashlib.sha256(args.pig.read_bytes()).digest() != pig_hash:
             raise ValueError('PIG changed during test')
         print(f'{integrated} integrated saves passed; {integrated_failures} integrated failures; '
-              f'{integrated_negatives} integrated AI mutations rejected')
+              f'{integrated_negatives} integrated AI mutations rejected; '
+              f'{center_negatives} center mutations rejected')
     return int(integrated_failures != 0)
 
 

@@ -157,3 +157,82 @@ weaken the rule prematurely. The PIG hash is unchanged as well.
 No original game execution or production write-gate integration in this
 increment. See the updated [tool README](../../modern/tools/README.md)
 for the full shared-library build and repeatable test commands.
+
+
+## Original robot-center fields and station linkage (issue #69)
+
+The earlier integrated run rejected Sechrist and Observatory 1.3 because
+it assumed that each saved matcen_info.segnum equals the segment of its
+referenced fuel station. The actual matching original RDLs demonstrate
+that the assumption is too strict:
+
+| Level | Robot center index | Original RDL segnum | DGSS segnum | Reconstructed station index | Station segment |
+|---|---:|---:|---:|---:|---:|
+| sechrist.rdl | 0 | 0 | 0 | 1 | 58 |
+| obsrv13.rdl | 0 | 0 | 0 | 0 | 10 |
+| obsrv13.rdl | 1 | 0 | 0 | 1 | 26 |
+
+The source in [GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMEMINE.C)
+activates special segments in ascending segment order. In
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/FUELCEN.C),
+fuelcen_create and matcen_create assign the station index (segment.value),
+and matcen_create assigns matcen_num. The later game-data loader in
+[GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESAVE.C)
+copies the original 16-byte matcen_info records and reconstructs
+fuelcen_num using those runtime links, but leaves the copied segnum
+unchanged. trigger_matcen and robotmaker_proc use the station link and
+Station.segnum to locate the actual materialization segment. The save
+writer in [STATE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C)
+copies both arrays. The above three differences were present before any
+save editing. Why the level authors left zero in that field is unknown.
+
+The geometry-aware reader now records the activation order and types of
+special segments during the existing mine walk. It independently reads
+the original robot-center array through the bounded RDL game-data
+header: signature 0x6705, version 25, packed header size 119, offset/
+count/record size at +107/+111/+115. All 17 reference RDLs have this
+header. Validate the count against the derived materialization centers,
+the 16-byte record width, the bounds within the selected RDL's game-data
+section (before hostage data), and original segnum bounds. Other game
+header versions are deliberately not accepted by the geometry-aware
+mode yet; the metadata-only API is unchanged.
+
+The streaming save check then requires the exact original matcen segnum,
+the independently reconstructed station index, and the expected station
+count, order, type and segment. Existing capacity and bijection checks
+remain. This is not a blanket exception for zero, and an incorrect
+in-range index is still rejected. The reference-only mode without the
+original level retains its previous conservative equality requirement.
+The added storage is approximately 234 bytes on 16-bit-int/short targets.
+No original asset is normalized or written. Other matcen fields (robot
+flags, timers, capacities), triggers and remaining resource semantics
+are separate checks; this is not a complete validation of game data.
+
+Verification on 2026-12-12: GCC 14.2.0 strict C89 (-pedantic -Wall
+-Wextra -Werror); focused geometry 36/36 and level 88/88 checks with
+ASan/UBSan. The integrated shared library and extended Python 3.13.5
+private harness were built/run again: **17/17 originals at exact EOF,
+0 failures**, ten AI transition mutations and 44 in-range station/
+robot-center mutations rejected in the expected sections. The independent
+Python comparison reads the original RDL matcen records and reproduces
+all three discrepancies. Previous geometry, texture and topology
+checks pass unchanged. Input save/RDL/PIG hashes remain unchanged.
+Full integrated batch was run with strict C89, not sanitizers; the
+focused test executables used both sanitizers. No original-game execution
+or production write-gate changes.
+
+Modified locally tested Git blobs:
+- dms_d1_geometry.c: cb82077e08239f63cdc286013bdbf49762528d94
+- dms_d1_geometry.h: 1920778805175784f5dd769663dd31ff65bd261d
+- dms_level.c: 5eb35221aed55c7a3850c886b8466c94a3284e16
+- dms_d1_structure.c: 6a66faa9a9ad292c9f6cb76900dfeade56e40ced
+- test_d1_geometry.c: 9dc136bb5628650045a374c2e4d88c34a66fdb83
+- test_level.c: 8a4b53902c2640df9dec4a9369cfc429969c4b18
+- verify_d1_side_textures.py: 8e18e2d0690a3a1862ece058f5696bb46e6b58f5
+
+Reproduction: use the existing full shared-library command and
+`--pig` batch invocation in [modern/tools/README.md](../../modern/tools/README.md).
+The focused geometry and level tests run using the existing build/CI
+commands. The updated private batch also compares the RDL robot-center
+records without PIG; `--pig` is required for the 44 center mutations and
+full integrated checks.
