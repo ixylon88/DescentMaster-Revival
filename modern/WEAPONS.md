@@ -225,12 +225,12 @@ Comparison by **actual projectile ID**, using the original `BITMAPS.BIN` from De
 
 The original D2 game code uses the stored raw laser-level byte. For raw values **0-3**, the projectile ID is unchanged. From raw **4**, the selected projectile ID is **raw + 26**, as long as the corresponding HAM weapon record exists.
 
-$
+$$
 \text{Projektil-ID}=\begin{cases}
 \text{Rohwert},&0\le\text{Rohwert}\le3,\\
 \text{Rohwert}+26,&\text{Rohwert}\ge4.
 \end{cases}
-$
+$$
 
 For the files examined, D2 Registered has 62 stored records (maximum valid raw **35**), and D2 Demo 1.0 has 53 (maximum valid raw **26**). The exact early demo EXE firing path was not independently disassembled.
 
