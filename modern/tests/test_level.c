@@ -101,7 +101,7 @@ int main(int argc, char **argv)
     }
     remove(path);
     m.vertices = m.segments = 999U;
-    check(dms_read_d1_level_metadata(path, NULL, &m) == DMS_LEVEL_OPEN_FAILED &&
+    check(dms_read_d1_level_metadata(path, NULL, &m) == DMS_LEVEL_FILE_MISSING &&
           m.vertices == 0U && m.segments == 0U, "missing data rejected");
     check(dms_read_d1_level_metadata(NULL, NULL, &m) == DMS_LEVEL_INVALID_ARGUMENT,
           "null path rejected");
