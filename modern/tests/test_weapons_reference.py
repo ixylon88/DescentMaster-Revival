@@ -31,12 +31,18 @@ for line in provenance.splitlines():
     if len(cells) == 5 and cells[0].startswith(("D1 ", "D2 ")):
         source_rows[cells[0]] = cells
 assert len(source_rows) == 5
+# Game version strings are supplied by the maintainer and must remain
+# distinct from the on-disk HAM v2/v3 serialization format identifiers.
+assert "Descent Registered v1.5 - Jan 5, 1996" in reference
+assert ("Descent 2 Full Version v1.2 - Vertigo Enhanced - "
+        "Oct 30 1996 11:46:00") in reference
+assert "**not** the on-disk D2 HAM format version (v2 or v3)" in reference
 expected_files = {
     "D1 Shareware 1.0": ("DESCENT_DEMO10.PIG", "DESCENT.HOG"),
     "D1 Shareware 1.4": ("DESCENT_DEMO14.PIG", "DESCENT.HOG"),
-    "D1 Registered": ("DESCENT.PIG", "DESCENT.PIG"),
+    "D1 Registered v1.5": ("DESCENT.PIG", "DESCENT.PIG"),
     "D2 Demo 1.0": ("D2DEMO.HAM", "D2DEMO.HAM"),
-    "D2 Registered": ("descent2.ham", "DESCENT2.HAM"),
+    "D2 Registered v1.2 (Vertigo Enhanced)": ("descent2.ham", "DESCENT2.HAM"),
 }
 for edition, (input_name, data_name) in expected_files.items():
     row = source_rows[edition]
