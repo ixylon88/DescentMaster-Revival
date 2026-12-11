@@ -207,70 +207,74 @@ Source: `D2DEMO.HAM`, `HAM!` format **v2**, with 53 weapon records. Unlike Regis
 
 ### D2 demo - normal-Laser raw selections (27 entries)
 
+**Demo status** distinguishes a projectile with a descriptive name from one actually configured in `D2DEMO.HAM`. Zero-valued HAM records remain visible with their stored numeric zeros. `Configured in Registered` describes the corresponding `DESCENT2.HAM` entry, not proof of demo playability.
+
 Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..52 according to the published D2 firing path (the exact early demo EXE is not independently confirmed).
 
-| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
-|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
-| 0 | 0 | Laser 1 | - | 120 (all) | 9 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | 40, 42 | - |
-| 1 | 1 | Laser 2 | - | 125 (all) | 9.75/9.75/9.75/9.75/9 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 2 | 2 | Laser 3 | - | 130 (all) | 10.5/10.5/10.5/10.5/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 3 | 3 | Laser 4 | - | 135 (all) | 11.25/11.25/11.25/11.25/11 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 4 | 30 | Super laser 5 | Super Laser 5 | 135 (all) | 12 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 5 | 31 | Super laser 6 | Super Laser 6 | 135 (all) | 12.5/12.5/12.5/12.5/12 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 6 | 32 | Gauss cannon bullets | Gauss bullet | 1000 (all) | 40 (all) | no | 3 | 10 | 0 | n/a (HAM v2) | - | - |
-| 7 | 33 | Helix cannon bullets | Helix bullet | 130 (all) | 7 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| 8 | 34 | UNCONFIGURED (Phoenix bullet) | Phoenix bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 9 | 35 | UNCONFIGURED (Omega bullet) | Omega bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 10 | 36 | Flash missiles | Flash missile | 110 (all) | 9 (all) | no | 30 | 80 | 0 | n/a (HAM v2) | - | - |
-| 11 | 37 | Guided missiles | Guided missile | 60 (all) | 45 (all) | yes | 20 | 40 | 1 | n/a (HAM v2) | - | - |
-| 12 | 38 | Smart mines | Smart mine | 0 (all) | 30 (all) | no | 35 | 0.01 | 1 | n/a (HAM v2) | - | - |
-| 13 | 39 | UNCONFIGURED (Mercury missile) | Mercury missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 14 | 40 | UNCONFIGURED (Earthshaker missile) | Earthshaker missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 15 | 41 | Weak red bullets | - | 80/100/130/150/170 | 1/1/2/2/3 | no | 3 | 0 | 0 | n/a (HAM v2) | 37 | - |
-| 16 | 42 | Fire balls | - | 30/40/50/60/80 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | 38 | - |
-| 17 | 43 | Weak white laser | - | 40/50/60/80/90 | 4/5/5/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | 39 | - |
-| 18 | 44 | Slow Phoenix cannon bullets | - | 50/60/70/80/90 | 4/5/6/7/8 | no | 10 | 0 | 2 | n/a (HAM v2) | 25 | - |
-| 19 | 45 | UNCONFIGURED | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 20 | 46 | UNCONFIGURED | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 21 | 47 | Smart mine trackers | Smart-mine tracker | 90 (all) | 25 (all) | yes | 12 | 0 | 0 | n/a (HAM v2) | - | - |
-| 22 | 48 | Green plasma balls | - | 80/90/100/120/150 | 5/6/7/8/9 | no | 10 | 0 | 0 | n/a (HAM v2) | 30 | - |
-| 23 | 49 | UNCONFIGURED (Robot Smart-mine tracker) | Robot Smart-mine tracker | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| 24 | 50 | Enemy flash missiles | - | 45/55/65/85/95 | 3/4/6/7/8 | no | 10 | 50 | 0 | n/a (HAM v2) | 50 | 30, 31 (boss) |
-| 25 | 51 | Enemy mines | Designer mine | 0 (all) | 30 (all) | no | 35 | 40 | 1 | n/a (HAM v2) | - | - |
-| 26 | 52 | UNCONFIGURED | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 | Demo status |
+|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|---|
+| 0 | 0 | Laser 1 | - | 120 (all) | 9 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | 40, 42 | - | configured in Demo |
+| 1 | 1 | Laser 2 | - | 125 (all) | 9.75/9.75/9.75/9.75/9 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 2 | 2 | Laser 3 | - | 130 (all) | 10.5/10.5/10.5/10.5/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 3 | 3 | Laser 4 | - | 135 (all) | 11.25/11.25/11.25/11.25/11 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 4 | 30 | Super laser 5 | Super Laser 5 | 135 (all) | 12 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 5 | 31 | Super laser 6 | Super Laser 6 | 135 (all) | 12.5/12.5/12.5/12.5/12 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 6 | 32 | Gauss cannon bullets | Gauss bullet | 1000 (all) | 40 (all) | no | 3 | 10 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 7 | 33 | Helix cannon bullets | Helix bullet | 130 (all) | 7 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 8 | 34 | Phoenix bullet | Phoenix bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 9 | 35 | Omega bullet | Omega bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 10 | 36 | Flash missiles | Flash missile | 110 (all) | 9 (all) | no | 30 | 80 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 11 | 37 | Guided missiles | Guided missile | 60 (all) | 45 (all) | yes | 20 | 40 | 1 | n/a (HAM v2) | - | - | configured in Demo |
+| 12 | 38 | Smart mines | Smart mine | 0 (all) | 30 (all) | no | 35 | 0.01 | 1 | n/a (HAM v2) | - | - | configured in Demo |
+| 13 | 39 | Mercury missile | Mercury missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 14 | 40 | Earthshaker missile | Earthshaker missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 15 | 41 | Weak red bullets | - | 80/100/130/150/170 | 1/1/2/2/3 | no | 3 | 0 | 0 | n/a (HAM v2) | 37 | - | configured in Demo |
+| 16 | 42 | Fire balls | - | 30/40/50/60/80 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | 38 | - | configured in Demo |
+| 17 | 43 | Weak white laser | - | 40/50/60/80/90 | 4/5/5/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | 39 | - | configured in Demo |
+| 18 | 44 | Slow Phoenix cannon bullets | - | 50/60/70/80/90 | 4/5/6/7/8 | no | 10 | 0 | 2 | n/a (HAM v2) | 25 | - | configured in Demo |
+| 19 | 45 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 20 | 46 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 21 | 47 | Smart mine trackers | Smart-mine tracker | 90 (all) | 25 (all) | yes | 12 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| 22 | 48 | Green plasma balls | - | 80/90/100/120/150 | 5/6/7/8/9 | no | 10 | 0 | 0 | n/a (HAM v2) | 30 | - | configured in Demo |
+| 23 | 49 | Robot Smart-mine tracker | Robot Smart-mine tracker | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 24 | 50 | Enemy flash missiles | - | 45/55/65/85/95 | 3/4/6/7/8 | no | 10 | 50 | 0 | n/a (HAM v2) | 50 | 30, 31 (boss) | configured in Demo |
+| 25 | 51 | Enemy mines | Designer mine | 0 (all) | 30 (all) | no | 35 | 40 | 1 | n/a (HAM v2) | - | - | configured in Demo |
+| 26 | 52 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 
 ### D2 demo - other stored projectile types (26 entries)
 
+**Demo status** distinguishes a projectile with a descriptive name from one actually configured in `D2DEMO.HAM`. Zero-valued HAM records remain visible with their stored numeric zeros. `Configured in Registered` describes the corresponding `DESCENT2.HAM` entry, not proof of demo playability.
+
 The remaining projectile IDs 4..29 are retained here as game engine records, **not** normal-Laser raw choices. Some are unconfigured in the demo.
 
-| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
-|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
-| - | 4 | (unlabeled) | - | 15/30/45/60/85 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 5 | (unlabeled) | - | 15/30/45/60/85 | 3/4/6/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 6 | (unlabeled) | - | 15/30/45/60/85 | 4/6/9/11/13 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 7 | UNCONFIGURED | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 8 | Concussion missile | Concussion missile | 90 (all) | 30 (all) | no | 10 | 30 | 0 | n/a (HAM v2) | - | - |
-| - | 9 | Flare | Flare | 120 (all) | 1 (all) | no | 5 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 10 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 11 | Vulcan bullet | Vulcan bullet | 500 (all) | 4 (all) | no | 3 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 12 | Spreadfire shot | Spreadfire shot | 130 (all) | 9 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 13 | Plasma shot | Plasma shot | 150 (all) | 11 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 14 | UNCONFIGURED (Fusion shot) | Fusion shot | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 15 | Homing missile | Homing missile | 90 (all) | 40 (all) | yes | 20 | 20 | 0 | n/a (HAM v2) | - | - |
-| - | 16 | Proximity bomb | Proximity bomb | 0 (all) | 30 (all) | no | 35 | 40 | 1 | n/a (HAM v2) | - | - |
-| - | 17 | Smart missile | Smart missile | 85 (all) | 25 (all) | no | 3 | 20 | 0 | n/a (HAM v2) | - | - |
-| - | 18 | UNCONFIGURED (Mega missile) | Mega missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 19 | Player Smart missile tracker | Player Smart missile tracker | 90 (all) | 35 (all) | yes | 12 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 20 | (unlabeled) | - | 80/85/90/100/110 | 2/4/6/8/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 21 | Alternate homing missile | Alternate homing missile | 60/60/60/60/80 | 15/15/20/30/49 | yes | 20 | 40 | 0 | n/a (HAM v2) | 31 (boss) | - |
-| - | 22 | Alternate concussion missile | Alternate concussion missile | 40/50/60/70/95 | 10/15/20/30/50 | no | 10 | 40 | 0 | n/a (HAM v2) | - | - |
-| - | 23 | Silent Spreadfire shot | Silent Spreadfire shot | 200 (all) | 12 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 24 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | 33 | - |
-| - | 25 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 26 | (unlabeled) | - | 80/90/100/120/150 | 5/6/7/8/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 27 | (unlabeled) | - | 15/30/45/60/80 | 5/6/8/12/18 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 28 | UNCONFIGURED | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - |
-| - | 29 | Robot Smart missile tracker | Robot Smart missile tracker | 90 (all) | 12/14/16/18/20 | yes | 8 | 0 | 0 | n/a (HAM v2) | - | - |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 | Demo status |
+|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|---|
+| - | 4 | (unlabeled) | - | 15/30/45/60/85 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 5 | (unlabeled) | - | 15/30/45/60/85 | 3/4/6/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 6 | (unlabeled) | - | 15/30/45/60/85 | 4/6/9/11/13 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 7 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo or Registered** |
+| - | 8 | Concussion missile | Concussion missile | 90 (all) | 30 (all) | no | 10 | 30 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 9 | Flare | Flare | 120 (all) | 1 (all) | no | 5 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 10 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 11 | Vulcan bullet | Vulcan bullet | 500 (all) | 4 (all) | no | 3 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 12 | Spreadfire shot | Spreadfire shot | 130 (all) | 9 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 13 | Plasma shot | Plasma shot | 150 (all) | 11 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 14 | Fusion shot | Fusion shot | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| - | 15 | Homing missile | Homing missile | 90 (all) | 40 (all) | yes | 20 | 20 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 16 | Proximity bomb | Proximity bomb | 0 (all) | 30 (all) | no | 35 | 40 | 1 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 17 | Smart missile | Smart missile | 85 (all) | 25 (all) | no | 3 | 20 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 18 | Mega missile | Mega missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| - | 19 | Player Smart missile tracker | Player Smart missile tracker | 90 (all) | 35 (all) | yes | 12 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 20 | (unlabeled) | - | 80/85/90/100/110 | 2/4/6/8/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 21 | Alternate homing missile | Alternate homing missile | 60/60/60/60/80 | 15/15/20/30/49 | yes | 20 | 40 | 0 | n/a (HAM v2) | 31 (boss) | - | configured in Demo |
+| - | 22 | Alternate concussion missile | Alternate concussion missile | 40/50/60/70/95 | 10/15/20/30/50 | no | 10 | 40 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 23 | Silent Spreadfire shot | Silent Spreadfire shot | 200 (all) | 12 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 24 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | 33 | - | configured in Demo |
+| - | 25 | (unlabeled) | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 26 | (unlabeled) | - | 80/90/100/120/150 | 5/6/7/8/10 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 27 | (unlabeled) | - | 15/30/45/60/80 | 5/6/8/12/18 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+| - | 28 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| - | 29 | Robot Smart missile tracker | Robot Smart missile tracker | 90 (all) | 12/14/16/18/20 | yes | 8 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 
 ## What changed between D2 demo and registered?
 
