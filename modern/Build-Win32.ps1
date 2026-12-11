@@ -32,6 +32,8 @@ try {
     $fields = Join-Path $root 'core\dms_fields.c'
     $fixed = Join-Path $root 'core\dms_fixed16.c'
     $fixedTests = Join-Path $root 'tests\test_fixed16.c'
+    $d1Pig = Join-Path $root 'core\dms_d1_pig.c'
+    $d1PigTests = Join-Path $root 'tests\test_d1_pig.c'
     $laser = Join-Path $root 'core\dms_laser_labels.c'
     $saveName = Join-Path $root 'core\dms_save_name.c'
     $pilot = Join-Path $root 'core\dms_pilot_slots.c'
@@ -129,6 +131,13 @@ try {
     if (-not $SkipTests) {
         & .\dms-name-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 save-name tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Pig $d1PigTests /Fe:dms-d1-pig-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 PIG test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-pig-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 PIG tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $fixed $fixedTests /Fe:dms-fixed-tests.exe
