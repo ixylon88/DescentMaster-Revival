@@ -80,5 +80,6 @@ jobs:
             modern/out/DmsReplaceProbe_modern.exe
             modern/out/dms-save-copy-tests.exe
             modern/out/BUILD-INFO.txt
+            modern/out/WEAPONS.md
           if-no-files-found: error
           retention-days: 14
