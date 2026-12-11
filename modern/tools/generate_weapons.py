@@ -687,8 +687,8 @@ def main():
     ]
     d2_columns=['| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |',
         '|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
-    demo_columns=[d2_columns[0][:-1]+' Demo status |',
-                  d2_columns[1][:-1]+'---|']
+    demo_columns=[d2_columns[0]+' Demo status |',
+                  d2_columns[1]+'---|']
     head+=historical_name_notes('descent shareware',names['descent shareware'],historical['descent shareware'])
     head+=d1_demo_registered_differences(d14,d1)
     head+=['','## Descent II - laser-level to projectile-ID mapping','',
