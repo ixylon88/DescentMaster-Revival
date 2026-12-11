@@ -4,6 +4,45 @@ This directory contains **new, independently written C89 code** for a future
 Descent I/II save-game editor. This is not Scott Early's original Descent
 Master application, nor a redistribution of the recovered VB3 source.
 
+## Supported pilot files and save slots
+
+**Check compatibility before using the independent Win32 editor.** The
+currently accepted formats are identified by the file's internal signature
+and format version, **not** just its `.PLR`/`.SG?` extension or the game
+edition selected in the interface.
+
+| Game edition (reference installation) | Pilot `.PLR` file | Save slot `.SG0`-`.SG9` | Current Win32 support |
+|---|---|---|---|
+| **Descent I Registered** (v1.5) | `RLPD` **v7** | `DGSS` **v7** | Pilot browsing and save reading; editing only after validation |
+| **Descent II Registered** (v1.2, Vertigo Enhanced) | `RLPD` **v24** | `DGSS` **v22** | Pilot browsing and save reading; editing requires a validated Registered single-player layout/footer |
+| **Descent I Shareware / demos 1.0 and 1.4** | Not established | Not supported | No verified demo save support |
+| **Descent II Demo 1.0** | `RLPD` **v17** - not accepted | `DGSS` **v19** - not accepted | **Not supported yet** ([research issue #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
+
+These are **internal file-format version numbers**, not game release
+versions. The Registered game releases shown in parentheses are the
+reference installations used for the research; the same format header
+may exist in another game patch without proving that its entire layout
+is compatible.
+
+A recognized header **does not guarantee** that the entire save is valid
+or safely editable. In particular, a D2 `DGSS` v22 file must pass the
+Registered single-player footer checks before any write is permitted.
+Truncated, unsupported or unverified variants must be rejected rather
+than decoded using guessed offsets. There is **no fallback** to a
+Registered save layout for Demo v19.
+
+A `.PLR` file is used to identify a pilot and discover matching save
+slots; **the editor does not modify pilot files**. For example,
+`PILOT.PLR` maps to `PILOT.SG0` and subsequent slots. Descent I uses
+`SG0`-`SG9`; Descent II uses `SG0`-`SG8` for normal slots and
+reserves `SG9` for a backup. Individual supported saves can also be
+opened without choosing a pilot first.
+
+See [pilot and slot research](../docs/file-formats/PILOT_AND_SAVE_SLOTS.md)
+for the filename conventions and [field-reader notes](../docs/file-formats/FIELD_READER.md)
+for the validated layouts. These restrictions describe the **new
+independent editor**, not the separate historical Descent Master 2.0a.
+
 ## Weapon reference for DOS and Windows 9x
 
 The same five-edition weapon analysis is supplied in two text formats:
@@ -70,15 +109,10 @@ undergo Windows 2000 and Windows 95/98/ME runtime tests.
 ## Read-only foundation — merged PR #15
 
 - `core/dms_probe.[ch]` reads at most eight header bytes and the file size.
-- `core/dms_format.[ch]` recognizes **observed** formats by signature and
-  little-endian header version, without relying on file extensions:
-
-  | Signature | Header version | Classification |
-  | --- | ---: | --- |
-  | `DGSS` | 7 (32-bit) | Descent I save |
-  | `DGSS` | 22 (32-bit) | Descent II save |
-  | `RLPD` | 7 (16-bit) | Descent I player |
-  | `RLPD` | 24 (16-bit) | Descent II player |
+- `core/dms_format.[ch]` checks the signatures and little-endian
+  header versions documented in
+  [Supported pilot files and save slots](#supported-pilot-files-and-save-slots),
+  without relying on file extensions.
 
 - `win32/main.c` displays classification, file size and header version.
 - `tests/test_formats.c` checks known, unsupported, truncated and unknown
