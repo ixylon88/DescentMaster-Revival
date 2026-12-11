@@ -724,7 +724,7 @@ def primary_weapon_availability(demo10, demo14, d1_registered,
     for index, (name, ids) in enumerate(d2_slots):
         status = ('configured' if present(d2_demo, ids) else
                   '**not configured in Demo; configured in Registered**')
-        rows.append('| {} | {} | {} | configured |'.format(
+        rows.append('| {} | {} | {} | {} | configured |'.format(
             index, name, ', '.join(str(i) for i in ids), status))
     rows += [
         '',
