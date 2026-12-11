@@ -118,7 +118,7 @@ The original Descent Master editor displayed **every name provided in `DMLASERS.
 
 **Two numberings:** `Projectile ID` is the zero-based position of the `$WEAPON` declaration. The original user-maintained DMLASERS Shareware list numbers special items one higher (for example reference 5 = projectile ID 4, reference 9 = ID 8); both are shown here without changing any stored bytes. The exact 1994/1995 demo EXE firing path is not independently disassembled.
 
-| Projectile ID | Historical list number | Historical name (provisional) | Speed (5 levels) | Damage Demo 1.0 | Damage Demo 1.4 | Change | Homing | Lifetime | Radius | Explicit robot weapon refs |
+| Projectile ID | Historical list number | Current projectile description | Speed (5 levels) | Damage Demo 1.0 | Damage Demo 1.4 | Change | Homing | Lifetime | Radius | Explicit robot weapon refs |
 |---:|---:|---|---|---|---|---|---|---:|---:|---|
 | 0 | 1 | Laser 1 | 120 (all) | 10 (all) | 10 (all) | - | no | 10 | 0 | - |
 | 1 | 2 | Laser 2 | 125 (all) | 11 (all) | 11 (all) | - | no | 10 | 0 | - |
