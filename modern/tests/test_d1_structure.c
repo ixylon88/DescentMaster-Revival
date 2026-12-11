@@ -1,5 +1,6 @@
 #include "../core/dms_d1_structure.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static unsigned char data[112000]; /* host test fixture, not editor memory */
@@ -230,7 +231,7 @@ static void test_ai_integration(void)
     expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
     static const unsigned long counts[] = {5183UL, 5451UL, 5479UL, 5499UL, 5673UL, 5735UL};
@@ -240,6 +241,23 @@ int main(void)
     static const char *cuts[] = {"header", "description and thumbnail", "between-level flag", "mission, player and settings", "objects", "objects", "walls", "doors", "triggers", "segment sides", "reactor timer", "robot centers", "reactor triggers", "fuel centers", "reactor state", "AI state", "automap", "v7 footer"};
     unsigned int i;
     DmsD1StructureReport report;
+
+    /* Private reference files are never written; no fixture creation here. */
+    if (argc != 1) {
+        unsigned long segments;
+        char *end;
+        DmsD1StructureStatus status;
+        if (argc != 4 || strcmp(argv[1], "--check") != 0) {
+            fprintf(stderr, "usage: %s --check SAVE SEGMENTS\n", argv[0]);
+            return 2;
+        }
+        segments = strtoul(argv[3], &end, 10);
+        if (end == argv[3] || *end || segments < 1UL || segments > 900UL) return 2;
+        status = dms_check_d1_references(argv[2], (unsigned int)segments, &report);
+        printf("%d: %s at %lu\n", (int)status,
+               report.section ? report.section : "input", report.offset);
+        return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+    }
 
     memset(data, 0, sizeof(data));
     memcpy(data, "DGSS", 4U);
