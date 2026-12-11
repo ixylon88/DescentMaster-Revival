@@ -51,8 +51,41 @@ static void expect(int wanted, const char *label)
     }
 }
 
-int main(void)
+/* Diagnostic for private DGSS v7 samples; only the object table is checked. */
+static int check_file(const char *path)
 {
+    unsigned char header[8], raw[4], record[264];
+    unsigned long count;
+    unsigned int i;
+    FILE *f = fopen(path, "rb");
+    int ok = 0;
+    if (f == NULL) return 0;
+    if (fread(header, 1U, 8U, f) != 8U ||
+        memcmp(header, "DGSS\007\000\000\000", 8U) != 0 ||
+        fseek(f, 5028L, SEEK_SET) != 0 ||
+        fread(raw, 1U, 4U, f) != 4U ||
+        raw[0] || raw[1] || raw[2] || raw[3] ||
+        fseek(f, 5183L, SEEK_SET) != 0 ||
+        fread(raw, 1U, 4U, f) != 4U) goto done;
+    count = (unsigned long)raw[0] | ((unsigned long)raw[1] << 8) |
+            ((unsigned long)raw[2] << 16) | ((unsigned long)raw[3] << 24);
+    if (count < 1UL || count > DMS_D1_OBJECT_LIMIT) goto done;
+    for (i = 0U; i < (unsigned int)count; ++i) {
+        if (fread(record, 1U, sizeof(record), f) != sizeof(record) ||
+            !dms_d1_object_record(&refs, (unsigned int)count, i, record)) goto done;
+    }
+    ok = dms_d1_object_links(&refs, (unsigned int)count);
+done:
+    if (fclose(f) != 0) ok = 0;
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 1) {
+        if (argc != 3 || strcmp(argv[1], "--check-objects") != 0) return 2;
+        return check_file(argv[2]) ? 0 : 1;
+    }
     reset(); expect(1, "base");
     records[3][10] = 255U; expect(1, "unused union");
     records[0][10] = 3U; expect(0, "invalid control");
