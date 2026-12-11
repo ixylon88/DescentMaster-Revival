@@ -1,0 +1,38 @@
+# D1 Registered compiled mine geometry and side textures
+
+Refs #54, following merged #65. Source: [GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMEMINE.C) (load_mine_data_compiled_new), [WALL.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.H) (WALL_IS_DOORWAY), [WALL.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.C) (wall_is_doorway), [RENDER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/RENDER.C) (render-side gate), and [PAGING.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/PAGING.C) (paging_touch_side).
+
+## Texture 1056 investigation
+
+The 17 private DGSS v7 samples have 40,278 saved sides, of which 16 carry primary texture 1056 (beyond the 584 defined textures and the original 800-slot array). Every one is present with exactly the same primary/secondary value (1056/0) in the matching original RDL. The wall indices also match the RDL on all 40,278 sides. The outliers are eight reciprocal internal wall pairs, all WALL_OPEN (type 4), never boundary or external sides.
+
+| Level | Outlier sides |
+|---|---:|
+| abyss10.rdl | 2 |
+| cavern11.rdl | 2 |
+| sechrist.rdl | 2 |
+| obsrv13.rdl | 8 |
+| serenity.rdl | 2 |
+
+The original doorway macro tests child -1 (boundary), -2 (external), or missing wall before calling wall_is_doorway. WALL_OPEN returns WID_NO_WALL before transparency lookup. Both rendering and texture paging skip sides without WID_RENDER_FLAG. Thus these values are not evidence of corruption introduced by saving; the reason the level authors chose 1056 is unknown. Do not normalize or rewrite them. Future state changes must be considered: door/blastable/illusion surfaces remain subject to texture bounds even when currently open/off.
+
+## C89 implementation
+
+Extend the existing bounded HOG/RDL lookup with an optional geometry walk. The metadata-only API still reads only headers. For geometry, read the compiled segment records after the vertex table up to the game-data offset. Check child indices (including -1 and -2 sentinels), no self-child, eight distinct in-range vertex indices, mask bits and wall-index bounds, variable texture and UVL record lengths, exact end of mine section. Retain two six-bit side masks per segment (boundary and external), 1800 bytes plus a segment count. No second HOG parser, vertex coordinate array or full neighbor table. This does not establish reciprocal connections, face matching, convexity, special-segment relationships, or object position validity.
+
+The optional geometry-aware save check reads the selected level once and PIG metadata once before the existing save walk. The caller must supply the actual independently resolved level (loose RDL or HOG/entry) and matching PIG; this API does not yet establish installation identity or call the mission resolver itself. Validate wall indices before looking up wall type. Check primary texture and the low 14 bits of the secondary texture on solid boundary sides and internal sides with potentially rendered walls. No wall or WALL_OPEN on an internal side, and external openings, do not consume texture IDs. Fail closed if geometry or PIG reading fails. Resource-aware between-level checks remain unsupported. No production UI/writer changes or write authorization.
+
+## Verification and reproduction
+
+Local standalone helper: GCC strict C89 (-pedantic -Wall -Wextra -Werror) with AddressSanitizer and UndefinedBehaviorSanitizer, 18 checks, zero failures. Compiled helper also read the RDL mine section corresponding to each of the 17 reference saves, checked all 40,278 saved side records against actual PIG count 584, accepted all 16 original 1056 values, and rejected 34 in-memory negative checks (invalid primary and rotated invalid secondary on one boundary side per save). The independently written Python cross-check confirms all 16 outliers exactly match the RDL and there are zero wall-index differences. No originals written. Three unrelated HOGs in the Anniversary collection failed the preliminary directory bounds walk and were not used for these reference levels; wider mission archive auditing remains separate.
+
+Tested blob hashes: geometry header bdbe8707915a636798e5506f05ff0ab3bd429b30; C source 1121605910140b23cabd3cc3e84b6b7f8e15cfc4; synthetic test f456531d9e232e97da6f162f8225d786618e8df0; Python diagnostic d1d8af0070f36208c908731ce96397704738ed91 (Python compilation and 17 real sample cross-checks passed).
+
+```text
+python modern/tools/inspect_d1_side_textures.py SAVE.SG0 LEVEL01.RDL --textures 584
+dms-d1-geometry-tests.exe
+dms-d1-structure-tests.exe --check-geometry SAVE.SG0 DESCENT.PIG DESCENT.HOG LEVEL01.RDL
+dms-d1-structure-tests.exe --check-geometry SAVE.SG0 DESCENT.PIG LEVEL01.RDL
+```
+
+Supply the independently resolved real level, not an arbitrary level with matching segment count. The Python diagnostic compares outliers; exit zero does not imply validity. The integrated C89 mode is provided for further testing; local evidence in this increment is for the standalone geometry helper and independent cross-check, not an integrated full-validator run. New integrated context-error and HOG/loose geometry fixtures are included in CI. Full geometry/reference semantics and pre/post-write gates remain pending.
