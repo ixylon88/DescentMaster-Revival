@@ -36,3 +36,17 @@ dms-d1-structure-tests.exe --check-geometry SAVE.SG0 DESCENT.PIG LEVEL01.RDL
 ```
 
 Supply the independently resolved real level, not an arbitrary level with matching segment count. The Python diagnostic compares outliers; exit zero does not imply validity. The integrated C89 mode is provided for further testing; local evidence in this increment is for the standalone geometry helper and independent cross-check, not an integrated full-validator run. New integrated context-error and HOG/loose geometry fixtures are included in CI. Full geometry/reference semantics and pre/post-write gates remain pending.
+
+### Malformed HOG archives in the supplied mission collections
+
+A separate read-only directory audit of both private Anniversary Edition and Levels of the World archives reproduced these byte-identical HOG files in both collections:
+
+| File | File bytes | Directory finding | SHA-256 |
+|---|---:|---|---|
+| BDROME10.HOG | 108140 | DHF valid, first entry slimod12.rdl declares 180017 bytes; only 108120 remain | 8c8856bfbed09129f2352e909f1ac949f50e87c375c0727d97a79d6b938f4a8d |
+| DEEPFRST.HOG | 116701 | Invalid signature 00 f4 78 | 58ebc915eabd4b70eed07d41ce0dbf1c73ddc2e1c742e5d60501505b5e5c0c3f |
+| HD.HOG | 80160 | Invalid signature ff 00 00 | eaf8a5488f0d137bff21fbea5b3b3c2fd14541394e373918da53ff6e9656f906 |
+
+The origin of the malformed bytes is unknown; do not assume the retail CDs themselves were defective. Do not repair or normalize the supplied files. None was used for the 17 reference levels above.
+
+The reusable audit and C89 geometry batch scripts are documented in [modern/tools/README.md](../../modern/tools/README.md). Both were rerun against the private corpus with the same results. Tested Git blobs: archive audit e019bdead8e20869bb6d9076efa18c9e9ec638ba and geometry batch 48e82b4ab660ac3c895bf14d2fed0eb4156d95e6.
