@@ -43,6 +43,92 @@ static void expect(unsigned long length, unsigned int segments,
         check(report.offset == length, "consumed exact file length");
 }
 
+static void expect_reference(DmsD1StructureStatus expected, const char *section)
+{
+    DmsD1StructureReport report;
+    FILE *f = fopen(path, "wb");
+    int ok = f != NULL;
+    if (ok) {
+        ok = fwrite(data, 1U, 111311U, f) == 111311U;
+        if (fclose(f) != 0) ok = 0;
+    }
+    check(ok, "reference fixture written");
+    if (!ok) return;
+    check(dms_check_d1_references(path, 3U, &report) == expected, "reference status");
+    check(report.section != NULL && strcmp(report.section, section) == 0,
+          "reference diagnostic section");
+}
+
+static void test_references(void)
+{
+    /* Same shape as the structural fixture, now with meaningful records. */
+    put32(5028UL, 0UL);
+    data[5191UL] = 4U;
+    put32(5467UL, 0xffffffffUL); /* linked wall sentinel */
+    data[5474UL] = 255U; /* no trigger */
+    put32(5483UL, 1UL); /* one active door part */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13BDUL + 16UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    put32(0x13BDUL + 16UL, 0UL);
+    data[5191UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5191UL] = 4U;
+    data[5201UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5201UL] = 0U;
+    data[5198UL] = 2U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5198UL] = 0U;
+    data[5199UL] = 8U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5199UL] = 0U;
+    put32(5455UL, 3UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5455UL, 0UL);
+    put32(5459UL, 6UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5459UL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5459UL, 0UL);
+    put32(5467UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5467UL, 0xffffffffUL);
+    data[5471UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    data[5471UL] = 0U;
+    data[5473UL] = 4U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    data[5473UL] = 0U;
+    data[5474UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5474UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5483UL, 3UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    put32(5483UL, 1UL);
+    data[5491UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5491UL] = 0U;
+    data[5489UL] = 255U; /* unused second part */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5515UL] = 11U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5515UL] = 1U;
+    data[5504UL] = 1U; /* door trigger */
+    data[5517UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5517UL] = 2U;
+    data[5537UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5504UL] = 64U; /* matcen does not use side */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5557UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5557UL] = data[5558UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+}
+
 int main(void)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -85,6 +171,7 @@ int main(void)
           "missing level context rejected");
     check(dms_check_d1_structure(path, 901U, &report) == DMS_D1_STRUCTURE_ARGUMENT,
           "excessive segment count rejected");
+    test_references();
     check(remove(path) == 0, "remove fixture");
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
