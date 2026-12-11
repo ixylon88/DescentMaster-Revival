@@ -20,6 +20,60 @@ static int read_fixture(unsigned char *data, unsigned int size, DmsD1Geometry *g
     return ok;
 }
 
+/* Each connected side consumes two bytes instead of a boundary texture/UVL
+   record. The synthetic pair uses twelve distinct global vertices. */
+static unsigned int make_segment(unsigned char *p, unsigned int child,
+    int duplicate, const unsigned char *verts)
+{
+    unsigned int i, pos = 0U;
+    p[pos++] = duplicate ? 3U : 1U;
+    p[pos++] = (unsigned char)child;
+    p[pos++] = (unsigned char)(child >> 8);
+    if (duplicate) {
+        p[pos++] = (unsigned char)child;
+        p[pos++] = (unsigned char)(child >> 8);
+    }
+    for (i = 0U; i < 8U; ++i) {
+        p[pos++] = verts[i];
+        p[pos++] = 0U;
+    }
+    memset(p + pos, 0, 3U + (duplicate ? 4U : 5U) * 26U);
+    return pos + 3U + (duplicate ? 4U : 5U) * 26U;
+}
+
+static int read_pair(unsigned int back, int duplicate, const unsigned char *verts)
+{
+    static const unsigned char first[] = {0,1,2,3,4,5,6,7};
+    unsigned char data[304];
+    unsigned int n;
+    DmsD1Geometry g;
+    FILE *f = tmpfile();
+    int ok;
+    if (!f) return 0;
+    n = make_segment(data, 1U, 0, first);
+    n += make_segment(data + n, back, duplicate, verts);
+    ok = fwrite(data, 1U, n, f) == n &&
+         dms_d1_geometry_read(f, 0L, (long)n, 12U, 2U, &g);
+    if (fclose(f) != 0) return 0;
+    return ok;
+}
+
+static void test_topology(void)
+{
+    static const unsigned char reverse[] = {8,9,6,7,10,11,2,3};
+    static const unsigned char rotated[] = {8,9,7,3,10,11,6,2};
+    static const unsigned char same[] = {8,9,2,3,10,11,6,7};
+    static const unsigned char wrong[] = {8,9,6,0,10,11,2,3};
+    static const unsigned char crossed[] = {8,9,7,6,10,11,2,3};
+    check(read_pair(0U, 0, reverse), "reciprocal reversed face");
+    check(read_pair(0U, 0, rotated), "cyclic rotation of reversed face");
+    check(!read_pair(65534U, 0, reverse), "missing return link");
+    check(!read_pair(0U, 1, reverse), "ambiguous return links");
+    check(!read_pair(0U, 0, same), "same winding");
+    check(!read_pair(0U, 0, wrong), "different face vertex");
+    check(!read_pair(0U, 0, crossed), "crossed face ordering");
+}
+
 int main(void)
 {
     unsigned char data[152];
@@ -54,6 +108,7 @@ int main(void)
     check(!read_fixture(data, sizeof(data), &g), "reserved wall mask bit");
     data[21] = 0U;
     check(read_fixture(data, sizeof(data), &g), "restored fixture");
+    test_topology();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
