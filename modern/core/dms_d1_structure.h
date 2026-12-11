@@ -11,7 +11,8 @@ typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_COUNT,
     DMS_D1_STRUCTURE_TRAILING,
     DMS_D1_STRUCTURE_REFERENCE,
-    DMS_D1_STRUCTURE_RESOURCE
+    DMS_D1_STRUCTURE_RESOURCE,
+    DMS_D1_STRUCTURE_GEOMETRY
 } DmsD1StructureStatus;
 
 typedef struct DmsD1StructureReport {
@@ -34,5 +35,12 @@ DmsD1StructureStatus dms_check_d1_references(const char *path,
    Still not full validation or permission to write; between-level unsupported. */
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
     unsigned int segments, const char *pig_path, DmsD1StructureReport *report);
+
+/* Additionally check texture references using independently resolved RDL
+   geometry. Caller must establish the correct level and PIG identity.
+   level_entry is NULL for a loose RDL, otherwise the explicit HOG entry. */
+DmsD1StructureStatus dms_check_d1_geometry(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report);
 
 #endif
