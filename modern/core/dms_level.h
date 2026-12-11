@@ -10,7 +10,8 @@ typedef enum DmsLevelStatus {
     DMS_LEVEL_MALFORMED,
     DMS_LEVEL_UNSUPPORTED,
     DMS_LEVEL_NOT_FOUND,
-    DMS_LEVEL_AMBIGUOUS
+    DMS_LEVEL_AMBIGUOUS,
+    DMS_LEVEL_FILE_MISSING
 } DmsLevelStatus;
 
 typedef struct DmsLevelMetadata {

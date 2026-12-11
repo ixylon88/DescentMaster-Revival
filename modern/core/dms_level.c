@@ -1,5 +1,6 @@
 #include "dms_level.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -170,8 +171,14 @@ DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
     if (path == NULL || path[0] == '\0' || (entry != NULL && !valid_entry(entry))) {
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
+    errno = 0;
     input = fopen(path, "rb");
     if (input == NULL) {
+#ifdef ENOENT
+        if (errno == ENOENT) {
+            return DMS_LEVEL_FILE_MISSING;
+        }
+#endif
         return DMS_LEVEL_OPEN_FAILED;
     }
     if (fseek(input, 0L, SEEK_END) != 0 || (size = ftell(input)) < 0L) {
@@ -195,6 +202,7 @@ const char *dms_level_status_text(DmsLevelStatus status)
     switch (status) {
         case DMS_LEVEL_OK: return "D1 level metadata read";
         case DMS_LEVEL_INVALID_ARGUMENT: return "Invalid level filename or argument";
+        case DMS_LEVEL_FILE_MISSING: return "Game data file missing";
         case DMS_LEVEL_OPEN_FAILED: return "Could not open game data";
         case DMS_LEVEL_IO_ERROR: return "Could not read game data";
         case DMS_LEVEL_MALFORMED: return "Malformed or truncated game data";
