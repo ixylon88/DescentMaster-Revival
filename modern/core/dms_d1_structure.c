@@ -10,7 +10,7 @@
 #define AI_BYTES (8UL + 350UL * 184UL + 2500UL * 16UL + 8UL * 16UL + 13UL * 4UL)
 
 typedef enum RecordKind {
-    OBJECT, WALL, DOOR, TRIGGER, OTHER
+    OBJECT, WALL, DOOR, TRIGGER, ROBOT_CENTER, FUEL_CENTER
 } RecordKind;
 
 typedef struct Reader {
@@ -18,7 +18,13 @@ typedef struct Reader {
     DmsD1StructureReport *report;
     DmsD1StructureStatus status;
     int references;
-    unsigned int segments, walls, required_triggers;
+    unsigned int segments, objects, walls, required_triggers, robot_centers;
+    unsigned int wall_segment[175], wall_side[175], wall_link[175];
+    unsigned char wall_type[175], wall_seen[175], door_seen[175];
+    unsigned int robot_segment[20], robot_station[20];
+    unsigned int station_segment[50];
+    unsigned char station_type[50];
+    unsigned int stations;
     unsigned long player_object;
 } Reader;
 
@@ -72,7 +78,7 @@ static int reference_error(Reader *r)
 static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     unsigned long index)
 {
-    unsigned int i, n, flags, side;
+    unsigned int i, n, flags, side, front, back;
     unsigned long link;
     switch (kind) {
         case OBJECT:
@@ -87,9 +93,13 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             link = le32(p + 4U);
             if (le32(p) >= r->segments || (link > 5UL && link != 0xffffffffUL))
                 return reference_error(r);
+            r->wall_segment[index] = (unsigned int)le32(p);
+            r->wall_side[index] = link == 0xffffffffUL ? 65535U : (unsigned int)link;
+            r->wall_type[index] = p[16];
             link = le32(p + 12U);
             if ((link != 0xffffffffUL && link >= r->walls) || p[16] > 5U || p[18] > 3U)
                 return reference_error(r);
+            r->wall_link[index] = link == 0xffffffffUL ? 65535U : (unsigned int)link;
             if (p[19] != 255U && (unsigned int)p[19] + 1U > r->required_triggers)
                 r->required_triggers = (unsigned int)p[19] + 1U;
             break;
@@ -97,8 +107,13 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             link = le32(p);
             if (link < 1UL || link > 2UL) return reference_error(r);
             for (i = 0U; i < (unsigned int)link; ++i) {
-                if (le16(p + 4U + 2U*i) >= r->walls || le16(p + 8U + 2U*i) >= r->walls)
+                front = le16(p + 4U + 2U*i);
+                back = le16(p + 8U + 2U*i);
+                if (front >= r->walls || back >= r->walls || front == back ||
+                    r->wall_type[front] != 2U || r->wall_type[back] != 2U ||
+                    r->door_seen[front] || r->door_seen[back])
                     return reference_error(r);
+                r->door_seen[front] = r->door_seen[back] = 1U;
             }
             break;
         case TRIGGER:
@@ -111,6 +126,23 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 if ((flags & SEGMENT_TRIGGER_FLAGS) && le16(p + 14U + 2U*i) >= r->segments)
                     return reference_error(r);
                 if ((flags & WALL_TRIGGER_FLAGS) && side > 5U) return reference_error(r);
+            }
+            break;
+        case ROBOT_CENTER:
+            if (le16(p + 12U) >= r->segments || le16(p + 14U) >= 50U)
+                return reference_error(r);
+            r->robot_segment[index] = le16(p + 12U);
+            r->robot_station[index] = le16(p + 14U);
+            break;
+        case FUEL_CENTER:
+            link = le32(p);
+            if (link < 1UL || link > 4UL || le32(p + 4U) >= r->segments)
+                return reference_error(r);
+            r->station_type[index] = (unsigned char)link;
+            r->station_segment[index] = (unsigned int)le32(p + 4U);
+            for (i = 0U; i < index; ++i) {
+                if (r->station_segment[i] == r->station_segment[index])
+                    return reference_error(r);
             }
             break;
         default: break;
@@ -131,12 +163,42 @@ static int counted(Reader *r, const char *name, unsigned long min,
         return 0;
     }
     /* Every caller bounds count before multiplication; widths are fixed. */
-    if (!r->references || kind == OTHER) return consume(r, count * width);
+    if (!r->references) return consume(r, count * width);
     if ((kind == OBJECT && r->player_object >= count) ||
         (kind == TRIGGER && r->required_triggers > count)) return reference_error(r);
+    if (kind == OBJECT) r->objects = (unsigned int)count;
     if (kind == WALL) r->walls = (unsigned int)count;
+    if (kind == ROBOT_CENTER) r->robot_centers = (unsigned int)count;
+    if (kind == FUEL_CENTER) r->stations = (unsigned int)count;
     for (i = 0UL; i < count; ++i) {
         if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
+    }
+    if (kind == WALL) {
+        for (i = 0UL; i < count; ++i) {
+            unsigned int link = r->wall_link[i];
+            if (link != 65535U && (link == i || r->wall_link[link] != i))
+                return reference_error(r);
+        }
+    }
+    if (kind == FUEL_CENTER) {
+        for (i = 0UL; i < r->robot_centers; ++i) {
+            unsigned int station = r->robot_station[i];
+            unsigned long j;
+            if (station >= r->stations || r->station_type[station] != 4U ||
+                r->station_segment[station] != r->robot_segment[i])
+                return reference_error(r);
+            for (j = 0UL; j < i; ++j) {
+                if (r->robot_station[j] == station) return reference_error(r);
+            }
+        }
+        for (i = 0UL; i < count; ++i) {
+            unsigned int j;
+            if (r->station_type[i] != 4U) continue;
+            for (j = 0U; j < r->robot_centers; ++j) {
+                if (r->robot_station[j] == i) break;
+            }
+            if (j == r->robot_centers) return reference_error(r);
+        }
     }
     return 1;
 }
@@ -151,8 +213,44 @@ static int segment_sides(Reader *r)
     for (i = 0UL; i < (unsigned long)r->segments * 6UL; ++i) {
         if (!take(r, side, sizeof(side))) return 0;
         wall = le16(side);
-        if (wall != 65535U && wall >= r->walls) return reference_error(r);
+        if (wall == 65535U) continue;
+        if (wall >= r->walls || r->wall_seen[wall] ||
+            r->wall_segment[wall] != i / 6UL ||
+            (r->wall_side[wall] != 65535U && r->wall_side[wall] != i % 6UL))
+            return reference_error(r);
+        r->wall_seen[wall] = 1U;
     }
+    for (i = 0UL; i < r->walls; ++i) {
+        if (r->wall_side[i] != 65535U && !r->wall_seen[i]) return reference_error(r);
+    }
+    return 1;
+}
+
+static int reactor_triggers(Reader *r)
+{
+    unsigned char record[42];
+    unsigned int i, count;
+    r->report->section = "reactor triggers";
+    if (!take(r, record, sizeof(record))) return 0;
+    if (!r->references) return 1;
+    count = le16(record);
+    if (count > 10U) return reference_error(r);
+    for (i = 0U; i < count; ++i) {
+        if (le16(record + 2U + 2U*i) >= r->segments ||
+            le16(record + 22U + 2U*i) > 5U) return reference_error(r);
+    }
+    return 1;
+}
+
+static int reactor_state(Reader *r)
+{
+    unsigned char record[20];
+    unsigned long object;
+    r->report->section = "reactor state";
+    if (!take(r, record, sizeof(record))) return 0;
+    if (!r->references) return 1;
+    object = le32(record + 16U);
+    if (object != 0xffffffffUL && object >= r->objects) return reference_error(r);
     return 1;
 }
 
@@ -187,10 +285,10 @@ static void parse(Reader *r)
             !counted(r, "triggers", 0UL, 100UL, 54UL, TRIGGER) ||
             !segment_sides(r) ||
             !section(r, "reactor timer", 8UL) ||
-            !counted(r, "robot centers", 0UL, 20UL, 16UL, OTHER) ||
-            !section(r, "reactor triggers", 42UL) ||
-            !counted(r, "fuel centers", 0UL, 50UL, 40UL, OTHER) ||
-            !section(r, "reactor state", 20UL) ||
+            !counted(r, "robot centers", 0UL, 20UL, 16UL, ROBOT_CENTER) ||
+            !reactor_triggers(r) ||
+            !counted(r, "fuel centers", 0UL, 50UL, 40UL, FUEL_CENTER) ||
+            !reactor_state(r) ||
             !section(r, "AI state", AI_BYTES) ||
             !section(r, "automap", 900UL)) return;
     }
@@ -212,6 +310,8 @@ static DmsD1StructureStatus check(const char *path,
     r.file = fopen(path, "rb");
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
+    memset(r.wall_seen, 0, sizeof(r.wall_seen));
+    memset(r.door_seen, 0, sizeof(r.door_seen));
     r.segments = segments;
     r.walls = r.required_triggers = 0U;
     r.report = report;
