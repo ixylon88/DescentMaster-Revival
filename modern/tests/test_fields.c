@@ -89,13 +89,13 @@ static void prepare_fixture(int descent2)
         put_i32(stats + 4U, descent2 ? 8010650L : 23470L);
         put_i32(stats + 8U, 65L * 65536L);
         put_i32(stats + 12U, 1543L * 65536L);
-        fixture[base + (descent2 ? 140U : 116U)] = 2U;
-        fixture[base + (descent2 ? 141U : 117U)] = 3U;
+        fixture[base + (descent2 ? 140U : 114U)] = 2U;
+        fixture[base + (descent2 ? 141U : 115U)] = 3U;
 
-        /* The C player record is padded to 120 bytes (D1) / 144 (D2).
-           The following values are saved immediately after that record. */
+        /* D1 uses a packed 116-byte record; D2 uses 144 bytes.
+           Settings follow the record without additional padding. */
         {
-            unsigned int settings = base + (descent2 ? 144U : 120U);
+            unsigned int settings = base + (descent2 ? 144U : 116U);
             fixture[settings] = (unsigned char)(descent2 ? 7U : 247U);
             fixture[settings + 1U] = (unsigned char)(descent2 ? 9U : 3U);
             put_i32(settings + 2U, descent2 ? 2L : 4L);
@@ -111,7 +111,7 @@ static void test_valid(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x1757U : 0x1443U;
+    unsigned int size = descent2 ? 0x1757U : 0x143FU;
     unsigned char verify[6000];
     FILE *input;
 
@@ -245,7 +245,7 @@ static void test_text_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x1757U : 0x1443U;
+    unsigned int size = descent2 ? 0x1757U : 0x143FU;
     unsigned int mission_offset = descent2 ? 0x16A8U : 0x13A8U;
     char expected_description[21];
     char expected_mission[10];
@@ -295,7 +295,7 @@ static void test_empty_mission(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x1757U : 0x1443U;
+    unsigned int size = descent2 ? 0x1757U : 0x143FU;
     unsigned int offset = descent2 ? 0x16A8U : 0x13A8U;
 
     prepare_fixture(descent2);
@@ -320,7 +320,7 @@ static void test_signed_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int size = descent2 ? 0x1757U : 0x1443U;
+    unsigned int size = descent2 ? 0x1757U : 0x143FU;
     unsigned int block_offset = descent2 ? 0x16A4U : 0x13A4U;
 
     prepare_fixture(descent2);
@@ -345,7 +345,7 @@ static void test_signed_boundaries(int descent2)
 static void test_full_player_truncation(int descent2)
 {
     DmsSaveFields values;
-    unsigned int end = descent2 ? 0x174BU : 0x1433U;
+    unsigned int end = descent2 ? 0x174BU : 0x1431U;
 
     prepare_fixture(descent2);
     check(write_fixture(end - 1U), "one byte missing in player block");
@@ -358,7 +358,7 @@ static void test_settings_boundaries(int descent2)
 {
     DmsSaveFields values;
     DmsFieldsStatus status;
-    unsigned int end = descent2 ? 0x1757U : 0x1443U;
+    unsigned int end = descent2 ? 0x1757U : 0x143FU;
 
     prepare_fixture(descent2);
     check(write_fixture(end - 1U), "truncated final settings byte created");
@@ -377,17 +377,45 @@ static void test_settings_boundaries(int descent2)
     check(status == DMS_FIELDS_OK, "exact-size settings accepted");
     check(remove("dms_fields_test.tmp") == 0,
           "exact-size settings fixture removed");
+
+    if (!descent2) {
+        /* Independent absolute offsets: a nonzero object count must not
+           be decoded as the turbo switch (the previous four-byte error). */
+        prepare_fixture(0);
+        fixture[0x142FU] = 11U;
+        fixture[0x1430U] = 12U;
+        fixture[0x1431U] = 2U;
+        fixture[0x1432U] = 3U;
+        put_i32(0x1433U, 4L);
+        put_i32(0x1437U, 0L);
+        put_i32(0x143BU, 1L);
+        put_i32(0x143FU, 300L);
+        check(write_fixture(0x1443U), "packed D1 settings and object count fixture");
+        status = dms_read_save_fields("dms_fields_test.tmp", &values);
+        check(status == DMS_FIELDS_OK, "packed D1 prefix readable");
+        check(values.hours_level == 11U && values.hours_total == 12U,
+              "packed D1 hour offsets precede selected weapons");
+        check(values.selected_primary_weapon == 2U &&
+              values.selected_secondary_weapon == 3U,
+              "packed D1 weapon slots use the correct offsets");
+        check(values.difficulty_level == 4L && values.cheats_enabled == 0L,
+              "packed D1 difficulty and cheats use the correct offsets");
+        check(values.game_turbo_mode == 1L,
+              "D1 turbo is independent of object count");
+        check(remove("dms_fields_test.tmp") == 0,
+              "packed D1 settings fixture removed");
+    }
 }
 
 static void test_d1_cheat_status_independent_of_score(void)
 {
     DmsSaveFields values;
-    unsigned int offset = 0x13BDU + 120U;
+    unsigned int offset = 0x13BDU + 116U;
 
     prepare_fixture(0);
     put_i32(offset + 6U, 1L);
     put_i32(0x13BDU + 68U + 4U, 7654321L);
-    check(write_fixture(0x1443U), "cheat-enabled nonzero-score fixture created");
+    check(write_fixture(0x143FU), "cheat-enabled nonzero-score fixture created");
 
     check(dms_read_save_fields("dms_fields_test.tmp", &values) ==
           DMS_FIELDS_OK, "cheat-enabled save accepted");
@@ -523,7 +551,7 @@ static void test_stats_patch_plan(int descent2)
     DmsStatsPatch patch;
     DmsFieldsStatus status;
     unsigned int base = descent2 ? 0x16BDU : 0x13BDU;
-    unsigned int size = descent2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int size = descent2 ? 0x1757U + 952U : 0x143FU;
 
     prepare_fixture(descent2);
     if (descent2) {
@@ -584,8 +612,8 @@ static void test_primary_weapon_patch_plan(int d2)
     DmsStatsPatch patch;
     DmsFieldsStatus status;
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
-    unsigned int settings = base + (d2 ? 144U : 120U);
-    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int settings = base + (d2 ? 144U : 116U);
+    unsigned int size = d2 ? 0x1757U + 952U : 0x143FU;
     unsigned int before_mask = d2 ? 0xA243U : 0x95U;
     unsigned int after_mask = d2 ? 0xA247U : 0x97U;
     const char *energy = d2 ? "1.50000" : "200";
@@ -687,7 +715,7 @@ static void test_ammunition_patch_plan(int d2)
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
     unsigned int count = d2 ? DMS_D2_WEAPONS : DMS_D1_WEAPONS;
     unsigned int ammo_start = base + (d2 ? 50U : 48U);
-    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x143FU;
     unsigned int mask = d2 ? 0x0243U : 0x15U;
     unsigned int secondary_before = d2 ? 0x0309U : 0x0DU;
     unsigned int secondary_after = secondary_before | 0x02U;
@@ -1071,7 +1099,7 @@ static void test_lives_patch_plan(int descent2)
 {
     DmsLivesPatch patch;
     DmsFieldsStatus status;
-    unsigned int end = descent2 ? 0x1757U : 0x1443U;
+    unsigned int end = descent2 ? 0x1757U : 0x143FU;
 
     prepare_fixture(descent2);
     check(write_fixture(end), "lives patch fixture created");
@@ -1110,7 +1138,7 @@ static void test_lives_patch_plan(int descent2)
 static void test_timed_effects(int d2)
 {
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
-    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x143FU;
     unsigned int timer_offset = base + (d2 ? 108U : 84U);
     unsigned long secondary[DMS_MAX_WEAPONS];
     DmsTimedEffectEdits actions;
@@ -1231,7 +1259,7 @@ static void test_timed_effects(int d2)
 static void test_laser_level_edit(int d2)
 {
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
-    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x143FU;
     unsigned int values[] = { 0U, 1U, 4U, 5U, 17U, 31U, 32U, 255U };
     unsigned long ammo[DMS_MAX_WEAPONS];
     DmsSaveFields fields;
