@@ -182,10 +182,8 @@ The original Descent Master editor displayed **every name provided in `DMLASERS.
 | 25 | 24 | 24 | **Slow red lasers** | **Red robot laser** |
 | 26 | 25 | 25 | **Slow green lasers** | **Green robot laser** |
 | - | 27 | 27 | **(not listed)** | **Strong yellow drone fireball** |
-| - | 28 | 28 | **(not listed)** | **Boss mega missile** |
-| - | 29 | 29 | **(not listed)** | **Robot smart missile tracker** |
 
-**Scope:** Current Shareware raw values **28 and 29** are names displayed by the text-driven editor, but the two analysed D1 demos contain only projectile slots **0–27**. Their presence in the list does not add a game weapon.
+**Scope:** The corrected D1 Shareware list ends at raw **27**. Projectile IDs **28 and 29** occur only in the D1 Registered data; they are not defined by the two examined D1 demos.
 
 ### D1 Demo 1.0 -> 1.4: version-specific differences
 
