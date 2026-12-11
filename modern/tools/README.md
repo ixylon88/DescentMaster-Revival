@@ -38,7 +38,7 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
 python modern/tools/verify_d1_side_textures.py /tmp/d1-geometry.so /private/saves /private/levels --textures 584
 ```
 
-The batch harness checks every side, compares outliers against original level records, rejects two boundary-texture mutations per sample and checks that the input hashes remain unchanged. It expects unchanged wall indices and original outlier values for this reference corpus; it is not a general save validator.
+The batch harness checks every side and all reciprocal internal connections, compares outliers against original level records, rejects two boundary-texture mutations per sample and one deliberately broken return link in a temporary RDL copy, and checks that the input hashes remain unchanged. It expects unchanged wall indices and original outlier values for this reference corpus; it is not a general save validator.
 
 ## Compiled C89 tests
 
@@ -71,3 +71,15 @@ Verification on 2026-12-11: both new Python scripts compile; archive audit repro
 For the retained current-chat working files, compare local `git hash-object FILE` with the Git blob SHA at the PR head. The audit confirmed 16 distinct maintained source/test/tool files byte-identical: four Python tools (archive audit, historical probe, side-texture comparison and batch verification), and the C source, header and focused test for each of the object, PIG, resource and geometry helpers. Earlier superseded local inventory/listing utilities and geometry probes are covered by the documented replacements, not verbatim copies. Older chat-local workspaces were not accessible; complete historical script coverage is not established.
 
 The archive audit was rerun with Python 3.13.5 and libarchive 3.7.4; the current host compiler reports GCC 14.2.0 (Debian 14.2.0-19). Both disc-derived archive copies report the same three HOG directory errors. Follow [AGENTS.md](../../AGENTS.md) for future handoffs.
+
+
+### Topology increment
+
+The existing geometry batch command now reports directed internal links
+and rejects one length-preserving broken connection per sample. The
+17 reference pairs produced 17,528 directed links, 17 rejected broken
+links, 40,278 sides, 34 negative texture checks and 16 original outliers.
+The updated focused C89 test reports 25 checks. Both modified Python
+scripts passed compilation; the modified C source, focused test and
+both Python scripts match the locally tested Git blobs listed in the
+segment-geometry document. The shared-library command above is unchanged.
