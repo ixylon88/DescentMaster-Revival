@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m py_compile modern/tools/generate_weapons.py
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_probe.c modern/core/dms_format.c \
             modern/tests/test_probe.c -o /tmp/dms-probe-tests
