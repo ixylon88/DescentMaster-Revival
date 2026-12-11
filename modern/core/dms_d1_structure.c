@@ -1,5 +1,6 @@
 #include "dms_d1_structure.h"
 #include "dms_d1_ai.h"
+#include "dms_d1_object.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +29,7 @@ typedef struct Reader {
     unsigned int stations;
     unsigned long player_object;
     DmsD1AiReferences ai;
+    DmsD1ObjectRefs object_refs;
 } Reader;
 
 static unsigned long le32(const unsigned char *p)
@@ -85,6 +87,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     switch (kind) {
         case OBJECT:
             if (index == r->player_object && p[4] != 4U && p[4] != 12U)
+                return reference_error(r);
+            if (!dms_d1_object_record(&r->object_refs, r->objects, (unsigned int)index, p))
                 return reference_error(r);
             if (p[4] == 255U) return 1;
             if (p[4] > 14U || le16(p + 14U) >= r->segments ||
@@ -177,6 +181,8 @@ static int counted(Reader *r, const char *name, unsigned long min,
     for (i = 0UL; i < count; ++i) {
         if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
     }
+    if (kind == OBJECT && !dms_d1_object_links(&r->object_refs, r->objects))
+        return reference_error(r);
     if (kind == WALL) {
         for (i = 0UL; i < count; ++i) {
             unsigned int link = r->wall_link[i];
