@@ -148,7 +148,7 @@ try {
             $sources = @($level, $test.Source)
         }
         if ($test.Name -eq 'mission') {
-            $sources = @($mission, $test.Source)
+            $sources = @($mission, $level, $test.Source)
         }
         if ($test.Name -eq 'fixed') {
             $sources = @($fixed, $test.Source)
