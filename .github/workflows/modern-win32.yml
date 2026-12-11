@@ -59,6 +59,10 @@ jobs:
             -o /tmp/dms-pilot-tests
           /tmp/dms-pilot-tests
 
+      - name: Check D2 weapon reference layout without game assets
+        shell: bash
+        run: python3 modern/tests/test_weapons_reference.py
+
   win32:
     name: Win32 Build & Tests - MSVC/x86
     runs-on: windows-2022
