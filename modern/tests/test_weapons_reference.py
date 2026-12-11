@@ -259,9 +259,17 @@ primary_section = reference.split(
     "## Primary weapon slots and availability", 1)[1].split(
     "## Descent I - registered", 1)[0]
 expected_primary_section = "\n".join(source_rows).strip("\n")
-assert primary_section.strip("\n") == expected_primary_section.split(
-    "## Primary weapon slots and availability", 1)[1].strip("\n"), (
-    "WEAPONS.md primary slot overview is stale; regenerate from original data")
+expected_body = expected_primary_section.split(
+    "## Primary weapon slots and availability", 1)[1].strip("\n")
+actual_body = primary_section.strip("\n")
+if actual_body != expected_body:
+    import difflib
+    print("".join(difflib.unified_diff(
+        expected_body.splitlines(keepends=True),
+        actual_body.splitlines(keepends=True),
+        fromfile="regenerated-primary-availability",
+        tofile="WEAPONS.md-primary-availability")))
+    raise AssertionError("WEAPONS.md primary slot overview is stale")
 
 def primary_table_rows(start, end):
     block = reference.split(start, 1)[1].split(end, 1)[0]
