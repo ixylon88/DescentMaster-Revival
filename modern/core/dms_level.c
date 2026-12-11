@@ -63,7 +63,7 @@ static DmsLevelStatus read_at(FILE *input, long offset, unsigned char *p,
 
 /* All bounds are relative to this entry, never the surrounding archive. */
 static DmsLevelStatus read_rdl(FILE *input, long start, long size,
-                              DmsLevelMetadata *result)
+                              DmsLevelMetadata *result, DmsD1Geometry *geometry)
 {
     unsigned char header[20];
     unsigned char mine_header[5];
@@ -101,13 +101,18 @@ static DmsLevelStatus read_rdl(FILE *input, long start, long size,
         segments > 900U || (unsigned long)vertices * 12UL > game - mine - 5UL) {
         return DMS_LEVEL_MALFORMED;
     }
+    if (geometry && !dms_d1_geometry_read(input,
+        start + (long)(mine + 5UL + (unsigned long)vertices * 12UL),
+        start + (long)game, vertices, segments, geometry)) {
+        return ferror(input) ? DMS_LEVEL_IO_ERROR : DMS_LEVEL_MALFORMED;
+    }
     result->vertices = vertices;
     result->segments = segments;
     return DMS_LEVEL_OK;
 }
 
 static DmsLevelStatus read_hog(FILE *input, long size, const char *entry,
-                              DmsLevelMetadata *result)
+                              DmsLevelMetadata *result, DmsD1Geometry *geometry)
 {
     unsigned char header[17];
     long pos = 3L;
@@ -154,16 +159,17 @@ static DmsLevelStatus read_hog(FILE *input, long size, const char *entry,
     if (!found) {
         return DMS_LEVEL_NOT_FOUND;
     }
-    return read_rdl(input, found_start, found_size, result);
+    return read_rdl(input, found_start, found_size, result, geometry);
 }
 
-DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
-                                          DmsLevelMetadata *result)
+static DmsLevelStatus read_level(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsD1Geometry *geometry)
 {
     FILE *input;
     long size;
     DmsLevelStatus status;
 
+    if (geometry) memset(geometry, 0, sizeof(*geometry));
     if (result == NULL) {
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
@@ -184,17 +190,34 @@ DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
     if (fseek(input, 0L, SEEK_END) != 0 || (size = ftell(input)) < 0L) {
         status = DMS_LEVEL_IO_ERROR;
     } else if (entry == NULL) {
-        status = read_rdl(input, 0L, size, result);
+        status = read_rdl(input, 0L, size, result, geometry);
     } else {
-        status = read_hog(input, size, entry, result);
+        status = read_hog(input, size, entry, result, geometry);
     }
     if (fclose(input) != 0 && status == DMS_LEVEL_OK) {
         status = DMS_LEVEL_IO_ERROR;
     }
     if (status != DMS_LEVEL_OK) {
+        if (geometry) memset(geometry, 0, sizeof(*geometry));
         memset(result, 0, sizeof(*result));
     }
     return status;
+}
+
+DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
+    DmsLevelMetadata *result)
+{
+    return read_level(path, entry, result, NULL);
+}
+
+DmsLevelStatus dms_read_d1_level_geometry(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsD1Geometry *geometry)
+{
+    if (!geometry) {
+        if (result) memset(result, 0, sizeof(*result));
+        return DMS_LEVEL_INVALID_ARGUMENT;
+    }
+    return read_level(path, entry, result, geometry);
 }
 
 const char *dms_level_status_text(DmsLevelStatus status)
