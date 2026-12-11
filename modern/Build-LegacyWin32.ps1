@@ -115,6 +115,7 @@ $level = Join-Path $root 'core\dms_level.c'
 $mission = Join-Path $root 'core\dms_mission.c'
 $fields = Join-Path $root 'core\dms_fields.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
+$d1Pig = Join-Path $root 'core\dms_d1_pig.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
 $pilot = Join-Path $root 'core\dms_pilot_slots.c'
@@ -132,6 +133,7 @@ $tests = @(
     @{ Name = 'mission'; Source = Join-Path $root 'tests\test_mission.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
+    @{ Name = 'd1-pig'; Source = Join-Path $root 'tests\test_d1_pig.c' },
     @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
     @{ Name = 'pilot';  Source = Join-Path $root 'tests\test_pilot_slots.c' }
 )
@@ -152,6 +154,9 @@ try {
         }
         if ($test.Name -eq 'fixed') {
             $sources = @($fixed, $test.Source)
+        }
+        if ($test.Name -eq 'd1-pig') {
+            $sources = @($d1Pig, $test.Source)
         }
         if ($test.Name -eq 'laser') {
             $sources = @($laser, $test.Source)
