@@ -68,8 +68,9 @@ for total, suffix, expected_selectable in ((62, "registered", 36), (53, "demo", 
 
     first_heading = f"### D2 {suffix} - normal-Laser raw selections ({expected_selectable} entries)"
     other_heading = f"### D2 {suffix} - other stored projectile types (26 entries)"
-    next_heading = ("## Descent II - demo 1.0" if suffix == "registered"
-                    else "## What changed between D2 demo and registered?")
+    next_heading = ("### Original Descent Master 2.0 names - D2 Registered"
+                    if suffix == "registered"
+                    else "### Original Descent Master 2.0 names - D2 Demo 1.0")
     direct = section_rows(first_heading, other_heading)
     legacy = section_rows(other_heading, next_heading)
     assert len(direct) == expected_selectable, (suffix, len(direct))
@@ -107,6 +108,27 @@ assert weapons.d2_raw(30) == "4"
 assert weapons.d2_raw(48) == "22"
 assert weapons.d2_raw(61) == "35"
 
+# Historical Descent Master names must remain clearly separate from the
+# editor's current labels and from actual PIG/HAM configuration status.
+historical_heads = (
+    "D1 Registered", "D1 Shareware demos 1.0/1.4",
+    "D2 Registered", "D2 Demo 1.0",
+)
+assert reference.count("### Original Descent Master 2.0 names - ") == 4
+for title in historical_heads:
+    assert "### Original Descent Master 2.0 names - " + title in reference
+assert "## What changed between D1 Shareware Demo 1.4 and D1 Registered?" in reference
+d1_compare = reference.split("## What changed between D1 Shareware Demo 1.4", 1)[1].split(
+    "## Descent II - laser-level to projectile-ID mapping", 1)[0]
+for projectile_id in (12, 17, 20, 23, 28, 29):
+    assert any(line.startswith(f"| {projectile_id} |")
+               for line in d1_compare.splitlines())
+assert "## Descent II - laser-level to projectile-ID mapping" in reference
+assert r"\text{Rohwert}+26" in reference
+assert r"0\le\text{Rohwert}\le3" in reference
+assert "| 28 | Boss mega missile |" in reference
+assert "| 29 | Robot smart missile tracker |" in reference
+
 
 
 def numeric_weapon_record(seed):
@@ -138,6 +160,23 @@ def assert_names_only(old_rows, new_rows, description_col, require_change=True):
                 new_cells[:description_col] + new_cells[description_col + 1:]), (old, new)
     if require_change:
         assert changed > 0, "The test must actually exercise a renamed label"
+
+
+# Unit test the historic printed-number / true-raw mapping without private
+# third-party files. D1 registered IDs 5+ were not one-based; the others were.
+assert weapons.historical_raw("descent shareware", 5) == 4
+assert weapons.historical_raw("descent registered", 4) == 3
+assert weapons.historical_raw("descent registered", 5) == 5
+assert weapons.historical_raw("descent 2 registered", 23) == 22
+assert weapons.current_raw("descent shareware", 5) == 5
+assert weapons.current_raw("descent registered", 28) == 28
+
+historic = weapons.historical_name_notes(
+    "descent 2 registered", {22: "Green plasma ball"},
+    {23: "Glowballs"})
+assert any("| 23 | 22 | 48 | **Glowballs** | **Green plasma ball** |"
+           in row for row in historic)
+assert not any("private historical file" in row for row in historic)
 
 
 with TemporaryDirectory() as temp:
