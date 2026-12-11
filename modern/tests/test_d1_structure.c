@@ -43,13 +43,14 @@ static void expect(unsigned long length, unsigned int segments,
         check(report.offset == length, "consumed exact file length");
 }
 
-static void expect_reference(DmsD1StructureStatus expected, const char *section)
+static void expect_reference_size(unsigned long length, DmsD1StructureStatus expected,
+    const char *section)
 {
     DmsD1StructureReport report;
     FILE *f = fopen(path, "wb");
     int ok = f != NULL;
     if (ok) {
-        ok = fwrite(data, 1U, 111335U, f) == 111335U;
+        ok = fwrite(data, 1U, (size_t)length, f) == (size_t)length;
         if (fclose(f) != 0) ok = 0;
     }
     check(ok, "reference fixture written");
@@ -57,6 +58,11 @@ static void expect_reference(DmsD1StructureStatus expected, const char *section)
     check(dms_check_d1_references(path, 3U, &report) == expected, "reference status");
     check(report.section != NULL && strcmp(report.section, section) == 0,
           "reference diagnostic section");
+}
+
+static void expect_reference(DmsD1StructureStatus expected, const char *section)
+{
+    expect_reference_size(111335UL, expected, section);
 }
 
 static void test_references(void)
@@ -188,6 +194,42 @@ static void test_references(void)
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
 }
 
+static void test_ai_integration(void)
+{
+    const unsigned long robot = 5451UL;
+    const unsigned long local = 6087UL + 8UL + 184UL;
+    const unsigned long points = 6087UL + 8UL + 350UL * 184UL;
+    const unsigned long point = points + 2498UL * 16UL;
+
+    /* Add a second, AI-controlled object to the reference fixture. */
+    memmove(data + robot + 264UL, data + robot, 111335UL - robot);
+    memset(data + robot, 0, 264U);
+    put32(5183UL, 2UL);
+    data[robot + 4UL] = 2U;
+    data[robot + 10UL] = 1U;
+    data[robot + 158UL] = 0x81U;
+    data[robot + 162UL] = 1U;
+    data[robot + 172UL] = 194U; /* 2498, little endian */
+    data[robot + 173UL] = 9U;
+    data[robot + 174UL] = 2U;
+    data[robot + 176UL] = 1U;
+    data[local + 3UL] = 2U;
+    put32(point, 2UL);
+    put32(point + 16UL, 1UL);
+    put32(points, 0xffffffffUL); /* unreferenced capacity */
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
+    data[robot + 174UL] = 3U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 174UL] = 2U;
+    data[local + 3UL] = 8U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "AI local state");
+    data[local + 3UL] = 2U;
+    put32(point, 3UL);
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "AI path points");
+    put32(point, 2UL);
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
+}
+
 int main(void)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -231,6 +273,7 @@ int main(void)
     check(dms_check_d1_structure(path, 901U, &report) == DMS_D1_STRUCTURE_ARGUMENT,
           "excessive segment count rejected");
     test_references();
+    test_ai_integration();
     check(remove(path) == 0, "remove fixture");
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
