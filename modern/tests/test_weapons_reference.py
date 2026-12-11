@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -45,6 +46,66 @@ for edition, (input_name, data_name) in expected_files.items():
     assert f"`{data_name}`" in row[4], (edition, row)
 
 
+def native_editor_labels(table):
+    """Parse the independent editor's static display-only raw ID table."""
+    source = (root / "core" / "dms_laser_labels.c").read_text(encoding="ascii")
+    pattern = (r"static const LaserEntry " + re.escape(table)
+               + r"\[\] = \{(.*?)\};")
+    match = re.search(pattern, source, flags=re.S)
+    assert match is not None, table
+    rows = {}
+    for raw, label in re.findall(r'\{\s*(\d+)U,\s*"([^"]+)"\s*\}', match.group(1)):
+        assert int(raw) not in rows, (table, raw)
+        rows[int(raw)] = label
+    return rows
+
+
+def named_reference_rows(start_heading, next_heading, id_col, label_col):
+    section = reference.split(start_heading, 1)[1].split(next_heading, 1)[0]
+    names = {}
+    for line in section.splitlines():
+        if not line.startswith("| "):
+            continue
+        cells = [part.strip() for part in line.split("|")[1:-1]]
+        if len(cells) <= max(id_col, label_col) or not cells[id_col].isdigit():
+            continue
+        label = cells[label_col]
+        if label.startswith("(not listed") or label.startswith("UNCONFIGURED"):
+            continue
+        raw = int(cells[id_col])
+        assert raw not in names, (start_heading, raw)
+        names[raw] = label
+    return names
+
+
+# Confirm all current descriptive labels in the editable C89 editor match
+# WEAPONS.md, not merely a few hand-picked names. The unconfigured D1 raw 7
+# warning is intentionally a GUI-only caution, not a listed user weapon.
+name_sections = (
+    ("d1_registered", "## Descent I - registered (30 complete weapon records)",
+     "### Original Descent Master 2.0 names - D1 Registered", 0, 1),
+    ("d1_shareware", "## Descent I - Shareware demos 1.0 and 1.4",
+     "### Original Descent Master 2.0 names - D1 Shareware demos 1.0/1.4", 0, 2),
+    ("d2_registered", "### D2 registered - normal-Laser raw selections",
+     "### D2 registered - other stored projectile types", 0, 2),
+    ("d2_demo", "### D2 demo - normal-Laser raw selections",
+     "### D2 demo - other stored projectile types", 0, 2),
+)
+expected_table_counts = {
+    "d1_shareware": 23,
+    "d1_registered": 30,
+    "d2_demo": 20,
+    "d2_registered": 36,
+}
+for table, start, end, id_col, label_col in name_sections:
+    actual = native_editor_labels(table)
+    current = named_reference_rows(start, end, id_col, label_col)
+    if table == "d1_registered":
+        assert actual.pop(7) == "Screw up"
+    assert actual == current, (table, sorted(set(actual) ^ set(current)))
+    assert len(actual) + (table == "d1_registered") == expected_table_counts[table]
+
+
 def section_rows(heading, following):
     start = reference.index(heading) + len(heading)
     end = reference.index(following, start)
@@ -68,8 +129,9 @@ for total, suffix, expected_selectable in ((62, "registered", 36), (53, "demo", 
 
     first_heading = f"### D2 {suffix} - normal-Laser raw selections ({expected_selectable} entries)"
     other_heading = f"### D2 {suffix} - other stored projectile types (26 entries)"
-    next_heading = ("## Descent II - demo 1.0" if suffix == "registered"
-                    else "## What changed between D2 demo and registered?")
+    next_heading = ("### Original Descent Master 2.0 names - D2 Registered"
+                    if suffix == "registered"
+                    else "### Original Descent Master 2.0 names - D2 Demo 1.0")
     direct = section_rows(first_heading, other_heading)
     legacy = section_rows(other_heading, next_heading)
     assert len(direct) == expected_selectable, (suffix, len(direct))
@@ -78,6 +140,24 @@ for total, suffix, expected_selectable in ((62, "registered", 36), (53, "demo", 
     assert [int(row[1]) for row in direct] == selectable
     assert [int(row[1]) for row in legacy] == other
     assert all(row[0] == "-" for row in legacy)
+
+    if suffix == "demo":
+        # D2 Demo stores zero-valued slots that must never be confused
+        # with weapons merely absent from historical Descent Master names.
+        assert all(len(row) == 14 for row in direct + legacy)
+        def demo_status(rows, projectile_id):
+            return next(row[-1] for row in rows
+                        if int(row[1]) == projectile_id)
+        for raw in (8, 9, 13, 14, 19, 20, 23, 26):
+            proj_id = raw + 26
+            assert demo_status(direct, proj_id) == (
+                "**not configured in Demo; configured in Registered**")
+        for proj_id in (14, 18, 28):
+            assert demo_status(legacy, proj_id) == (
+                "**not configured in Demo; configured in Registered**")
+        assert demo_status(legacy, 7) == (
+            "**not configured in Demo or Registered**")
+        assert demo_status(direct, 48) == "configured in Demo"
 
     # Labels are deliberately NOT fixed: future wording/capitalization may
     # change independently of the raw byte, projectile ID and HAM stats.
@@ -88,6 +168,27 @@ assert weapons.d2_raw(29) == "-"
 assert weapons.d2_raw(30) == "4"
 assert weapons.d2_raw(48) == "22"
 assert weapons.d2_raw(61) == "35"
+
+# Historical Descent Master names must remain clearly separate from the
+# editor's current labels and from actual PIG/HAM configuration status.
+historical_heads = (
+    "D1 Registered", "D1 Shareware demos 1.0/1.4",
+    "D2 Registered", "D2 Demo 1.0",
+)
+assert reference.count("### Original Descent Master 2.0 names - ") == 4
+for title in historical_heads:
+    assert "### Original Descent Master 2.0 names - " + title in reference
+assert "## What changed between D1 Shareware Demo 1.4 and D1 Registered?" in reference
+d1_compare = reference.split("## What changed between D1 Shareware Demo 1.4", 1)[1].split(
+    "## Descent II - laser-level to projectile-ID mapping", 1)[0]
+for projectile_id in (12, 17, 20, 23, 28, 29):
+    assert any(line.startswith(f"| {projectile_id} |")
+               for line in d1_compare.splitlines())
+assert "## Descent II - laser-level to projectile-ID mapping" in reference
+assert r"\text{Rohwert}+26" in reference
+assert r"0\le\text{Rohwert}\le3" in reference
+assert "| 28 | Boss mega missile |" in reference
+assert "| 29 | Robot smart missile tracker |" in reference
 
 
 
@@ -120,6 +221,95 @@ def assert_names_only(old_rows, new_rows, description_col, require_change=True):
                 new_cells[:description_col] + new_cells[description_col + 1:]), (old, new)
     if require_change:
         assert changed > 0, "The test must actually exercise a renamed label"
+
+
+# Unit test the historic printed-number / true-raw mapping without private
+# third-party files. D1 registered IDs 5+ were not one-based; the others were.
+assert weapons.historical_raw("descent shareware", 5) == 4
+assert weapons.historical_raw("descent registered", 4) == 3
+assert weapons.historical_raw("descent registered", 5) == 5
+assert weapons.historical_raw("descent 2 registered", 23) == 22
+assert weapons.current_raw("descent shareware", 5) == 5
+assert weapons.current_raw("descent registered", 28) == 28
+
+historic = weapons.historical_name_notes(
+    "descent 2 registered", {22: "Green plasma ball"},
+    {23: "Glowballs"})
+assert any("| 23 | 22 | 48 | **Glowballs** | **Green plasma ball** |"
+           in row for row in historic)
+assert not any("private historical file" in row for row in historic)
+
+
+# Primary-weapon slots are distinct from projectile IDs, laser raw values
+# and per-save ownership bits. The printed availability tables must be
+# generated from actual demo/registered weapon records, not DMLASERS names.
+d1_primary_demo = [dict(configured=True) for _ in range(28)]
+for idx in (7, 13, 14, 18, 26):
+    d1_primary_demo[idx] = None
+d1_primary_reg = [numeric_weapon_record(i) for i in range(30)]
+d2_primary_demo = [numeric_weapon_record(i) for i in range(53)]
+d2_primary_reg = [numeric_weapon_record(i) for i in range(62)]
+for idx in (14, 34, 35):
+    d2_primary_demo[idx] = {key: 0 for key in d2_primary_demo[idx]}
+
+source_rows = weapons.primary_weapon_availability(
+    d1_primary_demo, d1_primary_demo,
+    d1_primary_reg, d2_primary_demo, d2_primary_reg)
+primary_section = reference.split(
+    "## Primary weapon slots and availability", 1)[1].split(
+    "## Descent I - registered", 1)[0]
+expected_primary_section = "\n".join(source_rows).strip("\n")
+expected_body = expected_primary_section.split(
+    "## Primary weapon slots and availability", 1)[1].strip("\n")
+actual_body = primary_section.strip("\n")
+if actual_body != expected_body:
+    import difflib
+    print("".join(difflib.unified_diff(
+        expected_body.splitlines(keepends=True),
+        actual_body.splitlines(keepends=True),
+        fromfile="regenerated-primary-availability",
+        tofile="WEAPONS.md-primary-availability")))
+    raise AssertionError("WEAPONS.md primary slot overview is stale")
+
+def primary_table_rows(start, end):
+    block = reference.split(start, 1)[1].split(end, 1)[0]
+    result = {}
+    for line in block.splitlines():
+        cells = [x.strip() for x in line.split("|")[1:-1]]
+        if len(cells) == 5 and cells[0].isdigit():
+            result[int(cells[0])] = cells
+    return result
+
+d1_primary = primary_table_rows(
+    "### Descent I: Shareware 1.0/1.4 versus Registered",
+    "### Descent II: Demo 1.0 versus Registered")
+d2_primary = primary_table_rows(
+    "### Descent II: Demo 1.0 versus Registered",
+    "## Descent I - registered")
+assert len(d1_primary) == 5 and len(d2_primary) == 10
+assert {i for i, row in d1_primary.items() if row[3].startswith("**")} == {3, 4}
+assert {i for i, row in d2_primary.items() if row[3].startswith("**")} == {4, 8, 9}
+assert d1_primary[3][2] == "13" and d1_primary[4][2] == "14"
+assert d2_primary[3][2] == "13" and d2_primary[6][2] == "32"
+assert d2_primary[7][2] == "33" and d2_primary[5][2] == "30, 31"
+
+# Changes to the name in a table must not change any source-derived IDs
+# or availability decisions, and source-data changes must be noticed.
+renamed = [row.replace("Helix cannon", "Helix weapon")
+           for row in source_rows]
+assert source_rows != renamed
+assert all(old.split(" | ")[0] == new.split(" | ")[0]
+           for old, new in zip(source_rows, renamed))
+d2_unsafe = copy.deepcopy(d2_primary_demo)
+d2_unsafe[34] = numeric_weapon_record(34)
+try:
+    weapons.primary_weapon_availability(
+        d1_primary_demo, d1_primary_demo, d1_primary_reg,
+        d2_unsafe, d2_primary_reg)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unexpectedly configured D2 Phoenix must fail reference regeneration")
 
 
 with TemporaryDirectory() as temp:
@@ -197,6 +387,34 @@ with TemporaryDirectory() as temp:
                 weapons.md_rows_d2(records, primary, secondary, after[edition], section), 2,
                 require_change=(section == "selectable")
             )
+
+    # Configuration status follows the actual weapon data, never whether
+    # the name was present in the original editor's historical list.
+    reg = [numeric_weapon_record(i) for i in range(62)]
+    d2_demo = [numeric_weapon_record(i) for i in range(53)]
+    for record in d2_demo:
+        del record["children"]
+    for unavailable in (7, 8 + 26, 9 + 26):
+        d2_demo[unavailable] = {
+            key: (0 if not key.startswith("children") else -1)
+            for key in d2_demo[unavailable]
+        }
+    reg[7] = {key: 0 for key in reg[7]}
+    without_name = weapons.md_rows_d2(d2_demo, {}, {}, {}, "selectable",
+                                      registered=reg)
+    with_name = weapons.md_rows_d2(
+        d2_demo, {}, {}, {8: "Demo-only name for Phoenix", 9: "Demo-only name for Omega"},
+        "selectable", registered=reg)
+    assert_names_only(without_name, with_name, 2)
+    for row in with_name:
+        fields = [cell.strip() for cell in row.split("|")[1:-1]]
+        if fields[0] in ("8", "9"):
+            assert fields[4] == "0 (all)" and fields[5] == "0 (all)"
+            assert fields[-1] == (
+                "**not configured in Demo; configured in Registered**")
+    assert any("**not configured in Demo or Registered**" in row
+               for row in weapons.md_rows_d2(
+                   d2_demo, {}, {}, {}, "other", registered=reg))
 
     # Sanity check: the oracle is not blind to a genuine numeric edit.
     altered = copy.deepcopy(d1)

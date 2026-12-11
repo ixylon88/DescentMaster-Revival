@@ -1610,20 +1610,20 @@ static int laser_dropdown_smoke(void)
         !laser_smoke_caption(0U, "0 - Laser 1") ||
         !laser_smoke_caption(1U, "1 - Laser 2") ||
         !laser_smoke_caption(3U, "3 - Laser 4") ||
-        !laser_smoke_caption(4U, "4 - Blue plasma balls") ||
-        !laser_smoke_caption(28U, "28 - Boss mega missiles") ||
+        !laser_smoke_caption(4U, "4 - Blue plasma shot") ||
+        !laser_smoke_caption(28U, "28 - Boss mega missile") ||
         !laser_smoke_caption(30U, "30 - (not listed)") ||
-        !laser_smoke_choice(17U, "17 - Smart missiles")) {
+        !laser_smoke_choice(17U, "17 - Smart missile")) {
         return 0;
     }
-    /* Duplicate descriptive labels must retain different raw IDs, with
-       consistent capitalization and no re-sorting by Windows. */
+    /* Similar-looking Spreadfire projectiles retain distinct raw IDs,
+       even when their descriptions are edited. */
     SendMessageA(laser_selection_control, CB_SETCURSEL, 20U, 0);
-    if (!laser_smoke_choice(20U, "20 - Spreadfire bullets")) {
+    if (!laser_smoke_choice(20U, "20 - Spreadfire bullet")) {
         return 0;
     }
     SendMessageA(laser_selection_control, CB_SETCURSEL, 23U, 0);
-    if (!laser_smoke_choice(23U, "23 - Silent spreadfire bullets")) {
+    if (!laser_smoke_choice(23U, "23 - Silent spreadfire bullet")) {
         return 0;
     }
 
@@ -1634,15 +1634,16 @@ static int laser_dropdown_smoke(void)
     SendMessageA(laser_edition_control, CB_SETCURSEL, 0U, 0);
     refresh_laser_choices(&test);
     if (!parse_laser_raw(&raw) || raw != 26U ||
-        !laser_smoke_caption(4U, "4 - Blue plasma balls") ||
-        !laser_smoke_caption(8U, "8 - Concussion missiles") ||
-        !laser_smoke_caption(25U, "25 - Slow green lasers") ||
+        !laser_smoke_caption(4U, "4 - Blue plasma shot") ||
+        !laser_smoke_caption(8U, "8 - Concussion missile") ||
+        !laser_smoke_caption(25U, "25 - Green robot laser") ||
+        !laser_smoke_caption(27U, "27 - Strong yellow drone fireball") ||
         !laser_smoke_choice(26U, "26 - (not listed)")) {
         return 0;
     }
     SendMessageA(laser_edition_control, CB_SETCURSEL, 1U, 0);
     refresh_laser_choices(&test);
-    if (!laser_smoke_choice(26U, "26 - Slow Plasma cannon")) {
+    if (!laser_smoke_choice(26U, "26 - Slow plasma shot")) {
         return 0;
     }
 
@@ -1660,10 +1661,10 @@ static int laser_dropdown_smoke(void)
         !laser_smoke_caption(3U, "3 - Laser 4") ||
         !laser_smoke_caption(4U, "4 - Super laser 5") ||
         !laser_smoke_caption(5U, "5 - Super laser 6") ||
-        !laser_smoke_caption(6U, "6 - Gauss cannon bullets") ||
-        !laser_smoke_caption(22U, "22 - Green plasma balls") ||
-        !laser_smoke_caption(31U, "31 - Enemy smart missiles") ||
-        !laser_smoke_choice(32U, "32 - Enemy earthshaker missiles")) {
+        !laser_smoke_caption(6U, "6 - Gauss bullet") ||
+        !laser_smoke_caption(22U, "22 - Green plasma ball") ||
+        !laser_smoke_caption(31U, "31 - Robot smart missile") ||
+        !laser_smoke_choice(32U, "32 - Robot earthshaker missile")) {
         return 0;
     }
     SendMessageA(laser_selection_control, CB_SETCURSEL, 0U, 0);
@@ -1671,6 +1672,14 @@ static int laser_dropdown_smoke(void)
         !parse_laser_raw(&raw) || raw != 0U) {
         return 0;
     }
+    /* D2 Demo may list textual names for unconfigured HAM weapon slots;
+       selecting a description must not reinterpret or clamp the raw byte. */
+    SendMessageA(laser_edition_control, CB_SETCURSEL, 0U, 0);
+    refresh_laser_choices(&test);
+    if (!laser_smoke_caption(26U, "26 - Robot gauss bullet")) {
+        return 0;
+    }
+
     SendMessageA(laser_selection_control, CB_SETCURSEL, 255U, 0);
     return laser_smoke_choice(255U, "255 - (not listed)");
 }

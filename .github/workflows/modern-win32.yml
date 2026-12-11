@@ -63,6 +63,12 @@ jobs:
         shell: bash
         run: python3 modern/tests/test_weapons_reference.py
 
+      - name: Check DOS weapon reference generated from Markdown
+        shell: bash
+        run: |
+          node modern/tools/render_weapons_text.js --check
+          node modern/tests/test_weapons_text.js
+
   win32:
     name: Win32 Build & Tests - MSVC/x86
     runs-on: windows-2022
@@ -86,5 +92,6 @@ jobs:
             modern/out/dms-save-copy-tests.exe
             modern/out/BUILD-INFO.txt
             modern/out/WEAPONS.md
+            modern/out/WEAPONS.txt
           if-no-files-found: error
           retention-days: 14

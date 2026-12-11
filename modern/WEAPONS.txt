@@ -1,0 +1,4077 @@
+WEAPONS - DESCENT I & II PROJECTILE REFERENCE
+=============================================
+
+Independent, read-only comparison of *five game editions*, using
+version-matched user-supplied PIG, HOG and HAM files. Prepared for the Descent
+Master Revival editors.
+This document contains *derived numeric parameters and short descriptions*,
+not the original PIG/HAM files, their graphics, audio or historical
+third-party text file.
+
+*Important:* A saved laser_level is an 8-bit game field; *it is not always the
+projectile ID*. In Descent I, the normal Laser fires projectile ID equal to
+the saved raw byte. In Descent II the raw values *0..3* use projectile IDs
+*0..3*, while raw values *4 and higher* use projectile ID *raw + 26* in the
+published D2 engine source (the exact early demo executable was not available
+for code-level confirmation). The displayed description does *not* change the
+stored byte or another weapon slot.
+
+Input files and reproducibility
+===============================
+
+  TABLE 1
+  ----------------------------------------------------------------------
+  Entry 001
+    Edition / user-supplied version: D1 Shareware 1.0
+    File (size and SHA-256 refer to this file): DESCENT_DEMO10.PIG
+    File bytes: 2,529,454
+    SHA-256: c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594
+    Weapon-data source: DESCENT.HOG / BITMAPS.BIN: 28 slots (23 configured)
+
+  Entry 002
+    Edition / user-supplied version: D1 Shareware 1.4
+    File (size and SHA-256 refer to this file): DESCENT_DEMO14.PIG
+    File bytes: 2,509,799
+    SHA-256: 710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54
+    Weapon-data source: DESCENT.HOG / BITMAPS.BIN: 28 slots (23 configured)
+
+  Entry 003
+    Edition / user-supplied version: D1 Registered
+    File (size and SHA-256 refer to this file): DESCENT.PIG
+    File bytes: 4,920,305
+    SHA-256: 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe
+    Weapon-data source: DESCENT.PIG: 30 x 115-byte weapon records
+
+  Entry 004
+    Edition / user-supplied version: D2 Demo 1.0
+    File (size and SHA-256 refer to this file): D2DEMO.HAM
+    File bytes: 1,961,015
+    SHA-256: 747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6
+    Weapon-data source: D2DEMO.HAM: 53 x 118-byte records (HAM v2)
+
+  Entry 005
+    Edition / user-supplied version: D2 Registered
+    File (size and SHA-256 refer to this file): descent2.ham
+    File bytes: 1,307,598
+    SHA-256: 5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d
+    Weapon-data source: DESCENT2.HAM: 62 x 125-byte records (HAM v3)
+
+Original demo executable strings identify D1 Shareware *1.0 (15 December
+1994)* and *1.4 (11 April 1995)*. Each HOG contains encoded BITMAPS.BIN; D1
+demo PIGs contain graphics/resources. D1 shareware weapon attributes below are
+from each version-matched HOG, *not inferred from Registered*.
+
+Reading the numbers
+===================
+
+  - Speed and damage show five difficulty levels, *Trainee / Rookie / Hotshot
+    / Ace / Insane* (game data order). A single number followed by (all) means
+    the same value across all five.
+  - Speed is the game's internal speed parameter, *not meters per second*;
+    damage is the weapon-info strength field, not necessarily final health
+    lost. Both are decoded from signed 16.16 fixed-point.
+  - Homing reports the stored homing flag; Radius is the explosion damage
+    radius; Bounce is the stored bounce code. These do not alone capture every
+    engine special case.
+  - Children is a HAM v3 field naming a projectile ID spawned when the parent
+    explodes; it does *not exist in the older HAM v2 record layout*. - means
+    none.
+  - Robot references list *internal robot IDs*, not robot display names.
+    (boss) means that robot record has a nonzero boss flag.
+  - Labels from the current maintainer test list are *provisional
+    descriptions* unless independently identified in source or backed by
+    observed game behavior. UNCONFIGURED denotes a zero/unused-looking record;
+    do not test it by firing.
+  - Avoid firing unverified raw values. D1 Registered raw *30+* is outside its
+    30-entry table and raw 7 has crashed in a game test. D1 Shareware has only
+    28 weapon declarations (IDs 0..27) with five unavailable/reserved slots
+    (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw
+    *27+* maps beyond its 53 available weapon records, while D2 Registered raw
+    *36+* maps beyond its 62 data-defined records. Expendable saves and
+    backups remain essential.
+
+Primary weapon slots and availability
+=====================================
+
+The following tables describe *selectable primary-weapon slots*, not
+laser-level raw values or every projectile stored in PIG/HAM. *Configured*
+means a weapon-info record contains actual projectile parameters. It does NOT
+prove that the weapon is owned by an individual player or appears as a pickup
+in a particular level.
+
+Descent I: Shareware 1.0/1.4 versus Registered
+----------------------------------------------
+
+The original D1 weapon-index definitions [1] define five primary slots. In
+SHAREWARE, the original weapon-selection code [2] rejects slot indices *3 and
+4* (NUM_SHAREWARE_WEAPONS = 3). The version-matched BITMAPS.BIN files for both
+demos mark *projectile 13 (Plasma)* and *14 (Fusion)* with registered-only
+weapon declarations. These are separate checks of weapon-slot availability and
+projectile configuration.
+
+  TABLE 2
+  ----------------------------------------------------------------------
+  Entry 001
+    Slot: 0
+    Primary weapon: Laser cannon (levels 1-4)
+    Projectile ID(s): 0, 1, 2, 3
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 002
+    Slot: 1
+    Primary weapon: Vulcan cannon
+    Projectile ID(s): 11
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 003
+    Slot: 2
+    Primary weapon: Spreadfire cannon
+    Projectile ID(s): 12
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 004
+    Slot: 3
+    Primary weapon: Plasma cannon
+    Projectile ID(s): 13
+    D1 Shareware 1.0 / 1.4: *registered-only / disabled in Shareware*
+    D1 Registered: configured
+
+  Entry 005
+    Slot: 4
+    Primary weapon: Fusion cannon
+    Projectile ID(s): 14
+    D1 Shareware 1.0 / 1.4: *registered-only / disabled in Shareware*
+    D1 Registered: configured
+
+The Shareware game has *Laser, Vulcan and Spreadfire*, but *Plasma and Fusion*
+are explicitly excluded. A historical Descent Master text label must not
+override this game-data rule.
+
+Descent II: Demo 1.0 versus Registered
+--------------------------------------
+
+The published D2 primary-weapon index mapping [3] assigns ten slots, shown
+below. In the supplied original D2DEMO.HAM (format v2), the records for
+*Fusion (14)*, *Phoenix (34)* and *Omega (35)* contain zero speed, damage and
+lifetime. Other listed primary projectiles are configured, including *Plasma
+(13)*, *Gauss (32)*, *Helix (33)* and Super Laser levels 5/6 (30/31).
+
+  TABLE 3
+  ----------------------------------------------------------------------
+  Entry 001
+    Slot: 0
+    Primary weapon: Laser cannon (levels 1-4)
+    Projectile ID(s): 0, 1, 2, 3
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 002
+    Slot: 1
+    Primary weapon: Vulcan cannon
+    Projectile ID(s): 11
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 003
+    Slot: 2
+    Primary weapon: Spreadfire cannon
+    Projectile ID(s): 12
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 004
+    Slot: 3
+    Primary weapon: Plasma cannon
+    Projectile ID(s): 13
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 005
+    Slot: 4
+    Primary weapon: Fusion cannon
+    Projectile ID(s): 14
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+  Entry 006
+    Slot: 5
+    Primary weapon: Super Laser (levels 5-6)
+    Projectile ID(s): 30, 31
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 007
+    Slot: 6
+    Primary weapon: Gauss cannon
+    Projectile ID(s): 32
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 008
+    Slot: 7
+    Primary weapon: Helix cannon
+    Projectile ID(s): 33
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 009
+    Slot: 8
+    Primary weapon: Phoenix cannon
+    Projectile ID(s): 34
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+  Entry 010
+    Slot: 9
+    Primary weapon: Omega cannon
+    Projectile ID(s): 35
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+The *Super Laser* row refers to the ordinary Laser upgrade (levels 5 and 6),
+not an additional checkbox in Descent Master 2.0a. The three unconfigured Demo
+primary weapons match the historical editors grayed-out *Fusion, Phoenix,
+Omega* controls.
+
+*Limit:* This verifies on-disk game-weapon configuration and the published D2
+index mapping. The exact D2 Demo 1.0 executable firing/pickup logic has not
+been disassembled. Savegame ownership bits and any future editor disablement
+must be investigated and tested separately.
+
+Descent I - registered (30 complete weapon records)
+===================================================
+
+Source: on-disk weapon_info table from DESCENT.PIG. In D1, the table index
+equals the normal-Laser raw value. The 30 valid indices are *0..29*; raw 30/31
+descriptions in historic lists are out of bounds for this version.
+
+  TABLE 4
+  ----------------------------------------------------------------------
+  Entry 001
+    Raw = projectile ID: 0
+    Projectile description: Laser 1
+    Source-derived interpretation: -
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 10 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 1, 18, 21
+
+  Entry 002
+    Raw = projectile ID: 1
+    Projectile description: Laser 2
+    Source-derived interpretation: -
+    Speed (5 levels): 125 (all)
+    Damage (5 levels): 11 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 003
+    Raw = projectile ID: 2
+    Projectile description: Laser 3
+    Source-derived interpretation: -
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 004
+    Raw = projectile ID: 3
+    Projectile description: Laser 4
+    Source-derived interpretation: -
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 13 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 005
+    Raw = projectile ID: 4
+    Projectile description: Blue plasma shot
+    Source-derived interpretation: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 2/3/4/5/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 006
+    Raw = projectile ID: 5
+    Projectile description: Yellow drone fireball
+    Source-derived interpretation: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 3/4/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 3
+
+  Entry 007
+    Raw = projectile ID: 6
+    Projectile description: Reactor's red fireball
+    Source-derived interpretation: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 4/6/9/11/13
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 008
+    Raw = projectile ID: 7
+    Projectile description: (not listed in current DMLASERS)
+    Source-derived interpretation: UNSAFE / unconfigured; has crashed in game
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 009
+    Raw = projectile ID: 8
+    Projectile description: Concussion missile
+    Source-derived interpretation: Concussion missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Bounce: 0
+    Robot types: -
+
+  Entry 010
+    Raw = projectile ID: 9
+    Projectile description: Flare
+    Source-derived interpretation: Flare
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 1 (all)
+    Homing: no
+    Lifetime: 5
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 011
+    Raw = projectile ID: 10
+    Projectile description: Blue drone laser
+    Source-derived interpretation: Robot laser
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 4, 7, 10, 11, 13
+
+  Entry 012
+    Raw = projectile ID: 11
+    Projectile description: Vulcan bullet
+    Source-derived interpretation: Vulcan bullet
+    Speed (5 levels): 500 (all)
+    Damage (5 levels): 4 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Bounce: 0
+    Robot types: 5, 19
+
+  Entry 013
+    Raw = projectile ID: 12
+    Projectile description: Alternate spreadfire bullet
+    Source-derived interpretation: Alternate Spreadfire
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 10 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 014
+    Raw = projectile ID: 13
+    Projectile description: Plasma shot
+    Source-derived interpretation: Plasma shot
+    Speed (5 levels): 150 (all)
+    Damage (5 levels): 11 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 015
+    Raw = projectile ID: 14
+    Projectile description: Fusion shot
+    Source-derived interpretation: Fusion shot
+    Speed (5 levels): 150 (all)
+    Damage (5 levels): 60 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 15
+
+  Entry 016
+    Raw = projectile ID: 15
+    Projectile description: Homing missile
+    Source-derived interpretation: Homing missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 40 (all)
+    Homing: yes
+    Lifetime: 20
+    Radius: 20
+    Bounce: 0
+    Robot types: -
+
+  Entry 017
+    Raw = projectile ID: 16
+    Projectile description: Proximity bomb
+    Source-derived interpretation: Proximity bomb
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Bounce: 1
+    Robot types: -
+
+  Entry 018
+    Raw = projectile ID: 17
+    Projectile description: Smart missile
+    Source-derived interpretation: Smart missile
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 25 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 20
+    Bounce: 0
+    Robot types: 17 (boss)
+
+  Entry 019
+    Raw = projectile ID: 18
+    Projectile description: Mega missile
+    Source-derived interpretation: Mega missile
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 199 (all)
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Robot types: -
+
+  Entry 020
+    Raw = projectile ID: 19
+    Projectile description: Smart missile tracker
+    Source-derived interpretation: Player Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 35 (all)
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 021
+    Raw = projectile ID: 20
+    Projectile description: Spreadfire bullet
+    Source-derived interpretation: Spreadfire projectile
+    Speed (5 levels): 200 (all)
+    Damage (5 levels): 10 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 022
+    Raw = projectile ID: 21
+    Projectile description: Slow homing missile
+    Source-derived interpretation: Slow homing missile
+    Speed (5 levels): 60/60/60/60/80
+    Damage (5 levels): 15/15/20/30/49
+    Homing: yes
+    Lifetime: 20
+    Radius: 40
+    Bounce: 0
+    Robot types: 16
+
+  Entry 023
+    Raw = projectile ID: 22
+    Projectile description: Slow concussion missile
+    Source-derived interpretation: Slow concussion missile
+    Speed (5 levels): 40/50/60/70/95
+    Damage (5 levels): 10/15/20/30/50
+    Homing: no
+    Lifetime: 10
+    Radius: 40
+    Bounce: 0
+    Robot types: 0, 6, 12
+
+  Entry 024
+    Raw = projectile ID: 23
+    Projectile description: Silent spreadfire bullet
+    Source-derived interpretation: Silent Spreadfire projectile
+    Speed (5 levels): 200 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+  Entry 025
+    Raw = projectile ID: 24
+    Projectile description: Red robot laser
+    Source-derived interpretation: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 8, 14
+
+  Entry 026
+    Raw = projectile ID: 25
+    Projectile description: Green robot laser
+    Source-derived interpretation: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 20, 22
+
+  Entry 027
+    Raw = projectile ID: 26
+    Projectile description: Slow plasma shot
+    Source-derived interpretation: -
+    Speed (5 levels): 80/90/100/120/150
+    Damage (5 levels): 5/6/7/8/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 9
+
+  Entry 028
+    Raw = projectile ID: 27
+    Projectile description: Strong yellow drone fireball
+    Source-derived interpretation: Yellow robot fireball variant
+    Speed (5 levels): 15/30/45/60/80
+    Damage (5 levels): 5/6/8/12/18
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Robot types: 2
+
+  Entry 029
+    Raw = projectile ID: 28
+    Projectile description: Boss mega missile
+    Source-derived interpretation: Boss Mega missile (robot weapon 23)
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 80/80/80/120/150
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Robot types: 23 (boss)
+
+  Entry 030
+    Raw = projectile ID: 29
+    Projectile description: Robot smart missile tracker
+    Source-derived interpretation: Robot Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 11/12/13/14/15
+    Homing: yes
+    Lifetime: 8
+    Radius: 0
+    Bounce: 0
+    Robot types: -
+
+Original Descent Master 2.0 names - D1 Registered
+-------------------------------------------------
+
+The original Descent Master editor displayed *every name provided in
+DMLASERS.TXT*, independently of whether the game defined that projectile. The
+old reference numbers are not always stored raw laser values. *Bold* marks a
+changed, added, or missing name (including capitalization), compared with the
+current list. Descriptions are historical evidence of naming, not proof of an
+in-game weapon.
+
+  TABLE 5
+  ----------------------------------------------------------------------
+  Entry 001
+    Original reference no.: 1
+    Raw laser: 0
+    Projectile ID: 0
+    Original Descent Master 2.0 name: Laser 1
+    Current description: Laser 1
+
+  Entry 002
+    Original reference no.: 2
+    Raw laser: 1
+    Projectile ID: 1
+    Original Descent Master 2.0 name: Laser 2
+    Current description: Laser 2
+
+  Entry 003
+    Original reference no.: 3
+    Raw laser: 2
+    Projectile ID: 2
+    Original Descent Master 2.0 name: Laser 3
+    Current description: Laser 3
+
+  Entry 004
+    Original reference no.: 4
+    Raw laser: 3
+    Projectile ID: 3
+    Original Descent Master 2.0 name: Laser 4
+    Current description: Laser 4
+
+  Entry 005
+    Original reference no.: -
+    Raw laser: 4
+    Projectile ID: 4
+    Original Descent Master 2.0 name: *(not listed)*
+    Current description: *Blue plasma shot*
+
+  Entry 006
+    Original reference no.: 5
+    Raw laser: 5
+    Projectile ID: 5
+    Original Descent Master 2.0 name: *Yellow drone's fireballs*
+    Current description: *Yellow drone fireball*
+
+  Entry 007
+    Original reference no.: 6
+    Raw laser: 6
+    Projectile ID: 6
+    Original Descent Master 2.0 name: *Reactor's red fireballs*
+    Current description: *Reactor's red fireball*
+
+  Entry 008
+    Original reference no.: 7
+    Raw laser: 7
+    Projectile ID: 7
+    Original Descent Master 2.0 name: *screw up*
+    Current description: *(not listed)*
+
+  Entry 009
+    Original reference no.: 8
+    Raw laser: 8
+    Projectile ID: 8
+    Original Descent Master 2.0 name: *Concussion missiles*
+    Current description: *Concussion missile*
+
+  Entry 010
+    Original reference no.: 9
+    Raw laser: 9
+    Projectile ID: 9
+    Original Descent Master 2.0 name: *flares*
+    Current description: *Flare*
+
+  Entry 011
+    Original reference no.: 10
+    Raw laser: 10
+    Projectile ID: 10
+    Original Descent Master 2.0 name: *Blue drone lasers*
+    Current description: *Blue drone laser*
+
+  Entry 012
+    Original reference no.: 11
+    Raw laser: 11
+    Projectile ID: 11
+    Original Descent Master 2.0 name: *vulcan cannon*
+    Current description: *Vulcan bullet*
+
+  Entry 013
+    Original reference no.: 12
+    Raw laser: 12
+    Projectile ID: 12
+    Original Descent Master 2.0 name: *Spreadfire cannon*
+    Current description: *Alternate spreadfire bullet*
+
+  Entry 014
+    Original reference no.: 13
+    Raw laser: 13
+    Projectile ID: 13
+    Original Descent Master 2.0 name: *Plasma cannon*
+    Current description: *Plasma shot*
+
+  Entry 015
+    Original reference no.: 14
+    Raw laser: 14
+    Projectile ID: 14
+    Original Descent Master 2.0 name: *Fusion cannon*
+    Current description: *Fusion shot*
+
+  Entry 016
+    Original reference no.: 15
+    Raw laser: 15
+    Projectile ID: 15
+    Original Descent Master 2.0 name: *Homing missiles*
+    Current description: *Homing missile*
+
+  Entry 017
+    Original reference no.: 16
+    Raw laser: 16
+    Projectile ID: 16
+    Original Descent Master 2.0 name: *Proximity bombs*
+    Current description: *Proximity bomb*
+
+  Entry 018
+    Original reference no.: 17
+    Raw laser: 17
+    Projectile ID: 17
+    Original Descent Master 2.0 name: *Smart missiles*
+    Current description: *Smart missile*
+
+  Entry 019
+    Original reference no.: 18
+    Raw laser: 18
+    Projectile ID: 18
+    Original Descent Master 2.0 name: *Mega missiles*
+    Current description: *Mega missile*
+
+  Entry 020
+    Original reference no.: 19
+    Raw laser: 19
+    Projectile ID: 19
+    Original Descent Master 2.0 name: *Smart missile's trackers*
+    Current description: *Smart missile tracker*
+
+  Entry 021
+    Original reference no.: 20
+    Raw laser: 20
+    Projectile ID: 20
+    Original Descent Master 2.0 name: *spreadfire shots*
+    Current description: *Spreadfire bullet*
+
+  Entry 022
+    Original reference no.: 21
+    Raw laser: 21
+    Projectile ID: 21
+    Original Descent Master 2.0 name: *Slow homing missiles*
+    Current description: *Slow homing missile*
+
+  Entry 023
+    Original reference no.: 22
+    Raw laser: 22
+    Projectile ID: 22
+    Original Descent Master 2.0 name: *Slow concussion missiles*
+    Current description: *Slow concussion missile*
+
+  Entry 024
+    Original reference no.: 23
+    Raw laser: 23
+    Projectile ID: 23
+    Original Descent Master 2.0 name: *Spreadfire shots*
+    Current description: *Silent spreadfire bullet*
+
+  Entry 025
+    Original reference no.: 24
+    Raw laser: 24
+    Projectile ID: 24
+    Original Descent Master 2.0 name: *Slow red lasers*
+    Current description: *Red robot laser*
+
+  Entry 026
+    Original reference no.: 25
+    Raw laser: 25
+    Projectile ID: 25
+    Original Descent Master 2.0 name: *Slow green lasers*
+    Current description: *Green robot laser*
+
+  Entry 027
+    Original reference no.: 26
+    Raw laser: 26
+    Projectile ID: 26
+    Original Descent Master 2.0 name: *unknown*
+    Current description: *Slow plasma shot*
+
+  Entry 028
+    Original reference no.: 27
+    Raw laser: 27
+    Projectile ID: 27
+    Original Descent Master 2.0 name: *Enemy fireballs*
+    Current description: *Strong yellow drone fireball*
+
+  Entry 029
+    Original reference no.: 28
+    Raw laser: 28
+    Projectile ID: 28
+    Original Descent Master 2.0 name: *Mega missiles*
+    Current description: *Boss mega missile*
+
+  Entry 030
+    Original reference no.: 29
+    Raw laser: 29
+    Projectile ID: 29
+    Original Descent Master 2.0 name: *Smart missile blobs*
+    Current description: *Robot smart missile tracker*
+
+  Entry 031
+    Original reference no.: 30
+    Raw laser: 30
+    Projectile ID: 30
+    Original Descent Master 2.0 name: *Laser 1*
+    Current description: *OUT OF RANGE (D1 weapon table ends at ID 29)*
+
+*Scope:* The original entry 30 - Laser 1 is outside D1 Registered's valid
+weapon IDs *0-29*. The original raw 7 label screw up is not proof of a valid
+weapon; its registered data is unconfigured.
+
+D1 registered - verified distinctions
+-------------------------------------
+
+  - *5 vs 27:* different robot projectiles with different damage curves; 27 is
+    considerably stronger at higher difficulty.
+  - *18 vs 28:* regular Mega missile versus boss-fired Mega missile (robot ID
+    23). They use equal base speed but different strength values.
+  - *12 / 20 / 23:* XSpreadfire, standard Spreadfire and Silent Spreadfire are
+    separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is
+    *not* wholly disabled.
+  - *19 vs 29:* player and robot Smart missile children. Their damage and
+    lifetime differ.
+
+Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)
+=============================================================
+
+*Source:* each version-matched DESCENT.HOG contains a BITMAPS.BIN encoded
+using the rotate/XOR scheme in the original BMREAD.C [4]. Both decode to *28
+$WEAPON declarations*, of which *23* are active in shareware. ID 7 is reserved
+($WEAPON_UNUSED); IDs 13, 14, 18, 26 are registered-only (@$WEAPON) and
+unavailable in shareware.
+
+*Two numberings:* Projectile ID is the zero-based position of the $WEAPON
+declaration. The original user-maintained DMLASERS Shareware list numbers
+special items one higher (for example reference 5 = projectile ID 4, reference
+9 = ID 8); both are shown here without changing any stored bytes. The exact
+1994/1995 demo EXE firing path is not independently disassembled.
+
+  TABLE 6
+  ----------------------------------------------------------------------
+  Entry 001
+    Projectile ID: 0
+    Historical list number: 1
+    Current projectile description: Laser 1
+    Speed (5 levels): 120 (all)
+    Damage Demo 1.0: 10 (all)
+    Damage Demo 1.4: 10 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 002
+    Projectile ID: 1
+    Historical list number: 2
+    Current projectile description: Laser 2
+    Speed (5 levels): 125 (all)
+    Damage Demo 1.0: 11 (all)
+    Damage Demo 1.4: 11 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 003
+    Projectile ID: 2
+    Historical list number: 3
+    Current projectile description: Laser 3
+    Speed (5 levels): 130 (all)
+    Damage Demo 1.0: 12 (all)
+    Damage Demo 1.4: 12 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 004
+    Projectile ID: 3
+    Historical list number: 4
+    Current projectile description: Laser 4
+    Speed (5 levels): 135 (all)
+    Damage Demo 1.0: 13 (all)
+    Damage Demo 1.4: 13 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 005
+    Projectile ID: 4
+    Historical list number: 5
+    Current projectile description: Blue plasma shot
+    Speed (5 levels): 15/30/45/60/85
+    Damage Demo 1.0: 2/3/4/5/6
+    Damage Demo 1.4: 2/3/4/5/6
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 006
+    Projectile ID: 5
+    Historical list number: 6
+    Current projectile description: Yellow drone fireball
+    Speed (5 levels): 15/30/45/60/85
+    Damage Demo 1.0: 3/4/6/7/8
+    Damage Demo 1.4: 3/4/6/7/8
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: josh
+
+  Entry 007
+    Projectile ID: 6
+    Historical list number: 7
+    Current projectile description: Reactor's red fireball
+    Speed (5 levels): 15/30/45/60/85
+    Damage Demo 1.0: 4/6/9/11/13
+    Damage Demo 1.4: 4/6/9/11/13
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 008
+    Projectile ID: 7
+    Historical list number: 8
+    Current projectile description: (not listed in current DMLASERS)
+    Speed (5 levels): *reserved/unused*
+    Damage Demo 1.0: -
+    Damage Demo 1.4: -
+    Change: -
+    Homing: -
+    Lifetime: -
+    Radius: -
+    Explicit robot weapon refs: -
+
+  Entry 009
+    Projectile ID: 8
+    Historical list number: 9
+    Current projectile description: Concussion missile
+    Speed (5 levels): 90 (all)
+    Damage Demo 1.0: 30 (all)
+    Damage Demo 1.4: 30 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Explicit robot weapon refs: -
+
+  Entry 010
+    Projectile ID: 9
+    Historical list number: 10
+    Current projectile description: Flare
+    Speed (5 levels): 120 (all)
+    Damage Demo 1.0: 1 (all)
+    Damage Demo 1.4: 1 (all)
+    Change: -
+    Homing: no
+    Lifetime: 5
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 011
+    Projectile ID: 10
+    Historical list number: 11
+    Current projectile description: Blue drone laser
+    Speed (5 levels): 30/40/50/60/80
+    Damage Demo 1.0: 2/3/3/4/6
+    Damage Demo 1.4: 2/3/3/4/6
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: violet
+
+  Entry 012
+    Projectile ID: 11
+    Historical list number: 12
+    Current projectile description: Vulcan bullet
+    Speed (5 levels): 500 (all)
+    Damage Demo 1.0: 4 (all)
+    Damage Demo 1.4: 4 (all)
+    Change: -
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Explicit robot weapon refs: vulcnguy
+
+  Entry 013
+    Projectile ID: 12
+    Historical list number: 13
+    Current projectile description: Alternate spreadfire bullet
+    Speed (5 levels): 130 (all)
+    Damage Demo 1.0: 6 (all)
+    Damage Demo 1.4: 6 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 014
+    Projectile ID: 13
+    Historical list number: 14
+    Current projectile description: (not listed in current DMLASERS)
+    Speed (5 levels): *registered-only; not configured in shareware*
+    Damage Demo 1.0: -
+    Damage Demo 1.4: -
+    Change: -
+    Homing: -
+    Lifetime: -
+    Radius: -
+    Explicit robot weapon refs: -
+
+  Entry 015
+    Projectile ID: 14
+    Historical list number: 15
+    Current projectile description: (not listed in current DMLASERS)
+    Speed (5 levels): *registered-only; not configured in shareware*
+    Damage Demo 1.0: -
+    Damage Demo 1.4: -
+    Change: -
+    Homing: -
+    Lifetime: -
+    Radius: -
+    Explicit robot weapon refs: -
+
+  Entry 016
+    Projectile ID: 15
+    Historical list number: 16
+    Current projectile description: Homing missile
+    Speed (5 levels): 90 (all)
+    Damage Demo 1.0: 40 (all)
+    Damage Demo 1.4: 40 (all)
+    Change: -
+    Homing: yes
+    Lifetime: 10
+    Radius: 20
+    Explicit robot weapon refs: -
+
+  Entry 017
+    Projectile ID: 16
+    Historical list number: 17
+    Current projectile description: Proximity bomb
+    Speed (5 levels): 0 (all)
+    Damage Demo 1.0: 30 (all)
+    Damage Demo 1.4: 30 (all)
+    Change: -
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Explicit robot weapon refs: -
+
+  Entry 018
+    Projectile ID: 17
+    Historical list number: 18
+    Current projectile description: Smart missile
+    Speed (5 levels): 85 (all)
+    Damage Demo 1.0: 60 (all)
+    Damage Demo 1.4: 60 (all)
+    Change: -
+    Homing: no
+    Lifetime: 3
+    Radius: 20
+    Explicit robot weapon refs: boss1
+
+  Entry 019
+    Projectile ID: 18
+    Historical list number: 19
+    Current projectile description: (not listed in current DMLASERS)
+    Speed (5 levels): *registered-only; not configured in shareware*
+    Damage Demo 1.0: -
+    Damage Demo 1.4: -
+    Change: -
+    Homing: -
+    Lifetime: -
+    Radius: -
+    Explicit robot weapon refs: -
+
+  Entry 020
+    Projectile ID: 19
+    Historical list number: 20
+    Current projectile description: Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage Demo 1.0: 60 (all)
+    Damage Demo 1.4: 22/24/26/28/30
+    Change: *changed*
+    Homing: yes
+    Lifetime: 8
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 021
+    Projectile ID: 20
+    Historical list number: 21
+    Current projectile description: Spreadfire bullet
+    Speed (5 levels): 100 (all)
+    Damage Demo 1.0: 6 (all)
+    Damage Demo 1.4: 6 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 022
+    Projectile ID: 21
+    Historical list number: 22
+    Current projectile description: Slow homing missile
+    Speed (5 levels): 20/35/45/60/80
+    Damage Demo 1.0: 10/13/20/30/49
+    Damage Demo 1.4: 10/13/20/30/49
+    Change: -
+    Homing: yes
+    Lifetime: 35
+    Radius: 20
+    Explicit robot weapon refs: suprmech
+
+  Entry 023
+    Projectile ID: 22
+    Historical list number: 23
+    Current projectile description: Slow concussion missile
+    Speed (5 levels): 40/50/60/70/95
+    Damage Demo 1.0: 10/15/20/30/50
+    Damage Demo 1.4: 10/15/20/30/50
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Explicit robot weapon refs: mech
+
+  Entry 024
+    Projectile ID: 23
+    Historical list number: 24
+    Current projectile description: Silent spreadfire bullet
+    Speed (5 levels): 100 (all)
+    Damage Demo 1.0: 6 (all)
+    Damage Demo 1.4: 6 (all)
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: -
+
+  Entry 025
+    Projectile ID: 24
+    Historical list number: 25
+    Current projectile description: Red robot laser
+    Speed (5 levels): 30/40/50/60/80
+    Damage Demo 1.0: 2/3/3/4/6
+    Damage Demo 1.4: 2/3/3/4/6
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: smspider
+
+  Entry 026
+    Projectile ID: 25
+    Historical list number: 26
+    Current projectile description: Green robot laser
+    Speed (5 levels): 30/40/50/60/80
+    Damage Demo 1.0: 2/3/3/4/6
+    Damage Demo 1.4: 2/3/3/4/6
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: rifleman
+
+  Entry 027
+    Projectile ID: 26
+    Historical list number: 27
+    Current projectile description: (not listed in current DMLASERS)
+    Speed (5 levels): *registered-only; not configured in shareware*
+    Damage Demo 1.0: -
+    Damage Demo 1.4: -
+    Change: -
+    Homing: -
+    Lifetime: -
+    Radius: -
+    Explicit robot weapon refs: -
+
+  Entry 028
+    Projectile ID: 27
+    Historical list number: 28
+    Current projectile description: Strong yellow drone fireball
+    Speed (5 levels): 15/30/45/60/80
+    Damage Demo 1.0: 5/6/8/12/18
+    Damage Demo 1.4: 5/6/8/12/18
+    Change: -
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Explicit robot weapon refs: spider
+
+Original Descent Master 2.0 names - D1 Shareware demos 1.0/1.4
+--------------------------------------------------------------
+
+The original Descent Master editor displayed *every name provided in
+DMLASERS.TXT*, independently of whether the game defined that projectile. The
+old reference numbers are not always stored raw laser values. *Bold* marks a
+changed, added, or missing name (including capitalization), compared with the
+current list. Descriptions are historical evidence of naming, not proof of an
+in-game weapon.
+
+  TABLE 7
+  ----------------------------------------------------------------------
+  Entry 001
+    Original reference no.: 1
+    Raw laser: 0
+    Projectile ID: 0
+    Original Descent Master 2.0 name: Laser 1
+    Current description: Laser 1
+
+  Entry 002
+    Original reference no.: 2
+    Raw laser: 1
+    Projectile ID: 1
+    Original Descent Master 2.0 name: Laser 2
+    Current description: Laser 2
+
+  Entry 003
+    Original reference no.: 3
+    Raw laser: 2
+    Projectile ID: 2
+    Original Descent Master 2.0 name: Laser 3
+    Current description: Laser 3
+
+  Entry 004
+    Original reference no.: 4
+    Raw laser: 3
+    Projectile ID: 3
+    Original Descent Master 2.0 name: Laser 4
+    Current description: Laser 4
+
+  Entry 005
+    Original reference no.: 5
+    Raw laser: 4
+    Projectile ID: 4
+    Original Descent Master 2.0 name: *Blue plasma balls*
+    Current description: *Blue plasma shot*
+
+  Entry 006
+    Original reference no.: 6
+    Raw laser: 5
+    Projectile ID: 5
+    Original Descent Master 2.0 name: *Yellow drone's fireballs*
+    Current description: *Yellow drone fireball*
+
+  Entry 007
+    Original reference no.: 7
+    Raw laser: 6
+    Projectile ID: 6
+    Original Descent Master 2.0 name: *Reactor's red fireballs*
+    Current description: *Reactor's red fireball*
+
+  Entry 008
+    Original reference no.: 9
+    Raw laser: 8
+    Projectile ID: 8
+    Original Descent Master 2.0 name: *Concussion missiles*
+    Current description: *Concussion missile*
+
+  Entry 009
+    Original reference no.: 10
+    Raw laser: 9
+    Projectile ID: 9
+    Original Descent Master 2.0 name: *Flares*
+    Current description: *Flare*
+
+  Entry 010
+    Original reference no.: 11
+    Raw laser: 10
+    Projectile ID: 10
+    Original Descent Master 2.0 name: *Blue drone's lasers*
+    Current description: *Blue drone laser*
+
+  Entry 011
+    Original reference no.: 12
+    Raw laser: 11
+    Projectile ID: 11
+    Original Descent Master 2.0 name: *Vulcan cannon*
+    Current description: *Vulcan bullet*
+
+  Entry 012
+    Original reference no.: 13
+    Raw laser: 12
+    Projectile ID: 12
+    Original Descent Master 2.0 name: *Spreadfire cannon*
+    Current description: *Alternate spreadfire bullet*
+
+  Entry 013
+    Original reference no.: 14
+    Raw laser: 13
+    Projectile ID: 13
+    Original Descent Master 2.0 name: *Plasma cannon*
+    Current description: *(not listed)*
+
+  Entry 014
+    Original reference no.: 15
+    Raw laser: 14
+    Projectile ID: 14
+    Original Descent Master 2.0 name: *Fusion cannon*
+    Current description: *(not listed)*
+
+  Entry 015
+    Original reference no.: 16
+    Raw laser: 15
+    Projectile ID: 15
+    Original Descent Master 2.0 name: *Homing missiles*
+    Current description: *Homing missile*
+
+  Entry 016
+    Original reference no.: 17
+    Raw laser: 16
+    Projectile ID: 16
+    Original Descent Master 2.0 name: *Proximity mines*
+    Current description: *Proximity bomb*
+
+  Entry 017
+    Original reference no.: 18
+    Raw laser: 17
+    Projectile ID: 17
+    Original Descent Master 2.0 name: *Smart missiles*
+    Current description: *Smart missile*
+
+  Entry 018
+    Original reference no.: 19
+    Raw laser: 18
+    Projectile ID: 18
+    Original Descent Master 2.0 name: *Mega missiles*
+    Current description: *(not listed)*
+
+  Entry 019
+    Original reference no.: 20
+    Raw laser: 19
+    Projectile ID: 19
+    Original Descent Master 2.0 name: *Smart missile's trackers*
+    Current description: *Smart missile tracker*
+
+  Entry 020
+    Original reference no.: 21
+    Raw laser: 20
+    Projectile ID: 20
+    Original Descent Master 2.0 name: *Spreadfire shots*
+    Current description: *Spreadfire bullet*
+
+  Entry 021
+    Original reference no.: 22
+    Raw laser: 21
+    Projectile ID: 21
+    Original Descent Master 2.0 name: *Slow homing missiles*
+    Current description: *Slow homing missile*
+
+  Entry 022
+    Original reference no.: 23
+    Raw laser: 22
+    Projectile ID: 22
+    Original Descent Master 2.0 name: *Slow concussion missiles*
+    Current description: *Slow concussion missile*
+
+  Entry 023
+    Original reference no.: 24
+    Raw laser: 23
+    Projectile ID: 23
+    Original Descent Master 2.0 name: *Spreadfire shots*
+    Current description: *Silent spreadfire bullet*
+
+  Entry 024
+    Original reference no.: 25
+    Raw laser: 24
+    Projectile ID: 24
+    Original Descent Master 2.0 name: *Slow red lasers*
+    Current description: *Red robot laser*
+
+  Entry 025
+    Original reference no.: 26
+    Raw laser: 25
+    Projectile ID: 25
+    Original Descent Master 2.0 name: *Slow green lasers*
+    Current description: *Green robot laser*
+
+  Entry 026
+    Original reference no.: -
+    Raw laser: 27
+    Projectile ID: 27
+    Original Descent Master 2.0 name: *(not listed)*
+    Current description: *Strong yellow drone fireball*
+
+*Scope:* The corrected D1 Shareware list ends at raw *27*. Projectile IDs *28
+and 29* occur only in the D1 Registered data; they are not defined by the two
+examined D1 demos.
+
+D1 Demo 1.0 -> 1.4: version-specific differences
+------------------------------------------------
+
+  - The 806-line decoded BITMAPS.BIN descriptions differ in *exactly two
+    lines*: the Smart Missile tracker weapon ID 19 and the boss1 robot. All
+    other 27 $WEAPON declarations are text-identical.
+  - *Projectile 19 / Smart missile tracker:* speed is 90 on all levels and
+    homing is unchanged. Damage changed from *60 (all)* in Demo 1.0 to
+    *22/24/26/28/30* in Demo 1.4.
+  - *Boss boss1:* shields/strength rose from *1,200* (Demo 1.0) to *2,000*
+    (Demo 1.4), a robot property rather than projectile damage.
+
+D1 Demo input hashes and source limitations
+-------------------------------------------
+
+  - Demo 1.0 HOG SHA-256:
+    b4621fb3d1b911c7fdd587faee84873fd92708f55b200e511fa0b5ab927c0194; encoded
+    BITMAPS.BIN SHA-256:
+    33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557.
+  - Demo 1.4 HOG SHA-256:
+    26d1e31e7709dfe6dddf17ccd37f5c82e866dce49a0faf07e90ba3213b288eab; encoded
+    BITMAPS.BIN SHA-256:
+    b6db41b2405d3356229c4d34e36e710c35ee07f02f4cc2ba0781e9145de2512c.
+  - Parameters are read directly from the corresponding original, private
+    BITMAPS.BIN numeric declarations. Missing optional parameters use BMREAD.C
+    defaults. The robot column includes only explicit weapon_type= references
+    in non-gated robot definitions; absent default-weapon references and
+    numeric robot type IDs have not been independently verified in these early
+    builds.
+  - This is file-data evidence, not a full reverse engineering of the
+    corresponding executable. Unsafe/registered-only IDs are deliberately not
+    presented as playable weapons.
+
+What changed between D1 Shareware Demo 1.4 and D1 Registered?
+=============================================================
+
+Comparison by *actual projectile ID*, using the original BITMAPS.BIN from Demo
+1.4 and the registered DESCENT.PIG, not the text descriptions in Descent
+Master. The earlier Demo 1.0-to-1.4 changes are listed separately above.
+
+  TABLE 8
+  ----------------------------------------------------------------------
+  Entry 001
+    Projectile ID: 12
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: speed, damage
+
+  Entry 002
+    Projectile ID: 13
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability
+
+  Entry 003
+    Projectile ID: 14
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability
+
+  Entry 004
+    Projectile ID: 15
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: lifetime
+
+  Entry 005
+    Projectile ID: 17
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: damage
+
+  Entry 006
+    Projectile ID: 18
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability
+
+  Entry 007
+    Projectile ID: 19
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: damage, lifetime
+
+  Entry 008
+    Projectile ID: 20
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: speed, damage
+
+  Entry 009
+    Projectile ID: 21
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: speed, damage, lifetime, explosion radius
+
+  Entry 010
+    Projectile ID: 22
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: explosion radius
+
+  Entry 011
+    Projectile ID: 23
+    Demo 1.4: configured
+    Registered: configured
+    Weapon-data differences: speed, damage
+
+  Entry 012
+    Projectile ID: 26
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability
+
+  Entry 013
+    Projectile ID: 28
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability, additional
+      Registered projectile
+
+  Entry 014
+    Projectile ID: 29
+    Demo 1.4: not configured / absent
+    Registered: configured
+    Weapon-data differences: configuration / availability, additional
+      Registered projectile
+
+*14 projectile IDs differ* in these fields or in their
+configuration/availability. The comparisons are specific to the provided data
+files; they do not establish that every defined projectile is accessible
+through normal gameplay.
+
+Descent II - laser-level to projectile-ID mapping
+=================================================
+
+The original D2 game code uses the stored raw laser-level byte. For raw values
+*0-3*, the projectile ID is unchanged. From raw *4*, the selected projectile
+ID is *raw + 26*, as long as the corresponding HAM weapon record exists.
+
+  D2 LASER-LEVEL MAPPING:
+    Raw values 0..3: projectile ID = raw value
+    Raw values 4+ : projectile ID = raw value + 26
+
+For the files examined, D2 Registered has 62 stored records (maximum valid raw
+*35*), and D2 Demo 1.0 has 53 (maximum valid raw *26*). The exact early demo
+EXE firing path was not independently disassembled.
+
+Descent II - registered (62 stored weapon records)
+==================================================
+
+Source: descent2.ham, HAM! format *v3*, containing 62 weapon records.
+
+D2 registered - normal-Laser raw selections (36 entries)
+--------------------------------------------------------
+
+These are the *actual D2 Laser-level choices*: raw 0..3 fire normal lasers
+(projectile IDs 0..3); raw 4..35 fire projectile IDs 30..61. Names below come
+from the current D2 registered list, not from Descent I. This is the main D2
+dropdown reference.
+
+  TABLE 9
+  ----------------------------------------------------------------------
+  Entry 001
+    Raw laser: 0
+    Projectile ID: 0
+    Projectile description: Laser 1
+    Named source meaning: -
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 1, 18, 21, 40, 42, 44, 49, 54, 56, 58
+    Robots: weapon 2: -
+
+  Entry 002
+    Raw laser: 1
+    Projectile ID: 1
+    Projectile description: Laser 2
+    Named source meaning: -
+    Speed (5 levels): 125 (all)
+    Damage (5 levels): 9.75/9.75/9.75/9.75/9
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 003
+    Raw laser: 2
+    Projectile ID: 2
+    Projectile description: Laser 3
+    Named source meaning: -
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 10.5/10.5/10.5/10.5/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 004
+    Raw laser: 3
+    Projectile ID: 3
+    Projectile description: Laser 4
+    Named source meaning: -
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 11.25/11.25/11.25/11.25/11
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 005
+    Raw laser: 4
+    Projectile ID: 30
+    Projectile description: Super laser 5
+    Named source meaning: Super Laser 5
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 006
+    Raw laser: 5
+    Projectile ID: 31
+    Projectile description: Super laser 6
+    Named source meaning: Super Laser 6
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 12.5/12.5/12.5/12.5/12
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 007
+    Raw laser: 6
+    Projectile ID: 32
+    Projectile description: Gauss bullet
+    Named source meaning: Gauss bullet
+    Speed (5 levels): 700 (all)
+    Damage (5 levels): 25 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 10
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 008
+    Raw laser: 7
+    Projectile ID: 33
+    Projectile description: Helix bullet
+    Named source meaning: Helix bullet
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 11 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 009
+    Raw laser: 8
+    Projectile ID: 34
+    Projectile description: Phoenix bullet
+    Named source meaning: Phoenix bullet
+    Speed (5 levels): 140 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 2
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 010
+    Raw laser: 9
+    Projectile ID: 35
+    Projectile description: Omega bullet
+    Named source meaning: Omega bullet
+    Speed (5 levels): 1000 (all)
+    Damage (5 levels): 7 (all)
+    Homing: no
+    Lifetime: 0.01
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 011
+    Raw laser: 10
+    Projectile ID: 36
+    Projectile description: Flash missile
+    Named source meaning: Flash missile
+    Speed (5 levels): 110 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 30
+    Radius: 80
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 012
+    Raw laser: 11
+    Projectile ID: 37
+    Projectile description: Guided missile
+    Named source meaning: Guided missile
+    Speed (5 levels): 60 (all)
+    Damage (5 levels): 55 (all)
+    Homing: yes
+    Lifetime: 20
+    Radius: 40
+    Bounce: 1
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 013
+    Raw laser: 12
+    Projectile ID: 38
+    Projectile description: Smart mine
+    Named source meaning: Smart mine
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 120
+    Radius: 0.01
+    Bounce: 1
+    Children: 47
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 014
+    Raw laser: 13
+    Projectile ID: 39
+    Projectile description: Mercury missile
+    Named source meaning: Mercury missile
+    Speed (5 levels): 400 (all)
+    Damage (5 levels): 50 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 015
+    Raw laser: 14
+    Projectile ID: 40
+    Projectile description: Earthshaker missile
+    Named source meaning: Earthshaker missile
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 220 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: 54
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 016
+    Raw laser: 15
+    Projectile ID: 41
+    Projectile description: Weak red bullet
+    Named source meaning: -
+    Speed (5 levels): 70/90/120/150/170
+    Damage (5 levels): 1/1/2/2/3
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 36, 37
+    Robots: weapon 2: -
+
+  Entry 017
+    Raw laser: 16
+    Projectile ID: 42
+    Projectile description: Fire ball
+    Named source meaning: -
+    Speed (5 levels): 15/25/45/60/80
+    Damage (5 levels): 2/3/4/5/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 28, 38
+    Robots: weapon 2: -
+
+  Entry 018
+    Raw laser: 17
+    Projectile ID: 43
+    Projectile description: Weak white laser
+    Named source meaning: -
+    Speed (5 levels): 25/35/55/80/90
+    Damage (5 levels): 3/4/5/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 39
+    Robots: weapon 2: -
+
+  Entry 019
+    Raw laser: 18
+    Projectile ID: 44
+    Projectile description: Slow Phoenix bullet
+    Named source meaning: -
+    Speed (5 levels): 35/45/65/80/90
+    Damage (5 levels): 4/5/6/8/9
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 2
+    Children: -
+    Robots: weapon 1: 25, 55, 57
+    Robots: weapon 2: -
+
+  Entry 020
+    Raw laser: 19
+    Projectile ID: 45
+    Projectile description: Medium speed Phoenix bullet
+    Named source meaning: -
+    Speed (5 levels): 70/90/110/140/160
+    Damage (5 levels): 5/7/9/11/12
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 2
+    Children: -
+    Robots: weapon 1: 45 (boss), 53
+    Robots: weapon 2: -
+
+  Entry 021
+    Raw laser: 20
+    Projectile ID: 46
+    Projectile description: Robot spreadfire bullet
+    Named source meaning: -
+    Speed (5 levels): 65/80/100/110/120
+    Damage (5 levels): 3/5/7/9/11
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 26
+    Robots: weapon 2: -
+
+  Entry 022
+    Raw laser: 21
+    Projectile ID: 47
+    Projectile description: Smart-mine tracker
+    Named source meaning: Smart-mine tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 25 (all)
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 023
+    Raw laser: 22
+    Projectile ID: 48
+    Projectile description: Green plasma ball
+    Named source meaning: -
+    Speed (5 levels): 50/80/100/120/150
+    Damage (5 levels): 3/5/7/8/9
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 24, 30, 59
+    Robots: weapon 2: -
+
+  Entry 024
+    Raw laser: 23
+    Projectile ID: 49
+    Projectile description: Robot smart-mine tracker
+    Named source meaning: Robot Smart-mine tracker
+    Speed (5 levels): 35/55/65/75/80
+    Damage (5 levels): 12/13/14/15/16
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 025
+    Raw laser: 24
+    Projectile ID: 50
+    Projectile description: Robot flash missile
+    Named source meaning: -
+    Speed (5 levels): 35/55/65/85/95
+    Damage (5 levels): 2/4/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 50
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 50
+    Robots: weapon 2: 30, 31 (boss)
+
+  Entry 026
+    Raw laser: 25
+    Projectile ID: 51
+    Projectile description: Robot mine
+    Named source meaning: Designer mine
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 10/15/20/25/30
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Bounce: 1
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 027
+    Raw laser: 26
+    Projectile ID: 52
+    Projectile description: Robot gauss bullet
+    Named source meaning: -
+    Speed (5 levels): 100/250/400/400/400
+    Damage (5 levels): 6/8/10/13/15
+    Homing: no
+    Lifetime: 3
+    Radius: 7
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 27, 52 (boss)
+    Robots: weapon 2: -
+
+  Entry 028
+    Raw laser: 27
+    Projectile ID: 53
+    Projectile description: Robot smart mine
+    Named source meaning: Robot Smart mine
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 5/10/15/20/30
+    Homing: no
+    Lifetime: 75
+    Radius: 10
+    Bounce: 1
+    Children: 49
+    Robots: weapon 1: -
+    Robots: weapon 2: 46 (boss)
+
+  Entry 029
+    Raw laser: 28
+    Projectile ID: 54
+    Projectile description: Earthshaker missile tracker
+    Named source meaning: Earthshaker fragment
+    Speed (5 levels): 285 (all)
+    Damage (5 levels): 100 (all)
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 030
+    Raw laser: 29
+    Projectile ID: 55
+    Projectile description: Robot mercury missile
+    Named source meaning: -
+    Speed (5 levels): 50/70/100/150/200
+    Damage (5 levels): 15/20/25/30/35
+    Homing: no
+    Lifetime: 10
+    Radius: 25
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 43, 46 (boss)
+    Robots: weapon 2: 52 (boss), 53
+
+  Entry 031
+    Raw laser: 30
+    Projectile ID: 56
+    Projectile description: Slow smart mine tracker
+    Named source meaning: -
+    Speed (5 levels): 40/50/60/70/90
+    Damage (5 levels): 15/20/25/30/35
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 032
+    Raw laser: 31
+    Projectile ID: 57
+    Projectile description: Robot smart missile
+    Named source meaning: -
+    Speed (5 levels): 45/60/80/90/95
+    Damage (5 levels): 9/13/18/23/30
+    Homing: no
+    Lifetime: 4
+    Radius: 20
+    Bounce: 0
+    Children: 29
+    Robots: weapon 1: -
+    Robots: weapon 2: 47
+
+  Entry 033
+    Raw laser: 32
+    Projectile ID: 58
+    Projectile description: Robot earthshaker missile
+    Named source meaning: Robot Earthshaker missile
+    Speed (5 levels): 50/70/90/110/120
+    Damage (5 levels): 60/70/85/100/110
+    Homing: no
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: 59
+    Robots: weapon 1: 64 (boss)
+    Robots: weapon 2: -
+
+  Entry 034
+    Raw laser: 33
+    Projectile ID: 59
+    Projectile description: Robot earthshaker missile tracker
+    Named source meaning: -
+    Speed (5 levels): 40/60/80/100/120
+    Damage (5 levels): 9/15/20/27/30
+    Homing: yes
+    Lifetime: 10
+    Radius: 50
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 035
+    Raw laser: 34
+    Projectile ID: 60
+    Projectile description: Robot omega bullet
+    Named source meaning: -
+    Speed (5 levels): 100/150/170/190/210
+    Damage (5 levels): 5/7/10/12/14
+    Homing: yes
+    Lifetime: 5.75
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 62 (boss)
+    Robots: weapon 2: -
+
+  Entry 036
+    Raw laser: 35
+    Projectile ID: 61
+    Projectile description: Homing flash missile
+    Named source meaning: -
+    Speed (5 levels): 55/75/85/95/105
+    Damage (5 levels): 7/9/10/11/12
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: 62 (boss)
+
+D2 registered - other stored projectile types (26 entries)
+----------------------------------------------------------
+
+Projectile IDs *4..29* are retained in the D2 HAM for other player and enemy
+weapons; they are *not* selected directly by the normal-Laser raw field.
+Shared IDs and visuals with Descent I do *not* mean D2 inherited identical
+parameters. These records are reference data only.
+
+  TABLE 10
+  ----------------------------------------------------------------------
+  Entry 001
+    Raw laser: -
+    Projectile ID: 4
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 2/3/4/5/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 002
+    Raw laser: -
+    Projectile ID: 5
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 3/4/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 3
+    Robots: weapon 2: -
+
+  Entry 003
+    Raw laser: -
+    Projectile ID: 6
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 4/6/9/11/13
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 65
+    Robots: weapon 2: -
+
+  Entry 004
+    Raw laser: -
+    Projectile ID: 7
+    Projectile description: UNCONFIGURED
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: 0
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 005
+    Raw laser: -
+    Projectile ID: 8
+    Projectile description: Concussion missile
+    Named source meaning: Concussion missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 006
+    Raw laser: -
+    Projectile ID: 9
+    Projectile description: Flare
+    Named source meaning: Flare
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 1 (all)
+    Homing: no
+    Lifetime: 5
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 007
+    Raw laser: -
+    Projectile ID: 10
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 4, 7, 10, 11, 13
+    Robots: weapon 2: -
+
+  Entry 008
+    Raw laser: -
+    Projectile ID: 11
+    Projectile description: Vulcan bullet
+    Named source meaning: Vulcan bullet
+    Speed (5 levels): 500 (all)
+    Damage (5 levels): 4 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 5, 19
+    Robots: weapon 2: -
+
+  Entry 009
+    Raw laser: -
+    Projectile ID: 12
+    Projectile description: Spreadfire shot
+    Named source meaning: Spreadfire shot
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 010
+    Raw laser: -
+    Projectile ID: 13
+    Projectile description: Plasma shot
+    Named source meaning: Plasma shot
+    Speed (5 levels): 150 (all)
+    Damage (5 levels): 11 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 011
+    Raw laser: -
+    Projectile ID: 14
+    Projectile description: Fusion shot
+    Named source meaning: Fusion shot
+    Speed (5 levels): 150 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 15
+    Robots: weapon 2: -
+
+  Entry 012
+    Raw laser: -
+    Projectile ID: 15
+    Projectile description: Homing missile
+    Named source meaning: Homing missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 40 (all)
+    Homing: yes
+    Lifetime: 10
+    Radius: 20
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 013
+    Raw laser: -
+    Projectile ID: 16
+    Projectile description: Proximity bomb
+    Named source meaning: Proximity bomb
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Bounce: 1
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 014
+    Raw laser: -
+    Projectile ID: 17
+    Projectile description: Smart missile
+    Named source meaning: Smart missile
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 25 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 20
+    Bounce: 0
+    Children: 19
+    Robots: weapon 1: 17 (boss), 32
+    Robots: weapon 2: -
+
+  Entry 015
+    Raw laser: -
+    Projectile ID: 18
+    Projectile description: Mega missile
+    Named source meaning: Mega missile
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 199 (all)
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 016
+    Raw laser: -
+    Projectile ID: 19
+    Projectile description: Player Smart missile tracker
+    Named source meaning: Player Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 35 (all)
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 017
+    Raw laser: -
+    Projectile ID: 20
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 80/85/90/100/110
+    Damage (5 levels): 1/4/6/8/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 29
+    Robots: weapon 2: -
+
+  Entry 018
+    Raw laser: -
+    Projectile ID: 21
+    Projectile description: Alternate homing missile
+    Named source meaning: Alternate homing missile
+    Speed (5 levels): 60/60/60/60/80
+    Damage (5 levels): 10/15/20/25/30
+    Homing: yes
+    Lifetime: 10
+    Radius: 40
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 16, 31 (boss), 34, 51
+    Robots: weapon 2: -
+
+  Entry 019
+    Raw laser: -
+    Projectile ID: 22
+    Projectile description: Alternate concussion missile
+    Named source meaning: Alternate concussion missile
+    Speed (5 levels): 40/50/60/70/95
+    Damage (5 levels): 8/12/18/23/30
+    Homing: no
+    Lifetime: 10
+    Radius: 40
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 0, 6, 12, 48, 60
+    Robots: weapon 2: 36
+
+  Entry 020
+    Raw laser: -
+    Projectile ID: 23
+    Projectile description: Silent Spreadfire shot
+    Named source meaning: Silent Spreadfire shot
+    Speed (5 levels): 200 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+  Entry 021
+    Raw laser: -
+    Projectile ID: 24
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 1/2/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 8, 14, 33, 41
+    Robots: weapon 2: -
+
+  Entry 022
+    Raw laser: -
+    Projectile ID: 25
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 38/48/58/68/78
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 20, 22, 35, 61, 63
+    Robots: weapon 2: -
+
+  Entry 023
+    Raw laser: -
+    Projectile ID: 26
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 80/90/100/120/150
+    Damage (5 levels): 3/5/7/8/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 9, 47
+    Robots: weapon 2: -
+
+  Entry 024
+    Raw laser: -
+    Projectile ID: 27
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/80
+    Damage (5 levels): 5/6/8/12/18
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 2
+    Robots: weapon 2: -
+
+  Entry 025
+    Raw laser: -
+    Projectile ID: 28
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 65/75/85/85/85
+    Damage (5 levels): 50/70/90/110/120
+    Homing: yes
+    Lifetime: 10
+    Radius: 80
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: 23 (boss)
+    Robots: weapon 2: 45 (boss)
+
+  Entry 026
+    Raw laser: -
+    Projectile ID: 29
+    Projectile description: Robot Smart missile tracker
+    Named source meaning: Robot Smart missile tracker
+    Speed (5 levels): 40/50/60/70/90
+    Damage (5 levels): 4/6/9/11/13
+    Homing: yes
+    Lifetime: 8
+    Radius: 0
+    Bounce: 0
+    Children: -
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+
+Original Descent Master 2.0 names - D2 Registered
+-------------------------------------------------
+
+The original Descent Master editor displayed *every name provided in
+DMLASERS.TXT*, independently of whether the game defined that projectile. The
+old reference numbers are not always stored raw laser values. *Bold* marks a
+changed, added, or missing name (including capitalization), compared with the
+current list. Descriptions are historical evidence of naming, not proof of an
+in-game weapon.
+
+  TABLE 11
+  ----------------------------------------------------------------------
+  Entry 001
+    Original reference no.: 1
+    Raw laser: 0
+    Projectile ID: 0
+    Original Descent Master 2.0 name: Laser 1
+    Current description: Laser 1
+
+  Entry 002
+    Original reference no.: 2
+    Raw laser: 1
+    Projectile ID: 1
+    Original Descent Master 2.0 name: Laser 2
+    Current description: Laser 2
+
+  Entry 003
+    Original reference no.: 3
+    Raw laser: 2
+    Projectile ID: 2
+    Original Descent Master 2.0 name: Laser 3
+    Current description: Laser 3
+
+  Entry 004
+    Original reference no.: 4
+    Raw laser: 3
+    Projectile ID: 3
+    Original Descent Master 2.0 name: Laser 4
+    Current description: Laser 4
+
+  Entry 005
+    Original reference no.: 5
+    Raw laser: 4
+    Projectile ID: 30
+    Original Descent Master 2.0 name: Super laser 5
+    Current description: Super laser 5
+
+  Entry 006
+    Original reference no.: 6
+    Raw laser: 5
+    Projectile ID: 31
+    Original Descent Master 2.0 name: Super laser 6
+    Current description: Super laser 6
+
+  Entry 007
+    Original reference no.: 7
+    Raw laser: 6
+    Projectile ID: 32
+    Original Descent Master 2.0 name: *Gauss cannon*
+    Current description: *Gauss bullet*
+
+  Entry 008
+    Original reference no.: 8
+    Raw laser: 7
+    Projectile ID: 33
+    Original Descent Master 2.0 name: *Helix cannon*
+    Current description: *Helix bullet*
+
+  Entry 009
+    Original reference no.: 9
+    Raw laser: 8
+    Projectile ID: 34
+    Original Descent Master 2.0 name: *Phoenix cannon*
+    Current description: *Phoenix bullet*
+
+  Entry 010
+    Original reference no.: 10
+    Raw laser: 9
+    Projectile ID: 35
+    Original Descent Master 2.0 name: *Omega cannon*
+    Current description: *Omega bullet*
+
+  Entry 011
+    Original reference no.: 11
+    Raw laser: 10
+    Projectile ID: 36
+    Original Descent Master 2.0 name: *Flash missiles*
+    Current description: *Flash missile*
+
+  Entry 012
+    Original reference no.: 12
+    Raw laser: 11
+    Projectile ID: 37
+    Original Descent Master 2.0 name: *Guided missiles*
+    Current description: *Guided missile*
+
+  Entry 013
+    Original reference no.: 13
+    Raw laser: 12
+    Projectile ID: 38
+    Original Descent Master 2.0 name: *Smart mines*
+    Current description: *Smart mine*
+
+  Entry 014
+    Original reference no.: 14
+    Raw laser: 13
+    Projectile ID: 39
+    Original Descent Master 2.0 name: *Mercury missiles*
+    Current description: *Mercury missile*
+
+  Entry 015
+    Original reference no.: 15
+    Raw laser: 14
+    Projectile ID: 40
+    Original Descent Master 2.0 name: *Earthshaker missiles*
+    Current description: *Earthshaker missile*
+
+  Entry 016
+    Original reference no.: 16
+    Raw laser: 15
+    Projectile ID: 41
+    Original Descent Master 2.0 name: *Weak red bullets*
+    Current description: *Weak red bullet*
+
+  Entry 017
+    Original reference no.: 17
+    Raw laser: 16
+    Projectile ID: 42
+    Original Descent Master 2.0 name: *Fire balls*
+    Current description: *Fire ball*
+
+  Entry 018
+    Original reference no.: 18
+    Raw laser: 17
+    Projectile ID: 43
+    Original Descent Master 2.0 name: Weak white laser
+    Current description: Weak white laser
+
+  Entry 019
+    Original reference no.: 19
+    Raw laser: 18
+    Projectile ID: 44
+    Original Descent Master 2.0 name: *Slow bouncing bullets*
+    Current description: *Slow Phoenix bullet*
+
+  Entry 020
+    Original reference no.: 20
+    Raw laser: 19
+    Projectile ID: 45
+    Original Descent Master 2.0 name: *Bouncing fire bullets*
+    Current description: *Medium speed Phoenix bullet*
+
+  Entry 021
+    Original reference no.: 21
+    Raw laser: 20
+    Projectile ID: 46
+    Original Descent Master 2.0 name: *Enemy spreadfire bullets*
+    Current description: *Robot spreadfire bullet*
+
+  Entry 022
+    Original reference no.: 22
+    Raw laser: 21
+    Projectile ID: 47
+    Original Descent Master 2.0 name: *Smart mine glowballs*
+    Current description: *Smart-mine tracker*
+
+  Entry 023
+    Original reference no.: 23
+    Raw laser: 22
+    Projectile ID: 48
+    Original Descent Master 2.0 name: *Glowballs*
+    Current description: *Green plasma ball*
+
+  Entry 024
+    Original reference no.: 24
+    Raw laser: 23
+    Projectile ID: 49
+    Original Descent Master 2.0 name: *Slow smart mine trackers*
+    Current description: *Robot smart-mine tracker*
+
+  Entry 025
+    Original reference no.: 25
+    Raw laser: 24
+    Projectile ID: 50
+    Original Descent Master 2.0 name: *Enemy flash missiles*
+    Current description: *Robot flash missile*
+
+  Entry 026
+    Original reference no.: 26
+    Raw laser: 25
+    Projectile ID: 51
+    Original Descent Master 2.0 name: *Enemy mines*
+    Current description: *Robot mine*
+
+  Entry 027
+    Original reference no.: 27
+    Raw laser: 26
+    Projectile ID: 52
+    Original Descent Master 2.0 name: *Enemy gauss bullets*
+    Current description: *Robot gauss bullet*
+
+  Entry 028
+    Original reference no.: 28
+    Raw laser: 27
+    Projectile ID: 53
+    Original Descent Master 2.0 name: *Wierd smart mines*
+    Current description: *Robot smart mine*
+
+  Entry 029
+    Original reference no.: 29
+    Raw laser: 28
+    Projectile ID: 54
+    Original Descent Master 2.0 name: *Earthshaker trackers*
+    Current description: *Earthshaker missile tracker*
+
+  Entry 030
+    Original reference no.: 30
+    Raw laser: 29
+    Projectile ID: 55
+    Original Descent Master 2.0 name: *Enemy mercurys*
+    Current description: *Robot mercury missile*
+
+  Entry 031
+    Original reference no.: 31
+    Raw laser: 30
+    Projectile ID: 56
+    Original Descent Master 2.0 name: *Fast smart mine trackers*
+    Current description: *Slow smart mine tracker*
+
+  Entry 032
+    Original reference no.: 32
+    Raw laser: 31
+    Projectile ID: 57
+    Original Descent Master 2.0 name: *Enemy smart missiles*
+    Current description: *Robot smart missile*
+
+  Entry 033
+    Original reference no.: 33
+    Raw laser: 32
+    Projectile ID: 58
+    Original Descent Master 2.0 name: *Enemy earthshakers*
+    Current description: *Robot earthshaker missile*
+
+  Entry 034
+    Original reference no.: 34
+    Raw laser: 33
+    Projectile ID: 59
+    Original Descent Master 2.0 name: *Enemy earthshaker trackers*
+    Current description: *Robot earthshaker missile tracker*
+
+  Entry 035
+    Original reference no.: 35
+    Raw laser: 34
+    Projectile ID: 60
+    Original Descent Master 2.0 name: *Enemy omega bullets*
+    Current description: *Robot omega bullet*
+
+  Entry 036
+    Original reference no.: 36
+    Raw laser: 35
+    Projectile ID: 61
+    Original Descent Master 2.0 name: *Homing flash missiles*
+    Current description: *Homing flash missile*
+
+Descent II - demo 1.0 (53 stored weapon records)
+================================================
+
+Source: D2DEMO.HAM, HAM! format *v2*, with 53 weapon records. Unlike
+Registered v3, the *older 118-byte v2 record omits the children field,
+multiplayer damage scale, and high-resolution weapon icon*. Treat a missing
+children field as *unknown*, not proof that no projectile spawns children.
+
+D2 demo - normal-Laser raw selections (27 entries)
+--------------------------------------------------
+
+*Demo status* distinguishes a projectile with a descriptive name from one
+actually configured in D2DEMO.HAM. Zero-valued HAM records remain visible with
+their stored numeric zeros. Configured in Registered describes the
+corresponding DESCENT2.HAM entry, not proof of demo playability.
+
+Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs
+30..52 according to the published D2 firing path (the exact early demo EXE is
+not independently confirmed).
+
+  TABLE 12
+  ----------------------------------------------------------------------
+  Entry 001
+    Raw laser: 0
+    Projectile ID: 0
+    Projectile description: Laser 1
+    Named source meaning: -
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 40, 42
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 002
+    Raw laser: 1
+    Projectile ID: 1
+    Projectile description: Laser 2
+    Named source meaning: -
+    Speed (5 levels): 125 (all)
+    Damage (5 levels): 9.75/9.75/9.75/9.75/9
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 003
+    Raw laser: 2
+    Projectile ID: 2
+    Projectile description: Laser 3
+    Named source meaning: -
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 10.5/10.5/10.5/10.5/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 004
+    Raw laser: 3
+    Projectile ID: 3
+    Projectile description: Laser 4
+    Named source meaning: -
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 11.25/11.25/11.25/11.25/11
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 005
+    Raw laser: 4
+    Projectile ID: 30
+    Projectile description: Super laser 5
+    Named source meaning: Super Laser 5
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 006
+    Raw laser: 5
+    Projectile ID: 31
+    Projectile description: Super laser 6
+    Named source meaning: Super Laser 6
+    Speed (5 levels): 135 (all)
+    Damage (5 levels): 12.5/12.5/12.5/12.5/12
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 007
+    Raw laser: 6
+    Projectile ID: 32
+    Projectile description: Gauss bullet
+    Named source meaning: Gauss bullet
+    Speed (5 levels): 1000 (all)
+    Damage (5 levels): 40 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 10
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 008
+    Raw laser: 7
+    Projectile ID: 33
+    Projectile description: Helix bullet
+    Named source meaning: Helix bullet
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 7 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 009
+    Raw laser: 8
+    Projectile ID: 34
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: Phoenix bullet
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 010
+    Raw laser: 9
+    Projectile ID: 35
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: Omega bullet
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 011
+    Raw laser: 10
+    Projectile ID: 36
+    Projectile description: Flash missile
+    Named source meaning: Flash missile
+    Speed (5 levels): 110 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 30
+    Radius: 80
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 012
+    Raw laser: 11
+    Projectile ID: 37
+    Projectile description: Guided missile
+    Named source meaning: Guided missile
+    Speed (5 levels): 60 (all)
+    Damage (5 levels): 45 (all)
+    Homing: yes
+    Lifetime: 20
+    Radius: 40
+    Bounce: 1
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 013
+    Raw laser: 12
+    Projectile ID: 38
+    Projectile description: Smart mine
+    Named source meaning: Smart mine
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 35
+    Radius: 0.01
+    Bounce: 1
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 014
+    Raw laser: 13
+    Projectile ID: 39
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: Mercury missile
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 015
+    Raw laser: 14
+    Projectile ID: 40
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: Earthshaker missile
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 016
+    Raw laser: 15
+    Projectile ID: 41
+    Projectile description: Weak red bullet
+    Named source meaning: -
+    Speed (5 levels): 80/100/130/150/170
+    Damage (5 levels): 1/1/2/2/3
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 37
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 017
+    Raw laser: 16
+    Projectile ID: 42
+    Projectile description: Fire ball
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/4/5/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 38
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 018
+    Raw laser: 17
+    Projectile ID: 43
+    Projectile description: Weak white laser
+    Named source meaning: -
+    Speed (5 levels): 40/50/60/80/90
+    Damage (5 levels): 4/5/5/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 39
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 019
+    Raw laser: 18
+    Projectile ID: 44
+    Projectile description: Slow Phoenix bullet
+    Named source meaning: -
+    Speed (5 levels): 50/60/70/80/90
+    Damage (5 levels): 4/5/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 2
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 25
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 020
+    Raw laser: 19
+    Projectile ID: 45
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 021
+    Raw laser: 20
+    Projectile ID: 46
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 022
+    Raw laser: 21
+    Projectile ID: 47
+    Projectile description: Smart-mine tracker
+    Named source meaning: Smart-mine tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 25 (all)
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 023
+    Raw laser: 22
+    Projectile ID: 48
+    Projectile description: Green plasma ball
+    Named source meaning: -
+    Speed (5 levels): 80/90/100/120/150
+    Damage (5 levels): 5/6/7/8/9
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 30
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 024
+    Raw laser: 23
+    Projectile ID: 49
+    Projectile description: (not listed in current DMLASERS)
+    Named source meaning: Robot Smart-mine tracker
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 025
+    Raw laser: 24
+    Projectile ID: 50
+    Projectile description: Robot flash missile
+    Named source meaning: -
+    Speed (5 levels): 45/55/65/85/95
+    Damage (5 levels): 3/4/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 50
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 50
+    Robots: weapon 2: 30, 31 (boss)
+    Demo status: configured in Demo
+
+  Entry 026
+    Raw laser: 25
+    Projectile ID: 51
+    Projectile description: Robot mine
+    Named source meaning: Designer mine
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Bounce: 1
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 027
+    Raw laser: 26
+    Projectile ID: 52
+    Projectile description: Robot gauss bullet
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+D2 demo - other stored projectile types (26 entries)
+----------------------------------------------------
+
+*Demo status* distinguishes a projectile with a descriptive name from one
+actually configured in D2DEMO.HAM. Zero-valued HAM records remain visible with
+their stored numeric zeros. Configured in Registered describes the
+corresponding DESCENT2.HAM entry, not proof of demo playability.
+
+The remaining projectile IDs 4..29 are retained here as game engine records,
+*not* normal-Laser raw choices. Some are unconfigured in the demo.
+
+  TABLE 13
+  ----------------------------------------------------------------------
+  Entry 001
+    Raw laser: -
+    Projectile ID: 4
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 2/3/4/5/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 002
+    Raw laser: -
+    Projectile ID: 5
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 3/4/6/7/8
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 003
+    Raw laser: -
+    Projectile ID: 6
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/85
+    Damage (5 levels): 4/6/9/11/13
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 004
+    Raw laser: -
+    Projectile ID: 7
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo or Registered*
+
+  Entry 005
+    Raw laser: -
+    Projectile ID: 8
+    Projectile description: Concussion missile
+    Named source meaning: Concussion missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 30
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 006
+    Raw laser: -
+    Projectile ID: 9
+    Projectile description: Flare
+    Named source meaning: Flare
+    Speed (5 levels): 120 (all)
+    Damage (5 levels): 1 (all)
+    Homing: no
+    Lifetime: 5
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 007
+    Raw laser: -
+    Projectile ID: 10
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 008
+    Raw laser: -
+    Projectile ID: 11
+    Projectile description: Vulcan bullet
+    Named source meaning: Vulcan bullet
+    Speed (5 levels): 500 (all)
+    Damage (5 levels): 4 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 009
+    Raw laser: -
+    Projectile ID: 12
+    Projectile description: Spreadfire shot
+    Named source meaning: Spreadfire shot
+    Speed (5 levels): 130 (all)
+    Damage (5 levels): 9 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 010
+    Raw laser: -
+    Projectile ID: 13
+    Projectile description: Plasma shot
+    Named source meaning: Plasma shot
+    Speed (5 levels): 150 (all)
+    Damage (5 levels): 11 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 011
+    Raw laser: -
+    Projectile ID: 14
+    Projectile description: Fusion shot
+    Named source meaning: Fusion shot
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 012
+    Raw laser: -
+    Projectile ID: 15
+    Projectile description: Homing missile
+    Named source meaning: Homing missile
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 40 (all)
+    Homing: yes
+    Lifetime: 20
+    Radius: 20
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 013
+    Raw laser: -
+    Projectile ID: 16
+    Projectile description: Proximity bomb
+    Named source meaning: Proximity bomb
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 30 (all)
+    Homing: no
+    Lifetime: 35
+    Radius: 40
+    Bounce: 1
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 014
+    Raw laser: -
+    Projectile ID: 17
+    Projectile description: Smart missile
+    Named source meaning: Smart missile
+    Speed (5 levels): 85 (all)
+    Damage (5 levels): 25 (all)
+    Homing: no
+    Lifetime: 3
+    Radius: 20
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 015
+    Raw laser: -
+    Projectile ID: 18
+    Projectile description: Mega missile
+    Named source meaning: Mega missile
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 016
+    Raw laser: -
+    Projectile ID: 19
+    Projectile description: Player Smart missile tracker
+    Named source meaning: Player Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 35 (all)
+    Homing: yes
+    Lifetime: 12
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 017
+    Raw laser: -
+    Projectile ID: 20
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 80/85/90/100/110
+    Damage (5 levels): 2/4/6/8/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 018
+    Raw laser: -
+    Projectile ID: 21
+    Projectile description: Alternate homing missile
+    Named source meaning: Alternate homing missile
+    Speed (5 levels): 60/60/60/60/80
+    Damage (5 levels): 15/15/20/30/49
+    Homing: yes
+    Lifetime: 20
+    Radius: 40
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 31 (boss)
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 019
+    Raw laser: -
+    Projectile ID: 22
+    Projectile description: Alternate concussion missile
+    Named source meaning: Alternate concussion missile
+    Speed (5 levels): 40/50/60/70/95
+    Damage (5 levels): 10/15/20/30/50
+    Homing: no
+    Lifetime: 10
+    Radius: 40
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 020
+    Raw laser: -
+    Projectile ID: 23
+    Projectile description: Silent Spreadfire shot
+    Named source meaning: Silent Spreadfire shot
+    Speed (5 levels): 200 (all)
+    Damage (5 levels): 12 (all)
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 021
+    Raw laser: -
+    Projectile ID: 24
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: 33
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 022
+    Raw laser: -
+    Projectile ID: 25
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 30/40/50/60/80
+    Damage (5 levels): 2/3/3/4/6
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 023
+    Raw laser: -
+    Projectile ID: 26
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 80/90/100/120/150
+    Damage (5 levels): 5/6/7/8/10
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 024
+    Raw laser: -
+    Projectile ID: 27
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 15/30/45/60/80
+    Damage (5 levels): 5/6/8/12/18
+    Homing: no
+    Lifetime: 10
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+  Entry 025
+    Raw laser: -
+    Projectile ID: 28
+    Projectile description: (unlabeled)
+    Named source meaning: -
+    Speed (5 levels): 0 (all)
+    Damage (5 levels): 0 (all)
+    Homing: no
+    Lifetime: 0
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: *not configured in Demo; configured in Registered*
+
+  Entry 026
+    Raw laser: -
+    Projectile ID: 29
+    Projectile description: Robot Smart missile tracker
+    Named source meaning: Robot Smart missile tracker
+    Speed (5 levels): 90 (all)
+    Damage (5 levels): 12/14/16/18/20
+    Homing: yes
+    Lifetime: 8
+    Radius: 0
+    Bounce: 0
+    Children: n/a (HAM v2)
+    Robots: weapon 1: -
+    Robots: weapon 2: -
+    Demo status: configured in Demo
+
+Original Descent Master 2.0 names - D2 Demo 1.0
+-----------------------------------------------
+
+The original Descent Master editor displayed *every name provided in
+DMLASERS.TXT*, independently of whether the game defined that projectile. The
+old reference numbers are not always stored raw laser values. *Bold* marks a
+changed, added, or missing name (including capitalization), compared with the
+current list. Descriptions are historical evidence of naming, not proof of an
+in-game weapon.
+
+  TABLE 14
+  ----------------------------------------------------------------------
+  Entry 001
+    Original reference no.: 1
+    Raw laser: 0
+    Projectile ID: 0
+    Original Descent Master 2.0 name: Laser 1
+    Current description: Laser 1
+
+  Entry 002
+    Original reference no.: 2
+    Raw laser: 1
+    Projectile ID: 1
+    Original Descent Master 2.0 name: Laser 2
+    Current description: Laser 2
+
+  Entry 003
+    Original reference no.: 3
+    Raw laser: 2
+    Projectile ID: 2
+    Original Descent Master 2.0 name: Laser 3
+    Current description: Laser 3
+
+  Entry 004
+    Original reference no.: 4
+    Raw laser: 3
+    Projectile ID: 3
+    Original Descent Master 2.0 name: Laser 4
+    Current description: Laser 4
+
+  Entry 005
+    Original reference no.: 5
+    Raw laser: 4
+    Projectile ID: 30
+    Original Descent Master 2.0 name: Super laser 5
+    Current description: Super laser 5
+
+  Entry 006
+    Original reference no.: 6
+    Raw laser: 5
+    Projectile ID: 31
+    Original Descent Master 2.0 name: Super laser 6
+    Current description: Super laser 6
+
+  Entry 007
+    Original reference no.: 7
+    Raw laser: 6
+    Projectile ID: 32
+    Original Descent Master 2.0 name: *Gauss cannon*
+    Current description: *Gauss bullet*
+
+  Entry 008
+    Original reference no.: 8
+    Raw laser: 7
+    Projectile ID: 33
+    Original Descent Master 2.0 name: *Helix cannon*
+    Current description: *Helix bullet*
+
+  Entry 009
+    Original reference no.: 11
+    Raw laser: 10
+    Projectile ID: 36
+    Original Descent Master 2.0 name: *Flash missiles*
+    Current description: *Flash missile*
+
+  Entry 010
+    Original reference no.: 12
+    Raw laser: 11
+    Projectile ID: 37
+    Original Descent Master 2.0 name: *Guided missiles*
+    Current description: *Guided missile*
+
+  Entry 011
+    Original reference no.: 13
+    Raw laser: 12
+    Projectile ID: 38
+    Original Descent Master 2.0 name: *Smart mines*
+    Current description: *Smart mine*
+
+  Entry 012
+    Original reference no.: 16
+    Raw laser: 15
+    Projectile ID: 41
+    Original Descent Master 2.0 name: *Weak red bullets*
+    Current description: *Weak red bullet*
+
+  Entry 013
+    Original reference no.: 17
+    Raw laser: 16
+    Projectile ID: 42
+    Original Descent Master 2.0 name: *Fire balls*
+    Current description: *Fire ball*
+
+  Entry 014
+    Original reference no.: 18
+    Raw laser: 17
+    Projectile ID: 43
+    Original Descent Master 2.0 name: Weak white laser
+    Current description: Weak white laser
+
+  Entry 015
+    Original reference no.: 19
+    Raw laser: 18
+    Projectile ID: 44
+    Original Descent Master 2.0 name: *Bouncing fire balls*
+    Current description: *Slow Phoenix bullet*
+
+  Entry 016
+    Original reference no.: 22
+    Raw laser: 21
+    Projectile ID: 47
+    Original Descent Master 2.0 name: *Smart mine glowballs*
+    Current description: *Smart-mine tracker*
+
+  Entry 017
+    Original reference no.: 23
+    Raw laser: 22
+    Projectile ID: 48
+    Original Descent Master 2.0 name: *Glowballs*
+    Current description: *Green plasma ball*
+
+  Entry 018
+    Original reference no.: 25
+    Raw laser: 24
+    Projectile ID: 50
+    Original Descent Master 2.0 name: *Enemy flash missiles*
+    Current description: *Robot flash missile*
+
+  Entry 019
+    Original reference no.: 26
+    Raw laser: 25
+    Projectile ID: 51
+    Original Descent Master 2.0 name: *Enemy mines*
+    Current description: *Robot mine*
+
+  Entry 020
+    Original reference no.: -
+    Raw laser: 26
+    Projectile ID: 52
+    Original Descent Master 2.0 name: *(not listed)*
+    Current description: *Robot gauss bullet*
+
+What changed between D2 demo and registered?
+============================================
+
+The *53 demo weapon slots* and the *62 registered weapon slots* can be
+compared by projectile ID, but several demo records are unconfigured and *the
+respective game engines may differ*. The following is a data-table comparison
+only, not a claim about whether every item can be fired in normal gameplay.
+
+  TABLE 15
+  ----------------------------------------------------------------------
+  Entry 001
+    Projectile ID: 14
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 002
+    Projectile ID: 18
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, homing, configured state
+
+  Entry 003
+    Projectile ID: 20
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 004
+    Projectile ID: 21
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 005
+    Projectile ID: 22
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 006
+    Projectile ID: 24
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 007
+    Projectile ID: 25
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed
+
+  Entry 008
+    Projectile ID: 26
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 009
+    Projectile ID: 28
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, homing, configured state
+
+  Entry 010
+    Projectile ID: 29
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 011
+    Projectile ID: 32
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 012
+    Projectile ID: 33
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 013
+    Projectile ID: 34
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 014
+    Projectile ID: 35
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 015
+    Projectile ID: 37
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 016
+    Projectile ID: 39
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 017
+    Projectile ID: 40
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 018
+    Projectile ID: 41
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed
+
+  Entry 019
+    Projectile ID: 42
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed
+
+  Entry 020
+    Projectile ID: 43
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 021
+    Projectile ID: 44
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 022
+    Projectile ID: 45
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 023
+    Projectile ID: 46
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+  Entry 024
+    Projectile ID: 48
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 025
+    Projectile ID: 49
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, homing, configured state
+
+  Entry 026
+    Projectile ID: 50
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: speed, damage
+
+  Entry 027
+    Projectile ID: 51
+    Demo configured: yes
+    Registered configured: yes
+    Speed / damage different?: damage
+
+  Entry 028
+    Projectile ID: 52
+    Demo configured: no
+    Registered configured: yes
+    Speed / damage different?: speed, damage, configured state
+
+Total changed/available-state-different weapon records among IDs 0..52: *28*.
+Registered contains *nine additional stored IDs 53..61*.
+
+Historical Descent Master 2.0 naming ambiguities explained by game data
+=======================================================================
+
+  - *D2 raw 21 vs 22 vs 23:* actual projectile IDs *47 / 48 / 49*. ID 48 is
+    *not homing* and has speed 50/80/100/120/150. IDs 47 and 49 are homing and
+    receive an additional *quarter initial speed* adjustment in the published
+    registered-game firing code. Thus appearance alone is misleading.
+  - *D2 raw 14 -> 28:* in Registered, Earthshaker ID 40 has children=54 (raw
+    28); the latter is its homing fragment, not a second regular Earthshaker
+    rocket.
+  - *D2 raw 32 -> 33:* robot Earthshaker ID 58 has children=59 (raw 33);
+    distinct missile and homing child.
+  - *D2 raw 18 / 19:* different Phoenix variants (IDs 44/45), with different
+    speeds/damage values.
+
+Provenance and limitations
+==========================
+
+  - Public reference engine code: Descent I BM.C [5], Descent I WEAPON.H [1],
+    Descent I LASER.C [6], Descent II BM.C [7], Descent II WEAPON.H [8],
+    Descent II LASER.C [9].
+  - The data describes the *specific files identified by SHA-256 above*. A
+    modded HAM, different patch release or extra mission may change these
+    numbers.
+  - D1 Demo 1.0 and 1.4 weapon definitions were recovered from the matching
+    HOGs (BITMAPS.BIN) rather than inferred from their PIGs; the early EXEs
+    were not disassembled to validate all firing-path mappings.
+  - In-editor raw-value/weapon labels and this reference are *read-only
+    descriptions*; this file does not change gameplay and is not required by
+    the application at runtime.
+  - No original game data files, recovered historical VB3 source, graphics or
+    sounds are redistributed with this document.
+
+LINKS AND SOURCE REFERENCES
+===========================
+  [1] D1 weapon-index definitions
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H
+  [2] original weapon-selection code
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.C
+  [3] D2 primary-weapon index mapping
+    https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAP
+    ON.C
+  [4] BMREAD.C
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C
+    #L450-L477
+  [5] Descent I BM.C
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C
+  [6] Descent I LASER.C
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C
+  [7] Descent II BM.C
+    https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C
+  [8] Descent II WEAPON.H
+    https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAP
+    ON.H
+  [9] Descent II LASER.C
+    https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASE
+    R.C
