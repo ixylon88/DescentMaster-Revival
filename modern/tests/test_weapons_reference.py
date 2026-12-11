@@ -270,7 +270,7 @@ with TemporaryDirectory() as temp:
     without_name = weapons.md_rows_d2(d2_demo, {}, {}, {}, "selectable",
                                       registered=reg)
     with_name = weapons.md_rows_d2(
-        d2_demo, {}, {}, {8: "Phoenix bullet", 9: "Omega bullet"},
+        d2_demo, {}, {}, {8: "Demo-only name for Phoenix", 9: "Demo-only name for Omega"},
         "selectable", registered=reg)
     assert_names_only(without_name, with_name, 2)
     for row in with_name:
