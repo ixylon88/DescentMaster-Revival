@@ -8,6 +8,10 @@ typedef struct DmsD1Geometry {
     unsigned int segments;
     unsigned char boundary[900], external[900];
     unsigned short children[900][6];
+    unsigned int stations, robot_centers;
+    unsigned short station_segment[50], robot_station[20];
+    unsigned char station_type[50];
+    unsigned short robot_original_segment[20];
 } DmsD1Geometry;
 
 /* Read packed segment records within the independently bounded mine section.
