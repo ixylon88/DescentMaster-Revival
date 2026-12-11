@@ -47,5 +47,5 @@ foreach ($name in @('WEAPONS.md', 'WEAPONS.txt')) {
         }
     }
 
-    Write-Host "Packaged legacy-readable $name: $targetPath"
+    Write-Host "Packaged legacy-readable ${name}: $targetPath"
 }
