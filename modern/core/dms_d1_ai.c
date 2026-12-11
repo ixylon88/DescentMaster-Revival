@@ -33,7 +33,10 @@ int dms_d1_ai_object(DmsD1AiReferences *refs, unsigned int index,
     if (start != 65535U && length != 0U) {
         if (start >= DMS_D1_AI_POINTS || length > DMS_D1_AI_POINTS - start ||
             cursor >= length || (ai[4] != 1U && ai[4] != 255U)) return 0;
-        for (i = start; i < start + length; ++i) mark(refs->points, i);
+        for (i = start; i < start + length; ++i) {
+            mark(refs->points, i);
+            if (i != start) mark(refs->steps, i);
+        }
     }
     mark(refs->objects, index);
     return 1;
@@ -55,4 +58,9 @@ int dms_d1_ai_point(const DmsD1AiReferences *refs, unsigned int index,
     if (index >= DMS_D1_AI_POINTS || segments < 1U || segments > 900U) return 0;
     return !marked(refs->points, index) ||
            (record[2] == 0U && record[3] == 0U && le16(record) < segments);
+}
+
+int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index)
+{
+    return index > 0U && index < DMS_D1_AI_POINTS && marked(refs->steps, index);
 }
