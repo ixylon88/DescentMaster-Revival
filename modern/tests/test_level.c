@@ -82,6 +82,47 @@ static void expect(unsigned int size, const char *entry, DmsLevelStatus wanted,
     check(same, "read leaves fixture byte-identical");
 }
 
+static void geometry_rdl(unsigned char *p)
+{
+    unsigned int i;
+    memset(p, 0, 280U);
+    memcpy(p, "LVLP", 4U);
+    put32(p + 4U, 1UL);
+    put32(p + 8U, 20UL);
+    put32(p + 12U, 273UL);
+    put32(p + 16U, 280UL);
+    p[21] = 8U;
+    p[23] = 1U;
+    p[121] = 1U; /* side zero has an external child */
+    p[122] = 254U; p[123] = 255U;
+    for (i = 0U; i < 8U; ++i) p[124U + 2U*i] = (unsigned char)i;
+}
+
+static void test_geometry(void)
+{
+    DmsLevelMetadata m;
+    DmsD1Geometry g;
+    geometry_rdl(data);
+    check(write_data(280U), "geometry loose fixture");
+    check(dms_read_d1_level_geometry(path, NULL, &m, &g) == DMS_LEVEL_OK &&
+        m.vertices == 8U && g.segments == 1U &&
+        g.boundary[0] == 62U && g.external[0] == 1U, "loose geometry");
+    put32(data + 12U, 272UL);
+    check(write_data(280U), "short mine fixture");
+    check(dms_read_d1_level_geometry(path, NULL, &m, &g) == DMS_LEVEL_MALFORMED &&
+        !m.segments && !g.segments, "mine boundary enforced");
+    memset(data, 0, sizeof(data));
+    memcpy(data, "DHF", 3U);
+    memcpy(data + 3U, "LEVEL01.RDL", 11U);
+    put32(data + 16U, 280UL);
+    geometry_rdl(data + 20U);
+    check(write_data(300U), "geometry HOG fixture");
+    check(dms_read_d1_level_geometry(path, "level01.rdl", &m, &g) == DMS_LEVEL_OK &&
+        g.segments == 1U && g.boundary[0] == 62U, "HOG geometry relative offsets");
+    check(dms_read_d1_level_geometry(path, "missing.rdl", &m, &g) ==
+        DMS_LEVEL_NOT_FOUND && !m.segments && !g.segments, "missing geometry clears output");
+}
+
 int main(int argc, char **argv)
 {
     DmsLevelMetadata m;
@@ -151,6 +192,7 @@ int main(int argc, char **argv)
     hog();
     memset(data + 27U, 'A', 13U);
     expect(172U, "level02.rdl", DMS_LEVEL_MALFORMED, "unterminated entry name");
+    test_geometry();
     check(remove(path) == 0, "remove fixture");
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
