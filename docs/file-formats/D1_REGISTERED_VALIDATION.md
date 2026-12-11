@@ -125,3 +125,13 @@ dms-level-tests.exe C:\\DESCENT\\DESCENT.HOG level02.rdl level27.rdl
 ```
 
 Local GCC C89/pedantic/warnings-as-errors run: 77 checks, zero failures. All 27 regular and three secret levels of the supplied Registered HOG returned vertex/segment counts matching the independent Python extraction. No game assets or saves are committed. Mission resolution, additional resource metadata and full validation remain in #54; a successful metadata read is not permission to edit a save.
+
+## C89 mission target mapping
+
+`modern/core/dms_mission.[ch]` reads the raw DGSS v7 mission name, between-level flag and current/next level directly from the saved header. For the empty built-in mission name, it maps levels 1..27 to LEVEL01.RDL..LEVEL27.RDL and -1..-3 to LEVELS1.RDL..LEVELS3.RDL. A between-level save selects the next level. For a named mission it reads the corresponding MSN descriptor from the selected game directory and uses the declared regular/secret level ordering and optional HOG override. Source: [MISSION.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/MISSION.C).
+
+The parser deliberately accepts a conservative subset of MSN syntax: first name, then type=normal; bounded ASCII lines, ordinary DOS filenames, max 30 regular / 5 secret levels, valid secret entry levels, one optional HOG override. It rejects unsupported directives/variants and malformed lists; no fallback to the built-in mission. Native filesystem case rules apply to the MSN path; no CD/alternate-directory search is implemented. No mission or level contents are changed. A successful mapping is **not** validation of the installation, the actual level or the save.
+
+Next step: use the target together with `dms_level` and match the original [CFILE.C](https://github.com/videogamepreservation/descent/blob/master/CFILE/CFILE.C) lookup order: loose level, alternate mission HOG, then DESCENT.HOG. Distinguish genuinely missing files from inaccessible or malformed higher-priority assets; do not silently fall back on ambiguous errors. Only then use the independently verified segment count in the complete save validator.
+
+Tests: local GCC strict C89 and ASan/UBSan, 86 checks each, zero failures. The four private reference saves map as expected: two built-in targets (LEVEL02.RDL and LEVEL27.RDL), two custom targets rejected because their MSN files are not supplied. Custom mission mapping has synthetic coverage only. To reproduce on private data, run `dms-mission-tests.exe <game-directory> <save-path> ...` (diagnostic mode prints each result, not an authorization). No private data is committed. The new module is tested separately; GUI and writer are not linked to it yet.
