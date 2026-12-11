@@ -26,12 +26,14 @@ Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
 is the D1 Registered DGSS v7 full-validation effort. PR #60 (structure,
 selected references, AI and object control) and #65 (PIG metadata and
 selected resource references) are merged; #64 was closed as superseded.
-PR #66 adds bounded compiled-mine geometry and side texture checks,
-asset inventory and reproducibility tools; it is open at this review.
-Check the latest head and CI before merging. The production write gate
+PR #66 (bounded compiled-mine geometry, side textures, asset inventory
+and reproducibility tools) is merged. The current topology increment
+adds reciprocal segment links and matching reversed cyclic face indices.
+Check the open PR's latest head and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
-Next: reciprocal segment connections and common face vertices; remaining
+Next: verify active AI path adjacency against the checked level topology;
+review geometry coordinates and triangulation/normal checks, remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation

@@ -50,3 +50,52 @@ A separate read-only directory audit of both private Anniversary Edition and Lev
 The origin of the malformed bytes is unknown; do not assume the retail CDs themselves were defective. Do not repair or normalize the supplied files. None was used for the 17 reference levels above.
 
 The reusable audit and C89 geometry batch scripts are documented in [modern/tools/README.md](../../modern/tools/README.md). Both were rerun against the private corpus with the same results. Tested Git blobs: archive audit e019bdead8e20869bb6d9076efa18c9e9ec638ba and geometry batch 48e82b4ab660ac3c895bf14d2fed0eb4156d95e6.
+
+
+## Reciprocal connections and shared face winding
+
+Following #66, the same C89 mine reader now validates the complete internal
+connection graph before returning its side masks. Each nonnegative child
+must have exactly one side pointing back to the originating segment, and
+the four global vertex indices of the shared face must match in reverse
+cyclic order (the first vertex may differ). This is consistent with the
+original [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C)
+connection check for quadrilateral sides; the original also checks
+triangulation and normals, which are not covered here. The -1 boundary
+and -2 external sentinels require no return link.
+
+During the existing bounded segment walk, retain six child indices and
+eight vertex indices per segment in a temporary heap allocation; on
+16-bit-short targets this is 28 bytes per segment, at most 25,200 bytes.
+Free the table before returning; the persistent side masks are unchanged.
+No second disk walk or duplicate parser is introduced. An allocation
+failure rejects the geometry; the current boolean helper cannot
+distinguish that failure from malformed geometry. A dedicated diagnostic
+and actual DOS/Win16 memory budget measurement remain pending.
+
+Local verification (GCC strict C89, ASan/UBSan): 25 focused tests, zero
+failures, including seven new reciprocal/face cases. The extended
+compiled-helper batch test on the 17 private save/level pairs accepted
+all 17,528 directed internal connections (8,764 pairs, counting repeated
+reference levels), all 40,278 sides and the same 16 original texture
+outliers. In addition to the existing 34 negative texture checks, it
+replaced one internal child by the external sentinel in a temporary RDL
+copy for each reference, leaving the serialized length unchanged. All
+17 broken return links were rejected and output geometry cleared.
+Input hashes unchanged. Both Python tools passed compilation. The
+original game was not run; the complete integrated save validator was
+not rerun locally in this increment.
+
+The exact tested Git blobs are:
+- `dms_d1_geometry.c`: `37e36eed22bd9b7be2c6f7a04421f5427db23cfa`
+- `test_d1_geometry.c`: `5f0834facfff734a04978c71a002a8c000e7cdad`
+- `inspect_d1_side_textures.py`: `349343263ed7888855e7c4336373aa4cfc1177d6`
+- `verify_d1_side_textures.py`: `5ff0fbd0c320bc9161147b163ad007b07d01a5fb`
+
+Reproduce with the existing shared-library build and batch command in
+[modern/tools/README.md](../../modern/tools/README.md). The same API and
+build scripts are used; no additional local test harness is needed.
+Remaining geometry checks include actual vertex coordinates, convexity,
+triangle/normal consistency, object positions, level identity and
+adjacency of saved AI paths. The temporary table is not retained for
+AI-path validation. This does not authorize writes.

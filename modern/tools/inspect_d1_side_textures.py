@@ -19,7 +19,7 @@ def u32(data, pos):
     return struct.unpack('<I', take(data, pos, 4))[0]
 
 
-def mine_sides(data):
+def mine_sides(data, child_offsets=None):
     if data[:8] != b'LVLP\x01\x00\x00\x00':
         raise ValueError('unsupported RDL')
     mine, end = u32(data, 8), u32(data, 12)
@@ -40,6 +40,8 @@ def mine_sides(data):
         for bit in range(6):
             child = 65535
             if mask & (1 << bit):
+                if child_offsets is not None and u16(data, pos) < segments:
+                    child_offsets.append(pos)
                 child = u16(data, pos)
                 pos += 2
             children.append(child)
