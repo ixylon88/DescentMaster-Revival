@@ -71,6 +71,22 @@ int main(void)
     check(!dms_d1_ai_local(&refs, 350U, local), "local index outside table");
     check(!dms_d1_ai_point(&refs, 2500U, point, 3U), "point index outside table");
     check(!dms_d1_ai_point(&refs, 0U, point, 0U), "missing level context");
+    check(!dms_d1_ai_step_required(&refs, 0U), "first point has no predecessor");
+    check(dms_d1_ai_step_required(&refs, 1U), "reverse path requires step");
+    check(!dms_d1_ai_step_required(&refs, 2498U), "path start has no predecessor");
+    check(dms_d1_ai_step_required(&refs, 2499U), "final pool step");
+    check(!dms_d1_ai_step_required(&refs, 2500U), "step outside pool");
+    obj[162] = 1U;
+    put16(obj + 172U, 2U); put16(obj + 174U, 2U);
+    check(dms_d1_ai_object(&refs, 6U, obj), "adjacent independent path");
+    check(!dms_d1_ai_step_required(&refs, 2U), "no edge between separate paths");
+    check(dms_d1_ai_step_required(&refs, 3U), "second path step");
+    put16(obj + 172U, 1U);
+    check(dms_d1_ai_object(&refs, 7U, obj), "overlapping range");
+    check(dms_d1_ai_step_required(&refs, 2U), "edge required by overlapping path");
+    put16(obj + 172U, 20U); put16(obj + 174U, 1U);
+    check(dms_d1_ai_object(&refs, 8U, obj), "single point path");
+    check(!dms_d1_ai_step_required(&refs, 20U), "single point has no edge");
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
