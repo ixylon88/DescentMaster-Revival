@@ -111,6 +111,7 @@ function Assert-LegacyPe {
 
 $probe = Join-Path $root 'core\dms_probe.c'
 $format = Join-Path $root 'core\dms_format.c'
+$level = Join-Path $root 'core\dms_level.c'
 $fields = Join-Path $root 'core\dms_fields.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
@@ -126,6 +127,7 @@ $tests = @(
     @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
     @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
+    @{ Name = 'level';  Source = Join-Path $root 'tests\test_level.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
     @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
@@ -139,6 +141,9 @@ try {
         $sources = @($probe, $format, $test.Source)
         if ($test.Name -eq 'fields') {
             $sources = @($probe, $format, $fields, $fixed, $test.Source)
+        }
+        if ($test.Name -eq 'level') {
+            $sources = @($level, $test.Source)
         }
         if ($test.Name -eq 'fixed') {
             $sources = @($fixed, $test.Source)
