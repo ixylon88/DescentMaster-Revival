@@ -27,6 +27,46 @@ Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)*
 - Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.
 - Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D1 Shareware has only 28 weapon declarations (IDs 0..27) with five unavailable/reserved slots (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.
 
+
+## Primary weapon slots and availability
+
+The following tables describe **selectable primary-weapon slots**, not laser-level raw values or every projectile stored in PIG/HAM. **Configured** means a weapon-info record contains actual projectile parameters. It does NOT prove that the weapon is owned by an individual player or appears as a pickup in a particular level.
+
+### Descent I: Shareware 1.0/1.4 versus Registered
+
+The original [D1 weapon-index definitions](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H) define five primary slots. In SHAREWARE, the [original weapon-selection code](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.C) rejects slot indices **3 and 4** (NUM_SHAREWARE_WEAPONS = 3). The version-matched BITMAPS.BIN files for both demos mark **projectile 13 (Plasma)** and **14 (Fusion)** with registered-only weapon declarations. These are separate checks of weapon-slot availability and projectile configuration.
+
+| Slot | Primary weapon | Projectile ID(s) | D1 Shareware 1.0 / 1.4 | D1 Registered |
+|---:|---|---|---|---|
+| 0 | Laser cannon (levels 1-4) | 0, 1, 2, 3 | configured / selectable | configured |
+| 1 | Vulcan cannon | 11 | configured / selectable | configured |
+| 2 | Spreadfire cannon | 12 | configured / selectable | configured |
+| 3 | Plasma cannon | 13 | **registered-only / disabled in Shareware** | configured |
+| 4 | Fusion cannon | 14 | **registered-only / disabled in Shareware** | configured |
+
+The Shareware game has **Laser, Vulcan and Spreadfire**, but **Plasma and Fusion** are explicitly excluded. A historical Descent Master text label must not override this game-data rule.
+
+### Descent II: Demo 1.0 versus Registered
+
+The published [D2 primary-weapon index mapping](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.C) assigns ten slots, shown below. In the supplied original D2DEMO.HAM (format v2), the records for **Fusion (14)**, **Phoenix (34)** and **Omega (35)** contain zero speed, damage and lifetime. Other listed primary projectiles are configured, including **Plasma (13)**, **Gauss (32)**, **Helix (33)** and Super Laser levels 5/6 (30/31).
+
+| Slot | Primary weapon | Projectile ID(s) | D2 Demo 1.0 HAM | D2 Registered HAM |
+|---:|---|---|---|---|
+| 0 | Laser cannon (levels 1-4) | 0, 1, 2, 3 | configured | configured |
+| 1 | Vulcan cannon | 11 | configured | configured |
+| 2 | Spreadfire cannon | 12 | configured | configured |
+| 3 | Plasma cannon | 13 | configured | configured |
+| 4 | Fusion cannon | 14 | **not configured in Demo; configured in Registered** | configured |
+| 5 | Super Laser (levels 5-6) | 30, 31 | configured | configured |
+| 6 | Gauss cannon | 32 | configured | configured |
+| 7 | Helix cannon | 33 | configured | configured |
+| 8 | Phoenix cannon | 34 | **not configured in Demo; configured in Registered** | configured |
+| 9 | Omega cannon | 35 | **not configured in Demo; configured in Registered** | configured |
+
+The **Super Laser** row refers to the ordinary Laser upgrade (levels 5 and 6), not an additional checkbox in Descent Master 2.0a. The three unconfigured Demo primary weapons match the historical editors grayed-out **Fusion, Phoenix, Omega** controls.
+
+**Limit:** This verifies on-disk game-weapon configuration and the published D2 index mapping. The exact D2 Demo 1.0 executable firing/pickup logic has not been disassembled. Savegame ownership bits and any future editor disablement must be investigated and tested separately.
+
 ## Descent I - registered (30 complete weapon records)
 
 Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.
