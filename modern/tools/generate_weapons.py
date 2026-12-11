@@ -617,7 +617,7 @@ def md_rows_d2(records,r1,r2,names,section,registered=None):
                 status='**not configured in Demo; configured in Registered**'
             else:
                 status='**not configured in Demo or Registered**'
-            row=row[:-1]+' '+status+' |'
+            row+=' '+status+' |'
         rows.append(row)
     return rows
 
