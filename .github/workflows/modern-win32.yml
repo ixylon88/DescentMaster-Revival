@@ -46,7 +46,7 @@ jobs:
             -o /tmp/dms-level-tests
           /tmp/dms-level-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
-            modern/core/dms_mission.c modern/tests/test_mission.c \
+            modern/core/dms_mission.c modern/core/dms_level.c modern/tests/test_mission.c \
             -o /tmp/dms-mission-tests
           /tmp/dms-mission-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
