@@ -16,7 +16,7 @@ foreach ($name in @('WEAPONS.md', 'WEAPONS.txt')) {
     $targetPath = Join-Path $OutputDirectory $name
     $content = [System.IO.File]::ReadAllText(
         $sourcePath,
-        [System.Text.Encoding]::ASCII
+        [System.Text.Encoding]::UTF8
     )
 
     if ($content.Length -eq 0 -or $content -match '[^\x00-\x7F]') {
