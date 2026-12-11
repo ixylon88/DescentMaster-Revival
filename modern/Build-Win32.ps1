@@ -14,8 +14,8 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
-# Publish the source-derived ASCII weapon reference with the executable.
-Copy-Item -LiteralPath (Join-Path $root 'WEAPONS.md') -Destination (Join-Path $output 'WEAPONS.md') -Force
+# Package ASCII/CRLF for original Windows Notepad without changing Git text.
+& (Join-Path $root 'Copy-WeaponsReference.ps1') -OutputDirectory $output
 
 # Generate the same build identity for modern and historical Win32 targets.
 & (Join-Path $root 'tests\Test-BuildInfo.ps1')
