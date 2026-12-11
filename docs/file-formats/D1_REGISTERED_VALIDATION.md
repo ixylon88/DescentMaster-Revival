@@ -159,3 +159,20 @@ Robot-center records are checked for in-range segment/station references, and ea
 Strict GCC C89 and combined ASan/UBSan: 233 checks, zero failures each. Both supplied built-in saves pass with independently resolved segment counts of 403/313 and exact EOF. Each was copied privately and separately corrupted at a wall-side assignment and at the reactor link count; all four modified copies were refused in the expected section, and the original bytes remain unchanged. Positive robot-center records are synthetic only; the four supplied saves contain no robot-center records. Real in-game testing remains pending. Tested core/test blobs: e8646ff6a5e66ddd934042bfa2f2aab40d2dfb92 and 74ba1d0cf27f37895f073701a30479e9c07dd08b. No game data committed.
 
 Remaining: actual level geometry and resource cross-checks, active object control/union and AI path checks, reactor state and settings semantics, between-level semantics, installation identity and write gates. No production editor behavior changes, no write authorization.
+
+
+## Active AI state and path references
+
+The packed object's control union starts at +158. Only live CT_AI objects contribute an AI record and path references; the original loader stores all 350 local records and all 2500 point records regardless of use. The same streaming parser now calls the small C89 helper in `dms_d1_ai.[ch]` and tracks referenced indices with two bitsets (357 bytes total), not with another copy of the save. Source: [AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/AISTRUCT.H), [AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C) and [AIPATH.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AIPATH.C).
+
+For live AI objects, validate known behavior codes, local mode, path start/length/cursor and direction when a path exists, and the segment number of each referenced point against the independently obtained RDL count. Preserve the -1 no-path sentinel and zero-length paths; ignore stale unused local records and unreferenced point capacity. All bytes are still consumed. The path-direction check is currently conservative (forward or backward). This is not yet a check of actual path adjacency, all AI flags, animation states, boss/cloak state, or object control unions. Neither structural nor reference success permits writes.
+
+Local strict C89 and combined ASan/UBSan: 248 integrated structure/reference checks plus 25 focused AI checks (273 total), zero failures. Exact repository blob hashes verified for the compiled parser, helper and both tests. Seven newly supplied original-game saves and the two older built-in mission saves pass the complete currently implemented compiled C89 reference check. Independently resolved HOG counts for the new files: 498, 285, 285, 467, 285, 399, 285. The seven new files contain 326 live CT_AI records and 20 nonempty allocated paths, as well as positive real robot-center records (seven total), an active door, destroyed reactor, and a secret level. No editor-generated data is used as positive reference.
+
+19 private modified copies (seven invalid active AI modes, six out-of-range referenced path segments, six overflowing path lengths) are rejected by the integrated C89 reference checker in the expected section, while the shape-only checker accepts all 19. Original files were verified unchanged. No game data or personal saves are committed. The test executable also supports a read-only diagnostic mode to reproduce the positive check without creating synthetic fixtures:
+
+```text
+dms-d1-structure-tests.exe --check path/to/SAVE.SG0 467
+```
+
+Use the actual independently obtained segment count for the selected level (e.g. via the existing HOG diagnostic); 467 is only an example. Original-game load tests remain pending. The two older custom-mission saves still lack their matching assets. The production writer and GUI remain unchanged.
