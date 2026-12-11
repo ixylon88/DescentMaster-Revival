@@ -27,6 +27,8 @@ try {
     $format = Join-Path $root 'core\dms_format.c'
     $level = Join-Path $root 'core\dms_level.c'
     $levelTests = Join-Path $root 'tests\test_level.c'
+    $d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
+    $d1GeometryTests = Join-Path $root 'tests\test_d1_geometry.c'
     $mission = Join-Path $root 'core\dms_mission.c'
     $missionTests = Join-Path $root 'tests\test_mission.c'
     $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
@@ -83,14 +85,21 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 format tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $level $levelTests /Fe:dms-level-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Geometry $d1GeometryTests /Fe:dms-d1-geometry-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 geometry test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-geometry-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 geometry tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $level $d1Geometry $levelTests /Fe:dms-level-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 level metadata test build failed.' }
     if (-not $SkipTests) {
         & .\dms-level-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 level metadata tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $mission $level $missionTests /Fe:dms-mission-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $mission $level $d1Geometry $missionTests /Fe:dms-mission-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 mission target test build failed.' }
     if (-not $SkipTests) {
         & .\dms-mission-tests.exe
@@ -125,7 +134,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 resource tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1StructureTests /Fe:dms-d1-structure-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-structure-tests.exe

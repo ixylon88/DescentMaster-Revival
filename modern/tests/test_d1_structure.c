@@ -255,6 +255,13 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {
+            status = dms_check_d1_geometry(argv[2], argv[3], argv[4],
+                argc == 6 ? argv[5] : NULL, &report);
+            printf("%d: %s at %lu\n", (int)status,
+                   report.section ? report.section : "input", report.offset);
+            return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+        }
         if (!((argc == 4 && strcmp(argv[1], "--check") == 0) ||
               (argc == 5 && strcmp(argv[1], "--check-resources") == 0))) {
             fprintf(stderr, "usage: %s --check SAVE SEGMENTS or --check-resources SAVE SEGMENTS PIG\n", argv[0]);
@@ -307,6 +314,11 @@ int main(int argc, char **argv)
     check(dms_check_d1_resources(path, 3U, path, &report) == DMS_D1_STRUCTURE_RESOURCE &&
           report.section && strcmp(report.section, "PIG metadata") == 0,
           "invalid PIG context rejected");
+    check(dms_check_d1_geometry(path, path, NULL, NULL, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "missing geometry context rejected");
+    check(dms_check_d1_geometry(path, path, path, NULL, &report) == DMS_D1_STRUCTURE_GEOMETRY &&
+          report.section && strcmp(report.section, "RDL geometry") == 0,
+          "invalid geometry context rejected");
     test_references();
     test_ai_integration();
     check(remove(path) == 0, "remove fixture");
