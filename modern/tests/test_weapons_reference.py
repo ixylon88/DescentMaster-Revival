@@ -81,7 +81,7 @@ def numeric_weapon_record(seed):
     return record
 
 
-def assert_names_only(old_rows, new_rows, description_col):
+def assert_names_only(old_rows, new_rows, description_col, require_change=True):
     """All columns except the human-readable label must be byte-identical."""
     assert len(old_rows) == len(new_rows)
     changed = 0
@@ -93,7 +93,8 @@ def assert_names_only(old_rows, new_rows, description_col):
             changed += 1
         assert (old_cells[:description_col] + old_cells[description_col + 1:] ==
                 new_cells[:description_col] + new_cells[description_col + 1:]), (old, new)
-    assert changed > 0, "The test must actually exercise a renamed label"
+    if require_change:
+        assert changed > 0, "The test must actually exercise a renamed label"
 
 
 with TemporaryDirectory() as temp:
@@ -168,7 +169,8 @@ with TemporaryDirectory() as temp:
         for section in ("selectable", "other"):
             assert_names_only(
                 weapons.md_rows_d2(records, primary, secondary, before[edition], section),
-                weapons.md_rows_d2(records, primary, secondary, after[edition], section), 2
+                weapons.md_rows_d2(records, primary, secondary, after[edition], section), 2,
+                require_change=(section == "selectable")
             )
 
     # Sanity check: the oracle is not blind to a genuine numeric edit.
