@@ -431,9 +431,25 @@ def md_rows_d1(records,robots,names):
     return rows
 
 
-def md_rows_d2(records,r1,r2,names):
+def d2_projectile_sections(count):
+    """Partition the D2 HAM table by ordinary-Laser raw accessibility."""
+    selectable = [i for i in range(count) if d2_raw(i) != '-']
+    selectable.sort(key=lambda i: int(d2_raw(i)))
+    other = [i for i in range(count) if d2_raw(i) == '-']
+    if (set(selectable) & set(other)) or len(selectable) + len(other) != count:
+        raise ValueError('D2 projectile sections overlap or omit records')
+    return selectable, other
+
+
+def md_rows_d2(records,r1,r2,names,section):
+    """Keep normal-Laser choices distinct from other HAM weapon slots."""
+    if section not in ('selectable', 'other'):
+        raise ValueError('Invalid D2 table section')
+    selectable, other = d2_projectile_sections(len(records))
+    indices = selectable if section == 'selectable' else other
     rows=[]
-    for i,rec in enumerate(records):
+    for i in indices:
+        rec=records[i]
         code,desc=D2_SYMBOLS.get(i,('-','-'))
         raw= int(d2_raw(i)) if d2_raw(i)!='-' else None
         listed = names.get(raw) if raw is not None else None
@@ -506,10 +522,30 @@ def main():
         f'- Demo 1.4 HOG SHA-256: `{intro_file(a.d1_demo14_hog)[1]}`; encoded BITMAPS.BIN SHA-256: `{d14meta["bitmaps_sha256"]}`.',
         '- Parameters are read directly from the corresponding original, private BITMAPS.BIN numeric declarations. Missing optional parameters use BMREAD.C defaults. The robot column includes only explicit weapon_type= references in non-gated robot definitions; absent default-weapon references and numeric robot type IDs have not been independently verified in these early builds.',
         '- This is file-data evidence, not a full reverse engineering of the corresponding executable. Unsafe/registered-only IDs are deliberately not presented as playable weapons.',
-        '', '## Descent II - registered (62 stored weapon records)','',f'Source: `descent2.ham`, `HAM!` format **v{meta2["version"]}**, containing {len(d2)} weapon records. A dash in the Raw column means the engine\'s *normal Laser* raw-level mapping does **not** directly select that low-numbered projectile ID (e.g. missiles and special shots can still be fired by other weapon slots).','', '| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |','|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
-    head+=md_rows_d2(d2,r21,r22,names['descent 2 registered'])
-    head+=['','## Descent II - demo 1.0 (53 stored weapon records)','',f'Source: `D2DEMO.HAM`, `HAM!` format **v{metam["version"]}**, with {len(dm)} weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.','', '| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |','|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
-    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'])
+
+    ]
+    d2_columns=['| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |',
+        '|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
+    head+=['','## Descent II - registered (62 stored weapon records)','',
+        f'Source: `descent2.ham`, `HAM!` format **v{meta2["version"]}**, containing {len(d2)} weapon records.',
+        '', '### D2 registered - normal-Laser raw selections (36 entries)', '',
+        'These are the **actual D2 Laser-level choices**: raw 0..3 fire normal lasers (projectile IDs 0..3); raw 4..35 fire projectile IDs 30..61. Names below come from the current D2 registered list, not from Descent I. This is the main D2 dropdown reference.', '']
+    head+=d2_columns
+    head+=md_rows_d2(d2,r21,r22,names['descent 2 registered'],'selectable')
+    head+=['', '### D2 registered - other stored projectile types (26 entries)', '',
+        'Projectile IDs **4..29** are retained in the D2 HAM for other player and enemy weapons; they are **not** selected directly by the normal-Laser raw field. Shared IDs and visuals with Descent I do **not** mean D2 inherited identical parameters. These records are reference data only.', '']
+    head+=d2_columns
+    head+=md_rows_d2(d2,r21,r22,names['descent 2 registered'],'other')
+    head+=['','## Descent II - demo 1.0 (53 stored weapon records)','',
+        f'Source: `D2DEMO.HAM`, `HAM!` format **v{metam["version"]}**, with {len(dm)} weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.',
+        '', '### D2 demo - normal-Laser raw selections (27 entries)', '',
+        'Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..52 according to the published D2 firing path (the exact early demo EXE is not independently confirmed).', '']
+    head+=d2_columns
+    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'selectable')
+    head+=['', '### D2 demo - other stored projectile types (26 entries)', '',
+        'The remaining projectile IDs 4..29 are retained here as game engine records, **not** normal-Laser raw choices. Some are unconfigured in the demo.', '']
+    head+=d2_columns
+    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'other')
     head+=['','## What changed between D2 demo and registered?','', 'The **53 demo weapon slots** and the **62 registered weapon slots** can be compared by projectile ID, but several demo records are unconfigured and **the respective game engines may differ**. The following is a data-table comparison only, not a claim about whether every item can be fired in normal gameplay.','', '| Projectile ID | Demo configured | Registered configured | Speed / damage different? |','|---:|---|---|---|']
     changed=0
     for idx in range(len(dm)):
