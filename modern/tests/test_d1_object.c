@@ -1,0 +1,85 @@
+#include "dms_d1_object.h"
+#include <stdio.h>
+#include <string.h>
+
+static int checks, failures;
+static unsigned char records[4][264];
+static DmsD1ObjectRefs refs;
+
+static void put16(unsigned char *p, unsigned int v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+}
+
+static void reset(void)
+{
+    unsigned int i;
+    memset(records, 0, sizeof(records));
+    for (i = 0U; i < 4U; ++i) {
+        records[i][4] = 4U;
+        put16(records[i] + 16U, 65535U);
+    }
+    records[3][4] = 255U;
+}
+
+static void child(unsigned int i, unsigned int parent, unsigned int prev, unsigned int next)
+{
+    records[i][4] = 1U;
+    records[i][10] = 2U;
+    records[i][13] = 16U;
+    memset(records[i] + 158U, 255, 10U);
+    put16(records[i] + 168U, parent);
+    put16(records[i] + 170U, prev);
+    put16(records[i] + 172U, next);
+}
+
+static int valid(void)
+{
+    unsigned int i;
+    for (i = 0U; i < 4U; ++i)
+        if (!dms_d1_object_record(&refs, 4U, i, records[i])) return 0;
+    return dms_d1_object_links(&refs, 4U);
+}
+
+static void expect(int wanted, const char *label)
+{
+    ++checks;
+    if (valid() != wanted) {
+        ++failures;
+        fprintf(stderr, "FAIL: %s\n", label);
+    }
+}
+
+int main(void)
+{
+    reset(); expect(1, "base");
+    records[3][10] = 255U; expect(1, "unused union");
+    records[0][10] = 3U; expect(0, "invalid control");
+    records[0][10] = 1U; put16(records[0] + 186U, 349U); expect(1, "stale danger slot");
+    put16(records[0] + 186U, 350U); expect(0, "danger out of array");
+    put16(records[0] + 186U, 65535U); expect(1, "no danger");
+    records[0][10] = 9U; put16(records[0] + 160U, 349U); expect(1, "stale shooter slot");
+    put16(records[0] + 160U, 350U); expect(0, "shooter out of array");
+    put16(records[0] + 160U, 65535U); expect(0, "negative shooter");
+    reset(); child(1U, 0U, 65535U, 2U); child(2U, 0U, 1U, 65535U);
+    put16(records[0] + 16U, 1U); expect(1, "two attached fireballs");
+    put16(records[0] + 16U, 3U); expect(0, "unused head");
+    put16(records[0] + 16U, 4U); expect(0, "head outside count");
+    put16(records[0] + 16U, 0U); expect(0, "self head");
+    put16(records[0] + 16U, 65535U); expect(0, "orphaned children");
+    put16(records[0] + 16U, 1U); put16(records[2] + 170U, 65535U); expect(0, "bad backlink");
+    put16(records[2] + 170U, 1U); put16(records[2] + 172U, 1U); expect(0, "cycle");
+    put16(records[2] + 172U, 65535U); put16(records[2] + 168U, 3U); expect(0, "wrong parent");
+    put16(records[2] + 168U, 0U); records[2][13] = 0U; expect(0, "unflagged child");
+    records[2][13] = 16U; records[2][10] = 9U; expect(0, "wrong child union");
+    records[2][10] = 2U; expect(1, "restored chain");
+    reset(); records[1][10] = 2U; memset(records[1] + 158U, 255, 10U);
+    expect(1, "inactive delete index");
+    memset(records[1] + 158U, 0, 4U); expect(0, "scheduled negative target");
+    put16(records[1] + 166U, 0U); expect(1, "scheduled target");
+    put16(records[1] + 166U, 4U); expect(0, "scheduled target outside count");
+    put16(records[1] + 166U, 1U); expect(0, "scheduled self target");
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}
