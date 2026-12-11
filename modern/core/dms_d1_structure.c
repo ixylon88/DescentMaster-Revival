@@ -1,6 +1,7 @@
 #include "dms_d1_structure.h"
 #include "dms_d1_ai.h"
 #include "dms_d1_object.h"
+#include "dms_d1_resources.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -30,6 +31,7 @@ typedef struct Reader {
     unsigned long player_object;
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
+    const DmsD1PigMetadata *resources;
 } Reader;
 
 static unsigned long le32(const unsigned char *p)
@@ -96,8 +98,16 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 return reference_error(r);
             if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
+            if (r->resources && !dms_d1_resource_object(r->resources, p)) {
+                r->status = DMS_D1_STRUCTURE_RESOURCE;
+                return 0;
+            }
             break;
         case WALL:
+            if (r->resources && !dms_d1_resource_wall(r->resources, p)) {
+                r->status = DMS_D1_STRUCTURE_RESOURCE;
+                return 0;
+            }
             link = le32(p + 4U);
             if (le32(p) >= r->segments || (link > 5UL && link != 0xffffffffUL))
                 return reference_error(r);
@@ -306,6 +316,10 @@ static void parse(Reader *r)
         return;
     }
     r->report->between_levels = (int)between;
+    if (between && r->resources) {
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return;
+    }
     r->report->section = "mission, player and settings";
     if (!take(r, prefix, sizeof(prefix))) return;
     /* Player.objnum: player-relative +16, after the 21-byte mission/level/time prefix. */
@@ -332,7 +346,8 @@ static void parse(Reader *r)
 }
 
 static DmsD1StructureStatus check(const char *path,
-    unsigned int segments, DmsD1StructureReport *report, int references)
+    unsigned int segments, DmsD1StructureReport *report, int references,
+    const DmsD1PigMetadata *resources)
 {
     Reader r;
     if (report == NULL) return DMS_D1_STRUCTURE_ARGUMENT;
@@ -342,6 +357,7 @@ static DmsD1StructureStatus check(const char *path,
     r.file = fopen(path, "rb");
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
+    r.resources = resources;
     memset(&r.ai, 0, sizeof(r.ai));
     memset(r.wall_seen, 0, sizeof(r.wall_seen));
     memset(r.door_seen, 0, sizeof(r.door_seen));
@@ -358,11 +374,26 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0);
+    return check(path, segments, report, 0, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1);
+    return check(path, segments, report, 1, NULL);
+}
+
+DmsD1StructureStatus dms_check_d1_resources(const char *path,
+    unsigned int segments, const char *pig_path, DmsD1StructureReport *report)
+{
+    DmsD1PigMetadata resources;
+    if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
+    memset(report, 0, sizeof(*report));
+    if (!path || !*path || segments < 1U || segments > 900U ||
+        !pig_path || !*pig_path) return DMS_D1_STRUCTURE_ARGUMENT;
+    if (!dms_d1_pig_metadata(pig_path, &resources)) {
+        report->section = "PIG metadata";
+        return DMS_D1_STRUCTURE_RESOURCE;
+    }
+    return check(path, segments, report, 1, &resources);
 }
