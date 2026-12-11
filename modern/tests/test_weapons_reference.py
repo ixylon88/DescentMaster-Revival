@@ -79,6 +79,24 @@ for total, suffix, expected_selectable in ((62, "registered", 36), (53, "demo", 
     assert [int(row[1]) for row in legacy] == other
     assert all(row[0] == "-" for row in legacy)
 
+    if suffix == "demo":
+        # D2 Demo stores zero-valued slots that must never be confused
+        # with weapons merely absent from historical Descent Master names.
+        assert all(len(row) == 14 for row in direct + legacy)
+        def demo_status(rows, projectile_id):
+            return next(row[-1] for row in rows
+                        if int(row[1]) == projectile_id)
+        for raw in (8, 9, 13, 14, 19, 20, 23, 26):
+            proj_id = raw + 26
+            assert demo_status(direct, proj_id) == (
+                "**not configured in Demo; configured in Registered**")
+        for proj_id in (14, 18, 28):
+            assert demo_status(legacy, proj_id) == (
+                "**not configured in Demo; configured in Registered**")
+        assert demo_status(legacy, 7) == (
+            "**not configured in Demo or Registered**")
+        assert demo_status(direct, 48) == "configured in Demo"
+
     # Labels are deliberately NOT fixed: future wording/capitalization may
     # change independently of the raw byte, projectile ID and HAM stats.
     assert any(row[0] == "22" and row[1] == "48" for row in direct)
@@ -197,6 +215,34 @@ with TemporaryDirectory() as temp:
                 weapons.md_rows_d2(records, primary, secondary, after[edition], section), 2,
                 require_change=(section == "selectable")
             )
+
+    # Configuration status follows the actual weapon data, never whether
+    # the name was present in the original editor's historical list.
+    reg = [numeric_weapon_record(i) for i in range(62)]
+    d2_demo = [numeric_weapon_record(i) for i in range(53)]
+    for record in d2_demo:
+        del record["children"]
+    for unavailable in (7, 8 + 26, 9 + 26):
+        d2_demo[unavailable] = {
+            key: (0 if not key.startswith("children") else -1)
+            for key in d2_demo[unavailable]
+        }
+    reg[7] = {key: 0 for key in reg[7]}
+    without_name = weapons.md_rows_d2(d2_demo, {}, {}, {}, "selectable",
+                                      registered=reg)
+    with_name = weapons.md_rows_d2(
+        d2_demo, {}, {}, {8: "Phoenix bullet", 9: "Omega bullet"},
+        "selectable", registered=reg)
+    assert_names_only(without_name, with_name, 2)
+    for row in with_name:
+        fields = [cell.strip() for cell in row.split("|")[1:-1]]
+        if fields[0] in ("8", "9"):
+            assert fields[4] == "0 (all)" and fields[5] == "0 (all)"
+            assert fields[-1] == (
+                "**not configured in Demo; configured in Registered**")
+    assert any("**not configured in Demo or Registered**" in row
+               for row in weapons.md_rows_d2(
+                   d2_demo, {}, {}, {}, "other", registered=reg))
 
     # Sanity check: the oracle is not blind to a genuine numeric edit.
     altered = copy.deepcopy(d1)
