@@ -19,6 +19,31 @@ spec.loader.exec_module(weapons)
 
 reference = (root / "WEAPONS.md").read_text(encoding="ascii")
 
+# The provenance table must say which *file* each checksum describes.
+# D1 demo PIGs are listed as inputs, but their weapon data comes from the
+# version-matched HOG/BITMAPS.BIN. D1 Registered uses DESCENT.PIG itself.
+provenance = reference.split("## Input files and reproducibility", 1)[1].split(
+    "Original demo executable strings", 1)[0]
+source_rows = {}
+for line in provenance.splitlines():
+    cells = [cell.strip() for cell in line.strip().split("|")[1:-1]]
+    if len(cells) == 5 and cells[0].startswith(("D1 ", "D2 ")):
+        source_rows[cells[0]] = cells
+assert len(source_rows) == 5
+expected_files = {
+    "D1 Shareware 1.0": ("DESCENT_DEMO10.PIG", "DESCENT.HOG"),
+    "D1 Shareware 1.4": ("DESCENT_DEMO14.PIG", "DESCENT.HOG"),
+    "D1 Registered": ("DESCENT.PIG", "DESCENT.PIG"),
+    "D2 Demo 1.0": ("D2DEMO.HAM", "D2DEMO.HAM"),
+    "D2 Registered": ("descent2.ham", "DESCENT2.HAM"),
+}
+for edition, (input_name, data_name) in expected_files.items():
+    row = source_rows[edition]
+    assert row[1] == f"`{input_name}`", (edition, row)
+    assert row[2].replace(",", "").isdigit()
+    assert len(row[3].strip("`")) == 64
+    assert f"`{data_name}`" in row[4], (edition, row)
+
 
 def section_rows(heading, following):
     start = reference.index(heading) + len(heading)
