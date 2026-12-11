@@ -419,6 +419,150 @@ def d2_raw(idx):
     return str(idx) if idx < 4 else str(idx-26) if idx >=30 else '-'
 
 
+
+def historical_raw(edition, reference_number):
+    """Map Descent Master 2.0's printed number to a game raw laser byte."""
+    if edition in ('descent shareware', 'descent 2 demo',
+                   'descent 2 registered'):
+        return reference_number - 1
+    if edition == 'descent registered':
+        return reference_number - 1 if reference_number <= 4 else reference_number
+    raise ValueError('Unrecognized historical edition: ' + edition)
+
+
+def current_raw(edition, reference_number):
+    """Latest corrected list: shareware still prints its special one-based refs."""
+    if edition == 'descent shareware':
+        return reference_number if reference_number <= 3 else reference_number - 1
+    return reference_number
+
+
+def historical_name_notes(edition, maintained, original):
+    """Derived short-label reference only; never ship historical DMLASERS.TXT."""
+    titles = {
+        'descent shareware': 'D1 Shareware demos 1.0/1.4',
+        'descent registered': 'D1 Registered',
+        'descent 2 demo': 'D2 Demo 1.0',
+        'descent 2 registered': 'D2 Registered',
+    }
+    if edition not in titles:
+        raise ValueError('Unrecognized historical name section')
+    old_by_raw = {}
+    for original_number, label in original.items():
+        raw = historical_raw(edition, original_number)
+        if raw in old_by_raw or raw < 0:
+            raise ValueError('Duplicate or invalid historic raw laser reference')
+        old_by_raw[raw] = (original_number, label)
+    new_by_raw = {}
+    for number, label in maintained.items():
+        raw = current_raw(edition, number)
+        if raw in new_by_raw or raw < 0:
+            raise ValueError('Duplicate or invalid corrected raw laser reference')
+        new_by_raw[raw] = label
+
+    result = [
+        '',
+        '### Original Descent Master 2.0 names - ' + titles[edition],
+        '',
+        'Historical note: the original editor used the printed reference numbers '
+        'shown below, **not necessarily the stored raw laser byte**. '
+        'The short original names are transcribed for comparison, not used '
+        'as evidence of gameplay. **Bold text denotes a difference** '
+        '(including spelling/capitalization) from the current corrected '
+        'description. These comparisons do not change any weapon data.',
+        '',
+        '| Original reference no. | Raw laser | Projectile ID | Original Descent Master 2.0 name | Current description |',
+        '|---:|---:|---:|---|---|',
+    ]
+    for raw in sorted(set(old_by_raw) | set(new_by_raw)):
+        original_number, old_name = old_by_raw.get(raw, ('-', '(not listed)'))
+        new_name = new_by_raw.get(raw, '(not listed)')
+        out_of_range = edition == 'descent registered' and raw >= 30
+        if out_of_range:
+            new_name = 'OUT OF RANGE (D1 weapon table ends at ID 29)'
+        projectile = (raw if edition.startswith('descent ') and
+                      not edition.startswith('descent 2 ')
+                      else (raw if raw <= 3 else raw + 26))
+        different = old_name != new_name
+        original_text = esc(old_name)
+        new_text = esc(new_name)
+        if different:
+            original_text = '**' + original_text + '**'
+            new_text = '**' + new_text + '**'
+        result.append('| {} | {} | {} | {} | {} |'.format(
+            original_number, raw, projectile, original_text, new_text))
+    if edition == 'descent registered':
+        result += [
+            '',
+            'D1 Registered raw **30** appears in the historical file as '
+            '`Laser 1`, but is **outside** the 30 valid weapon IDs '
+            '(0..29). Raw **7** is unsafe/unconfigured in the registered game '
+            'data even though the old list labeled it `screw up`.',
+        ]
+    return result
+
+
+def d1_demo_registered_differences(demo, registered):
+    """Compare data at matching D1 projectile IDs, not historic text labels."""
+    rows = [
+        '',
+        '## What changed between D1 Shareware Demo 1.4 and D1 Registered?',
+        '',
+        'These are **original game-data differences** by projectile ID, '
+        'independent of the historical naming convention. A missing/gated '
+        'shareware record is not evidence of a playable demo weapon. '
+        'Demo 1.0 vs 1.4 is compared separately above.',
+        '',
+        '| Projectile ID | Demo 1.4 | Registered | Differences in weapon data |',
+        '|---:|---|---|---|',
+    ]
+    count = 0
+    for i, rec in enumerate(registered):
+        demo_rec = demo[i] if i < len(demo) else None
+        reg_active = used(rec)
+        demo_active = demo_rec is not None
+        changes = []
+        if demo_active != reg_active:
+            changes.append('configured / available')
+        if i >= len(demo):
+            changes.append('additional Registered projectile')
+        if demo_active and reg_active:
+            for field, title in (('speed', 'speed'), ('strength', 'damage')):
+                old_values = [fmt_num(value) for value in demo_rec[field]]
+                new_values = [fmt_num(f16(rec[f'{field}_{j}'])) for j in range(5)]
+                if old_values != new_values:
+                    changes.append(title)
+            for field, key, title in (
+                ('homing', 'homing', 'homing'),
+                ('bounce', 'bounce', 'bounce'),
+            ):
+                if demo_rec[field] != rec[key]:
+                    changes.append(title)
+            for field, key, title in (
+                ('lifetime', 'lifetime', 'lifetime'),
+                ('radius', 'radius', 'explosion radius'),
+            ):
+                if fmt_num(demo_rec[field]) != fmt_num(f16(rec[key])):
+                    changes.append(title)
+        if changes:
+            count += 1
+            rows.append('| {} | {} | {} | {} |'.format(
+                i, 'configured' if demo_active else 'unavailable / reserved',
+                'configured' if reg_active else 'unconfigured',
+                ', '.join(changes)))
+    rows += [
+        '',
+        'Total D1 projectile records with a documented Demo 1.4 -> '
+        'Registered difference: **{}** (IDs 0..29; including added/'
+        'previously unavailable slots).'.format(count),
+        '',
+        'In the Demo 1.0 -> Demo 1.4 transition, projectile **19** '
+        'already changed its damage, so the comparison above deliberately '
+        'uses **Demo 1.4**, not the earlier build.',
+    ]
+    return rows
+
+
 def md_rows_d1(records,robots,names):
     rows=[]
     for i,rec in enumerate(records):
@@ -475,9 +619,11 @@ def main():
     ap.add_argument('--d2-registered',type=Path,required=True)
     ap.add_argument('--d2-demo',type=Path,required=True)
     ap.add_argument('--names',type=Path,required=True)
+    ap.add_argument('--historical-names',type=Path,required=True)
     ap.add_argument('--output',type=Path,required=True)
     a=ap.parse_args()
     names=parse_names(a.names)
+    historical=parse_names(a.historical_names)
     d1,r1,meta1=read_d1_registered(a.d1_registered)
     d2,r21,r22,meta2=read_d2(a.d2_registered)
     dm,rm1,rm2,metam=read_d2(a.d2_demo)
@@ -507,6 +653,7 @@ def main():
         head.append(f'| {label} | `{path.name}` | {size:,} | `{sha}` | {msg} |')
     head += ['', 'Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.','', '## Reading the numbers','', '- `Speed` and `damage` show five difficulty levels, **Trainee / Rookie / Hotshot / Ace / Insane** (game data order). A single number followed by `(all)` means the same value across all five.', '- `Speed` is the game\'s internal speed parameter, **not meters per second**; `damage` is the weapon-info strength field, not necessarily final health lost. Both are decoded from signed 16.16 fixed-point.', '- `Homing` reports the stored homing flag; `Radius` is the explosion damage radius; `Bounce` is the stored bounce code. These do not alone capture every engine special case.', '- `Children` is a HAM v3 field naming a projectile ID spawned when the parent explodes; it does **not exist in the older HAM v2 record layout**. `-` means none.', '- Robot references list **internal robot IDs**, not robot display names. `(boss)` means that robot record has a nonzero boss flag.', '- Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.', '- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D1 Shareware has only 28 weapon declarations (IDs 0..27) with five unavailable/reserved slots (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.', '', '## Descent I - registered (30 complete weapon records)','', 'Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.','', '| Raw = projectile ID | Projectile description | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |','|---:|---|---|---|---|---|---:|---:|---:|---|']
     head += md_rows_d1(d1,r1,names['descent registered'])
+    head+=historical_name_notes('descent registered',names['descent registered'],historical['descent registered'])
     head+=['','### D1 registered - verified distinctions','', '- **5 vs 27:** different robot projectiles with different damage curves; 27 is considerably stronger at higher difficulty.', '- **18 vs 28:** regular Mega missile versus boss-fired Mega missile (robot ID 23). They use equal base speed but different strength values.', '- **12 / 20 / 23:** XSpreadfire, standard Spreadfire and Silent Spreadfire are separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is *not* wholly disabled.', '- **19 vs 29:** player and robot Smart missile children. Their damage and lifetime differ.', '', '## Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)', '',
         '**Source:** each version-matched `DESCENT.HOG` contains a `BITMAPS.BIN` encoded using the rotate/XOR scheme in the original [BMREAD.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C#L450-L477). Both decode to **28 `$WEAPON` declarations**, of which **23** are active in shareware. ID 7 is reserved (`$WEAPON_UNUSED`); IDs 13, 14, 18, 26 are registered-only (`@$WEAPON`) and unavailable in shareware.',
         '', '**Two numberings:** `Projectile ID` is the zero-based position of the `$WEAPON` declaration. The original user-maintained DMLASERS Shareware list numbers special items one higher (for example reference 5 = projectile ID 4, reference 9 = ID 8); both are shown here without changing any stored bytes. The exact 1994/1995 demo EXE firing path is not independently disassembled.',
@@ -526,7 +673,16 @@ def main():
     ]
     d2_columns=['| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |',
         '|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
-    head+=['','## Descent II - registered (62 stored weapon records)','',
+    head+=historical_name_notes('descent shareware',names['descent shareware'],historical['descent shareware'])
+    head+=d1_demo_registered_differences(d14,d1)
+    head+=['','## Descent II - laser-level to projectile-ID mapping','',
+        'The normal Laser uses its **stored raw laser-level byte**. Raw 0..3 select ordinary Laser 1..4; raw 4+ selects the later projectile IDs. The equation applies only where a corresponding weapon record exists in the selected edition:',
+        '', '$', r'\\text{Projectile-ID} = \\begin{cases}',
+        r'\\text{Rohwert}, & 0 \\le \\text{Rohwert} \\le 3, \\\\',
+        r'\\text{Rohwert} + 26, & \\text{Rohwert} \\ge 4.',
+        r'\\end{cases}', '$',
+        '', 'In plain text: **projectile ID = raw** for raw 0..3; **projectile ID = raw + 26** for raw 4 and above. D2 Registered has 62 stored weapon records (maximum valid raw 35); D2 Demo has 53 (maximum valid raw 26). The original D2 Demo 1.0 EXE was not independently disassembled to confirm its early firing path.','',
+        '## Descent II - registered (62 stored weapon records)','',
         f'Source: `descent2.ham`, `HAM!` format **v{meta2["version"]}**, containing {len(d2)} weapon records.',
         '', '### D2 registered - normal-Laser raw selections (36 entries)', '',
         'These are the **actual D2 Laser-level choices**: raw 0..3 fire normal lasers (projectile IDs 0..3); raw 4..35 fire projectile IDs 30..61. Names below come from the current D2 registered list, not from Descent I. This is the main D2 dropdown reference.', '']
@@ -536,6 +692,7 @@ def main():
         'Projectile IDs **4..29** are retained in the D2 HAM for other player and enemy weapons; they are **not** selected directly by the normal-Laser raw field. Shared IDs and visuals with Descent I do **not** mean D2 inherited identical parameters. These records are reference data only.', '']
     head+=d2_columns
     head+=md_rows_d2(d2,r21,r22,names['descent 2 registered'],'other')
+    head+=historical_name_notes('descent 2 registered',names['descent 2 registered'],historical['descent 2 registered'])
     head+=['','## Descent II - demo 1.0 (53 stored weapon records)','',
         f'Source: `D2DEMO.HAM`, `HAM!` format **v{metam["version"]}**, with {len(dm)} weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.',
         '', '### D2 demo - normal-Laser raw selections (27 entries)', '',
@@ -546,6 +703,7 @@ def main():
         'The remaining projectile IDs 4..29 are retained here as game engine records, **not** normal-Laser raw choices. Some are unconfigured in the demo.', '']
     head+=d2_columns
     head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'other')
+    head+=historical_name_notes('descent 2 demo',names['descent 2 demo'],historical['descent 2 demo'])
     head+=['','## What changed between D2 demo and registered?','', 'The **53 demo weapon slots** and the **62 registered weapon slots** can be compared by projectile ID, but several demo records are unconfigured and **the respective game engines may differ**. The following is a data-table comparison only, not a claim about whether every item can be fired in normal gameplay.','', '| Projectile ID | Demo configured | Registered configured | Speed / damage different? |','|---:|---|---|---|']
     changed=0
     for idx in range(len(dm)):
