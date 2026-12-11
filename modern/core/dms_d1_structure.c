@@ -5,6 +5,7 @@
 #include "dms_level.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PREFIX_END 0x143FUL
@@ -290,7 +291,7 @@ static int reactor_state(Reader *r)
 static int ai_state(Reader *r)
 {
     unsigned char record[DMS_D1_AI_LOCAL_BYTES];
-    unsigned int i;
+    unsigned int i, previous = 0U, current;
     if (!r->references) return section(r, "AI state", AI_BYTES);
     if (!section(r, "AI state", 8UL)) return 0;
     r->report->section = "AI local state";
@@ -303,6 +304,15 @@ static int ai_state(Reader *r)
         if (!take(r, record, DMS_D1_AI_POINT_BYTES)) return 0;
         if (!dms_d1_ai_point(&r->ai, i, record, r->segments))
             return reference_error(r);
+        current = le16(record);
+        /* An edge is marked only inside at least one active path. Its
+           preceding point has therefore already passed the index check. */
+        if (r->geometry && dms_d1_ai_step_required(&r->ai, i) &&
+            !dms_d1_geometry_path_step(r->geometry, previous, current)) {
+            r->report->section = "AI path adjacency";
+            return reference_error(r);
+        }
+        previous = current;
     }
     return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
 }
@@ -416,19 +426,27 @@ DmsD1StructureStatus dms_check_d1_geometry(const char *path,
 {
     DmsD1PigMetadata resources;
     DmsLevelMetadata metadata;
-    DmsD1Geometry geometry;
+    DmsD1Geometry *geometry;
+    DmsD1StructureStatus status;
     if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (!path || !*path || !pig_path || !*pig_path ||
         !level_path || !*level_path) return DMS_D1_STRUCTURE_ARGUMENT;
-    if (dms_read_d1_level_geometry(level_path, level_entry, &metadata, &geometry)
+    geometry = (DmsD1Geometry *)malloc(sizeof(*geometry));
+    if (!geometry) {
+        report->section = "RDL geometry allocation";
+        return DMS_D1_STRUCTURE_MEMORY;
+    }
+    if (dms_read_d1_level_geometry(level_path, level_entry, &metadata, geometry)
         != DMS_LEVEL_OK) {
         report->section = "RDL geometry";
-        return DMS_D1_STRUCTURE_GEOMETRY;
-    }
-    if (!dms_d1_pig_metadata(pig_path, &resources)) {
+        status = DMS_D1_STRUCTURE_GEOMETRY;
+    } else if (!dms_d1_pig_metadata(pig_path, &resources)) {
         report->section = "PIG metadata";
-        return DMS_D1_STRUCTURE_RESOURCE;
+        status = DMS_D1_STRUCTURE_RESOURCE;
+    } else {
+        status = check(path, metadata.segments, report, 1, &resources, geometry);
     }
-    return check(path, metadata.segments, report, 1, &resources, &geometry);
+    free(geometry);
+    return status;
 }
