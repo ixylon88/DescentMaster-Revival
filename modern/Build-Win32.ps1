@@ -80,7 +80,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 level metadata tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $mission $missionTests /Fe:dms-mission-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $mission $level $missionTests /Fe:dms-mission-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 mission target test build failed.' }
     if (-not $SkipTests) {
         & .\dms-mission-tests.exe
