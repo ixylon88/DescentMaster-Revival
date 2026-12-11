@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Build a factual Descent weapon reference from user-owned PIG/HAM files.
+"""Build a factual Descent weapon reference from user-owned PIG/HAM/HOG files.
 
-Read-only; never publishes the input files. Does not claim D1 demo PIGs
-contain full weapon tables. No external libraries or network needed.
+Read-only; never publishes game assets. Decodes the D1 shareware
+BITMAPS.BIN text from each version-matched HOG using the documented
+rotate/XOR scheme from Parallax BMREAD.C; does not copy source text.
+No external libraries or network needed.
 """
 from __future__ import annotations
 import argparse
@@ -226,6 +228,137 @@ def read_d2(path):
     return weapons, r1, r2, {'version':v,'record_size':size,'weapon_pos':weapon_pos,'textures':textures,'vclips':vclips,'effects':effects,'walls':walls,'robots':robots_count,'joints':joints,'powerups':powerups}
 
 
+
+# The D1 shareware HOG stores BITMAPS.BIN rather than the full registered
+# BM.C weapon_info block inside DESCENT.PIG. BITMAPS.BIN is a per-line
+# rotate/XOR-encoded description, read by bm_init_use_tbl in original BMREAD.C.
+# This implementation independently reads only the numeric weapon fields.
+def read_d1_demo_hog(path):
+    data = check_file(path, 50000)
+    if data[:3] != b'DHF':
+        raise ValueError('D1 demo HOG missing DHF signature')
+    pos = 3
+    bitmap_data = None
+    while pos < len(data):
+        if pos + 17 > len(data):
+            raise ValueError('Truncated HOG file entry')
+        name = data[pos:pos+13].split(b'\0')[0].decode('ascii', 'replace').lower()
+        size = struct.unpack_from('<I', data, pos+13)[0]
+        pos += 17
+        if pos + size > len(data):
+            raise ValueError('HOG entry exceeds file size')
+        if name == 'bitmaps.bin':
+            if bitmap_data is not None:
+                raise ValueError('Duplicate BITMAPS.BIN in HOG')
+            bitmap_data = data[pos:pos+size]
+        pos += size
+    if bitmap_data is None or len(bitmap_data) != 41634:
+        raise ValueError('Unknown D1 demo BITMAPS.BIN layout')
+
+    def rotate_left(value):
+        return ((value << 1) & 255) | (value >> 7)
+
+    decoded = bytearray()
+    for line in bitmap_data.splitlines(keepends=True):
+        payload = line[:-1] if line.endswith(b'\n') else line
+        decoded.extend(rotate_left(rotate_left(x) ^ 0xd3) for x in payload)
+        if line.endswith(b'\n'):
+            decoded.append(10)
+    text = decoded.decode('latin1')
+    if not text.startswith('$ROBOT ') or text.count('\n') != 806:
+        raise ValueError('Unexpected D1 shareware BITMAPS.BIN contents')
+
+    def get_value(line, key, default=None):
+        match = re.search(r'(?:^|\s)' + re.escape(key) + r'=([^\s]+)', line)
+        return default if match is None else match.group(1)
+
+    def get_five(line, key):
+        tokens = line.split()
+        indexes = [i for i,tok in enumerate(tokens) if tok.startswith(key+'=')]
+        if len(indexes) != 1 or indexes[0]+4 >= len(tokens):
+            raise ValueError('Missing five difficulty numbers in '+key)
+        j = indexes[0]
+        return [float(tokens[j].partition('=')[2])] + [float(x) for x in tokens[j+1:j+5]]
+
+    weapon_lines = [line.strip() for line in text.splitlines()
+                    if line.lstrip().startswith(('$WEAPON', '@$WEAPON'))]
+    if len(weapon_lines) != 28:
+        raise ValueError('Unexpected D1 shareware weapon ID count')
+    weapons = []
+    for i, line in enumerate(weapon_lines):
+        excluded = line.startswith('@') or line.startswith('$WEAPON_UNUSED')
+        if excluded:
+            weapons.append(None)
+            continue
+        weapons.append({
+            'speed': get_five(line, 'speed'),
+            'strength': get_five(line, 'strength'),
+            'homing': int(get_value(line, 'homing', '0')),
+            'bounce': int(get_value(line, 'bounce', '0')),
+            'lifetime': float(get_value(line, 'lifetime', '12')),
+            'radius': float(get_value(line, 'damage_radius', '0')),
+            'flash_sound': int(get_value(line, 'flash_sound', '-1')),
+            'robot_hit_sound': int(get_value(line, 'robot_hit_sound', '-1')),
+            'wall_hit_sound': int(get_value(line, 'wall_hit_sound', '-1')),
+            'weapon_vclip': get_value(line, 'weapon_vclip', '-'),
+        })
+    if [i for i,w in enumerate(weapons) if w is None] != [7,13,14,18,26]:
+        raise ValueError('Demo unavailable/registered-only weapon IDs shifted')
+
+    robots = defaultdict(list)
+    boss_strength = None
+    robot_index = 0
+    for line in text.splitlines():
+        if not line.startswith(('$ROBOT ', '@$ROBOT ')):
+            continue
+        # Robot declaration indices depend on how SHAREWARE branches
+        # handle gated robot entries. Do not assign IDs from these lines.
+        if not line.startswith('@'):
+            ident = get_value(line, 'name', 'unnamed').strip('"')
+            weapon = get_value(line, 'weapon_type', None)
+            boss = int(get_value(line, 'boss', '0'))
+            if boss and ident == 'boss1':
+                boss_strength = float(get_value(line, 'strength', '0'))
+            if weapon is not None and 0 <= int(weapon) < len(weapons):
+                robots[int(weapon)].append((ident, bool(boss)))
+        robot_index += 1
+    return weapons, robots, {
+        'total_entries':len(weapon_lines), 'active_entries':sum(w is not None for w in weapons),
+        'boss1_strength':boss_strength, 'decoded_lines':len(text.splitlines()),
+        'bitmaps_size':len(bitmap_data),
+        'bitmaps_sha256':hashlib.sha256(bitmap_data).hexdigest(),
+    }
+
+
+def shareware_name(idx, names):
+    # The previously maintained historical text uses one-based labels
+    # for D1 special entries; the BIN weapon index is zero-based.
+    # Keep the original reference number explicit, not silently shifted.
+    ref = idx if idx <= 3 else idx+1
+    return str(ref), names.get(ref, '(not in historical reference)')
+
+
+def md_rows_d1_demo(demo_a, demo_b, robots_a, robots_b, names):
+    output=[]
+    for i,(a,b) in enumerate(zip(demo_a,demo_b)):
+        ref,name=shareware_name(i,names)
+        if a is None or b is None:
+            availability = ('reserved/unused' if i == 7 else 'registered-only; not configured in shareware')
+            output.append(f'| {i} | {ref} | {esc(name)} | **{availability}** | - | - | - | - | - | - | - |')
+            continue
+        def arr_float(d,key):
+            vals=[fmt_num(x) for x in d[key]]
+            return vals[0]+' (all)' if len(set(vals))==1 else '/'.join(vals)
+        if a['speed'] != b['speed'] or a['homing'] != b['homing'] or a['bounce'] != b['bounce'] or a['lifetime'] != b['lifetime'] or a['radius'] != b['radius']:
+            raise ValueError('Demo weapon physics beyond strength differ; expand report before publishing')
+        sa,sb=arr_float(a,'strength'),arr_float(b,'strength')
+        change='**changed**' if sa!=sb else '-'
+        robot_names=sorted(set(n for n,bb in robots_a.get(i,[])) | set(n for n,bb in robots_b.get(i,[])))
+        robot_label=', '.join(robot_names) if robot_names else '-'
+        output.append(f'| {i} | {ref} | {esc(name)} | {arr_float(a,"speed")} | {sa} | {sb} | {change} | {"yes" if a["homing"] else "no"} | {fmt_num(a["lifetime"])} | {fmt_num(a["radius"])} | {esc(robot_label)} |')
+    return output
+
+
 def parse_names(path):
     d = {}
     section = None
@@ -321,6 +454,8 @@ def main():
     ap.add_argument('--d1-registered',type=Path,required=True)
     ap.add_argument('--d1-demo10',type=Path,required=True)
     ap.add_argument('--d1-demo14',type=Path,required=True)
+    ap.add_argument('--d1-demo10-hog',type=Path,required=True)
+    ap.add_argument('--d1-demo14-hog',type=Path,required=True)
     ap.add_argument('--d2-registered',type=Path,required=True)
     ap.add_argument('--d2-demo',type=Path,required=True)
     ap.add_argument('--names',type=Path,required=True)
@@ -334,6 +469,13 @@ def main():
         raise ValueError('Weapon table offsets mismatch: stop; do not emit guessed data')
     demo10=check_file(a.d1_demo10,2000000)
     demo14=check_file(a.d1_demo14,2000000)
+    d10, rob10, d10meta = read_d1_demo_hog(a.d1_demo10_hog)
+    d14, rob14, d14meta = read_d1_demo_hog(a.d1_demo14_hog)
+    changed_demo = [i for i,(x,y) in enumerate(zip(d10,d14)) if x != y]
+    if changed_demo != [19]:
+        raise ValueError(f'D1 Demo weapon changes unexpected: {changed_demo}')
+    if d10meta['boss1_strength'] != 1200.0 or d14meta['boss1_strength'] != 2000.0:
+        raise ValueError('D1 boss strength version comparison did not match')
     # Both PIGs begin with graphical resource names, not with the
     # registered PIG's full BM.C fixed-array metadata block.
     for blob in (demo10,demo14):
@@ -342,17 +484,29 @@ def main():
     if demo10[:1152]!=demo14[:1152]:
         raise ValueError('D1 demos have different resource header; inspect before comparing')
     h1= [('D1 Shareware 1.0',a.d1_demo10),('D1 Shareware 1.4',a.d1_demo14),('D1 Registered',a.d1_registered),('D2 Demo 1.0',a.d2_demo),('D2 Registered',a.d2_registered)]
-    head=['# WEAPONS - Descent I & II projectile reference','','Independent, read-only comparison of **five user-supplied game data files**, prepared for the Descent Master Revival editors.','This document contains **derived numeric parameters and short descriptions**, not the original PIG/HAM files, their graphics, audio or historical third-party text file.','','**Important:** A saved `laser_level` is an 8-bit game field; **it is not always the projectile ID**. In Descent I, the normal Laser fires projectile ID equal to the saved raw byte. In Descent II the raw values **0..3** use projectile IDs **0..3**, while raw values **4 and higher** use projectile ID **raw + 26** in the published D2 engine source (the exact early demo executable was not available for code-level confirmation). The displayed description does **not** change the stored byte or another weapon slot.','', '## Input files and reproducibility','', '| Edition / user-supplied version | File bytes | SHA-256 | Weapon table |', '|---|---:|---|---|']
+    head=['# WEAPONS - Descent I & II projectile reference','','Independent, read-only comparison of **five game editions**, using version-matched user-supplied PIG, HOG and HAM files. Prepared for the Descent Master Revival editors.','This document contains **derived numeric parameters and short descriptions**, not the original PIG/HAM files, their graphics, audio or historical third-party text file.','','**Important:** A saved `laser_level` is an 8-bit game field; **it is not always the projectile ID**. In Descent I, the normal Laser fires projectile ID equal to the saved raw byte. In Descent II the raw values **0..3** use projectile IDs **0..3**, while raw values **4 and higher** use projectile ID **raw + 26** in the published D2 engine source (the exact early demo executable was not available for code-level confirmation). The displayed description does **not** change the stored byte or another weapon slot.','', '## Input files and reproducibility','', '| Edition / user-supplied version | File bytes | SHA-256 | Weapon table |', '|---|---:|---|---|']
     for i,(label,path) in enumerate(h1):
         size,sha=intro_file(path)
-        msg=['No weapon table verified; graphics/resource PIG','No weapon table verified; graphics/resource PIG','30 x 115-byte weapon records','53 x 118-byte records (HAM v2)','62 x 125-byte records (HAM v3)'][i]
+        msg=['28 entries in HOG BITMAPS.BIN (23 configured)','28 entries in HOG BITMAPS.BIN (23 configured)','30 x 115-byte weapon records','53 x 118-byte records (HAM v2)','62 x 125-byte records (HAM v3)'][i]
         head.append(f'| {label} | {size:,} | `{sha}` | {msg} |')
-    head += ['', 'Game versions 1.0/1.4 refer to the versions stated for the provided demo files, **not independently established from their PIG filenames**. Both D1 demo files share their first 1,152 bytes, but differ in total size; **identical weapon statistics cannot be inferred from that**.','', '## Reading the numbers','', '- `Speed` and `damage` show five difficulty levels, **Trainee / Rookie / Hotshot / Ace / Insane** (game data order). A single number followed by `(all)` means the same value across all five.', '- `Speed` is the game\'s internal speed parameter, **not meters per second**; `damage` is the weapon-info strength field, not necessarily final health lost. Both are decoded from signed 16.16 fixed-point.', '- `Homing` reports the stored homing flag; `Radius` is the explosion damage radius; `Bounce` is the stored bounce code. These do not alone capture every engine special case.', '- `Children` is a HAM v3 field naming a projectile ID spawned when the parent explodes; it does **not exist in the older HAM v2 record layout**. `-` means none.', '- Robot references list **internal robot IDs**, not robot display names. `(boss)` means that robot record has a nonzero boss flag.', '- Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.', '- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.', '', '## Descent I - registered (30 complete weapon records)','', 'Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.','', '| Raw = projectile ID | Maintainer name | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |','|---:|---|---|---|---|---|---:|---:|---:|---|']
+    head += ['', 'Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.','', '## Reading the numbers','', '- `Speed` and `damage` show five difficulty levels, **Trainee / Rookie / Hotshot / Ace / Insane** (game data order). A single number followed by `(all)` means the same value across all five.', '- `Speed` is the game\'s internal speed parameter, **not meters per second**; `damage` is the weapon-info strength field, not necessarily final health lost. Both are decoded from signed 16.16 fixed-point.', '- `Homing` reports the stored homing flag; `Radius` is the explosion damage radius; `Bounce` is the stored bounce code. These do not alone capture every engine special case.', '- `Children` is a HAM v3 field naming a projectile ID spawned when the parent explodes; it does **not exist in the older HAM v2 record layout**. `-` means none.', '- Robot references list **internal robot IDs**, not robot display names. `(boss)` means that robot record has a nonzero boss flag.', '- Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.', '- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D1 Shareware has only 28 weapon declarations (IDs 0..27) with five unavailable/reserved slots (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.', '', '## Descent I - registered (30 complete weapon records)','', 'Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.','', '| Raw = projectile ID | Maintainer name | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |','|---:|---|---|---|---|---|---:|---:|---:|---|']
     head += md_rows_d1(d1,r1,names['descent registered'])
-    head+=['','### D1 registered - verified distinctions','', '- **5 vs 27:** different robot projectiles with different damage curves; 27 is considerably stronger at higher difficulty.', '- **18 vs 28:** regular Mega missile versus boss-fired Mega missile (robot ID 23). They use equal base speed but different strength values.', '- **12 / 20 / 23:** XSpreadfire, standard Spreadfire and Silent Spreadfire are separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is *not* wholly disabled.', '- **19 vs 29:** player and robot Smart missile children. Their damage and lifetime differ.', '', '## Descent I - Shareware demo 1.0 and 1.4 (reference names only)', '', '**Limit:** These two supplied demo PIG files have an older bitmap/resource layout, unlike Registered. The standard 30-record `weapon_info` table is not present in the expected format. Therefore **the speed, damage, homing, lifetime, robot assignment and even complete weapon-ID correspondence for these exact demo builds remain unverified from the provided PIG files**. Do not copy Registered numbers into these version tables as fact.', '', 'The list below preserves the maintainer\'s provisional shareware reference-number labels for **both** demos. It is **not** evidence that each described projectile actually exists or behaves identically in both versions. A version-matched game executable or other original gameplay data would be needed to establish their full weapon properties.','', '| Provisional raw/list number | Shareware description (user-maintained) | Demo 1.0 stats | Demo 1.4 stats |','|---:|---|---|---|']
-    for idx,name in sorted(names['descent shareware'].items()):
-        head.append(f'| {idx} | {esc(name)} | not in supplied PIG | not in supplied PIG |')
-    head+=['','### Demo PIG identity check','',f'- Demo 1.0 and 1.4 PIG resource prefixes (bytes 0..1,151) are identical; overall SHA-256 hashes differ. This confirms **different files**, not whether the weapon logic has changed.','', '## Descent II - registered (62 stored weapon records)','',f'Source: `descent2.ham`, `HAM!` format **v{meta2["version"]}**, containing {len(d2)} weapon records. A dash in the Raw column means the engine\'s *normal Laser* raw-level mapping does **not** directly select that low-numbered projectile ID (e.g. missiles and special shots can still be fired by other weapon slots).','', '| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |','|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
+    head+=['','### D1 registered - verified distinctions','', '- **5 vs 27:** different robot projectiles with different damage curves; 27 is considerably stronger at higher difficulty.', '- **18 vs 28:** regular Mega missile versus boss-fired Mega missile (robot ID 23). They use equal base speed but different strength values.', '- **12 / 20 / 23:** XSpreadfire, standard Spreadfire and Silent Spreadfire are separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is *not* wholly disabled.', '- **19 vs 29:** player and robot Smart missile children. Their damage and lifetime differ.', '', '## Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)', '',
+        '**Source:** each version-matched `DESCENT.HOG` contains a `BITMAPS.BIN` encoded using the rotate/XOR scheme in the original [BMREAD.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C#L450-L477). Both decode to **28 `$WEAPON` declarations**, of which **23** are active in shareware. ID 7 is reserved (`$WEAPON_UNUSED`); IDs 13, 14, 18, 26 are registered-only (`@$WEAPON`) and unavailable in shareware.',
+        '', '**Two numberings:** `Projectile ID` is the zero-based position of the `$WEAPON` declaration. The original user-maintained DMLASERS Shareware list numbers special items one higher (for example reference 5 = projectile ID 4, reference 9 = ID 8); both are shown here without changing any stored bytes. The exact 1994/1995 demo EXE firing path is not independently disassembled.',
+        '', '| Projectile ID | Historical list number | Historical name (provisional) | Speed (5 levels) | Damage Demo 1.0 | Damage Demo 1.4 | Change | Homing | Lifetime | Radius | Explicit robot weapon refs |',
+        '|---:|---:|---|---|---|---|---|---|---:|---:|---|']
+    head+=md_rows_d1_demo(d10,d14,rob10,rob14,names['descent shareware'])
+    head+=['','### D1 Demo 1.0 -> 1.4: version-specific differences','',
+        '- The 806-line decoded `BITMAPS.BIN` descriptions differ in **exactly two lines**: the Smart Missile tracker weapon ID 19 and the boss1 robot. All other 27 `$WEAPON` declarations are text-identical.',
+        '- **Projectile 19 / Smart missile tracker:** speed is 90 on all levels and homing is unchanged. Damage changed from **60 (all)** in Demo 1.0 to **22/24/26/28/30** in Demo 1.4.',
+        '- **Boss `boss1`:** shields/strength rose from **1,200** (Demo 1.0) to **2,000** (Demo 1.4), a robot property rather than projectile damage.',
+        '', '### D1 Demo input hashes and source limitations','',
+        f'- Demo 1.0 HOG SHA-256: `{intro_file(a.d1_demo10_hog)[1]}`; encoded BITMAPS.BIN SHA-256: `{d10meta["bitmaps_sha256"]}`.',
+        f'- Demo 1.4 HOG SHA-256: `{intro_file(a.d1_demo14_hog)[1]}`; encoded BITMAPS.BIN SHA-256: `{d14meta["bitmaps_sha256"]}`.',
+        '- Parameters are read directly from the corresponding original, private BITMAPS.BIN numeric declarations. Missing optional parameters use BMREAD.C defaults. The robot column includes only explicit weapon_type= references in non-gated robot definitions; absent default-weapon references and numeric robot type IDs have not been independently verified in these early builds.',
+        '- This is file-data evidence, not a full reverse engineering of the corresponding executable. Unsafe/registered-only IDs are deliberately not presented as playable weapons.',
+        '', '## Descent II - registered (62 stored weapon records)','',f'Source: `descent2.ham`, `HAM!` format **v{meta2["version"]}**, containing {len(d2)} weapon records. A dash in the Raw column means the engine\'s *normal Laser* raw-level mapping does **not** directly select that low-numbered projectile ID (e.g. missiles and special shots can still be fired by other weapon slots).','', '| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |','|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
     head+=md_rows_d2(d2,r21,r22,names['descent 2 registered'])
     head+=['','## Descent II - demo 1.0 (53 stored weapon records)','',f'Source: `D2DEMO.HAM`, `HAM!` format **v{metam["version"]}**, with {len(dm)} weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.','', '| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |','|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
     head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'])
@@ -372,13 +526,13 @@ def main():
             if homing_changed: changes.append('homing')
             if cfg1!=cfg2: changes.append('configured state')
             head.append(f'| {idx} | {"yes" if cfg1 else "no"} | {"yes" if cfg2 else "no"} | {", ".join(changes) or "-"} |')
-    head+=['',f'Total changed/available-state-different weapon records among IDs 0..52: **{changed}**. Registered contains **nine additional stored IDs 53..61**.','', '## Examples where apparently duplicate names are different weapons','', '- **D2 raw 21 vs 22 vs 23:** actual projectile IDs **47 / 48 / 49**. ID 48 is **not homing** and has speed 50/80/100/120/150. IDs 47 and 49 are homing and receive an additional *quarter initial speed* adjustment in the published registered-game firing code. Thus appearance alone is misleading.', '- **D2 raw 14 -> 28:** in Registered, Earthshaker ID 40 has `children=54` (raw 28); the latter is its homing fragment, not a second regular Earthshaker rocket.', '- **D2 raw 32 -> 33:** robot Earthshaker ID 58 has `children=59` (raw 33); distinct missile and homing child.', '- **D2 raw 18 / 19:** different Phoenix variants (IDs 44/45), with different speeds/damage values.', '', '## Provenance and limitations','', '- Public reference engine code: [Descent I BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C), [Descent I WEAPON.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H), [Descent I LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), [Descent II BM.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C), [Descent II WEAPON.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H), [Descent II LASER.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASER.C).', '- The data describes the **specific files identified by SHA-256 above**. A modded HAM, different patch release or extra mission may change these numbers.', '- Both D1 demos need further version-matched gameplay data before their weapon-statistics tables can be completed; that limitation is intentional.', '- In-editor raw-value/weapon labels and this reference are **read-only descriptions**; this file does not change gameplay and is not required by the application at runtime.', '- No original game data files, recovered historical VB3 source, graphics or sounds are redistributed with this document.', '']
+    head+=['',f'Total changed/available-state-different weapon records among IDs 0..52: **{changed}**. Registered contains **nine additional stored IDs 53..61**.','', '## Examples where apparently duplicate names are different weapons','', '- **D2 raw 21 vs 22 vs 23:** actual projectile IDs **47 / 48 / 49**. ID 48 is **not homing** and has speed 50/80/100/120/150. IDs 47 and 49 are homing and receive an additional *quarter initial speed* adjustment in the published registered-game firing code. Thus appearance alone is misleading.', '- **D2 raw 14 -> 28:** in Registered, Earthshaker ID 40 has `children=54` (raw 28); the latter is its homing fragment, not a second regular Earthshaker rocket.', '- **D2 raw 32 -> 33:** robot Earthshaker ID 58 has `children=59` (raw 33); distinct missile and homing child.', '- **D2 raw 18 / 19:** different Phoenix variants (IDs 44/45), with different speeds/damage values.', '', '## Provenance and limitations','', '- Public reference engine code: [Descent I BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C), [Descent I WEAPON.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H), [Descent I LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), [Descent II BM.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C), [Descent II WEAPON.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H), [Descent II LASER.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASER.C).', '- The data describes the **specific files identified by SHA-256 above**. A modded HAM, different patch release or extra mission may change these numbers.', '- D1 Demo 1.0 and 1.4 weapon definitions were recovered from the matching HOGs (BITMAPS.BIN) rather than inferred from their PIGs; the early EXEs were not disassembled to validate all firing-path mappings.', '- In-editor raw-value/weapon labels and this reference are **read-only descriptions**; this file does not change gameplay and is not required by the application at runtime.', '- No original game data files, recovered historical VB3 source, graphics or sounds are redistributed with this document.', '']
     output='\n'.join(head)
     if not output.isascii():
         raise AssertionError('Output must remain 7-bit ASCII for original Windows Notepad')
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(output, encoding='ascii',newline='\n')
-    print(f'Wrote {a.output} ({len(output)} bytes), counts: D1 30, D2 62, D2 demo 53, changed D2 {changed}, D1 demo labels {len(names["descent shareware"])}')
+    print(f'Wrote {a.output} ({len(output)} bytes), counts: D1 reg 30, D1 demos 28 slots/23 active, D2 62, D2 demo 53, changed D2 {changed}')
     print('D1 meta',meta1,'D2 meta',meta2,'D2 demo meta',metam)
 
 if __name__=='__main__':
