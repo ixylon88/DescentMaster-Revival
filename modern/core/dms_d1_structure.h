@@ -12,7 +12,8 @@ typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_TRAILING,
     DMS_D1_STRUCTURE_REFERENCE,
     DMS_D1_STRUCTURE_RESOURCE,
-    DMS_D1_STRUCTURE_GEOMETRY
+    DMS_D1_STRUCTURE_GEOMETRY,
+    DMS_D1_STRUCTURE_MEMORY
 } DmsD1StructureStatus;
 
 typedef struct DmsD1StructureReport {

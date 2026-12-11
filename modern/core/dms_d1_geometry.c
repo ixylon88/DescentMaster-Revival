@@ -20,7 +20,7 @@ static int take(MineReader *r, unsigned char *p, unsigned int size)
 }
 
 typedef struct SegmentLinks {
-    unsigned short children[6], vertices[8];
+    unsigned short vertices[8];
 } SegmentLinks;
 
 /* DOS segment side numbering (left, top, right, bottom, back, front). */
@@ -42,18 +42,18 @@ static int matching_face(const SegmentLinks *a, unsigned int sa,
     return 0;
 }
 
-static int topology(const SegmentLinks *links, unsigned int count)
+static int topology(const DmsD1Geometry *g, const SegmentLinks *links, unsigned int count)
 {
     unsigned int i, s, t, child, reverse, matches;
     for (i = 0U; i < count; ++i) {
         for (s = 0U; s < 6U; ++s) {
-            child = links[i].children[s];
+            child = g->children[i][s];
             if (child >= 65534U) continue;
             if (child >= count || child == i) return 0;
             matches = 0U;
             reverse = 0U;
             for (t = 0U; t < 6U; ++t) {
-                if (links[child].children[t] == i) {
+                if (g->children[child][t] == i) {
                     ++matches;
                     reverse = t;
                 }
@@ -77,7 +77,7 @@ static int segment(MineReader *r, unsigned int index, unsigned int vertices,
             if (!take(r, b, 2U)) return 0;
             child = le16(b);
         }
-        link->children[i] = (unsigned short)child;
+        out->children[index][i] = (unsigned short)child;
         if (child == 65535U) boundary |= bit;
         else if (child == 65534U) external |= bit;
         else if (child >= segments || child == index) return 0;
@@ -130,7 +130,7 @@ int dms_d1_geometry_read(FILE *file, long start, long end,
     for (i = 0U; i < segments; ++i) {
         if (!segment(&r, i, vertices, segments, out, &links[i])) break;
     }
-    ok = i == segments && r.remaining == 0L && topology(links, segments);
+    ok = i == segments && r.remaining == 0L && topology(out, links, segments);
     free(links);
     if (!ok) {
         memset(out, 0, sizeof(*out));
@@ -153,4 +153,16 @@ int dms_d1_geometry_texture(const DmsD1Geometry *g, unsigned int segment,
     if (!(g->boundary[segment] & bit) && ((g->external[segment] & bit) ||
         wall_type == 255U || wall_type == 4U)) return 1;
     return primary < textures && (secondary & 16383U) < textures;
+}
+
+int dms_d1_geometry_path_step(const DmsD1Geometry *g,
+    unsigned int from, unsigned int to)
+{
+    unsigned int side;
+    if (!g || g->segments > 900U || from >= g->segments || to >= g->segments) return 0;
+    if (from == to) return 1;
+    for (side = 0U; side < 6U; ++side) {
+        if (g->children[from][side] == to) return 1;
+    }
+    return 0;
 }

@@ -109,6 +109,19 @@ int main(void)
     data[21] = 0U;
     check(read_fixture(data, sizeof(data), &g), "restored fixture");
     test_topology();
+    memset(&g, 0, sizeof(g));
+    g.segments = 3U;
+    memset(g.children, 255, sizeof(g.children));
+    g.children[0][2] = 1U; g.children[1][0] = 0U;
+    g.children[1][2] = 2U; g.children[2][0] = 1U;
+    check(dms_d1_geometry_path_step(&g, 0U, 1U), "direct neighbor");
+    check(dms_d1_geometry_path_step(&g, 1U, 0U), "reverse neighbor");
+    check(dms_d1_geometry_path_step(&g, 1U, 1U), "same segment");
+    check(!dms_d1_geometry_path_step(&g, 0U, 2U), "nonadjacent segments");
+    check(!dms_d1_geometry_path_step(&g, 0U, 65535U), "boundary sentinel");
+    check(!dms_d1_geometry_path_step(&g, 0U, 65534U), "external sentinel");
+    check(!dms_d1_geometry_path_step(&g, 3U, 0U), "invalid origin");
+    check(!dms_d1_geometry_path_step(NULL, 0U, 0U), "missing geometry");
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

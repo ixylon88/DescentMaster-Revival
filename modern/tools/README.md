@@ -34,11 +34,11 @@ For the geometry batch test, prepare private directories containing anonymized c
 
 ```sh
 cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
-  modern/core/dms_d1_geometry.c -o /tmp/d1-geometry.so
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_ai.c -o /tmp/d1-geometry.so
 python modern/tools/verify_d1_side_textures.py /tmp/d1-geometry.so /private/saves /private/levels --textures 584
 ```
 
-The batch harness checks every side and all reciprocal internal connections, compares outliers against original level records, rejects two boundary-texture mutations per sample and one deliberately broken return link in a temporary RDL copy, and checks that the input hashes remain unchanged. It expects unchanged wall indices and original outlier values for this reference corpus; it is not a general save validator.
+The batch harness checks every side, all reciprocal internal connections and active AI path transitions, compares outliers against original level records, rejects two boundary-texture mutations per sample and one deliberately broken return link in a temporary RDL copy, and checks that the input hashes remain unchanged. It expects unchanged wall indices and original outlier values for this reference corpus; it is not a general save validator.
 
 ## Compiled C89 tests
 
@@ -82,4 +82,51 @@ links, 40,278 sides, 34 negative texture checks and 16 original outliers.
 The updated focused C89 test reports 25 checks. Both modified Python
 scripts passed compilation; the modified C source, focused test and
 both Python scripts match the locally tested Git blobs listed in the
-segment-geometry document. The shared-library command above is unchanged.
+segment-geometry document. The shared-library command above now includes the AI helper.
+
+
+### AI path and integrated private reference tests
+
+The same batch script now checks all active AI path transitions and
+mutates one in-range nonadjacent step in each sample with a usable path.
+The geometry helper and AI helper are both required. With `--pig`,
+also build/link the full currently implemented geometry-aware save
+validator (explicit source list, Linux host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
+  modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c \
+  modern/core/dms_d1_geometry.c -o /tmp/d1-full.so
+python modern/tools/verify_d1_side_textures.py /tmp/d1-full.so \
+  /private/saves /private/levels --textures 584 --pig /private/DESCENT.PIG
+```
+
+The full mode checks the actual consumed file length, verifies the PIG
+hash as well as save/level hashes, and invokes the complete parser
+again on temporary copies with disconnected AI transitions. Expected
+current corpus result: 52 allocated paths, 173 required transitions
+(57 same-segment), ten rejected AI mutations at both helper and
+integrated levels. 15/17 integrated originals pass. The Sechrist and
+Observatory samples fail the preexisting fuel-center rule; this is a
+known unresolved failure (#69), and the full batch exits 1 until it is
+resolved. Without `--pig`, the focused geometry/AI batch passes all
+17 pairs. The 37 AI and 33 geometry synthetic checks pass strict C89
+and both sanitizers. No new standalone ad-hoc test script was needed.
+
+Local Git blob IDs for changed sources and scripts:
+- `dms_d1_ai.c`: db3224ad990f808ef741aaa2d6414e5c579fdac1
+- `dms_d1_ai.h`: 85e252fdbab9ed28cf40086b507d67e90b04d3b0
+- `dms_d1_geometry.c`: 403d144c5ae6782d4e6c992767992ecbb5b8776b
+- `dms_d1_geometry.h`: 63c911e26983dcb52ba424f5965663fc3bf54b25
+- `dms_d1_structure.c`: 1e1745ad5cda1795381f2c1b96a826ab876117e8
+- `dms_d1_structure.h`: c37f853ca7d3fd37c385d6805c8e3168861c528f
+- `test_d1_ai.c`: 27939491bc9115312b88412238ba578558d50d78
+- `test_d1_geometry.c`: d5748519d9cc90a04dc68f3113c41a65feaa0e85
+- `verify_d1_side_textures.py`: d0904dbfd6d8844c61761df5578b9b620acdff34
+
+The existing `inspect_d1_side_textures.py` was used unchanged
+(349343263ed7888855e7c4336373aa4cfc1177d6). Python compilation passed.
+Full-mode evidence was obtained with GCC 14.2.0 strict C89 (not with
+sanitizers); focused tests were run with ASan/UBSan separately.

@@ -99,3 +99,61 @@ Remaining geometry checks include actual vertex coordinates, convexity,
 triangle/normal consistency, object positions, level identity and
 adjacency of saved AI paths. The temporary table is not retained for
 AI-path validation. This does not authorize writes.
+
+
+## Active AI path topology
+
+Following merged #67, retain the already validated six child indices per
+segment through the geometry-aware save walk. The original
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AIPATH.C)
+`validate_path` accepts consecutive points in the same segment or in
+directly neighboring segments. Repeated segment indices are legitimate
+(e.g. inserted safety points). Do not require a connection between two
+independent paths merely because their pool entries are consecutive.
+Track an additional 2500-bit (313-byte) mask of required transitions
+while reading live CT_AI objects, in addition to the existing referenced
+point mask. At each marked transition, both points have already passed
+the index check; verify the step against the checked RDL graph. No extra
+file pass, no checking unused points, no demand that a door currently be
+open. Report "AI path adjacency" for a disconnected step. The actual
+3D point coordinates, physical accessibility and current path/robot
+position relationships are not validated by this rule.
+
+The retained geometry table is now 10,800 bytes for child indices plus
+1,800 bytes for side masks and a segment count (on 16-bit-short targets).
+The temporary topology table no longer duplicates the child indices:
+16 bytes per segment for vertex indices, at most 14,400 bytes. Thus the
+maximum geometric storage for the two tables is essentially unchanged
+(27,000 bytes plus count/alignment), but the adjacency table lives until
+the save walk ends. Allocate the geometry result on the heap in the
+integrated entry point and release it on all exit paths. Its allocation
+failure has the new MEMORY status. The inner allocation still returns
+a boolean; full propagation, deterministic failure tests and 16-bit
+measurements are tracked in #68.
+
+Local tests, GCC 14.2.0 strict C89 with ASan/UBSan: 37 AI checks and 33
+geometry checks, zero failures. The expanded private batch harness
+(Python 3.13.5) used compiled C89 helpers and the actual matching RDLs
+for all 17 save/level pairs: 52 allocated paths, 173 distinct required
+pool transitions (57 within the same segment, 116 between adjacent
+segments), and ten deliberate in-range but nonadjacent transitions
+rejected. The old 40,278 side, 17,528 directed link, 34 invalid texture
+and 17 broken-return-link checks also pass. Original saves and levels
+unchanged.
+
+For the first time since the recent resource/geometry additions, the
+entire integrated geometry-aware parser was also built locally with
+strict C89 and run against the 17 private saves and actual reference
+PIG. It passes 15/17 at exact EOF and rejects all ten mutated saves
+with the intended "AI path adjacency" diagnostic. Two original
+Anniversary custom-mission saves fail the *earlier* fuel-center
+cross-reference rule (not the new AI check): Sechrist and Observatory
+1.3 have robot-center segnum 0 while their referenced station segments
+are 58, and 10/26 respectively. Issue #69 tracks verifying those legacy
+fields against actual RDL data and original code. The batch script
+prints these failures and exits nonzero; do not mark them as passing or
+weaken the rule prematurely. The PIG hash is unchanged as well.
+
+No original game execution or production write-gate integration in this
+increment. See the updated [tool README](../../modern/tools/README.md)
+for the full shared-library build and repeatable test commands.

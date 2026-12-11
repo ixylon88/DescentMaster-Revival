@@ -27,12 +27,18 @@ is the D1 Registered DGSS v7 full-validation effort. PR #60 (structure,
 selected references, AI and object control) and #65 (PIG metadata and
 selected resource references) are merged; #64 was closed as superseded.
 PR #66 (bounded compiled-mine geometry, side textures, asset inventory
-and reproducibility tools) is merged. The current topology increment
-adds reciprocal segment links and matching reversed cyclic face indices.
-Check the open PR's latest head and CI before merging. The production write gate
+and reproducibility tools) and #67 (reciprocal links and matching reversed
+cyclic face indices) are merged. The current AI-path increment checks
+active path steps against the retained verified topology. Check the open
+PR's latest head and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
-Next: verify active AI path adjacency against the checked level topology;
+The integrated private batch now passes 15/17 originals and rejects ten
+AI path mutations in the intended section. The two earlier fuel-center
+failures (Sechrist and Observatory) are tracked in #69. #68 tracks
+allocation-error diagnostics and actual DOS/Win16 memory measurement.
+
+Next: investigate the two legacy robot-center segment fields in #69;
 review geometry coordinates and triangulation/normal checks, remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and

@@ -3,10 +3,11 @@
 
 #include <stdio.h>
 
-/* One bit per side; no vertex coordinates or full neighbor table retained. */
+/* Side masks and checked internal adjacency; no vertex coordinates retained. */
 typedef struct DmsD1Geometry {
     unsigned int segments;
     unsigned char boundary[900], external[900];
+    unsigned short children[900][6];
 } DmsD1Geometry;
 
 /* Read packed segment records within the independently bounded mine section.
@@ -18,5 +19,9 @@ int dms_d1_geometry_read(FILE *file, long start, long end,
 int dms_d1_geometry_texture(const DmsD1Geometry *g, unsigned int segment,
     unsigned int side, unsigned int wall_type, unsigned int textures,
     unsigned int primary, unsigned int secondary);
+
+/* Consecutive AI points may share a segment or cross one internal face. */
+int dms_d1_geometry_path_step(const DmsD1Geometry *g,
+    unsigned int from, unsigned int to);
 
 #endif
