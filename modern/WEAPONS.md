@@ -7,13 +7,13 @@ This document contains **derived numeric parameters and short descriptions**, no
 
 ## Input files and reproducibility
 
-| Edition / user-supplied version | File bytes | SHA-256 | Weapon table |
-|---|---:|---|---|
-| D1 Shareware 1.0 | 2,529,454 | `c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594` | 28 entries in HOG BITMAPS.BIN (23 configured) |
-| D1 Shareware 1.4 | 2,509,799 | `710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54` | 28 entries in HOG BITMAPS.BIN (23 configured) |
-| D1 Registered | 4,920,305 | `093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe` | 30 x 115-byte weapon records |
-| D2 Demo 1.0 | 1,961,015 | `747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6` | 53 x 118-byte records (HAM v2) |
-| D2 Registered | 1,307,598 | `5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d` | 62 x 125-byte records (HAM v3) |
+| Edition / user-supplied version | File (size and SHA-256 refer to this file) | File bytes | SHA-256 | Weapon-data source |
+|---|---|---:|---|---|
+| D1 Shareware 1.0 | `DESCENT_DEMO10.PIG` | 2,529,454 | `c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594` | `DESCENT.HOG` / `BITMAPS.BIN`: 28 slots (23 configured) |
+| D1 Shareware 1.4 | `DESCENT_DEMO14.PIG` | 2,509,799 | `710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54` | `DESCENT.HOG` / `BITMAPS.BIN`: 28 slots (23 configured) |
+| D1 Registered | `DESCENT.PIG` | 4,920,305 | `093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe` | `DESCENT.PIG`: 30 x 115-byte weapon records |
+| D2 Demo 1.0 | `D2DEMO.HAM` | 1,961,015 | `747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6` | `D2DEMO.HAM`: 53 x 118-byte records (HAM v2) |
+| D2 Registered | `descent2.ham` | 1,307,598 | `5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d` | `DESCENT2.HAM`: 62 x 125-byte records (HAM v3) |
 
 Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.
 
