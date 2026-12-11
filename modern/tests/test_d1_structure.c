@@ -90,6 +90,7 @@ static void test_references(void)
     put32(5819UL, 0xffffffffUL); /* no dead reactor object */
     put32(5028UL, 0UL);
     data[5191UL] = 4U;
+    data[5203UL] = data[5204UL] = 255U; /* no attached fireball */
     put32(5467UL, 0xffffffffUL); /* linked wall sentinel */
     data[5474UL] = 255U; /* no trigger */
     put32(5507UL, 1UL); /* one active door part */
@@ -208,6 +209,7 @@ static void test_ai_integration(void)
     put32(5183UL, 2UL);
     data[robot + 4UL] = 2U;
     data[robot + 10UL] = 1U;
+    data[robot + 16UL] = data[robot + 17UL] = 255U;
     data[robot + 158UL] = 0x81U;
     data[robot + 162UL] = 1U;
     data[robot + 172UL] = 194U; /* 2498, little endian */
@@ -219,6 +221,12 @@ static void test_ai_integration(void)
     put32(point + 16UL, 1UL);
     put32(points, 0xffffffffUL); /* unreferenced capacity */
     expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
+    data[robot + 10UL] = 3U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 10UL] = 1U;
+    data[robot + 16UL] = 0U; data[robot + 17UL] = 0U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 16UL] = data[robot + 17UL] = 255U;
     data[robot + 174UL] = 3U;
     expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
     data[robot + 174UL] = 2U;
