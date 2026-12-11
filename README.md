@@ -27,6 +27,27 @@ The work has three complementary goals:
    Windows 3.x and the Windows 9x/NT family through Windows XP**, with
    contemporary Windows builds also useful for development and testing.
 
+## Independent Win32 editor: supported save formats
+
+**Before trying the editor, check the pilot and savegame formats.**
+The current independent x86 builds recognize these exact file headers;
+this compatibility table does **not** describe the separate historical
+Descent Master 2.0a reconstruction.
+
+| Game edition (reference) | Pilot `.PLR` | Save slot `.SG0`-`.SG9` | Support |
+|---|---|---|---|
+| Descent I Registered (v1.5) | `RLPD` v7 | `DGSS` v7 | Supported, subject to file validation |
+| Descent II Registered (v1.2, Vertigo Enhanced) | `RLPD` v24 | `DGSS` v22 | Supported; writes require validated Registered single-player save data |
+| Descent I Shareware / demos 1.0 and 1.4 | Not established | Not verified | **Not supported** |
+| Descent II Demo 1.0 | `RLPD` v17 | `DGSS` v19 | **Not supported yet** ([research #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
+
+The v7/v19/v22/v24 numbers are **file-format versions**, not game
+release numbers. The pilot file lets the editor discover corresponding
+save slots; its contents are not editable. A matching header alone does
+**not** prove that a save is safe to edit. See the
+[full compatibility and slot-numbering notes](modern/README.md#supported-pilot-files-and-save-slots)
+before using the editor.
+
 ## Where the project stands
 
 - **Historical reconstruction and bug fixes:** We have compiled and run
