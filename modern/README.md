@@ -125,16 +125,21 @@ Open an unsupported or truncated file and verify that previous values are
 cleared (no stale fields). Cancel the file dialog and verify that the
 previously displayed file stays selected. Weapon possession, secondary ammunition and Vulcan ammunition are decoded.
 Other primary-ammo slots remain available in the read-only model but are
-not presented as ordinary ammo in the UI. **Historical laser-level names**
-are now available through a small immutable, English-only lookup compiled
-into the C89 program. The **Weapons & items** page has an editable
-**raw laser-level byte (0..255)** and an associated description. By the
-maintainer's requested UI rule, raw **17** selects numbered reference
-**17**, not 18, and Save writes byte 17 unchanged. The reference list
-starts at number 1, so raw 0 is shown as `0 - (not listed)`. This
-user-facing number mapping is separate from the original game's
-zero-based normal-laser mechanics; a historical descriptor is not proof
-of in-game projectile behavior.
+not presented as ordinary ammo in the UI. **Laser-level descriptions**
+come from compact, source-grounded C89 tables, based on the historical
+`DMLASERS.TXT` names and original game's actual raw projectile IDs.
+The **Weapons & items** page retains the editable **raw laser-level
+byte (0..255)**, unchanged on Save, but now labels it correctly:
+**raw 0..3 = Laser 1..4** in D1/D2; **D1 Registered raw 17 = Smart
+missiles** and other confirmed special IDs stay unshifted. In D2
+**raw 4/5 = Super Laser 5/6**. In D1 Registered raw **4** is
+**Blue plasma balls**; old D1 Shareware reference numbers for
+special projectiles are translated to actual raw IDs (e.g.
+historical item 5 = projectile/raw 4). The game-data references
+document both numberings. These **display-only** changes correct the earlier
+reference-number convention in issue #36; see
+[issue #46](https://github.com/ixylon88/DescentMaster-Revival/issues/46).
+Not every uncommon projectile name is independently game-tested.
 The list can be switched between **shareware/registered** for Descent I or
 **demo/registered** for Descent II because the save header does not specify
 the edition. The C89 reader now provides cautious, source-based hints:
@@ -145,12 +150,18 @@ reference list when possible, shows when the edition remains uncertain,
 and still permits manual selection. This changes display only; no bytes
 are modified.
 The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
-runtime distribution. Four sparse tables preserve missing numbers, while the
-modern program deliberately does **not** reproduce the old D1 saving bug.
-The labels are textual references, not guarantees about the game's firing
-mechanics. Separate C89 tests verify the direct mapping and important
-gaps. One numbered **Laser level** dropdown replaces the redundant
-raw-number entry and duplicate description: entry 17 stores raw byte 17.
+runtime distribution. Four sparse tables use the actual stored **raw**
+laser byte as key and preserve missing entries. The descriptions
+follow the current private corrected reference; raw 7 in D1 Registered
+retains a historical crash warning even though it was removed from
+the maintainer's preferred list. This implementation does **not**
+reproduce the original D1 save-write off-by-one bug.
+The names remain descriptive references for less-tested projectiles;
+normal Lasers and D2 Super Lasers follow the original firing code.
+The C89 tests verify version-specific mappings, sparse gaps and
+source-preserving raw bytes. One numbered **Laser level** dropdown
+replaces the redundant raw-number entry: selecting raw 17 stores 17
+without turning the displayed reference number into a save offset.
 D2's **Super Laser 5/6** is not another independently owned weapon:
 ordinary `LASER_INDEX=0` uses saved raw `player.laser_level=4/5` to
 fire the D2 Super Laser projectiles (IDs 30/31). The game's internal
@@ -169,9 +180,9 @@ DGSS v7/v22 version next to the save name on all tabs. The current Save
 path uses the same byte-verified UTC backup/Restore
 machinery for the raw laser u8 and timed Cloak/Invulnerable edits;
 [the laser XP test plan](../docs/testing/LASER_LEVEL_FIRST_WRITE.md)
-documents manual acceptance. The direct numbering is a descriptive
-reference choice, not a guaranteed correspondence with the original game's
-zero-based firing logic; practical D1/D2 gameplay verification is required.
+documents manual acceptance. Only verified IDs have asserted
+game-derived captions; remaining special-projectile labels are descriptive
+and can be refined from future D1/D2 gameplay tests.
 This laser feature is based on the now-merged timed-effects PR #34
 and targets `dev`, independent of the legacy selected-primary offset
 tracked in issue #27.
