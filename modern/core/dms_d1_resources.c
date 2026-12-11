@@ -1,0 +1,58 @@
+#include "dms_d1_resources.h"
+
+static unsigned long le32(const unsigned char *p)
+{
+    return (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
+           ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+}
+
+static unsigned int le16(const unsigned char *p)
+{
+    return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
+}
+
+static int clip(const DmsD1PigMetadata *m, unsigned long id)
+{
+    return id < 70UL && m->vclip_frames[id] > 0U;
+}
+
+int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])
+{
+    unsigned int type = p[4], id = p[5], control = p[10], render = p[12];
+    unsigned long v;
+    if (type == 255U) return 1;
+    if ((type == 2U || control == 1U) && id >= m->robots) return 0;
+    if (type == 5U || control == 9U || render == 7U || render == 3U) {
+        unsigned int goal;
+        if (id >= m->weapons || id >= 30U) return 0;
+        if (m->homing[id]) {
+            goal = le16(p + 172U);
+            if (goal != 65535U && goal >= 350U) return 0;
+        }
+    }
+    if (type == 7U && id >= m->powerups) return 0;
+    if (p[88] > 0U && p[88] < 128U) {
+        if (p[86] == 2U && p[87] >= m->robots) return 0;
+        if (p[86] == 7U && p[87] >= m->powerups) return 0;
+    }
+    if (render == 1U || render == 6U) {
+        if (le32(p + 188U) >= m->models) return 0;
+        v = le32(p + 256U);
+        if (v != 0xffffffffUL && v >= m->textures) return 0;
+    }
+    /* Fireballs use object.id; hostage/powerup rendering uses the union.
+       Weapon vclips use Weapon_info, not the saved vclip union. */
+    if (render == 2U && !clip(m, id)) return 0;
+    if (render == 4U || render == 5U) {
+        v = le32(p + 188U);
+        if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;
+    }
+    return 1;
+}
+
+int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24])
+{
+    unsigned int id = p[20];
+    if (p[16] != 1U && p[16] != 2U) return 1;
+    return id < 30U && m->wall_frames[id] > 0U;
+}

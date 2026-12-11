@@ -50,7 +50,8 @@ jobs:
             -o /tmp/dms-mission-tests
           /tmp/dms-mission-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
-            modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/tests/test_d1_structure.c \
+            modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+            modern/core/dms_d1_resources.c modern/tests/test_d1_structure.c \
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
@@ -61,6 +62,14 @@ jobs:
             modern/core/dms_d1_object.c modern/tests/test_d1_object.c \
             -o /tmp/dms-d1-object-tests
           /tmp/dms-d1-object-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c \
+            -o /tmp/dms-d1-pig-tests
+          /tmp/dms-d1-pig-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+            -o /tmp/dms-d1-resources-tests
+          /tmp/dms-d1-resources-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
             -o /tmp/dms-fixed-tests

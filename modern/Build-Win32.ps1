@@ -35,6 +35,10 @@ try {
     $d1AiTests = Join-Path $root 'tests\test_d1_ai.c'
     $d1Object = Join-Path $root 'core\dms_d1_object.c'
     $d1ObjectTests = Join-Path $root 'tests\test_d1_object.c'
+    $d1Pig = Join-Path $root 'core\dms_d1_pig.c'
+    $d1PigTests = Join-Path $root 'tests\test_d1_pig.c'
+    $d1Resources = Join-Path $root 'core\dms_d1_resources.c'
+    $d1ResourcesTests = Join-Path $root 'tests\test_d1_resources.c'
     $fields = Join-Path $root 'core\dms_fields.c'
     $fixed = Join-Path $root 'core\dms_fixed16.c'
     $fixedTests = Join-Path $root 'tests\test_fixed16.c'
@@ -107,7 +111,21 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 object tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Pig $d1PigTests /Fe:dms-d1-pig-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 PIG test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-pig-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 PIG tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Resources $d1ResourcesTests /Fe:dms-d1-resources-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 resource test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-resources-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 resource tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $d1StructureTests /Fe:dms-d1-structure-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-structure-tests.exe

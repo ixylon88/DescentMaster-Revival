@@ -1,0 +1,55 @@
+#include "../core/dms_d1_resources.h"
+#include <stdio.h>
+#include <string.h>
+
+static int checks, failures;
+static void check(int ok, const char *label)
+{
+    ++checks;
+    if (!ok) { ++failures; fprintf(stderr, "FAIL: %s\n", label); }
+}
+static void put32(unsigned char *p, unsigned long v)
+{
+    unsigned int i;
+    for (i = 0U; i < 4U; ++i) p[i] = (unsigned char)(v >> (8U*i));
+}
+int main(void)
+{
+    DmsD1PigMetadata m;
+    unsigned char o[264], w[24];
+    memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
+    m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
+    m.vclip_frames[65] = 10U; m.wall_frames[25] = 7U; m.homing[15] = 1U;
+    o[4] = 255U; o[5] = 255U; o[12] = 1U;
+    put32(o + 188U, 0xffffffffUL); check(dms_d1_resource_object(&m,o), "unused slot");
+    o[4] = 2U; o[5] = 23U; put32(o + 188U,77UL); put32(o + 256U,0xffffffffUL);
+    check(dms_d1_resource_object(&m,o), "robot model and no override");
+    o[5] = 24U; check(!dms_d1_resource_object(&m,o), "robot bound"); o[5] = 23U;
+    put32(o + 188U,78UL); check(!dms_d1_resource_object(&m,o), "model bound");
+    put32(o + 188U,77UL); put32(o + 256U,583UL); check(dms_d1_resource_object(&m,o), "texture upper bound");
+    put32(o + 256U,584UL); check(!dms_d1_resource_object(&m,o), "texture out of range");
+    put32(o + 256U,0xffffffffUL); o[86]=7U; o[87]=28U; o[88]=1U;
+    check(!dms_d1_resource_object(&m,o), "contained powerup bound");
+    o[88]=255U; check(dms_d1_resource_object(&m,o), "negative contains count ignored");
+    o[86]=2U; o[87]=24U; o[88]=1U; check(!dms_d1_resource_object(&m,o), "contained robot bound"); o[88]=0U;
+    o[4]=5U; o[5]=15U; o[12]=7U; o[172]=93U; o[173]=1U;
+    check(dms_d1_resource_object(&m,o), "homing stale slot 349");
+    o[172]=94U; check(!dms_d1_resource_object(&m,o), "homing slot 350");
+    o[172]=o[173]=255U; check(dms_d1_resource_object(&m,o), "homing sentinel");
+    o[5]=14U; o[172]=0U; check(dms_d1_resource_object(&m,o), "nonhoming union ignored");
+    o[5]=30U; check(!dms_d1_resource_object(&m,o), "weapon bound");
+    o[4]=7U; o[5]=27U; o[12]=5U; put32(o+188U,65UL); o[196]=9U;
+    check(dms_d1_resource_object(&m,o), "sparse defined clip");
+    o[196]=10U; check(!dms_d1_resource_object(&m,o), "clip frame bound"); o[196]=0U;
+    put32(o+188U,64UL); check(!dms_d1_resource_object(&m,o), "undefined clip");
+    put32(o+188U,65UL); o[5]=28U; check(!dms_d1_resource_object(&m,o), "powerup bound");
+    o[4]=1U; o[5]=65U; o[12]=2U; put32(o+188U,0xffffffffUL);
+    check(dms_d1_resource_object(&m,o), "fireball uses id not union");
+    o[5]=64U; check(!dms_d1_resource_object(&m,o), "undefined fireball clip");
+    w[16]=2U; w[20]=25U; check(dms_d1_resource_wall(&m,w), "defined wall animation");
+    w[20]=24U; check(!dms_d1_resource_wall(&m,w), "undefined wall animation");
+    w[20]=255U; check(!dms_d1_resource_wall(&m,w), "invalid animated wall clip");
+    w[16]=4U; check(dms_d1_resource_wall(&m,w), "open wall ignores clip");
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

@@ -255,13 +255,17 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
-        if (argc != 4 || strcmp(argv[1], "--check") != 0) {
-            fprintf(stderr, "usage: %s --check SAVE SEGMENTS\n", argv[0]);
+        if (!((argc == 4 && strcmp(argv[1], "--check") == 0) ||
+              (argc == 5 && strcmp(argv[1], "--check-resources") == 0))) {
+            fprintf(stderr, "usage: %s --check SAVE SEGMENTS or --check-resources SAVE SEGMENTS PIG\n", argv[0]);
             return 2;
         }
         segments = strtoul(argv[3], &end, 10);
         if (end == argv[3] || *end || segments < 1UL || segments > 900UL) return 2;
-        status = dms_check_d1_references(argv[2], (unsigned int)segments, &report);
+        if (argc == 5)
+            status = dms_check_d1_resources(argv[2], (unsigned int)segments, argv[4], &report);
+        else
+            status = dms_check_d1_references(argv[2], (unsigned int)segments, &report);
         printf("%d: %s at %lu\n", (int)status,
                report.section ? report.section : "input", report.offset);
         return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
@@ -298,6 +302,11 @@ int main(int argc, char **argv)
           "missing level context rejected");
     check(dms_check_d1_structure(path, 901U, &report) == DMS_D1_STRUCTURE_ARGUMENT,
           "excessive segment count rejected");
+    check(dms_check_d1_resources(path, 3U, NULL, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "missing PIG context rejected");
+    check(dms_check_d1_resources(path, 3U, path, &report) == DMS_D1_STRUCTURE_RESOURCE &&
+          report.section && strcmp(report.section, "PIG metadata") == 0,
+          "invalid PIG context rejected");
     test_references();
     test_ai_integration();
     check(remove(path) == 0, "remove fixture");
