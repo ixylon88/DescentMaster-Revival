@@ -4,6 +4,31 @@ This directory contains **new, independently written C89 code** for a future
 Descent I/II save-game editor. This is not Scott Early's original Descent
 Master application, nor a redistribution of the recovered VB3 source.
 
+## Weapon reference for DOS and Windows 9x
+
+The same five-edition weapon analysis is supplied in two text formats:
+
+- [WEAPONS.md](WEAPONS.md) is the authoritative Markdown reference.
+- [WEAPONS.txt](WEAPONS.txt) is the **generated** plain-text version,
+  with a maximum of **78 columns**, ASCII characters and table rows expanded
+  to readable field/value records. It works with DOS `TYPE` / `MORE` and
+  classic Windows Notepad without a Markdown viewer.
+
+When `WEAPONS.md` changes, regenerate the derived text on a development
+machine using:
+
+```text
+node modern/tools/render_weapons_text.js
+```
+
+CI runs `node modern/tools/render_weapons_text.js --check` and
+`node modern/tests/test_weapons_text.js`, failing if the generated
+file is stale, incomplete or wider than 78 columns. Local Win32 builds
+do **not** require Node.js: `Copy-WeaponsReference.ps1` copies both
+checked-in references into the output directory and converts LF to
+**CRLF**, preserving 7-bit ASCII for Windows 9x and DOS. Both files
+are included in all four editor build artifacts.
+
 ## Planned targets and sequence
 
 1. **Win32 x86**: Windows 95/98/ME and suitable NT-family versions. First
