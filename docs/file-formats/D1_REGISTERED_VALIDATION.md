@@ -113,3 +113,15 @@ python modern/tools/inspect_d1_level.py path/to/DESCENT.HOG level02.rdl level27.
 ```
 
 Expected reference results: level02.rdl has 1390 vertices and 403 segments; level27.rdl has 1120 vertices and 313 segments. Eight synthetic HOG/header checks and Python compilation passed locally. No asset data is included.
+
+## C89 level metadata reader
+
+`modern/core/dms_level.[ch]` adds a read-only primitive for explicitly named DOS RDL entries in a HOG or a loose RDL file. It checks HOG signature and entry boundaries, rejects duplicate matching names, checks the supported LVLP/mine header and bounds counts and offsets to the entry. It reads only small headers, using seeks to skip payloads. It does **not** resolve the mission or validate geometry, resource references or the complete save. No editor write path uses it yet. The supported header is the new compiled D1 Registered layout, not a general RDL/RL2 parser.
+
+`modern/tests/test_level.c` is included in the strict C89, MSVC and Open Watcom test builds. It exercises malformed headers, invalid lengths/counts, missing and duplicate entries, byte preservation, and cleared results on failure. It also accepts a private HOG path and explicit level names as optional arguments, e.g.:
+
+```text
+dms-level-tests.exe C:\\DESCENT\\DESCENT.HOG level02.rdl level27.rdl
+```
+
+Local GCC C89/pedantic/warnings-as-errors run: 77 checks, zero failures. All 27 regular and three secret levels of the supplied Registered HOG returned vertex/segment counts matching the independent Python extraction. No game assets or saves are committed. Mission resolution, additional resource metadata and full validation remain in #54; a successful metadata read is not permission to edit a save.
