@@ -1,0 +1,69 @@
+# Historical Descent I reference formats
+
+Research only, refs #61 and #54. No production reader/writer changes and no claim of game compatibility. Private archive inventory verified 2026-12-11. Edition names are the supplied installation labels (including info.txt), not independently authenticated retail releases. EXE hashes identify the specific supplied binaries, not every build of an edition. No executables, personal saves, configuration or game assets are included.
+
+## Pilot and save inventory
+
+| Edition | RLPD version | Pilot bytes | In-level save signature/version |
+|---|---:|---:|---|
+| Shareware 1.0 | 4 | 2212 | No separate sample |
+| Shareware 1.1 | 4 | 2212 | No separate sample |
+| Shareware 1.2 | 4 | 2212 | No separate sample |
+| Shareware 1.3 | 4 | 2212 | No separate sample |
+| Shareware 1.4 | 5 | 472 | DSSS 5 |
+| Registered 1.0 | 7 | 522 | DGSS 6 |
+| Registered 1.4 | 7 | 522 | DGSS 7 |
+| Registered 1.4a | 7 | 522 | DGSS 7 |
+| Anniversary Edition (1.4a) | 7 | 552 | DGSS 7 (four samples) |
+| Destination Saturn 1.0 | 7 | 532 | DGSS 6 |
+| Registered 1.5 (earlier installation) | 7 | 522 | DGSS 7 |
+
+All ten new pilot headers contain player-struct version 16. Shareware 1.1–1.3 pilots are byte-identical; 1.0 differs. [PLAYSAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYSAVE.C) describes embedded legacy slots and the old highest-level field. The four RLPD v4 files have zero name-leading bytes at all ten candidate slot offsets (20 + 174 * i, derived from the later packed declarations); no occupied legacy slot demonstrated. The v5 sample is substantially shorter and does not contain that full candidate slot array. Do not assume the later reader describes every early writer. An occupied legacy slot would be useful eventually, but is not a prerequisite for #54.
+
+## Independently resolved level counts and observed section boundaries
+
+Read the supplied HOG directory (DHF, 13-byte names and 32-bit sizes) and LVLP compiled mine headers. RDL count is a 16-bit value at mine+3; the early Shareware SDL stores a 32-bit count at mine+5 (preceded by a 32-bit vertex count). For the custom missions, read the named MSN and its level entry from the supplied HOG. These are independent counts, not fitted from the save length.
+
+| Sample | Level | Segments | Objects | Walls | Doors | Triggers | Robot centers | Fuel centers | Bytes | AI start | Remaining |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Shareware 1.4 | level01.sdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 121982 | 35994 | 85988 |
+| Registered 1.0 | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141495 | 36007 | 105488 |
+| Registered 1.4 | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141519 | 36007 | 105512 |
+| Registered 1.4a | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141519 | 36007 | 105512 |
+| Anniversary | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141519 | 36007 | 105512 |
+| Anniversary | sechrist.rdl | 387 | 74 | 88 | 0 | 5 | 1 | 8 | 146975 | 41463 | 105512 |
+| Anniversary | obsrv13.rdl | 175 | 82 | 96 | 0 | 10 | 2 | 15 | 142213 | 36701 | 105512 |
+| Anniversary | serenity.rdl | 734 | 113 | 86 | 0 | 3 | 0 | 6 | 169511 | 63999 | 105512 |
+| Saturn | level01.rdl (DESTSAT) | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141273 | 35785 | 105488 |
+
+Registered v6 fits the v7 record widths with no 24-byte footer; Saturn v6 fits only the 261-byte object width among the two examined candidates. The 222-byte difference equals 74 * 3. The later [STATE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C) explicitly retries Saturn objects with sizeof(object)-3 and resets alt_textures. Both samples fail the opposite profile's bounded count walk. Do not implement the original loader's heuristic retry as a write gate. Resolve game identity and verify the complete chosen layout independently.
+
+Shareware v5: object count is at 5170 (13 bytes earlier than Registered); bytes are consistent with no nine-byte mission field and no four-byte turbo field. The common candidate widths reach the AI boundary at 35994, but the remaining 85988 bytes have not been decoded. The difference from the later candidate 104588-byte AI plus 800-byte map is 19400 bytes. This is a research observation, not proof of the map or AI size. Keep it unsupported for editing.
+
+## Executable fingerprints (SHA-256)
+
+| Edition | File | SHA-256 |
+|---|---|---|
+| Shareware 1.0 | DESCENT.EXE | e9e00294bf49e3a34430999cd1c4a9a385753e32a2e6a8d2bd7c7ee6fefebd58 |
+| Shareware 1.1 | DESCENT.EXE | 13b9b53b2e478183faceaf95666844f1e2fb80aa500330cc94ab4aee257ef6c9 |
+| Shareware 1.2 | DESCENT.EXE | 142499cab5bed1217f7e49573ef4d4e57fe20e235592b4bf2787d12df0683ef4 |
+| Shareware 1.3 | DESCENT.EXE | e9fc6e966ca85c248223eacb7bdc496ab10ef60bba7c332e8049c29d1bc3f3a9 |
+| Shareware 1.4 | DCNTSHR.EXE | e0d19438c3cff4449ff0a4bfd5636553281c4239accf194063e35619d8736262 |
+| Registered 1.0 | DESCENTR.EXE | be65143a69d954ea17c2a61644560f12e3ea316d1acc60cb919fb40e26999840 |
+| Registered 1.4 | DESCENTR.EXE | 10dac50745a2f131b925f5598f4158c403b0686a108d514ca0339293860c7ce4 |
+| Registered 1.4a | DESCENTR.EXE | 8a07e46a47a077e7e08128e510787a2c338fc7682f3d6f5a8ea210f054a04e97 |
+| Anniversary | DESCENTR.EXE | 2c9acbeab9bcb2fe9dbba2525d91d7a51b434bfd171b187c06e701925c01a31a |
+| Saturn | DESCENT.EXE | d528d594fd6962d43956a0c565f19150b1554314da2f83898a97fb4a5669be25 |
+| Registered 1.5 | DESCENTR.EXE | 7940375a9e5ed4d097842290523b14edff984235d43f1f71a6db6e223bcf940e |
+
+## Reproduction
+
+Research-only Python probe (explicit profile and independently obtained segment count, no automatic fallback):
+
+```text
+python modern/tools/inspect_d1_historical.py --self-test
+python modern/tools/inspect_d1_historical.py --profile saturn-v6 --segments 285 path/to/SAVE.SG0
+python modern/tools/inspect_d1_historical.py --profile shareware-v5 --segments 285 path/to/SAVE.SG0
+```
+
+Exit 0 means the candidate section lengths reach exact EOF, 1 means rejection/read failure, 2 means partial Shareware observation (not a success). The probe is not an object or semantic validator. 26 synthetic checks and Python compilation passed locally. The identical tested script was used on all nine new saves: eight exact-length matches, one partial Shareware result, both v6 cross-profile attempts rejected. Original archive SHA-256 unchanged. No game execution, C89 reference checks, or edited-save tests were performed in this increment. Keep #54's v7 work separate; revisit legacy slots, full DSSS layout, and profile-specific validation before enabling any historical write support.
