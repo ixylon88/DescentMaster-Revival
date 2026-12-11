@@ -133,7 +133,7 @@ byte (0..255)**, unchanged on Save, but now labels it correctly:
 **raw 0..3 = Laser 1..4** in D1/D2; **D1 Registered raw 17 = Smart
 missiles** and other confirmed special IDs stay unshifted. In D2
 **raw 4/5 = Super Laser 5/6**. In D1 Registered raw **4** is
-**Blue plasma balls**; old D1 Shareware reference numbers for
+**Blue plasma shot**; old D1 Shareware reference numbers for
 special projectiles are translated to actual raw IDs (e.g.
 historical item 5 = projectile/raw 4). The game-data references
 document both numberings. These **display-only** changes correct the earlier
