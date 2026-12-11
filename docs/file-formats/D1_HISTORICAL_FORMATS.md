@@ -2,6 +2,37 @@
 
 Research only, refs #61 and #54. No production reader/writer changes and no claim of game compatibility. Private archive inventory verified 2026-12-11. Edition names are the supplied installation labels (including info.txt), not independently authenticated retail releases. EXE hashes identify the specific supplied binaries, not every build of an edition. No executables, personal saves, configuration or game assets are included.
 
+## Release and patch history
+
+Shareware and Registered were separate release tracks. The apparent gap in the Registered version numbers is intentional: the [Official Descent and Descent 2 FAQ v3.1 (May 25, 1996)](https://groups.google.com/g/alt.games.descent/c/wLgRL1dKgwY), citing the game's README, explains that Registered advanced directly from 1.0 to 1.4 to align with Shareware numbering. Registered versions 1.1, 1.2 and 1.3 were not released. They are therefore not missing reference samples.
+
+| Version | Shareware | Registered |
+|---|---|---|
+| 1.0 | Released | Released |
+| 1.1 | Released | Not released |
+| 1.2 | Released | Not released |
+| 1.3 | Released | Not released |
+| 1.4 | Released | Released |
+| 1.4a | No release documented | Released |
+| 1.5 | No release documented | Released |
+
+Shareware 1.0 appeared in December 1994; the 1.1–1.4 updates followed in 1995. Full in-level save/restore was introduced to Shareware in 1.4. Earlier versions require separate investigation of the embedded pilot slots. The supplied Registered 1.5 executable identifies itself as a January 5, 1996 build; executable build dates are not necessarily public release dates.
+
+The following standalone upgrade paths are documented in the historical patch archives:
+
+| Edition | From | To |
+|---|---|---|
+| Shareware | 1.0 | 1.1 |
+| Shareware | 1.1 | 1.2 |
+| Registered | 1.0 | 1.4 |
+| Registered | 1.0 | 1.4a |
+| Registered | 1.0 | 1.5 |
+| Registered | 1.4a | 1.5 |
+
+Sources: [RGB Classic Games — Descent](https://www.classicdosgames.com/game/Descent.html) (Shareware releases and patches), [DOS Days — Descent](https://www.dosdays.co.uk/topics/Games/game_descent.php) (release and patch inventory), and the contemporary FAQ linked above. The list records documented upgrade packages, not patches executed or independently tested by this project. Separate incremental Shareware patches to 1.3 and 1.4 have not been established here; this does not mean the full releases are missing.
+
+Destination Saturn is a distinct OEM edition rather than a missing intermediate Registered release. Anniversary Edition is represented separately in the inventory because the supplied executable differs from the other 1.4a build. Levels of the World is a mission collection, not an additional executable version. Release numbering, executable identity and on-disk format version must remain separate concepts; the release history alone does not establish parser compatibility or permission to write.
+
 ## Pilot and save inventory
 
 | Edition | RLPD version | Pilot bytes | In-level save signature/version |
