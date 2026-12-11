@@ -598,8 +598,12 @@ def md_rows_d2(records,r1,r2,names,section,registered=None):
         rec=records[i]
         code,desc=D2_SYMBOLS.get(i,('-','-'))
         raw= int(d2_raw(i)) if d2_raw(i)!='-' else None
-        listed = names.get(raw) if raw is not None else None
-        name=listed or desc if desc!='-' else listed or '(unlabeled)'
+        if raw is not None:
+            # A source-code name is not an entry in the user's chosen
+            # DMLASERS list. Keep separate name and game-data evidence.
+            name = names.get(raw, '(not listed in current DMLASERS)')
+        else:
+            name = desc if desc != '-' else '(unlabeled)'
         if not used(rec) and registered is None:
             name='UNCONFIGURED'+ (' ('+name+')' if name not in ('(unlabeled)','-') else '')
         child=rec.get('children',None)
