@@ -102,3 +102,14 @@ Replace N with the actual level's known segment count. `[None]` means a matching
 - Add synthetic positive/negative C89 regression fixtures for each section and write path, then load edited expendable copies in the reference game and save again. Do not mark #54 complete or change README compatibility promises until verified.
 
 No editor code or behavior is changed by this research increment.
+
+## Reproducing the independent HOG cross-check
+
+The companion diagnostic reads only HOG directory entries and the selected RDL header/mine counts, using seeks to skip payloads. It does not resolve missions or validate the full level.
+
+```text
+python modern/tools/inspect_d1_level.py --self-test
+python modern/tools/inspect_d1_level.py path/to/DESCENT.HOG level02.rdl level27.rdl
+```
+
+Expected reference results: level02.rdl has 1390 vertices and 403 segments; level27.rdl has 1120 vertices and 313 segments. Eight synthetic HOG/header checks and Python compilation passed locally. No asset data is included.
