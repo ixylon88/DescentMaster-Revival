@@ -27,9 +27,11 @@ is compatible.
 A recognized header **does not guarantee** that the entire save is valid
 or safely editable. In particular, a D2 `DGSS` v22 file must pass the
 Registered single-player footer checks before any write is permitted.
-Truncated, unsupported or unverified variants must be rejected rather
-than decoded using guessed offsets. There is **no fallback** to a
-Registered save layout for Demo v19.
+Truncated files and unsupported **header versions** are rejected,
+rather than decoded using guessed offsets. A different or unverified
+variant with an otherwise accepted header is **not automatically safe
+to edit**; the relevant layout checks still matter. There is **no
+fallback** to a Registered save layout for Demo v19.
 
 A `.PLR` file is used to identify a pilot and discover matching save
 slots; **the editor does not modify pilot files**. For example,
