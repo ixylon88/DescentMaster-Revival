@@ -152,12 +152,18 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
         case ROBOT_CENTER:
             if (le16(p + 12U) >= r->segments || le16(p + 14U) >= 50U)
                 return reference_error(r);
+            if (r->geometry && (le16(p + 12U) != r->geometry->robot_original_segment[index] ||
+                le16(p + 14U) != r->geometry->robot_station[index]))
+                return reference_error(r);
             r->robot_segment[index] = le16(p + 12U);
             r->robot_station[index] = le16(p + 14U);
             break;
         case FUEL_CENTER:
             link = le32(p);
             if (link < 1UL || link > 4UL || le32(p + 4U) >= r->segments)
+                return reference_error(r);
+            if (r->geometry && (link != r->geometry->station_type[index] ||
+                le32(p + 4U) != r->geometry->station_segment[index]))
                 return reference_error(r);
             r->station_type[index] = (unsigned char)link;
             r->station_segment[index] = (unsigned int)le32(p + 4U);
@@ -189,6 +195,8 @@ static int counted(Reader *r, const char *name, unsigned long min,
         (kind == TRIGGER && r->required_triggers > count)) return reference_error(r);
     if (kind == OBJECT) r->objects = (unsigned int)count;
     if (kind == WALL) r->walls = (unsigned int)count;
+    if (r->geometry && ((kind == ROBOT_CENTER && count != r->geometry->robot_centers) ||
+        (kind == FUEL_CENTER && count != r->geometry->stations))) return reference_error(r);
     if (kind == ROBOT_CENTER) r->robot_centers = (unsigned int)count;
     if (kind == FUEL_CENTER) r->stations = (unsigned int)count;
     for (i = 0UL; i < count; ++i) {
@@ -208,7 +216,7 @@ static int counted(Reader *r, const char *name, unsigned long min,
             unsigned int station = r->robot_station[i];
             unsigned long j;
             if (station >= r->stations || r->station_type[station] != 4U ||
-                r->station_segment[station] != r->robot_segment[i])
+                (!r->geometry && r->station_segment[station] != r->robot_segment[i]))
                 return reference_error(r);
             for (j = 0UL; j < i; ++j) {
                 if (r->robot_station[j] == station) return reference_error(r);
