@@ -585,7 +585,7 @@ def d2_projectile_sections(count):
     return selectable, other
 
 
-def md_rows_d2(records,r1,r2,names,section):
+def md_rows_d2(records,r1,r2,names,section,registered=None):
     """Keep normal-Laser choices distinct from other HAM weapon slots."""
     if section not in ('selectable', 'other'):
         raise ValueError('Invalid D2 table section')
@@ -598,14 +598,25 @@ def md_rows_d2(records,r1,r2,names,section):
         raw= int(d2_raw(i)) if d2_raw(i)!='-' else None
         listed = names.get(raw) if raw is not None else None
         name=listed or desc if desc!='-' else listed or '(unlabeled)'
-        if not used(rec):
+        if not used(rec) and registered is None:
             name='UNCONFIGURED'+ (' ('+name+')' if name not in ('(unlabeled)','-') else '')
         child=rec.get('children',None)
         if child is None:
             child_text='n/a (HAM v2)'
         else:
             child_text='-' if child==-1 else str(child)
-        rows.append(f'| {d2_raw(i)} | {i} | {esc(name)} | {esc(desc) if code!="-" else "-"} | {arr(rec,"speed")} | {arr(rec,"strength")} | {"yes" if rec["homing"] else "no"} | {fmt_num(f16(rec["lifetime"]))} | {fmt_num(f16(rec["radius"]))} | {rec["bounce"]} | {child_text} | {robot_str(r1.get(i,[]))} | {robot_str(r2.get(i,[]))} |')
+        row=f'| {d2_raw(i)} | {i} | {esc(name)} | {esc(desc) if code!="-" else "-"} | {arr(rec,"speed")} | {arr(rec,"strength")} | {"yes" if rec["homing"] else "no"} | {fmt_num(f16(rec["lifetime"]))} | {fmt_num(f16(rec["radius"]))} | {rec["bounce"]} | {child_text} | {robot_str(r1.get(i,[]))} | {robot_str(r2.get(i,[]))} |'
+        if registered is not None:
+            if i >= len(registered):
+                raise ValueError('Demo projectile outside Registered comparison')
+            if used(rec):
+                status='configured in Demo'
+            elif used(registered[i]):
+                status='**not configured in Demo; configured in Registered**'
+            else:
+                status='**not configured in Demo or Registered**'
+            row=row[:-1]+' '+status+' |'
+        rows.append(row)
     return rows
 
 
@@ -673,6 +684,8 @@ def main():
     ]
     d2_columns=['| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |',
         '|---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|']
+    demo_columns=[d2_columns[0][:-1]+' Demo status |',
+                  d2_columns[1][:-1]+'---|']
     head+=historical_name_notes('descent shareware',names['descent shareware'],historical['descent shareware'])
     head+=d1_demo_registered_differences(d14,d1)
     head+=['','## Descent II - laser-level to projectile-ID mapping','',
@@ -698,12 +711,14 @@ def main():
         f'Source: `D2DEMO.HAM`, `HAM!` format **v{metam["version"]}**, with {len(dm)} weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.',
         '', '### D2 demo - normal-Laser raw selections (27 entries)', '',
         'Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..52 according to the published D2 firing path (the exact early demo EXE is not independently confirmed).', '']
-    head+=d2_columns
-    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'selectable')
+    head+=['**Demo status** is determined from the actual HAM weapon record, independently of whether Descent Master 2.0 listed a descriptive name. Zero-valued demo records are shown with their stored numeric zeros; a configured Registered record is not evidence that the projectile worked in the demo.', '']
+    head+=demo_columns
+    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'selectable',registered=d2)
     head+=['', '### D2 demo - other stored projectile types (26 entries)', '',
         'The remaining projectile IDs 4..29 are retained here as game engine records, **not** normal-Laser raw choices. Some are unconfigured in the demo.', '']
-    head+=d2_columns
-    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'other')
+    head+=['**Demo status** is determined from the actual HAM weapon record, independently of whether Descent Master 2.0 listed a descriptive name. Zero-valued demo records are shown with their stored numeric zeros; a configured Registered record is not evidence that the projectile worked in the demo.', '']
+    head+=demo_columns
+    head+=md_rows_d2(dm,rm1,rm2,names['descent 2 demo'],'other',registered=d2)
     head+=historical_name_notes('descent 2 demo',names['descent 2 demo'],historical['descent 2 demo'])
     head+=['','## What changed between D2 demo and registered?','', 'The **53 demo weapon slots** and the **62 registered weapon slots** can be compared by projectile ID, but several demo records are unconfigured and **the respective game engines may differ**. The following is a data-table comparison only, not a claim about whether every item can be fired in normal gameplay.','', '| Projectile ID | Demo configured | Registered configured | Speed / damage different? |','|---:|---|---|---|']
     changed=0
