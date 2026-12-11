@@ -61,8 +61,8 @@ Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index e
 | 25 | Green robot laser | - | 30/40/50/60/80 | 2/3/3/4/6 | no | 10 | 0 | 0 | 20, 22 |
 | 26 | Slow plasma shot | - | 80/90/100/120/150 | 5/6/7/8/10 | no | 10 | 0 | 0 | 9 |
 | 27 | Strong yellow drone fireball | Yellow robot fireball variant | 15/30/45/60/80 | 5/6/8/12/18 | no | 10 | 0 | 0 | 2 |
-| 28 | (not listed in current DMLASERS) | Boss Mega missile (robot weapon 23) | 85 (all) | 80/80/80/120/150 | yes | 10 | 80 | 0 | 23 (boss) |
-| 29 | (not listed in current DMLASERS) | Robot Smart missile tracker | 90 (all) | 11/12/13/14/15 | yes | 8 | 0 | 0 | - |
+| 28 | Boss mega missile | Boss Mega missile (robot weapon 23) | 85 (all) | 80/80/80/120/150 | yes | 10 | 80 | 0 | 23 (boss) |
+| 29 | Robot smart missile tracker | Robot Smart missile tracker | 90 (all) | 11/12/13/14/15 | yes | 8 | 0 | 0 | - |
 
 
 ### Original Descent Master 2.0 names - D1 Registered
@@ -99,8 +99,8 @@ The original Descent Master editor displayed **every name provided in `DMLASERS.
 | 25 | 25 | 25 | **Slow green lasers** | **Green robot laser** |
 | 26 | 26 | 26 | **unknown** | **Slow plasma shot** |
 | 27 | 27 | 27 | **Enemy fireballs** | **Strong yellow drone fireball** |
-| 28 | 28 | 28 | **Mega missiles** | **(not listed)** |
-| 29 | 29 | 29 | **Smart missile blobs** | **(not listed)** |
+| 28 | 28 | 28 | **Mega missiles** | **Boss mega missile** |
+| 29 | 29 | 29 | **Smart missile blobs** | **Robot smart missile tracker** |
 | 30 | 30 | 30 | **Laser 1** | **OUT OF RANGE (D1 weapon table ends at ID 29)** |
 
 **Scope:** The original entry `30 - Laser 1` is outside D1 Registered's valid weapon IDs **0–29**. The original raw 7 label `screw up` is not proof of a valid weapon; its registered data is unconfigured.
