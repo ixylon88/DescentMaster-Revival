@@ -176,3 +176,24 @@ dms-d1-structure-tests.exe --check path/to/SAVE.SG0 467
 ```
 
 Use the actual independently obtained segment count for the selected level (e.g. via the existing HOG diagnostic); 467 is only an example. Original-game load tests remain pending. The two older custom-mission saves still lack their matching assets. The production writer and GUI remain unchanged.
+
+
+## Object control and attachment references
+
+The new internal C89 helper `dms_d1_object.[ch]` is called in the existing object-table walk and once after the last object. Known control codes come from [OBJECT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.H). Reference rules are based on actual consumers in [OBJECT.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.C), [FIREBALL.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/FIREBALL.C), [LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), and [AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C).
+
+- Check recognized control codes only for non-OBJ_NONE slots. Interpret active control unions, not spare bytes.
+- AI danger-laser index allows -1 or a slot within the full 350-object array; weapon parent index must be within that capacity. These references may outlive their target; do not require the target's current type/signature or index to match the saved live count. One real sample has a danger-laser reference beyond its saved object count, demonstrating why a count-based check would be incorrect.
+- For CT_EXPLOSION with a nonnegative spawn or deletion timer, check the referenced index is within the saved object count and not the explosion itself. Negative timers cannot trigger after lifeleft is clamped to zero. Unscheduled deletion indices are not interpreted. Target liveness/type and timer interactions remain to be reviewed.
+- Validate active attached fireballs, parent/head and previous/next links, membership, back-links, unused slots, duplicate membership and cycles within each attachment list. Ignore inactive attachment union members. A table of four unsigned shorts per object (2800 bytes on 16-bit-short targets) plus a temporary 44-byte visited bitset avoids rereading the save or keeping all objects. Actual 16-bit stack budget has not yet been measured.
+
+Local evidence: GCC strict C89 with -pedantic -Wall -Wextra -Werror, ASan/UBSan, 25 focused synthetic checks with zero failures. The exact tested source/header and test blobs are 3cfa3e7587a12ca99aef3a32dd872bfc5497b492, 81bbb8ccdfef8797a22ea6e5a4fc406c5f6cbe2d and 2080399b6bf36f931511090c955a2a8130799ed6. The compiled standalone object diagnostic passes all 17 available DGSS v7 reference files (11 earlier v1.5 samples and six historical v7 samples, including Anniversary custom missions): 1903 slots, 1523 live objects, seven weapons, 13 explosions, nine attached fireballs. In-memory mutations to the same inputs (17 invalid AI danger indices, five invalid weapon parent indices, two self-linking attached fireballs) were rejected in all 24 trials by the compiled helper. Inputs were read only, with temporary diagnostic copies separate from the originals.
+
+Reproduce the standalone object check using the new test executable:
+
+```text
+dms-d1-object-tests.exe
+dms-d1-object-tests.exe --check-objects path/to/SAVE.SG0
+```
+
+The diagnostic checks the object table only; it does not authorize edits or assert a valid complete save. The integrated structural regression fixtures now include invalid control and attachment head cases. Local evidence for this increment applies to the standalone helper, not the integrated parser or Windows binaries; CI is required for the latter. Remaining work includes resource-dependent homing targets, control/type compatibility, pending explosion target liveness, other AI state, actual geometry/resources, settings and pre/post-write gates. No GUI or writer changes.
