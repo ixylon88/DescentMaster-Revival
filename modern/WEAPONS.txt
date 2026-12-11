@@ -90,6 +90,157 @@ Reading the numbers
     *36+* maps beyond its 62 data-defined records. Expendable saves and
     backups remain essential.
 
+Primary weapon slots and availability
+=====================================
+
+The following tables describe *selectable primary-weapon slots*, not
+laser-level raw values or every projectile stored in PIG/HAM. *Configured*
+means a weapon-info record contains actual projectile parameters. It does NOT
+prove that the weapon is owned by an individual player or appears as a pickup
+in a particular level.
+
+Descent I: Shareware 1.0/1.4 versus Registered
+----------------------------------------------
+
+The original D1 weapon-index definitions [1] define five primary slots. In
+SHAREWARE, the original weapon-selection code [2] rejects slot indices *3 and
+4* (NUM_SHAREWARE_WEAPONS = 3). The version-matched BITMAPS.BIN files for both
+demos mark *projectile 13 (Plasma)* and *14 (Fusion)* with registered-only
+weapon declarations. These are separate checks of weapon-slot availability and
+projectile configuration.
+
+  TABLE 2
+  ----------------------------------------------------------------------
+  Entry 001
+    Slot: 0
+    Primary weapon: Laser cannon (levels 1-4)
+    Projectile ID(s): 0, 1, 2, 3
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 002
+    Slot: 1
+    Primary weapon: Vulcan cannon
+    Projectile ID(s): 11
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 003
+    Slot: 2
+    Primary weapon: Spreadfire cannon
+    Projectile ID(s): 12
+    D1 Shareware 1.0 / 1.4: configured / selectable
+    D1 Registered: configured
+
+  Entry 004
+    Slot: 3
+    Primary weapon: Plasma cannon
+    Projectile ID(s): 13
+    D1 Shareware 1.0 / 1.4: *registered-only / disabled in Shareware*
+    D1 Registered: configured
+
+  Entry 005
+    Slot: 4
+    Primary weapon: Fusion cannon
+    Projectile ID(s): 14
+    D1 Shareware 1.0 / 1.4: *registered-only / disabled in Shareware*
+    D1 Registered: configured
+
+The Shareware game has *Laser, Vulcan and Spreadfire*, but *Plasma and Fusion*
+are explicitly excluded. A historical Descent Master text label must not
+override this game-data rule.
+
+Descent II: Demo 1.0 versus Registered
+--------------------------------------
+
+The published D2 primary-weapon index mapping [3] assigns ten slots, shown
+below. In the supplied original D2DEMO.HAM (format v2), the records for
+*Fusion (14)*, *Phoenix (34)* and *Omega (35)* contain zero speed, damage and
+lifetime. Other listed primary projectiles are configured, including *Plasma
+(13)*, *Gauss (32)*, *Helix (33)* and Super Laser levels 5/6 (30/31).
+
+  TABLE 3
+  ----------------------------------------------------------------------
+  Entry 001
+    Slot: 0
+    Primary weapon: Laser cannon (levels 1-4)
+    Projectile ID(s): 0, 1, 2, 3
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 002
+    Slot: 1
+    Primary weapon: Vulcan cannon
+    Projectile ID(s): 11
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 003
+    Slot: 2
+    Primary weapon: Spreadfire cannon
+    Projectile ID(s): 12
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 004
+    Slot: 3
+    Primary weapon: Plasma cannon
+    Projectile ID(s): 13
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 005
+    Slot: 4
+    Primary weapon: Fusion cannon
+    Projectile ID(s): 14
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+  Entry 006
+    Slot: 5
+    Primary weapon: Super Laser (levels 5-6)
+    Projectile ID(s): 30, 31
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 007
+    Slot: 6
+    Primary weapon: Gauss cannon
+    Projectile ID(s): 32
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 008
+    Slot: 7
+    Primary weapon: Helix cannon
+    Projectile ID(s): 33
+    D2 Demo 1.0 HAM: configured
+    D2 Registered HAM: configured
+
+  Entry 009
+    Slot: 8
+    Primary weapon: Phoenix cannon
+    Projectile ID(s): 34
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+  Entry 010
+    Slot: 9
+    Primary weapon: Omega cannon
+    Projectile ID(s): 35
+    D2 Demo 1.0 HAM: *not configured in Demo; configured in Registered*
+    D2 Registered HAM: configured
+
+The *Super Laser* row refers to the ordinary Laser upgrade (levels 5 and 6),
+not an additional checkbox in Descent Master 2.0a. The three unconfigured Demo
+primary weapons match the historical editors grayed-out *Fusion, Phoenix,
+Omega* controls.
+
+*Limit:* This verifies on-disk game-weapon configuration and the published D2
+index mapping. The exact D2 Demo 1.0 executable firing/pickup logic has not
+been disassembled. Savegame ownership bits and any future editor disablement
+must be investigated and tested separately.
+
 Descent I - registered (30 complete weapon records)
 ===================================================
 
@@ -97,7 +248,7 @@ Source: on-disk weapon_info table from DESCENT.PIG. In D1, the table index
 equals the normal-Laser raw value. The 30 valid indices are *0..29*; raw 30/31
 descriptions in historic lists are out of bounds for this version.
 
-  TABLE 2
+  TABLE 4
   ----------------------------------------------------------------------
   Entry 001
     Raw = projectile ID: 0
@@ -469,7 +620,7 @@ changed, added, or missing name (including capitalization), compared with the
 current list. Descriptions are historical evidence of naming, not proof of an
 in-game weapon.
 
-  TABLE 3
+  TABLE 5
   ----------------------------------------------------------------------
   Entry 001
     Original reference no.: 1
@@ -709,7 +860,7 @@ Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)
 =============================================================
 
 *Source:* each version-matched DESCENT.HOG contains a BITMAPS.BIN encoded
-using the rotate/XOR scheme in the original BMREAD.C [1]. Both decode to *28
+using the rotate/XOR scheme in the original BMREAD.C [4]. Both decode to *28
 $WEAPON declarations*, of which *23* are active in shareware. ID 7 is reserved
 ($WEAPON_UNUSED); IDs 13, 14, 18, 26 are registered-only (@$WEAPON) and
 unavailable in shareware.
@@ -720,7 +871,7 @@ special items one higher (for example reference 5 = projectile ID 4, reference
 9 = ID 8); both are shown here without changing any stored bytes. The exact
 1994/1995 demo EXE firing path is not independently disassembled.
 
-  TABLE 4
+  TABLE 6
   ----------------------------------------------------------------------
   Entry 001
     Projectile ID: 0
@@ -1096,7 +1247,7 @@ changed, added, or missing name (including capitalization), compared with the
 current list. Descriptions are historical evidence of naming, not proof of an
 in-game weapon.
 
-  TABLE 5
+  TABLE 7
   ----------------------------------------------------------------------
   Entry 001
     Original reference no.: 1
@@ -1324,7 +1475,7 @@ Comparison by *actual projectile ID*, using the original BITMAPS.BIN from Demo
 1.4 and the registered DESCENT.PIG, not the text descriptions in Descent
 Master. The earlier Demo 1.0-to-1.4 changes are listed separately above.
 
-  TABLE 6
+  TABLE 8
   ----------------------------------------------------------------------
   Entry 001
     Projectile ID: 12
@@ -1445,7 +1596,7 @@ These are the *actual D2 Laser-level choices*: raw 0..3 fire normal lasers
 from the current D2 registered list, not from Descent I. This is the main D2
 dropdown reference.
 
-  TABLE 7
+  TABLE 9
   ----------------------------------------------------------------------
   Entry 001
     Raw laser: 0
@@ -1995,7 +2146,7 @@ weapons; they are *not* selected directly by the normal-Laser raw field.
 Shared IDs and visuals with Descent I do *not* mean D2 inherited identical
 parameters. These records are reference data only.
 
-  TABLE 8
+  TABLE 10
   ----------------------------------------------------------------------
   Entry 001
     Raw laser: -
@@ -2397,7 +2548,7 @@ changed, added, or missing name (including capitalization), compared with the
 current list. Descriptions are historical evidence of naming, not proof of an
 in-game weapon.
 
-  TABLE 9
+  TABLE 11
   ----------------------------------------------------------------------
   Entry 001
     Original reference no.: 1
@@ -2671,7 +2822,7 @@ Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs
 30..52 according to the published D2 firing path (the exact early demo EXE is
 not independently confirmed).
 
-  TABLE 10
+  TABLE 12
   ----------------------------------------------------------------------
   Entry 001
     Raw laser: 0
@@ -3116,7 +3267,7 @@ corresponding DESCENT2.HAM entry, not proof of demo playability.
 The remaining projectile IDs 4..29 are retained here as game engine records,
 *not* normal-Laser raw choices. Some are unconfigured in the demo.
 
-  TABLE 11
+  TABLE 13
   ----------------------------------------------------------------------
   Entry 001
     Raw laser: -
@@ -3544,7 +3695,7 @@ changed, added, or missing name (including capitalization), compared with the
 current list. Descriptions are historical evidence of naming, not proof of an
 in-game weapon.
 
-  TABLE 12
+  TABLE 14
   ----------------------------------------------------------------------
   Entry 001
     Original reference no.: 1
@@ -3694,7 +3845,7 @@ compared by projectile ID, but several demo records are unconfigured and *the
 respective game engines may differ*. The following is a data-table comparison
 only, not a claim about whether every item can be fired in normal gameplay.
 
-  TABLE 13
+  TABLE 15
   ----------------------------------------------------------------------
   Entry 001
     Projectile ID: 14
@@ -3885,9 +4036,9 @@ Historical Descent Master 2.0 naming ambiguities explained by game data
 Provenance and limitations
 ==========================
 
-  - Public reference engine code: Descent I BM.C [2], Descent I WEAPON.H [3],
-    Descent I LASER.C [4], Descent II BM.C [5], Descent II WEAPON.H [6],
-    Descent II LASER.C [7].
+  - Public reference engine code: Descent I BM.C [5], Descent I WEAPON.H [1],
+    Descent I LASER.C [6], Descent II BM.C [7], Descent II WEAPON.H [8],
+    Descent II LASER.C [9].
   - The data describes the *specific files identified by SHA-256 above*. A
     modded HAM, different patch release or extra mission may change these
     numbers.
@@ -3902,20 +4053,25 @@ Provenance and limitations
 
 LINKS AND SOURCE REFERENCES
 ===========================
-  [1] BMREAD.C
+  [1] D1 weapon-index definitions
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H
+  [2] original weapon-selection code
+    https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.C
+  [3] D2 primary-weapon index mapping
+    https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAP
+    ON.C
+  [4] BMREAD.C
     https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C
     #L450-L477
-  [2] Descent I BM.C
+  [5] Descent I BM.C
     https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C
-  [3] Descent I WEAPON.H
-    https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H
-  [4] Descent I LASER.C
+  [6] Descent I LASER.C
     https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C
-  [5] Descent II BM.C
+  [7] Descent II BM.C
     https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C
-  [6] Descent II WEAPON.H
+  [8] Descent II WEAPON.H
     https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAP
     ON.H
-  [7] Descent II LASER.C
+  [9] Descent II LASER.C
     https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASE
     R.C
