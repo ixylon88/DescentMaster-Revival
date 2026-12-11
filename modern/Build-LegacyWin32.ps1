@@ -14,6 +14,9 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out-legacy'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# Keep the reference as plain ASCII for legacy Windows text viewers.
+Copy-Item -LiteralPath (Join-Path $root 'WEAPONS.md') -Destination (Join-Path $output 'WEAPONS.md') -Force
+
 # WCL386 reads supplementary linker directives through an @file.
 # Keep this generated file in the ignored output directory; the actual
 # produced PE subsystem is validated below, not assumed from the flag.
