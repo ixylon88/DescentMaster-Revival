@@ -69,6 +69,7 @@ jobs:
             modern/out-legacy/dms-save-copy-tests.exe
             modern/out-legacy/PE-imports.txt
             modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
           if-no-files-found: error
           retention-days: 14
       - name: Publish Windows 9x test candidate
@@ -79,6 +80,7 @@ jobs:
             modern/out-legacy/DmsEditor_w9xnt4.exe
             modern/out-legacy/PE-imports-Win9x.txt
             modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
           if-no-files-found: error
           retention-days: 14
       - name: Publish Windows XP test candidate
@@ -91,5 +93,6 @@ jobs:
             modern/out-legacy/dms-save-copy-tests.exe
             modern/out-legacy/PE-imports-XP.txt
             modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
           if-no-files-found: error
           retention-days: 14
