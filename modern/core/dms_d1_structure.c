@@ -2,6 +2,7 @@
 #include "dms_d1_ai.h"
 #include "dms_d1_object.h"
 #include "dms_d1_resources.h"
+#include "dms_level.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -32,6 +33,7 @@ typedef struct Reader {
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
+    const DmsD1Geometry *geometry;
 } Reader;
 
 static unsigned long le32(const unsigned char *p)
@@ -233,12 +235,21 @@ static int segment_sides(Reader *r)
     for (i = 0UL; i < (unsigned long)r->segments * 6UL; ++i) {
         if (!take(r, side, sizeof(side))) return 0;
         wall = le16(side);
-        if (wall == 65535U) continue;
-        if (wall >= r->walls || r->wall_seen[wall] ||
-            r->wall_segment[wall] != i / 6UL ||
-            (r->wall_side[wall] != 65535U && r->wall_side[wall] != i % 6UL))
-            return reference_error(r);
-        r->wall_seen[wall] = 1U;
+        if (wall != 65535U) {
+            if (wall >= r->walls || r->wall_seen[wall] ||
+                r->wall_segment[wall] != i / 6UL ||
+                (r->wall_side[wall] != 65535U && r->wall_side[wall] != i % 6UL))
+                return reference_error(r);
+            r->wall_seen[wall] = 1U;
+        }
+        if (r->geometry && !dms_d1_geometry_texture(r->geometry,
+            (unsigned int)(i / 6UL), (unsigned int)(i % 6UL),
+            wall == 65535U ? 255U : r->wall_type[wall],
+            r->resources->textures, le16(side + 2U), le16(side + 4U))) {
+            r->report->section = "segment textures";
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
     }
     for (i = 0UL; i < r->walls; ++i) {
         if (r->wall_side[i] != 65535U && !r->wall_seen[i]) return reference_error(r);
@@ -347,7 +358,7 @@ static void parse(Reader *r)
 
 static DmsD1StructureStatus check(const char *path,
     unsigned int segments, DmsD1StructureReport *report, int references,
-    const DmsD1PigMetadata *resources)
+    const DmsD1PigMetadata *resources, const DmsD1Geometry *geometry)
 {
     Reader r;
     if (report == NULL) return DMS_D1_STRUCTURE_ARGUMENT;
@@ -358,6 +369,7 @@ static DmsD1StructureStatus check(const char *path,
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
     r.resources = resources;
+    r.geometry = geometry;
     memset(&r.ai, 0, sizeof(r.ai));
     memset(r.wall_seen, 0, sizeof(r.wall_seen));
     memset(r.door_seen, 0, sizeof(r.door_seen));
@@ -374,13 +386,13 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0, NULL);
+    return check(path, segments, report, 0, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1, NULL);
+    return check(path, segments, report, 1, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
@@ -395,5 +407,28 @@ DmsD1StructureStatus dms_check_d1_resources(const char *path,
         report->section = "PIG metadata";
         return DMS_D1_STRUCTURE_RESOURCE;
     }
-    return check(path, segments, report, 1, &resources);
+    return check(path, segments, report, 1, &resources, NULL);
+}
+
+DmsD1StructureStatus dms_check_d1_geometry(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report)
+{
+    DmsD1PigMetadata resources;
+    DmsLevelMetadata metadata;
+    DmsD1Geometry geometry;
+    if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
+    memset(report, 0, sizeof(*report));
+    if (!path || !*path || !pig_path || !*pig_path ||
+        !level_path || !*level_path) return DMS_D1_STRUCTURE_ARGUMENT;
+    if (dms_read_d1_level_geometry(level_path, level_entry, &metadata, &geometry)
+        != DMS_LEVEL_OK) {
+        report->section = "RDL geometry";
+        return DMS_D1_STRUCTURE_GEOMETRY;
+    }
+    if (!dms_d1_pig_metadata(pig_path, &resources)) {
+        report->section = "PIG metadata";
+        return DMS_D1_STRUCTURE_RESOURCE;
+    }
+    return check(path, metadata.segments, report, 1, &resources, &geometry);
 }
