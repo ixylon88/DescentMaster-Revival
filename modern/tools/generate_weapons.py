@@ -331,11 +331,11 @@ def read_d1_demo_hog(path):
 
 
 def shareware_name(idx, names):
-    # The previously maintained historical text uses one-based labels
-    # for D1 special entries; the BIN weapon index is zero-based.
-    # Keep the original reference number explicit, not silently shifted.
-    ref = idx if idx <= 3 else idx+1
-    return str(ref), names.get(ref, '(not in historical reference)')
+    # The original 2.0 file's Shareware references were one-based, but
+    # the current corrected description file is indexed by raw projectile ID.
+    # Display the old historical number separately from the current name.
+    ref = idx + 1
+    return str(ref), names.get(idx, '(not in current reference)')
 
 
 def md_rows_d1_demo(demo_a, demo_b, robots_a, robots_b, names):
@@ -431,9 +431,10 @@ def historical_raw(edition, reference_number):
 
 
 def current_raw(edition, reference_number):
-    """Latest corrected list: shareware still prints its special one-based refs."""
-    if edition == 'descent shareware':
-        return reference_number if reference_number <= 3 else reference_number - 1
+    """Current DMLASERS(5) labels use actual RAW bytes in every edition."""
+    if edition not in ('descent shareware', 'descent registered',
+                       'descent 2 demo', 'descent 2 registered'):
+        raise ValueError('Unrecognized corrected name section')
     return reference_number
 
 
