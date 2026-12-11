@@ -103,7 +103,7 @@ The original Descent Master editor displayed **every name provided in `DMLASERS.
 | 29 | 29 | 29 | **Smart missile blobs** | **Robot smart missile tracker** |
 | 30 | 30 | 30 | **Laser 1** | **OUT OF RANGE (D1 weapon table ends at ID 29)** |
 
-**Scope:** The original entry `30 - Laser 1` is outside D1 Registered's valid weapon IDs **0–29**. The original raw 7 label `screw up` is not proof of a valid weapon; its registered data is unconfigured.
+**Scope:** The original entry `30 - Laser 1` is outside D1 Registered's valid weapon IDs **0-29**. The original raw 7 label `screw up` is not proof of a valid weapon; its registered data is unconfigured.
 
 ### D1 registered - verified distinctions
 
@@ -223,7 +223,7 @@ Comparison by **actual projectile ID**, using the original `BITMAPS.BIN` from De
 
 ## Descent II - laser-level to projectile-ID mapping
 
-The original D2 game code uses the stored raw laser-level byte. For raw values **0–3**, the projectile ID is unchanged. From raw **4**, the selected projectile ID is **raw + 26**, as long as the corresponding HAM weapon record exists.
+The original D2 game code uses the stored raw laser-level byte. For raw values **0-3**, the projectile ID is unchanged. From raw **4**, the selected projectile ID is **raw + 26**, as long as the corresponding HAM weapon record exists.
 
 $
 \text{Projektil-ID}=\begin{cases}
