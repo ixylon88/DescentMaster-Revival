@@ -34,7 +34,7 @@ static void set_i32(unsigned int index, unsigned long number)
 
 static unsigned int fixture_length(int d2)
 {
-    unsigned int size = d2 ? 0x1757U + 952U : 0x1443U;
+    unsigned int size = d2 ? 0x1757U + 952U : 0x143FU;
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
     unsigned int i;
 
@@ -281,7 +281,7 @@ static void test_primary_weapon_copy(int d2)
                            "dms-d1-primary-invalid.sg3";
     unsigned int size = fixture_length(d2);
     unsigned int base = d2 ? 0x16BDU : 0x13BDU;
-    unsigned int settings = base + (d2 ? 144U : 120U);
+    unsigned int settings = base + (d2 ? 144U : 116U);
     unsigned int before_mask = d2 ? 0xF003U : 0xC3U;
     unsigned int after_mask = d2 ? 0xF005U : 0xC5U;
     unsigned int i;
@@ -830,7 +830,7 @@ static void test_ammunition_write_and_restore(int d2)
     if (d2) {
         fixture[secondary_mask_offset + 1U] = 0x02U;
     }
-    fixture[base + (d2 ? 144U : 120U) + 1U] = 0U;
+    fixture[base + (d2 ? 144U : 116U) + 1U] = 0U;
     check(save_data(source, size), "ammunition fixture created");
     check(dms_read_save_fields(source, &fields) == DMS_FIELDS_OK,
           "read ammunition fixture");

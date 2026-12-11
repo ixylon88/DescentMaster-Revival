@@ -68,7 +68,7 @@ The supplied installation contains the executable version string `Registered v1.
 
 All four have a unique candidate with the corrected widths; none provides a positive robot-center record or between-level sample. The custom missions' matching HOG/MSN assets were not supplied. Automap entries are not limited to 0/1: sample D has visit values up to 38, so do not enforce a boolean restriction.
 
-**Existing editor defect:** the current D1 reader assumes a 120-byte player record and reads settings four bytes too late. The packed declaration plus the four samples instead place homing distance at player-relative 110 and hour bytes at 114/115 (rather than 116/117); settings begin at 0x1431. The reader and all write planners using these offsets, including tests and field documentation, need a separate reviewed correction before the full validation gate. Do not change D2 offsets by analogy. No production fixes are included in this research PR.
+**Previously identified editor defect:** the old D1 reader assumed a 120-byte player record and read settings four bytes too late. The packed declaration plus the four samples instead place homing distance at player-relative 110 and hour bytes at 114/115 (rather than 116/117); settings begin at 0x1431. The subsequent offset-correction PR updates the reader, fixtures and field documentation; the full validation gate remains separate. Do not change D2 offsets by analogy.
 
 The updated diagnostic passed 11 synthetic checks and Python compilation; the locally tested Git blob was `ec82ee55a8139b1bc5586aa263efeacd5a43fc1d`. Real inputs were not modified or committed.
 
