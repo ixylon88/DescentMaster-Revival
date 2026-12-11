@@ -132,10 +132,11 @@ The **Weapons & items** page retains the editable **raw laser-level
 byte (0..255)**, unchanged on Save, but now labels it correctly:
 **raw 0..3 = Laser 1..4** in D1/D2; **D1 Registered raw 17 = Smart
 missiles** and other confirmed special IDs stay unshifted. In D2
-**raw 4/5 = Super Laser 5/6**; its historical one-based projectile
-descriptions use list entry `raw+1`, not raw. D1 raw 4 is shown
-as `(not listed)` until its projectile is confirmed, not mislabeled
-as Laser 4. These **display-only** changes correct the earlier
+**raw 4/5 = Super Laser 5/6**. In D1 Registered raw **4** is
+**Blue plasma balls**; old D1 Shareware reference numbers for
+special projectiles are translated to actual raw IDs (e.g.
+historical item 5 = projectile/raw 4). The game-data references
+document both numberings. These **display-only** changes correct the earlier
 reference-number convention in issue #36; see
 [issue #46](https://github.com/ixylon88/DescentMaster-Revival/issues/46).
 Not every uncommon projectile name is independently game-tested.
@@ -149,8 +150,12 @@ reference list when possible, shows when the edition remains uncertain,
 and still permits manual selection. This changes display only; no bytes
 are modified.
 The uploaded historical `DMLASERS.TXT` is **not** part of the repository or
-runtime distribution. Four sparse tables preserve missing numbers, while the
-modern program deliberately does **not** reproduce the old D1 saving bug.
+runtime distribution. Four sparse tables use the actual stored **raw**
+laser byte as key and preserve missing entries. The descriptions
+follow the current private corrected reference; raw 7 in D1 Registered
+retains a historical crash warning even though it was removed from
+the maintainer's preferred list. This implementation does **not**
+reproduce the original D1 save-write off-by-one bug.
 The names remain descriptive references for less-tested projectiles;
 normal Lasers and D2 Super Lasers follow the original firing code.
 The C89 tests verify version-specific mappings, sparse gaps and
