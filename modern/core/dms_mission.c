@@ -1,5 +1,6 @@
 #include "dms_mission.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -104,6 +105,7 @@ static DmsMissionStatus parse_msn(FILE *f, DmsMissionTarget *out)
     char buf[80], *key, *value, *comma;
     int rc, i, n, levels = 0, secrets = -1, hog = 0, phase = 0;
     int hog_whitespace;
+    char *comment;
     while ((rc = line(f, buf)) > 0) {
         key = buf;
         if (!*key || *key == ';') {
@@ -116,6 +118,10 @@ static DmsMissionStatus parse_msn(FILE *f, DmsMissionTarget *out)
         key = trim(key);
         hog_whitespace = strchr(value, '\t') != NULL ||
                          (*value && value[strlen(value)-1U] == ' ');
+        if (!equal(key, "hog")) {
+            comment = strchr(value, ';');
+            if (comment != NULL) *comment = '\0';
+        }
         value = trim(value);
         if (phase == 0) {
             if (!equal(key, "name") || !*value) return DMS_MISSION_DESCRIPTOR_INVALID;
@@ -136,6 +142,16 @@ static DmsMissionStatus parse_msn(FILE *f, DmsMissionTarget *out)
             for (i = 1; i <= n; ++i) {
                 rc = line(f, buf);
                 if (rc != 1) return rc == -2 ? DMS_MISSION_IO_ERROR : DMS_MISSION_DESCRIPTOR_INVALID;
+                comment = strchr(buf, ';');
+                if (comment != NULL) {
+                    /* The original filename token ends at whitespace; an
+                       adjacent semicolon in a filename is not a comment. */
+                    if (comment == buf || (comment[-1] != ' ' &&
+                        comment[-1] != '\t' && (!secret || strchr(buf, ',') == NULL))) {
+                        return DMS_MISSION_DESCRIPTOR_INVALID;
+                    }
+                    *comment = '\0';
+                }
                 if (secret) {
                     comma = strchr(buf, ',');
                     if (comma == NULL) return DMS_MISSION_DESCRIPTOR_INVALID;
@@ -198,8 +214,14 @@ static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissio
     if (!join(path, sizeof(path), dir, name)) return DMS_MISSION_INVALID_ARGUMENT;
     strcpy(out->alternate_hog, out->mission);
     strcat(out->alternate_hog, ".HOG");
+    errno = 0;
     f = fopen(path, "rb");
-    if (f == NULL) return DMS_MISSION_DESCRIPTOR_MISSING;
+    if (f == NULL) {
+#ifdef ENOENT
+        if (errno == ENOENT) return DMS_MISSION_DESCRIPTOR_MISSING;
+#endif
+        return DMS_MISSION_IO_ERROR;
+    }
     status = parse_msn(f, out);
     if (fclose(f) != 0 && status == DMS_MISSION_OK) status = DMS_MISSION_IO_ERROR;
     return status;
@@ -230,4 +252,54 @@ const char *dms_mission_status_text(DmsMissionStatus status)
         case DMS_MISSION_LEVEL_NOT_FOUND: return "Level not defined for this mission";
         default: return "Unknown mission error";
     }
+}
+
+static DmsLevelStatus read_asset(const char *dir, const char *asset,
+    const char *entry, DmsLevelSource source, DmsResolvedLevel *out)
+{
+    char path[260];
+    DmsLevelStatus status;
+
+    strcpy(out->asset_file, asset);
+    if (!join(path, sizeof(path), dir, asset)) {
+        return DMS_LEVEL_INVALID_ARGUMENT;
+    }
+    status = dms_read_d1_level_metadata(path, entry, &out->metadata);
+    if (status == DMS_LEVEL_OK) {
+        out->source = source;
+    }
+    return status;
+}
+
+DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
+    const DmsMissionTarget *target, DmsResolvedLevel *result)
+{
+    DmsLevelStatus status;
+
+    if (result == NULL) {
+        return DMS_LEVEL_INVALID_ARGUMENT;
+    }
+    memset(result, 0, sizeof(*result));
+    if (game_dir == NULL || !*game_dir || target == NULL ||
+        memchr(target->level_file, 0, sizeof(target->level_file)) == NULL ||
+        memchr(target->alternate_hog, 0, sizeof(target->alternate_hog)) == NULL ||
+        !filename(target->level_file, ".RDL") ||
+        (target->alternate_hog[0] && !filename(target->alternate_hog, ".HOG"))) {
+        return DMS_LEVEL_INVALID_ARGUMENT;
+    }
+
+    status = read_asset(game_dir, target->level_file, NULL,
+                        DMS_LEVEL_SOURCE_LOOSE, result);
+    if (status != DMS_LEVEL_FILE_MISSING) {
+        return status;
+    }
+    if (target->alternate_hog[0]) {
+        status = read_asset(game_dir, target->alternate_hog, target->level_file,
+                            DMS_LEVEL_SOURCE_MISSION_HOG, result);
+        if (status != DMS_LEVEL_FILE_MISSING && status != DMS_LEVEL_NOT_FOUND) {
+            return status;
+        }
+    }
+    return read_asset(game_dir, "DESCENT.HOG", target->level_file,
+                      DMS_LEVEL_SOURCE_BASE_HOG, result);
 }
