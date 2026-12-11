@@ -108,10 +108,9 @@ hash as well as save/level hashes, and invokes the complete parser
 again on temporary copies with disconnected AI transitions. Expected
 current corpus result: 52 allocated paths, 173 required transitions
 (57 same-segment), ten rejected AI mutations at both helper and
-integrated levels. 15/17 integrated originals pass. The Sechrist and
-Observatory samples fail the preexisting fuel-center rule; this is a
-known unresolved failure (#69), and the full batch exits 1 until it is
-resolved. Without `--pig`, the focused geometry/AI batch passes all
+integrated levels. The original #70 run had 15/17 integrated originals pass. The Sechrist and
+Observatory fuel-center failures (#69) are resolved in the subsequent
+center-validation increment documented below. Without `--pig`, the focused geometry/AI batch passes all
 17 pairs. The 37 AI and 33 geometry synthetic checks pass strict C89
 and both sanitizers. No new standalone ad-hoc test script was needed.
 
@@ -130,3 +129,25 @@ The existing `inspect_d1_side_textures.py` was used unchanged
 (349343263ed7888855e7c4336373aa4cfc1177d6). Python compilation passed.
 Full-mode evidence was obtained with GCC 14.2.0 strict C89 (not with
 sanitizers); focused tests were run with ASan/UBSan separately.
+
+
+### Original robot-center and station regression tests
+
+The same full shared-library build and batch command above now also
+compares the original RDL matcen records and verifies the independent
+station activation order through the integrated C89 parser. It prints
+the three historical field discrepancies, and mutates the first
+available robot-center segment/station indices and station type/segment
+in temporary save copies, using only in-range values. Expected reference
+corpus result: 17/17 integrated originals, 0 failures, ten AI mutations,
+44 center mutations rejected, three original matcen discrepancies,
+and all earlier geometry/texture/path totals unchanged. The full batch
+exits 0 on this corpus. The current focused geometry and level suites
+report 36 and 88 checks respectively. Both use the existing C89 build
+commands; run with ASan/UBSan as described above.
+
+The earlier temporary RDL field-inspection command is now represented
+by the independently implemented compare_original_centers function in
+verify_d1_side_textures.py. No separate one-off diagnostic remains
+necessary for reproducing these three findings. The seven changed
+code/test/tool Git blobs are recorded in the segment-geometry document.
