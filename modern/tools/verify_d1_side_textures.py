@@ -111,6 +111,29 @@ def check_integrated(lib, save_path, pig, level, save, mutation):
     return 1
 
 
+def compare_original_centers(save, rdl, pos):
+    # Independent evidence: read the original packed v25 matcen records.
+    game = u32(rdl, 12)
+    offset, count, width = struct.unpack_from('<III', rdl, game + 107)
+    robots = u32(save, pos + 8)
+    if count != robots or width != 16:
+        raise ValueError('original and saved robot center table shape differ')
+    robot_start = pos + 12
+    station_count = robot_start + robots * 16 + 42
+    stations = u32(save, station_count)
+    station_start = station_count + 4
+    differences = []
+    for i in range(count):
+        original = struct.unpack_from('<H', rdl, offset + i * width + 12)[0]
+        saved, station = struct.unpack_from('<HH', save, robot_start + i * 16 + 12)
+        if original != saved or station >= stations:
+            raise ValueError('saved robot center differs from original segment or station range')
+        actual = u32(save, station_start + station * 40 + 4)
+        if saved != actual:
+            differences.append((i, original, actual))
+    return differences
+
+
 def check_center_mutations(lib, pig, level, save, pos, segments):
     # Change valid, in-range values without modifying the record lengths.
     robots = u32(save, pos + 8)
@@ -168,7 +191,7 @@ def main():
         pig_hash = hashlib.sha256(args.pig.read_bytes()).digest()
     checked = mutations = ignored = topology_mutations = connections = 0
     integrated = integrated_negatives = integrated_failures = center_negatives = 0
-    paths = steps = same = ai_negatives = 0
+    paths = steps = same = ai_negatives = legacy_centers = 0
     files = sorted(f for f in args.saves.iterdir() if f.is_file())
     if not files:
         raise ValueError('no save copies supplied')
@@ -237,6 +260,10 @@ def main():
                     raise ValueError(f'{f.name}: invalid boundary texture accepted')
                 mutations += 2
                 mutated = True
+        differences = compare_original_centers(save, rdl, pos)
+        legacy_centers += len(differences)
+        if differences:
+            print(f'{f.name}: original/saved matcen segment vs station segment {differences}')
         p_count, s_count, same_count, neg_count, mutation = check_ai(lib, g, save, pos, u32(save, 5183), f.name)
         paths += p_count
         steps += s_count
@@ -263,6 +290,7 @@ def main():
         print(f'{f.name}: {len(sides)} sides, {len(outliers)} original outliers')
     print(f'{len(files)} save/level pairs; {checked} sides; {mutations} negative checks; {ignored} outliers')
     print(f'{connections} directed internal links; {topology_mutations} broken return links rejected')
+    print(f'{legacy_centers} legacy center segment discrepancies confirmed in original RDL records')
     print(f'{paths} allocated AI paths; {steps} steps ({same} same-segment); {ai_negatives} invalid in-range transitions rejected')
     if args.pig is not None:
         if hashlib.sha256(args.pig.read_bytes()).digest() != pig_hash:
