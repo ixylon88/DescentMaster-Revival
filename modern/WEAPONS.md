@@ -1,6 +1,6 @@
 # WEAPONS - Descent I & II projectile reference
 
-Independent, read-only comparison of **five user-supplied game data files**, prepared for the Descent Master Revival editors.
+Independent, read-only comparison of **five game editions**, using version-matched user-supplied PIG, HOG and HAM files. Prepared for the Descent Master Revival editors.
 This document contains **derived numeric parameters and short descriptions**, not the original PIG/HAM files, their graphics, audio or historical third-party text file.
 
 **Important:** A saved `laser_level` is an 8-bit game field; **it is not always the projectile ID**. In Descent I, the normal Laser fires projectile ID equal to the saved raw byte. In Descent II the raw values **0..3** use projectile IDs **0..3**, while raw values **4 and higher** use projectile ID **raw + 26** in the published D2 engine source (the exact early demo executable was not available for code-level confirmation). The displayed description does **not** change the stored byte or another weapon slot.
@@ -9,13 +9,13 @@ This document contains **derived numeric parameters and short descriptions**, no
 
 | Edition / user-supplied version | File bytes | SHA-256 | Weapon table |
 |---|---:|---|---|
-| D1 Shareware 1.0 | 2,529,454 | `c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594` | No weapon table verified; graphics/resource PIG |
-| D1 Shareware 1.4 | 2,509,799 | `710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54` | No weapon table verified; graphics/resource PIG |
+| D1 Shareware 1.0 | 2,529,454 | `c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594` | 28 entries in HOG BITMAPS.BIN (23 configured) |
+| D1 Shareware 1.4 | 2,509,799 | `710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54` | 28 entries in HOG BITMAPS.BIN (23 configured) |
 | D1 Registered | 4,920,305 | `093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe` | 30 x 115-byte weapon records |
 | D2 Demo 1.0 | 1,961,015 | `747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6` | 53 x 118-byte records (HAM v2) |
 | D2 Registered | 1,307,598 | `5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d` | 62 x 125-byte records (HAM v3) |
 
-Game versions 1.0/1.4 refer to the versions stated for the provided demo files, **not independently established from their PIG filenames**. Both D1 demo files share their first 1,152 bytes, but differ in total size; **identical weapon statistics cannot be inferred from that**.
+Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.
 
 ## Reading the numbers
 
@@ -25,7 +25,7 @@ Game versions 1.0/1.4 refer to the versions stated for the provided demo files, 
 - `Children` is a HAM v3 field naming a projectile ID spawned when the parent explodes; it does **not exist in the older HAM v2 record layout**. `-` means none.
 - Robot references list **internal robot IDs**, not robot display names. `(boss)` means that robot record has a nonzero boss flag.
 - Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.
-- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.
+- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D1 Shareware has only 28 weapon declarations (IDs 0..27) with five unavailable/reserved slots (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.
 
 ## Descent I - registered (30 complete weapon records)
 
@@ -71,43 +71,55 @@ Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index e
 - **12 / 20 / 23:** XSpreadfire, standard Spreadfire and Silent Spreadfire are separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is *not* wholly disabled.
 - **19 vs 29:** player and robot Smart missile children. Their damage and lifetime differ.
 
-## Descent I - Shareware demo 1.0 and 1.4 (reference names only)
+## Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)
 
-**Limit:** These two supplied demo PIG files have an older bitmap/resource layout, unlike Registered. The standard 30-record `weapon_info` table is not present in the expected format. Therefore **the speed, damage, homing, lifetime, robot assignment and even complete weapon-ID correspondence for these exact demo builds remain unverified from the provided PIG files**. Do not copy Registered numbers into these version tables as fact.
+**Source:** each version-matched `DESCENT.HOG` contains a `BITMAPS.BIN` encoded using the rotate/XOR scheme in the original [BMREAD.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C#L450-L477). Both decode to **28 `$WEAPON` declarations**, of which **23** are active in shareware. ID 7 is reserved (`$WEAPON_UNUSED`); IDs 13, 14, 18, 26 are registered-only (`@$WEAPON`) and unavailable in shareware.
 
-The list below preserves the maintainer's provisional shareware reference-number labels for **both** demos. It is **not** evidence that each described projectile actually exists or behaves identically in both versions. A version-matched game executable or other original gameplay data would be needed to establish their full weapon properties.
+**Two numberings:** `Projectile ID` is the zero-based position of the `$WEAPON` declaration. The original user-maintained DMLASERS Shareware list numbers special items one higher (for example reference 5 = projectile ID 4, reference 9 = ID 8); both are shown here without changing any stored bytes. The exact 1994/1995 demo EXE firing path is not independently disassembled.
 
-| Provisional raw/list number | Shareware description (user-maintained) | Demo 1.0 stats | Demo 1.4 stats |
-|---:|---|---|---|
-| 0 | Laser 1 | not in supplied PIG | not in supplied PIG |
-| 1 | Laser 2 | not in supplied PIG | not in supplied PIG |
-| 2 | Laser 3 | not in supplied PIG | not in supplied PIG |
-| 3 | Laser 4 | not in supplied PIG | not in supplied PIG |
-| 5 | Blue plasma balls | not in supplied PIG | not in supplied PIG |
-| 6 | Yellow drone's fireballs | not in supplied PIG | not in supplied PIG |
-| 7 | Reactor's red fireballs | not in supplied PIG | not in supplied PIG |
-| 9 | Concussion missiles | not in supplied PIG | not in supplied PIG |
-| 10 | Flares | not in supplied PIG | not in supplied PIG |
-| 11 | Blue drone's lasers | not in supplied PIG | not in supplied PIG |
-| 12 | Vulcan cannon | not in supplied PIG | not in supplied PIG |
-| 13 | XSPREADFIRE | not in supplied PIG | not in supplied PIG |
-| 14 | Plasma cannon | not in supplied PIG | not in supplied PIG |
-| 15 | Fusion cannon | not in supplied PIG | not in supplied PIG |
-| 16 | Homing missiles | not in supplied PIG | not in supplied PIG |
-| 17 | Proximity mines | not in supplied PIG | not in supplied PIG |
-| 18 | Smart missiles | not in supplied PIG | not in supplied PIG |
-| 19 | Mega missiles | not in supplied PIG | not in supplied PIG |
-| 20 | Smart missile's trackers | not in supplied PIG | not in supplied PIG |
-| 21 | SPREADFIRE | not in supplied PIG | not in supplied PIG |
-| 22 | Slow homing missiles | not in supplied PIG | not in supplied PIG |
-| 23 | Slow concussion missiles | not in supplied PIG | not in supplied PIG |
-| 24 | SILENT_SPREADFIRE | not in supplied PIG | not in supplied PIG |
-| 25 | Slow red lasers | not in supplied PIG | not in supplied PIG |
-| 26 | Slow green lasers | not in supplied PIG | not in supplied PIG |
+| Projectile ID | Historical list number | Historical name (provisional) | Speed (5 levels) | Damage Demo 1.0 | Damage Demo 1.4 | Change | Homing | Lifetime | Radius | Explicit robot weapon refs |
+|---:|---:|---|---|---|---|---|---|---:|---:|---|
+| 0 | 0 | Laser 1 | 120 (all) | 10 (all) | 10 (all) | - | no | 10 | 0 | - |
+| 1 | 1 | Laser 2 | 125 (all) | 11 (all) | 11 (all) | - | no | 10 | 0 | - |
+| 2 | 2 | Laser 3 | 130 (all) | 12 (all) | 12 (all) | - | no | 10 | 0 | - |
+| 3 | 3 | Laser 4 | 135 (all) | 13 (all) | 13 (all) | - | no | 10 | 0 | - |
+| 4 | 5 | Blue plasma balls | 15/30/45/60/85 | 2/3/4/5/6 | 2/3/4/5/6 | - | no | 10 | 0 | - |
+| 5 | 6 | Yellow drone's fireballs | 15/30/45/60/85 | 3/4/6/7/8 | 3/4/6/7/8 | - | no | 10 | 0 | josh |
+| 6 | 7 | Reactor's red fireballs | 15/30/45/60/85 | 4/6/9/11/13 | 4/6/9/11/13 | - | no | 10 | 0 | - |
+| 7 | 8 | (not in historical reference) | **reserved/unused** | - | - | - | - | - | - | - |
+| 8 | 9 | Concussion missiles | 90 (all) | 30 (all) | 30 (all) | - | no | 10 | 30 | - |
+| 9 | 10 | Flares | 120 (all) | 1 (all) | 1 (all) | - | no | 5 | 0 | - |
+| 10 | 11 | Blue drone's lasers | 30/40/50/60/80 | 2/3/3/4/6 | 2/3/3/4/6 | - | no | 10 | 0 | violet |
+| 11 | 12 | Vulcan cannon | 500 (all) | 4 (all) | 4 (all) | - | no | 3 | 0 | vulcnguy |
+| 12 | 13 | XSPREADFIRE | 130 (all) | 6 (all) | 6 (all) | - | no | 10 | 0 | - |
+| 13 | 14 | Plasma cannon | **registered-only; not configured in shareware** | - | - | - | - | - | - | - |
+| 14 | 15 | Fusion cannon | **registered-only; not configured in shareware** | - | - | - | - | - | - | - |
+| 15 | 16 | Homing missiles | 90 (all) | 40 (all) | 40 (all) | - | yes | 10 | 20 | - |
+| 16 | 17 | Proximity mines | 0 (all) | 30 (all) | 30 (all) | - | no | 35 | 40 | - |
+| 17 | 18 | Smart missiles | 85 (all) | 60 (all) | 60 (all) | - | no | 3 | 20 | boss1 |
+| 18 | 19 | Mega missiles | **registered-only; not configured in shareware** | - | - | - | - | - | - | - |
+| 19 | 20 | Smart missile's trackers | 90 (all) | 60 (all) | 22/24/26/28/30 | **changed** | yes | 8 | 0 | - |
+| 20 | 21 | SPREADFIRE | 100 (all) | 6 (all) | 6 (all) | - | no | 10 | 0 | - |
+| 21 | 22 | Slow homing missiles | 20/35/45/60/80 | 10/13/20/30/49 | 10/13/20/30/49 | - | yes | 35 | 20 | suprmech |
+| 22 | 23 | Slow concussion missiles | 40/50/60/70/95 | 10/15/20/30/50 | 10/15/20/30/50 | - | no | 10 | 30 | mech |
+| 23 | 24 | SILENT_SPREADFIRE | 100 (all) | 6 (all) | 6 (all) | - | no | 10 | 0 | - |
+| 24 | 25 | Slow red lasers | 30/40/50/60/80 | 2/3/3/4/6 | 2/3/3/4/6 | - | no | 10 | 0 | smspider |
+| 25 | 26 | Slow green lasers | 30/40/50/60/80 | 2/3/3/4/6 | 2/3/3/4/6 | - | no | 10 | 0 | rifleman |
+| 26 | 27 | (not in historical reference) | **registered-only; not configured in shareware** | - | - | - | - | - | - | - |
+| 27 | 28 | (not in historical reference) | 15/30/45/60/80 | 5/6/8/12/18 | 5/6/8/12/18 | - | no | 10 | 0 | spider |
 
-### Demo PIG identity check
+### D1 Demo 1.0 -> 1.4: version-specific differences
 
-- Demo 1.0 and 1.4 PIG resource prefixes (bytes 0..1,151) are identical; overall SHA-256 hashes differ. This confirms **different files**, not whether the weapon logic has changed.
+- The 806-line decoded `BITMAPS.BIN` descriptions differ in **exactly two lines**: the Smart Missile tracker weapon ID 19 and the boss1 robot. All other 27 `$WEAPON` declarations are text-identical.
+- **Projectile 19 / Smart missile tracker:** speed is 90 on all levels and homing is unchanged. Damage changed from **60 (all)** in Demo 1.0 to **22/24/26/28/30** in Demo 1.4.
+- **Boss `boss1`:** shields/strength rose from **1,200** (Demo 1.0) to **2,000** (Demo 1.4), a robot property rather than projectile damage.
+
+### D1 Demo input hashes and source limitations
+
+- Demo 1.0 HOG SHA-256: `b4621fb3d1b911c7fdd587faee84873fd92708f55b200e511fa0b5ab927c0194`; encoded BITMAPS.BIN SHA-256: `33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557`.
+- Demo 1.4 HOG SHA-256: `26d1e31e7709dfe6dddf17ccd37f5c82e866dce49a0faf07e90ba3213b288eab`; encoded BITMAPS.BIN SHA-256: `b6db41b2405d3356229c4d34e36e710c35ee07f02f4cc2ba0781e9145de2512c`.
+- Parameters are read directly from the corresponding original, private BITMAPS.BIN numeric declarations. Missing optional parameters use BMREAD.C defaults. The robot column includes only explicit weapon_type= references in non-gated robot definitions; absent default-weapon references and numeric robot type IDs have not been independently verified in these early builds.
+- This is file-data evidence, not a full reverse engineering of the corresponding executable. Unsafe/registered-only IDs are deliberately not presented as playable weapons.
 
 ## Descent II - registered (62 stored weapon records)
 
@@ -286,6 +298,6 @@ Total changed/available-state-different weapon records among IDs 0..52: **28**. 
 
 - Public reference engine code: [Descent I BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C), [Descent I WEAPON.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H), [Descent I LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), [Descent II BM.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C), [Descent II WEAPON.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H), [Descent II LASER.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASER.C).
 - The data describes the **specific files identified by SHA-256 above**. A modded HAM, different patch release or extra mission may change these numbers.
-- Both D1 demos need further version-matched gameplay data before their weapon-statistics tables can be completed; that limitation is intentional.
+- D1 Demo 1.0 and 1.4 weapon definitions were recovered from the matching HOGs (BITMAPS.BIN) rather than inferred from their PIGs; the early EXEs were not disassembled to validate all firing-path mappings.
 - In-editor raw-value/weapon labels and this reference are **read-only descriptions**; this file does not change gameplay and is not required by the application at runtime.
 - No original game data files, recovered historical VB3 source, graphics or sounds are redistributed with this document.
