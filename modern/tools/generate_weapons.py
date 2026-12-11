@@ -626,6 +626,123 @@ def md_rows_d2(records,r1,r2,names,section,registered=None):
     return rows
 
 
+
+def primary_weapon_availability(demo10, demo14, d1_registered,
+                                d2_demo, d2_registered):
+    """Verify selectable primary weapon slots separately from projectile IDs."""
+    d1_slots = (
+        ('Laser cannon (levels 1-4)', (0, 1, 2, 3)),
+        ('Vulcan cannon', (11,)),
+        ('Spreadfire cannon', (12,)),
+        ('Plasma cannon', (13,)),
+        ('Fusion cannon', (14,)),
+    )
+    d2_slots = (
+        ('Laser cannon (levels 1-4)', (0, 1, 2, 3)),
+        ('Vulcan cannon', (11,)),
+        ('Spreadfire cannon', (12,)),
+        ('Plasma cannon', (13,)),
+        ('Fusion cannon', (14,)),
+        ('Super Laser (levels 5-6)', (30, 31)),
+        ('Gauss cannon', (32,)),
+        ('Helix cannon', (33,)),
+        ('Phoenix cannon', (34,)),
+        ('Omega cannon', (35,)),
+    )
+
+    def demo_present(records, ids):
+        return all(i < len(records) and records[i] is not None for i in ids)
+
+    def present(records, ids):
+        return all(i < len(records) and used(records[i]) for i in ids)
+
+    d1_available = (True, True, True, False, False)
+    d2_available = (True, True, True, True, False,
+                    True, True, True, False, False)
+    for records in (demo10, demo14):
+        if tuple(demo_present(records, ids) for _, ids in d1_slots) != d1_available:
+            raise ValueError('Unexpected D1 Shareware primary-weapon data')
+    if not all(present(d1_registered, ids) for _, ids in d1_slots):
+        raise ValueError('Unexpected D1 Registered primary-weapon data')
+    if tuple(present(d2_demo, ids) for _, ids in d2_slots) != d2_available:
+        raise ValueError('Unexpected D2 Demo primary-weapon data')
+    if not all(present(d2_registered, ids) for _, ids in d2_slots):
+        raise ValueError('Unexpected D2 Registered primary-weapon data')
+
+    rows = [
+        '',
+        '## Primary weapon slots and availability',
+        '',
+        'The following tables describe **selectable primary-weapon slots**, '
+        'not laser-level raw values or every projectile stored in PIG/HAM. '
+        '**Configured** means a weapon-info record contains actual '
+        'projectile parameters. It does NOT prove that the weapon is owned '
+        'by an individual player or appears as a pickup in a particular level.',
+        '',
+        '### Descent I: Shareware 1.0/1.4 versus Registered',
+        '',
+        'The original [D1 weapon-index definitions]'
+        '(https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H)'
+        ' define five primary slots. In SHAREWARE, the '
+        '[original weapon-selection code]'
+        '(https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.C)'
+        ' rejects slot indices **3 and 4** (NUM_SHAREWARE_WEAPONS = 3). '
+        'The version-matched BITMAPS.BIN files for both demos mark '
+        '**projectile 13 (Plasma)** and **14 (Fusion)** with '
+        'registered-only weapon declarations. These are separate checks '
+        'of weapon-slot availability and projectile configuration.',
+        '',
+        '| Slot | Primary weapon | Projectile ID(s) | D1 Shareware 1.0 / 1.4 | D1 Registered |',
+        '|---:|---|---|---|---|',
+    ]
+    for index, (name, ids) in enumerate(d1_slots):
+        available = demo_present(demo10, ids) and demo_present(demo14, ids)
+        demo_status = ('configured / selectable' if available else
+                       '**registered-only / disabled in Shareware**')
+        rows.append('| {} | {} | {} | {} | configured |'.format(
+            index, name, ', '.join(str(i) for i in ids), demo_status))
+    rows += [
+        '',
+        'The Shareware game has **Laser, Vulcan and Spreadfire**, but '
+        '**Plasma and Fusion** are explicitly excluded. A historical '
+        'Descent Master text label must not override this game-data rule.',
+        '',
+        '### Descent II: Demo 1.0 versus Registered',
+        '',
+        'The published [D2 primary-weapon index mapping]'
+        '(https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.C)'
+        ' assigns ten slots, shown below. In the supplied original '
+        'D2DEMO.HAM (format v2), the records for **Fusion (14)**, '
+        '**Phoenix (34)** and **Omega (35)** contain zero speed, '
+        'damage and lifetime. Other listed primary projectiles are '
+        'configured, including **Plasma (13)**, **Gauss (32)**, '
+        '**Helix (33)** and Super Laser levels 5/6 (30/31).',
+        '',
+        '| Slot | Primary weapon | Projectile ID(s) | D2 Demo 1.0 HAM | D2 Registered HAM |',
+        '|---:|---|---|---|---|',
+    ]
+    for index, (name, ids) in enumerate(d2_slots):
+        status = ('configured' if present(d2_demo, ids) else
+                  '**not configured in Demo; configured in Registered**')
+        rows.append('| {} | {} | {} | configured |'.format(
+            index, name, ', '.join(str(i) for i in ids), status))
+    rows += [
+        '',
+        'The **Super Laser** row refers to the ordinary Laser upgrade '
+        '(levels 5 and 6), not an additional checkbox in Descent Master 2.0a. '
+        'The three unconfigured Demo primary weapons match the historical '
+        'editors grayed-out **Fusion, Phoenix, Omega** controls.',
+        '',
+        '**Limit:** This verifies on-disk game-weapon configuration '
+        'and the published D2 index mapping. The exact D2 Demo 1.0 '
+        'executable firing/pickup logic has not been disassembled. '
+        'Savegame ownership bits and any future editor disablement '
+        'must be investigated and tested separately.',
+        '',
+    ]
+    return rows
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--d1-registered',type=Path,required=True)
@@ -670,6 +787,8 @@ def main():
         head.append(f'| {label} | `{path.name}` | {size:,} | `{sha}` | {msg} |')
     head += ['', 'The original Descent Master lists descriptions from DMLASERS.TXT even for projectile IDs that do not exist or have zero-value weapon data in a particular game edition. Availability is established from PIG/HAM or BITMAPS.BIN, never from the presence of a text entry.', '']
     head += ['', 'Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.','', '## Reading the numbers','', '- `Speed` and `damage` show five difficulty levels, **Trainee / Rookie / Hotshot / Ace / Insane** (game data order). A single number followed by `(all)` means the same value across all five.', '- `Speed` is the game\'s internal speed parameter, **not meters per second**; `damage` is the weapon-info strength field, not necessarily final health lost. Both are decoded from signed 16.16 fixed-point.', '- `Homing` reports the stored homing flag; `Radius` is the explosion damage radius; `Bounce` is the stored bounce code. These do not alone capture every engine special case.', '- `Children` is a HAM v3 field naming a projectile ID spawned when the parent explodes; it does **not exist in the older HAM v2 record layout**. `-` means none.', '- Robot references list **internal robot IDs**, not robot display names. `(boss)` means that robot record has a nonzero boss flag.', '- Labels from the current maintainer test list are **provisional descriptions** unless independently identified in source or backed by observed game behavior. `UNCONFIGURED` denotes a zero/unused-looking record; do not test it by firing.', '- Avoid firing unverified raw values. D1 Registered raw **30+** is outside its 30-entry table and raw 7 has crashed in a game test. D1 Shareware has only 28 weapon declarations (IDs 0..27) with five unavailable/reserved slots (7,13,14,18,26); raw 28+ has no corresponding declaration. D2 Demo raw **27+** maps beyond its 53 available weapon records, while D2 Registered raw **36+** maps beyond its 62 data-defined records. Expendable saves and backups remain essential.', '', '## Descent I - registered (30 complete weapon records)','', 'Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.','', '| Raw = projectile ID | Projectile description | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |','|---:|---|---|---|---|---|---:|---:|---:|---|']
+    d1_section = head.index('## Descent I - registered (30 complete weapon records)')
+    head[d1_section:d1_section] = primary_weapon_availability(d10, d14, d1, dm, d2)
     head += md_rows_d1(d1,r1,names['descent registered'])
     head+=historical_name_notes('descent registered',names['descent registered'],historical['descent registered'])
     head+=['','### D1 registered - verified distinctions','', '- **5 vs 27:** different robot projectiles with different damage curves; 27 is considerably stronger at higher difficulty.', '- **18 vs 28:** regular Mega missile versus boss-fired Mega missile (robot ID 23). They use equal base speed but different strength values.', '- **12 / 20 / 23:** XSpreadfire, standard Spreadfire and Silent Spreadfire are separate projectile IDs. ID 23 has no wall-hit sound; its muzzle sound is *not* wholly disabled.', '- **19 vs 29:** player and robot Smart missile children. Their damage and lifetime differ.', '', '## Descent I - Shareware demos 1.0 and 1.4 (28 projectile slots)', '',
