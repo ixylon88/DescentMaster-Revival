@@ -240,6 +240,70 @@ assert any("| 23 | 22 | 48 | **Glowballs** | **Green plasma ball** |"
 assert not any("private historical file" in row for row in historic)
 
 
+# Primary-weapon slots are distinct from projectile IDs, laser raw values
+# and per-save ownership bits. The printed availability tables must be
+# generated from actual demo/registered weapon records, not DMLASERS names.
+d1_primary_demo = [dict(configured=True) for _ in range(28)]
+for idx in (7, 13, 14, 18, 26):
+    d1_primary_demo[idx] = None
+d1_primary_reg = [numeric_weapon_record(i) for i in range(30)]
+d2_primary_demo = [numeric_weapon_record(i) for i in range(53)]
+d2_primary_reg = [numeric_weapon_record(i) for i in range(62)]
+for idx in (14, 34, 35):
+    d2_primary_demo[idx] = {key: 0 for key in d2_primary_demo[idx]}
+
+source_rows = weapons.primary_weapon_availability(
+    d1_primary_demo, d1_primary_demo,
+    d1_primary_reg, d2_primary_demo, d2_primary_reg)
+primary_section = reference.split(
+    "## Primary weapon slots and availability", 1)[1].split(
+    "## Descent I - registered", 1)[0]
+expected_primary_section = "\n".join(source_rows).strip("\n")
+assert primary_section.strip("\n") == expected_primary_section.split(
+    "## Primary weapon slots and availability", 1)[1].strip("\n"), (
+    "WEAPONS.md primary slot overview is stale; regenerate from original data")
+
+def primary_table_rows(start, end):
+    block = reference.split(start, 1)[1].split(end, 1)[0]
+    result = {}
+    for line in block.splitlines():
+        cells = [x.strip() for x in line.split("|")[1:-1]]
+        if len(cells) == 5 and cells[0].isdigit():
+            result[int(cells[0])] = cells
+    return result
+
+d1_primary = primary_table_rows(
+    "### Descent I: Shareware 1.0/1.4 versus Registered",
+    "### Descent II: Demo 1.0 versus Registered")
+d2_primary = primary_table_rows(
+    "### Descent II: Demo 1.0 versus Registered",
+    "## Descent I - registered")
+assert len(d1_primary) == 5 and len(d2_primary) == 10
+assert {i for i, row in d1_primary.items() if row[3].startswith("**")} == {3, 4}
+assert {i for i, row in d2_primary.items() if row[3].startswith("**")} == {4, 8, 9}
+assert d1_primary[3][2] == "13" and d1_primary[4][2] == "14"
+assert d2_primary[3][2] == "13" and d2_primary[6][2] == "32"
+assert d2_primary[7][2] == "33" and d2_primary[5][2] == "30, 31"
+
+# Changes to the name in a table must not change any source-derived IDs
+# or availability decisions, and source-data changes must be noticed.
+renamed = [row.replace("Helix cannon", "Helix weapon")
+           for row in source_rows]
+assert source_rows != renamed
+assert all(old.split(" | ")[0] == new.split(" | ")[0]
+           for old, new in zip(source_rows, renamed))
+d2_unsafe = copy.deepcopy(d2_primary_demo)
+d2_unsafe[34] = numeric_weapon_record(34)
+try:
+    weapons.primary_weapon_availability(
+        d1_primary_demo, d1_primary_demo, d1_primary_reg,
+        d2_unsafe, d2_primary_reg)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unexpectedly configured D2 Phoenix must fail reference regeneration")
+
+
 with TemporaryDirectory() as temp:
     root_temp = Path(temp)
     original = root_temp / "old_labels.txt"
