@@ -378,22 +378,22 @@ Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..
 | 5 | 31 | Super laser 6 | Super Laser 6 | 135 (all) | 12.5/12.5/12.5/12.5/12 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 | 6 | 32 | Gauss bullet | Gauss bullet | 1000 (all) | 40 (all) | no | 3 | 10 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 | 7 | 33 | Helix bullet | Helix bullet | 130 (all) | 7 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
-| 8 | 34 | Phoenix bullet | Phoenix bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
-| 9 | 35 | Omega bullet | Omega bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 8 | 34 | (not listed in current DMLASERS) | Phoenix bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 9 | 35 | (not listed in current DMLASERS) | Omega bullet | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 | 10 | 36 | Flash missile | Flash missile | 110 (all) | 9 (all) | no | 30 | 80 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 | 11 | 37 | Guided missile | Guided missile | 60 (all) | 45 (all) | yes | 20 | 40 | 1 | n/a (HAM v2) | - | - | configured in Demo |
 | 12 | 38 | Smart mine | Smart mine | 0 (all) | 30 (all) | no | 35 | 0.01 | 1 | n/a (HAM v2) | - | - | configured in Demo |
-| 13 | 39 | Mercury missile | Mercury missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
-| 14 | 40 | Earthshaker missile | Earthshaker missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 13 | 39 | (not listed in current DMLASERS) | Mercury missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 14 | 40 | (not listed in current DMLASERS) | Earthshaker missile | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 | 15 | 41 | Weak red bullet | - | 80/100/130/150/170 | 1/1/2/2/3 | no | 3 | 0 | 0 | n/a (HAM v2) | 37 | - | configured in Demo |
 | 16 | 42 | Fire ball | - | 30/40/50/60/80 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | 38 | - | configured in Demo |
 | 17 | 43 | Weak white laser | - | 40/50/60/80/90 | 4/5/5/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | 39 | - | configured in Demo |
 | 18 | 44 | Slow Phoenix bullet | - | 50/60/70/80/90 | 4/5/6/7/8 | no | 10 | 0 | 2 | n/a (HAM v2) | 25 | - | configured in Demo |
-| 19 | 45 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
-| 20 | 46 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 19 | 45 | (not listed in current DMLASERS) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 20 | 46 | (not listed in current DMLASERS) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 | 21 | 47 | Smart-mine tracker | Smart-mine tracker | 90 (all) | 25 (all) | yes | 12 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 | 22 | 48 | Green plasma ball | - | 80/90/100/120/150 | 5/6/7/8/9 | no | 10 | 0 | 0 | n/a (HAM v2) | 30 | - | configured in Demo |
-| 23 | 49 | Robot Smart-mine tracker | Robot Smart-mine tracker | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
+| 23 | 49 | (not listed in current DMLASERS) | Robot Smart-mine tracker | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 | 24 | 50 | Robot flash missile | - | 45/55/65/85/95 | 3/4/6/7/8 | no | 10 | 50 | 0 | n/a (HAM v2) | 50 | 30, 31 (boss) | configured in Demo |
 | 25 | 51 | Robot mine | Designer mine | 0 (all) | 30 (all) | no | 35 | 40 | 1 | n/a (HAM v2) | - | - | configured in Demo |
 | 26 | 52 | Robot gauss bullet | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
