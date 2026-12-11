@@ -49,7 +49,7 @@ static void expect_reference(DmsD1StructureStatus expected, const char *section)
     FILE *f = fopen(path, "wb");
     int ok = f != NULL;
     if (ok) {
-        ok = fwrite(data, 1U, 111311U, f) == 111311U;
+        ok = fwrite(data, 1U, 111335U, f) == 111335U;
         if (fclose(f) != 0) ok = 0;
     }
     check(ok, "reference fixture written");
@@ -62,11 +62,30 @@ static void expect_reference(DmsD1StructureStatus expected, const char *section)
 static void test_references(void)
 {
     /* Same shape as the structural fixture, now with meaningful records. */
+    unsigned int i;
+    /* Insert a second wall, then establish valid reciprocal references. */
+    memmove(data + 5503UL, data + 5479UL, 111311UL - 5479UL);
+    memset(data + 5479UL, 0, 24U);
+    put32(5451UL, 2UL);
+    put32(5483UL, 1UL);
+    put32(5491UL, 0xffffffffUL);
+    data[5495UL] = 2U;
+    data[5498UL] = 255U;
+    data[5471UL] = 2U;
+    data[5515UL] = 1U; /* back wall */
+    for (i = 0U; i < 18U; ++i) {
+        data[5581UL + 6UL*i] = 255U;
+        data[5582UL + 6UL*i] = 255U;
+    }
+    data[5581UL] = data[5582UL] = 0U;
+    data[5587UL] = 1U; data[5588UL] = 0U;
+    put32(5763UL, 4UL); /* robot-maker station, segment 0 */
+    put32(5819UL, 0xffffffffUL); /* no dead reactor object */
     put32(5028UL, 0UL);
     data[5191UL] = 4U;
     put32(5467UL, 0xffffffffUL); /* linked wall sentinel */
     data[5474UL] = 255U; /* no trigger */
-    put32(5483UL, 1UL); /* one active door part */
+    put32(5507UL, 1UL); /* one active door part */
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(0x13BDUL + 16UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
@@ -91,12 +110,12 @@ static void test_references(void)
     put32(5459UL, 0xffffffffUL);
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(5459UL, 0UL);
-    put32(5467UL, 1UL);
+    put32(5467UL, 2UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
     put32(5467UL, 0xffffffffUL);
     data[5471UL] = 6U;
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
-    data[5471UL] = 0U;
+    data[5471UL] = 2U;
     data[5473UL] = 4U;
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
     data[5473UL] = 0U;
@@ -104,28 +123,68 @@ static void test_references(void)
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
     data[5474UL] = 0U;
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
-    put32(5483UL, 3UL);
+    put32(5507UL, 3UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
-    put32(5483UL, 1UL);
-    data[5491UL] = 1U;
+    put32(5507UL, 1UL);
+    data[5515UL] = 2U;
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
-    data[5491UL] = 0U;
-    data[5489UL] = 255U; /* unused second part */
-    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
-    data[5515UL] = 11U;
-    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
     data[5515UL] = 1U;
-    data[5504UL] = 1U; /* door trigger */
-    data[5517UL] = 3U;
-    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
-    data[5517UL] = 2U;
-    data[5537UL] = 6U;
-    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
-    data[5504UL] = 64U; /* matcen does not use side */
+    data[5513UL] = 255U; /* unused second part */
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
-    data[5557UL] = 1U;
+    data[5539UL] = 11U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5539UL] = 1U;
+    data[5528UL] = 1U; /* door trigger */
+    data[5541UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5541UL] = 2U;
+    data[5561UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5528UL] = 64U; /* matcen does not use side */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5581UL] = 2U;
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
-    data[5557UL] = data[5558UL] = 255U;
+    data[5581UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5467UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5491UL, 0UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5467UL, 0xffffffffUL); put32(5491UL, 0xffffffffUL);
+    data[5515UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5515UL] = 1U;
+    data[5495UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5495UL] = 2U;
+    data[5587UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5587UL] = 1U;
+    data[5581UL] = data[5582UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5581UL] = data[5582UL] = 0U;
+    data[5713UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "robot centers");
+    data[5713UL] = 0U;
+    data[5715UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    data[5715UL] = 0U;
+    put32(5763UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    put32(5763UL, 4UL);
+    put32(5767UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    put32(5767UL, 0UL);
+    data[5717UL] = 11U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5717UL] = 1U; data[5719UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5719UL] = 0U; data[5739UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5739UL] = 0U;
+    put32(5819UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor state");
+    put32(5819UL, 0xffffffffUL);
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
 }
 
