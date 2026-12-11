@@ -61,6 +61,38 @@ static DmsLevelStatus read_at(FILE *input, long offset, unsigned char *p,
     return DMS_LEVEL_OK;
 }
 
+/* The DOS Registered v25 game header has a 119-byte packed layout.
+   The loader copies matcen records, then rebuilds only fuelcen_num. */
+static DmsLevelStatus read_robot_centers(FILE *input, long start,
+    unsigned long game, unsigned long end, DmsD1Geometry *geometry)
+{
+    unsigned char header[119], record[16];
+    unsigned long offset, count;
+    unsigned int i, seg;
+    DmsLevelStatus status;
+    if (end - game < sizeof(header)) return DMS_LEVEL_MALFORMED;
+    status = read_at(input, start + (long)game, header, sizeof(header));
+    if (status != DMS_LEVEL_OK) return status;
+    if (le16(header) != 0x6705U) return DMS_LEVEL_MALFORMED;
+    if (le16(header + 2U) != 25U) return DMS_LEVEL_UNSUPPORTED;
+    if (le32(header + 4U) != sizeof(header)) return DMS_LEVEL_MALFORMED;
+    offset = le32(header + 107U);
+    count = le32(header + 111U);
+    if (count != geometry->robot_centers || le32(header + 115U) != 16UL)
+        return DMS_LEVEL_MALFORMED;
+    if (count == 0UL && offset == 0xffffffffUL) return DMS_LEVEL_OK;
+    if (offset < game + sizeof(header) || offset > end || count * 16UL > end - offset)
+        return DMS_LEVEL_MALFORMED;
+    for (i = 0U; i < (unsigned int)count; ++i) {
+        status = read_at(input, start + (long)(offset + 16UL*i), record, sizeof(record));
+        if (status != DMS_LEVEL_OK) return status;
+        seg = le16(record + 12U);
+        if (seg >= geometry->segments) return DMS_LEVEL_MALFORMED;
+        geometry->robot_original_segment[i] = (unsigned short)seg;
+    }
+    return DMS_LEVEL_OK;
+}
+
 /* All bounds are relative to this entry, never the surrounding archive. */
 static DmsLevelStatus read_rdl(FILE *input, long start, long size,
                               DmsLevelMetadata *result, DmsD1Geometry *geometry)
@@ -105,6 +137,10 @@ static DmsLevelStatus read_rdl(FILE *input, long start, long size,
         start + (long)(mine + 5UL + (unsigned long)vertices * 12UL),
         start + (long)game, vertices, segments, geometry)) {
         return ferror(input) ? DMS_LEVEL_IO_ERROR : DMS_LEVEL_MALFORMED;
+    }
+    if (geometry) {
+        status = read_robot_centers(input, start, game, hostage, geometry);
+        if (status != DMS_LEVEL_OK) return status;
     }
     result->vertices = vertices;
     result->segments = segments;
