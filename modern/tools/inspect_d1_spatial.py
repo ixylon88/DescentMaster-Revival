@@ -184,7 +184,7 @@ def main():
         total.update(stats)
         if digest not in seen:
             unique.update(stats)
-        seen.add(digest)
+            seen.add(digest)
         if hashlib.sha256(path.read_bytes()).digest() != digest:
             raise ValueError(f'{path.name}: input changed')
     if files:
