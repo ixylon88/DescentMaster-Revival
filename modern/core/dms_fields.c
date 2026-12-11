@@ -14,14 +14,14 @@
 /* Player begins after the 9-byte mission, 2 levels and game time. */
 #define DMS_D1_PLAYER_OFFSET  0x13BDL
 #define DMS_D2_PLAYER_OFFSET  0x16BDL
-/* End at the two signed 8-bit hour counters; trailing struct pad is ignored. */
-#define DMS_D1_PLAYER_BYTES 118U
+/* End at the two stored 8-bit hour counters. D2 trailing padding is ignored. */
+#define DMS_D1_PLAYER_BYTES 116U
 #define DMS_D2_PLAYER_BYTES 142U
 
-/* Original player C structs are padded to four-byte boundaries.
-   Save code writes the struct, two weapon bytes, difficulty and cheats.
-   Descent I also writes its game turbo switch. */
-#define DMS_D1_PLAYER_DISK_SIZE 120L
+/* Registered D1 v7 reference saves use a packed 116-byte player record.
+   D2 v22 uses the existing 144-byte record. The saved settings follow
+   immediately: two weapon bytes, difficulty and cheats; D1 adds turbo. */
+#define DMS_D1_PLAYER_DISK_SIZE 116L
 #define DMS_D2_PLAYER_DISK_SIZE 144L
 #define DMS_D1_SETTING_BYTES 14U
 #define DMS_D2_SETTING_BYTES 10U
@@ -257,10 +257,10 @@ static void decode_player(const unsigned char *data, DmsFormatKind kind,
     fields->invulnerable_time_raw =
         read_signed_le32(data + stats_offset + 20U);
 
-    /* D1 includes 24 bytes of statistics after the cloak/invul timers;
-       D2 adds one two-byte KillGoalCount, with alignment to the hour fields. */
-    fields->hours_level = (unsigned int)data[descent2 ? 140U : 116U];
-    fields->hours_total = (unsigned int)data[descent2 ? 141U : 117U];
+    /* Packed D1 has 22 bytes after the cloak/invul timers before the
+       hour counters. D2 retains its existing independently derived offsets. */
+    fields->hours_level = (unsigned int)data[descent2 ? 140U : 114U];
+    fields->hours_total = (unsigned int)data[descent2 ? 141U : 115U];
 
     fields->energy_raw = read_signed_le32(data + 32U);
     fields->shields_raw = read_signed_le32(data + 36U);

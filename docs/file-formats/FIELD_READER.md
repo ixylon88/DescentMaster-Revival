@@ -54,7 +54,7 @@ the previously submitted binary; new executable hashes are separate.
 ## Read-only single-player player block
 
 The released sources provide two different `player` layouts. The independent
-parser reads a small fixed byte range at **D1 `0x13BD` (118 bytes)** and
+parser reads a small fixed byte range at **D1 `0x13BD` (116 bytes)** and
 **D2 `0x16BD` (142 bytes)**, using explicit little-endian reads. It does not
 cast the file into a compiler-specific C struct.
 
@@ -72,7 +72,7 @@ cast the file into a compiler-specific C struct.
 | `+68` / `+92` | D1: last_score/score (`i32`) | D2: last_score/score (`i32`) |
 | `+76` / `+100` | D1: time in level (`i32` 16.16) | D2: time in level (`i32` 16.16) |
 | `+80` / `+104` | D1: time in game (`i32` 16.16) | D2: time in game (`i32` 16.16) |
-| `+116` / `+140` | D1: hours in level/total (`u8` display) | D2: hours in level/total (`u8` display) |
+| `+114` / `+140` | D1: hours in level/total (`u8` display) | D2: hours in level/total (`u8` display) |
 
 Weapon ownership and ammunition are distinct; special values must **not**
 be limited to ordinary game maxima. In particular `player.laser_level` is
@@ -109,21 +109,22 @@ References:
 ## Selected weapons, difficulty and cheat status
 
 The original save writers append several game settings **immediately after
-the complete padded player structure**, which is 120 bytes (D1) or 144
-bytes (D2). The reader uses these source-derived offsets and reads the
+the complete player structure**, which is 116 bytes (packed D1) or 144
+bytes (D2). The D1 width was corrected against real Registered v1.5 saves;
+see [the layout research](D1_REGISTERED_VALIDATION.md). The reader uses these offsets and reads the
 values without clamping or altering the score:
 
 | Field | Descent I DGSS v7 | Descent II DGSS v22 | Stored type |
 | --- | --- | --- | --- |
-| Selected primary weapon slot | `0x1435` | `0x174D` | unsigned 8-bit |
-| Selected secondary weapon slot | `0x1436` | `0x174E` | unsigned 8-bit |
-| Difficulty | `0x1437` | `0x174F` | signed 32-bit |
-| Cheat flag | `0x143B` | `0x1753` | signed 32-bit |
-| Turbo mode | `0x143F` | not stored | signed 32-bit |
+| Selected primary weapon slot | `0x1431` | `0x174D` | unsigned 8-bit |
+| Selected secondary weapon slot | `0x1432` | `0x174E` | unsigned 8-bit |
+| Difficulty | `0x1433` | `0x174F` | signed 32-bit |
+| Cheat flag | `0x1437` | `0x1753` | signed 32-bit |
+| Turbo mode | `0x143B` | not stored | signed 32-bit |
 
 These are game settings, *not* extra player bytes. The reader now requires
 the complete settings record before reporting success: end offset
-`0x1443` (D1) or `0x1757` (D2), exclusive. Truncated files return an error.
+`0x143F` (D1) or `0x1757` (D2), exclusive. Truncated files return an error.
 
 The selected weapon **slot** is not the same thing as the player's laser
 level or the weapon ownership bitmask. The GUI shows a recognized slot name
