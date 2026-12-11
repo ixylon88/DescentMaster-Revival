@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -43,6 +44,66 @@ for edition, (input_name, data_name) in expected_files.items():
     assert row[2].replace(",", "").isdigit()
     assert len(row[3].strip("`")) == 64
     assert f"`{data_name}`" in row[4], (edition, row)
+
+
+def native_editor_labels(table):
+    """Parse the independent editor's static display-only raw ID table."""
+    source = (root / "core" / "dms_laser_labels.c").read_text(encoding="ascii")
+    pattern = (r"static const LaserEntry " + re.escape(table)
+               + r"\[\] = \{(.*?)\};")
+    match = re.search(pattern, source, flags=re.S)
+    assert match is not None, table
+    rows = {}
+    for raw, label in re.findall(r'\{\s*(\d+)U,\s*"([^"]+)"\s*\}', match.group(1)):
+        assert int(raw) not in rows, (table, raw)
+        rows[int(raw)] = label
+    return rows
+
+
+def named_reference_rows(start_heading, next_heading, id_col, label_col):
+    section = reference.split(start_heading, 1)[1].split(next_heading, 1)[0]
+    names = {}
+    for line in section.splitlines():
+        if not line.startswith("| "):
+            continue
+        cells = [part.strip() for part in line.split("|")[1:-1]]
+        if len(cells) <= max(id_col, label_col) or not cells[id_col].isdigit():
+            continue
+        label = cells[label_col]
+        if label.startswith("(not listed") or label.startswith("UNCONFIGURED"):
+            continue
+        raw = int(cells[id_col])
+        assert raw not in names, (start_heading, raw)
+        names[raw] = label
+    return names
+
+
+# Confirm all current descriptive labels in the editable C89 editor match
+# WEAPONS.md, not merely a few hand-picked names. The unconfigured D1 raw 7
+# warning is intentionally a GUI-only caution, not a listed user weapon.
+name_sections = (
+    ("d1_registered", "## Descent I - registered (30 complete weapon records)",
+     "### Original Descent Master 2.0 names - D1 Registered", 0, 1),
+    ("d1_shareware", "## Descent I - Shareware demos 1.0 and 1.4",
+     "### Original Descent Master 2.0 names - D1 Shareware demos 1.0/1.4", 0, 2),
+    ("d2_registered", "### D2 registered - normal-Laser raw selections",
+     "### D2 registered - other stored projectile types", 0, 2),
+    ("d2_demo", "### D2 demo - normal-Laser raw selections",
+     "### D2 demo - other stored projectile types", 0, 2),
+)
+expected_table_counts = {
+    "d1_shareware": 23,
+    "d1_registered": 30,
+    "d2_demo": 20,
+    "d2_registered": 36,
+}
+for table, start, end, id_col, label_col in name_sections:
+    actual = native_editor_labels(table)
+    current = named_reference_rows(start, end, id_col, label_col)
+    if table == "d1_registered":
+        assert actual.pop(7) == "Screw up"
+    assert actual == current, (table, sorted(set(actual) ^ set(current)))
+    assert len(actual) + (table == "d1_registered") == expected_table_counts[table]
 
 
 def section_rows(heading, following):
