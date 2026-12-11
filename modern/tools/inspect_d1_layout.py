@@ -6,15 +6,15 @@ from pathlib import Path
 import struct
 
 
-FIXED_END = 0x1443
+FIXED_END = 0x143F
 BETWEEN_OFFSET = 0x13A4
 FOOTER_BYTES = 24
-# Candidate 32-bit DOS ABI widths; verify against real saves before use in C89.
+# Packed DOS layout: exact EOF observed in four reference DGSS v7 files.
 AI_BYTES = 8 + 350 * 184 + 2500 * 16 + 8 * 16 + 13 * 4
-MAP_BYTES = 800
-MAX_SEGMENTS = 800
-MAX_FILE_BYTES = (FIXED_END + 6 * 4 + 350 * 268 + 175 * 24 +
-                  50 * 16 + 100 * 56 + MAX_SEGMENTS * 36 + 8 +
+MAP_BYTES = 900
+MAX_SEGMENTS = 900
+MAX_FILE_BYTES = (FIXED_END + 6 * 4 + 350 * 264 + 175 * 24 +
+                  50 * 16 + 100 * 54 + MAX_SEGMENTS * 36 + 8 +
                   20 * 16 + 42 + 50 * 40 + 20 + AI_BYTES +
                   MAP_BYTES + FOOTER_BYTES)
 
@@ -60,11 +60,11 @@ def probe(data, segments=None):
 
     try:
         prefix = Cursor(data, FIXED_END)
-        if prefix.counted(350, 268)[0] == 0:
+        if prefix.counted(350, 264)[0] == 0:
             return []
         prefix.counted(175, 24)
         prefix.counted(50, 16)
-        prefix.counted(100, 56)
+        prefix.counted(100, 54)
     except LayoutMismatch:
         return []
 
@@ -91,7 +91,7 @@ def probe(data, segments=None):
 def self_test():
     header = bytearray(FIXED_END)
     header[:8] = b'DGSS\x07\x00\x00\x00'
-    body = (struct.pack('<I', 1) + bytes(268) + bytes(12) + bytes(36 * 3) +
+    body = (struct.pack('<I', 1) + bytes(264) + bytes(12) + bytes(36 * 3) +
             bytes(8 + 4 + 42 + 4 + 20 + AI_BYTES + MAP_BYTES + FOOTER_BYTES))
     save = bytes(header) + body
     assert probe(save, 3) == [3]
@@ -114,7 +114,7 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('save', nargs='*', type=Path)
-    parser.add_argument('--segments', type=int, choices=range(1, MAX_SEGMENTS+1), metavar='1..800')
+    parser.add_argument('--segments', type=int, choices=range(1, MAX_SEGMENTS+1), metavar='1..900')
     parser.add_argument('--self-test', action='store_true')
     args = parser.parse_args()
     if args.self_test:
