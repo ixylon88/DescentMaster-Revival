@@ -14,6 +14,9 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# Package ASCII/CRLF for original Windows Notepad without changing Git text.
+& (Join-Path $root 'Copy-WeaponsReference.ps1') -OutputDirectory $output
+
 # Generate the same build identity for modern and historical Win32 targets.
 & (Join-Path $root 'tests\Test-BuildInfo.ps1')
 & (Join-Path $root 'Write-BuildInfo.ps1') -OutputDirectory $output

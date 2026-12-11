@@ -14,6 +14,9 @@ $root = $PSScriptRoot
 $output = Join-Path $root 'out-legacy'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
+# Package ASCII/CRLF for original Windows Notepad without changing Git text.
+& (Join-Path $root 'Copy-WeaponsReference.ps1') -OutputDirectory $output
+
 # WCL386 reads supplementary linker directives through an @file.
 # Keep this generated file in the ignored output directory; the actual
 # produced PE subsystem is validated below, not assumed from the flag.

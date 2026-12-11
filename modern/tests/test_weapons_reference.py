@@ -1,0 +1,208 @@
+"""Check D2 numbering and published WEAPONS.md without private game assets.
+
+The raw laser-level dropdown is not equivalent to the HAM projectile index.
+Keep the 0..3 / 30+ D2 records separated from the inherited 4..29 IDs.
+"""
+from __future__ import annotations
+
+import copy
+import importlib.util
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+root = Path(__file__).resolve().parents[1]
+module_file = root / "tools" / "generate_weapons.py"
+spec = importlib.util.spec_from_file_location("generate_weapons", module_file)
+assert spec is not None and spec.loader is not None
+weapons = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(weapons)
+
+reference = (root / "WEAPONS.md").read_text(encoding="ascii")
+
+# The provenance table must say which *file* each checksum describes.
+# D1 demo PIGs are listed as inputs, but their weapon data comes from the
+# version-matched HOG/BITMAPS.BIN. D1 Registered uses DESCENT.PIG itself.
+provenance = reference.split("## Input files and reproducibility", 1)[1].split(
+    "Original demo executable strings", 1)[0]
+source_rows = {}
+for line in provenance.splitlines():
+    cells = [cell.strip() for cell in line.strip().split("|")[1:-1]]
+    if len(cells) == 5 and cells[0].startswith(("D1 ", "D2 ")):
+        source_rows[cells[0]] = cells
+assert len(source_rows) == 5
+expected_files = {
+    "D1 Shareware 1.0": ("DESCENT_DEMO10.PIG", "DESCENT.HOG"),
+    "D1 Shareware 1.4": ("DESCENT_DEMO14.PIG", "DESCENT.HOG"),
+    "D1 Registered": ("DESCENT.PIG", "DESCENT.PIG"),
+    "D2 Demo 1.0": ("D2DEMO.HAM", "D2DEMO.HAM"),
+    "D2 Registered": ("descent2.ham", "DESCENT2.HAM"),
+}
+for edition, (input_name, data_name) in expected_files.items():
+    row = source_rows[edition]
+    assert row[1] == f"`{input_name}`", (edition, row)
+    assert row[2].replace(",", "").isdigit()
+    assert len(row[3].strip("`")) == 64
+    assert f"`{data_name}`" in row[4], (edition, row)
+
+
+def section_rows(heading, following):
+    start = reference.index(heading) + len(heading)
+    end = reference.index(following, start)
+    rows = []
+    for line in reference[start:end].splitlines():
+        fields = [field.strip() for field in line.split("|")][1:-1]
+        if len(fields) >= 2 and fields[0].lstrip("-").isdigit() and fields[1].isdigit():
+            rows.append(fields)
+        elif len(fields) >= 2 and fields[0] == "-" and fields[1].isdigit():
+            rows.append(fields)
+    return rows
+
+
+for total, suffix, expected_selectable in ((62, "registered", 36), (53, "demo", 27)):
+    selectable, other = weapons.d2_projectile_sections(total)
+    assert selectable == [0, 1, 2, 3] + list(range(30, total))
+    assert other == list(range(4, 30))
+    assert len(selectable) == expected_selectable
+    assert len(set(selectable) | set(other)) == total
+    assert not (set(selectable) & set(other))
+
+    first_heading = f"### D2 {suffix} - normal-Laser raw selections ({expected_selectable} entries)"
+    other_heading = f"### D2 {suffix} - other stored projectile types (26 entries)"
+    next_heading = ("## Descent II - demo 1.0" if suffix == "registered"
+                    else "## What changed between D2 demo and registered?")
+    direct = section_rows(first_heading, other_heading)
+    legacy = section_rows(other_heading, next_heading)
+    assert len(direct) == expected_selectable, (suffix, len(direct))
+    assert len(legacy) == 26, (suffix, len(legacy))
+    assert [int(row[0]) for row in direct] == list(range(expected_selectable))
+    assert [int(row[1]) for row in direct] == selectable
+    assert [int(row[1]) for row in legacy] == other
+    assert all(row[0] == "-" for row in legacy)
+
+    # Labels are deliberately NOT fixed: future wording/capitalization may
+    # change independently of the raw byte, projectile ID and HAM stats.
+    assert any(row[0] == "22" and row[1] == "48" for row in direct)
+    assert any(row[0] == "4" and row[1] == "30" for row in direct)
+
+assert weapons.d2_raw(29) == "-"
+assert weapons.d2_raw(30) == "4"
+assert weapons.d2_raw(48) == "22"
+assert weapons.d2_raw(61) == "35"
+
+
+
+def numeric_weapon_record(seed):
+    """Synthetic weapon data with nontrivial numeric values and all fields used."""
+    record = {
+        "homing": seed % 2,
+        "bounce": seed % 3,
+        "lifetime": (seed + 1) * 65536,
+        "radius": (seed + 2) * 65536,
+        "children": -1 if seed % 3 else (seed + 4) % 62,
+    }
+    for difficulty in range(5):
+        record[f"speed_{difficulty}"] = (seed * 10 + difficulty + 1) * 65536
+        record[f"strength_{difficulty}"] = (seed * 3 + difficulty + 1) * 65536
+    return record
+
+
+def assert_names_only(old_rows, new_rows, description_col, require_change=True):
+    """All columns except the human-readable label must be byte-identical."""
+    assert len(old_rows) == len(new_rows)
+    changed = 0
+    for old, new in zip(old_rows, new_rows):
+        old_cells = old.split(" | ")
+        new_cells = new.split(" | ")
+        assert len(old_cells) == len(new_cells), (old, new)
+        if old_cells[description_col] != new_cells[description_col]:
+            changed += 1
+        assert (old_cells[:description_col] + old_cells[description_col + 1:] ==
+                new_cells[:description_col] + new_cells[description_col + 1:]), (old, new)
+    if require_change:
+        assert changed > 0, "The test must actually exercise a renamed label"
+
+
+with TemporaryDirectory() as temp:
+    root_temp = Path(temp)
+    original = root_temp / "old_labels.txt"
+    renamed = root_temp / "renamed_labels.txt"
+
+    sections = {
+        "Descent shareware": {0: "Laser 1", 5: "Blue plasma balls", 18: "Smart missiles"},
+        "Descent registered": {0: "Laser 1", 9: "flares", 17: "Smart missiles"},
+        "Descent 2 demo": {0: "Laser 1", 4: "Super laser 5", 22: "Smart mine trackers"},
+        "Descent 2 registered": {0: "Laser 1", 4: "Super laser 5", 22: "Smart mine trackers"},
+    }
+
+    def write_names(path, change):
+        lines = []
+        for edition, entries in sections.items():
+            lines.append(f"<{edition}>")
+            for raw, label in entries.items():
+                description = ("Renamed " + label) if change else label
+                lines.append(f"{raw} - {description}")
+            lines.append(f"</{edition}>")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    write_names(original, False)
+    write_names(renamed, True)
+    before = weapons.parse_names(original)
+    after = weapons.parse_names(renamed)
+    assert all(before[key].keys() == after[key].keys() for key in before)
+
+    d1 = [numeric_weapon_record(i) for i in range(30)]
+    d1_robots = {28: [(23, True)]}
+    before_rows = weapons.md_rows_d1(d1, d1_robots, before["descent registered"])
+    after_rows = weapons.md_rows_d1(d1, d1_robots, after["descent registered"])
+    assert_names_only(before_rows, after_rows, 1)
+
+    # Two different demo versions, including a deliberately different strength
+    # at projectile 19, must retain that numeric difference after renaming.
+    demo10 = [numeric_weapon_record(i) for i in range(28)]
+    demo14 = copy.deepcopy(demo10)
+    for missing in (7, 13, 14, 18, 26):
+        demo10[missing] = None
+        demo14[missing] = None
+    def demo_record(r):
+        return {
+            "speed": [weapons.f16(r[f"speed_{i}"]) for i in range(5)],
+            "strength": [weapons.f16(r[f"strength_{i}"]) for i in range(5)],
+            "homing": r["homing"],
+            "bounce": r["bounce"],
+            "lifetime": weapons.f16(r["lifetime"]),
+            "radius": weapons.f16(r["radius"]),
+        }
+    demo10 = [None if r is None else demo_record(r) for r in demo10]
+    demo14 = [None if r is None else demo_record(r) for r in demo14]
+    demo14[19]["strength"][0] += 1
+    demo_robots = {19: [("robot-test", False)]}
+    assert_names_only(
+        weapons.md_rows_d1_demo(demo10, demo14, demo_robots, demo_robots,
+                                before["descent shareware"]),
+        weapons.md_rows_d1_demo(demo10, demo14, demo_robots, demo_robots,
+                                after["descent shareware"]), 2)
+
+    for count, edition in ((53, "descent 2 demo"), (62, "descent 2 registered")):
+        records = [numeric_weapon_record(i) for i in range(count)]
+        # Replicate HAM v2 absence of the children field; the generator must
+        # still preserve the distinct "unknown" designation under renames.
+        if count == 53:
+            for record in records:
+                del record["children"]
+        primary = {48: [(24, False), (30, False)]}
+        secondary = {49: [(59, True)]}
+        for section in ("selectable", "other"):
+            assert_names_only(
+                weapons.md_rows_d2(records, primary, secondary, before[edition], section),
+                weapons.md_rows_d2(records, primary, secondary, after[edition], section), 2,
+                require_change=(section == "selectable")
+            )
+
+    # Sanity check: the oracle is not blind to a genuine numeric edit.
+    altered = copy.deepcopy(d1)
+    altered[17]["speed_2"] += 65536
+    assert (weapons.md_rows_d1(d1, d1_robots, before["descent registered"]) !=
+            weapons.md_rows_d1(altered, d1_robots, before["descent registered"]))
+
+print("PASS: complete D2 ordering and all five-edition name-only numeric invariants")
+

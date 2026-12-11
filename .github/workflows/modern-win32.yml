@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m py_compile modern/tools/generate_weapons.py
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_probe.c modern/core/dms_format.c \
             modern/tests/test_probe.c -o /tmp/dms-probe-tests
@@ -58,6 +59,10 @@ jobs:
             -o /tmp/dms-pilot-tests
           /tmp/dms-pilot-tests
 
+      - name: Check D2 weapon reference layout without game assets
+        shell: bash
+        run: python3 modern/tests/test_weapons_reference.py
+
   win32:
     name: Win32 Build & Tests - MSVC/x86
     runs-on: windows-2022
@@ -80,5 +85,6 @@ jobs:
             modern/out/DmsReplaceProbe_modern.exe
             modern/out/dms-save-copy-tests.exe
             modern/out/BUILD-INFO.txt
+            modern/out/WEAPONS.md
           if-no-files-found: error
           retention-days: 14

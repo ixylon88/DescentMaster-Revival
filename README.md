@@ -61,6 +61,8 @@ The work has three complementary goals:
 Explore the work:
 
 - [Modern independent editor, build profiles and tests](modern/README.md)
+- [Descent I/II weapon and projectile reference (five editions)](modern/WEAPONS.md)
+  ([read-only generator](modern/tools/generate_weapons.py), requires privately supplied game data)
 - [Historical reverse-engineering progress](docs/reverse-engineering/PROGRESS.md)
 - [Game-save format research](docs/file-formats/FIELD_READER.md)
 - [Release streams and publication safeguards](docs/RELEASE_POLICY.md)
