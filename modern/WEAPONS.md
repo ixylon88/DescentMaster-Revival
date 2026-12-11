@@ -31,7 +31,7 @@ Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)*
 
 Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index equals the normal-Laser raw value. The 30 valid indices are **0..29**; raw 30/31 descriptions in historic lists are out of bounds for this version.
 
-| Raw = projectile ID | Maintainer name | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |
+| Raw = projectile ID | Projectile description | Source-derived interpretation | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Robot types |
 |---:|---|---|---|---|---|---:|---:|---:|---|
 | 0 | Laser 1 | - | 120 (all) | 10 (all) | no | 10 | 0 | 0 | 1, 18, 21 |
 | 1 | Laser 2 | - | 125 (all) | 11 (all) | no | 10 | 0 | 0 | - |
@@ -129,7 +129,7 @@ Source: `descent2.ham`, `HAM!` format **v3**, containing 62 weapon records.
 
 These are the **actual D2 Laser-level choices**: raw 0..3 fire normal lasers (projectile IDs 0..3); raw 4..35 fire projectile IDs 30..61. Names below come from the current D2 registered list, not from Descent I. This is the main D2 dropdown reference.
 
-| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
 |---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
 | 0 | 0 | Laser 1 | - | 120 (all) | 9 (all) | no | 10 | 0 | 0 | - | 1, 18, 21, 40, 42, 44, 49, 54, 56, 58 | - |
 | 1 | 1 | Laser 2 | - | 125 (all) | 9.75/9.75/9.75/9.75/9 | no | 10 | 0 | 0 | - | - | - |
@@ -172,7 +172,7 @@ These are the **actual D2 Laser-level choices**: raw 0..3 fire normal lasers (pr
 
 Projectile IDs **4..29** are retained in the D2 HAM for other player and enemy weapons; they are **not** selected directly by the normal-Laser raw field. Shared IDs and visuals with Descent I do **not** mean D2 inherited identical parameters. These records are reference data only.
 
-| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
 |---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
 | - | 4 | (unlabeled) | - | 15/30/45/60/85 | 2/3/4/5/6 | no | 10 | 0 | 0 | - | - | - |
 | - | 5 | (unlabeled) | - | 15/30/45/60/85 | 3/4/6/7/8 | no | 10 | 0 | 0 | - | 3 | - |
@@ -209,7 +209,7 @@ Source: `D2DEMO.HAM`, `HAM!` format **v2**, with 53 weapon records. Unlike Regis
 
 Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..52 according to the published D2 firing path (the exact early demo EXE is not independently confirmed).
 
-| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
 |---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
 | 0 | 0 | Laser 1 | - | 120 (all) | 9 (all) | no | 10 | 0 | 0 | n/a (HAM v2) | 40, 42 | - |
 | 1 | 1 | Laser 2 | - | 125 (all) | 9.75/9.75/9.75/9.75/9 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
@@ -243,7 +243,7 @@ Raw 0..3 selects normal Laser 1..4; raw 4..26 corresponds to projectile IDs 30..
 
 The remaining projectile IDs 4..29 are retained here as game engine records, **not** normal-Laser raw choices. Some are unconfigured in the demo.
 
-| Raw laser | Projectile ID | Maintainer or reference name | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
+| Raw laser | Projectile ID | Projectile description | Named source meaning | Speed (5 levels) | Damage (5 levels) | Homing | Lifetime | Radius | Bounce | Children | Robots: weapon 1 | Robots: weapon 2 |
 |---:|---:|---|---|---|---|---|---:|---:|---:|---:|---|---|
 | - | 4 | (unlabeled) | - | 15/30/45/60/85 | 2/3/4/5/6 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
 | - | 5 | (unlabeled) | - | 15/30/45/60/85 | 3/4/6/7/8 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - |
