@@ -119,15 +119,15 @@ if (require.main === module) {
   if (process.argv.includes("--check")) {
     const actual = fs.readFileSync(target,"ascii");
     if (actual !== output.text) {
-      process.stderr.write("WEAPONS.txt is stale. Run node modern/tools/render_weapons_text.js\\n");
+      process.stderr.write("WEAPONS.txt is stale. Run node modern/tools/render_weapons_text.js\n");
       process.exitCode = 1;
     } else {
-      process.stdout.write("PASS: WEAPONS.txt matches Markdown exactly\\n");
+      process.stdout.write("PASS: WEAPONS.txt matches Markdown exactly\n");
     }
   } else {
     fs.writeFileSync(target,output.text,"ascii");
     process.stdout.write("Generated WEAPONS.txt ("+output.entryCount+" entries, "
-      +output.tableCount+" tables, max 78 columns)\\n");
+      +output.tableCount+" tables, max 78 columns)\n");
   }
 }
 module.exports = {renderWeaponsText};
