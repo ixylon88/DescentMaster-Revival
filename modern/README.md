@@ -4,6 +4,10 @@ This directory contains **new, independently written C89 code** for a future
 Descent I/II save-game editor. This is not Scott Early's original Descent
 Master application, nor a redistribution of the recovered VB3 source.
 
+For the motivation behind the format, resource and geometry research, see
+[Why all the trouble with data we don't even edit?](../README.md#why-all-the-trouble-with-data-we-dont-even-edit)
+in the project README. The full write-safety contract is still under development.
+
 ## Supported pilot files and save slots
 
 **Check compatibility before using the independent Win32 editor.** The
