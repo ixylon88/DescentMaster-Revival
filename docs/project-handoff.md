@@ -20,6 +20,12 @@ and continuity document, not a compatibility guarantee. Last review:
   [segment geometry](file-formats/D1_SEGMENT_GEOMETRY.md):
   authoritative scope of the individual research/implementation steps.
 
+- [Spatial geometry research](file-formats/D1_SPATIAL_RESEARCH.md):
+  exact C89 collinearity primitive and independent corpus measurements.
+  The engine's actual plane tolerance, triangulation and collision
+  semantics must be established before stricter spatial checks; do not
+  turn mathematical nonconvexity findings into write rejection rules.
+
 ## Current work
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
