@@ -1,4 +1,5 @@
 #include "dms_d1_structure.h"
+#include "dms_d1_ai.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -26,6 +27,7 @@ typedef struct Reader {
     unsigned char station_type[50];
     unsigned int stations;
     unsigned long player_object;
+    DmsD1AiReferences ai;
 } Reader;
 
 static unsigned long le32(const unsigned char *p)
@@ -87,6 +89,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             if (p[4] == 255U) return 1;
             if (p[4] > 14U || le16(p + 14U) >= r->segments ||
                 (p[11] != 0U && p[11] != 1U && p[11] != 3U) || p[12] > 7U)
+                return reference_error(r);
+            if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
             break;
         case WALL:
@@ -254,6 +258,28 @@ static int reactor_state(Reader *r)
     return 1;
 }
 
+/* Stream the same AI block while interpreting only live references.
+   Unused capacity is still consumed, but never treated as active data. */
+static int ai_state(Reader *r)
+{
+    unsigned char record[DMS_D1_AI_LOCAL_BYTES];
+    unsigned int i;
+    if (!r->references) return section(r, "AI state", AI_BYTES);
+    if (!section(r, "AI state", 8UL)) return 0;
+    r->report->section = "AI local state";
+    for (i = 0U; i < DMS_D1_AI_OBJECTS; ++i) {
+        if (!take(r, record, DMS_D1_AI_LOCAL_BYTES)) return 0;
+        if (!dms_d1_ai_local(&r->ai, i, record)) return reference_error(r);
+    }
+    r->report->section = "AI path points";
+    for (i = 0U; i < DMS_D1_AI_POINTS; ++i) {
+        if (!take(r, record, DMS_D1_AI_POINT_BYTES)) return 0;
+        if (!dms_d1_ai_point(&r->ai, i, record, r->segments))
+            return reference_error(r);
+    }
+    return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
+}
+
 static void parse(Reader *r)
 {
     unsigned char raw[8], prefix[PREFIX_END - BETWEEN_OFFSET - 4UL];
@@ -289,7 +315,7 @@ static void parse(Reader *r)
             !reactor_triggers(r) ||
             !counted(r, "fuel centers", 0UL, 50UL, 40UL, FUEL_CENTER) ||
             !reactor_state(r) ||
-            !section(r, "AI state", AI_BYTES) ||
+            !ai_state(r) ||
             !section(r, "automap", 900UL)) return;
     }
     if (!section(r, "v7 footer", 24UL)) return;
@@ -310,6 +336,7 @@ static DmsD1StructureStatus check(const char *path,
     r.file = fopen(path, "rb");
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
+    memset(&r.ai, 0, sizeof(r.ai));
     memset(r.wall_seen, 0, sizeof(r.wall_seen));
     memset(r.door_seen, 0, sizeof(r.door_seen));
     r.segments = segments;
