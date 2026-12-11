@@ -50,6 +50,10 @@ jobs:
             -o /tmp/dms-mission-tests
           /tmp/dms-mission-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_structure.c modern/tests/test_d1_structure.c \
+            -o /tmp/dms-d1-structure-tests
+          /tmp/dms-d1-structure-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
             -o /tmp/dms-fixed-tests
           /tmp/dms-fixed-tests
