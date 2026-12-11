@@ -113,6 +113,7 @@ $probe = Join-Path $root 'core\dms_probe.c'
 $format = Join-Path $root 'core\dms_format.c'
 $level = Join-Path $root 'core\dms_level.c'
 $mission = Join-Path $root 'core\dms_mission.c'
+$d1Structure = Join-Path $root 'core\dms_d1_structure.c'
 $fields = Join-Path $root 'core\dms_fields.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
@@ -130,6 +131,7 @@ $tests = @(
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
     @{ Name = 'level';  Source = Join-Path $root 'tests\test_level.c' },
     @{ Name = 'mission'; Source = Join-Path $root 'tests\test_mission.c' },
+    @{ Name = 'd1-structure'; Source = Join-Path $root 'tests\test_d1_structure.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
     @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
@@ -149,6 +151,9 @@ try {
         }
         if ($test.Name -eq 'mission') {
             $sources = @($mission, $level, $test.Source)
+        }
+        if ($test.Name -eq 'd1-structure') {
+            $sources = @($d1Structure, $test.Source)
         }
         if ($test.Name -eq 'fixed') {
             $sources = @($fixed, $test.Source)
