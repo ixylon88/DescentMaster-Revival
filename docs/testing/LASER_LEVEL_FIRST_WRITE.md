@@ -11,10 +11,15 @@ bug but **did not establish that every label matched the actual game**.
 actually fire **Laser 1..4**. The previous labels were off by one
 (e.g. raw 3 wrongly said Laser 3). D1 Registered's special raw IDs,
 including **17 = Smart missiles**, must NOT be globally shifted.
-D1 raw 4 has no verified name. In D2, raw 4/5 fire Super Laser 5/6
-and subsequent projectile IDs follow the engine's one-based
-reference table at entry `raw+1`. These are **descriptive changes
-only**, not changes to the stored raw byte or selected primary weapon.
+D1 Registered raw 4 corresponds to **Blue plasma balls**, confirmed
+by the D1 weapon table. The historical D1 Shareware reference list
+numbered special projectiles one higher than their actual IDs:
+item 5 is projectile/raw 4, item 9 is projectile/raw 8, etc.
+In D2, raw 4/5 fire Super Laser 5/6 and raw 6+ fires
+projectile `raw+26`. The current C89 lookup keys all
+descriptions directly by the **stored raw byte**.
+These are **descriptive changes only**, not changes to
+the stored raw byte or selected primary weapon.
 
 The independent C89 editor uses a version-specific lookup; the user's
 private corrected VB3 editor has its own `DMLASERS.TXT` source and
@@ -44,12 +49,14 @@ The old D1 `ListIndex + 1` write defect is documented separately in
   beside the file name: `SAVE.sg0 | DGSS v7 (Descent I)` or
   `SAVE.sg0 | DGSS v22 (Descent II)`. Unsupported and incomplete
   files never display an asserted validated version.
-- The description is an independent sparse numeric reference table
-  plus a small game-specific mapping: raw **0..3 = Laser 1..4** for
-  D1/D2; raw **4/5 = Super Laser 5/6** for D2; D1 Registered raw
-  **17 = Smart missiles** remains unchanged. D1 raw 4 stays
-  `(not listed)` pending evidence. Save writes exactly the chosen
-  raw byte; e.g. `17` becomes `0x11`, regardless of its label.
+- The C89 lookup contains version-specific, sparse descriptions
+  keyed by the **stored raw byte**. Raw **0..3 = Laser 1..4**
+  for D1/D2; D1 Registered raw **4 = Blue plasma balls** and
+  **17 = Smart missiles**; D2 raw **4/5 = Super Laser 5/6**.
+  D1 Shareware's older 1-based special-projectile reference numbers
+  are converted when constructing the static table. Raw **7** in
+  D1 Registered retains a known-crash warning. Save writes exactly
+  the selected byte, e.g. `17` becomes `0x11`.
 - No selected-primary value, ownership bit, weapon-ammo value, clock,
   or unknown field is changed as a side effect.
 - The existing C89 patch plan extends by at most **one byte** at
@@ -89,11 +96,14 @@ Use disposable D1 and D2 game saves, with Descent closed during editing.
 3. Save, reopen and check the raw value is **17**. Inspect the game
    behavior, noting which actual effect/projectile appears.
 4. In D2 Registered check **4 = Super laser 5**, **5 = Super laser 6**,
-   **31 = Enemy smart missiles** and **32 = Enemy earthshakers**.
+   **22 = Green plasma balls**, **31 = Enemy smart missiles**
+   and **32 = Enemy earthshaker missiles**.
    Also check unusual unlisted values, e.g. **255**, can be saved/restored
    without normalization.
 5. Verify **0 = Laser 1** and **3 = Laser 4** in both games.
-   D1 raw **4** remains `4 - (not listed)` until independently identified.
+   For D1 Registered, **4 = Blue plasma balls** and **28 = Boss
+   mega missiles**. For D1 Shareware, check that historical reference
+   5 now labels raw **4**; raw 7 remains unlisted.
 6. Confirm the list contains 0..255 only. The C89 and native
    Save API tests independently reject raw 256 before making a backup.
    The D1 Registered entry **7 - Screw up** has caused a game crash in
@@ -113,16 +123,21 @@ worth checking before merging PR #37.
 
 ## D1 Registered discoveries (10 Dec 2026)
 
-A real-game test indicates numbered reference **26**, formerly
-`unknown`, fires **Plasma balls** at the regular Laser weapon's
-lower firing cadence, rather than the faster Plasma Cannon cadence.
+A real-game test indicates D1 Registered raw **26**, formerly
+`unknown`, fires **Slow Plasma cannon** projectiles at the
+regular Laser weapon's lower firing cadence, rather than the
+faster Plasma Cannon cadence.
 The projectiles also appear slower than ordinary Plasma Cannon shots.
 The lower cadence was clarified by a subsequent real-game test; projectile
 speed is still only a visual observation, not a measured value.
 This is a tester observation, not a speed measurement or a guarantee
-for other executables. D1 Registered reference numbers **20** and **23** are both
-described as **Spreadfire shots**. The tester observed no difference
-in practice. The list retains two distinct raw numbers rather than
+for other executables. D1 Registered raw values **20** and **23** were
+previously both described as Spreadfire shots. The original
+`DESCENT.PIG` distinguishes the regular **Spreadfire bullets** (20)
+from **Silent spreadfire bullets** (23): the latter has no wall-hit
+sound and a higher weapon-info strength value. The tester initially
+observed no visible difference. The list retains two distinct raw
+numbers rather than
 silently treating them as the same ID; internal technical differences
 (if any) have not yet been confirmed. The names **Screw up**,
 **Flares**, **Vulcan cannon** and **Spreadfire shots** (20) use
