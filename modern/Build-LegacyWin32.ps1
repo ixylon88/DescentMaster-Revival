@@ -112,6 +112,7 @@ function Assert-LegacyPe {
 $probe = Join-Path $root 'core\dms_probe.c'
 $format = Join-Path $root 'core\dms_format.c'
 $level = Join-Path $root 'core\dms_level.c'
+$d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
 $mission = Join-Path $root 'core\dms_mission.c'
 $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
 $d1Ai = Join-Path $root 'core\dms_d1_ai.c'
@@ -140,6 +141,7 @@ $tests = @(
     @{ Name = 'd1-object'; Source = Join-Path $root 'tests\test_d1_object.c' },
     @{ Name = 'd1-pig'; Source = Join-Path $root 'tests\test_d1_pig.c' },
     @{ Name = 'd1-resources'; Source = Join-Path $root 'tests\test_d1_resources.c' },
+    @{ Name = 'd1-geometry'; Source = Join-Path $root 'tests\test_d1_geometry.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
     @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
@@ -155,13 +157,13 @@ try {
             $sources = @($probe, $format, $fields, $fixed, $test.Source)
         }
         if ($test.Name -eq 'level') {
-            $sources = @($level, $test.Source)
+            $sources = @($level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'mission') {
-            $sources = @($mission, $level, $test.Source)
+            $sources = @($mission, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-structure') {
-            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $test.Source)
+            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-ai') {
             $sources = @($d1Ai, $test.Source)
@@ -171,6 +173,9 @@ try {
         }
         if ($test.Name -eq 'd1-pig') {
             $sources = @($d1Pig, $test.Source)
+        }
+        if ($test.Name -eq 'd1-geometry') {
+            $sources = @($d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-resources') {
             $sources = @($d1Resources, $test.Source)
