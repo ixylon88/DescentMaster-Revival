@@ -50,7 +50,7 @@ static const LaserEntry d1_registered[] = {
     { 6U, "Reactor's red fireballs" },
     { 7U, "Screw up" },
     { 8U, "Concussion missiles" },
-    { 9U, "flares" },
+    { 9U, "Flares" },
     { 10U, "Blue drone's lasers" },
     { 11U, "Vulcan cannon projectiles" },
     { 12U, "Weak spreadfire bullets" },
