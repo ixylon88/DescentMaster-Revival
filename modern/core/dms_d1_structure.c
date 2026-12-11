@@ -1,0 +1,368 @@
+#include "dms_d1_structure.h"
+#include "dms_d1_ai.h"
+#include "dms_d1_object.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define PREFIX_END 0x143FUL
+#define BETWEEN_OFFSET 0x13A4UL
+#define WALL_TRIGGER_FLAGS (1U | 128U | 512U)
+#define SEGMENT_TRIGGER_FLAGS (WALL_TRIGGER_FLAGS | 64U)
+#define AI_BYTES (8UL + 350UL * 184UL + 2500UL * 16UL + 8UL * 16UL + 13UL * 4UL)
+
+typedef enum RecordKind {
+    OBJECT, WALL, DOOR, TRIGGER, ROBOT_CENTER, FUEL_CENTER
+} RecordKind;
+
+typedef struct Reader {
+    FILE *file;
+    DmsD1StructureReport *report;
+    DmsD1StructureStatus status;
+    int references;
+    unsigned int segments, objects, walls, required_triggers, robot_centers;
+    unsigned int wall_segment[175], wall_side[175], wall_link[175];
+    unsigned char wall_type[175], wall_seen[175], door_seen[175];
+    unsigned int robot_segment[20], robot_station[20];
+    unsigned int station_segment[50];
+    unsigned char station_type[50];
+    unsigned int stations;
+    unsigned long player_object;
+    DmsD1AiReferences ai;
+    DmsD1ObjectRefs object_refs;
+} Reader;
+
+static unsigned long le32(const unsigned char *p)
+{
+    return (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
+           ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+}
+
+static int take(Reader *r, unsigned char *p, unsigned int size)
+{
+    size_t n = fread(p, 1U, size, r->file);
+    r->report->offset += (unsigned long)n;
+    if (n != size) {
+        r->status = ferror(r->file) ? DMS_D1_STRUCTURE_IO : DMS_D1_STRUCTURE_TRUNCATED;
+        return 0;
+    }
+    return 1;
+}
+
+static int consume(Reader *r, unsigned long size)
+{
+    unsigned char buffer[256];
+    while (size) {
+        unsigned int n = size > sizeof(buffer) ? (unsigned int)sizeof(buffer) : (unsigned int)size;
+        if (!take(r, buffer, n)) return 0;
+        size -= n;
+    }
+    return 1;
+}
+
+static int section(Reader *r, const char *name, unsigned long size)
+{
+    r->report->section = name;
+    return consume(r, size);
+}
+
+static unsigned int le16(const unsigned char *p)
+{
+    return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
+}
+
+static int reference_error(Reader *r)
+{
+    r->status = DMS_D1_STRUCTURE_REFERENCE;
+    return 0;
+}
+
+/* Only live records are checked. The loader rebuilds object next/prev links;
+   spare union members and unused slots can retain stale bytes. */
+static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
+    unsigned long index)
+{
+    unsigned int i, n, flags, side, front, back;
+    unsigned long link;
+    switch (kind) {
+        case OBJECT:
+            if (index == r->player_object && p[4] != 4U && p[4] != 12U)
+                return reference_error(r);
+            if (!dms_d1_object_record(&r->object_refs, r->objects, (unsigned int)index, p))
+                return reference_error(r);
+            if (p[4] == 255U) return 1;
+            if (p[4] > 14U || le16(p + 14U) >= r->segments ||
+                (p[11] != 0U && p[11] != 1U && p[11] != 3U) || p[12] > 7U)
+                return reference_error(r);
+            if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
+                return reference_error(r);
+            break;
+        case WALL:
+            link = le32(p + 4U);
+            if (le32(p) >= r->segments || (link > 5UL && link != 0xffffffffUL))
+                return reference_error(r);
+            r->wall_segment[index] = (unsigned int)le32(p);
+            r->wall_side[index] = link == 0xffffffffUL ? 65535U : (unsigned int)link;
+            r->wall_type[index] = p[16];
+            link = le32(p + 12U);
+            if ((link != 0xffffffffUL && link >= r->walls) || p[16] > 5U || p[18] > 3U)
+                return reference_error(r);
+            r->wall_link[index] = link == 0xffffffffUL ? 65535U : (unsigned int)link;
+            if (p[19] != 255U && (unsigned int)p[19] + 1U > r->required_triggers)
+                r->required_triggers = (unsigned int)p[19] + 1U;
+            break;
+        case DOOR:
+            link = le32(p);
+            if (link < 1UL || link > 2UL) return reference_error(r);
+            for (i = 0U; i < (unsigned int)link; ++i) {
+                front = le16(p + 4U + 2U*i);
+                back = le16(p + 8U + 2U*i);
+                if (front >= r->walls || back >= r->walls || front == back ||
+                    r->wall_type[front] != 2U || r->wall_type[back] != 2U ||
+                    r->door_seen[front] || r->door_seen[back])
+                    return reference_error(r);
+                r->door_seen[front] = r->door_seen[back] = 1U;
+            }
+            break;
+        case TRIGGER:
+            n = le16(p + 12U);
+            flags = le16(p + 1U);
+            if (n > 10U) return reference_error(r);
+            for (i = 0U; i < n; ++i) {
+                side = le16(p + 34U + 2U*i);
+                /* Matcen links use a segment only. Door/illusion links use both. */
+                if ((flags & SEGMENT_TRIGGER_FLAGS) && le16(p + 14U + 2U*i) >= r->segments)
+                    return reference_error(r);
+                if ((flags & WALL_TRIGGER_FLAGS) && side > 5U) return reference_error(r);
+            }
+            break;
+        case ROBOT_CENTER:
+            if (le16(p + 12U) >= r->segments || le16(p + 14U) >= 50U)
+                return reference_error(r);
+            r->robot_segment[index] = le16(p + 12U);
+            r->robot_station[index] = le16(p + 14U);
+            break;
+        case FUEL_CENTER:
+            link = le32(p);
+            if (link < 1UL || link > 4UL || le32(p + 4U) >= r->segments)
+                return reference_error(r);
+            r->station_type[index] = (unsigned char)link;
+            r->station_segment[index] = (unsigned int)le32(p + 4U);
+            for (i = 0U; i < index; ++i) {
+                if (r->station_segment[i] == r->station_segment[index])
+                    return reference_error(r);
+            }
+            break;
+        default: break;
+    }
+    return 1;
+}
+
+static int counted(Reader *r, const char *name, unsigned long min,
+    unsigned long max, unsigned long width, RecordKind kind)
+{
+    unsigned char raw[4], record[264];
+    unsigned long count, i;
+    r->report->section = name;
+    if (!take(r, raw, sizeof(raw))) return 0;
+    count = le32(raw);
+    if (count < min || count > max) {
+        r->status = DMS_D1_STRUCTURE_COUNT;
+        return 0;
+    }
+    /* Every caller bounds count before multiplication; widths are fixed. */
+    if (!r->references) return consume(r, count * width);
+    if ((kind == OBJECT && r->player_object >= count) ||
+        (kind == TRIGGER && r->required_triggers > count)) return reference_error(r);
+    if (kind == OBJECT) r->objects = (unsigned int)count;
+    if (kind == WALL) r->walls = (unsigned int)count;
+    if (kind == ROBOT_CENTER) r->robot_centers = (unsigned int)count;
+    if (kind == FUEL_CENTER) r->stations = (unsigned int)count;
+    for (i = 0UL; i < count; ++i) {
+        if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
+    }
+    if (kind == OBJECT && !dms_d1_object_links(&r->object_refs, r->objects))
+        return reference_error(r);
+    if (kind == WALL) {
+        for (i = 0UL; i < count; ++i) {
+            unsigned int link = r->wall_link[i];
+            if (link != 65535U && (link == i || r->wall_link[link] != i))
+                return reference_error(r);
+        }
+    }
+    if (kind == FUEL_CENTER) {
+        for (i = 0UL; i < r->robot_centers; ++i) {
+            unsigned int station = r->robot_station[i];
+            unsigned long j;
+            if (station >= r->stations || r->station_type[station] != 4U ||
+                r->station_segment[station] != r->robot_segment[i])
+                return reference_error(r);
+            for (j = 0UL; j < i; ++j) {
+                if (r->robot_station[j] == station) return reference_error(r);
+            }
+        }
+        for (i = 0UL; i < count; ++i) {
+            unsigned int j;
+            if (r->station_type[i] != 4U) continue;
+            for (j = 0U; j < r->robot_centers; ++j) {
+                if (r->robot_station[j] == i) break;
+            }
+            if (j == r->robot_centers) return reference_error(r);
+        }
+    }
+    return 1;
+}
+
+static int segment_sides(Reader *r)
+{
+    unsigned long i;
+    unsigned char side[6];
+    unsigned int wall;
+    if (!r->references) return section(r, "segment sides", (unsigned long)r->segments * 36UL);
+    r->report->section = "segment sides";
+    for (i = 0UL; i < (unsigned long)r->segments * 6UL; ++i) {
+        if (!take(r, side, sizeof(side))) return 0;
+        wall = le16(side);
+        if (wall == 65535U) continue;
+        if (wall >= r->walls || r->wall_seen[wall] ||
+            r->wall_segment[wall] != i / 6UL ||
+            (r->wall_side[wall] != 65535U && r->wall_side[wall] != i % 6UL))
+            return reference_error(r);
+        r->wall_seen[wall] = 1U;
+    }
+    for (i = 0UL; i < r->walls; ++i) {
+        if (r->wall_side[i] != 65535U && !r->wall_seen[i]) return reference_error(r);
+    }
+    return 1;
+}
+
+static int reactor_triggers(Reader *r)
+{
+    unsigned char record[42];
+    unsigned int i, count;
+    r->report->section = "reactor triggers";
+    if (!take(r, record, sizeof(record))) return 0;
+    if (!r->references) return 1;
+    count = le16(record);
+    if (count > 10U) return reference_error(r);
+    for (i = 0U; i < count; ++i) {
+        if (le16(record + 2U + 2U*i) >= r->segments ||
+            le16(record + 22U + 2U*i) > 5U) return reference_error(r);
+    }
+    return 1;
+}
+
+static int reactor_state(Reader *r)
+{
+    unsigned char record[20];
+    unsigned long object;
+    r->report->section = "reactor state";
+    if (!take(r, record, sizeof(record))) return 0;
+    if (!r->references) return 1;
+    object = le32(record + 16U);
+    if (object != 0xffffffffUL && object >= r->objects) return reference_error(r);
+    return 1;
+}
+
+/* Stream the same AI block while interpreting only live references.
+   Unused capacity is still consumed, but never treated as active data. */
+static int ai_state(Reader *r)
+{
+    unsigned char record[DMS_D1_AI_LOCAL_BYTES];
+    unsigned int i;
+    if (!r->references) return section(r, "AI state", AI_BYTES);
+    if (!section(r, "AI state", 8UL)) return 0;
+    r->report->section = "AI local state";
+    for (i = 0U; i < DMS_D1_AI_OBJECTS; ++i) {
+        if (!take(r, record, DMS_D1_AI_LOCAL_BYTES)) return 0;
+        if (!dms_d1_ai_local(&r->ai, i, record)) return reference_error(r);
+    }
+    r->report->section = "AI path points";
+    for (i = 0U; i < DMS_D1_AI_POINTS; ++i) {
+        if (!take(r, record, DMS_D1_AI_POINT_BYTES)) return 0;
+        if (!dms_d1_ai_point(&r->ai, i, record, r->segments))
+            return reference_error(r);
+    }
+    return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
+}
+
+static void parse(Reader *r)
+{
+    unsigned char raw[8], prefix[PREFIX_END - BETWEEN_OFFSET - 4UL];
+    unsigned long between;
+    int extra;
+    r->report->section = "header";
+    if (!take(r, raw, sizeof(raw))) return;
+    if (memcmp(raw, "DGSS", 4U) != 0 || le32(raw + 4U) != 7UL) {
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return;
+    }
+    if (!section(r, "description and thumbnail", BETWEEN_OFFSET - 8UL)) return;
+    r->report->section = "between-level flag";
+    if (!take(r, raw, 4U)) return;
+    between = le32(raw);
+    if (between > 1UL) {
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return;
+    }
+    r->report->between_levels = (int)between;
+    r->report->section = "mission, player and settings";
+    if (!take(r, prefix, sizeof(prefix))) return;
+    /* Player.objnum: player-relative +16, after the 21-byte mission/level/time prefix. */
+    r->player_object = le32(prefix + 37U);
+    if (!between) {
+        if (!counted(r, "objects", 1UL, 350UL, 264UL, OBJECT) ||
+            !counted(r, "walls", 0UL, 175UL, 24UL, WALL) ||
+            !counted(r, "doors", 0UL, 50UL, 16UL, DOOR) ||
+            !counted(r, "triggers", 0UL, 100UL, 54UL, TRIGGER) ||
+            !segment_sides(r) ||
+            !section(r, "reactor timer", 8UL) ||
+            !counted(r, "robot centers", 0UL, 20UL, 16UL, ROBOT_CENTER) ||
+            !reactor_triggers(r) ||
+            !counted(r, "fuel centers", 0UL, 50UL, 40UL, FUEL_CENTER) ||
+            !reactor_state(r) ||
+            !ai_state(r) ||
+            !section(r, "automap", 900UL)) return;
+    }
+    if (!section(r, "v7 footer", 24UL)) return;
+    r->report->section = "end of file";
+    extra = fgetc(r->file);
+    if (extra != EOF) r->status = DMS_D1_STRUCTURE_TRAILING;
+    else if (ferror(r->file)) r->status = DMS_D1_STRUCTURE_IO;
+}
+
+static DmsD1StructureStatus check(const char *path,
+    unsigned int segments, DmsD1StructureReport *report, int references)
+{
+    Reader r;
+    if (report == NULL) return DMS_D1_STRUCTURE_ARGUMENT;
+    memset(report, 0, sizeof(*report));
+    if (path == NULL || !*path || segments < 1U || segments > 900U)
+        return DMS_D1_STRUCTURE_ARGUMENT;
+    r.file = fopen(path, "rb");
+    if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
+    r.references = references;
+    memset(&r.ai, 0, sizeof(r.ai));
+    memset(r.wall_seen, 0, sizeof(r.wall_seen));
+    memset(r.door_seen, 0, sizeof(r.door_seen));
+    r.segments = segments;
+    r.walls = r.required_triggers = 0U;
+    r.report = report;
+    r.status = DMS_D1_STRUCTURE_OK;
+    parse(&r);
+    if (fclose(r.file) != 0 && r.status == DMS_D1_STRUCTURE_OK)
+        r.status = DMS_D1_STRUCTURE_IO;
+    return r.status;
+}
+
+DmsD1StructureStatus dms_check_d1_structure(const char *path,
+    unsigned int segments, DmsD1StructureReport *report)
+{
+    return check(path, segments, report, 0);
+}
+
+DmsD1StructureStatus dms_check_d1_references(const char *path,
+    unsigned int segments, DmsD1StructureReport *report)
+{
+    return check(path, segments, report, 1);
+}
