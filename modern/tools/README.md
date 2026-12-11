@@ -12,8 +12,37 @@ Python 3 is sufficient for extracted files. Direct 7z inventory additionally req
 | `inspect_d1_level.py` | Independent RDL counts in a HOG |
 | `inspect_d1_historical.py` | Explicit Registered v6/v7, Saturn v6 and partial Shareware v5 layout probes |
 | `inspect_d1_side_textures.py` | Compare saved texture outliers with the matching loose RDL |
+| `inspect_d1_spatial.py` | Measure raw coordinate, plane, triangle and candidate halfspace properties; optionally cross-check C89 collinearity |
 | `audit_d1_assets.py` | Inventory EXEs, PIGs, HOGs, pilots and saves with SHA-256; check HOG directory boundaries |
 | `verify_d1_side_textures.py` | Batch check of actual C89 geometry helper against matched private save/RDL pairs, including negative texture cases |
+
+### Spatial research
+
+The spatial probe is diagnostic only; it is not an engine-equivalent
+geometry validator. Read the
+[D1 spatial research notes](../../docs/file-formats/D1_SPATIAL_RESEARCH.md)
+before interpreting its findings. For the standalone C89 helper and
+independent Python comparisons (Linux host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_spatial.c \
+  modern/tests/test_d1_spatial.c -o /tmp/d1-spatial-tests
+/tmp/d1-spatial-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_spatial.c -o /tmp/d1-spatial.so
+python modern/tools/inspect_d1_spatial.py --self-test \
+  --library /tmp/d1-spatial.so /private/levels
+```
+
+The tested corpus yields 13 C89 checks, 20,000 generated integer
+comparisons, 120,834 triangle comparisons from 17 RDL occurrences
+(11 distinct contents), no zero-area candidate triangles and no
+coincident segment coordinates. It reports outside-corner findings
+rather than rejecting them. The command without `--library` runs
+the independent mathematical probe only. Use actual privately
+supplied loose RDL files; no private input preparation is needed
+beyond the matching-level extraction documented for the other tools.
 
 Examples (paths and counts are illustrative):
 
