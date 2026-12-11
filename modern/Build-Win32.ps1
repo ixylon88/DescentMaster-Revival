@@ -27,6 +27,8 @@ try {
     $format = Join-Path $root 'core\dms_format.c'
     $level = Join-Path $root 'core\dms_level.c'
     $levelTests = Join-Path $root 'tests\test_level.c'
+    $mission = Join-Path $root 'core\dms_mission.c'
+    $missionTests = Join-Path $root 'tests\test_mission.c'
     $fields = Join-Path $root 'core\dms_fields.c'
     $fixed = Join-Path $root 'core\dms_fixed16.c'
     $fixedTests = Join-Path $root 'tests\test_fixed16.c'
@@ -76,6 +78,13 @@ try {
     if (-not $SkipTests) {
         & .\dms-level-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 level metadata tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $mission $missionTests /Fe:dms-mission-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 mission target test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-mission-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 mission target tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fixed $fieldsTests /Fe:dms-fields-tests.exe
