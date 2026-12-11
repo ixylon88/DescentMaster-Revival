@@ -1,5 +1,6 @@
 #include "dms_d1_geometry.h"
 #include <string.h>
+#include <stdlib.h>
 
 static unsigned int le16(const unsigned char *p)
 {
@@ -18,8 +19,53 @@ static int take(MineReader *r, unsigned char *p, unsigned int size)
     return 1;
 }
 
+typedef struct SegmentLinks {
+    unsigned short children[6], vertices[8];
+} SegmentLinks;
+
+/* DOS segment side numbering (left, top, right, bottom, back, front). */
+static const unsigned char face[6][4] = {
+    {7,6,2,3}, {0,4,7,3}, {0,1,5,4},
+    {2,6,5,1}, {4,5,6,7}, {3,2,1,0}
+};
+
+static int matching_face(const SegmentLinks *a, unsigned int sa,
+    const SegmentLinks *b, unsigned int sb)
+{
+    unsigned int start, i;
+    for (start = 0U; start < 4U; ++start) {
+        for (i = 0U; i < 4U; ++i) {
+            if (a->vertices[face[sa][i]] != b->vertices[face[sb][(start + 4U - i) % 4U]]) break;
+        }
+        if (i == 4U) return 1;
+    }
+    return 0;
+}
+
+static int topology(const SegmentLinks *links, unsigned int count)
+{
+    unsigned int i, s, t, child, reverse, matches;
+    for (i = 0U; i < count; ++i) {
+        for (s = 0U; s < 6U; ++s) {
+            child = links[i].children[s];
+            if (child >= 65534U) continue;
+            if (child >= count || child == i) return 0;
+            matches = 0U;
+            reverse = 0U;
+            for (t = 0U; t < 6U; ++t) {
+                if (links[child].children[t] == i) {
+                    ++matches;
+                    reverse = t;
+                }
+            }
+            if (matches != 1U || !matching_face(&links[i], s, &links[child], reverse)) return 0;
+        }
+    }
+    return 1;
+}
+
 static int segment(MineReader *r, unsigned int index, unsigned int vertices,
-    unsigned int segments, DmsD1Geometry *out)
+    unsigned int segments, DmsD1Geometry *out, SegmentLinks *link)
 {
     unsigned char b[24], mask, walls, bit, boundary = 0U, external = 0U;
     unsigned int i, j, child, v[8];
@@ -31,6 +77,7 @@ static int segment(MineReader *r, unsigned int index, unsigned int vertices,
             if (!take(r, b, 2U)) return 0;
             child = le16(b);
         }
+        link->children[i] = (unsigned short)child;
         if (child == 65535U) boundary |= bit;
         else if (child == 65534U) external |= bit;
         else if (child >= segments || child == index) return 0;
@@ -38,6 +85,7 @@ static int segment(MineReader *r, unsigned int index, unsigned int vertices,
     if (!take(r, b, 16U)) return 0;
     for (i = 0U; i < 8U; ++i) {
         v[i] = le16(b + 2U*i);
+        link->vertices[i] = (unsigned short)v[i];
         if (v[i] >= vertices) return 0;
         for (j = 0U; j < i; ++j) if (v[j] == v[i]) return 0;
     }
@@ -68,17 +116,23 @@ int dms_d1_geometry_read(FILE *file, long start, long end,
     unsigned int vertices, unsigned int segments, DmsD1Geometry *out)
 {
     MineReader r;
+    SegmentLinks *links;
     unsigned int i;
+    int ok;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!file || start < 0L || end < start || vertices < 1U || vertices > 3600U ||
         segments < 1U || segments > 900U || fseek(file, start, SEEK_SET) != 0) return 0;
+    links = (SegmentLinks *)malloc((size_t)segments * sizeof(*links));
+    if (!links) return 0;
     r.file = file;
     r.remaining = end - start;
     for (i = 0U; i < segments; ++i) {
-        if (!segment(&r, i, vertices, segments, out)) break;
+        if (!segment(&r, i, vertices, segments, out, &links[i])) break;
     }
-    if (i != segments || r.remaining != 0L) {
+    ok = i == segments && r.remaining == 0L && topology(links, segments);
+    free(links);
+    if (!ok) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
