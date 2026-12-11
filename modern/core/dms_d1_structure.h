@@ -9,7 +9,8 @@ typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_UNSUPPORTED,
     DMS_D1_STRUCTURE_TRUNCATED,
     DMS_D1_STRUCTURE_COUNT,
-    DMS_D1_STRUCTURE_TRAILING
+    DMS_D1_STRUCTURE_TRAILING,
+    DMS_D1_STRUCTURE_REFERENCE
 } DmsD1StructureStatus;
 
 typedef struct DmsD1StructureReport {
@@ -21,6 +22,11 @@ typedef struct DmsD1StructureReport {
 /* segments must be obtained from the independently resolved RDL, never
    inferred from the save length. The between-level layout is shape-only. */
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
+    unsigned int segments, DmsD1StructureReport *report);
+
+/* Adds selected in-level reference checks, not a full semantic validator.
+   Between-level saves still receive shape-only validation. */
+DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report);
 
 #endif
