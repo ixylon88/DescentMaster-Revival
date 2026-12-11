@@ -64,6 +64,47 @@ Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index e
 | 28 | (not listed in current DMLASERS) | Boss Mega missile (robot weapon 23) | 85 (all) | 80/80/80/120/150 | yes | 10 | 80 | 0 | 23 (boss) |
 | 29 | (not listed in current DMLASERS) | Robot Smart missile tracker | 90 (all) | 11/12/13/14/15 | yes | 8 | 0 | 0 | - |
 
+
+### Original Descent Master 2.0 names - D1 Registered
+
+The original Descent Master editor displayed **every name provided in `DMLASERS.TXT`**, independently of whether the game defined that projectile. The old reference numbers are not always stored raw laser values. **Bold** marks a changed, added, or missing name (including capitalization), compared with the current list. Descriptions are historical evidence of naming, not proof of an in-game weapon.
+
+| Original reference no. | Raw laser | Projectile ID | Original Descent Master 2.0 name | Current description |
+|---:|---:|---:|---|---|
+| 1 | 0 | 0 | Laser 1 | Laser 1 |
+| 2 | 1 | 1 | Laser 2 | Laser 2 |
+| 3 | 2 | 2 | Laser 3 | Laser 3 |
+| 4 | 3 | 3 | Laser 4 | Laser 4 |
+| - | 4 | 4 | **(not listed)** | **Blue plasma shot** |
+| 5 | 5 | 5 | **Yellow drone's fireballs** | **Yellow drone fireball** |
+| 6 | 6 | 6 | **Reactor's red fireballs** | **Reactor's red fireball** |
+| 7 | 7 | 7 | **screw up** | **(not listed)** |
+| 8 | 8 | 8 | **Concussion missiles** | **Concussion missile** |
+| 9 | 9 | 9 | **flares** | **Flare** |
+| 10 | 10 | 10 | **Blue drone lasers** | **Blue drone laser** |
+| 11 | 11 | 11 | **vulcan cannon** | **Vulcan bullet** |
+| 12 | 12 | 12 | **Spreadfire cannon** | **Alternate spreadfire bullet** |
+| 13 | 13 | 13 | **Plasma cannon** | **Plasma shot** |
+| 14 | 14 | 14 | **Fusion cannon** | **Fusion shot** |
+| 15 | 15 | 15 | **Homing missiles** | **Homing missile** |
+| 16 | 16 | 16 | **Proximity bombs** | **Proximity bomb** |
+| 17 | 17 | 17 | **Smart missiles** | **Smart missile** |
+| 18 | 18 | 18 | **Mega missiles** | **Mega missile** |
+| 19 | 19 | 19 | **Smart missile's trackers** | **Smart missile tracker** |
+| 20 | 20 | 20 | **spreadfire shots** | **Spreadfire bullet** |
+| 21 | 21 | 21 | **Slow homing missiles** | **Slow homing missile** |
+| 22 | 22 | 22 | **Slow concussion missiles** | **Slow concussion missile** |
+| 23 | 23 | 23 | **Spreadfire shots** | **Silent spreadfire bullet** |
+| 24 | 24 | 24 | **Slow red lasers** | **Red robot laser** |
+| 25 | 25 | 25 | **Slow green lasers** | **Green robot laser** |
+| 26 | 26 | 26 | **unknown** | **Slow plasma shot** |
+| 27 | 27 | 27 | **Enemy fireballs** | **Strong yellow drone fireball** |
+| 28 | 28 | 28 | **Mega missiles** | **(not listed)** |
+| 29 | 29 | 29 | **Smart missile blobs** | **(not listed)** |
+| 30 | 30 | 30 | **Laser 1** | **OUT OF RANGE (D1 weapon table ends at ID 29)** |
+
+**Scope:** The original entry `30 - Laser 1` is outside D1 Registered's valid weapon IDs **0–29**. The original raw 7 label `screw up` is not proof of a valid weapon; its registered data is unconfigured.
+
 ### D1 registered - verified distinctions
 
 - **5 vs 27:** different robot projectiles with different damage curves; 27 is considerably stronger at higher difficulty.
@@ -107,6 +148,44 @@ Source: on-disk `weapon_info` table from `DESCENT.PIG`. In D1, the table index e
 | 25 | 26 | Green robot laser | 30/40/50/60/80 | 2/3/3/4/6 | 2/3/3/4/6 | - | no | 10 | 0 | rifleman |
 | 26 | 27 | (not listed in current DMLASERS) | **registered-only; not configured in shareware** | - | - | - | - | - | - | - |
 | 27 | 28 | Strong yellow drone fireball | 15/30/45/60/80 | 5/6/8/12/18 | 5/6/8/12/18 | - | no | 10 | 0 | spider |
+
+
+### Original Descent Master 2.0 names - D1 Shareware demos 1.0/1.4
+
+The original Descent Master editor displayed **every name provided in `DMLASERS.TXT`**, independently of whether the game defined that projectile. The old reference numbers are not always stored raw laser values. **Bold** marks a changed, added, or missing name (including capitalization), compared with the current list. Descriptions are historical evidence of naming, not proof of an in-game weapon.
+
+| Original reference no. | Raw laser | Projectile ID | Original Descent Master 2.0 name | Current description |
+|---:|---:|---:|---|---|
+| 1 | 0 | 0 | Laser 1 | Laser 1 |
+| 2 | 1 | 1 | Laser 2 | Laser 2 |
+| 3 | 2 | 2 | Laser 3 | Laser 3 |
+| 4 | 3 | 3 | Laser 4 | Laser 4 |
+| 5 | 4 | 4 | **Blue plasma balls** | **Blue plasma shot** |
+| 6 | 5 | 5 | **Yellow drone's fireballs** | **Yellow drone fireball** |
+| 7 | 6 | 6 | **Reactor's red fireballs** | **Reactor's red fireball** |
+| 9 | 8 | 8 | **Concussion missiles** | **Concussion missile** |
+| 10 | 9 | 9 | **Flares** | **Flare** |
+| 11 | 10 | 10 | **Blue drone's lasers** | **Blue drone laser** |
+| 12 | 11 | 11 | **Vulcan cannon** | **Vulcan bullet** |
+| 13 | 12 | 12 | **Spreadfire cannon** | **Alternate spreadfire bullet** |
+| 14 | 13 | 13 | **Plasma cannon** | **(not listed)** |
+| 15 | 14 | 14 | **Fusion cannon** | **(not listed)** |
+| 16 | 15 | 15 | **Homing missiles** | **Homing missile** |
+| 17 | 16 | 16 | **Proximity mines** | **Proximity bomb** |
+| 18 | 17 | 17 | **Smart missiles** | **Smart missile** |
+| 19 | 18 | 18 | **Mega missiles** | **(not listed)** |
+| 20 | 19 | 19 | **Smart missile's trackers** | **Smart missile tracker** |
+| 21 | 20 | 20 | **Spreadfire shots** | **Spreadfire bullet** |
+| 22 | 21 | 21 | **Slow homing missiles** | **Slow homing missile** |
+| 23 | 22 | 22 | **Slow concussion missiles** | **Slow concussion missile** |
+| 24 | 23 | 23 | **Spreadfire shots** | **Silent spreadfire bullet** |
+| 25 | 24 | 24 | **Slow red lasers** | **Red robot laser** |
+| 26 | 25 | 25 | **Slow green lasers** | **Green robot laser** |
+| - | 27 | 27 | **(not listed)** | **Strong yellow drone fireball** |
+| - | 28 | 28 | **(not listed)** | **Boss mega missile** |
+| - | 29 | 29 | **(not listed)** | **Robot smart missile tracker** |
+
+**Scope:** Current Shareware raw values **28 and 29** are names displayed by the text-driven editor, but the two analysed D1 demos contain only projectile slots **0–27**. Their presence in the list does not add a game weapon.
 
 ### D1 Demo 1.0 -> 1.4: version-specific differences
 
@@ -201,6 +280,50 @@ Projectile IDs **4..29** are retained in the D2 HAM for other player and enemy w
 | - | 28 | (unlabeled) | - | 65/75/85/85/85 | 50/70/90/110/120 | yes | 10 | 80 | 0 | - | 23 (boss) | 45 (boss) |
 | - | 29 | Robot Smart missile tracker | Robot Smart missile tracker | 40/50/60/70/90 | 4/6/9/11/13 | yes | 8 | 0 | 0 | - | - | - |
 
+
+### Original Descent Master 2.0 names - D2 Registered
+
+The original Descent Master editor displayed **every name provided in `DMLASERS.TXT`**, independently of whether the game defined that projectile. The old reference numbers are not always stored raw laser values. **Bold** marks a changed, added, or missing name (including capitalization), compared with the current list. Descriptions are historical evidence of naming, not proof of an in-game weapon.
+
+| Original reference no. | Raw laser | Projectile ID | Original Descent Master 2.0 name | Current description |
+|---:|---:|---:|---|---|
+| 1 | 0 | 0 | Laser 1 | Laser 1 |
+| 2 | 1 | 1 | Laser 2 | Laser 2 |
+| 3 | 2 | 2 | Laser 3 | Laser 3 |
+| 4 | 3 | 3 | Laser 4 | Laser 4 |
+| 5 | 4 | 30 | Super laser 5 | Super laser 5 |
+| 6 | 5 | 31 | Super laser 6 | Super laser 6 |
+| 7 | 6 | 32 | **Gauss cannon** | **Gauss bullet** |
+| 8 | 7 | 33 | **Helix cannon** | **Helix bullet** |
+| 9 | 8 | 34 | **Phoenix cannon** | **Phoenix bullet** |
+| 10 | 9 | 35 | **Omega cannon** | **Omega bullet** |
+| 11 | 10 | 36 | **Flash missiles** | **Flash missile** |
+| 12 | 11 | 37 | **Guided missiles** | **Guided missile** |
+| 13 | 12 | 38 | **Smart mines** | **Smart mine** |
+| 14 | 13 | 39 | **Mercury missiles** | **Mercury missile** |
+| 15 | 14 | 40 | **Earthshaker missiles** | **Earthshaker missile** |
+| 16 | 15 | 41 | **Weak red bullets** | **Weak red bullet** |
+| 17 | 16 | 42 | **Fire balls** | **Fire ball** |
+| 18 | 17 | 43 | Weak white laser | Weak white laser |
+| 19 | 18 | 44 | **Slow bouncing bullets** | **Slow Phoenix bullet** |
+| 20 | 19 | 45 | **Bouncing fire bullets** | **Medium speed Phoenix bullet** |
+| 21 | 20 | 46 | **Enemy spreadfire bullets** | **Robot spreadfire bullet** |
+| 22 | 21 | 47 | **Smart mine glowballs** | **Smart-mine tracker** |
+| 23 | 22 | 48 | **Glowballs** | **Green plasma ball** |
+| 24 | 23 | 49 | **Slow smart mine trackers** | **Robot smart-mine tracker** |
+| 25 | 24 | 50 | **Enemy flash missiles** | **Robot flash missile** |
+| 26 | 25 | 51 | **Enemy mines** | **Robot mine** |
+| 27 | 26 | 52 | **Enemy gauss bullets** | **Robot gauss bullet** |
+| 28 | 27 | 53 | **Wierd smart mines** | **Robot smart mine** |
+| 29 | 28 | 54 | **Earthshaker trackers** | **Earthshaker missile tracker** |
+| 30 | 29 | 55 | **Enemy mercurys** | **Robot mercury missile** |
+| 31 | 30 | 56 | **Fast smart mine trackers** | **Slow smart mine tracker** |
+| 32 | 31 | 57 | **Enemy smart missiles** | **Robot smart missile** |
+| 33 | 32 | 58 | **Enemy earthshakers** | **Robot earthshaker missile** |
+| 34 | 33 | 59 | **Enemy earthshaker trackers** | **Robot earthshaker missile tracker** |
+| 35 | 34 | 60 | **Enemy omega bullets** | **Robot omega bullet** |
+| 36 | 35 | 61 | **Homing flash missiles** | **Homing flash missile** |
+
 ## Descent II - demo 1.0 (53 stored weapon records)
 
 Source: `D2DEMO.HAM`, `HAM!` format **v2**, with 53 weapon records. Unlike Registered v3, the **older 118-byte v2 record omits the children field, multiplayer damage scale, and high-resolution weapon icon**. Treat a missing children field as **unknown**, not proof that no projectile spawns children.
@@ -275,6 +398,34 @@ The remaining projectile IDs 4..29 are retained here as game engine records, **n
 | - | 27 | (unlabeled) | - | 15/30/45/60/80 | 5/6/8/12/18 | no | 10 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
 | - | 28 | (unlabeled) | - | 0 (all) | 0 (all) | no | 0 | 0 | 0 | n/a (HAM v2) | - | - | **not configured in Demo; configured in Registered** |
 | - | 29 | Robot Smart missile tracker | Robot Smart missile tracker | 90 (all) | 12/14/16/18/20 | yes | 8 | 0 | 0 | n/a (HAM v2) | - | - | configured in Demo |
+
+
+### Original Descent Master 2.0 names - D2 Demo 1.0
+
+The original Descent Master editor displayed **every name provided in `DMLASERS.TXT`**, independently of whether the game defined that projectile. The old reference numbers are not always stored raw laser values. **Bold** marks a changed, added, or missing name (including capitalization), compared with the current list. Descriptions are historical evidence of naming, not proof of an in-game weapon.
+
+| Original reference no. | Raw laser | Projectile ID | Original Descent Master 2.0 name | Current description |
+|---:|---:|---:|---|---|
+| 1 | 0 | 0 | Laser 1 | Laser 1 |
+| 2 | 1 | 1 | Laser 2 | Laser 2 |
+| 3 | 2 | 2 | Laser 3 | Laser 3 |
+| 4 | 3 | 3 | Laser 4 | Laser 4 |
+| 5 | 4 | 30 | Super laser 5 | Super laser 5 |
+| 6 | 5 | 31 | Super laser 6 | Super laser 6 |
+| 7 | 6 | 32 | **Gauss cannon** | **Gauss bullet** |
+| 8 | 7 | 33 | **Helix cannon** | **Helix bullet** |
+| 11 | 10 | 36 | **Flash missiles** | **Flash missile** |
+| 12 | 11 | 37 | **Guided missiles** | **Guided missile** |
+| 13 | 12 | 38 | **Smart mines** | **Smart mine** |
+| 16 | 15 | 41 | **Weak red bullets** | **Weak red bullet** |
+| 17 | 16 | 42 | **Fire balls** | **Fire ball** |
+| 18 | 17 | 43 | Weak white laser | Weak white laser |
+| 19 | 18 | 44 | **Bouncing fire balls** | **Slow Phoenix bullet** |
+| 22 | 21 | 47 | **Smart mine glowballs** | **Smart-mine tracker** |
+| 23 | 22 | 48 | **Glowballs** | **Green plasma ball** |
+| 25 | 24 | 50 | **Enemy flash missiles** | **Robot flash missile** |
+| 26 | 25 | 51 | **Enemy mines** | **Robot mine** |
+| - | 26 | 52 | **(not listed)** | **Robot gauss bullet** |
 
 ## What changed between D2 demo and registered?
 
