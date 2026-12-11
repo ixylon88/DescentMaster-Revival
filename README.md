@@ -27,6 +27,91 @@ The work has three complementary goals:
    Windows 3.x and the Windows 9x/NT family through Windows XP**, with
    contemporary Windows builds also useful for development and testing.
 
+## Why all the trouble with data we don't even edit?
+
+Why would a savegame editor that changes shields, energy or ammunition need
+to understand robots, doors, AI paths, textures and level geometry?
+
+Because changing a few bytes safely is not the same as merely knowing where
+those bytes are located.
+
+### A savegame is a snapshot of the engine's state
+
+Descent writes substantial parts of its internal C data structures directly
+to disk using `fwrite` and reads them back using `fread`. Some sections have
+fixed sizes; others depend on the number of objects, walls, doors or other
+records in the current game. The segment-side section even depends on the
+number of segments in the original level, rather than carrying its own count.
+
+A simplified example (not the complete on-disk layout):
+
+```text
+Save A: [Player][Objects   ][Walls ][Segments  ][AI state]
+Save B: [Player][Objects       ][Walls   ][Segments  ][AI state]
+```
+
+A wrong count or an incorrect assumption about a record's size can shift
+the interpretation of every subsequent section. Even an apparently familiar
+header is not sufficient: Registered 1.0 and Destination Saturn both use
+DGSS v6, but their saved object records differ by three bytes.
+
+### Individually valid values can form an invalid state
+
+The more difficult problem is the relationship between the stored data.
+Objects refer to other objects, segments, models and animations. Robots
+refer to points in a shared path pool; doors and materialization centers
+refer to level structures. Some of these references can only be verified
+against the actual level and resource files used by the game.
+
+For instance, two consecutive points of a robot's path can both refer to
+existing segments. If those segments are neither identical nor directly
+connected, the path is nevertheless invalid.
+
+Conversely, a seemingly invalid value need not mean that a save is corrupt.
+Several original custom levels contain texture index 1056 on open passages,
+although the reference resource file defines only 584 textures. The engine
+does not render those passages as textured walls. Rejecting or rewriting
+that unused value would be a mistake.
+
+### What we mean by validation
+
+| Layer | Question |
+|---|---|
+| Structural | Does the file have the expected layout, record sizes, counts, section boundaries and exact end? |
+| Referential | Do active indices refer to existing records or valid resource slots? |
+| Semantic | Are the relationships and stored states consistent with the engine's rules? |
+| Context-dependent | Do they agree with the actual mission, level geometry and game resources? |
+
+These checks overlap, but none can be replaced by a matching file signature
+or a successful read of the player's energy value.
+
+Our goal is not to rebuild the engine, edit every stored field or prove that
+every conceivable game state is playable. It is to understand enough of the
+format and its invariants to make supported edits reliably, without
+introducing or silently propagating detectable corruption.
+
+The intended write-safety contract is to validate the input, independently
+verify the planned byte changes, validate the actual staged output and
+only then publish or replace the file. This also applies to saved copies
+and restoration of backups. Missing, malformed or ambiguous context must
+prevent write authorization rather than invite guesses. The original file
+must be preserved on failure.
+
+**That is why we care about data we never intend to edit.** It is part of
+the state the original game must load successfully. We deliberately test
+against genuine original-game saves and intentionally damaged test copies;
+we also preserve the tools needed to reproduce those tests. Final tests in
+the original game remain indispensable.
+
+This is an ongoing effort, not a claim that the current editor already
+implements the entire contract. See the full-validation work for
+[Descent I (#54)](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
+and [Descent II (#55)](https://github.com/ixylon88/DescentMaster-Revival/issues/55),
+the [D1 format research](docs/file-formats/D1_REGISTERED_VALIDATION.md),
+[historical format variants](docs/file-formats/D1_HISTORICAL_FORMATS.md),
+[geometry and texture research](docs/file-formats/D1_SEGMENT_GEOMETRY.md)
+and [reproducible research tools](modern/tools/README.md).
+
 ## Independent Win32 editor: supported save formats
 
 **Before trying the editor, check the pilot and savegame formats.**
