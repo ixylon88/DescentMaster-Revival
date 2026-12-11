@@ -36,7 +36,7 @@ assert len(source_rows) == 5
 assert "Descent Registered v1.5 - Jan 5, 1996" in reference
 assert ("Descent 2 Full Version v1.2 - Vertigo Enhanced - "
         "Oct 30 1996 11:46:00") in reference
-assert "not the on-disk D2 HAM format version (v2 or v3)" in reference
+assert "**not** the on-disk D2 HAM format version (v2 or v3)" in reference
 expected_files = {
     "D1 Shareware 1.0": ("DESCENT_DEMO10.PIG", "DESCENT.HOG"),
     "D1 Shareware 1.4": ("DESCENT_DEMO14.PIG", "DESCENT.HOG"),
