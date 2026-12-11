@@ -198,6 +198,42 @@ The original Descent Master editor displayed **every name provided in `DMLASERS.
 - Parameters are read directly from the corresponding original, private BITMAPS.BIN numeric declarations. Missing optional parameters use BMREAD.C defaults. The robot column includes only explicit weapon_type= references in non-gated robot definitions; absent default-weapon references and numeric robot type IDs have not been independently verified in these early builds.
 - This is file-data evidence, not a full reverse engineering of the corresponding executable. Unsafe/registered-only IDs are deliberately not presented as playable weapons.
 
+## What changed between D1 Shareware Demo 1.4 and D1 Registered?
+
+Comparison by **actual projectile ID**, using the original `BITMAPS.BIN` from Demo 1.4 and the registered `DESCENT.PIG`, not the text descriptions in Descent Master. The earlier Demo 1.0-to-1.4 changes are listed separately above.
+
+| Projectile ID | Demo 1.4 | Registered | Weapon-data differences |
+|---:|---|---|---|
+| 12 | configured | configured | speed, damage |
+| 13 | not configured / absent | configured | configuration / availability |
+| 14 | not configured / absent | configured | configuration / availability |
+| 15 | configured | configured | lifetime |
+| 17 | configured | configured | damage |
+| 18 | not configured / absent | configured | configuration / availability |
+| 19 | configured | configured | damage, lifetime |
+| 20 | configured | configured | speed, damage |
+| 21 | configured | configured | speed, damage, lifetime, explosion radius |
+| 22 | configured | configured | explosion radius |
+| 23 | configured | configured | speed, damage |
+| 26 | not configured / absent | configured | configuration / availability |
+| 28 | not configured / absent | configured | configuration / availability, additional Registered projectile |
+| 29 | not configured / absent | configured | configuration / availability, additional Registered projectile |
+
+**14 projectile IDs differ** in these fields or in their configuration/availability. The comparisons are specific to the provided data files; they do not establish that every defined projectile is accessible through normal gameplay.
+
+## Descent II - laser-level to projectile-ID mapping
+
+The original D2 game code uses the stored raw laser-level byte. For raw values **0–3**, the projectile ID is unchanged. From raw **4**, the selected projectile ID is **raw + 26**, as long as the corresponding HAM weapon record exists.
+
+$
+\text{Projektil-ID}=\begin{cases}
+\text{Rohwert},&0\le\text{Rohwert}\le3,\\
+\text{Rohwert}+26,&\text{Rohwert}\ge4.
+\end{cases}
+$
+
+For the files examined, D2 Registered has 62 stored records (maximum valid raw **35**), and D2 Demo 1.0 has 53 (maximum valid raw **26**). The exact early demo EXE firing path was not independently disassembled.
+
 ## Descent II - registered (62 stored weapon records)
 
 Source: `descent2.ham`, `HAM!` format **v3**, containing 62 weapon records.
@@ -462,7 +498,7 @@ The **53 demo weapon slots** and the **62 registered weapon slots** can be compa
 
 Total changed/available-state-different weapon records among IDs 0..52: **28**. Registered contains **nine additional stored IDs 53..61**.
 
-## Examples where apparently duplicate names are different weapons
+## Historical Descent Master 2.0 naming ambiguities explained by game data
 
 - **D2 raw 21 vs 22 vs 23:** actual projectile IDs **47 / 48 / 49**. ID 48 is **not homing** and has speed 50/80/100/120/150. IDs 47 and 49 are homing and receive an additional *quarter initial speed* adjustment in the published registered-game firing code. Thus appearance alone is misleading.
 - **D2 raw 14 -> 28:** in Registered, Earthshaker ID 40 has `children=54` (raw 28); the latter is its homing fragment, not a second regular Earthshaker rocket.
