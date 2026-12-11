@@ -29,6 +29,8 @@ try {
     $levelTests = Join-Path $root 'tests\test_level.c'
     $mission = Join-Path $root 'core\dms_mission.c'
     $missionTests = Join-Path $root 'tests\test_mission.c'
+    $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
+    $d1StructureTests = Join-Path $root 'tests\test_d1_structure.c'
     $fields = Join-Path $root 'core\dms_fields.c'
     $fixed = Join-Path $root 'core\dms_fixed16.c'
     $fixedTests = Join-Path $root 'tests\test_fixed16.c'
@@ -85,6 +87,13 @@ try {
     if (-not $SkipTests) {
         & .\dms-mission-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 mission target tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-structure-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fixed $fieldsTests /Fe:dms-fields-tests.exe
