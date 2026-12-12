@@ -1210,3 +1210,41 @@ Quellen: [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92),
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
 [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
 [AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
+
+### Nachtrag: 21 echte Spielstände im integrierten Validator
+
+Mit dem neuen privaten Variantenbestand und dem verifizierten
+Linux-CI-Artefakt aus #92 ist die zuvor offene integrierte Prüfung
+ausgeführt worden. Die beiden Archive enthalten 22 Pilotendateien
+und 34 Spielstanddateien als Vorkommen. Davon gehören 21 zum
+DGSS-v7-Format; die anderen Formate bleiben hier unvalidiert.
+
+| Teilbestand | Spielstände | Objektmittelpunkte | Aktive KI-Pfadpunkte |
+|---|---:|---:|---:|
+| Hauptarchiv | 14 | 1.196 | 169 |
+| Besondere Zustände | 7 | 601 | 122 |
+| Gesamt | 21 | 1.797 | 291 |
+
+Alle 2.088 Positionen wurden im angegebenen Segment akzeptiert;
+alle 21 Dateien wurden bis zum exakten Dateiende verarbeitet.
+Eine unabhängige Extraktion bestätigt die Anzahlen aktiver
+Datensätze. Die sieben besonderen Zustände wurden mit den
+bereitgestellten Registered-1.5-Ressourcen als ausdrücklich
+gewählter Referenz geprüft. Darunter ist ein Geheimlevel.
+
+In 35 getrennten temporären Negativtests (21 Objekte, 14 KI-Punkte)
+wurde nur die x-Koordinate geändert, ohne Segmentnummer oder andere
+Datensatzbytes zu ändern. Der gemeinsame C89-Parser meldete in
+jedem Fall genau die betreffende Position mit korrektem Datei-Offset
+und nichtleerer Seitenmaske. Die Originalarchive blieben unverändert.
+Der Diagnosemodus meldet solche Befunde; er ist keine Schreibsperre.
+
+Quellen und Reproduktion:
+[PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[Linux-CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/48996016061).
+Keine erneute Ausführung des Originalspiels und keine vollständige
+Validierung anderer Speicherformate. Die genaue Identität und
+Spielzustandsbedeutung der sieben Spezialfälle sowie die Laufzeit
+historischer Varianten bleiben separat zu bestätigen.
