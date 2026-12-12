@@ -185,3 +185,103 @@ The next increment investigates the original fixed-point normal
 arithmetic; the coordinate reader and collinearity primitive are still
 standalone. No production validator, original game or write test was
 run in this increment.
+
+
+## Published DOS fixed-point normal arithmetic — reference model
+
+This research increment uses the published x86 assembly, not a modern
+floating-point implementation:
+
+- [VECMAT/VECMAT.ASM](https://github.com/videogamepreservation/descent/blob/master/VECMAT/VECMAT.ASM)
+  (Git blob 7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4): vm_vec_perp,
+  check_vec, vm_vec_crossprod, vm_vec_normal, vm_vec_copy_normalize,
+  vm_vec_dotprod and vm_dist_to_plane.
+- [FIX/FIX.ASM](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.ASM)
+  (b7d5498fdd115669902d87ad84b7833f72abf0ac): long_sqrt, quad_sqrt and
+  their initial guess table.
+- [FIX/FIX.INC](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.INC)
+  (3a3517d114e8f76c163c2bf08857df04e57abf3d): fixdiv.
+- GAMESEG.C: get_verts_for_normal, create_walls_on_side and sign.
+
+The independently written Python reference model uses the consecutive
+edges B-A and C-B, not two vectors from A. Each edge is scaled separately
+using the bitwise OR of absolute component magnitudes. For nonzero edges
+in the modeled domain, check_vec scales toward magnitudes represented
+by an OR in [0x8000, 0x40000), by shifts of two or four bits. The two
+different masks and loop orders in the original routine matter. Arithmetic
+right shifts round negative values toward minus infinity, unlike signed
+IDIV, which truncates toward zero. Cross products and the dot product
+shift accumulated products by 16 bits; the dot result saturates on
+out-of-range results. The normal divides the rounded cross-product
+components by their integer magnitude using 16.16 division.
+
+The model follows the original Newton square-root guess, unchecked
+iterations and quotient/remainder termination. An independent comparison
+with rounding the mathematical square root to the nearest integer
+agreed on 120,000 inputs (0..99,999 and 20,000 deterministic random
+integers below 2^62). This is sampled evidence, not a proof for all
+64-bit inputs. A synthetic example also shows that a mathematically
+noncollinear triple can produce a zero fixed-point normal after edge
+scaling. The corresponding negative perpendicular component can survive
+the arithmetic right shift. The exact C89 collinearity primitive from
+#73 therefore cannot substitute for the actual rounded normal.
+
+The model deliberately rejects unsupported overflow cases rather than
+emulating every possible x86 wraparound or fault. It is not a bit-exact
+certified implementation: the original DOS executable and assembly
+were not executed in this increment. The plane probe uses the three
+lowest vertex IDs for the canonical plane, as in GAMESEG.C. It compares
+the **initial** absolute plane-distance threshold (250 raw units) with
+exact integer geometry. The later triangulation/de-triangulation,
+orientation, collision masks and point containment are not modeled here.
+The separate signed threshold used later in GAMESEG.C is asymmetric:
+positive if greater than 250, negative if less than -251.
+
+### Actual campaign data run (2026-12-12)
+
+Python 3.13.5, libarchive 3.7.4, supplied private Registered installation
+archive (SHA-256
+3f921d86822a181142773b5111bd6a9d9091c04f76249e4c48156787a87c6d09).
+Selected member DESCENT.HOG, 6,856,701 bytes, SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052.
+All 30 embedded RDLs were read, including three secret levels.
+This is a new campaign-wide run, not the earlier 17 save/level pairs.
+
+| Observation | Count |
+|---|---:|
+| RDLs | 30 |
+| Segments | 15,333 |
+| Side occurrences | 91,998 |
+| Zero exact canonical normals | 0 |
+| Zero modeled fixed-point canonical normals | 0 |
+| Exact absolute plane distance beyond 250 | 16,538 |
+| Modeled fixed-point absolute distance beyond 250 | 16,648 |
+| Different initial threshold decisions | 394 |
+| Exact within / modeled beyond | 252 |
+| Exact beyond / modeled within | 142 |
+
+Example, level01.rdl, segment 108, side 3 (zero-based): exact geometry
+is within tolerance but the modeled signed distance is +258 raw units.
+In levelS3.rdl, segment 51, side 0, exact geometry is beyond tolerance,
+while the model gives +201. These are candidate-plane differences,
+not a count of final triangulation differences.
+
+The focused script self-test (15 explicit assertions plus the 120,000
+square-root comparisons) passed, as did Python compilation. The actual
+campaign run completed without zero normals or out-of-domain arithmetic;
+archive SHA-256 unchanged. The maintained original asset inventory was
+used to identify the exact HOG member. The archive and mine walker were
+reused without modification.
+
+Local Git blob IDs (all compared with repository files):
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The extracted corpus and prior chat's local build directory were not
+assumed available; the archive was opened directly from the supplied
+private inputs. No private input was copied into the repository.
+See the tool README for reproducible commands. No C89 production
+code, write gate or original game was run or changed in this increment.
+Next: implement and cross-check bounded portable C89 fixed-point
+arithmetic, then model actual side-type selection and de-triangulation.
