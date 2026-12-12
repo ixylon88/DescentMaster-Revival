@@ -8,6 +8,22 @@
 *.plr
 *.PLR
 *.FRX
+# Game resources and legacy reconstruction inputs (case-insensitive patterns)
+*.[hH][oO][gG]
+*.[pP][iI][gG]
+*.[hH][aA][mM]
+*.[rR][dD][lL]
+*.[sS][dD][lL]
+*.[sS][gG][0-9]
+*.[pP][lL][rR]
+*.[eE][xX][eE]
+*.[dD][lL][lL]
+*.[bB][aA][sS]
+*.[fF][rR][mM]
+*.[fF][rR][xX]
+*.[mM][aA][kK]
+*.[zZ][iI][pP]
+*.7[zZ]
 Originals/
 Recovered_VB3/
 # python/build
