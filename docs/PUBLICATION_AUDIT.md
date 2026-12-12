@@ -171,8 +171,8 @@ No other candidates were reported by the custom tool. This is evidence
 for the reported reachable mirror scope and the implemented patterns,
 not a comprehensive secret scan or a copyright/provenance review.
 The full ref inventory was not supplied; completeness against all
-available PR refs has not independently been confirmed. A maintained
-secret scanner, hosted-data inspection and rights review remain open.
+available PR refs has not independently been confirmed. The complementary Gitleaks result is recorded in the follow-up below;
+hosted-data inspection and rights review remain open.
 
 A separate API triage of 111 issue/PR comments found no matches for
 selected credential, email, local-path and attachment patterns. The
@@ -287,7 +287,12 @@ gitleaks git --redact=100 --log-opts="--all" PATH_TO_MIRROR
 ```
 
 See [Gitleaks documentation](https://github.com/gitleaks/gitleaks).
-This command has not yet been executed on the real repository.
+Maintainer-reported execution on 2026-12-12: 845 commits scanned,
+approximately 3,058,293 bytes in 639 ms; no leaks found. The installed
+Gitleaks version was not reported. Its commit count differs from the
+previous 872-commit mirror inventory; identical ref coverage and merge
+handling have not been verified. Treat this as a successful complementary
+scan within its observed scope, not proof of exhaustive coverage.
 No CI or engine tests were run for this documentation/tooling follow-up.
 
 ## Owner release checklist
