@@ -44,6 +44,29 @@ the independent mathematical probe only. Use actual privately
 supplied loose RDL files; no private input preparation is needed
 beyond the matching-level extraction documented for the other tools.
 
+### Bounded coordinate reader
+
+The standalone reader and its private corpus comparison can be reproduced
+on a Linux host:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_vertices.c \
+  modern/tests/test_d1_vertices.c -o /tmp/d1-vertices-tests
+/tmp/d1-vertices-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_vertices.c -o /tmp/d1-vertices.so
+python modern/tools/verify_d1_vertices.py /tmp/d1-vertices.so /private/levels
+```
+
+Use the same matching loose RDLs as in the spatial probe. The test
+compares each returned 12-byte coordinate against the original file,
+checks stream position and input hashes, and compares cache configurations.
+Expected reference result: 26 focused tests, 53,704 exact coordinate
+comparisons, 6,709 page loads and 643,152 requested data bytes for the
+selected 8-by-8 cache. These are logical read counts, not physical disk
+I/O or measured DOS runtime. See the spatial research document.
+
 Examples (paths and counts are illustrative):
 
 ```sh

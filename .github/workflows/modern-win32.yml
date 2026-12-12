@@ -79,6 +79,10 @@ jobs:
             modern/core/dms_d1_spatial.c modern/tests/test_d1_spatial.c \
             -o /tmp/dms-d1-spatial-tests
           /tmp/dms-d1-spatial-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_vertices.c modern/tests/test_d1_vertices.c \
+            -o /tmp/dms-d1-vertices-tests
+          /tmp/dms-d1-vertices-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
             modern/core/dms_d1_spatial.c -o /tmp/dms-d1-spatial.so
           python3 modern/tools/inspect_d1_spatial.py --self-test --library /tmp/dms-d1-spatial.so
