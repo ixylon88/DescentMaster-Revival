@@ -864,3 +864,29 @@ orchestration and full structure CLI build commands; local orchestration
 result 39/39 with the parser stubbed. Candidate code 4 is an arithmetic
 risk hold (not a corruption verdict). The private helper uses stable
 temporary input streams; no original-game run or complete validation.
+
+
+### Active reactor references and countdown arithmetic
+
+Python 3.13.5, explicit roots as in the earlier private archive batch:
+
+```sh
+python -m py_compile modern/tools/verify_d1_reactor_state.py
+python modern/tools/verify_d1_reactor_state.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root for each installation. The inventory uses the matching
+RDL segment count, not a guessed save layout. Append `--executable
+/path/to/verified/dms-d1-structure-tests --baseline-only` for the
+read-only original location/common-candidate rerun. Actual #99
+artifact result: all 21 originals INCOMPLETE, no timing hold, 332
+structure tests. To test the new reactor rules, omit --baseline-only
+and use a new matching binary. Expected: 21 originals, 63 accepted
+countdown copies, 42 countdown failures, 42 inactive-target copies,
+21 active-target failures. This new matrix and the 11 added synthetic
+integration cases are pending execution. The extreme boundary
+mutations test only the added expression/reference rules, not safe
+original-game play. No private inputs or logs committed.
