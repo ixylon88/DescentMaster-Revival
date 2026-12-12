@@ -203,9 +203,15 @@ indices and 32-bit difficulty (0..4); new status SETTINGS blocks
 common review on failure. Cheat/turbo and remaining settings/player
 semantics are not settled. Local inventory: all 21 private v7
 headers satisfy these three rules, two cheats enabled, no turbo.
-New C89/CI and private mutation matrix pending verification.
+PR #97 is merged, both final CI workflows passed. Verified Linux
+artifact: 301 structure tests and private settings matrix 21 originals,
+42 boundary copies, 147 expected failures. Original hashes unchanged.
+The next increment checks full signed player/current level agreement
+and local player object ID 0, preserving existing range/type rules.
+Local inventory: all 21 originals agree; one connection byte is 3.
+New C89/CLI and private player mutation matrix pending verification.
 
-Next: verify the new parser, then continue remaining player/settings,
+Next: verify the new player parser and private matrix, then continue remaining player/settings,
 footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;

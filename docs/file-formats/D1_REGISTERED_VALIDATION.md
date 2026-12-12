@@ -522,3 +522,85 @@ test counts, not yet executed at the new revision. The new full C
 build and private mutation run require CI/artifact verification.
 The common report remains INCOMPLETE with both pending bits;
 no new write or Restore permission.
+
+## In-level player identity and level consistency
+
+Refs #54, after merged #97. Final #97 GCC/MSVC and Open Watcom
+workflows 49022504312 and 49022504263 succeeded. Linux artifact
+16636903731 (ZIP SHA-256
+ff4095fb3c7f04da3232ee246aca6f818e49cfb52f48d2071d6ce8d7b920da71,
+matched GitHub metadata; internal checksums verified) records checkout
+140d11529d20c9ba84555a33ba947b27d6b7223a. Its structure CLI ran
+locally: 301 checks, zero failures. The previously pending #97
+private settings matrix passed on this binary: all 21 originals,
+42 valid boundary copies, 42 invalid primary selections, 42 invalid
+secondary selections and 63 invalid difficulties (147 expected
+rejections). Archive hashes unchanged. Script and dependencies
+match the four #97 blobs recorded above.
+
+The original source at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1
+establishes two additional consistency checks for the supported
+in-level single-player profile:
+
+- [PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H)
+  defines player.level as a signed byte (secret levels can be
+  negative). [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)
+  init_player_stats_level assigns Current_level_num to this member.
+  [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+  saves the current level separately as a DOS int and restores the
+  player block after starting the current level, only overriding
+  player.level for a between-level restore. Compare the full
+  32-bit encoding at 0x13b1 against the sign-extended byte at
+  player+41 (0x13e6). No narrowing comparison or host signed cast.
+  This is a consistency rule, not mission-specific level validation.
+- GAMESEQ.C InitPlayerObject sets Player_num to 0 for the local
+  player and initializes the console object. verify_console_object
+  asserts OBJ_PLAYER and object.id == Player_num. STATE.C selects
+  GM_NORMAL and one player during non-multiplayer restore. The
+  existing player.objnum range/type check is extended to require
+  id byte zero in the referenced record. Its existing acceptance
+  of OBJ_GHOST is not tightened in this step; OBJECT.C shows the
+  death sequence can change the console object's type to OBJ_GHOST,
+  and GAME.C bypasses the usual save hotkey during the death
+  sequence. Actual saved death-state support is not established.
+  Do not require objnum itself to be zero solely from the corpus;
+  uniqueness, live control/movement/render compatibility and
+  complete single-player identity still require investigation.
+
+Both new rules use existing status REFERENCE (7), with section
+"player level" (consumed prefix ends at 0x143f) or
+"player object id" (end of referenced record). Only the in-level
+reference parser is extended; shape-only and between-level
+behavior remain unchanged. No additional allocation. No
+restriction on callsign content, connected byte, raw laser level,
+weapon ownership, ammo, energy, shields, lives, cheat/turbo flags
+or time values. STATE.C replaces the stored callsign with the
+currently selected pilot's callsign, so the stored name is not
+proof of pilot/installation identity.
+
+Local Python 3.13.5 inventory using verify_d1_player_identity.py
+on all 21 in-level v7 occurrences: all current/player levels
+agree (including the secret level), all referenced objects are
+slot 0, type 4, ID 0, control 4, movement 1, render 1; 20
+connection bytes are zero and one is 3. All callsign fields contain
+a terminator, without publishing the actual strings. The connection
+byte observation is a concrete reason not to impose a zero-only
+rule. Python compilation and inventory passed, archive SHA-256
+unchanged (same hashes as #95). The maintained script supersedes
+the preliminary local histogram. Local script blobs:
+
+- verify_d1_player_identity.py: 862c4473e5df9e193be87626539300fc4e8d4a60
+- verify_d1_archive_positions.py: e0890c80207542cca88594a1d027a8535cbc353a
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- inspect_d1_layout.py: 7d4689f406f45c8560410eaa32efef78f23284f6
+
+New synthetic reference tests cover positive and signed secret level,
+mismatch, high-bit mismatch, player ID 1/255, existing ghost and
+connection-byte handling, unchanged shape-only parsing. Four new
+common-review invocations verify failure propagates before plan
+verification. The private harness is prepared for 21 original
+checks, 21 connection-byte copies, 42 level mismatches, 42 ID
+mutations and 21 out-of-range player object references. These new
+C89/CLI tests require CI and an artifact rerun; the #97 test
+results are separate. No original-game runtime test, full
+identity decision, production writer change or new write permission.

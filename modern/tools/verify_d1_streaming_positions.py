@@ -238,8 +238,18 @@ def review_self_test(exe):
         s.write_bytes(invalid)
         candidate(s, l, None, (1, 'candidate=2 pending=3 structure=12 spatial=0'))
         review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=12 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[0x13e6] = 255
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=7 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=7 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[FIXED_END+4+5] = 1
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=7 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=7 staged_structure=0 source_spatial=0 staged_spatial=0'))
         assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
-    print('12 integrated common review cases; no authorization; byte preservation passed')
+    print('16 integrated common review cases; no authorization; byte preservation passed')
 
 
 def main():

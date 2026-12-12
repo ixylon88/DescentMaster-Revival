@@ -188,8 +188,14 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     unsigned long link;
     switch (kind) {
         case OBJECT:
-            if (index == r->player_object && p[4] != 4U && p[4] != 12U)
-                return reference_error(r);
+            if (index == r->player_object) {
+                if (p[4] != 4U && p[4] != 12U) return reference_error(r);
+                /* Normal single-player restore uses Player_num == 0. */
+                if (p[5] != 0U) {
+                    r->report->section = "player object id";
+                    return reference_error(r);
+                }
+            }
             if (!dms_d1_object_record(&r->object_refs, r->objects, (unsigned int)index, p))
                 return reference_error(r);
             if (p[4] == 255U) return 1;
@@ -439,6 +445,18 @@ static int settings(Reader *r, const unsigned char *p)
     return 0;
 }
 
+/* The packed player level is a signed byte, while current_level
+   is a DOS 32-bit int. Compare the full sign-extended encoding;
+   mission-specific level bounds remain an independent prerequisite. */
+static int player_level(Reader *r, const unsigned char *p)
+{
+    unsigned long level = (unsigned long)p[62];
+    if (level & 128UL) level |= 0xffffff00UL;
+    if (le32(p + 9U) == level) return 1;
+    r->report->section = "player level";
+    return reference_error(r);
+}
+
 static void parse(Reader *r)
 {
     unsigned char raw[8], prefix[PREFIX_END - BETWEEN_OFFSET - 4UL];
@@ -467,7 +485,8 @@ static void parse(Reader *r)
     if (!take(r, prefix, sizeof(prefix))) return;
     /* Player.objnum: player-relative +16, after the 21-byte mission/level/time prefix. */
     r->player_object = le32(prefix + 37U);
-    if (!between && r->references && !settings(r, prefix)) return;
+    if (!between && r->references &&
+        (!settings(r, prefix) || !player_level(r, prefix))) return;
     if (!between) {
         if (!counted(r, "objects", 1UL, 350UL, 264UL, OBJECT) ||
             !counted(r, "walls", 0UL, 175UL, 24UL, WALL) ||

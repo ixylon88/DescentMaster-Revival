@@ -1459,3 +1459,47 @@ Quellen: [PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
 [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
 [WEAPON.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.C),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 27. Spielerblock und referenziertes Spielerobjekt
+
+![Konsistenz von Levelnummer und Spielerobjekt](figures/player-identity.svg)
+
+Der gespeicherte Spielerblock enthält einerseits die Levelnummer
+als vorzeichenbehaftetes Byte, andererseits einen Index auf das
+zugehörige Objekt. Die Levelnummer steht zusätzlich als 32-Bit-Wert
+im Spielstand. Beide Darstellungen müssen im laufenden Level
+übereinstimmen; insbesondere entspricht das Byte 0xff dem
+Geheimlevel -1, nicht dem Level 255. Ein Vergleich nur der unteren
+Bits wäre unzureichend.
+
+Das bisher geprüfte Spielerobjekt muss außerdem die lokale
+Einzelspieler-ID 0 besitzen. Objektindex und Spieler-ID sind
+unterschiedliche Felder. Die bestehende Behandlung von Ghost-Typen
+bleibt unverändert; eine vollständige Todeszustandsprüfung ist
+noch offen. Die Identität des Spielers ist auch nicht mit der
+Identität der zugehörigen Installation oder Mission gleichzusetzen.
+
+Alle 21 privaten v7-Spielstände erfüllen die beiden neuen Regeln
+in der unabhängigen Inventarisierung. In allen steht das
+Spielerobjekt an Index 0 und hat Typ 4, ID 0, Steuerung 4,
+Bewegung 1 und Render-Typ 1. Ein Spielstand hat allerdings den
+Verbindungsstatus 3 statt 0. Dieser Wert wird nicht pauschal
+abgelehnt. Die Originalarchive blieben unverändert. Die
+übernommene Pilotenkennung wird beim Laden vom aktuellen
+Spielernamen ersetzt; kein Namensabgleich als Identitätsbeweis.
+
+Die abschließende CI von #97 war erfolgreich. Das verifizierte
+Linux-Artefakt bestand lokal 301 Strukturprüfungen sowie die
+private Einstellungs-Matrix mit 21 Originalen, 42 Grenzwertkopien
+und 147 erwarteten Ablehnungen. Die neuen Spielerregeln haben
+zusätzliche synthetische und private Tests vorbereitet, deren
+C89-Ausführung noch separat zu bestätigen ist. Keine neue
+Schreibfreigabe.
+
+Quellen: [PR #98](https://github.com/ixylon88/DescentMaster-Revival/pull/98),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
+[PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H),
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C).

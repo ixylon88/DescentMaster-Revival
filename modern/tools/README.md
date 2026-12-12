@@ -805,3 +805,37 @@ is 21 original successes, 42 boundary copies and 147 settings failures
 position reports. This mutation matrix is pending the new build, not a
 reported test result yet. Only isolated temporary working files are
 changed; archive hashes are checked. No gameplay or write authorization.
+
+
+### In-level player identity and level consistency
+
+Python 3.13.5 read-only inventory:
+
+```sh
+python -m py_compile modern/tools/verify_d1_player_identity.py
+python modern/tools/verify_d1_player_identity.py --archive /private/variants.7z \
+  --special /private/special.7z
+
+```
+
+Actual inventory: 21 in-level v7 occurrences with consistent signed
+level and local player object identity; 20 connection bytes zero, one
+3. Original archive hashes unchanged. For the integrated mutation
+matrix use the new matching structure CLI and explicit resource roots
+(as in the settings/position harness):
+
+```sh
+python modern/tools/verify_d1_player_identity.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT \
+  --executable /path/to/new/dms-d1-structure-tests
+
+```
+
+Repeat --root as needed. Expected: 21 originals, 21 connection-byte
+copies, 105 expected reference failures (42 level, 42 ID, 21 player
+object range), exact consumed offsets and zeroed partial reports.
+This new matrix awaits the updated C89 binary. The #97 settings
+matrix has now actually passed using its checksum-verified artifact:
+21 originals, 42 boundary copies, 147 expected rejections. No private
+inputs or logs committed, no original-game runtime or write permission.
