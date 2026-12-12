@@ -69,3 +69,55 @@ int dms_d1_point_mask(const unsigned int ids[8], const long points[24],
     *mask = result;
     return 1;
 }
+
+DmsD1PointLocation dms_d1_locate_point(unsigned int segments,
+    unsigned int declared, const unsigned short children[6],
+    const long point[3], DmsD1PointQuery query, void *context,
+    unsigned int *declared_mask, unsigned int *found)
+{
+    unsigned int initial, mask, side, previous, candidate;
+    if (declared_mask) *declared_mask = 0U;
+    if (found) *found = DMS_D1_POINT_NO_SEGMENT;
+    if (!declared_mask || !found || declared_mask == found || !children ||
+        !point || !query || segments < 1U || segments > 900U ||
+        declared >= segments) return DMS_D1_POINT_FAILED;
+    for (side = 0U; side < 6U; ++side)
+        if (children[side] < 65534U &&
+            (children[side] >= segments || children[side] == declared))
+            return DMS_D1_POINT_FAILED;
+    if (!query(context, declared, point, &initial) || initial > 63U)
+        return DMS_D1_POINT_FAILED;
+    if (!initial) {
+        *found = declared;
+        return DMS_D1_POINT_DECLARED;
+    }
+    for (side = 0U; side < 6U; ++side) {
+        candidate = children[side];
+        if (candidate >= 65534U) continue;
+        for (previous = 0U; previous < side; ++previous)
+            if (children[previous] == candidate) break;
+        if (previous != side) continue;
+        if (!query(context, candidate, point, &mask) || mask > 63U)
+            return DMS_D1_POINT_FAILED;
+        if (!mask) {
+            *declared_mask = initial;
+            *found = candidate;
+            return DMS_D1_POINT_ALTERNATIVE;
+        }
+    }
+    for (candidate = 0U; candidate < segments; ++candidate) {
+        if (candidate == declared) continue;
+        for (side = 0U; side < 6U; ++side)
+            if (children[side] == candidate) break;
+        if (side != 6U) continue;
+        if (!query(context, candidate, point, &mask) || mask > 63U)
+            return DMS_D1_POINT_FAILED;
+        if (!mask) {
+            *declared_mask = initial;
+            *found = candidate;
+            return DMS_D1_POINT_ALTERNATIVE;
+        }
+    }
+    *declared_mask = initial;
+    return DMS_D1_POINT_NOT_FOUND;
+}
