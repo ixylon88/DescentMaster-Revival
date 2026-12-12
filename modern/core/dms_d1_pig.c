@@ -29,6 +29,14 @@ static int skip(PigReader *r, unsigned long n)
     return 1;
 }
 
+static int seek_to(PigReader *r, unsigned long pos)
+{
+    if (pos > r->limit || fseek(r->file, (long)pos, SEEK_SET) != 0)
+        return 0;
+    r->pos = pos;
+    return 1;
+}
+
 static int count(PigReader *r, unsigned int max, unsigned int *out)
 {
     unsigned char b[4];
@@ -57,45 +65,52 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     return 1;
 }
 
-/* Only physical capacity rules here; model-relative bounds and the
-   declared joint count are separate questions. Normal AI animation
-   does not consume the body lists of zero-gun robots. */
-static int robot(PigReader *r, unsigned char *boss, unsigned char used[75])
+/* Record the minimum number of submodels required by active gun and
+   joint references. Zero-gun animation lists are not consumed by the
+   normal AI animation routine. */
+static int robot(PigReader *r, unsigned char *boss,
+    const unsigned char indices[600], unsigned char required[85])
 {
     unsigned char b[486];
-    unsigned long guns;
-    unsigned int i, n, offset, j;
+    unsigned long guns, model;
+    unsigned int i, n, offset, j, index, need = 1U;
     if (!take(r, b, sizeof(b))) return 0;
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
-    for (i = 0U; i < guns; ++i)
-        if (b[104U + i] >= 10U) return 0;
-    if (guns != 0UL) {
-        for (i = 0U; i < (guns + 1UL) * 5UL; ++i) {
-            const unsigned char *p = b + 302U + 4U*i;
-            n = (unsigned int)p[0] | ((unsigned int)p[1] << 8);
-            offset = (unsigned int)p[2] | ((unsigned int)p[3] << 8);
-            if (offset > 600U || n > 600U - offset) return 0;
-            for (j = offset; j < offset + n; ++j)
-                used[j / 8U] |= (unsigned char)(1U << (j % 8U));
+    *boss = b[298];
+    if (guns == 0UL) return 1;
+    model = le32(b);
+    if (model >= 85UL) return 0;
+    for (i = 0U; i < guns; ++i) {
+        index = b[104U + i];
+        if (index >= 10U) return 0;
+        if (index + 1U > need) need = index + 1U;
+    }
+    for (i = 0U; i < (guns + 1UL) * 5UL; ++i) {
+        const unsigned char *p = b + 302U + 4U*i;
+        n = (unsigned int)p[0] | ((unsigned int)p[1] << 8);
+        offset = (unsigned int)p[2] | ((unsigned int)p[3] << 8);
+        if (offset > 600U || n > 600U - offset) return 0;
+        for (j = offset; j < offset + n; ++j) {
+            index = indices[j];
+            if (index >= 10U) return 0;
+            if (index + 1U > need) need = index + 1U;
         }
     }
-    *boss = b[298];
+    if (need > required[model]) required[model] = (unsigned char)need;
     return 1;
 }
 
-/* All physical joint records are present even when the declared count
-   is smaller. Interpret only indices referenced by active lists. */
-static int joints(PigReader *r, const unsigned char used[75])
+/* Read all physical joint records once. Invalid signed encodings are
+   represented by a sentinel and rejected only when a list refers to them. */
+static int joints(PigReader *r, unsigned char indices[600])
 {
     unsigned int i, index;
     unsigned char b[8];
     for (i = 0U; i < 600U; ++i) {
         if (!take(r, b, sizeof(b))) return 0;
-        if (used[i / 8U] & (1U << (i % 8U))) {
-            index = (unsigned int)b[0] | ((unsigned int)b[1] << 8);
-            if (index >= 10U) return 0;
-        }
+        index = (unsigned int)b[0] | ((unsigned int)b[1] << 8);
+        indices[i] = index < 10U ? (unsigned char)index : 255U;
     }
     return 1;
 }
@@ -103,31 +118,39 @@ static int joints(PigReader *r, const unsigned char used[75])
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
 {
     unsigned int n, i;
-    unsigned char b[22], used[75];
-    unsigned long payload = 0UL, size;
-    memset(used, 0, sizeof(used));
+    unsigned char b[22], indices[600], required[85];
+    unsigned long payload = 0UL, size, robot_start, joint_end;
+    memset(required, 0, sizeof(required));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1) ||
         !count(r, 30U, &m->robots)) return 0;
+    /* Read the joint table first so each robot can contribute its model
+       requirement without retaining full lists or rereading records. */
+    robot_start = r->pos;
+    if (!skip(r, 30UL * 486UL) || !count(r, 600U, &n) ||
+        !joints(r, indices)) return 0;
+    joint_end = r->pos;
+    if (!seek_to(r, robot_start)) return 0;
     /* Do not interpret unused capacity or enforce canonical boss flags. */
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
-            if (!robot(r, &m->boss_flags[i], used)) return 0;
+            if (!robot(r, &m->boss_flags[i], indices, required)) return 0;
         } else if (!skip(r, 486UL)) return 0;
     }
-    if (!count(r, 600U, &n) || !joints(r, used) ||
-        !count(r, 30U, &m->weapons)) return 0;
+    if (!seek_to(r, joint_end) || !count(r, 30U, &m->weapons)) return 0;
     for (i = 0U; i < 30U; ++i) {
         if (!take(r, b, 22U) || !skip(r, 115UL - 22UL)) return 0;
         if (i < m->weapons) m->homing[i] = b[19] != 0U;
     }
     if (!count(r, 29U, &m->powerups) || !skip(r, 29UL * 16UL) ||
         !count(r, 85U, &m->models)) return 0;
+    for (i = m->models; i < 85U; ++i)
+        if (required[i] != 0U) return 0;
     for (i = 0U; i < m->models; ++i) {
         if (!take(r, b, 8U) || !skip(r, 734UL - 8UL)) return 0;
-        if (le32(b) < 1UL || le32(b) > 10UL) return 0;
+        if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
         size = le32(b + 4U);
         if (size == 0UL || size > r->limit - payload) return 0;
         payload += size;

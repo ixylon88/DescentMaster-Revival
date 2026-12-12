@@ -1757,3 +1757,39 @@ blieben unveraendert. Details: [PIG-Format](../file-formats/D1_PIG_METADATA.md),
 [PR #106](https://github.com/ixylon88/DescentMaster-Revival/pull/106).
 Keine neue Schreibfreigabe; die neue Gesamtintegration und
 DOS/Win16-Laufzeitmessungen sind offen.
+
+
+## Modellabhaengige Gelenkgrenzen (PR #107)
+
+Die physische Grenze 0..9 genuegt nicht: Ein Modell mit vier
+Submodellen besitzt nur die Indizes 0..3. Fuer jeden Robotertyp mit
+Waffen bestimmen wir aus den Waffen- und Gelenkverweisen die kleinste
+notwendige Submodellanzahl. Bei gemeinsamem Modell gilt das Maximum
+aller Anforderungen. Die echte Modellgroesse muss mindestens so gross
+sein. Das ist eine Konsistenzpruefung der Roboterdaten in der PIG,
+noch keine Pruefung des im Spielstand gespeicherten Modells.
+
+![Modellbezogene Anforderungen aus Waffen und Gelenken](figures/d1-model-relative-joint-bounds.svg)
+
+Der bisherige 75-Byte-Bitvektor wird durch einen 600-Byte-Cache fuer
+die Gelenkindizes und 85 Bytes Modellanforderungen ersetzt. Ein
+begrenzter Vorgriff auf die Gelenktabelle erlaubt die Auswertung
+jedes Roboterdatensatzes mit nur einem physischen Lesevorgang pro
+Datensatz. Der zusaetzliche Speicherbedarf der beiden Arrays
+betraegt 610 Bytes. Keine Messung auf DOS/Win16, kein Performancebeleg.
+
+Lokal bestanden: 142 C89-Pruefungen mit ASan/UBSan und 11 Python-Tests.
+Die Referenz-PIG hat 22 verschiedene Modelle von Robotern mit Waffen.
+Alle 804 Testlaeufe entsprachen der Erwartung: 291 Annahmen (inklusive
+Original und moeglicher No-ops), 513 Ablehnungen. Von den bisherigen
+physisch zulaessigen Faellen werden 22 Waffen- und 42 Gelenkgrenzfaelle
+wegen der kleineren tatsaechlichen Modellgroesse nun abgewiesen.
+Originalarchiv unveraendert. #106 CI und der anschliessende private
+Test auf dem verifizierten #106-Artefakt waren erfolgreich:
+332 Strukturtests, 92 PIG-Tests, die 274/176 PIG-Matrixlaeufe sowie
+21 Originalspielstaende und 252 KI-Mutationen. Details:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #107](https://github.com/ixylon88/DescentMaster-Revival/pull/107).
+Die neue Gesamtintegration, Elternketten der Submodelle und das
+gespeicherte Robotermodell sind noch nicht geprueft.
