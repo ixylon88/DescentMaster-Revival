@@ -107,6 +107,7 @@ jobs:
             modern/out-legacy/dms-d1-position-policy-tests.exe
             modern/out-legacy/dms-d1-edit-integrity-tests.exe
             modern/out-legacy/dms-d1-validation-tests.exe
+            modern/out-legacy/dms-d1-effect-timing-tests.exe
             modern/out-legacy/dms-d1-vertices-tests.exe
             modern/out-legacy/dms-d1-spatial-tests.exe
             modern/out-legacy/BUILD-INFO.txt
