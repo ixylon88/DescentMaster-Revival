@@ -19,18 +19,14 @@ static int take(MineReader *r, unsigned char *p, unsigned int size)
     return 1;
 }
 
-typedef struct SegmentLinks {
-    unsigned short vertices[8];
-} SegmentLinks;
-
 /* DOS segment side numbering (left, top, right, bottom, back, front). */
 static const unsigned char face[6][4] = {
     {7,6,2,3}, {0,4,7,3}, {0,1,5,4},
     {2,6,5,1}, {4,5,6,7}, {3,2,1,0}
 };
 
-static int matching_face(const SegmentLinks *a, unsigned int sa,
-    const SegmentLinks *b, unsigned int sb)
+static int matching_face(const DmsD1SegmentVertices *a, unsigned int sa,
+    const DmsD1SegmentVertices *b, unsigned int sb)
 {
     unsigned int start, i;
     for (start = 0U; start < 4U; ++start) {
@@ -42,7 +38,7 @@ static int matching_face(const SegmentLinks *a, unsigned int sa,
     return 0;
 }
 
-static int topology(const DmsD1Geometry *g, const SegmentLinks *links, unsigned int count)
+static int topology(const DmsD1Geometry *g, const DmsD1SegmentVertices *links, unsigned int count)
 {
     unsigned int i, s, t, child, reverse, matches;
     for (i = 0U; i < count; ++i) {
@@ -65,7 +61,7 @@ static int topology(const DmsD1Geometry *g, const SegmentLinks *links, unsigned 
 }
 
 static int segment(MineReader *r, unsigned int index, unsigned int vertices,
-    unsigned int segments, DmsD1Geometry *out, SegmentLinks *link)
+    unsigned int segments, DmsD1Geometry *out, DmsD1SegmentVertices *link)
 {
     unsigned char b[24], mask, walls, bit, boundary = 0U, external = 0U;
     unsigned int i, j, child, v[8];
@@ -128,18 +124,20 @@ static int segment(MineReader *r, unsigned int index, unsigned int vertices,
     return 1;
 }
 
-int dms_d1_geometry_read(FILE *file, long start, long end,
-    unsigned int vertices, unsigned int segments, DmsD1Geometry *out)
+int dms_d1_geometry_read_indexed(FILE *file, long start, long end,
+    unsigned int vertices, unsigned int segments, DmsD1Geometry *out,
+    DmsD1SegmentVertices *index)
 {
     MineReader r;
-    SegmentLinks *links;
+    DmsD1SegmentVertices *links;
     unsigned int i;
     int ok;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!file || start < 0L || end < start || vertices < 1U || vertices > 3600U ||
         segments < 1U || segments > 900U || fseek(file, start, SEEK_SET) != 0) return 0;
-    links = (SegmentLinks *)malloc((size_t)segments * sizeof(*links));
+    links = index;
+    if (!links) links = (DmsD1SegmentVertices *)malloc((size_t)segments * sizeof(*links));
     if (!links) return 0;
     r.file = file;
     r.remaining = end - start;
@@ -147,13 +145,19 @@ int dms_d1_geometry_read(FILE *file, long start, long end,
         if (!segment(&r, i, vertices, segments, out, &links[i])) break;
     }
     ok = i == segments && r.remaining == 0L && topology(out, links, segments);
-    free(links);
+    if (!index) free(links);
     if (!ok) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
     out->segments = segments;
     return 1;
+}
+
+int dms_d1_geometry_read(FILE *file, long start, long end,
+    unsigned int vertices, unsigned int segments, DmsD1Geometry *out)
+{
+    return dms_d1_geometry_read_indexed(file, start, end, vertices, segments, out, NULL);
 }
 
 int dms_d1_geometry_texture(const DmsD1Geometry *g, unsigned int segment,
