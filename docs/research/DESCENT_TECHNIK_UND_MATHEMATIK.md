@@ -1641,7 +1641,8 @@ Inventarisierung und vorbereitete C89-/Integrationstests;
 die neue C89-Ausführung und 252 private Mutationen sind noch offen.
 Keine Originalspielausführung oder neue Schreibfreigabe.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #102](https://github.com/ixylon88/DescentMaster-Revival/pull/102),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md), [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
 [AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
