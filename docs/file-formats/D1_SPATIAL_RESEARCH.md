@@ -594,3 +594,85 @@ are separate. Next: connect the bounded coordinate reader and
 topology to saved object and active AI point queries; investigate
 real outside findings, runtime relocation/search and legal sentinels
 before designing a production rejection policy.
+
+## First saved object and AI center diagnostics
+
+Refs #54, following merged #89. The maintained Python layout probe
+must confirm the exact in-level DGSS v7 section lengths with the
+independently matched RDL segment count. The packed OBJECT.H object
+record stores a signed 16-bit segment at +14 and a signed 16.16 vector
+at +18. The AI pool holds a signed 32-bit segment and three signed
+32-bit coordinates per 16-byte entry. Include only live object records
+(type != 255) and distinct points referenced by live CT_AI objects'
+allocated path ranges (hide_index != 65535 and nonzero length). Ignore
+unreferenced pool contents. These rules reuse the established layout
+and reference semantics, not the native host structure widths.
+The new research tool imports the existing layout, mine and point
+comparison helpers. It requires explicit save/level pairs; it does
+not infer mission identity from a matching count or header.
+
+The tool reconstructs per-segment planes in Python and compares each
+actual position against the existing compiled C89 six-bit mask.
+For a nonzero declared-segment mask it can search all segment masks,
+reporting neighbor/other/no candidate (not a simulation of the original
+search order). In the reference run this branch was not reached.
+The published [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+can relink live objects and, in fix_object_segs, move a failed object
+to its segment center. [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C)
+find_point_seg can trace adjacent segments and fall back to a full
+search. This is evidence of repair/search semantics, not proof that
+every saved point is relocated on load. AI safety points may lie on
+shared sides; do not impose a unique segment or whole-sphere rule.
+No original runtime comparison was performed.
+
+Actual run on ten available previously supplied v7 pairs, using the
+stored-normal Registered 1.5 model for every pair as a diagnostic.
+Six come from earlier Registered/Anniversary installations; the
+other four are the earlier v7 save archive (two built-in and two
+custom missions with separately matched mission resources). The
+custom mission mappings were checked against the supplied MSN and
+HOG/RDL contents; the built-in level number against the save header.
+The 1.4/1.4a and Anniversary executable normal profiles have not been
+independently established by this run. This is not the entire earlier
+17-pair corpus.
+
+| Reference occurrence | Live objects | Referenced AI points | Outside originals |
+|---|---:|---:|---:|
+| Anniversary level01 | 67 | 0 | 0 |
+| Anniversary Sechrist | 64 | 0 | 0 |
+| Anniversary Observatory | 72 | 3 | 0 |
+| Anniversary Serenity | 103 | 15 | 0 |
+| Registered 1.4 level01 | 67 | 0 | 0 |
+| Registered 1.4a level01 | 67 | 0 | 0 |
+| Abyss | 133 | 12 | 0 |
+| level02 | 104 | 36 | 0 |
+| Caverns of Croix | 107 | 8 | 0 |
+| level27 | 138 | 29 | 0 |
+| Total | 922 | 103 | 0 |
+
+For the first object and first referenced AI point (if present) of
+each pair, mutate only the 12 position bytes in a separate in-memory
+save copy, preserving the segment and all other bytes. Reparse the
+same record and compare the resulting outside classification in C89
+and Python. All ten object and six AI mutations produced nonzero
+masks. Original input archive/file hashes were unchanged.
+Seven synthetic extraction checks passed, covering stale unreferenced
+slots, exact coordinate offsets, truncation, trailing bytes and
+invalid active segment/path bounds. Local Python 3.13.5 / GCC 14.2.0
+strict C89 optimized shared library; Python compilation passed.
+No new C production code, no new game execution, no complete
+resource validation. In particular this Python harness loads complete
+level arrays for research; the bounded C89 coordinate reader has not
+yet been integrated with the streaming save parser. The 17-pair
+integrated structure test has not been rerun here.
+
+Locally used Git blobs: verify_d1_saved_points.py
+246511b68e52bbf23c027047c3c35c09164d763e;
+inspect_d1_layout.py ec82ee55a8139b1bc5586aa263efeacd5a43fc1d;
+the six C side/point/normal files and the five Python geometry/model
+dependencies match their blob IDs in #89. The synthetic record
+test is added to the Linux workflow; no new Windows build steps.
+See the tool README for the parameterized archive/loose-file commands.
+Next: connect the existing bounded vertex reader and segment
+topology to the shared C89 streaming validator in a diagnostic mode,
+then settle repair/search and acceptance policy before a write gate.

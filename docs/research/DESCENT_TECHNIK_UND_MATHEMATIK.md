@@ -1082,3 +1082,45 @@ Quellen: [PR #89](https://github.com/ixylon88/DescentMaster-Revival/pull/89),
 Noch keine Prüfung gespeicherter Objekt- oder KI-Koordinaten,
 keine Laufzeitausführung der Original-EXE und keine Integration
 in den Produktionsvalidator.
+
+## 19. Erste räumliche Prüfung gespeicherter Spielzustände
+
+![Vom gespeicherten Punkt zur Segmentmaske](figures/saved-point-validation.svg)
+
+Nach #89 werden erstmals die tatsächlichen gespeicherten Positionen
+gegen die jeweilige Originallevelgeometrie geprüft. Dazu werden
+Objektmittelpunkte aus den gepackten 264-Byte-Objektdatensätzen
+und die von lebenden KI-Objekten referenzierten 16-Byte-Pfadpunkte
+gelesen. Nicht belegte Objektplätze und unreferenzierte Pfadpunkte
+können alte Daten enthalten und werden nicht als aktive Positionen
+interpretiert.
+
+Zehn ausdrücklich zugeordnete DGSS-v7-Spielstand/Level-Paare ergeben
+922 aktive Objekte und 103 referenzierte KI-Pfadpunkte. Alle 1.025
+Positionen werden in ihrem angegebenen Segment akzeptiert; C89 und
+Python stimmen in jeder sechs Bit breiten Maske überein. Für zehn
+Objekte und sechs KI-Punkte wurde jeweils nur die 12-Byte-Position
+in einer Arbeitsspeicherkopie verändert. Alle 16 Veränderungen
+erzeugen eine von null verschiedene Maske. Die Originaldateien
+blieben unverändert. Sieben synthetische Extraktionstests bestehen.
+
+Das ist noch keine produktive Ablehnungsregel. Die originale Engine
+kann über find_point_seg und update_object_seg ein Objekt neu
+zuordnen; fix_object_segs kennt außerdem eine Reparaturposition.
+Ein Pfadpunkt auf einer gemeinsamen Seite kann zu mehr als einem
+Segment passen. Die frühere Eckpunktbeobachtung aus Abschnitt 18
+bleibt ebenfalls offen. Die jetzige Stichprobe umfasst nur zehn
+der früheren 17 Referenzpaare und verwendet das bestätigte 1.5-Modell
+auch diagnostisch für ältere v7-Speicherstände; sie bestätigt nicht
+deren jeweilige EXE-Variante. Keine Laufzeitprüfung des Originalspiels.
+
+Das nächste Ziel ist die Integration des bereits vorhandenen
+begrenzten Koordinatenlesers in die gemeinsame C89-Prüfung.
+Bis dahin ist der neue Python-Helfer ein Forschungswerkzeug, das
+die bestehende C89-Punktfunktion aufruft, kein Teil des Schreibpfads.
+
+Quellen: [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[technische Details und Messwerte](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeug-README](../../modern/tools/README.md).

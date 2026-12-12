@@ -121,9 +121,19 @@ campaign levels. 17 focused sanitizer checks pass. All 15,333 mean
 points were accepted; 25 local vertex-zero probes were outside.
 Do not infer invalid level/save data from these diagnostic findings.
 
-Next: connect the bounded coordinate reader and topology to actual
-saved object and active AI point queries, investigate findings and
-engine segment search/relocation semantics before rejection; remaining
+PR #89 is merged. The saved-point research harness compares the
+existing compiled C89 point function against Python on ten explicitly
+paired v7 saves: 922 active objects and 103 referenced AI points, no
+outside originals, and 16 in-memory coordinate mutations classified
+outside. Seven synthetic extraction checks pass. Earlier 17-pair
+corpus not completely rerun; older executable profiles remain
+unverified. No C89 streaming integration or rejection policy yet.
+The desired no-force-push/PR-only ruleset for main/dev is documented
+in BRANCHING.md; owner enforcement was not verified at this step.
+
+Next: connect the bounded coordinate reader and topology to the
+streaming C89 diagnostic, investigate engine segment search/relocation
+semantics before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation

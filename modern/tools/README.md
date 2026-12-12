@@ -418,3 +418,32 @@ Expected campaign results: 17 focused checks, 40,000 generated face
 queries, 45,999 segment queries; all comparisons match. The 25 outside
 vertex-zero probes are diagnostic only. Input hashes unchanged.
 Legacy core-test package adds dms-d1-point-tests.exe. No game execution.
+
+
+### Saved object and active AI center diagnostics
+
+Use GCC 14.2.0 and Python 3.13.5; for 7z input the existing libarchive
+helper is required. The tool reads files and archives locally and does
+not extract or overwrite originals. Compile the same point library as
+above, then run:
+
+```sh
+python modern/tools/verify_d1_saved_points.py /tmp/dmr-point.so --self-test
+python modern/tools/verify_d1_saved_points.py /tmp/dmr-point.so \
+  --pair /private/SAVE.SG0 /private/LEVEL.RDL \
+  --pair '/private/SAVES.zip::member/SAVE.SG1' '/private/DESCENT.HOG::level02.rdl' \
+  --pair '/private/INSTALL.7z::SAVE.SG2' '/private/INSTALL.7z::MISSION.HOG::level.rdl'
+```
+
+Pass each save with its independently identified matching RDL; archive
+members use exact names, HOG RDL entries are case-insensitive. Check
+mission field/current level and the actual MSN entry before pairing;
+no count-based guessing. The ten reference occurrences are listed in
+D1_SPATIAL_RESEARCH.md, without personal filenames. The local command
+used the earlier private archives directly via these pair arguments.
+Expected synthetic result: seven record checks passed. The reference
+run yielded 922 live objects, 103 active AI pool entries and 16
+in-memory outside mutations, no original outside masks. Nonzero masks
+are observations, not rejection; the tool does not validate every
+field or establish original runtime equivalence. The whole-level
+Python model is not the bounded production C89 reader.
