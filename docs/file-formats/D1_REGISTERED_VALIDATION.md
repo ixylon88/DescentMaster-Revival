@@ -691,3 +691,93 @@ Five added real-parser common review invocations are configured in CI;
 the full new CLI and private common-candidate rerun are not yet verified.
 Standalone private timing comparison is not a full common-review run.
 No original game runtime test, no claim of comprehensive time validation.
+
+## Active reactor references and countdown arithmetic
+
+Refs #54, after merged #99. Final #99 workflows 49028258210 and
+49028258375 succeeded. The Linux diagnostic ZIP 16639623584 has
+SHA-256 93fc20a5d05b5e5b1660f5d07a3cc98e3a69fd1d14b37373ee942e48163ba4d8,
+matching the API metadata; internal checksums passed. Its checkout
+is cc4606b8100d624dca78260eb423261c21ed49cc. Local execution of the
+structure suite gave 332 checks, zero failures. The new archive
+harness --baseline-only ran all 21 originals through that binary's
+location and common candidate checks: 21 INCOMPLETE (implemented
+checks pass, identity and semantics still pending), no timing hold.
+This confirms the previously pending private #99 candidate rerun.
+
+Pinned source f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+serializes destroyed flag and remaining seconds, the robot and fuel
+station tables, then the five reactor-state int values. In
+[CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C)
+do_controlcen_dead_frame uses the saved dead-object reference only
+when Control_center_present is nonzero, the index is not -1 and
+seconds is positive. It does NOT test the destroyed flag.
+The effect accesses the target's position and segment and can
+attach a new explosion ([OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)).
+Require a live slot only in that active case. Retain the existing
+unconditional range/sentinel check. Reuse the already populated
+attachment metadata's unused-slot marker via dms_d1_object_live;
+no additional object table or allocation. Do not require object
+type 9 for that index: a destroyed model may persist, or the slot
+may have been reused; identity/lifetime guarantees remain open.
+
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C)
+controlcen_proc runs for type-3 stations when the destroyed flag
+is nonzero. It takes the old saved seconds as fc, caps fc above 16,
+then evaluates 65536*(16-fc) before dividing by 32 for ship rumble.
+For signed 32-bit arithmetic, fc must be at least -32751 in that
+expression: 65536*32767 = 2147418112 fits; fc=-32752 yields
+2147483648, beyond signed maximum. The check compares the raw
+negative encoding against 0xffff8011, avoiding signed overflow.
+It is only evaluated when destroyed and a type-3 station exists.
+No general countdown range, canonical flag rule or proof of
+actual original overflow behavior. Negative seconds (including
+-4) are not categorically invalid and the countdown is recalculated
+from the station timer during the game. No rule equates the old
+seconds to that timer. Other countdown arithmetic remains open.
+
+The streaming reference parser reads the existing eight-byte
+timer section once, keeps two unsigned longs, then applies the
+checks after the station table. Failure uses REFERENCE (7) and
+section "active dead reactor object" or "reactor countdown arithmetic";
+offset is the consumed end of the 20-byte reactor record. Old
+shape-only path and existing status values remain unchanged.
+These are conservative editing prerequisites, not proof of
+corruption; no automatic fix or production write gate.
+
+Actual Python 3.13.5 inventory with explicit matching RDL resources
+and verified exact layout on all 21 original v7 occurrences:
+18 present/intact reactors, two present/destroyed reactors (seconds
+48 and 31, both target type 9), one not-present reactor with 18
+saved seconds. One intact reactor has -4 saved seconds and three
+type-3 stations. All 21 have at least one type-3 station and at least
+one unused object slot. These observations motivate checking the
+active consumer, not a single expected canonical station count.
+
+The boss tail consists of nine fixes and four ints from ai_save_state
+in [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+Inventory: the four flags (dying, sound, hit this frame, been hit)
+are all zero in 20 saves; only been hit is one in the other.
+Teleport interval 8 s, cloak interval 10 s and cloak duration 7 s
+are observed in all 21; gate interval 5 s in 17, 4.5 s in two,
+3 s in two. These are observed values, not validation limits.
+The source initializes gate interval using difficulty, while
+STATE.C restores difficulty and boss values separately. Boss death
+calls the shared reactor destruction routine with NULL rather
+than setting the dead reactor reference. No new boss rejection
+rule until activation/type/resource semantics and death states are
+established. Boss-death original coverage is absent here.
+
+The locally run inventory and prior-binary baseline helper
+verify_d1_reactor_state.py has blob
+077b84e2db95c91acd56c2299c613c08adae0143; its three imported
+helpers match the #98 blobs. Python compilation passed. Both original
+archive SHA-256 values match #95. The new C89 object liveness test
+and 11 actual-parser synthetic cases (type-3 station and no station,
+active/inactive reference, bounds and signed arithmetic) are
+configured in CI. The new private mutation matrix is configured
+for 21 originals, 63 countdown boundary/inactive copies, 42
+countdown rejections, 42 inactive-target copies and 21 active-target
+rejections. These are expected counts, not yet executed at this
+revision. No new local full C89 compilation or runtime game test.
