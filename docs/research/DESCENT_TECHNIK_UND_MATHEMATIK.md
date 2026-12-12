@@ -1368,3 +1368,23 @@ zwischen Leveln sind nicht Teil dieser neuen Prüffunktion.
 Quellen: [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95),
 [gepacktes DGSS-v7-Format und technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94).
+
+### Nachtrag: Änderungen an 21 privaten Referenzspielständen
+
+Die CI von [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95)
+bestand mit GCC, MSVC und Open Watcom. Die tatsächlichen Planer und
+Erweiterungen wurden mit synthetischen Fixtures gegen den unabhängigen
+Prüfer verglichen. Mit dem verifizierten Linux-Artefakt und der lokal
+kompilierten Integritätsbibliothek wurden außerdem alle 21 privaten
+v7-Spielstände erneut geprüft. Je Spielstand entstanden acht temporäre
+Kopien (eine unverändert, sieben mit unterschiedlichen Änderungsgruppen).
+Alle 168 Kopien bestanden die unabhängige Plan-/Byteprüfung und die
+erneute integrierte räumliche Voraussetzung; die Diagnoseausgabe blieb
+identisch. 21 ausgelassene Planbytes und 63 manipulierte, verkürzte oder
+verlängerte Ausgaben wurden abgelehnt. Die Archive blieben unverändert.
+Die privaten Pläne stammen aus einem separaten Python-Testencoder;
+die Originalspielausführung und die vollständige Produktionsfreigabe
+stehen weiterhin aus. Details und Reproduktion:
+[D1-Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49019679855).
