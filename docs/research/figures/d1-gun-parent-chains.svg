@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-labelledby="title desc">
+<title id="title">Elternketten der Waffenpositionen</title>
+<desc id="desc">Links erreicht die Kette von 3 über 2 und 1 die Wurzel 0. Rechts bilden die Knoten 1 und 2 einen von der Waffe erreichbaren Zyklus.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#45617e"/></marker></defs>
+<rect width="720" height="260" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" font-size="15" text-anchor="middle">
+<text x="180" y="29" font-size="18" font-weight="bold">Gültige Kette</text><text x="540" y="29" font-size="18" font-weight="bold">Erreichbarer Zyklus</text>
+<g stroke="#45617e" stroke-width="2" fill="none" marker-end="url(#arrow)">
+<path d="M73 103 H110"/><path d="M153 103 H190"/><path d="M233 103 H270"/>
+<path d="M433 103 H470"/><path d="M513 103 H550"/><path d="M570 80 C570 42 490 42 490 79"/>
+</g>
+<circle cx="50" cy="103" r="22" fill="#dbe4ef" stroke="#54718e"/><text x="50" y="109">3</text><circle cx="130" cy="103" r="22" fill="#dbe4ef" stroke="#54718e"/><text x="130" y="109">2</text><circle cx="210" cy="103" r="22" fill="#dbe4ef" stroke="#54718e"/><text x="210" y="109">1</text><circle cx="290" cy="103" r="22" fill="#9cd3c7" stroke="#54718e"/><text x="290" y="109">0</text>
+<circle cx="410" cy="103" r="22" fill="#dbe4ef" stroke="#54718e"/><text x="410" y="109">3</text><circle cx="490" cy="103" r="22" fill="#f7d9d9" stroke="#54718e"/><text x="490" y="109">2</text><circle cx="570" cy="103" r="22" fill="#f7d9d9" stroke="#54718e"/><text x="570" y="109">1</text>
+<text x="50" y="145">Start</text><text x="290" y="145">Wurzel</text><text x="410" y="145">Start</text>
+<text x="180" y="186" fill="#28796e">3 Schritte: Wurzel erreicht</text><text x="540" y="186" fill="#a83d3d">Wurzel unerreichbar</text>
+<text x="360" y="222" font-weight="bold">Bei n Submodellen: höchstens n − 1 Elternschritte</text><text x="360" y="244" font-size="12">Nur von Waffenpositionen aus erreichbare Ketten werden geprüft.</text>
+</g></svg>

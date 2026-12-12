@@ -69,7 +69,8 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
    joint references. Zero-gun animation lists are not consumed by the
    normal AI animation routine. */
 static int robot(PigReader *r, unsigned char *boss,
-    const unsigned char indices[600], unsigned char required[85])
+    const unsigned char indices[600], unsigned char required[85],
+    unsigned int gun_starts[85])
 {
     unsigned char b[486];
     unsigned long guns, model;
@@ -84,6 +85,7 @@ static int robot(PigReader *r, unsigned char *boss,
     for (i = 0U; i < guns; ++i) {
         index = b[104U + i];
         if (index >= 10U) return 0;
+        gun_starts[model] |= 1U << index;
         if (index + 1U > need) need = index + 1U;
     }
     for (i = 0U; i < (guns + 1UL) * 5UL; ++i) {
@@ -115,12 +117,32 @@ static int joints(PigReader *r, unsigned char indices[600])
     return 1;
 }
 
+/* Follow only the parent links reachable from defined gun positions.
+   A valid chain reaches root zero in at most count-1 edges. */
+static int gun_parents(const unsigned char parents[10],
+    unsigned int count, unsigned int starts)
+{
+    unsigned int i, node, steps;
+    for (i = 0U; i < 10U; ++i) {
+        if (!(starts & (1U << i))) continue;
+        node = i;
+        steps = 0U;
+        while (node != 0U) {
+            if (node >= count || steps >= count - 1U) return 0;
+            ++steps;
+            node = parents[node];
+        }
+    }
+    return 1;
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
 {
-    unsigned int n, i;
-    unsigned char b[22], indices[600], required[85];
+    unsigned int n, i, gun_starts[85];
+    unsigned char b[22], indices[600], required[85], parents[10];
     unsigned long payload = 0UL, size, robot_start, joint_end;
     memset(required, 0, sizeof(required));
+    memset(gun_starts, 0, sizeof(gun_starts));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
@@ -136,7 +158,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     /* Do not interpret unused capacity or enforce canonical boss flags. */
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
-            if (!robot(r, &m->boss_flags[i], indices, required)) return 0;
+            if (!robot(r, &m->boss_flags[i], indices, required, gun_starts)) return 0;
         } else if (!skip(r, 486UL)) return 0;
     }
     if (!seek_to(r, joint_end) || !count(r, 30U, &m->weapons)) return 0;
@@ -149,8 +171,11 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     for (i = m->models; i < 85U; ++i)
         if (required[i] != 0U) return 0;
     for (i = 0U; i < m->models; ++i) {
-        if (!take(r, b, 8U) || !skip(r, 734UL - 8UL)) return 0;
+        /* Packed polymodel: parent bytes at 452..461. */
+        if (!take(r, b, 8U) || !skip(r, 444UL) ||
+            !take(r, parents, 10U) || !skip(r, 272UL)) return 0;
         if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
+        if (!gun_parents(parents, (unsigned int)le32(b), gun_starts[i])) return 0;
         size = le32(b + 4U);
         if (size == 0UL || size > r->limit - payload) return 0;
         payload += size;

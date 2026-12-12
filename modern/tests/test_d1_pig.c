@@ -183,6 +183,47 @@ static void model_bounds(void)
     check(build(), "restore fixture after model bounds tests");
 }
 
+static void parent_chains(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, parents = 61754L + 452L;
+    unsigned int i;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 104L, 3UL, 1U);
+    mutate(61754L, 4UL, 4U);
+    mutate(parents + 3L, 2UL, 1U);
+    mutate(parents + 2L, 1UL, 1U);
+    mutate(parents, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "longest chain reaches root, root byte ignored");
+    mutate(parents + 1L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.models == 0U,
+          "ancestor outside actual model, cleared output");
+    mutate(parents + 1L, 255UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "ancestor outside physical array");
+    mutate(parents + 1L, 1UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "self loop");
+    mutate(parents + 1L, 3UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "three-node cycle");
+    mutate(first + 104L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "unreachable cycle and root byte ignored");
+    mutate(first + 486L + 4L, 1UL, 4U);
+    mutate(first + 486L + 104L, 2UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "second robot contributes gun chain");
+    mutate(parents + 1L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared model valid again");
+    mutate(first + 486L + 4L, 0UL, 4U);
+    mutate(parents + 2L, 2UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun robot does not contribute chain");
+    mutate(61754L, 10UL, 4U);
+    mutate(first + 104L, 9UL, 1U);
+    for (i = 1U; i < 10U; ++i)
+        mutate(parents + (long)i, i - 1U, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "maximum nine-edge chain accepted");
+    mutate(parents + 1L, 9UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "nine-node cycle rejected");
+    check(build(), "restore fixture after parent chain tests");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -199,6 +240,7 @@ static int self_test(void)
     robot_capacity();
     joint_indices();
     model_bounds();
+    parent_chains();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
