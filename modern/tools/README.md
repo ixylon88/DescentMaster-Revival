@@ -462,7 +462,8 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror \
   modern/core/dms_d1_resources.c modern/core/dms_level.c \
   modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
   modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
-  modern/core/dms_d1_point.c modern/tests/test_d1_structure.c \
+  modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c \
+  modern/tests/test_d1_structure.c \
   -o /tmp/dms-d1-structure-tests
 python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
 
@@ -640,3 +641,36 @@ accepted, no alternatives or unmatched originals; all 35 coordinate
 mutations unmatched, original hashes unchanged. Python compilation
 and eight mapping assertions passed. Positive alternatives are tested
 in the synthetic three-cube fixture.
+
+
+### Spatial prerequisite policy (read-only)
+
+Local GCC 14.2.0 strict C89 focused check:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_position_policy.c modern/tests/test_d1_position_policy.c \
+  -o /tmp/dms-d1-position-policy-tests
+/tmp/dms-d1-position-policy-tests
+
+```
+
+Expected: 32 checks, zero failures. Build the complete structure test CLI
+using the updated command above, then run:
+
+```text
+dms-d1-structure-tests.exe --assess-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+```
+
+The extra line is position_decision=0 unavailable, 1 accepted,
+2 hold alternative or 3 hold unmatched. Exit 0 = accepted spatial
+prerequisite, 1 = unavailable, 3 = either hold. No full write permission.
+Old CLI modes and return codes unchanged. The integrated fixture
+suite runs the same seven lookup cases with the additional assessment
+mode. For private archives use the existing explicit-root invocation
+of verify_d1_archive_positions.py with --assess (implies --locate),
+using a new matching diagnostic artifact. Expected for the #92/#93
+corpus: 21 accepted prerequisites and 35 coordinate mutation holds;
+these are expected values until the new CLI is actually run. Keep all
+private inputs local. No game execution or production writer change.
