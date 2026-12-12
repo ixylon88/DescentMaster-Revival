@@ -114,6 +114,7 @@ $format = Join-Path $root 'core\dms_format.c'
 $level = Join-Path $root 'core\dms_level.c'
 $d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
 $d1Spatial = Join-Path $root 'core\dms_d1_spatial.c'
+$d1Vertices = Join-Path $root 'core\dms_d1_vertices.c'
 $mission = Join-Path $root 'core\dms_mission.c'
 $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
 $d1Ai = Join-Path $root 'core\dms_d1_ai.c'
@@ -144,6 +145,7 @@ $tests = @(
     @{ Name = 'd1-resources'; Source = Join-Path $root 'tests\test_d1_resources.c' },
     @{ Name = 'd1-geometry'; Source = Join-Path $root 'tests\test_d1_geometry.c' },
     @{ Name = 'd1-spatial'; Source = Join-Path $root 'tests\test_d1_spatial.c' },
+    @{ Name = 'd1-vertices'; Source = Join-Path $root 'tests\test_d1_vertices.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
     @{ Name = 'name';   Source = Join-Path $root 'tests\test_save_name.c' },
@@ -175,6 +177,9 @@ try {
         }
         if ($test.Name -eq 'd1-pig') {
             $sources = @($d1Pig, $test.Source)
+        }
+        if ($test.Name -eq 'd1-vertices') {
+            $sources = @($d1Vertices, $test.Source)
         }
         if ($test.Name -eq 'd1-spatial') {
             $sources = @($d1Spatial, $test.Source)
