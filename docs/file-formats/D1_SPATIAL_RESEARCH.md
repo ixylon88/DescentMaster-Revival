@@ -341,3 +341,63 @@ The tool README contains the reproduction commands. No original game
 or assembly was executed. Neither the final side-type decisions nor
 point containment are implemented by this helper. The existing
 production geometry validator and writer are unchanged.
+
+
+## Final side selection and de-triangulation — research increment
+
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C)
+(Git blob 8d58e7ec4decb4ea60e936fcca00799379361b96) defines more than
+the initial plane-distance threshold. The model in inspect_d1_side_types.py
+uses the previously tested source-derived fixed-point arithmetic.
+After the initial canonical plane exceeds 250 raw units, the internal
+connection chooses a diagonal through the smallest global vertex ID;
+an exterior side chooses by the signed dot product. The two candidate
+triangles are evaluated against one another using the smaller global
+vertex ID on their common diagonal as the plane origin. A zero signed
+classification (within [-251,250]) or disagreement between signs
+causes the side to revert to a quadrilateral.
+
+The source has two relevant compile-time paths. With stored normals,
+internal triangle normals are computed from sorted global vertex IDs
+and oriented afterward. With COMPACT_SEGS, uncached_get_side_normals
+computes triangle normals directly in local vertex order. Rounded
+fixed-point arithmetic can therefore produce different normals and
+even different final types. The released executable's exact profile
+has not yet been independently established. The model assumes fresh
+normal calculation; it does not emulate cache history or any later
+debug/editor connection repair. This is still a source-derived model,
+not a run of the original DOS executable.
+
+Actual Python 3.13.5 run on the same private Registered archive and
+all 30 RDLs of DESCENT.HOG (SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052):
+
+| Observation | Stored normals | COMPACT_SEGS |
+|---|---:|---:|
+| Side occurrences | 91998 | 91998 |
+| Final quad | 75918 | 75919 |
+| Final TRI_02 | 8075 | 8074 |
+| Final TRI_13 | 8005 | 8005 |
+| Reverted candidate triangulations | 568 | 569 |
+| Sides with a zero final normal | 0 | 0 |
+
+17 side occurrences differ in final type between the two modeled
+profiles; 2704 differ in at least one final normal component. These
+are profile comparisons, not proof of engine errors or malformed data.
+Ten synthetic assertions pass, including a generated near-threshold
+reversion and a profile-dependent case. Python compilation passes.
+The input archive hash is unchanged. No production C89 rule is added
+and no original game is executed. Next: determine the released build's
+profile (and compare with original executable behavior), implement the
+bounded C89 side construction and then the actual point-containment
+rules. Do not use the diagnostic counts as write rejection criteria.
+
+Locally used script Git blobs:
+- inspect_d1_side_types.py: 93eb26f80f0f143f6f0759d41d1a9e1ae9277f20
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The new legacy CI artifact includes the three already existing C89
+test programs for manual historical Windows runtime checks; no claim
+of successful execution under Windows 95 or XP is made yet.
