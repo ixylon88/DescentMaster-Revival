@@ -526,3 +526,39 @@ PY
 Expected fixture result: two objects/two AI points, zero outside;
 mutated fixture: one outside in each category. Full integration
 self-test and private batch are pending until actually run.
+
+
+### All campaign corner masks and alternative candidates
+
+Use the same compiled point library as for #89. Python 3.13.5 and GCC
+14.2.0 were used. The command is read-only:
+
+```sh
+python modern/tools/inspect_d1_corner_masks.py /tmp/dmr-point.so --self-test
+python modern/tools/inspect_d1_corner_masks.py /tmp/dmr-point.so /private/DESCENT.HOG
+```
+
+Expected campaign result: 30 RDLs, 122664 corner occurrences, 326
+outside, 315 accepting neighbors, 3 other incident candidates,
+8 with no candidate; 329 violated sides. The HOG hash is recorded
+in D1_SPATIAL_RESEARCH.md. All declared masks and positive alternative
+masks are checked in C89; exact-plane comparison uses Python integer
+arithmetic and is diagnostic only. Five focused assertions in CI.
+
+The Linux CI job publishes DescentSaveEditor-Linux-D1-Diagnostics
+for seven days, containing only dms-d1-structure-tests,
+dms-d1-point.so, dms-d1-build-commit.txt and dms-d1-sha256sums.txt.
+Use the artifact matching the checked-out source/test revision;
+for a PR the recorded SHA may be the synthetic merge commit. Verify
+checksums and executable compatibility before running locally:
+
+```sh
+cd /path/to/extracted/artifact
+sha256sum -c dms-d1-sha256sums.txt
+chmod +x dms-d1-structure-tests
+cat dms-d1-build-commit.txt
+```
+
+Then invoke verify_d1_streaming_positions.py with that executable
+and model library as described above. Never supply private inputs to
+public CI. The artifact build runs only on the existing CI triggers.
