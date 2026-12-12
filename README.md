@@ -158,6 +158,26 @@ the [D1 format research](docs/file-formats/D1_REGISTERED_VALIDATION.md),
 [geometry and texture research](docs/file-formats/D1_SEGMENT_GEOMETRY.md)
 and [reproducible research tools](modern/tools/README.md).
 
+### Resource-aware validation architecture
+
+![Resource-aware validation architecture](docs/research/figures/validation-architecture.svg)
+
+A DGSS v7 header alone cannot uniquely identify the game release or
+establish the necessary level context. Multiple Registered releases
+share the same format number; even identical PIG files may belong
+to different executable releases. The selected installation, actual
+mission and level, and compatible resource profile must therefore
+be checked independently. The resolver follows loose RDL, alternate
+mission HOG, then DESCENT.HOG; only absent files or entries allow
+fallback.
+
+The solid paths show the research modules and their inputs; the dashed
+paths describe the intended shared write-safety integration. Full
+input/staged-output validation and write authorization are **not yet
+wired into the editor**. See the
+[illustrated journal](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+and [mission resolution and format research](docs/file-formats/D1_REGISTERED_VALIDATION.md).
+
 ## Independent Win32 editor: supported save formats
 
 **Before trying the editor, check the pilot and savegame formats.**
@@ -213,7 +233,7 @@ before using the editor.
 Explore the work:
 
 - [Modern independent editor, build profiles and tests](modern/README.md)
-- [Descent I/II weapon and projectile reference (five editions)](modern/WEAPONS.md) - [DOS/Windows 9x plain text](modern/WEAPONS.txt)
+- [Descent I/II weapon and projectile reference (including historical D1 releases)](modern/WEAPONS.md) - [DOS/Windows 9x plain text](modern/WEAPONS.txt)
   ([read-only generator](modern/tools/generate_weapons.py), requires privately supplied game data)
 - [Historical reverse-engineering progress](docs/reverse-engineering/PROGRESS.md)
 - [Game-save format research](docs/file-formats/FIELD_READER.md)
