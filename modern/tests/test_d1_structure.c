@@ -128,6 +128,35 @@ static void test_references(void)
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(0x1437UL, 0UL);
     put32(0x143bUL, 0UL);
+    /* The level in the packed player and the 32-bit current level
+       agree even for secret levels, without truncating high bits. */
+    put32(0x13b1UL, 27UL);
+    data[0x13e6UL] = 27U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13b1UL, 0xffffffffUL);
+    data[0x13e6UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13b1UL, 255UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    put32(0x13b1UL, 0x100ffUL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    put32(0x13b1UL, 0UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x13e6UL] = 0U;
+    data[5192UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player object id");
+    data[5192UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player object id");
+    data[5192UL] = 0U;
+    /* Do not interpret the stored network connection byte as a
+       single-player proof, or change existing ghost type handling. */
+    data[0x13ccUL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x13ccUL] = 0U;
+    data[5191UL] = 12U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5191UL] = 4U;
     put32(0x13BDUL + 16UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
     put32(0x13BDUL + 16UL, 0UL);
