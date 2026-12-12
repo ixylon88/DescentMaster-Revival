@@ -27,6 +27,48 @@ The work has three complementary goals:
    Windows 3.x and the Windows 9x/NT family through Windows XP**, with
    contemporary Windows builds also useful for development and testing.
 
+## About Descent
+
+When Parallax Software released *Descent* in 1995, its engine offered
+fully three-dimensional environments and six degrees of freedom on
+hardware with very limited memory and processing power by today's
+standards. Looking at the original engine through our savegame research
+reveals several particularly elegant engineering decisions:
+
+- **Fixed-point arithmetic:** The engine uses 16.16 fixed-point numbers
+  for much of its spatial mathematics, avoiding dependence on fast
+  floating-point hardware.
+- **Shared vertices:** Adjacent segments refer to the same global vertex
+  indices. Shared geometry need not be stored repeatedly, and both
+  segments can identify the same connecting face.
+- **Segment-based world:** The mines are composed of connected
+  six-sided segments. Their connectivity allows visibility and collision
+  calculations to focus on relevant parts of the environment rather
+  than treating the entire level as an unstructured collection of polygons.
+- **Conditional triangulation:** Side geometry is reconstructed when a
+  level is loaded. The engine can represent a side as a quadrilateral
+  or divide it into two triangles, taking planarity, tolerances and
+  shared-face consistency into account.
+- **Fixed array capacities:** Limits on the numbers of vertices, segments,
+  objects and AI path points make memory requirements more predictable.
+
+These design choices illustrate the balance between geometric flexibility,
+memory consumption and real-time computation on mid-1990s PCs. They
+also help explain why the save format is so closely tied to the engine's
+internal representation of the world.
+
+Studying these structures is particularly interesting for this project:
+our independent editor also targets memory-constrained DOS and Windows
+3.x systems. Some of the same engineering considerations therefore
+remain relevant to us today, even though the editor performs a very
+different task.
+
+For further reading, see the
+[original Descent source code](https://github.com/videogamepreservation/descent),
+particularly [segment geometry](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C)
+and [segment structures](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.H),
+as well as our [spatial geometry research](docs/file-formats/D1_SPATIAL_RESEARCH.md).
+
 ## Why all the trouble with data we don't even edit?
 
 Why would a savegame editor that changes shields, energy or ammunition need
