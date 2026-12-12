@@ -829,3 +829,91 @@ built test CLI, point library, commit ID and checksums (no game data,
 save files or logs); the new artifact is pending CI and intended to
 permit the private reference run without a local checkout/compiler.
 The upload is an explicit allowlist, seven-day retention.
+
+### Expanded private archive and completed streaming run
+
+Follow-up to the corner study in PR #92, after the Linux diagnostic
+artifact became available. The newly supplied collection description
+identifies D1 Shareware 1.0–1.4, Registered 1.0/1.4/1.4a/1.5,
+Anniversary, Saturn and Venture, D2 Demo 1.0, D2 Registered 1.0/1.1/1.2,
+Infinite Abyss and Vertigo/Venture; Levels of the World is a separate
+level collection. The second archive contains seven special v7 saves.
+The two 7z archives contain 22 pilot and 34 save occurrences (not a
+deduplicated corpus). This is an inventory of headers, not full pilot
+or D2 validation.
+
+| Save signature/version | Occurrences |
+|---|---:|
+| DSSS 5 | 1 |
+| DGSS 6 | 2 |
+| DGSS 7 | 21 |
+| DGSS 19 | 1 |
+| DGSS 22 | 9 |
+
+The CI artifact 16624989558 from run 48996016061, PR head
+596992633f84ded5a9ba3f2fad5bae5cbcf81c25, contains binaries reporting
+checkout commit 61dde4c4d88d59ce3263c6ec8e5f7b3df32bded9.
+The ZIP SHA-256 matches GitHub's artifact digest
+77dbb4afee52bd8d20ab3fb92d8b849f752c60c5e997cf4ab1072bb29a95d2ce.
+Both internal executable/library checksums match. The structure CLI
+ran locally and reported 258 checks, zero failures. This is execution
+of the CI-built Linux program, not a new local compilation.
+
+The new archive harness reuses the existing archive reader with an
+optional member selector and the saved-point extractor moved into
+inspect_d1_layout.position_records. The original model tool imports
+that function; no new C parser or production rule is added.
+For the batch, installation roots are explicit. Campaign level names
+are resolved from the signed save level number; positive custom levels
+from the actual MSN list and a HOG entry or loose RDL. Abyss and Caverns
+of Croix use the explicitly supplied Levels of the World collection;
+the other custom missions use their installation resources.
+The seven special saves were tested against the provided Registered
+1.5 assets as an explicit diagnostic assumption, not independent proof
+of their executable provenance. Older v7 variants likewise use the
+1.5 arithmetic model, not a verified per-executable model.
+
+Actual Python 3.13.5 local run using the verified CI CLI:
+
+| Reference subset | Saves | Live objects | Active AI pool points | Outside originals |
+|---|---:|---:|---:|---:|
+| Main collection, supported v7 header | 14 | 1196 | 169 | 0 |
+| Special state collection | 7 | 601 | 122 | 0 |
+| Total | 21 | 1797 | 291 | 0 |
+
+All 21 reached exact EOF through the integrated structural, reference,
+resource, topology and position checks. Independent bounded Python
+record extraction agrees with the active-object and distinct AI counts.
+This is not a new per-coordinate Python normal-model comparison.
+The special subset includes built-in levels 1, 3, 10 and secret -1.
+No between-level save was present in the tested v7 subset.
+
+For each successful original with no outside observations, change only
+the x component of the first active object and, separately if present,
+the first referenced AI point to one world unit beyond the maximum
+level vertex x. All 21 object and 14 AI mutations yielded exactly one
+outside observation of the intended kind, with the correct coordinate
+offset, nonzero mask, unchanged active counts and successful exact EOF.
+Each mutation retained all bytes outside the position and the original
+segment index; the CLI did not write the temporary inputs. Original
+archive hashes were unchanged:
+
+- main archive: fabbff4154b735fe5f5e0c88495b954a77f94a01aff4ed861b2e53dccba980f1
+- special archive: 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c
+
+Eight synthetic archive-mapping checks, eleven existing layout checks
+and Python compilation passed locally. The relocated extraction code
+was executed by the archive harness for all 21 originals. The existing
+saved-point model's separate synthetic suite and new CI invocation
+remain to be checked at the updated PR head. Locally used script blobs:
+
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- inspect_d1_layout.py: 7d4689f406f45c8560410eaa32efef78f23284f6
+- verify_d1_archive_positions.py: c5e2d135854ed7b7d1067e7a856ed65283b5d03b
+
+The earlier network checkout limitation remains; the artifact bypasses
+it for the tested binary. This completes an integrated private
+reference run, not the full historical 17-pair rerun by identity,
+original-game execution, complete semantic validation or write gate.
+Next: implement bounded alternative-segment existence diagnostics
+for the four result states, then evaluate a write policy.
