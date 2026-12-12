@@ -182,6 +182,114 @@ has been inspected.
 
 No new engine research or code changes in this audit-only follow-up.
 
+## Follow-up: source provenance and hosted Actions — 2026-12-12
+
+Reviewed the actual upstream D1/D2 README.TXT terms. The published
+engine code is not public-domain or OSI-style open source. In particular,
+the Python normal model reproduces the engine-specific scaling constants,
+integer operation order and square-root termination, and the side model
+reproduces the vertex sorting, orientation and triangulation rules.
+The C89 arithmetic uses a different implementation (explicit limbs,
+partial products, binary-search square root and bitwise division).
+Comparison with VECMAT/VECMAT.ASM, FIX/FIX.ASM and MAIN/GAMESEG.C is a
+limited source-provenance review, not proof of independent creation or
+clearance. Preserve original attribution; do not claim clean-room status.
+See the root NOTICE.md and LICENSE_STATUS.md. No new project license
+or redistribution grant is asserted.
+
+The weapon generator explicitly imports historical names, and
+dms_laser_labels.c contains descriptions derived in part from the
+maintainer's corrected private name list. WEAPONS.md includes tables
+of the historical names alongside the current ones; WEAPONS.txt
+renders those tables as plain text. The historical selection,
+arrangement and wording remain a separate rights question from
+independently measured numeric weapon parameters. No permission to
+relicense or redistribute the original historical list was established.
+The same material is present in some build ZIPs. Removing it only from
+the current branch would not address historical versions. If rights
+cannot be confirmed, prefer a separately reviewed clean public snapshot
+while retaining the research history privately. No source or assets
+were removed in this follow-up.
+
+### Hosted Actions inventory and actual sample inspection
+
+Read-only API enumeration across 14 pages returned 1,310 unique
+artifact IDs, none marked expired, and 844 workflow runs (run total
+from the first page, not full run enumeration). Artifact name groups:
+
+| Artifact name suffix | Count | Oldest sampled ID |
+|---|---:|---:|
+| Win32-x86 | 359 | 15481863165 |
+| xp-x86-EXPERIMENTAL | 256 | 15985604558 |
+| w9xnt4-x86-EXPERIMENTAL | 256 | 15985404868 |
+| w2k-x86-EXPERIMENTAL | 256 | 15986621707 |
+| Legacy-D1-CoreTests-x86 | 17 | 16614477364 |
+| Win9x-x86-EXPERIMENTAL | 81 | 15600220751 |
+| Legacy-Win32-x86-EXPERIMENTAL | 85 | 15597822895 |
+
+All names start with DescentSaveEditor-. Downloaded the oldest archive
+in each group and the then-newest modern archive (16619221447).
+All eight passed ZIP CRC, expected member-name and executable MZ-prefix
+checks. Only expected editor/test/probe executables, build-info,
+import lists and weapon references occurred. This is not inspection of
+all ZIPs, all executable bytes/strings or third-party provenance.
+No executable was run or extracted. The newest modern archive contains
+both weapon references; BUILD-INFO attributes it to PR #81.
+
+Actual Python 3.13.5 test run: five synthetic assertions passed (known
+member, unexpected game resource, invalid executable, traversal name,
+empty archive); eight downloaded ZIPs passed the helper. Tested blobs:
+
+- inspect_action_archives.py: e37e8a89dff8b09e501a30ef78b7d7a1a9799d5f
+- test_inspect_action_archives.py: 4d6c583e7d768c87aff4018629aa73fc0c44052e
+
+Reproduce from the repository root using locally downloaded ZIP paths:
+
+```text
+python docs/tools/test_inspect_action_archives.py
+python docs/tools/inspect_action_archives.py ARCHIVE1.zip ARCHIVE2.zip
+```
+
+Read-only GitHub CLI inventory (authenticated; no build jobs started):
+
+```text
+gh api --paginate "repos/OWNER/REPO/actions/artifacts?per_page=100"
+gh api --paginate "repos/OWNER/REPO/actions/runs?per_page=100"
+gh api "repos/OWNER/REPO/actions/artifacts/ARTIFACT_ID/zip"
+gh api "repos/OWNER/REPO/actions/runs/RUN_ID/jobs"
+gh api "repos/OWNER/REPO/actions/jobs/JOB_ID/logs"
+```
+
+Save ZIP responses using a binary-safe redirect or GitHub's artifact
+download UI; never print them to a terminal. The authenticated API
+job-log samples were jobs 150649455956, 150649455588, 150649455968,
+142609989449, 142609989968, 146073184739, 150615967235, 143435544679,
+143429547756. A limited regex triage of 4,651 lines found no candidate
+GitHub/AWS/OpenAI-style tokens, private-key markers, personal local
+paths, non-GitHub emails, attachment URLs or original game/editor
+filenames. This is not a full log review. The current two workflow
+files use read-only contents permissions and explicit artifact lists;
+post-merge push triggers are paused (#81).
+
+A reasonable alternative to inspecting every historical Actions run is
+for the owner to back up needed build packages and logs privately, then
+deliberately remove the old runs before publication. Deletion is
+irreversible and was not performed here. It does not resolve Git/PR
+history or rights concerns. See
+[GitHub workflow deletion](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/delete-a-workflow-run)
+and [artifact removal](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts).
+
+For the complementary secret scanner, use the current Gitleaks Git
+mode on the same mirror (no need to upload secrets or report):
+
+```text
+gitleaks git --redact=100 --log-opts="--all" PATH_TO_MIRROR
+```
+
+See [Gitleaks documentation](https://github.com/gitleaks/gitleaks).
+This command has not yet been executed on the real repository.
+No CI or engine tests were run for this documentation/tooling follow-up.
+
 ## Owner release checklist
 
 - [ ] Run complete local content/secret audit, including available PR refs;
