@@ -122,6 +122,45 @@ The documented campaign archive adds 91,998 comparisons of each kind.
 The Python reference is source-derived, not output from the original
 DOS executable. See the spatial research document for the precise limits.
 
+### Final side selection research and historical Windows VM tests
+
+The Python side-type model reuses the existing normal and archive
+diagnostics. It compares both published GAMESEG.C normal storage
+profiles, including de-triangulation. No assumption is made about
+which profile the released DOS executable uses.
+
+```sh
+python modern/tools/inspect_d1_side_types.py --self-test
+python modern/tools/inspect_d1_side_types.py --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+```
+
+The original 30-level HOG produces 91,998 side decisions per profile.
+Ten synthetic checks cover both diagonals, orientation, the tolerance,
+de-triangulation and a profile-dependent result. See the spatial research
+notes for exact counts, SHA-256 and modeled limitations.
+
+The legacy workflow additionally publishes the existing Open Watcom
+console test executables in the separate artifact
+`DescentSaveEditor-Legacy-D1-CoreTests-x86`. Extract this ZIP into a
+writable directory in a Windows XP or Windows 95 VM; start a command
+prompt there and run the following individually (no game data needed):
+
+```bat
+dms-d1-normal-tests.exe
+dms-d1-vertices-tests.exe
+dms-d1-spatial-tests.exe
+```
+
+Expected summaries: 20, 26 and 13 checks respectively, zero failures.
+The vertex reader test creates and closes a temporary synthetic file.
+Report the Windows version, BUILD-INFO.txt, each output and any startup
+or runtime error. These are the existing generic Watcom NT console
+builds, not separately certified Win95 executables; actual Windows 95
+and XP runtime compatibility needs testing. The original DOS engine
+is not executed by these tests. The modern MSVC build is not the
+recommended binary for old Windows.
+
 Examples (paths and counts are illustrative):
 
 ```sh
