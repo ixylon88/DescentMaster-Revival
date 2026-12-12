@@ -369,3 +369,13 @@ establish whether the shipped Descent DOS executable uses stored normals
 or COMPACT_SEGS, then implement the corresponding bounded C89 side
 construction and actual object/AI path-point containment checks. Keep the
 illustrated research journal and reproducible test tools up to date.
+
+## Publication completed — 2026-12-12
+
+PR #86 merged dev into main with a merge commit
+`819c211b84731d26d25e38141c2e80140bf65374`. Both branch trees matched
+at that checkpoint; dev was retained. The maintainer then changed the
+repository visibility; an authenticated API read confirmed public.
+The previously documented audit limitations and third-party rights
+boundaries still apply. Owner settings review is separate. Technical
+research on #54 has resumed.

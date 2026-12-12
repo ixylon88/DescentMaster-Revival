@@ -961,3 +961,44 @@ sollen ohne Zugriff auf frühere Chats verständlich bleiben.
 - [Reproduzierbare Forschungs- und Testwerkzeuge](../../modern/tools/README.md)
 - [Projektübergabe](../project-handoff.md)
 
+
+## 16. Welche Normalenverwaltung steckt im ausgelieferten Descent?
+
+Die offene Frage aus Abschnitt 14 ist für die originale DOS-Version
+Registered 1.5 (5. Januar 1996) geklärt: **Sie speichert die Normalen
+direkt in jeder Segmentseite.** Das folgt nicht nur aus dem Makefile,
+sondern aus einer statischen Untersuchung der bereits zuvor per
+SHA-256 identifizierten Original-EXE.
+
+![Vergleich der beiden möglichen Seiten- und Segmentlayouts](figures/released-normal-layout.svg)
+
+Ein Vektor besteht aus drei 32-Bit-Festkommazahlen, also 12 Bytes.
+Zwei Normalen benötigen 24 Bytes. Die normale Seite ist 80 Bytes
+groß, die kompakte wäre 56 Bytes groß. Die Differenz bei sechs Seiten
+eines Segments beträgt 144 Bytes. Bei 900 reservierten Segmentplätzen
+entspricht das 129.600 Bytes bzw. 126,5625 KiB, ohne den Cache der
+kompakten Alternative zu berücksichtigen.
+
+Der Binärbefund ist wesentlich stärker als ein bloßer Größenvergleich:
+Die Seitenkonstruktion schreibt im Viereckpfad denselben Vektor an
+Offset 56 und Offset 68. Auch die Rücknahme einer Triangulierung
+schreibt beide Vektoren. Segment- und Seitenzugriffe verwenden
+520 bzw. 80 Bytes Abstand. Das entspricht der gepackten
+nicht-EDITOR-Struktur mit gespeicherten Normalen.
+
+Die früheren 17 Typ- und 2.704 Normalenunterschiede bleiben
+Modellvergleiche; wir haben nun aber die passende Variante für die
+nächste C89-Implementierung identifiziert. Es ist nicht nötig, das
+gesamte Original-Segmentarray in den Editor zu übernehmen. Wir
+können die jeweils benötigte Seite lokal konstruieren.
+
+Referenzen: [PR #87](https://github.com/ixylon88/DescentMaster-Revival/pull/87),
+[technischer Nachweis und Reproduktion](../file-formats/D1_SPATIAL_RESEARCH.md#released-dos-registered-15-profile--binary-confirmation),
+[Werkzeug-README](../../modern/tools/README.md),
+[Originalstruktur](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/SEGMENT.H),
+[Original-Seitenkonstruktion](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
+Fünf synthetische Prüffälle sowie der statische Referenzlauf bestanden;
+keine Originalspielausführung, keine C89-Seitenkonstruktion und keine
+neue Schreibfreigabe in diesem Schritt. Der frühere offene Profilpunkt
+in Abschnitt 15 ist damit für diesen Fingerabdruck erledigt; der
+Laufzeitvergleich bleibt offen.
