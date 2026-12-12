@@ -12,7 +12,7 @@ import unittest
 ROBOTS, JOINTS, MODELS = 38440, 53024, 61750
 
 
-def inspect(data):
+def inspect(data, active_only=False):
     def i32(at):
         return struct.unpack_from('<i', data, at)[0]
 
@@ -36,12 +36,14 @@ def inspect(data):
     for robot in range(nr):
         at = ROBOTS + 4 + 486 * robot
         model, guns = struct.unpack_from('<ii', data, at)
-        if not 0 <= model < nm:
-            findings['robot model outside declared table'] += 1
         if not 0 <= guns <= 8:
             findings['gun count outside physical capacity'] += 1
             continue
         totals['guns=' + str(guns)] += 1
+        if active_only and guns == 0:
+            continue
+        if not 0 <= model < nm:
+            findings['robot model outside declared table'] += 1
         for gun in range(guns):
             sub = data[at + 104 + gun]
             if sub >= 10:
@@ -59,7 +61,7 @@ def inspect(data):
                 if n < 0 or offset < 0 or offset > 600 or n > 600 - offset:
                     findings['list outside physical joint table'] += 1
                     continue
-                if offset > nj or n > nj - offset:
+                if not active_only and (offset > nj or n > nj - offset):
                     findings['list outside declared joint table'] += 1
                 for j in range(offset, offset + n):
                     joint, = struct.unpack_from('<h', data, JOINTS + 4 + 8 * j)
@@ -69,6 +71,12 @@ def inspect(data):
                     elif 0 <= model < nm and joint >= submodels[model]:
                         findings['joint outside robot model'] += 1
     return totals, findings
+
+
+def compatible(data):
+    # The C89 check ignores zero-gun lists and does not enforce declared
+    # joint count. Check every reference independently, not a per-model max.
+    return not inspect(data, active_only=True)[1]
 
 
 class Tests(unittest.TestCase):
@@ -134,6 +142,35 @@ class Tests(unittest.TestCase):
         self.assertEqual(inspect(data)[0]['lists'], 5)
 
 
+    def test_active_model_scope(self):
+        data = self.fixture()
+        struct.pack_into('<ii', data, ROBOTS+4, -1, 0)
+        struct.pack_into('<hh', data, ROBOTS+4+302, -1, -1)
+        self.assertTrue(compatible(data))
+        struct.pack_into('<i', data, ROBOTS+8, 1)
+        self.assertFalse(compatible(data))
+
+    def test_active_model_boundary(self):
+        data = self.fixture()
+        self.assertTrue(compatible(data))
+        struct.pack_into('<h', data, JOINTS+4, 2)
+        self.assertFalse(compatible(data))
+        struct.pack_into('<i', data, MODELS+4, 3)
+        self.assertTrue(compatible(data))
+        struct.pack_into('<i', data, ROBOTS+4, 1)
+        self.assertFalse(compatible(data))
+
+    def test_shared_model(self):
+        data = self.fixture()
+        struct.pack_into('<i', data, ROBOTS, 2)
+        at = ROBOTS+4+486
+        struct.pack_into('<ii', data, at, 0, 1)
+        data[at+104] = 2
+        self.assertFalse(compatible(data))
+        struct.pack_into('<i', data, MODELS+4, 3)
+        self.assertTrue(compatible(data))
+
+
 REFERENCE_SHA256 = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
 
 
@@ -156,7 +193,7 @@ def verify_capacity(data, executable):
         def trial(at, fmt, values, accepted, label):
             changed = bytearray(data)
             struct.pack_into(fmt, changed, at, *values)
-            check(changed, accepted, label)
+            check(changed, accepted and compatible(changed), label)
 
         check(data, True, 'original')
         nr, = struct.unpack_from('<i', data, ROBOTS)
@@ -215,7 +252,7 @@ def verify_joint_indices(data, executable):
                 changed = bytearray(data)
                 struct.pack_into('<H', changed, JOINTS + 4 + 8*j, value)
                 target.write_bytes(changed)
-                expected = 0 if j not in used or value < 10 else 1
+                expected = 0 if (j not in used or value < 10) and compatible(changed) else 1
                 result = subprocess.run([str(executable.resolve()), str(target)],
                                         capture_output=True, check=False)
                 if result.returncode != expected or target.read_bytes() != changed:
@@ -224,6 +261,50 @@ def verify_joint_indices(data, executable):
     print('Joint references (unique):', len(used), 'unused:', len(unused))
     print('Joint matrix sampled used slots:', len(samples), 'unused slots: 2')
     print('C89 joint index matrix:', dict(sorted(totals.items())))
+
+
+def verify_models(data, executable):
+    """Check actual model table boundaries and shared model requirements."""
+    if hashlib.sha256(data).hexdigest() != REFERENCE_SHA256 or not compatible(data):
+        raise ValueError('model matrix requires the known compatible reference PIG')
+    nr, = struct.unpack_from('<i', data, ROBOTS)
+    nm, = struct.unpack_from('<i', data, MODELS)
+    models = set()
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / 'reference.pig'
+
+        def trial(at, fmt, value, expected=None):
+            changed = bytearray(data)
+            struct.pack_into(fmt, changed, at, value)
+            accepted = compatible(changed)
+            if expected is not None and accepted != expected:
+                raise ValueError('independent model boundary expectation differs')
+            target.write_bytes(changed)
+            result = subprocess.run([str(executable.resolve()), str(target)],
+                                    capture_output=True, check=False)
+            if result.returncode != (0 if accepted else 1) or target.read_bytes() != changed:
+                raise ValueError(f'model matrix: offset {at}, value {value}, exit {result.returncode}')
+            totals['accepted' if accepted else 'rejected'] += 1
+
+        for robot in range(nr):
+            at = ROBOTS + 4 + 486 * robot
+            model, guns = struct.unpack_from('<ii', data, at)
+            if not guns:
+                trial(at, '<i', -1, True)
+                continue
+            models.add(model)
+            count, = struct.unpack_from('<i', data, MODELS + 4 + 734 * model)
+            for value in (-1, nm, 85):
+                trial(at, '<i', value, False)
+            trial(at, '<i', model, True)
+            trial(at + 104, '<B', count - 1, True)
+            trial(at + 104, '<B', count, False)
+        for model in sorted(models):
+            for count in range(1, 11):
+                trial(MODELS + 4 + 734 * model, '<i', count)
+    print('Distinct active robot models:', len(models))
+    print('C89 model bounds matrix:', dict(sorted(totals.items())))
 
 
 def inspect_archive(path, executable=None):
@@ -239,6 +320,7 @@ def inspect_archive(path, executable=None):
             if executable is not None:
                 verify_capacity(data, executable)
                 verify_joint_indices(data, executable)
+                verify_models(data, executable)
     if hashlib.sha256(path.read_bytes()).hexdigest() != before:
         raise ValueError('archive changed')
     print('Archive SHA-256:', before)
@@ -272,6 +354,7 @@ def main():
     if args.executable is not None:
         verify_capacity(data, args.executable)
         verify_joint_indices(data, args.executable)
+        verify_models(data, args.executable)
     digest = hashlib.sha256(data).hexdigest()
     if hashlib.sha256(args.pig.read_bytes()).hexdigest() != digest:
         raise ValueError('input changed')

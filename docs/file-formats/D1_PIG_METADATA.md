@@ -153,3 +153,39 @@ values each): 92 expected acceptances, 84 expected rejections.
 Archive unchanged. See [tools](../../modern/tools/README.md) for
 exact revision checks and reproducibility. Full new integration,
 DOS/Win16 memory/runtime and original-game compatibility pending.
+
+
+## Robot-definition model bounds (PR #107)
+
+The model index of a declared nonzero-gun robot must address a declared
+polygon model. The gun submodel and every jointnum referenced by its
+(guns+1)*5 active lists must fit the resource model's n_models, not
+only the physical ten-entry arrays. This is a resource consistency
+rule, grounded in the ROBOT.C gun-point lookup and robot_set_angles
+producer described in #103. AI.C also compares with the saved object's
+model; a positive index beyond that model is skipped by the published
+consumer, so this new rule is not a proof of a runtime memory error
+or of saved-object model identity. Zero-gun model/list relationships,
+parent chain validation, declared joint count and saved-object render
+compatibility remain separate.
+
+Implementation: replace the #106 bitmap with a compact 600-byte
+joint-index cache and 85-byte per-model minimum-size array. Read the
+joint records first using bounded lookahead, rewind to robot records,
+then seek to the verified end of the joint table. For each active robot
+accumulate the maximum referenced index plus one; combine multiple
+robots sharing a model by maximum. Compare once against each model
+descriptor. This needs 685 array bytes rather than 75, but no full
+robot/joint table, dynamic allocation or duplicate record reads.
+A bad index in an unreferenced joint slot remains irrelevant. No
+native legacy stack measurement or performance benchmark yet.
+
+Local strict C89 ASan/UBSan: 142 checks; independent Python: 11 tests.
+Known PIG has 22 distinct active robot models. All 804 private matrix
+runs matched expected outcomes: 291 accepted (including original
+and possible no-ops) and 513 rejected. Earlier physical-only matrices
+now reject 22 additional gun-boundary and 42 additional joint-boundary
+cases because the actual model is smaller. See
+[tool instructions](../../modern/tools/README.md). The original archive
+was unchanged. Full #107 integrated CLI and original-game runtime
+verification pending. No production writer or authorization change.

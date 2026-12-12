@@ -28,7 +28,7 @@ static int build(void)
     ok = put(f, 0L, 69132UL, 4U) && put(f, 4L, 584UL, 4U) &&
          put(f, 38440L, 24UL, 4U) && put(f, 57828L, 30UL, 4U) &&
          put(f, 61282L, 28UL, 4U) && put(f, 61750L, 1UL, 4U) &&
-         put(f, 61754L, 1UL, 4U) && put(f, 61758L, 4UL, 4U) &&
+         put(f, 61754L, 10UL, 4U) && put(f, 61758L, 4UL, 4U) &&
          put(f, 69132L, 0UL, 4U) && put(f, 69136L, 0UL, 4U);
     for (i = 0U; ok && i < 70U; ++i)
         ok = put(f, 22916L + 82L*i, i == 65U ? 10UL : 0xffffffffUL, 4U);
@@ -124,6 +124,65 @@ static void joint_indices(void)
     check(build(), "restore fixture after joint index tests");
 }
 
+static void model_bounds(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, second = first + 486L, joint = 53028L;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(61754L, 4UL, 4U);
+    mutate(first + 104L, 3UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "gun within four-submodel model");
+    mutate(first + 104L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.models == 0U,
+          "gun outside actual model, cleared output");
+    mutate(first + 104L, 0UL, 1U);
+    mutate(first + 302L, 1UL, 2U);
+    mutate(joint, 3UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "joint at actual model boundary");
+    mutate(joint, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "joint outside actual model");
+    mutate(joint, 3UL, 2U);
+    mutate(first, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model beyond declared count");
+    mutate(first, 85UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model beyond physical count");
+    mutate(first, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative model index");
+    mutate(first, 0UL, 4U);
+    mutate(second + 4L, 1UL, 4U);
+    mutate(second + 104L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "shared model uses maximum requirement");
+    mutate(second + 104L, 2UL, 1U);
+    mutate(61754L, 3UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "later smaller requirement cannot erase earlier one");
+    mutate(61754L, 4UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared model meets maximum requirement");
+    mutate(first + 4L, 0UL, 4U);
+    mutate(first, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun model not consumed by this check");
+    check(build(), "restore fixture before cross-model tests");
+    /* Add a second 734-byte descriptor and four-byte payload. The old
+       directory lies in zero-filled metadata and remains harmless. */
+    mutate(0L, 69870UL, 4U);
+    mutate(61750L, 2UL, 4U);
+    mutate(61754L, 4UL, 4U);
+    mutate(62488L, 3UL, 4U);
+    mutate(62492L, 4UL, 4U);
+    mutate(69870L, 0UL, 4U);
+    mutate(69874L, 0UL, 4U);
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 302L, 1UL, 2U);
+    mutate(joint, 3UL, 2U);
+    mutate(second, 1UL, 4U);
+    mutate(second + 4L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "distinct models keep separate requirements");
+    mutate(second + 302L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "shared joint must fit both models");
+    mutate(joint, 2UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared joint fits both models");
+    check(build(), "restore fixture after model bounds tests");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -139,6 +198,7 @@ static int self_test(void)
           "packed boss flags, unused slot ignored");
     robot_capacity();
     joint_indices();
+    model_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

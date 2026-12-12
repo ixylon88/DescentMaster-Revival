@@ -1049,3 +1049,36 @@ ZIP digests: scripts 35641c8d98cd225bf13b91140a7b5e877e83677038b58ff788123967bef
 diagnostics ff5b97b89ad6fc9fc7499f2a629708efa8b3c29221f5bf976a3c6493fd2e8605.
 All three internal diagnostic checksums verified; build identity
 2225a6bcd386a79822a9510f15b8ef4eec35928f, the #105 test merge.
+
+
+### Robot definition model bounds (#107)
+
+Use the same C89 compilation and archive command as #105/#106.
+The current tool checks all three matrices with a Python per-reference
+oracle for the new model-dependent bounds. Older executables must use
+their matching script versions; the expectations for some previously
+valid physical boundaries intentionally change. The new reader accepts
+the original reference PIG. Capacity matrix: 72 accepted, 202 rejected;
+joint index matrix: 50 accepted, 126 rejected; new model matrix:
+169 accepted, 185 rejected. All 804 runs matched the expectations
+(including unchanged/no-op cases), with 22 distinct active robot models.
+Original archive SHA-256 unchanged. Local GCC 14.2.0 strict C89 ASan/UBSan:
+142 checks, zero failures; Python 3.13.5: 11 tests.
+
+Tested Git blobs: source 6aa76769762755ba26d31474b86161c0ede4d988,
+C test 54a8a923df89dee8c1ebd876ca637c3eff45a534, Python tool
+3fecd286c7df4e1cd780e5c9cf8bf727cba5bfbe; header and archive reader
+unchanged from #106. The new full integrated parser and CI remain pending.
+
+#106 follow-up: verified Linux diagnostics artifact 16644228198
+(ZIP SHA-256 708feb300f281c59decbd019ac8c756414292852cf303a9accbf5627543add61)
+and scripts artifact 16644288894
+(ZIP SHA-256 b3c6c8c6815438dcf98811c749c2a43e249337e34fd3a1343c515074002968ce).
+All three internal checksums, build test merge
+b12239aba7706a31ffa70d4c4c95b123131f5e4d, and six relevant script blob
+IDs verified (five unchanged AI dependencies listed above, plus #106
+robot joint tool). Local artifact: 332 structure, 92 PIG checks, 274
+capacity and 176 joint matrix runs matched previous expectations.
+The private AI matrix on the #106 executable passed again: 21 originals,
+918 active AI records, 84 accepted and 168 rejected mutations. Both
+archives unchanged. No private data added to Git.

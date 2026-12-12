@@ -352,3 +352,19 @@ new joint matrix 92/84 passed. Known PIG: 485 referenced,
 rule, writer or authorization change. Next verify full #106 CI
 and integrated private rerun, then investigate model-specific
 submodel counts, parent chains and saved-object compatibility.
+
+
+PR #106 merged; both final CI workflows succeeded. Verified #106
+Linux artifact and matching scripts: 332 structure and 92 PIG
+checks, capacity matrix 94/180, joint matrix 92/84; private AI
+rerun 21 originals, 84 accepted and 168 rejected mutations.
+Both archives unchanged. PR #107 adds model-definition bounds for
+active nonzero-gun robots: valid declared model and all referenced
+gun/joint indices below its actual submodel count. Replaces bitmap
+with 600-byte cached joint indices plus 85 per-model requirements;
+bounded lookahead, no duplicate record reads. Local 142 sanitizer
+checks, 11 Python tests, 804 private PIG runs (291 accepted, 513
+rejected) matched independent per-reference expectations; archive
+unchanged. New CI and integrated private rerun pending. Next review
+submodel parent chains and saved-object model compatibility, then
+remaining #54 checks. No new authorization.
