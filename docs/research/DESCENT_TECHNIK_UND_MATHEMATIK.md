@@ -1,0 +1,852 @@
+# Descent – Technik und Mathematik der Engine
+
+**Fortlaufender, bebilderter Forschungsbericht zum DescentMaster-Revival-Projekt**  
+Erster zusammengestellter Stand: 12. Dezember 2026, PR #78.
+
+Dieses Dokument bewahrt die technischen Erklärungen, Entdeckungen,
+mathematischen Zusammenhänge und Abbildungen aus unserer gemeinsamen
+Entwicklung des unabhängigen Spielstandeditors. Es wächst mit jedem
+weiteren technischen Arbeitsschritt. Die einzelnen Abschnitte sind
+historische Entwicklungsstände; ein späterer Befund kann eine ältere
+Annahme korrigieren.
+
+Die detaillierten englischen Formatdokumente, Quelltextverweise,
+Prüfsummen und reproduzierbaren Testanleitungen bleiben die technische
+Referenz. Die hier wiedergegebenen Testergebnisse stammen aus den
+damaligen PR-Berichten und Forschungsdokumenten, nicht aus einem neuen
+Testlauf zur Erstellung dieses Berichts. Die Abbildungen sind neu
+gezeichnete, statische SVG-Versionen der erklärenden Chat-Skizzen,
+keine Screenshots der Spielengine. Originalspieldaten werden nicht
+mitgeliefert.
+
+## Inhalt
+
+- [1. About Descent – Ingenieurskunst von 1995](#1-about-descent--ingenieurskunst-von-1995)
+- [2. Warum der Editor viel mehr verstehen muss, als er verändert](#2-warum-der-editor-viel-mehr-verstehen-muss-als-er-verändert)
+- [3. Binäre Formate, Versionen und Waffenwerte](#3-binäre-formate-versionen-und-waffenwerte)
+- [4. Spielstand, Mission und Level](#4-spielstand-mission-und-level)
+- [5. Referenzen, Objekte und Ressourcen](#5-referenzen-objekte-und-ressourcen)
+- [6. Topologie und Texturen](#6-topologie-und-texturen)
+- [7. KI-Pfade](#7-ki-pfade)
+- [8. Materialisierungszentren und historische Abweichungen](#8-materialisierungszentren-und-historische-abweichungen)
+- [9. Räumliche Geometrie und Konvexität](#9-räumliche-geometrie-und-konvexität)
+- [10. Stack, Heap und 16-Bit-Grenzen](#10-stack-heap-und-16-bit-grenzen)
+- [11. Speichersparender Koordinatenzugriff](#11-speichersparender-koordinatenzugriff)
+- [12. Festkomma-Normalen und Ebenenabstände](#12-festkomma-normalen-und-ebenenabstände)
+- [13. Portable breite Arithmetik in ANSI C89](#13-portable-breite-arithmetik-in-ansi-c89)
+- [14. Triangulierung und ihre Rücknahme](#14-triangulierung-und-ihre-rücknahme)
+- [15. Aktueller Stand und nächste Schritte](#15-aktueller-stand-und-nächste-schritte)
+
+## 1. About Descent – Ingenieurskunst von 1995
+
+Als *Descent* 1995 erschien, waren die verfügbaren Rechen- und
+Speicherkapazitäten um Größenordnungen geringer als heute. Die
+dreidimensionalen Minen und die sechs Freiheitsgrade des Schiffs
+verlangen dennoch in Echtzeit geometrische Berechnungen, Kollisions-
+und Sichtbarkeitsprüfungen.
+
+Aus der Perspektive unserer Forschung erscheinen mehrere Entscheidungen
+der ursprünglichen Entwickler ausgesprochen elegant:
+
+- **Festkommaarithmetik:** Räumliche Rechnungen mit 16.16-Festkommazahlen,
+  ohne von einer schnellen Gleitkommaeinheit abhängig zu sein.
+- **Gemeinsam verwendete Eckpunkte:** Benachbarte Segmente referenzieren
+  dieselben globalen Koordinaten, statt sie redundant abzulegen.
+- **Segmentbasierte Welt:** Verbindungen zwischen sechsseitigen
+  Segmenten ermöglichen örtlich begrenzte Sichtbarkeits- und
+  Kollisionsberechnungen.
+- **Bedingte Triangulierung:** Die Engine rekonstruiert Viereck- oder
+  Dreiecksflächen abhängig von der Geometrie und ihren Toleranzen.
+- **Feste Arraykapazitäten:** Vorhersehbarer Speicherbedarf für
+  Eckpunkte, Segmente, Objekte, Pfadpunkte und andere Datenstrukturen.
+
+Die Entscheidungen sind im veröffentlichten Quelltext nachvollziehbar.
+Ob jede beobachtete Unregelmäßigkeit bewusst als Optimierung gewählt
+wurde oder aus den damaligen Levelwerkzeugen stammt, lässt sich daraus
+nicht ableiten.
+
+Die alten Speicherrestriktionen interessieren uns besonders: Unser
+Editor soll später ebenfalls unter DOS und Windows 3.x laufen. Das
+verbindet die historische Forschung mit aktuellen Entwurfsentscheidungen.
+
+Quellen: [ursprünglicher Descent-Quelltext](https://github.com/videogamepreservation/descent),
+[Segmentstruktur](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.H),
+[Geometrie](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C),
+[PR #75](https://github.com/ixylon88/DescentMaster-Revival/pull/75).
+
+## 2. Warum der Editor viel mehr verstehen muss, als er verändert
+
+> **A savegame is a snapshot of the engine's state.**
+
+Der Spielstand enthält nicht nur Schildenergie, Munition und Leben,
+sondern einen erheblichen Teil des aktuellen Engine-Zustands. Das
+Original schreibt zahlreiche interne C-Datenstrukturen mit
+`fwrite` und liest sie beim Laden mit `fread`.
+
+![Variable Abschnittsgrößen verschieben die Folgeabschnitte](figures/save-layout.svg)
+
+Ein falscher Objektzähler kann dazu führen, dass der Lader Wanddaten
+als Objekte, Segmentdaten als Wände oder KI-Zustände als etwas völlig
+anderes interpretiert. Eine falsche Satzbreite in einer unterstützten
+Formatvariante hat denselben Effekt.
+
+Doch selbst eine strukturell korrekt aufgebaute Datei kann inhaltlich
+inkonsistent sein.
+
+![Vereinfachte Referenzen im Engine-Zustand](figures/state-dependencies.svg)
+
+Ein Roboter kann einen existierenden Pfad und gültige Segmentnummern
+referenzieren und dennoch einen unmöglichen Weg besitzen. Einzelne
+gültige Werte bilden nicht zwangsläufig einen gültigen Zustand.
+
+| Ebene | Fragestellung |
+|---|---|
+| Strukturell | Stimmen Header, Abschnittsgrößen, Zähler und Dateiende? |
+| Referenziell | Existieren die verwendeten Datensätze und Ressourcen? |
+| Semantisch | Stimmen ihre Beziehungen und Zustände mit den Engine-Regeln überein? |
+| Kontextabhängig | Entsprechen sie der tatsächlich verwendeten Mission, Levelgeometrie und Installation? |
+
+**Der Umfang einer Änderung bestimmt nicht den Umfang der notwendigen
+Validierung.** Wir ändern beispielsweise vier Bytes für die
+Schildenergie, wollen aber keine beschädigte Ausgabedatei veröffentlichen.
+Eine unabhängige Byte-Differenzprüfung allein beweist nicht, dass der
+Eingangszustand oder die ausgewählten Offsets korrekt waren.
+
+Das Ziel für alle Schreibpfade lautet:
+
+```text
+Original vollständig prüfen
+    → beabsichtigte Byteänderungen unabhängig prüfen
+    → temporäre Ausgabedatei schreiben
+    → tatsächliche Ausgabe vollständig erneut prüfen
+    → erst dann veröffentlichen / ersetzen
+```
+
+Das gilt auch für Export und Wiederherstellung. Bei einem Fehler bleibt
+das Original erhalten. Der Editor soll möglichst wenig verändern, aber
+möglichst viel verstehen. Das Ziel ist keine komplette Neuimplementierung
+der Engine und kein Beweis, dass jeder Zustand spielbar ist.
+
+Eine ungewöhnliche Einstellung (etwa mehr Munition als im normalen
+Spiel erhältlich) ist nicht automatisch inkonsistent. Die Grenze ist
+das Verhalten der ursprünglichen Engine. Umgekehrt kann ein durch
+Manipulation entstandener Absturz wie ein normaler Spielbug aussehen,
+obwohl der betreffende Zustand auf regulärem Weg nie entsteht.
+
+Referenzen: [PR #72](https://github.com/ixylon88/DescentMaster-Revival/pull/72),
+[Issue #54 (D1)](https://github.com/ixylon88/DescentMaster-Revival/issues/54),
+[Issue #55 (D2)](https://github.com/ixylon88/DescentMaster-Revival/issues/55),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C).
+
+## 3. Binäre Formate, Versionen und Waffenwerte
+
+### Header sind keine ausreichende Typprüfung
+
+Descent I und II unterscheiden Spielerdaten (`RLPD`) von
+Spielständen (`DGSS`; bei D1 Shareware 1.4 auch `DSSS`). Die
+Formatversionsnummer ist nicht die Versionsnummer des Spiels.
+
+| Referenzedition | Pilot | Spielstand |
+|---|---|---|
+| D1 Shareware 1.0–1.3 | RLPD 4 | Kein separater Save belegt |
+| D1 Shareware 1.4 | RLPD 5 | DSSS 5 |
+| D1 Registered 1.0 | RLPD 7 | DGSS 6 |
+| D1 Destination Saturn | RLPD 7 | DGSS 6 |
+| D1 Registered 1.4/1.4a/1.5 | RLPD 7 | DGSS 7 |
+| D2 Demo 1.0 | RLPD 17 | DGSS 19 |
+| D2 Registered 1.2 | RLPD 24 | DGSS 22 |
+
+Besonders interessant ist Destination Saturn: Seine Objektstruktur ist
+261 statt 264 Byte groß, obwohl beide historischen Spielstände den
+Header DGSS 6 besitzen. Bei 74 Objektslots ergibt das genau 222 Byte
+Differenz. Ein automatischer Fallback auf das Registered-Layout wäre
+gefährlich. Bei den frühen Formaten sind noch nicht alle Datenbereiche
+verstanden. Auch gleichlautende Pilotheader garantieren keine identischen
+Dateilängen.
+
+PRs [#56](https://github.com/ixylon88/DescentMaster-Revival/pull/56),
+[#62](https://github.com/ixylon88/DescentMaster-Revival/pull/62),
+[#63](https://github.com/ixylon88/DescentMaster-Revival/pull/63);
+[historische Formate](../file-formats/D1_HISTORICAL_FORMATS.md),
+[Pilotdateien und Slots](../file-formats/PILOT_AND_SAVE_SLOTS.md),
+[D2-Demo-Forschung](https://github.com/ixylon88/DescentMaster-Revival/issues/52).
+
+### Raw, Type max und Game max
+
+Ein 16-Bit-Munitionswert kann als vorzeichenlose Zahl 0–65.535
+darstellen. Das ist der darstellbare Typbereich, nicht das normale
+Spielmaximum. Wird dasselbe Bitmuster als signed short interpretiert,
+erscheint 65.535 als −1. D1 und D2 behandeln bestimmte Anzeigen
+unterschiedlich; das zugrundeliegende Bitmuster muss deshalb von der
+angezeigten Interpretation unterschieden werden.
+
+Ein konkreter D2-Befund aus den früheren Waffentests: Der reguläre
+Munitionszähler verwendet eine schmale Anzeige mit Mindestfeldbreite
+`%03d`. Das bedeutet nicht, dass drei Ziffern das numerische Maximum
+sind. Beim separaten Bombenzähler kommt ein echtes Risiko hinzu:
+
+```c
+char txt[5];
+/* Format: B:%02d */
+```
+
+`B:99` benötigt einschließlich Nullterminator fünf Byte.
+`B:65535` benötigt acht. Der veröffentlichte Code besitzt eine
+99er-Grenze nur in einem Nicht-Release-Zweig; daher begrenzt der
+Editor das Erzeugen solcher D2-Bombenwerte konservativ auf 99.
+Das ist kein nachgewiesener Absturz in allen Retail-Binaries, und
+das Originalspiel wird nicht gepatcht.
+
+Ein weiterer Befund: Waffenbesitz, ausgewählter Waffenslot, Laser-Rohwert
+und Projektil-ID sind verschiedene Konzepte. Bei D2 werden Laser-Rohwerte
+ab 4 nach der untersuchten Zuordnung auf Projektil-ID raw + 26
+abgebildet. Die Referenz-HAMs besitzen 62 (Registered) bzw. 53 (Demo)
+Waffeneinträge; der exakte frühe Demo-EXE-Pfad ist separat zu prüfen.
+D1 Shareware-Waffendaten stammen aus dem versionspassenden
+`BITMAPS.BIN` im HOG, nicht aus einer bloßen Übertragung der
+Registered-Tabelle.
+
+Referenzen: [Issue #33 – Bombenzähler](https://github.com/ixylon88/DescentMaster-Revival/issues/33),
+[Waffenforschung für fünf Editionen](../../modern/WEAPONS.md),
+[Feldinterpretation](../file-formats/FIELD_READER.md).
+Die Waffentabellen und historischen VB3-Befunde bleiben in ihren
+bestehenden Dokumenten; sie werden hier nicht vollständig dupliziert.
+
+## 4. Spielstand, Mission und Level
+
+### Das gepackte DGSS-v7-Layout
+
+Beim ersten binären Abgleich stellte sich heraus, dass einige
+angenommene Offsets um vier Byte verschoben waren. Der gepackte
+Spielerdatensatz umfasst 116 Byte. Die ausgewählten Waffen befinden
+sich bei `0x1431` und `0x1432`; der variable In-Level-Bereich beginnt
+bei `0x143F` (5183).
+
+| Bereich | Größe |
+|---|---:|
+| Fester Präfix | 5183 Byte |
+| Objekte | 4 + 264 × O |
+| Wände | 4 + 24 × W |
+| Aktive Türen | 4 + 16 × D |
+| Trigger | 4 + 54 × T |
+| Segmentseiten | 36 × S |
+| Reaktorzustand/-timer, Zentren, Trigger | Weitere feste und gezählte Abschnitte |
+| KI-Zustand | 104.588 Byte |
+| Automap | 900 Byte |
+| Footer | 24 Byte |
+
+Die Segmentseiten (6 Seiten × 3 16-Bit-Felder) enthalten keinen eigenen
+Segmentzähler. Der Original-Lader lädt zuerst das Level. Aus seiner
+Geometrie kennt er S. Das Ende der Datei zu erraten und von dort auf
+eine passende Segmentanzahl zu schließen ist keine unabhängige Prüfung.
+
+![Levelkontext aus dem Original-HOG](figures/level-context.svg)
+
+Ein C89-Leser liest gezielt das HOG-Verzeichnis, den RDL-Header und
+die benötigten Minendaten. Beispiel: `LEVEL02.RDL` mit 1.390
+Eckpunkten und 403 Segmenten; Level 27 mit 1.120 und 313. Der
+damalige Bericht dokumentiert 30/30 passende Originallevel und
+77/77 synthetische Level-Tests.
+
+### Die tatsächliche Mission auflösen
+
+Bei der eingebauten Mission werden reguläre Level 1–27 und
+Geheimlevel −1 bis −3 auf die entsprechenden RDL-Dateien abgebildet.
+Bei benannten Missionen sind MSN-Deskriptor, die Levelreihenfolge
+und gegebenenfalls das alternative HOG entscheidend. Das ursprüngliche
+Suchprinzip lautet: lose Leveldatei → alternatives HOG → DESCENT.HOG.
+Nur fehlende Datei oder fehlender Eintrag erlauben den vorgesehenen
+Fallback. Ein beschädigtes höher priorisiertes HOG darf nicht durch
+ein gleichnamiges anderes Level verdeckt werden.
+
+Die zwischen-Level-Variante ist bisher nur strukturell untersucht.
+Eine strukturell lesbare Vorschau ist keine Schreibfreigabe.
+
+Quellen und damalige Testergebnisse:
+[PR #56](https://github.com/ixylon88/DescentMaster-Revival/pull/56),
+[#57](https://github.com/ixylon88/DescentMaster-Revival/pull/57),
+[#58](https://github.com/ixylon88/DescentMaster-Revival/pull/58),
+[#59](https://github.com/ixylon88/DescentMaster-Revival/pull/59),
+[DGSS-v7-Formatforschung](../file-formats/D1_REGISTERED_VALIDATION.md).
+
+## 5. Referenzen, Objekte und Ressourcen
+
+Die Strukturprüfung verwendet einen gemeinsamen C89-Parser mit
+kleinen Lesepuffern und begrenzten Datensatzanzahlen. Sie wird
+schrittweise um semantische Prüfungen erweitert statt durch eine
+zweite, leicht abweichende Implementierung ersetzt.
+
+Wichtig ist die Unterscheidung zwischen aktiven und unbenutzten
+Feldern. Objektdatensätze besitzen je nach Typ unterschiedliche
+Union-Inhalte. Leere Slots, inaktive Daten, neu aufgebaute Links und
+legitime Sentinels können alte Bytes enthalten. Eine Regel für einen
+aktiven Roboter darf nicht auf eine unbenutzte Union angewendet werden.
+
+Zu den bisherigen Prüfungen gehören Objekt- und Spielerreferenzen,
+Wandzuordnung und gegenseitige Wandlinks, Türen, Trigger,
+Kontrollzentrum, aktive KI-Pfade, Elternobjekte von Geschossen und
+angehängte Explosionen. Der damalige Objektbericht erfasste
+1.903 Slots, darunter 1.523 aktive Objekte, 7 Geschosse, 13 Explosionen
+und 9 angehängte Feuerbälle; alle 24 gezielten Referenzmanipulationen
+wurden laut dokumentiertem Test abgewiesen.
+
+### PIG: Ressourcen müssen existieren
+
+Die eigentliche Bedeutung vieler Indizes findet sich in DESCENT.PIG.
+Ein Index muss nicht nur in das numerische Feld passen, sondern in
+einen existierenden Ressourceneintrag.
+
+| Metadaten der Referenz-PIG | Anzahl |
+|---|---:|
+| Texturen | 584 |
+| Roboter | 24 |
+| Waffen | 30 |
+| Powerups | 28 |
+| Polygonmodelle | 78 |
+| Definierte Vclip-Slots | 53 |
+| Definierte Wandclips | 24 |
+
+Der Vclip-Zähler enthält sogar 0, obwohl 53 Slots tatsächlich definiert
+sind. Die Wandclip-Tabelle hat 24 definierte Slots bei einem angegebenen
+Zähler von 26. Damit ist ein einfacher Bereichstest gegen einen
+Zähler unzureichend: Tabellen können Lücken besitzen. Auch muss etwa
+eine Homing-Zielreferenz nur dann geprüft werden, wenn das Geschoss
+tatsächlich ein Homing-Geschoss ist.
+
+Der beschränkte Metadatenleser lädt nicht sämtliche Texturen, Modelle
+oder Sounds. Er prüft die benötigten Tabellen und Grenzen; eine
+vollständige PIG-Validierung oder Editionsidentität ist damit noch
+nicht bewiesen.
+
+Referenzen: [PR #60](https://github.com/ixylon88/DescentMaster-Revival/pull/60),
+[#65](https://github.com/ixylon88/DescentMaster-Revival/pull/65),
+[DGSS-Referenzprüfungen](../file-formats/D1_REGISTERED_VALIDATION.md),
+[PIG-Metadaten und Tests](../file-formats/D1_PIG_METADATA.md).
+
+## 6. Topologie und Texturen
+
+### Warum eine ungültige Textur nicht immer ein Fehler ist
+
+Bei 17 Spielstand/Level-Paaren wurden 40.278 Seiten untersucht.
+16 Seiten enthielten die Textur-ID 1056, obwohl die PIG 584 definierte
+Texturen enthält. Die Werte waren bereits in den ursprünglichen
+RDLs vorhanden: Abyss 1.0 (2), Cavern 1.1 (2), Sechrist (2),
+Observatory 1.3 (8), Serenity (2).
+
+Alle 16 betrafen acht gegenseitige interne `WALL_OPEN`-Paare. Das
+Original verwendet diese Texturen nicht zum Rendern oder Paging der
+offenen Durchgänge. Ein pauschaler Indexbereichstest hätte intakte
+Referenzdaten abgewiesen. Dagegen müssen potenziell später wieder
+sichtbare Türen oder andere Wände weiterhin gültige Texturen
+referenzieren. Die 34 gezielten Textur-Negativtests wurden abgewiesen.
+
+Bei der Archivuntersuchung wurden außerdem drei unabhängig davon
+beschädigte HOG-Dateien dokumentiert (BDROME10.HOG, DEEPFRST.HOG,
+HD.HOG). Sie wurden nicht für diese 17 Referenzlevel verwendet; die
+Ursache der Beschädigung ist nicht geklärt.
+
+### Gegenseitige Segmentverbindungen
+
+![Gemeinsame Fläche zweier Segmente](figures/reciprocal-faces.svg)
+
+Ein internes Segment A, das auf B verweist, benötigt eine eindeutige
+Rückverbindung. Die gemeinsame Fläche besitzt vier identische globale
+Eckpunktindizes. Aus entgegengesetzter Blickrichtung verläuft die
+zyklische Reihenfolge umgekehrt; der Startpunkt darf variieren.
+
+Die bisherigen 17 Referenzen enthielten 17.528 gerichtete interne
+Verbindungen, also 8.764 gegenseitige Paare (mit wiederholten
+Levelvorkommen). Die 25 synthetischen Geometrieprüfungen bestanden,
+17 absichtlich unterbrochene Rückverbindungen wurden erkannt.
+
+Die ursprüngliche temporäre Tabelle benötigte 28 Byte je Segment,
+höchstens 25.200 Byte bei 900 Segmenten, und wurde danach wieder
+freigegeben. Die spätere KI-Erweiterung nutzt die Nachbarindizes
+weiter und vermeidet deren redundante Speicherung.
+
+Referenzen: [PR #66](https://github.com/ixylon88/DescentMaster-Revival/pull/66),
+[#67](https://github.com/ixylon88/DescentMaster-Revival/pull/67),
+[Geometrie- und Texturforschung](../file-formats/D1_SEGMENT_GEOMETRY.md).
+
+## 7. KI-Pfade
+
+![Gültige und ungültige topologische Pfadübergänge](figures/ai-paths.svg)
+
+Nach dem Vorbild der ursprünglichen `validate_path`-Funktion dürfen
+aufeinanderfolgende aktive Pfadpunkte dasselbe oder unmittelbar
+benachbarte Segmente referenzieren. Zwei getrennte Pfade dürfen dagegen
+nicht allein deshalb verbunden werden, weil ihre Einträge im selben
+Pfadpool hintereinander stehen.
+
+Eine zusätzliche Bitmaske mit 2.500 Bits (313 Byte) markiert genau
+die Übergänge, die tatsächlich zu mindestens einem aktiven Pfad
+gehören. Damit bleibt der Prüfvorgang sequenziell; es muss kein
+vollständiger zusätzlicher Pfadpool im Arbeitsspeicher gehalten werden.
+
+| Dokumentierter Befund (#70) | Anzahl |
+|---|---:|
+| Aktive Pfade | 52 |
+| Zu prüfende Pool-Übergänge | 173 |
+| Davon im selben Segment | 57 |
+| Davon in direkt benachbarten Segmenten | 116 |
+| Manipulierte, in-range, nicht benachbarte Übergänge erkannt | 10/10 |
+| Fokussierte KI- und Geometrietests | 70/70 |
+
+Die räumlichen Koordinaten der Pfadpunkte und die momentane
+Passierbarkeit (z. B. geschlossene Türen) sind damit noch nicht
+validiert.
+
+Referenzen: [PR #70](https://github.com/ixylon88/DescentMaster-Revival/pull/70),
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AIPATH.C),
+[Geometrie- und KI-Dokumentation](../file-formats/D1_SEGMENT_GEOMETRY.md).
+
+## 8. Materialisierungszentren und historische Abweichungen
+
+Die integrierte Prüfung von #70 akzeptierte zunächst nur 15 der 17
+Originalspielstände. Die beiden anderen scheiterten an einer älteren
+Regel für die Roboterzentren, nicht an den KI-Pfaden:
+
+| Mission | Original-RDL: Segment | Save: Segment | Tatsächlicher Standort der Station |
+|---|---:|---:|---:|
+| Sechrist | 0 | 0 | 58 |
+| Observatory 1.3 | 0 | 0 | 10 |
+| Observatory 1.3 | 0 | 0 | 26 |
+
+Das Original lädt die 16-Byte-Datensätze der Roboterzentren aus dem
+RDL, rekonstruiert den Stationsindex und belässt das gespeicherte
+Segmentfeld. Bei der Materialisierung greift es über den Stationseintrag
+auf den tatsächlichen Standort zu.
+
+Die korrigierte Regel prüft das ursprüngliche Segmentfeld gegen den
+RDL-Datensatz, die Station dagegen gegen die aus der Levelgeometrie
+rekonstruierte Zuordnung. Das ist keine pauschale Ausnahme für 0.
+
+Im darauf folgenden Bericht (#71) bestanden erstmals alle 17
+Originalspielstände die bis dahin implementierte integrierte Prüfung
+bis zum exakten Dateiende; 44 gezielt veränderte Zentrum-/Stationsfelder
+und die 10 KI-Manipulationen wurden abgewiesen. Die fokussierten
+Geometrie- und Level-Tests umfassten 36 + 88 Prüfungen. Die konkrete
+Geometrieprüfung ist auf den untersuchten RDL-Spieldatenheader v25
+beschränkt.
+
+Das ist ein schönes Beispiel für **präzisere Validierung statt
+großzügigerer Validierung**: Die historische Abweichung wird nicht
+ignoriert, sondern unabhängig bestätigt.
+
+Referenzen: [Issue #69](https://github.com/ixylon88/DescentMaster-Revival/issues/69),
+[PR #71](https://github.com/ixylon88/DescentMaster-Revival/pull/71),
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/FUELCEN.C),
+[GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESAVE.C).
+
+## 9. Räumliche Geometrie und Konvexität
+
+![Konvexes und verformtes Segment](figures/convexity.svg)
+
+Topologie sagt uns, welche Eckpunkte und Flächen verbunden sind.
+Geometrie sagt uns, wo sie sich befinden. Konvexität ist mathematisch
+die Eigenschaft, dass die Verbindungsstrecke zwischen je zwei
+Punkten eines Körpers vollständig im Körper liegt.
+
+Bei einem ideal konvexen Polyeder befinden sich alle Eckpunkte in
+den passenden inneren Halbräumen seiner Flächen. Descent verwendet
+jedoch eine eigene Repräsentation mit leicht nichtplanaren
+Vierecken, Rundungstoleranzen und teilweise triangulierten Seiten.
+Eine zu strenge mathematische Regel ist deshalb nicht automatisch
+eine passende Engine-Invariante.
+
+![Planare und verformte Seitenflächen](figures/planarity.svg)
+
+Der Originalquelltext verwendet eine Ebenentoleranz von 250
+Festkommaeinheiten. In 16.16-Darstellung sind das
+250 / 65536 ≈ 0,003815 Welteinheiten. Oberflächennormalen und
+Seitentypen werden aus den ursprünglichen Eckpunkten abgeleitet.
+Die ursprüngliche Prüfung auf degenerierte Segmente ist zudem
+teilweise an den Editor-Build gebunden.
+
+### Erste exakte mathematische Untersuchung (#73)
+
+| Beobachtung | 17 Levelvorkommen | 11 unterschiedliche RDL-Inhalte |
+|---|---:|---:|
+| Segmente | 6.713 | 5.003 |
+| Seiten | 40.278 | 30.018 |
+| Innerhalb der mathematischen Ebenentoleranz | 29.073 | 20.979 |
+| Außerhalb der mathematischen Ebenentoleranz | 11.205 | 9.039 |
+| Zusammenfallende Eckpunktkoordinaten | 0 | 0 |
+| Verschwindende kanonische Normalen | 0 | 0 |
+| Seiten mit flächenlosem Kandidatendreieck | 0 | 0 |
+| Seiten mit nichtpositiver Mittelpunktorientierung | 7 | 7 |
+| Segmente mit Außenpunkt relativ zu Kandidatendreiecksebene | 1.312 | 1.120 |
+
+Rund 27,8 % der untersuchten Seiten lagen außerhalb der mathematischen
+Ebenentoleranz. Bei 1.312 Segmentvorkommen lagen Eckpunkte außerhalb
+mindestens eines Kandidatendreieck-Halbraums. Darunter sind reguläre
+Level. Das ist **keine Feststellung von 1.312 fehlerhaften Segmenten**:
+Das Modell bildet die endgültige Engine-Geometrie noch nicht ab.
+
+Der erste exakte C89-Baustein prüft Kollinearität ohne Kreuzprodukt-
+Überlauf: Die Komponenten eines Richtungsvektors werden durch ihren
+größten gemeinsamen Teiler geteilt; Länge und Umkehr der Richtung
+spielen danach keine Rolle. Übereinstimmende primitive Richtungen
+bedeuten Kollinearität. Bei zusammenfallenden Punkten ist ebenfalls
+keine eindeutige Dreiecksnormalenrichtung gegeben.
+
+Der damalige Bericht nennt 13 gezielte C89-Tests, 20.000 erzeugte
+Vergleiche und 120.834 Vergleiche mit realen Dreieckskandidaten,
+jeweils ohne Abweichung gegenüber exakter Python-Ganzzahlarithmetik.
+Das allein beweist noch nichts über die gerundete Engine-Normale.
+
+Referenzen: [PR #73](https://github.com/ixylon88/DescentMaster-Revival/pull/73),
+[räumliche Geometrieforschung](../file-formats/D1_SPATIAL_RESEARCH.md).
+
+## 10. Stack, Heap und 16-Bit-Grenzen
+
+![Stack und Heap mit unterschiedlichen Lebensdauern](figures/stack-heap.svg)
+
+Bei einem Funktionsaufruf verbleiben die lokalen Daten der aufrufenden
+Funktionen gewöhnlich auf dem Stack, bis deren Aufruf zurückkehrt.
+Bei verschachtelten Aufrufen summiert sich der Bedarf. Der Heap
+erlaubt explizit reservierte Speicherblöcke mit eigener Lebensdauer,
+beispielsweise durch `malloc` und `free`.
+
+Eine scheinbar harmlose Deklaration in C:
+
+```c
+void validate_geometry(void)
+{
+    unsigned char vertices[3600][12];
+    /* ... */
+}
+```
+
+kann allein 43.200 Byte Stack-Speicher belegen. Auf einem modernen
+PC oft unproblematisch, unter 16 Bit potenziell verheerend.
+
+| Angenommene Stackgröße | Allein durch die Tabelle belegt |
+|---|---:|
+| 4 KiB | 1.055 % |
+| 8 KiB | 527 % |
+| 16 KiB | 264 % |
+| 64 KiB | 66 % |
+| 1 MiB | 4,1 % |
+
+Eine dynamische Reservierung entlastet den Stack, benötigt aber
+weiterhin verfügbaren Heap-Speicher. Hinzu kommen die maximal
+64 KiB großen klassischen x86-Speichersegmente und das
+Compiler-Speichermodell. Eine 16-Bit-Anwendung kann insgesamt mehr
+Speicher adressieren, muss dabei aber die Segmentgrenzen
+berücksichtigen.
+
+Die Konsequenz für unser Projekt sind kleine Puffer, Bitmasken,
+begrenzte Tabellen und klar definierte Lebenszeiten. Ein
+Allokationsfehler muss von einem Geometriefehler unterscheidbar sein;
+der betreffende Teil der Fehlerweitergabe und deterministische
+Speicherausfalltests sowie echte DOS-/Win16-Messungen bleiben in
+[Issue #68](https://github.com/ixylon88/DescentMaster-Revival/issues/68)
+erfasst.
+
+Ein interessanter Bezug zur modernen GPU-Programmierung: Auch dort
+sind Speicherbandbreite, Cache, Datenanordnung und Verzweigungen
+entscheidend. Bei 4K (3840 × 2160) und 120 FPS sind es 995.328.000
+Bildpunkte pro Sekunde, noch ohne Mehrfachberechnungen. Die
+Optimierungsziele haben sich verändert, nicht die Bedeutung
+hardwarenaher Kenntnisse. Diese Analogie ist keine GPU-Implementierung
+des Editors.
+
+## 11. Speichersparender Koordinatenzugriff
+
+![Acht Cacheblöcke mit je acht Eckpunkten](figures/vertex-cache.svg)
+
+Ein räumlicher Eckpunkt besteht aus drei 32-Bit-Koordinaten (12 Byte).
+Statt die maximal 3.600 Eckpunkte vollständig zu speichern, nutzt
+unser eigenständiger C89-Leser 8 Cacheblöcke mit je 8 Eckpunkten:
+64 × 12 = 768 Byte Nutzdaten. Die Verwaltung kommt hinzu (824 Byte
+für den gesamten Kontext auf dem dokumentierten Linux-x86-64-Host).
+
+Der Leser behält den bestehenden FILE-Zeiger bei, merkt die aktuelle
+Dateiposition und stellt sie nach einem Cache-Miss wieder her. Ein
+Cache-Hit benötigt keinen zusätzlichen Streamzugriff. Eine teilweise
+gefüllte letzte Seite bleibt durch die Eckpunktzahl begrenzt; ein
+fehlgeschlagener Lesevorgang wird nicht gecacht.
+
+| Blöcke × Eckpunkte | Nutzdaten | Logische Blockladungen |
+|---|---:|---:|
+| 1 × 1 | 12 B | 53.583 |
+| 4 × 4 | 192 B | 16.478 |
+| 4 × 8 | 384 B | 9.677 |
+| 4 × 16 | 768 B | 5.691 |
+| 4 × 32 | 1.536 B | 3.494 |
+| **8 × 8** | **768 B** | **6.709** |
+| 8 × 16 | 1.536 B | 3.997 |
+| 8 × 32 | 3.072 B | 2.134 |
+| 16 × 4 | 768 B | 9.482 |
+
+Der gewählte Kompromiss spart 98,2 % des maximalen Tabellen-
+Nutzdatenvolumens und rund 87,5 % der logischen Ladevorgänge
+gegenüber Einzelzugriffen mit einem Ein-Eckpunkt-Cache. Er ist
+keine empirisch bewiesene Laufzeitoptimierung für DOS; echte
+Festplattenzugriffe und die Standardbibliothekspufferung wurden
+in diesem Schritt nicht gemessen.
+
+Dokumentiert sind 26/26 synthetische Tests und 53.704 bytegenaue
+Koordinatenvergleiche bei unveränderter Dateiposition. Der Leser
+reserviert selbst keinen dynamischen Speicher; der Aufrufer legt
+die Speicherlebenszeit seines Kontexts fest. Er ist noch nicht
+in den vollständigen räumlichen Validator eingebunden.
+
+Referenzen: [PR #74](https://github.com/ixylon88/DescentMaster-Revival/pull/74),
+[Messaufbau und alle Cache-Varianten](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md).
+
+## 12. Festkomma-Normalen und Ebenenabstände
+
+![Normalenkonstruktion aus zwei Kanten](figures/normal-construction.svg)
+
+### Mathematische Grundlage
+
+Für drei Punkte A, B und C verwendet Descent die aufeinanderfolgenden
+Kantenvektoren
+
+$$
+\mathbf u=B-A,\qquad \mathbf v=C-B.
+$$
+
+Eine normierte Flächennormale ist bei nichtverschwindendem Kreuzprodukt
+
+$$
+\mathbf n=\frac{\mathbf u\times\mathbf v}{\lVert\mathbf u\times\mathbf v\rVert}.
+$$
+
+Für eine Ebene mit Normaleneinheitsvektor n und einem Punkt A in der
+Ebene ist der vorzeichenbehaftete Abstand eines Punkts P mathematisch
+
+$$
+d=\mathbf n\cdot(P-A).
+$$
+
+Das Vorzeichen beschreibt die Seite der Ebene. Bei exakten
+Rechnungen verändert positive Skalierung der beiden Kanten die
+Richtung der normierten Kreuzproduktnormale nicht.
+
+### Das Original rechnet anders als ideale Mathematik
+
+16.16-Festkommazahlen stellen reelle Werte als signed 32-Bit-Rohwert r
+mit der Skalierung r / 65536 dar. Der darstellbare Bereich ist
+−32768 bis 32768 − 1/65536, die Auflösung ist 1/65536.
+
+Die veröffentlichte x86-Implementierung skaliert beide Kanten vor
+dem Kreuzprodukt **separat**, damit Über- und Unterläufe vermieden
+werden. Sie verwendet dabei die bitweise ODER-Verknüpfung der
+Beträge der drei Komponenten, nicht bloß ihr Maximum.
+Anschließend erfolgen Kreuzprodukt, Vektorlänge und Normierung.
+
+Bitverschiebung und Division runden verschieden: Der arithmetische
+Rechtsshift entspricht einer Abrundung negativer Zahlen in Richtung
+−∞, während die signed x86-Division in Richtung 0 abschneidet.
+Die ursprüngliche Quadratwurzelroutine verwendet Newton-Iteration
+mit tabellarischer Startschätzung und optimierten Schleifendurchläufen.
+
+Eine synthetische, mathematisch nichtkollineare Punktfolge kann
+nach der Skalierung eine Nullnormale ergeben, wenn ihre kleine
+positive senkrechte Komponente weggerundet wird. Die entsprechende
+negative Komponente kann dagegen durch den arithmetischen Shift
+erhalten bleiben. Die exakte Kollinearitätsprüfung ersetzt die
+gerundete Normalenberechnung also nicht.
+
+### Kampagnenweiter Abgleich (#76)
+
+Die dokumentierte Untersuchung umfasst alle 30 eingebetteten RDLs
+der bereitgestellten Registered-Installation, einschließlich drei
+Geheimlevel (15.333 Segmente, 91.998 Seiten).
+
+| Beobachtung | Anzahl |
+|---|---:|
+| Mathematisch außerhalb der absoluten Ebenentoleranz | 16.538 |
+| Im Festkomma-Referenzmodell außerhalb | 16.648 |
+| Unterschiedliche anfängliche Schwellenentscheidungen | 394 |
+| Exakt innerhalb, Modell außerhalb | 252 |
+| Exakt außerhalb, Modell innerhalb | 142 |
+| Verschwindende kanonische Normalen (beide Ansätze) | 0 |
+
+Beispiel: Level 1, Segment 108, Seite 3 (nullbasiert) ist
+mathematisch innerhalb, im Modell ergibt sich +258.
+Geheimlevel 3, Segment 51, Seite 0 liegt mathematisch außerhalb,
+im Modell ergibt sich +201.
+
+Eine mathematisch genauere Rechnung kann also zu einem anderen
+Ergebnis führen als die ursprüngliche Rechnung. Die Zahlen beziehen
+sich auf die **erste** Ebenenentscheidung, nicht auf den später
+endgültig festgelegten Seitentyp.
+
+Das Python-Referenzmodell wurde aus den veröffentlichten
+Assemblerquellen hergeleitet. Die damaligen Berichte nennen
+15 gezielte Tests und 120.000 Quadratwurzel-Vergleiche ohne
+Abweichung zur unabhängigen Nächstwert-Formel. Die ursprünglichen
+Assemblerfunktionen bzw. das Retail-EXE wurden hierbei nicht
+ausgeführt; es handelt sich nicht um einen bitgenauen
+Original-EXE-Nachweis.
+
+Referenzen: [PR #76](https://github.com/ixylon88/DescentMaster-Revival/pull/76),
+[VECMAT.ASM](https://github.com/videogamepreservation/descent/blob/master/VECMAT/VECMAT.ASM),
+[FIX.ASM](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.ASM),
+[FIX.INC](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.INC),
+[ausführliche Arithmetikforschung](../file-formats/D1_SPATIAL_RESEARCH.md).
+
+## 13. Portable breite Arithmetik in ANSI C89
+
+![Breite Arithmetik aus zwei Wörtern](figures/wide-arithmetic.svg)
+
+Das Original nutzt breite Zwischenresultate für Festkommaprodukte.
+Unser portabler Kern soll weder `long long` (nicht ANSI C89) noch
+eine Gleitkommaeinheit voraussetzen. Daher stellt er einen 64-Bit-
+Zwischenwert als zwei explizit auf 32 Bit begrenzte Wörter dar:
+
+```c
+typedef struct Wide {
+    unsigned long hi, lo;
+} Wide;
+```
+
+Multiplikation erfolgt mit 16-Bit-Teilprodukten, Additionen mit
+expliziten Überträgen. Die Maskierung ist auch auf Hosts wichtig,
+auf denen `long` 64 Bit groß ist. Negative Rundungsrichtungen sind
+explizit implementiert, da bestimmte negative Operationen in C89
+nicht portabel definiert sind.
+
+Für die beschränkte Vektorlänge verwendet der portable Baustein
+eine binäre Suche nach der nächsten ganzzahligen Quadratwurzel
+statt einer direkten Nachbildung der Newton-Schleife. Eine
+Übereinstimmung ist im untersuchten Bereich getestet, nicht für
+sämtliche theoretisch möglichen Zwischenwerte bewiesen.
+
+Der damalige #77-Bericht dokumentiert:
+
+| Vergleich | Anzahl |
+|---|---:|
+| Gezielte C89-Tests auf Linux (breiteres long) | 21/21 |
+| Erzeugte Normalen-/Distanzvergleiche | 60.000 |
+| Kanonische Normalen der Kampagne | 91.998 |
+| Ebenenabstände der Kampagne | 91.998 |
+| Gesamte Modellvergleiche | 243.996 |
+
+Keine Abweichung gegenüber dem Python-Referenzmodell; ASan und
+UBSan bei den fokussierten Tests ohne gemeldeten Fehler. Die
+i386-Objektkompilierung wurde berichtet, lokale 32-Bit-Ausführung
+war mangels libc-Entwicklungsbibliotheken nicht möglich.
+Die beiden Windows-CI-Pipelines von #77 waren erfolgreich.
+Echte DOS-/Win16-Tests und der Vergleich mit ausgeführtem
+Original-Assembler stehen noch aus.
+
+Der Baustein benötigt keine dynamische Speicherallokation und
+ist noch nicht in die produktive räumliche Save-Validierung
+eingebunden.
+
+Referenz: [PR #77](https://github.com/ixylon88/DescentMaster-Revival/pull/77),
+[Implementierungs- und Testdetails](../file-formats/D1_SPATIAL_RESEARCH.md).
+
+## 14. Triangulierung und ihre Rücknahme
+
+![Triangulierung und erneute Einstufung als Viereck](figures/detriangulation.svg)
+
+Die Engine kann eine Seitenfläche als Viereck oder als zwei Dreiecke
+darstellen, getrennt durch eine der Diagonalen 0–2 oder 1–3.
+Die kanonische Normale wird anhand der drei kleinsten globalen
+Eckpunkt-IDs konstruiert; die Orientierung wird anschließend angepasst.
+Das soll Rundungsunterschiede bei umgekehrter Umlaufrichtung
+reduzieren.
+
+Wird eine Seite zunächst als nichtplanar eingestuft, wählt die
+Engine bei internen Verbindungen die Diagonale über den kleinsten
+globalen Eckpunkt. Bei äußeren Seiten bestimmt ein Skalarprodukt
+die Wahl. Anschließend werden die beiden gegenüberliegenden
+Punkte gegen die jeweils andere Dreiecksebene geprüft.
+Die später verwendete Vorzeichenklassifikation lautet:
+
+| Vorzeichen | Bedingung für Rohabstand d |
+|---|---|
+| +1 | d > 250 |
+| 0 | −251 ≤ d ≤ 250 |
+| −1 | d < −251 |
+
+Ist eines der beiden Vorzeichen null oder sind die Vorzeichen
+verschieden, kehrt die Seite zur Viereckrepräsentation zurück.
+Die Toleranz ist wegen der Festkommarundung asymmetrisch.
+
+### Zwei Varianten der Normalenverwaltung
+
+Der Originalquelltext besitzt eine Variante mit gespeicherten
+Normalen und eine mit `COMPACT_SEGS`. Sie berechnen die
+Dreiecksnormalen interner Verbindungen teilweise in unterschiedlicher
+Eckpunktreihenfolge. In exakter Mathematik wäre das häufig
+unproblematisch; in Festkommaarithmetik entstehen unterschiedliche
+Rundungsresultate.
+
+| Modellbefund, 30 Kampagnenlevel | Gespeicherte Normalen | COMPACT_SEGS |
+|---|---:|---:|
+| Seiten | 91.998 | 91.998 |
+| Endgültiges Viereck | 75.918 | 75.919 |
+| Endgültige Diagonale 0–2 | 8.075 | 8.074 |
+| Endgültige Diagonale 1–3 | 8.005 | 8.005 |
+| Zurückgenommene Triangulierung | 568 | 569 |
+| Verschwindende endgültige Normale | 0 | 0 |
+
+Bei 17 Seiten unterscheiden sich die endgültigen Seitentypen,
+bei 2.704 Seiten mindestens eine Normalenkomponente. Die zehn
+synthetischen Modelltests enthalten auch einen gezielten
+profilabhängigen Fall. Diese Zahlen sind Vergleiche zwischen zwei
+quelltextbasierten Modellen, keine festgestellten Engine-Fehler.
+Das konkrete Profil des veröffentlichten DOS-EXE ist noch
+unabhängig zu bestätigen. Das Modell rekonstruiert noch keine
+Cache-Historie, späteren Reparaturen oder Kollisionsmasken.
+
+Referenz: [PR #78](https://github.com/ixylon88/DescentMaster-Revival/pull/78),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C),
+[räumliche Geometrieforschung](../file-formats/D1_SPATIAL_RESEARCH.md).
+
+## 15. Aktueller Stand und nächste Schritte
+
+Bis zu diesem archivierten Stand sind die Struktur-, Ressourcen-,
+Textur-, Topologie-, KI-Pfad- und Stationsprüfungen in einem gemeinsamen
+Forschungsvalidator zusammengeführt. Der zuletzt dokumentierte
+integrierte Lauf (#71) umfasst 17/17 Originalspielstände am exakten
+Dateiende und die gezielten Manipulationen. Die folgenden räumlichen
+Bausteine und Referenzmodelle sind **noch separat**.
+
+Die noch offenen Punkte sind insbesondere:
+
+- Originales DOS-Buildprofil und Vergleich mit ausgeführter
+  Originalarithmetik, danach portable C89-Seitenkonstruktion.
+- Räumliche Segmentgrenzen, tatsächliche Punkt-in-Segment-Regeln
+  sowie Objekt- und KI-Punktkoordinaten.
+- Übrige aktive Zustands-/Ressourcenregeln, zwischen-Level-Fälle,
+  eindeutige Installations-/Missionsidentität.
+- Vollständiges gemeinsames Sicherheitskonzept für Eingabe und
+  tatsächliche Ausgabe, Restore, Export und Originalspiel-Rundläufe.
+- Echte DOS-/Win16-Speicher- und Laufzeitmessungen, klare
+  Fehlerdiagnosen bei Speichermangel (#68).
+
+Für die manuellen Windows-95-/XP-Tests ergänzt #78 ein separates
+Legacy-CI-Paket mit Normalen-, Koordinaten- und Kollinearitätstests.
+Die erwarteten Testzahlen sind 20, 26 und 13, also zusammen 59
+Prüfungen ohne Fehler auf 32-Bit-long-Hosts. Ein erfolgreiches
+CI-Build auf einem modernen Windows-Host ist nicht dasselbe wie
+eine bestätigte Ausführung unter historischen Windows-Versionen.
+Die genaue Anleitung steht im [Werkzeug-README](../../modern/tools/README.md).
+
+**Fortschreibung:** Bei jedem weiteren technischen PR wird dieser
+Bericht im selben PR um die neue Erklärung, relevante Mathematik,
+Diagramme, Befunde, Testumfang und offene Grenzen ergänzt. Frühere
+Abschnitte werden nicht stillschweigend überschrieben; Korrekturen
+werden nachvollziehbar vermerkt. Der Bericht und die Abbildungen
+sollen ohne Zugriff auf frühere Chats verständlich bleiben.
+
+### Weiterführende technische Quellen
+
+- [D1 Registered DGSS v7](../file-formats/D1_REGISTERED_VALIDATION.md)
+- [Historische Formate](../file-formats/D1_HISTORICAL_FORMATS.md)
+- [PIG-Metadaten](../file-formats/D1_PIG_METADATA.md)
+- [Segmentgeometrie und Referenzen](../file-formats/D1_SEGMENT_GEOMETRY.md)
+- [Räumliche Geometrie, Cache und Festkomma](../file-formats/D1_SPATIAL_RESEARCH.md)
+- [Waffenreferenz](../../modern/WEAPONS.md)
+- [Reproduzierbare Forschungs- und Testwerkzeuge](../../modern/tools/README.md)
+- [Projektübergabe](../project-handoff.md)
+
