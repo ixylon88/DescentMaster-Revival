@@ -708,3 +708,32 @@ command is configured in CI but has not been executed locally in
 this increment. Windows/legacy test builds include the new
 standalone executable. This verifies fixed-length in-level DGSS
 v7 edits only; no production write gate or full save validation.
+
+### Private edited-copy matrix (Linux host)
+
+The strict-C89 focused verifier and the existing cross-planner fixture
+suite passed in #95 CI. To reproduce the separate private test encoder
+matrix, build the integrity shared library with the local compiler:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_edit_integrity.c -o /tmp/d1-integrity.so
+python -m py_compile modern/tools/verify_d1_archive_edits.py
+python modern/tools/verify_d1_archive_edits.py /tmp/d1-integrity.so \
+  /path/to/verified/dms-d1-structure-tests \
+  --archive /private/variants.7z --root INSTALLATION_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT
+```
+
+Repeat --root for the same explicitly chosen v7 installation roots as
+the archive-position harness. Omit optional arguments if not needed.
+Use the checksum-verified #95 artifact or a matching complete build.
+Requires Python 3.13.5 on the tested Linux host, native ctypes ABI and
+libarchive for 7z. Expected for the supplied corpus: 21 original
+assessments, 168 accepted copies (21 no-op, 147 edited), 21 omitted-plan
+rejections and 63 bad-output rejections; original hashes unchanged.
+The helper encodes an independent test plan, not the production
+planner, and repeats the existing C89 spatial/structural checks.
+It creates only temporary copies and never activates an edited save.
+No original-game runtime or full semantic safety assertion.
