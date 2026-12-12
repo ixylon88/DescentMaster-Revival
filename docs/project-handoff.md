@@ -175,9 +175,16 @@ active centers in the declared segment. The focused 32 local
 sanitizer checks passed; new integrated CLI/CI and private batch
 verification remain separate. No production write path or GUI changed.
 
-Next: verify the new policy CLI and private assessment batch; then
-independently verify patch plans and actual staged bytes and design
-the common write gate; remaining
+PR #94 is merged and both final CI workflows passed. The previous
+private assessment rerun remains distinct from those CI results.
+The new independent D1 in-level v7 edit-intent verifier compares
+the actual plan and staged bytes against separately supplied raw
+intent; 38 focused local sanitizer checks pass. Cross-planner
+fixture tests and all compiler builds are configured, pending
+verification. No production writer integration or new private run.
+
+Next: verify actual planner agreement, edited private copies and
+the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
