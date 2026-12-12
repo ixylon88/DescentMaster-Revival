@@ -29,6 +29,8 @@ try {
     $levelTests = Join-Path $root 'tests\test_level.c'
     $d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
     $d1GeometryTests = Join-Path $root 'tests\test_d1_geometry.c'
+    $d1Spatial = Join-Path $root 'core\dms_d1_spatial.c'
+    $d1SpatialTests = Join-Path $root 'tests\test_d1_spatial.c'
     $mission = Join-Path $root 'core\dms_mission.c'
     $missionTests = Join-Path $root 'tests\test_mission.c'
     $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
@@ -83,6 +85,13 @@ try {
     if (-not $SkipTests) {
         & .\dms-format-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 format tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Spatial $d1SpatialTests /Fe:dms-d1-spatial-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 spatial test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-spatial-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 spatial tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Geometry $d1GeometryTests /Fe:dms-d1-geometry-tests.exe
