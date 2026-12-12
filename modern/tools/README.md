@@ -674,3 +674,37 @@ using a new matching diagnostic artifact. Expected for the #92/#93
 corpus: 21 accepted prerequisites and 35 coordinate mutation holds;
 these are expected values until the new CLI is actually run. Keep all
 private inputs local. No game execution or production writer change.
+
+
+### Independent D1 edit integrity
+
+Focused local command (GCC 14.2.0):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_edit_integrity.c \
+  -o /tmp/dms-d1-edit-integrity-tests
+/tmp/dms-d1-edit-integrity-tests
+
+```
+
+Expected: 38 checks, zero failures. The existing save-field test
+suite now also links the independent D1 verifier:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_probe.c modern/core/dms_format.c \
+  modern/core/dms_fields.c modern/core/dms_fixed16.c \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_fields.c \
+  -o /tmp/dms-fields-tests
+/tmp/dms-fields-tests
+
+```
+
+The six planner/extension stages use separate raw intents, a
+synthetic source file and temporary staged streams. This latter
+command is configured in CI but has not been executed locally in
+this increment. Windows/legacy test builds include the new
+standalone executable. This verifies fixed-length in-level DGSS
+v7 edits only; no production write gate or full save validation.
