@@ -209,9 +209,18 @@ artifact: 301 structure tests and private settings matrix 21 originals,
 The next increment checks full signed player/current level agreement
 and local player object ID 0, preserving existing range/type rules.
 Local inventory: all 21 originals agree; one connection byte is 3.
-New C89/CLI and private player mutation matrix pending verification.
+PR #98 merged; both CI workflows passed. Verified local artifact:
+332 structure checks, 21 originals, 21 connection copies and 105
+expected reference failures. The next increment adds D1 effect timing
+classification and active arithmetic risk hold to common validation.
+25 timing and 39 orchestration checks with sanitizers, 10338 Python
+comparisons, 42 private effect states agree; no original arithmetic
+risk. Expired/future timestamps are not rejected solely for their
+state. Full new CLI CI and private common-candidate rerun pending.
+#30 remains open; no writer or new authorization.
 
-Next: verify the new player parser and private matrix, then continue remaining player/settings,
+Next: verify new timing integration and continue remaining player/settings,
+reactor/boss state, other time consumers,
 footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
