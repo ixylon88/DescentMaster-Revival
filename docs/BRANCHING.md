@@ -33,9 +33,11 @@ enforced, use separate rulesets for the branches. Do not automatically
 delete dev after promotion. Do not require path-filtered CI checks for
 every PR without accommodating documentation-only changes.
 
-The owner applies the settings in GitHub Settings > Rules > Rulesets.
-At the 2026-12-12 check before this change, both branches were reported
-unprotected and the ruleset list was empty. This document states the
-agreed policy, not a claim of administrative enforcement. Verify after
-the owner has configured the rules. See
+The owner applied separate active rulesets, verified via the GitHub API
+on 2026-12-12: Protected Development (29368200) targets dev and allows
+only squash; Protected Stable (29368495) targets main and allows only
+merge. Both require PRs, forbid force pushes and deletion, and have
+no bypass actors. Repository-level merge/squash enabled, rebase
+disabled. Configuration was read back, not tested with forbidden pushes.
+See
 [GitHub ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
