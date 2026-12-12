@@ -1248,3 +1248,36 @@ Keine erneute Ausführung des Originalspiels und keine vollständige
 Validierung anderer Speicherformate. Die genaue Identität und
 Spielzustandsbedeutung der sieben Spezialfälle sowie die Laufzeit
 historischer Varianten bleiben separat zu bestätigen.
+
+## 22. Vier räumliche Diagnosezustände
+
+![Begrenzte Suche nach einem akzeptierenden Segment](figures/bounded-position-lookup.svg)
+
+Die bisherige Maske beantwortet lediglich, ob der gespeicherte
+Mittelpunkt im angegebenen Segment akzeptiert wird. Die neue
+optionale C89-Suche prüft bei einer Abweichung zunächst direkte
+Nachbarn und dann die übrigen Segmente, bis ein Kandidat gefunden
+ist. Die gespeicherte Segmentnummer hat Vorrang, selbst wenn ein
+Punkt auf einer gemeinsamen Fläche auch zu einem Nachbarn passt.
+
+Es gibt vier Zustände: angegebenes Segment akzeptiert, alternatives
+Segment akzeptiert, kein Kandidat und Berechnungsfehler. Der dritte
+Zustand setzt voraus, dass alle nötigen Prüfungen erfolgreich
+ausgeführt wurden. Ein Berechnungsfehler wird nicht als räumliche
+Ablehnung interpretiert. Die Suche benötigt höchstens 900 Abfragen
+pro Position; ohne Rekursion und zusätzliche Besuchstabelle.
+Das ist eine Existenzsuche, nicht die originale rekursive
+Suchreihenfolge oder eine Kollisionsprüfung.
+
+Die bisherigen Schnittstellen bleiben erhalten; der zusätzliche
+Aufruf --locate-positions liefert die neuen Zähler und je Kategorie
+den ersten alternativen Segmentkandidaten mit Koordinatenoffset.
+14 gezielte C89-Tests und sieben synthetische Integrationstests
+sind vorbereitet. Ein vollständiger lokaler Checkout ist weiter
+nicht verfügbar; Ausführung des neuen Codes und neuer privater
+Referenzlauf sind noch zu verifizieren. Die beiden abschließenden
+CI-Läufe von #92 waren erfolgreich. Es findet keine Reparatur,
+kein Umhängen und keine neue Schreibsperre statt.
+
+Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92).
