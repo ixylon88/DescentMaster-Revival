@@ -3,6 +3,7 @@
 
 #include "dms_d1_position_policy.h"
 #include "dms_d1_edit_integrity.h"
+#include "dms_d1_effect_timing.h"
 
 /* No caller-supplied boolean can waive these unfinished prerequisites. */
 #define DMS_D1_PENDING_IDENTITY 1U
@@ -17,7 +18,8 @@ typedef enum DmsD1CandidateStatus {
     DMS_D1_CANDIDATE_UNCHECKED = 0,
     DMS_D1_CANDIDATE_INCOMPLETE,
     DMS_D1_CANDIDATE_FAILED,
-    DMS_D1_CANDIDATE_SPATIAL_HOLD
+    DMS_D1_CANDIDATE_SPATIAL_HOLD,
+    DMS_D1_CANDIDATE_TIMING_HOLD
 } DmsD1CandidateStatus;
 
 typedef struct DmsD1ValidationReport {
@@ -28,6 +30,8 @@ typedef struct DmsD1ValidationReport {
     DmsD1PositionReport positions;
     DmsD1LocationReport locations;
     DmsD1PositionDecision spatial;
+    int timing_checked; /* successful prefix read, not a write permission */
+    DmsD1TimingReport timing;
 } DmsD1ValidationReport;
 
 /* Read-only common candidate check for originals, staged files and
