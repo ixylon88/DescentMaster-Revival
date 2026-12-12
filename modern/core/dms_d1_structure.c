@@ -382,7 +382,7 @@ static int ai_state(Reader *r)
             r->report->section = "AI path adjacency";
             return reference_error(r);
         }
-        if (r->positions && (r->ai.points[i / 8U] & (1U << (i % 8U))) &&
+        if (r->positions && dms_d1_ai_point_required(&r->ai, i) &&
             !position(r, current, record + 4U, r->report->offset - 12UL, 1)) return 0;
         previous = current;
     }
@@ -503,7 +503,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     DmsD1Geometry *geometry;
     DmsD1LevelIndex *index = NULL;
     FILE *stream = NULL;
-    PositionContext ctx;
+    PositionContext *ctx = NULL;
     DmsLevelStatus level_status;
     DmsD1StructureStatus status;
     if (positions) memset(positions, 0, sizeof(*positions));
@@ -518,7 +518,10 @@ static DmsD1StructureStatus check_geometry(const char *path,
     }
     if (positions) {
         index = (DmsD1LevelIndex *)malloc(sizeof(*index));
-        if (!index) {
+        ctx = (PositionContext *)malloc(sizeof(*ctx));
+        if (!index || !ctx) {
+            free(index);
+            free(ctx);
             free(geometry);
             report->section = "RDL position index allocation";
             return DMS_D1_STRUCTURE_MEMORY;
@@ -532,20 +535,22 @@ static DmsD1StructureStatus check_geometry(const char *path,
     } else if (!dms_d1_pig_metadata(pig_path, &resources)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
-    } else if (positions && !dms_d1_vertices_init(&ctx.vertices, stream,
+    } else if (positions && !dms_d1_vertices_init(&ctx->vertices, stream,
         index->vertex_start, index->vertex_end, metadata.vertices)) {
         report->section = "RDL coordinate table";
         status = DMS_D1_STRUCTURE_POSITION;
     } else {
-        ctx.index = index;
-        ctx.report = positions;
-        status = check(path, metadata.segments, report, 1, &resources, geometry,
-            positions ? &ctx : NULL);
+        if (ctx) {
+            ctx->index = index;
+            ctx->report = positions;
+        }
+        status = check(path, metadata.segments, report, 1, &resources, geometry, ctx);
     }
     if (stream && fclose(stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
         report->section = "RDL close";
         status = DMS_D1_STRUCTURE_IO;
     }
+    free(ctx);
     free(index);
     free(geometry);
     if (positions && status != DMS_D1_STRUCTURE_OK) memset(positions, 0, sizeof(*positions));
