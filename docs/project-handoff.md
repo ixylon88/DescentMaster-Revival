@@ -196,7 +196,17 @@ with the location parser stubbed; actual parser integration CI and
 private rerun are separate. Stable path identity/contents are caller
 preconditions; no handle-bound transaction or writer change.
 
-Next: close remaining semantics and independent resource identity;
+PR #96 is merged; both final CI runs passed, including 29
+orchestration and ten real-parser common-review scenarios.
+The in-level reference parser now checks the two selected weapon
+indices and 32-bit difficulty (0..4); new status SETTINGS blocks
+common review on failure. Cheat/turbo and remaining settings/player
+semantics are not settled. Local inventory: all 21 private v7
+headers satisfy these three rules, two cheats enabled, no turbo.
+New C89/CI and private mutation matrix pending verification.
+
+Next: verify the new parser, then continue remaining player/settings,
+footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and

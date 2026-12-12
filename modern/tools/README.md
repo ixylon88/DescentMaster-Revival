@@ -773,3 +773,35 @@ report shows pending=3 for identity and semantics; never interpret
 it as permission to write. The review report distinguishes source,
 plan, output, and staged failures. Caller must keep inputs stable
 and ensure distinct files. Full new CLI CI and private rerun pending.
+
+
+### In-level settings index checks
+
+Python 3.13.5 local inventory (read only):
+
+```sh
+python -m py_compile modern/tools/verify_d1_settings.py
+python modern/tools/verify_d1_settings.py --archive /private/variants.7z \
+  --special /private/special.7z
+
+```
+
+Actual: 21 v7 occurrences; distributions and original SHA-256 values
+in D1_REGISTERED_VALIDATION.md. The same helper can check the updated
+structure CLI with the explicit resource roots used by the archive
+position batch:
+
+```sh
+python modern/tools/verify_d1_settings.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT \
+  --executable /path/to/new/dms-d1-structure-tests
+
+```
+
+Repeat --root for all selected installation roots. The expected matrix
+is 21 original successes, 42 boundary copies and 147 settings failures
+(42 primary, 42 secondary, 63 difficulty), exact section and cleared
+position reports. This mutation matrix is pending the new build, not a
+reported test result yet. Only isolated temporary working files are
+changed; archive hashes are checked. No gameplay or write authorization.

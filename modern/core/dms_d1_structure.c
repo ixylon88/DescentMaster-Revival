@@ -426,6 +426,19 @@ static int ai_state(Reader *r)
     return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
 }
 
+/* The original restore selects these slots directly and difficulty
+   indexes five-entry robot/weapon tables. Laser level and ownership
+   are distinct fields. Cheat/turbo truth values need separate review. */
+static int settings(Reader *r, const unsigned char *p)
+{
+    if (p[137] >= 5U) r->report->section = "selected primary weapon";
+    else if (p[138] >= 5U) r->report->section = "selected secondary weapon";
+    else if (le32(p + 139U) >= 5UL) r->report->section = "difficulty";
+    else return 1;
+    r->status = DMS_D1_STRUCTURE_SETTINGS;
+    return 0;
+}
+
 static void parse(Reader *r)
 {
     unsigned char raw[8], prefix[PREFIX_END - BETWEEN_OFFSET - 4UL];
@@ -454,6 +467,7 @@ static void parse(Reader *r)
     if (!take(r, prefix, sizeof(prefix))) return;
     /* Player.objnum: player-relative +16, after the 21-byte mission/level/time prefix. */
     r->player_object = le32(prefix + 37U);
+    if (!between && r->references && !settings(r, prefix)) return;
     if (!between) {
         if (!counted(r, "objects", 1UL, 350UL, 264UL, OBJECT) ||
             !counted(r, "walls", 0UL, 175UL, 24UL, WALL) ||

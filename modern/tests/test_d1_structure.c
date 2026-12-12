@@ -97,6 +97,37 @@ static void test_references(void)
     data[5474UL] = 255U; /* no trigger */
     put32(5507UL, 1UL); /* one active door part */
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    /* Absolute independent fixture offsets: player ends at 0x1431.
+       Check all five slots/difficulties without requiring possession. */
+    for (i = 0U; i < 5U; ++i) {
+        data[0x1431UL] = data[0x1432UL] = (unsigned char)i;
+        put32(0x1433UL, (unsigned long)i);
+        expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    }
+    data[0x1431UL] = 5U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected primary weapon");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x1431UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected primary weapon");
+    data[0x1431UL] = 0U;
+    data[0x1432UL] = 5U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected secondary weapon");
+    data[0x1432UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected secondary weapon");
+    data[0x1432UL] = 0U;
+    put32(0x1433UL, 5UL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0x10000UL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0UL);
+    /* Deliberately not a new rule for noncanonical truth values. */
+    put32(0x1437UL, 2UL);
+    put32(0x143bUL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x1437UL, 0UL);
+    put32(0x143bUL, 0UL);
     put32(0x13BDUL + 16UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
     put32(0x13BDUL + 16UL, 0UL);
