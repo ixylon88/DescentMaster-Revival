@@ -43,6 +43,14 @@ releases. Use shared compatibility table `docs/compatibility/README.md`.
 3. **Our modernized program:** its own `modern-v...` version, not confused
    with original 2.0; a historical patch uses `legacy-patch-v...`.
 
+## Publication checkpoint
+
+See [pre-publication audit](PUBLICATION_AUDIT.md). Keep the repository
+private until the owner has resolved the recorded rights, history,
+hosted-data and settings review. Public visibility and an open-source
+license are separate decisions. This checkpoint does not grant rights
+to historical editor material or original game assets.
+
 ## Release safety and rights
 
 * The available historical `DMSGE.TXT` names the author but contains no grant
