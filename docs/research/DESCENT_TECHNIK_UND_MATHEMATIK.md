@@ -1165,3 +1165,47 @@ durchlaufen. Keine Aussagen über tatsächliche DOS-/Win16-Laufzeit.
 Quellen: [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
 [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90).
+
+## 21. Warum ein Originaleckpunkt außerhalb liegen kann
+
+![Auswertung der Eckpunktmasken](figures/corner-mask-audit.svg)
+
+Nun wurden alle acht Eckpunkte jedes der 15.333 Kampagnensegmente
+untersucht. Von 122.664 lokalen Eckpunktvorkommen werden 326 im
+eigenen Segment als außerhalb klassifiziert; darunter erneut die
+25 lokalen Eckpunkte null. Bei 315 akzeptiert ein direkter Nachbar
+die Position, bei drei ein anderes Segment mit derselben globalen
+Eckpunkt-ID. Acht finden selbst bei vollständiger Modellprüfung
+des Levels kein akzeptierendes Segment.
+
+Von 329 verletzten Seitenbedingungen betreffen 327 Vierecke,
+davon 316 nach einer zurückgenommenen Triangulierung. Bei einem
+solchen Viereck wird eine einzige Ebene für vier möglicherweise
+nicht koplanare Punkte verwendet. Von den 327 Viereckbefunden
+liegen 139 nach dem idealen, ganzzahlig berechneten Ebenenabstand
+noch innerhalb der Toleranz. Das ist keine neue Validierungsregel:
+Die Originalarithmetik entscheidet nicht immer wie die ideale
+Ebene. Das erklärt einen Teil der Abweichungen, ohne die Geometrie
+als fehlerhaft zu deklarieren.
+
+Die Originalquelle unterscheidet die Suche nach dem passenden
+Segment, das Umhängen von Objekten und die Reparaturposition.
+KI-Sicherheitsstützpunkte erhalten zusätzlich einen Versatz
+von 1/16 in Richtung des Zielsegments. Ein Modellbefund
+darf weder automatisch als Reparaturauftrag noch als Beweis
+eines beschädigten Spielstands behandelt werden.
+
+Die CI von #91 bestätigt sieben integrierte synthetische Fälle
+und 258 bestehende Strukturtests; alle drei Compilerjobs waren
+erfolgreich. Die neue Eckpunktuntersuchung stimmt für alle
+122.664 Masken zwischen Python und C89 überein. Fünf synthetische
+Ebenenprüfungen bestanden; Original-HOG unverändert. Keine
+Originalspielausführung und keine neue integrierte private
+Spielstandprüfung. Ein Linux-Testartifact mit eigener CLI und
+Punktbibliothek ist für den privaten Streaming-Test vorgesehen.
+
+Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
