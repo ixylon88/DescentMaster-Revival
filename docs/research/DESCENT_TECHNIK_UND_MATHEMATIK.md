@@ -1036,6 +1036,7 @@ ist noch nicht in den Produktionsvalidator eingebunden.
 DOS-/Win16-Laufzeit und Speicherbedarf bleiben separat zu messen.
 Die räumliche Punktklassifikation ist der nächste Schritt.
 
-Quellen: [technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
+Quellen: [PR #88](https://github.com/ixylon88/DescentMaster-Revival/pull/88),
+[technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md) und
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
