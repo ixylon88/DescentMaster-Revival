@@ -65,6 +65,8 @@ try {
     $saveNameTests = Join-Path $root 'tests\test_save_name.c'
     $laserTests = Join-Path $root 'tests\test_laser_labels.c'
     $fieldsTests = Join-Path $root 'tests\test_fields.c'
+    $d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
+    $d1EditIntegrityTests = Join-Path $root 'tests\test_d1_edit_integrity.c'
     $formatTests = Join-Path $root 'tests\test_formats.c'
     $tests = Join-Path $root 'tests\test_probe.c'
     $gui = Join-Path $root 'win32\main.c'
@@ -195,7 +197,14 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fixed $fieldsTests /Fe:dms-fields-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1EditIntegrity $d1EditIntegrityTests /Fe:dms-d1-edit-integrity-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 edit integrity test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-edit-integrity-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 edit integrity tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $core $format $fields $fixed $d1EditIntegrity $fieldsTests /Fe:dms-fields-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 fields test build failed.' }
 
     if (-not $SkipTests) {
