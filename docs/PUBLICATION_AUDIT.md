@@ -1,7 +1,6 @@
 # Pre-publication audit — DescentMaster-Revival
 
-**Status: HOLD — reachable mirror content triage completed; publication
-clearance not established.** Review date: 2026-12-12. Repository remains private.
+**Status: final maintainer checkpoint — technical triage and Actions cleanup completed; publication settings and branch promotion pending.** Review date: 2026-12-12. Repository remains private.
 The review is not legal advice or a guarantee that every historical byte
 is suitable for publication.
 
@@ -294,6 +293,45 @@ previous 872-commit mirror inventory; identical ref coverage and merge
 handling have not been verified. Treat this as a successful complementary
 scan within its observed scope, not proof of exhaustive coverage.
 No CI or engine tests were run for this documentation/tooling follow-up.
+
+## Maintainer publication decision and Actions cleanup — 2026-12-12
+
+The maintainer confirmed the noncommercial scope of the project and
+accepted the residual risk of retaining short functional weapon names,
+numeric projectile mappings and historical comparison tables, with
+attribution to Scott Early / StarPoint Software. These are treated as
+technical documentation and compatibility information, not as permission
+to redistribute the historical editor, its recovered BASIC or its
+original executable. A contact attempt received no reply according to
+the maintainer; silence and continued third-party download availability
+are not permission. No legal opinion or new license grant is asserted.
+Retain the original rights notices and keep the full historical name-list
+input, recovered VB3 source and proprietary game files private.
+
+The maintainer removed the historic Actions runs after privately saving
+selected test packages. Independent authenticated GitHub API checks
+returned zero workflow runs and zero artifacts. No historic CI run or
+artifact is now listed. This is a cleanup outcome, not a claim that every
+deleted log or archive was inspected. Existing Git commits and PRs
+remain; no force push or history rewrite was performed.
+
+At the final checkpoint the repository is still private, with only main
+and dev listed, no open PRs, no rulesets, and both branches reported
+unprotected. main is 242 commits behind dev and has no unique commits.
+Record the final promotion via a merge-commit PR from dev to main
+(not a squash or rebase); keep dev as the integration branch. The owner
+must check fork-workflow approval, token permissions and branch protection
+in repository settings, and perform the visibility change. On GitHub Free,
+branch protection can be set immediately after public visibility if not
+available while private. Do not require path-filtered CI checks globally
+without addressing skipped checks on documentation-only PRs.
+
+Residual limitations remain: independent completeness of the mirror PR
+refs and the differing scanner counts, review of all hosted PR/issue
+material and source provenance are not proved exhaustive. Publication is
+a maintainer risk decision, not a certification of safety or legal
+clearance. No new engine research, code changes or CI tests in this
+documentation-only checkpoint.
 
 ## Owner release checklist
 
