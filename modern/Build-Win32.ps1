@@ -179,7 +179,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 resource tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1Vertices $d1Normal $d1Side $d1Point $d1StructureTests /Fe:dms-d1-structure-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-structure-tests.exe
