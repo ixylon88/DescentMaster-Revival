@@ -69,6 +69,10 @@ particularly [segment geometry](https://github.com/videogamepreservation/descent
 and [segment structures](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.H),
 as well as our [spatial geometry research](docs/file-formats/D1_SPATIAL_RESEARCH.md).
 
+For a continuously updated, illustrated account of the engineering and
+mathematics explored by this project, see
+[Descent – Technik und Mathematik der Engine (German research journal)](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md).
+
 ## Why all the trouble with data we don't even edit?
 
 Why would a savegame editor that changes shields, energy or ammunition need
