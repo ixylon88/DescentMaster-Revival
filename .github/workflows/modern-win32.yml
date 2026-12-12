@@ -55,14 +55,21 @@ jobs:
             modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c \
             modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
             modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
-            modern/core/dms_d1_validation.c modern/tests/test_d1_structure.c \
+            modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_structure.c \
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_validation.c modern/core/dms_d1_position_policy.c \
-            modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_validation.c \
+            modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_validation.c \
             -o /tmp/dms-d1-validation-tests
           /tmp/dms-d1-validation-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_effect_timing.c modern/tests/test_d1_effect_timing.c \
+            -o /tmp/dms-d1-effect-timing-tests
+          /tmp/dms-d1-effect-timing-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_effect_timing.c -o /tmp/dms-d1-effect-timing.so
+          python3 modern/tools/verify_d1_effect_timing.py /tmp/dms-d1-effect-timing.so --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_position_policy.c modern/tests/test_d1_position_policy.c \
             -o /tmp/dms-d1-position-policy-tests
