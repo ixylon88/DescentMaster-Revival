@@ -96,3 +96,32 @@ the physical, declared and model-relative bounds. This is an inventory,
 not proof of all resource relationships or saved-object compatibility.
 The archive hash remained unchanged. Other fingerprints were not parsed.
 Private #102 mutation rerun and C89 integration remain pending.
+
+
+## Physical robot capacity checks (PR #105)
+
+The existing bounded C89 PIG reader reads one 486-byte robot record
+at a time for the declared robot types, preserves the raw boss flag,
+and skips unused robot slots. It rejects gun counts outside 0..8
+(including signed-negative encodings), active gun submodel bytes
+outside 0..9, and, for robots with nonzero gun count, any of the
+(guns+1)*5 animation lists whose signed count/offset cannot represent
+a subrange of the physical 600-entry joint table. Unsigned decoding
+makes negative encodings exceed the permitted range; the checked
+subtraction `count <= 600 - offset` avoids addition overflow. Empty
+lists may point to offset 600; nonempty lists may not. Inactive gun
+slots and zero-gun lists are not interpreted in this increment, based
+on the normal AI animation consumer described in #103. The declared
+joint count is not enforced as a list bound here, and no actual joint
+indices or saved-object model compatibility are checked yet. No change
+to the stored CURRENT_GUN bounds. This is a resource metadata check,
+not a complete resource validator, save authorization, or writer change.
+
+Local strict GCC C89 ASan/UBSan: 64 checks, zero failures; independent
+Python inventory eight tests. The fingerprint-matched PIG from the
+private installation archive passed, as did all 93 accepted and 180
+rejected mutation trials (accepted trials include no-ops); the archive
+SHA-256 remained unchanged. See the [tool instructions](../../modern/tools/README.md)
+for exact tested Git blobs and commands. CI, full private save
+integration, DOS/Win16 stack/runtime measurements, and #102 private
+AI mutation rerun are separate and pending.

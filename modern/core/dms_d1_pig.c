@@ -57,6 +57,31 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     return 1;
 }
 
+/* Only physical capacity rules here; model-relative bounds and the
+   declared joint count are separate questions. Normal AI animation
+   does not consume the body lists of zero-gun robots. */
+static int robot(PigReader *r, unsigned char *boss)
+{
+    unsigned char b[486];
+    unsigned long guns;
+    unsigned int i, n, offset;
+    if (!take(r, b, sizeof(b))) return 0;
+    guns = le32(b + 4U);
+    if (guns > 8UL) return 0;
+    for (i = 0U; i < guns; ++i)
+        if (b[104U + i] >= 10U) return 0;
+    if (guns != 0UL) {
+        for (i = 0U; i < (guns + 1UL) * 5UL; ++i) {
+            const unsigned char *p = b + 302U + 4U*i;
+            n = (unsigned int)p[0] | ((unsigned int)p[1] << 8);
+            offset = (unsigned int)p[2] | ((unsigned int)p[3] << 8);
+            if (offset > 600U || n > 600U - offset) return 0;
+        }
+    }
+    *boss = b[298];
+    return 1;
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
 {
     unsigned int n, i;
@@ -67,11 +92,11 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1) ||
         !count(r, 30U, &m->robots)) return 0;
-    /* Packed DOS robot_info: boss_flag at byte 298 of 486.
-       Do not interpret unused capacity or enforce canonical flags here. */
+    /* Do not interpret unused capacity or enforce canonical boss flags. */
     for (i = 0U; i < 30U; ++i) {
-        if (!skip(r, 298UL) || !take(r, b, 1U) || !skip(r, 187UL)) return 0;
-        if (i < m->robots) m->boss_flags[i] = b[0];
+        if (i < m->robots) {
+            if (!robot(r, &m->boss_flags[i])) return 0;
+        } else if (!skip(r, 486UL)) return 0;
     }
     if (!count(r, 600U, &n) || !skip(r, 600UL * 8UL) ||
         !count(r, 30U, &m->weapons)) return 0;

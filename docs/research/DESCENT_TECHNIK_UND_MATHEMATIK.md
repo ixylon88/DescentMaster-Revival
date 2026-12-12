@@ -1688,3 +1688,35 @@ Nachtrag zu #102: Das Linux-Diagnoseartefakt 16641172325 wurde anhand
 der ZIP- und internen Dateiprüfsummen verifiziert und lokal ausgeführt:
 332 Strukturtests, kein Fehler. Der private Mutationstest wurde noch
 nicht wiederholt; siehe [Projektübergabe](../project-handoff.md).
+
+
+## Physische Grenzen der Roboteranimation (PR #105)
+
+Die in #103 unabhängig untersuchten Felder sind nun teilweise in
+unserem gemeinsamen C89-PIG-Leser abgesichert. Die Anzahl der Waffen
+muss zwischen 0 und 8 liegen, ihre aktiven Submodellindizes zwischen
+0 und 9. Eine Gelenkliste verweist auf einen Ausschnitt der physischen
+600-Einträge-Tabelle.
+
+![Physischer Ausschnitt der Gelenktabelle](figures/d1-joint-list-capacity.svg)
+
+Ein leerer Ausschnitt darf bei Offset 600 beginnen; ein nichtleerer
+Ausschnitt darf nicht darüber hinausreichen. Der Leser prüft erst den
+Offset und dann die Anzahl gegen 600 minus Offset; dadurch ist keine
+potenziell überlaufende Addition nötig. Das ist bewusst noch keine
+Prüfung der tatsächlich deklarierten Gelenkanzahl, der einzelnen
+Gelenkindizes oder der konkreten Modelle. Die normale KI überspringt
+die Animation von Robotern ohne Waffen; unbenutzte Listen werden in
+diesem Schritt nicht interpretiert.
+
+Lokaler strikter GCC-C89-Test mit ASan/UBSan: 64 Prüfungen, kein Fehler.
+Python: acht synthetische Tests. Das bekannte Original-PIG und
+93 zulässige Testvarianten (einschließlich möglicher No-ops) wurden
+angenommen, 180 gezielt ungültige Varianten zurückgewiesen; 274
+Durchläufe insgesamt. Originalarchiv unverändert. Kein neuer
+Schreibpfad, keine vollständige Schreibfreigabe und kein Nachweis
+des Laufzeitverhaltens der Originalengine. Weitere Quellen, exakte
+Feldgrenzen, Testumfang und reproduzierbare Aufrufe:
+[D1 PIG metadata](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #105](https://github.com/ixylon88/DescentMaster-Revival/pull/105).

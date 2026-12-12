@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 230" role="img" aria-labelledby="title desc">
+<title id="title">Physische Kapazität der Gelenktabelle</title>
+<desc id="desc">Ein Ausschnitt beginnt bei einem Offset und enthält eine Anzahl Einträge. Offset höchstens 600; Anzahl höchstens 600 minus Offset. Eine leere Liste bei Offset 600 ist erlaubt.</desc>
+<rect width="660" height="230" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45">
+<text x="330" y="32" text-anchor="middle" font-size="19" font-weight="bold">Robot_joints[600]</text>
+<rect x="32" y="70" width="596" height="48" rx="4" fill="#dbe4ef" stroke="#54718e"/>
+<rect x="230" y="70" width="224" height="48" fill="#9cd3c7" stroke="#28796e"/>
+<path d="M32 62v64 M230 62v64 M454 62v64 M628 62v64 M230 142v9h224v-9" fill="none" stroke="#54718e" stroke-width="2"/>
+<text x="32" y="55" font-size="14">0</text><text x="230" y="55" font-size="14" text-anchor="middle">Offset</text><text x="628" y="55" font-size="14" text-anchor="end">600</text>
+<text x="342" y="172" font-size="16" text-anchor="middle">Anzahl</text>
+<text x="330" y="200" font-size="18" text-anchor="middle" font-weight="bold">0 ≤ Offset ≤ 600 · 0 ≤ Anzahl ≤ 600 − Offset</text>
+<text x="330" y="220" text-anchor="middle" font-size="12">Konzeptionelles Modell, nicht maßstäblich</text>
+</g></svg>

@@ -87,6 +87,7 @@ jobs:
             modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c \
             -o /tmp/dms-d1-pig-tests
           /tmp/dms-d1-pig-tests
+          python3 modern/tools/inspect_d1_robot_joints.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
             -o /tmp/dms-d1-resources-tests
@@ -169,7 +170,7 @@ jobs:
         shell: bash
         run: |
           git rev-parse HEAD > /tmp/dms-d1-build-commit.txt
-          (cd /tmp && sha256sum dms-d1-structure-tests dms-d1-point.so > dms-d1-sha256sums.txt)
+          (cd /tmp && sha256sum dms-d1-structure-tests dms-d1-point.so dms-d1-pig-tests > dms-d1-sha256sums.txt)
 
       - name: Publish Linux standalone D1 diagnostics
         uses: actions/upload-artifact@v4
@@ -178,8 +179,17 @@ jobs:
           path: |
             /tmp/dms-d1-structure-tests
             /tmp/dms-d1-point.so
+            /tmp/dms-d1-pig-tests
             /tmp/dms-d1-build-commit.txt
             /tmp/dms-d1-sha256sums.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish matching private diagnostic scripts (public source only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Linux-D1-Diagnostic-Scripts
+          path: modern/tools/*.py
           if-no-files-found: error
           retention-days: 7
 
