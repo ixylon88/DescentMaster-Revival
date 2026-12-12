@@ -111,6 +111,7 @@ jobs:
           python3 modern/tools/verify_d1_points.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/verify_d1_saved_points.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/inspect_d1_corner_masks.py /tmp/dms-d1-point.so --self-test
+          python3 modern/tools/verify_d1_archive_positions.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
             -o /tmp/dms-fixed-tests
