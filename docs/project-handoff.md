@@ -128,12 +128,18 @@ outside originals, and 16 in-memory coordinate mutations classified
 outside. Seven synthetic extraction checks pass. Earlier 17-pair
 corpus not completely rerun; older executable profiles remain
 unverified. No C89 streaming integration or rejection policy yet.
-The desired no-force-push/PR-only ruleset for main/dev is documented
-in BRANCHING.md; owner enforcement was not verified at this step.
+The owner configured both active rulesets: dev squash only, main merge
+commit only, no bypass/deletions/force pushes, PR required. Rebase is
+disabled repository-wide. API configuration verified 2026-12-12.
 
-Next: connect the bounded coordinate reader and topology to the
-streaming C89 diagnostic, investigate engine segment search/relocation
-semantics before rejection; remaining
+PR #90 is merged. The shared C89 parser now has an opt-in streaming
+position diagnostic using the retained topology index and bounded
+vertex cache. The seven synthetic end-to-end cases are configured,
+not yet verified; the locally verified fixture/model and script hash
+are documented. No private integrated rerun or production write gate.
+
+Next: verify CI and private integrated reference results, investigate
+engine segment search/relocation semantics before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
