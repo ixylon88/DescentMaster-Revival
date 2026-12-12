@@ -306,7 +306,7 @@ c101d1c1041fa0887a001987d3d333d61ec9f4be. Its structure test CLI ran
 locally with 258 checks and zero failures. The independent integrity
 shared library was compiled locally with GCC 14.2.0 strict C89;
 its source and header blobs are the same as above. Python 3.13.5
-and the unchanged archive resolver from #93 were used.
+and the archive resolver from #94 were used for the final rerun.
 
 With the same explicit resource roots and reference assumptions as
 #92/#93, verify_d1_archive_edits.py ran on all 21 v7 occurrences.
@@ -341,7 +341,7 @@ a slot. No private inputs or logs uploaded.
 Locally executed script blob:
 verify_d1_archive_edits.py 16712419bd59dc9689d3a3f6923279a0260c4f1c.
 Dependencies: verify_d1_archive_positions.py
-417cbc885f9e955b5f2dcaf5076d38d1147f5eb9, audit_d1_assets.py
+e0890c80207542cca88594a1d027a8535cbc353a, audit_d1_assets.py
 0c98205299c2cac98ac6680830ecf3ae5ba54776, inspect_d1_layout.py
 7d4689f406f45c8560410eaa32efef78f23284f6. Python compilation passed.
 Reproduction commands are in the tool README.
@@ -354,3 +354,11 @@ No original-game load/save test, D2 or between-level coverage,
 complete resource identity proof or production write/Restore gate.
 The local Git checkout remains blocked by DNS; the verified binary
 and locally compiled independent library bypassed it for this batch.
+
+During final blob verification the local archive helper was found to
+be the previous #93 revision. It was synchronized to the exact #94
+blob above and the complete private copy matrix was rerun with identical
+results. The #94 --assess archive batch was also executed locally:
+21 original spatial prerequisites accepted and all 35 coordinate
+mutations held (21 object, 14 AI), eight mapping checks passed;
+original hashes unchanged. No private data uploaded.
