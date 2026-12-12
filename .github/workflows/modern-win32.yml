@@ -35,9 +35,13 @@ jobs:
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_probe.c modern/core/dms_format.c \
             modern/core/dms_fields.c modern/core/dms_fixed16.c \
-            modern/tests/test_fields.c \
+            modern/core/dms_d1_edit_integrity.c modern/tests/test_fields.c \
             -o /tmp/dms-fields-tests
           /tmp/dms-fields-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_edit_integrity.c \
+            -o /tmp/dms-d1-edit-integrity-tests
+          /tmp/dms-d1-edit-integrity-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/tests/test_level.c \
             -o /tmp/dms-level-tests
