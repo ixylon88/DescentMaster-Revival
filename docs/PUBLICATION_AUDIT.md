@@ -1,7 +1,7 @@
 # Pre-publication audit — DescentMaster-Revival
 
-**Status: HOLD — preliminary technical audit complete; publication clearance
-not established.** Review date: 2026-12-12. Repository remains private.
+**Status: HOLD — reachable mirror content triage completed; publication
+clearance not established.** Review date: 2026-12-12. Repository remains private.
 The review is not legal advice or a guarantee that every historical byte
 is suitable for publication.
 
@@ -149,7 +149,38 @@ Compare `git -C <mirror> ls-tree --full-tree -r --name-only refs/heads/dev`
 with the audited branch inventory. The audit-script regexes themselves
 can trigger path/attachment findings; inspect these rather than excluding
 the entire script. Review committer identities locally without posting
-their addresses. A complete corrected real-repository run is still pending.
+their addresses. The corrected real-repository run is recorded below.
+
+## Maintainer mirror run — 2026-12-12
+
+The maintainer reported a successful corrected audit of 122 local refs,
+872 commits, 816 trees and 865 unique blobs. All 63 review candidates were
+accounted for:
+
+- Four path/attachment matches in the two historical audit script versions
+  (blobs 89ec4a83f77b2f719ac96c9ac8d22396e680fb6c and
+  43d1e9254497ac6b0f6fd3a2e6aa0c7f807fb87c): the regular expressions
+  match their own literal pattern text.
+- 59 committer-address findings: independently cross-checked against the
+  GitHub dev commit listing (242 unique commits across three pages).
+  Every reported hash corresponds to the same GitHub web-flow automation
+  identity using GitHub's standard noreply@github.com address. No personal
+  address is implicated by these findings.
+
+No other candidates were reported by the custom tool. This is evidence
+for the reported reachable mirror scope and the implemented patterns,
+not a comprehensive secret scan or a copyright/provenance review.
+The full ref inventory was not supplied; completeness against all
+available PR refs has not independently been confirmed. A maintained
+secret scanner, hosted-data inspection and rights review remain open.
+
+A separate API triage of 111 issue/PR comments found no matches for
+selected credential, email, local-path and attachment patterns. The
+repository-wide inline PR comment endpoint returned no entries; this
+does not establish that every review body, attachment or hosted log
+has been inspected.
+
+No new engine research or code changes in this audit-only follow-up.
 
 ## Owner release checklist
 

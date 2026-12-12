@@ -40,9 +40,12 @@ regenerate the ASCII reference using the canonical renderer.
 
 The repository remains private pending the
 [pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
-GitHub metadata review is complete for the recorded refs, but local
-all-blob/secret review, hosted data, licensing/provenance and owner
-settings still need clearance. Do not change visibility automatically.
+GitHub metadata review is complete for the recorded refs. The maintainer's
+corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
+unique blobs; all 63 reported candidates were explained (four scanner
+self-matches and 59 GitHub automation committer identities). Independent
+ref completeness, a maintained secret scanner, hosted data,
+licensing/provenance and owner settings still need clearance. Do not change visibility automatically.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
