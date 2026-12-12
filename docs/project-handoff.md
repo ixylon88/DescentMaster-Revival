@@ -26,6 +26,11 @@ and continuity document, not a compatibility guarantee. Last review:
   semantics must be established before stricter spatial checks; do not
   turn mathematical nonconvexity findings into write rejection rules.
 
+- [Illustrated research journal (German)](research/DESCENT_TECHNIK_UND_MATHEMATIK.md):
+  cumulative explanations, diagrams and findings from the technical PRs.
+  Extend it in each technical PR before reporting results to the user,
+  as required by AGENTS.md; keep the detailed format research authoritative.
+
 ## Current work
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
