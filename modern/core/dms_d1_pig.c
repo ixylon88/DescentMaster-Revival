@@ -60,11 +60,11 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
 /* Only physical capacity rules here; model-relative bounds and the
    declared joint count are separate questions. Normal AI animation
    does not consume the body lists of zero-gun robots. */
-static int robot(PigReader *r, unsigned char *boss)
+static int robot(PigReader *r, unsigned char *boss, unsigned char used[75])
 {
     unsigned char b[486];
     unsigned long guns;
-    unsigned int i, n, offset;
+    unsigned int i, n, offset, j;
     if (!take(r, b, sizeof(b))) return 0;
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
@@ -76,17 +76,36 @@ static int robot(PigReader *r, unsigned char *boss)
             n = (unsigned int)p[0] | ((unsigned int)p[1] << 8);
             offset = (unsigned int)p[2] | ((unsigned int)p[3] << 8);
             if (offset > 600U || n > 600U - offset) return 0;
+            for (j = offset; j < offset + n; ++j)
+                used[j / 8U] |= (unsigned char)(1U << (j % 8U));
         }
     }
     *boss = b[298];
     return 1;
 }
 
+/* All physical joint records are present even when the declared count
+   is smaller. Interpret only indices referenced by active lists. */
+static int joints(PigReader *r, const unsigned char used[75])
+{
+    unsigned int i, index;
+    unsigned char b[8];
+    for (i = 0U; i < 600U; ++i) {
+        if (!take(r, b, sizeof(b))) return 0;
+        if (used[i / 8U] & (1U << (i % 8U))) {
+            index = (unsigned int)b[0] | ((unsigned int)b[1] << 8);
+            if (index >= 10U) return 0;
+        }
+    }
+    return 1;
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
 {
     unsigned int n, i;
-    unsigned char b[22];
+    unsigned char b[22], used[75];
     unsigned long payload = 0UL, size;
+    memset(used, 0, sizeof(used));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
@@ -95,10 +114,10 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     /* Do not interpret unused capacity or enforce canonical boss flags. */
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
-            if (!robot(r, &m->boss_flags[i])) return 0;
+            if (!robot(r, &m->boss_flags[i], used)) return 0;
         } else if (!skip(r, 486UL)) return 0;
     }
-    if (!count(r, 600U, &n) || !skip(r, 600UL * 8UL) ||
+    if (!count(r, 600U, &n) || !joints(r, used) ||
         !count(r, 30U, &m->weapons)) return 0;
     for (i = 0U; i < 30U; ++i) {
         if (!take(r, b, 22U) || !skip(r, 115UL - 22UL)) return 0;

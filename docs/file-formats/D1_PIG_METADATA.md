@@ -125,3 +125,31 @@ SHA-256 remained unchanged. See the [tool instructions](../../modern/tools/READM
 for exact tested Git blobs and commands. CI, full private save
 integration, DOS/Win16 stack/runtime measurements, and #102 private
 AI mutation rerun are separate and pending.
+
+
+## Referenced physical joint indices (PR #106)
+
+While reading the validated animation-list ranges of each declared
+nonzero-gun robot, the reader marks their union in a 75-byte bitmap
+(one bit per physical joint record). It then reads the 600 eight-byte
+joint records once in order. For marked records only, the signed
+16-bit jointnum encoding must represent 0..9, the physical capacity
+of the angle arrays. Negative encodings exceed the unsigned bound.
+Overlapping ranges mark the same bit; empty ranges mark nothing.
+Unused capacity and zero-gun animation groups still contribute no
+references. This follows the active animation consumer in the
+published AI.C discussed in #103; it does not prove all original
+consumers equivalent. The declared joint count remains a separate
+question and model-relative indices, parent chains and the actual
+saved-object model are not yet validated. The existing reader
+returns failure with cleared metadata on an invalid referenced
+index. No production writer or authorization change.
+
+Local strict C89 ASan/UBSan: 92 checks, eight Python inventory
+tests, 485 unique referenced physical slots in the known PIG,
+115 unreferenced. The original and previous capacity matrix pass;
+new isolated joint matrix (42 used and two unused slots, four
+values each): 92 expected acceptances, 84 expected rejections.
+Archive unchanged. See [tools](../../modern/tools/README.md) for
+exact revision checks and reproducibility. Full new integration,
+DOS/Win16 memory/runtime and original-game compatibility pending.

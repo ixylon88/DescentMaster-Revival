@@ -334,3 +334,21 @@ executable to mitigate direct Git checkout failures. Full new CI and
 private #102 AI mutation matrix remain unverified. Next check the
 matching integrated CLI and private matrix, then investigate actual
 joint indices, model submodel counts and parent chains separately.
+
+
+PR #105 is merged; both final CI workflows succeeded. The verified
+#105 Linux artifact ran locally (332 structure and 64 PIG checks).
+The private #102 AI mutation matrix is no longer pending: recovered
+matching public scripts, verified artifact and script identities,
+ran against #102 and #105 executables, each with 21 originals,
+918 active AI records, 84 accepted boundary and 168 expected
+rejection cases; archive hashes unchanged. See tools README.
+PR #106 marks the union of active animation-list ranges in a
+75-byte bitmap and validates referenced physical joint indices
+0..9 in a single sequential pass. Local strict C89 sanitizer
+92 checks, Python eight tests, previous PIG matrix 94/180 and
+new joint matrix 92/84 passed. Known PIG: 485 referenced,
+115 unreferenced physical slots. No declared-count or model-relative
+rule, writer or authorization change. Next verify full #106 CI
+and integrated private rerun, then investigate model-specific
+submodel counts, parent chains and saved-object compatibility.
