@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Exercise the integrated C89 position diagnostic with synthetic/private inputs."""
+import argparse
+from pathlib import Path
+import re
+import struct
+import subprocess
+import tempfile
+
+from inspect_d1_layout import AI_BYTES, FIXED_END, MAP_BYTES, FOOTER_BYTES
+from verify_d1_saved_points import Inputs, inspect
+from verify_d1_points import load
+
+U = 65536
+
+
+def fixture():
+    # Minimal packed v25 RDL with one cube, all six boundary sides.
+    vertices = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
+                (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
+    mine = struct.pack('<BHH', 0, 8, 1) + b''.join(struct.pack('<iii', *p) for p in vertices)
+    mine += b'\0' + struct.pack('<8H', *range(8)) + bytes(3 + 6*26)
+    game = 20 + len(mine)
+    header = bytearray(119)
+    struct.pack_into('<HHI', header, 0, 0x6705, 25, 119)
+    struct.pack_into('<III', header, 107, game+119, 0, 16)
+    rdl = b'LVLP' + struct.pack('<IIII', 1, 20, game, game+119) + mine + header
+    hog = b'DHF' + b'LEVEL01.RDL\0\0' + struct.pack('<I', len(rdl)) + rdl
+
+    # Same bounded synthetic PIG metadata layout as test_d1_pig.c.
+    pig = bytearray(69140)
+    for off, val in ((0, 69132), (4, 584), (38440, 24), (57828, 30),
+                     (61282, 28), (61750, 1), (61754, 1), (61758, 4)):
+        struct.pack_into('<I', pig, off, val)
+    for i in range(70):
+        struct.pack_into('<I', pig, 22916+82*i, 0xffffffff)
+    for i in range(30):
+        struct.pack_into('<H', pig, 36464+66*i, 65535)
+
+    prefix = bytearray(FIXED_END)
+    prefix[:8] = b'DGSS\x07\0\0\0'
+    player, robot, stale = (bytearray(264) for _ in range(3))
+    player[4], robot[4], stale[4] = 4, 2, 255
+    for rec in (player, robot):
+        struct.pack_into('<Hiii', rec, 16, 65535, U//2, U//2, U//2)
+    robot[10], robot[158], robot[162] = 1, 0x81, 1
+    struct.pack_into('<HHH', robot, 172, 5, 2, 0)
+    struct.pack_into('<H', stale, 14, 65535)
+    stale[10] = 1
+    struct.pack_into('<HH', stale, 172, 2499, 2)
+    save = prefix + struct.pack('<I', 3) + player + robot + stale + bytes(12)
+    save += struct.pack('<HHH', 65535, 0, 0)*6
+    save += bytes(8 + 4 + 42 + 4 + 16) + struct.pack('<I', 0xffffffff)
+    ai = bytearray(AI_BYTES)
+    for i in (5, 6):
+        struct.pack_into('<iiii', ai, 8+350*184+16*i, 0, U//2, U//2, U//2)
+    struct.pack_into('<i', ai, 8+350*184+4*16, -1)  # unreferenced
+    ai_offset = len(save) + 8+350*184+5*16+4
+    save += ai + bytes(MAP_BYTES+FOOTER_BYTES)
+    return save, bytes(pig), rdl, hog, FIXED_END+4+18, ai_offset
+
+
+def run(exe, save, pig, level, entry=None):
+    command = [str(exe), '--check-positions', str(save), str(pig), str(level)]
+    if entry is not None:
+        command.append(entry)
+    p = subprocess.run(command, capture_output=True, text=True, check=False)
+    m = re.fullmatch(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?', p.stdout)
+    if not m:
+        raise ValueError(f'unexpected diagnostic output: {p.stdout!r} {p.stderr!r}')
+    status, section, end = int(m[1]), m[2], int(m[3])
+    if p.returncode != (1 if status else 0):
+        raise ValueError('inconsistent exit status')
+    return status, section, end, tuple(int(x) for x in m.groups()[3:])
+
+
+def self_test(exe):
+    save, pig, rdl, hog, obj_offset, ai_offset = fixture()
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, p, l, h = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+        good = (0, 'end of file', len(save), (2, 0, 2, 0, 0, 0, 0, 0))
+        assert run(exe, s, p, l) == good
+        assert run(exe, s, p, h, 'level01.rdl') == good
+        changed = bytearray(save)
+        struct.pack_into('<i', changed, obj_offset, U+251)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l) == (0, 'end of file', len(save), (2, 1, 2, 0, obj_offset, 8, 0, 0))
+        struct.pack_into('<i', changed, ai_offset, U+251)
+        s.write_bytes(changed)
+        assert run(exe, s, p, h, 'level01.rdl') == (0, 'end of file', len(save), (2, 1, 2, 1, obj_offset, 8, ai_offset, 8))
+        s.write_bytes(changed[:-1])
+        result = run(exe, s, p, l)
+        assert result[:2] == (4, 'v7 footer') and result[3] == (0,)*8
+        struct.pack_into('<i', changed, obj_offset, -2147483648)
+        s.write_bytes(changed)
+        result = run(exe, s, p, l)
+        assert result[:2] == (11, 'object position calculation') and result[3] == (0,)*8
+        s.write_bytes(save)
+        result = run(exe, s, p, h, 'missing.rdl')
+        assert result[:2] == (9, 'RDL geometry') and result[3] == (0,)*8
+        assert all(path.read_bytes() == data for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)))
+    print('7 integrated synthetic diagnostic cases and byte preservation passed')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('executable', type=Path)
+    parser.add_argument('--self-test', action='store_true')
+    parser.add_argument('--model-library', type=Path)
+    parser.add_argument('--pig', help='matching private PIG, optionally archive::member')
+    parser.add_argument('--pair', nargs=2, action='append', default=[], metavar=('SAVE', 'RDL'))
+    args = parser.parse_args()
+    exe = args.executable.resolve()
+    if args.self_test:
+        self_test(exe)
+    if args.pair:
+        if not args.pig or not args.model_library:
+            parser.error('--pair requires --pig and --model-library')
+        inputs = Inputs()
+        pig = inputs.read(args.pig)
+        lib = load(args.model_library)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            s, p, l = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl'))
+            p.write_bytes(pig)
+            for i, (save, level) in enumerate(args.pair, 1):
+                original, rdl = inputs.read(save), inputs.read(level)
+                stats = inspect(lib, original, rdl)
+                s.write_bytes(original)
+                l.write_bytes(rdl)
+                result = run(exe, s, p, l)
+                expected = (stats['object'], stats['object outside'], stats['ai'], stats['ai outside'])
+                if result[:3] != (0, 'end of file', len(original)) or result[3][:4] != expected:
+                    raise ValueError(f'pair {i}: integrated {result}, expected {expected}')
+                if s.read_bytes() != original or l.read_bytes() != rdl or p.read_bytes() != pig:
+                    raise ValueError('private working copy changed')
+                print(f'pair {i}: {expected}; matching counts and exact EOF')
+        if not inputs.unchanged():
+            raise ValueError('reference input changed')
+    elif not args.self_test:
+        parser.error('provide --self-test or --pair')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
