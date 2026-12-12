@@ -212,6 +212,48 @@ Referenzen: [Issue #33 – Bombenzähler](https://github.com/ixylon88/DescentMas
 Die Waffentabellen und historischen VB3-Befunde bleiben in ihren
 bestehenden Dokumenten; sie werden hier nicht vollständig dupliziert.
 
+### Ergänzung: alle gelieferten historischen D1-Waffenressourcen
+
+Die erneute Archivuntersuchung vom 12. Dezember 2026 (Ergänzung zu
+[#78](https://github.com/ixylon88/DescentMaster-Revival/pull/78))
+vergleicht jetzt sämtliche bereitgestellten D1-Haupteditionen, nicht
+nur Shareware 1.0/1.4 und Registered 1.5. Dabei zeigt sich erneut,
+warum eine Save-Formatnummer keine eindeutige Ressourcen- oder
+Editionsidentität garantiert.
+
+| Editionen | Befund |
+|---|---|
+| Shareware 1.0–1.3 | BITMAPS.BIN byteidentisch; 28 Deklarationen, 23 konfiguriert |
+| Shareware 1.4 | Beim Vergleich der sechs dargestellten Physikfelder ändert sich ID 19: Stärke 60 auf allen Stufen → 22/24/26/28/30 |
+| Registered 1.0 | Frühe PIG ohne die spätere Metadatentabelle; 30 Deklarationen im HOG/BITMAPS.BIN, davon 29 konfiguriert |
+| Registered 1.4, 1.4a, Anniversary, 1.5 | Vollständige PIGs byteidentisch (4.920.305 Byte) |
+| Destination Saturn | Gleiches gepacktes 30 × 115-Byte-Layout wie Registered 1.5, andere Stärkeparameter bei drei IDs |
+
+| Projektil-ID | Registered 1.0 und Saturn | Registered 1.4/1.4a/Anniversary/1.5 |
+|---|---:|---:|
+| 14 – Fusion shot | 30 (alle) | 60 (alle) |
+| 28 – Boss mega missile | 120/120/120/159/199 | 80/80/80/120/150 |
+| 29 – Robot smart missile tracker | 22/24/26/28/30 | 11/12/13/14/15 |
+
+Für Registered 1.0 wurden die sechs dargestellten numerischen
+Parameter aller 29 konfigurierten Deklarationen aus BITMAPS.BIN
+verglichen; es handelt sich nicht um einen kompletten Vergleich
+der kompilierten Runtime-Strukturen. Bei Saturn wurden dagegen
+alle 3.450 Byte der gepackten Waffentabelle verglichen: 27 Records
+sind exakt identisch, bei drei unterscheiden sich ausschließlich
+die fünf Stärke-Ganzzahlen. Die Originalarchive wurden nicht
+verändert. Die alten D2-Tabellen sind unverändert und wurden
+in dieser Ergänzung nicht aus Original-HAMs neu generiert.
+
+Die erweiterte [Waffenreferenz](../../modern/WEAPONS.md) enthält
+die Datei- und Tabellensummen, die ASCII-Fassung bleibt auf 78
+Spalten begrenzt. Das Werkzeug
+[extend_d1_weapons.py](../../modern/tools/extend_d1_weapons.py)
+erzeugt den historischen Zusatz reproduzierbar aus den fünf
+privaten Archiven. Identische Waffen- oder PIG-Daten beweisen
+keine identische Laufzeitlogik. Die frühen EXEs bleiben separat
+zu prüfen.
+
 ## 4. Spielstand, Mission und Level
 
 ### Das gepackte DGSS-v7-Layout
@@ -250,6 +292,14 @@ damalige Bericht dokumentiert 30/30 passende Originallevel und
 
 ### Die tatsächliche Mission auflösen
 
+![Mission und Levelauflösung nach PR 59](figures/mission-resolution.svg)
+
+Diese Abbildung rekonstruiert die beiden damaligen Schaubilder aus
+PR #59: Zunächst wird die Mission und das richtige reguläre oder geheime
+Level ermittelt; erst dann wird die konkrete Leveldatei in der
+ursprünglichen Suchreihenfolge aufgelöst.
+
+
 Bei der eingebauten Mission werden reguläre Level 1–27 und
 Geheimlevel −1 bis −3 auf die entsprechenden RDL-Dateien abgebildet.
 Bei benannten Missionen sind MSN-Deskriptor, die Levelreihenfolge
@@ -258,6 +308,28 @@ Suchprinzip lautet: lose Leveldatei → alternatives HOG → DESCENT.HOG.
 Nur fehlende Datei oder fehlender Eintrag erlauben den vorgesehenen
 Fallback. Ein beschädigtes höher priorisiertes HOG darf nicht durch
 ein gleichnamiges anderes Level verdeckt werden.
+
+### Ressourcenabhängige Validierungsarchitektur
+
+![Architektur: Headererkennung, unabhängiger Spielkontext und Validierung](figures/validation-architecture.svg)
+
+DGSS v7 identifiziert einen Layoutkandidaten, aber nicht eindeutig
+eine konkrete Spielausgabe. Registered 1.4, 1.4a, Anniversary und
+1.5 verwenden diesen Header. Sogar identische Ressourcendateien
+können die genaue Patch-Version mehrdeutig lassen. Daher sind
+Formaterkennung, Auswahl eines nachweislich passenden Ressourcen-
+und Layoutprofils, Prüfung der tatsächlichen Save-Inhalte und
+Schreibfreigabe getrennte Aufgaben. Ohne passende Ressourcen
+kann der ungezählte Segmentblock nicht unabhängig validiert werden.
+Ein exakt identifiziertes EXE allein beweist umgekehrt nicht, dass
+eine konkrete Mission oder ein Save unverändert und korrekt ist.
+
+Die inzwischen implementierten Forschungs-APIs nehmen die
+unabhängig ermittelte RDL-Segmentzahl und, in den tieferen Modi,
+die passende RDL- und PIG-Datei entgegen. Der Resolver und die
+tieferen Prüfungen müssen für die Produktionsfreigabe noch in einem
+durchgehenden gemeinsamen Ablauf verbunden werden. Die Grafik
+markiert die geplante Schreibintegration entsprechend.
 
 Die zwischen-Level-Variante ist bisher nur strukturell untersucht.
 Eine strukturell lesbare Vorschau ist keine Schreibfreigabe.
@@ -291,6 +363,8 @@ und 9 angehängte Feuerbälle; alle 24 gezielten Referenzmanipulationen
 wurden laut dokumentiertem Test abgewiesen.
 
 ### PIG: Ressourcen müssen existieren
+
+![Gemeinsamer C89-Validator aus Save, Level und PIG](figures/resource-validation.svg)
 
 Die eigentliche Bedeutung vieler Indizes findet sich in DESCENT.PIG.
 Ein Index muss nicht nur in das numerische Feld passen, sondern in
@@ -333,6 +407,8 @@ Texturen enthält. Die Werte waren bereits in den ursprünglichen
 RDLs vorhanden: Abyss 1.0 (2), Cavern 1.1 (2), Sechrist (2),
 Observatory 1.3 (8), Serenity (2).
 
+![Wann die ungültige Textur-ID 1056 tatsächlich relevant ist](figures/texture-1056.svg)
+
 Alle 16 betrafen acht gegenseitige interne `WALL_OPEN`-Paare. Das
 Original verwendet diese Texturen nicht zum Rendern oder Paging der
 offenen Durchgänge. Ein pauschaler Indexbereichstest hätte intakte
@@ -369,6 +445,41 @@ Referenzen: [PR #66](https://github.com/ixylon88/DescentMaster-Revival/pull/66),
 [Geometrie- und Texturforschung](../file-formats/D1_SEGMENT_GEOMETRY.md).
 
 ## 7. KI-Pfade
+
+### PR #60 – KI-gesteuerte Objekte und Roboterpfadvalidierung
+
+![Aktive KI-Objekte, lokale KI-Daten, Pfadpool und Bitmasken](figures/ai-object-pool.svg)
+
+Der gepackte Objektdatensatz enthält ab Offset +158 die Control-Union.
+Nur ein lebendes Objekt mit CT_AI besitzt in dieser Union interpretierbare
+KI-Daten. Der gespeicherte lokale KI-Zustand umfasst unabhängig davon
+350 Datensätze zu je 184 Byte, der gemeinsame Pfadpool 2.500
+Datensätze zu je 16 Byte. Aktive Referenzen und unbenutzte Kapazität
+müssen getrennt betrachtet werden.
+
+Der erste KI-Validator (#60) prüft Verhalten, lokalen Modus,
+Pfadstart, Länge, Cursor und Richtung sowie die Segmentindizes
+referenzierter Punkte. Zwei Bitmasken (44 Byte für die Objektslots,
+313 Byte für die Pfadpunkte, zusammen 357 Byte) markieren die
+benötigten Einträge; der Parser konsumiert alle gespeicherten Bytes,
+ignoriert aber nicht referenzierte Daten. Der Sentinel -1 oder eine
+Länge von 0 bedeutet kein aktiver Pfad.
+
+Der damalige PR dokumentiert 248 integrierte und 25 fokussierte
+KI-Prüfungen (273 Tests), neun Originalspielstände, davon sieben
+neue mit 326 aktiven CT_AI-Datensätzen und 20 belegten Pfaden.
+19 private Negativkopien mit falschem KI-Modus, außerhalb des
+Levels liegendem Segmentindex oder überlaufender Pfadlänge
+scheiterten an der Referenzprüfung, obwohl die reine Strukturprüfung
+sie akzeptierte. Das ist ein konkreter Beleg für den Unterschied
+zwischen Dateistruktur und semantischer Konsistenz.
+
+Quellen: [PR #60](https://github.com/ixylon88/DescentMaster-Revival/pull/60),
+[AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C),
+[AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/AISTRUCT.H),
+[DGSS-v7-Referenzprüfungen](../file-formats/D1_REGISTERED_VALIDATION.md).
+
+### PR #70 – Pfade gegen die tatsächliche Topologie prüfen
 
 ![Gültige und ungültige topologische Pfadübergänge](figures/ai-paths.svg)
 
