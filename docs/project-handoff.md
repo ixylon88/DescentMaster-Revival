@@ -38,7 +38,7 @@ regenerate the ASCII reference using the canonical renderer.
 
 ## Publication checkpoint
 
-The repository remains private pending the
+The repository remains private at the final maintainer checkpoint of the
 [pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
 GitHub metadata review is complete for the recorded refs. The maintainer's
 corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
@@ -48,11 +48,16 @@ ref completeness and scanner coverage, hosted data,
 licensing/provenance and owner settings still need clearance. Follow-up:
 source provenance reviewed in selected modules; 1,310 Actions artifact
 metadata records inventoried and eight ZIPs/nine job logs sampled. See
-NOTICE.md and the publication audit. Historical name rights and the
-remaining hosted-data review/cleanup are not resolved. The maintainer
+NOTICE.md and the publication audit. The maintainer accepts the residual risk of the functional historical
+name comparisons for noncommercial publication, without asserting
+permission to redistribute the original editor or recovered source.
+Historic Actions runs and artifacts were deleted by the maintainer;
+independent API checks report zero runs and zero artifacts. The maintainer
 also reported Gitleaks scanning 845 commits and about 3.06 MB with no
 leaks found; the count differs from the earlier mirror inventory, so
-identical coverage remains unverified. Do not change visibility automatically.
+identical coverage remains unverified. Final steps are a merge-commit PR
+from dev to main, owner verification of repository settings and the
+explicit visibility change. Do not change visibility automatically.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
