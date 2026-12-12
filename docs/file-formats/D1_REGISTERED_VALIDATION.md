@@ -442,3 +442,83 @@ The prior private #95 results are not a rerun through this API.
 Next: close remaining semantic and resource identity prerequisites,
 then design handle-bound pre-/post-write and Restore activation
 without bypasses. No claim of complete D1 validation.
+
+## In-level settings index semantics
+
+Refs #54, after merged #96. Both final #96 workflows 49021771504
+and 49021771520 passed; Linux job 150784845012 explicitly reports
+29 orchestration checks and ten common-review integration cases,
+zero failures. No private #96 common-review rerun is implied.
+
+Source evidence is pinned to f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+writes the two selected weapon bytes followed by three DOS int
+values and restores the selection through select_weapon without
+checking the saved indices. [WEAPON.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.H)
+defines five primary and five secondary slots; [WEAPON.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.C)
+indexes the corresponding weapon tables. [GAME.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.H)
+defines NDL=5 and [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C)
+indexes difficulty-dependent rapidfire_count and firing_wait arrays.
+These are safety-relevant index limits, not arbitrary gameplay limits.
+
+| Absolute offset (packed in-level v7) | Width | Rule |
+|---|---:|---|
+| 0x1431 | 1 | Primary selection 0..4 |
+| 0x1432 | 1 | Secondary selection 0..4 |
+| 0x1433 | 4 LE | Difficulty 0..4 |
+| 0x1437 | 4 LE | Cheats_enabled, no new restriction |
+| 0x143b | 4 LE | Game_turbo_mode, no new restriction |
+
+The parser already consumes the entire 14-byte settings block in
+its fixed prefix. Check these three indices in reference mode
+for in-level saves only. The full unsigned 32-bit comparison
+rejects both negative signed difficulty encodings and large
+positive values, including those whose low 16 bits are zero.
+DMS_D1_STRUCTURE_SETTINGS is appended as status 12; old values
+unchanged. The section identifies the offending field, and the
+offset remains the consumed end of prefix 0x143f, not the exact
+field start. Failure clears position/location reports and blocks
+the common candidate review before plan verification. Shape-only
+parsing and between-level handling are unchanged.
+
+Do not confuse selected weapon index with raw laser level,
+possession bits or ammunition. No new ownership/quantity
+restriction is inferred from this array bound. In particular,
+selecting a valid slot with no ammo is not rejected by this rule.
+GAME.C tests turbo as a truth value and toggles it with XOR 1;
+normal emitted flags are not the same thing as safe array indices.
+Noncanonical cheat/turbo values are deliberately left unclassified
+by this increment; not a claim that every such value is valid.
+
+Actual local Python 3.13.5 inventory from the two private archives,
+21 in-level v7 occurrences, no between-level save in this subset:
+
+| Setting | Raw value distribution |
+|---|---|
+| Primary | 0:21 |
+| Secondary | 0:19, 1:1, 3:1 |
+| Difficulty | 0:17, 1:2, 4:2 |
+| Cheats | 0:19, 1:2 |
+| Turbo | 0:21 |
+
+Python compilation and inventory passed; both input archive hashes
+match the earlier #95 values. No private names or data committed.
+Locally executed script blob verify_d1_settings.py
+201ae6de831ea10f4e755b78b825088998fb03e2 and imported helpers
+verify_d1_archive_positions.py e0890c80207542cca88594a1d027a8535cbc353a,
+audit_d1_assets.py 0c98205299c2cac98ac6680830ecf3ae5ba54776,
+inspect_d1_layout.py 7d4689f406f45c8560410eaa32efef78f23284f6.
+The preliminary ad-hoc histogram is superseded by the maintained
+script's inventory mode; it gives the same aggregate counts.
+
+New reference tests exercise 0..4, both invalid weapon bytes,
+three invalid 32-bit difficulties, unchanged shape-only behavior,
+and noncanonical flags deliberately outside this rule. The position
+policy test now covers the new parser status and the real-parser
+common-review fixture suite adds two cases. The private script
+can run 21 originals, 42 boundary copies and 147 single-field
+negative cases with the new diagnostic CLI. These are configured
+test counts, not yet executed at the new revision. The new full C
+build and private mutation run require CI/artifact verification.
+The common report remains INCOMPLETE with both pending bits;
+no new write or Restore permission.
