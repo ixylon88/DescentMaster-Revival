@@ -1496,7 +1496,8 @@ zusätzliche synthetische und private Tests vorbereitet, deren
 C89-Ausführung noch separat zu bestätigen ist. Keine neue
 Schreibfreigabe.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #98](https://github.com/ixylon88/DescentMaster-Revival/pull/98),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
 [PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H),
