@@ -56,8 +56,8 @@ Pinned published sources:
 [ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
 [BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C).
-Packed offsets derived from the DOS declarations, not yet independently
-verified on the reference PIG in this increment:
+Packed offsets derived from the DOS declarations and exercised on the
+fingerprint-matched reference PIG in this increment:
 
 | Record | Relative byte | Interpretation |
 |---|---:|---|
@@ -86,5 +86,13 @@ nonnegative gun index. No new save-index rule follows from this finding.
 
 The independent Python diagnostic checks relevant fixed table extents
 only; it does not parse model payloads or replace the C89 reader.
-Eight synthetic tests passed under Python 3.13.5. Reference PIG run,
-private #102 mutation rerun and C89 integration pending.
+Eight synthetic tests passed under Python 3.13.5. The private installation
+archive contained 23 PIG occurrences with 13 distinct fingerprints;
+five matched the reference SHA-256. The single distinct matching PIG
+was inspected, with 24 robot types, 78 models and 500 declared joints.
+Gun count distribution (0..4): 2, 6, 12, 1, 3. All 345 inventoried
+lists (105 empty) and 500 joint references yielded no findings under
+the physical, declared and model-relative bounds. This is an inventory,
+not proof of all resource relationships or saved-object compatibility.
+The archive hash remained unchanged. Other fingerprints were not parsed.
+Private #102 mutation rerun and C89 integration remain pending.
