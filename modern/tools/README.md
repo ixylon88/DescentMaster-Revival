@@ -293,7 +293,9 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
   modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
   modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
   modern/core/dms_d1_resources.c modern/core/dms_level.c \
-  modern/core/dms_d1_geometry.c -o /tmp/d1-full.so
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c -o /tmp/d1-full.so
 python modern/tools/verify_d1_side_textures.py /tmp/d1-full.so \
   /private/saves /private/levels --textures 584 --pig /private/DESCENT.PIG
 ```
@@ -447,3 +449,80 @@ in-memory outside mutations, no original outside masks. Nonzero masks
 are observations, not rejection; the tool does not validate every
 field or establish original runtime equivalence. The whole-level
 Python model is not the bounded production C89 reader.
+
+
+### Streaming C89 position diagnostics
+
+Build the existing structure test CLI (strict C89 host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
+  modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c \
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c modern/tests/test_d1_structure.c \
+  -o /tmp/dms-d1-structure-tests
+python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+
+```
+
+Use the same binary directly with a correctly matched resource set:
+
+```text
+dms-d1-structure-tests.exe --check-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+dms-d1-structure-tests.exe --check-positions SAVE.SG0 DESCENT.PIG LEVEL01.RDL
+```
+
+The report includes objects/AI counts, outside counts and the first
+outside coordinate byte offset and mask for each kind. Exit 0 means
+structural checks and calculations succeeded, not that every center
+was inside; any nonzero exit invalidates the position report. No write
+permission. For the private batch, compile the point shared library
+above, then use:
+
+```sh
+python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests \
+  --model-library /tmp/dmr-point.so --pig /private/DESCENT.PIG \
+  --pair /private/SAVE.SG0 '/private/DESCENT.HOG::level01.rdl'
+
+```
+
+Repeat --pair for independently identified save/level pairs, with a
+matching PIG for the entire invocation. The batch compares model counts
+and exact EOF and verifies original/temporary copy hashes. Archive
+specifiers are the same as the saved-point diagnostics. The synthetic
+fixtures are generated locally and not game-valid gameplay examples.
+
+Actual local fixture/model check (using the previously built point
+library, not the new full structure executable):
+
+```sh
+cd modern/tools
+python -m py_compile verify_d1_streaming_positions.py
+python - <<'PY'
+from verify_d1_streaming_positions import fixture, U
+from verify_d1_saved_points import records, inspect
+from verify_d1_points import load
+from inspect_d1_layout import probe
+from inspect_d1_normals import hog_levels
+from pathlib import Path
+import struct
+s,p,r,h,o,a = fixture()
+assert probe(s,1) == [1]
+assert list(hog_levels(h)) == [('LEVEL01.RDL',r)]
+assert len(list(records(s,1))) == 4
+lib = load(Path('/tmp/dmr-point.so'))
+print(inspect(lib,s,r))
+t = bytearray(s)
+struct.pack_into('<i',t,o,U+251)
+struct.pack_into('<i',t,a,U+251)
+print(inspect(lib,t,r))
+assert len(p) == 69140
+PY
+```
+
+Expected fixture result: two objects/two AI points, zero outside;
+mutated fixture: one outside in each category. Full integration
+self-test and private batch are pending until actually run.
