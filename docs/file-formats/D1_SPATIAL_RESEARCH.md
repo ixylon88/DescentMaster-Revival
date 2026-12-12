@@ -917,3 +917,56 @@ reference run, not the full historical 17-pair rerun by identity,
 original-game execution, complete semantic validation or write gate.
 Next: implement bounded alternative-segment existence diagnostics
 for the four result states, then evaluate a write policy.
+
+## Bounded alternative-segment existence diagnostic
+
+Refs #54, after merged #92. Both final #92 workflow runs
+49014486000 (GCC/MSVC) and 49014486023 (Open Watcom) succeeded.
+The earlier private run and corner study motivate distinguishing a
+declared-segment mismatch from absence of any accepting segment.
+
+The independent C89 helper dms_d1_locate_point queries the declared
+segment first. If its mask is nonzero, it visits the distinct internal
+children in local side order, then all remaining segments in ascending
+index order. External and boundary sentinels are skipped. The search
+stops at the first accepting candidate; it is not a uniqueness test,
+a connectivity/path test, a collision test or a reproduction of the
+engine's distance-ordered recursive trace_segs. Each segment is queried
+at most once, at most 900 queries per point, without recursion, a heap
+allocation or a visited table. The caller reuses its existing bounded
+vertex cache and reconstructs only one segment at a time. An invalid
+argument, failed query or invalid mask terminates the search and
+invalidates the result; NOT_FOUND requires all queries to succeed.
+No new arithmetic tolerances are introduced.
+
+The opt-in dms_locate_d1_positions extends the shared streaming
+diagnostic with a separate DmsD1LocationReport. Existing structure and
+position report layouts, dms_check_d1_positions behavior and its CLI
+output are unchanged. The new CLI switch --locate-positions appends
+one report line: alternative/unmatched counts and the first alternative
+coordinate offset and candidate segment for each record kind. The
+outside counts partition into alternative + unmatched. Inside counts
+are total - outside. The first alternative need not be the first outside
+record. Segment 0 is a valid alternative; inspect the associated count
+before using the first-candidate fields. Any parser/read/calculation
+failure clears both diagnostic reports. Nonzero masks still do not
+reject a save, and no input is modified.
+
+Tests added: 14 focused C89 lookup assertions (declared fast path,
+neighbor order, repeated children, complete scan, query/mask errors,
+invalid bounds, output aliasing and maximum 900 queries); seven
+integrated synthetic cases in the existing Python fixture harness
+with three cubes sharing real vertex IDs, including direct and
+nonneighbor candidates, shared boundary, no match, separate first
+outside/alternative offsets, truncated save and arithmetic error.
+These are newly configured tests, not claimed passing until execution
+is verified. The full local source checkout is still blocked by DNS.
+The earlier #92 private archive result applies to the previous
+declared-segment diagnostic, not a run of this new search.
+
+The search is deliberately diagnostic. A candidate is evidence of an
+accepting modeled mask, not an instruction to relink the object.
+A no-match result is also not proof of corruption (see original
+corner-mask study and engine repair semantics). Next verify the new
+test suite and private inputs, then establish record-specific policy
+and independent pre-/post-write invariants. No GUI or write-gate change.
