@@ -1672,5 +1672,14 @@ Grenzen des Modells. [PR #103](https://github.com/ixylon88/DescentMaster-Revival
 Acht synthetische Tests des neuen
 [Diagnosewerkzeugs](../../modern/tools/inspect_d1_robot_joints.py)
 wurden lokal mit Python 3.13.5 ausgeführt. Die Zeichnung ist ein Modell,
-kein Messergebnis. Private Originaldaten, Integration in C89 und
-Laufzeitverhalten sind noch nicht verifiziert. Keine neue Schreibfreigabe.
+kein Messergebnis. Der nachträgliche Archivtest ergab 23 PIG-Vorkommen
+mit 13 unterschiedlichen Prüfsummen; fünf Vorkommen entsprachen
+bytegenau der bekannten Registered-Referenz. Darin sind 24 Robotertypen,
+78 Modelle und 500 deklarierte Gelenke enthalten. Die Zahl der Waffen
+verteilt sich auf 0: 2, 1: 6, 2: 12, 3: 1, 4: 3 Robotertypen.
+Alle 345 untersuchten Listen (105 leer) und 500 Gelenkverweise waren
+unter den geprüften Grenzen unauffällig. Die 345 ergeben sich aus
+5 mal (24 Körpergruppen + 45 Waffenpositionen). Das Archiv blieb
+unverändert. Andere PIG-Fingerprints wurden nicht interpretiert.
+Integration in C89 und Laufzeitverhalten sind noch nicht verifiziert.
+Keine neue Schreibfreigabe.
