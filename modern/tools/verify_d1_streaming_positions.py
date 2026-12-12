@@ -78,7 +78,7 @@ def fixture(segments=1):
     return save, bytes(pig), rdl, hog, FIXED_END+4+18, ai_offset
 
 
-def run(exe, save, pig, level, entry=None, locate=False):
+def run(exe, save, pig, level, entry=None, locate=False, assessment=None):
     command = [str(exe), '--locate-positions' if locate else '--check-positions',
                str(save), str(pig), str(level)]
     if entry is not None:
@@ -98,6 +98,14 @@ def run(exe, save, pig, level, entry=None, locate=False):
     status, section, end = int(m[1]), m[2], int(m[3])
     if p.returncode != (1 if status else 0):
         raise ValueError('inconsistent exit status')
+    if assessment is not None:
+        if not locate:
+            raise ValueError('assessment requires location lookup')
+        command[1] = '--assess-positions'
+        q = subprocess.run(command, capture_output=True, text=True, check=False)
+        expected_exit = 0 if assessment == 1 else 1 if assessment == 0 else 3
+        if q.returncode != expected_exit or q.stdout != p.stdout + f'position_decision={assessment}\n':
+            raise ValueError(f'wrong spatial decision: {q.returncode}, {q.stdout!r}, {q.stderr!r}')
     return status, section, end, tuple(int(x) for x in m.groups()[3:]) + location
 
 
@@ -140,41 +148,41 @@ def lookup_self_test(exe):
         for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
             path.write_bytes(data)
         zeros = (0,)*8
-        assert run(exe, s, p, l, locate=True) == (
+        assert run(exe, s, p, l, locate=True, assessment=1) == (
             0, 'end of file', len(save), (2, 0, 2, 0, 0, 0, 0, 0) + zeros)
         changed = bytearray(save)
         struct.pack_into('<i', changed, obj, 3*U//2)
         struct.pack_into('<i', changed, ai, 5*U//2)
         s.write_bytes(changed)
-        result = run(exe, s, p, h, 'level01.rdl', locate=True)
+        result = run(exe, s, p, h, 'level01.rdl', locate=True, assessment=2)
         assert result == (0, 'end of file', len(save),
                           (2, 1, 2, 1, obj, 8, ai, 8, 1, 0, 1, 0, obj, 1, ai, 2))
         assert s.read_bytes() == changed
         # Shared boundary is still accepted in the declared segment.
         struct.pack_into('<i', changed, obj, U)
         s.write_bytes(changed)
-        assert run(exe, s, p, l, locate=True)[3] == (
+        assert run(exe, s, p, l, locate=True, assessment=2)[3] == (
             2, 0, 2, 1, 0, 0, ai, 8, 0, 0, 1, 0, 0, 0, ai, 2)
         struct.pack_into('<i', changed, obj, 4*U)
         struct.pack_into('<i', changed, ai, 4*U)
         s.write_bytes(changed)
-        assert run(exe, s, p, l, locate=True)[3] == (
+        assert run(exe, s, p, l, locate=True, assessment=3)[3] == (
             2, 1, 2, 1, obj, 8, ai, 8, 0, 1, 0, 1, 0, 0, 0, 0)
         # First outside object need not be the first alternative.
         struct.pack_into('<i', changed, obj+264, 3*U//2)
         s.write_bytes(changed)
-        assert run(exe, s, p, l, locate=True)[3] == (
+        assert run(exe, s, p, l, locate=True, assessment=3)[3] == (
             2, 2, 2, 1, obj, 8, ai, 8, 1, 1, 0, 1, obj+264, 1, 0, 0)
         s.write_bytes(changed[:-1])
-        result = run(exe, s, p, l, locate=True)
+        result = run(exe, s, p, l, locate=True, assessment=0)
         assert result[:2] == (4, 'v7 footer') and result[3] == (0,)*16
         struct.pack_into('<i', changed, obj, -2147483648)
         s.write_bytes(changed)
-        result = run(exe, s, p, l, locate=True)
+        result = run(exe, s, p, l, locate=True, assessment=0)
         assert result[:2] == (11, 'object position calculation') and result[3] == (0,)*16
         assert s.read_bytes() == changed
         assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
-    print('7 integrated alternative lookup cases and byte preservation passed')
+    print('7 integrated alternative lookup and 7 assessment cases; byte preservation passed')
 
 
 def main():

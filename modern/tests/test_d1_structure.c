@@ -1,4 +1,5 @@
 #include "../core/dms_d1_structure.h"
+#include "../core/dms_d1_position_policy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -256,10 +257,12 @@ int main(int argc, char **argv)
         char *end;
         DmsD1StructureStatus status;
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||
-            strcmp(argv[1], "--locate-positions") == 0)) {
+            strcmp(argv[1], "--locate-positions") == 0 ||
+            strcmp(argv[1], "--assess-positions") == 0)) {
             DmsD1PositionReport p;
             DmsD1LocationReport locations;
-            int locate = strcmp(argv[1], "--locate-positions") == 0;
+            int assess = strcmp(argv[1], "--assess-positions") == 0;
+            int locate = assess || strcmp(argv[1], "--locate-positions") == 0;
             if (locate)
                 status = dms_locate_d1_positions(argv[2], argv[3], argv[4],
                     argc == 6 ? argv[5] : NULL, &report, &p, &locations);
@@ -277,6 +280,12 @@ int main(int argc, char **argv)
                     locations.ai_alternative, locations.ai_unmatched,
                     locations.first_object_alternative_offset, locations.first_object_alternative_segment,
                     locations.first_ai_alternative_offset, locations.first_ai_alternative_segment);
+            if (assess) {
+                DmsD1PositionDecision decision = dms_d1_position_decision(status, &report, &p, &locations);
+                printf("position_decision=%u\n", (unsigned int)decision);
+                if (decision == DMS_D1_POSITION_ACCEPTED) return 0;
+                return decision == DMS_D1_POSITION_UNAVAILABLE ? 1 : 3;
+            }
             return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
         }
         if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {

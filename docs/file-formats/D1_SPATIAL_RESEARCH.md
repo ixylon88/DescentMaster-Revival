@@ -1017,3 +1017,79 @@ The changed private harness is blob
 audit_d1_assets.py and inspect_d1_layout.py match the #92 blobs.
 See the tool README for the local reproduction commands.
 The later harness/documentation update does not change C code.
+
+## Conservative spatial prerequisite for the future write gate
+
+Refs #54, after merged #93. The diagnostic and the editing policy are
+separate. The 21 reference occurrences from #92/#93 have all 2,088
+active centers accepted in their declared segments; the 35 outside-level
+mutations have no accepting candidate. Synthetic cases establish that
+alternatives can occur, and the level corner study found even eight
+original vertex occurrences with no accepting segment under the model.
+None of this proves that every genuine runtime save has accepted centers.
+
+The original sources pinned in the previous section were reviewed again:
+STATE.C restores links using the saved segment number; OBJECT.C
+update_object_seg can relink an object and fix_object_segs can replace
+its position if lookup fails. AIPATH.C insert_center_points constructs
+additional points offset toward a destination and labels them with that
+destination segment. An alternative segment is not proof that an AI
+transition remains valid, nor proof of a corruption. No automatic repair,
+relabel, radius check or additional tolerance is introduced.
+
+The first conservative policy for the future editor is:
+
+| Complete location result | Spatial prerequisite | Meaning |
+|---|---|---|
+| All live object centers and referenced AI points accepted in declared segments | ACCEPTED | This prerequisite only passes |
+| At least one alternative, no unmatched | HOLD_ALTERNATIVE | Declared segment disagrees; review before editing |
+| At least one unmatched center | HOLD_UNMATCHED | No modeled candidate; review before editing |
+| Parser/resource/read/calculation failure or incomplete/inconsistent reports | UNAVAILABLE | Spatial result cannot be established |
+
+Both holds mean that a future strict write gate must not proceed.
+Neither is a declaration that the original save is corrupt. Read-only
+presentation remains subject to independently established safe preview.
+The decision applies to both record categories, but their counts remain
+separate. No positive exception for an authentic saved position has
+been established; do not infer an exemption from synthetic vertices,
+runtime repair code or a whole-sphere collision rule. If genuine
+exceptions are later reproduced, review the policy explicitly.
+Unknown/missing mission or installation identity remains a separate
+precondition. No automatic bypass is added.
+
+dms_d1_position_decision consumes the status and reports of one
+complete dms_locate_d1_positions invocation; its inputs are not an
+independent validation of arbitrary or forged report structures.
+Check exact-EOF section, in-level status, nonempty object count,
+bounds and the partitions of outside counts. Reject inconsistent
+partitions using subtraction to avoid overflow on 16-bit targets.
+Priority: unavailable before unmatched before alternative before
+accepted. No new file I/O or dynamic allocation. The public API
+and outputs of --check-positions and --locate-positions are preserved.
+
+The test CLI --assess-positions runs the full location diagnostic and
+adds position_decision=0/1/2/3; exit 0 only for accepted, exit 3 for
+either hold, exit 1 for unavailable. The report still shows separate
+object and AI diagnostics. This is a read-only test CLI, not the
+editor's production write gate. No writer or GUI changes.
+
+Actual local GCC 14.2.0 strict C89 with AddressSanitizer and
+UndefinedBehaviorSanitizer: 32 focused policy checks, zero failures.
+The test exercises both record categories, all existing nonzero
+parser statuses, mixed findings, missing/incomplete reports, bounds
+and counter partitions. Locally compiled blobs:
+
+- dms_d1_position_policy.c: 4a1febd3e1bac15001561786a122cbb69e871d9d
+- dms_d1_position_policy.h: 1dd8393393fe66ebf5c9f8e41214c272f9be6ee3
+- test_d1_position_policy.c: d01034478573210323c633296db64749a247d1a5
+- unchanged dms_d1_structure.h: ef39c3b206a59003e78fae412bddd4732c43104b
+
+Seven additional assessment invocations on the existing three-cube
+integration fixtures are configured in Linux CI. The private archive
+harness supports --assess and compares the new CLI exit and report with
+the complete diagnostic for originals and coordinate mutations.
+The updated complete C89 CLI and private assessment batch require
+separate verification; the local Git network checkout remains blocked.
+The previous #93 results are historical evidence, not a new policy run.
+Next: verify the new integration and then independently check patch
+plans and the actual staged output before connecting a common write gate.

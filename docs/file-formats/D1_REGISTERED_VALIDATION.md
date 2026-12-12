@@ -197,3 +197,15 @@ dms-d1-object-tests.exe --check-objects path/to/SAVE.SG0
 ```
 
 The diagnostic checks the object table only; it does not authorize edits or assert a valid complete save. The integrated structural regression fixtures now include invalid control and attachment head cases. Local evidence for this increment applies to the standalone helper, not the integrated parser or Windows binaries; CI is required for the latter. Remaining work includes resource-dependent homing targets, control/type compatibility, pending explosion target liveness, other AI state, actual geometry/resources, settings and pre/post-write gates. No GUI or writer changes.
+
+## Spatial prerequisite for the future common write gate
+
+See [D1 spatial research](D1_SPATIAL_RESEARCH.md) for the conservative
+position decision API and source/model evidence. Only a successful
+complete location diagnostic with all active centers accepted in their
+declared segments satisfies this spatial prerequisite. Alternatives and
+unmatched positions require review, not automatic repair or a corruption
+verdict. Missing resources, incomplete or failed calculations do not
+satisfy it. This is one necessary condition, not permission to edit.
+All other format/identity/semantic and independent patch/output checks
+remain mandatory; the production writer and GUI are not changed here.
