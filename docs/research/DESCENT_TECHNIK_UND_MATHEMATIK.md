@@ -1423,3 +1423,38 @@ Quellen: [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
 [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuganleitung](../../modern/tools/README.md),
 [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95).
+
+## 26. Semantische Grenzen der Spieleinstellungen
+
+![Drei sicherheitskritische Indizes im gespeicherten Einstellungsblock](figures/settings-indices.svg)
+
+Die ausgewählte Primär- und Sekundärwaffe sind gespeicherte
+Arrayindizes, nicht die Projektil-ID oder der Laserlevel. Die
+Original-Engine benutzt fünf Waffenslots je Kategorie und fünf
+Schwierigkeitsgrade. Die Grenzen 0 bis 4 sind deshalb eine
+Sicherheitsprüfung und keine Einschränkung der zulässigen Cheats
+oder ungewöhnlicher Munitionswerte. Die vier Bytes des
+Schwierigkeitsgrades werden vollständig geprüft; ein Wert mit
+ungültigen oberen 16 Bits darf nicht durch einen verkürzten
+Vergleich akzeptiert werden.
+
+Der gemeinsame Parser prüft diese drei Felder vor der Objekttabelle.
+Der reine Strukturtest bleibt unverändert. Fehler erhalten eine
+eigene Diagnose und verhindern die nachfolgende Planprüfung.
+Cheat- und Turbo-Flags werden hier bewusst noch nicht auf die
+kanonischen Werte 0/1 eingeschränkt. Es findet keine Korrektur statt.
+
+Die 21 privaten v7-Spielstände wurden lokal hinsichtlich ihrer
+Einstellungsbytes inventarisiert: alle drei Indizes liegen in den
+zulässigen Bereichen, zwei Cheat-Flags sind gesetzt, alle Turbo-Flags
+sind null. Die Originalarchive blieben unverändert. Die neuen
+C89-/Integrationstests sowie die private Grenzwert-/Negativmatrix
+sind vorbereitet, noch nicht als ausgeführt bestätigt. PR #96
+bestand die abschließende CI einschließlich 29 Orchestrierungs-
+und zehn Integrationstests. Die vollständige Semantik bleibt offen.
+
+Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
+[WEAPON.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
