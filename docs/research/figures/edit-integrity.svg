@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 345" width="800" height="345">
+<rect width="800" height="345" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#172b4d" text-anchor="middle">
+<text x="400" y="30" font-weight="bold" font-size="20">Unabhängige Prüfung von Änderungsplan und Datei</text>
+<rect x="22" y="52" width="230" height="55" rx="6" fill="#e1eaf5" stroke="#7299c4"/><text x="137" y="74" font-size="15" font-weight="bold">Originaldatei</text><text x="137" y="94" font-size="13">Stabiler Lesestrom</text>
+<rect x="548" y="52" width="230" height="55" rx="6" fill="#e1eaf5" stroke="#7299c4"/><text x="663" y="74" font-size="15" font-weight="bold">Benutzeranforderung</text><text x="663" y="94" font-size="13">Unabhängige Rohwerte</text>
+<path d="M137 107 V130 H400 M663 107 V130 H400 V147" stroke="#64748b" stroke-width="2" fill="none"/>
+<rect x="240" y="147" width="320" height="50" rx="6" fill="#d7ebdf" stroke="#39966c"/><text x="400" y="168" font-size="16" font-weight="bold">Separates Sollbytebild</text><text x="400" y="185" font-size="13">Nur ausdrücklich gewünschte Änderungen</text>
+<path d="M400 197 V220 H201 V234 M400 220 H599 V234" stroke="#64748b" stroke-width="2" fill="none"/>
+<rect x="22" y="234" width="358" height="67" rx="6" fill="#edf2f8" stroke="#7299c4"/><text x="201" y="256" font-size="15" font-weight="bold">Vor dem Schreiben</text><text x="201" y="278" font-size="13">Solländerungen ↔ geplanter Patch</text><text x="201" y="292" font-size="12">Exakt, vollständig, keine zusätzlichen Offsets</text>
+<rect x="420" y="234" width="358" height="67" rx="6" fill="#edf2f8" stroke="#7299c4"/><text x="599" y="256" font-size="15" font-weight="bold">Nach dem Schreiben</text><text x="599" y="278" font-size="13">Sollbild ↔ tatsächliche temporäre Datei</text><text x="599" y="292" font-size="12">Alle übrigen Bytes und Länge unverändert</text>
+<text x="400" y="328" font-size="13" fill="#475569">Zusätzlich vollständige Format-/Zustandsprüfung nötig; noch keine Schreibfreigabe.</text>
+</g></svg>
