@@ -1002,3 +1002,40 @@ keine Originalspielausführung, keine C89-Seitenkonstruktion und keine
 neue Schreibfreigabe in diesem Schritt. Der frühere offene Profilpunkt
 in Abschnitt 15 ist damit für diesen Fingerabdruck erledigt; der
 Laufzeitvergleich bleibt offen.
+
+## 17. Die Seitenkonstruktion in portablem C89
+
+Für das in #87 bestätigte Stored-Normals-Profil gibt es jetzt einen
+eigenständigen Baustein. Er bekommt vier globale Eckpunktnummern und
+ihre Koordinaten sowie die Information, ob ein Nachbarsegment
+existiert. Er liefert den zunächst gewählten und den endgültigen
+Seitentyp sowie zwei Normalen. Die schon getestete Festkommaarithmetik
+wird wiederverwendet; es ist kein globales Normalenarray erforderlich.
+
+![Die drei möglichen Seitenrepräsentationen](figures/c89-side-types.svg)
+
+Die erste Ebenenprüfung benutzt das symmetrische Intervall
+[-250,250]. Für die Rücknahme einer Triangulierung werden hingegen
+die beiden gegenüberliegenden Punkte gegen die jeweils andere
+Dreiecksebene geprüft und nach [-251,250] klassifiziert. Nur zwei
+gleiche, von null verschiedene Vorzeichen behalten die Triangulierung.
+Dieser Unterschied ist beabsichtigt und kommt aus den ursprünglichen
+Regeln der Engine.
+
+| Lokaler Vergleich | Anzahl | Abweichungen |
+|---|---:|---:|
+| Gezielte C89-Tests, mit Sanitizern | 15 | 0 |
+| Generierte Seiten, beide Verbindungsarten | 40.000 | 0 |
+| Seiten der 30 Original-Kampagnenlevel | 91.998 | 0 |
+
+Dabei wurden jeweils beide Seitentypen und alle sechs
+Normalenkomponenten gegen das bisherige Python-Modell geprüft.
+Das ist ein erfolgreicher Modellvergleich, aber kein Nachweis
+der Laufzeitgleichheit mit der Original-EXE. Die neue Funktion
+ist noch nicht in den Produktionsvalidator eingebunden.
+DOS-/Win16-Laufzeit und Speicherbedarf bleiben separat zu messen.
+Die räumliche Punktklassifikation ist der nächste Schritt.
+
+Quellen: [technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md) und
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
