@@ -87,6 +87,15 @@ int main(int argc, char **argv)
         return check_file(argv[2]) ? 0 : 1;
     }
     reset(); expect(1, "base");
+    ++checks;
+    if (!dms_d1_object_live(&refs, 4U, 0U) ||
+        dms_d1_object_live(&refs, 4U, 3U) ||
+        dms_d1_object_live(&refs, 4U, 4U) ||
+        dms_d1_object_live(&refs, 351U, 0U) ||
+        dms_d1_object_live(NULL, 4U, 0U)) {
+        ++failures;
+        fprintf(stderr, "FAIL: live object query\n");
+    }
     records[3][10] = 255U; expect(1, "unused union");
     records[0][10] = 3U; expect(0, "invalid control");
     records[0][10] = 1U; put16(records[0] + 186U, 349U); expect(1, "stale danger slot");
