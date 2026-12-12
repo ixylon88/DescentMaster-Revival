@@ -1503,3 +1503,39 @@ Quellen: [PR #98](https://github.com/ixylon88/DescentMaster-Revival/pull/98),
 [PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H),
 [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C),
 [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C).
+
+## 28. Zeitabhängige Effekte: Zeitstempel sind keine Ablaufzeiten
+
+![Zeitachse und Zeitüberlaufrisiko](figures/effect-timing.svg)
+
+Die Engine prüft aktive Tarnung und Unverwundbarkeit anhand der
+Differenz zwischen GameTime und gespeichertem Startzeitpunkt. Erst
+eine Differenz größer als 30 Sekunden beendet den Effekt. Der
+ursprüngliche Unverwundbarkeitscheat kann den Start um 1000 Sekunden
+in die Zukunft verschieben. Ein gesetztes Flag mit einem abgelaufenen
+oder zukünftigen Start ist deshalb kein allgemeiner Ablehnungsgrund.
+Bei deaktiviertem Effekt bleibt sein Zeitstempel unberücksichtigt.
+
+Die neue C89-Zeitdiagnose unterscheidet fünf Zustände und mögliche
+Überläufe bei der Ablaufprüfung und den HUD-Ausdrücken. Ein solcher
+arithmetischer Befund führt in der gemeinsamen Kandidatenprüfung zu
+einem Prüfvorbehalt, nicht zu einer Behauptung eines Spielabsturzes.
+Der Vergleich nutzt vorzeichengetreu geordnete unsigned 32-Bit-Werte,
+ohne überlaufende signed Subtraktion. Keine automatische Reparatur.
+Der bestehende Erneuerungsmodus von #30 bleibt unverändert.
+
+25 C89-Zeitprüfungen und 39 Orchestrierungsprüfungen mit Sanitizern
+bestanden lokal; 10338 Vergleiche mit exakter Python-Arithmetik
+stimmten überein. In 21 privaten Spielständen fanden sich zwei
+regulär aktive Tarnungen, je ein abgelaufener Effekt mit gesetztem
+Flag und eine Unverwundbarkeit mit zukünftigem Start. Keine der
+42 Effektbeobachtungen hatte ein untersuchtes Rechenüberlaufrisiko.
+Die Archive blieben unverändert. Die fünf zusätzlichen integrierten
+Prüffälle warten auf die neue CI. Originalspieltests bleiben offen.
+
+Quellen: [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
+[Issue #30](https://github.com/ixylon88/DescentMaster-Revival/issues/30),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
+[GAUGES.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.C).

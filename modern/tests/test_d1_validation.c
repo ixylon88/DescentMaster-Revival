@@ -107,6 +107,30 @@ int main(void)
     check(dms_d1_review_plan(original, &resources, NULL, &patch, 1U, &r) == DMS_D1_REVIEW_ARGUMENT && !calls, "missing intent");
     check(dms_d1_validate_candidate(original, NULL, &v) == DMS_D1_CANDIDATE_FAILED && !calls && v.pending == DMS_D1_PENDING_ALL, "missing resources");
     check(dms_d1_validate_candidate(original, &resources, NULL) == DMS_D1_CANDIDATE_FAILED && !calls, "missing report");
+    /* Real timing check: valid future invulnerability stays incomplete,
+       while an overflowing HUD deadline is held before plan verification. */
+    data[0x13d9U] = 1U;
+    data[0x1417U] = 232U; data[0x1418U] = 3U; /* start=1000 seconds */
+    check(fixture(original, data, sizeof(data)), "future effect fixture");
+    calls = 0U;
+    check(dms_d1_validate_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_INCOMPLETE &&
+        v.timing_checked && v.timing.invulnerable.state == DMS_D1_EFFECT_FUTURE &&
+        !v.timing.invulnerable.risks, "future effect permitted");
+    data[0x1415U] = data[0x1416U] = data[0x1417U] = 255U;
+    data[0x1418U] = 127U;
+    check(fixture(original, data, sizeof(data)), "overflow fixture");
+    calls = 0U;
+    check(dms_d1_review_plan(original, &resources, &intent, &patch, 1U, &r) == DMS_D1_REVIEW_SOURCE &&
+        r.source.status == DMS_D1_CANDIDATE_TIMING_HOLD && r.source.timing_checked &&
+        r.source.timing.invulnerable.risks && !r.plan_checked, "timing hold before plan");
+    data[0x13d9U] = 0U;
+    check(fixture(original, data, sizeof(data)), "inactive timestamp fixture");
+    calls = 0U;
+    check(dms_d1_validate_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_INCOMPLETE &&
+        v.timing_checked && v.timing.invulnerable.state == DMS_D1_EFFECT_OFF &&
+        !v.timing.invulnerable.risks, "inactive timestamp ignored");
+    memset(data+0x1415U, 0, 4U);
+    check(fixture(original, data, sizeof(data)), "restore fixture");
     check(unchanged(original, data) && unchanged(staged, changed), "original and staged unchanged");
     check(remove(original) == 0 && remove(staged) == 0, "remove fixtures");
     printf("%d orchestration checks, %d failures (location parser stubbed)\n", checks, failures);

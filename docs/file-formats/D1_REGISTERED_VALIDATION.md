@@ -604,3 +604,90 @@ mutations and 21 out-of-range player object references. These new
 C89/CLI tests require CI and an artifact rerun; the #97 test
 results are separate. No original-game runtime test, full
 identity decision, production writer change or new write permission.
+
+## Active effect timing and arithmetic review
+
+Refs #30 and #54. Final #98 workflows 49026381229 and 49026381254
+passed. Locally verified Linux artifact 16638344627, ZIP SHA-256
+a4cf9ec9c66143355cec9201f143738b79333c53d0fb304fcbbc79960fc0ef82,
+checkout e9666f6148f9f363e0235f82396902406b4722ca, internal checksums
+matched. All 332 structure checks passed. The private player matrix
+passed 21 originals, 21 connection-byte copies and all 105 expected
+reference failures (42 level, 42 ID, 21 out-of-range index). Original
+archive hashes unchanged; the #98 script and dependencies match.
+
+Pinned original D1 source f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H)
+defines both durations as 30 seconds in signed 16.16.
+[POWERUP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POWERUP.C)
+sets the respective flag and start timestamp to GameTime.
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C)
+tests expiry only when the flag is set, with strict greater-than,
+not greater-than-or-equal; its invulnerability cheat explicitly sets
+start = GameTime + 1000 seconds, also on toggling off.
+[GAUGES.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.C)
+uses expressions including start + duration - GameTime for the HUD.
+Do not transplant D2 clock-wrap behavior into D1 or claim equivalence
+to the original binary on signed overflow. Other game clock consumers
+and long-running game behavior remain open.
+
+Read the packed v7 fields GameTime (0x13b9), flags (0x13d9,
+cloak bit 2048, invulnerability bit 1), cloak start (0x1411) and
+invulnerability start (0x1415), each four bytes LE. Off ignores
+the associated timestamp. For active effects classify the mathematical
+signed difference as future, running, exact 30-second boundary or
+expired. Compare the original mathematical expressions with signed
+32-bit bounds: expiry subtraction; HUD deadline addition; if that
+addition is representable, HUD subtraction. The unsigned biased
+representation (xor 0x80000000) retains signed order and permits
+differences without signed overflow, native64 or floating point.
+Risk bits are not a claim of actual original runtime failure.
+
+The common candidate check now applies this diagnostic after successful
+spatial assessment. It reopens the stable source path for a bounded
+108-byte total prefix read; no full save reread, no extra heap.
+A read/close failure fails the candidate; timing_checked marks successful
+inspection. A risk sets TIMING_HOLD (4), stops the review before plan
+verification on the source, and blocks the staged review if detected
+there. Ordinary future/expired/boundary values alone are not holds.
+The source and staged use the same check. No write authorization,
+new GUI or actual writer changes; both existing pending bits remain.
+The independent edit planner's conservative renewal policy remains
+unchanged; the new timing diagnosis is not a replacement for #30's
+remaining in-game expiry/restore tests or the UI's duration display.
+
+Local GCC 14.2.0 strict C89 ASan/UBSan: 25 timing checks and 39 common
+review orchestration checks, all passed (location parser stubbed in
+the latter; actual timing, policy and integrity modules). Python 3.13.5
+cross-check: 10,338 exact arithmetic comparisons (338 edge combinations
+and 10,000 deterministic generated inputs), zero differences. C89 read
+helper and independent Python decoding agreed on all 42 effect states
+from 21 private v7 saves:
+
+| State | Cloak | Invulnerability |
+|---|---:|---:|
+| Off | 18 | 19 |
+| Running | 2 | 0 |
+| Boundary | 0 | 0 |
+| Expired with flag set | 1 | 1 |
+| Future | 0 | 1 |
+| Arithmetic risk | 0 | 0 |
+
+This confirms no blanket rejection of expired or future values.
+Archive hashes unchanged, no private filenames or save contents
+committed. Local tested blobs:
+- dms_d1_effect_timing.c 364987bb65f205ab8a1384f712d87abc0b44ae68
+- dms_d1_effect_timing.h 93ff3fa77794b521ff944742de8f61b2cb537d71
+- test_d1_effect_timing.c 88809fffbdff16ee5296f9270ecafd4a5552da07
+- dms_d1_validation.c 3aafccc0450a45f7d12e2aeea58e1b00fa5623f6
+- dms_d1_validation.h bb9c1889e34ab1e76b28f4d6f02d1eae09ffe665
+- test_d1_validation.c 2a8fb98eda18bf3af9bf2802b404c397cab2de9b
+- verify_d1_effect_timing.py d9fe5494b30b4c2cf5c63e04a7cee9048b8aff58
+The imported archive helpers match the #98 blobs; linked unchanged
+integrity/policy headers and sources match #96, with structure header
+6722ec954f1cf685ddb74a725d64dbd445dbffcb.
+
+Five added real-parser common review invocations are configured in CI;
+the full new CLI and private common-candidate rerun are not yet verified.
+Standalone private timing comparison is not a full common-review run.
+No original game runtime test, no claim of comprehensive time validation.

@@ -839,3 +839,28 @@ This new matrix awaits the updated C89 binary. The #97 settings
 matrix has now actually passed using its checksum-verified artifact:
 21 originals, 42 boundary copies, 147 expected rejections. No private
 inputs or logs committed, no original-game runtime or write permission.
+
+
+### Active D1 effect timing
+
+Local GCC 14.2.0 / Python 3.13.5 on Linux:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_effect_timing.c modern/tests/test_d1_effect_timing.c \
+  -o /tmp/dms-d1-effect-timing-tests
+/tmp/dms-d1-effect-timing-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_effect_timing.c -o /tmp/dms-d1-effect-timing.so
+python modern/tools/verify_d1_effect_timing.py /tmp/dms-d1-effect-timing.so \
+  --self-test --archive /private/variants.7z --archive /private/special.7z
+
+```
+
+25 focused checks, 10338 comparisons and 42 matching private effect
+states passed. Add modern/core/dms_d1_effect_timing.c to the earlier
+orchestration and full structure CLI build commands; local orchestration
+result 39/39 with the parser stubbed. Candidate code 4 is an arithmetic
+risk hold (not a corruption verdict). The private helper uses stable
+temporary input streams; no original-game run or complete validation.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="310" viewBox="0 0 890 310">
+<rect width="890" height="310" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#183044">
+<text x="24" y="32" font-size="20" font-weight="bold">Aktiver Effekt: Zeitdifferenz, nicht absolute Ablaufzeit</text>
+<text x="24" y="62" font-size="14">Schematische Zeitachse (nicht maßstabsgetreu)</text>
+<rect x="24" y="85" width="210" height="40" rx="5" fill="#e3eaf7"/><rect x="234" y="85" width="340" height="40" fill="#d7ebdf"/><rect x="574" y="85" width="292" height="40" rx="5" fill="#f5e8d2"/>
+<g text-anchor="middle" font-size="14" font-weight="bold"><text x="129" y="110">Zukunft: Differenz &lt; 0</text><text x="404" y="110">Aktiv: 0 bis 30 s</text><text x="720" y="110">Abgelaufen: &gt; 30 s</text></g>
+<path d="M24 142 H866 M234 135 V151 M574 135 V151" fill="none" stroke="#475569" stroke-width="2"/>
+<g text-anchor="middle" font-size="13"><text x="234" y="173">Start: 0 s</text><text x="574" y="173">30 s: noch nicht abgelaufen</text></g>
+<rect x="24" y="193" width="842" height="47" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="40" y="213" font-size="14" font-weight="bold">Originalcheat: Start = GameTime + 1000 s</text>
+<text x="40" y="231" font-size="13">Mathematische Differenz zunächst −1000 s. Zukunftswert allein ist kein Fehler.</text>
+<rect x="24" y="254" width="842" height="39" rx="6" fill="#fff2cf" stroke="#c79d42"/>
+<text x="40" y="278" font-size="14">Separat: signed-32-Bit-Grenzen der Ablauf- und HUD-Ausdrücke prüfen. Risiko → Prüfvorbehalt.</text>
+</g></svg>
