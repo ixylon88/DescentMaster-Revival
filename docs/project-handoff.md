@@ -134,12 +134,28 @@ disabled repository-wide. API configuration verified 2026-12-12.
 
 PR #90 is merged. The shared C89 parser now has an opt-in streaming
 position diagnostic using the retained topology index and bounded
-vertex cache. The seven synthetic end-to-end cases are configured,
-not yet verified; the locally verified fixture/model and script hash
-are documented. No private integrated rerun or production write gate.
+vertex cache. PR #91 is merged. The final head's GCC/Linux, MSVC and Open Watcom jobs
+passed; the Linux log confirms 258 structure checks and seven integrated
+synthetic diagnostic cases. No private integrated rerun or production write gate.
 
-Next: verify CI and private integrated reference results, investigate
-engine segment search/relocation semantics before rejection; remaining
+The expanded corner-mask audit matches 122,664 local vertex occurrences
+across all 30 campaign levels; 326 nonzero masks, eight with no candidate
+under the model. 316 of 329 violated sides are reverted quads. Published
+segment search, object repair and AI offset evidence is documented.
+A Linux-only diagnostic artifact is configured for the private rerun;
+local source checkout is still blocked. No acceptance policy changed.
+
+PR #92 follow-up: verified Linux artifact 16624989558 locally (258
+structure checks). New private archive harness inventoried 22 pilot
+and 34 save occurrences; all 21 v7 pairs pass integrated exact EOF
+with 1,797 objects and 291 active AI points, zero outside originals.
+Independent extracted counts agree. 21 object and 14 AI coordinate-only
+mutations were diagnosed with correct offsets. Special saves use the
+supplied 1.5 installation as explicit reference assumption. D1/D2
+other headers inventoried only. No new production rejection policy.
+
+Next: implement bounded alternative-segment existence diagnostics and
+assess actual exception/repair semantics before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation

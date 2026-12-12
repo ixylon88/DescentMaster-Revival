@@ -13,7 +13,7 @@ MAX_BYTES = 100_000_000
 ASSET = re.compile(r'\.(exe|hog|pig|plr|sg[0-9]|msn|rdl|sdl)$', re.I)
 
 
-def archive_entries(path):
+def archive_entries(path, select=None):
     name = ctypes.util.find_library('archive')
     if not name:
         raise ValueError('libarchive is required for 7z input; use an extracted directory instead')
@@ -49,7 +49,7 @@ def archive_entries(path):
             require(status == 0)
             name = os.fsdecode(lib.archive_entry_pathname(e))
             size = lib.archive_entry_size(e)
-            if not ASSET.search(name):
+            if not (select or ASSET.search)(name):
                 require(lib.archive_read_data_skip(a) == 0)
                 continue
             if not 0 <= size <= MAX_BYTES:
