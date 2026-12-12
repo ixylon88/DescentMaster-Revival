@@ -124,3 +124,64 @@ Use the resulting collision representation for object and AI-point
 coordinate checks; do not infer validity solely from ideal convexity.
 The new primitive is currently standalone; no GUI, writer or
 production geometry check is changed.
+
+
+## Bounded coordinate reader — following increment
+
+The standalone C89 reader borrows the already opened read-only stream.
+It stores eight direct-mapped pages of eight vertices each, 96 bytes per
+page. A miss reads only the selected page (a short final page is bounded
+by the vertex count), restores the caller's file position, and makes
+the page valid only after both operations succeed. Hits perform no
+stream I/O. The caller supplies absolute table/mine bounds, including
+any HOG entry offset, and must stop validation on a failed read.
+There is no heap allocation and no full-table read; the caller chooses
+where to place the reader context. No production integration yet.
+
+The reference trace uses each segment's eight vertex indices in mine
+order (17 RDL occurrences, 11 distinct contents, 53,704 requests).
+The following figures count requested page data and logical loads,
+not physical disk reads or elapsed time:
+
+| Slots | Vertices per page | Payload bytes | Loads | Requested bytes |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 12 | 53,583 | 642,996 |
+| 4 | 4 | 192 | 16,478 | 790,584 |
+| 4 | 8 | 384 | 9,677 | 928,008 |
+| 4 | 16 | 768 | 5,691 | 1,089,912 |
+| 4 | 32 | 1,536 | 3,494 | 1,335,780 |
+| 8 | 8 | 768 | 6,709 | 643,152 |
+| 8 | 16 | 1,536 | 3,997 | 765,204 |
+| 8 | 32 | 3,072 | 2,134 | 813,984 |
+| 16 | 4 | 768 | 9,482 | 454,824 |
+
+Select 8-by-8 as a compromise, not a proven optimal runtime choice.
+It reduces logical loads by about 87.5% relative to one uncached
+read per request while fetching about the same total coordinate bytes.
+A dense table would need up to 43,200 bytes and would fetch only
+269,376 bytes in total over this corpus. The cache's fixed payload is
+768 bytes; its full context is 824 bytes on the Linux x86-64 test host.
+On a 16-bit target, 792-794 bytes are plausible depending on pointer
+size/alignment, but actual compiler memory and stack measurements are
+still pending (#68). File-stream buffering is additional.
+
+GCC 14.2.0 strict C89 with ASan/UBSan: 26/26 synthetic tests, including
+bounds, cache replacement, partial final page, stream position, failed
+read and reinitialization. Python 3.13.5 and the compiled C reader
+agree on all 53,704 original coordinate requests and selected-cache
+load counts; input RDL hashes unchanged. Python compilation passed.
+The existing mine walker is reused unchanged from #73.
+
+Locally tested Git blobs:
+- dms_d1_vertices.c: 29b4c4b8ef844d14b31268e1037463eb24e701b3
+- dms_d1_vertices.h: 458e0a5e7939a041ffe4422709d2af8750729fe0
+- test_d1_vertices.c: b7122e6f195de0f1cbd1f294798abc37d85e3c11
+- verify_d1_vertices.py: e807177aa0d04715d307ae29efa1c5ebb96ea4a4
+- unchanged inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+See the tool README for the full reproduction commands. Linux and both
+Windows test profiles are configured to run the focused C89 tests.
+The next increment investigates the original fixed-point normal
+arithmetic; the coordinate reader and collinearity primitive are still
+standalone. No production validator, original game or write test was
+run in this increment.
