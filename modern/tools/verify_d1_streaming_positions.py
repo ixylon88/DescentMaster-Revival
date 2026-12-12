@@ -233,8 +233,13 @@ def review_self_test(exe):
         struct.pack_into('<i', outside, obj, 4*U)
         s.write_bytes(outside)
         review(3, (1, 'review=3 source=3 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=0 staged_structure=0 source_spatial=3 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[0x1431] = 255
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=12 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=12 staged_structure=0 source_spatial=0 staged_spatial=0'))
         assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
-    print('10 integrated common review cases; no authorization; byte preservation passed')
+    print('12 integrated common review cases; no authorization; byte preservation passed')
 
 
 def main():
