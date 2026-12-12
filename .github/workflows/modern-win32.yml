@@ -1,11 +1,8 @@
 name: Descent Save Editor - C89 Conformance and Win32
 
 on:
-  push:
-    branches: [dev]
-    paths:
-      - "modern/**"
-      - ".github/workflows/modern-win32.yml"
+  # Temporarily omit post-merge push runs to conserve Actions minutes.
+  # Keep PR checks and manual dispatch; restore push after quota review.
   pull_request:
     branches: [dev]
     paths:
