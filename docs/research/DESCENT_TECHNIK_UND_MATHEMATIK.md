@@ -1365,5 +1365,6 @@ lokal ausgeführt. Der Produktionsschreiber bleibt unverändert;
 kein Originalspielstand wurde bearbeitet. D2 und Spielstände
 zwischen Leveln sind nicht Teil dieser neuen Prüffunktion.
 
-Quellen: [gepacktes DGSS-v7-Format und technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95),
+[gepacktes DGSS-v7-Format und technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94).
