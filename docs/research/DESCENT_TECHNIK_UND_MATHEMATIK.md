@@ -1248,3 +1248,44 @@ Keine erneute Ausführung des Originalspiels und keine vollständige
 Validierung anderer Speicherformate. Die genaue Identität und
 Spielzustandsbedeutung der sieben Spezialfälle sowie die Laufzeit
 historischer Varianten bleiben separat zu bestätigen.
+
+## 22. Vier räumliche Diagnosezustände
+
+![Begrenzte Suche nach einem akzeptierenden Segment](figures/bounded-position-lookup.svg)
+
+Die bisherige Maske beantwortet lediglich, ob der gespeicherte
+Mittelpunkt im angegebenen Segment akzeptiert wird. Die neue
+optionale C89-Suche prüft bei einer Abweichung zunächst direkte
+Nachbarn und dann die übrigen Segmente, bis ein Kandidat gefunden
+ist. Die gespeicherte Segmentnummer hat Vorrang, selbst wenn ein
+Punkt auf einer gemeinsamen Fläche auch zu einem Nachbarn passt.
+
+Es gibt vier Zustände: angegebenes Segment akzeptiert, alternatives
+Segment akzeptiert, kein Kandidat und Berechnungsfehler. Der dritte
+Zustand setzt voraus, dass alle nötigen Prüfungen erfolgreich
+ausgeführt wurden. Ein Berechnungsfehler wird nicht als räumliche
+Ablehnung interpretiert. Die Suche benötigt höchstens 900 Abfragen
+pro Position; ohne Rekursion und zusätzliche Besuchstabelle.
+Das ist eine Existenzsuche, nicht die originale rekursive
+Suchreihenfolge oder eine Kollisionsprüfung.
+
+Die bisherigen Schnittstellen bleiben erhalten; der zusätzliche
+Aufruf --locate-positions liefert die neuen Zähler und je Kategorie
+den ersten alternativen Segmentkandidaten mit Koordinatenoffset.
+14 neue C89-Tests und sieben synthetische Integrationstests
+sind erfolgreich; insgesamt 31 Punktprüfungen. GCC/Linux, MSVC
+und Open Watcom bestanden die CI. Lokal wurden die neue
+Punktfunktion und ihre Tests mit Sanitizern gegen die bereits
+vorhandene Arithmetikbibliothek kompiliert und geprüft. Das neue
+verifizierte Linux-CI-Artefakt lief außerdem lokal gegen alle 21
+Referenzspielstände: 1.797 Objektpositionen, 291 KI-Pfadpunkte,
+keine Originalabweichung. Alle 35 gezielten Koordinatenmutationen
+wurden als ohne Segmentkandidaten gemeldet. Die Originalarchive
+blieben unverändert. Positive Alternativen wurden synthetisch,
+nicht in den privaten Originalspielständen beobachtet. Die beiden abschließenden
+CI-Läufe von #92 waren erfolgreich. Es findet keine Reparatur,
+kein Umhängen und keine neue Schreibsperre statt.
+
+Quellen: [PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92).

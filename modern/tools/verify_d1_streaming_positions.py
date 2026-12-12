@@ -14,12 +14,30 @@ from verify_d1_points import load
 U = 65536
 
 
-def fixture():
-    # Minimal packed v25 RDL with one cube, all six boundary sides.
-    vertices = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
-                (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
-    mine = struct.pack('<BHH', 0, 8, 1) + b''.join(struct.pack('<iii', *p) for p in vertices)
-    mine += b'\0' + struct.pack('<8H', *range(8)) + bytes(3 + 6*26)
+def fixture(segments=1):
+    # Packed v25 RDL: a chain of cubes sharing real global face IDs.
+    cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
+            (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
+    vertices, vertex_ids, records = [], {}, []
+    for seg in range(segments):
+        ids = []
+        for x, y, z in cube:
+            point = x + seg*U, y, z
+            if point not in vertex_ids:
+                vertex_ids[point] = len(vertices)
+                vertices.append(point)
+            ids.append(vertex_ids[point])
+        children = {}
+        if seg:
+            children[1] = seg-1
+        if seg+1 < segments:
+            children[3] = seg+1
+        mask = sum(1 << side for side in children)
+        records.append(bytes([mask]) +
+                       b''.join(struct.pack('<H', children[i]) for i in sorted(children)) +
+                       struct.pack('<8H', *ids) + bytes(3 + (6-len(children))*26))
+    mine = struct.pack('<BHH', 0, len(vertices), segments)
+    mine += b''.join(struct.pack('<iii', *p) for p in vertices) + b''.join(records)
     game = 20 + len(mine)
     header = bytearray(119)
     struct.pack_into('<HHI', header, 0, 0x6705, 25, 119)
@@ -49,7 +67,7 @@ def fixture():
     stale[10] = 1
     struct.pack_into('<HH', stale, 172, 2499, 2)
     save = prefix + struct.pack('<I', 3) + player + robot + stale + bytes(12)
-    save += struct.pack('<HHH', 65535, 0, 0)*6
+    save += struct.pack('<HHH', 65535, 0, 0)*(6*segments)
     save += bytes(8 + 4 + 42 + 4 + 16) + struct.pack('<I', 0xffffffff)
     ai = bytearray(AI_BYTES)
     for i in (5, 6):
@@ -60,18 +78,27 @@ def fixture():
     return save, bytes(pig), rdl, hog, FIXED_END+4+18, ai_offset
 
 
-def run(exe, save, pig, level, entry=None):
-    command = [str(exe), '--check-positions', str(save), str(pig), str(level)]
+def run(exe, save, pig, level, entry=None, locate=False):
+    command = [str(exe), '--locate-positions' if locate else '--check-positions',
+               str(save), str(pig), str(level)]
     if entry is not None:
         command.append(entry)
     p = subprocess.run(command, capture_output=True, text=True, check=False)
-    m = re.fullmatch(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?', p.stdout)
+    lines = p.stdout.splitlines(keepends=True)
+    location = ()
+    if locate and len(lines) == 3:
+        extra = re.fullmatch(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+)\n?', lines.pop())
+        if extra:
+            location = tuple(int(x) for x in extra.groups())
+    if locate and not location:
+        raise ValueError(f'missing location report: {p.stdout!r}')
+    m = re.fullmatch(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?', ''.join(lines))
     if not m:
         raise ValueError(f'unexpected diagnostic output: {p.stdout!r} {p.stderr!r}')
     status, section, end = int(m[1]), m[2], int(m[3])
     if p.returncode != (1 if status else 0):
         raise ValueError('inconsistent exit status')
-    return status, section, end, tuple(int(x) for x in m.groups()[3:])
+    return status, section, end, tuple(int(x) for x in m.groups()[3:]) + location
 
 
 def self_test(exe):
@@ -105,6 +132,51 @@ def self_test(exe):
     print('7 integrated synthetic diagnostic cases and byte preservation passed')
 
 
+def lookup_self_test(exe):
+    save, pig, rdl, hog, obj, ai = fixture(3)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, p, l, h = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+        zeros = (0,)*8
+        assert run(exe, s, p, l, locate=True) == (
+            0, 'end of file', len(save), (2, 0, 2, 0, 0, 0, 0, 0) + zeros)
+        changed = bytearray(save)
+        struct.pack_into('<i', changed, obj, 3*U//2)
+        struct.pack_into('<i', changed, ai, 5*U//2)
+        s.write_bytes(changed)
+        result = run(exe, s, p, h, 'level01.rdl', locate=True)
+        assert result == (0, 'end of file', len(save),
+                          (2, 1, 2, 1, obj, 8, ai, 8, 1, 0, 1, 0, obj, 1, ai, 2))
+        assert s.read_bytes() == changed
+        # Shared boundary is still accepted in the declared segment.
+        struct.pack_into('<i', changed, obj, U)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True)[3] == (
+            2, 0, 2, 1, 0, 0, ai, 8, 0, 0, 1, 0, 0, 0, ai, 2)
+        struct.pack_into('<i', changed, obj, 4*U)
+        struct.pack_into('<i', changed, ai, 4*U)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True)[3] == (
+            2, 1, 2, 1, obj, 8, ai, 8, 0, 1, 0, 1, 0, 0, 0, 0)
+        # First outside object need not be the first alternative.
+        struct.pack_into('<i', changed, obj+264, 3*U//2)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True)[3] == (
+            2, 2, 2, 1, obj, 8, ai, 8, 1, 1, 0, 1, obj+264, 1, 0, 0)
+        s.write_bytes(changed[:-1])
+        result = run(exe, s, p, l, locate=True)
+        assert result[:2] == (4, 'v7 footer') and result[3] == (0,)*16
+        struct.pack_into('<i', changed, obj, -2147483648)
+        s.write_bytes(changed)
+        result = run(exe, s, p, l, locate=True)
+        assert result[:2] == (11, 'object position calculation') and result[3] == (0,)*16
+        assert s.read_bytes() == changed
+        assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
+    print('7 integrated alternative lookup cases and byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -116,6 +188,7 @@ def main():
     exe = args.executable.resolve()
     if args.self_test:
         self_test(exe)
+        lookup_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

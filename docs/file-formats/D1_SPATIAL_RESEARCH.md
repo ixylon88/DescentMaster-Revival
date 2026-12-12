@@ -917,3 +917,103 @@ reference run, not the full historical 17-pair rerun by identity,
 original-game execution, complete semantic validation or write gate.
 Next: implement bounded alternative-segment existence diagnostics
 for the four result states, then evaluate a write policy.
+
+## Bounded alternative-segment existence diagnostic
+
+Refs #54, after merged #92. Both final #92 workflow runs
+49014486000 (GCC/MSVC) and 49014486023 (Open Watcom) succeeded.
+The earlier private run and corner study motivate distinguishing a
+declared-segment mismatch from absence of any accepting segment.
+
+The independent C89 helper dms_d1_locate_point queries the declared
+segment first. If its mask is nonzero, it visits the distinct internal
+children in local side order, then all remaining segments in ascending
+index order. External and boundary sentinels are skipped. The search
+stops at the first accepting candidate; it is not a uniqueness test,
+a connectivity/path test, a collision test or a reproduction of the
+engine's distance-ordered recursive trace_segs. Each segment is queried
+at most once, at most 900 queries per point, without recursion, a heap
+allocation or a visited table. The caller reuses its existing bounded
+vertex cache and reconstructs only one segment at a time. An invalid
+argument, failed query or invalid mask terminates the search and
+invalidates the result; NOT_FOUND requires all queries to succeed.
+No new arithmetic tolerances are introduced.
+
+The opt-in dms_locate_d1_positions extends the shared streaming
+diagnostic with a separate DmsD1LocationReport. Existing structure and
+position report layouts, dms_check_d1_positions behavior and its CLI
+output are unchanged. The new CLI switch --locate-positions appends
+one report line: alternative/unmatched counts and the first alternative
+coordinate offset and candidate segment for each record kind. The
+outside counts partition into alternative + unmatched. Inside counts
+are total - outside. The first alternative need not be the first outside
+record. Segment 0 is a valid alternative; inspect the associated count
+before using the first-candidate fields. Any parser/read/calculation
+failure clears both diagnostic reports. Nonzero masks still do not
+reject a save, and no input is modified.
+
+Tests added: 14 focused C89 lookup assertions (declared fast path,
+neighbor order, repeated children, complete scan, query/mask errors,
+invalid bounds, output aliasing and maximum 900 queries); seven
+integrated synthetic cases in the existing Python fixture harness
+with three cubes sharing real vertex IDs, including direct and
+nonneighbor candidates, shared boundary, no match, separate first
+outside/alternative offsets, truncated save and arithmetic error.
+These are newly configured tests, not claimed passing until execution
+is verified. The full local source checkout is still blocked by DNS.
+The earlier #92 private archive result applies to the previous
+declared-segment diagnostic, not a run of this new search.
+
+The search is deliberately diagnostic. A candidate is evidence of an
+accepting modeled mask, not an instruction to relink the object.
+A no-match result is also not proof of corruption (see original
+corner-mask study and engine repair semantics). Next verify the new
+test suite and private inputs, then establish record-specific policy
+and independent pre-/post-write invariants. No GUI or write-gate change.
+
+### Verified lookup results
+
+PR #93 (code head 64bddeb72075d127009858907b0aaf026489921a):
+GCC/Linux and MSVC run 49017217751, Open Watcom run 49017217819,
+all completed successfully. Linux job 150770070162 explicitly
+reports 31 point checks, zero failures (including 14 new lookup
+checks), 258 structure checks, seven existing and seven new integrated
+synthetic cases with byte preservation, and 40,000 generated
+face-point comparisons.
+
+Local GCC 14.2.0 strict C89 with ASan/UBSan: the new point source
+and point tests compiled against the unchanged arithmetic symbols
+in the earlier verified CI point library, and all 31 checks passed.
+The existing library's two artifact checksums were confirmed; this
+is not a sanitizer rebuild of the entire validator or of the
+library's arithmetic implementations. Locally compiled file blobs:
+
+- dms_d1_point.c: f943751837a0e4d1e6223da076b9a6bbf28d5db6
+- dms_d1_point.h: bb276a99e458bf690c899fe1889279bb28e180ce
+- dms_d1_side.h: 570bc2f2170f8e093bc6cda9897e06051aec4a6d
+- dms_d1_normal.h: 497ea039f6d683564cbc0017529518ad6d100f5c
+- test_d1_point.c: 6054dd64c560786960f260414568cbc518b88af3
+
+The new Linux artifact 16634757883 from run 49017217751 has
+ZIP SHA-256 ce22af227740df63a1956fa36ba158a2d893a73731f205b0181c661966de4c79
+(matched GitHub metadata) and checkout commit
+b59c0234e06c08cbb851d682497d724ead1d0a2e; internal checksums matched.
+Its structure test CLI ran locally: 258 checks, zero failures.
+The maintained private archive harness now has --locate mode;
+Python 3.13.5 compilation and its eight mapping checks passed.
+With the same explicit roots, input hashes and reference assumptions
+as #92, the new CI-built binary reached exact EOF on all 21 v7
+occurrences, 1797 live objects and 291 active AI pool points.
+No original outside/alternative/unmatched counts. For the same 21
+object and 14 AI coordinate mutations, all 35 had the correct
+outside offset/mask, one unmatched observation, no alternative,
+and unchanged active counts. Original archive and working-copy
+checks passed. No accepting alternative occurred in the private
+originals; positive alternative cases were exercised in synthetic CI,
+not observed in actual original saves. Original game execution and
+per-executable historical arithmetic equivalence remain unverified.
+The changed private harness is blob
+417cbc885f9e955b5f2dcaf5076d38d1147f5eb9; its unchanged dependencies
+audit_d1_assets.py and inspect_d1_layout.py match the #92 blobs.
+See the tool README for the local reproduction commands.
+The later harness/documentation update does not change C code.

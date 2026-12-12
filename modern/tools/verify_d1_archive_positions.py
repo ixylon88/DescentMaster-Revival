@@ -21,6 +21,8 @@ PILOT = re.compile(r'\.plr$', re.I)
 LEVEL = re.compile(r'[a-z0-9_-]{1,8}\.rdl', re.I)
 RESULT = re.compile(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?')
 
+LOCATION = re.compile(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+)\n?')
+
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -148,18 +150,29 @@ def resolve(assets, root, fallback, save):
     raise ValueError('mission level missing')
 
 
-def run(exe, save, pig, level, entry=None):
-    command = [str(exe), '--check-positions', str(save), str(pig), str(level)]
+def run(exe, save, pig, level, entry=None, locate=False):
+    command = [str(exe), '--locate-positions' if locate else '--check-positions',
+               str(save), str(pig), str(level)]
     if entry is not None:
         command.append(entry)
     result = subprocess.run(command, capture_output=True, text=True, check=False)
-    m = RESULT.fullmatch(result.stdout)
+    lines = result.stdout.splitlines(keepends=True)
+    extra = ()
+    if locate:
+        location = LOCATION.fullmatch(lines.pop()) if len(lines) == 3 else None
+        if not location:
+            raise ValueError('missing alternative lookup report')
+        extra = tuple(int(x) for x in location.groups())
+    m = RESULT.fullmatch(''.join(lines))
     if not m or result.returncode != (1 if int(m[1]) else 0):
         raise ValueError('unexpected diagnostic output/exit status')
-    return int(m[1]), m[2], int(m[3]), tuple(int(x) for x in m.groups()[3:])
+    report = tuple(int(x) for x in m.groups()[3:]) + extra
+    if locate and (report[1] != report[8]+report[9] or report[3] != report[10]+report[11]):
+        raise ValueError('outside counts do not partition into location states')
+    return int(m[1]), m[2], int(m[3]), report
 
 
-def check_positions(exe, s, p, l, entry, data, level, report):
+def check_positions(exe, s, p, l, entry, data, level, report, locate=False):
     rdl = hog_entry(level, entry) if entry is not None else level
     mine, = struct.unpack_from('<I', rdl, 8)
     vertex_count, segments = struct.unpack_from('<HH', rdl, mine+1)
@@ -183,7 +196,7 @@ def check_positions(exe, s, p, l, entry, data, level, report):
                 len(changed) != len(data)):
             raise ValueError('mutation changed non-position bytes')
         s.write_bytes(changed)
-        status, section, end, actual = run(exe, s, p, l, entry)
+        status, section, end, actual = run(exe, s, p, l, entry, locate)
         pos = 4 if kind == 'object' else 6
         expected = (report[0], int(kind == 'object'), report[2], int(kind == 'ai'))
         if (status or section != 'end of file' or end != len(data) or
@@ -191,12 +204,17 @@ def check_positions(exe, s, p, l, entry, data, level, report):
             raise ValueError(f'coordinate mutation was not diagnosed: {kind}, {status}, {section}, {actual}')
         if s.read_bytes() != changed:
             raise ValueError('mutated working copy changed')
+        if locate:
+            expected_location = (0, int(kind == 'object'), 0, int(kind == 'ai'))
+            if actual[8:12] != expected_location or any(actual[12:]):
+                raise ValueError(f'outside-level mutation found unexpected alternative: {kind}, {actual}')
+            results[kind + ' unmatched mutations'] += 1
         results[kind + ' mutations'] += 1
     s.write_bytes(data)
     return results
 
 
-def check_saves(exe, assets, cases, fallback):
+def check_saves(exe, assets, cases, fallback, locate=False):
     totals = Counter()
     with tempfile.TemporaryDirectory() as tmp:
         s, p, l = (Path(tmp)/n for n in ('save.sg0', 'assets.pig', 'level.bin'))
@@ -208,7 +226,7 @@ def check_saves(exe, assets, cases, fallback):
                 totals['unresolved'] += 1
                 continue
             s.write_bytes(data); p.write_bytes(pig); l.write_bytes(level)
-            status, section, offset, report = run(exe, s, p, l, entry)
+            status, section, offset, report = run(exe, s, p, l, entry, locate)
             if (s.read_bytes(), p.read_bytes(), l.read_bytes()) != (data, pig, level):
                 raise ValueError('private working copy modified')
             if status:
@@ -222,7 +240,10 @@ def check_saves(exe, assets, cases, fallback):
                 totals['success'] += 1
                 for k, v in zip(('objects','objects outside','AI points','AI outside'), report[:4]):
                     totals[k] += v
-                totals.update(check_positions(exe, s, p, l, entry, data, level, report))
+                if locate:
+                    for k, v in zip(('objects alternative', 'objects unmatched', 'AI alternative', 'AI unmatched'), report[8:12]):
+                        totals[k] += v
+                totals.update(check_positions(exe, s, p, l, entry, data, level, report, locate))
                 if (s.read_bytes(), p.read_bytes(), l.read_bytes()) != (data, pig, level):
                     raise ValueError('private working copy modified by mutation tests')
             # Deliberately omit pilot names, private descriptions and paths.
@@ -262,6 +283,7 @@ def main():
     p.add_argument('--special-root', help='explicit assumed installation for the special saves')
     p.add_argument('--description-member', help='optional private description to display locally')
     p.add_argument('--executable', type=Path)
+    p.add_argument('--locate', action='store_true', help='also verify alternative/no-match diagnostics')
     p.add_argument('--self-test', action='store_true')
     args = p.parse_args()
     if args.self_test:
@@ -285,7 +307,7 @@ def main():
         cases.extend((args.special_root, d) for _,d in special)
     failed = False
     if args.executable:
-        totals = check_saves(args.executable.resolve(), assets, cases, args.fallback)
+        totals = check_saves(args.executable.resolve(), assets, cases, args.fallback, args.locate)
         print('Diagnostic totals:', dict(totals))
         failed = not cases or totals['success'] != len(cases)
     if any(sha(p.read_bytes()) != digest for p,digest in hashes.items()):
