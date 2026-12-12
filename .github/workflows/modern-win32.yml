@@ -117,6 +117,10 @@ jobs:
         shell: bash
         run: python3 modern/tests/test_weapons_reference.py
 
+      - name: Check historical D1 weapon reference tooling without game assets
+        shell: bash
+        run: python3 modern/tests/test_d1_weapons_history.py
+
       - name: Check DOS weapon reference generated from Markdown
         shell: bash
         run: |
