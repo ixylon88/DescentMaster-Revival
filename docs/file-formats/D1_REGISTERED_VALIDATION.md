@@ -362,3 +362,83 @@ results. The #94 --assess archive batch was also executed locally:
 21 original spatial prerequisites accepted and all 35 coordinate
 mutations held (21 object, 14 AI), eight mapping checks passed;
 original hashes unchanged. No private data uploaded.
+
+## Common candidate and edit review (incomplete validation)
+
+Refs #54, after merged #95. Both final #95 workflows (49020484998
+and 49020484949) succeeded. The independent byte contract and the
+existing structural/resource/spatial checks are composed in the
+new portable dms_d1_validation.[ch] module. The common candidate
+function is called for the original and for the actual staged
+file. It calls the existing location validator and spatial decision
+without duplicating their algorithms.
+
+The API intentionally has no fully-valid or write-authorized result.
+The two pending prerequisites, independent mission/installation
+identity and remaining semantic validation, are always reported by
+the candidate function (mask 3). No caller can clear them by passing
+a boolean. Candidate INCOMPLETE means all implemented checks passed;
+FAILED and SPATIAL_HOLD remain distinct. Review INCOMPLETE is not
+permission to create, publish, activate or replace a save.
+
+- dms_d1_validate_candidate: read-only common candidate check, usable
+  before planning or for a future Restore candidate.
+- dms_d1_review_plan: repeats candidate check, then independently
+  verifies the actual plan against separately supplied raw intent.
+- dms_d1_review_staged: repeats candidate and plan checks, compares
+  all staged bytes with independent intent, then calls the same
+  candidate check for the staged path.
+
+A failed source check prevents later checks; plan failure prevents
+output verification; output mismatch prevents staged validation.
+The detailed reports retain the source/staged statuses, pending
+bits, spatial observations, and plan/output status and whether each
+was attempted. Not-attempted fields are not proof of success.
+The module does not create any file or issue an activation token.
+
+The caller must supply independently matched resources and ensure
+that source, staged and resource paths remain bound to the same
+stable contents throughout the checks. The current parser still
+opens files by path; this is NOT a handle-bound transaction or a
+TOCTOU guarantee. Staged and source must be distinct files, including
+hardlink/alias cases; this portable module only rejects identical
+path strings. Future Win32 and DOS/Win16 filesystem layers must
+enforce these preconditions, lock or isolate the actual inputs and
+validate the actual staged file before activation. Restore requires
+independent backup/slot identity and full validation, not the edit
+intent contract. No production writer, Restore or GUI change here.
+
+Local GCC 14.2.0 strict C89 with ASan/UBSan: 29 orchestration checks,
+zero failures, against the actual independent integrity and position
+policy modules; only dms_locate_d1_positions is stubbed to exercise
+source and staged failures/holds and check invocation order and
+resource context. The fixture is not a valid complete game save.
+The local new file blobs:
+
+- dms_d1_validation.c: d20c0768c69af15a1ab5c6a16d46e39f970f39e5
+- dms_d1_validation.h: 492e6a67eae9c120419f23cc4d68a0b53091720f
+- test_d1_validation.c: d45bb88de36e15764da44f50e18cf395b3df8659
+
+Unchanged linked dependency blobs: dms_d1_position_policy.c
+4a1febd3e1bac15001561786a122cbb69e871d9d, its header
+1dd8393393fe66ebf5c9f8e41214c272f9be6ee3, dms_d1_structure.h
+ef39c3b206a59003e78fae412bddd4732c43104b, dms_d1_edit_integrity.c
+5f37f45864880e6af72c2f0acbf46e455c4c5a61, its header
+ce22397b1eed1c3267fa2e7b628a90596ad639a3, dms_byte_patch.h
+78ad8999de7032c1faa8c349692cb84c089d2b2f.
+
+Ten additional integration scenarios are configured in the existing
+Python CLI fixture suite with actual three-cube geometry and the
+full current validator: candidate and missing entry, no-op and
+valid lives edit, wrong intent, unrelated byte, short/long output,
+truncated source and source spatial hold. The test-only lives plan
+is constructed independently of the writer. CLI exits 3 on
+INCOMPLETE (never an authorization exit), 1 on failed review,
+2 for command/fixture input error. Old diagnostic modes unchanged.
+Full integration CI and a new private run remain to be verified;
+the full local source checkout was not available for this step.
+The prior private #95 results are not a rerun through this API.
+
+Next: close remaining semantic and resource identity prerequisites,
+then design handle-bound pre-/post-write and Restore activation
+without bypasses. No claim of complete D1 validation.
