@@ -13,7 +13,8 @@ typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_REFERENCE,
     DMS_D1_STRUCTURE_RESOURCE,
     DMS_D1_STRUCTURE_GEOMETRY,
-    DMS_D1_STRUCTURE_MEMORY
+    DMS_D1_STRUCTURE_MEMORY,
+    DMS_D1_STRUCTURE_POSITION
 } DmsD1StructureStatus;
 
 typedef struct DmsD1StructureReport {
@@ -43,5 +44,18 @@ DmsD1StructureStatus dms_check_d1_resources(const char *path,
 DmsD1StructureStatus dms_check_d1_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report);
+
+/* Diagnostic only. An outside center is counted, not a rejection.
+   Report is cleared on failure. First offset is the position's first
+   byte in the save; mask zero means no outside occurrence. */
+typedef struct DmsD1PositionReport {
+    unsigned int objects, objects_outside, ai_points, ai_outside;
+    unsigned long first_object_offset, first_ai_offset;
+    unsigned int first_object_mask, first_ai_mask;
+} DmsD1PositionReport;
+
+DmsD1StructureStatus dms_check_d1_positions(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions);
 
 #endif
