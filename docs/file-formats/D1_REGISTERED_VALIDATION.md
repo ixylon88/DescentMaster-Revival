@@ -209,3 +209,82 @@ verdict. Missing resources, incomplete or failed calculations do not
 satisfy it. This is one necessary condition, not permission to edit.
 All other format/identity/semantic and independent patch/output checks
 remain mandatory; the production writer and GUI are not changed here.
+
+## Independent D1 v7 edit-intent and staged-byte verification
+
+Refs #54, after merged #94 (final GCC/MSVC and Open Watcom runs
+49018687537 / 49018687550 succeeded). The existing Win32 writer
+compares the original and staged bytes against the planner and
+reads selected fields back. That establishes fidelity to the plan,
+not the correctness of the plan itself. This increment adds a
+separate portable read-only verifier; it does not yet alter the
+production writer or permit editing a save.
+
+The caller supplies the original requested raw values independently
+of DmsStatsPatch. For the current in-level DGSS v7 packed layout,
+the verifier reads the 155-byte window [0x13a4, 0x143f) from the
+original, checks magic/version and between-level flag, copies that
+window, and encodes only the explicitly requested groups. Its
+layout is derived from the packed-player documentation above,
+not from the planner's private offset definitions.
+
+| Relative to player at 0x13bd | Permitted edit |
+|---|---|
+| 28..31 | Approved inventory bits, plus explicitly requested timed bits |
+| 32..39 | Raw signed 16.16 energy and shields |
+| 40 | Lives |
+| 42 | Explicit raw laser-level request |
+| 46, 47 | Primary and secondary ownership, preserving unknown bits and existing protected selection |
+| 50..51 | Raw Vulcan ammunition |
+| 58..67 | Five raw secondary ammunition counts |
+| 84..87, 88..91 | Cloak/invulnerability start time on explicit renewal only |
+
+The inventory mask is independently encoded as 0x44e. Unknown
+bits, the primary laser ownership bit and currently owned equipped
+weapon flags are preserved. Keep leaves timestamps and timed bits
+unchanged; Off clears only the relevant bit; renewal copies the
+saved GameTime bytes, within the established renewal domain. The
+verifier does not reinterpret signed or over-max raw gameplay
+values beyond the existing edit contract. D2 and between-level
+saves are intentionally unsupported by this D1-specific helper.
+
+dms_d1_verify_edit_plan compares the exact set of changed bytes in
+ascending offset order with the planner result, including original
+and requested byte values, no omissions, duplicates, no-op entries
+or extras. dms_d1_verify_edit_output independently compares the
+entire staged stream with the expected edited window and all
+unchanged original bytes; identical length is required. Neither
+function calls the production planner or writes a file. Both
+require stable, seekable binary input streams. The caller must
+prevent concurrent mutation and independently validate the full
+source and staged output, resolve identity/resources, and safely
+activate the output. This fixed-length verifier is not an integrity
+algorithm for insertions/deletions or an authorization token.
+
+The existing DmsBytePatch representation moves to a common header,
+without layout change. Maximum D1 edit set is 36 bytes; the verifier
+uses two 155-byte windows and, for output comparison, two 256-byte
+read buffers. Actual peak stack usage on DOS/Win16 remains unmeasured.
+
+Actual local GCC 14.2.0 strict C89, ASan and UBSan: 38 focused tests,
+zero failures. They cover independently specified byte expectations,
+no-op and all requested groups, forged offsets/values, duplicate,
+omitted and excess changes, unrelated bytes, truncation/trailing
+bytes, protected fields, bounds and effect modes. These are
+synthetic prefix fixtures, not game-valid save files. The tested
+local blobs are:
+
+- dms_byte_patch.h: 78ad8999de7032c1faa8c349692cb84c089d2b2f
+- dms_d1_edit_integrity.h: ce22397b1eed1c3267fa2e7b628a90596ad639a3
+- dms_d1_edit_integrity.c: 5f37f45864880e6af72c2f0acbf46e455c4c5a61
+- test_d1_edit_integrity.c: 1db6dab1ecf6dc5415a979ea9f96ed3235b7186e
+
+The existing save-field regression suite now exercises each actual
+D1 planner mode and both extensions against the new verifier with
+a separate request, including a temporary staged stream. These
+cross-planner tests and Windows builds are configured for CI, not
+claimed executed locally (full checkout still fails DNS). No new
+private corpus or original-game execution in this increment.
+Next: verify planner/CI agreement and private edited copies,
+then connect the independent intent verifier and full pre/post
+semantic validation to the common safe write/restore path.
