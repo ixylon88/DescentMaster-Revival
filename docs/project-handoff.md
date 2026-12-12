@@ -31,6 +31,11 @@ and continuity document, not a compatibility guarantee. Last review:
   Extend it in each technical PR before reporting results to the user,
   as required by AGENTS.md; keep the detailed format research authoritative.
 
+The journal now includes the mission/level lookup, resource-aware architecture,
+active AI pool and unused texture-ID diagrams. The historical D1 weapon
+supplement compares all supplied Shareware/Registered releases and Saturn;
+regenerate the ASCII reference using the canonical renderer.
+
 ## Current work
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
