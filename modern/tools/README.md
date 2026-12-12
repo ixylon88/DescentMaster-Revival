@@ -391,3 +391,30 @@ documented Registered HOG 91,998 matching sides across 30 levels.
 All archive inputs remain read-only. Archive mode requires libarchive;
 use extracted files otherwise. The legacy core-test package now includes
 dms-d1-side-tests.exe. No original game execution or full validator test.
+
+
+### Radius-zero center mask
+
+GCC 14.2.0 and Python 3.13.5, using the existing side and normal helpers:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c modern/tests/test_d1_point.c -o /tmp/dmr-point-tests
+/tmp/dmr-point-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -O2 -shared -fPIC \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c -o /tmp/dmr-point.so
+python -m py_compile modern/tools/verify_d1_points.py
+python modern/tools/verify_d1_points.py /tmp/dmr-point.so \
+  --self-test --archive /private/INSTALLATION.7z --member DESCENT.HOG
+
+```
+
+The synthetic-only run uses --self-test without --archive/--member.
+Loose RDL/HOG inputs are also accepted after the library argument.
+Expected campaign results: 17 focused checks, 40,000 generated face
+queries, 45,999 segment queries; all comparisons match. The 25 outside
+vertex-zero probes are diagnostic only. Input hashes unchanged.
+Legacy core-test package adds dms-d1-point-tests.exe. No game execution.

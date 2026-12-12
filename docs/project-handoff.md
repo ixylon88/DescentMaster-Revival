@@ -115,7 +115,15 @@ model on 40,000 generated cases and all 91,998 campaign sides. Fifteen
 focused sanitizer checks pass locally. No production integration, original
 runtime equivalence, DOS/Win16 memory measurement or write gate yet.
 
-Next: implement actual point containment; remaining
+PR #88 is merged. The new standalone radius-zero center mask matches
+40,000 generated face queries and 45,999 segment queries on 30
+campaign levels. 17 focused sanitizer checks pass. All 15,333 mean
+points were accepted; 25 local vertex-zero probes were outside.
+Do not infer invalid level/save data from these diagnostic findings.
+
+Next: connect the bounded coordinate reader and topology to actual
+saved object and active AI point queries, investigate findings and
+engine segment search/relocation semantics before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation

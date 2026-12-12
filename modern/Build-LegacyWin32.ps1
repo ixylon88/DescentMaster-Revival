@@ -116,6 +116,7 @@ $d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
 $d1Spatial = Join-Path $root 'core\dms_d1_spatial.c'
 $d1Normal = Join-Path $root 'core\dms_d1_normal.c'
 $d1Side = Join-Path $root 'core\dms_d1_side.c'
+$d1Point = Join-Path $root 'core\dms_d1_point.c'
 $d1Vertices = Join-Path $root 'core\dms_d1_vertices.c'
 $mission = Join-Path $root 'core\dms_mission.c'
 $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
@@ -149,6 +150,7 @@ $tests = @(
     @{ Name = 'd1-spatial'; Source = Join-Path $root 'tests\test_d1_spatial.c' },
     @{ Name = 'd1-normal'; Source = Join-Path $root 'tests\test_d1_normal.c' },
     @{ Name = 'd1-side'; Source = Join-Path $root 'tests\test_d1_side.c' },
+    @{ Name = 'd1-point'; Source = Join-Path $root 'tests\test_d1_point.c' },
     @{ Name = 'd1-vertices'; Source = Join-Path $root 'tests\test_d1_vertices.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
@@ -190,6 +192,9 @@ try {
         }
         if ($test.Name -eq 'd1-side') {
             $sources = @($d1Normal, $d1Side, $test.Source)
+        }
+        if ($test.Name -eq 'd1-point') {
+            $sources = @($d1Normal, $d1Side, $d1Point, $test.Source)
         }
         if ($test.Name -eq 'd1-spatial') {
             $sources = @($d1Spatial, $test.Source)

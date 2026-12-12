@@ -100,6 +100,14 @@ jobs:
             modern/core/dms_d1_normal.c modern/core/dms_d1_side.c -o /tmp/dms-d1-side.so
           python3 modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+            modern/tests/test_d1_point.c -o /tmp/dms-d1-point-tests
+          /tmp/dms-d1-point-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+            -o /tmp/dms-d1-point.so
+          python3 modern/tools/verify_d1_points.py /tmp/dms-d1-point.so --self-test
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
             -o /tmp/dms-fixed-tests
           /tmp/dms-fixed-tests
