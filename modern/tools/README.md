@@ -55,7 +55,9 @@ configured early Registered declarations and all Shareware declarations
 were compared; the complete Saturn 3,450-byte packed table was compared
 against Registered 1.5. The five archive hashes were checked unchanged.
 The generated section is 5,550 ASCII bytes (Git blob
-360174584f4eca3bfe289d0bb28047f8ef51c6d1). The exact script blob
+360174584f4eca3bfe289d0bb28047f8ef51c6d1). The local asset-free regression test for HOG bounds, unused/registered-only
+slots, packed metadata bounds and idempotent merge passed (test blob
+bf6f3c3977cd48aa1e83dd27400d10629fb96a26). The exact script blob
 48a3834c1105f6c115a5ba90d5609b2eb04ea449 and reused audit helper
 e019bdead8e20869bb6d9076efa18c9e9ec638ba match the repository.
 Levels of the World is a level collection; the inspected archive
