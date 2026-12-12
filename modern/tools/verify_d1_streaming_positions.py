@@ -14,7 +14,7 @@ from verify_d1_points import load
 U = 65536
 
 
-def fixture(segments=1):
+def fixture(segments=1, reactor=False):
     # Packed v25 RDL: a chain of cubes sharing real global face IDs.
     cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
             (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
@@ -32,10 +32,11 @@ def fixture(segments=1):
             children[1] = seg-1
         if seg+1 < segments:
             children[3] = seg+1
-        mask = sum(1 << side for side in children)
+        special = bytes([3, 0, 0, 0]) if reactor and seg == 0 else b''
+        mask = sum(1 << side for side in children) | (64 if special else 0)
         records.append(bytes([mask]) +
                        b''.join(struct.pack('<H', children[i]) for i in sorted(children)) +
-                       struct.pack('<8H', *ids) + bytes(3 + (6-len(children))*26))
+                       struct.pack('<8H', *ids) + special + bytes(3 + (6-len(children))*26))
     mine = struct.pack('<BHH', 0, len(vertices), segments)
     mine += b''.join(struct.pack('<iii', *p) for p in vertices) + b''.join(records)
     game = 20 + len(mine)
@@ -68,7 +69,10 @@ def fixture(segments=1):
     struct.pack_into('<HH', stale, 172, 2499, 2)
     save = prefix + struct.pack('<I', 3) + player + robot + stale + bytes(12)
     save += struct.pack('<HHH', 65535, 0, 0)*(6*segments)
-    save += bytes(8 + 4 + 42 + 4 + 16) + struct.pack('<I', 0xffffffff)
+    save += bytes(8 + 4 + 42) + struct.pack('<I', int(reactor))
+    if reactor:
+        save += struct.pack('<II', 3, 0) + bytes(32)
+    save += bytes(16) + struct.pack('<I', 0xffffffff)
     ai = bytearray(AI_BYTES)
     for i in (5, 6):
         struct.pack_into('<iiii', ai, 8+350*184+16*i, 0, U//2, U//2, U//2)
@@ -269,6 +273,45 @@ def review_self_test(exe):
     print('21 integrated common review cases; no authorization; byte preservation passed')
 
 
+def reactor_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3, reactor=True)
+    # Independent fixture offsets: 3 objects, no walls/doors/triggers,
+    # 3 segments, no robot centers, 1 station.
+    timer = FIXED_END+4+3*264+12+3*36
+    reactor = timer+8+4+42+4+40
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/n for n in ('save.sg0', 'assets.pig', 'level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        expected = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for destroyed, seconds, present, dead, section in (
+                (0, -32752, 0, -1, None),
+                (1, -32751, 0, -1, None),
+                (1, -32752, 0, -1, 'reactor countdown arithmetic'),
+                (1, -2147483648, 0, -1, 'reactor countdown arithmetic'),
+                (1, 2147483647, 0, -1, None),
+                (1, -4, 0, -1, None),
+                (0, 1, 1, 2, 'active dead reactor object'),
+                (0, 1, 0, 2, None),
+                (0, 0, 1, 2, None),
+                (0, 1, 1, 1, None)):
+            changed = bytearray(save)
+            struct.pack_into('<ii', changed, timer, destroyed, seconds)
+            struct.pack_into('<ii', changed, reactor+12, present, dead)
+            s.write_bytes(changed)
+            result = run(exe, s, p, l, locate=True)
+            assert result == ((7, section, reactor+20, (0,)*16) if section else expected), result
+            assert s.read_bytes() == changed
+        # With no type-3 station the rumble expression is not executed.
+        other, _, other_rdl, _, _, _ = fixture(3)
+        struct.pack_into('<ii', other, timer, 1, -2147483648)
+        s.write_bytes(other)
+        l.write_bytes(other_rdl)
+        assert run(exe, s, p, l, locate=True) == (0, 'end of file', len(other), expected[3])
+        assert s.read_bytes() == other and p.read_bytes() == pig and l.read_bytes() == other_rdl
+    print('11 reactor active-reference/arithmetic integration cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -282,6 +325,7 @@ def main():
         self_test(exe)
         lookup_self_test(exe)
         review_self_test(exe)
+        reactor_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')
