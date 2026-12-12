@@ -860,3 +860,89 @@ for 21 original checks and 105 mutations (103 accepted by this
 diagnostic, two expected death-time arithmetic failures). Only
 one private original includes a boss; the mutations are not
 original-game save or runtime evidence.
+
+## Active AI transition and gun-state indices
+
+Refs #54, after merged #101. Final #101 GCC/MSVC and Open Watcom
+workflows 49030367302 and 49030366882 succeeded; Linux job
+150812661104 reports nine resource-defined boss integration cases.
+Verified Linux artifact 16641055633, ZIP SHA-256
+d25545955b8194dee44c250d8b481a4baff8932ddc9e6b5d0b14d6bec355d463,
+matching API metadata, internal checksums passed, checkout
+c654fbd541de37d2ef85ffa8b8e74364575833f1. Local structure suite:
+332 checks, zero failures. The #101 private boss matrix ran with
+the maintained helper: 21 originals, 103 accepted timing mutations,
+two expected death arithmetic rejections. Original archive hashes
+unchanged. The local #101 helper and dependencies match recorded
+blobs.
+
+Pinned original source f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H)
+defines AI_MAX_STATE=7, AI_MAX_EVENT=4, and the eleven flags
+following ai_static.behavior. [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C)
+indexes the transition table with awareness-1, current state,
+goal state when awareness is nonzero. AIS_ERR_ (7) is a possible
+table result normalized to AIS_REST, not a valid transition index.
+Although the animation translation table has eight entries,
+this does not establish safe transition-table indexing at 7.
+The firing path indexes ai_local.goal_state and achieved_state
+with CURRENT_GUN; [POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H)
+defines MAX_SUBMODELS=10, their capacity. [ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C)
+calc_gun_point clamps a nonnegative gun index at or above the
+robot's n_guns to zero before looking up a gun point. A negative
+signed byte is not made safe by that upper-bound check. This
+increment bounds the physical local arrays, not the actual
+resource-specific gun count, which must be reviewed separately.
+It does not assert that 8/9 are canonical gun numbers.
+
+| Record-relative offset | Field | New allowed encoding |
+|---|---|---|
+| Object +159 | CURRENT_GUN | 0..9 |
+| Object +160 | CURRENT_STATE | 0..6 |
+| Object +161 | GOAL_STATE | 0..6 |
+| ai_local +0 | player_awareness_type | 0..4 |
+
+The first three checks apply only to non-OBJ_NONE CT_AI records;
+awareness applies only to the local record marked by that same
+successful AI object scan. 0 awareness does not index the table.
+Bounds are checked conservatively even if a transition or firing
+branch is skipped in the first frame; execution can enter it later.
+Unsigned byte comparisons reject negative encodings. No new
+allocations, no resource ABI changes. Existing reference status
+7 and sections "objects" / "AI local state" are retained, with
+consumed end-of-record offset. Shape-only behavior and ignored
+inactive unions/local records remain unchanged. No new checks on
+the individual local goal/achieved state values, resource gun
+counts, joint lists, joint submodel references or angle values.
+Those need source and resource evidence, not blanket restrictions.
+
+Actual local Python 3.13.5 inventory from all 21 explicitly paired
+v7 occurrences, exact EOF verified by independent layout probe:
+918 live CT_AI records, present in all 21 saves. Distributions:
+
+| Field | Value: count |
+|---|---|
+| Gun | 0:629, 1:268, 2:19, 3:2 |
+| Current | 1:888, 3:14, 5:11, 6:5 |
+| Goal | 1:888, 2:1, 3:14, 5:11, 6:4 |
+| Awareness | 0:893, 1:12, 2:8, 3:5 |
+
+No original values outside the new domains; 3672 field observations.
+Python compilation and inventory passed. Archive SHA-256 unchanged
+(same as #95). Maintained script and locally executed dependency blobs:
+- verify_d1_ai_indices.py e638b1cfb59d994316f07ce2427cacca8e876f8e
+- verify_d1_boss_state.py 0a263e7bc5b48fb5487efa8785e18e8004ae75e0
+- verify_d1_reactor_state.py 077b84e2db95c91acd56c2299c613c08adae0143
+- verify_d1_archive_positions.py e0890c80207542cca88594a1d027a8535cbc353a
+- audit_d1_assets.py 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- inspect_d1_layout.py 7d4689f406f45c8560410eaa32efef78f23284f6
+
+Focused AI unit suite extended with boundary, negative signed-byte,
+error-state and stale-slot cases; the existing Python streaming
+suite adds 13 real-parser cases. The private script prepares 84
+boundary copies and 168 invalid-index mutations, one selected
+AI object per save, not every individual AI record mutated.
+These new C89/CI and mutation results remain unverified at this
+revision. The local full Git checkout still fails DNS; previous
+artifact run and Python inventory are separate evidence. No
+original-game execution or production write permission.
