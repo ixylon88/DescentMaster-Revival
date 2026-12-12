@@ -1,21 +1,254 @@
-# DescentMaster-Revival
+# Descent Master Revival
 
-Historical research and future reimplementation of **Descent Master 2.0**.
-Original editor: **Scott Early, StarPoint Software (1995–1996)**.
+**Preserving a classic Descent save-game editor — and building a future for it.**
 
-This repository is a work in progress. It aims to document the legacy editor,
-reconstruct its behavior, and eventually ship a modern, independent editor.
+[Descent Master 2.0](docs/reverse-engineering/PROGRESS.md), originally created
+by **Scott Early / StarPoint Software** in **1995–1996**, helped players
+explore and edit save games for *Descent* and *Descent II*. This project
+investigates the original DOS and Windows-era editor, records how it worked,
+and develops ways to keep its capabilities available on classic PCs.
 
-* `docs/` — history, reverse-engineering method, game save formats.
-* `reconstruction/` — archival decompiler output, technical review, readable
-  aliases (**publication subject to rights review**; initially empty).
-* `tools/` — independently authored analysis and test tools.
-* `legacy-patch/` — proposed patches to the original executable.
-* `modern/` — planned independent port.
+The work has three complementary goals:
 
-Neither the game assets, original executable, Visual Basic runtime, nor user
-saves are included. Recovered third-party source must not be added to a public
-repository until distribution rights have been clarified.
+1. **Preserve and document the original.** Research Descent Master's history,
+   Visual Basic 3 implementation, game-save formats, original behavior and
+   known defects. The recovered code is a *reconstruction*, not the author's
+   lost original source.
+2. **Correct and preserve the historical editor.** Maintain an
+   experimental, corrected Visual Basic 3 reconstruction with identified
+   original-program defects addressed. Investigate a verified, reversible
+   patch for owners of the original executable if technically feasible
+   and legally permitted. This is **not an official or authorized patch**
+   release; publication of either derived build or patch requires a
+   separate rights review.
+3. **Build an independent successor.** Develop an original, lightweight
+   Descent I/II save-game editor with a shared **ANSI C89 core** and
+   platform-specific frontends. The long-term goal spans **16-bit DOS,
+   Windows 3.x and the Windows 9x/NT family through Windows XP**, with
+   contemporary Windows builds also useful for development and testing.
+
+## About Descent
+
+When Parallax Software released *Descent* in 1995, its engine offered
+fully three-dimensional environments and six degrees of freedom on
+hardware with very limited memory and processing power by today's
+standards. Looking at the original engine through our savegame research
+reveals several particularly elegant engineering decisions:
+
+- **Fixed-point arithmetic:** The engine uses 16.16 fixed-point numbers
+  for much of its spatial mathematics, avoiding dependence on fast
+  floating-point hardware.
+- **Shared vertices:** Adjacent segments refer to the same global vertex
+  indices. Shared geometry need not be stored repeatedly, and both
+  segments can identify the same connecting face.
+- **Segment-based world:** The mines are composed of connected
+  six-sided segments. Their connectivity allows visibility and collision
+  calculations to focus on relevant parts of the environment rather
+  than treating the entire level as an unstructured collection of polygons.
+- **Conditional triangulation:** Side geometry is reconstructed when a
+  level is loaded. The engine can represent a side as a quadrilateral
+  or divide it into two triangles, taking planarity, tolerances and
+  shared-face consistency into account.
+- **Fixed array capacities:** Limits on the numbers of vertices, segments,
+  objects and AI path points make memory requirements more predictable.
+
+These design choices illustrate the balance between geometric flexibility,
+memory consumption and real-time computation on mid-1990s PCs. They
+also help explain why the save format is so closely tied to the engine's
+internal representation of the world.
+
+Studying these structures is particularly interesting for this project:
+our independent editor also targets memory-constrained DOS and Windows
+3.x systems. Some of the same engineering considerations therefore
+remain relevant to us today, even though the editor performs a very
+different task.
+
+For further reading, see the
+[original Descent source code](https://github.com/videogamepreservation/descent),
+particularly [segment geometry](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C)
+and [segment structures](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.H),
+as well as our [spatial geometry research](docs/file-formats/D1_SPATIAL_RESEARCH.md).
+
+For a continuously updated, illustrated account of the engineering and
+mathematics explored by this project, see
+[Descent – Technik und Mathematik der Engine (German research journal)](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md).
+
+## Why all the trouble with data we don't even edit?
+
+Why would a savegame editor that changes shields, energy or ammunition need
+to understand robots, doors, AI paths, textures and level geometry?
+
+Because changing a few bytes safely is not the same as merely knowing where
+those bytes are located.
+
+### A savegame is a snapshot of the engine's state
+
+Descent writes substantial parts of its internal C data structures directly
+to disk using `fwrite` and reads them back using `fread`. Some sections have
+fixed sizes; others depend on the number of objects, walls, doors or other
+records in the current game. The segment-side section even depends on the
+number of segments in the original level, rather than carrying its own count.
+
+A simplified example (not the complete on-disk layout):
+
+```text
+Save A: [Player][Objects   ][Walls ][Segments  ][AI state]
+Save B: [Player][Objects       ][Walls   ][Segments  ][AI state]
+```
+
+A wrong count or an incorrect assumption about a record's size can shift
+the interpretation of every subsequent section. Even an apparently familiar
+header is not sufficient: Registered 1.0 and Destination Saturn both use
+DGSS v6, but their saved object records differ by three bytes.
+
+### Individually valid values can form an invalid state
+
+The more difficult problem is the relationship between the stored data.
+Objects refer to other objects, segments, models and animations. Robots
+refer to points in a shared path pool; doors and materialization centers
+refer to level structures. Some of these references can only be verified
+against the actual level and resource files used by the game.
+
+For instance, two consecutive points of a robot's path can both refer to
+existing segments. If those segments are neither identical nor directly
+connected, the path is nevertheless invalid.
+
+Conversely, a seemingly invalid value need not mean that a save is corrupt.
+Several original custom levels contain texture index 1056 on open passages,
+although the reference resource file defines only 584 textures. The engine
+does not render those passages as textured walls. Rejecting or rewriting
+that unused value would be a mistake.
+
+### What we mean by validation
+
+| Layer | Question |
+|---|---|
+| Structural | Does the file have the expected layout, record sizes, counts, section boundaries and exact end? |
+| Referential | Do active indices refer to existing records or valid resource slots? |
+| Semantic | Are the relationships and stored states consistent with the engine's rules? |
+| Context-dependent | Do they agree with the actual mission, level geometry and game resources? |
+
+These checks overlap, but none can be replaced by a matching file signature
+or a successful read of the player's energy value.
+
+Our goal is not to rebuild the engine, edit every stored field or prove that
+every conceivable game state is playable. It is to understand enough of the
+format and its invariants to make supported edits reliably, without
+introducing or silently propagating detectable corruption.
+
+The intended write-safety contract is to validate the input, independently
+verify the planned byte changes, validate the actual staged output and
+only then publish or replace the file. This also applies to saved copies
+and restoration of backups. Missing, malformed or ambiguous context must
+prevent write authorization rather than invite guesses. The original file
+must be preserved on failure.
+
+**That is why we care about data we never intend to edit.** It is part of
+the state the original game must load successfully. We deliberately test
+against genuine original-game saves and intentionally damaged test copies;
+we also preserve the tools needed to reproduce those tests. Final tests in
+the original game remain indispensable.
+
+This is an ongoing effort, not a claim that the current editor already
+implements the entire contract. See the full-validation work for
+[Descent I (#54)](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
+and [Descent II (#55)](https://github.com/ixylon88/DescentMaster-Revival/issues/55),
+the [D1 format research](docs/file-formats/D1_REGISTERED_VALIDATION.md),
+[historical format variants](docs/file-formats/D1_HISTORICAL_FORMATS.md),
+[geometry and texture research](docs/file-formats/D1_SEGMENT_GEOMETRY.md)
+and [reproducible research tools](modern/tools/README.md).
+
+### Resource-aware validation architecture
+
+![Resource-aware validation architecture](docs/research/figures/validation-architecture.svg)
+
+A DGSS v7 header alone cannot uniquely identify the game release or
+establish the necessary level context. Multiple Registered releases
+share the same format number; even identical PIG files may belong
+to different executable releases. The selected installation, actual
+mission and level, and compatible resource profile must therefore
+be checked independently. The resolver follows loose RDL, alternate
+mission HOG, then DESCENT.HOG; only absent files or entries allow
+fallback.
+
+The solid paths show the research modules and their inputs; the dashed
+paths describe the intended shared write-safety integration. Full
+input/staged-output validation and write authorization are **not yet
+wired into the editor**. See the
+[illustrated journal](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+and [mission resolution and format research](docs/file-formats/D1_REGISTERED_VALIDATION.md).
+
+## Independent Win32 editor: supported save formats
+
+**Before trying the editor, check the pilot and savegame formats.**
+The current independent x86 builds recognize these exact file headers;
+this compatibility table does **not** describe the separate historical
+Descent Master 2.0a reconstruction.
+
+| Game edition (reference) | Pilot `.PLR` | Save slot `.SG0`-`.SG9` | Support |
+|---|---|---|---|
+| Descent I Registered (v1.5) | `RLPD` v7 | `DGSS` v7 | Supported, subject to file validation |
+| Descent II Registered (v1.2, Vertigo Enhanced) | `RLPD` v24 | `DGSS` v22 | Supported; writes require validated Registered single-player save data |
+| Descent I Shareware / demos 1.0 and 1.4 | Not established | Not verified | **Not supported** |
+| Descent II Demo 1.0 | `RLPD` v17 | `DGSS` v19 | **Not supported yet** ([research #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
+
+The v7/v19/v22/v24 numbers are **file-format versions**, not game
+release numbers. The pilot file lets the editor discover corresponding
+save slots; its contents are not editable. A matching header alone does
+**not** prove that a save is safe to edit. See the
+[full compatibility and slot-numbering notes](modern/README.md#supported-pilot-files-and-save-slots)
+before using the editor.
+
+## Where the project stands
+
+- **Historical reconstruction and bug fixes:** We have compiled and run
+  experimental Visual Basic 3 reconstructions, using
+  **[vb3dec](https://github.com/jrmcpeek/vb3dec)** by **Jamie McPeek**
+  to investigate the original forms and P-code. A separate, privately
+  maintained **corrected variant** includes researched fixes and usability
+  corrections rather than merely reproducing every historical defect.
+  The documented D1 fixes include the original laser-level increment on
+  saving and incorrect level/lives byte offsets; these corrections are
+  **proposed and not yet fully regression-tested in the original games**.
+  This is functioning experimental work, **not an official release** or
+  a fully validated replacement. The
+  [private corrected-version research notes](docs/reverse-engineering/V26_PRIVATE_FIX_PLAN.md)
+  explain which changes have supporting evidence and which still need tests.
+- **Independent Win32 editor:** Native x86 builds exist for historical
+  Windows target profiles (**9x/NT4**, **Windows 2000**, **XP**) as well
+  as modern Windows. The shared C89 engine can read recognized D1/D2
+  saves and safely write a growing set of verified fields, retaining
+  timestamped backups and supporting restoration. Compatibility and
+  game-load behavior remain subject to real-system testing.
+- **DOS and Win16:** The DOS and Windows 3.x frontends are **planned,
+  not yet released**. The shared core is deliberately designed with
+  legacy compiler and memory constraints in mind.
+- **Original-executable patch:** A potential way to apply researched
+  corrections to a user's own copy of the original program, with exact
+  version/hash verification, backup and rollback. **No binary patch is
+  currently released or authorized.** Publishing modified historical
+  executables, derived VB3 source, or a patch remains subject to rights
+  review even if the original executable is not bundled.
+
+Explore the work:
+
+- [Modern independent editor, build profiles and tests](modern/README.md)
+- [Descent I/II weapon and projectile reference (including historical D1 releases)](modern/WEAPONS.md) - [DOS/Windows 9x plain text](modern/WEAPONS.txt)
+  ([read-only generator](modern/tools/generate_weapons.py), requires privately supplied game data)
+- [Historical reverse-engineering progress](docs/reverse-engineering/PROGRESS.md)
+- [Game-save format research](docs/file-formats/FIELD_READER.md)
+- [Release streams and publication safeguards](docs/RELEASE_POLICY.md)
+
+**Preservation and rights:** This is an independent, unofficial project,
+not a release by Scott Early or StarPoint Software. The repository does
+**not** distribute the original Descent Master executables, VBRUN300.DLL,
+Descent game assets, private save files or recovered third-party source.
+The corrected historical reconstruction is retained privately pending
+publication permission and validation. Publication of reconstructed
+material, modified executable versions **or a stand-alone patch** requires
+appropriate rights review; merely distributing changed bytes instead of
+the original EXE does not by itself establish permission. Original and
+independent code must not be treated as having the same license.
 
 ## Releases
 
@@ -26,14 +259,26 @@ named *Descent Master 2.0*; versions of this new project are separate.
 
 The project has reconstructed four VB3 forms (86 controls), extracted 44
 procedures from the original Windows executable, and cross-checked historic
-Descent I/II save layouts. The external, private research archive has reached
-**version 11**; its latest change repairs 10 decompiler-generated groups of
-adjacent Visual Basic `Case` labels. The technical reconstruction is **not
-compiler-validated** and must not be used to modify real saves.
+Descent I/II save layouts. The early private research archive reached **version 13**;
+later experimental VB3 builds **compiled and ran in the tester's VB3
+installation**. The project retains a historical-behavior baseline and
+a separate private **v26 corrected candidate**, with isolated proposed
+D1 laser-level and level/lives offset corrections. Reading Descent I
+saves and reading/writing Descent II saves have been reported; comprehensive
+validation of the corrected D1 behavior and the full write path is
+**still outstanding**. Only expendable save copies should be used.
 
 - [Research status](docs/reverse-engineering/PROGRESS.md)
 - [Why the `Case` groups matter](docs/reverse-engineering/V11_CASE_GROUPS.md)
+- [Startup P-code evidence (v12)](docs/reverse-engineering/STARTUP_PCODE_V12.md)
 - [Outstanding startup analysis](docs/reverse-engineering/STARTUP_AUDIT.md)
+- [VB3 experimental project assembly (v13)](docs/reverse-engineering/V13_COMPILER_STAGING.md)
+- [Runtime and VB3 compiler findings](docs/reverse-engineering/VB3_RUNTIME_STATUS.md)
+- [Historical laser-level round-trip anomaly](docs/reverse-engineering/LASER_LEVEL_ROUNDTRIP.md)
+- [Form properties, window titles, icons](docs/reverse-engineering/FORM_PROPERTIES_AND_TITLES.md)
+- [Private v26 corrected/readable experiment (research plan)](docs/reverse-engineering/V26_PRIVATE_FIX_PLAN.md)
+- [Upstream vb3dec findings and contribution plan](docs/reverse-engineering/VB3DEC_UPSTREAM.md)
+- [Branch workflow](docs/BRANCHING.md)
 
 Our private research archives and sample save files are intentionally **not
 committed** here. Descriptions of the historical logic do not constitute

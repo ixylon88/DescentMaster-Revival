@@ -1,0 +1,327 @@
+#include "../core/dms_d1_structure.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static unsigned char data[112000]; /* host test fixture, not editor memory */
+static const char path[] = "dms-d1-structure-test.tmp";
+static int checks, failures;
+
+static void check(int condition, const char *message)
+{
+    ++checks;
+    if (!condition) {
+        ++failures;
+        fprintf(stderr, "FAIL: %s\n", message);
+    }
+}
+
+static void put32(unsigned long offset, unsigned long value)
+{
+    unsigned int i;
+    for (i = 0U; i < 4U; ++i)
+        data[offset + i] = (unsigned char)((value >> (8U * i)) & 255UL);
+}
+
+static void expect(unsigned long length, unsigned int segments,
+    DmsD1StructureStatus expected, const char *section)
+{
+    DmsD1StructureReport report;
+    DmsD1StructureStatus got;
+    FILE *f = fopen(path, "wb");
+    int ok = f != NULL;
+    if (ok) {
+        ok = fwrite(data, 1U, (size_t)length, f) == (size_t)length;
+        if (fclose(f) != 0) ok = 0;
+    }
+    check(ok, "fixture written");
+    if (!ok) return;
+    got = dms_check_d1_structure(path, segments, &report);
+    check(got == expected, "structural status");
+    check(report.section != NULL && strcmp(report.section, section) == 0,
+          "diagnostic section");
+    if (expected == DMS_D1_STRUCTURE_OK)
+        check(report.offset == length, "consumed exact file length");
+}
+
+static void expect_reference_size(unsigned long length, DmsD1StructureStatus expected,
+    const char *section)
+{
+    DmsD1StructureReport report;
+    FILE *f = fopen(path, "wb");
+    int ok = f != NULL;
+    if (ok) {
+        ok = fwrite(data, 1U, (size_t)length, f) == (size_t)length;
+        if (fclose(f) != 0) ok = 0;
+    }
+    check(ok, "reference fixture written");
+    if (!ok) return;
+    check(dms_check_d1_references(path, 3U, &report) == expected, "reference status");
+    check(report.section != NULL && strcmp(report.section, section) == 0,
+          "reference diagnostic section");
+}
+
+static void expect_reference(DmsD1StructureStatus expected, const char *section)
+{
+    expect_reference_size(111335UL, expected, section);
+}
+
+static void test_references(void)
+{
+    /* Same shape as the structural fixture, now with meaningful records. */
+    unsigned int i;
+    /* Insert a second wall, then establish valid reciprocal references. */
+    memmove(data + 5503UL, data + 5479UL, 111311UL - 5479UL);
+    memset(data + 5479UL, 0, 24U);
+    put32(5451UL, 2UL);
+    put32(5483UL, 1UL);
+    put32(5491UL, 0xffffffffUL);
+    data[5495UL] = 2U;
+    data[5498UL] = 255U;
+    data[5471UL] = 2U;
+    data[5515UL] = 1U; /* back wall */
+    for (i = 0U; i < 18U; ++i) {
+        data[5581UL + 6UL*i] = 255U;
+        data[5582UL + 6UL*i] = 255U;
+    }
+    data[5581UL] = data[5582UL] = 0U;
+    data[5587UL] = 1U; data[5588UL] = 0U;
+    put32(5763UL, 4UL); /* robot-maker station, segment 0 */
+    put32(5819UL, 0xffffffffUL); /* no dead reactor object */
+    put32(5028UL, 0UL);
+    data[5191UL] = 4U;
+    data[5203UL] = data[5204UL] = 255U; /* no attached fireball */
+    put32(5467UL, 0xffffffffUL); /* linked wall sentinel */
+    data[5474UL] = 255U; /* no trigger */
+    put32(5507UL, 1UL); /* one active door part */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13BDUL + 16UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    put32(0x13BDUL + 16UL, 0UL);
+    data[5191UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5191UL] = 4U;
+    data[5201UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5201UL] = 0U;
+    data[5198UL] = 2U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5198UL] = 0U;
+    data[5199UL] = 8U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[5199UL] = 0U;
+    put32(5455UL, 3UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5455UL, 0UL);
+    put32(5459UL, 6UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5459UL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5459UL, 0UL);
+    put32(5467UL, 2UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5467UL, 0xffffffffUL);
+    data[5471UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    data[5471UL] = 2U;
+    data[5473UL] = 4U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    data[5473UL] = 0U;
+    data[5474UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5474UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5507UL, 3UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    put32(5507UL, 1UL);
+    data[5515UL] = 2U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5515UL] = 1U;
+    data[5513UL] = 255U; /* unused second part */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5539UL] = 11U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5539UL] = 1U;
+    data[5528UL] = 1U; /* door trigger */
+    data[5541UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5541UL] = 2U;
+    data[5561UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "triggers");
+    data[5528UL] = 64U; /* matcen does not use side */
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5581UL] = 2U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5581UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5467UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "walls");
+    put32(5491UL, 0UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5467UL, 0xffffffffUL); put32(5491UL, 0xffffffffUL);
+    data[5515UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5515UL] = 1U;
+    data[5495UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "doors");
+    data[5495UL] = 2U;
+    data[5587UL] = 0U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5587UL] = 1U;
+    data[5581UL] = data[5582UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "segment sides");
+    data[5581UL] = data[5582UL] = 0U;
+    data[5713UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "robot centers");
+    data[5713UL] = 0U;
+    data[5715UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    data[5715UL] = 0U;
+    put32(5763UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    put32(5763UL, 4UL);
+    put32(5767UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "fuel centers");
+    put32(5767UL, 0UL);
+    data[5717UL] = 11U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5717UL] = 1U; data[5719UL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5719UL] = 0U; data[5739UL] = 6U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor triggers");
+    data[5739UL] = 0U;
+    put32(5819UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "reactor state");
+    put32(5819UL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+}
+
+static void test_ai_integration(void)
+{
+    const unsigned long robot = 5451UL;
+    const unsigned long local = 6087UL + 8UL + 184UL;
+    const unsigned long points = 6087UL + 8UL + 350UL * 184UL;
+    const unsigned long point = points + 2498UL * 16UL;
+
+    /* Add a second, AI-controlled object to the reference fixture. */
+    memmove(data + robot + 264UL, data + robot, 111335UL - robot);
+    memset(data + robot, 0, 264U);
+    put32(5183UL, 2UL);
+    data[robot + 4UL] = 2U;
+    data[robot + 10UL] = 1U;
+    data[robot + 16UL] = data[robot + 17UL] = 255U;
+    data[robot + 158UL] = 0x81U;
+    data[robot + 162UL] = 1U;
+    data[robot + 172UL] = 194U; /* 2498, little endian */
+    data[robot + 173UL] = 9U;
+    data[robot + 174UL] = 2U;
+    data[robot + 176UL] = 1U;
+    data[local + 3UL] = 2U;
+    put32(point, 2UL);
+    put32(point + 16UL, 1UL);
+    put32(points, 0xffffffffUL); /* unreferenced capacity */
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
+    data[robot + 10UL] = 3U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 10UL] = 1U;
+    data[robot + 16UL] = 0U; data[robot + 17UL] = 0U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 16UL] = data[robot + 17UL] = 255U;
+    data[robot + 174UL] = 3U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "objects");
+    data[robot + 174UL] = 2U;
+    data[local + 3UL] = 8U;
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "AI local state");
+    data[local + 3UL] = 2U;
+    put32(point, 3UL);
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_REFERENCE, "AI path points");
+    put32(point, 2UL);
+    expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
+}
+
+int main(int argc, char **argv)
+{
+    /* Independent fixture offsets: all six counted sections have one record. */
+    static const unsigned long counts[] = {5183UL, 5451UL, 5479UL, 5499UL, 5673UL, 5735UL};
+    static const unsigned long limits[] = {350UL, 175UL, 50UL, 100UL, 20UL, 50UL};
+    static const char *names[] = {"objects", "walls", "doors", "triggers", "robot centers", "fuel centers"};
+    static const unsigned long cut[] = {7UL, 20UL, 5029UL, 5182UL, 5186UL, 5450UL, 5478UL, 5498UL, 5556UL, 5664UL, 5672UL, 5692UL, 5734UL, 5778UL, 5798UL, 110386UL, 111286UL, 111310UL};
+    static const char *cuts[] = {"header", "description and thumbnail", "between-level flag", "mission, player and settings", "objects", "objects", "walls", "doors", "triggers", "segment sides", "reactor timer", "robot centers", "reactor triggers", "fuel centers", "reactor state", "AI state", "automap", "v7 footer"};
+    unsigned int i;
+    DmsD1StructureReport report;
+
+    /* Private reference files are never written; no fixture creation here. */
+    if (argc != 1) {
+        unsigned long segments;
+        char *end;
+        DmsD1StructureStatus status;
+        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {
+            status = dms_check_d1_geometry(argv[2], argv[3], argv[4],
+                argc == 6 ? argv[5] : NULL, &report);
+            printf("%d: %s at %lu\n", (int)status,
+                   report.section ? report.section : "input", report.offset);
+            return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+        }
+        if (!((argc == 4 && strcmp(argv[1], "--check") == 0) ||
+              (argc == 5 && strcmp(argv[1], "--check-resources") == 0))) {
+            fprintf(stderr, "usage: %s --check SAVE SEGMENTS or --check-resources SAVE SEGMENTS PIG\n", argv[0]);
+            return 2;
+        }
+        segments = strtoul(argv[3], &end, 10);
+        if (end == argv[3] || *end || segments < 1UL || segments > 900UL) return 2;
+        if (argc == 5)
+            status = dms_check_d1_resources(argv[2], (unsigned int)segments, argv[4], &report);
+        else
+            status = dms_check_d1_references(argv[2], (unsigned int)segments, &report);
+        printf("%d: %s at %lu\n", (int)status,
+               report.section ? report.section : "input", report.offset);
+        return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+    }
+
+    memset(data, 0, sizeof(data));
+    memcpy(data, "DGSS", 4U);
+    put32(4UL, 7UL);
+    for (i = 0U; i < 6U; ++i) put32(counts[i], 1UL);
+    expect(111311UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    expect(111312UL, 3U, DMS_D1_STRUCTURE_TRAILING, "end of file");
+    for (i = 0U; i < sizeof(cut)/sizeof(cut[0]); ++i)
+        expect(cut[i], 3U, DMS_D1_STRUCTURE_TRUNCATED, cuts[i]);
+    for (i = 0U; i < 6U; ++i) {
+        put32(counts[i], limits[i] + 1UL);
+        expect(111311UL, 3U, DMS_D1_STRUCTURE_COUNT, names[i]);
+        put32(counts[i], 0xffffffffUL);
+        expect(111311UL, 3U, DMS_D1_STRUCTURE_COUNT, names[i]);
+        put32(counts[i], 1UL);
+    }
+    put32(counts[0], 0UL);
+    expect(111311UL, 3U, DMS_D1_STRUCTURE_COUNT, "objects");
+    put32(counts[0], 1UL);
+    put32(4UL, 22UL);
+    expect(111311UL, 3U, DMS_D1_STRUCTURE_UNSUPPORTED, "header");
+    put32(4UL, 7UL);
+    put32(5028UL, 2UL);
+    expect(111311UL, 3U, DMS_D1_STRUCTURE_UNSUPPORTED, "between-level flag");
+    put32(5028UL, 1UL);
+    expect(5207UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    expect(5206UL, 3U, DMS_D1_STRUCTURE_TRUNCATED, "v7 footer");
+    expect(5208UL, 3U, DMS_D1_STRUCTURE_TRAILING, "end of file");
+    check(dms_check_d1_structure(path, 0U, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "missing level context rejected");
+    check(dms_check_d1_structure(path, 901U, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "excessive segment count rejected");
+    check(dms_check_d1_resources(path, 3U, NULL, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "missing PIG context rejected");
+    check(dms_check_d1_resources(path, 3U, path, &report) == DMS_D1_STRUCTURE_RESOURCE &&
+          report.section && strcmp(report.section, "PIG metadata") == 0,
+          "invalid PIG context rejected");
+    check(dms_check_d1_geometry(path, path, NULL, NULL, &report) == DMS_D1_STRUCTURE_ARGUMENT,
+          "missing geometry context rejected");
+    check(dms_check_d1_geometry(path, path, path, NULL, &report) == DMS_D1_STRUCTURE_GEOMETRY &&
+          report.section && strcmp(report.section, "RDL geometry") == 0,
+          "invalid geometry context rejected");
+    test_references();
+    test_ai_integration();
+    check(remove(path) == 0, "remove fixture");
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

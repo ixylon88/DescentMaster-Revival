@@ -1,0 +1,18 @@
+#ifndef DMS_D1_OBJECT_H
+#define DMS_D1_OBJECT_H
+
+#define DMS_D1_OBJECT_LIMIT 350U
+
+typedef struct DmsD1Attachment {
+    unsigned short head, parent, prev, next;
+} DmsD1Attachment;
+
+typedef struct DmsD1ObjectRefs {
+    DmsD1Attachment links[DMS_D1_OBJECT_LIMIT];
+} DmsD1ObjectRefs;
+
+int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
+    unsigned int index, const unsigned char record[264]);
+int dms_d1_object_links(const DmsD1ObjectRefs *refs, unsigned int count);
+
+#endif

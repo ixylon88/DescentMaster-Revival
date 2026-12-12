@@ -1,0 +1,403 @@
+# D1 spatial geometry — first research increment
+
+Refs #54. This increment measures geometry and adds an exact, independently
+written C89 arithmetic primitive. **It does not add a production geometry
+rejection rule.** In particular, mathematical convexity must not be assumed
+to be a universal invariant of the original runtime.
+
+## Original engine behavior
+
+The DOS compiled mine stores each vertex as three signed little-endian
+32-bit 16.16 fixed-point coordinates. Its segment sides and derived normals
+are not stored as a full independent collision representation. The loader
+reconstructs side types and normals; see
+[GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMEMINE.C)
+and [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C).
+
+In GAMESEG.C, get_verts_for_normal sorts the global vertex indices and
+uses the lowest three for the canonical normal; the orientation is
+adjusted separately. create_walls_on_side tests the fourth vertex's
+distance from this plane against PLANE_DIST_TOLERANCE = 250 raw fixed
+units (250 / 65536 world units). For a nonplanar side, add_side_as_2_triangles
+chooses a diagonal: on an internal connection it uses the lowest global
+vertex ID, so both segments agree; on an unconnected side it uses a
+normal/direction dot-product test. The engine may subsequently revert
+a triangulated side to a quad according to the signed distance tests.
+Its fixed-point rounding, including asymmetric sign thresholds, matters.
+
+validate_segment recomputes side geometry; check_for_degenerate_segment is
+called under EDITOR, not unconditionally in the normal game build.
+[SEGMENT.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.C)
+contains the editor's additional orientation and side checks. Neither
+strict mathematical convexity nor bit-exact equivalence of a modern
+floating-point normal calculation follows from this source.
+
+## Exact arithmetic probe
+
+The Python tool reuses the existing research mine walk, exposes the
+eight vertex indices per segment, decodes the original coordinates and
+uses arbitrary-precision integer dot/cross products. The plane-distance
+comparison is squared, with no rounding or square root. For each side,
+it measures the canonical triangle and the two triangles of the
+candidate diagonal described above. It also measures whether an average
+corner position has nonpositive signed orientation, and whether any
+segment corner is outside a candidate triangle's inward halfspace by
+more than 250 raw units.
+
+This is an independent mathematical diagnostic: it does not reproduce
+the original fixed-point normal normalization, rounding, final
+de-triangulation, collision masks or point-in-segment algorithm.
+An outside-corner finding is **not** a determination that a level is
+invalid, or even a proof about the exact collision volume chosen by
+the engine. Never reject a save just because of these diagnostic counts.
+
+| Observation | 17 reference occurrences | 11 distinct RDL contents |
+|---|---:|---:|
+| Segment occurrences | 6713 | 5003 |
+| Side occurrences | 40278 | 30018 |
+| Within mathematical plane tolerance | 29073 | 20979 |
+| Beyond mathematical plane tolerance | 11205 | 9039 |
+| Segments with coincident corner coordinates | 0 | 0 |
+| Sides with zero canonical normal | 0 | 0 |
+| Sides with a zero-area candidate triangle | 0 | 0 |
+| Sides with nonpositive center orientation for a candidate triangle | 7 | 7 |
+| Sides with at least one corner outside a candidate halfspace | 2106 | 1842 |
+| Segments with at least one such outside-corner finding | 1312 | 1120 |
+
+The corpus includes repeated levels; the distinct-content column is
+deduplicated by SHA-256. The outside-corner findings are present in
+both built-in and custom levels. A blanket convexity rule would
+therefore reject substantial parts of this known reference corpus.
+The center-orientation findings are in Cavern 1.1 and Sechrist.
+No game execution was performed here.
+
+## C89 primitive
+
+dms_d1_spatial_collinear compares primitive integer directions after
+dividing their component magnitudes by the greatest common divisor.
+It uses unsigned ordered representations of the signed coordinates
+and separate sign bits. All differences fit in an unsigned 32-bit
+integer, including opposite endpoints of the signed 32-bit range;
+no cross-product multiplication, signed overflow, 64-bit integer or
+floating-point calculation is needed. Coincident points count as
+collinear. The function does not compute a normal or decide the
+engine's rounded normal magnitude.
+
+Local GCC 14.2.0 strict C89, -pedantic -Wall -Wextra -Werror, with
+ASan/UBSan: 13/13 focused tests. The independently written Python
+3.13.5 diagnostic agrees with the compiled C89 primitive on 20,000
+deterministic generated triples (mixed random and deliberately
+collinear cases) and 120,834 triangle candidates from the 17 reference
+RDL occurrences. Its own cube, collapsed, collinear, warped and
+tolerance tests pass; Python compilation passes. The input RDL hashes
+were unchanged. The local host is not a 16-bit or 32-bit DOS compiler
+test; both Windows build profiles and Linux strict C89 CI are configured
+to run the focused suite, with the generated comparison in Linux CI.
+
+The five changed source/test/tool files were compared against the
+locally tested Git blob IDs:
+
+- dms_d1_spatial.c: 84377183e9408fb4dae0c5c6feab6d204a91c1a1
+- dms_d1_spatial.h: e8ce419f6642f2b0ac7cd11011b179e8b629b248
+- test_d1_spatial.c: 32bf6e80f667f3a0cec04ba09a0914383dd172e8
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+- inspect_d1_spatial.py: c4121d3ca3e17e98fccf733baa2f01f225a01d4f
+
+As a check on the optional vertex-index extension, the already
+compiled local #71 full shared library and its unchanged batch script
+were rerun with the modified Python mine-walk helper: 17/17 originals,
+10 AI and 44 center mutations rejected, prior geometry/texture totals
+unchanged. This is a regression check of the Python helper against
+the local #71 work, not a full new production validation test.
+No private data are committed.
+
+## Next steps
+
+First establish a bounded coordinate-reading strategy suitable for DOS
+and Win16. A dense 3600-by-12-byte vertex table alone would require
+43,200 bytes, in addition to the current topology tables. Do not simply
+add it to the existing peak allocation without measurement (#68).
+Then investigate fixed-point normal construction, near-zero cases,
+side-type selection and de-triangulation with actual original-game
+reference behavior before implementing stricter spatial rules.
+Use the resulting collision representation for object and AI-point
+coordinate checks; do not infer validity solely from ideal convexity.
+The new primitive is currently standalone; no GUI, writer or
+production geometry check is changed.
+
+
+## Bounded coordinate reader — following increment
+
+The standalone C89 reader borrows the already opened read-only stream.
+It stores eight direct-mapped pages of eight vertices each, 96 bytes per
+page. A miss reads only the selected page (a short final page is bounded
+by the vertex count), restores the caller's file position, and makes
+the page valid only after both operations succeed. Hits perform no
+stream I/O. The caller supplies absolute table/mine bounds, including
+any HOG entry offset, and must stop validation on a failed read.
+There is no heap allocation and no full-table read; the caller chooses
+where to place the reader context. No production integration yet.
+
+The reference trace uses each segment's eight vertex indices in mine
+order (17 RDL occurrences, 11 distinct contents, 53,704 requests).
+The following figures count requested page data and logical loads,
+not physical disk reads or elapsed time:
+
+| Slots | Vertices per page | Payload bytes | Loads | Requested bytes |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 12 | 53,583 | 642,996 |
+| 4 | 4 | 192 | 16,478 | 790,584 |
+| 4 | 8 | 384 | 9,677 | 928,008 |
+| 4 | 16 | 768 | 5,691 | 1,089,912 |
+| 4 | 32 | 1,536 | 3,494 | 1,335,780 |
+| 8 | 8 | 768 | 6,709 | 643,152 |
+| 8 | 16 | 1,536 | 3,997 | 765,204 |
+| 8 | 32 | 3,072 | 2,134 | 813,984 |
+| 16 | 4 | 768 | 9,482 | 454,824 |
+
+Select 8-by-8 as a compromise, not a proven optimal runtime choice.
+It reduces logical loads by about 87.5% relative to one uncached
+read per request while fetching about the same total coordinate bytes.
+A dense table would need up to 43,200 bytes and would fetch only
+269,376 bytes in total over this corpus. The cache's fixed payload is
+768 bytes; its full context is 824 bytes on the Linux x86-64 test host.
+On a 16-bit target, 792-794 bytes are plausible depending on pointer
+size/alignment, but actual compiler memory and stack measurements are
+still pending (#68). File-stream buffering is additional.
+
+GCC 14.2.0 strict C89 with ASan/UBSan: 26/26 synthetic tests, including
+bounds, cache replacement, partial final page, stream position, failed
+read and reinitialization. Python 3.13.5 and the compiled C reader
+agree on all 53,704 original coordinate requests and selected-cache
+load counts; input RDL hashes unchanged. Python compilation passed.
+The existing mine walker is reused unchanged from #73.
+
+Locally tested Git blobs:
+- dms_d1_vertices.c: 29b4c4b8ef844d14b31268e1037463eb24e701b3
+- dms_d1_vertices.h: 458e0a5e7939a041ffe4422709d2af8750729fe0
+- test_d1_vertices.c: b7122e6f195de0f1cbd1f294798abc37d85e3c11
+- verify_d1_vertices.py: e807177aa0d04715d307ae29efa1c5ebb96ea4a4
+- unchanged inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+See the tool README for the full reproduction commands. Linux and both
+Windows test profiles are configured to run the focused C89 tests.
+The next increment investigates the original fixed-point normal
+arithmetic; the coordinate reader and collinearity primitive are still
+standalone. No production validator, original game or write test was
+run in this increment.
+
+
+## Published DOS fixed-point normal arithmetic — reference model
+
+This research increment uses the published x86 assembly, not a modern
+floating-point implementation:
+
+- [VECMAT/VECMAT.ASM](https://github.com/videogamepreservation/descent/blob/master/VECMAT/VECMAT.ASM)
+  (Git blob 7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4): vm_vec_perp,
+  check_vec, vm_vec_crossprod, vm_vec_normal, vm_vec_copy_normalize,
+  vm_vec_dotprod and vm_dist_to_plane.
+- [FIX/FIX.ASM](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.ASM)
+  (b7d5498fdd115669902d87ad84b7833f72abf0ac): long_sqrt, quad_sqrt and
+  their initial guess table.
+- [FIX/FIX.INC](https://github.com/videogamepreservation/descent/blob/master/FIX/FIX.INC)
+  (3a3517d114e8f76c163c2bf08857df04e57abf3d): fixdiv.
+- GAMESEG.C: get_verts_for_normal, create_walls_on_side and sign.
+
+The independently written Python reference model uses the consecutive
+edges B-A and C-B, not two vectors from A. Each edge is scaled separately
+using the bitwise OR of absolute component magnitudes. For nonzero edges
+in the modeled domain, check_vec scales toward magnitudes represented
+by an OR in [0x8000, 0x40000), by shifts of two or four bits. The two
+different masks and loop orders in the original routine matter. Arithmetic
+right shifts round negative values toward minus infinity, unlike signed
+IDIV, which truncates toward zero. Cross products and the dot product
+shift accumulated products by 16 bits; the dot result saturates on
+out-of-range results. The normal divides the rounded cross-product
+components by their integer magnitude using 16.16 division.
+
+The model follows the original Newton square-root guess, unchecked
+iterations and quotient/remainder termination. An independent comparison
+with rounding the mathematical square root to the nearest integer
+agreed on 120,000 inputs (0..99,999 and 20,000 deterministic random
+integers below 2^62). This is sampled evidence, not a proof for all
+64-bit inputs. A synthetic example also shows that a mathematically
+noncollinear triple can produce a zero fixed-point normal after edge
+scaling. The corresponding negative perpendicular component can survive
+the arithmetic right shift. The exact C89 collinearity primitive from
+#73 therefore cannot substitute for the actual rounded normal.
+
+The model deliberately rejects unsupported overflow cases rather than
+emulating every possible x86 wraparound or fault. It is not a bit-exact
+certified implementation: the original DOS executable and assembly
+were not executed in this increment. The plane probe uses the three
+lowest vertex IDs for the canonical plane, as in GAMESEG.C. It compares
+the **initial** absolute plane-distance threshold (250 raw units) with
+exact integer geometry. The later triangulation/de-triangulation,
+orientation, collision masks and point containment are not modeled here.
+The separate signed threshold used later in GAMESEG.C is asymmetric:
+positive if greater than 250, negative if less than -251.
+
+### Actual campaign data run (2026-12-12)
+
+Python 3.13.5, libarchive 3.7.4, supplied private Registered installation
+archive (SHA-256
+3f921d86822a181142773b5111bd6a9d9091c04f76249e4c48156787a87c6d09).
+Selected member DESCENT.HOG, 6,856,701 bytes, SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052.
+All 30 embedded RDLs were read, including three secret levels.
+This is a new campaign-wide run, not the earlier 17 save/level pairs.
+
+| Observation | Count |
+|---|---:|
+| RDLs | 30 |
+| Segments | 15,333 |
+| Side occurrences | 91,998 |
+| Zero exact canonical normals | 0 |
+| Zero modeled fixed-point canonical normals | 0 |
+| Exact absolute plane distance beyond 250 | 16,538 |
+| Modeled fixed-point absolute distance beyond 250 | 16,648 |
+| Different initial threshold decisions | 394 |
+| Exact within / modeled beyond | 252 |
+| Exact beyond / modeled within | 142 |
+
+Example, level01.rdl, segment 108, side 3 (zero-based): exact geometry
+is within tolerance but the modeled signed distance is +258 raw units.
+In levelS3.rdl, segment 51, side 0, exact geometry is beyond tolerance,
+while the model gives +201. These are candidate-plane differences,
+not a count of final triangulation differences.
+
+The focused script self-test (15 explicit assertions plus the 120,000
+square-root comparisons) passed, as did Python compilation. The actual
+campaign run completed without zero normals or out-of-domain arithmetic;
+archive SHA-256 unchanged. The maintained original asset inventory was
+used to identify the exact HOG member. The archive and mine walker were
+reused without modification.
+
+Local Git blob IDs (all compared with repository files):
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The extracted corpus and prior chat's local build directory were not
+assumed available; the archive was opened directly from the supplied
+private inputs. No private input was copied into the repository.
+See the tool README for reproducible commands. No C89 production
+code, write gate or original game was run or changed in this increment.
+Next: implement and cross-check bounded portable C89 fixed-point
+arithmetic, then model actual side-type selection and de-triangulation.
+
+
+## Portable C89 normal and plane arithmetic — next increment
+
+The standalone helper in dms_d1_normal.[ch] implements the bounded
+arithmetic domain modeled by the preceding Python research. It uses
+explicit high/low 32-bit unsigned limbs, 16-bit partial products and
+carry propagation, rather than requiring long long or floating point.
+Negative arithmetic shifts are implemented with floor division;
+normalization division explicitly truncates toward zero. Dot products
+accumulate before shifting and saturate according to the modeled rule.
+Inputs or differences outside the supported signed coordinate domain
+are rejected, while a calculated zero normal is returned successfully
+as a result, not interpreted as a geometry validity verdict.
+
+The integer magnitude uses a bounded binary search for the nearest
+integer square root instead of reproducing the original Newton loop.
+Its agreement with the Python Newton model is tested, not established
+as a proof for every possible input. The helper performs no dynamic
+allocation. On actual DOS/Win16 compilers, execution speed, stack and
+memory use have not yet been measured.
+
+### Verification (2026-12-12)
+
+GCC 14.2.0, strict C89, ASan/UBSan: 21/21 focused checks on the
+Linux x86-64 host. The suite contains one extra wider-long input-domain
+test on this host; 20 checks apply on 32-bit-long targets. The source
+also compiles as an i386 object using GCC -m32; the local 32-bit test
+executable cannot be built because 32-bit libc development headers
+are unavailable. Windows x86 and legacy build tests have been added
+to CI, pending their results.
+
+The compiled C89 helper, compared against the existing Python model
+(Python 3.13.5), agrees on 20,000 generated normal calculations and
+40,000 generated distances. The same unchanged private Registered
+installation archive documented above was opened directly, and all
+30 embedded RDLs (including secret levels) were checked: 91,998
+canonical normals and 91,998 signed plane distances agree exactly,
+component by component and raw unit by raw unit. Archive SHA-256
+unchanged. Python compilation of the verification script passed.
+The earlier archive, mine and Python reference scripts are unchanged.
+
+Locally tested Git blob IDs:
+
+- dms_d1_normal.c: 36888f11c102ce993783cd0e7a4cb501bf38e8b6
+- dms_d1_normal.h: 497ea039f6d683564cbc0017529518ad6d100f5c
+- test_d1_normal.c: 2a0d14a532f93c093844e3ab699e54afaab140ee
+- verify_d1_normals.py: f3d8732ba441659c64ac157342b76ea55ea91bef
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The tool README contains the reproduction commands. No original game
+or assembly was executed. Neither the final side-type decisions nor
+point containment are implemented by this helper. The existing
+production geometry validator and writer are unchanged.
+
+
+## Final side selection and de-triangulation — research increment
+
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESEG.C)
+(Git blob 8d58e7ec4decb4ea60e936fcca00799379361b96) defines more than
+the initial plane-distance threshold. The model in inspect_d1_side_types.py
+uses the previously tested source-derived fixed-point arithmetic.
+After the initial canonical plane exceeds 250 raw units, the internal
+connection chooses a diagonal through the smallest global vertex ID;
+an exterior side chooses by the signed dot product. The two candidate
+triangles are evaluated against one another using the smaller global
+vertex ID on their common diagonal as the plane origin. A zero signed
+classification (within [-251,250]) or disagreement between signs
+causes the side to revert to a quadrilateral.
+
+The source has two relevant compile-time paths. With stored normals,
+internal triangle normals are computed from sorted global vertex IDs
+and oriented afterward. With COMPACT_SEGS, uncached_get_side_normals
+computes triangle normals directly in local vertex order. Rounded
+fixed-point arithmetic can therefore produce different normals and
+even different final types. The released executable's exact profile
+has not yet been independently established. The model assumes fresh
+normal calculation; it does not emulate cache history or any later
+debug/editor connection repair. This is still a source-derived model,
+not a run of the original DOS executable.
+
+Actual Python 3.13.5 run on the same private Registered archive and
+all 30 RDLs of DESCENT.HOG (SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052):
+
+| Observation | Stored normals | COMPACT_SEGS |
+|---|---:|---:|
+| Side occurrences | 91998 | 91998 |
+| Final quad | 75918 | 75919 |
+| Final TRI_02 | 8075 | 8074 |
+| Final TRI_13 | 8005 | 8005 |
+| Reverted candidate triangulations | 568 | 569 |
+| Sides with a zero final normal | 0 | 0 |
+
+17 side occurrences differ in final type between the two modeled
+profiles; 2704 differ in at least one final normal component. These
+are profile comparisons, not proof of engine errors or malformed data.
+Ten synthetic assertions pass, including a generated near-threshold
+reversion and a profile-dependent case. Python compilation passes.
+The input archive hash is unchanged. No production C89 rule is added
+and no original game is executed. Next: determine the released build's
+profile (and compare with original executable behavior), implement the
+bounded C89 side construction and then the actual point-containment
+rules. Do not use the diagnostic counts as write rejection criteria.
+
+Locally used script Git blobs:
+- inspect_d1_side_types.py: 93eb26f80f0f143f6f0759d41d1a9e1ae9277f20
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The new legacy CI artifact includes the three already existing C89
+test programs for manual historical Windows runtime checks; no claim
+of successful execution under Windows 95 or XP is made yet.

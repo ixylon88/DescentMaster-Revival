@@ -1,0 +1,167 @@
+# Project handoff — DescentMaster-Revival
+
+Read this together with [AGENTS.md](../AGENTS.md). This is a navigation
+and continuity document, not a compatibility guarantee. Last review:
+2026-12-12; check current GitHub state before resuming.
+
+## Project boundaries
+
+- [Root README](../README.md): historical Descent Master preservation,
+  VB3 reconstruction and independent successor are distinct tracks.
+- [Independent editor](../modern/README.md): portable ANSI C89 core,
+  Win32 frontend and build/test instructions. DOS and Win16 frontends
+  are planned; do not infer tested support from portable code alone.
+- [Research tools](../modern/tools/README.md): maintained diagnostics,
+  private reference tests and reproducibility limitations.
+- [Historical D1 formats](file-formats/D1_HISTORICAL_FORMATS.md):
+  separate release, pilot and save variants, executable fingerprints.
+- [D1 validation](file-formats/D1_REGISTERED_VALIDATION.md),
+  [PIG metadata](file-formats/D1_PIG_METADATA.md),
+  [segment geometry](file-formats/D1_SEGMENT_GEOMETRY.md):
+  authoritative scope of the individual research/implementation steps.
+
+- [Spatial geometry research](file-formats/D1_SPATIAL_RESEARCH.md):
+  exact C89 collinearity primitive and independent corpus measurements.
+  The engine's actual plane tolerance, triangulation and collision
+  semantics must be established before stricter spatial checks; do not
+  turn mathematical nonconvexity findings into write rejection rules.
+
+- [Illustrated research journal (German)](research/DESCENT_TECHNIK_UND_MATHEMATIK.md):
+  cumulative explanations, diagrams and findings from the technical PRs.
+  Extend it in each technical PR before reporting results to the user,
+  as required by AGENTS.md; keep the detailed format research authoritative.
+
+The journal now includes the mission/level lookup, resource-aware architecture,
+active AI pool and unused texture-ID diagrams. The historical D1 weapon
+supplement compares all supplied Shareware/Registered releases and Saturn;
+regenerate the ASCII reference using the canonical renderer.
+
+## Publication checkpoint
+
+The repository remains private at the final maintainer checkpoint of the
+[pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
+GitHub metadata review is complete for the recorded refs. The maintainer's
+corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
+unique blobs; all 63 reported candidates were explained (four scanner
+self-matches and 59 GitHub automation committer identities). Independent
+ref completeness and scanner coverage, hosted data,
+licensing/provenance and owner settings still need clearance. Follow-up:
+source provenance reviewed in selected modules; 1,310 Actions artifact
+metadata records inventoried and eight ZIPs/nine job logs sampled. See
+NOTICE.md and the publication audit. The maintainer accepts the residual risk of the functional historical
+name comparisons for noncommercial publication, without asserting
+permission to redistribute the original editor or recovered source.
+Historic Actions runs and artifacts were deleted by the maintainer;
+independent API checks report zero runs and zero artifacts. The maintainer
+also reported Gitleaks scanning 845 commits and about 3.06 MB with no
+leaks found; the count differs from the earlier mirror inventory, so
+identical coverage remains unverified. Final steps are a merge-commit PR
+from dev to main, owner verification of repository settings and the
+explicit visibility change. Do not change visibility automatically.
+After publication, resume original DOS normal storage profile research
+as described below, followed by bounded C89 side construction and
+actual object/AI path-point containment.
+
+## Current work
+
+Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
+is the D1 Registered DGSS v7 full-validation effort. PR #60 (structure,
+selected references, AI and object control) and #65 (PIG metadata and
+selected resource references) are merged; #64 was closed as superseded.
+PR #66 (bounded compiled-mine geometry, side textures, asset inventory
+and reproducibility tools), #67 (reciprocal links and matching reversed
+cyclic face indices), #70 (active AI path adjacency), #71 (original
+robot-center records and reconstructed station linkage), and #73
+(spatial research and exact C89 collinearity) are merged.
+PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
+are merged. PR #76 (source-derived Python normal reference model) is
+merged. PR #77 (portable C89 normal and plane arithmetic) is merged.
+The final side-selection research increment is diagnostic-only;
+check its PR and CI before merging. The production write gate
+has not yet been connected to these complete-in-progress checks.
+
+The updated integrated private batch now passes all 17 originals at
+exact EOF and rejects ten AI path and 44 center mutations in the intended
+sections. The earlier Sechrist/Observatory discrepancies were reproduced
+in the original RDLs and addressed by #71. #68 tracks allocation-error diagnostics and actual
+DOS/Win16 memory measurement.
+
+The bounded coordinate reader uses eight 96-byte pages, preserves the
+shared stream position, and matches 53,704 original coordinate requests.
+See the spatial research notes for the measured cache tradeoffs. It is
+not yet connected to the production geometry validator.
+
+The new Python source-derived model reproduces the arithmetic operations
+of the published DOS normal routines within its modeled domain. Actual
+campaign run: 30 RDLs, 91,998 sides, 394 initial plane-threshold decisions
+differ from exact geometry; no original executable comparison yet.
+
+The portable C89 helper matches the Python reference on 91,998 campaign
+normals and 91,998 plane distances, plus 60,000 generated comparisons.
+It uses explicit 32-bit limbs and no native 64-bit or floating-point
+arithmetic. Original executable equivalence and DOS/Win16 runtime remain
+unverified. No production geometry integration yet.
+
+The Python side-type model now covers both original normal storage
+profiles, including de-triangulation. The 30-level campaign run shows
+17 final-type and 2704 final-normal differences between profiles.
+The exact released DOS build profile and executable comparison remain
+unverified. A separate legacy CI artifact exposes the existing C89
+normal, coordinate and collinearity tests for the user's VM checks.
+
+Next: establish the released engine profile, implement bounded C89
+side construction and then actual point containment; remaining
+object/control, AI, resource, settings and between-level semantics;
+independent mission/installation identity; common pre-/post-write and
+Restore gates; original-game load/save tests. Do not claim full validation
+until the corresponding checks are implemented and tested.
+
+Other work: [#55](https://github.com/ixylon88/DescentMaster-Revival/issues/55)
+(D2 Registered DGSS v22), [#52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)
+(D2 Demo), [#61](https://github.com/ixylon88/DescentMaster-Revival/issues/61)
+(historical D1), and [#45](https://github.com/ixylon88/DescentMaster-Revival/issues/45)
+(architecture/safety diagrams). Extend automatic format detection instead
+of requiring users to guess Registered/Shareware/Demo; detection is not
+write authorization. Game/Ship edition selection without a loaded save
+is a separate UI concern.
+
+## Resource errors and UI contract
+
+The existing level resolver fails closed for malformed or inaccessible
+higher-priority assets; only a missing file/entry permits the specified
+original lookup fallback. For an affected save, allow at most independently
+safe read-only preview. Block edit/save/restore activation and explain the
+specific resource failure. Distinguish missing, unsupported, unreadable,
+ambiguous and malformed data; do not say the save itself is corrupt merely
+because its level cannot be verified.
+
+Suggested DE diagnostic for a malformed asset (not yet wired into the GUI):
+"Die zum Spielstand gehörende Leveldatei bzw. das HOG-Archiv ist beschädigt
+oder strukturell ungültig. Bearbeitung gesperrt." Show asset/entry and
+specific reason if available. EN equivalent: "The level file or HOG archive
+required by this save is malformed. Editing is disabled." Use distinct
+messages for other error statuses. Do not repair game archives automatically.
+
+The supplied Anniversary Edition and Levels of the World archives contain
+identical malformed BDROME10.HOG, DEEPFRST.HOG and HD.HOG. The user reports
+the disc-pattern archives were copied directly from the discs; earlier VM
+working directories may have mixed assets. This does not establish whether
+the physical discs or a prior copying operation caused the malformed bytes.
+Details and hashes are in the segment-geometry research document.
+
+## Private reference corpus and reproducibility
+
+The current research uses original installations and private reference saves
+provided separately, including 17 DGSS v7 save/level pairs and historical
+Shareware/Registered/Saturn/Anniversary files. Never commit those inputs,
+EXEs, personal pilots, extracted HOGs/PIGs/RDLs or derived private copies.
+Keep tests read-only except for synthetic fixtures or isolated test copies.
+
+The current working environment has retained local archive/geometry
+diagnostics and focused C89 helper sources/tests. Their maintained versions
+are in the repository; see the tool README for commands. Earlier ad-hoc
+mutation and sample-preparation commands have not all been preserved as
+standalone scripts. Older chat-local working directories cannot be assumed
+available to a new chat. Review prior chat records and GitHub for missing
+tools, but mark unavailable artifacts as unverified; do not invent
+reproducibility. Apply AGENTS.md to every future change.

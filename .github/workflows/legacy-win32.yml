@@ -1,0 +1,109 @@
+name: Descent Save Editor - Legacy Win32 (experimental)
+
+on:
+  # Temporarily omit post-merge push runs to conserve Actions minutes.
+  # Keep PR checks and manual dispatch; restore push after quota review.
+  pull_request:
+    branches: [dev]
+    paths:
+      - "modern/**"
+      - ".github/workflows/legacy-win32.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-win32:
+    name: Legacy Win32 - Open Watcom/x86
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Open Watcom 2.0 for NT/x86
+        uses: open-watcom/setup-watcom@f0c24a936512429598af01e37fb4a96e8faece74 # v1
+        with:
+          version: "2.0"
+          tag: "2026-11-01-Build"
+          target: "nt"
+      - name: Compile and run regression tests; inspect PE header
+        shell: pwsh
+        run: |
+          ./modern/Build-LegacyWin32.ps1
+      - name: Record imports from both linked executables
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x86 -host_arch=x64
+          where dumpbin.exe
+          if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditor_w2k.exe > modern\out-legacy\PE-imports.txt
+          if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditor_w9xnt4.exe > modern\out-legacy\PE-imports-Win9x.txt
+          if errorlevel 1 exit /b 1
+          dumpbin.exe /imports modern\out-legacy\DmsEditor_xp.exe > modern\out-legacy\PE-imports-XP.txt
+          if errorlevel 1 exit /b 1
+          type modern\out-legacy\PE-imports.txt
+          type modern\out-legacy\PE-imports-Win9x.txt
+          type modern\out-legacy\PE-imports-XP.txt
+          rem Native NTFS replacement must be resolved dynamically; never
+          rem add a mandatory ReplaceFileA import to ANY historical editor.
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports-Win9x.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          findstr /i /c:"ReplaceFileA" modern\out-legacy\PE-imports-XP.txt
+          if errorlevel 2 exit /b 1
+          if not errorlevel 1 exit /b 1
+          exit /b 0
+      - name: Publish Windows 2000-tested legacy profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-w2k-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditor_w2k.exe
+            modern/out-legacy/DmsReplaceProbe_w2k.exe
+            modern/out-legacy/dms-save-copy-tests.exe
+            modern/out-legacy/PE-imports.txt
+            modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
+            modern/out-legacy/WEAPONS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Windows 9x test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-w9xnt4-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditor_w9xnt4.exe
+            modern/out-legacy/PE-imports-Win9x.txt
+            modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
+            modern/out-legacy/WEAPONS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Windows XP test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-xp-x86-EXPERIMENTAL
+          path: |
+            modern/out-legacy/DmsEditor_xp.exe
+            modern/out-legacy/DmsReplaceProbe_xp.exe
+            modern/out-legacy/dms-save-copy-tests.exe
+            modern/out-legacy/PE-imports-XP.txt
+            modern/out-legacy/BUILD-INFO.txt
+            modern/out-legacy/WEAPONS.md
+            modern/out-legacy/WEAPONS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish standalone D1 geometry tests for historical Windows VMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Legacy-D1-CoreTests-x86
+          path: |
+            modern/out-legacy/dms-d1-normal-tests.exe
+            modern/out-legacy/dms-d1-vertices-tests.exe
+            modern/out-legacy/dms-d1-spatial-tests.exe
+            modern/out-legacy/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14

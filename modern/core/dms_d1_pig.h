@@ -1,0 +1,13 @@
+#ifndef DMS_D1_PIG_H
+#define DMS_D1_PIG_H
+
+/* DOS Registered PIG metadata only, not a complete resource validator. */
+typedef struct DmsD1PigMetadata {
+    unsigned int textures, robots, weapons, powerups, models;
+    unsigned char vclip_frames[70], wall_frames[30], homing[30];
+} DmsD1PigMetadata;
+
+/* Return nonzero on a bounded metadata read; no writes. */
+int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
+
+#endif

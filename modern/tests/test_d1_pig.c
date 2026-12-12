@@ -1,0 +1,102 @@
+#include "../core/dms_d1_pig.h"
+#include <stdio.h>
+#include <string.h>
+
+static const char fixture[] = "dms-d1-pig-test.tmp";
+static int checks, failures;
+
+static void check(int ok, const char *label)
+{
+    ++checks;
+    if (!ok) { ++failures; fprintf(stderr, "FAIL: %s\n", label); }
+}
+
+static int put(FILE *f, long pos, unsigned long value, unsigned int width)
+{
+    unsigned char b[4];
+    unsigned int i;
+    for (i = 0U; i < width; ++i) b[i] = (unsigned char)(value >> (8U*i));
+    return fseek(f, pos, SEEK_SET) == 0 && fwrite(b, 1U, width, f) == width;
+}
+
+static int build(void)
+{
+    FILE *f = fopen(fixture, "wb");
+    unsigned int i;
+    int ok;
+    if (!f) return 0;
+    ok = put(f, 0L, 69132UL, 4U) && put(f, 4L, 584UL, 4U) &&
+         put(f, 38440L, 24UL, 4U) && put(f, 57828L, 30UL, 4U) &&
+         put(f, 61282L, 28UL, 4U) && put(f, 61750L, 1UL, 4U) &&
+         put(f, 61754L, 1UL, 4U) && put(f, 61758L, 4UL, 4U) &&
+         put(f, 69132L, 0UL, 4U) && put(f, 69136L, 0UL, 4U);
+    for (i = 0U; ok && i < 70U; ++i)
+        ok = put(f, 22916L + 82L*i, i == 65U ? 10UL : 0xffffffffUL, 4U);
+    for (i = 0U; ok && i < 30U; ++i)
+        ok = put(f, 36464L + 66L*i, i == 25U ? 7UL : 65535UL, 2U);
+    if (ok) ok = put(f, 57832L + 115L*15L + 19L, 1UL, 1U);
+    return fclose(f) == 0 && ok;
+}
+
+static void mutate(long offset, unsigned long value, unsigned int width)
+{
+    FILE *f = fopen(fixture, "r+b");
+    int ok = f != NULL;
+    if (ok) { ok = put(f, offset, value, width); if (fclose(f) != 0) ok = 0; }
+    check(ok, "fixture mutation");
+}
+
+static int self_test(void)
+{
+    DmsD1PigMetadata m;
+    check(build(), "build fixture");
+    check(dms_d1_pig_metadata(fixture, &m), "valid metadata");
+    check(m.textures == 584U && m.robots == 24U && m.weapons == 30U &&
+          m.powerups == 28U && m.models == 1U, "resource counts");
+    check(m.vclip_frames[65] == 10U && m.vclip_frames[0] == 0U, "sparse vclip with zero declared count");
+    check(m.wall_frames[25] == 7U && m.wall_frames[0] == 0U, "sparse wall clip");
+    check(m.homing[15] == 1U && m.homing[16] == 0U, "homing flag");
+    mutate(4L, 801UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
+    mutate(4L, 584UL, 4U);
+    mutate(22916L, 31UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "invalid vclip frames");
+    mutate(22916L, 0xffffffffUL, 4U);
+    mutate(36464L, 21UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "invalid wall frames");
+    mutate(36464L, 65535UL, 2U);
+    mutate(61758L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model payload overflow");
+    mutate(61758L, 5UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "metadata boundary mismatch");
+    mutate(61758L, 4UL, 4U);
+    mutate(69132L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "truncated bitmap directory");
+    mutate(69132L, 0UL, 4U);
+    mutate(0L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "invalid data offset");
+    mutate(0L, 69132UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "restored metadata");
+    check(!dms_d1_pig_metadata(NULL, &m), "null input");
+    check(!dms_d1_pig_metadata(fixture, NULL), "null output");
+    check(remove(fixture) == 0, "remove fixture");
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}
+
+int main(int argc, char **argv)
+{
+    DmsD1PigMetadata m;
+    unsigned int i, v = 0U, w = 0U;
+    if (argc == 1) return self_test();
+    if (argc != 2) return 2;
+    if (!dms_d1_pig_metadata(argv[1], &m)) return 1;
+    for (i = 0U; i < 70U; ++i) if (m.vclip_frames[i]) ++v;
+    for (i = 0U; i < 30U; ++i) if (m.wall_frames[i]) ++w;
+    printf("textures=%u robots=%u weapons=%u powerups=%u models=%u vclips=%u wallclips=%u\n",
+        m.textures, m.robots, m.weapons, m.powerups, m.models, v, w);
+    printf("homing:");
+    for (i = 0U; i < m.weapons; ++i) if (m.homing[i]) printf(" %u", i);
+    puts("");
+    return 0;
+}

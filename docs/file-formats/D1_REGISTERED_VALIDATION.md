@@ -1,0 +1,199 @@
+# D1 Registered DGSS v7 — full-validation research
+
+Status: source-derived layout with partial binary confirmation for [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54). **Not a write authorization or a completed validator.** Reference game: DOS D1 Registered v1.5 (January 5, 1996). Four supplied v7 saves fit the corrected packed layout exactly. Two have independently confirmed level counts from the supplied Registered installation; two custom missions are missing. Full semantic verification and original-game load tests remain required.
+
+## Evidence and fixed prefix
+
+The published [STATE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C) defines version 7 in its non-Shareware branch. Both `state_save_all_sub` and `state_save_old_game` write a 100 x 50 byte indexed thumbnail, not an additional 768-byte palette. The latter is used in converting a legacy between-level save. The prefix up to the player block agrees with the existing field reader. Binary evidence requires correcting the player tail and settings offsets; all multibyte numbers are little endian for the DOS reference.
+
+| Offset (hex) | Bytes | Field |
+|---|---:|---|
+| 0000 | 4 | DGSS identifier |
+| 0004 | 4 | Format version = 7 |
+| 0008 | 20 | Description |
+| 001C | 5000 | Thumbnail |
+| 13A4 | 4 | Between-level flag |
+| 13A8 | 9 | Mission filename field |
+| 13B1 | 4 | Current level (signed) |
+| 13B5 | 4 | Next level (signed) |
+| 13B9 | 4 | GameTime |
+| 13BD | 116 | Packed player record |
+| 1431 | 1 | Selected primary |
+| 1432 | 1 | Selected secondary |
+| 1433 | 4 | Difficulty |
+| 1437 | 4 | Cheats enabled |
+| 143B | 4 | Turbo mode |
+| 143F | variable | In-level body if between-level flag is zero; otherwise footer |
+
+Between-level saves omit the in-level body, AI and automap. For the candidate normal DOS layout the exact between-level file size is 0x1457 (5207 bytes), including the 24-byte version-7 footer. Its next level must still be resolved and validated; length alone does not prove safety. Whether to support editing this variant must be decided from actual game behavior, including legacy conversion.
+
+## In-level body (serialization order)
+
+Record widths below are derived from the original declarations assuming byte-packed DOS records, 32-bit integers/fix, 16-bit shorts/fixang, and original array constants. The four binary samples confirm the complete section-length equation, not every individual field or ABI detail. The original writer dumps native C structs, so never derive on-disk widths using the editor compiler's native `sizeof`. No original source code is copied into the editor.
+
+| Section | Candidate bytes | Source maximum / dependency |
+|---|---:|---|
+| Object count + objects | 4 + 264 × O | O <= 350; includes unused object slots |
+| Wall count + walls | 4 + 24 × W | W <= 175 |
+| Active door count + doors | 4 + 16 × D | D <= 50 |
+| Trigger count + triggers | 4 + 54 × T | T <= 100 |
+| Segment side state | 36 × S | six sides × three 16-bit fields; S from loaded level |
+| Reactor destroyed + time | 8 | two 32-bit fields |
+| Robot center count + records | 4 + 16 × R | R <= 20 |
+| Control-center triggers | 42 | 16-bit link count, ten segment and ten side indices |
+| Fuel center count + records | 4 + 40 × F | F <= 50 |
+| Control-center state | 20 | five 32-bit fields |
+| AI state | 104588 | candidate breakdown below |
+| Automap | 900 | MAX_SEGMENTS, Registered build (800 is the Shareware/non-editor branch) |
+| Version-7 footer | 24 | six 32-bit fields |
+
+Candidate in-level length:
+`110789 + 264*O + 24*W + 16*D + 54*T + 36*S + 16*R + 40*F`.
+This equation is a diagnostic cross-check, not a validity test.
+
+The AI block (see [AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C) and [AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/AISTRUCT.H)) consists of two leading 32-bit values, 350 local AI records (candidate 184 bytes each), 2500 path-point records (16 bytes each), eight cloak records (16 bytes each), and thirteen final 32-bit values. Check only meaningful active entries: unused capacity, union members, padding and stale state need not be zero. Footer fields are game ID, rapid fire, ugly robot cheat, ugly robot texture, physics cheat and Lunacy.
+
+Source declarations: [OBJECT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.H), [WALL.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.H), [SWITCH.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/SWITCH.H), [FUELCEN.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/FUELCEN.H), [SEGMENT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/SEGMENT.H), [POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/POLYOBJ.H).
+
+## Binary cross-check (2026-12-11)
+
+The supplied installation contains the executable version string `Registered v1.5 Jan 5, 1996`. The supplied four saves all have DGSS v7 and between-level flag zero. Using a bounded HOG directory walk (DHF header, 13-byte entry name, little-endian 32-bit entry size) and the LVLP mine offset, the built-in RDL mine header provides an independent little-endian segment count (16-bit, after compiled mine version and vertex count). Both built-in saves reach exact EOF with these counts.
+
+| Sample (anonymized) | Bytes | O | W | D | T | S | R | F | Level evidence |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| A | 173245 | 144 | 98 | 1 | 10 | 587 | 0 | 10 | Custom mission, inferred only |
+| B | 156399 | 111 | 66 | 0 | 1 | 403 | 0 | 4 | level02.rdl, independently confirmed |
+| C | 173639 | 117 | 168 | 0 | 5 | 755 | 0 | 12 | Custom mission, inferred only |
+| D | 203783 | 300 | 94 | 1 | 1 | 313 | 0 | 5 | level27.rdl, independently confirmed |
+
+All four have a unique candidate with the corrected widths; none provides a positive robot-center record or between-level sample. The custom missions' matching HOG/MSN assets were not supplied. Automap entries are not limited to 0/1: sample D has visit values up to 38, so do not enforce a boolean restriction.
+
+**Previously identified editor defect:** the old D1 reader assumed a 120-byte player record and read settings four bytes too late. The packed declaration plus the four samples instead place homing distance at player-relative 110 and hour bytes at 114/115 (rather than 116/117); settings begin at 0x1431. The subsequent offset-correction PR updates the reader, fixtures and field documentation; the full validation gate remains separate. Do not change D2 offsets by analogy.
+
+The updated diagnostic passed 11 synthetic checks and Python compilation; the locally tested Git blob was `ec82ee55a8139b1bc5586aa263efeacd5a43fc1d`. Real inputs were not modified or committed.
+
+## Why trusted level context is required
+
+The segment-side array has **no stored count**. The original loader calls `StartNewLevelSub` before reading it, and iterates using `Highest_segment_index`. The level loader obtains this count from the mine data ([GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMEMINE.C), [GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/GAMESAVE.C)). An EOF-fitting segment count, even if unique, is not authoritative. The file may be malformed, or may belong to an unsupported mission or ABI. Do not scan for a plausible footer or silently assume a built-in mission.
+
+Plan: resolve the mission and current/next level against the actual installation (including HOG/loose level precedence and secret-level mapping), parse only the needed metadata using bounded reads, and supply verified level context to the C89 validator. If context cannot be established, retain read-only access but refuse edits. Reuse the existing Open game directory... selection as the installation context. For individual save opening without verified context, retain read-only preview and request the matching game directory when editing. Report missing/incompatible required assets explicitly; show concise status-bar progress later. Do not ship copyrighted level assets. Support custom missions only when the required metadata and rules are verified.
+
+The historical loader also has an alternate object-record retry path (Saturn variant, three fewer bytes per object). Do not support it implicitly because the header matches. Do not use the game ID alone as proof of single-player mode.
+
+## Research diagnostic
+
+`modern/tools/inspect_d1_layout.py` is a standalone Python 3 standard-library tool for development only. It opens saves read-only, bounds input size, checks record counts and exact EOF using candidate record widths, and reports *all* fitting segment counts. With independently known S, pass it explicitly. It does not inspect the semantic content of every record and is deliberately not linked to the editor or used by write planners.
+
+From repository root:
+```text
+python modern/tools/inspect_d1_layout.py --self-test
+python modern/tools/inspect_d1_layout.py path/to/PILOT.SG0
+python modern/tools/inspect_d1_layout.py --segments N path/to/PILOT.SG0
+```
+Replace N with the actual level's known segment count. `[None]` means a matching between-level candidate; `[]` means no matching candidate. Multiple candidates are ambiguous. The synthetic self-test includes short/extra data, wrong version/flag/count and wrong segment count. It proves the diagnostic's layout arithmetic only, not game validity.
+
+## Production implementation checklist
+
+- Verify every ABI width against independently parsed real Registered v1.5 saves with independently resolved level counts; capture anonymized metadata, not personal saves, in the repository. Cross-check the original compiler's struct packing where possible.
+- Implement a streaming, platform-neutral C89 parser using explicit widths, checked arithmetic and small buffers compatible with planned 16-bit frontends. Separate recognition, readable preview and full write validation.
+- Validate references according to record type/active state: player/object references, active object segments, wall/side references, door parts, trigger links, robot/fuel center indices, reactor references, active AI paths, level/mission relationships, and weapon-selection/field constraints. Audit original consumers and legitimate sentinels before selecting invariants. Do not reject intentionally supported over-max values solely because they exceed pickup limits; do not equate structural consistency with guaranteed gameplay.
+- Audit all current field planners in `modern/core/dms_fields.c` and all file destinations in `modern/win32/dms_save_copy.c`. Both copy output and in-place save activation need the same full input and actual output validation. The Restore path currently uses field reading and byte equality: validate the selected backup and its staged output before activation too. Define repair/restore behavior explicitly if the live original is already invalid.
+- Keep byte-difference verification independent of full format validation. Validate the actual staged bytes before replacing/publishing. Fail closed; avoid partial publication, preserve original and backup semantics, and verify rollback on failure. Use the same cross-format contract in #55.
+- Add synthetic positive/negative C89 regression fixtures for each section and write path, then load edited expendable copies in the reference game and save again. Do not mark #54 complete or change README compatibility promises until verified.
+
+No editor code or behavior is changed by this research increment.
+
+## Reproducing the independent HOG cross-check
+
+The companion diagnostic reads only HOG directory entries and the selected RDL header/mine counts, using seeks to skip payloads. It does not resolve missions or validate the full level.
+
+```text
+python modern/tools/inspect_d1_level.py --self-test
+python modern/tools/inspect_d1_level.py path/to/DESCENT.HOG level02.rdl level27.rdl
+```
+
+Expected reference results: level02.rdl has 1390 vertices and 403 segments; level27.rdl has 1120 vertices and 313 segments. Eight synthetic HOG/header checks and Python compilation passed locally. No asset data is included.
+
+## C89 level metadata reader
+
+`modern/core/dms_level.[ch]` adds a read-only primitive for explicitly named DOS RDL entries in a HOG or a loose RDL file. It checks HOG signature and entry boundaries, rejects duplicate matching names, checks the supported LVLP/mine header and bounds counts and offsets to the entry. It reads only small headers, using seeks to skip payloads. It does **not** resolve the mission or validate geometry, resource references or the complete save. No editor write path uses it yet. The supported header is the new compiled D1 Registered layout, not a general RDL/RL2 parser.
+
+`modern/tests/test_level.c` is included in the strict C89, MSVC and Open Watcom test builds. It exercises malformed headers, invalid lengths/counts, missing and duplicate entries, byte preservation, and cleared results on failure. It also accepts a private HOG path and explicit level names as optional arguments, e.g.:
+
+```text
+dms-level-tests.exe C:\\DESCENT\\DESCENT.HOG level02.rdl level27.rdl
+```
+
+Local GCC C89/pedantic/warnings-as-errors run: 77 checks, zero failures. All 27 regular and three secret levels of the supplied Registered HOG returned vertex/segment counts matching the independent Python extraction. No game assets or saves are committed. Mission resolution, additional resource metadata and full validation remain in #54; a successful metadata read is not permission to edit a save.
+
+## C89 mission target mapping
+
+`modern/core/dms_mission.[ch]` reads the raw DGSS v7 mission name, between-level flag and current/next level directly from the saved header. For the empty built-in mission name, it maps levels 1..27 to LEVEL01.RDL..LEVEL27.RDL and -1..-3 to LEVELS1.RDL..LEVELS3.RDL. A between-level save selects the next level. For a named mission it reads the corresponding MSN descriptor from the selected game directory and uses the declared regular/secret level ordering and optional HOG override. Source: [MISSION.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/MISSION.C).
+
+The parser deliberately accepts a conservative subset of MSN syntax: first name, then type=normal; bounded ASCII lines, ordinary DOS filenames, max 30 regular / 5 secret levels, valid secret entry levels, one optional HOG override. Inline semicolon comments in normal directives and whitespace-separated level filename comments are supported; HOG override names remain strict to avoid disagreeing with the original loader. It rejects unsupported directives/variants and malformed lists; no fallback to the built-in mission. Native filesystem case rules apply to the MSN path; no CD/alternate-directory search is implemented. No mission or level contents are changed. A successful mapping is **not** validation of the installation, the actual level or the save.
+
+`dms_resolve_d1_level` now uses the target together with `dms_level`, following the original [CFILE.C](https://github.com/videogamepreservation/descent/blob/master/CFILE/CFILE.C) lookup order: loose level, alternate mission HOG, then DESCENT.HOG. Only a missing file (CRT ENOENT) or an absent archive entry permits fallback; malformed, ambiguous or otherwise inaccessible higher-priority assets stop resolution. Unknown open failures do not fall back. Return metadata, selected source and attempted asset basename for later UI diagnostics. The resolver is conservative and uses native filesystem case rules for loose files (DOS/Windows case-insensitive; Linux test paths may differ). It does not yet validate the installation, PIG data, full geometry, or save contents.
+
+Tests: local GCC strict C89 and ASan/UBSan, 125 mission/resolution checks each, zero failures; 77 level-reader checks pass after the missing-file status change. The four private reference saves map as expected: two built-in targets (LEVEL02.RDL and LEVEL27.RDL, 403/313 segments resolved via DESCENT.HOG), two custom targets rejected because their MSN files are not supplied. Using synthetic save headers with real supplied mission assets, CATACOMB (625 segments), CHAOS (154) and MERIDIAN (284) resolve successfully; GUIDO is refused because its extended MNX directives are outside the supported MSN subset. These are asset-resolution checks, not game-load tests. To reproduce on private data, run `dms-mission-tests.exe <game-directory> <save-path> ...` (diagnostic mode prints each result, not an authorization). No private data is committed. The new modules are tested together; GUI and writer are not linked to them yet. Run synthetic tests only in a clean build/test directory; the precedence fixture uses a synthetic DESCENT.HOG and refuses to run if its asset names already exist. Full save validation is the next step.
+
+## Streaming C89 structural check
+
+`modern/core/dms_d1_structure.[ch]` consumes all sections of the packed v7 layout, using a 256-byte streaming buffer, bounded record counts and a caller-supplied independently resolved RDL segment count. It rejects unsupported headers/flags, invalid counts, truncated sections, trailing bytes and missing/invalid segment context; reports the first failing section and consumed offset. The between-level branch checks only layout shape. It does not establish semantic validity or validate resource references. The caller must resolve the matching mission and level; this is not yet wired into the editor or write paths.
+
+`modern/tests/test_d1_structure.c` exercises the six counted sections, all section boundaries, malformed headers/counts and both layout branches. Local strict C89 and sanitizer runs: 119 checks each, zero failures. The two supplied built-in saves reached exact EOF (156399 and 203783 bytes) with independent HOG segment counts 403 and 313. The other two require unavailable custom mission assets. Source and test blobs match the locally tested files. No private data committed. Further semantic checks and write gating are mandatory before calling the result safe to edit.
+
+## Selected in-level reference checks
+
+`dms_check_d1_references` extends the same streaming parser (no second layout implementation) with initial semantic checks: player object index and type (player/ghost), active object segment and object/movement/render type ranges, wall segment/side and linked-wall bounds, wall type/state, wall trigger indices, active door part count and wall indices, trigger link counts and the segment/side indices used by door/illusion/materialization triggers, and the wall indices stored in segment-side records. Object next/prev links are rebuilt by the original loader; unused object slots and inactive door parts are not interpreted. The original loader accepts a wall side of -1, and the no-wall/no-trigger sentinels are retained. Matcen triggers use the segment only; do not impose a side-index constraint on them. Sources: [STATE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/STATE.C), [OBJECT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.H), [PLAYER.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYER.H), [WALL.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.H), [WALL.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.C), [SWITCH.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/SWITCH.H) and [SWITCH.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/SWITCH.C).
+
+The checker reports `DMS_D1_STRUCTURE_REFERENCE` with the section and consumed byte offset (not necessarily the precise field offset). `dms_check_d1_structure` remains a shape-only entry point; the new entry point is **not** a full validation or write authorization either. Reciprocal wall/side and door relationships, object control/union references and resource IDs, robot/fuel centers, reactor/AI state, mission/installation identity, editable-field semantics and between-level semantics still require validation. The two APIs share the same parser. The production GUI and writer are not linked to this work yet.
+
+Local strict GCC C89 regression: 188 checks, zero failures; combined ASan/UBSan: 188 checks, zero failures. Both real built-in reference saves pass the new reference checks with independently established 403/313 segments and are byte-identical after reading. A separate expendable copy of each with the player object's segment set to the first out-of-range index is rejected in the objects section. Both original save files remain unchanged. The synthetic checks exercise accepted sentinels, invalid player reference, out-of-range segment, movement/render code, wall links, trigger links, active doors and the no-wall sentinel. No game assets or personal data committed. No original-game load tests in this increment.
+
+## Reciprocal wall, station and reactor references
+
+The same in-level reference pass now checks non-sentinel linked walls for reciprocal, non-self references; segment-side wall indices for unique ownership and agreement with the wall's saved segment/side; and active door parts for distinct door-type walls with no wall reused by another active part. A wall side of -1 remains the documented exception, and the checker does not require identical front/back animation states. These checks are internal to the save; adjacency against actual RDL geometry still needs verification.
+
+Robot-center records are checked for in-range segment/station references, and each robot-maker station must match exactly one robot-center record in the same segment. Station type, segment bounds and uniqueness are checked. Reactor links are bounded to ten entries, with valid segment/side indices. The saved dead-reactor object index must be in range or -1; object identity/liveness and remaining reactor state are not yet validated. Sources: [FUELCEN.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/FUELCEN.H), [FUELCEN.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/FUELCEN.C), [CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/CNTRLCEN.C), [WALL.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/WALL.C). Fixed-size compact reference tables avoid loading the full save; the core remains C89 and read-only.
+
+Strict GCC C89 and combined ASan/UBSan: 233 checks, zero failures each. Both supplied built-in saves pass with independently resolved segment counts of 403/313 and exact EOF. Each was copied privately and separately corrupted at a wall-side assignment and at the reactor link count; all four modified copies were refused in the expected section, and the original bytes remain unchanged. Positive robot-center records are synthetic only; the four supplied saves contain no robot-center records. Real in-game testing remains pending. Tested core/test blobs: e8646ff6a5e66ddd934042bfa2f2aab40d2dfb92 and 74ba1d0cf27f37895f073701a30479e9c07dd08b. No game data committed.
+
+Remaining: actual level geometry and resource cross-checks, active object control/union and AI path checks, reactor state and settings semantics, between-level semantics, installation identity and write gates. No production editor behavior changes, no write authorization.
+
+
+## Active AI state and path references
+
+The packed object's control union starts at +158. Only live CT_AI objects contribute an AI record and path references; the original loader stores all 350 local records and all 2500 point records regardless of use. The same streaming parser now calls the small C89 helper in `dms_d1_ai.[ch]` and tracks referenced indices with two bitsets (357 bytes total), not with another copy of the save. Source: [AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/AISTRUCT.H), [AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C) and [AIPATH.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AIPATH.C).
+
+For live AI objects, validate known behavior codes, local mode, path start/length/cursor and direction when a path exists, and the segment number of each referenced point against the independently obtained RDL count. Preserve the -1 no-path sentinel and zero-length paths; ignore stale unused local records and unreferenced point capacity. All bytes are still consumed. The path-direction check is currently conservative (forward or backward). This is not yet a check of actual path adjacency, all AI flags, animation states, boss/cloak state, or object control unions. Neither structural nor reference success permits writes.
+
+Local strict C89 and combined ASan/UBSan: 248 integrated structure/reference checks plus 25 focused AI checks (273 total), zero failures. Exact repository blob hashes verified for the compiled parser, helper and both tests. Seven newly supplied original-game saves and the two older built-in mission saves pass the complete currently implemented compiled C89 reference check. Independently resolved HOG counts for the new files: 498, 285, 285, 467, 285, 399, 285. The seven new files contain 326 live CT_AI records and 20 nonempty allocated paths, as well as positive real robot-center records (seven total), an active door, destroyed reactor, and a secret level. No editor-generated data is used as positive reference.
+
+19 private modified copies (seven invalid active AI modes, six out-of-range referenced path segments, six overflowing path lengths) are rejected by the integrated C89 reference checker in the expected section, while the shape-only checker accepts all 19. Original files were verified unchanged. No game data or personal saves are committed. The test executable also supports a read-only diagnostic mode to reproduce the positive check without creating synthetic fixtures:
+
+```text
+dms-d1-structure-tests.exe --check path/to/SAVE.SG0 467
+```
+
+Use the actual independently obtained segment count for the selected level (e.g. via the existing HOG diagnostic); 467 is only an example. Original-game load tests remain pending. The two older custom-mission saves still lack their matching assets. The production writer and GUI remain unchanged.
+
+
+## Object control and attachment references
+
+The new internal C89 helper `dms_d1_object.[ch]` is called in the existing object-table walk and once after the last object. Known control codes come from [OBJECT.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.H). Reference rules are based on actual consumers in [OBJECT.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/OBJECT.C), [FIREBALL.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/FIREBALL.C), [LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), and [AI.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/AI.C).
+
+- Check recognized control codes only for non-OBJ_NONE slots. Interpret active control unions, not spare bytes.
+- AI danger-laser index allows -1 or a slot within the full 350-object array; weapon parent index must be within that capacity. These references may outlive their target; do not require the target's current type/signature or index to match the saved live count. One real sample has a danger-laser reference beyond its saved object count, demonstrating why a count-based check would be incorrect.
+- For CT_EXPLOSION with a nonnegative spawn or deletion timer, check the referenced index is within the saved object count and not the explosion itself. Negative timers cannot trigger after lifeleft is clamped to zero. Unscheduled deletion indices are not interpreted. Target liveness/type and timer interactions remain to be reviewed.
+- Validate active attached fireballs, parent/head and previous/next links, membership, back-links, unused slots, duplicate membership and cycles within each attachment list. Ignore inactive attachment union members. A table of four unsigned shorts per object (2800 bytes on 16-bit-short targets) plus a temporary 44-byte visited bitset avoids rereading the save or keeping all objects. Actual 16-bit stack budget has not yet been measured.
+
+Local evidence: GCC strict C89 with -pedantic -Wall -Wextra -Werror, ASan/UBSan, 25 focused synthetic checks with zero failures. The exact tested source/header and test blobs are 3cfa3e7587a12ca99aef3a32dd872bfc5497b492, 81bbb8ccdfef8797a22ea6e5a4fc406c5f6cbe2d and 2080399b6bf36f931511090c955a2a8130799ed6. The compiled standalone object diagnostic passes all 17 available DGSS v7 reference files (11 earlier v1.5 samples and six historical v7 samples, including Anniversary custom missions): 1903 slots, 1523 live objects, seven weapons, 13 explosions, nine attached fireballs. In-memory mutations to the same inputs (17 invalid AI danger indices, five invalid weapon parent indices, two self-linking attached fireballs) were rejected in all 24 trials by the compiled helper. Inputs were read only, with temporary diagnostic copies separate from the originals.
+
+Reproduce the standalone object check using the new test executable:
+
+```text
+dms-d1-object-tests.exe
+dms-d1-object-tests.exe --check-objects path/to/SAVE.SG0
+```
+
+The diagnostic checks the object table only; it does not authorize edits or assert a valid complete save. The integrated structural regression fixtures now include invalid control and attachment head cases. Local evidence for this increment applies to the standalone helper, not the integrated parser or Windows binaries; CI is required for the latter. Remaining work includes resource-dependent homing targets, control/type compatibility, pending explosion target liveness, other AI state, actual geometry/resources, settings and pre/post-write gates. No GUI or writer changes.

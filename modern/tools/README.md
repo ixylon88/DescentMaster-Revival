@@ -1,0 +1,348 @@
+# D1 research and reference test tools
+
+These are development-only, read-only diagnostics. Neither a matching header nor a successful probe authorizes edits. Keep original game assets, personal pilots and saves outside the repository. Use copies of private reference inputs; no game executable is run by these tools.
+
+## Python diagnostics
+
+Python 3 is sufficient for extracted files. Direct 7z inventory additionally requires libarchive discoverable by ctypes (on Windows, extract the archive first if unavailable). Run from the repository root.
+
+| Script | Purpose |
+|---|---|
+| `inspect_d1_layout.py` | DGSS v7 section-length research; explicit or candidate segment count |
+| `inspect_d1_level.py` | Independent RDL counts in a HOG |
+| `inspect_d1_historical.py` | Explicit Registered v6/v7, Saturn v6 and partial Shareware v5 layout probes |
+| `inspect_d1_side_textures.py` | Compare saved texture outliers with the matching loose RDL |
+| `inspect_d1_spatial.py` | Measure raw coordinate, plane, triangle and candidate halfspace properties; optionally cross-check C89 collinearity |
+| `inspect_d1_normals.py` | Source-derived DOS fixed-point normal and initial plane-distance reference model; compare with exact geometry |
+| `audit_d1_assets.py` | Inventory EXEs, PIGs, HOGs, pilots and saves with SHA-256; check HOG directory boundaries |
+| `extend_d1_weapons.py` | Compare historical D1 resource files and extend WEAPONS.md reproducibly |
+| `verify_d1_side_textures.py` | Batch check of actual C89 geometry helper against matched private save/RDL pairs, including negative texture cases |
+
+### Historical D1 weapon reference supplement
+
+The baseline generator `generate_weapons.py` builds the original five-edition
+reference from matching private D1/D2 files and naming lists. The historical
+supplement compares additional **D1** releases and keeps the existing D2
+tables intact. Run the following with Python 3.13.5 and libarchive (or
+equivalently arranged extracted private directories). Replace example
+paths with the actual archives; the expected member paths are explicit in
+the script. No original assets or decoded BITMAPS text are emitted.
+
+```sh
+python modern/tools/extend_d1_weapons.py \
+  --shareware /private/shareware.7z \
+  --registered /private/registered-1.0-1.4-1.4a.7z \
+  --saturn /private/saturn.7z \
+  --anniversary /private/anniversary.7z \
+  --reference /private/registered-1.5.7z \
+  --weapons modern/WEAPONS.md
+node modern/tools/render_weapons_text.js
+```
+
+To verify the supplement against original inputs without writing, repeat
+the Python command with `--check`. To regenerate the baseline and historical
+reference together, first run the same Python command **without**
+`--weapons` and redirect stdout to a temporary ASCII section file. Pass
+that file as `--d1-history-section` to the original baseline generator
+alongside its existing required input arguments, then run the text renderer.
+The baseline generator rejects overwriting an extended reference without
+the explicit historical section.
+
+Verification on 2026-12-12: the supplied private archives for Shareware
+1.0-1.4, Registered 1.0/1.4/1.4a, Saturn, Anniversary and Registered 1.5
+were opened directly. The source-derived six numeric fields of all 29
+configured early Registered declarations and all Shareware declarations
+were compared; the complete Saturn 3,450-byte packed table was compared
+against Registered 1.5. The five archive hashes were checked unchanged.
+The generated section is 5,550 ASCII bytes (Git blob
+360174584f4eca3bfe289d0bb28047f8ef51c6d1). The local asset-free regression test for HOG bounds, unused/registered-only
+slots, packed metadata bounds and idempotent merge passed (test blob
+bf6f3c3977cd48aa1e83dd27400d10629fb96a26). The exact script blob
+48a3834c1105f6c115a5ba90d5609b2eb04ea449 and reused audit helper
+e019bdead8e20869bb6d9076efa18c9e9ec638ba match the repository.
+Levels of the World is a level collection; the inspected archive
+contains no PIG or main DESCENT.HOG and adds no independent weapon table.
+No early executable behavior or save compatibility was inferred from
+resource identity. The earlier D2 baseline tables are retained, not
+regenerated from private HAM files in this increment.
+
+### Spatial research
+
+The spatial probe is diagnostic only; it is not an engine-equivalent
+geometry validator. Read the
+[D1 spatial research notes](../../docs/file-formats/D1_SPATIAL_RESEARCH.md)
+before interpreting its findings. For the standalone C89 helper and
+independent Python comparisons (Linux host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_spatial.c \
+  modern/tests/test_d1_spatial.c -o /tmp/d1-spatial-tests
+/tmp/d1-spatial-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_spatial.c -o /tmp/d1-spatial.so
+python modern/tools/inspect_d1_spatial.py --self-test \
+  --library /tmp/d1-spatial.so /private/levels
+```
+
+The tested corpus yields 13 C89 checks, 20,000 generated integer
+comparisons, 120,834 triangle comparisons from 17 RDL occurrences
+(11 distinct contents), no zero-area candidate triangles and no
+coincident segment coordinates. It reports outside-corner findings
+rather than rejecting them. The command without `--library` runs
+the independent mathematical probe only. Use actual privately
+supplied loose RDL files; no private input preparation is needed
+beyond the matching-level extraction documented for the other tools.
+
+### Bounded coordinate reader
+
+The standalone reader and its private corpus comparison can be reproduced
+on a Linux host:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_vertices.c \
+  modern/tests/test_d1_vertices.c -o /tmp/d1-vertices-tests
+/tmp/d1-vertices-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_vertices.c -o /tmp/d1-vertices.so
+python modern/tools/verify_d1_vertices.py /tmp/d1-vertices.so /private/levels
+```
+
+Use the same matching loose RDLs as in the spatial probe. The test
+compares each returned 12-byte coordinate against the original file,
+checks stream position and input hashes, and compares cache configurations.
+Expected reference result: 26 focused tests, 53,704 exact coordinate
+comparisons, 6,709 page loads and 643,152 requested data bytes for the
+selected 8-by-8 cache. These are logical read counts, not physical disk
+I/O or measured DOS runtime. See the spatial research document.
+
+### Fixed-point normal research
+
+The Python reference model is diagnostic only. It reuses the existing
+mine walker and archive inventory and supports loose RDLs, HOGs and an
+explicit HOG member of a private 7z archive. Run without private data:
+
+```sh
+python modern/tools/inspect_d1_normals.py --self-test
+```
+
+The original campaign can be measured using the supplied Registered
+installation (replace paths and member name as necessary):
+
+```sh
+python modern/tools/audit_d1_assets.py /private/installation.7z
+python modern/tools/inspect_d1_normals.py --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+python modern/tools/inspect_d1_normals.py /private/DESCENT.HOG
+```
+
+Python 3.13.5 and libarchive 3.7.4 were used for the private run.
+The self-test has 15 focused assertions and 120,000 square-root
+comparisons. On the documented original HOG, the model reports
+30 RDLs, 91,998 side occurrences, 394 different initial threshold
+decisions and zero canonical zero-normal results. Original archive
+hash unchanged. See the
+[spatial research notes](../../docs/file-formats/D1_SPATIAL_RESEARCH.md)
+for the exact source blobs, hashes, scope and limitations.
+This is not an original executable comparison or a final side-type
+validator.
+
+### Portable normal and plane arithmetic
+
+The C89 arithmetic helper is standalone and not yet a production validator.
+Compare against the source-derived Python reference model:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_normal.c \
+  modern/tests/test_d1_normal.c -o /tmp/d1-normal-tests
+/tmp/d1-normal-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_normal.c -o /tmp/d1-normal-model.so
+python modern/tools/verify_d1_normals.py /tmp/d1-normal-model.so --self-test
+python modern/tools/verify_d1_normals.py /tmp/d1-normal-model.so --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+```
+
+The focused suite has 20 checks on 32-bit-long hosts and 21 on wider-long
+hosts. Generated comparisons cover 20,000 normals and 40,000 plane distances.
+The documented campaign archive adds 91,998 comparisons of each kind.
+The Python reference is source-derived, not output from the original
+DOS executable. See the spatial research document for the precise limits.
+
+### Final side selection research and historical Windows VM tests
+
+The Python side-type model reuses the existing normal and archive
+diagnostics. It compares both published GAMESEG.C normal storage
+profiles, including de-triangulation. No assumption is made about
+which profile the released DOS executable uses.
+
+```sh
+python modern/tools/inspect_d1_side_types.py --self-test
+python modern/tools/inspect_d1_side_types.py --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+```
+
+The original 30-level HOG produces 91,998 side decisions per profile.
+Ten synthetic checks cover both diagonals, orientation, the tolerance,
+de-triangulation and a profile-dependent result. See the spatial research
+notes for exact counts, SHA-256 and modeled limitations.
+
+The legacy workflow additionally publishes the existing Open Watcom
+console test executables in the separate artifact
+`DescentSaveEditor-Legacy-D1-CoreTests-x86`. Extract this ZIP into a
+writable directory in a Windows XP or Windows 95 VM; start a command
+prompt there and run the following individually (no game data needed):
+
+```bat
+dms-d1-normal-tests.exe
+dms-d1-vertices-tests.exe
+dms-d1-spatial-tests.exe
+```
+
+Expected summaries: 20, 26 and 13 checks respectively, zero failures.
+The vertex reader test creates and closes a temporary synthetic file.
+Report the Windows version, BUILD-INFO.txt, each output and any startup
+or runtime error. These are the existing generic Watcom NT console
+builds, not separately certified Win95 executables; actual Windows 95
+and XP runtime compatibility needs testing. The original DOS engine
+is not executed by these tests. The modern MSVC build is not the
+recommended binary for old Windows.
+
+Examples (paths and counts are illustrative):
+
+```sh
+python modern/tools/inspect_d1_layout.py --self-test
+python modern/tools/inspect_d1_layout.py --segments 285 /private/SAVE.SG0
+python modern/tools/inspect_d1_level.py /private/DESCENT.HOG level01.rdl
+python modern/tools/inspect_d1_historical.py --self-test
+python modern/tools/inspect_d1_historical.py --profile saturn-v6 --segments 285 /private/SAVE.SG0
+python modern/tools/inspect_d1_side_textures.py /private/SAVE.SG0 /private/LEVEL01.RDL --textures 584
+python modern/tools/audit_d1_assets.py /private/game-directory
+python modern/tools/audit_d1_assets.py --bad-hogs-only /private/Anniversary.7z /private/LevelsOfTheWorld.7z
+```
+
+The archive audit exits 0 for no HOG directory errors, 1 if any HOG is rejected, 2 for an input/read failure. It does not validate embedded level contents. Outputs may contain private filenames; do not commit raw output. The historical probe returns 2 for a partial Shareware result, not a success. Use independently resolved levels rather than choosing a level by matching file length.
+
+For the geometry batch test, prepare private directories containing anonymized copies with matching stems (e.g. `01.sg` and `01.rdl`). Supply the actual texture count from the associated PIG. This Linux-host command compiles the same C89 helper used by the editor tests:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_ai.c -o /tmp/d1-geometry.so
+python modern/tools/verify_d1_side_textures.py /tmp/d1-geometry.so /private/saves /private/levels --textures 584
+```
+
+The batch harness checks every side, all reciprocal internal connections and active AI path transitions, compares outliers against original level records, rejects two boundary-texture mutations per sample and one deliberately broken return link in a temporary RDL copy, and checks that the input hashes remain unchanged. It expects unchanged wall indices and original outlier values for this reference corpus; it is not a general save validator.
+
+## Compiled C89 tests
+
+The test programs in `modern/tests` and their build invocations in `modern/Build-Win32.ps1`, `modern/Build-LegacyWin32.ps1` and `.github/workflows/modern-win32.yml` are the canonical maintained tests. The workflow contains the exact strict host C89 compiler commands. No argument means run the synthetic fixtures for each executable.
+
+Private positive-reference diagnostics (replace the example paths and segment count):
+
+```text
+dms-level-tests.exe DESCENT.HOG level01.rdl
+dms-d1-structure-tests.exe --check SAVE.SG0 285
+dms-d1-object-tests.exe --check-objects SAVE.SG0
+dms-d1-pig-tests.exe DESCENT.PIG
+dms-d1-structure-tests.exe --check-resources SAVE.SG0 285 DESCENT.PIG
+dms-d1-structure-tests.exe --check-geometry SAVE.SG0 DESCENT.PIG DESCENT.HOG LEVEL01.RDL
+dms-d1-structure-tests.exe --check-geometry SAVE.SG0 DESCENT.PIG LEVEL01.RDL
+```
+
+The focused AI, object, PIG, resource and geometry tests are also individually runnable. For a sanitizer host run, add `-fsanitize=address,undefined -fno-omit-frame-pointer` to the corresponding C89 compile/link command. The tests do not themselves establish the correct mission or installation identity.
+
+## Research records and reproducibility limits
+
+See [D1 Registered validation](../../docs/file-formats/D1_REGISTERED_VALIDATION.md), [historical formats](../../docs/file-formats/D1_HISTORICAL_FORMATS.md), [PIG metadata](../../docs/file-formats/D1_PIG_METADATA.md), and [segment geometry](../../docs/file-formats/D1_SEGMENT_GEOMETRY.md) for exact observed layouts, test scopes and remaining limitations.
+
+The archive audit consolidates the earlier local archive/inventory scripts and temporary libarchive listing utility; the geometry batch harness replaces the local corpus-specific geometry script with explicit paths. The earlier interactive one-off mutation commands and private sample-preparation commands were not all preserved verbatim. Their observed results are documented; the checked-in synthetic tests and diagnostic modes cover the maintained rules. Do not describe those historical ad-hoc runs as fully reproducible until corresponding batch scripts are checked in and tested. Keep future reusable analysis and test scripts here with usage notes and avoid machine-specific paths.
+
+Verification on 2026-12-11: both new Python scripts compile; archive audit reproduced the same three malformed HOG files in both supplied collections; the geometry batch reproduced 17 pairs, 40,278 sides, 34 negative checks and 16 original outliers. No original game data is included.
+
+### Handoff audit (2026-12-11)
+
+For the retained current-chat working files, compare local `git hash-object FILE` with the Git blob SHA at the PR head. The audit confirmed 16 distinct maintained source/test/tool files byte-identical: four Python tools (archive audit, historical probe, side-texture comparison and batch verification), and the C source, header and focused test for each of the object, PIG, resource and geometry helpers. Earlier superseded local inventory/listing utilities and geometry probes are covered by the documented replacements, not verbatim copies. Older chat-local workspaces were not accessible; complete historical script coverage is not established.
+
+The archive audit was rerun with Python 3.13.5 and libarchive 3.7.4; the current host compiler reports GCC 14.2.0 (Debian 14.2.0-19). Both disc-derived archive copies report the same three HOG directory errors. Follow [AGENTS.md](../../AGENTS.md) for future handoffs.
+
+
+### Topology increment
+
+The existing geometry batch command now reports directed internal links
+and rejects one length-preserving broken connection per sample. The
+17 reference pairs produced 17,528 directed links, 17 rejected broken
+links, 40,278 sides, 34 negative texture checks and 16 original outliers.
+The updated focused C89 test reports 25 checks. Both modified Python
+scripts passed compilation; the modified C source, focused test and
+both Python scripts match the locally tested Git blobs listed in the
+segment-geometry document. The shared-library command above now includes the AI helper.
+
+
+### AI path and integrated private reference tests
+
+The same batch script now checks all active AI path transitions and
+mutates one in-range nonadjacent step in each sample with a usable path.
+The geometry helper and AI helper are both required. With `--pig`,
+also build/link the full currently implemented geometry-aware save
+validator (explicit source list, Linux host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
+  modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c \
+  modern/core/dms_d1_geometry.c -o /tmp/d1-full.so
+python modern/tools/verify_d1_side_textures.py /tmp/d1-full.so \
+  /private/saves /private/levels --textures 584 --pig /private/DESCENT.PIG
+```
+
+The full mode checks the actual consumed file length, verifies the PIG
+hash as well as save/level hashes, and invokes the complete parser
+again on temporary copies with disconnected AI transitions. Expected
+current corpus result: 52 allocated paths, 173 required transitions
+(57 same-segment), ten rejected AI mutations at both helper and
+integrated levels. The original #70 run had 15/17 integrated originals pass. The Sechrist and
+Observatory fuel-center failures (#69) are resolved in the subsequent
+center-validation increment documented below. Without `--pig`, the focused geometry/AI batch passes all
+17 pairs. The 37 AI and 33 geometry synthetic checks pass strict C89
+and both sanitizers. No new standalone ad-hoc test script was needed.
+
+Local Git blob IDs for changed sources and scripts:
+- `dms_d1_ai.c`: db3224ad990f808ef741aaa2d6414e5c579fdac1
+- `dms_d1_ai.h`: 85e252fdbab9ed28cf40086b507d67e90b04d3b0
+- `dms_d1_geometry.c`: 403d144c5ae6782d4e6c992767992ecbb5b8776b
+- `dms_d1_geometry.h`: 63c911e26983dcb52ba424f5965663fc3bf54b25
+- `dms_d1_structure.c`: 1e1745ad5cda1795381f2c1b96a826ab876117e8
+- `dms_d1_structure.h`: c37f853ca7d3fd37c385d6805c8e3168861c528f
+- `test_d1_ai.c`: 27939491bc9115312b88412238ba578558d50d78
+- `test_d1_geometry.c`: d5748519d9cc90a04dc68f3113c41a65feaa0e85
+- `verify_d1_side_textures.py`: d0904dbfd6d8844c61761df5578b9b620acdff34
+
+The existing `inspect_d1_side_textures.py` was used unchanged
+(349343263ed7888855e7c4336373aa4cfc1177d6). Python compilation passed.
+Full-mode evidence was obtained with GCC 14.2.0 strict C89 (not with
+sanitizers); focused tests were run with ASan/UBSan separately.
+
+
+### Original robot-center and station regression tests
+
+The same full shared-library build and batch command above now also
+compares the original RDL matcen records and verifies the independent
+station activation order through the integrated C89 parser. It prints
+the three historical field discrepancies, and mutates the first
+available robot-center segment/station indices and station type/segment
+in temporary save copies, using only in-range values. Expected reference
+corpus result: 17/17 integrated originals, 0 failures, ten AI mutations,
+44 center mutations rejected, three original matcen discrepancies,
+and all earlier geometry/texture/path totals unchanged. The full batch
+exits 0 on this corpus. The current focused geometry and level suites
+report 36 and 88 checks respectively. Both use the existing C89 build
+commands; run with ASan/UBSan as described above.
+
+The earlier temporary RDL field-inspection command is now represented
+by the independently implemented compare_original_centers function in
+verify_d1_side_textures.py. No separate one-off diagnostic remains
+necessary for reproducing these three findings. The seven changed
+code/test/tool Git blobs are recorded in the segment-geometry document.

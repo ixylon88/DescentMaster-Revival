@@ -1,0 +1,3 @@
+/* Standard Win32 executable manifest resource (type 24, resource ID 1).
+   Legacy Windows versions do not use the DPI metadata. */
+1 24 "app.manifest"
