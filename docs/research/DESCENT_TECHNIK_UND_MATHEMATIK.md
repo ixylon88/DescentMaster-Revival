@@ -1328,3 +1328,63 @@ Quellen: [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94),
 [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
 [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
 [AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
+
+## 24. Änderungsplan und tatsächliche Bytes unabhängig prüfen
+
+![Unabhängiger Soll-Ist-Vergleich beim Speichern](figures/edit-integrity.svg)
+
+Der bisherige Schreiber prüft, ob die fertige Datei genau dem
+Änderungsplan entspricht. Ein Fehler im Plan könnte damit trotzdem
+unerkannt bleiben. Deshalb gibt es jetzt eine getrennte C89-Prüfung,
+die aus dem unveränderten Original und der unabhängig übergebenen
+Benutzeranforderung das erwartete Bytebild für den gepackten
+D1-Spielerblock bestimmt. Sie ruft den vorhandenen Planer nicht auf.
+
+Für die Eingabewerte wird genau die beabsichtigte Gruppe berücksichtigt:
+Leben, Energie/Schild, Besitzmasken, Inventar, Munition, zeitliche
+Effekte und der rohe Laserwert. Nicht ausgewählte Felder sowie
+unbekannte Bits bleiben erhalten. Insbesondere ändert das Abschalten
+eines zeitlichen Effekts nicht dessen historischen Zeitstempel.
+Nur eine ausdrücklich gewünschte Erneuerung übernimmt GameTime.
+Der Sollplan enthält ausschließlich tatsächlich verschiedene Bytes
+(bei D1 höchstens 36). Jede Abweichung oder ausgelassene Änderung
+führt zu einem Fehler.
+
+Die zweite Prüfung vergleicht die tatsächlich erzeugte temporäre
+Datei mit dem unabhängigen Sollbytebild und sämtlichen unveränderten
+Bytes des Originals. Zwei 155-Byte-Fenster und zwei 256-Byte-Puffer
+genügen für diese feste Datenstruktur; keine vollständige Datei im
+Speicher erforderlich. Das ist keine gemessene Spitzenbelegung
+unter DOS oder Win16. Die vollständige strukturelle und semantische
+Prüfung bleibt eine separate Voraussetzung.
+
+Lokal: 38 gezielte C89-Prüfungen mit ASan/UBSan bestanden. Die
+vorhandenen Planer erhalten in der CI zusätzliche Vergleichstests
+mit getrennt formulierten Anforderungen. Diese wurden noch nicht
+lokal ausgeführt. Der Produktionsschreiber bleibt unverändert;
+kein Originalspielstand wurde bearbeitet. D2 und Spielstände
+zwischen Leveln sind nicht Teil dieser neuen Prüffunktion.
+
+Quellen: [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95),
+[gepacktes DGSS-v7-Format und technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94).
+
+### Nachtrag: Änderungen an 21 privaten Referenzspielständen
+
+Die CI von [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95)
+bestand mit GCC, MSVC und Open Watcom. Die tatsächlichen Planer und
+Erweiterungen wurden mit synthetischen Fixtures gegen den unabhängigen
+Prüfer verglichen. Mit dem verifizierten Linux-Artefakt und der lokal
+kompilierten Integritätsbibliothek wurden außerdem alle 21 privaten
+v7-Spielstände erneut geprüft. Je Spielstand entstanden acht temporäre
+Kopien (eine unverändert, sieben mit unterschiedlichen Änderungsgruppen).
+Alle 168 Kopien bestanden die unabhängige Plan-/Byteprüfung und die
+erneute integrierte räumliche Voraussetzung; die Diagnoseausgabe blieb
+identisch. 21 ausgelassene Planbytes und 63 manipulierte, verkürzte oder
+verlängerte Ausgaben wurden abgelehnt. Die Archive blieben unverändert.
+Die privaten Pläne stammen aus einem separaten Python-Testencoder;
+die Originalspielausführung und die vollständige Produktionsfreigabe
+stehen weiterhin aus. Details und Reproduktion:
+[D1-Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49019679855).

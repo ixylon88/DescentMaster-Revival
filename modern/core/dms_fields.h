@@ -2,6 +2,7 @@
 #define DMS_FIELDS_H
 
 #include "dms_format.h"
+#include "dms_byte_patch.h"
 
 /* Read-only DGSS v7/v22 player summary; no disk writes or game assets. */
 #define DMS_MAX_WEAPONS 10U
@@ -163,11 +164,7 @@ DmsFieldsStatus dms_prepare_lives_patch(const char *source_path,
    4 player flags = 39. Unchanged bytes are
    omitted; no source file is opened for writing by the C89 planner. */
 #define DMS_MAX_STATS_PATCH_BYTES (11U + 2U + 2U + 2U * DMS_MAX_WEAPONS + 4U + 8U + 1U)
-typedef struct DmsBytePatch {
-    long file_offset;
-    unsigned char original_value;
-    unsigned char new_value;
-} DmsBytePatch;
+
 
 typedef struct DmsStatsPatch {
     unsigned int count;

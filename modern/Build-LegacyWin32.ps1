@@ -126,6 +126,7 @@ $d1Object = Join-Path $root 'core\dms_d1_object.c'
 $d1Pig = Join-Path $root 'core\dms_d1_pig.c'
 $d1Resources = Join-Path $root 'core\dms_d1_resources.c'
 $fields = Join-Path $root 'core\dms_fields.c'
+$d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
@@ -140,6 +141,7 @@ $tests = @(
     @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
     @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
+    @{ Name = 'd1-edit-integrity'; Source = Join-Path $root 'tests\test_d1_edit_integrity.c' },
     @{ Name = 'level';  Source = Join-Path $root 'tests\test_level.c' },
     @{ Name = 'mission'; Source = Join-Path $root 'tests\test_mission.c' },
     @{ Name = 'd1-structure'; Source = Join-Path $root 'tests\test_d1_structure.c' },
@@ -165,8 +167,11 @@ try {
     foreach ($test in $tests) {
         $name = "dms-$($test.Name)-tests.exe"
         $sources = @($probe, $format, $test.Source)
+        if ($test.Name -eq 'd1-edit-integrity') {
+            $sources = @($d1EditIntegrity, $test.Source)
+        }
         if ($test.Name -eq 'fields') {
-            $sources = @($probe, $format, $fields, $fixed, $test.Source)
+            $sources = @($probe, $format, $fields, $fixed, $d1EditIntegrity, $test.Source)
         }
         if ($test.Name -eq 'level') {
             $sources = @($level, $d1Geometry, $test.Source)
