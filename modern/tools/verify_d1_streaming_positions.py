@@ -185,6 +185,58 @@ def lookup_self_test(exe):
     print('7 integrated alternative lookup and 7 assessment cases; byte preservation passed')
 
 
+def review_self_test(exe):
+    save, pig, rdl, hog, obj, _ = fixture(3)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, t, p, l, h = (root / n for n in ('save.sg0', 'staged.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+
+        def candidate(path, asset, entry, expected):
+            cmd = [str(exe), '--validate-candidate', str(path), str(p), str(asset)]
+            if entry:
+                cmd.append(entry)
+            q = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            assert (q.returncode, q.stdout.strip()) == expected, q.stdout + q.stderr
+
+        def review(lives, expected, entry=None):
+            cmd = [str(exe), '--review-lives', str(s), str(t), str(p),
+                   str(h if entry else l), str(lives)]
+            if entry:
+                cmd.append(entry)
+            before = (s.read_bytes(), t.read_bytes())
+            q = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            assert (q.returncode, q.stdout.strip()) == expected, q.stdout + q.stderr
+            assert (s.read_bytes(), t.read_bytes()) == before
+
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        candidate(s, h, 'missing.rdl', (1, 'candidate=2 pending=3 structure=9 spatial=0'))
+        clean = (3, 'review=1 source=1 staged=1 source_pending=3 staged_pending=3 plan=1/0 output=1/0 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=1')
+        t.write_bytes(save)
+        review(0, clean)
+        changed = bytearray(save)
+        changed[0x13e5] = 3
+        t.write_bytes(changed)
+        review(3, clean, 'level01.rdl')
+        output_error = (1, 'review=5 source=1 staged=0 source_pending=3 staged_pending=0 plan=1/0 output=1/6 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=0')
+        review(4, output_error)
+        bad = bytearray(changed)
+        bad[-1] ^= 1
+        for damaged in (bad, changed[:-1], changed+b'\0'):
+            t.write_bytes(damaged)
+            review(3, output_error)
+        t.write_bytes(changed)
+        s.write_bytes(save[:-1])
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=4 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        outside = bytearray(save)
+        struct.pack_into('<i', outside, obj, 4*U)
+        s.write_bytes(outside)
+        review(3, (1, 'review=3 source=3 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=0 staged_structure=0 source_spatial=3 staged_spatial=0'))
+        assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
+    print('10 integrated common review cases; no authorization; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -197,6 +249,7 @@ def main():
     if args.self_test:
         self_test(exe)
         lookup_self_test(exe)
+        review_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')
