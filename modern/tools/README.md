@@ -915,3 +915,29 @@ safe original-game play for mutated times. The #100 reactor matrix
 has actually passed with its verified CI artifact: 21 originals,
 105 accepted copies, 63 expected rejections. See the validation
 document for artifact checksums and source evidence.
+
+
+### Active AI transition and gun-state indices
+
+Python 3.13.5, same explicit resource roots as the reactor and boss
+matrices:
+
+```sh
+python -m py_compile modern/tools/verify_d1_ai_indices.py
+python modern/tools/verify_d1_ai_indices.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root as needed. Actual inventory: 21 originals, 918 active
+AI records, all 3672 field observations within new limits. Append
+`--executable /path/to/new/dms-d1-structure-tests` to verify the new
+private mutations (84 expected boundary successes, 168 expected
+rejections; pending new build). The existing C89 test_d1_ai suite
+and streaming self-test add focused and 13 integrated cases.
+Boundary gun index 9 tests physical local array bounds only; not
+a promise that the actual robot can fire from gun 9. No runtime game
+claim. The previous #101 boss matrix actually passed using the
+verified artifact: 21 originals, 103 accepted and two rejected
+mutations, 332 structure checks. See validation document for hashes.
