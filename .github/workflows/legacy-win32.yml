@@ -1,12 +1,9 @@
 name: Descent Save Editor - Legacy Win32 (experimental)
 
 on:
+  # Temporarily omit post-merge push runs to conserve Actions minutes.
+  # Keep PR checks and manual dispatch; restore push after quota review.
   pull_request:
-    branches: [dev]
-    paths:
-      - "modern/**"
-      - ".github/workflows/legacy-win32.yml"
-  push:
     branches: [dev]
     paths:
       - "modern/**"
