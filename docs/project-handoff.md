@@ -36,6 +36,17 @@ active AI pool and unused texture-ID diagrams. The historical D1 weapon
 supplement compares all supplied Shareware/Registered releases and Saturn;
 regenerate the ASCII reference using the canonical renderer.
 
+## Publication checkpoint
+
+The repository remains private pending the
+[pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
+GitHub metadata review is complete for the recorded refs, but local
+all-blob/secret review, hosted data, licensing/provenance and owner
+settings still need clearance. Do not change visibility automatically.
+After publication, resume original DOS normal storage profile research
+as described below, followed by bounded C89 side construction and
+actual object/AI path-point containment.
+
 ## Current work
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
