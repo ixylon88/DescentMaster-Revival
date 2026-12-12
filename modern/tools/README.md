@@ -99,6 +99,29 @@ for the exact source blobs, hashes, scope and limitations.
 This is not an original executable comparison or a final side-type
 validator.
 
+### Portable normal and plane arithmetic
+
+The C89 arithmetic helper is standalone and not yet a production validator.
+Compare against the source-derived Python reference model:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -no-pie modern/core/dms_d1_normal.c \
+  modern/tests/test_d1_normal.c -o /tmp/d1-normal-tests
+/tmp/d1-normal-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_normal.c -o /tmp/d1-normal-model.so
+python modern/tools/verify_d1_normals.py /tmp/d1-normal-model.so --self-test
+python modern/tools/verify_d1_normals.py /tmp/d1-normal-model.so --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+```
+
+The focused suite has 20 checks on 32-bit-long hosts and 21 on wider-long
+hosts. Generated comparisons cover 20,000 normals and 40,000 plane distances.
+The documented campaign archive adds 91,998 comparisons of each kind.
+The Python reference is source-derived, not output from the original
+DOS executable. See the spatial research document for the precise limits.
+
 Examples (paths and counts are illustrative):
 
 ```sh

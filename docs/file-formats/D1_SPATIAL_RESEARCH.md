@@ -285,3 +285,59 @@ See the tool README for reproducible commands. No C89 production
 code, write gate or original game was run or changed in this increment.
 Next: implement and cross-check bounded portable C89 fixed-point
 arithmetic, then model actual side-type selection and de-triangulation.
+
+
+## Portable C89 normal and plane arithmetic — next increment
+
+The standalone helper in dms_d1_normal.[ch] implements the bounded
+arithmetic domain modeled by the preceding Python research. It uses
+explicit high/low 32-bit unsigned limbs, 16-bit partial products and
+carry propagation, rather than requiring long long or floating point.
+Negative arithmetic shifts are implemented with floor division;
+normalization division explicitly truncates toward zero. Dot products
+accumulate before shifting and saturate according to the modeled rule.
+Inputs or differences outside the supported signed coordinate domain
+are rejected, while a calculated zero normal is returned successfully
+as a result, not interpreted as a geometry validity verdict.
+
+The integer magnitude uses a bounded binary search for the nearest
+integer square root instead of reproducing the original Newton loop.
+Its agreement with the Python Newton model is tested, not established
+as a proof for every possible input. The helper performs no dynamic
+allocation. On actual DOS/Win16 compilers, execution speed, stack and
+memory use have not yet been measured.
+
+### Verification (2026-12-12)
+
+GCC 14.2.0, strict C89, ASan/UBSan: 21/21 focused checks on the
+Linux x86-64 host. The suite contains one extra wider-long input-domain
+test on this host; 20 checks apply on 32-bit-long targets. The source
+also compiles as an i386 object using GCC -m32; the local 32-bit test
+executable cannot be built because 32-bit libc development headers
+are unavailable. Windows x86 and legacy build tests have been added
+to CI, pending their results.
+
+The compiled C89 helper, compared against the existing Python model
+(Python 3.13.5), agrees on 20,000 generated normal calculations and
+40,000 generated distances. The same unchanged private Registered
+installation archive documented above was opened directly, and all
+30 embedded RDLs (including secret levels) were checked: 91,998
+canonical normals and 91,998 signed plane distances agree exactly,
+component by component and raw unit by raw unit. Archive SHA-256
+unchanged. Python compilation of the verification script passed.
+The earlier archive, mine and Python reference scripts are unchanged.
+
+Locally tested Git blob IDs:
+
+- dms_d1_normal.c: 36888f11c102ce993783cd0e7a4cb501bf38e8b6
+- dms_d1_normal.h: 497ea039f6d683564cbc0017529518ad6d100f5c
+- test_d1_normal.c: 2a0d14a532f93c093844e3ab699e54afaab140ee
+- verify_d1_normals.py: f3d8732ba441659c64ac157342b76ea55ea91bef
+- inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The tool README contains the reproduction commands. No original game
+or assembly was executed. Neither the final side-type decisions nor
+point containment are implemented by this helper. The existing
+production geometry validator and writer are unchanged.

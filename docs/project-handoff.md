@@ -38,8 +38,9 @@ cyclic face indices), #70 (active AI path adjacency), #71 (original
 robot-center records and reconstructed station linkage), and #73
 (spatial research and exact C89 collinearity) are merged.
 PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
-are merged. The fixed-point normal reference-model increment is
-research-only; check its PR and CI before merging. The production write gate
+are merged. PR #76 (source-derived Python normal reference model) is
+merged. The portable C89 normal and plane helper increment is standalone;
+check its PR and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
 The updated integrated private batch now passes all 17 originals at
@@ -58,8 +59,14 @@ of the published DOS normal routines within its modeled domain. Actual
 campaign run: 30 RDLs, 91,998 sides, 394 initial plane-threshold decisions
 differ from exact geometry; no original executable comparison yet.
 
-Next: implement and cross-check bounded portable C89 fixed-point normal
-arithmetic, then side type/triangulation and point containment; remaining
+The portable C89 helper matches the Python reference on 91,998 campaign
+normals and 91,998 plane distances, plus 60,000 generated comparisons.
+It uses explicit 32-bit limbs and no native 64-bit or floating-point
+arithmetic. Original executable equivalence and DOS/Win16 runtime remain
+unverified. No production geometry integration yet.
+
+Next: implement final side-type selection, triangulation/de-triangulation
+and then point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
