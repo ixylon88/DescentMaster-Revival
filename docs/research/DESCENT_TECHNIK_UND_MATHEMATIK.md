@@ -992,7 +992,8 @@ nächste C89-Implementierung identifiziert. Es ist nicht nötig, das
 gesamte Original-Segmentarray in den Editor zu übernehmen. Wir
 können die jeweils benötigte Seite lokal konstruieren.
 
-Referenzen: [technischer Nachweis und Reproduktion](../file-formats/D1_SPATIAL_RESEARCH.md#released-dos-registered-15-profile--binary-confirmation),
+Referenzen: [PR #87](https://github.com/ixylon88/DescentMaster-Revival/pull/87),
+[technischer Nachweis und Reproduktion](../file-formats/D1_SPATIAL_RESEARCH.md#released-dos-registered-15-profile--binary-confirmation),
 [Werkzeug-README](../../modern/tools/README.md),
 [Originalstruktur](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/SEGMENT.H),
 [Original-Seitenkonstruktion](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
