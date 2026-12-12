@@ -47,3 +47,52 @@ dms-d1-structure-tests.exe --check-resources path/to/SAVE.SG0 285 path/to/DESCEN
 Use the independently resolved actual segment count (285 is an example).
 
 **Deferred:** segment texture checks cannot simply bound every stored primary texture by NumTextures. Sixteen sides in the real samples contain primary texture 1056 despite NumTextures=584. Determine actual geometry/visibility and engine use before adding a rule. Model subobject constraints, weapon vclip relationships, full PIG validity, control/type compatibility and remaining save semantics also remain open. The new mode is not a write authorization, and the GUI/writer are unchanged.
+
+
+## Robot gun and joint inventory (PR #103, research only)
+
+Pinned published sources:
+[ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C).
+Packed offsets derived from the DOS declarations and exercised on the
+fingerprint-matched reference PIG in this increment:
+
+| Record | Relative byte | Interpretation |
+|---|---:|---|
+| robot_info | 0 | signed i32 model index |
+| robot_info | 4 | signed i32 gun count (physical maximum 8) |
+| robot_info | 104 | eight unsigned gun submodel indices |
+| robot_info | 302 | 9 x 5 joint lists, each signed i16 count then signed i16 offset |
+| jointpos | 0 | signed i16 submodel index, followed by three i16 angles |
+| polymodel | 0 | signed i32 submodel count |
+
+The animation lookup iterates groups 0 through n_guns inclusive;
+the extra group describes the body. Normal AI animation returns early for
+zero guns. The diagnostic inventories that body's lists too, without
+asserting they are consumed. The original loads the full 600-entry joint
+array independently of its declared count. Therefore distinguish the
+physical bounds from the declared count; an empty list at the physical
+end is not an out-of-bounds dereference. Negative values and nonempty
+ranges extending beyond capacity are reported separately. The published
+animation routine forms an angle pointer before checking the saved
+object's model submodel count; negative indices are not covered by its
+upper-bound comparison. The inventory compares against the robot
+definition's model only, not the saved object's potentially different
+model. Gun parent chains and saved render compatibility remain untested.
+The original gun-point lookup falls back to gun zero for an excessive
+nonnegative gun index. No new save-index rule follows from this finding.
+
+The independent Python diagnostic checks relevant fixed table extents
+only; it does not parse model payloads or replace the C89 reader.
+Eight synthetic tests passed under Python 3.13.5. The private installation
+archive contained 23 PIG occurrences with 13 distinct fingerprints;
+five matched the reference SHA-256. The single distinct matching PIG
+was inspected, with 24 robot types, 78 models and 500 declared joints.
+Gun count distribution (0..4): 2, 6, 12, 1, 3. All 345 inventoried
+lists (105 empty) and 500 joint references yielded no findings under
+the physical, declared and model-relative bounds. This is an inventory,
+not proof of all resource relationships or saved-object compatibility.
+The archive hash remained unchanged. Other fingerprints were not parsed.
+Private #102 mutation rerun and C89 integration remain pending.

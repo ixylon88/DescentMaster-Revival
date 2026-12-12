@@ -1647,3 +1647,44 @@ Quellen: [PR #102](https://github.com/ixylon88/DescentMaster-Revival/pull/102),
 [AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
 [ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C).
+
+
+## Roboterwaffen und Gelenkgruppen (PR #103)
+
+Ein Robotertyp enthält bis zu acht Waffenpositionen, aber neun mögliche
+Animationsgruppen: Die Gruppe mit Index n_guns gehört zum übrigen
+Körper. Jede Gruppe hat fünf Zustände. Die Gelenklisten beschreiben
+jeweils einen Ausschnitt der gemeinsamen Gelenktabelle.
+
+![Waffen- und Körpergruppen eines beispielhaften Roboters](figures/d1-robot-joint-groups.svg)
+
+Für eine nichtleere Liste mit Offset o und Anzahl n ist die physische
+Tabellengrenze durch 0 <= o und 0 <= n <= 600 - o beschrieben.
+Ein Gelenkindex muss separat zur Winkelarray-Kapazität passen.
+Die tatsächlich deklarierte Gelenkanzahl und die Zahl der Submodelle
+sind zusätzliche, davon zu unterscheidende Bezugsgrößen. Die Originalengine
+kann einen zu großen Waffenindex auf null zurücksetzen; daher wird
+kein pauschales Verbot solcher gespeicherten Werte eingeführt.
+
+Quellen und genaue Feldpositionen:
+[D1 PIG metadata](../file-formats/D1_PIG_METADATA.md), dort auch die
+Grenzen des Modells. [PR #103](https://github.com/ixylon88/DescentMaster-Revival/pull/103).
+Acht synthetische Tests des neuen
+[Diagnosewerkzeugs](../../modern/tools/inspect_d1_robot_joints.py)
+wurden lokal mit Python 3.13.5 ausgeführt. Die Zeichnung ist ein Modell,
+kein Messergebnis. Der nachträgliche Archivtest ergab 23 PIG-Vorkommen
+mit 13 unterschiedlichen Prüfsummen; fünf Vorkommen entsprachen
+bytegenau der bekannten Registered-Referenz. Darin sind 24 Robotertypen,
+78 Modelle und 500 deklarierte Gelenke enthalten. Die Zahl der Waffen
+verteilt sich auf 0: 2, 1: 6, 2: 12, 3: 1, 4: 3 Robotertypen.
+Alle 345 untersuchten Listen (105 leer) und 500 Gelenkverweise waren
+unter den geprüften Grenzen unauffällig. Die 345 ergeben sich aus
+5 mal (24 Körpergruppen + 45 Waffenpositionen). Das Archiv blieb
+unverändert. Andere PIG-Fingerprints wurden nicht interpretiert.
+Integration in C89 und Laufzeitverhalten sind noch nicht verifiziert.
+Keine neue Schreibfreigabe.
+
+Nachtrag zu #102: Das Linux-Diagnoseartefakt 16641172325 wurde anhand
+der ZIP- und internen Dateiprüfsummen verifiziert und lokal ausgeführt:
+332 Strukturtests, kein Fehler. Der private Mutationstest wurde noch
+nicht wiederholt; siehe [Projektübergabe](../project-handoff.md).

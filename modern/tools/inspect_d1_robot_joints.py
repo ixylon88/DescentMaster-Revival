@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Read-only inventory of packed DOS Registered robot animation metadata."""
+import argparse
+from collections import Counter
+import hashlib
+from pathlib import Path
+import struct
+import unittest
+
+ROBOTS, JOINTS, MODELS = 38440, 53024, 61750
+
+
+def inspect(data):
+    def i32(at):
+        return struct.unpack_from('<i', data, at)[0]
+
+    def count(at, capacity):
+        n = i32(at)
+        if not 0 <= n <= capacity:
+            raise ValueError('invalid count at byte ' + str(at))
+        return n
+
+    if len(data) < MODELS + 4:
+        raise ValueError('truncated fixed tables')
+    end = i32(0)
+    nr, nj, nm = count(ROBOTS, 30), count(JOINTS, 600), count(MODELS, 85)
+    if not MODELS + 4 + 734 * nm <= end <= len(data) - 8:
+        raise ValueError('model descriptors outside metadata')
+    submodels = [i32(MODELS + 4 + 734 * i) for i in range(nm)]
+    if any(not 1 <= n <= 10 for n in submodels):
+        raise ValueError('invalid model submodel count')
+    totals = Counter(robots=nr, declared_joints=nj, models=nm)
+    findings = Counter()
+    for robot in range(nr):
+        at = ROBOTS + 4 + 486 * robot
+        model, guns = struct.unpack_from('<ii', data, at)
+        if not 0 <= model < nm:
+            findings['robot model outside declared table'] += 1
+        if not 0 <= guns <= 8:
+            findings['gun count outside physical capacity'] += 1
+            continue
+        totals['guns=' + str(guns)] += 1
+        for gun in range(guns):
+            sub = data[at + 104 + gun]
+            if sub >= 10:
+                findings['gun submodel outside physical capacity'] += 1
+            elif 0 <= model < nm and sub >= submodels[model]:
+                findings['gun submodel outside robot model'] += 1
+        # Inventory body group even for zero-gun types; normal AI animation
+        # skips those types. Other consumers need separate review.
+        for group in range(guns + 1):
+            for state in range(5):
+                n, offset = struct.unpack_from('<hh', data, at + 302 + 4 * (5 * group + state))
+                totals['lists'] += 1
+                if n == 0:
+                    totals['empty lists'] += 1
+                if n < 0 or offset < 0 or offset > 600 or n > 600 - offset:
+                    findings['list outside physical joint table'] += 1
+                    continue
+                if offset > nj or n > nj - offset:
+                    findings['list outside declared joint table'] += 1
+                for j in range(offset, offset + n):
+                    joint, = struct.unpack_from('<h', data, JOINTS + 4 + 8 * j)
+                    totals['joint references'] += 1
+                    if not 0 <= joint < 10:
+                        findings['joint outside physical angle array'] += 1
+                    elif 0 <= model < nm and joint >= submodels[model]:
+                        findings['joint outside robot model'] += 1
+    return totals, findings
+
+
+class Tests(unittest.TestCase):
+    def fixture(self):
+        data = bytearray(MODELS + 4 + 734 + 8)
+        for at, value in ((0, len(data)-8), (ROBOTS, 1), (JOINTS, 1),
+                          (MODELS, 1), (MODELS+4, 2)):
+            struct.pack_into('<i', data, at, value)
+        struct.pack_into('<ii', data, ROBOTS+4, 0, 1)
+        data[ROBOTS+4+104] = 1
+        struct.pack_into('<hh', data, ROBOTS+4+302, 1, 0)
+        struct.pack_into('<h', data, JOINTS+4, 1)
+        return data
+
+    def test_valid(self):
+        totals, findings = inspect(self.fixture())
+        self.assertFalse(findings)
+        self.assertEqual((totals['lists'], totals['joint references']), (10, 1))
+
+    def test_gun_count(self):
+        data = self.fixture()
+        for value in (-1, 9):
+            struct.pack_into('<i', data, ROBOTS+8, value)
+            self.assertEqual(inspect(data)[1]['gun count outside physical capacity'], 1)
+
+    def test_gun_submodel(self):
+        data = self.fixture()
+        for value, label in ((2, 'gun submodel outside robot model'),
+                             (10, 'gun submodel outside physical capacity')):
+            data[ROBOTS+4+104] = value
+            self.assertEqual(inspect(data)[1][label], 1)
+
+    def test_lists(self):
+        data = self.fixture()
+        for n, offset in ((-1, 0), (1, -1), (1, 600), (0, 601)):
+            struct.pack_into('<hh', data, ROBOTS+4+302, n, offset)
+            self.assertEqual(inspect(data)[1]['list outside physical joint table'], 1)
+        struct.pack_into('<hh', data, ROBOTS+4+302, 0, 600)
+        self.assertEqual(inspect(data)[1], {'list outside declared joint table': 1})
+        struct.pack_into('<hh', data, ROBOTS+4+302, 0, 1)
+        self.assertFalse(inspect(data)[1])
+
+    def test_joint(self):
+        data = self.fixture()
+        for value, label in ((-1, 'joint outside physical angle array'),
+                             (10, 'joint outside physical angle array'),
+                             (2, 'joint outside robot model')):
+            struct.pack_into('<h', data, JOINTS+4, value)
+            self.assertEqual(inspect(data)[1][label], 1)
+
+    def test_inactive_slots(self):
+        data = self.fixture()
+        struct.pack_into('<hh', data, ROBOTS+4+302+40, -1, -1)
+        self.assertFalse(inspect(data)[1])
+
+    def test_truncated(self):
+        with self.assertRaises(ValueError):
+            inspect(self.fixture()[:-9])
+
+    def test_zero_guns(self):
+        data = self.fixture()
+        struct.pack_into('<i', data, ROBOTS+8, 0)
+        self.assertEqual(inspect(data)[0]['lists'], 5)
+
+
+REFERENCE_SHA256 = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
+
+
+def inspect_archive(path):
+    from audit_d1_assets import archive_entries
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    fingerprints = Counter()
+    result = None
+    for _, data in archive_entries(path, lambda name: name.lower().endswith('.pig')):
+        digest = hashlib.sha256(data).hexdigest()
+        fingerprints[digest] += 1
+        if digest == REFERENCE_SHA256 and result is None:
+            result = inspect(data)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != before:
+        raise ValueError('archive changed')
+    print('Archive SHA-256:', before)
+    print('PIG occurrences:', sum(fingerprints.values()))
+    print('Distinct PIG fingerprints:', len(fingerprints))
+    print('Reference PIG occurrences:', fingerprints[REFERENCE_SHA256])
+    if result is None:
+        raise ValueError('reference PIG fingerprint not found')
+    print('Inventory:', dict(sorted(result[0].items())))
+    print('Findings (diagnostic only):', dict(sorted(result[1].items())))
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('pig', type=Path, nargs='?')
+    p.add_argument('--self-test', action='store_true')
+    p.add_argument('--archive', type=Path)
+    args = p.parse_args()
+    if args.self_test:
+        return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
+    if args.archive is not None:
+        if args.pig is not None:
+            p.error('choose a PIG or an archive')
+        return inspect_archive(args.archive)
+    if args.pig is None:
+        p.error('supply a private PIG or --self-test')
+    data = args.pig.read_bytes()
+    totals, findings = inspect(data)
+    digest = hashlib.sha256(data).hexdigest()
+    if hashlib.sha256(args.pig.read_bytes()).hexdigest() != digest:
+        raise ValueError('input changed')
+    print('SHA-256:', digest)
+    print('Inventory:', dict(sorted(totals.items())))
+    print('Findings (diagnostic only):', dict(sorted(findings.items())))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -295,3 +295,27 @@ standalone scripts. Older chat-local working directories cannot be assumed
 available to a new chat. Review prior chat records and GitHub for missing
 tools, but mark unavailable artifacts as unverified; do not invent
 reproducibility. Apply AGENTS.md to every future change.
+
+
+PR #102 is merged; both final head CI workflows passed (GCC/Linux,
+MSVC/x86 and Open Watcom/x86). Private mutation rerun remains pending.
+PR #103 adds a read-only Python inventory of packed robot gun counts,
+joint lists and model-relative submodel indices, with eight passing
+synthetic tests and a research diagram. No C89 or write-policy change.
+Private archives were subsequently recovered through Library file listing
+and copied into the working environment. The #103 fingerprint-matched
+PIG inventory ran successfully (23 occurrences, 13 distinct fingerprints,
+five matching the reference; 24 robots, 345 lists, 500 joint references,
+no findings); archive unchanged. Direct Git checkout remains blocked.
+Next verify the private #102 matrix and choose a bounded C89 rule; retain physical versus declared counts,
+zero-gun consumers, original gun fallback and saved-model compatibility
+as distinct questions.
+
+The #102 Linux diagnostics artifact 16641172325 was recovered and
+verified against GitHub's ZIP SHA-256 and the two internal file checksums.
+Build commit 6e51311b5e962d8c29fbe3605431489c6af76621 is the PR test merge
+of 015941545f8b655638c2583294d9b2936f4f613f into
+3660b4c682ba59ba9a713da9dc74b13263758fc1. The extracted Linux executable
+ran locally: 332 checks, zero failures. The private mutation matrix was
+not rerun; the complete local copy of its dependent scripts is still
+missing.
