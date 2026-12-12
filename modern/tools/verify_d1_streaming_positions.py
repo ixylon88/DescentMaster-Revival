@@ -348,6 +348,37 @@ def boss_self_test(exe):
     print('9 resource-defined boss integration cases; byte preservation passed')
 
 
+def ai_index_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    local = len(save)-MAP_BYTES-FOOTER_BYTES-AI_BYTES+8+184
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for at, bound, section, end in (
+                (robot+159,9,'objects',robot+264),
+                (robot+160,6,'objects',robot+264),
+                (robot+161,6,'objects',robot+264),
+                (local,4,'AI local state',local+184)):
+            for value in (bound, bound+1, 255):
+                changed = bytearray(save)
+                changed[at] = value
+                s.write_bytes(changed)
+                expected = good if value == bound else (7,section,end,(0,)*16)
+                assert run(exe,s,p,l,locate=True) == expected
+                assert s.read_bytes() == changed
+        # Stale bytes in unused slot and its local record must be ignored.
+        changed = bytearray(save)
+        changed[robot+264+159:robot+264+162] = b'\xff'*3
+        changed[local+184] = 255
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('13 integrated AI index cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -363,6 +394,7 @@ def main():
         review_self_test(exe)
         reactor_self_test(exe)
         boss_self_test(exe)
+        ai_index_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

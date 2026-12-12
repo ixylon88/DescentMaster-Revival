@@ -27,6 +27,11 @@ int dms_d1_ai_object(DmsD1AiReferences *refs, unsigned int index,
     if (index >= DMS_D1_AI_OBJECTS) return 0;
     if (record[4] == 255U || record[10] != 1U) return 1;
     if (ai[0] < 0x80U || ai[0] > 0x85U) return 0;
+    /* CURRENT_GUN indexes ten-entry local state arrays; negative bytes
+       are not valid indices. CURRENT_STATE and GOAL_STATE index the
+       seven-entry transition dimensions (AIS_ERR_ is not an index).
+       Actual gun-count/resource compatibility remains a separate check. */
+    if (ai[1] >= 10U || ai[2] >= 7U || ai[3] >= 7U) return 0;
     start = le16(ai + 14U);
     length = le16(ai + 16U);
     cursor = le16(ai + 18U);
@@ -42,12 +47,13 @@ int dms_d1_ai_object(DmsD1AiReferences *refs, unsigned int index,
     return 1;
 }
 
-/* Local mode is only meaningful for a live CT_AI object. */
+/* Local mode and awareness are meaningful only for live CT_AI.
+   Nonzero awareness indexes the four-event table at awareness-1. */
 int dms_d1_ai_local(const DmsD1AiReferences *refs, unsigned int index,
     const unsigned char record[DMS_D1_AI_LOCAL_BYTES])
 {
     if (index >= DMS_D1_AI_OBJECTS) return 0;
-    return !marked(refs->objects, index) || record[3] <= 7U;
+    return !marked(refs->objects, index) || (record[3] <= 7U && record[0] <= 4U);
 }
 
 /* Unreferenced pool entries may contain stale data. Referenced points
