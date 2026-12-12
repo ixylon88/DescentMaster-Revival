@@ -179,12 +179,15 @@ PR #94 is merged and both final CI workflows passed. The previous
 private assessment rerun remains distinct from those CI results.
 The new independent D1 in-level v7 edit-intent verifier compares
 the actual plan and staged bytes against separately supplied raw
-intent; 38 focused local sanitizer checks pass. Cross-planner
-fixture tests and all compiler builds are configured, pending
-verification. No production writer integration or new private run.
+intent; 38 focused local sanitizer checks pass. All three compiler jobs passed at the #95 code head, including
+cross-planner fixture checks. The private copy matrix passed all 21
+original assessments, 21 no-op and 147 edited copies (independent Python
+plans, C89 verification and repeated integrated spatial assessments),
+and rejected 84 negative cases. Original archives unchanged. No original
+runtime test, private production-planner run or production writer integration.
 
-Next: verify actual planner agreement, edited private copies and
-the common pre-/post-write and Restore gate; remaining
+Next: design the common pre-/post-write and Restore gate without
+claiming unfinished semantics or identity checks; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
