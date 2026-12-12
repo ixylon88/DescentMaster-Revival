@@ -125,6 +125,32 @@ passed. Locally tested and remote-matched blobs:
 - audit_publication.py: 89ec4a83f77b2f719ac96c9ac8d22396e680fb6c
 - test_audit_publication.py: d7fee2290f1c73627d7d7a228a25fb712adc61c7
 
+## Follow-up: complete tree traversal from subdirectories
+
+The maintainer's initial run reported 6 refs, 247 commits and 228 trees
+but only two unique blobs, with the audit scripts shown as root-relative
+filenames. This run is incomplete and must not be used for clearance.
+Git ls-tree without --full-tree restricts its output to the current
+working-tree prefix when invoked in a checkout subdirectory. The exact
+local invocation has not yet been verified; this behavior reproduces the
+symptom. The audit now passes --full-tree for every tree.
+
+Local Python 3.13.5 / Git 2.47.3: the expanded regression failed with the
+old traversal and passed with the corrected traversal. It requires the
+same report from the root, a nested checkout directory, and a bare mirror,
+including deleted historical fixtures. Tested blobs:
+
+- audit_publication.py: 43d1e9254497ac6b0f6fd3a2e6aa0c7f807fb87c
+- test_audit_publication.py: 76837dd2734b0a354691b4dcaa1c04e1da3a059c
+
+Use an explicit mirror path and verify it with
+`git -C <mirror> rev-parse --is-bare-repository` (expected true).
+Compare `git -C <mirror> ls-tree --full-tree -r --name-only refs/heads/dev`
+with the audited branch inventory. The audit-script regexes themselves
+can trigger path/attachment findings; inspect these rather than excluding
+the entire script. Review committer identities locally without posting
+their addresses. A complete corrected real-repository run is still pending.
+
 ## Owner release checklist
 
 - [ ] Run complete local content/secret audit, including available PR refs;

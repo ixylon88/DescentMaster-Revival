@@ -51,7 +51,7 @@ def audit(repo):
     blobs = defaultdict(set)
     findings = set()
     for tree in sorted(trees):
-        for entry in git(repo, 'ls-tree', '-r', '-z', '-l', tree.decode('ascii')).split(b'\0'):
+        for entry in git(repo, 'ls-tree', '--full-tree', '-r', '-z', '-l', tree.decode('ascii')).split(b'\0'):
             if not entry:
                 continue
             meta, raw_path = entry.split(b'\t', 1)
