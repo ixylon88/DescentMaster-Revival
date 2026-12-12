@@ -88,6 +88,36 @@ def probe(data, segments=None):
     return matches
 
 
+def position_records(save, segments):
+    """Enumerate live object centers and distinct active AI pool points."""
+    if probe(save, segments) != [segments]:
+        raise ValueError('not an exact in-level DGSS v7 layout')
+    cur = Cursor(save, FIXED_END)
+    count, start = cur.counted(350, 264)
+    active = set()
+    for i in range(count):
+        record = save[start + i*264:start + (i+1)*264]
+        if record[4] == 255:
+            continue
+        seg, = struct.unpack_from('<h', record, 14)
+        if not 0 <= seg < segments:
+            raise ValueError('live object segment out of range')
+        yield 'object', i, record[4], seg, struct.unpack_from('<iii', record, 18), start + i*264 + 18
+        if record[10] == 1:
+            first, length = struct.unpack_from('<HH', record, 172)
+            if first == 65535 or not length:
+                continue
+            if first + length > 2500:
+                raise ValueError('active AI path out of range')
+            active.update(range(first, first + length))
+    pool = len(save) - FOOTER_BYTES - MAP_BYTES - AI_BYTES + 8 + 350*184
+    for i in sorted(active):
+        seg, x, y, z = struct.unpack_from('<iiii', save, pool + 16*i)
+        if not 0 <= seg < segments:
+            raise ValueError('active AI segment out of range')
+        yield 'ai', i, None, seg, (x, y, z), pool + 16*i + 4
+
+
 def self_test():
     header = bytearray(FIXED_END)
     header[:8] = b'DGSS\x07\x00\x00\x00'
