@@ -597,3 +597,27 @@ failure; a reported nonzero position mask is not itself a rejection.
 The input archive SHA-256 values and binary identity are in the spatial
 research document. No private filenames, pilots or game assets belong
 in the repository.
+
+### Optional bounded alternative-segment lookup
+
+Compile the structure test CLI as in the streaming diagnostics section.
+The old --check-positions mode retains its original output and does
+not search for alternatives. The new mode is read-only:
+
+```text
+dms-d1-structure-tests.exe --locate-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+```
+
+The third output line counts alternative and unmatched occurrences for
+objects and active AI points, and reports the first alternative's
+coordinate offset and segment index for each. Counts partition outside
+observations; zero outside means no alternative search. Failure clears
+both reports, so check the exit status first. An accepting alternative
+is not a relocation instruction or a write authorization.
+
+The existing test_d1_point.c now includes 14 bounded-search cases.
+The existing verify_d1_streaming_positions.py --self-test adds seven
+three-cube integration cases. Run both using the previous documented
+strict C89 build commands; the Linux CI already invokes both suites.
+A fresh Linux diagnostic artifact can be checked and executed locally
+with the updated test harness. New execution results are pending.
