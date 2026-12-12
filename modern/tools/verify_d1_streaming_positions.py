@@ -312,6 +312,42 @@ def reactor_self_test(exe):
     print('11 reactor active-reference/arithmetic integration cases; byte preservation passed')
 
 
+def boss_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    boss = len(save)-MAP_BYTES-FOOTER_BYTES-52
+    flag_offset = 38444+298  # active fixture robot ID 0
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for flag, death, now, start, rejected in (
+            (0,1,0,2147483647,False),
+            (1,0,0,2147483647,False),
+            (1,1,0,2147483647,True),
+            (2,1,2147483647,-2147483648,True),
+            (2,1,-2147483648,0,False),
+            (1,1,0,2147483647-6*U,False),
+            (1,1,10*U,9*U,False),
+            (2,1,-2147483648,1,True)):
+            assets = bytearray(pig)
+            assets[flag_offset] = flag
+            changed = bytearray(save)
+            struct.pack_into('<i', changed, 0x13b9, now)
+            struct.pack_into('<ii', changed, boss+32, start, death)
+            p.write_bytes(assets)
+            s.write_bytes(changed)
+            expected = (7, 'boss death arithmetic', boss+52, (0,)*16) if rejected else good
+            assert run(exe,s,p,l,locate=True) == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,assets,rdl)
+        assets[flag_offset] = 3
+        p.write_bytes(assets)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == (
+            8, 'AI boss resource flag', FIXED_END+4+2*264, (0,)*16)
+        assert s.read_bytes() == save and p.read_bytes() == assets
+    print('9 resource-defined boss integration cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -326,6 +362,7 @@ def main():
         lookup_self_test(exe)
         review_self_test(exe)
         reactor_self_test(exe)
+        boss_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')
