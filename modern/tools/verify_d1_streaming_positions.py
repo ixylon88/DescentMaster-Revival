@@ -248,8 +248,25 @@ def review_self_test(exe):
         s.write_bytes(invalid)
         candidate(s, l, None, (1, 'candidate=2 pending=3 structure=7 spatial=0'))
         review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=7 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        # Future or expired effects alone do not block review. An active
+        # signed-arithmetic risk does; identical inactive timestamp does not.
+        timed = bytearray(save)
+        struct.pack_into('<I', timed, 0x13d9, 1)
+        struct.pack_into('<i', timed, 0x1415, 1000*U)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        struct.pack_into('<i', timed, 0x13b9, 1031*U)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        struct.pack_into('<i', timed, 0x1415, 0x7fffffff)
+        s.write_bytes(timed)
+        candidate(s, l, None, (1, 'candidate=4 pending=3 structure=0 spatial=1'))
+        review(3, (1, 'review=3 source=4 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=0'))
+        struct.pack_into('<I', timed, 0x13d9, 0)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
         assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
-    print('16 integrated common review cases; no authorization; byte preservation passed')
+    print('21 integrated common review cases; no authorization; byte preservation passed')
 
 
 def main():
