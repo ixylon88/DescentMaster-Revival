@@ -1606,7 +1606,8 @@ und privaten Mutationstests für diesen Schritt sind vorbereitet.
 Keine neue Produktionsfreigabe oder Aussage über Originalspiel-
 verhalten bei extremen Zeitwerten.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md), [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
 [ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
