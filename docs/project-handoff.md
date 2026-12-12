@@ -186,8 +186,18 @@ plans, C89 verification and repeated integrated spatial assessments),
 and rejected 84 negative cases. Original archives unchanged. No original
 runtime test, private production-planner run or production writer integration.
 
-Next: design the common pre-/post-write and Restore gate without
-claiming unfinished semantics or identity checks; remaining
+PR #95 is merged and both final CI workflows passed.
+The common C89 candidate/plan/staged review now composes the
+location/position policy and independent byte verification.
+Original and staged files use exactly the same candidate function.
+Success is explicitly INCOMPLETE with identity and semantics pending;
+no authorization state. Local 29 ASan/UBSan orchestration checks pass
+with the location parser stubbed; actual parser integration CI and
+private rerun are separate. Stable path identity/contents are caller
+preconditions; no handle-bound transaction or writer change.
+
+Next: close remaining semantics and independent resource identity;
+then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
