@@ -619,5 +619,24 @@ The existing test_d1_point.c now includes 14 bounded-search cases.
 The existing verify_d1_streaming_positions.py --self-test adds seven
 three-cube integration cases. Run both using the previous documented
 strict C89 build commands; the Linux CI already invokes both suites.
-A fresh Linux diagnostic artifact can be checked and executed locally
-with the updated test harness. New execution results are pending.
+The code head CI passed both suites. Local focused build used
+GCC 14.2.0 with the previous, checksum-verified CI point library
+as the link dependency (not a full sanitizer rebuild):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_point.c modern/tests/test_d1_point.c \
+  /path/to/previous/dms-d1-point.so \
+  -Wl,-rpath,/path/to/previous -o /tmp/point-tests
+/tmp/point-tests
+```
+
+Expected 31 checks, zero failures. For the full validator, use the
+new verified Linux artifact (IDs/checksums in the spatial research
+document). Repeat the expanded private archive command above with
+its executable and append `--locate`. Actual: all 21 originals
+accepted, no alternatives or unmatched originals; all 35 coordinate
+mutations unmatched, original hashes unchanged. Python compilation
+and eight mapping assertions passed. Positive alternatives are tested
+in the synthetic three-cube fixture.
