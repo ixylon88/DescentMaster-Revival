@@ -1075,7 +1075,8 @@ Unterschied zwischen mathematischer Geometrie und gerundeter
 Engine-Repräsentation; die Ursachen der Eckpunktbefunde sind noch
 zu untersuchen. Diese Ergebnisse sind keine Schreibfreigabe.
 
-Quellen: [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+Quellen: [PR #89](https://github.com/ixylon88/DescentMaster-Revival/pull/89),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
 [technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md).
 Noch keine Prüfung gespeicherter Objekt- oder KI-Koordinaten,
