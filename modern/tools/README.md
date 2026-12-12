@@ -346,3 +346,22 @@ by the independently implemented compare_original_centers function in
 verify_d1_side_textures.py. No separate one-off diagnostic remains
 necessary for reproducing these three findings. The seven changed
 code/test/tool Git blobs are recorded in the segment-geometry document.
+
+### Released DOS normal-storage profile
+
+Python 3.13.5 and GNU objdump 2.44 were used. The optional archive mode
+reuses libarchive and audit_d1_assets.py. Use the separately obtained
+fingerprint-matched Registered 1.5 executable or its private 7z archive:
+
+```sh
+python modern/tools/inspect_d1_normal_profile.py --self-test
+python modern/tools/inspect_d1_normal_profile.py /private/DESCENTR.EXE
+python modern/tools/inspect_d1_normal_profile.py /private/INSTALLATION.7z --member DESCENTR.EXE
+```
+
+Use `--objdump PATH` if the GNU x86 disassembler is not on PATH. Expected
+reference result: stored normals, 80-byte sides, 520-byte segments,
+three targeted instruction ranges, unchanged input hash. The temporary
+code object is deleted automatically. The tool refuses other executable
+hashes; no general LE format support or runtime execution is claimed.
+See [binary confirmation](../../docs/file-formats/D1_SPATIAL_RESEARCH.md).
