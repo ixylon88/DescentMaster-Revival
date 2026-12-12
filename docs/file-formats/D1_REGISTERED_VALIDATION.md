@@ -288,3 +288,69 @@ private corpus or original-game execution in this increment.
 Next: verify planner/CI agreement and private edited copies,
 then connect the independent intent verifier and full pre/post
 semantic validation to the common safe write/restore path.
+
+### Verified private edited-copy matrix, PR #95
+
+The code head 5dbe4242229ca043835c9e2b28670f8626e033af passed
+GCC/MSVC workflow 49019679855 and Open Watcom workflow 49019679859.
+Linux job 150778040750 ran the field suite including its actual
+planner/extension cross-checks, the 38 independent integrity checks,
+258 structural checks, 32 spatial-policy checks, and seven integrated
+assessment cases successfully. The local standalone sanitizer binary
+was rerun: 38 checks, zero failures.
+
+The Linux diagnostic artifact 16636147012 (ZIP SHA-256
+0a5472c1d1f87b9be2f333ccd47fdb30fde73d09e4d7a0c8fa23cbd5d996e781,
+matching GitHub metadata; internal checksums verified) records checkout
+c101d1c1041fa0887a001987d3d333d61ec9f4be. Its structure test CLI ran
+locally with 258 checks and zero failures. The independent integrity
+shared library was compiled locally with GCC 14.2.0 strict C89;
+its source and header blobs are the same as above. Python 3.13.5
+and the unchanged archive resolver from #93 were used.
+
+With the same explicit resource roots and reference assumptions as
+#92/#93, verify_d1_archive_edits.py ran on all 21 v7 occurrences.
+For each original, run the read-only spatial prerequisite, construct
+eight temporary copies (one no-op, seven edited group combinations:
+lives, stats, primary, ammo, effects, laser, effects+laser),
+compare an independently encoded Python byte plan and actual staged
+stream with the C89 intent verifier, then rerun the integrated
+structure/resource/topology/location/spatial assessment. The entire
+CLI output for each staged file had to equal the original report.
+All 21 full-group cases used cloak renewal and invulnerability Off.
+
+| Private trial | Result |
+|---|---:|
+| Original spatial assessments | 21/21 accepted |
+| No-op copies | 21/21 accepted |
+| Edited copies | 147/147 accepted |
+| Omitted planned byte | 21/21 rejected |
+| Changed unrelated final byte | 21/21 rejected |
+| Truncated output | 21/21 rejected |
+| Extra trailing byte | 21/21 rejected |
+
+All 168 positive copies passed both the independent byte contract
+and the repeated existing C89 validator; all 84 negative cases
+returned the expected integrity failure. Original archive hashes
+(fabbff4154b735fe5f5e0c88495b954a77f94a01aff4ed861b2e53dccba980f1,
+2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c)
+and temporary input/output byte checks passed. The helper writes
+only isolated temporary copies, removed on exit, and never activates
+a slot. No private inputs or logs uploaded.
+
+Locally executed script blob:
+verify_d1_archive_edits.py 16712419bd59dc9689d3a3f6923279a0260c4f1c.
+Dependencies: verify_d1_archive_positions.py
+417cbc885f9e955b5f2dcaf5076d38d1147f5eb9, audit_d1_assets.py
+0c98205299c2cac98ac6680830ecf3ae5ba54776, inspect_d1_layout.py
+7d4689f406f45c8560410eaa32efef78f23284f6. Python compilation passed.
+Reproduction commands are in the tool README.
+
+The private byte plans come from the Python test encoder, not the
+production C89 planner; actual planner agreement was tested on
+synthetic fixtures in CI. The existing integrated validator is still
+partial semantic validation, not proof of full runtime compatibility.
+No original-game load/save test, D2 or between-level coverage,
+complete resource identity proof or production write/Restore gate.
+The local Git checkout remains blocked by DNS; the verified binary
+and locally compiled independent library bypassed it for this batch.
