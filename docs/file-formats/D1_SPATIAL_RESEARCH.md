@@ -401,3 +401,68 @@ Locally used script Git blobs:
 The new legacy CI artifact includes the three already existing C89
 test programs for manual historical Windows runtime checks; no claim
 of successful execution under Windows 95 or XP is made yet.
+
+## Released DOS Registered 1.5 profile — binary confirmation
+
+Refs #54. The previous profile uncertainty is resolved for the exact
+original DESCENTR.EXE identified by SHA-256
+`7940375a9e5ed4d097842290523b14edff984235d43f1f71a6db6e223bcf940e`
+(1,132,633 bytes, Registered v1.5 Jan 5, 1996). The earlier private
+installation archive was recovered and read locally; it was not uploaded
+to the now-public repository. The published [SEGMENT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/SEGMENT.H)
+and [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C)
+provide the two candidate structures and side-construction algorithms.
+The [MAIN/MAKEFILE](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MAKEFILE)
+does not define COMPACT_SEGS in CCFLAGS. This is corroborating source
+evidence only; the retail binary provides independent evidence.
+
+The bound MZ image begins at file offset 0x352a4 and points to the LE
+header at 0x37b5c. The first executable LE object's contiguous physical
+pages begin at file offset 0x668a4; its virtual size is 0x9615a.
+The diagnostic checks the page map and disassembles only this object,
+with addresses relative to its beginning. No relocation or execution
+is needed for the observed constant offsets.
+
+| Object-relative evidence | Interpretation |
+|---|---|
+| 0x182bc / 0x182c8 | Segment and side index multiplied by 520 and 80 respectively |
+| 0x182f5 | Packed 16-bit child access following the six sides (the 32-bit load begins two bytes before the selected child) |
+| 0x27be2–0x27c15 | Side indexing by 80; planar branch sets quad type and writes 12-byte normal to offsets 56 and 68 (second copy via shared tail at 0x27d39) |
+| 0x27c2d–0x27c37 | Segment pointer difference divided by 520 |
+| 0x27d12–0x27d3b | De-triangulation sets quad type and copies the same vector into both normal slots |
+| 0x27cc4–0x27d10 | Two signed plane classifications with thresholds 250 and -251; zero or differing signs take the reversion path |
+
+The first code object contains 81 linear-sweep IMUL immediate matches
+for 520 and 47 for 80; zero for 376 and 56. Such counts alone are
+heuristic (linear disassembly can interpret embedded data); the direct
+normal writes and correlated structure accesses are decisive. The
+released reference uses stored normals, **not COMPACT_SEGS**.
+
+Under the packed non-editor layout a side is 8 bytes of header plus
+48 bytes of UVL and 24 bytes of normals, total 80. A segment is six
+such sides plus a 40-byte tail, total 520. Compact would give 56 and
+376 bytes respectively. Across 900 segment slots, persistent normals
+cost 129,600 extra bytes (126.5625 KiB), excluding any cache used in the
+alternative build. This is an engine layout calculation, not the editor's
+memory budget, nor a claim that the released game stores all 900 active
+segments. These are runtime sizes; they are not RDL or DGSS record widths.
+
+Actual local Python 3.13.5 / GNU objdump 2.44: synthetic valid bound
+image plus three malformed-layout cases and unknown fingerprint rejection
+passed; Python compilation passed; the exact original archive run
+reproduced the three targeted disassembly ranges and stride totals,
+with unchanged archive SHA-256. The earlier archive helper was reused
+without modification. Locally tested blob IDs:
+
+- inspect_d1_normal_profile.py: 59ffce5ff847ac7f33bf5ebd31a2d3b2d1f2810b
+- audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+
+See the tool README for commands. The helper is intentionally scoped
+to one exact fingerprint and rejects other executables; it is not a
+general LE parser or a production validation gate. No proprietary
+executable, raw instruction bytes or extracted code file is committed.
+The original game has not been executed, and full runtime normal/side
+equivalence remains unverified. The next implementation increment can
+select the stored-normal arithmetic path, without replicating the
+engine's entire persistent normal array. A bounded local per-side
+representation is sufficient for the planned checks.
