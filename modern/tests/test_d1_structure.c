@@ -255,15 +255,28 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
-        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-positions") == 0) {
+        if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||
+            strcmp(argv[1], "--locate-positions") == 0)) {
             DmsD1PositionReport p;
-            status = dms_check_d1_positions(argv[2], argv[3], argv[4],
-                argc == 6 ? argv[5] : NULL, &report, &p);
+            DmsD1LocationReport locations;
+            int locate = strcmp(argv[1], "--locate-positions") == 0;
+            if (locate)
+                status = dms_locate_d1_positions(argv[2], argv[3], argv[4],
+                    argc == 6 ? argv[5] : NULL, &report, &p, &locations);
+            else
+                status = dms_check_d1_positions(argv[2], argv[3], argv[4],
+                    argc == 6 ? argv[5] : NULL, &report, &p);
             printf("%d: %s at %lu\n", (int)status,
                    report.section ? report.section : "input", report.offset);
             printf("objects=%u outside=%u ai=%u outside=%u object_offset=%lu object_mask=%u ai_offset=%lu ai_mask=%u\n",
                 p.objects, p.objects_outside, p.ai_points, p.ai_outside,
                 p.first_object_offset, p.first_object_mask, p.first_ai_offset, p.first_ai_mask);
+            if (locate)
+                printf("object_alternative=%u object_unmatched=%u ai_alternative=%u ai_unmatched=%u object_alternative_offset=%lu object_alternative_segment=%u ai_alternative_offset=%lu ai_alternative_segment=%u\n",
+                    locations.objects_alternative, locations.objects_unmatched,
+                    locations.ai_alternative, locations.ai_unmatched,
+                    locations.first_object_alternative_offset, locations.first_object_alternative_segment,
+                    locations.first_ai_alternative_offset, locations.first_ai_alternative_segment);
             return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
         }
         if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {
