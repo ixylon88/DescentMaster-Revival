@@ -1,6 +1,6 @@
 # WEAPONS - Descent I & II projectile reference
 
-Independent, read-only comparison of **five game editions**, using version-matched user-supplied PIG, HOG and HAM files. Prepared for the Descent Master Revival editors.
+Independent, read-only comparison of **five baseline game editions** and additional historical D1 releases, using version-matched user-supplied PIG, HOG and HAM files. Prepared for the Descent Master Revival editors.
 This document contains **derived numeric parameters and short descriptions**, not the original PIG/HAM files, their graphics, audio or historical third-party text file.
 
 **Important:** A saved `laser_level` is an 8-bit game field; **it is not always the projectile ID**. In Descent I, the normal Laser fires projectile ID equal to the saved raw byte. In Descent II the raw values **0..3** use projectile IDs **0..3**, while raw values **4 and higher** use projectile ID **raw + 26** in the published D2 engine source (the exact early demo executable was not available for code-level confirmation). The displayed description does **not** change the stored byte or another weapon slot.
@@ -546,6 +546,91 @@ Total changed/available-state-different weapon records among IDs 0..52: **28**. 
 - **D2 raw 14 -> 28:** in Registered, Earthshaker ID 40 has `children=54` (raw 28); the latter is its homing fragment, not a second regular Earthshaker rocket.
 - **D2 raw 32 -> 33:** robot Earthshaker ID 58 has `children=59` (raw 33); distinct missile and homing child.
 - **D2 raw 18 / 19:** different Phoenix variants (IDs 44/45), with different speeds/damage values.
+
+<!-- BEGIN D1 HISTORICAL WEAPON COMPARISON -->
+
+## D1 historical edition cross-check (all supplied releases)
+
+The five baseline tables remain unchanged. This supplement extends D1 coverage
+to Shareware 1.1/1.2/1.3, Registered 1.0/1.4/1.4a, Anniversary Edition
+and Destination Saturn. Resource identity is not executable identity or save compatibility.
+
+### Shareware 1.0-1.4
+
+The weapon declarations are in BITMAPS.BIN inside each HOG, not in the early PIG.
+The full encoded BITMAPS.BIN is byte-identical across 1.0, 1.1, 1.2 and 1.3.
+Their 28 slots (23 configured) therefore share the baseline 1.0 weapon table.
+The 1.4 table differs; its values remain in the baseline comparison above.
+
+| Edition | HOG bytes | HOG SHA-256 | BITMAPS.BIN SHA-256 | PIG SHA-256 |
+| --- | --- | --- | --- | --- |
+| Shareware 1.0 | 2365676 | b4621fb3d1b911c7fdd587faee84873fd92708f55b200e511fa0b5ab927c0194 | 33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557 | c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594 |
+| Shareware 1.1 | 2339773 | 5d8006cacac46fd512bc5583a20c0db97c2c39e3e47f02d60a6ad377dcce27c7 | 33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557 | 08970f41398e1c8689f8964dda025b9fdbde8f382249f4f5ca0c3f12d0e69e14 |
+| Shareware 1.2 | 2339773 | 5d8006cacac46fd512bc5583a20c0db97c2c39e3e47f02d60a6ad377dcce27c7 | 33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557 | 08970f41398e1c8689f8964dda025b9fdbde8f382249f4f5ca0c3f12d0e69e14 |
+| Shareware 1.3 | 2339773 | 5d8006cacac46fd512bc5583a20c0db97c2c39e3e47f02d60a6ad377dcce27c7 | 33ea715d15900a03e1a4df0549ed3292093281889bcc8793f0bf6685e2c5f557 | 08970f41398e1c8689f8964dda025b9fdbde8f382249f4f5ca0c3f12d0e69e14 |
+| Shareware 1.4 | 2339773 | 26d1e31e7709dfe6dddf17ccd37f5c82e866dce49a0faf07e90ba3213b288eab | b6db41b2405d3356229c4d34e36e710c35ee07f02f4cc2ba0781e9145de2512c | 710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54 |
+
+Compared displayed Shareware 1.0 -> 1.4 fields:
+
+| Projectile ID | Field | 1.0-1.3 | 1.4 |
+| --- | --- | --- | --- |
+| 19 | damage | 60 (all) | 22/24/26/28/30 |
+
+### Registered 1.0, later Registered releases and Saturn
+
+Registered 1.0 has an early graphics/audio PIG and a 30-declaration weapon
+table in BITMAPS.BIN in its HOG. The published BMREAD.C consumes a slot for
+WEAPON_UNUSED and treats @ declarations as Registered-only, not unused.
+There are 29 configured declarations in Registered mode. This interprets
+the table using published source rules; the 1.0 executable was not disassembled.
+
+Registered 1.4, 1.4a, Anniversary and 1.5 have byte-identical full PIGs.
+The 1.5 packed weapon table above therefore also describes their resource data.
+Saturn uses the same bounded 30 x 115-byte layout, but is not byte-identical.
+
+| Edition | Source | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| Registered 1.0 | HOG / BITMAPS.BIN | 44586 | 5c680c69aa8061fe985b1ccb3024db5ae70f5ab6c07672538f0038d90c9fcd1f |
+| Registered 1.0 | DESCENT.HOG | 7261423 | 661b486f859461d11d89a9998e292084d1017fb69514413bddcf3da26f138ca2 |
+| Registered 1.0 | DESCENT.PIG | 4520145 | e9d79c427a1d6f57048a1e776a7c3c1e3c17e8b596f0597926dc437e395548b7 |
+| Registered 1.4 | DESCENT.PIG | 4920305 | 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe |
+| Registered 1.4a | DESCENT.PIG | 4920305 | 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe |
+| Anniversary Edition | DESCENT.PIG | 4920305 | 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe |
+| Registered 1.5 | DESCENT.PIG | 4920305 | 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe |
+| Destination Saturn | DESCENT.PIG | 5039735 | 7ba97c8be98dc1a104a353fc673b3146058803438ebc7718e2d3104424617070 |
+| Registered 1.4-1.5 / Anniversary | packed weapon table | 3450 | de02efee97118ffc13a2b737596e84c4b1195ff63500918b632657bd42417546 |
+| Destination Saturn | packed weapon table | 3450 | 2bc59c523f6554abb3b7c3fc2a9962d45fd23244bf712a93e8315108bc9e69e7 |
+
+The six displayed physics fields (speed, damage, homing, lifetime, radius,
+bounce) were compared for every one of the 29 configured early Registered
+declarations against the later packed table. Fields not listed below agree
+in this comparison; slot 7 is unused in both. Other fields and runtime
+behavior are not established by this text-to-binary comparison.
+
+| Projectile ID | Field | Registered 1.0 | Registered 1.4-1.5 / Anniversary |
+| --- | --- | --- | --- |
+| 14 | damage | 30 (all) | 60 (all) |
+| 28 | damage | 120/120/120/159/199 | 80/80/80/120/150 |
+| 29 | damage | 22/24/26/28/30 | 11/12/13/14/15 |
+
+For Saturn the entire 3,450-byte weapon table was compared record by record.
+All differences are confined to the five strength integers of IDs 14, 28, 29.
+The other 27 packed records are byte-identical to the later Registered table.
+
+| Projectile ID | Field | Destination Saturn | Registered 1.4-1.5 / Anniversary |
+| --- | --- | --- | --- |
+| 14 | damage | 30 (all) | 60 (all) |
+| 28 | damage | 120/120/120/159/199 | 80/80/80/120/150 |
+| 29 | damage | 22/24/26/28/30 | 11/12/13/14/15 |
+
+In particular, do not infer that a shared DGSS or RLPD version identifies
+one exact resource set. Conversely, identical PIG or BITMAPS bytes do not
+prove identical executable behavior. The D2 tables are unaffected.
+
+Sources: [BMREAD.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BMREAD.C)
+and the existing [BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C) packed layout.
+
+<!-- END D1 HISTORICAL WEAPON COMPARISON -->
 
 ## Provenance and limitations
 
