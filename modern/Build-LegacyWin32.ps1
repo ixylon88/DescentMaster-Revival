@@ -128,6 +128,7 @@ $d1Resources = Join-Path $root 'core\dms_d1_resources.c'
 $fields = Join-Path $root 'core\dms_fields.c'
 $d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
 $d1Validation = Join-Path $root 'core\dms_d1_validation.c'
+$d1EffectTiming = Join-Path $root 'core\dms_d1_effect_timing.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
@@ -144,6 +145,7 @@ $tests = @(
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
     @{ Name = 'd1-edit-integrity'; Source = Join-Path $root 'tests\test_d1_edit_integrity.c' },
     @{ Name = 'd1-validation'; Source = Join-Path $root 'tests\test_d1_validation.c' },
+    @{ Name = 'd1-effect-timing'; Source = Join-Path $root 'tests\test_d1_effect_timing.c' },
     @{ Name = 'level';  Source = Join-Path $root 'tests\test_level.c' },
     @{ Name = 'mission'; Source = Join-Path $root 'tests\test_mission.c' },
     @{ Name = 'd1-structure'; Source = Join-Path $root 'tests\test_d1_structure.c' },
@@ -169,8 +171,11 @@ try {
     foreach ($test in $tests) {
         $name = "dms-$($test.Name)-tests.exe"
         $sources = @($probe, $format, $test.Source)
+        if ($test.Name -eq 'd1-effect-timing') {
+            $sources = @($d1EffectTiming, $test.Source)
+        }
         if ($test.Name -eq 'd1-validation') {
-            $sources = @($d1Validation, $d1PositionPolicy, $d1EditIntegrity, $test.Source)
+            $sources = @($d1Validation, $d1PositionPolicy, $d1EditIntegrity, $d1EffectTiming, $test.Source)
         }
         if ($test.Name -eq 'd1-edit-integrity') {
             $sources = @($d1EditIntegrity, $test.Source)
@@ -185,7 +190,7 @@ try {
             $sources = @($mission, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-structure') {
-            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $d1PositionPolicy, $d1EditIntegrity, $d1Validation, $test.Source)
+            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $d1PositionPolicy, $d1EditIntegrity, $d1Validation, $d1EffectTiming, $test.Source)
         }
         if ($test.Name -eq 'd1-ai') {
             $sources = @($d1Ai, $test.Source)
