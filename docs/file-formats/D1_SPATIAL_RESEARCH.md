@@ -466,3 +466,64 @@ equivalence remains unverified. The next implementation increment can
 select the stored-normal arithmetic path, without replicating the
 engine's entire persistent normal array. A bounded local per-side
 representation is sufficient for the planned checks.
+
+## Bounded C89 stored-normal side construction
+
+Refs #54. Following the fingerprint-specific result of PR #87, implement
+only the stored-normal arithmetic path as a standalone helper. Four
+distinct global vertex IDs and twelve signed raw 16.16 coordinates in
+local side order are the input; the caller also supplies whether the side
+is an internal connection (0 or 1). The output is the candidate type,
+final type, and two three-component normals. The helper rejects invalid
+IDs, flags, null arguments and unsupported arithmetic domains; on failure
+the output is cleared (provided it is non-null). Inputs and output must
+not overlap. Zero normals can be a modeled result, not a validity verdict.
+The helper does not itself establish level topology or point containment.
+
+Sort global IDs for the initial plane and internal triangle normals;
+restore orientation afterward. Test the fourth vertex using the
+unoriented canonical normal and an inclusive [-250,250] raw-unit band.
+Internal sides choose the diagonal through the smallest global ID;
+exterior sides use the original local-order dot-product sign. Compare
+the opposite vertices to the two triangle planes using the smaller ID
+on the diagonal as the origin. Revert unless both signs are nonzero and
+equal under the asymmetric [-251,250] classification. Quad normals are
+identical. No heap allocation, floating point, native 64-bit arithmetic
+or global normal table; the existing arithmetic helper is unchanged.
+No claim about measured DOS/Win16 stack usage is made.
+
+Actual local GCC 14.2.0 strict C89 with ASan and UBSan: 15 checks,
+zero failures. The standalone optimized shared library and Python 3.13.5
+comparison harness agreed on 40,000 generated side constructions
+(20,000 coordinate/ID cases, both internal/exterior settings) and
+every side of the 30 RDLs in the original Registered campaign HOG,
+including secret levels. Each comparison checks candidate, final type
+and all six normal components. Result: 91,998 sides, 75,918 final quads,
+8,075 TRI_02, 8,005 TRI_13, 568 reversions, zero zero-normal sides.
+The archive hash was unchanged; HOG SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052.
+Python compilation of the new harness passed. Original EXE runtime
+behavior and broader custom-level geometry have not been tested in
+this increment. Agreement is with the existing source-derived Python
+model, not a runtime equivalence proof.
+
+Locally tested blob IDs:
+
+- dms_d1_side.c: 61e060a2c63eeba330b865fe1643b5ec0b4f2fb6
+- dms_d1_side.h: 570bc2f2170f8e093bc6cda9897e06051aec4a6d
+- test_d1_side.c: b615b7ec6df870519e46565f10127d9e6b5239f7
+- verify_d1_sides.py: fe07b1ac08309c1f0f9e61c5def86983b51a17e9
+- unchanged dms_d1_normal.c: 36888f11c102ce993783cd0e7a4cb501bf38e8b6
+- unchanged dms_d1_normal.h: 497ea039f6d683564cbc0017529518ad6d100f5c
+- unchanged inspect_d1_side_types.py: 93eb26f80f0f143f6f0759d41d1a9e1ae9277f20
+- unchanged inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- unchanged inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+- unchanged audit_d1_assets.py: e019bdead8e20869bb6d9076efa18c9e9ec638ba
+
+The Linux C89 workflow and both Windows build scripts now compile and
+run the focused suite; Linux additionally runs generated comparisons.
+The Legacy D1 CoreTests artifact includes the new test executable.
+Those CI/build changes have not been run locally. Next: reconstruct the
+actual point classification (including the two triangle-plane rules),
+then integrate bounded geometry with object and AI path point validation.
+No production geometry validator, GUI or write authorization is changed.
