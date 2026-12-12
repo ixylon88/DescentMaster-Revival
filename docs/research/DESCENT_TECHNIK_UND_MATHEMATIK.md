@@ -1272,12 +1272,20 @@ Suchreihenfolge oder eine Kollisionsprüfung.
 Die bisherigen Schnittstellen bleiben erhalten; der zusätzliche
 Aufruf --locate-positions liefert die neuen Zähler und je Kategorie
 den ersten alternativen Segmentkandidaten mit Koordinatenoffset.
-14 gezielte C89-Tests und sieben synthetische Integrationstests
-sind vorbereitet. Ein vollständiger lokaler Checkout ist weiter
-nicht verfügbar; Ausführung des neuen Codes und neuer privater
-Referenzlauf sind noch zu verifizieren. Die beiden abschließenden
+14 neue C89-Tests und sieben synthetische Integrationstests
+sind erfolgreich; insgesamt 31 Punktprüfungen. GCC/Linux, MSVC
+und Open Watcom bestanden die CI. Lokal wurden die neue
+Punktfunktion und ihre Tests mit Sanitizern gegen die bereits
+vorhandene Arithmetikbibliothek kompiliert und geprüft. Das neue
+verifizierte Linux-CI-Artefakt lief außerdem lokal gegen alle 21
+Referenzspielstände: 1.797 Objektpositionen, 291 KI-Pfadpunkte,
+keine Originalabweichung. Alle 35 gezielten Koordinatenmutationen
+wurden als ohne Segmentkandidaten gemeldet. Die Originalarchive
+blieben unverändert. Positive Alternativen wurden synthetisch,
+nicht in den privaten Originalspielständen beobachtet. Die beiden abschließenden
 CI-Läufe von #92 waren erfolgreich. Es findet keine Reparatur,
 kein Umhängen und keine neue Schreibsperre statt.
 
-Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+Quellen: [PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92).
