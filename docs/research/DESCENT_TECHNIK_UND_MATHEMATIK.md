@@ -1119,7 +1119,8 @@ begrenzten Koordinatenlesers in die gemeinsame C89-Prüfung.
 Bis dahin ist der neue Python-Helfer ein Forschungswerkzeug, das
 die bestehende C89-Punktfunktion aufruft, kein Teil des Schreibpfads.
 
-Quellen: [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+Quellen: [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
 [technische Details und Messwerte](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeug-README](../../modern/tools/README.md).
