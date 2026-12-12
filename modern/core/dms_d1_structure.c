@@ -3,6 +3,8 @@
 #include "dms_d1_object.h"
 #include "dms_d1_resources.h"
 #include "dms_level.h"
+#include "dms_d1_vertices.h"
+#include "dms_d1_point.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,12 @@
 typedef enum RecordKind {
     OBJECT, WALL, DOOR, TRIGGER, ROBOT_CENTER, FUEL_CENTER
 } RecordKind;
+
+typedef struct PositionContext {
+    const DmsD1LevelIndex *index;
+    DmsD1Vertices vertices;
+    DmsD1PositionReport *report;
+} PositionContext;
 
 typedef struct Reader {
     FILE *file;
@@ -35,6 +43,7 @@ typedef struct Reader {
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
     const DmsD1Geometry *geometry;
+    PositionContext *positions;
 } Reader;
 
 static unsigned long le32(const unsigned char *p)
@@ -82,6 +91,57 @@ static int reference_error(Reader *r)
     return 0;
 }
 
+static long signed32(const unsigned char *p)
+{
+    unsigned long n = le32(p);
+    return n <= 2147483647UL ? (long)n : -1L - (long)(0xffffffffUL - n);
+}
+
+/* Called only after the record's active segment index is checked. */
+static int position(Reader *r, unsigned int segment, const unsigned char *raw,
+    unsigned long offset, int ai)
+{
+    PositionContext *ctx = r->positions;
+    DmsD1PositionReport *p;
+    unsigned int i, j, ids[8], internal, mask;
+    unsigned char b[12];
+    long points[24], point[3];
+    if (!ctx) return 1;
+    p = ctx->report;
+    for (i = 0U; i < 8U; ++i) {
+        ids[i] = ctx->index->segments[segment].vertices[i];
+        if (!dms_d1_vertices_read(&ctx->vertices, ids[i], b)) goto failed;
+        for (j = 0U; j < 3U; ++j) points[3U*i+j] = signed32(b+4U*j);
+    }
+    for (i = 0U; i < 3U; ++i) point[i] = signed32(raw+4U*i);
+    internal = 63U & ~(r->geometry->boundary[segment] | r->geometry->external[segment]);
+    if (!dms_d1_point_mask(ids, points, internal, point, &mask)) goto failed;
+    if (ai) {
+        ++p->ai_points;
+        if (mask) {
+            if (!p->ai_outside) {
+                p->first_ai_offset = offset;
+                p->first_ai_mask = mask;
+            }
+            ++p->ai_outside;
+        }
+    } else {
+        ++p->objects;
+        if (mask) {
+            if (!p->objects_outside) {
+                p->first_object_offset = offset;
+                p->first_object_mask = mask;
+            }
+            ++p->objects_outside;
+        }
+    }
+    return 1;
+failed:
+    r->report->section = ai ? "AI position calculation" : "object position calculation";
+    r->status = DMS_D1_STRUCTURE_POSITION;
+    return 0;
+}
+
 /* Only live records are checked. The loader rebuilds object next/prev links;
    spare union members and unused slots can retain stale bytes. */
 static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
@@ -105,6 +165,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 r->status = DMS_D1_STRUCTURE_RESOURCE;
                 return 0;
             }
+            if (!position(r, le16(p + 14U), p + 18U,
+                r->report->offset - 264UL + 18UL, 0)) return 0;
             break;
         case WALL:
             if (r->resources && !dms_d1_resource_wall(r->resources, p)) {
@@ -320,6 +382,8 @@ static int ai_state(Reader *r)
             r->report->section = "AI path adjacency";
             return reference_error(r);
         }
+        if (r->positions && dms_d1_ai_point_required(&r->ai, i) &&
+            !position(r, current, record + 4U, r->report->offset - 12UL, 1)) return 0;
         previous = current;
     }
     return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
@@ -376,7 +440,8 @@ static void parse(Reader *r)
 
 static DmsD1StructureStatus check(const char *path,
     unsigned int segments, DmsD1StructureReport *report, int references,
-    const DmsD1PigMetadata *resources, const DmsD1Geometry *geometry)
+    const DmsD1PigMetadata *resources, const DmsD1Geometry *geometry,
+    PositionContext *positions)
 {
     Reader r;
     if (report == NULL) return DMS_D1_STRUCTURE_ARGUMENT;
@@ -388,6 +453,7 @@ static DmsD1StructureStatus check(const char *path,
     r.references = references;
     r.resources = resources;
     r.geometry = geometry;
+    r.positions = positions;
     memset(&r.ai, 0, sizeof(r.ai));
     memset(r.wall_seen, 0, sizeof(r.wall_seen));
     memset(r.door_seen, 0, sizeof(r.door_seen));
@@ -404,13 +470,13 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0, NULL, NULL);
+    return check(path, segments, report, 0, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1, NULL, NULL);
+    return check(path, segments, report, 1, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
@@ -425,17 +491,22 @@ DmsD1StructureStatus dms_check_d1_resources(const char *path,
         report->section = "PIG metadata";
         return DMS_D1_STRUCTURE_RESOURCE;
     }
-    return check(path, segments, report, 1, &resources, NULL);
+    return check(path, segments, report, 1, &resources, NULL, NULL);
 }
 
-DmsD1StructureStatus dms_check_d1_geometry(const char *path,
+static DmsD1StructureStatus check_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
-    DmsD1StructureReport *report)
+    DmsD1StructureReport *report, DmsD1PositionReport *positions)
 {
     DmsD1PigMetadata resources;
     DmsLevelMetadata metadata;
     DmsD1Geometry *geometry;
+    DmsD1LevelIndex *index = NULL;
+    FILE *stream = NULL;
+    PositionContext *ctx = NULL;
+    DmsLevelStatus level_status;
     DmsD1StructureStatus status;
+    if (positions) memset(positions, 0, sizeof(*positions));
     if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (!path || !*path || !pig_path || !*pig_path ||
@@ -445,16 +516,61 @@ DmsD1StructureStatus dms_check_d1_geometry(const char *path,
         report->section = "RDL geometry allocation";
         return DMS_D1_STRUCTURE_MEMORY;
     }
-    if (dms_read_d1_level_geometry(level_path, level_entry, &metadata, geometry)
-        != DMS_LEVEL_OK) {
+    if (positions) {
+        index = (DmsD1LevelIndex *)malloc(sizeof(*index));
+        ctx = (PositionContext *)malloc(sizeof(*ctx));
+        if (!index || !ctx) {
+            free(index);
+            free(ctx);
+            free(geometry);
+            report->section = "RDL position index allocation";
+            return DMS_D1_STRUCTURE_MEMORY;
+        }
+        level_status = dms_open_d1_level_index(level_path, level_entry,
+            &metadata, geometry, index, &stream);
+    } else level_status = dms_read_d1_level_geometry(level_path, level_entry, &metadata, geometry);
+    if (level_status != DMS_LEVEL_OK) {
         report->section = "RDL geometry";
         status = DMS_D1_STRUCTURE_GEOMETRY;
     } else if (!dms_d1_pig_metadata(pig_path, &resources)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
+    } else if (positions && !dms_d1_vertices_init(&ctx->vertices, stream,
+        index->vertex_start, index->vertex_end, metadata.vertices)) {
+        report->section = "RDL coordinate table";
+        status = DMS_D1_STRUCTURE_POSITION;
     } else {
-        status = check(path, metadata.segments, report, 1, &resources, geometry);
+        if (ctx) {
+            ctx->index = index;
+            ctx->report = positions;
+        }
+        status = check(path, metadata.segments, report, 1, &resources, geometry, ctx);
     }
+    if (stream && fclose(stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
+        report->section = "RDL close";
+        status = DMS_D1_STRUCTURE_IO;
+    }
+    free(ctx);
+    free(index);
     free(geometry);
+    if (positions && status != DMS_D1_STRUCTURE_OK) memset(positions, 0, sizeof(*positions));
     return status;
+}
+
+DmsD1StructureStatus dms_check_d1_geometry(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report)
+{
+    return check_geometry(path, pig_path, level_path, level_entry, report, NULL);
+}
+
+DmsD1StructureStatus dms_check_d1_positions(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions)
+{
+    if (!positions) {
+        if (report) memset(report, 0, sizeof(*report));
+        return DMS_D1_STRUCTURE_ARGUMENT;
+    }
+    return check_geometry(path, pig_path, level_path, level_entry, report, positions);
 }

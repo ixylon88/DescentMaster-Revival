@@ -14,10 +14,21 @@ typedef struct DmsD1Geometry {
     unsigned short robot_original_segment[20];
 } DmsD1Geometry;
 
+/* Optional retained topology index; only vertex IDs, not coordinates. */
+typedef struct DmsD1SegmentVertices {
+    unsigned short vertices[8];
+} DmsD1SegmentVertices;
+
 /* Read packed segment records within the independently bounded mine section.
    start follows the vertex table; end is the game-data offset. */
 int dms_d1_geometry_read(FILE *file, long start, long end,
     unsigned int vertices, unsigned int segments, DmsD1Geometry *out);
+
+/* Same walk, borrowing storage for at least segments entries. On failure
+   the index is unusable; geometry is cleared. NULL uses temporary storage. */
+int dms_d1_geometry_read_indexed(FILE *file, long start, long end,
+    unsigned int vertices, unsigned int segments, DmsD1Geometry *out,
+    DmsD1SegmentVertices *index);
 
 /* wall_type 255 denotes no wall. Check potentially rendered sides only. */
 int dms_d1_geometry_texture(const DmsD1Geometry *g, unsigned int segment,

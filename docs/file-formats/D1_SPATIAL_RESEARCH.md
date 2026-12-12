@@ -676,3 +676,61 @@ See the tool README for the parameterized archive/loose-file commands.
 Next: connect the existing bounded vertex reader and segment
 topology to the shared C89 streaming validator in a diagnostic mode,
 then settle repair/search and acceptance policy before a write gate.
+
+## Streaming position diagnostic in the shared C89 parser
+
+Refs #54, after #90. This increment adds an opt-in
+dms_check_d1_positions entry point, not a new save parser. The existing
+structural, reference, PIG and geometry checks must succeed. The
+same read-only RDL/HOG stream used to validate the mine is retained
+for coordinate reads, with absolute bounds for the selected vertex
+table. The checked topology walk can retain its existing segment
+vertex-ID index rather than allocate a second copy. The ordinary
+geometry entry point retains its previous behavior.
+
+The retained index reserves 900 * 8 unsigned short IDs (14,400 bytes
+on the intended targets with 16-bit unsigned short), plus two offsets.
+This replaces the temporary topology allocation in position mode; it
+is not a dense coordinate array. The optional context uses the existing
+eight 96-byte coordinate pages (768 bytes of payload), and reconstructs
+one segment's 24 raw coordinate components at a time. No persistent
+normal array is allocated. Actual peak memory, stack consumption and
+runtime on DOS/Win16 are not measured. The fixed maximum-size index
+may reserve more IDs than the previous count-sized temporary allocation
+on small levels; revisit this in #68 if needed.
+
+After active object/reference and resource checks, the common parser
+classifies object positions; in its existing AI pass it classifies
+only the marked pool entries, once each. Coordinates are decoded
+explicitly from signed little-endian 32-bit values. The return status
+is independent of the result mask: nonzero masks increment diagnostic
+counters and record the first coordinate offset/mask for each category;
+read/arithmetic failure returns POSITION and clears all diagnostic
+counters. Any later parser failure clears the report too. The
+existing dms_check_d1_geometry API remains available; its report ABI
+is unchanged. No source position is repaired or written.
+
+The synthetic integration harness creates a small RDL and HOG, PIG
+metadata and packed v7 save with two active objects, two referenced
+AI points and deliberately stale unused slots. It exercises the
+loose and HOG path, coordinate-only mutations, trailing truncation,
+unsupported arithmetic and missing HOG entry; seven integrated
+cases are configured in Linux CI. The existing Windows structure
+test executable gains a --check-positions diagnostic command.
+The same harness can compare aggregate counts and exact EOF against
+the #90 independent model using explicitly identified private pairs.
+
+Actual local check at preparation: Python 3.13.5 compiled the new
+harness; its synthetic RDL/HOG and DGSS fixture parsed correctly
+through the existing Python model and the previous compiled C89
+point library. The four live positions were accepted; the two
+coordinate mutations gave mask 0x08. The local fixture script Git
+blob 3619da13e33645e608860e82b38ea26097403c9f matches GitHub.
+This is fixture/model verification, NOT execution of the new
+integrated streaming implementation. The retained local workspace
+does not contain the full C source tree and network checkout failed.
+The seven end-to-end cases, updated Windows builds and full private
+corpus rerun remain pending; do not report them as passing without
+actual results. See tool README for exact commands. The existing
+original-game execution and runtime equivalence limitations remain.
+No new write gate or production GUI integration.

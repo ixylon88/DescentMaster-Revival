@@ -255,6 +255,17 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-positions") == 0) {
+            DmsD1PositionReport p;
+            status = dms_check_d1_positions(argv[2], argv[3], argv[4],
+                argc == 6 ? argv[5] : NULL, &report, &p);
+            printf("%d: %s at %lu\n", (int)status,
+                   report.section ? report.section : "input", report.offset);
+            printf("objects=%u outside=%u ai=%u outside=%u object_offset=%lu object_mask=%u ai_offset=%lu ai_mask=%u\n",
+                p.objects, p.objects_outside, p.ai_points, p.ai_outside,
+                p.first_object_offset, p.first_object_mask, p.first_ai_offset, p.first_ai_mask);
+            return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+        }
         if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {
             status = dms_check_d1_geometry(argv[2], argv[3], argv[4],
                 argc == 6 ? argv[5] : NULL, &report);

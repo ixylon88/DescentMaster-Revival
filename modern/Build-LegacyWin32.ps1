@@ -173,7 +173,7 @@ try {
             $sources = @($mission, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-structure') {
-            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $test.Source)
+            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $test.Source)
         }
         if ($test.Name -eq 'd1-ai') {
             $sources = @($d1Ai, $test.Source)

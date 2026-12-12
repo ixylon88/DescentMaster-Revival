@@ -56,8 +56,13 @@ int dms_d1_ai_point(const DmsD1AiReferences *refs, unsigned int index,
     const unsigned char record[DMS_D1_AI_POINT_BYTES], unsigned int segments)
 {
     if (index >= DMS_D1_AI_POINTS || segments < 1U || segments > 900U) return 0;
-    return !marked(refs->points, index) ||
+    return !dms_d1_ai_point_required(refs, index) ||
            (record[2] == 0U && record[3] == 0U && le16(record) < segments);
+}
+
+int dms_d1_ai_point_required(const DmsD1AiReferences *refs, unsigned int index)
+{
+    return refs && index < DMS_D1_AI_POINTS && marked(refs->points, index);
 }
 
 int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index)

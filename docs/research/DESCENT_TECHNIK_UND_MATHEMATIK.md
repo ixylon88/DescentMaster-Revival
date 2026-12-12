@@ -1124,3 +1124,44 @@ Quellen: [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90),
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
 [technische Details und Messwerte](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeug-README](../../modern/tools/README.md).
+
+## 20. Vom Forschungsmodell zur gemeinsamen Streaming-Prüfung
+
+![Datenfluss der gemeinsamen räumlichen Diagnose](figures/streaming-position-check.svg)
+
+Der gemeinsame C89-Parser erhält einen optionalen Diagnosepfad.
+Die bisherige Topologieprüfung darf hierfür ihre Eckpunktnummern
+behalten. Aus dem bereits geöffneten und geprüften RDL- bzw.
+HOG-Datenstrom werden die Koordinaten über den bestehenden Cache
+gelesen. Es wird nur ein Segment mit acht Punkten aufgebaut,
+nicht das gesamte Normalen- oder Koordinatenarray der Engine.
+
+Die 900 möglichen Segmentplätze erfordern im Index maximal
+900 × 8 × 2 = 14.400 Bytes auf den vorgesehenen 16-Bit-short-Zielen.
+Der Cache enthält 768 Bytes Nutzdaten; dazu kommen Verwaltungsdaten,
+lokale Vektoren und der bestehende Parser. Dies ist eine Berechnung
+der Datenstruktur, keine gemessene Spitzenbelegung. Bei kleineren
+Leveln reserviert der neue optionale Index mehr als die bisherige
+temporäre, an die Segmentanzahl angepasste Topologietabelle.
+
+Ein gültiger Diagnoseaufruf kann außerhalb liegende Punkte melden.
+Ein Fehler bei der Koordinatenbeschaffung oder Festkommarechnung
+ist hingegen ein Fehlerstatus, keine leere gültige Maske. Der
+Bericht enthält die Anzahl geprüfter Objekte und aktiver KI-Punkte
+sowie Anzahl, ersten Datei-Offset und Seitenmaske der Auffälligkeiten.
+Bei einem späteren Parserfehler werden Teilergebnisse verworfen.
+Die Ergebnisse autorisieren noch keine Schreiboperation.
+
+Ein synthetisches Würfellevel mit zwei Objekten und zwei aktiven
+KI-Punkten wurde lokal mit dem bisherigen Modell überprüft. Vier
+Originalpositionen des Fixtures wurden akzeptiert, zwei veränderte
+Koordinaten ergaben jeweils die Maske 0x08. Der neue Python-Helfer
+ist kompiliert; seine Git-Blob-ID stimmt mit dem PR überein.
+Sieben vollständige Integrationstests sind in der CI vorbereitet,
+aber noch nicht ausgeführt. Der neue gemeinsame C89-Pfad und
+die früheren privaten Referenzpaare wurden hier noch nicht lokal
+durchlaufen. Keine Aussagen über tatsächliche DOS-/Win16-Laufzeit.
+
+Quellen: [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90).
