@@ -41,7 +41,7 @@ int main(void)
     check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_HOLD_UNMATCHED, "mixed priority");
     memset(&l, 0, sizeof(l));
     p.objects_outside = p.ai_outside = 0U;
-    for (status = 1U; status <= (unsigned int)DMS_D1_STRUCTURE_POSITION; ++status)
+    for (status = 1U; status <= (unsigned int)DMS_D1_STRUCTURE_SETTINGS; ++status)
         check(dms_d1_position_decision((DmsD1StructureStatus)status, &s, &p, &l) == DMS_D1_POSITION_UNAVAILABLE, "parser failure dominates clean counts");
     check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, NULL, &p, &l) == DMS_D1_POSITION_UNAVAILABLE, "missing structure");
     check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, NULL, &l) == DMS_D1_POSITION_UNAVAILABLE, "missing positions");
