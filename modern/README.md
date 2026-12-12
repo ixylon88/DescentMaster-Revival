@@ -51,13 +51,15 @@ independent editor**, not the separate historical Descent Master 2.0a.
 
 ## Weapon reference for DOS and Windows 9x
 
-The same five-edition weapon analysis is supplied in two text formats:
+The weapon analysis (five baseline editions plus historical D1 releases, including Saturn) is supplied in two text formats:
 
 - [WEAPONS.md](WEAPONS.md) is the authoritative Markdown reference.
 - [WEAPONS.txt](WEAPONS.txt) is the **generated** plain-text version,
   with a maximum of **78 columns**, ASCII characters and table rows expanded
   to readable field/value records. It works with DOS `TYPE` / `MORE` and
   classic Windows Notepad without a Markdown viewer.
+
+See [historical D1 weapon comparison](WEAPONS.md#d1-historical-edition-cross-check-all-supplied-releases) and the [research tool instructions](tools/README.md) for the reproducible historical supplement. The baseline generator must not silently discard it.
 
 When `WEAPONS.md` changes, regenerate the derived text on a development
 machine using:
