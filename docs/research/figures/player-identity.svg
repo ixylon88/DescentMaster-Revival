@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="300" viewBox="0 0 830 300">
+<rect width="830" height="300" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#183044">
+<text x="24" y="33" font-size="20" font-weight="bold">DGSS v7 – Spielerblock und Objektidentität</text>
+<rect x="24" y="63" width="352" height="62" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="40" y="85" font-size="15" font-weight="bold">Aktuelles Level · 0x13b1 · i32</text>
+<text x="40" y="107" font-size="14">Geheimlevel −1: ff ff ff ff</text>
+<rect x="452" y="63" width="354" height="62" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="468" y="85" font-size="15" font-weight="bold">Player.level · 0x13e6 · i8</text>
+<text x="468" y="107" font-size="14">ff → Vorzeichenerweiterung</text>
+<path d="M452 94 H376" stroke="#1e6077" stroke-width="2"/>
+<text x="414" y="86" text-anchor="middle" font-size="19" font-weight="bold">=</text>
+<rect x="24" y="151" width="352" height="65" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="40" y="175" font-size="15" font-weight="bold">Player.objnum · 0x13cd · i32</text>
+<text x="40" y="197" font-size="14">Gültiger Index in der Objekttabelle</text>
+<rect x="452" y="151" width="354" height="65" rx="6" fill="#d9eff5" stroke="#1e6077"/>
+<text x="468" y="175" font-size="15" font-weight="bold">Referenziertes Objekt</text>
+<text x="468" y="197" font-size="14">Typ 4 / 12 (bestehende Regel), ID 0</text>
+<path d="M376 183 H452 m-8 -4 l8 4 -8 4" stroke="#1e6077" stroke-width="2" fill="none"/>
+<text x="24" y="251" font-size="14">Objektindex ≠ Spieler-ID. Keine Reparatur; keine neue Regel für Netzwerkstatus oder Besitzwerte.</text>
+<text x="24" y="275" font-size="13" fill="#475569">Modell für laufende Einzelspieler-Level; Missions- und Installationsidentität bleiben offen.</text>
+</g></svg>
