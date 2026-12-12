@@ -15,7 +15,54 @@ Python 3 is sufficient for extracted files. Direct 7z inventory additionally req
 | `inspect_d1_spatial.py` | Measure raw coordinate, plane, triangle and candidate halfspace properties; optionally cross-check C89 collinearity |
 | `inspect_d1_normals.py` | Source-derived DOS fixed-point normal and initial plane-distance reference model; compare with exact geometry |
 | `audit_d1_assets.py` | Inventory EXEs, PIGs, HOGs, pilots and saves with SHA-256; check HOG directory boundaries |
+| `extend_d1_weapons.py` | Compare historical D1 resource files and extend WEAPONS.md reproducibly |
 | `verify_d1_side_textures.py` | Batch check of actual C89 geometry helper against matched private save/RDL pairs, including negative texture cases |
+
+### Historical D1 weapon reference supplement
+
+The baseline generator `generate_weapons.py` builds the original five-edition
+reference from matching private D1/D2 files and naming lists. The historical
+supplement compares additional **D1** releases and keeps the existing D2
+tables intact. Run the following with Python 3.13.5 and libarchive (or
+equivalently arranged extracted private directories). Replace example
+paths with the actual archives; the expected member paths are explicit in
+the script. No original assets or decoded BITMAPS text are emitted.
+
+```sh
+python modern/tools/extend_d1_weapons.py \
+  --shareware /private/shareware.7z \
+  --registered /private/registered-1.0-1.4-1.4a.7z \
+  --saturn /private/saturn.7z \
+  --anniversary /private/anniversary.7z \
+  --reference /private/registered-1.5.7z \
+  --weapons modern/WEAPONS.md
+node modern/tools/render_weapons_text.js
+```
+
+To verify the supplement against original inputs without writing, repeat
+the Python command with `--check`. To regenerate the baseline and historical
+reference together, first run the same Python command **without**
+`--weapons` and redirect stdout to a temporary ASCII section file. Pass
+that file as `--d1-history-section` to the original baseline generator
+alongside its existing required input arguments, then run the text renderer.
+The baseline generator rejects overwriting an extended reference without
+the explicit historical section.
+
+Verification on 2026-12-12: the supplied private archives for Shareware
+1.0-1.4, Registered 1.0/1.4/1.4a, Saturn, Anniversary and Registered 1.5
+were opened directly. The source-derived six numeric fields of all 29
+configured early Registered declarations and all Shareware declarations
+were compared; the complete Saturn 3,450-byte packed table was compared
+against Registered 1.5. The five archive hashes were checked unchanged.
+The generated section is 5,550 ASCII bytes (Git blob
+360174584f4eca3bfe289d0bb28047f8ef51c6d1). The exact script blob
+48a3834c1105f6c115a5ba90d5609b2eb04ea449 and reused audit helper
+e019bdead8e20869bb6d9076efa18c9e9ec638ba match the repository.
+Levels of the World is a level collection; the inspected archive
+contains no PIG or main DESCENT.HOG and adds no independent weapon table.
+No early executable behavior or save compatibility was inferred from
+resource identity. The earlier D2 baseline tables are retained, not
+regenerated from private HAM files in this increment.
 
 ### Spatial research
 
