@@ -1793,3 +1793,42 @@ Test auf dem verifizierten #106-Artefakt waren erfolgreich:
 [PR #107](https://github.com/ixylon88/DescentMaster-Revival/pull/107).
 Die neue Gesamtintegration, Elternketten der Submodelle und das
 gespeicherte Robotermodell sind noch nicht geprueft.
+
+
+## Elternketten der Waffenpositionen (PR #108)
+
+Die Originalroutine calc_gun_point wandert von der Waffenposition
+ueber die Elternindizes zur Wurzel 0. Jeder Schritt transformiert
+die Koordinaten in das uebergeordnete Submodell. Ein Modell mit
+n Submodellen hat hoechstens n-1 verschiedene Nichtwurzelknoten
+auf einer solchen Kette. Ist die Wurzel nach n-1 Schritten nicht
+erreicht, kann die Kette nicht gueltig sein. Ein erreichbarer
+Zyklus oder ein Index ausserhalb des Modells wird abgewiesen.
+
+![Gueltige Elternkette und erreichbarer Zyklus](figures/d1-gun-parent-chains.svg)
+
+Geprueft werden bewusst nur die von definierten Waffenpositionen
+aus erreichbaren Ketten, nicht der gesamte Modellgraph. Der
+Elternwert der Wurzel ist fuer diese Routine bedeutungslos.
+Pro Modell genuegt eine Zehn-Bit-Maske der Startpositionen.
+Die C89-Implementierung verwendet einen begrenzten Schrittzaehler;
+das Python-Referenzmodell unabhaengig davon eine Menge besuchter
+Knoten. Die 85 Masken benoetigen auf einem 16-Bit-ABI 170 Bytes,
+auf einem 32-Bit-ABI 340 Bytes, zusaetzlich zehn Elternbytes;
+keine gemessene Stack-Aussage.
+
+Die bekannte PIG enthaelt 45 Waffenpositionen: 7 direkt an der
+Wurzel, 9 mit einem und 29 mit zwei Elternschritten. 64
+verschiedene Modell/Knoten-Elternverweise werden erreicht.
+Lokal: 182 C89-Pruefungen mit ASan/UBSan, 13 Python-Tests und
+1144 private PIG-Testlaeufe (410 Annahmen, 734 Ablehnungen).
+Die neue Elternkettenmatrix umfasst 340 Faelle (119/221);
+Originalarchiv unveraendert. #107 CI und verifiziertes Artefakt
+waren ebenfalls erfolgreich: 332 Strukturtests, 142 PIG-Tests,
+804 PIG-Matrixfaelle, 21 Originalspielstaende und 252 KI-Mutationen.
+Beide Archive unveraendert. Quellen und genaue Reproduktion:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #108](https://github.com/ixylon88/DescentMaster-Revival/pull/108).
+Die neue Gesamtintegration, andere Elternkettenverbraucher und
+das gespeicherte Robotermodell bleiben offen.

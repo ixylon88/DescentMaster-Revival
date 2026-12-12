@@ -1082,3 +1082,40 @@ capacity and 176 joint matrix runs matched previous expectations.
 The private AI matrix on the #106 executable passed again: 21 originals,
 918 active AI records, 84 accepted and 168 rejected mutations. Both
 archives unchanged. No private data added to Git.
+
+
+### Gun-position parent chains (#108)
+
+Use the same focused C89 build and private archive invocation as #105.
+The current inspect_d1_robot_joints.py runs four mutation matrices;
+the independent oracle uses a visited-node set rather than the C89
+bounded step counter. GCC 14.2.0 strict C89 with ASan/UBSan: 182 checks;
+Python 3.13.5: 13 tests. Previous three matrices still pass
+(72/202, 50/126, 169/185 accepted/rejected); new parent matrix
+119/221, 340 cases. Totals: 1144 runs, 410 accepted and 734 rejected,
+including no-op possibilities. The original reference PIG has 45 gun
+positions with depths 0:7, 1:9, 2:29; 64 distinct model/parent links.
+Archive SHA-256 unchanged. The new C89 rule covers only paths starting
+at defined gun positions, not all submodel hierarchies.
+
+Tested Git blobs: C source b8f4a3100261470458ca35ebbb52fa8cccd57eed,
+C test 77e52527a81c3127647411e1e15d50af2f62e4da, Python tool
+4d4212f41f4402e2fd7b27bd66c291349564adf6; header and archive reader
+unchanged. New CI and integrated CLI verification remain pending.
+
+#107 follow-up: CI artifacts 16645195507 (diagnostics ZIP SHA-256
+b35ea25816dee548f7b627aabf1c1c79b149fd2a4605bb068af196a53ea87020)
+and 16645460162 (scripts ZIP SHA-256
+f855838c84227c6397930c65ad927d959b48a0a651033a8e35df014555f095c8).
+All three internal checksums and build test merge
+6a5fdca6f5188318dc04d7454fe034b93d2c7fdb verified. Six script blob
+IDs checked against #107 (five AI dependencies unchanged from #106;
+robot tool 3fecd286c7df4e1cd780e5c9cf8bf727cba5bfbe).
+Local rerun: 332 structure and 142 PIG checks, 11 Python tests, 804
+PIG matrix cases and the private AI matrix (21 originals, 918 active
+AI records, 84 accepted and 168 rejected mutations). Both private
+archive hashes remained unchanged. The first AI invocation used an
+incorrect custom mission fallback and stopped; the corrected run used
+the explicitly supplied Levels of the World collection and completed.
+Use the existing command with matching roots, fallback and special
+root; no source or private data modified by that correction.

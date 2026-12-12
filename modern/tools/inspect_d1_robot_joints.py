@@ -12,6 +12,18 @@ import unittest
 ROBOTS, JOINTS, MODELS = 38440, 53024, 61750
 
 
+def parent_path(data, model, start, count):
+    """Return the nonroot nodes visited, or None for a bad chain."""
+    at = MODELS + 4 + 734 * model + 452
+    seen = set()
+    while start != 0:
+        if not 0 <= start < count or start in seen:
+            return None
+        seen.add(start)
+        start = data[at + start]
+    return seen
+
+
 def inspect(data, active_only=False):
     def i32(at):
         return struct.unpack_from('<i', data, at)[0]
@@ -33,6 +45,7 @@ def inspect(data, active_only=False):
         raise ValueError('invalid model submodel count')
     totals = Counter(robots=nr, declared_joints=nj, models=nm)
     findings = Counter()
+    visited = set()
     for robot in range(nr):
         at = ROBOTS + 4 + 486 * robot
         model, guns = struct.unpack_from('<ii', data, at)
@@ -50,6 +63,13 @@ def inspect(data, active_only=False):
                 findings['gun submodel outside physical capacity'] += 1
             elif 0 <= model < nm and sub >= submodels[model]:
                 findings['gun submodel outside robot model'] += 1
+            elif 0 <= model < nm:
+                chain = parent_path(data, model, sub, submodels[model])
+                if chain is None:
+                    findings['invalid gun parent chain'] += 1
+                else:
+                    totals['gun chain depth=' + str(len(chain))] += 1
+                    visited.update((model, node) for node in chain)
         # Inventory body group even for zero-gun types; normal AI animation
         # skips those types. Other consumers need separate review.
         for group in range(guns + 1):
@@ -70,6 +90,7 @@ def inspect(data, active_only=False):
                         findings['joint outside physical angle array'] += 1
                     elif 0 <= model < nm and joint >= submodels[model]:
                         findings['joint outside robot model'] += 1
+    totals['distinct parent links'] = len(visited)
     return totals, findings
 
 
@@ -169,6 +190,33 @@ class Tests(unittest.TestCase):
         self.assertFalse(compatible(data))
         struct.pack_into('<i', data, MODELS+4, 3)
         self.assertTrue(compatible(data))
+
+
+    def test_parent_chain(self):
+        data = self.fixture()
+        at = MODELS+4+452
+        struct.pack_into('<i', data, MODELS+4, 4)
+        data[ROBOTS+4+104] = 3
+        data[at:at+4] = bytes((255, 0, 1, 2))
+        self.assertTrue(compatible(data))
+        self.assertEqual(parent_path(data, 0, 3, 4), {1, 2, 3})
+        for bad in (1, 3, 4, 255):
+            data[at+1] = bad
+            self.assertFalse(compatible(data))
+        data[ROBOTS+4+104] = 0
+        self.assertTrue(compatible(data))
+
+    def test_parent_shared_model(self):
+        data = self.fixture()
+        at = MODELS+4+452
+        data[ROBOTS+4+104] = 0
+        data[at+1] = 1
+        self.assertTrue(compatible(data))
+        struct.pack_into('<i', data, ROBOTS, 2)
+        second = ROBOTS+4+486
+        struct.pack_into('<ii', data, second, 0, 1)
+        data[second+104] = 1
+        self.assertFalse(compatible(data))
 
 
 REFERENCE_SHA256 = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
@@ -298,13 +346,60 @@ def verify_models(data, executable):
             for value in (-1, nm, 85):
                 trial(at, '<i', value, False)
             trial(at, '<i', model, True)
-            trial(at + 104, '<B', count - 1, True)
+            trial(at + 104, '<B', count - 1)
             trial(at + 104, '<B', count, False)
         for model in sorted(models):
             for count in range(1, 11):
                 trial(MODELS + 4 + 734 * model, '<i', count)
     print('Distinct active robot models:', len(models))
     print('C89 model bounds matrix:', dict(sorted(totals.items())))
+
+
+def verify_parents(data, executable):
+    """Mutate each reached parent edge, root bytes and unrelated nodes."""
+    if hashlib.sha256(data).hexdigest() != REFERENCE_SHA256 or not compatible(data):
+        raise ValueError('parent matrix requires the known compatible reference PIG')
+    nr, = struct.unpack_from('<i', data, ROBOTS)
+    reached = {}
+    totals = Counter()
+    for robot in range(nr):
+        at = ROBOTS + 4 + 486 * robot
+        model, guns = struct.unpack_from('<ii', data, at)
+        if not guns:
+            continue
+        count, = struct.unpack_from('<i', data, MODELS+4+734*model)
+        nodes = reached.setdefault(model, set())
+        for start in data[at+104:at+104+guns]:
+            nodes.update(parent_path(data, model, start, count))
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / 'reference.pig'
+
+        def trial(at, value, accepted):
+            changed = bytearray(data)
+            changed[at] = value
+            if compatible(changed) != accepted:
+                raise ValueError('independent parent expectation differs')
+            target.write_bytes(changed)
+            result = subprocess.run([str(executable.resolve()), str(target)],
+                                    capture_output=True, check=False)
+            if result.returncode != (0 if accepted else 1) or target.read_bytes() != changed:
+                raise ValueError(f'parent matrix: offset {at}, value {value}, exit {result.returncode}')
+            totals['accepted' if accepted else 'rejected'] += 1
+
+        for model, nodes in sorted(reached.items()):
+            at = MODELS+4+734*model
+            count, = struct.unpack_from('<i', data, at)
+            at += 452
+            trial(at, 255, True)
+            for node in sorted(nodes):
+                for value, accepted in ((0, True), (node, False), (count, False), (255, False)):
+                    trial(at+node, value, accepted)
+                parent = data[at+node]
+                if parent:
+                    trial(at+parent, node, False)
+            for node in sorted(set(range(1, count)) - nodes):
+                trial(at+node, 255, True)
+    print('C89 gun parent matrix:', dict(sorted(totals.items())))
 
 
 def inspect_archive(path, executable=None):
@@ -321,6 +416,7 @@ def inspect_archive(path, executable=None):
                 verify_capacity(data, executable)
                 verify_joint_indices(data, executable)
                 verify_models(data, executable)
+                verify_parents(data, executable)
     if hashlib.sha256(path.read_bytes()).hexdigest() != before:
         raise ValueError('archive changed')
     print('Archive SHA-256:', before)
@@ -355,6 +451,7 @@ def main():
         verify_capacity(data, args.executable)
         verify_joint_indices(data, args.executable)
         verify_models(data, args.executable)
+        verify_parents(data, args.executable)
     digest = hashlib.sha256(data).hexdigest()
     if hashlib.sha256(args.pig.read_bytes()).hexdigest() != digest:
         raise ValueError('input changed')

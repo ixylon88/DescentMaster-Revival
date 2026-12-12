@@ -368,3 +368,20 @@ rejected) matched independent per-reference expectations; archive
 unchanged. New CI and integrated private rerun pending. Next review
 submodel parent chains and saved-object model compatibility, then
 remaining #54 checks. No new authorization.
+
+
+PR #107 merged; both final CI workflows passed. Verified #107
+Linux artifact and scripts: 332 structure and 142 PIG checks,
+11 Python tests, 804 private PIG matrix runs; private AI rerun
+21 originals, 84 accepted and 168 rejected mutations after
+correcting an initially wrong custom mission fallback. Both
+archives unchanged. PR #108 checks weapon-reachable parent
+chains, using per-model masks of defined gun starts and bounded
+walks to root zero. Local 182 sanitizer checks, 13 Python tests,
+1144 PIG runs (410 accepted, 734 rejected), including 340 new
+parent trials; original archive unchanged. Known PIG: 45 starts,
+64 distinct links, depths 0:7, 1:9, 2:29. No whole-model graph
+or saved-model rule, no writer authorization. Next verify #108
+CI and integrated private rerun; then investigate actual saved
+robot model identity/render compatibility and declared joint
+count, other parent consumers and remaining #54 work.

@@ -189,3 +189,41 @@ cases because the actual model is smaller. See
 [tool instructions](../../modern/tools/README.md). The original archive
 was unchanged. Full #107 integrated CLI and original-game runtime
 verification pending. No production writer or authorization change.
+
+
+## Weapon submodel parent chains (PR #108)
+
+Original sources at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H)
+declares submodel_parents as ten unsigned bytes;
+[POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C)
+loads the POF parent field into that array; the packed DOS polymodel
+offset is 452 (12-byte prefix, 40 bytes submodel pointers, three
+120-byte vector arrays, 40 bytes radii). The ten parent bytes end
+at 462, leaving 272 bytes of the 734-byte descriptor.
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C)
+calc_gun_point follows the parent chain until index zero, applying
+submodel transforms. No parent byte is consumed at root zero.
+The new bounded C89 rule checks each distinct gun start of each
+declared nonzero-gun robot model. A chain of an n-submodel model
+must reach zero in at most n-1 edges; a nonzero index outside
+0..n-1 or a longer chain is rejected. Cycles reachable from a gun
+start therefore fail. Unreachable nodes, root parent byte, unused
+gun positions and zero-gun robots remain outside this rule.
+
+An unsigned int mask per model records the union of gun start
+indices (ten bits). It uses 170 bytes on a 16-bit unsigned-int ABI,
+340 on a 32-bit unsigned-int ABI, plus ten parent bytes. No dynamic
+allocation or duplicate model record reads. These are array sizes,
+not measured legacy stack use. Model index/size and joint checks
+from #107 remain unchanged. Saved-object compatibility, other parent
+consumers, declared joint count and model payloads are not settled.
+
+Local ASan/UBSan C89 182 checks, Python 13 tests. Known PIG: 45 gun
+positions, 64 distinct reached model/node parent links; depths
+0:7, 1:9, 2:29. The original and three previous matrices pass; the
+new matrix includes 119 expected acceptances and 221 rejections
+(root, unreachable nodes, direct root links, self-loops, two-node
+cycles and invalid bounds). 1144 total runs, archive unchanged.
+See [tools](../../modern/tools/README.md) for exact revisions.
+New integrated CI and runtime tests pending. No writer change.
