@@ -154,8 +154,15 @@ mutations were diagnosed with correct offsets. Special saves use the
 supplied 1.5 installation as explicit reference assumption. D1/D2
 other headers inventoried only. No new production rejection policy.
 
-Next: implement bounded alternative-segment existence diagnostics and
-assess actual exception/repair semantics before rejection; remaining
+PR #92 is merged; both final CI runs succeeded. The optional C89
+alternative lookup is implemented in the next PR: declared segment,
+distinct direct children, then all remaining segments, at most 900
+queries per point. Separate location report and --locate-positions
+CLI preserve old interfaces; 14 focused and seven integration tests
+added, execution of new tests and private rerun pending.
+
+Next: verify alternative lookup and assess actual exception/repair
+semantics before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
