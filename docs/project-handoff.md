@@ -302,9 +302,11 @@ MSVC/x86 and Open Watcom/x86). Private mutation rerun remains pending.
 PR #103 adds a read-only Python inventory of packed robot gun counts,
 joint lists and model-relative submodel indices, with eight passing
 synthetic tests and a research diagram. No C89 or write-policy change.
-Private PIG inventory is pending; the new session cannot resolve a direct
-Git checkout and the earlier private archive files are unavailable.
-Next verify the private #102 matrix and #103 PIG inventory before
-choosing a bounded C89 rule; retain physical versus declared counts,
+Private archives were subsequently recovered through Library file listing
+and copied into the working environment. The #103 fingerprint-matched
+PIG inventory ran successfully (23 occurrences, 13 distinct fingerprints,
+five matching the reference; 24 robots, 345 lists, 500 joint references,
+no findings); archive unchanged. Direct Git checkout remains blocked.
+Next verify the private #102 matrix and choose a bounded C89 rule; retain physical versus declared counts,
 zero-gun consumers, original gun fallback and saved-model compatibility
 as distinct questions.
