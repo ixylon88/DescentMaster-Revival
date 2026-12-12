@@ -295,3 +295,16 @@ standalone scripts. Older chat-local working directories cannot be assumed
 available to a new chat. Review prior chat records and GitHub for missing
 tools, but mark unavailable artifacts as unverified; do not invent
 reproducibility. Apply AGENTS.md to every future change.
+
+
+PR #102 is merged; both final head CI workflows passed (GCC/Linux,
+MSVC/x86 and Open Watcom/x86). Private mutation rerun remains pending.
+PR #103 adds a read-only Python inventory of packed robot gun counts,
+joint lists and model-relative submodel indices, with eight passing
+synthetic tests and a research diagram. No C89 or write-policy change.
+Private PIG inventory is pending; the new session cannot resolve a direct
+Git checkout and the earlier private archive files are unavailable.
+Next verify the private #102 matrix and #103 PIG inventory before
+choosing a bounded C89 rule; retain physical versus declared counts,
+zero-gun consumers, original gun fallback and saved-model compatibility
+as distinct questions.
