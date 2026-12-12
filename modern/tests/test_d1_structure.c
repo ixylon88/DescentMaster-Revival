@@ -1,5 +1,6 @@
 #include "../core/dms_d1_structure.h"
 #include "../core/dms_d1_position_policy.h"
+#include "../core/dms_d1_validation.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -240,6 +241,47 @@ static void test_ai_integration(void)
     expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
 }
 
+/* Test-only single-byte intent and plan, independent of the writer.
+   No file is created or activated by these diagnostic commands. */
+static int review_lives_cli(int argc, char **argv)
+{
+    DmsD1ResourcePaths resources;
+    DmsD1EditIntent intent;
+    DmsBytePatch patch;
+    DmsD1ReviewReport r;
+    DmsD1ReviewStatus result;
+    unsigned long lives;
+    unsigned int count;
+    char *end;
+    FILE *f;
+    int old;
+    lives = strtoul(argv[6], &end, 10);
+    if (end == argv[6] || *end || lives > 255UL) return 2;
+    resources.pig_path = argv[4];
+    resources.level_path = argv[5];
+    resources.level_entry = argc == 8 ? argv[7] : NULL;
+    memset(&intent, 0, sizeof(intent));
+    intent.lives = (unsigned int)lives;
+    f = fopen(argv[2], "rb");
+    if (!f) return 2;
+    old = fseek(f, 0x13e5L, SEEK_SET) == 0 ? fgetc(f) : EOF;
+    if (fclose(f) != 0 || old == EOF) return 2;
+    patch.file_offset = 0x13e5L;
+    patch.original_value = (unsigned char)old;
+    patch.new_value = (unsigned char)lives;
+    count = old == (int)lives ? 0U : 1U;
+    result = dms_d1_review_staged(argv[2], argv[3], &resources,
+        &intent, &patch, count, &r);
+    printf("review=%u source=%u staged=%u source_pending=%u staged_pending=%u plan=%d/%u output=%d/%u source_structure=%u staged_structure=%u source_spatial=%u staged_spatial=%u\n",
+        (unsigned int)result, (unsigned int)r.source.status, (unsigned int)r.staged.status,
+        r.source.pending, r.staged.pending, r.plan_checked, (unsigned int)r.plan_status,
+        r.output_checked, (unsigned int)r.output_status,
+        (unsigned int)r.source.structure_status, (unsigned int)r.staged.structure_status,
+        (unsigned int)r.source.spatial, (unsigned int)r.staged.spatial);
+    /* INCOMPLETE is deliberately not a successful authorization exit. */
+    return result == DMS_D1_REVIEW_INCOMPLETE ? 3 : 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -256,6 +298,21 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if ((argc == 7 || argc == 8) && strcmp(argv[1], "--review-lives") == 0)
+            return review_lives_cli(argc, argv);
+        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--validate-candidate") == 0) {
+            DmsD1ResourcePaths resources;
+            DmsD1ValidationReport v;
+            DmsD1CandidateStatus result;
+            resources.pig_path = argv[3];
+            resources.level_path = argv[4];
+            resources.level_entry = argc == 6 ? argv[5] : NULL;
+            result = dms_d1_validate_candidate(argv[2], &resources, &v);
+            printf("candidate=%u pending=%u structure=%u spatial=%u\n",
+                (unsigned int)result, v.pending, (unsigned int)v.structure_status,
+                (unsigned int)v.spatial);
+            return result == DMS_D1_CANDIDATE_INCOMPLETE ? 3 : 1;
+        }
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||
             strcmp(argv[1], "--locate-positions") == 0 ||
             strcmp(argv[1], "--assess-positions") == 0)) {

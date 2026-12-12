@@ -463,6 +463,7 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror \
   modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
   modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
   modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c \
+  modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c \
   modern/tests/test_d1_structure.c \
   -o /tmp/dms-d1-structure-tests
 python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
@@ -737,3 +738,38 @@ The helper encodes an independent test plan, not the production
 planner, and repeats the existing C89 spatial/structural checks.
 It creates only temporary copies and never activates an edited save.
 No original-game runtime or full semantic safety assertion.
+
+
+### Common candidate/plan/staged review
+
+Local GCC 14.2.0 strict C89 orchestration tests:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_validation.c modern/core/dms_d1_position_policy.c \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_validation.c \
+  -o /tmp/dms-d1-validation-tests
+/tmp/dms-d1-validation-tests
+
+```
+
+Actual local result: 29 checks, zero failures. The location parser is
+stubbed; the byte verifier and spatial decision are real. For actual
+parser integration, build the updated structure CLI (see above) and
+run the existing streaming fixture self-test. Ten new review scenarios
+are configured in that suite. The read-only CLI commands are:
+
+```text
+dms-d1-structure-tests.exe --validate-candidate SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+dms-d1-structure-tests.exe --review-lives ORIGINAL.SG0 STAGED.SG0 DESCENT.PIG DESCENT.HOG 3 level01.rdl
+```
+
+The second command constructs a test-only lives plan, does not write
+any file, and reviews an independently supplied actual staged copy.
+For loose RDL omit the final entry name. Exit 3 = INCOMPLETE, exit
+1 = failure/hold, exit 2 = command input error. The common candidate
+report shows pending=3 for identity and semantics; never interpret
+it as permission to write. The review report distinguishes source,
+plan, output, and staged failures. Caller must keep inputs stable
+and ensure distinct files. Full new CLI CI and private rerun pending.
