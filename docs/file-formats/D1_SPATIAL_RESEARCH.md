@@ -734,3 +734,98 @@ corpus rerun remain pending; do not report them as passing without
 actual results. See tool README for exact commands. The existing
 original-game execution and runtime equivalence limitations remain.
 No new write gate or production GUI integration.
+
+## All campaign corners and segment search semantics
+
+Refs #54, after #91. The final #91 head ccce6b217f4017aa6f1d7b5a692040ad371728ac
+passed the GCC/Linux, MSVC/x86 and Open Watcom/x86 jobs. The Linux job
+150695343499 (run 48994172368) explicitly reports 258 existing structure
+checks without failures and seven integrated synthetic diagnostic cases
+with byte preservation. Legacy run 48994172360 succeeded. These are CI
+results, not private reference or historical OS runtime tests.
+
+The new inspect_d1_corner_masks.py reuses the stored-normal point model
+and C89 mask function. It checks every local vertex occurrence, not
+unique global vertices. On a nonzero mask, search the other incident
+segments first, then all remaining segments if none accept the point.
+This tests existence of an accepting alternative, not the original
+search order. Positive alternative masks are cross-checked in C89.
+For every violated quad, an exact integer cross product of the three
+lowest-ID vertices defines an ideal plane; orient it with the modeled
+normal and compare the squared signed numerator against 250 squared
+times the squared normal length. No square root or floating point is
+needed. The ideal plane is a comparison, not a replacement engine rule.
+
+Actual local Python 3.13.5, previously built GCC 14.2.0 point library,
+30 original Registered campaign RDLs, HOG SHA-256
+83d76ff0c46bb2e7348a49bdd287ad764abeda0d851bfb16b42c1ede93b21052
+unchanged:
+
+| Observation | Count |
+|---|---:|
+| Local corner occurrences | 122664 |
+| Nonzero masks | 326 |
+| Nonzero local vertex-zero masks (reproduces #89) | 25 |
+| Accepting direct neighbor | 315 |
+| Accepting other incident segment, no accepting neighbor | 3 |
+| No accepting incident or nonincident segment | 8 |
+| Violated side occurrences (all incident to that corner) | 329 |
+| Quad violations | 327 |
+| Of these, reverted candidate triangulations | 316 |
+| Of these, initially selected quads | 11 |
+| Quad violations also outside the exact ideal plane tolerance | 188 |
+| Quad violations within the exact ideal plane tolerance | 139 |
+| Triangle violations (outside-OR rule) | 2 |
+
+The most negative plane distance magnitude among these violated sides
+is 6290 raw units. This is not a safe global tolerance recommendation.
+All declared-segment masks matched C89 and Python. Five synthetic
+exact-plane assertions and Python compilation passed. The non-accepting
+alternative search is computed in Python; only positive alternatives
+are cross-checked individually in C. The eight no-candidate results
+are model findings, not proof of an original runtime lookup failure.
+Reverted and initial quads use a single plane even if their fourth
+point is noncoplanar; quantization and orientation also matter.
+The 139 exact-inside comparisons show that replacing the fixed-point
+arithmetic can change decisions. Do not interpret a nonzero mask as
+evidence of save corruption or expand tolerances to fit this corpus.
+
+Published source at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C)
+trace_segs recursively visits children of violated sides in descending
+negative-distance magnitude. Its stack-space guard can return the
+current segment without proving containment. find_point_seg falls
+back to a linear all-segment search (except in the lighting special
+case). [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+find_object_seg/update_object_seg can relink; fix_object_segs moves
+an object to its declared segment center when lookup fails.
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+restores live object links from stored segment IDs; automatic spatial
+repair for every restored object has not been established.
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C)
+insert_center_points constructs an intermediate point from a connecting
+side center and a 1/16 offset, assigning the destination segment.
+Its source comment explicitly does not guarantee collision-free travel.
+Do not equate AI path points with object centers or enforce a
+whole-sphere/collision rule from the center mask.
+
+Proposed subsequent diagnostic policy: distinguish declared segment
+accepted, alternative segment accepted, no candidate, and computation
+failure. Retain the original bytes and do not silently relocate or
+repair them. Runtime-equivalent recursive lookup is not required for
+an existence diagnostic and its stack-exhaustion fallback must not
+be copied as a successful validation. Before defining a write gate,
+repeat the integrated private saved-position comparison and examine
+actual exceptions by record type. No new C code or production policy
+in this increment.
+
+Locally tested script blob: inspect_d1_corner_masks.py
+8863eb7583f226a0ee0476bee4ca3f4432ec65db; unchanged six C point/side/normal
+source and header files and five imported Python model helpers have the
+blob IDs recorded in #89. The local network still cannot resolve
+github.com; a full local source checkout and new integrated private
+run are not available. Linux CI now packages only the independently
+built test CLI, point library, commit ID and checksums (no game data,
+save files or logs); the new artifact is pending CI and intended to
+permit the private reference run without a local checkout/compiler.
+The upload is an explicit allowlist, seven-day retention.
