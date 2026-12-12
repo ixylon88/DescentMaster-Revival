@@ -5,6 +5,7 @@
 typedef struct DmsD1PigMetadata {
     unsigned int textures, robots, weapons, powerups, models;
     unsigned char vclip_frames[70], wall_frames[30], homing[30];
+    unsigned char boss_flags[30]; /* raw active robot metadata */
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */
