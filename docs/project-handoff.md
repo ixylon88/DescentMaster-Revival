@@ -38,8 +38,8 @@ regenerate the ASCII reference using the canonical renderer.
 
 ## Publication checkpoint
 
-The repository remains private at the final maintainer checkpoint of the
-[pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
+The repository is public (verified 2026-12-12), after the
+[pre-publication audit](PUBLICATION_AUDIT.md) and merge-commit PR #86. The authenticated
 GitHub metadata review is complete for the recorded refs. The maintainer's
 corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
 unique blobs; all 63 reported candidates were explained (four scanner
@@ -55,9 +55,8 @@ Historic Actions runs and artifacts were deleted by the maintainer;
 independent API checks report zero runs and zero artifacts. The maintainer
 also reported Gitleaks scanning 845 commits and about 3.06 MB with no
 leaks found; the count differs from the earlier mirror inventory, so
-identical coverage remains unverified. Final steps are a merge-commit PR
-from dev to main, owner verification of repository settings and the
-explicit visibility change. Do not change visibility automatically.
+identical coverage remains unverified. The branch promotion and visibility change are complete; owner settings
+review remains separate.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
@@ -105,11 +104,13 @@ unverified. No production geometry integration yet.
 The Python side-type model now covers both original normal storage
 profiles, including de-triangulation. The 30-level campaign run shows
 17 final-type and 2704 final-normal differences between profiles.
-The exact released DOS build profile and executable comparison remain
+The exact Registered 1.5 EXE fingerprint is now confirmed to use stored
+normals by static disassembly (80-byte sides, 520-byte segments, direct
+normal writes). Other executables and full runtime equivalence remain
 unverified. A separate legacy CI artifact exposes the existing C89
 normal, coordinate and collinearity tests for the user's VM checks.
 
-Next: establish the released engine profile, implement bounded C89
+Next: implement bounded C89 stored-normal
 side construction and then actual point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
