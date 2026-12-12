@@ -30,7 +30,17 @@ for line in provenance.splitlines():
     cells = [cell.strip() for cell in line.strip().split("|")[1:-1]]
     if len(cells) == 5 and cells[0].startswith(("D1 ", "D2 ")):
         source_rows[cells[0]] = cells
-assert len(source_rows) == 5
+assert len(source_rows) == 5  # baseline rows; historical section is separate
+historical = reference.split('<!-- BEGIN D1 HISTORICAL WEAPON COMPARISON -->', 1)[1].split(
+    '<!-- END D1 HISTORICAL WEAPON COMPARISON -->', 1)[0]
+for edition in ('Shareware 1.1', 'Shareware 1.2', 'Shareware 1.3',
+                'Registered 1.0', 'Registered 1.4', 'Registered 1.4a',
+                'Anniversary Edition', 'Destination Saturn'):
+    assert f'| {edition} |' in historical, edition
+assert '| 19 | damage | 60 (all) | 22/24/26/28/30 |' in historical
+assert historical.count('| 14 | damage | 30 (all) | 60 (all) |') == 2
+assert historical.count('| 28 | damage | 120/120/120/159/199 | 80/80/80/120/150 |') == 2
+assert historical.count('| 29 | damage | 22/24/26/28/30 | 11/12/13/14/15 |') == 2
 # Game version strings are supplied by the maintainer and must remain
 # distinct from the on-disk HAM v2/v3 serialization format identifiers.
 assert "Descent Registered v1.5 - Jan 5, 1996" in reference

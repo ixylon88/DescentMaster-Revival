@@ -99,3 +99,14 @@ jobs:
             modern/out-legacy/WEAPONS.txt
           if-no-files-found: error
           retention-days: 14
+      - name: Publish standalone D1 geometry tests for historical Windows VMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Legacy-D1-CoreTests-x86
+          path: |
+            modern/out-legacy/dms-d1-normal-tests.exe
+            modern/out-legacy/dms-d1-vertices-tests.exe
+            modern/out-legacy/dms-d1-spatial-tests.exe
+            modern/out-legacy/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 14

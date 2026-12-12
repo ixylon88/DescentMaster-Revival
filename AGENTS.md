@@ -32,6 +32,28 @@ reproduzierbare Ad-hoc-Prüfungen, ungeprüfte Varianten und ausstehende
 Integration ausdrücklich. Ein neuer Checkout mit separat bereitgestellten
 privaten Referenzdaten soll denselben Ablauf ermöglichen.
 
+## Fortlaufender bebilderter Forschungsbericht
+
+Pflege [Descent – Technik und Mathematik der Engine](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+als fortlaufenden deutschsprachigen Bericht. Bei **jedem technischen
+PR**, in dem neue technische Erkenntnisse, Mathematik, Architektur,
+Messungen, Testergebnisse oder erklärende Abbildungen an den Nutzer
+berichtet werden, ergänze den Bericht **im selben PR vor der Übergabe**.
+Das gilt auch für nachträgliche Erkenntnisse in einem bereits offenen PR.
+Verlinke die PR-Nummer, genaue Quellen, technische Detaildokumente und
+reproduzierbare Tests. Unterscheide ausgeführte Tests, historische
+Berichte, Modelle, Vermutungen und offene Punkte.
+
+Bewahre erklärende Skizzen und Diagramme als eigenständige, lesbare
+SVG-Dateien unter `docs/research/figures/` auf (relative Markdown-Links
+mit Alt-Text). Nicht nur flüchtige Chat-Abbildungen oder Links verwenden.
+Keine privaten Spielstände, Originalassets oder persönlichen Daten
+einbetten. Korrekturen früherer Befunde transparent vermerken, nicht
+still überschreiben. Die technischen Formatdokumente bleiben die
+autoritative Detailreferenz; der Bericht ergänzt sie als verständliche,
+chronologische Darstellung. Bei reinen nichttechnischen Änderungen
+genügt ein Vermerk, falls kein neuer Forschungsbefund entsteht.
+
 ## Architektur und Datensicherheit
 
 - Die unabhängige Implementierung verwendet einen gemeinsamen,

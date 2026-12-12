@@ -15,7 +15,56 @@ Python 3 is sufficient for extracted files. Direct 7z inventory additionally req
 | `inspect_d1_spatial.py` | Measure raw coordinate, plane, triangle and candidate halfspace properties; optionally cross-check C89 collinearity |
 | `inspect_d1_normals.py` | Source-derived DOS fixed-point normal and initial plane-distance reference model; compare with exact geometry |
 | `audit_d1_assets.py` | Inventory EXEs, PIGs, HOGs, pilots and saves with SHA-256; check HOG directory boundaries |
+| `extend_d1_weapons.py` | Compare historical D1 resource files and extend WEAPONS.md reproducibly |
 | `verify_d1_side_textures.py` | Batch check of actual C89 geometry helper against matched private save/RDL pairs, including negative texture cases |
+
+### Historical D1 weapon reference supplement
+
+The baseline generator `generate_weapons.py` builds the original five-edition
+reference from matching private D1/D2 files and naming lists. The historical
+supplement compares additional **D1** releases and keeps the existing D2
+tables intact. Run the following with Python 3.13.5 and libarchive (or
+equivalently arranged extracted private directories). Replace example
+paths with the actual archives; the expected member paths are explicit in
+the script. No original assets or decoded BITMAPS text are emitted.
+
+```sh
+python modern/tools/extend_d1_weapons.py \
+  --shareware /private/shareware.7z \
+  --registered /private/registered-1.0-1.4-1.4a.7z \
+  --saturn /private/saturn.7z \
+  --anniversary /private/anniversary.7z \
+  --reference /private/registered-1.5.7z \
+  --weapons modern/WEAPONS.md
+node modern/tools/render_weapons_text.js
+```
+
+To verify the supplement against original inputs without writing, repeat
+the Python command with `--check`. To regenerate the baseline and historical
+reference together, first run the same Python command **without**
+`--weapons` and redirect stdout to a temporary ASCII section file. Pass
+that file as `--d1-history-section` to the original baseline generator
+alongside its existing required input arguments, then run the text renderer.
+The baseline generator rejects overwriting an extended reference without
+the explicit historical section.
+
+Verification on 2026-12-12: the supplied private archives for Shareware
+1.0-1.4, Registered 1.0/1.4/1.4a, Saturn, Anniversary and Registered 1.5
+were opened directly. The source-derived six numeric fields of all 29
+configured early Registered declarations and all Shareware declarations
+were compared; the complete Saturn 3,450-byte packed table was compared
+against Registered 1.5. The five archive hashes were checked unchanged.
+The generated section is 5,550 ASCII bytes (Git blob
+360174584f4eca3bfe289d0bb28047f8ef51c6d1). The local asset-free regression test for HOG bounds, unused/registered-only
+slots, packed metadata bounds and idempotent merge passed (test blob
+bf6f3c3977cd48aa1e83dd27400d10629fb96a26). The exact script blob
+48a3834c1105f6c115a5ba90d5609b2eb04ea449 and reused audit helper
+e019bdead8e20869bb6d9076efa18c9e9ec638ba match the repository.
+Levels of the World is a level collection; the inspected archive
+contains no PIG or main DESCENT.HOG and adds no independent weapon table.
+No early executable behavior or save compatibility was inferred from
+resource identity. The earlier D2 baseline tables are retained, not
+regenerated from private HAM files in this increment.
 
 ### Spatial research
 
@@ -121,6 +170,45 @@ hosts. Generated comparisons cover 20,000 normals and 40,000 plane distances.
 The documented campaign archive adds 91,998 comparisons of each kind.
 The Python reference is source-derived, not output from the original
 DOS executable. See the spatial research document for the precise limits.
+
+### Final side selection research and historical Windows VM tests
+
+The Python side-type model reuses the existing normal and archive
+diagnostics. It compares both published GAMESEG.C normal storage
+profiles, including de-triangulation. No assumption is made about
+which profile the released DOS executable uses.
+
+```sh
+python modern/tools/inspect_d1_side_types.py --self-test
+python modern/tools/inspect_d1_side_types.py --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+```
+
+The original 30-level HOG produces 91,998 side decisions per profile.
+Ten synthetic checks cover both diagonals, orientation, the tolerance,
+de-triangulation and a profile-dependent result. See the spatial research
+notes for exact counts, SHA-256 and modeled limitations.
+
+The legacy workflow additionally publishes the existing Open Watcom
+console test executables in the separate artifact
+`DescentSaveEditor-Legacy-D1-CoreTests-x86`. Extract this ZIP into a
+writable directory in a Windows XP or Windows 95 VM; start a command
+prompt there and run the following individually (no game data needed):
+
+```bat
+dms-d1-normal-tests.exe
+dms-d1-vertices-tests.exe
+dms-d1-spatial-tests.exe
+```
+
+Expected summaries: 20, 26 and 13 checks respectively, zero failures.
+The vertex reader test creates and closes a temporary synthetic file.
+Report the Windows version, BUILD-INFO.txt, each output and any startup
+or runtime error. These are the existing generic Watcom NT console
+builds, not separately certified Win95 executables; actual Windows 95
+and XP runtime compatibility needs testing. The original DOS engine
+is not executed by these tests. The modern MSVC build is not the
+recommended binary for old Windows.
 
 Examples (paths and counts are illustrative):
 

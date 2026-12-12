@@ -55,6 +55,8 @@ function renderWeaponsText(markdown,limit=78){
  while(i<src.length){
   const line=src[i].trimEnd(),trimmed=line.trim();
   if(!trimmed){blank();i++;continue}
+  if(trimmed==="<!-- BEGIN D1 HISTORICAL WEAPON COMPARISON -->"||
+     trimmed==="<!-- END D1 HISTORICAL WEAPON COMPARISON -->"){i++;continue}
   if(trimmed==="$$"){
    const tex=[];i++;
    while(i<src.length&&src[i].trim()!=="$$"){tex.push(src[i]);i++}

@@ -26,6 +26,16 @@ and continuity document, not a compatibility guarantee. Last review:
   semantics must be established before stricter spatial checks; do not
   turn mathematical nonconvexity findings into write rejection rules.
 
+- [Illustrated research journal (German)](research/DESCENT_TECHNIK_UND_MATHEMATIK.md):
+  cumulative explanations, diagrams and findings from the technical PRs.
+  Extend it in each technical PR before reporting results to the user,
+  as required by AGENTS.md; keep the detailed format research authoritative.
+
+The journal now includes the mission/level lookup, resource-aware architecture,
+active AI pool and unused texture-ID diagrams. The historical D1 weapon
+supplement compares all supplied Shareware/Registered releases and Saturn;
+regenerate the ASCII reference using the canonical renderer.
+
 ## Current work
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
@@ -39,7 +49,8 @@ robot-center records and reconstructed station linkage), and #73
 (spatial research and exact C89 collinearity) are merged.
 PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
 are merged. PR #76 (source-derived Python normal reference model) is
-merged. The portable C89 normal and plane helper increment is standalone;
+merged. PR #77 (portable C89 normal and plane arithmetic) is merged.
+The final side-selection research increment is diagnostic-only;
 check its PR and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
@@ -65,8 +76,15 @@ It uses explicit 32-bit limbs and no native 64-bit or floating-point
 arithmetic. Original executable equivalence and DOS/Win16 runtime remain
 unverified. No production geometry integration yet.
 
-Next: implement final side-type selection, triangulation/de-triangulation
-and then point containment; remaining
+The Python side-type model now covers both original normal storage
+profiles, including de-triangulation. The 30-level campaign run shows
+17 final-type and 2704 final-normal differences between profiles.
+The exact released DOS build profile and executable comparison remain
+unverified. A separate legacy CI artifact exposes the existing C89
+normal, coordinate and collinearity tests for the user's VM checks.
+
+Next: establish the released engine profile, implement bounded C89
+side construction and then actual point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
