@@ -134,12 +134,20 @@ disabled repository-wide. API configuration verified 2026-12-12.
 
 PR #90 is merged. The shared C89 parser now has an opt-in streaming
 position diagnostic using the retained topology index and bounded
-vertex cache. The seven synthetic end-to-end cases are configured,
-not yet verified; the locally verified fixture/model and script hash
-are documented. No private integrated rerun or production write gate.
+vertex cache. PR #91 is merged. The final head's GCC/Linux, MSVC and Open Watcom jobs
+passed; the Linux log confirms 258 structure checks and seven integrated
+synthetic diagnostic cases. No private integrated rerun or production write gate.
 
-Next: verify CI and private integrated reference results, investigate
-engine segment search/relocation semantics before rejection; remaining
+The expanded corner-mask audit matches 122,664 local vertex occurrences
+across all 30 campaign levels; 326 nonzero masks, eight with no candidate
+under the model. 316 of 329 violated sides are reverted quads. Published
+segment search, object repair and AI offset evidence is documented.
+A Linux-only diagnostic artifact is configured for the private rerun;
+local source checkout is still blocked. No acceptance policy changed.
+
+Next: run the integrated private reference comparison using the Linux
+artifact or a complete checkout; classify actual exceptions and implement
+bounded alternative lookup before rejection; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
