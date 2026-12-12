@@ -167,8 +167,17 @@ outside/alternative/unmatched; 35 coordinate mutations unmatched.
 No positive alternative in private originals; synthetic tests cover
 that case. No runtime equivalence or write policy yet.
 
-Next: verify alternative lookup and assess actual exception/repair
-semantics before rejection; remaining
+PR #93 is merged, final GCC/MSVC and Open Watcom CI passed.
+A separate conservative spatial prerequisite policy now holds
+alternatives/unmatched points and marks failed/incomplete reports
+unavailable. It accepts only a complete diagnostic with all
+active centers in the declared segment. The focused 32 local
+sanitizer checks passed; new integrated CLI/CI and private batch
+verification remain separate. No production write path or GUI changed.
+
+Next: verify the new policy CLI and private assessment batch; then
+independently verify patch plans and actual staged bytes and design
+the common write gate; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
