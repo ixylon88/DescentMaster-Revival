@@ -158,8 +158,14 @@ PR #92 is merged; both final CI runs succeeded. The optional C89
 alternative lookup is implemented in the next PR: declared segment,
 distinct direct children, then all remaining segments, at most 900
 queries per point. Separate location report and --locate-positions
-CLI preserve old interfaces; 14 focused and seven integration tests
-added, execution of new tests and private rerun pending.
+CLI preserve old interfaces. Code head CI passed on all three
+compilers, including 31 point checks and seven new integration
+cases. Local focused ASan/UBSan tests also passed against the
+previous arithmetic library. Verified new Linux artifact rerun:
+21 v7 originals, 1797 objects, 291 AI points, zero original
+outside/alternative/unmatched; 35 coordinate mutations unmatched.
+No positive alternative in private originals; synthetic tests cover
+that case. No runtime equivalence or write policy yet.
 
 Next: verify alternative lookup and assess actual exception/repair
 semantics before rejection; remaining
