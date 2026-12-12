@@ -1453,7 +1453,8 @@ sind vorbereitet, noch nicht als ausgeführt bestätigt. PR #96
 bestand die abschließende CI einschließlich 29 Orchestrierungs-
 und zehn Integrationstests. Die vollständige Semantik bleibt offen.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
 [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
 [WEAPON.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.C),
