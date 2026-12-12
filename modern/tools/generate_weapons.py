@@ -755,7 +755,13 @@ def main():
     ap.add_argument('--names',type=Path,required=True)
     ap.add_argument('--historical-names',type=Path,required=True)
     ap.add_argument('--output',type=Path,required=True)
+    ap.add_argument('--d1-history-section',type=Path,
+                    help='generated historical D1 supplement (extend_d1_weapons.py stdout)')
     a=ap.parse_args()
+    # Do not silently discard the historical supplement on regeneration.
+    if a.output.exists() and a.d1_history_section is None:
+        if '<!-- BEGIN D1 HISTORICAL WEAPON COMPARISON -->' in a.output.read_text(encoding='ascii'):
+            ap.error('existing reference has historical D1 data; supply --d1-history-section or a new output path')
     names=parse_names(a.names)
     historical=parse_names(a.historical_names)
     d1,r1,meta1=read_d1_registered(a.d1_registered)
@@ -865,6 +871,9 @@ def main():
             head.append(f'| {idx} | {"yes" if cfg1 else "no"} | {"yes" if cfg2 else "no"} | {", ".join(changes) or "-"} |')
     head+=['',f'Total changed/available-state-different weapon records among IDs 0..52: **{changed}**. Registered contains **nine additional stored IDs 53..61**.','', '## Historical Descent Master 2.0 naming ambiguities explained by game data','', '- **D2 raw 21 vs 22 vs 23:** actual projectile IDs **47 / 48 / 49**. ID 48 is **not homing** and has speed 50/80/100/120/150. IDs 47 and 49 are homing and receive an additional *quarter initial speed* adjustment in the published registered-game firing code. Thus appearance alone is misleading.', '- **D2 raw 14 -> 28:** in Registered, Earthshaker ID 40 has `children=54` (raw 28); the latter is its homing fragment, not a second regular Earthshaker rocket.', '- **D2 raw 32 -> 33:** robot Earthshaker ID 58 has `children=59` (raw 33); distinct missile and homing child.', '- **D2 raw 18 / 19:** different Phoenix variants (IDs 44/45), with different speeds/damage values.', '', '## Provenance and limitations','', '- Public reference engine code: [Descent I BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/BM.C), [Descent I WEAPON.H](https://github.com/videogamepreservation/descent/blob/master/MAIN/WEAPON.H), [Descent I LASER.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/LASER.C), [Descent II BM.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/BM.C), [Descent II WEAPON.H](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/WEAPON.H), [Descent II LASER.C](https://github.com/OpenSourcedGames/Descent-2/blob/master/SOURCE/MAIN/LASER.C).', '- The data describes the **specific files identified by SHA-256 above**. A modded HAM, different patch release or extra mission may change these numbers.', '- D1 Demo 1.0 and 1.4 weapon definitions were recovered from the matching HOGs (BITMAPS.BIN) rather than inferred from their PIGs; the early EXEs were not disassembled to validate all firing-path mappings.', '- In-editor raw-value/weapon labels and this reference are **read-only descriptions**; this file does not change gameplay and is not required by the application at runtime.', '- No original game data files, recovered historical VB3 source, graphics or sounds are redistributed with this document.', '']
     output='\n'.join(head)
+    if a.d1_history_section is not None:
+        from extend_d1_weapons import merge_reference
+        output = merge_reference(output, a.d1_history_section.read_text(encoding='ascii'))
     if not output.isascii():
         raise AssertionError('Output must remain 7-bit ASCII for original Windows Notepad')
     a.output.parent.mkdir(parents=True,exist_ok=True)
