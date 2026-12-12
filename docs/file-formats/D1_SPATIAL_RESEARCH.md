@@ -527,3 +527,70 @@ Those CI/build changes have not been run locally. Next: reconstruct the
 actual point classification (including the two triangle-plane rules),
 then integrate bounded geometry with object and AI path point validation.
 No production geometry validator, GUI or write authorization is changed.
+
+## Radius-zero center mask in portable C89
+
+Refs #54, after #88. The published [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C)
+functions create_abs_vertex_lists, get_seg_masks and get_side_dists
+specify the center rule. We model the stored-normal path and radius
+zero only, not sphere collision, distance ordering or segment search.
+For a quad, choose the lowest global vertex ID as plane origin.
+For a split side use the lower ID on the common diagonal as origin;
+test the lower ID of the two opposite vertices against the other
+triangle's normal. If this fold distance exceeds +250, the side is
+outside if either point distance is below -250. Otherwise both
+point distances must be below -250. This follows the executable
+source branches, not the contradictory prose comment preceding them.
+In particular -250 is accepted and -251 is outside for a single
+plane. Do not reuse the asymmetric de-triangulation sign band.
+
+The new standalone helper reuses the side constructor for each of
+six sides. Its successful output is a six-bit center mask (zero
+means accepted); its return value independently indicates whether
+classification succeeded. It rejects invalid indices, duplicates,
+mask/flag values, null inputs and unsupported arithmetic. Failure
+clears the output, so callers must test the return value first.
+No heap allocation, floating-point, global array or native 64-bit
+arithmetic. No assertion that zero normals or malformed geometry
+constitute valid level data. No production or write-gate changes.
+
+Actual GCC 14.2.0 strict C89 with ASan/UBSan: 17 checks, zero
+failures. Python 3.13.5: 40,000 generated face-point comparisons,
+including both internal and exterior sides, matched. All 30 original
+Registered campaign RDLs (15,333 segments) gave identical six-bit
+masks for 45,999 queries: arithmetic mean of eight vertices
+(componentwise floor), local vertex zero and an x-axis probe one
+world unit beyond maximum vertex x, at mean y and z.
+
+| Observation | Count |
+|---|---:|
+| Triangle sides with outside-OR rule (inside-AND) | 14334 |
+| Triangle sides with outside-AND rule (inside-OR) | 1746 |
+| Mean points classified outside | 0 |
+| Local vertex zero classified outside | 25 |
+| X-axis probes classified outside | 15333 |
+
+The 25 corner findings are model observations on genuine level
+geometry, not evidence of corrupted levels or saved positions.
+They must not be converted into a blanket rejection policy.
+No object or AI save coordinates were checked in this increment.
+Input archive SHA-256 unchanged; campaign HOG hash as in #88.
+Python compilation passed. The original executable was not run;
+agreement is with the source-derived model, not runtime equivalence.
+
+Locally tested Git blobs:
+
+- dms_d1_point.c: dc47d8916278fe77c61013ad7c35aada3a3ccd3f
+- dms_d1_point.h: 32afca94ee81835edaf30e04c8b6c07e8271ecd0
+- test_d1_point.c: 50b824fc9f02d83f66548e39f490418c57347dcd
+- verify_d1_points.py: f1a71602c5f1db6c3d547aa8f5bee99bab6dd064
+- unchanged side/normal source, headers and four Python dependencies:
+  identical to their blob IDs in #88 above.
+
+Linux and both Windows build definitions include the focused test;
+Linux also runs generated comparisons, and the legacy core-test
+artifact includes the new executable. CI and actual legacy runtimes
+are separate. Next: connect the bounded coordinate reader and
+topology to saved object and active AI point queries; investigate
+real outside findings, runtime relocation/search and legal sentinels
+before designing a production rejection policy.
