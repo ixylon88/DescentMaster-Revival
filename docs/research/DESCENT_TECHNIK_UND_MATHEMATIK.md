@@ -1533,7 +1533,8 @@ Flag und eine Unverwundbarkeit mit zukünftigem Start. Keine der
 Die Archive blieben unverändert. Die fünf zusätzlichen integrierten
 Prüffälle warten auf die neue CI. Originalspieltests bleiben offen.
 
-Quellen: [Issue #30](https://github.com/ixylon88/DescentMaster-Revival/issues/30),
+Quellen: [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
+[Issue #30](https://github.com/ixylon88/DescentMaster-Revival/issues/30),
 [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
