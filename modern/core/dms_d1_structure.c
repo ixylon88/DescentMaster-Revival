@@ -40,7 +40,8 @@ typedef struct Reader {
     unsigned char station_type[50];
     unsigned int stations;
     unsigned long player_object;
-    unsigned long reactor_destroyed, reactor_seconds;
+    unsigned long reactor_destroyed, reactor_seconds, game_time;
+    int boss_ai;
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
@@ -208,6 +209,17 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {
                 r->status = DMS_D1_STRUCTURE_RESOURCE;
                 return 0;
+            }
+            /* Resource validation above bounds the CT_AI robot index.
+               The AI switch selects normal boss (1) or super boss (2). */
+            if (r->resources && p[10] == 1U) {
+                unsigned int boss = r->resources->boss_flags[p[5]];
+                if (boss > 2U) {
+                    r->report->section = "AI boss resource flag";
+                    r->status = DMS_D1_STRUCTURE_RESOURCE;
+                    return 0;
+                }
+                if (boss) r->boss_ai = 1;
             }
             if (!position(r, le16(p + 14U), p + 18U,
                 r->report->offset - 264UL + 18UL, 0)) return 0;
@@ -435,6 +447,28 @@ static int reactor_state(Reader *r)
     return 1;
 }
 
+/* AI.C executes these expressions for a boss in its death sequence.
+   Use biased unsigned encodings to compare signed 32-bit values.
+   This checks only elapsed subtraction and the six-second deadline;
+   other boss arithmetic and actual executable overflow behavior remain open. */
+static int boss_state(Reader *r)
+{
+    unsigned char raw[52];
+    unsigned long now, start;
+    if (!section(r, "AI cloak and boss state", 8UL * 16UL) ||
+        !take(r, raw, sizeof(raw))) return 0;
+    if (!r->boss_ai || !le32(raw+36U)) return 1;
+    now = r->game_time ^ 0x80000000UL;
+    start = le32(raw+32U) ^ 0x80000000UL;
+    if (start > 0xffffffffUL - 6UL * 65536UL ||
+        (now >= start ? now-start > 0x7fffffffUL :
+                        start-now > 0x80000000UL)) {
+        r->report->section = "boss death arithmetic";
+        return reference_error(r);
+    }
+    return 1;
+}
+
 /* Stream the same AI block while interpreting only live references.
    Unused capacity is still consumed, but never treated as active data. */
 static int ai_state(Reader *r)
@@ -465,7 +499,7 @@ static int ai_state(Reader *r)
             !position(r, current, record + 4U, r->report->offset - 12UL, 1)) return 0;
         previous = current;
     }
-    return section(r, "AI cloak and boss state", 8UL * 16UL + 13UL * 4UL);
+    return boss_state(r);
 }
 
 /* The original restore selects these slots directly and difficulty
@@ -521,6 +555,7 @@ static void parse(Reader *r)
     if (!take(r, prefix, sizeof(prefix))) return;
     /* Player.objnum: player-relative +16, after the 21-byte mission/level/time prefix. */
     r->player_object = le32(prefix + 37U);
+    r->game_time = le32(prefix + 17U);
     if (!between && r->references &&
         (!settings(r, prefix) || !player_level(r, prefix))) return;
     if (!between) {
@@ -565,6 +600,7 @@ static DmsD1StructureStatus check(const char *path,
     memset(r.door_seen, 0, sizeof(r.door_seen));
     r.segments = segments;
     r.walls = r.required_triggers = 0U;
+    r.boss_ai = 0;
     r.report = report;
     r.status = DMS_D1_STRUCTURE_OK;
     parse(&r);
