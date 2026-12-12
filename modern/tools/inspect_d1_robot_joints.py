@@ -132,13 +132,44 @@ class Tests(unittest.TestCase):
         self.assertEqual(inspect(data)[0]['lists'], 5)
 
 
+REFERENCE_SHA256 = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
+
+
+def inspect_archive(path):
+    from audit_d1_assets import archive_entries
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    fingerprints = Counter()
+    result = None
+    for _, data in archive_entries(path, lambda name: name.lower().endswith('.pig')):
+        digest = hashlib.sha256(data).hexdigest()
+        fingerprints[digest] += 1
+        if digest == REFERENCE_SHA256 and result is None:
+            result = inspect(data)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != before:
+        raise ValueError('archive changed')
+    print('Archive SHA-256:', before)
+    print('PIG occurrences:', sum(fingerprints.values()))
+    print('Distinct PIG fingerprints:', len(fingerprints))
+    print('Reference PIG occurrences:', fingerprints[REFERENCE_SHA256])
+    if result is None:
+        raise ValueError('reference PIG fingerprint not found')
+    print('Inventory:', dict(sorted(result[0].items())))
+    print('Findings (diagnostic only):', dict(sorted(result[1].items())))
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('pig', type=Path, nargs='?')
     p.add_argument('--self-test', action='store_true')
+    p.add_argument('--archive', type=Path)
     args = p.parse_args()
     if args.self_test:
         return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
+    if args.archive is not None:
+        if args.pig is not None:
+            p.error('choose a PIG or an archive')
+        return inspect_archive(args.archive)
     if args.pig is None:
         p.error('supply a private PIG or --self-test')
     data = args.pig.read_bytes()
