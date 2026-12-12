@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="360" viewBox="0 0 780 360">
+<rect width="780" height="360" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#172b4d">
+<text x="28" y="34" font-size="20" font-weight="bold">Descent Registered 1.5 – Normalen im Laufzeitspeicher</text>
+<text x="28" y="63" font-size="14" fill="#475569">Seitenstruktur (gepackt, Byte-Offsets)</text>
+<text x="28" y="93" font-size="15" font-weight="bold">Gespeichert – Original-EXE bestätigt</text>
+<rect x="28" y="106" width="72" height="52" fill="#cbd5e1" stroke="#64748b"/>
+<rect x="100" y="106" width="432" height="52" fill="#cfe2f3" stroke="#64748b"/>
+<rect x="532" y="106" width="108" height="52" fill="#b7e4c7" stroke="#38865d"/>
+<rect x="640" y="106" width="108" height="52" fill="#b7e4c7" stroke="#38865d"/>
+<g font-size="13" text-anchor="middle"><text x="64" y="128">Header</text><text x="64" y="146">8 B</text><text x="316" y="128">4 × UVL</text><text x="316" y="146">48 B</text><text x="586" y="128">Normale 0</text><text x="586" y="146">12 B</text><text x="694" y="128">Normale 1</text><text x="694" y="146">12 B</text></g>
+<g font-size="12"><text x="28" y="175">0</text><text x="100" y="175">8</text><text x="532" y="175">56</text><text x="640" y="175">68</text><text x="748" y="175" text-anchor="end">80</text></g>
+<text x="28" y="207" font-size="15" font-weight="bold">COMPACT_SEGS – alternative Quelltextvariante</text>
+<rect x="28" y="220" width="72" height="42" fill="#cbd5e1" stroke="#64748b"/>
+<rect x="100" y="220" width="432" height="42" fill="#cfe2f3" stroke="#64748b"/>
+<rect x="532" y="220" width="216" height="42" fill="none" stroke="#94a3b8" stroke-dasharray="5 5"/>
+<g font-size="13" text-anchor="middle"><text x="64" y="245">8 B</text><text x="316" y="245">48 B UVL</text><text x="640" y="245">Normalen nicht in Seite</text></g>
+<text x="28" y="291" font-size="14">Segment: 6 × 80 + 40 = 520 B (gespeichert)</text>
+<text x="28" y="315" font-size="14">Segment: 6 × 56 + 40 = 376 B (kompakt)</text>
+<text x="28" y="339" font-size="13" fill="#475569">900 × 144 B = 129.600 B Differenz, ohne Cache; keine Dateiformatgröße.</text>
+</g></svg>
