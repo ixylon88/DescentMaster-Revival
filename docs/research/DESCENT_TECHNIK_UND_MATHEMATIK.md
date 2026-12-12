@@ -1683,3 +1683,8 @@ unter den geprüften Grenzen unauffällig. Die 345 ergeben sich aus
 unverändert. Andere PIG-Fingerprints wurden nicht interpretiert.
 Integration in C89 und Laufzeitverhalten sind noch nicht verifiziert.
 Keine neue Schreibfreigabe.
+
+Nachtrag zu #102: Das Linux-Diagnoseartefakt 16641172325 wurde anhand
+der ZIP- und internen Dateiprüfsummen verifiziert und lokal ausgeführt:
+332 Strukturtests, kein Fehler. Der private Mutationstest wurde noch
+nicht wiederholt; siehe [Projektübergabe](../project-handoff.md).
