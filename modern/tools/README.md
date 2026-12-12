@@ -365,3 +365,29 @@ three targeted instruction ranges, unchanged input hash. The temporary
 code object is deleted automatically. The tool refuses other executable
 hashes; no general LE format support or runtime execution is claimed.
 See [binary confirmation](../../docs/file-formats/D1_SPATIAL_RESEARCH.md).
+
+
+### Portable stored-normal side construction
+
+Standalone local focused test and Python cross-check (GCC 14.2.0,
+Python 3.13.5; no original assets required for the synthetic tests):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/tests/test_d1_side.c -o /tmp/dms-d1-side-tests
+/tmp/dms-d1-side-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC -O2 \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c -o /tmp/dms-d1-side.so
+python modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so --self-test
+python modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so \
+  --archive /private/INSTALLATION.7z --member DESCENT.HOG
+```
+
+The tool also accepts loose RDL/HOG inputs after the library argument.
+Expected: 15 focused checks, 40,000 generated comparisons, and for the
+documented Registered HOG 91,998 matching sides across 30 levels.
+All archive inputs remain read-only. Archive mode requires libarchive;
+use extracted files otherwise. The legacy core-test package now includes
+dms-d1-side-tests.exe. No original game execution or full validator test.

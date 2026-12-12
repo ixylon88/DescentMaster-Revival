@@ -33,6 +33,8 @@ try {
     $d1SpatialTests = Join-Path $root 'tests\test_d1_spatial.c'
     $d1Normal = Join-Path $root 'core\dms_d1_normal.c'
     $d1NormalTests = Join-Path $root 'tests\test_d1_normal.c'
+    $d1Side = Join-Path $root 'core\dms_d1_side.c'
+    $d1SideTests = Join-Path $root 'tests\test_d1_side.c'
     $d1Vertices = Join-Path $root 'core\dms_d1_vertices.c'
     $d1VerticesTests = Join-Path $root 'tests\test_d1_vertices.c'
     $mission = Join-Path $root 'core\dms_mission.c'
@@ -103,6 +105,13 @@ try {
     if (-not $SkipTests) {
         & .\dms-d1-normal-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 normal tests failed.' }
+    }
+
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Normal $d1Side $d1SideTests /Fe:dms-d1-side-tests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'C89 D1 side test build failed.' }
+    if (-not $SkipTests) {
+        & .\dms-d1-side-tests.exe
+        if ($LASTEXITCODE -ne 0) { throw 'C89 D1 side tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Spatial $d1SpatialTests /Fe:dms-d1-spatial-tests.exe
