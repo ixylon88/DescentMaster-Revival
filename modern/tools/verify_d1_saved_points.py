@@ -8,7 +8,7 @@ import struct
 import zipfile
 
 from audit_d1_assets import entries
-from inspect_d1_layout import AI_BYTES, MAP_BYTES, FOOTER_BYTES, FIXED_END, Cursor, probe
+from inspect_d1_layout import AI_BYTES, MAP_BYTES, FOOTER_BYTES, FIXED_END, position_records as records
 from inspect_d1_normals import FACE, UNIT, hog_levels
 from inspect_d1_side_textures import mine_sides, take, u16, u32
 from verify_d1_points import load, compare, side_planes, outside
@@ -54,35 +54,6 @@ class Inputs:
 
     def unchanged(self):
         return all(hashlib.sha256(p.read_bytes()).digest() == h for p, h in self.hashes.items())
-
-
-def records(save, segments):
-    if probe(save, segments) != [segments]:
-        raise ValueError('not an exact in-level DGSS v7 layout')
-    cur = Cursor(save, FIXED_END)
-    count, start = cur.counted(350, 264)
-    active = set()
-    for i in range(count):
-        record = take(save, start + i*264, 264)
-        if record[4] == 255:
-            continue
-        seg, = struct.unpack_from('<h', record, 14)
-        if not 0 <= seg < segments:
-            raise ValueError('live object segment out of range')
-        yield 'object', i, record[4], seg, struct.unpack_from('<iii', record, 18), start + i*264 + 18
-        if record[10] == 1:
-            first, length = struct.unpack_from('<HH', record, 172)
-            if first == 65535 or not length:
-                continue
-            if first + length > 2500:
-                raise ValueError('active AI path out of range')
-            active.update(range(first, first + length))
-    pool = len(save) - FOOTER_BYTES - MAP_BYTES - AI_BYTES + 8 + 350*184
-    for i in sorted(active):
-        seg, x, y, z = struct.unpack_from('<iiii', save, pool + 16*i)
-        if not 0 <= seg < segments:
-            raise ValueError('active AI segment out of range')
-        yield 'ai', i, None, seg, (x, y, z), pool + 16*i + 4
 
 
 def inspect(lib, save, level):
