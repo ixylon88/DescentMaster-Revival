@@ -34,20 +34,26 @@ selected references, AI and object control) and #65 (PIG metadata and
 selected resource references) are merged; #64 was closed as superseded.
 PR #66 (bounded compiled-mine geometry, side textures, asset inventory
 and reproducibility tools), #67 (reciprocal links and matching reversed
-cyclic face indices) and #70 (active AI path adjacency) are merged.
-The current center-validation increment addresses #69 by comparing
-original robot-center records and reconstructed station linkage.
-Check the open PR's latest head and CI before merging. The production write gate
+cyclic face indices), #70 (active AI path adjacency), #71 (original
+robot-center records and reconstructed station linkage), and #73
+(spatial research and exact C89 collinearity) are merged.
+The bounded vertex reader increment is standalone; check its PR's
+latest head and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
 The updated integrated private batch now passes all 17 originals at
 exact EOF and rejects ten AI path and 44 center mutations in the intended
 sections. The earlier Sechrist/Observatory discrepancies were reproduced
-in the original RDLs and addressed by #69; the issue remains open until
-the fix is merged. #68 tracks allocation-error diagnostics and actual
+in the original RDLs and addressed by #71. #68 tracks allocation-error diagnostics and actual
 DOS/Win16 memory measurement.
 
-Next: review geometry coordinates and triangulation/normal checks, remaining
+The bounded coordinate reader uses eight 96-byte pages, preserves the
+shared stream position, and matches 53,704 original coordinate requests.
+See the spatial research notes for the measured cache tradeoffs. It is
+not yet connected to the production geometry validator.
+
+Next: investigate original fixed-point normal arithmetic and rounding,
+then side type/triangulation and point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
