@@ -45,7 +45,11 @@ corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
 unique blobs; all 63 reported candidates were explained (four scanner
 self-matches and 59 GitHub automation committer identities). Independent
 ref completeness, a maintained secret scanner, hosted data,
-licensing/provenance and owner settings still need clearance. Do not change visibility automatically.
+licensing/provenance and owner settings still need clearance. Follow-up:
+source provenance reviewed in selected modules; 1,310 Actions artifact
+metadata records inventoried and eight ZIPs/nine job logs sampled. See
+NOTICE.md and the publication audit. Historical name rights and the
+remaining hosted-data review/cleanup are not resolved. Do not change visibility automatically.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
