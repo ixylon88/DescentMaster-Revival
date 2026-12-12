@@ -890,3 +890,28 @@ countdown copies, 42 countdown failures, 42 inactive-target copies,
 integration cases are pending execution. The extreme boundary
 mutations test only the added expression/reference rules, not safe
 original-game play. No private inputs or logs committed.
+
+
+### Resource-defined boss state
+
+Python 3.13.5, same explicit resource roots as reactor matrix:
+
+```sh
+python -m py_compile modern/tools/verify_d1_boss_state.py
+python modern/tools/verify_d1_boss_state.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root for all chosen installations. Actual inventory: 21
+originals, one active super boss, no active boss death sequence.
+Append `--executable /path/to/new/dms-d1-structure-tests` for the new
+private mutation matrix (expected 103 accepted and two rejected
+mutations, not yet executed). The regular C89 PIG metadata fixture
+and streaming fixture self-test now cover the boss byte and the
+resource-gated arithmetic. These test outcomes do not establish
+safe original-game play for mutated times. The #100 reactor matrix
+has actually passed with its verified CI artifact: 21 originals,
+105 accepted copies, 63 expected rejections. See the validation
+document for artifact checksums and source evidence.
