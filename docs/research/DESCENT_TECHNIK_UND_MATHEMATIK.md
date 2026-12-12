@@ -1204,7 +1204,8 @@ Originalspielausführung und keine neue integrierte private
 Spielstandprüfung. Ein Linux-Testartifact mit eigener CLI und
 Punktbibliothek ist für den privaten Streaming-Test vorgesehen.
 
-Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+Quellen: [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
 [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
