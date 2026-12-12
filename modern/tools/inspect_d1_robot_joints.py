@@ -5,6 +5,8 @@ from collections import Counter
 import hashlib
 from pathlib import Path
 import struct
+import subprocess
+import tempfile
 import unittest
 
 ROBOTS, JOINTS, MODELS = 38440, 53024, 61750
@@ -135,7 +137,52 @@ class Tests(unittest.TestCase):
 REFERENCE_SHA256 = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
 
 
-def inspect_archive(path):
+def verify_capacity(data, executable):
+    """Exercise the C89 reader on isolated copies of the known reference."""
+    if hashlib.sha256(data).hexdigest() != REFERENCE_SHA256:
+        raise ValueError('capacity matrix requires the known reference PIG')
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / 'reference.pig'
+
+        def check(blob, accepted, label):
+            target.write_bytes(blob)
+            result = subprocess.run([str(executable.resolve()), str(target)],
+                                    capture_output=True, check=False)
+            if result.returncode != (0 if accepted else 1) or target.read_bytes() != blob:
+                raise ValueError(f'capacity matrix: {label}, exit {result.returncode}')
+            totals['accepted' if accepted else 'rejected'] += 1
+
+        def trial(at, fmt, values, accepted, label):
+            changed = bytearray(data)
+            struct.pack_into(fmt, changed, at, *values)
+            check(changed, accepted, label)
+
+        check(data, True, 'original')
+        nr, = struct.unpack_from('<i', data, ROBOTS)
+        for i in range(nr):
+            at = ROBOTS + 4 + 486 * i
+            guns, = struct.unpack_from('<i', data, at + 4)
+            for value in (-1, 9, 0):
+                trial(at + 4, '<i', (value,), value == 0, 'gun count')
+            if guns:
+                for value in (9, 10, 255):
+                    trial(at + 104, '<B', (value,), value == 9, 'gun submodel')
+                # Last animation state of the body group, including the
+                # physical one-past-end case for an empty list.
+                loc = at + 302 + 4 * (5 * guns + 4)
+                for n, offset, accepted in ((0, 600, True), (1, 599, True),
+                                             (1, 600, False), (0, 601, False),
+                                             (-1, 0, False), (1, -1, False)):
+                    trial(loc, '<hh', (n, offset), accepted, 'body list')
+            else:
+                trial(at + 302, '<hh', (-1, -1), True, 'zero-gun body list')
+        if nr < 30:
+            trial(ROBOTS + 4 + 486 * nr + 4, '<i', (-1,), True, 'unused robot')
+    print('C89 capacity matrix (including original):', dict(sorted(totals.items())))
+
+
+def inspect_archive(path, executable=None):
     from audit_d1_assets import archive_entries
     before = hashlib.sha256(path.read_bytes()).hexdigest()
     fingerprints = Counter()
@@ -145,6 +192,8 @@ def inspect_archive(path):
         fingerprints[digest] += 1
         if digest == REFERENCE_SHA256 and result is None:
             result = inspect(data)
+            if executable is not None:
+                verify_capacity(data, executable)
     if hashlib.sha256(path.read_bytes()).hexdigest() != before:
         raise ValueError('archive changed')
     print('Archive SHA-256:', before)
@@ -163,17 +212,20 @@ def main():
     p.add_argument('pig', type=Path, nargs='?')
     p.add_argument('--self-test', action='store_true')
     p.add_argument('--archive', type=Path)
+    p.add_argument('--executable', type=Path, help='matching C89 PIG test executable')
     args = p.parse_args()
     if args.self_test:
         return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
     if args.archive is not None:
         if args.pig is not None:
             p.error('choose a PIG or an archive')
-        return inspect_archive(args.archive)
+        return inspect_archive(args.archive, args.executable)
     if args.pig is None:
         p.error('supply a private PIG or --self-test')
     data = args.pig.read_bytes()
     totals, findings = inspect(data)
+    if args.executable is not None:
+        verify_capacity(data, args.executable)
     digest = hashlib.sha256(data).hexdigest()
     if hashlib.sha256(args.pig.read_bytes()).hexdigest() != digest:
         raise ValueError('input changed')

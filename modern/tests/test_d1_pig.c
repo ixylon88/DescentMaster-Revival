@@ -49,6 +49,46 @@ static void mutate(long offset, unsigned long value, unsigned int width)
     check(ok, "fixture mutation");
 }
 
+static void robot_capacity(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, last_list = first + 302L + 44L*4L;
+    mutate(first + 4L, 9UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.robots == 0U,
+          "gun count exceeds capacity, output cleared");
+    mutate(first + 4L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative gun count");
+    mutate(first + 4L, 8UL, 4U);
+    mutate(first + 111L, 9UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "eight guns, physical submodel boundary");
+    mutate(first + 111L, 10UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "active gun submodel outside array");
+    mutate(first + 111L, 0UL, 1U);
+    mutate(last_list + 2L, 600UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "empty list at physical end");
+    mutate(last_list, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "nonempty list at physical end");
+    mutate(last_list + 2L, 599UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "last physical joint, declared count not enforced");
+    mutate(last_list, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative list count");
+    mutate(last_list, 0UL, 2U);
+    mutate(last_list + 2L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative list offset");
+    mutate(last_list + 2L, 601UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "empty list beyond physical end");
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 111L, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused gun and list ignored");
+    mutate(first + 302L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "first active list checked");
+    mutate(first + 4L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun animation lists ignored");
+    mutate(first + 486L*29L + 4L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused robot slot ignored");
+    check(build(), "restore fixture after robot capacity tests");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -62,6 +102,7 @@ static int self_test(void)
     check(m.boss_flags[0] == 0U && m.boss_flags[17] == 1U &&
           m.boss_flags[23] == 2U && m.boss_flags[29] == 0U,
           "packed boss flags, unused slot ignored");
+    robot_capacity();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

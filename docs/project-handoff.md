@@ -319,3 +319,18 @@ of 015941545f8b655638c2583294d9b2936f4f613f into
 ran locally: 332 checks, zero failures. The private mutation matrix was
 not rerun; the complete local copy of its dependent scripts is still
 missing.
+
+
+PRs #103 and #104 are merged; both final CI workflows for each passed.
+#104 documents original Shareware resource names rather than renamed
+reference copies. PR #105 adds physical robot gun/submodel and animation
+list capacity checks to the existing PIG reader; local GCC C89 ASan/UBSan
+64 checks, eight Python tests, private fingerprint-matched PIG matrix
+94 accepted runs including original, 180 rejected, archive unchanged.
+No actual joint index, declared-count or model-relative rule and no
+writer/authorization change. New Linux artifacts are configured to
+include matching public Python diagnostic scripts and the PIG test
+executable to mitigate direct Git checkout failures. Full new CI and
+private #102 AI mutation matrix remain unverified. Next check the
+matching integrated CLI and private matrix, then investigate actual
+joint indices, model submodel counts and parent chains separately.

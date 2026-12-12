@@ -970,3 +970,41 @@ layout: [D1 PIG metadata](../../docs/file-formats/D1_PIG_METADATA.md).
 The tool reports findings without treating them as rejection rules;
 malformed input preventing the inventory raises an error. It checks
 input SHA-256 before/after reading. Do not commit private inputs or logs.
+
+
+### Physical robot capacity checks (#105)
+
+The shared PIG reader now checks the physical gun count, gun submodel
+indices and animation list ranges for each declared robot. See the
+[format reference](../../docs/file-formats/D1_PIG_METADATA.md).
+Reproduce locally (GCC 14.2.0, Python 3.13.5, existing libarchive reader):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-d1-pig-tests
+/tmp/dms-d1-pig-tests
+python modern/tools/inspect_d1_robot_joints.py --self-test
+python modern/tools/inspect_d1_robot_joints.py --archive /private/INSTALLATIONS.7z \
+  --executable /tmp/dms-d1-pig-tests
+```
+
+Local results: 64 C89 checks, eight Python tests, 94 accepted runs
+(including the original and possible no-op boundary cases), 180
+expected rejections. The input archive SHA-256 was unchanged.
+Tested Git blobs: C source 2c02cb6f940d259b3bbe3285f35f5850f79e7471,
+header 558608d0207d6a294866e60fb45ddb8a91251b46,
+C test 26ffb4436f1497ac1b52d423a0ed3d85d6b0df23,
+Python tool 1f0f0ca8eea9a5c9ac95f51b8eff8c446fb07f9e and
+archive reader 0c98205299c2cac98ac6680830ecf3ae5ba54776.
+Only the known Registered PIG fingerprint is used for the mutation matrix.
+The C89 checks do not establish all model/joint relationships.
+
+The Linux CI artifact is configured to additionally include the PIG
+test executable with its SHA-256. A second artifact
+`DescentSaveEditor-Linux-D1-Diagnostic-Scripts` contains only the public
+Python tools from the matching CI checkout, to permit running the
+private test matrices even if a direct Git checkout is unavailable.
+Verify ZIP digests and compare the script blob IDs against the build
+commit before use. No private inputs are uploaded. New CI execution
+and the #102 private save mutation rerun are pending.
