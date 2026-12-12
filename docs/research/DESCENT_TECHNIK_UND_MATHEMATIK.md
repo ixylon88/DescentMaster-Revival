@@ -1040,3 +1040,44 @@ Quellen: [PR #88](https://github.com/ixylon88/DescentMaster-Revival/pull/88),
 [technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md) und
 [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
+
+## 18. Punkt-in-Segment: zwei Ebenen, zwei logische Regeln
+
+Die Originalfunktion get_seg_masks in GAMESEG.C unterscheidet
+zwei Faltungsarten. Für eine Dreiecksseite sei A bzw. B die Aussage
+d >= -250 für die jeweilige nach innen orientierte Ebene. Der
+kleinere globale Eckpunkt auf der gemeinsamen Diagonale ist der
+Bezugspunkt. Der kleinere der beiden gegenüberliegenden Eckpunkte
+wird gegen die andere Dreiecksebene geprüft.
+
+![Logische Verknüpfung der Halbebenen](figures/point-containment.svg)
+
+Ist dessen Abstand größer als +250, gilt A UND B für innen;
+sonst A ODER B. Die numerische Toleranz beträgt 250/65536
+Welteinheiten. Die Grenze -251 ist bei der Punktprüfung bereits
+außen, anders als bei der früheren Rücknahme einer Triangulierung.
+Ein Segment liefert sechs Bits: Ein gesetztes Bit kennzeichnet eine
+verletzte Seitenbedingung. Eine leere Maske ist nicht dasselbe
+wie ein fehlgeschlagener Aufruf.
+
+| Lokale Prüfung | Ergebnis |
+|---|---:|
+| C89-Prüfungen mit Sanitizern | 17/17 |
+| Generierte Seiten-Punkt-Vergleiche | 40.000 ohne Abweichung |
+| Originallevel | 30 |
+| Segment-Punkt-Vergleiche | 45.999 ohne Abweichung |
+
+Alle 15.333 Eckpunktmittelwerte liegen nach dem Modell innerhalb.
+25 Proben des jeweils ersten lokalen Eckpunkts werden jedoch als
+außerhalb eingestuft. Alle 15.333 gezielt weiter außen liegenden
+x-Proben werden als außerhalb klassifiziert. Das ist ein wichtiger
+Unterschied zwischen mathematischer Geometrie und gerundeter
+Engine-Repräsentation; die Ursachen der Eckpunktbefunde sind noch
+zu untersuchen. Diese Ergebnisse sind keine Schreibfreigabe.
+
+Quellen: [GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md).
+Noch keine Prüfung gespeicherter Objekt- oder KI-Koordinaten,
+keine Laufzeitausführung der Original-EXE und keine Integration
+in den Produktionsvalidator.
