@@ -1321,7 +1321,8 @@ Bearbeitungsfreigabe muss zusätzlich Format, Ressourcenidentität,
 alle weiteren Zustandsprüfungen und die unabhängige Prüfung
 der geplanten und tatsächlich geschriebenen Bytes umfassen.
 
-Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+Quellen: [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md),
 [PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
 [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
