@@ -1419,6 +1419,7 @@ Prüffälle mit dem echten Parser sind in der CI eingerichtet, aber noch
 nicht als ausgeführt bestätigt. Keine neue Originalspielstandprüfung
 und kein Schreibzugriff im produktiven Editor.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuganleitung](../../modern/tools/README.md),
 [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95).
