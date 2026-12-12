@@ -44,4 +44,17 @@ with TemporaryDirectory() as temp:
     assert 'credential-assignment:' in report and 'example.py' in report
     assert fake_value not in report
     assert '3 commits; 2 trees; 3 unique blobs' in report
-print('PASS: clean history, deleted disguised binary, deleted credential and redacted report')
+    nested = repo / 'nested'
+    nested.mkdir()
+    (nested / 'notes.txt').write_text('nested fixture\n', encoding='utf-8')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'nested fixture')
+    root_result = run(repo)
+    assert root_result[0] == 1
+    assert '4 commits; 3 trees; 4 unique blobs' in root_result[1]
+    assert run(nested) == root_result
+    with TemporaryDirectory() as mirror_dir:
+        mirror = Path(mirror_dir) / 'audit.git'
+        git(repo, 'clone', '--mirror', str(repo), str(mirror))
+        assert run(mirror) == root_result
+print('PASS: history, redacted findings, nested checkout and bare mirror')
