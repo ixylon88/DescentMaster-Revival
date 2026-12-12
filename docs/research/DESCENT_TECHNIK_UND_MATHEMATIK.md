@@ -1570,7 +1570,8 @@ Die neuen C89- und Mutationstests sind vorbereitet, noch nicht
 als ausgeführt bestätigt. Die Originalarchive blieben unverändert.
 Keine automatische Reparatur oder Schreibfreigabe.
 
-Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+Quellen: [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md), [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
 [FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C),
 [CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C),
