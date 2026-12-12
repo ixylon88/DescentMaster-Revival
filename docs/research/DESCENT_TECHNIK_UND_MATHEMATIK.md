@@ -1289,3 +1289,41 @@ kein Umhängen und keine neue Schreibsperre statt.
 Quellen: [PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
 [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92).
+
+## 23. Räumliche Diagnose und Bearbeitungsfreigabe trennen
+
+![Räumliche Voraussetzung für die spätere Schreibfreigabe](figures/position-prerequisite.svg)
+
+Bisherige Ergebnisse beantworten die geometrische Frage. Nun gibt es
+eine getrennte, konservative C89-Entscheidung für die spätere Freigabe.
+Wenn alle aktiven Objektmittelpunkte und KI-Pfadpunkte im gespeicherten
+Segment akzeptiert werden, ist die räumliche Voraussetzung erfüllt.
+Eine alternative Zuordnung oder ein fehlender Kandidat führt zunächst
+zu einem Prüfvorbehalt. Ein Berechnungs- oder Parserfehler bedeutet,
+dass die Prüfung nicht möglich war, und hat immer Vorrang.
+
+Das bedeutet nicht, dass ein solcher Originalspielstand beschädigt
+sein muss. Die ursprüngliche Engine kennt Korrekturen von
+Objektzuordnungen; die KI erzeugt eigene Pfadstützpunkte. Unsere
+21 Referenzspielstände zeigen keine räumliche Abweichung, während
+die Eckpunktuntersuchung legitime Originalgeometrie mit nichtleeren
+Masken gefunden hat. Deshalb keine pauschale größere Toleranz,
+keine automatische Reparatur, kein stiller Ausnahmefall.
+Die Entscheidung ist für beide Datensatzarten konservativ gleich,
+die Diagnose bleibt getrennt.
+
+Lokal bestanden 32 gezielte C89-Prüfungen mit Sanitizern. Sieben
+zusätzliche Aufrufe der synthetischen integrierten Prüffälle sind
+in der CI eingerichtet; der private Batch kann die Entscheidung
+nun mit dem Diagnosebericht vergleichen. Die vollständigen neuen
+CLI-/Privattests sind noch nicht lokal ausgeführt. Die eigentliche
+Bearbeitungsfreigabe muss zusätzlich Format, Ressourcenidentität,
+alle weiteren Zustandsprüfungen und die unabhängige Prüfung
+der geplanten und tatsächlich geschriebenen Bytes umfassen.
+
+Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
