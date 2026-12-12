@@ -10,6 +10,84 @@ static void check(int ok, const char *name)
     if (!ok) { ++failures; fprintf(stderr, "FAIL: %s\n", name); }
 }
 
+/* A bounded deterministic query stub, independent of geometric arithmetic. */
+typedef struct LookupFixture {
+    unsigned int calls, order[900], accepted, failed, invalid_mask;
+} LookupFixture;
+
+static int lookup_query(void *context, unsigned int segment,
+    const long point[3], unsigned int *mask)
+{
+    LookupFixture *f = (LookupFixture *)context;
+    if (!point || f->calls >= 900U) return 0;
+    f->order[f->calls++] = segment;
+    if (segment == f->failed) return 0;
+    *mask = segment == f->invalid_mask ? 64U : segment == f->accepted ? 0U : 8U;
+    return 1;
+}
+
+static void test_lookup(void)
+{
+    static LookupFixture f;
+    unsigned short children[6] = {65535U, 3U, 3U, 65534U, 1U, 65535U};
+    long point[3] = {0L, 0L, 0L};
+    unsigned int mask, found, i;
+    f.failed = f.invalid_mask = DMS_D1_POINT_NO_SEGMENT;
+    f.calls = 0U; f.accepted = 2U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_DECLARED && !mask && found == 2U &&
+        f.calls == 1U, "declared fast path");
+    f.calls = 0U; f.accepted = 3U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_ALTERNATIVE && mask == 8U &&
+        found == 3U && f.calls == 2U, "direct neighbor first");
+    f.calls = 0U; f.accepted = 0U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_ALTERNATIVE && found == 0U &&
+        f.calls == 4U && f.order[0] == 2U && f.order[1] == 3U &&
+        f.order[2] == 1U && f.order[3] == 0U, "skip duplicate neighbors");
+    f.calls = 0U; f.accepted = DMS_D1_POINT_NO_SEGMENT;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_NOT_FOUND && mask == 8U &&
+        found == DMS_D1_POINT_NO_SEGMENT && f.calls == 5U && f.order[4] == 4U,
+        "no candidate only after complete scan");
+    f.calls = 0U; f.failed = 3U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !mask &&
+        found == DMS_D1_POINT_NO_SEGMENT && f.calls == 2U, "neighbor failure is not no match");
+    f.calls = 0U; f.failed = 4U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !mask &&
+        found == DMS_D1_POINT_NO_SEGMENT && f.calls == 5U, "late failure clears result");
+    f.calls = 0U; f.failed = DMS_D1_POINT_NO_SEGMENT; f.invalid_mask = 2U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !mask &&
+        found == DMS_D1_POINT_NO_SEGMENT, "invalid query mask");
+    f.invalid_mask = DMS_D1_POINT_NO_SEGMENT;
+    children[1] = 5U;
+    f.calls = 0U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !f.calls, "invalid child");
+    children[1] = 2U;
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !f.calls, "self child");
+    check(dms_d1_locate_point(901U, 2U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !f.calls, "segment limit");
+    check(dms_d1_locate_point(5U, 5U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_FAILED && !f.calls, "invalid declared segment");
+    check(dms_d1_locate_point(5U, 2U, children, point, lookup_query, &f,
+        &mask, &mask) == DMS_D1_POINT_FAILED && !f.calls, "aliased outputs");
+    for (i = 0U; i < 6U; ++i) children[i] = 65535U;
+    f.calls = 0U; f.accepted = 899U;
+    check(dms_d1_locate_point(900U, 0U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_ALTERNATIVE && found == 899U &&
+        f.calls == 900U, "maximum bounded scan");
+    f.calls = 0U; f.accepted = DMS_D1_POINT_NO_SEGMENT;
+    check(dms_d1_locate_point(900U, 0U, children, point, lookup_query, &f,
+        &mask, &found) == DMS_D1_POINT_NOT_FOUND && f.calls == 900U &&
+        found == DMS_D1_POINT_NO_SEGMENT, "maximum no-match scan");
+}
+
 int main(void)
 {
     unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
@@ -47,6 +125,7 @@ int main(void)
     ids[7] = 7U;
     q[0] = -2147483647L-1L;
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
+    test_lookup();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
