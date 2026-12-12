@@ -216,11 +216,16 @@ classification and active arithmetic risk hold to common validation.
 25 timing and 39 orchestration checks with sanitizers, 10338 Python
 comparisons, 42 private effect states agree; no original arithmetic
 risk. Expired/future timestamps are not rejected solely for their
-state. Full new CLI CI and private common-candidate rerun pending.
+state. PR #99 merged; both CI workflows passed. Verified local
+artifact: 332 structure tests, all 21 original common candidates
+INCOMPLETE (no timing holds), original hashes unchanged.
+New reactor reference liveness and active countdown expression bound
+in the shared parser; 21 original reactor/boss states inventoried.
+No new boss rule. New C89/CLI and private mutations pending verification.
 #30 remains open; no writer or new authorization.
 
-Next: verify new timing integration and continue remaining player/settings,
-reactor/boss state, other time consumers,
+Next: verify new reactor integration, then investigate boss activation,
+remaining player/settings, other time consumers,
 footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
