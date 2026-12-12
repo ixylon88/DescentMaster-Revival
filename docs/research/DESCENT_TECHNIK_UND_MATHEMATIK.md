@@ -1611,3 +1611,38 @@ Quellen: [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
 [Werkzeuge](../../modern/tools/README.md), [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
 [ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 31. KI-Zustandsübergänge und Schussindizes
+
+![Grenzen der KI-Zustandsübergangstabelle](figures/ai-transition-indices.svg)
+
+Die Engine benutzt eine Zustandsübergangstabelle mit vier Ereignissen
+und sieben aktuellen bzw. Zielzuständen. Der Fehlerzustand 7 kann
+als Ergebnis entstehen, wird dann aber durch den Ruhezustand ersetzt.
+Als gespeicherter Tabellenindex ist 7 nicht zulässig. Aufmerksamkeit
+0 bedeutet, dass die Tabelle nicht abgefragt wird; 1 bis 4 wählen
+die vier Ereignisse. Der aktuelle Schussindex wird außerdem für die
+zehn Plätze der lokalen Zustandsarrays benutzt. Negative Indizes
+und Werte ab 10 sind dort unzulässig. Das bedeutet noch nicht, dass
+jeder Roboter zehn Geschütze besitzt; die tatsächliche Geschütz- und
+Gelenkzuordnung ist ein eigener ressourcenabhängiger Prüfschritt.
+
+Die neuen Grenzen gelten nur für aktive CT_AI-Objekte und deren
+lokale Datensätze. In 21 Referenzspielständen wurden 918 solche
+Objekte bzw. 3672 Feldwerte inventarisiert. Keiner lag außerhalb
+der neuen Grenzen. Unbenutzte Objektplätze und inaktive Unions
+bleiben weiterhin unberücksichtigt.
+
+PR #101 ist gemergt und die abschließende CI war erfolgreich.
+Das verifizierte Artefakt bestand lokal 332 Strukturprüfungen,
+21 Originalprüfungen sowie 103 zulässige und zwei erwartungsgemäß
+abgelehnte Boss-Mutationen. Der neue KI-Prüfschritt hat lokale
+Inventarisierung und vorbereitete C89-/Integrationstests;
+die neue C89-Ausführung und 252 private Mutationen sind noch offen.
+Keine Originalspielausführung oder neue Schreibfreigabe.
+
+Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
+[AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C).
