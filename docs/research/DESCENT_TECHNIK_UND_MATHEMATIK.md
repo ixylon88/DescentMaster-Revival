@@ -1720,3 +1720,40 @@ Feldgrenzen, Testumfang und reproduzierbare Aufrufe:
 [D1 PIG metadata](../file-formats/D1_PIG_METADATA.md),
 [Werkzeuganleitung](../../modern/tools/README.md),
 [PR #105](https://github.com/ixylon88/DescentMaster-Revival/pull/105).
+
+
+## Referenzierte Gelenkindizes und Bitmaske (PR #106)
+
+Eine Animationsliste beschreibt einen Ausschnitt der Gelenktabelle.
+Die vorherige Prüfung sichert nur dessen Lage. Jetzt müssen auch
+die tatsächlich referenzierten Gelenknummern in das physische
+Winkelarray mit zehn Einträgen passen. Die Vereinigung aller
+relevanten Ausschnitte wird in einer Bitmaske gespeichert:
+600 Bits / 8 = 75 Bytes. Mehrfachverweise setzen dasselbe Bit;
+leere Listen setzen keines.
+
+![Bitmaske der referenzierten Gelenke](figures/d1-joint-reference-bitmap.svg)
+
+Anschliessend wird die Gelenktabelle einmal sequentiell gelesen.
+Nur markierte Datensätze werden interpretiert: Gelenkindizes 0
+bis 9 sind erlaubt, negative und groessere Werte werden abgewiesen.
+Die physische Kapazitaet ist nicht die tatsaechliche Submodellzahl.
+Die Referenzdaten enthalten 485 verschiedene markierte Slots und
+115 unmarkierte physische Slots. Die 500 Referenzen aus #103
+bezogen auch die Koerpergruppen der Null-Waffen-Roboter ein;
+dieser Schritt folgt der engeren normalen KI-Animationsroutine.
+
+Lokal: 92 C89-Pruefungen mit ASan/UBSan und acht Python-Tests
+bestanden. Die bisherige PIG-Kapazitaetsmatrix (94/180) blieb
+unveraendert erfolgreich. Neue Stichprobe: 42 markierte und zwei
+unmarkierte Slots, je vier Werte (0, 9, 10, 65535), insgesamt
+92 erwartete Annahmen und 84 erwartete Zurueckweisungen.
+Originalarchiv unveraendert. Die nachgeholte private #102-KI-Matrix
+bestand auf den verifizierten #102- und #105-Linux-Artefakten
+jeweils mit 21 Originalen, 918 aktiven KI-Objekten, 84 akzeptierten
+Grenzfaellen und 168 erwarteten Ablehnungen. Beide privaten Archive
+blieben unveraendert. Details: [PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #106](https://github.com/ixylon88/DescentMaster-Revival/pull/106).
+Keine neue Schreibfreigabe; die neue Gesamtintegration und
+DOS/Win16-Laufzeitmessungen sind offen.

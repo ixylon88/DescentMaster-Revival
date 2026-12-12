@@ -89,6 +89,41 @@ static void robot_capacity(void)
     check(build(), "restore fixture after robot capacity tests");
 }
 
+static void joint_indices(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, table = 53028L;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 302L, 2UL, 2U);
+    mutate(first + 304L, 7UL, 2U);
+    mutate(table + 7L*8L, 9UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "referenced joint index 9, bit boundary");
+    mutate(table + 8L*8L, 10UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.robots == 0U,
+          "referenced index 10, cleared output");
+    mutate(table + 8L*8L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative referenced joint index");
+    mutate(table + 8L*8L, 0UL, 2U);
+    mutate(table + 9L*8L, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "unreferenced joint ignored");
+    mutate(first + 306L, 1UL, 2U);
+    mutate(first + 308L, 8UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "overlapping lists accepted");
+    mutate(first + 308L, 599UL, 2U);
+    mutate(table + 599L*8L, 10UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "last physical joint checked");
+    mutate(table + 599L*8L, 9UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "last physical joint valid beyond declared count");
+    mutate(first + 4L, 0UL, 4U);
+    mutate(table + 7L*8L, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun robot list does not mark joints");
+    mutate(first + 486L + 4L, 1UL, 4U);
+    mutate(first + 486L + 302L, 1UL, 2U);
+    mutate(first + 486L + 304L, 7UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "second active robot marks same joint");
+    check(build(), "restore fixture after joint index tests");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -103,6 +138,7 @@ static int self_test(void)
           m.boss_flags[23] == 2U && m.boss_flags[29] == 0U,
           "packed boss flags, unused slot ignored");
     robot_capacity();
+    joint_indices();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

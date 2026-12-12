@@ -182,6 +182,50 @@ def verify_capacity(data, executable):
     print('C89 capacity matrix (including original):', dict(sorted(totals.items())))
 
 
+def verify_joint_indices(data, executable):
+    """Independently mark active list references, then mutate isolated copies."""
+    if hashlib.sha256(data).hexdigest() != REFERENCE_SHA256:
+        raise ValueError('joint matrix requires the known reference PIG')
+    used, samples = set(), set()
+    nr, = struct.unpack_from('<i', data, ROBOTS)
+    for robot in range(nr):
+        at = ROBOTS + 4 + 486 * robot
+        guns, = struct.unpack_from('<i', data, at + 4)
+        if not guns:
+            continue
+        refs = set()
+        for group in range(guns + 1):
+            for state in range(5):
+                n, offset = struct.unpack_from('<hh', data, at + 302 + 4 * (5 * group + state))
+                if not 0 <= offset <= 600 or not 0 <= n <= 600 - offset:
+                    raise ValueError('invalid reference list')
+                refs.update(range(offset, offset + n))
+        used.update(refs)
+        if refs:
+            samples.update((min(refs), max(refs)))
+    unused = set(range(600)) - used
+    if not used or not unused:
+        raise ValueError('reference lacks used or unused joint records')
+    samples.update(i for i in (0, 7, 8, 599) if i in used)
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / 'reference.pig'
+        for j in sorted(samples | {min(unused), max(unused)}):
+            for value in (0, 9, 10, 65535):
+                changed = bytearray(data)
+                struct.pack_into('<H', changed, JOINTS + 4 + 8*j, value)
+                target.write_bytes(changed)
+                expected = 0 if j not in used or value < 10 else 1
+                result = subprocess.run([str(executable.resolve()), str(target)],
+                                        capture_output=True, check=False)
+                if result.returncode != expected or target.read_bytes() != changed:
+                    raise ValueError(f'joint matrix: slot {j}, value {value}, exit {result.returncode}')
+                totals['accepted' if expected == 0 else 'rejected'] += 1
+    print('Joint references (unique):', len(used), 'unused:', len(unused))
+    print('Joint matrix sampled used slots:', len(samples), 'unused slots: 2')
+    print('C89 joint index matrix:', dict(sorted(totals.items())))
+
+
 def inspect_archive(path, executable=None):
     from audit_d1_assets import archive_entries
     before = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -194,6 +238,7 @@ def inspect_archive(path, executable=None):
             result = inspect(data)
             if executable is not None:
                 verify_capacity(data, executable)
+                verify_joint_indices(data, executable)
     if hashlib.sha256(path.read_bytes()).hexdigest() != before:
         raise ValueError('archive changed')
     print('Archive SHA-256:', before)
@@ -226,6 +271,7 @@ def main():
     totals, findings = inspect(data)
     if args.executable is not None:
         verify_capacity(data, args.executable)
+        verify_joint_indices(data, args.executable)
     digest = hashlib.sha256(data).hexdigest()
     if hashlib.sha256(args.pig.read_bytes()).hexdigest() != digest:
         raise ValueError('input changed')

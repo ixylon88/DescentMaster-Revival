@@ -1008,3 +1008,44 @@ private test matrices even if a direct Git checkout is unavailable.
 Verify ZIP digests and compare the script blob IDs against the build
 commit before use. No private inputs are uploaded. New CI execution
 and the #102 private save mutation rerun are pending.
+
+
+### Physical referenced joint indices (#106)
+
+Same compilation and archive commands as #105 above; the current
+`inspect_d1_robot_joints.py --archive ... --executable ...` runs both
+capacity and joint-index matrices. Local GCC 14.2.0 strict C89 with
+ASan/UBSan: 92 checks, zero failures; Python 3.13.5: eight tests.
+Known PIG: 485 distinct slots referenced by nonzero-gun robots,
+115 unreferenced physical slots. The #105 capacity matrix still
+passes (94 accepted runs including original, 180 rejected).
+The new matrix selects 42 referenced slots (first/last per robot
+and available bit boundaries), plus the first/last unreferenced
+slots; each receives 0, 9, 10 and 65535. All 92 accepted and 84
+rejected runs matched their expected outcomes. Original archive
+hash unchanged. No inference about actual model counts or
+runtime game compatibility.
+
+Tested Git blobs: source `817228414677f2e668ed7f383bed95392b3608d4`,
+C test `a784f22c7fcea96f339954a3d8bcc1cda85502c4`, Python tool
+`f736ba88e168509ee001636c0c05db82fa3a0b77`, header and archive
+reader unchanged from #105. The full new integrated CLI is pending CI.
+
+The earlier private AI mutation matrix (#102) was rerun using the
+verified #102 diagnostic artifact 16641172325 and scripts recovered
+from #105 artifact 16643630693. The same matrix passed on #105's
+verified diagnostic artifact 16643332235. Each run: 21 originals,
+918 active AI records, 84 accepted boundary cases, 168 expected
+rejections. Both archive hashes remained unchanged. The five script
+blob IDs matched the #105 merged tree: verify_d1_ai_indices.py
+e638b1cfb59d994316f07ce2427cacca8e876f8e, verify_d1_archive_positions.py
+e0890c80207542cca88594a1d027a8535cbc353a, verify_d1_reactor_state.py
+077b84e2db95c91acd56c2299c613c08adae0143, inspect_d1_layout.py
+7d4689f406f45c8560410eaa32efef78f23284f6, audit_d1_assets.py
+0c98205299c2cac98ac6680830ecf3ae5ba54776.
+Use the existing AI-index command with explicit matching roots and
+a separately verified executable from each revision. #105 artifact
+ZIP digests: scripts 35641c8d98cd225bf13b91140a7b5e877e83677038b58ff788123967befbe90f,
+diagnostics ff5b97b89ad6fc9fc7499f2a629708efa8b3c29221f5bf976a3c6493fd2e8605.
+All three internal diagnostic checksums verified; build identity
+2225a6bcd386a79822a9510f15b8ef4eec35928f, the #105 test merge.
