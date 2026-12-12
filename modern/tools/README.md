@@ -13,6 +13,7 @@ Python 3 is sufficient for extracted files. Direct 7z inventory additionally req
 | `inspect_d1_historical.py` | Explicit Registered v6/v7, Saturn v6 and partial Shareware v5 layout probes |
 | `inspect_d1_side_textures.py` | Compare saved texture outliers with the matching loose RDL |
 | `inspect_d1_spatial.py` | Measure raw coordinate, plane, triangle and candidate halfspace properties; optionally cross-check C89 collinearity |
+| `inspect_d1_normals.py` | Source-derived DOS fixed-point normal and initial plane-distance reference model; compare with exact geometry |
 | `audit_d1_assets.py` | Inventory EXEs, PIGs, HOGs, pilots and saves with SHA-256; check HOG directory boundaries |
 | `verify_d1_side_textures.py` | Batch check of actual C89 geometry helper against matched private save/RDL pairs, including negative texture cases |
 
@@ -66,6 +67,37 @@ Expected reference result: 26 focused tests, 53,704 exact coordinate
 comparisons, 6,709 page loads and 643,152 requested data bytes for the
 selected 8-by-8 cache. These are logical read counts, not physical disk
 I/O or measured DOS runtime. See the spatial research document.
+
+### Fixed-point normal research
+
+The Python reference model is diagnostic only. It reuses the existing
+mine walker and archive inventory and supports loose RDLs, HOGs and an
+explicit HOG member of a private 7z archive. Run without private data:
+
+```sh
+python modern/tools/inspect_d1_normals.py --self-test
+```
+
+The original campaign can be measured using the supplied Registered
+installation (replace paths and member name as necessary):
+
+```sh
+python modern/tools/audit_d1_assets.py /private/installation.7z
+python modern/tools/inspect_d1_normals.py --self-test \
+  --archive /private/installation.7z --member DESCENT.HOG
+python modern/tools/inspect_d1_normals.py /private/DESCENT.HOG
+```
+
+Python 3.13.5 and libarchive 3.7.4 were used for the private run.
+The self-test has 15 focused assertions and 120,000 square-root
+comparisons. On the documented original HOG, the model reports
+30 RDLs, 91,998 side occurrences, 394 different initial threshold
+decisions and zero canonical zero-normal results. Original archive
+hash unchanged. See the
+[spatial research notes](../../docs/file-formats/D1_SPATIAL_RESEARCH.md)
+for the exact source blobs, hashes, scope and limitations.
+This is not an original executable comparison or a final side-type
+validator.
 
 Examples (paths and counts are illustrative):
 

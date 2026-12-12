@@ -2,7 +2,7 @@
 
 Read this together with [AGENTS.md](../AGENTS.md). This is a navigation
 and continuity document, not a compatibility guarantee. Last review:
-2026-12-11; check current GitHub state before resuming.
+2026-12-12; check current GitHub state before resuming.
 
 ## Project boundaries
 
@@ -37,8 +37,9 @@ and reproducibility tools), #67 (reciprocal links and matching reversed
 cyclic face indices), #70 (active AI path adjacency), #71 (original
 robot-center records and reconstructed station linkage), and #73
 (spatial research and exact C89 collinearity) are merged.
-The bounded vertex reader increment is standalone; check its PR's
-latest head and CI before merging. The production write gate
+PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
+are merged. The fixed-point normal reference-model increment is
+research-only; check its PR and CI before merging. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
 The updated integrated private batch now passes all 17 originals at
@@ -52,8 +53,13 @@ shared stream position, and matches 53,704 original coordinate requests.
 See the spatial research notes for the measured cache tradeoffs. It is
 not yet connected to the production geometry validator.
 
-Next: investigate original fixed-point normal arithmetic and rounding,
-then side type/triangulation and point containment; remaining
+The new Python source-derived model reproduces the arithmetic operations
+of the published DOS normal routines within its modeled domain. Actual
+campaign run: 30 RDLs, 91,998 sides, 394 initial plane-threshold decisions
+differ from exact geometry; no original executable comparison yet.
+
+Next: implement and cross-check bounded portable C89 fixed-point normal
+arithmetic, then side type/triangulation and point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
