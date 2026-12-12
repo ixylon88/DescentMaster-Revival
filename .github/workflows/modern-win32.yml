@@ -87,6 +87,7 @@ jobs:
             modern/core/dms_d1_spatial.c -o /tmp/dms-d1-spatial.so
           python3 modern/tools/inspect_d1_spatial.py --self-test --library /tmp/dms-d1-spatial.so
           python3 modern/tools/inspect_d1_normals.py --self-test
+          python3 modern/tools/inspect_d1_side_types.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_normal.c modern/tests/test_d1_normal.c \
             -o /tmp/dms-d1-normal-tests
