@@ -75,8 +75,8 @@ robot-center records and reconstructed station linkage), and #73
 PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
 are merged. PR #76 (source-derived Python normal reference model) is
 merged. PR #77 (portable C89 normal and plane arithmetic) is merged.
-The final side-selection research increment is diagnostic-only;
-check its PR and CI before merging. The production write gate
+PR #78 (both side-selection profiles in Python) and #87 (static retail
+binary profile confirmation) are merged. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
 The updated integrated private batch now passes all 17 originals at
@@ -110,8 +110,12 @@ normal writes). Other executables and full runtime equivalence remain
 unverified. A separate legacy CI artifact exposes the existing C89
 normal, coordinate and collinearity tests for the user's VM checks.
 
-Next: implement bounded C89 stored-normal
-side construction and then actual point containment; remaining
+The standalone C89 stored-normal side constructor now matches the Python
+model on 40,000 generated cases and all 91,998 campaign sides. Fifteen
+focused sanitizer checks pass locally. No production integration, original
+runtime equivalence, DOS/Win16 memory measurement or write gate yet.
+
+Next: implement actual point containment; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
