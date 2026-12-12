@@ -227,9 +227,17 @@ PR #100 merged; both CI workflows succeeded. Verified artifact
 AI boss death-time arithmetic checks; local inventory of 21 originals
 finds one super boss and no dying boss. New C89/CLI and private
 boss mutations pending verification. No complete boss rule.
+PR #101 merged; both final CI runs passed. Verified artifact 332
+structure checks, private boss matrix 21 originals, 103 accepted
+mutations and two expected rejections. New active CT_AI current/goal
+state, physical gun-state index and local awareness bounds; all 918
+active AI records from the 21 originals satisfy the rules in the
+local independent inventory. New C89/CI and private AI mutations
+pending verification. No actual gun-count or joint compatibility rule.
 #30 remains open; no writer or new authorization.
 
-Next: verify new boss integration, then investigate remaining boss and AI states,
+Next: verify new AI index integration, then investigate resource gun counts,
+joint lists, submodel indices and remaining boss/AI states,
 remaining player/settings, other time consumers,
 footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining
