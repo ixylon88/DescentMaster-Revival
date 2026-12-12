@@ -9,6 +9,8 @@ static int nonempty(const char *path)
 DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
     const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
 {
+    FILE *input;
+    int timing_ok;
     if (!r) return DMS_D1_CANDIDATE_FAILED;
     memset(r, 0, sizeof(*r));
     r->pending = DMS_D1_PENDING_ALL;
@@ -21,8 +23,21 @@ DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
         &r->positions, &r->locations);
     r->spatial = dms_d1_position_decision(r->structure_status, &r->structure,
         &r->positions, &r->locations);
-    if (r->spatial == DMS_D1_POSITION_ACCEPTED)
-        r->status = DMS_D1_CANDIDATE_INCOMPLETE;
+    if (r->spatial == DMS_D1_POSITION_ACCEPTED) {
+        /* A separate bounded prefix read reuses the standalone timing
+           diagnostic. Stable path identity is still a caller obligation. */
+        input = fopen(path, "rb");
+        if (!input) return r->status;
+        timing_ok = dms_d1_read_effect_timing(input, &r->timing);
+        if (fclose(input) != 0) timing_ok = 0;
+        if (!timing_ok) {
+            memset(&r->timing, 0, sizeof(r->timing));
+            return r->status;
+        }
+        r->timing_checked = 1;
+        r->status = r->timing.cloak.risks || r->timing.invulnerable.risks
+            ? DMS_D1_CANDIDATE_TIMING_HOLD : DMS_D1_CANDIDATE_INCOMPLETE;
+    }
     else if (r->spatial == DMS_D1_POSITION_HOLD_ALTERNATIVE ||
              r->spatial == DMS_D1_POSITION_HOLD_UNMATCHED)
         r->status = DMS_D1_CANDIDATE_SPATIAL_HOLD;
