@@ -8,3 +8,8 @@ files should stay private until legal status is clarified.
 
 Code independently written for this new project can later receive its own
 LICENSE, with copyright holders and contributions identified separately.
+
+See [third-party notices](../NOTICE.md) for original engine terms and
+[publication audit](PUBLICATION_AUDIT.md) for the source-derived models,
+historical name comparisons and hosted build-package evidence. No
+project-wide license or historical name-list permission is established.
