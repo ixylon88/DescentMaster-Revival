@@ -941,3 +941,21 @@ a promise that the actual robot can fire from gun 9. No runtime game
 claim. The previous #101 boss matrix actually passed using the
 verified artifact: 21 originals, 103 accepted and two rejected
 mutations, 332 structure checks. See validation document for hashes.
+
+
+### D1 robot gun and joint metadata inventory (#103)
+
+Python 3.13.5; no third-party packages. The diagnostic reads a separately
+supplied packed DOS Registered PIG, checks relevant fixed table boundaries
+and reports aggregate counts and findings, not a write authorization.
+```sh
+python modern/tools/inspect_d1_robot_joints.py --self-test
+python modern/tools/inspect_d1_robot_joints.py /private/DESCENT.PIG
+```
+Eight synthetic unittest cases passed locally. Tested script Git blob:
+`7e64bdd04ac8b1586066fb03497ca0c1c69dd146`.
+Real PIG inventory not yet run. Expected reference PIG fingerprint and
+layout: [D1 PIG metadata](../../docs/file-formats/D1_PIG_METADATA.md).
+The tool reports findings without treating them as rejection rules;
+malformed input preventing the inventory raises an error. It checks
+input SHA-256 before/after reading. Do not commit private inputs or logs.
