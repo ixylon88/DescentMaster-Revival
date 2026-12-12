@@ -562,3 +562,38 @@ cat dms-d1-build-commit.txt
 Then invoke verify_d1_streaming_positions.py with that executable
 and model library as described above. Never supply private inputs to
 public CI. The artifact build runs only on the existing CI triggers.
+
+
+### Expanded private installation archive
+
+The archive-oriented harness reads 7z members with the existing libarchive
+helper, inventories pilot/save headers and tests explicitly selected v7
+installations. Python 3.13.5 was used. The CI CLI is the verified artifact
+binary described above. Example (replace private archive paths):
+
+```sh
+python modern/tools/verify_d1_archive_positions.py --self-test \
+  --archive /private/INSTALLATIONS.7z --description-member info.txt \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --fallback Descent-LevelsOfTheWorld \
+  --special /private/SPECIAL-SAVES.7z --special-root Descent-15 \
+  --executable /path/to/artifact/dms-d1-structure-tests
+
+```
+
+The roots identify the reference installations from the supplied description;
+`--special-root` is an explicit resource pairing, not edition detection.
+The optional description is displayed locally; omit it for aggregate-only
+output. Never upload private archive inputs or local logs to CI. The
+custom mission parser intentionally supports positive level indices in
+the supplied subset, not arbitrary mission syntax or custom secret levels.
+It refuses malformed HOG directories and duplicate matching entries.
+The harness uses the existing integrated CLI and independent record
+extraction to check counts, exact EOF and 35 coordinate-only mutations.
+Expected reference result: 21 successful originals, 1797 objects,
+291 AI points, zero original outside counts, 21 object mutations,
+14 AI mutations. Nonzero exit means incomplete processing or a diagnostic
+failure; a reported nonzero position mask is not itself a rejection.
+The input archive SHA-256 values and binary identity are in the spatial
+research document. No private filenames, pilots or game assets belong
+in the repository.
