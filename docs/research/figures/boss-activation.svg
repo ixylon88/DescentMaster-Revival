@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="326" viewBox="0 0 900 326">
+<rect width="900" height="326" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#183044">
+<text x="24" y="32" font-size="20" font-weight="bold">Boss-Aktivierung aus den Roboterdaten</text>
+<rect x="24" y="55" width="230" height="70" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="40" y="79" font-size="15" font-weight="bold">Spielstand: CT_AI</text><text x="40" y="101" font-size="14">Objekt-ID → Robotertyp</text>
+<rect x="292" y="55" width="312" height="70" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="308" y="79" font-size="15" font-weight="bold">DESCENT.PIG: robot_info</text><text x="308" y="101" font-size="14">486 Bytes, boss_flag an Offset 298</text>
+<path d="M254 90 H292 m-8 -4 l8 4 -8 4 M604 90 H644 m-8 -4 l8 4 -8 4" fill="none" stroke="#64748b" stroke-width="2"/>
+<rect x="644" y="55" width="232" height="70" rx="6" fill="#d9eff5" stroke="#1e6077"/>
+<text x="660" y="79" font-size="15" font-weight="bold">0 / 1 / 2</text><text x="660" y="101" font-size="14">Normal / Boss / Superboss</text>
+<path d="M760 125 V144 H450 V164" fill="none" stroke="#64748b" stroke-width="2"/>
+<rect x="185" y="164" width="530" height="54" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="450" y="185" font-size="15" text-anchor="middle" font-weight="bold">KI-Boss vorhanden UND Boss_dying ≠ 0</text>
+<text x="450" y="205" font-size="13" text-anchor="middle">Nur dann die beiden aktiven Todeszeit-Ausdrücke prüfen</text>
+<path d="M450 218 V238" stroke="#64748b" stroke-width="2"/>
+<rect x="24" y="238" width="852" height="48" rx="6" fill="#fff2cf" stroke="#c79d42"/>
+<text x="40" y="257" font-size="14" font-weight="bold">Signed 32 Bit: GameTime − Startzeit und Startzeit + 6 · 65536</text>
+<text x="40" y="276" font-size="13">Keine vollständige Boss-Simulation; kein Zwang für inaktive oder ungewöhnliche Zeitwerte.</text>
+<text x="24" y="308" font-size="13" fill="#475569">Aus 21 privaten Referenzen: 1 Superboss, 0 aktive Boss-Todessequenzen.</text>
+</g></svg>
