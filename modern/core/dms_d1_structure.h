@@ -14,7 +14,8 @@ typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_RESOURCE,
     DMS_D1_STRUCTURE_GEOMETRY,
     DMS_D1_STRUCTURE_MEMORY,
-    DMS_D1_STRUCTURE_POSITION
+    DMS_D1_STRUCTURE_POSITION,
+    DMS_D1_STRUCTURE_SETTINGS
 } DmsD1StructureStatus;
 
 typedef struct DmsD1StructureReport {
