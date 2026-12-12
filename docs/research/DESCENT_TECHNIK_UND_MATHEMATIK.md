@@ -1388,3 +1388,37 @@ stehen weiterhin aus. Details und Reproduktion:
 [D1-Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49019679855).
+
+## 25. Ein gemeinsamer Prüfer für Original und Ausgabedatei
+
+![Gemeinsame Vorher-/Nachher-Prüfung](figures/common-validation-review.svg)
+
+Die bereits entwickelten Bausteine werden im gemeinsamen C89-Kern
+zusammengeführt, ohne Geometrie oder Integritätsprüfung zu duplizieren.
+Die Kandidatenprüfung liest die Datei mit der vorhandenen Struktur-,
+Ressourcen- und Positionsdiagnose. Der Plan wird anschließend unabhängig
+von der Erzeugung geprüft. Nach dem Schreiben einer separaten temporären
+Datei werden ihre Bytes unabhängig kontrolliert und **dieselbe**
+Kandidatenprüfung wird auf die tatsächliche Ausgabedatei angewendet.
+Bei einem Fehler wird die restliche Prüfkette nicht durchlaufen.
+
+Es gibt bewusst noch keinen positiven Schreibfreigabestatus: Sind
+alle implementierten Prüfungen erfolgreich, lautet das Ergebnis
+INCOMPLETE. Die noch offene eindeutige Ressourcenidentität und die
+restliche Semantik werden ausdrücklich als zwei offene Voraussetzungen
+geführt. Auch Restore-Kandidaten können dieselbe Leseprüfung nutzen;
+die Backup-Identität und Aktivierung sind noch nicht implementiert.
+Die plattformabhängige Sicherung der Dateiidentität und der unveränderten
+Datenströme ist weiterhin Pflicht des späteren Schreibpfads.
+
+Lokal bestanden 29 C89-Orchestrierungsprüfungen mit ASan und UBSan.
+Die echte Byte- und räumliche Entscheidungsprüfung war eingebunden;
+der vorhandene Positionsparser wurde gezielt durch einen Teststub
+ersetzt, um Fehler in beiden Phasen zu simulieren. Zehn integrierte
+Prüffälle mit dem echten Parser sind in der CI eingerichtet, aber noch
+nicht als ausgeführt bestätigt. Keine neue Originalspielstandprüfung
+und kein Schreibzugriff im produktiven Editor.
+
+Quellen: [technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95).
