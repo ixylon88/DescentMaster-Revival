@@ -1,4 +1,5 @@
 #include "../core/dms_fields.h"
+#include "../core/dms_d1_edit_integrity.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1349,6 +1350,113 @@ static void test_failure_output_cleared(void)
     check(remove("dms_fields_test.tmp") == 0, "D1 truncated fixture removed");
 }
 
+/* Exercise the existing planner against an independently supplied intent.
+   The synthetic prefix is not a fully valid game save. */
+static void check_independent_plan(DmsFieldsStatus status,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count)
+{
+    static unsigned char staged_bytes[8192];
+    const unsigned int length = 5500U;
+    FILE *source, *staged;
+    unsigned int i;
+    check(status == DMS_FIELDS_OK, "existing planner succeeded");
+    if (status != DMS_FIELDS_OK) return;
+    source = fopen("dms_fields_test.tmp", "rb");
+    check(source != NULL, "independent source stream");
+    if (!source) return;
+    status = dms_d1_verify_edit_plan(source, intent, bytes, count) == DMS_D1_INTEGRITY_OK
+        ? DMS_FIELDS_OK : DMS_FIELDS_INVALID_ARGUMENT;
+    check(status == DMS_FIELDS_OK, "independent intent matches planner");
+    if (status == DMS_FIELDS_OK) {
+        memcpy(staged_bytes, fixture, length);
+        for (i = 0U; i < count; ++i)
+            staged_bytes[bytes[i].file_offset] = bytes[i].new_value;
+        staged = tmpfile();
+        check(staged != NULL, "independent staged stream");
+        if (staged) {
+            check(fwrite(staged_bytes, 1U, length, staged) == length &&
+                fflush(staged) == 0 &&
+                dms_d1_verify_edit_output(source, staged, intent) ==
+                    DMS_D1_INTEGRITY_OK, "actual staged bytes match independent intent");
+            check(fclose(staged) == 0, "close staged stream");
+        }
+    }
+    check(fseek(source, 0L, SEEK_SET) == 0 &&
+        fread(staged_bytes, 1U, length, source) == length &&
+        fgetc(source) == EOF && !ferror(source) &&
+        memcmp(staged_bytes, fixture, length) == 0, "original fixture unchanged");
+    check(fclose(source) == 0, "close original stream");
+}
+
+static void test_independent_d1_integrity(void)
+{
+    DmsD1EditIntent intent;
+    DmsLivesPatch lives;
+    DmsBytePatch byte;
+    DmsStatsPatch plan;
+    DmsFieldsStatus status;
+    DmsTimedEffectEdits effects;
+    unsigned long ammo[DMS_MAX_WEAPONS];
+    unsigned int i;
+    prepare_fixture(0);
+    put_i32(0x13b9U, 10L*65536L);
+    fixture[5499U] = 0x5aU;
+    if (!write_fixture(5500U)) {
+        check(0, "independent fixture created");
+        return;
+    }
+    memset(&intent, 0, sizeof(intent));
+    intent.lives = 7U;
+    status = dms_prepare_lives_patch("dms_fields_test.tmp", 7U, &lives);
+    if (status == DMS_FIELDS_OK) {
+        byte.file_offset = lives.file_offset;
+        byte.original_value = lives.original_value;
+        byte.new_value = lives.new_value;
+    }
+    check_independent_plan(status, &intent, &byte, 1U);
+
+    intent.groups = DMS_D1_EDIT_STATS;
+    intent.energy = 8093696L; /* 123.5 */
+    intent.shields = -65536L;
+    status = dms_prepare_stats_patch("dms_fields_test.tmp", 7U, "123.5", "-1", &plan);
+    check_independent_plan(status, &intent, plan.bytes, plan.count);
+
+    intent.groups |= DMS_D1_EDIT_PRIMARY;
+    intent.primary = 0x17U;
+    status = dms_prepare_primary_weapon_patch("dms_fields_test.tmp",
+        7U, "123.5", "-1", 0x17U, &plan);
+    check_independent_plan(status, &intent, plan.bytes, plan.count);
+
+    intent.groups |= DMS_D1_EDIT_AMMO;
+    intent.secondary = 0x0fU;
+    intent.inventory = 0x0c4fUL;
+    intent.vulcan = 65535UL;
+    memset(ammo, 0, sizeof(ammo));
+    for (i = 0U; i < 5U; ++i) {
+        ammo[i] = 256UL+i;
+        intent.secondary_ammo[i] = 256UL+i;
+    }
+    status = dms_prepare_ammunition_patch("dms_fields_test.tmp",
+        7U, "123.5", "-1", 0x17U, 0x0fU, 0x0c4fUL, 65535UL, ammo, &plan);
+    check_independent_plan(status, &intent, plan.bytes, plan.count);
+    if (status == DMS_FIELDS_OK) {
+        intent.groups |= DMS_D1_EDIT_EFFECTS;
+        intent.cloak = DMS_D1_EDIT_RENEW;
+        intent.invulnerable = DMS_D1_EDIT_OFF;
+        effects.cloaked = DMS_EFFECT_RENEW_30;
+        effects.invulnerable = DMS_EFFECT_OFF;
+        status = dms_extend_timed_effect_patch("dms_fields_test.tmp", &effects, &plan);
+        check_independent_plan(status, &intent, plan.bytes, plan.count);
+    }
+    if (status == DMS_FIELDS_OK) {
+        intent.groups |= DMS_D1_EDIT_LASER;
+        intent.laser = 255U;
+        status = dms_extend_laser_level_patch("dms_fields_test.tmp", 255U, &plan);
+        check_independent_plan(status, &intent, plan.bytes, plan.count);
+    }
+    check(remove("dms_fields_test.tmp") == 0, "independent fixture removed");
+}
+
 int main(void)
 {
     test_valid(0);
@@ -1383,6 +1491,7 @@ int main(void)
     test_signed_boundaries(0);
     test_signed_boundaries(1);
     test_failure_output_cleared();
+    test_independent_d1_integrity();
     test_invalid_cases();
 
     if (failures != 0) {
