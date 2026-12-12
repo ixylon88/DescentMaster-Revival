@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from pathlib import Path, PurePosixPath
 import struct
+import subprocess
 import tempfile
 
 from inspect_d1_layout import Cursor, FIXED_END, probe
@@ -48,7 +49,10 @@ def main():
     p.add_argument('--special-root')
     p.add_argument('--fallback')
     p.add_argument('--executable', type=Path)
+    p.add_argument('--baseline-only', action='store_true', help='check originals with an earlier matching CLI, no mutations')
     args = p.parse_args()
+    if args.baseline_only and not args.executable:
+        p.error('--baseline-only requires --executable')
     if args.special and not args.special_root:
         p.error('--special requires --special-root')
     paths = [args.archive] + ([args.special] if args.special else [])
@@ -84,6 +88,17 @@ def main():
             baseline = run(args.executable.resolve(), s, p, l, entry, True)
             if baseline[:3] != (0, 'end of file', len(data)):
                 raise ValueError('original rejected')
+            cmd = [str(args.executable.resolve()), '--validate-candidate', str(s), str(p), str(l)]
+            if entry is not None:
+                cmd.append(entry)
+            q = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if (q.returncode, q.stdout.strip()) != (3, 'candidate=1 pending=3 structure=0 spatial=1'):
+                raise ValueError('original common candidate review failed: '+q.stdout)
+            if (s.read_bytes(), p.read_bytes(), l.read_bytes()) != (data, pig, level):
+                raise ValueError('original working copy changed')
+            totals['common candidate incomplete'] += 1
+            if args.baseline_only:
+                continue
             count, objects, timer, reactor = offsets
             # The rumble expression runs only when destroyed and a type-3
             # station exists; test both sides of its signed 32-bit limit.
