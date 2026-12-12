@@ -24,6 +24,7 @@ typedef struct PositionContext {
     const DmsD1LevelIndex *index;
     DmsD1Vertices vertices;
     DmsD1PositionReport *report;
+    DmsD1LocationReport *locations;
 } PositionContext;
 
 typedef struct Reader {
@@ -97,25 +98,61 @@ static long signed32(const unsigned char *p)
     return n <= 2147483647UL ? (long)n : -1L - (long)(0xffffffffUL - n);
 }
 
+/* Reconstruct a single segment on demand from the retained index/cache. */
+static int position_mask(void *context, unsigned int segment,
+    const long point[3], unsigned int *mask)
+{
+    Reader *r = (Reader *)context;
+    PositionContext *ctx = r->positions;
+    unsigned int i, j, ids[8], internal;
+    unsigned char b[12];
+    long points[24];
+    for (i = 0U; i < 8U; ++i) {
+        ids[i] = ctx->index->segments[segment].vertices[i];
+        if (!dms_d1_vertices_read(&ctx->vertices, ids[i], b)) return 0;
+        for (j = 0U; j < 3U; ++j) points[3U*i+j] = signed32(b+4U*j);
+    }
+    internal = 63U & ~(r->geometry->boundary[segment] | r->geometry->external[segment]);
+    return dms_d1_point_mask(ids, points, internal, point, mask);
+}
+
 /* Called only after the record's active segment index is checked. */
 static int position(Reader *r, unsigned int segment, const unsigned char *raw,
     unsigned long offset, int ai)
 {
     PositionContext *ctx = r->positions;
     DmsD1PositionReport *p;
-    unsigned int i, j, ids[8], internal, mask;
-    unsigned char b[12];
-    long points[24], point[3];
+    DmsD1LocationReport *l;
+    DmsD1PointLocation location;
+    unsigned int i, mask, found;
+    long point[3];
     if (!ctx) return 1;
     p = ctx->report;
-    for (i = 0U; i < 8U; ++i) {
-        ids[i] = ctx->index->segments[segment].vertices[i];
-        if (!dms_d1_vertices_read(&ctx->vertices, ids[i], b)) goto failed;
-        for (j = 0U; j < 3U; ++j) points[3U*i+j] = signed32(b+4U*j);
-    }
+    l = ctx->locations;
     for (i = 0U; i < 3U; ++i) point[i] = signed32(raw+4U*i);
-    internal = 63U & ~(r->geometry->boundary[segment] | r->geometry->external[segment]);
-    if (!dms_d1_point_mask(ids, points, internal, point, &mask)) goto failed;
+    if (l) {
+        location = dms_d1_locate_point(r->segments, segment,
+            r->geometry->children[segment], point, position_mask, r, &mask, &found);
+        if (location == DMS_D1_POINT_FAILED) goto failed;
+        if (location == DMS_D1_POINT_ALTERNATIVE) {
+            if (ai) {
+                if (!l->ai_alternative) {
+                    l->first_ai_alternative_offset = offset;
+                    l->first_ai_alternative_segment = found;
+                }
+                ++l->ai_alternative;
+            } else {
+                if (!l->objects_alternative) {
+                    l->first_object_alternative_offset = offset;
+                    l->first_object_alternative_segment = found;
+                }
+                ++l->objects_alternative;
+            }
+        } else if (location == DMS_D1_POINT_NOT_FOUND) {
+            if (ai) ++l->ai_unmatched;
+            else ++l->objects_unmatched;
+        }
+    } else if (!position_mask(r, segment, point, &mask)) goto failed;
     if (ai) {
         ++p->ai_points;
         if (mask) {
@@ -496,7 +533,8 @@ DmsD1StructureStatus dms_check_d1_resources(const char *path,
 
 static DmsD1StructureStatus check_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
-    DmsD1StructureReport *report, DmsD1PositionReport *positions)
+    DmsD1StructureReport *report, DmsD1PositionReport *positions,
+    DmsD1LocationReport *locations)
 {
     DmsD1PigMetadata resources;
     DmsLevelMetadata metadata;
@@ -507,6 +545,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     DmsLevelStatus level_status;
     DmsD1StructureStatus status;
     if (positions) memset(positions, 0, sizeof(*positions));
+    if (locations) memset(locations, 0, sizeof(*locations));
     if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (!path || !*path || !pig_path || !*pig_path ||
@@ -543,6 +582,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
         if (ctx) {
             ctx->index = index;
             ctx->report = positions;
+            ctx->locations = locations;
         }
         status = check(path, metadata.segments, report, 1, &resources, geometry, ctx);
     }
@@ -553,7 +593,10 @@ static DmsD1StructureStatus check_geometry(const char *path,
     free(ctx);
     free(index);
     free(geometry);
-    if (positions && status != DMS_D1_STRUCTURE_OK) memset(positions, 0, sizeof(*positions));
+    if (status != DMS_D1_STRUCTURE_OK) {
+        if (positions) memset(positions, 0, sizeof(*positions));
+        if (locations) memset(locations, 0, sizeof(*locations));
+    }
     return status;
 }
 
@@ -561,7 +604,7 @@ DmsD1StructureStatus dms_check_d1_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report)
 {
-    return check_geometry(path, pig_path, level_path, level_entry, report, NULL);
+    return check_geometry(path, pig_path, level_path, level_entry, report, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_positions(const char *path,
@@ -572,5 +615,20 @@ DmsD1StructureStatus dms_check_d1_positions(const char *path,
         if (report) memset(report, 0, sizeof(*report));
         return DMS_D1_STRUCTURE_ARGUMENT;
     }
-    return check_geometry(path, pig_path, level_path, level_entry, report, positions);
+    return check_geometry(path, pig_path, level_path, level_entry, report, positions, NULL);
+}
+
+DmsD1StructureStatus dms_locate_d1_positions(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions,
+    DmsD1LocationReport *locations)
+{
+    if (!positions || !locations) {
+        if (report) memset(report, 0, sizeof(*report));
+        if (positions) memset(positions, 0, sizeof(*positions));
+        if (locations) memset(locations, 0, sizeof(*locations));
+        return DMS_D1_STRUCTURE_ARGUMENT;
+    }
+    return check_geometry(path, pig_path, level_path, level_entry, report,
+        positions, locations);
 }
