@@ -48,8 +48,8 @@ assert ("Descent 2 Full Version v1.2 - Vertigo Enhanced - "
         "Oct 30 1996 11:46:00") in reference
 assert "**not** the on-disk D2 HAM format version (v2 or v3)" in reference
 expected_files = {
-    "D1 Shareware 1.0": ("DESCENT_DEMO10.PIG", "DESCENT.HOG"),
-    "D1 Shareware 1.4": ("DESCENT_DEMO14.PIG", "DESCENT.HOG"),
+    "D1 Shareware 1.0": ("D1DEMO10/DESCENT.PIG", "D1DEMO10/DESCENT.HOG"),
+    "D1 Shareware 1.4": ("D1DEMO14/DESCENT.PIG", "D1DEMO14/DESCENT.HOG"),
     "D1 Registered v1.5": ("DESCENT.PIG", "DESCENT.PIG"),
     "D2 Demo 1.0": ("D2DEMO.HAM", "D2DEMO.HAM"),
     "D2 Registered v1.2 (Vertigo Enhanced)": ("descent2.ham", "DESCENT2.HAM"),
