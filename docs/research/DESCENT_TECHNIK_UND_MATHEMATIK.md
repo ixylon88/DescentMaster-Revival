@@ -1162,5 +1162,6 @@ aber noch nicht ausgeführt. Der neue gemeinsame C89-Pfad und
 die früheren privaten Referenzpaare wurden hier noch nicht lokal
 durchlaufen. Keine Aussagen über tatsächliche DOS-/Win16-Laufzeit.
 
-Quellen: [technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+Quellen: [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
 [Werkzeuganleitung](../../modern/tools/README.md), [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90).
