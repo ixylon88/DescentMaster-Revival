@@ -64,6 +64,14 @@ int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     return 1;
 }
 
+/* The same unused-slot marker already maintained by the object scan. */
+int dms_d1_object_live(const DmsD1ObjectRefs *refs, unsigned int count,
+    unsigned int index)
+{
+    return refs && count <= DMS_D1_OBJECT_LIMIT && index < count &&
+        refs->links[index].head != UNUSED_SLOT;
+}
+
 /* Traverse each active attachment list once. Reject orphaned children,
    inconsistent backlinks, references to unused slots and list cycles. */
 int dms_d1_object_links(const DmsD1ObjectRefs *refs, unsigned int count)

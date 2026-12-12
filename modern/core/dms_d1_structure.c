@@ -40,6 +40,7 @@ typedef struct Reader {
     unsigned char station_type[50];
     unsigned int stations;
     unsigned long player_object;
+    unsigned long reactor_destroyed, reactor_seconds;
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
@@ -387,15 +388,50 @@ static int reactor_triggers(Reader *r)
     return 1;
 }
 
+static int reactor_timer(Reader *r)
+{
+    unsigned char raw[8];
+    r->report->section = "reactor timer";
+    if (!take(r, raw, sizeof(raw))) return 0;
+    if (r->references) {
+        r->reactor_destroyed = le32(raw);
+        r->reactor_seconds = le32(raw+4U);
+    }
+    return 1;
+}
+
 static int reactor_state(Reader *r)
 {
     unsigned char record[20];
     unsigned long object;
+    unsigned int i;
     r->report->section = "reactor state";
     if (!take(r, record, sizeof(record))) return 0;
     if (!r->references) return 1;
     object = le32(record + 16U);
     if (object != 0xffffffffUL && object >= r->objects) return reference_error(r);
+    /* CNTRLCEN.C consumes this reference when present and seconds > 0,
+       even without the destroyed flag. Do not require a dead-model type:
+       an index can outlive the original object, but an unused slot is
+       not a safe attachment target. */
+    if (object != 0xffffffffUL && le32(record+12U) &&
+        r->reactor_seconds && r->reactor_seconds < 0x80000000UL &&
+        !dms_d1_object_live(&r->object_refs, r->objects, (unsigned int)object)) {
+        r->report->section = "active dead reactor object";
+        return reference_error(r);
+    }
+    /* FUELCEN.C clamps fc above 16 and evaluates 65536*(16-fc)
+       before dividing by 32. Negative fc below -32751 exceeds signed
+       32-bit range. Only an active type-3 station executes this path. */
+    if (r->reactor_destroyed && r->reactor_seconds >= 0x80000000UL &&
+        r->reactor_seconds < 0xffff8011UL) {
+        for (i = 0U; i < r->stations; ++i) {
+            if (r->station_type[i] == 3U) {
+                r->report->section = "reactor countdown arithmetic";
+                return reference_error(r);
+            }
+        }
+    }
     return 1;
 }
 
@@ -493,7 +529,7 @@ static void parse(Reader *r)
             !counted(r, "doors", 0UL, 50UL, 16UL, DOOR) ||
             !counted(r, "triggers", 0UL, 100UL, 54UL, TRIGGER) ||
             !segment_sides(r) ||
-            !section(r, "reactor timer", 8UL) ||
+            !reactor_timer(r) ||
             !counted(r, "robot centers", 0UL, 20UL, 16UL, ROBOT_CENTER) ||
             !reactor_triggers(r) ||
             !counted(r, "fuel centers", 0UL, 50UL, 40UL, FUEL_CENTER) ||

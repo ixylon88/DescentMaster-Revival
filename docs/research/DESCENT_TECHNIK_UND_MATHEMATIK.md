@@ -1539,3 +1539,40 @@ Quellen: [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
 [Werkzeuge](../../modern/tools/README.md),
 [GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
 [GAUGES.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.C).
+
+## 29. Reaktor-Countdown und Bosszustände
+
+![Aktive Reaktor-Referenz und Countdown-Arithmetik](figures/reactor-countdown.svg)
+
+Der gespeicherte Countdown ist nicht immer aktiv. Zwei private
+Referenzspielstände zeigen 48 bzw. 31 Sekunden bei zerstörtem
+Reaktor, ein intakter Reaktor dagegen −4 Sekunden. Die Engine
+verwendet die alte Sekundenzahl für das Taumeln des Schiffs nur
+bei zerstörtem Reaktor und einer entsprechenden Station. Die
+Multiplikation 65536 · (16 − fc) passt bei fc ≥ −32751 in einen
+vorzeichenbehafteten 32-Bit-Wert, nachdem fc nach oben auf 16
+begrenzt wurde. Der nächste negative Wert −32752 überschreitet
+die Grenze. Wir prüfen nur diesen konkreten aktiven Ausdruck,
+keine pauschale Timerober- oder -untergrenze.
+
+Die Referenz auf das zerstörte Objekt ist bei vorhandenem
+Reaktor und positiven Restsekunden aktiv; dann darf sie nicht
+auf einen unbenutzten Objektplatz zeigen. Der bereits geführte
+Objektstatus genügt, ohne zusätzliche Tabelle. Ein Boss kann
+den Countdown hingegen ohne solche Objektreferenz auslösen.
+Die Boss-Zeitwerte sind inventarisiert, noch ohne neue strikte
+Regel: In keinem der 21 Originale ist die Boss-Todessequenz aktiv.
+
+Die unabhängige Inventarisierung und die erneute Prüfung aller
+21 Originale mit dem verifizierten #99-Artefakt waren erfolgreich
+(INCOMPLETE, keine Timing-Holds); 332 Strukturtests bestanden.
+Die neuen C89- und Mutationstests sind vorbereitet, noch nicht
+als ausgeführt bestätigt. Die Originalarchive blieben unverändert.
+Keine automatische Reparatur oder Schreibfreigabe.
+
+Quellen: [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C),
+[CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
