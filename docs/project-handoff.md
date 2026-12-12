@@ -44,12 +44,15 @@ GitHub metadata review is complete for the recorded refs. The maintainer's
 corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
 unique blobs; all 63 reported candidates were explained (four scanner
 self-matches and 59 GitHub automation committer identities). Independent
-ref completeness, a maintained secret scanner, hosted data,
+ref completeness and scanner coverage, hosted data,
 licensing/provenance and owner settings still need clearance. Follow-up:
 source provenance reviewed in selected modules; 1,310 Actions artifact
 metadata records inventoried and eight ZIPs/nine job logs sampled. See
 NOTICE.md and the publication audit. Historical name rights and the
-remaining hosted-data review/cleanup are not resolved. Do not change visibility automatically.
+remaining hosted-data review/cleanup are not resolved. The maintainer
+also reported Gitleaks scanning 845 commits and about 3.06 MB with no
+leaks found; the count differs from the earlier mirror inventory, so
+identical coverage remains unverified. Do not change visibility automatically.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
