@@ -1576,3 +1576,38 @@ Quellen: [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
 [FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C),
 [CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C),
 [AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 30. Boss-Kennung aus den Spielressourcen
+
+![Ressourcenabhängige Boss-Erkennung und Todeszeitprüfung](figures/boss-activation.svg)
+
+Die Bedeutung der Roboter-ID ergibt sich aus den Roboterdaten
+in DESCENT.PIG. Die Engine unterscheidet im KI-Zweig die Kennungen
+0 (gewöhnlicher Roboter), 1 (Boss) und 2 (Superboss). Im gepackten
+DOS-Roboterdatensatz liegt dieses Byte an Position 298 von 486.
+Der vorhandene PIG-Metadatenleser übernimmt nun diese Kennung;
+wir codieren keine festen Boss-IDs im Parser.
+
+Die 21 privaten Ressourcenzuordnungen ergeben übereinstimmend ID 17
+mit Kennung 1 und ID 23 mit Kennung 2. Ein Spielstand enthält einen
+KI-gesteuerten Superboss, keiner eine aktive Boss-Todessequenz.
+Nur wenn ein KI-Boss vorhanden und das Todessequenz-Flag gesetzt
+ist, prüfen wir zwei belegte Ausdrücke: die Zeitdifferenz zum
+Todesbeginn und den Endzeitpunkt sechs Sekunden danach. Das sind
+konservative arithmetische Grenzen, keine vollständige Simulation.
+Eine unbekannte aktive Boss-Kennung wird als Ressourcenfehler
+behandelt. Andere Boss-Timer und ungenutzte Werte bleiben offen.
+
+Die abschließende CI von #100 und die zuvor offene private
+Reaktormatrix sind erfolgreich: 332 Strukturprüfungen, 21
+Originale, 105 zulässige Kopien und 63 erwartete Ablehnungen.
+Die neue Boss-Inventarisierung ist lokal ausgeführt, die C89-
+und privaten Mutationstests für diesen Schritt sind vorbereitet.
+Keine neue Produktionsfreigabe oder Aussage über Originalspiel-
+verhalten bei extremen Zeitwerten.
+
+Quellen: [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
+[ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).

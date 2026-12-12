@@ -781,3 +781,82 @@ for 21 originals, 63 countdown boundary/inactive copies, 42
 countdown rejections, 42 inactive-target copies and 21 active-target
 rejections. These are expected counts, not yet executed at this
 revision. No new local full C89 compilation or runtime game test.
+
+## Resource-defined bosses and active death-time arithmetic
+
+Refs #54, after merged #100. Final #100 workflows 49029476496 and
+49029476490 succeeded. Verified Linux diagnostic artifact 16640301292:
+ZIP SHA-256 fca9ab7d8263f6be949445c1415a044f182c805ba429a04d306b294dd2c45cad,
+matching API metadata; internal hashes passed; checkout
+4a8803b1eafe6bf5ba26296d958a45d39ab96bba. Local structure suite:
+332 checks, zero failures. The maintained reactor matrix actually ran:
+21 originals, 21 common candidates INCOMPLETE, 63 accepted countdown
+copies, 42 countdown rejections, 42 inactive-target copies, 21 active
+target rejections. Archive hashes unchanged. The #100 helper and
+dependencies match the recorded blobs.
+
+Pinned original source f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H)
+defines robot_info. For the packed 486-byte DOS record, the boss byte
+is at relative offset 298: 8 bytes for two ints, 96 for eight gun
+vectors, 8 gun submodels, 10 for five shorts, 4 contained-object
+bytes, 4 score bytes, 16 scalar fix bytes, 140 for seven five-entry
+fix arrays, 10 rapidfire/evade bytes and 2 cloak/attack bytes.
+The existing PIG table begins at 38444, after its count at 38440.
+The PIG metadata reader now retains one raw byte for each declared
+robot type, leaving unused capacity zero. No new full PIG ABI or
+identity claim. It keeps all prior size/count and layout checks.
+
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+dispatches CT_AI to do_ai_frame. In
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
+the AI switch uses Robot_info[obj->id].boss_flag (0 normal, 1 boss,
+2 super boss; default is an unexpected case). Check the flag for
+a non-unused CT_AI record only after the existing resource check
+bounds the robot ID. A flag above 2 yields RESOURCE (8), section
+"AI boss resource flag". Do not hardcode robot IDs, or reject stale
+metadata of unused robot types. Track whether the object scan saw
+a CT_AI record selecting a boss branch, not whether it necessarily
+executes that branch on the next frame (skip-AI and other conditions
+exist).
+
+The saved boss tail contains Boss_dying_start_time at +32 and
+Boss_dying at +36. If a resource-defined AI boss exists and the
+dying flag is nonzero, check that GameTime - Boss_dying_start_time
+and Boss_dying_start_time + 6*65536 are representable as signed
+32-bit values. The original do_boss_dying_frame uses both
+expressions, including the six-second deadline; the sound deadline
+subtracts a smaller positive duration from the latter. Compare
+biased unsigned encodings rather than performing overflowing
+signed arithmetic. Return REFERENCE (7), "boss death arithmetic",
+offset at the consumed end of the 52-byte boss tail, if either
+expression exceeds its range. Shape-only or resource-less
+reference checking cannot establish a boss classification; no
+new boss-time rejection in those modes. Do not infer that a
+future or expired death timestamp, absent AI boss, or stale
+Boss_dying flag is automatically invalid. The full boss arithmetic
+(e.g. fixmul of the roll value), teleport/gate timing, other AI
+and object compatibility and actual binary overflow behavior
+remain open. No repair, additional write permission or writer change.
+
+Actual local Python 3.13.5 inventory with explicitly paired PIG
+and RDL resources: all 21 table occurrences have robot 17 flagged
+1 and robot 23 flagged 2. Twenty saves have no CT_AI boss; one
+has one super boss (flag 2). No save has an active dying boss.
+The independent extraction checks exact save layout via the
+matching level segment count and bounds the resource ID. No
+private names, bytes or resources committed; archive hashes
+unchanged. The maintained helper verify_d1_boss_state.py is blob
+0a263e7bc5b48fb5487efa8785e18e8004ae75e0. Its local dependencies:
+verify_d1_reactor_state.py 077b84e2db95c91acd56c2299c613c08adae0143,
+verify_d1_archive_positions.py e0890c80207542cca88594a1d027a8535cbc353a,
+audit_d1_assets.py 0c98205299c2cac98ac6680830ecf3ae5ba54776,
+inspect_d1_layout.py 7d4689f406f45c8560410eaa32efef78f23284f6.
+Python compilation passed. New PIG fixture assertion and nine
+integrated boss scenarios (0/1/2/invalid flag, inactive and
+active death, exact arithmetic boundaries) are configured in CI,
+not yet executed at this revision. Private matrix is prepared
+for 21 original checks and 105 mutations (103 accepted by this
+diagnostic, two expected death-time arithmetic failures). Only
+one private original includes a boss; the mutations are not
+original-game save or runtime evidence.

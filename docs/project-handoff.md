@@ -221,10 +221,15 @@ artifact: 332 structure tests, all 21 original common candidates
 INCOMPLETE (no timing holds), original hashes unchanged.
 New reactor reference liveness and active countdown expression bound
 in the shared parser; 21 original reactor/boss states inventoried.
-No new boss rule. New C89/CLI and private mutations pending verification.
+PR #100 merged; both CI workflows succeeded. Verified artifact
+332 structure checks, 21 originals, 105 accepted reactor copies,
+63 expected rejections. New PIG boss byte extraction and active
+AI boss death-time arithmetic checks; local inventory of 21 originals
+finds one super boss and no dying boss. New C89/CLI and private
+boss mutations pending verification. No complete boss rule.
 #30 remains open; no writer or new authorization.
 
-Next: verify new reactor integration, then investigate boss activation,
+Next: verify new boss integration, then investigate remaining boss and AI states,
 remaining player/settings, other time consumers,
 footer, object/control and AI semantics and independent identity;
 then connect the common pre-/post-write and Restore gate; remaining

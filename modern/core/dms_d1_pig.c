@@ -66,8 +66,14 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1) ||
-        !count(r, 30U, &m->robots) || !skip(r, 30UL * 486UL) ||
-        !count(r, 600U, &n) || !skip(r, 600UL * 8UL) ||
+        !count(r, 30U, &m->robots)) return 0;
+    /* Packed DOS robot_info: boss_flag at byte 298 of 486.
+       Do not interpret unused capacity or enforce canonical flags here. */
+    for (i = 0U; i < 30U; ++i) {
+        if (!skip(r, 298UL) || !take(r, b, 1U) || !skip(r, 187UL)) return 0;
+        if (i < m->robots) m->boss_flags[i] = b[0];
+    }
+    if (!count(r, 600U, &n) || !skip(r, 600UL * 8UL) ||
         !count(r, 30U, &m->weapons)) return 0;
     for (i = 0U; i < 30U; ++i) {
         if (!take(r, b, 22U) || !skip(r, 115UL - 22UL)) return 0;

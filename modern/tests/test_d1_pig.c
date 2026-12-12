@@ -34,7 +34,10 @@ static int build(void)
         ok = put(f, 22916L + 82L*i, i == 65U ? 10UL : 0xffffffffUL, 4U);
     for (i = 0U; ok && i < 30U; ++i)
         ok = put(f, 36464L + 66L*i, i == 25U ? 7UL : 65535UL, 2U);
-    if (ok) ok = put(f, 57832L + 115L*15L + 19L, 1UL, 1U);
+    if (ok) ok = put(f, 57832L + 115L*15L + 19L, 1UL, 1U) &&
+        put(f, 38444L + 486L*17L + 298L, 1UL, 1U) &&
+        put(f, 38444L + 486L*23L + 298L, 2UL, 1U) &&
+        put(f, 38444L + 486L*29L + 298L, 255UL, 1U);
     return fclose(f) == 0 && ok;
 }
 
@@ -56,6 +59,9 @@ static int self_test(void)
     check(m.vclip_frames[65] == 10U && m.vclip_frames[0] == 0U, "sparse vclip with zero declared count");
     check(m.wall_frames[25] == 7U && m.wall_frames[0] == 0U, "sparse wall clip");
     check(m.homing[15] == 1U && m.homing[16] == 0U, "homing flag");
+    check(m.boss_flags[0] == 0U && m.boss_flags[17] == 1U &&
+          m.boss_flags[23] == 2U && m.boss_flags[29] == 0U,
+          "packed boss flags, unused slot ignored");
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
