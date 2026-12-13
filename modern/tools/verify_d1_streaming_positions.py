@@ -632,6 +632,46 @@ def door_membership_self_test(exe, baseline=False):
     print('10 integrated door membership cases; byte preservation passed (baseline=%s)' % baseline)
 
 
+def linked_door_self_test(exe, baseline=False):
+    """A linked wall is a different doorway, not its reciprocal face."""
+    save, pig, rdl, _, _, _ = fixture(3)
+    start = FIXED_END+4+3*264
+    pig = bytearray(pig)
+    struct.pack_into('<ih', pig, 36460+66*29, 65536, 5)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for links, types, boundary, failure in (
+                ((-1,-1,-1,-1), (2,2,2,2), False, None),
+                ((2,-1,0,-1), (2,2,2,2), False, None),
+                ((3,-1,-1,0), (2,2,2,2), False, None),
+                ((-1,3,-1,1), (2,2,2,2), False, None),
+                ((1,0,-1,-1), (2,2,2,2), False, 'linked door faces'),
+                ((2,-1,0,-1), (2,2,1,2), False, 'linked door type'),
+                ((2,-1,0,-1), (4,2,2,2), False, 'linked door type'),
+                ((2,-1,0,-1), (1,2,1,2), False, None),
+                ((2,-1,0,-1), (2,2,2,2), True, 'linked door faces')):
+            walls = []
+            faces = ((0,0 if boundary else 3), (1,1), (1,3), (2,1))
+            for (seg,side), link, kind in zip(faces, links, types):
+                w = bytearray(24)
+                struct.pack_into('<II', w, 0, seg, side)
+                struct.pack_into('<i', w, 12, link)
+                w[16], w[19], w[20] = kind, 255, 29
+                walls.append(w)
+            changed = bytearray(save[:start]+struct.pack('<I', 4)+b''.join(walls)+save[start+4:])
+            wall_end = start+4+96
+            sides = wall_end+8
+            for i, (seg,side) in enumerate(faces):
+                struct.pack_into('<H', changed, sides+6*(seg*6+side), i)
+            s.write_bytes(changed)
+            expected = (0,'end of file',len(changed)) if failure is None or baseline else (7,failure,wall_end)
+            assert run(exe,s,p,l,locate=True)[:3] == expected, (links, types, boundary, expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('9 integrated linked door cases; byte preservation passed (baseline=%s)' % baseline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -655,6 +695,7 @@ def main():
         wall_duration_self_test(exe)
         door_time_self_test(exe)
         door_membership_self_test(exe)
+        linked_door_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

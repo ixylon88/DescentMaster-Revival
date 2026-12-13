@@ -2007,3 +2007,43 @@ Five internal diagnostic checksums verified; build commit
 Reran 332 structure, 184 PIG, 32 object, 14 Python tests,
 all twelve integration groups including eleven door time
 cases. No new writer authorization.
+
+### Linked door prerequisites (#125)
+
+Local Python 3.13.5. Reused the verified #123 CI artifact;
+diagnostic ZIP 16697247693 SHA-256
+8789f75f41f25c1c2c7312b9352b8bec08c5fa2ced487a2db61d418ebf2ba6b8,
+script ZIP 16697272489 SHA-256
+fee7fe88fbec1bcb20e459805154c2809a16e7128ba2be4e7aafad2c630f16b0.
+All five internal diagnostic checksums matched; build commit
+251fd065ffb3fefcf543e4863a9815ace8f42980 is the test merge of
+#123 into its base. Reran 332 structure, 184 PIG, 32 object,
+14 Python tests and all 13 prior integrated groups with
+byte preservation.
+
+From the extracted scripts directory:
+```sh
+python inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15
+python -m py_compile verify_d1_streaming_positions.py
+python -c 'from verify_d1_streaming_positions import linked_door_self_test; from pathlib import Path; linked_door_self_test(Path("/path/to/pr123/dms-d1-structure-tests").resolve(), baseline=True)'
+```
+22 originals inventoried, 738 door walls, no linked wall
+observed for a door. Both archive hashes unchanged:
+1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0
+and 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c.
+No full private mutation matrix in this increment. Nine
+new baseline fixtures passed with byte preservation. New
+--self-test on #125 CLI expects five acceptances and four
+rejections. Locally used script blobs verified against Git:
+verify_d1_streaming_positions.py f25c85725e528cbad0622b66f9174de07ed0092c,
+inspect_d1_saved_models.py fa84cf0bd53234178b4bb825092f1174ba05dce9,
+inspect_d1_side_textures.py 8e73a6bd12a2b50d9228e45b3973ed014338ea96.
+Other scripts extracted unchanged from #123 ZIP. Direct
+checkout remains blocked by DNS. The new C89 parser source
+was edited via the repository API, not compiled locally.
+CI pending; no original-game test or new writer rule.

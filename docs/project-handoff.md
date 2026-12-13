@@ -688,3 +688,20 @@ The (3,2) state is reachable; exact sample history is unknown.
 Closing can be blocked or complete before intermediate states
 are synchronized. No new parser rule or tests run for #124.
 Continue linked_wall association and remaining consumers.
+
+PR #124 merged. PR #125 checks linked door target type and,
+when independently resolved level geometry is present,
+internal selected faces from distinct passages. Existing
+reciprocity and non-self checks retained, no metadata
+growth; no new rule for non-door to non-door links.
+No linked door in the 738 door walls of 22 original saves;
+inventory rerun, both archives unchanged. Nine synthetic
+integration fixtures (five intended acceptances/four
+rejections) passed prior #123 CLI baseline; new parser not
+locally compiled. Tested script blob matched, Python
+syntax passed. Verified #123 artifacts reran 332 structure,
+184 PIG,32 object,14 Python and 13 integrated groups.
+Previous private mutation matrices not rerun. Two SVGs and
+math explanation in journal. Next check linked-door
+opposite wall existence and active-list capacity/transition
+consumers, then effects. No new writer authorization.
