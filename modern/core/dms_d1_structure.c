@@ -346,6 +346,26 @@ static int counted(Reader *r, const char *name, unsigned long min,
             unsigned int link = r->wall_link[i];
             if (link != 65535U && (link == i || r->wall_link[link] != i))
                 return reference_error(r);
+            /* WALL.C can turn the linked wall into a second door part.
+               A reciprocal face of the same passage is not another part. */
+            if (link != 65535U && r->wall_type[i] == 2U) {
+                if (r->wall_type[link] != 2U) {
+                    r->report->section = "linked door type";
+                    return reference_error(r);
+                }
+                if (r->geometry) {
+                    unsigned int a = r->wall_segment[i], b = r->wall_segment[link];
+                    unsigned int s = r->wall_side[i], t = r->wall_side[link];
+                    if (s >= 6U || t >= 6U ||
+                        r->geometry->children[a][s] >= r->segments ||
+                        r->geometry->children[b][t] >= r->segments ||
+                        (r->geometry->children[a][s] == b &&
+                         r->geometry->children[b][t] == a)) {
+                        r->report->section = "linked door faces";
+                        return reference_error(r);
+                    }
+                }
+            }
         }
     }
     if (kind == DOOR) {

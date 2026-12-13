@@ -2768,3 +2768,118 @@ Quellen: [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30
 Nachtrag (PR #124): Die beiden #123-CI-Workflows sind erfolgreich;
 auch die zehn neuen integrierten Türlistenfälle bestanden.
 Die zusätzliche Abbildung und Erläuterung ändern keine Parserregel.
+
+## Gekoppelte Türen: zwei Durchgänge, eine Steuerung (PR #125)
+
+![Zwei getrennte Durchgänge werden über linked_wall gekoppelt](figures/d1-linked-door-pair.svg)
+
+Die Vorder- und Rückwand einer Tür gehören zu einem einzigen
+Durchgang. Der zusätzliche Verweis linked_wall verbindet dagegen
+ausgewählte Wandseiten zweier verschiedener Türen. Er ist nicht
+mit dem Kindsegment-Verweis oder den sichtbaren Türblättern zu
+verwechseln. Ein ActiveDoors-Eintrag kann bei einer Kopplung zwei
+Teile und damit vier Wandnummern enthalten.
+
+Der veröffentlichte Originaleditor
+[MEDWALL.C, wall_link_doors](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EDITOR/MEDWALL.C#L1121-L1152)
+prüft die Türtypen der beiden ausgewählten Wände und setzt
+gegenseitige Verweise. Die zentrale Originalzuweisung lautet:
+
+```c
+w1->linked_wall = w2-Walls;
+w2->linked_wall = w1-Walls;
+```
+
+Mit der Menge $V$ der Wandindizes und der partiellen Abbildung
+$\ell:V\rightharpoonup V$ (der Sentinel -1 bedeutet undefiniert)
+lässt sich eine Kopplung schreiben als
+
+$$
+\boxed{\ell(u)=v,\qquad\ell(v)=u,\qquad u\ne v}
+$$
+
+Auf der Definitionsmenge ist $\ell$ also eine fixpunktfreie
+Involution: $\ell(\ell(u))=u$. Die bisherigen Prüfungen
+erzwingen diese gegenseitigen Referenzen und schließen
+Selbstverweise bereits aus.
+
+![Unterschied zwischen geometrischem Gegenüber und logischer Kopplung](figures/d1-linked-door-graph.svg)
+
+Die geometrische Beziehung sei $g(u)$, die Wandseite des
+gegenüberliegenden Segments, sofern die entsprechende Wand
+vorhanden ist. In der veröffentlichten
+[WALL.C, wall_open_door](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L479-L515)
+wird für den zweiten Teil die gekoppelte Wand ausgewählt und
+deren Gegenüber separat über die Levelgeometrie bestimmt.
+Schematisch lauten die beiden Teile
+
+$$
+(u,g(u)),\qquad(v,g(v)),\quad v=\ell(u).
+$$
+
+Eine Kopplung darf deshalb nicht einfach auf die Gegenwand des
+eigenen Durchgangs zeigen. Andernfalls würde der Aufbau beide
+Wandseiten nochmals als den zweiten Teil eintragen und der
+bestehende Eindeutigkeitscheck von ActiveDoors wäre verletzt.
+Diese zusätzliche Voraussetzung gilt für gekoppelte Türwände
+auch im geschlossenen Zustand, da die Engine sie später öffnen
+kann. Aus dem editorseitigen Türtypcheck und dem Laufzeitverbrauch
+leiten wir die neuen Bedingungen ab:
+
+* Ein definierter linked_wall-Verweis einer Tür muss auf eine
+  weitere Tür zeigen.
+* Bei unabhängig geprüfter Leveltopologie müssen beide
+  ausgewählten Seiten interne Segmentverbindungen sein.
+* Die ausgewählten Seiten dürfen nicht die reziproken Seiten
+  desselben Durchgangs sein.
+
+Der Parser vergleicht die bereits gespeicherten Segment- und
+Seitenindizes mit der unabhängig gelesenen Kindsegment-Tabelle.
+Es ist kein zusätzlicher Speicher nötig. Diagnose bei falschem
+Zieltyp: "linked door type"; bei ungeeigneten oder identischen
+Durchgangsseiten: "linked door faces". Referenzprüfung ohne
+Levelgeometrie prüft den Typ, nicht die Geometrie. Die Regeln
+für Verweise zwischen Nichttüren bleiben unverändert.
+
+Die Prüfung beweist noch nicht, dass alle Gegenwände existieren,
+die ursprüngliche Kopplung vollständig mit ActiveDoors
+übereinstimmt oder alle Zustandsübergänge sicher sind. Sie
+verlangt weder die Kopplung auch der Rückseiten noch eine
+bestimmte Orientierung oder räumliche Nachbarschaft der beiden
+Türen. Der Originaleditor verknüpft ausgewählte Seiten; er
+garantiert nicht, dass jede denkbare Verknüpfung sinnvoll ist.
+
+### Referenzbefunde und Tests
+
+In den 22 ausgewählten v7-Spielständen finden sich weiterhin
+738 Türwände, davon keine mit gesetztem linked_wall. Die
+neue Regel hat daher keine echte gekoppelte Tür als
+Positivreferenz; das unabhängige Inventar bestätigt lediglich,
+dass die beobachteten Türwände von der neuen Regel nicht
+ausgeschlossen werden. Beide Archive blieben unverändert.
+
+Neun neue synthetische Gesamtparserfälle unterscheiden
+ungekoppelte Türen, drei Orientierungen einer Verbindung
+zwischen unterschiedlichen Durchgängen, die falsche Kopplung
+der Vorder-/Rückseite derselben Tür, zwei falsche Zieltypen,
+eine unveränderte Nichttür-Verknüpfung und eine Randseite.
+Alle neun bestanden den Lauf mit dem alten #123-Parser als
+Baseline. Für den neuen Parser sind fünf Annahmen und vier
+Ablehnungen vorgesehen. Python-Syntaxprüfung bestanden;
+das tatsächlich getestete Skript stimmt mit dem Git-Blob
+überein. Der neue C89-Parser wurde nicht lokal kompiliert.
+Die abschließende CI steht aus. Die bisherigen privaten
+Mutationsmatrizen wurden nicht erneut ausgeführt.
+
+Beide #123-CI-Workflows waren erfolgreich. Das verifizierte
+Diagnoseartefakt bestand lokal erneut 332 Struktur-, 184
+PIG-, 32 Objektprüfungen, 14 Python-Selbsttests und alle
+13 bisherigen integrierten Gruppen. Keine neue
+Schreibfreigabe und keine Originalspielausführung.
+
+Quellen und Reproduktion:
+[WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L479-L515),
+[MEDWALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EDITOR/MEDWALL.C#L1121-L1174),
+[Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #125](https://github.com/ixylon88/DescentMaster-Revival/pull/125).

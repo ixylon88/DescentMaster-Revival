@@ -1549,3 +1549,47 @@ precise provenance of the observed sample.
 See the [illustrated explanation and source excerpts](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md#warum-vorder--und-rückwand-verschiedene-zustände-haben-können).
 Both #123 CI workflows passed, including all ten new door
 membership fixtures. Documentation only; no new validation rule.
+
+## Linked door prerequisites (PR #125)
+
+Pinned MEDWALL.C wall_link_doors selects two WALL_DOOR wall
+records and assigns reciprocal linked_wall indices. WALL.C
+wall_open_door uses the linked wall as the second front
+wall and independently resolves its opposite face using
+the level topology. The existing bounds, non-self and
+reciprocity checks of linked_wall remain unchanged.
+
+For any WALL_DOOR with a non-sentinel link, additionally
+require the linked target to be WALL_DOOR (reference error
+"linked door type"). This prerequisite also applies to
+closed doors since wall_open_door can later consume the
+link. If independently validated geometry is present,
+both selected sides must be in 0..5 and both child indices
+must be internal segments. The two selected faces must
+not be each other's reciprocal faces: that would duplicate
+the front/back indices in the two-part ActiveDoors entry
+constructed by wall_open_door. Reference error "linked door
+faces". Reuse existing reader arrays; no retained storage.
+Shape-only mode unchanged, reference-only mode checks target
+type without requiring level geometry. Non-door to non-door
+links retain prior scope.
+
+These are prerequisites for a potential consumer, not a
+complete reconstruction of reachable door-list states.
+No additional requirement for linked_wall on opposite
+sides, spatial proximity of the two passages, membership
+equivalence between existing linked walls and ActiveDoors
+parts, or proof of all opposite wall existence. The original
+editor may allow malformed link choices; the new geometry
+rule avoids a duplicate-part construction rather than
+claiming all editor outputs are canonical.
+
+The independent inventory of 22 original v7 saves was
+rerun: 738 door walls, none linked. Thus no real linked
+door is available in the corpus. Nine new synthetic
+integration fixtures passed the prior #123 CLI in baseline
+mode; five accepted/four rejected expected under the new
+parser. The tested Python script passed compilation and
+its Git blob matched. New C89 parser not compiled locally,
+CI pending. Both private archive hashes unchanged; previous
+mutation matrices not rerun. No write authorization.

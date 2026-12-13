@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
+<title id="t">Zwei Beziehungen auf Wandindizes</title><desc id="d">Zwei verschiedene Durchgänge mit den geometrischen Gegenwänden g(u), g(v). Eine reziproke logische Kopplung zwischen u und v ist zulässig; eine Kopplung zwischen u und g(u) würde einen Durchgang doppelt aufnehmen.</desc>
+<rect width="720" height="300" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<text x="360" y="27" font-size="19" font-weight="bold">Geometrisches Gegenüber ≠ logische Kopplung</text>
+<rect x="55" y="64" width="270" height="147" rx="8" fill="#e5ebf2" stroke="#9cabbc"/>
+<rect x="395" y="64" width="270" height="147" rx="8" fill="#e5ebf2" stroke="#9cabbc"/>
+<text x="190" y="86" font-size="14">Durchgang A</text><text x="530" y="86" font-size="14">Durchgang B</text>
+<path d="M190 112H530" stroke="#7653ae" stroke-width="3"/><text x="360" y="103" font-size="13" fill="#7653ae">ℓ ↔</text>
+<circle cx="190" cy="112" r="19" fill="#c9e9e0" stroke="#28796e"/><text x="190" y="117" font-size="14">u</text><path d="M190 132V160" stroke="#54718e" stroke-width="2"/><circle cx="190" cy="181" r="20" fill="#f7e7c8" stroke="#d97706"/><text x="190" y="186" font-size="13">g(u)</text><text x="219" y="150" font-size="12">g</text><circle cx="530" cy="112" r="19" fill="#c9e9e0" stroke="#28796e"/><text x="530" y="117" font-size="14">v</text><path d="M530 132V160" stroke="#54718e" stroke-width="2"/><circle cx="530" cy="181" r="20" fill="#f7e7c8" stroke="#d97706"/><text x="530" y="186" font-size="13">g(v)</text><text x="559" y="150" font-size="12">g</text>
+<path d="M165 117Q117 146 165 178" stroke="#b54d43" stroke-width="2" stroke-dasharray="5 4" fill="none"/><text x="114" y="151" font-size="12" fill="#b54d43">nicht ℓ</text>
+<text x="360" y="239" font-size="15">Teile: (u, g(u)) und (v, g(v))</text>
+<text x="360" y="266" font-size="14">ℓ(u) = v, ℓ(v) = u, u ≠ v</text>
+<text x="360" y="286" font-size="12">Eine Kopplung zur eigenen Gegenwand würde dieselben Indizes doppelt eintragen.</text>
+</g></svg>
