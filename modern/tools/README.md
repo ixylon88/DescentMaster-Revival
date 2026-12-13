@@ -1601,3 +1601,11 @@ installation labels agree with the inventory. The generated
 WEAPONS.txt was also checked against the unchanged canonical
 renderWeaponsText function (370 records, 20 tables, 78-column
 ASCII output); byte-identical result. No weapon values changed.
+
+Latest archive refresh: SHA-256
+`d2a35fe4578fde3f97cc15607286330d17da7d7fb5e4b379badc9e922250dc6d`.
+Rerun the existing scanner and asset audit on both archive versions.
+Sort TSV rows before comparison (archive member order changed); all
+95 data rows match. Sorted Registered 1.0 EXE/HOG/PIG audit rows
+also match. The Venture save header is DGSS v7, 141519 bytes.
+No full new Venture save validation or runtime D2 banner test.

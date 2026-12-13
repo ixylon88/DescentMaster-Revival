@@ -12,7 +12,7 @@ See the [editor compatibility table](../../modern/README.md#supported-pilot-file
 | D1 Shareware 1.0–1.3 | RLPD 4 | No separate sample | Not supported |
 | D1 Shareware 1.4 / Test Flight 1.5 | RLPD 5 | DSSS 5 | Not supported; partial layout |
 | D1 Registered 1.0 / Saturn | RLPD 7 | DGSS 6 | Pilot header recognized; save not supported |
-| D1 Registered 1.4 / 1.4a / 1.5 (Anniversary/Venture) | RLPD 7 | DGSS 7 in sampled 1.4/1.4a/1.5/Anniversary | Headers recognized; variant and full write validation pending |
+| D1 Registered 1.4 / 1.4a / 1.5 (Anniversary/Venture) | RLPD 7 | DGSS 7 in sampled 1.4/1.4a/1.5/Anniversary/Venture | Headers recognized; variant and full write validation pending |
 | D2 Demo 1.0 | RLPD 17 | DGSS 19 | Not supported |
 | D2 Registered 1.0 / 1.1 (Abyss) | RLPD 21 / 23 | DGSS 22 | Pilot headers not accepted; save header recognized |
 | D2 Registered 1.2 (Vertigo/Venture) | RLPD 24 | DGSS 22 | Pilot browsing and save reading; existing limited edits require validation |

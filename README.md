@@ -210,7 +210,7 @@ Descent Master 2.0a reconstruction.
 | Descent I Shareware 1.0–1.3 | `RLPD` v4 | No separate save sample | **Not supported** |
 | Descent I Shareware 1.4 / 1.5 Test Flight | `RLPD` v5 | `DSSS` v5 | **Not supported**; historical section research only |
 | Descent I Registered 1.0 / Destination Saturn | `RLPD` v7 | `DGSS` v6 | **Not supported**; distinct object layouts |
-| Descent I Registered 1.4 / 1.4a (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary | Header recognized; release-specific complete validation pending |
+| Descent I Registered 1.4 / 1.4a (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary/Venture | Header recognized; release-specific complete validation pending |
 | Descent II Registered 1.0 / 1.1 (including Infinite Abyss) | `RLPD` v21 / v23 | `DGSS` v22 | Pilot headers not accepted; save header recognized, variant validation pending |
 | Descent II Demo 1.0 | `RLPD` v17 | `DGSS` v19 | **Not supported yet** ([research #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
 

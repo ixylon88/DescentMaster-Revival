@@ -554,3 +554,9 @@ downloaded copy reportedly byte-identical to their original CD for
 game files, apart from additional non-original and personal/config
 files, with different filesystem dates. CD comparison not independently
 reproduced; do not treat filesystem timestamps as build identity.
+
+Latest archive refresh: Registered 1.0 CD-origin replacement reported
+by maintainer; EXE/HOG/PIG hashes match the preceding archive.
+Restored Venture save DGSS v7, 141519 bytes, header only. All 95
+sorted EXE scanner rows unchanged. D2 runtime banner arguments not
+independently decoded; common format template documented once.

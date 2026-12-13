@@ -22,7 +22,7 @@ TSV output; see [reproduction](../../modern/tools/README.md).
 | D1 Registered 1.0 | RLPD 7 (522) | DGSS 6 |
 | D1 Registered 1.4 | RLPD 7 (522) | DGSS 7 |
 | D1 Registered 1.4a, May 15 | RLPD 7 (522) | DGSS 7 |
-| D1 Registered 1.4a, May 2 (Venture) | RLPD 7 (522) | No sample in this installation |
+| D1 Registered 1.4a, May 2 (Venture) | RLPD 7 (522) | DGSS 7 (141519 bytes) |
 | D1 Anniversary 1.4a, May 2 | RLPD 7 (552) | DGSS 7 |
 | D1 Registered 1.5 | RLPD 7 (522, 582) | DGSS 7 |
 | Destination Saturn 1.0 | RLPD 7 (532) | DGSS 6 |
@@ -36,17 +36,21 @@ These are observed headers, **not supported editor formats**. See
 [editor compatibility](../../modern/README.md#supported-pilot-files-and-save-slots).
 Venture and Anniversary D1 game EXEs match byte-for-byte; the May 15
 1.4a build differs. D2 1.1 and Abyss game EXEs also match; the two 1.2
-builds differ. D2 banner has placeholders for numeric version, so
-version numbers above come from the installation labels. Setup
+builds differ. The D2 EXEs contain the format template `DESCENT 2 %s v%d.%d`.
+The game substitutes the edition string and numeric version at runtime.
+The table below uses the installation version labels in parentheses,
+not independently decoded runtime arguments. The template is not repeated
+in each row; the raw scanner output retains it. Setup
 versions are independent of the game version. Test Flight's game
 EXE has the exact matched version/date substring shown below.
 
 ## Every EXE occurrence and matching string fragments
 
-Fragments are in file order and separately quoted, including repeated
-matches; spaces inside the original strings are preserved in the
-Markdown source and private TSV. No version inferred for no-match
-executables.
+Fragments are separately quoted, including repeated matches except for
+the common D2 template explained above. D2 game versions in parentheses
+are installation labels; actual rendered banners are awaiting confirmation.
+Spaces inside original strings are preserved in the Markdown source and
+private TSV. No version inferred for no-match executables.
 
 | Archive member | Exact matching fragments |
 |---|---|
@@ -63,7 +67,7 @@ executables.
 | `D1DEMO13/SETUP.EXE` | — |
 | `D1DEMO14/DCNTSHR.EXE` | `Version 1.4  4/11/95` |
 | `D1DEMO14/SETUP.EXE` | — |
-| `D2DEMO10/D2DEMO.EXE` | `Interactive Demo`; `DESCENT 2 %s v%d.%d`; `20:34:30`; `Dec 14 1995` |
+| `D2DEMO10/D2DEMO.EXE` | `Interactive Demo` (v1.0, installation label); `20:34:30`; `Dec 14 1995` |
 | `D2DEMO10/EREGCARD.EXE` | — |
 | `D2DEMO10/PCXVIEW.EXE` | — |
 | `D2DEMO10/SETUP.EXE` | — |
@@ -88,25 +92,25 @@ executables.
 | `Descent-Venture-14a/EREGCARD.EXE` | — |
 | `Descent-Venture-14a/PCXVIEW.EXE` | — |
 | `Descent-Venture-14a/SETUP.EXE` | — |
-| `Descent2-10/DESCENT2.EXE` | `Full Version`; `DESCENT 2 %s v%d.%d`; `20:40:54`; `Feb 25 1996` |
+| `Descent2-10/DESCENT2.EXE` | `Full Version` (v1.0, installation label); `20:40:54`; `Feb 25 1996` |
 | `Descent2-10/EREGCARD.EXE` | — |
 | `Descent2-10/PCXVIEW.EXE` | — |
 | `Descent2-10/SETUP.EXE` | `Descent II Install v1.0`; `Descent II Setup v1.0` |
-| `Descent2-11/DESCENT2.EXE` | `Full Version`; `DESCENT 2 %s v%d.%d`; `15:20:14`; `Jun 14 1996` |
+| `Descent2-11/DESCENT2.EXE` | `Full Version` (v1.1, installation label); `15:20:14`; `Jun 14 1996` |
 | `Descent2-11/EREGCARD.EXE` | — |
 | `Descent2-11/PCXVIEW.EXE` | — |
 | `Descent2-11/SETUP.EXE` | `Descent II Install v1.1`; `Descent II Setup v1.1` |
 | `Descent2-12/Descent II v1.2.exe` | — |
-| `Descent2-12/DESCENT2.EXE` | `Full Version`; `DESCENT 2 %s v%d.%d`; `13:08:34`; `Nov 27 1996` |
+| `Descent2-12/DESCENT2.EXE` | `Full Version` (v1.2, installation label); `13:08:34`; `Nov 27 1996` |
 | `Descent2-12/EREGCARD.EXE` | — |
 | `Descent2-12/PCXVIEW.EXE` | — |
 | `Descent2-12/SETUP.EXE` | `Descent II Install v1.0`; `Descent II Setup v1.0` |
-| `Descent2-Abyss-11/DESCENT2.EXE` | `Full Version`; `DESCENT 2 %s v%d.%d`; `15:20:14`; `Jun 14 1996` |
+| `Descent2-Abyss-11/DESCENT2.EXE` | `Full Version` (v1.1, installation label); `15:20:14`; `Jun 14 1996` |
 | `Descent2-Abyss-11/EREGCARD.EXE` | — |
 | `Descent2-Abyss-11/PCXVIEW.EXE` | — |
 | `Descent2-Abyss-11/SETUP.EXE` | `Descent II Install v1.1`; `Descent II Setup v1.1` |
 | `Descent2Vertigo-Venture-12/Descent II Win95.exe` | — |
-| `Descent2Vertigo-Venture-12/DESCENT2.EXE` | `Full Version`; `DESCENT 2 %s v%d.%d`; `Vertigo Enhanced`; `11:46:00`; `Oct 30 1996` |
+| `Descent2Vertigo-Venture-12/DESCENT2.EXE` | `Full Version` (v1.2, installation label); `Vertigo Enhanced`; `11:46:00`; `Oct 30 1996` |
 | `Descent2Vertigo-Venture-12/EREGCARD.EXE` | — |
 | `Descent2Vertigo-Venture-12/PCXVIEW.EXE` | — |
 | `Descent2Vertigo-Venture-12/SETUP.EXE` | `Descent II Install v1.1`; `Descent II Setup v1.1` |
@@ -122,18 +126,20 @@ executables.
 
 ## Scope
 
-The maintainer reports that the supplied Registered 1.0 installation
-was obtained separately from a download and that its game files
-match their original CD byte-for-byte, excluding a non-original
-additional file, personal pilot/save files and configuration files.
-The filesystem dates differ by about a year. This comparison was
-reported by the maintainer, not independently reproduced against
-the CD in this project. Filesystem dates are not executable build
-dates; the banner and SHA-256 identify the inspected executable.
-No claim is made that every file in the directory is original media.
+The maintainer replaced the previously downloaded Registered 1.0 game
+files with files from their original CD (excluding the non-original
+extra file and retaining personal pilot/save/configuration files).
+The previous CD comparison was maintainer-reported. A subsequent
+read-only comparison of the two supplied archives confirms identical
+SHA-256 values for the Registered 1.0 EXEs, HOGs and PIG. Filesystem
+dates do not establish executable build identity; no independent
+physical-CD inspection was performed.
 
-The original input archive SHA-256 for this scan is
-`b084f0ac990806f0270f11da5e76335920c19051c41d407bee2e06b535765af3`.
+The latest input archive SHA-256 is
+`d2a35fe4578fde3f97cc15607286330d17da7d7fb5e4b379badc9e922250dc6d`.
+The sorted 95 scanner data rows are identical to those of the preceding
+archive. The restored Venture save has DGSS v7, 141519 bytes; only its
+header and size are confirmed in this increment.
 See [historical D1 research](D1_HISTORICAL_FORMATS.md) for Test Flight's
 resource hashes and partial save section walk. The archive and any
 individual pilot/save files remain private.

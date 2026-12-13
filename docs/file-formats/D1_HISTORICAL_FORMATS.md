@@ -51,6 +51,7 @@ The current combined private reference archive contains `D1DEMO10` through `D1DE
 | Registered 1.4 | 7 | 522 | DGSS 7 |
 | Registered 1.4a | 7 | 522 | DGSS 7 |
 | Anniversary Edition (1.4a) | 7 | 552 | DGSS 7 (four samples) |
+| Venture (1.4a) | 7 | 522 | DGSS 7 (141519 bytes; restored sample, header only) |
 | Destination Saturn 1.0 | 7 | 532 | DGSS 6 |
 | Registered 1.5 (earlier installation) | 7 | 522 | DGSS 7 |
 
@@ -79,15 +80,14 @@ Shareware v5: object count is at 5170 (13 bytes earlier than Registered); bytes 
 
 ## Executable fingerprints (SHA-256)
 
-The maintainer reports that the supplied Registered 1.0 installation
-was obtained separately from a download and that its game files
-match their original CD byte-for-byte, excluding a non-original
-additional file, personal pilot/save files and configuration files.
-The filesystem dates differ by about a year. This comparison was
-reported by the maintainer, not independently reproduced against
-the CD in this project. Filesystem dates are not executable build
-dates; the banner and SHA-256 identify the inspected executable.
-No claim is made that every file in the directory is original media.
+The maintainer replaced the previously downloaded Registered 1.0 game
+files with files from their original CD (excluding the non-original
+extra file and retaining personal pilot/save/configuration files).
+The previous CD comparison was maintainer-reported. A subsequent
+read-only comparison of the two supplied archives confirms identical
+SHA-256 values for the Registered 1.0 EXEs, HOGs and PIG. Filesystem
+dates do not establish executable build identity; no independent
+physical-CD inspection was performed.
 
 | Edition | File | SHA-256 |
 |---|---|---|

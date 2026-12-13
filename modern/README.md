@@ -22,7 +22,7 @@ edition selected in the interface.
 | **D1 Shareware 1.0–1.3** | `RLPD` v4 | No separate save sample | Not supported |
 | **D1 Shareware 1.4 / 1.5 Test Flight** | `RLPD` v5 | `DSSS` v5 | Not supported; partial historical layout research |
 | **D1 Registered 1.0 / Destination Saturn** | `RLPD` v7 | `DGSS` v6 | Pilot header recognized, save not supported; distinct object widths |
-| **D1 Registered 1.4 / 1.4a** (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary | Headers recognized; full variant validation pending |
+| **D1 Registered 1.4 / 1.4a** (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary/Venture | Headers recognized; full variant validation pending |
 | **D2 Registered 1.0 / 1.1** (including Infinite Abyss) | `RLPD` v21 / v23 | `DGSS` v22 | Pilot headers not accepted; save header recognized, variant validation pending |
 | **Descent II Demo 1.0** | `RLPD` **v17** - not accepted | `DGSS` **v19** - not accepted | **Not supported yet** ([research issue #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
 
