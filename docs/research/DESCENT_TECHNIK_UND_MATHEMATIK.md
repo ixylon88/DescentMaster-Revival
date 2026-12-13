@@ -2883,3 +2883,114 @@ Quellen und Reproduktion:
 [Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #125](https://github.com/ixylon88/DescentMaster-Revival/pull/125).
+
+## Gegenwandbesitz und Reserveplatz der Türliste (PR #126)
+
+![Gekoppelte Türen benötigen tatsächlich eingetragene Gegenwände](figures/d1-linked-door-ownership.svg)
+
+Der Kopplungspartner einer Tür ist seit #125 auf einen
+anderen internen Durchgang beschränkt. Doch allein die
+geometrische Verbindung beweist nicht, dass auf der
+gegenüberliegenden Seite auch eine Wand vorhanden ist.
+WALL.C wall_open_door verwendet den Wandindex der
+Gegenseite beim Aufbau des ActiveDoors-Eintrags.
+
+Sei $c(a,s)$ der Nachbar des Segments $a$ über Seite $s$,
+und $W(a,s)$ die tatsächlich im Spielstand eingetragene
+Wandnummer oder der Sentinel $\bot$. Sei $(b,t)$ die
+eindeutige reziproke Seite in der unabhängig geprüften
+Leveltopologie. Für eine gekoppelte Tür verlangen wir
+
+$$
+c(a,s)=b,\quad c(b,t)=a,\quad
+W(b,t)\ne\bot,\quad
+\operatorname{type}(W(b,t))=\mathrm{WALL\_DOOR}.
+$$
+
+Das gilt für beide ausgewählten Kopplungspartner. Ein
+vorhandener Wanddatensatz ohne tatsächlichen Seitenbesitz
+reicht nicht. Die vorhandene Streaming-Prüfung der
+Segmentseiten kennt bereits die Wandnummer und ihre
+tatsächliche Seite. Sie übernimmt den aufgelösten
+Seitenindex in das vorhandene Reader-Array, auch wenn im
+Wanddatensatz ein Seitensentinel steht. Nach Abschluss
+des Seitenabschnitts prüft sie den Gegenwandbesitz mit
+diesen Informationen. Keine zusätzliche persistente
+Metadatenstruktur; eine begrenzte Suche in höchstens
+175 Wanddatensätzen pro gekoppelter Wand genügt.
+Diagnose: "linked door opposite". Die neue Regel ist
+auf gekoppelte Türen mit unabhängig geprüfter Geometrie
+beschränkt. Sie legt keine neuen Regeln für ungekoppelte
+Wände oder die Gleichheit der Türzustände fest.
+
+### Physische Kapazität ist nicht gleich sicherer Listengrenze
+
+![50 Arrayplätze mit einem benötigten Reserveplatz](figures/d1-door-list-reserve.svg)
+
+[WALL.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.H)
+definiert MAX_DOORS als 50; WALL.C reserviert entsprechend
+ActiveDoors[MAX_DOORS]. Bei $N=50$ sind die gültigen
+Arrayindizes $0,\ldots,49$. Die gespeicherte Anzahl $m$
+bestimmt das aktive Präfix mit Indizes $0,\ldots,m-1$.
+
+Die Originalroutinen verwenden jedoch auch den Platz
+unmittelbar hinter der aktiven Liste. Kurzer Originalauszug
+aus [WALL.C, do_door_open](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L619-L635):
+
+```c
+ActiveDoors[Num_open_doors].time = 0;
+```
+
+Dasselbe Muster findet sich beim Schließen; beim Entfernen
+eines Eintrags kopiert die Verschiebeschleife bis zum
+Index Num_open_doors. Auch die Originalassertion nach
+Anlegen eines Eintrags verlangt Num_open_doors < MAX_DOORS.
+Die notwendige Reservebedingung für diese Zugriffe lautet:
+
+$$
+\boxed{0\le m<N}
+$$
+
+Die reine Formatprüfung behält die physische Grenze
+$m\le N$; die Referenz-/Ressourcenprüfung verlangt
+konservativ $m\le49$. Bei 50 Einträgen meldet sie
+"door list capacity"; 51 bleiben ein struktureller
+Zählfehler. Die Regel fordert die Reserve unabhängig von
+den aktuellen Zuständen und simuliert nicht, ob eine
+bestimmte Routine den Platz im nächsten Frame tatsächlich
+benutzt. Auch eine Liste mit 49 Einträgen garantiert
+nicht, dass zukünftige Türöffnungen sicher bleiben.
+Es ist keine Reparatur der Originalengine.
+
+### Referenzbefunde und Tests
+
+#125 ist gemergt, beide CI-Workflows waren erfolgreich.
+Das verifizierte Diagnoseartefakt bestand lokal 332
+Struktur-, 184 PIG-, 32 Objektprüfungen, 14 Python-Tests
+und alle 14 bisherigen Integrationsgruppen einschließlich
+der neun Kopplungsfälle.
+
+Die 22 ausgewählten v7-Originale wurden erneut unabhängig
+inventarisiert: 738 Türwände, keine gesetzte Türkopplung,
+insgesamt sechs aktive Einträge. Die neue Kapazitätsgrenze
+schließt keines dieser Originale aus. Beide Archive blieben
+unverändert. Eine echte gekoppelte Tür fehlt als Referenz.
+
+Neun neue synthetische Fälle wurden mit dem vorherigen
+#125-Parser als Baseline ausgeführt, einschließlich eines
+tatsächlich zugeordneten Gegenwanddatensatzes mit Sentinel,
+eines nicht zugeordneten Datensatzes und der Kapazitäten
+49, 50 und 51. Alle erwarteten Baseline-Ergebnisse und die
+Byteerhaltung bestanden. Für den neuen Parser sind fünf
+Annahmen und vier Ablehnungen vorgesehen; die neue
+C89-Fassung wurde nicht lokal kompiliert. CI steht aus.
+Die früheren privaten Mutationsmatrizen wurden nicht
+erneut ausgeführt; keine neue Schreibfreigabe.
+
+Quellen:
+[WALL.C, Aufbau und Entfernen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L439-L564),
+[Öffnen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L619-L635),
+[Schließen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L747-L758),
+[Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #126](https://github.com/ixylon88/DescentMaster-Revival/pull/126).

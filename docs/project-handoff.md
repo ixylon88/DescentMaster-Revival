@@ -705,3 +705,20 @@ Previous private mutation matrices not rerun. Two SVGs and
 math explanation in journal. Next check linked-door
 opposite wall existence and active-list capacity/transition
 consumers, then effects. No new writer authorization.
+
+PR #125 merged; both CI workflows passed. Verified artifact
+rerun 332 structure,184 PIG,32 object,14 Python and 14
+integration groups. PR #126 checks actual opposite door
+ownership for linked endpoints with geometry (retain actual
+owned side in existing array even if the record used sentinel).
+Reference/resource active count <=49 reserves the last slot
+for WALL.C consumers; shape-only <=50 unchanged, conservative
+not a proof of future list growth. No added retained memory.
+22 originals inventoried again: six active entries total,
+738 door walls, none linked. Archives unchanged. Nine new
+fixtures passed old CLI baseline; new parser expects five
+acceptances/four rejections. Local script blob verified;
+new C source not locally compiled, CI pending. No previous
+mutation rerun or new writer authorization. Next investigate
+effect resource consumers and initial level context, while
+keeping unresolved complete door transition semantics open.

@@ -1593,3 +1593,43 @@ parser. The tested Python script passed compilation and
 its Git blob matched. New C89 parser not compiled locally,
 CI pending. Both private archive hashes unchanged; previous
 mutation matrices not rerun. No write authorization.
+
+## Linked door opposite ownership and active-list reserve (PR #126)
+
+For a linked WALL_DOOR with independently validated geometry,
+#125 already proves the selected side and child are internal
+and the link selects a distinct passage. The actual opposite
+side must also own a WALL_DOOR record. After the saved
+segment-side walk, use wall_seen and the validated reciprocal
+child relation to find this record. Retain the actual owned
+side in wall_side when a record had the permitted side sentinel;
+the prior ownership check remains in force. A free-standing
+wall record with no saved side reference does not satisfy the
+condition. Apply only to linked door endpoints with geometry.
+No new requirement for unlinked wall records. Diagnostic
+"linked door opposite" (reference). Existing reader storage
+is reused, with at most 175 candidate walls per endpoint.
+
+WALL.H defines MAX_DOORS=50. WALL.C reads/writes
+ActiveDoors[Num_open_doors] in removal shifts and animation
+transitions and asserts Num_open_doors < MAX_DOORS after
+allocating a new entry. The physical table is indexed 0..49.
+For a saved active count m, reference/resource validation
+requires m < 50 (conservative reserve prerequisite even
+when the current state would not use the slot). Shape-only
+validation retains m <= 50. Diagnostic "door list capacity"
+(reference) at count end for m=50; m>50 still fails the old
+structural count check. This does not simulate later list
+growth or prove all list transitions safe.
+
+Both #125 workflows passed. The verified #125 artifact rerun
+passed 332 structure, 184 PIG, 32 object, 14 Python tests and
+14 integration groups. Independent 22-save inventory rerun:
+six active door entries total, 738 door walls, none linked;
+both archives unchanged. Nine new integration fixtures passed
+the old CLI baseline, including 49/50/51 entries, actual
+opposite ownership and a mapped/unmapped side sentinel.
+New parser expects five acceptances/four rejections (51
+already rejected by baseline). New C89 code not locally
+compiled; CI pending. No real linked door sample, previous
+mutation matrices not rerun, no writer authorization.

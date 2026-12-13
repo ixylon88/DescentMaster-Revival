@@ -328,6 +328,11 @@ static int counted(Reader *r, const char *name, unsigned long min,
     }
     /* Every caller bounds count before multiplication; widths are fixed. */
     if (!r->references) return consume(r, count * width);
+    /* WALL.C uses ActiveDoors[Num_open_doors] as a spare slot. */
+    if (kind == DOOR && count == 50UL) {
+        r->report->section = "door list capacity";
+        return reference_error(r);
+    }
     if ((kind == OBJECT && r->player_object >= count) ||
         (kind == TRIGGER && r->required_triggers > count)) return reference_error(r);
     if (kind == OBJECT) r->objects = (unsigned int)count;
@@ -418,6 +423,8 @@ static int segment_sides(Reader *r)
                 (r->wall_side[wall] != 65535U && r->wall_side[wall] != i % 6UL))
                 return reference_error(r);
             r->wall_seen[wall] = 1U;
+            /* Retain the actual owned side even for a saved sentinel. */
+            r->wall_side[wall] = (unsigned int)(i % 6UL);
         }
         if (r->geometry && !dms_d1_geometry_texture(r->geometry,
             (unsigned int)(i / 6UL), (unsigned int)(i % 6UL),
@@ -430,6 +437,26 @@ static int segment_sides(Reader *r)
     }
     for (i = 0UL; i < r->walls; ++i) {
         if (r->wall_side[i] != 65535U && !r->wall_seen[i]) return reference_error(r);
+    }
+    if (r->geometry) {
+        for (i = 0UL; i < r->walls; ++i) {
+            unsigned int a, b, s, j;
+            if (r->wall_type[i] != 2U || r->wall_link[i] == 65535U) continue;
+            /* The linked-face check has already established an internal
+               child. Require its actual reciprocal side to own a door. */
+            a = r->wall_segment[i];
+            s = r->wall_side[i];
+            b = r->geometry->children[a][s];
+            for (j = 0U; j < r->walls; ++j) {
+                if (r->wall_seen[j] && r->wall_type[j] == 2U &&
+                    r->wall_segment[j] == b &&
+                    r->geometry->children[b][r->wall_side[j]] == a) break;
+            }
+            if (j == r->walls) {
+                r->report->section = "linked door opposite";
+                return reference_error(r);
+            }
+        }
     }
     return 1;
 }
