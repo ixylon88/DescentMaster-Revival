@@ -1120,3 +1120,49 @@ tightening these cross-field constraints. No C89 rejection change,
 repair, runtime or writer authorization in this research step.
 Six Python tests and 21 original inventories passed; both archives
 unchanged. See [tools](../../modern/tools/README.md).
+
+## Powerup-control Vclip consumer (PR #113)
+
+Pinned source revision f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C)
+verify_object (676ff) explicitly sets hostage render to RT_HOSTAGE
+and control to CT_POWERUP.
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+dispatches CT_POWERUP to do_powerup_frame without checking the
+render selector. [POWERUP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POWERUP.C)
+194ff reads the saved rtype.vclip_info.vclip_num, subtracts frame
+time, advances frames and handles expiry.
+[HOSTAGE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/HOSTAGE.C)
+331ff draws a hostage as a rod; POWERUP.C draws a powerup as a blob.
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+dispatches hostage rescue and powerup pickup separately by object type.
+Thus the shared control does not make a hostage a powerup.
+
+The resource helper now requires a defined Vclip index for every
+occupied CT_POWERUP (13) object, independent of render selector.
+The signed saved index at +188 must address a defined physical slot
+0..69, using the existing metadata's 1..30 frame-count check.
+An unused OBJ_NONE slot remains ignored. Frame-number draw bounds
+remain specific to their existing rendering consumers; no blanket
+type/control/render whitelist, and no hostage ID rule in this step.
+The resource frame duration at packed PIG record +8 and saved
+frametime at object +192 are distinct and not newly validated.
+A nonpositive resource frame duration may prevent the animation
+while-loop from progressing; overflow and time-dependent behavior
+require separate treatment.
+
+Private inventory of 21 exact paired originals: all 811 CT_POWERUP
+objects have defined clips: 58 hostages use Vclip 33 (8 frames,
+12288 raw 16.16 duration per frame, or 0.1875 seconds); 753 ordinary
+powerups use 22 other clips. All 23 referenced clips have positive
+resource frame durations. Of 70 physical slots, 53 are defined.
+
+39 focused C89 sanitizer checks and seven Python tests passed.
+The independent Python oracle and new C89 helper agreed on 58,392
+in-memory clip substitutions with rendering disabled (42,983
+accepted, 15,409 rejected), plus 811 originals and 811 inactive-union
+variants. The 71,604 model substitutions also passed again.
+Both private archive hashes unchanged. Five new full-parser
+fixtures prepared and syntax checked; new integrated execution,
+duration/arithmetic rule, original-game runtime and production
+write authorization remain open. See [tools](../../modern/tools/README.md).

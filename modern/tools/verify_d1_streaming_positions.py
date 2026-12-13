@@ -432,6 +432,31 @@ def morph_state_self_test(exe):
     print('5 integrated morph-state cases; byte preservation passed')
 
 
+def powerup_control_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+4], save[robot+10], save[robot+12] = 3, 13, 0
+    pig = bytearray(pig)
+    struct.pack_into('<I', pig, 22916+82*65, 10)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for clip in (65, 64, 70, -1):
+            changed = bytearray(save)
+            struct.pack_into('<i', changed, robot+188, clip)
+            s.write_bytes(changed)
+            result = run(exe,s,p,l,locate=True)
+            expected = (0,'end of file',len(save)) if clip == 65 else (8,'objects',robot+264)
+            assert result[:3] == expected
+            assert s.read_bytes() == changed
+        changed[robot+10] = 0
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True)[:3] == (0,'end of file',len(save))
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('5 integrated powerup-control cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -450,6 +475,7 @@ def main():
         ai_index_self_test(exe)
         saved_model_self_test(exe)
         morph_state_self_test(exe)
+        powerup_control_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

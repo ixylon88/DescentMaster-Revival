@@ -199,6 +199,60 @@ def verify_morph_states(data, count, objects, executable):
     return totals
 
 
+def powerup_clip_inventory(data, count, objects, pig):
+    """Inspect clip references of every occupied CT_POWERUP object."""
+    totals, clips = Counter(), Counter()
+    for at in range(objects, objects+264*count, 264):
+        kind, control, render = (data[at+j] for j in (4, 10, 12))
+        if kind == 255 or control != 13:
+            continue
+        totals[(kind, render)] += 1
+        clip, = struct.unpack_from('<i', data, at+188)
+        if not 0 <= clip < 70:
+            raise ValueError('active powerup clip outside physical table')
+        frames, frame_time = struct.unpack_from('<ii', pig, 22916+82*clip)
+        clips[(clip, frames, frame_time)] += 1
+    return totals, clips
+
+
+def verify_powerup_clips(data, count, objects, pig, lib):
+    """Exhaust clip indices with rendering disabled to isolate CT_POWERUP."""
+    m = PigMetadata()
+    frames = [struct.unpack_from('<i', pig, 22916+82*i)[0] for i in range(70)]
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        path.write_bytes(pig)
+        if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+            raise ValueError('C89 PIG metadata rejected or changed')
+    if list(m.vclip_frames) != [n if 1 <= n <= 30 else 0 for n in frames]:
+        raise ValueError('C89 clip counts differ from reference')
+    totals = Counter()
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+10] != 13:
+            continue
+        original = data[at:at+264]
+        record = (C.c_ubyte*264).from_buffer_copy(original)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != original:
+            raise ValueError('original powerup-controlled record rejected or changed')
+        totals['original records'] += 1
+        for clip in range(-1, 71):
+            changed = bytearray(original)
+            changed[12] = 0
+            struct.pack_into('<i', changed, 188, clip)
+            record = (C.c_ubyte*264).from_buffer_copy(changed)
+            expected = 0 <= clip < 70 and 1 <= frames[clip] <= 30
+            actual = lib.dms_d1_resource_object(C.byref(m), record)
+            if bool(actual) != expected or bytes(record) != changed:
+                raise ValueError('powerup clip compatibility differs from Python oracle')
+            totals['accepted' if expected else 'rejected'] += 1
+        changed[10] = 0
+        record = (C.c_ubyte*264).from_buffer_copy(changed)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
+            raise ValueError('inactive union unexpectedly rejected or changed')
+        totals['inactive accepted'] += 1
+    return totals
+
+
 class Tests(unittest.TestCase):
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
@@ -278,6 +332,20 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reactor_snapshot(data, 3, 0, timer, reactor, pig)
 
+    def test_powerup_clip_inventory(self):
+        pig = bytearray(22916+82*70)
+        struct.pack_into('<ii', pig, 22916+82*65, 10, 1000)
+        data = bytearray(264*3)
+        for i, kind in enumerate((3, 7, 255)):
+            at = 264*i
+            data[at+4], data[at+10], data[at+12] = kind, 13, 4 if kind == 3 else 0
+            struct.pack_into('<i', data, at+188, 65)
+        self.assertEqual(powerup_clip_inventory(data, 3, 0, pig),
+                         (Counter({(3, 4): 1, (7, 0): 1}), Counter({(65, 10, 1000): 2})))
+        struct.pack_into('<i', data, 188, -1)
+        with self.assertRaises(ValueError):
+            powerup_clip_inventory(data, 3, 0, pig)
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -314,6 +382,7 @@ def main():
     matrix = Counter()
     modes, morph_matrix = Counter(), Counter()
     reactor_states, ghost_levels = Counter(), Counter()
+    powerup_modes, powerup_clips, powerup_matrix = Counter(), Counter(), Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -323,6 +392,9 @@ def main():
         count, objects, timer, _, _, reactor, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
         modes.update(object_modes(data, count, objects))
+        pmodes, pclips = powerup_clip_inventory(data, count, objects, pig)
+        powerup_modes.update(pmodes)
+        powerup_clips.update(pclips)
         state = reactor_snapshot(data, count, objects, timer, reactor, pig)
         reactor_states[state] += 1
         if state[3]:
@@ -332,6 +404,7 @@ def main():
             morph_matrix.update(verify_morph_states(data, count, objects, args.object_executable))
         if lib is not None:
             matrix.update(verify_models(data, count, objects, pig, lib))
+            powerup_matrix.update(verify_powerup_clips(data, count, objects, pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
@@ -339,10 +412,13 @@ def main():
     print('Occupied object modes (type, control, movement, render):', dict(sorted(modes.items())))
     print('Reactor snapshots (present, destroyed, physical, ghost, other control, dead sentinel, boss flags):', dict(sorted(reactor_states.items())))
     print('Ghost reactor levels (built-in, level):', dict(sorted(ghost_levels.items())))
+    print('Powerup control modes (type, render):', dict(sorted(powerup_modes.items())))
+    print('Powerup control clips (index, frames, frame_time):', dict(sorted(powerup_clips.items())))
     if args.object_executable is not None:
         print('C89 morph-state object-table matrix:', dict(sorted(morph_matrix.items())))
     if lib is not None:
         print('C89 saved model record matrix:', dict(sorted(matrix.items())))
+        print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 

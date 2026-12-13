@@ -57,6 +57,17 @@ int main(void)
     o[4]=1U; o[5]=65U; o[12]=2U; put32(o+188U,0xffffffffUL);
     check(dms_d1_resource_object(&m,o), "fireball uses id not union");
     o[5]=64U; check(!dms_d1_resource_object(&m,o), "undefined fireball clip");
+    memset(o, 0, sizeof(o));
+    o[4]=3U; o[5]=0U; o[10]=13U; o[12]=4U; m.powerups=0U;
+    put32(o+188U,65UL); o[196]=9U;
+    check(dms_d1_resource_object(&m,o), "hostage shares powerup animation, not powerup ID");
+    o[12]=0U; check(dms_d1_resource_object(&m,o), "hidden active animation uses clip");
+    o[196]=255U; check(dms_d1_resource_object(&m,o), "hidden frame not a draw index");
+    put32(o+188U,64UL); check(!dms_d1_resource_object(&m,o), "hidden undefined clip");
+    put32(o+188U,70UL); check(!dms_d1_resource_object(&m,o), "hidden clip outside array");
+    put32(o+188U,0xffffffffUL); check(!dms_d1_resource_object(&m,o), "hidden negative clip");
+    o[10]=0U; check(dms_d1_resource_object(&m,o), "inactive control and render union ignored");
+    o[4]=255U; o[10]=13U; check(dms_d1_resource_object(&m,o), "unused powerup control ignored");
     w[16]=2U; w[20]=25U; check(dms_d1_resource_wall(&m,w), "defined wall animation");
     w[20]=24U; check(!dms_d1_resource_wall(&m,w), "undefined wall animation");
     w[20]=255U; check(!dms_d1_resource_wall(&m,w), "invalid animated wall clip");
