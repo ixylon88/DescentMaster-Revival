@@ -1252,3 +1252,37 @@ diagnostics including three saved-model cases, four inventory tests,
 71,604 object-model substitutions, 1,144 PIG trials, 21 original
 saves and 252 AI mutations. Both archives unchanged. No runtime
 game execution or production authorization claim.
+
+### Ghost reactor inventory (#112)
+
+Use the same explicit roots and command as #111. The maintained
+inspect_d1_saved_models.py now additionally correlates the global
+reactor fields, occupied physical/ghost reactor records, other
+reactor-control records and PIG-defined boss flags. For the private
+archive currently in use, the exact relative installation selections
+are Descent-14, Descent-14a, Descent-15 and DescentAnniversary-14a;
+fallback Descent-LevelsOfTheWorld and special root Descent-15.
+These are archive member roots, not required local filenames.
+
+Python self-test: six tests passed. The 21 original snapshots:
+18 present/undestroyed physical reactors, two present/destroyed
+physical reactors, and one absent/undestroyed ghost reactor
+with a flag-2 boss, dead-object sentinel -1, in built-in level 27.
+No other reactor-control object observed. Both archives unchanged.
+Tested tool blob 3bebe0efcf3023ed7a39045908052bf38d1f08c1; the
+five inventory dependencies are unchanged from #111.
+
+#111 follow-up: both final CI workflows passed. Verified diagnostics
+artifact 16647228427 (ZIP SHA-256
+3585ae5b194ec013101be512b012e6449fa69a636daf30cc42cce5dcc4bbd324)
+and scripts artifact 16646989334 (ZIP SHA-256
+9ecce53d95ba6ad4d7a2006ddbc8a2aca716de5dd79a9637b0557a6ddf3dc96d).
+All five internal diagnostic checksums passed, test merge identity
+ff2fb1d36c5e3bffd51b50573b6a7887b910d165 confirmed. Local artifact
+rerun: 332 structure, 184 PIG and 32 object checks, all integrated
+fixture groups including five morph-state cases, five Python inventory
+tests, 105 private morph object-table runs and 71,604 saved-model
+record substitutions. Both archives unchanged. The #111 scripts
+and dependencies were recovered from the matching ZIP. No new C89
+rule or writer change in #112; the prior PIG and AI private mutation
+matrices were not repeated in this increment.

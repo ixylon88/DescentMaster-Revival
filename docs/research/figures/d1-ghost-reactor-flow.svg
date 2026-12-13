@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 355" role="img" aria-labelledby="title desc">
+<title id="title">Ghost-Reaktor: Initialisierung und Steuerungsaufruf</title>
+<desc id="desc">Der Levelinitialisierer sucht Reaktor und Boss. In der Boss-Verzweigung werden Typ und Renderkennung geändert und Präsenz gelöscht; die Steuerung bleibt gleich. Der spätere Steuerungsaufruf kehrt bei Präsenz null sofort zurück.</desc>
+<rect width="720" height="355" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<rect x="160" y="15" width="400" height="40" rx="7" fill="#dbe4ef" stroke="#54718e"/><text x="360" y="32" font-size="14">init_controlcen_for_level()</text><text x="360" y="47" font-size="11">Reaktor und Boss suchen</text>
+<path d="M360 55 V75 H180 V94 M360 75 H540 V94" stroke="#54718e" stroke-width="2" fill="none"/>
+<text x="180" y="90" font-size="12">Normaler Zweig</text><text x="540" y="90" font-size="12">Boss-Zweig (z. B. Einzelspieler)</text>
+<rect x="25" y="99" width="310" height="86" rx="7" fill="#c9e9e0" stroke="#28796e"/><text x="180" y="120" font-size="14">Waffenpositionen berechnen</text><text x="180" y="142" font-size="14">Control_center_present = 1</text><text x="180" y="164" font-size="12">Physischer Reaktor</text>
+<rect x="385" y="99" width="310" height="86" rx="7" fill="#f7e7c8" stroke="#92723d"/><text x="540" y="118" font-size="14">OBJ_GHOST · RT_NONE</text><text x="540" y="139" font-size="14">Control_center_present = 0</text><text x="540" y="163" font-size="12">CT_CNTRLCEN unverändert</text>
+<path d="M180 185 V205 H360 M540 185 V205 H360 V222" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="160" y="222" width="400" height="40" rx="7" fill="#dbe4ef" stroke="#54718e"/><text x="360" y="246" font-size="14">CT_CNTRLCEN → do_controlcen_frame()</text>
+<path d="M360 262 V280 H180 V298 M360 280 H540 V298" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="25" y="298" width="310" height="34" rx="7" fill="#c9e9e0" stroke="#28796e"/><text x="180" y="319" font-size="14">present ≠ 0: weitere Verarbeitung</text>
+<rect x="385" y="298" width="310" height="34" rx="7" fill="#f7e7c8" stroke="#92723d"/><text x="540" y="319" font-size="14">present = 0: sofortige Rückkehr</text>
+<text x="360" y="346" font-size="11">Präsenz und Zerstörungsflag sind getrennte globale Felder.</text>
+</g></svg>

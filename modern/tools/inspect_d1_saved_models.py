@@ -138,6 +138,34 @@ def object_modes(data, count, objects):
                    if data[at+4] != 255)
 
 
+def reactor_snapshot(data, count, objects, timer, reactor, pig):
+    """Relate reactor selectors to the saved global state and boss definitions."""
+    present, dead = struct.unpack_from('<ii', data, reactor+12)
+    destroyed, = struct.unpack_from('<i', data, timer)
+    nr, = struct.unpack_from('<i', pig, ROBOTS)
+    physical = ghost = other = 0
+    bosses = Counter()
+    for at in range(objects, objects+264*count, 264):
+        kind, rid, control, render = (data[at+j] for j in (4, 5, 10, 12))
+        if kind == 255:
+            continue
+        if kind == 9:
+            physical += 1
+        if control == 16:
+            if kind == 12 and render == 0:
+                ghost += 1
+            elif kind != 9:
+                other += 1
+        if kind == 2:
+            if rid >= nr:
+                raise ValueError('robot ID outside matched definition table')
+            flag = pig[ROBOTS+4+486*rid+298]
+            if flag:
+                bosses[flag] += 1
+    return (present, destroyed, physical, ghost, other,
+            dead == -1, tuple(sorted(bosses.items())))
+
+
 def verify_morph_states(data, count, objects, executable):
     """Test the shared object-table parser on isolated copies of an exact save."""
     live = next((at for at in range(objects, objects+264*count, 264)
@@ -224,6 +252,32 @@ class Tests(unittest.TestCase):
                          Counter({(2, 1, 1, 1): 1, (2, 11, 1, 6): 1,
                                   (2, 0, 0, 1): 1}))
 
+    def test_reactor_snapshot(self):
+        pig = bytearray(ROBOTS+4+486)
+        struct.pack_into('<i', pig, ROBOTS, 1)
+        pig[ROBOTS+4+298] = 2
+        data = bytearray(264*3+28)
+        data[4], data[10], data[12] = 12, 16, 0
+        data[264+4], data[264+10] = 2, 1
+        data[528+4], data[528+10] = 255, 16
+        timer = 792
+        reactor = timer+8
+        struct.pack_into('<ii', data, reactor+12, 0, -1)
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig),
+                         (0, 0, 0, 1, 0, True, ((2, 1),)))
+        struct.pack_into('<i', data, reactor+12, 1)
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 0, 1, 0))
+        data[4], data[12] = 9, 1
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 1, 0, 0))
+        data[4] = 4
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 0, 0, 1))
+        data[264+5] = 1
+        with self.assertRaises(ValueError):
+            reactor_snapshot(data, 3, 0, timer, reactor, pig)
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -259,15 +313,21 @@ def main():
     totals = Counter()
     matrix = Counter()
     modes, morph_matrix = Counter(), Counter()
+    reactor_states, ghost_levels = Counter(), Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
         rdl = hog_entry(level, entry) if entry else level
         mine, = struct.unpack_from('<I', rdl, 8)
         segments, = struct.unpack_from('<H', rdl, mine+3)
-        count, objects, _, _, _, _, _ = locate(data, segments)
+        count, objects, timer, _, _, reactor, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
         modes.update(object_modes(data, count, objects))
+        state = reactor_snapshot(data, count, objects, timer, reactor, pig)
+        reactor_states[state] += 1
+        if state[3]:
+            level_number, = struct.unpack_from('<i', data, 5041)
+            ghost_levels[(data[5032] == 0, level_number)] += 1
         if args.object_executable is not None:
             morph_matrix.update(verify_morph_states(data, count, objects, args.object_executable))
         if lib is not None:
@@ -277,6 +337,8 @@ def main():
         raise ValueError('archive changed')
     print('Saved robot model inventory:', dict(sorted(totals.items())))
     print('Occupied object modes (type, control, movement, render):', dict(sorted(modes.items())))
+    print('Reactor snapshots (present, destroyed, physical, ghost, other control, dead sentinel, boss flags):', dict(sorted(reactor_states.items())))
+    print('Ghost reactor levels (built-in, level):', dict(sorted(ghost_levels.items())))
     if args.object_executable is not None:
         print('C89 morph-state object-table matrix:', dict(sorted(morph_matrix.items())))
     if lib is not None:

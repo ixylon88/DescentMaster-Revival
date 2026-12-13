@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 285" role="img" aria-labelledby="title desc">
+<title id="title">Der normale und der ausgeblendete Reaktor</title>
+<desc id="desc">Links ein normaler Reaktor, rechts ein gestrichelter unsichtbarer Reaktor neben einem schematischen Bossroboter. Der Boss übernimmt auf diesem Level die Reaktorrolle.</desc>
+<rect width="720" height="285" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<text x="175" y="29" font-size="18" font-weight="bold">Normaler Level</text><text x="535" y="29" font-size="18" font-weight="bold">Boss-Level</text>
+<g stroke="#54718e" stroke-width="2.5" stroke-linejoin="round">
+<path d="M108 89 L175 49 L242 89 V156 L175 196 L108 156 Z" fill="#dbe4ef"/>
+<path d="M175 49 V196 M108 89 L175 129 L242 89" fill="none"/>
+<circle cx="175" cy="129" r="24" fill="#9cd3c7" stroke="#28796e"/>
+<g stroke-dasharray="6 5" opacity=".55"><path d="M378 100 L425 73 L472 100 V146 L425 173 L378 146 Z" fill="none"/><path d="M425 73 V173 M378 100 L425 127 L472 100" fill="none"/><circle cx="425" cy="127" r="15" fill="none"/></g>
+<rect x="531" y="62" width="106" height="64" rx="18" fill="#dbe4ef"/>
+<rect x="544" y="74" width="80" height="32" rx="12" fill="#283e56" stroke="none"/>
+<circle cx="566" cy="90" r="5" fill="#b7f0df" stroke="none"/><circle cx="602" cy="90" r="5" fill="#b7f0df" stroke="none"/>
+<path d="M577 98 Q584 103 591 98" fill="none" stroke="#b7f0df"/>
+<rect x="544" y="135" width="80" height="54" rx="10" fill="#dbe4ef"/>
+<path d="M530 147 L508 157 L498 181 M638 147 L660 157 L670 181" fill="none" stroke="#28796e" stroke-width="10" stroke-linecap="round"/>
+<path d="M558 189 L551 205 H577 L580 189 M588 189 L591 205 H617 L610 189" fill="#dbe4ef"/>
+</g>
+<text x="175" y="222" font-size="14">Reaktor aktiv</text><text x="175" y="241" font-size="13" fill="#28796e">present = 1</text>
+<text x="425" y="199" font-size="13">Ghost-Reaktor</text><text x="425" y="218" font-size="13">present = 0</text>
+<text x="584" y="227" font-size="14">Boss</text><text x="584" y="246" font-size="13" fill="#28796e">übernimmt die Rolle</text>
+<text x="360" y="271" font-size="12">Schematische Figuren, keine Originalspielgrafik. Der Ghost-Reaktor bleibt als Objekt erhalten.</text>
+</g></svg>

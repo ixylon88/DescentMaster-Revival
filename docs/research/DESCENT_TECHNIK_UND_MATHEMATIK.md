@@ -1957,3 +1957,46 @@ Quellen und genaue Typmatrix:
 [Werkzeuge](../../modern/tools/README.md),
 [PR #111](https://github.com/ixylon88/DescentMaster-Revival/pull/111).
 Keine neue Schreibfreigabe oder Originalspiel-Laufzeitprüfung.
+
+## Der unsichtbare Reaktor auf Boss-Leveln (PR #112)
+
+![Normaler Reaktor und ausgeblendeter Reaktor auf einem Boss-Level](figures/d1-ghost-reactor-overview.svg)
+
+Das ungewöhnliche Ghost-Objekt aus #111 ist kein zufälliger
+Typfehler. Die Originalengine blendet bei der Initialisierung
+eines Boss-Levels den gewöhnlichen Reaktor absichtlich aus.
+Der Boss übernimmt die Rolle des Reaktors für den Levelabschluss.
+Der ausgeblendete Reaktor behält seine Steuerungskennung, seine
+Steuerungsroutine beendet sich aber sofort, wenn die globale
+Reaktorpräsenz null ist.
+
+![Technischer Ablauf von Levelinitialisierung, Ghost-Umwandlung und Steuerungsaufruf](figures/d1-ghost-reactor-flow.svg)
+
+Bei der Wiederherstellung wird zunächst das Level initialisiert,
+dann werden die gespeicherten Objekte und globalen Reaktorfelder
+separat eingelesen. Die Präsenz des Reaktors ist dabei nicht
+gleichbedeutend mit seiner Unversehrtheit. In 18 unserer 21
+Originalspielstände existiert ein normaler, unzerstörter Reaktor;
+in zwei weiteren ist der Reaktor zerstört, aber weiterhin als
+vorhanden gekennzeichnet. Im letzten Fall, dem eingebauten
+Level 27, finden wir genau einen Ghost-Reaktor, keine physische
+Reaktorinstanz und einen Robotertyp mit Boss-Flag 2. Präsenz und
+Zerstörungsflag sind beide null, der Index des zerstörten Reaktors
+ist -1.
+
+Sechs Python-Tests und die Inventarisierung aller 21 Originale
+bestanden; beide Archive blieben unverändert. Die #111-CI war
+erfolgreich, und das verifizierte Linux-Artefakt bestand lokal
+332 Struktur-, 184 PIG- und 32 Objektprüfungen, sämtliche
+integrierten Testgruppen einschließlich der fünf Morphing-Fälle,
+105 private Morphing- und 71.604 Modellvarianten.
+Die früheren privaten PIG- und KI-Mutationen wurden diesmal nicht
+erneut ausgeführt. Keine neue C89-Ablehnungsregel: Wir kennen
+noch nicht alle möglichen Level- und Objektzustände. Insbesondere
+muss ein Boss nicht in jedem späteren Spielstand noch vorhanden
+sein. Für eine strengere Konsistenzprüfung benötigen wir den
+unabhängigen Abgleich mit den ursprünglichen Levelobjekten.
+Quellen und genaue Feldpositionen:
+[Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #112](https://github.com/ixylon88/DescentMaster-Revival/pull/112).
