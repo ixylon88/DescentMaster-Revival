@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
+<title id="t">Aktive Vclip-Verbraucher</title><desc id="d">Fireball clip ID stammt vom Objekt, weapon clip ID von der Waffendefinition. Positive Gesamtdauer wird beim Feuerball nur bei positiver Restlebensdauer und beim Waffenrenderer immer geprüft.</desc>
+<rect width="720" height="300" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<rect x="25" y="18" width="310" height="52" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="180" y="39" font-size="15">RT_FIREBALL (2)</text><text x="180" y="57" font-size="13">object.id</text>
+<rect x="385" y="18" width="310" height="52" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="540" y="39" font-size="15">RT_WEAPON_VCLIP (7)</text><text x="540" y="57" font-size="13">Weapon_info[id].weapon_vclip (+15)</text>
+<path d="M180 70 V96 H360 M540 70 V96 H360 V110" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="165" y="110" width="390" height="42" rx="6" fill="#c9e9e0" stroke="#28796e"/><text x="360" y="136" font-size="15">Definierter Vclip-Index 0..69</text>
+<path d="M360 152 V170 H180 V187 M360 170 H540 V187" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="25" y="188" width="310" height="69" rx="6" fill="#f7e7c8" stroke="#92723d"/><text x="180" y="207" font-size="14">Feuerball: lifeleft &gt; 0</text><text x="180" y="226" font-size="14">dann play_time &gt; 0</text><text x="180" y="244" font-size="12">sonst nur Indexprüfung</text>
+<rect x="385" y="188" width="310" height="69" rx="6" fill="#c9e9e0" stroke="#28796e"/><text x="540" y="207" font-size="14">Waffe: keine lifeleft-Abfrage</text><text x="540" y="226" font-size="14">play_time &gt; 0 erforderlich</text><text x="540" y="244" font-size="12">Restlebensdauer allein deaktiviert nicht</text>
+<text x="360" y="282" font-size="12">Gesamtdauer play_time (+0) getrennt von Einzelbilddauer frame_time (+8).</text>
+</g></svg>

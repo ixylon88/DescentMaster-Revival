@@ -477,6 +477,40 @@ def powerup_control_self_test(exe):
     print('17 integrated powerup-control, duration and timer cases; byte preservation passed')
 
 
+def lifetime_clip_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    obj = FIXED_END+4+264
+    pig = bytearray(pig)
+    struct.pack_into('<ii', pig, 22912+82*65, 1, 10)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for kind, rid, render, life, clip, play, accepted in (
+                (5, 15, 7, 1, 65, 1, True),
+                (5, 15, 7, 1, 64, 1, False),
+                (5, 15, 7, 1, 70, 1, False),
+                (5, 15, 7, 1, 255, 1, False),
+                (5, 15, 7, 0, 65, 0, False),
+                (5, 15, 7, -1, 65, -1, False),
+                (5, 15, 0, 1, 255, 0, True),
+                (1, 65, 2, 1, 255, 1, True),
+                (1, 65, 2, 1, 255, 0, False),
+                (1, 65, 2, 0, 255, 0, True),
+                (1, 65, 2, -1, 255, -1, True)):
+            changed = bytearray(save)
+            changed[obj+4], changed[obj+5], changed[obj+10], changed[obj+12] = kind, rid, 0, render
+            struct.pack_into('<i', changed, obj+90, life)
+            struct.pack_into('<i', changed, obj+188, -1)
+            pig[57832+115*15+15] = clip
+            struct.pack_into('<i', pig, 22912+82*65, play)
+            s.write_bytes(changed)
+            p.write_bytes(pig)
+            expected = (0,'end of file',len(save)) if accepted else (8,'objects',obj+264)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('11 integrated lifetime clip cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -496,6 +530,7 @@ def main():
         saved_model_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
+        lifetime_clip_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

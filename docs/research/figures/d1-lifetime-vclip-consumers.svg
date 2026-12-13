@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 275" role="img" aria-labelledby="t d">
+<title id="t">Feuerball und animierte Waffe</title><desc id="d">Ein schematischer Feuerball und ein animiertes Projektil zeigen zwei Wege zur Vclip-Tabelle.</desc>
+<rect width="720" height="275" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<text x="180" y="28" font-size="18" font-weight="bold">Feuerball</text><text x="540" y="28" font-size="18" font-weight="bold">Animierte Waffe</text>
+<path d="M180 40 L201 64 L237 52 L226 85 L259 99 L223 112 L231 140 L201 129 L180 148 L159 129 L127 140 L134 111 L100 92 L138 80 L129 48 L159 65Z" stroke="#d97706" stroke-width="2.5" fill="#f7e7c8"/>
+<circle cx="180" cy="94" r="25" fill="#fbbf24"/>
+<ellipse cx="560" cy="94" rx="55" ry="29" fill="#c9e9e0"/><ellipse cx="560" cy="94" rx="35" ry="17" fill="#28796e" opacity=".75"/>
+<path d="M443 94 H510 M464 78 H510 M464 110 H510" stroke="#28796e" stroke-width="4" opacity=".6" stroke-linecap="round"/>
+<rect x="45" y="158" width="270" height="43" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="180" y="175" font-size="14">Objekt-ID</text><text x="180" y="192" font-size="13">object.id</text>
+<rect x="405" y="158" width="270" height="43" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="540" y="175" font-size="14">Waffendefinition</text><text x="540" y="192" font-size="13">Weapon_info[id].weapon_vclip</text>
+<path d="M180 201 V216 H360 M540 201 V216 H360 V229" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="210" y="229" width="300" height="34" rx="6" fill="#c9e9e0" stroke="#28796e"/><text x="360" y="251" font-size="15">Vclip-Tabelle in DESCENT.PIG</text>
+</g></svg>

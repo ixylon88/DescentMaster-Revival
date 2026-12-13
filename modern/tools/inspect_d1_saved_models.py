@@ -80,7 +80,8 @@ class PigMetadata(C.Structure):
         (name, C.c_ubyte * size) for name, size in (
             ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
             ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
-            ('vclip_positive_time', 70))]
+            ('vclip_positive_time', 70), ('vclip_positive_play', 70),
+            ('weapon_vclip', 30))]
 
 
 def load_resource_library(path):
@@ -411,6 +412,81 @@ def canonical_frame_after(frame, frames, steps):
     return (frame+steps) % frames
 
 
+def verify_lifetime_clips(pig, lib):
+    """Mutate total duration and weapon-selected clip fields independently."""
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('lifetime matrix requires the known reference PIG')
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+
+        def metadata(changed):
+            path.write_bytes(changed)
+            m = PigMetadata()
+            if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != changed:
+                raise ValueError('lifetime metadata rejected or changed')
+            clips = [struct.unpack_from('<ii', changed, 22912+82*i) for i in range(70)]
+            flags = [int(1 <= n <= 30 and t > 0) for t, n in clips]
+            weapons, = struct.unpack_from('<i', changed, 57828)
+            ids = [changed[57832+115*i+15] if i < weapons else 0 for i in range(30)]
+            if list(m.vclip_positive_play) != flags or list(m.weapon_vclip) != ids:
+                raise ValueError('lifetime metadata differs from independent oracle')
+            totals['metadata'] += 1
+            return m, clips
+
+        def trial(m, kind, rid, render, life, expected):
+            obj = bytearray(264)
+            obj[4], obj[5], obj[12] = kind, rid, render
+            struct.pack_into('<i', obj, 90, life)
+            struct.pack_into('<i', obj, 188, -1)  # not the lifetime clip source
+            record = (C.c_ubyte*264).from_buffer_copy(obj)
+            if bool(lib.dms_d1_resource_object(C.byref(m), record)) != expected or bytes(record) != obj:
+                raise ValueError('lifetime consumer differs from independent oracle')
+            totals['accepted' if expected else 'rejected'] += 1
+
+        for clip in range(70):
+            for play in (INT32_MIN, -1, 0, 1, INT32_MAX):
+                changed = bytearray(pig)
+                struct.pack_into('<i', changed, 22912+82*clip, play)
+                changed[57832+15] = clip
+                m, clips = metadata(changed)
+                defined = 1 <= clips[clip][1] <= 30
+                positive = defined and play > 0
+                trial(m, 1, clip, 2, 1, positive)
+                trial(m, 1, clip, 2, 0, defined)
+                trial(m, 5, 0, 7, -1, positive)
+                trial(m, 5, 0, 0, -1, True)
+        for weapon in range(30):
+            for clip in (-128, -1, 0, 56, 64, 69, 70, 127):
+                changed = bytearray(pig)
+                struct.pack_into('<b', changed, 57832+115*weapon+15, clip)
+                m, clips = metadata(changed)
+                expected = 0 <= clip < 70 and clips[clip][0] > 0 and 1 <= clips[clip][1] <= 30
+                trial(m, 5, weapon, 7, 1, expected)
+                trial(m, 5, weapon, 0, 1, True)
+    return totals
+
+
+def verify_lifetime_records(data, count, objects, pig, lib):
+    """Check the actual saved lifetime render records, including expired fireballs."""
+    m = PigMetadata()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        path.write_bytes(pig)
+        if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+            raise ValueError('original lifetime PIG rejected or changed')
+    total = 0
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+12] not in (2, 7):
+            continue
+        original = data[at:at+264]
+        record = (C.c_ubyte*264).from_buffer_copy(original)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != original:
+            raise ValueError('original lifetime record rejected or changed')
+        total += 1
+    return total
+
+
 class Tests(unittest.TestCase):
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
@@ -612,6 +688,7 @@ def main():
     powerup_modes, powerup_clips, powerup_matrix = Counter(), Counter(), Counter()
     duration_matrix, timers = Counter(), Counter()
     render_counts, render_refs, render_lives = Counter(), Counter(), Counter()
+    lifetime_matrix, lifetime_records = Counter(), 0
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -639,8 +716,10 @@ def main():
         if lib is not None:
             matrix.update(verify_models(data, count, objects, pig, lib))
             powerup_matrix.update(verify_powerup_clips(data, count, objects, pig, lib))
+            lifetime_records += verify_lifetime_records(data, count, objects, pig, lib)
             if not duration_matrix:
                 duration_matrix.update(verify_frame_durations(pig, lib))
+                lifetime_matrix.update(verify_lifetime_clips(pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
@@ -661,6 +740,8 @@ def main():
         print('C89 saved model record matrix:', dict(sorted(matrix.items())))
         print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
         print('C89 duration matrix:', dict(sorted(duration_matrix.items())))
+        print('C89 lifetime matrix:', dict(sorted(lifetime_matrix.items())))
+        print('C89 original lifetime records:', lifetime_records)
     print('Lifetime render and signed frame counts:', {str(k): v for k, v in render_counts.items()})
     print('Lifetime clip references (render, ID, clip, frames, play_time):', dict(sorted(render_refs.items())))
     for render in (2, 7):
