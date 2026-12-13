@@ -216,6 +216,20 @@ def powerup_clip_inventory(data, count, objects, pig):
     return totals, clips
 
 
+NORMAL_MAX_FRAME_TIME = 65536 // 5
+INT32_MIN, INT32_MAX = -(1 << 31), (1 << 31) - 1
+
+
+def animation_steps(timer, duration, delta):
+    """Exact loop count, or None for an unrepresentable first subtraction."""
+    if not INT32_MIN <= timer <= INT32_MAX or not 0 < duration <= INT32_MAX or not 0 <= delta <= INT32_MAX:
+        raise ValueError('invalid animation input')
+    remaining = timer - delta
+    if remaining < INT32_MIN:
+        return None
+    return (max(0, -remaining) + duration - 1) // duration
+
+
 def verify_powerup_clips(data, count, objects, pig, lib):
     """Exhaust clip indices with rendering disabled to isolate CT_POWERUP."""
     m = PigMetadata()
@@ -255,6 +269,30 @@ def verify_powerup_clips(data, count, objects, pig, lib):
         if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
             raise ValueError('inactive union unexpectedly rejected or changed')
         totals['inactive accepted'] += 1
+        clip, = struct.unpack_from('<i', original, 188)
+        duration = clips[clip][1]
+        for timer in (INT32_MIN, INT32_MIN+NORMAL_MAX_FRAME_TIME-1,
+                      INT32_MIN+NORMAL_MAX_FRAME_TIME, -1, 0, 1,
+                      duration, duration+1, INT32_MAX):
+            changed = bytearray(original)
+            struct.pack_into('<i', changed, 192, timer)
+            record = (C.c_ubyte*264).from_buffer_copy(changed)
+            expected = animation_steps(timer, duration, NORMAL_MAX_FRAME_TIME) is not None
+            actual = lib.dms_d1_resource_object(C.byref(m), record)
+            if bool(actual) != expected or bytes(record) != changed:
+                raise ValueError('saved timer compatibility differs from Python oracle')
+            totals['timer accepted' if expected else 'timer rejected'] += 1
+        struct.pack_into('<i', changed, 192, INT32_MIN)
+        changed[10] = 0
+        record = (C.c_ubyte*264).from_buffer_copy(changed)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
+            raise ValueError('inactive timer unexpectedly rejected or changed')
+        totals['inactive timer accepted'] += 1
+        changed[4], changed[10] = 255, 13
+        record = (C.c_ubyte*264).from_buffer_copy(changed)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
+            raise ValueError('unused timer unexpectedly rejected or changed')
+        totals['unused timer accepted'] += 1
     return totals
 
 
@@ -308,6 +346,11 @@ def saved_frame_times(data, count, objects, pig):
         if timer > duration:
             totals['above resource duration'] += 1
         totals[('timer', timer)] += 1
+        steps = animation_steps(timer, duration, NORMAL_MAX_FRAME_TIME)
+        if steps is None:
+            totals['possible underflow'] += 1
+        else:
+            totals[('worst loops', steps)] += 1
     return totals
 
 
@@ -415,7 +458,25 @@ class Tests(unittest.TestCase):
         self.assertEqual(saved_frame_times(data, 4, 0, pig),
                          Counter({'negative': 1, 'zero': 1, 'positive': 1,
                                   'above resource duration': 1,
-                                  ('timer', -1): 1, ('timer', 0): 1, ('timer', 101): 1}))
+                                  ('timer', -1): 1, ('timer', 0): 1, ('timer', 101): 1,
+                                  ('worst loops', 132): 2, ('worst loops', 131): 1}))
+
+    def test_animation_steps(self):
+        self.assertIsNone(animation_steps(INT32_MIN, 1, 1))
+        self.assertIsNone(animation_steps(INT32_MIN+13106, 1, 13107))
+        self.assertEqual(animation_steps(INT32_MIN+13107, 1, 13107), 1 << 31)
+        self.assertEqual(animation_steps(13107, 1, 13107), 0)
+        self.assertEqual(animation_steps(INT32_MAX, 1, 13107), 0)
+        with self.assertRaises(ValueError):
+            animation_steps(0, 0, 1)
+        for timer in range(-12, 13):
+            for duration in range(1, 7):
+                for delta in range(0, 7):
+                    remaining, steps = timer-delta, 0
+                    while remaining < 0:
+                        remaining += duration
+                        steps += 1
+                    self.assertEqual(animation_steps(timer, duration, delta), steps)
 
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
@@ -490,7 +551,8 @@ def main():
     print('Powerup control modes (type, render):', dict(sorted(powerup_modes.items())))
     print('Powerup control clips (index, frames, frame_time):', dict(sorted(powerup_clips.items())))
     print('Saved frame timer classes:', {k: v for k, v in timers.items() if isinstance(k, str)})
-    values = [k[1] for k in timers if isinstance(k, tuple)]
+    values = [k[1] for k in timers if isinstance(k, tuple) and k[0] == 'timer']
+    print('Worst normal-frame loop counts:', {k[1]: v for k, v in sorted((k, v) for k, v in timers.items() if isinstance(k, tuple) and k[0] == 'worst loops')})
     if values:
         print('Saved frame timer raw range:', min(values), max(values))
     if args.object_executable is not None:

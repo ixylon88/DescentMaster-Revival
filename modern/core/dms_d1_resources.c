@@ -57,6 +57,11 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         /* A negative remaining time must advance toward zero. The
            resource duration is a signed 16.16 increment. */
         if (!clip(m, v) || !m->vclip_positive_time[v]) return 0;
+        /* GAME.C clamps ordinary gameplay FrameTime to F1_0/5.
+           Reject a possible signed 32-bit underflow in the first
+           POWERUP.C subtraction, without performing that subtraction. */
+        v = le32(p + 192U);
+        if (v >= 0x80000000UL && v < 0x80000000UL + 65536UL/5UL) return 0;
     }
     if (render == 4U || render == 5U) {
         v = le32(p + 188U);

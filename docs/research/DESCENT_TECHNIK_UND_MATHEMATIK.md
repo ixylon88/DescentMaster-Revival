@@ -2090,3 +2090,51 @@ keine Originalspielausführung. Quellen und Reproduktion:
 [Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #114](https://github.com/ixylon88/DescentMaster-Revival/pull/114).
+
+## Zeitgrenzen und Kosten der Animationsschleife (PR #116)
+
+Die veröffentlichte Originalengine begrenzt die normale
+FrameTime auf 65536/150 bis 65536/5, also 436 bis 13107
+Rohwerteinheiten. Die Turbo-Skalierung geschieht vorher; die
+Debug-Überschreibung danach. Arcade halbiert den Wert.
+Die neue Regel bezieht sich ausschließlich auf die gewöhnliche
+nichtnegative, begrenzte Spielzeit.
+
+![Untergrenze des gespeicherten Animationstimers und berechnete Schleifendurchläufe](figures/d1-animation-timer-bounds.svg)
+
+Damit s-f bei jedem gewöhnlichen f von 0 bis 13107
+darstellbar bleibt, muss s mindestens -2147483648+13107 =
+-2147470541 betragen. Wir erkennen den gefährdeten Bereich
+direkt anhand der unsigned Kodierung, ohne den Ausdruck
+selbst auszuwerten. Die Regel gilt nur für belegte Objekte
+mit CT_POWERUP. Leicht negative und große positive Timer
+werden nicht pauschal verworfen. Es wird kein zusätzlicher
+Speicher benötigt.
+
+Bei positiver Bilddauer d ist die Anzahl der Additionen
+max(0, ceil((f-s)/d)). In einem synthetischen Extremfall
+mit d=1 kann selbst eine terminierende Schleife 2^31
+Durchläufe benötigen. Wir berechnen diese Anzahl analytisch,
+statt die Schleife auszuführen. Die 811 Originalobjekte
+benötigen bei maximaler gewöhnlicher FrameTime höchstens
+sechs Durchläufe (1:54, 2:298, 3:226, 4:84, 6:149).
+Das ist eine Modellrechnung, kein gemessener Zeitverbrauch.
+Eine allgemeine Kostenobergrenze wird noch nicht erzwungen.
+
+Lokal: 52 C89-Prüfungen mit ASan/UBSan, neun Python-Tests,
+1050 kleine Vergleiche der Formel mit expliziter Schleife.
+Alle 7299 aktiven Timer-Varianten (5677 Annahmen, 1622
+Ablehnungen) und je 811 inaktive bzw. unbenutzte Varianten
+entsprachen der Referenz. Die früheren 58.392 Clip-, 71.604
+Modell- und 1.400 Bilddauer-Objektvarianten bestanden erneut.
+Beide Originalarchive unverändert. Die lokale Bibliothek
+verwendete den verifizierten, unveränderten #114-PIG-Leser.
+#114 CI und Artefaktprüfungen erfolgreich; sieben neue
+integrierte Fälle sind vorbereitet, noch nicht ausgeführt.
+Keine neue Schreibfreigabe oder Originalspielausführung.
+Die älteren privaten Roboter-PIG- und KI-Matrizen wurden in
+diesem Schritt nicht wiederholt.
+Quellen und Reproduktion:
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #116](https://github.com/ixylon88/DescentMaster-Revival/pull/116).

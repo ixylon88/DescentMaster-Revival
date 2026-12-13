@@ -1206,3 +1206,45 @@ checked, execution pending. FrameTime bounds, first subtraction
 and practical iteration limit remain separate research questions.
 No production writer change or original-game runtime claim.
 See [tools](../../modern/tools/README.md).
+
+## Saved powerup timer subtraction (PR #116)
+
+Pinned published [GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1254-L1329)
+calc_frame_time applies the turbo multiplier before clamping
+ordinary gameplay FrameTime to F1_0/150..F1_0/5 (raw 436..13107).
+The debug fixed_frametime override occurs afterwards; arcade
+halves the value. This is not a guarantee for all builds, debug
+or demo paths. The conservative normal-play check uses nonnegative
+delta up to 13107, including zero.
+
+Let s be the signed saved timer, f the runtime delta and d the
+positive resource duration established by #114. The first
+subtraction s-f stays in signed 32-bit range for every such f
+iff s >= INT32_MIN+13107 (-2147470541). The resource helper
+checks the corresponding unsigned encoding interval
+0x80000000..0x80003332, only for occupied CT_POWERUP records.
+No signed subtraction, native64 or new storage required. Other
+render/control states and unused slots retain their existing
+rules. Negative timers outside that extreme interval and large
+positive timers are not rejected by this new rule. This is
+a conservative possible-underflow prerequisite, not a claim of
+an actual crash or of complete timing safety.
+
+If the first subtraction is representable, the exact number of
+POWERUP.C while-loop additions is max(0, ceil((f-s)/d)).
+With d=1 and s=INT32_MIN+13107 at f=13107, it reaches
+2^31 additions despite representable arithmetic and eventual
+termination. No arbitrary iteration budget or frame-number
+arithmetic rule is introduced. Original timer range 18..12192;
+at the maximum regular delta the 811 reference objects require
+1:54, 2:298, 3:226, 4:84, 6:149 additions. This is a computed
+upper bound for these snapshots, not a measured runtime or a
+bound on every future frame.
+
+Local 52 focused sanitizer checks, nine Python tests, 7299
+active timer boundary trials (5677 accepted, 1622 rejected),
+811 inactive and 811 unused timer mutations accepted; prior
+clip/model/duration matrices passed. Both archives unchanged.
+Seven additional integration cases configured and syntax checked,
+full new CLI and CI pending. No original-game execution or
+production writer authorization. See [tools](../../modern/tools/README.md).

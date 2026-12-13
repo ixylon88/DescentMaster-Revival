@@ -463,7 +463,18 @@ def powerup_control_self_test(exe):
             expected = (0,'end of file',len(save)) if duration > 0 else (8,'objects',robot+264)
             assert run(exe,s,p,l,locate=True)[:3] == expected
             assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
-    print('10 integrated powerup-control and duration cases; byte preservation passed')
+        for timer in (-2147483648, -2147483648+13106, -2147483648+13107, -1, 0, 2147483647):
+            struct.pack_into('<i', changed, robot+192, timer)
+            s.write_bytes(changed)
+            expected = (0,'end of file',len(save)) if timer >= -2147483648+13107 else (8,'objects',robot+264)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert s.read_bytes() == changed
+        struct.pack_into('<i', changed, robot+192, -2147483648)
+        changed[robot+10] = 0
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True)[:3] == (0,'end of file',len(save))
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('17 integrated powerup-control, duration and timer cases; byte preservation passed')
 
 
 def main():
