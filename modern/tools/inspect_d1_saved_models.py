@@ -354,6 +354,63 @@ def saved_frame_times(data, count, objects, pig):
     return totals
 
 
+def render_clip_inventory(data, count, objects, pig):
+    """Separate saved frame indices from resource-selected lifetime rendering."""
+    totals, references, lifetimes = Counter(), Counter(), Counter()
+    weapons, = struct.unpack_from('<i', pig, 57828)
+    for at in range(objects, objects+264*count, 264):
+        kind, rid, control, render = (data[at+j] for j in (4, 5, 10, 12))
+        if kind == 255:
+            continue
+        if control == 13:
+            frame, = struct.unpack_from('<b', data, at+196)
+            clip, = struct.unpack_from('<i', data, at+188)
+            totals['powerup frame records'] += 1
+            if not 0 <= clip < 70:
+                totals['powerup invalid clip'] += 1
+            else:
+                frames, = struct.unpack_from('<i', pig, 22916+82*clip)
+                if not 0 <= frame < frames:
+                    totals['powerup frame outside clip'] += 1
+            totals[('powerup frame', frame)] += 1
+        if render not in (2, 7):
+            continue
+        life, = struct.unpack_from('<i', data, at+90)
+        totals[('render', render)] += 1
+        if render == 2 and life <= 0:
+            totals['fireball draw skipped'] += 1
+            continue
+        if render == 7:
+            if not 0 <= rid < weapons or rid >= 30:
+                totals['weapon ID outside definition table'] += 1
+                continue
+            clip, = struct.unpack_from('<b', pig, 57832+115*rid+15)
+        else:
+            clip = rid
+        if not 0 <= clip < 70:
+            totals['lifetime clip outside physical table'] += 1
+            continue
+        play_time, frames = struct.unpack_from('<ii', pig, 22912+82*clip)
+        references[(render, rid, clip, frames, play_time)] += 1
+        lifetimes[(render, life)] += 1
+        if not 1 <= frames <= 30 or play_time <= 0:
+            totals['lifetime clip invalid frames or duration'] += 1
+            continue
+        if render == 7 and life > play_time:
+            totals['weapon wrap required'] += 1
+        if render == 7 and life < 0:
+            totals['weapon negative lifetime'] += 1
+        totals['valid lifetime clip'] += 1
+    return totals, references, lifetimes
+
+
+def canonical_frame_after(frame, frames, steps):
+    """For canonical signed-byte indices only, the wrap rule is modulo n."""
+    if not 1 <= frames <= 30 or not 0 <= frame < frames or steps < 0:
+        raise ValueError('not a canonical frame state')
+    return (frame+steps) % frames
+
+
 class Tests(unittest.TestCase):
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
@@ -478,6 +535,44 @@ class Tests(unittest.TestCase):
                         steps += 1
                     self.assertEqual(animation_steps(timer, duration, delta), steps)
 
+    def test_render_clip_inventory(self):
+        pig = bytearray(57832+115*30)
+        struct.pack_into('<i', pig, 57828, 30)
+        struct.pack_into('<ii', pig, 22912+82*33, 100, 8)
+        struct.pack_into('<ii', pig, 22912+82*4, 200, 5)
+        pig[57832+115*15+15] = 4
+        data = bytearray(264*5)
+        for i, (kind, rid, control, render, life) in enumerate((
+                (3, 0, 13, 4, 1), (5, 15, 9, 7, 201),
+                (1, 33, 2, 2, 5), (1, 255, 2, 2, 0), (255, 255, 13, 7, 1))):
+            at = 264*i
+            data[at+4], data[at+5], data[at+10], data[at+12] = kind, rid, control, render
+            struct.pack_into('<i', data, at+90, life)
+            struct.pack_into('<i', data, at+188, 33 if i == 0 else -1)
+        data[196] = 255
+        counts, refs, lives = render_clip_inventory(data, 5, 0, pig)
+        self.assertEqual(counts, Counter({'powerup frame records': 1,
+            'powerup frame outside clip': 1, ('powerup frame', -1): 1,
+            ('render', 7): 1, ('render', 2): 2, 'weapon wrap required': 1,
+            'valid lifetime clip': 2, 'fireball draw skipped': 1}))
+        self.assertEqual(refs, Counter({(7, 15, 4, 5, 200): 1, (2, 33, 33, 8, 100): 1}))
+        self.assertEqual(lives, Counter({(7, 201): 1, (2, 5): 1}))
+        pig[57832+115*15+15] = 255
+        self.assertEqual(render_clip_inventory(data, 5, 0, pig)[0]['lifetime clip outside physical table'], 1)
+
+    def test_canonical_frame_after(self):
+        for frames in range(1, 31):
+            for frame in range(frames):
+                actual = frame
+                for steps in range(61):
+                    self.assertEqual(canonical_frame_after(frame, frames, steps), actual)
+                    actual += 1
+                    if actual >= frames:
+                        actual = 0
+        for frame in (-128, -1, 30, 127):
+            with self.assertRaises(ValueError):
+                canonical_frame_after(frame, 30, 1)
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -516,6 +611,7 @@ def main():
     reactor_states, ghost_levels = Counter(), Counter()
     powerup_modes, powerup_clips, powerup_matrix = Counter(), Counter(), Counter()
     duration_matrix, timers = Counter(), Counter()
+    render_counts, render_refs, render_lives = Counter(), Counter(), Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -529,6 +625,10 @@ def main():
         powerup_modes.update(pmodes)
         powerup_clips.update(pclips)
         timers.update(saved_frame_times(data, count, objects, pig))
+        rc, rr, rl = render_clip_inventory(data, count, objects, pig)
+        render_counts.update(rc)
+        render_refs.update(rr)
+        render_lives.update(rl)
         state = reactor_snapshot(data, count, objects, timer, reactor, pig)
         reactor_states[state] += 1
         if state[3]:
@@ -561,6 +661,12 @@ def main():
         print('C89 saved model record matrix:', dict(sorted(matrix.items())))
         print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
         print('C89 duration matrix:', dict(sorted(duration_matrix.items())))
+    print('Lifetime render and signed frame counts:', {str(k): v for k, v in render_counts.items()})
+    print('Lifetime clip references (render, ID, clip, frames, play_time):', dict(sorted(render_refs.items())))
+    for render in (2, 7):
+        lives = [life for r, life in render_lives if r == render]
+        if lives:
+            print('Lifetime raw range:', render, min(lives), max(lives))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 

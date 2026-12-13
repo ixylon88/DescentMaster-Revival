@@ -1479,3 +1479,36 @@ inventory tests and all nine integrated fixture groups, including
 ten powerup-control/duration cases. The earlier private robot
 PIG and AI mutation matrices were not repeated this increment.
 New full CLI rebuild and CI remain pending.
+
+### Signed animation frame indices and lifetime render references (#117)
+
+Use the same explicit archive roots as #114, without --library for the
+read-only inventory. Python 3.13.5, eleven local self-tests passed.
+The new canonical frame formula is compared with 28,365 explicit
+frame-update observations (sum of frame counts 1..30 times 61).
+The tests also separate negative signed bytes, weapon definition clip
+selection, active and expired fireballs, and unused slots.
+The 21 matched originals contain 811 CT_POWERUP records, with
+canonical frame indices 0..14 (all below the corresponding frame
+count). Nine RT_WEAPON_VCLIP records use weapon IDs 5, 6, 27,
+resolved to clips 56, 64, 56 respectively. All nine require at
+least one wrap of the positive clip play_time 32768. Of 14 RT_FIREBALL
+records ten have positive lifeleft and four are skipped by draw_fireball.
+All 19 lifetime render references have defined frames and positive
+play_time. No original archive bytes changed. Both SHA-256 values
+match #116's reference archives. This is an inventory and mathematical
+model, not full renderer emulation or a new rejection rule.
+
+Locally executed script blob 9336855dda31bac24fab41bd132bc93c306c597d.
+Five reused private inventory dependencies unchanged from #116.
+#116 verified CI artifact 16668927839 ZIP SHA-256
+ff83594004a413d3ad89362ae44418d56b1c8de709743359b7e8765942a74f5b,
+script ZIP 16668822339 SHA-256
+aaac54f6007df67a67afd5be4d89c5a76f04d3e5f14950ee4c91187496157e33.
+All five diagnostic file hashes checked; build commit
+87ee18e75b0d7ed8cf2bf1f0452a7202a99e9b9d is the test merge of
+#116 head into its base. Local 332 structure, 184 PIG, 32 object,
+nine previous Python self-tests and all nine integrated groups
+(including 17 powerup cases) passed. Private mutation matrices
+not rerun this increment. The new script is covered by the existing
+CI self-test; new CI pending. No C89/writer change.

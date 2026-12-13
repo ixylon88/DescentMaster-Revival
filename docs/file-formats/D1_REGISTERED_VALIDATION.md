@@ -1248,3 +1248,52 @@ clip/model/duration matrices passed. Both archives unchanged.
 Seven additional integration cases configured and syntax checked,
 full new CLI and CI pending. No original-game execution or
 production writer authorization. See [tools](../../modern/tools/README.md).
+
+## Signed frame index and lifetime-based rendering (PR #117, research)
+
+Pinned published sources at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[INCLUDES/TYPES.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/INCLUDES/TYPES.H)
+defines byte as signed char.
+[OBJECT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.H)
+vclip_info has signed byte framenum at packed object +196.
+[POWERUP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POWERUP.C)
+increments and resets the frame to zero when it reaches num_frames.
+For canonical indices 0 <= i < n <= 30 and k nonnegative increments,
+the result is (i+k) mod n; no signed-byte narrowing problem occurs
+from canonical input. For a noncanonical input this equivalence is
+not automatic: negative values can persist until advanced and the
+127-to-128 signed-byte conversion is implementation-defined in C.
+Visible hostage/powerup frame accesses are already bounded by the
+existing resource helper. Do not impose a blanket new hidden-frame
+rule merely from the sample or infer a guaranteed runtime failure.
+
+[FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C)
+draw_fireball only invokes draw_vclip_object when lifeleft > 0,
+using object.id. [VCLIP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.C)
+draw_weapon_vclip uses Weapon_info[id].weapon_vclip (signed byte,
+packed weapon record +15; absolute 57832+115*id+15), not the saved
+render union. It subtracts clip play_time until modtime <= play_time.
+draw_vclip_object then uses a multiplication and a fixed-point division
+by play_time. Resource play_time is a separate signed 16.16 field
+at packed Vclip +0; saved lifeleft is signed 16.16 at object +90.
+A nonpositive play_time poses a progress or division hazard; positive
+duration alone does not prove safe multiplication or fixed-point
+division. For positive play_time p and lifeleft L > p, the wrap
+count in exact arithmetic is floor((L-1)/p), not floor(L/p).
+When L <= p the loop is not entered. The strict comparison retains
+p at exact positive multiples of p.
+
+Private inventory of 21 exact paired v7 saves:
+811 canonical frame records (range 0..14), nine weapon-vclip records
+(IDs 5:7, 6:1, 27:1; clips 56,64,56, each 5 frames and play_time 32768),
+all nine require wrapping; positive raw lifeleft 51820..651976.
+14 fireballs, four nonpositive-lifetime draws skipped; ten active
+references: clip 2 (8), 10 (1), 11 (1), raw lifeleft 664..48672.
+All 19 active lifetime references defined with positive play_time.
+No new C89 rejection rule, no assumption about unused weapon_vclip
+fields, no change to earlier fireball index checks. Next retain
+resource-selected weapon clip IDs and positive play_time for active
+consumers, then derive arithmetic constraints separately.
+Eleven Python tests passed, including 28,365 canonical modular frame
+comparisons. Archive hashes unchanged. No original-game execution
+or new production write authorization.
