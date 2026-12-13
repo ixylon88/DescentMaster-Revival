@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 344" role="img" aria-labelledby="title desc">
+<title id="title">Fortschritt der Vclip-Animationsschleife</title>
+<desc id="desc">Drei Zahlenstrahlen beginnen bei minus sechs. Mit positiver Bilddauer zwei erreicht die Restzeit nach drei Schritten null. Bei Dauer null bleibt sie bei minus sechs. Bei negativer Dauer minus zwei wandert sie zu minus acht, minus zehn und minus zwölf. Nur der erste Fall erreicht null. Schematische ganzzahlige Rohwerte.</desc>
+<rect width="720" height="344" rx="12" fill="#f5f7fa"/>
+<defs>
+<marker id="green" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#28796e"/></marker>
+<marker id="red" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#a83d3d"/></marker>
+</defs>
+<g font-family="sans-serif" fill="#172b45">
+<text x="360" y="29" font-size="19" font-weight="bold" text-anchor="middle">Restzeit nach Abzug von FrameTime: t₀ = −6</text>
+<rect x="536" y="46" width="151" height="243" rx="5" fill="#c9e9e0" fill-opacity=".5"/>
+<text x="611" y="63" font-size="12" text-anchor="middle">Schleife beendet</text>
+<g stroke="#8493a5" stroke-width="1"><path d="M156 101 H686 M156 184 H686 M156 267 H686"/><path d="M536 70 V280" stroke-dasharray="4 4"/></g>
+<text x="20" y="90" font-size="14" font-weight="bold">d = +2</text><text x="20" y="108" font-size="12">Fortschritt</text>
+<text x="20" y="174" font-size="14" font-weight="bold">d = 0</text><text x="20" y="192" font-size="12">Stillstand</text>
+<text x="20" y="257" font-size="14" font-weight="bold">d = −2</text><text x="20" y="275" font-size="12">Rückschritt</text>
+<g stroke="#28796e" stroke-width="2" marker-end="url(#green)"><path d="M355 101 H407"/><path d="M420 101 H473"/><path d="M483 101 H528"/></g>
+<g fill="#28796e"><circle cx="346" cy="101" r="5"/><circle cx="409" cy="101" r="5"/><circle cx="473" cy="101" r="5"/><circle cx="536" cy="101" r="6"/></g>
+<g font-size="13" text-anchor="middle"><text x="346" y="123">−6</text><text x="409" y="123">−4</text><text x="473" y="123">−2</text><text x="536" y="123">0</text><text x="610" y="101" fill="#28796e">3 Additionen</text></g>
+<circle cx="346" cy="184" r="5" fill="#92723d"/><path d="M346 178 C322 146 370 146 349 178" stroke="#92723d" stroke-width="2" fill="none"/><text x="346" y="205" font-size="13" text-anchor="middle">−6, −6, −6, …</text>
+<g stroke="#a83d3d" stroke-width="2" marker-end="url(#red)"><path d="M337 267 H290"/><path d="M274 267 H227"/><path d="M210 267 H164"/></g>
+<g fill="#a83d3d"><circle cx="346" cy="267" r="5"/><circle cx="283" cy="267" r="5"/><circle cx="219" cy="267" r="5"/><circle cx="156" cy="267" r="5"/></g>
+<g font-size="13" text-anchor="middle"><text x="346" y="288">−6</text><text x="283" y="288">−8</text><text x="219" y="288">−10</text><text x="156" y="288">−12</text></g>
+<text x="360" y="316" font-size="14" font-weight="bold" text-anchor="middle">t(k) = t₀ + k·d · bei d &gt; 0: k = ceil(−t₀/d)</text>
+<text x="360" y="335" font-size="11" text-anchor="middle">Ganzzahlige Beispielwerte; die vorausgehende Subtraktion muss darstellbar sein.</text>
+</g></svg>

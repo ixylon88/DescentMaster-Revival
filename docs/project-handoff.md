@@ -470,3 +470,21 @@ groups. Five new integrated fixtures syntax checked, new full CLI
 and CI pending. Next examine resource frame durations and saved
 animation timer arithmetic, then other active control/render consumers
 and independent level-object initialization. No new authorization.
+
+PR #113 merged; both final CI workflows succeeded. Verified #113
+artifacts: 332 structure, 184 PIG, 32 object checks, nine integrated
+groups and seven Python tests passed. PR #114 adds 70 compact
+positive-duration flags to PIG metadata and requires the flag
+only for occupied CT_POWERUP consumers, independent of rendering.
+Local strict C89 ASan/UBSan 44 resource tests, eight Python tests,
+full current host resource library built from both C sources.
+All 350 duration-mutated PIG metadata reads and 1,400 object
+checks (1071 accepted, 329 rejected), 58,392 prior clip and
+71,604 prior model trials passed. 811 original timers positive
+(raw 18..12192), none above corresponding duration; both
+archive hashes unchanged. New integrated cases configured, syntax
+checked, full CI pending. Previous private PIG/AI mutation
+matrices not rerun in #114. Next derive FrameTime subtraction
+bounds and practical loop iteration cost from original sources
+before any saved-timer rule; continue other consumer checks and
+independent level-object initialization. No writer authorization.

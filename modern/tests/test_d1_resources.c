@@ -19,7 +19,8 @@ int main(void)
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
-    m.vclip_frames[65] = 10U; m.wall_frames[25] = 7U; m.homing[15] = 1U;
+    m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
+    m.wall_frames[25] = 7U; m.homing[15] = 1U;
     o[4] = 255U; o[5] = 255U; o[12] = 1U;
     put32(o + 188U, 0xffffffffUL); check(dms_d1_resource_object(&m,o), "unused slot");
     o[4] = 2U; o[5] = 23U; put32(o + 188U,77UL); put32(o + 256U,0xffffffffUL);
@@ -62,6 +63,13 @@ int main(void)
     put32(o+188U,65UL); o[196]=9U;
     check(dms_d1_resource_object(&m,o), "hostage shares powerup animation, not powerup ID");
     o[12]=0U; check(dms_d1_resource_object(&m,o), "hidden active animation uses clip");
+    m.vclip_positive_time[65]=0U;
+    check(!dms_d1_resource_object(&m,o), "hidden animation requires positive duration");
+    o[12]=4U; check(!dms_d1_resource_object(&m,o), "visible animation requires positive duration");
+    o[10]=0U; check(dms_d1_resource_object(&m,o), "render-only clip need not advance");
+    o[12]=0U; check(dms_d1_resource_object(&m,o), "inactive timing ignored");
+    o[10]=13U; m.vclip_positive_time[65]=1U;
+    check(dms_d1_resource_object(&m,o), "positive duration restored");
     o[196]=255U; check(dms_d1_resource_object(&m,o), "hidden frame not a draw index");
     put32(o+188U,64UL); check(!dms_d1_resource_object(&m,o), "hidden undefined clip");
     put32(o+188U,70UL); check(!dms_d1_resource_object(&m,o), "hidden clip outside array");

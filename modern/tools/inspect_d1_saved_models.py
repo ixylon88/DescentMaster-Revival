@@ -79,7 +79,8 @@ class PigMetadata(C.Structure):
     _fields_ = [(name, C.c_uint) for name in ('textures', 'robots', 'weapons', 'powerups', 'models')] + [
         (name, C.c_ubyte * size) for name, size in (
             ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
-            ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85))]
+            ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
+            ('vclip_positive_time', 70))]
 
 
 def load_resource_library(path):
@@ -218,7 +219,9 @@ def powerup_clip_inventory(data, count, objects, pig):
 def verify_powerup_clips(data, count, objects, pig, lib):
     """Exhaust clip indices with rendering disabled to isolate CT_POWERUP."""
     m = PigMetadata()
-    frames = [struct.unpack_from('<i', pig, 22916+82*i)[0] for i in range(70)]
+    clips = [struct.unpack_from('<ii', pig, 22916+82*i) for i in range(70)]
+    frames = [n for n, _ in clips]
+    positive = [int(1 <= n <= 30 and t > 0) for n, t in clips]
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'reference.pig'
         path.write_bytes(pig)
@@ -226,6 +229,8 @@ def verify_powerup_clips(data, count, objects, pig, lib):
             raise ValueError('C89 PIG metadata rejected or changed')
     if list(m.vclip_frames) != [n if 1 <= n <= 30 else 0 for n in frames]:
         raise ValueError('C89 clip counts differ from reference')
+    if list(m.vclip_positive_time) != positive:
+        raise ValueError('C89 clip duration flags differ from reference')
     totals = Counter()
     for at in range(objects, objects+264*count, 264):
         if data[at+4] == 255 or data[at+10] != 13:
@@ -240,7 +245,7 @@ def verify_powerup_clips(data, count, objects, pig, lib):
             changed[12] = 0
             struct.pack_into('<i', changed, 188, clip)
             record = (C.c_ubyte*264).from_buffer_copy(changed)
-            expected = 0 <= clip < 70 and 1 <= frames[clip] <= 30
+            expected = 0 <= clip < 70 and positive[clip] != 0
             actual = lib.dms_d1_resource_object(C.byref(m), record)
             if bool(actual) != expected or bytes(record) != changed:
                 raise ValueError('powerup clip compatibility differs from Python oracle')
@@ -250,6 +255,59 @@ def verify_powerup_clips(data, count, objects, pig, lib):
         if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
             raise ValueError('inactive union unexpectedly rejected or changed')
         totals['inactive accepted'] += 1
+    return totals
+
+
+def verify_frame_durations(pig, lib):
+    """Mutate each physical clip's duration, comparing control and render use."""
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('duration matrix requires the known reference PIG')
+    clips = [struct.unpack_from('<ii', pig, 22916+82*i) for i in range(70)]
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        for clip, (frames, _) in enumerate(clips):
+            for duration in (-2147483648, -1, 0, 1, 2147483647):
+                changed = bytearray(pig)
+                struct.pack_into('<i', changed, 22920+82*clip, duration)
+                path.write_bytes(changed)
+                m = PigMetadata()
+                if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != changed:
+                    raise ValueError('duration mutation changed or rejected by metadata reader')
+                expected_flags = [int(1 <= n <= 30 and (duration if i == clip else t) > 0)
+                                  for i, (n, t) in enumerate(clips)]
+                if list(m.vclip_positive_time) != expected_flags:
+                    raise ValueError('duration metadata differs from independent oracle')
+                totals['metadata'] += 1
+                for kind, control, render, expected in (
+                        (3, 13, 0, 1 <= frames <= 30 and duration > 0),
+                        (3, 0, 4, 1 <= frames <= 30),
+                        (3, 0, 0, True), (255, 13, 4, True)):
+                    obj = bytearray(264)
+                    obj[4], obj[10], obj[12] = kind, control, render
+                    struct.pack_into('<i', obj, 188, clip)
+                    record = (C.c_ubyte*264).from_buffer_copy(obj)
+                    actual = lib.dms_d1_resource_object(C.byref(m), record)
+                    if bool(actual) != expected or bytes(record) != obj:
+                        raise ValueError('duration consumer differs from independent oracle')
+                    totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
+def saved_frame_times(data, count, objects, pig):
+    """Report raw signed saved timers separately from resource durations."""
+    totals = Counter()
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+10] != 13:
+            continue
+        clip, timer = struct.unpack_from('<ii', data, at+188)
+        if not 0 <= clip < 70:
+            raise ValueError('active powerup clip outside physical table')
+        duration, = struct.unpack_from('<i', pig, 22920+82*clip)
+        totals['negative' if timer < 0 else 'zero' if timer == 0 else 'positive'] += 1
+        if timer > duration:
+            totals['above resource duration'] += 1
+        totals[('timer', timer)] += 1
     return totals
 
 
@@ -346,6 +404,19 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             powerup_clip_inventory(data, 3, 0, pig)
 
+    def test_saved_frame_times(self):
+        pig = bytearray(22920+82*70)
+        struct.pack_into('<i', pig, 22920+82*33, 100)
+        data = bytearray(264*4)
+        for i, timer in enumerate((-1, 0, 101, -2147483648)):
+            at = 264*i
+            data[at+4], data[at+10] = (255 if i == 3 else 3), 13
+            struct.pack_into('<ii', data, at+188, 33, timer)
+        self.assertEqual(saved_frame_times(data, 4, 0, pig),
+                         Counter({'negative': 1, 'zero': 1, 'positive': 1,
+                                  'above resource duration': 1,
+                                  ('timer', -1): 1, ('timer', 0): 1, ('timer', 101): 1}))
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -383,6 +454,7 @@ def main():
     modes, morph_matrix = Counter(), Counter()
     reactor_states, ghost_levels = Counter(), Counter()
     powerup_modes, powerup_clips, powerup_matrix = Counter(), Counter(), Counter()
+    duration_matrix, timers = Counter(), Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -395,6 +467,7 @@ def main():
         pmodes, pclips = powerup_clip_inventory(data, count, objects, pig)
         powerup_modes.update(pmodes)
         powerup_clips.update(pclips)
+        timers.update(saved_frame_times(data, count, objects, pig))
         state = reactor_snapshot(data, count, objects, timer, reactor, pig)
         reactor_states[state] += 1
         if state[3]:
@@ -405,6 +478,8 @@ def main():
         if lib is not None:
             matrix.update(verify_models(data, count, objects, pig, lib))
             powerup_matrix.update(verify_powerup_clips(data, count, objects, pig, lib))
+            if not duration_matrix:
+                duration_matrix.update(verify_frame_durations(pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
@@ -414,11 +489,16 @@ def main():
     print('Ghost reactor levels (built-in, level):', dict(sorted(ghost_levels.items())))
     print('Powerup control modes (type, render):', dict(sorted(powerup_modes.items())))
     print('Powerup control clips (index, frames, frame_time):', dict(sorted(powerup_clips.items())))
+    print('Saved frame timer classes:', {k: v for k, v in timers.items() if isinstance(k, str)})
+    values = [k[1] for k in timers if isinstance(k, tuple)]
+    if values:
+        print('Saved frame timer raw range:', min(values), max(values))
     if args.object_executable is not None:
         print('C89 morph-state object-table matrix:', dict(sorted(morph_matrix.items())))
     if lib is not None:
         print('C89 saved model record matrix:', dict(sorted(matrix.items())))
         print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
+        print('C89 duration matrix:', dict(sorted(duration_matrix.items())))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 

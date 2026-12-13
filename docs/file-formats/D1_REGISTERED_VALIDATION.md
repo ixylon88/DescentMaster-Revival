@@ -1166,3 +1166,43 @@ Both private archive hashes unchanged. Five new full-parser
 fixtures prepared and syntax checked; new integrated execution,
 duration/arithmetic rule, original-game runtime and production
 write authorization remain open. See [tools](../../modern/tools/README.md).
+
+## Positive Vclip frame duration and loop progress (PR #114)
+
+Pinned published
+[POWERUP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POWERUP.C#L193-L215)
+subtracts FrameTime from the saved signed remaining frametime
+and repeatedly adds the signed resource frame_time while negative.
+Let t0 be the result of the subtraction, and d the resource increment.
+For t0 < 0 and d > 0 in exact integer arithmetic, t(k)=t0+k*d
+reaches nonnegative values after ceil(-t0/d) additions. The
+addition from a negative signed 32-bit value with positive signed
+32-bit d cannot itself overflow; the initial subtraction can.
+A zero increment cannot make progress, a negative increment
+moves away from zero and can underflow. A very small positive d
+can still cause excessive iterations, so positivity alone is not
+a bound on runtime or proof of safe initial subtraction.
+
+The PIG reader now records 70 byte-sized flags for defined clips
+with signed frame_time > 0 (packed 82-byte Vclip record +8).
+The resource helper requires this flag only for occupied
+CT_POWERUP (13) objects after the existing clip-index check.
+This is a conservative progress prerequisite even for currently
+positive saved timers, not a global PIG rejection, automatic
+repair, or render-only duration rule. No saved timer limit is
+introduced. The raw signed timer lives at saved object +192;
+the resource duration and saved timer are independent values.
+
+All 811 original timers from the 21 matched saves were positive
+(raw 18..12192), none above its matching resource duration.
+All 53 defined reference clips have positive duration. Focused
+C89 ASan/UBSan 44 checks, eight Python tests. In 350 private PIG
+duration mutations (70 slots times five signed boundary values),
+the flags and 1,400 independent object-consumer outcomes matched
+(1,071 accepted, 329 rejected). Previous 58,392 clip and 71,604
+model record trials also passed. Both archives unchanged.
+Five additional full-parser fixtures are configured and syntax
+checked, execution pending. FrameTime bounds, first subtraction
+and practical iteration limit remain separate research questions.
+No production writer change or original-game runtime claim.
+See [tools](../../modern/tools/README.md).

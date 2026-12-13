@@ -7,6 +7,7 @@ typedef struct DmsD1PigMetadata {
     unsigned char vclip_frames[70], wall_frames[30], homing[30];
     unsigned char boss_flags[30]; /* raw active robot metadata */
     unsigned char robot_joint_min[30], model_submodels[85];
+    unsigned char vclip_positive_time[70]; /* defined clips with signed frame_time > 0 */
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */

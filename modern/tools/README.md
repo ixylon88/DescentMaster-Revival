@@ -1346,3 +1346,71 @@ but not yet executed against the new integrated CLI. The previously
 verified private dependencies are unchanged from #112.
 New CI, full parser rerun, positive frame-duration enforcement and
 timer arithmetic remain open.
+
+### Positive animation frame duration (#114)
+
+Use the same archive roots and matching host-library build as #110
+and #113. The extended private inventory independently decodes the
+signed resource duration and tests the shared C89 reader and resource
+consumer. Locally executed with GCC 14.2.0 and Python 3.13.5:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+  -o /tmp/dms-d1-resources-tests
+/tmp/dms-d1-resources-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+```
+
+44 resource checks and eight Python tests passed. The 21 originals
+contain 811 occupied CT_POWERUP objects. Their raw saved timers
+are all positive, range 18..12192, none above its resource duration.
+All 58,392 clip substitutions (42,983 accepted, 15,409 rejected),
+811 original and 811 inactive-union checks, and 71,604 saved-model
+substitutions passed again. New matrix: each of 70 physical Vclip
+slots receives signed frame_time INT32_MIN, -1, 0, 1, INT32_MAX in
+isolated PIG copies. All 350 metadata reads, positive flags and
+copy byte comparisons passed. For each PIG variant, four synthetic
+object records are tested: active hidden CT_POWERUP, render-only
+hostage, inactive and unused slot. All 1,400 outcomes agreed with
+the independent oracle (1,071 accepted, 329 rejected). Resource
+reader retains flag only, no global rejection for unused clip
+durations. Both original archives SHA-256 unchanged.
+
+Exact locally tested blobs: dms_d1_pig.c fc833fd8d3a9d5069efcbd46714e84ce692f1fa3,
+dms_d1_pig.h 7cb4c128eeed0342f221d1f8656182090564b613,
+dms_d1_resources.c 6eb8d0dfdaae0209dd7cfe78c21a4d6761baf092,
+test_d1_resources.c f217ca182645b65635b0efa97018e10b83b924a1,
+inspect_d1_saved_models.py 14cbeb3d0cf34083992ab93f067df2c0610b229d.
+The integrated script was syntax checked at
+7cab7ed4ff1395af6b02f40f0d504b9254f23ac8; five additional fixture
+cases prepared, not executed against the new CLI. Unchanged
+header and seven Python dependencies match #113. Direct Git
+checkout remained blocked by DNS; the PIG reader was reconstructed
+from its fetched public source with base blob verified, other local
+sources and scripts were reused from verified prior copies/artifact.
+Unlike #113, the current host library compiles both current C
+sources directly. No previous PIG/AI private mutation rerun on
+this revision; new full CLI and CI pending.
+
+#113 follow-up: final CI passed. ZIP digests matched:
+diagnostic artifact 16649667796
+e74f20e4e26a360a6fe52765bed968115ab27d85cf6f2b97d201892e57546649,
+scripts artifact 16649483525
+e27d7d64f9856d2b4c17acbadccd685a306cb9b75c27c9f3feb6496d8b0f7b45.
+All five internal diagnostic checksums matched, test merge
+f9d5e5de693c4610642ecd4b2d2fdff27624d4fe verified.
+Executed old artifact: 332 structure, 184 PIG and 32 object checks,
+all nine integrated groups (five powerup-control cases) and seven
+inventory tests passed. No original-game execution or production
+write authorization.

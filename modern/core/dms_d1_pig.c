@@ -49,7 +49,7 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 }
 
 static int frames(PigReader *r, unsigned char *out, unsigned int slots,
-    unsigned int width, unsigned int max, int short_count)
+    unsigned int width, unsigned int max, int short_count, unsigned char *positive_time)
 {
     unsigned int i;
     unsigned long n;
@@ -60,7 +60,13 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
         if (n == (short_count ? 65535UL : 0xffffffffUL)) out[i] = 0U;
         else if (n < 1UL || n > max) return 0;
         else out[i] = (unsigned char)n;
-        if (!skip(r, width - (short_count ? 6U : 8U))) return 0;
+        if (positive_time != NULL) {
+            unsigned long duration;
+            if (!take(r, b, 4U)) return 0;
+            duration = le32(b);
+            positive_time[i] = out[i] != 0U && duration > 0UL && duration < 0x80000000UL;
+            if (!skip(r, width - 12U)) return 0;
+        } else if (!skip(r, width - (short_count ? 6U : 8U))) return 0;
     }
     return 1;
 }
@@ -147,9 +153,9 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
-        !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0) ||
+        !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
-        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1) ||
+        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */

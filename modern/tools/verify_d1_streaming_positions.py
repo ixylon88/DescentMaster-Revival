@@ -437,7 +437,7 @@ def powerup_control_self_test(exe):
     robot = FIXED_END+4+264
     save[robot+4], save[robot+10], save[robot+12] = 3, 13, 0
     pig = bytearray(pig)
-    struct.pack_into('<I', pig, 22916+82*65, 10)
+    struct.pack_into('<ii', pig, 22916+82*65, 10, 1)
     with tempfile.TemporaryDirectory() as folder:
         s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
         p.write_bytes(pig)
@@ -454,7 +454,16 @@ def powerup_control_self_test(exe):
         s.write_bytes(changed)
         assert run(exe,s,p,l,locate=True)[:3] == (0,'end of file',len(save))
         assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
-    print('5 integrated powerup-control cases; byte preservation passed')
+        changed[robot+10] = 13
+        struct.pack_into('<i', changed, robot+188, 65)
+        s.write_bytes(changed)
+        for duration in (0, -1, -2147483648, 1, 2147483647):
+            struct.pack_into('<i', pig, 22920+82*65, duration)
+            p.write_bytes(pig)
+            expected = (0,'end of file',len(save)) if duration > 0 else (8,'objects',robot+264)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('10 integrated powerup-control and duration cases; byte preservation passed')
 
 
 def main():

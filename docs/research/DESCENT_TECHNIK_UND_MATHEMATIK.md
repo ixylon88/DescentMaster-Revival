@@ -2046,3 +2046,47 @@ Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #113](https://github.com/ixylon88/DescentMaster-Revival/pull/113).
 Keine neue Schreibfreigabe.
+
+## Terminierung der Bildanimation (PR #114)
+
+Die gemeinsame Geisel-/Powerup-Steuerung zieht zuerst die vergangene
+FrameTime von der gespeicherten Restzeit ab. Solange die Restzeit
+negativ ist, addiert sie die Bilddauer aus der Vclip-Ressource.
+Für eine Restzeit t0 nach der Subtraktion und eine Bilddauer d
+gilt nach k Schleifendurchläufen t(k) = t0 + k*d.
+
+![Fortschritt der Animationsschleife bei positiver, null und negativer Bilddauer](figures/d1-vclip-duration-termination.svg)
+
+Ist t0 negativ und d positiv, endet die Schleife nach
+ceil(-t0/d) Additionen, sofern die vorherige Subtraktion definiert
+war. Bei d = 0 bleibt die Restzeit stehen, bei d < 0 bewegt sie
+sich weiter von null weg (bis gegebenenfalls ein Unterlauf
+eintritt). Die Addition eines positiven d zu einer negativen
+32-Bit-Restzeit kann nicht überlaufen. Die Subtraktion von FrameTime
+muss dagegen separat betrachtet werden. Selbst d = 1 kann bei
+großer negativer Restzeit eine praktisch sehr lange Schleife
+erzeugen.
+
+Der PIG-Leser merkt sich 70 zusätzliche Byte-Flags für definierte
+Clips mit positiver Bilddauer. Nur bei belegtem CT_POWERUP-Objekt
+wird dieses Flag verlangt, unabhängig vom Rendering. Eine rein
+zeichnende oder inaktive Union erhält keine neue Zeitregel.
+Die 811 gespeicherten Restzeiten in 21 Originalspielständen
+waren sämtlich positiv (roh 18 bis 12192), keine überschritt ihre
+jeweilige Bilddauer. Das ist eine Beobachtung, keine pauschale
+Gültigkeitsregel für alle gespeicherten Timer.
+
+Lokal bestanden: 44 C89-Prüfungen mit ASan/UBSan, acht Python-Tests,
+350 PIG-Kopien mit je vier Objektprüfungen (1.400 Prüfungen,
+1.071 Annahmen und 329 Ablehnungen). Die früheren 58.392
+Clip- und 71.604 Modellvarianten bestanden ebenfalls. Beide
+Originalarchive blieben unverändert. Diesmal wurden beide
+C-Quelldateien der Host-Ressourcenbibliothek neu kompiliert.
+Die #113-CI und die neun integrierten Testgruppen ihres verifizierten
+Artefakts waren erfolgreich. Fünf weitere integrierte Zeitfälle sind
+vorbereitet, noch nicht ausgeführt. Keine neue Schreibfreigabe,
+keine Originalspielausführung. Quellen und Reproduktion:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #114](https://github.com/ixylon88/DescentMaster-Revival/pull/114).
