@@ -1897,3 +1897,70 @@ All five diagnostic file checksums matched; test merge
 Reran 332 structure, 184 PIG, 32 object checks, 12 Python
 tests and all ten integration groups including 18 lifetime
 cases. #121 CI pending; no production writer or runtime claim.
+
+### Active door clock prerequisites (#122)
+
+GCC 14.2.0, Python 3.13.5. Local commands:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_door_time.c \
+  -o /tmp/dms-d1-door-time-tests
+/tmp/dms-d1-door-time-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+cd modern/tools
+python -c 'from verify_d1_streaming_positions import door_time_self_test; from pathlib import Path; door_time_self_test(Path("/path/to/pr121/dms-d1-structure-tests").resolve(), baseline=True)'
+```
+
+240 focused ASan/UBSan checks and 14 Python tests passed.
+20640 independent unbounded Python comparisons of state, part
+count and signed clock boundaries (including +/-256 around both
+upper limits): 5676 accepted, 14964 rejected. Original clock
+histogram (state, parts, raw elapsed): {(1,1,39321):1,
+(2,1,139498):1,(2,1,268918):1,(2,1,291096):1,(3,1,0):1,
+(3,1,17317):1}. All six accepted; 22 original saves, both archive
+hashes unchanged from #121. All prior component matrices passed:
+74646 model, 60264 clip, 7533 timer, 1400 frame-duration,
+1880 lifetime-resource, 11230 lifetime-arithmetic and 1890 wall
+consumer trials; all 1404 original walls and 23 lifetime
+records accepted. Earlier robot-PIG/AI private mutation suites
+not separately rerun.
+
+Reused previous verified local copies of the C sources/headers,
+base blobs matched #121. Both C sources compiled directly.
+Final locally tested or syntax-checked blobs:
+dms_d1_resources.c b79d5e805317b1cd8a1a7a75804613f1f7f25261,
+dms_d1_resources.h c65451d941401ee7bd4b6ef4cebd394fd022e03b,
+test_d1_door_time.c d0924c51393f7d3427e30fd9e178da12b94f94b0,
+inspect_d1_saved_models.py cc6fc696538f3a3c45398061439c6595cc241777,
+verify_d1_streaming_positions.py 7bebe6f98dde8707e4b028eee2b9cccce5a09305.
+All unchanged local Python scripts compared byte-for-byte to
+the verified #121 script artifact. Streaming-parser integration
+source changed on GitHub, not locally compiled; eleven new
+one-part fixtures accepted by the old CLI in baseline mode.
+Running the new full self-test on the old CLI passed all
+eleven earlier groups, then deliberately failed the first new
+negative timer assertion (the old parser lacks the rule).
+New CI pending. No two-part private save or full runtime test.
+
+#121 both CI workflows succeeded, including nine new wall
+duration cases. Verified diagnostic artifact 16694198557,
+SHA-256 bd343e2f68f52fb28f247b5ba407fe8d172521655b54a9e76e54fff826ed1c2d;
+script artifact 16694138647, SHA-256
+ce31aa8980b539ab1ca2dbb23058261fad9ca90a9503338cff92f375a3671e50.
+All five internal diagnostic checksums matched; test merge
+7fa7011d59836f877f6f7fead80976da09f0d0b0 verified.
+332 structure, 184 PIG, 32 object checks reran successfully.
+No production writer change.

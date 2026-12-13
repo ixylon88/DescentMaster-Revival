@@ -2496,3 +2496,88 @@ Quellen: [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30
 [PIG](../file-formats/D1_PIG_METADATA.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #121](https://github.com/ixylon88/DescentMaster-Revival/pull/121).
+
+## Richtungsumkehr und gespeicherte Türzeit (PR #122)
+
+![Eine schließende Tür wird wieder geöffnet](figures/d1-door-reversal.svg)
+
+Wenn eine schließende Tür erneut geöffnet wird, startet die
+Animation nicht von vorn. WALL.C verwendet die bisher
+verstrichene Zeit $T$ und die Gesamtspieldauer $p$ des Clips
+der angesprochenen Wand:
+
+$$
+\boxed{T_{\mathrm{neu}}=\max(0,p-T)}
+$$
+
+Für $0\leq T\leq p$ gilt beim kontinuierlichen Modell:
+Der bereits erreichte Öffnungsgrad $1-T/p$ beim Schließen
+entspricht genau $T_{\mathrm{neu}}/p$ beim erneuten Öffnen.
+Die diskrete Bildauswahl aus #121 benutzt dagegen eine
+abgerundete Einzelbilddauer und eine ganzzahlige Bildnummer.
+Deshalb ist eine exakt identische Textur im Umkehrmoment
+nicht garantiert. Bei $T>p$ setzt der Originalcode die
+Zeit auf null zurück. Der Clamp erfolgt erst nach der
+Subtraktion; eine darstellbare Subtraktion ist Voraussetzung.
+
+![Zustandsabhängige Erhöhung des gemeinsamen Türtimers](figures/d1-door-clock-budget.svg)
+
+Die Engine liest den Zustand der ersten Vorderwand eines
+ActiveDoors-Eintrags. Wartende Türen erhöhen die Zeit einmal
+je Frame, öffnende oder schließende Türen innerhalb der
+Schleife je durchlaufenem Türteil. Für die normale FrameTime
+$\Delta$ gilt im veröffentlichten GAME.C der obere Rohwert
+$D=\lfloor 65536/5\rfloor=13107$. Sei $m$ die Zahl der
+Türteile (eins oder zwei), und $k=1$ für Warten, $k=m$ für
+Öffnen und Schließen. Wir verlangen für aktive Timer:
+
+$$
+\boxed{0\leq T_{\mathrm{raw}}\leq 2^{31}-1-kD}
+$$
+
+Das ist eine konservative Schranke für alle geplanten
+Additionen eines normalen Frames. Eine Zustandsänderung,
+das Entfernen eines Eintrags oder ein blockierter Schließweg
+kann tatsächlich weniger Additionen bewirken. Der Prüfer
+simuliert diese Verzweigungen nicht. Die nichtnegative
+Zeit ist eine eigene semantische Voraussetzung: Die Engine
+initialisiert den Timer bei null und begrenzt die Umkehr
+nach unten auf null. Bei nichtnegativem $T$ und positivem
+Clip-$p$ aus #121 ist auch $p-T$ als signed 32 Bit darstellbar.
+Eine Zeit größer als die Clipdauer bleibt erlaubt; gerade
+wartende Türen können solche Werte aufweisen. Geschlossene
+Einträge (Zustand 0) haben in wall_frame_process keinen
+Timerverbraucher; ihr Zeitwert bleibt durch diese neue
+Regel ungeprüft. Das bedeutet nicht, dass ihre übrige
+Listenkonsistenz bewiesen wäre.
+
+Der Streaming-Parser speichert zusätzlich 175 Zustandsbytes
+der Wandtabelle und liest die Zeit bei +12 im 16-Byte-
+ActiveDoors-Datensatz. Es werden keine zusätzlichen
+PIG-Metadaten benötigt. Die neue Referenzdiagnose lautet
+"door timer"; sie ist unabhängig von der PIG-Datei.
+
+In unseren 22 Referenzspielständen finden sich sechs aktive
+Türdatensätze, alle einteilig: ein öffnender (39321), drei
+wartende (139498, 268918, 291096) und zwei schließende
+(0, 17317). Alle sechs bestehen die neue Regel. 240 C89-
+Sanitizerprüfungen, 14 Python-Tests und 20640 unabhängige
+Grenzfallvergleiche (5676 Annahmen, 14964 Ablehnungen)
+bestanden lokal. Die gesamte bisherige private
+Komponentenmatrix einschließlich 1404 Wänden wurde
+erneut erfolgreich ausgeführt; beide Archive unverändert.
+Elf neue Gesamtparser-Fälle wurden mit #121 als Baseline
+ausgeführt (alle noch akzeptiert); die neuen Entscheidungen
+warten auf CI. Beide #121-Workflows und die bisherigen
+Integrationsgruppen bestanden. Die zwei Türteile sind
+in den isolierten Grenzfallprüfungen abgedeckt, nicht in
+einem echten Originalspielstand oder neuen integrierten
+Zweiteiler. Keine neue Schreibfreigabe.
+
+Quellen: [WALL.C, Richtungsumkehr](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L420-L476),
+[Öffnen und Schließen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L575-L759),
+[Zustandsdispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L948-L971),
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #122](https://github.com/ixylon88/DescentMaster-Revival/pull/122).

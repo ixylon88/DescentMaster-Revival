@@ -638,3 +638,25 @@ fixture pending CI. Both archives unchanged. Next derive
 saved active-door timer arithmetic and state/part-dependent
 consumer checks, then remaining effects and initial level
 context. No new write authorization or original game test.
+
+PR #121 merged; both CI workflows passed including nine wall
+duration integrated cases. Verified artifact rerun: 332 structure,
+184 PIG, 32 object checks and all eleven prior integration groups.
+PR #122 checks saved active door clock using state of first front
+wall. Nonnegative clock, upper bound INT32_MAX-k*13107 with
+k=1 waiting or n_parts opening/closing; closed clock untouched.
+Conservative for maximum normal-frame additions, not exact
+transition simulation. Reversal max(0,play_time-time) documented;
+no new clip-duration cap, state equality or list-consistency rule.
+175 bytes added to reader, no PIG metadata growth. Six original
+clocks (one opening, three waiting, two closing; all single part)
+accepted in 22 saves. Local 240 sanitizer checks, 14 Python
+tests, 20640 independent comparisons (5676/14964), all prior
+component matrices passed, archives unchanged. Five changed
+local blobs and unchanged script dependencies verified.
+Eleven new one-part integrated fixtures passed old CLI baseline;
+new streaming parser not locally compiled, CI pending. No
+two-part private reference or production writer authorization.
+Next investigate active door list membership and reversal lookup
+consistency, including original list transitions and linked parts;
+then remaining effect/level context consumers.
