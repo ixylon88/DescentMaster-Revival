@@ -2047,3 +2047,35 @@ Other scripts extracted unchanged from #123 ZIP. Direct
 checkout remains blocked by DNS. The new C89 parser source
 was edited via the repository API, not compiled locally.
 CI pending; no original-game test or new writer rule.
+
+### Linked door opposite ownership and reserve (#126)
+
+Local Python 3.13.5, verified #125 artifact:
+diagnostics 16697893011 SHA-256
+c9950504e5f115bea8514d0b6f437387b1782cecaf4e0eb711b74b519cae3939,
+scripts 16697817737 SHA-256
+8757ae5dc1f350cf834b83f24c0b540b7c2464a4e977d9b77a89f0c1a8d5e473.
+All five internal diagnostic checksums matched; build commit
+2e4c458d671003acc3f4124f83a4be27aa0790cc is the #125 test merge.
+Reran 332 structure, 184 PIG, 32 object, 14 Python and 14
+integration groups on this artifact, all passed.
+
+From the scripts directory, run the existing inventory as
+in #125 with the same two archives and roots, without --library.
+Observed 22 saves, 738 door walls, six active doors total,
+no linked door walls. Both archive hashes unchanged from #125.
+
+```sh
+python -m py_compile verify_d1_streaming_positions.py
+python -c 'from verify_d1_streaming_positions import door_reserve_self_test; from pathlib import Path; door_reserve_self_test(Path("/path/to/pr125/dms-d1-structure-tests").resolve(), baseline=True)'
+```
+
+All nine new baseline cases passed, including byte preservation;
+51 entries rejected by the existing count rule. The normal
+--self-test on the new CLI expects five acceptances and four
+rejections. Local tested script Git blob:
+verify_d1_streaming_positions.py 025474e8887c4fc9a49f2e060fd43e9653127f39.
+Unchanged inventory script came from the checksum-verified
+#125 script ZIP. New streaming-parser C source edited via
+repository API, not locally compiled; CI pending.
+No new private mutation matrices or original-game tests.

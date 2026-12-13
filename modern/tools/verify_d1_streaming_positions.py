@@ -672,6 +672,71 @@ def linked_door_self_test(exe, baseline=False):
     print('9 integrated linked door cases; byte preservation passed (baseline=%s)' % baseline)
 
 
+def door_reserve_self_test(exe, baseline=False):
+    """Check opposite wall ownership and the spare ActiveDoors slot."""
+    save, pig, rdl, _, _, _ = fixture(3)
+    start = FIXED_END+4+3*264
+    pig = bytearray(pig)
+    struct.pack_into('<ih', pig, 36460+66*29, 65536, 5)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for kind, mapped, sentinel, linked, accepted in (
+                (2, True, False, True, True),
+                (2, True, True, True, True),
+                (4, True, False, True, False),
+                (2, False, True, True, False),
+                (4, True, False, False, True),
+                (2, False, True, False, True)):
+            walls = []
+            faces = ((0,3), (1,3), (1,1), (2,1))
+            for i, (seg,side) in enumerate(faces):
+                w = bytearray(24)
+                struct.pack_into('<II', w, 0, seg, 0xffffffff if i == 2 and sentinel else side)
+                struct.pack_into('<i', w, 12, 1-i if linked and i < 2 else -1)
+                w[16], w[19], w[20] = kind if i == 2 else 2, 255, 29
+                walls.append(w)
+            changed = bytearray(save[:start]+struct.pack('<I', 4)+b''.join(walls)+save[start+4:])
+            sides = start+4+96+8
+            for i, (seg,side) in enumerate(faces):
+                if i != 2 or mapped:
+                    struct.pack_into('<H', changed, sides+6*(seg*6+side), i)
+            s.write_bytes(changed)
+            expected = (0,'end of file',len(changed)) if accepted or baseline else (7,'linked door opposite',sides+3*36)
+            assert run(exe,s,p,l,locate=True)[:3] == expected, (kind, mapped, sentinel, linked)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+        save, _, rdl, _, _, _ = fixture(52)
+        l.write_bytes(rdl)
+        for count in (49, 50, 51):
+            walls, doors = [], []
+            for i in range(count):
+                for seg,side in ((i,3),(i+1,1)):
+                    w = bytearray(24)
+                    struct.pack_into('<II', w, 0, seg, side)
+                    struct.pack_into('<i', w, 12, -1)
+                    w[16], w[18], w[19], w[20] = 2, 2, 255, 29
+                    walls.append(w)
+                doors.append(struct.pack('<I4Hi', 1, 2*i, 65535, 2*i+1, 65535, 0))
+            wall_end = start+4+48*count
+            changed = bytearray(save[:start]+struct.pack('<I', 2*count)+b''.join(walls)+
+                                struct.pack('<I', count)+b''.join(doors)+save[start+8:])
+            sides = wall_end+4+16*count+4
+            for i in range(count):
+                struct.pack_into('<H', changed, sides+6*(6*i+3), 2*i)
+                struct.pack_into('<H', changed, sides+6*(6*(i+1)+1), 2*i+1)
+            s.write_bytes(changed)
+            if count == 51:
+                expected = (5,'doors',wall_end+4)
+            elif count == 50 and not baseline:
+                expected = (7,'door list capacity',wall_end+4)
+            else:
+                expected = (0,'end of file',len(changed))
+            assert run(exe,s,p,l,locate=True)[:3] == expected, count
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('9 integrated door reserve/opposite cases; byte preservation passed (baseline=%s)' % baseline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -696,6 +761,7 @@ def main():
         door_time_self_test(exe)
         door_membership_self_test(exe)
         linked_door_self_test(exe)
+        door_reserve_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')
