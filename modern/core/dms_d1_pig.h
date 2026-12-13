@@ -10,6 +10,7 @@ typedef struct DmsD1PigMetadata {
     unsigned char vclip_positive_time[70]; /* defined clips with signed frame_time > 0 */
     unsigned char vclip_play_time[70][4]; /* raw little-endian signed play_time */
     unsigned char weapon_vclip[30]; /* raw signed-byte encodings for declared weapons */
+    unsigned char wall_play_time[30][4]; /* raw little-endian signed play_time */
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */

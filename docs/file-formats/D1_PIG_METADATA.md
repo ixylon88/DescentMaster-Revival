@@ -282,3 +282,17 @@ clip bytes are unchanged. Undefined slots' raw durations are
 not independently interpreted. No native64, added resource
 traversal, or global duration rejection. See
 [validation details](D1_REGISTERED_VALIDATION.md).
+
+## Wall animation total duration (PR #121)
+
+The existing WallAnims table traversal now retains each raw
+signed little-endian play_time (+0 of the 66-byte record) in
+wall_play_time[30][4]. Absolute first record offset 36460;
+num_frames is the signed short at +4. The same existing
+frames() helper captures these duration bytes during its
+single traversal. The new wall resource rule is consumer-specific:
+defined WALL_DOOR clips require signed play_time >= num_frames,
+rather than merely a nonzero duration. No global rejection
+of unused negative or zero resource durations. The blastable
+and nonanimated scope is unchanged. Net metadata growth 120
+bytes. See [validation details](D1_REGISTERED_VALIDATION.md).

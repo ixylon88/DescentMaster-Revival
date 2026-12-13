@@ -1391,3 +1391,53 @@ and enlarged prior private matrices passed. Both archives
 unchanged. Seven additional integrated cases syntax checked,
 new complete parser execution pending CI.
 See [tools](../../modern/tools/README.md).
+
+## Door frame duration and animation loop inventory (PR #121)
+
+Pinned [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L575-L765)
+do_door_open and do_door_close use WallAnims[w->clip_num].
+They divide signed raw play_time by num_frames before dividing
+the elapsed door time by that quotient. Given the existing
+defined-frame check (1..20), positive per-frame duration requires
+positive signed play_time >= num_frames. The condition is tested
+without dividing. The shared wall-resource checker applies it
+to WALL_DOOR (2), including closed and waiting doors because
+they can later animate. WALL_BLASTABLE (1) keeps the existing
+clip/frame-count check but no new duration constraint, since
+the hit-point-driven frame selection is different. Other wall
+types and unreferenced resource slots remain unrestricted by
+this new duration rule. No new global PIG rejection.
+
+With nonnegative elapsed T and positive frame divisor d, the
+preliminary indices are floor(T/d) for opening and
+n-1-floor(T/d) for closing; original transition and texture
+assignment conditions still apply. The saved active door time
+at +12 of a 16-byte record, its addition once per part, state
+dispatch through the first front wall and reversal
+play_time - d->time are separate future checks. Do not infer
+a valid elapsed range merely from resource duration: waiting
+doors can have clocks beyond one clip duration.
+
+Exact weapon wrapping count for signed L and positive raw p:
+max(0,floor((L-1)/p)), evaluated mathematically, not by performing
+a signed 32-bit L-1 at the minimum. Powerup steps for a valid
+first subtraction and positive frame_time d:
+max(0,ceil((FrameTime-s)/d)). Reference weapons require 1..19
+subtractions, reference powerups at the maximum normal frame
+time require at most six increments. Worst arithmetically valid
+input can still be very expensive; no practical loop-cost
+threshold or new loop rejection is introduced. EFFECTS.C timer
+and frame consumers are future work.
+
+The 22 original v7 samples contain 1404 wall records (738
+door walls, 58 blastable walls), six active door entries of
+one part each, and 19 different door clip IDs. All original
+wall records passed. 15 focused C89 sanitizer checks, 13
+Python tests (2520 direct wrap-loop comparisons), 630 PIG
+mutations and 1890 wall consumer variants (1230 accepted,
+660 rejected) passed. Prior full component matrices passed;
+both archives unchanged. Nine new integrated wall cases
+verified against the earlier #120 CLI in baseline mode and
+syntax checked. New complete parser execution pending CI.
+No new save-write authorization. See
+[tools](../../modern/tools/README.md).

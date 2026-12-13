@@ -21,6 +21,7 @@ int main(void)
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
     m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
     m.wall_frames[25] = 7U; m.homing[15] = 1U;
+    put32(m.wall_play_time[25], 7UL);
     put32(m.vclip_play_time[65], 1UL);
     m.weapon_vclip[14] = m.weapon_vclip[15] = 65U;
     o[4] = 255U; o[5] = 255U; o[12] = 1U;

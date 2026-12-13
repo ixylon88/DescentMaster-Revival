@@ -518,6 +518,38 @@ def lifetime_clip_self_test(exe):
     print('18 integrated lifetime clip and arithmetic cases; byte preservation passed')
 
 
+def wall_duration_self_test(exe, baseline=False):
+    save, pig, rdl, _, _, _ = fixture(3)
+    start = FIXED_END+4+3*264
+    w0, w1 = bytearray(24), bytearray(24)
+    for w, seg, side in ((w0, 0, 3), (w1, 1, 1)):
+        struct.pack_into('<II', w, 0, seg, side)
+        struct.pack_into('<I', w, 12, 0xffffffff)
+        w[19], w[20] = 255, 29
+    save = bytearray(save[:start]+struct.pack('<I', 2)+w0+w1+save[start+4:])
+    sides = start+4+48+8
+    struct.pack_into('<H', save, sides+6*3, 0)
+    struct.pack_into('<H', save, sides+6*7, 1)
+    pig = bytearray(pig)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for kind, frames, play, accepted in (
+                (2, 20, 20, True), (2, 20, 19, False),
+                (2, 20, 0, False), (2, 20, -1, False),
+                (2, 1, 1, True), (2, 20, 2147483647, True),
+                (1, 20, 0, True), (4, 20, 0, True),
+                (2, 20, -2147483648, False)):
+            save[start+4+16] = save[start+4+24+16] = kind
+            struct.pack_into('<ih', pig, 36460+66*29, play, frames)
+            s.write_bytes(save)
+            p.write_bytes(pig)
+            expected = (0,'end of file',len(save)) if accepted or baseline else (8,'walls',start+4+24)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (save,pig,rdl)
+    print('9 integrated wall duration cases; byte preservation passed (baseline=%s)' % baseline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -538,6 +570,7 @@ def main():
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
+        wall_duration_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

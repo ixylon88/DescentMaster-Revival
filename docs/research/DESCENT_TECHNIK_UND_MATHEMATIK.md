@@ -2320,9 +2320,30 @@ Restlebensdauer in Rohwerteinheiten. In VCLIP.C berechnet die
 Originalengine zunächst x = (n-1)*t. Darauf folgt fixdiv(x,p),
 also der vorzeichenbehaftete Quotient q = trunc(65536*x/p).
 Die nächste Operation f2i ist der arithmetische Rechtsshift
-um 16 Bit. Für gewöhnliche positive Zeiten entspricht dies
-i = n-1-floor((n-1)*t/p). Der letzte mathematische Endpunkt
-t=0 wird bei einem Feuerball nicht mehr gezeichnet.
+um 16 Bit.
+
+Für gewöhnliche nichtnegative Restzeiten lautet die allgemeine
+Formel für den nullbasierten Bildindex:
+
+$
+\boxed{i=n-1-\left\lfloor(n-1)\frac{t}{p}\right\rfloor}
+$
+
+| Variable | Bedeutung |
+|---|---|
+| $n$ | Anzahl der Einzelbilder |
+| $p$ | Gesamtdauer der Animation |
+| $t$ | Verbleibende Lebensdauer |
+| $i$ | Berechneter Bildindex |
+| $\lfloor\cdot\rfloor$ | Abrunden auf die nächstkleinere ganze Zahl |
+
+$p$ und $t$ stehen in denselben Einheiten; ihr Quotient ist
+dimensionslos. Bei $t=p$ ergibt sich das erste Bild ($i=0$),
+bei $t=0$ das letzte ($i=n-1$). Bei einem Feuerball wird dieser
+letzte mathematische Endpunkt aufgrund der Lebensdauerabfrage
+nicht mehr gezeichnet. Die Formel setzt die gültige arithmetische
+Auswertung aus #120 voraus; außerhalb des normalen Zeitbereichs
+gelten die dort beschriebenen Clamp- und Skip-Regeln.
 
 ![Zwei unabhängige arithmetische Grenzen und die Bildauswahl](figures/d1-lifetime-fixed-division.svg)
 
@@ -2364,3 +2385,114 @@ Quellen und Reproduktion:
 [PIG](../file-formats/D1_PIG_METADATA.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #120](https://github.com/ixylon88/DescentMaster-Revival/pull/120).
+
+## Türanimationen und Schleifenkosten (PR #121)
+
+![Schematische Tür mit fünf Animationsbildern in beide Richtungen](figures/d1-door-animation-sequence.svg)
+
+Die Türanimation verwendet nicht die Restlebensdauer des Objekts,
+sondern die verstrichene Zeit $T$ aus ActiveDoors. Die
+Gesamtspieldauer $p$ und Bildzahl $n$ stammen aus WallAnims,
+nicht aus der Vclip-Tabelle. WALL.C dividiert zuerst ganzzahlig
+die Gesamtspieldauer durch die Bildzahl (hier alle Zeiten als
+16.16-Rohwerte):
+
+$$
+d=\left\lfloor\frac{p}{n}\right\rfloor
+$$
+
+Für nichtnegative verstrichene Zeit und positiven Divisor folgt:
+
+$$
+\begin{aligned}
+i_{\mathrm{öffnen}}&=\left\lfloor\frac{T}{d}\right\rfloor\\
+i_{\mathrm{schließen}}&=n-1-\left\lfloor\frac{T}{d}\right\rfloor
+\end{aligned}
+$$
+
+![Ganzzahldivision und gültige Türdauer](figures/d1-door-frame-duration.svg)
+
+Die Engine benötigt $d\geq1$ im Rohwertformat. Eine positive
+Gesamtdauer allein reicht nicht: Wenn $0<p<n$, entsteht der
+Divisor null. Daher prüft der gemeinsame C89-Ressourcenleser
+nun bei jeder gespeicherten Tür (auch geschlossenen oder
+wartenden Türen, die später animiert werden können):
+
+$$
+\boxed{p_{\mathrm{raw}}\geq n}
+$$
+
+Das Vorzeichen der 32-Bit-Gesamtdauer muss positiv sein.
+Zerstörbare Wände verwenden die Bildzahl anders und erhalten
+keine neue Zeitregel; für sie bleibt die bisherige Indexprüfung.
+Unbenutzte Wandclip-Ressourcen werden nicht pauschal abgelehnt.
+Die Metadaten enthalten nun 120 weitere Bytes (30 Rohdauern).
+Die nächste Untersuchung betrifft die gespeicherte Türzeit,
+ihre Erhöhung je Türteil und die Umkehr beim Öffnen/Schließen.
+Die obigen Indexformeln sind kein Nachweis gültiger Zustände
+bei negativen Türzeiten, und noch keine Prüfung der Türzeit.
+
+### Wie teuer sind die Originalschleifen?
+
+Für animierte Waffen mit Restlebensdauer $L$ und Gesamtspieldauer
+$p>0$ ist die exakte Zahl der Abzüge (alle Größen in Rohwerten):
+
+$$
+k_{\mathrm{Waffe}}=\max\left(0,\left\lfloor\frac{L-1}{p}\right\rfloor\right)
+$$
+
+Für die Powerup-Schleife mit gespeichertem Timer $s$, positiver
+Einzelbilddauer $d$ und FrameTime $\Delta$ (sofern die erste
+Subtraktion darstellbar ist):
+
+$$
+k_{\mathrm{Powerup}}=\max\left(0,\left\lceil\frac{\Delta-s}{d}\right\rceil\right)
+$$
+
+Die ganzzahligen Modelle zählen die Durchläufe ohne die
+Originalschleifen auszuführen. Bei den neun ursprünglichen
+animierten Waffen beobachteten wir 1, 5, 12, 15, 16, 16, 18,
+19 und 19 Abzüge. Die 837 Powerup-/Geiselobjekte benötigen
+bei maximaler normaler FrameTime höchstens sechs Schritte.
+Das sind Referenzbefunde, keine universellen Grenzen.
+Arithmetisch zulässige Extremwerte können wesentlich teurer
+sein (bei Rohdauer 1 bis zu 2147483646 Waffenabzüge bzw.
+2147483648 Powerup-Schritte nach gültiger erster Subtraktion).
+Es wird noch kein willkürliches Laufzeitlimit eingeführt.
+EFFECTS.C enthält einen weiteren Timer- und Frame-Loop;
+Ressourcen-/Laufzeitkontext und aktive Verbraucher müssen
+separat geklärt werden.
+
+### Referenzbefunde und Tests
+
+22 ausgewählte v7-Spielstände enthalten 1404 Wanddatensätze,
+darunter 738 Türwände, 58 zerstörbare Wände und 6 aktive
+Türdatensätze (alle mit einem Teil). Alle 1404 Wandprüfungen
+bestanden. Die aktive Türzeit reicht von 0 bis 291096 Rohwerten;
+Wartezeiten sind nicht mit dem laufenden Öffnen gleichzusetzen.
+Die Wände verwenden 19 verschiedene Türclips. Bei den
+Originaltüren liegt die Gesamtspieldauer zwischen 52428 und
+72089 Rohwerten, die Bildzahl zwischen 5 und 15.
+15 fokussierte C89-Sanitizerprüfungen, 13 Python-Tests
+(darunter 2520 Vergleiche der Waffenschleifenformel mit der
+direkten Schleife), 630 PIG-Mutationen und 1890 Wandprüfungen
+(1230 Annahmen, 660 Ablehnungen) bestanden lokal.
+Die vollständige vorherige private Komponentenmatrix wurde
+erneut ausgeführt und bestand. Beide Originalarchive sind
+unverändert. Die neun neuen Integrationsfälle sind syntaxgeprüft
+und mit dem alten #120-Parser als Baseline ausgeführt
+(alle neun vor der neuen Regel angenommen). Die neuen
+Ablehnungsentscheidungen im Gesamtparser und die angepasste
+alte Ressourcen-Testfixture warten auf CI. Keine neue
+Schreibfreigabe und keine Originalspielausführung.
+Die frühere #120-CI bestand einschließlich 18 integrierter
+Vclip-Fälle; das verifizierte Artefakt wurde lokal erneut geprüft.
+
+Quellen: [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L575-L765),
+[WALL.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.H),
+[VCLIP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.C),
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[PIG](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #121](https://github.com/ixylon88/DescentMaster-Revival/pull/121).

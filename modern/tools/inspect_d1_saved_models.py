@@ -81,7 +81,7 @@ class PigMetadata(C.Structure):
             ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
             ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
             ('vclip_positive_time', 70), ('vclip_play_time', 280),
-            ('weapon_vclip', 30))]
+            ('weapon_vclip', 30), ('wall_play_time', 120))]
 
 
 def load_resource_library(path):
@@ -90,6 +90,8 @@ def load_resource_library(path):
     lib.dms_d1_pig_metadata.restype = C.c_int
     lib.dms_d1_resource_object.argtypes = [C.POINTER(PigMetadata), C.POINTER(C.c_ubyte)]
     lib.dms_d1_resource_object.restype = C.c_int
+    lib.dms_d1_resource_wall.argtypes = [C.POINTER(PigMetadata), C.POINTER(C.c_ubyte)]
+    lib.dms_d1_resource_wall.restype = C.c_int
     return lib
 
 
@@ -544,7 +546,116 @@ def verify_lifetime_records(data, count, objects, pig, lib):
     return total
 
 
+def weapon_wrap_steps(life, play):
+    """Exact iteration count of VCLIP.C's strict positive wrap loop."""
+    if not 0 < play <= INT32_MAX or not INT32_MIN <= life <= INT32_MAX:
+        raise ValueError('invalid wrap input')
+    return max(0, (life-1)//play)
+
+
+def wall_animation_inventory(data, count, objects, pig, lib=None):
+    """Read bounded saved wall records and separate active door clocks."""
+    totals, clips, clocks, wraps = Counter(), Counter(), Counter(), Counter()
+    offset = objects+264*count
+    nw, = struct.unpack_from('<I', data, offset)
+    if nw > 175:
+        raise ValueError('wall count outside physical table')
+    start = offset+4
+    end = start+24*nw
+    nd, = struct.unpack_from('<I', data, end)
+    if nd > 50:
+        raise ValueError('door count outside physical table')
+    totals['walls'] += nw
+    totals['active doors'] += nd
+    m = None
+    if lib is not None:
+        m = PigMetadata()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'reference.pig'
+            path.write_bytes(pig)
+            if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+                raise ValueError('original wall PIG rejected or changed')
+    for at in range(start, end, 24):
+        record = data[at:at+24]
+        kind, clip = record[16], record[20]
+        totals['wall type', kind] += 1
+        if kind in (1, 2):
+            if clip >= 30:
+                raise ValueError('wall clip outside physical table')
+            play, frames = struct.unpack_from('<ih', pig, 36460+66*clip)
+            clips[kind, clip, frames, play] += 1
+            if not 1 <= frames <= 20 or (kind == 2 and play < frames):
+                raise ValueError('original animated wall prerequisite failed')
+        if m is not None:
+            raw = (C.c_ubyte*24).from_buffer_copy(record)
+            if not lib.dms_d1_resource_wall(C.byref(m), raw) or bytes(raw) != record:
+                raise ValueError('original wall rejected or changed')
+            totals['C89 original walls'] += 1
+    for at in range(end+4, end+4+16*nd, 16):
+        parts, = struct.unpack_from('<i', data, at)
+        elapsed, = struct.unpack_from('<i', data, at+12)
+        clocks[parts, elapsed] += 1
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+12] != 7:
+            continue
+        rid = data[at+5]
+        weapons, = struct.unpack_from('<i', pig, 57828)
+        if not 0 <= rid < weapons or rid >= 30:
+            raise ValueError('weapon ID outside table')
+        clip, = struct.unpack_from('<b', pig, 57832+115*rid+15)
+        if not 0 <= clip < 70:
+            raise ValueError('weapon clip outside table')
+        play, = struct.unpack_from('<i', pig, 22912+82*clip)
+        life, = struct.unpack_from('<i', data, at+90)
+        wraps[weapon_wrap_steps(life, play)] += 1
+    return totals, clips, clocks, wraps
+
+
+def verify_wall_durations(pig, lib):
+    """Check all physical slots, defined/undefined frames and signed duration boundaries."""
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('wall duration matrix requires the known reference PIG')
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        for clip in range(30):
+            for frames in (-1, 1, 20):
+                for play in (INT32_MIN, -1, 0, 1, 19, 20, INT32_MAX):
+                    changed = bytearray(pig)
+                    struct.pack_into('<ih', changed, 36460+66*clip, play, frames)
+                    path.write_bytes(changed)
+                    m = PigMetadata()
+                    if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != changed:
+                        raise ValueError('wall metadata rejected or changed')
+                    expected = b''.join(changed[36460+66*i:36464+66*i] for i in range(30))
+                    if bytes(m.wall_play_time) != expected or m.wall_frames[clip] != max(0, frames):
+                        raise ValueError('wall metadata differs from independent oracle')
+                    totals['metadata'] += 1
+                    for kind in (1, 2, 4):
+                        record = bytearray(24)
+                        record[16], record[20] = kind, clip
+                        valid = kind == 4 or (frames > 0 and (kind == 1 or play//frames >= 1))
+                        raw = (C.c_ubyte*24).from_buffer_copy(record)
+                        if bool(lib.dms_d1_resource_wall(C.byref(m), raw)) != valid or bytes(raw) != record:
+                            raise ValueError('wall consumer differs from independent oracle')
+                        totals['accepted' if valid else 'rejected'] += 1
+    return totals
+
+
 class Tests(unittest.TestCase):
+    def test_weapon_wrap_steps(self):
+        for play in range(1, 21):
+            for life in range(-5, 121):
+                remaining, steps = life, 0
+                while remaining > play:
+                    remaining -= play
+                    steps += 1
+                self.assertEqual(weapon_wrap_steps(life, play), steps)
+        self.assertEqual(weapon_wrap_steps(INT32_MAX, 1), INT32_MAX-1)
+        self.assertEqual(weapon_wrap_steps(INT32_MIN, 1), 0)
+        with self.assertRaises(ValueError):
+            weapon_wrap_steps(1, 0)
+
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
         struct.pack_into('<ii', pig, ROBOTS+4, 1, 2)
@@ -761,6 +872,7 @@ def main():
     duration_matrix, timers = Counter(), Counter()
     render_counts, render_refs, render_lives = Counter(), Counter(), Counter()
     lifetime_matrix, lifetime_records = Counter(), 0
+    wall_counts, wall_clips, door_clocks, weapon_wraps, wall_matrix = (Counter() for _ in range(5))
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -769,6 +881,11 @@ def main():
         segments, = struct.unpack_from('<H', rdl, mine+3)
         count, objects, timer, _, _, reactor, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
+        wc, wl, dc, ww = wall_animation_inventory(data, count, objects, pig, lib)
+        wall_counts.update(wc)
+        wall_clips.update(wl)
+        door_clocks.update(dc)
+        weapon_wraps.update(ww)
         modes.update(object_modes(data, count, objects))
         pmodes, pclips = powerup_clip_inventory(data, count, objects, pig)
         powerup_modes.update(pmodes)
@@ -792,6 +909,7 @@ def main():
             if not duration_matrix:
                 duration_matrix.update(verify_frame_durations(pig, lib))
                 lifetime_matrix.update(verify_lifetime_clips(pig, lib))
+                wall_matrix.update(verify_wall_durations(pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
@@ -821,6 +939,12 @@ def main():
         lives = [life for r, life in render_lives if r == render]
         if lives:
             print('Lifetime raw range:', render, min(lives), max(lives))
+    print('Saved wall inventory:', {str(k): v for k, v in wall_counts.items()})
+    print('Saved wall clips (type, ID, frames, play_time):', dict(sorted(wall_clips.items())))
+    print('Active door clocks (parts, elapsed):', dict(sorted(door_clocks.items())))
+    print('Weapon wrap loop counts:', dict(sorted(weapon_wraps.items())))
+    if lib is not None:
+        print('C89 wall duration matrix:', dict(sorted(wall_matrix.items())))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 
