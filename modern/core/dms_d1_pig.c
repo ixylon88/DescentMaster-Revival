@@ -50,21 +50,19 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 
 static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     unsigned int width, unsigned int max, int short_count, unsigned char *positive_time,
-    unsigned char *positive_play)
+    unsigned char (*play_time)[4])
 {
     unsigned int i;
-    unsigned long n, play;
+    unsigned long n;
     unsigned char b[4];
     for (i = 0U; i < slots; ++i) {
         if (!take(r, b, 4U)) return 0;
-        play = le32(b);
+        if (play_time != NULL) memcpy(play_time[i], b, 4U);
         if (!take(r, b, short_count ? 2U : 4U)) return 0;
         n = short_count ? (unsigned long)b[0] + 256UL * b[1] : le32(b);
         if (n == (short_count ? 65535UL : 0xffffffffUL)) out[i] = 0U;
         else if (n < 1UL || n > max) return 0;
         else out[i] = (unsigned char)n;
-        if (positive_play != NULL)
-            positive_play[i] = out[i] != 0U && play > 0UL && play < 0x80000000UL;
         if (positive_time != NULL) {
             unsigned long duration;
             if (!take(r, b, 4U)) return 0;
@@ -158,7 +156,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
-        !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time, m->vclip_positive_play) ||
+        !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time, m->vclip_play_time) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;

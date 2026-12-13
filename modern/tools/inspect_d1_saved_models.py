@@ -80,7 +80,7 @@ class PigMetadata(C.Structure):
         (name, C.c_ubyte * size) for name, size in (
             ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
             ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
-            ('vclip_positive_time', 70), ('vclip_positive_play', 70),
+            ('vclip_positive_time', 70), ('vclip_play_time', 280),
             ('weapon_vclip', 30))]
 
 
@@ -412,6 +412,63 @@ def canonical_frame_after(frame, frames, steps):
     return (frame+steps) % frames
 
 
+def lifetime_frame(frames, play, life, weapon):
+    """Exact mathematical model of the original signed product and IDIV."""
+    if not 1 <= frames <= 30 or not INT32_MIN <= life <= INT32_MAX or not 0 < play <= INT32_MAX:
+        raise ValueError('invalid lifetime input')
+    if not weapon and life <= 0:
+        return None  # expired fireball: no arithmetic
+    if weapon and life > play:
+        life -= ((life-1)//play)*play
+    product = (frames-1)*life
+    if not INT32_MIN <= product <= INT32_MAX:
+        raise OverflowError('signed product')
+    quotient = (abs(product)*65536)//play
+    if product < 0:
+        quotient = -quotient
+    if not INT32_MIN <= quotient <= INT32_MAX:
+        raise OverflowError('signed IDIV quotient')
+    frame = min(frames-1, frames-1-(quotient//65536))
+    return frame if frame >= 0 else None
+
+
+def verify_lifetime_arithmetic(lib):
+    """Compare C89 guard against unbounded Python math near both limits."""
+    totals = Counter()
+    m = PigMetadata()
+    m.weapons = 1
+    m.weapon_vclip[0] = 65
+    for frames in range(1, 31):
+        m.vclip_frames[65] = frames
+        for play in (1, 2, 32767, 32768, 32769, 65535, 65536, 65537, INT32_MAX):
+            m.vclip_play_time[65*4:65*4+4] = struct.pack('<i', play)
+            lives = {INT32_MIN, INT32_MAX, -1, 0, 1, -32768, 32767, 32768,
+                     play-1, play, min(INT32_MAX, play+1), min(INT32_MAX, 2*play)}
+            if frames > 1:
+                factor = frames-1
+                for edge in (INT32_MAX//factor, -(2147483648//factor),
+                             (32768*play-1)//factor, -(32768*play//factor)):
+                    lives.update(edge+i for i in (-1, 0, 1))
+            for life in sorted(lives):
+                if not INT32_MIN <= life <= INT32_MAX:
+                    continue
+                for weapon in (False, True):
+                    obj = bytearray(264)
+                    obj[4], obj[5], obj[12] = (5, 0, 7) if weapon else (1, 65, 2)
+                    struct.pack_into('<i', obj, 90, life)
+                    expected = True
+                    try:
+                        lifetime_frame(frames, play, life, weapon)
+                    except OverflowError as e:
+                        expected = False
+                        totals[str(e)] += 1
+                    record = (C.c_ubyte*264).from_buffer_copy(obj)
+                    if bool(lib.dms_d1_resource_object(C.byref(m), record)) != expected or bytes(record) != obj:
+                        raise ValueError(f'lifetime arithmetic mismatch: {frames}, {play}, {life}, {weapon}')
+                    totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
 def verify_lifetime_clips(pig, lib):
     """Mutate total duration and weapon-selected clip fields independently."""
     if sha(pig) != REFERENCE_SHA256:
@@ -426,10 +483,10 @@ def verify_lifetime_clips(pig, lib):
             if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != changed:
                 raise ValueError('lifetime metadata rejected or changed')
             clips = [struct.unpack_from('<ii', changed, 22912+82*i) for i in range(70)]
-            flags = [int(1 <= n <= 30 and t > 0) for t, n in clips]
+            durations = b''.join(struct.pack('<i', t) for t, _ in clips)
             weapons, = struct.unpack_from('<i', changed, 57828)
             ids = [changed[57832+115*i+15] if i < weapons else 0 for i in range(30)]
-            if list(m.vclip_positive_play) != flags or list(m.weapon_vclip) != ids:
+            if bytes(m.vclip_play_time) != durations or list(m.weapon_vclip) != ids:
                 raise ValueError('lifetime metadata differs from independent oracle')
             totals['metadata'] += 1
             return m, clips
@@ -636,6 +693,21 @@ class Tests(unittest.TestCase):
         pig[57832+115*15+15] = 255
         self.assertEqual(render_clip_inventory(data, 5, 0, pig)[0]['lifetime clip outside physical table'], 1)
 
+    def test_lifetime_frame(self):
+        self.assertEqual([lifetime_frame(5, 100, t, False) for t in (100, 75, 50, 25, 1)], [0, 1, 2, 3, 4])
+        self.assertIsNone(lifetime_frame(5, 100, 0, False))
+        self.assertEqual(lifetime_frame(5, 100, 200, True), 0)
+        self.assertEqual(lifetime_frame(5, 100, 201, True), 4)
+        self.assertIsNone(lifetime_frame(5, 100, 200, False))
+        self.assertEqual(lifetime_frame(2, 1, -32768, True), 1)
+        with self.assertRaises(OverflowError):
+            lifetime_frame(2, 1, -32769, True)
+        with self.assertRaises(OverflowError):
+            lifetime_frame(2, 1, 32768, False)
+        with self.assertRaises(OverflowError):
+            lifetime_frame(30, INT32_MAX, INT32_MAX, True)
+        self.assertEqual(lifetime_frame(1, 1, INT32_MIN, True), 0)
+
     def test_canonical_frame_after(self):
         for frames in range(1, 31):
             for frame in range(frames):
@@ -741,6 +813,7 @@ def main():
         print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
         print('C89 duration matrix:', dict(sorted(duration_matrix.items())))
         print('C89 lifetime matrix:', dict(sorted(lifetime_matrix.items())))
+        print('C89 lifetime arithmetic matrix:', dict(sorted(verify_lifetime_arithmetic(lib).items())))
         print('C89 original lifetime records:', lifetime_records)
     print('Lifetime render and signed frame counts:', {str(k): v for k, v in render_counts.items()})
     print('Lifetime clip references (render, ID, clip, frames, play_time):', dict(sorted(render_refs.items())))

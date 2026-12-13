@@ -1339,3 +1339,55 @@ bounds or wrapping-loop cost policy yet; a positive total
 duration is not proof of safe fixed-point evaluation. No
 original-game execution, full save validation, or production
 writer change. See [tools](../../modern/tools/README.md).
+
+## Lifetime Vclip fixed-point arithmetic (PR #120)
+
+Pinned [VCLIP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.C#L79-L118)
+computes bitmapnum = nf - f2i(fixdiv((nf-1)*timeleft, play_time)) - 1.
+Pinned [FIX.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.H#L76-L123)
+defines f2i as a signed shift and fixdiv via sign extension,
+a 16-bit shift of the signed numerator into EDX:EAX and signed
+x86 IDIV. In the published DOS source the mathematical quotient
+is truncated toward zero and must fit signed 32 bits; IDIV
+overflow or a zero divisor raises a divide exception.
+
+Let n be the defined frame count, p the positive signed total
+duration in raw units and t the signed time passed to the draw
+routine. For weapons with saved lifetime L > p, the original
+strict > wrap is equivalent to t = ((L-1) mod p)+1; otherwise
+t = L. Exact positive multiples remain p, not zero.
+Fireballs do not wrap and draw only for L > 0.
+The two independently bounded expressions are
+x = (n-1)*t and q = trunc(65536*x/p).
+Both must lie in [-2147483648,2147483647].
+A positive q corresponds to at most 32767 integer fixed-point
+units; a negative q can equal -2147483648 exactly.
+For representable q the original arithmetic shift gives the
+integer part floor(q/65536). The renderer clamps an overly high
+index to n-1 and skips negative indices; no blanket rule t <= p
+or nonnegative weapon lifetime is introduced.
+
+C89 uses unsigned magnitudes, checks multiplication by division
+before computing it, and compares quotient integer and remainder
+without constructing a native 64-bit numerator. In particular,
+when the negative quotient magnitude has whole part 32768,
+the fractional part truncated at raw precision must be zero.
+If a = |x| and r = a mod p, this is r <= floor((p-1)/65536).
+The old per-clip positive flag is replaced by the raw signed
+little-endian duration bytes (net 210 additional bytes); the
+reader still traverses the Vclip table once. The previous
+defined-clip and consumer scope rules are preserved.
+
+The validation is conservative against source-level signed
+overflow and the documented IDIV quotient bounds. No claim of
+binary-level behavior for the earlier or different executables.
+It does not bound the original weapon wrapping loop's practical
+cost, and it does not integrate production write authorization.
+
+Local results: 26 focused sanitizer checks, 12 Python tests,
+11230 independent arithmetic cases (8733 accepted, 2497 rejected:
+1288 product, 1209 IDIV quotient); all 23 actual lifetime records
+and enlarged prior private matrices passed. Both archives
+unchanged. Seven additional integrated cases syntax checked,
+new complete parser execution pending CI.
+See [tools](../../modern/tools/README.md).

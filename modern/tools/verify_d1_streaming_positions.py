@@ -496,7 +496,14 @@ def lifetime_clip_self_test(exe):
                 (1, 65, 2, 1, 255, 1, True),
                 (1, 65, 2, 1, 255, 0, False),
                 (1, 65, 2, 0, 255, 0, True),
-                (1, 65, 2, -1, 255, -1, True)):
+                (1, 65, 2, -1, 255, -1, True),
+                (1, 65, 2, 32768, 255, 1, False),
+                (1, 65, 2, 3640, 255, 1, True),
+                (1, 65, 2, 3641, 255, 1, False),
+                (5, 15, 7, 2147483647, 65, 2147483647, False),
+                (5, 15, 7, 2147483647, 65, 1, True),
+                (5, 15, 7, -3640, 65, 1, True),
+                (5, 15, 7, -3641, 65, 1, False)):
             changed = bytearray(save)
             changed[obj+4], changed[obj+5], changed[obj+10], changed[obj+12] = kind, rid, 0, render
             struct.pack_into('<i', changed, obj+90, life)
@@ -508,7 +515,7 @@ def lifetime_clip_self_test(exe):
             expected = (0,'end of file',len(save)) if accepted else (8,'objects',obj+264)
             assert run(exe,s,p,l,locate=True)[:3] == expected
             assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
-    print('11 integrated lifetime clip cases; byte preservation passed')
+    print('18 integrated lifetime clip and arithmetic cases; byte preservation passed')
 
 
 def main():

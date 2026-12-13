@@ -270,3 +270,15 @@ rejection for an unused clip or duration. The resource helper
 checks the fields according to the fireball/weapon consumers
 described in [validation](D1_REGISTERED_VALIDATION.md).
 100 additional bytes of metadata, no floating point or native64.
+
+## Raw total duration for arithmetic bounds (PR #120)
+
+Replace the 70 one-byte positive-play flags from #119 with the
+70 raw four-byte little-endian play_time values at packed Vclip
+offset +0. This preserves the signed value for the original
+multiplication and division bounds; net metadata increase 210
+bytes. The positive single-frame-duration flags and weapon
+clip bytes are unchanged. Undefined slots' raw durations are
+not independently interpreted. No native64, added resource
+traversal, or global duration rejection. See
+[validation details](D1_REGISTERED_VALIDATION.md).

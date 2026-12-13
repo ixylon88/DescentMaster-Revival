@@ -1745,3 +1745,79 @@ Executed #118 artifact: 332 structure, 184 PIG, 32 object tests,
 all nine integrated groups and 11 Python tests passed.
 No separate rerun of the older robot-PIG and AI private mutations.
 No runtime or writer authorization claim for the new rules.
+
+### Lifetime Vclip arithmetic (#120)
+
+The source-verified guard covers the signed 32-bit product and
+signed x86 IDIV quotient in the published VCLIP.C/FIX.H. The
+reference Python model uses unbounded integers, truncates the
+signed quotient toward zero and models the arithmetic right
+shift by 16. For positive weapon lifetime, the strict wrapping
+loop is represented by (life-1) % play + 1 when life > play.
+No large original loop is executed by the validator.
+
+Local commands (same two private archives and explicit five
+Registered roots as #119; GCC strict C89 and Python 3.13.5):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_lifetime_clips.c \
+  -o /tmp/dms-d1-lifetime-tests
+/tmp/dms-d1-lifetime-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+```
+
+Executed 26 focused C89 sanitizer checks and 12 Python tests.
+The new independent arithmetic matrix covers all 30 possible
+frame counts, nine positive play_time boundary values and signed
+lifetime boundaries for both renderer branches: 11230 cases,
+8733 accepted and 2497 rejected (1288 product overflows and
+1209 IDIV quotient overflows after a representable product).
+The entire #119 private matrix was rerun successfully against
+the new host library: 22 originals, 23 lifetime records,
+74646 model, 60264 clip, 7533 timer and 1400 frame-duration
+consumer trials, 590 PIG lifetime mutations with 1880 consumer
+trials. Both archive SHA-256 values unchanged:
+1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0
+and 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c.
+Component checks, not full private save validation.
+
+Copied the public sources and prior scripts from the locally
+available #119 work directory; both current C sources built
+directly. Exact tested/syntax-checked Git blob IDs:
+dms_d1_pig.c 80301a5f1fc24c1f946ea364eb1e78460635d567,
+dms_d1_pig.h 54e8798b4a3fb0cb7e3d037f8f54bfbab559dbc2,
+dms_d1_resources.c 5dd44a9d497a1a3f359591f7a3088a9f50c976f7,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c,
+test_d1_lifetime_clips.c f4e5c822f42e1ac895ce3e69ad44e900237e8c54,
+inspect_d1_saved_models.py 781e55b39a4f3238ce381cad5b7189b75dbdd780,
+verify_d1_streaming_positions.py 894bd249f245ab1e4549a37d42d496a516afd89d.
+Seven new integration cases configured and syntax checked;
+the new full CLI and adapted older resource-test fixture
+(test_d1_resources.c 88d4f0ab67410f9da405dc0ec339f496a3f766ff)
+remain to be executed in CI.
+
+#119 both final CI workflows passed. Downloaded diagnostic ZIP
+16692966758 (SHA-256
+7c8396ee6d2849815b456917fd3af5d60c83a61dda5c7b70953d574b4ca4ea4d)
+and scripts ZIP 16692921881 (SHA-256
+51aee9da4b3c3e921ce49f185a49e3a517d543807da719317725571343b133d2).
+All five internal file checksums verified; test merge
+b924dec89e3a2fdc507ea831bdb7ef291ad9e4c0 confirmed. Executed
+332 structure, 184 PIG, 32 object tests, eleven Python self-tests,
+and all ten integration groups (including eleven lifetime cases).
+The earlier robot-PIG and AI private mutation matrices were not
+rerun separately. No original-game execution, practical wrap-cost
+threshold or new writer authorization.

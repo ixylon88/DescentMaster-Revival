@@ -8,7 +8,7 @@ typedef struct DmsD1PigMetadata {
     unsigned char boss_flags[30]; /* raw active robot metadata */
     unsigned char robot_joint_min[30], model_submodels[85];
     unsigned char vclip_positive_time[70]; /* defined clips with signed frame_time > 0 */
-    unsigned char vclip_positive_play[70]; /* defined clips with signed play_time > 0 */
+    unsigned char vclip_play_time[70][4]; /* raw little-endian signed play_time */
     unsigned char weapon_vclip[30]; /* raw signed-byte encodings for declared weapons */
 } DmsD1PigMetadata;
 

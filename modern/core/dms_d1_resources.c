@@ -16,6 +16,31 @@ static int clip(const DmsD1PigMetadata *m, unsigned long id)
     return id < 70UL && m->vclip_frames[id] > 0U;
 }
 
+/* VCLIP.C evaluates (nf-1)*timeleft before FIX.H fixdiv, whose
+   signed x86 IDIV must produce a signed 32-bit quotient. Work with
+   unsigned magnitudes and bound each operation before evaluating it. */
+static int lifetime_arithmetic(const DmsD1PigMetadata *m, unsigned long id,
+    unsigned long time, int wrap)
+{
+    unsigned long play = le32(m->vclip_play_time[id]);
+    unsigned long factor = m->vclip_frames[id] - 1UL;
+    unsigned long magnitude, limit, whole;
+    int negative = time >= 0x80000000UL;
+    if (play == 0UL || play >= 0x80000000UL) return 0;
+    /* Strict > in the original loop keeps exact positive multiples at play. */
+    if (wrap && !negative && time > play) time = (time - 1UL) % play + 1UL;
+    magnitude = negative ? 0xffffffffUL - time + 1UL : time;
+    limit = negative ? 0x80000000UL : 0x7fffffffUL;
+    if (factor && magnitude > limit / factor) return 0;
+    magnitude *= factor;
+    whole = magnitude / play;
+    if (!negative) return whole < 32768UL;
+    if (whole < 32768UL) return 1;
+    /* At the negative quotient limit, the truncated fractional part
+       must be zero. Avoid multiplying the remainder by 65536. */
+    return whole == 32768UL && magnitude % play <= (play - 1UL) / 65536UL;
+}
+
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])
 {
     unsigned int type = p[4], id = p[5], control = p[10], render = p[12];
@@ -53,13 +78,13 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         if (!clip(m, id)) return 0;
         /* FIREBALL.C only draws for signed lifeleft > 0. */
         v = le32(p + 90U);
-        if (v > 0UL && v < 0x80000000UL && !m->vclip_positive_play[id]) return 0;
+        if (v > 0UL && v < 0x80000000UL && !lifetime_arithmetic(m, id, v, 0)) return 0;
     }
     if (render == 7U) {
         /* VCLIP.C resolves the clip through the already bounded weapon ID.
            Positive play_time is required for wrapping and division. */
         v = m->weapon_vclip[id];
-        if (!clip(m, v) || !m->vclip_positive_play[v]) return 0;
+        if (!clip(m, v) || !lifetime_arithmetic(m, v, le32(p + 90U), 1)) return 0;
     }
     /* POWERUP.C reads vclip_num through the control dispatcher, even
        if rendering is disabled. Hostages also use CT_POWERUP. */

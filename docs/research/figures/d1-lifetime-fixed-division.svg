@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380" role="img" aria-labelledby="title desc">
+<title id="title">Sichere Festkommadivision zur Bildauswahl</title><desc id="desc">Die Lebensdauer wird für Waffen gegebenenfalls mit striktem Wrap reduziert. Dann prüft man das signed 32-bit Produkt x und den signed 32-bit IDIV Quotienten q getrennt, bevor die ganzzahlige Bildnummer berechnet und begrenzt wird.</desc>
+<rect width="720" height="380" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<text x="360" y="27" font-size="18" font-weight="bold">Zwei unabhängige signed-32-Bit-Grenzen</text>
+<rect x="30" y="43" width="320" height="54" rx="7" fill="#dbe4ef" stroke="#54718e"/><text x="190" y="64" font-size="15">Feuerball: t = L, falls L &gt; 0</text><text x="190" y="84" font-size="12">sonst kein Aufruf</text>
+<rect x="370" y="43" width="320" height="54" rx="7" fill="#dbe4ef" stroke="#54718e"/><text x="530" y="64" font-size="15">Waffe: t = ((L−1) mod p)+1</text><text x="530" y="84" font-size="12">falls L &gt; p; sonst t = L</text>
+<path d="M190 97 V114 H360 M530 97 V114 H360 V128" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="140" y="128" width="440" height="57" rx="7" fill="#c9e9e0" stroke="#28796e"/><text x="360" y="149" font-size="16">x = (n−1) · t</text><text x="360" y="170" font-size="13">1. Produkt muss in signed 32 Bit passen</text>
+<path d="M360 185 V204" stroke="#54718e" stroke-width="2"/>
+<rect x="140" y="204" width="440" height="57" rx="7" fill="#c9e9e0" stroke="#28796e"/><text x="360" y="225" font-size="16">q = trunc(65536 · x / p)</text><text x="360" y="246" font-size="13">2. IDIV-Quotient muss in signed 32 Bit passen</text>
+<path d="M360 261 V280" stroke="#54718e" stroke-width="2"/>
+<rect x="140" y="280" width="440" height="48" rx="7" fill="#dbe4ef" stroke="#54718e"/><text x="360" y="300" font-size="15">i = n−1−floor(q / 65536)</text><text x="360" y="318" font-size="12">i ≥ n begrenzen, i &lt; 0 nicht zeichnen</text>
+<rect x="110" y="343" width="500" height="25" rx="5" fill="#f7e7c8" stroke="#92723d"/><text x="360" y="360" font-size="13">−2147483648 ≤ x, q ≤ +2147483647</text>
+</g></svg>
