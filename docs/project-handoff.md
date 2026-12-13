@@ -570,3 +570,12 @@ Windows EXE removed; remaining 94 TSV rows unchanged. Batch
 launcher and reproduction retained, raw log private. No new
 save support or original-game edit tests. Next lifetime Vclip
 validation after #118 merge.
+
+#118 CI follow-up: MSVC and legacy succeeded; GCC C89 tests passed,
+but test_weapons_reference.py retained the old D2 banner prose.
+Update its assertions to the actual runtime banner, require the
+matching inventory row and distinction from HAM format version,
+and synchronize both weapon-reference generators with the revised
+provenance and historical heading. No numeric weapon changes.
+Both edited generators compile locally and their Git blobs match.
+Full asset-free suite pending the new CI run.

@@ -1653,3 +1653,19 @@ executed by the maintainer, not in the Linux working environment.
 The private archive remained unchanged. The scanner and helper
 Git blobs match those documented above. The exact user-supplied
 launcher file has Git blob b72e2fe7bf8867b3f80f67bc63b823afabc6bce0.
+
+#### CI correction after runtime banner update
+
+Run 49152542593, GCC job 151202513192, failed in
+`test_weapons_reference.py` line 47 after the C89 checks passed:
+the old hyphenated version string was still required. The test now
+checks the actual runtime banner in WEAPONS.md and the EXE inventory,
+the HAM version distinction, and the generator provenance paragraphs.
+Both generator sources were synchronized; the historical supplement
+heading no longer claims coverage of every supplied release.
+Local `python -m py_compile modern/tools/generate_weapons.py modern/tools/extend_d1_weapons.py`
+passed (Python 3.13.5). Verified Git blobs:
+generate_weapons.py 2da3d06be0e26a19d0a23f14b22ab98668d1f352,
+extend_d1_weapons.py 84ad96c86d54f391787d87f771d1f6a957390e44.
+Direct checkout blocked by DNS; the full revised test suite has not
+been run locally. New CI pending. No weapon table values changed.

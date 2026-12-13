@@ -2244,3 +2244,12 @@ vorigen Archiv fehlt eine separate Windows-EXE, alle übrigen
 94 Scanner-Zeilen stimmen überein. Die ausführliche Tabelle,
 Batch-Datei und Reproduktionsanleitung sind im selben PR
 erhalten, nicht aber das private Log. Keine neue Schreibfreigabe.
+
+CI-Nachtrag zu #118: Die C89-Prüfungen und die Windows-Builds
+waren erfolgreich. Der Dokumentationstest erwartete noch die
+alte, mit Bindestrichen zusammengesetzte Versionsangabe. Der
+Test prüft nun den Laufzeitbanner in der Waffenreferenz und im
+EXE-Inventar sowie die Abgrenzung zum HAM-Dateiformat. Beide
+Generatoren wurden auf denselben Dokumentationsstand gebracht;
+keine Waffenwerte verändert. Die beiden Python-Generatoren
+kompilieren lokal, die vollständige CI-Wiederholung steht aus.

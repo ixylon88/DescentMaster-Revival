@@ -19,6 +19,7 @@ INTRO = 'Independent, read-only comparison of **five game editions**,'
 EXTENDED = ('Independent, read-only comparison of **five baseline game editions** '
             'and additional historical D1 releases,')
 PROVENANCE = '## Provenance and limitations'
+HISTORY_HEADING = '## D1 historical edition cross-check (examined releases)'
 FIELDS = ('speed', 'damage', 'homing', 'lifetime', 'radius', 'bounce')
 
 
@@ -162,7 +163,7 @@ def build(shareware, registered, saturn, anniversary, reference):
         raise ValueError('unexpected Saturn weapon differences')
     if any(a[:45] != b[:45] or a[65:] != b[65:] for a,b in zip(late_records,sat_records)):
         raise ValueError('Saturn difference outside strength fields')
-    lines = [START, '', '## D1 historical edition cross-check (all supplied releases)', '',
+    lines = [START, '', HISTORY_HEADING, '',
              'The five baseline tables remain unchanged. This supplement extends D1 coverage',
              'to Shareware 1.1/1.2/1.3, Registered 1.0/1.4/1.4a, Anniversary Edition',
              'and Destination Saturn. Resource identity is not executable identity or save compatibility.', '',
