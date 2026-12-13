@@ -1200,3 +1200,55 @@ test_d1_resources.c 487d73a874bea4e876dc3dbfa5c043f756fe65cd,
 inspect_d1_saved_models.py 15eae32b01f9af2f8fe5ee089d4ba4e45b32540c.
 The five reused Python dependencies are unchanged from #109.
 Integrated script syntax checked at blob ae99d6316e963de3137efdfdc3546499da884b01.
+
+### Object mode inventory and transient morph states (#111)
+
+GCC 14.2.0 strict C89 with ASan/UBSan; Python 3.13.5.
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o /tmp/dms-d1-object-tests
+/tmp/dms-d1-object-tests
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT --object-executable /tmp/dms-d1-object-tests
+```
+
+The existing exact-layout and resource pairing command now additionally
+reports occupied object (type, control, movement, render) tuples.
+Use the same explicit roots as #110; the optional object executable
+checks the object table, not the entire save. 32 C89 checks and five
+Python tests passed locally. The 21 originals have 1,797 occupied
+slots with 12 distinct tuples, no occupied morph selector. For each
+original, test three independent occupied morph mutations and both
+selectors in one unused slot. All 105 runs matched expectations:
+21 originals and 21 unused-slot mutations accepted, 63 occupied
+mutations rejected. Both private archive SHA-256 values unchanged.
+Five new full-parser fixture cases are configured and syntax checked,
+not yet executed against #111. The CI artifact adds the matching
+object-table executable and checksum.
+
+Tested Git blobs: dms_d1_object.c 513f1cabf784e615fd192c4de96f608131aa9975,
+dms_d1_object.h 723e0ae3b3829fccd410e947fc02fe262c6b72fa,
+test_d1_object.c 5574b6bca62abd261196c3f76051fb90c37728ec,
+inspect_d1_saved_models.py d379d71dbf63f25e0ef5ddb304fbb23cfb2d01a6.
+Integrated fixture script syntax checked at 885af72236314d88cb5c46ff61f961856d0f9689.
+The five private inventory Python dependencies are unchanged from #109.
+The integrated fixture's other dependencies remain unchanged from #110.
+
+#110 follow-up: both CI workflows passed. Downloaded diagnostics
+artifact 16645774755 (ZIP SHA-256
+25e9912358bbd30c69dcefd1ee7626ec36391c89132cc7d588e70dc1b9ff74c6)
+and scripts artifact 16646900915 (ZIP SHA-256
+cb79007d4bf152df4f532fd1d1613ea4151e8eb5c92da17ecd0c00e90ff92b48).
+All four diagnostic file checksums verified; build test merge
+f1b064de83722d56ae2709260f25f57ccc4c80f6 verified. Script hashes
+for the private and integration tests matched the corresponding
+source revisions (as listed above and in #110).
+Local rerun: 332 structure, 184 PIG checks, all integrated synthetic
+diagnostics including three saved-model cases, four inventory tests,
+71,604 object-model substitutions, 1,144 PIG trials, 21 original
+saves and 252 AI mutations. Both archives unchanged. No runtime
+game execution or production authorization claim.

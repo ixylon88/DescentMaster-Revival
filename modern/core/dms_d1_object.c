@@ -36,6 +36,10 @@ int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     link->head = UNUSED_SLOT;
     if (record[4] == 255U) return 1;
     if (!known_control(record[10])) return 0;
+    /* STATE.C finishes RT_MORPH objects before writing the object table.
+       The transient morph work records are not restored with this save.
+       Do not accept either morph selector in an occupied saved slot. */
+    if (record[10] == 11U || record[12] == 6U) return 0;
     link->head = (unsigned short)le16(record + 16U);
     if (!optional_index(link->head, count) || link->head == index) return 0;
 

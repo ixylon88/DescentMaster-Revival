@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" role="img" aria-labelledby="title desc">
+<title id="title">Morphing-Normalisierung im Save-Writer</title>
+<desc id="desc">Belegtes Objekt mit RT_MORPH. Bei vorhandenen Morph-Daten werden Steuerung und Bewegung wiederhergestellt. Andernfalls CT_NONE, MT_NONE und OF_SHOULD_BE_DEAD. Beide Pfade setzen RT_POLYOBJ vor dem Schreiben.</desc>
+<rect width="720" height="330" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<rect x="220" y="18" width="280" height="44" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="360" y="36" font-size="15">Belegtes Objekt: RT_MORPH</text><text x="360" y="52" font-size="12">STATE.C · vor dem Schreiben</text>
+<path d="M360 62 V84 H180 V107 M360 84 H540 V107" stroke="#54718e" stroke-width="2" fill="none"/>
+<text x="180" y="100" font-size="13">Morph-Daten vorhanden</text><text x="540" y="100" font-size="13">Morph-Daten fehlen</text>
+<rect x="24" y="110" width="312" height="82" rx="6" fill="#c9e9e0" stroke="#28796e"/><text x="180" y="132" font-size="14">Steuerung wiederherstellen</text><text x="180" y="151" font-size="14">Bewegung und Physik wiederherstellen</text><text x="180" y="174" font-size="14" font-weight="bold">RT_POLYOBJ</text>
+<rect x="384" y="110" width="312" height="82" rx="6" fill="#f7e7c8" stroke="#92723d"/><text x="540" y="132" font-size="14">CT_NONE · MT_NONE</text><text x="540" y="151" font-size="14">OF_SHOULD_BE_DEAD</text><text x="540" y="174" font-size="14" font-weight="bold">RT_POLYOBJ</text>
+<path d="M180 192 V215 H360 M540 192 V215 H360 V234" stroke="#54718e" stroke-width="2" fill="none"/>
+<rect x="220" y="234" width="280" height="40" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="360" y="258" font-size="15">Objekttabelle schreiben</text>
+<text x="360" y="300" font-size="14">Belegte Save-Slots mit CT_MORPH oder RT_MORPH:</text><text x="360" y="318" font-size="14" font-weight="bold" fill="#a83d3d">konservativer Prüfvorbehalt · keine automatische Reparatur</text>
+</g></svg>

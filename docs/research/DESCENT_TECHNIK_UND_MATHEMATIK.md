@@ -1915,3 +1915,45 @@ Spielausführung. Drei integrierte Prüfungen vorbereitet, CI
 noch offen. Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #110](https://github.com/ixylon88/DescentMaster-Revival/pull/110).
+
+## Objektzustände und vorübergehendes Morphing (PR #111)
+
+![Ein neu entstehender Roboter wird vor dem Speichern fertiggestellt](figures/d1-morph-save-overview.svg)
+
+Ein Roboter kann während seiner Entstehung in einem besonderen
+Animationszustand sein. Die Engine schreibt diesen Zustand
+normalerweise nicht unverändert in den Spielstand. Sie beendet
+die Morphing-Phase vorher. Fehlen die temporären Morph-Daten,
+wird das Objekt stattdessen bewegungs- und steuerungslos und
+zur Löschung markiert.
+
+![Technischer Ablauf der Morphing-Normalisierung vor dem Schreiben](figures/d1-morph-save-flow.svg)
+
+Die neue gemeinsame Objektprüfung weist deshalb die gespeicherten
+Morph-Selektoren CT_MORPH (11) oder RT_MORPH (6) in belegten
+Objektplätzen zurück. Sie repariert nichts und lässt unbenutzte
+Objektplätze weiterhin außer Betracht. Andere Steuerungs-,
+Bewegungs- und Renderkombinationen bleiben unverändert.
+
+In den 21 Originalspielständen befinden sich 1.797 belegte
+Objektplätze mit zwölf verschiedenen Kombinationen. Ein
+Ghost-Objekt hat beispielsweise Steuerungstyp 16 (Reaktor),
+58 Geiseln verwenden Typ 13 (Powerup-Steuerung). Das sind
+Beobachtungen, keine vollständige Typmatrix. Eine bloß aus den
+Bezeichnungen oder aus der Stichprobe abgeleitete Whitelist
+wäre daher nicht ausreichend. Kein belegtes Objekt enthält
+einen Morph-Selektor.
+
+Lokal bestanden: 32 C89-Prüfungen mit ASan/UBSan und fünf
+Python-Tests; in der privaten Objekttabellenmatrix 21 Originale,
+21 erlaubte Änderungen an unbenutzten Slots und 63 erwartete
+Ablehnungen belegter Morph-Zustände. Beide Archive unverändert.
+Die fünf neuen integrierten Fälle sind vorbereitet, noch nicht
+ausgeführt. #110 CI und verifiziertes Artefakt bestanden
+einschließlich 332 Strukturprüfungen, 184 PIG-Prüfungen, 1.144
+PIG-Varianten, 71.604 Modellvarianten und 252 KI-Mutationen.
+Quellen und genaue Typmatrix:
+[Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #111](https://github.com/ixylon88/DescentMaster-Revival/pull/111).
+Keine neue Schreibfreigabe oder Originalspiel-Laufzeitprüfung.

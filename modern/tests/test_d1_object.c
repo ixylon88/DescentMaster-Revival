@@ -97,6 +97,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "FAIL: live object query\n");
     }
     records[3][10] = 255U; expect(1, "unused union");
+    records[3][10] = 11U; records[3][12] = 6U;
+    expect(1, "unused morph selectors ignored");
+    records[0][4] = 2U; records[0][10] = 11U; records[0][12] = 6U;
+    expect(0, "occupied morph state is not saved by normal writer");
+    records[0][12] = 1U; expect(0, "morph control without morph render");
+    records[0][10] = 1U; records[0][12] = 6U;
+    expect(0, "morph render without morph control");
+    records[0][12] = 1U; expect(1, "completed AI polygon robot");
+    records[0][10] = 0U; expect(1, "inert polygon robot");
+    reset();
     records[0][10] = 3U; expect(0, "invalid control");
     records[0][10] = 1U; put16(records[0] + 186U, 349U); expect(1, "stale danger slot");
     put16(records[0] + 186U, 350U); expect(0, "danger out of array");
