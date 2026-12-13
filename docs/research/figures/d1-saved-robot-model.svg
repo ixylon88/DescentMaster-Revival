@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 310" role="img" aria-labelledby="title desc">
+<title id="title">Modellnummern beim Laden von Level und Spielstand</title>
+<desc id="desc">Die Leveldatei wird mit der Robotertypdefinition abgeglichen; die gespeicherte Objektstruktur wird beim Spielstandladen dagegen übernommen. Zerstörung kann das Modell wechseln. In 918 aktiven KI-Robotern stimmen beide Nummern überein.</desc>
+<rect width="720" height="310" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<text x="360" y="30" font-size="20" font-weight="bold">Zwei verschiedene Ladepfade</text>
+<g fill="#dbe4ef" stroke="#54718e"><rect x="30" y="54" width="310" height="48" rx="7"/><rect x="380" y="54" width="310" height="48" rx="7"/></g>
+<text x="185" y="74" font-size="16">Leveldatei</text><text x="185" y="91" font-size="13">GAMESAVE.C</text>
+<text x="535" y="74" font-size="16">Spielstand</text><text x="535" y="91" font-size="13">STATE.C</text>
+<g stroke="#54718e" stroke-width="2" fill="none"><path d="M185 102 V130 l-5 -6 M185 130 l5 -6"/><path d="M535 102 V130 l-5 -6 M535 130 l5 -6"/></g>
+<rect x="30" y="131" width="310" height="55" rx="7" fill="#c9e9e0" stroke="#28796e"/>
+<rect x="380" y="131" width="310" height="55" rx="7" fill="#c9e9e0" stroke="#28796e"/>
+<text x="185" y="151" font-size="15">Polygonroboter: Modell aus PIG</text><text x="185" y="173" font-size="13">verify_object()</text>
+<text x="535" y="151" font-size="15">Gespeichertes Modell bleibt</text><text x="535" y="173" font-size="13">Objektstruktur wird eingelesen</text>
+<rect x="150" y="207" width="420" height="46" rx="7" fill="#f7e7c8" stroke="#92723d"/>
+<text x="360" y="226" font-size="15">Zerstörung kann die Modellnummer ändern.</text><text x="360" y="244" font-size="12">Keine pauschale Gleichheitsregel für alle Zustände.</text>
+<text x="360" y="286" font-size="15" font-weight="bold">21 Referenzspielstände: 918 / 918 aktive KI-Roboter gleich</text>
+</g></svg>

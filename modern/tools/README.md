@@ -1119,3 +1119,45 @@ incorrect custom mission fallback and stopped; the corrected run used
 the explicitly supplied Levels of the World collection and completed.
 Use the existing command with matching roots, fallback and special
 root; no source or private data modified by that correction.
+
+### Saved robot model inventory (#109)
+
+Python 3.13.5 and the same libarchive reader and explicit installation
+roots as the existing AI-index matrix. No original-game execution.
+```sh
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT
+```
+Repeat --root for each intended installation; the special saves use
+the explicitly selected matching resource assumption. The script
+uses the existing exact v7 layout and resource resolver; only the
+known Registered PIG fingerprint is interpreted. Findings are
+aggregate diagnostic counts, not a rejection policy. Three local
+synthetic tests passed. All 21 originals had 918 live robots, all
+CT_AI/RT_POLYOBJ, matching model IDs; 909 nonzero-gun and nine
+zero-gun. No non-AI robot or alternate render state observed.
+Both private archive SHA-256 values were unchanged. Tested new
+script blob 7ef324356d777a51da86759673ac5fefe31a53d2.
+Reused script blob IDs matched #108:
+inspect_d1_robot_joints.py 4d4212f41f4402e2fd7b27bd66c291349564adf6,
+verify_d1_archive_positions.py e0890c80207542cca88594a1d027a8535cbc353a,
+verify_d1_reactor_state.py 077b84e2db95c91acd56c2299c613c08adae0143,
+inspect_d1_layout.py 7d4689f406f45c8560410eaa32efef78f23284f6,
+audit_d1_assets.py 0c98205299c2cac98ac6680830ecf3ae5ba54776.
+The CI now includes the asset-free self-test (new run pending).
+
+#108 follow-up: verified diagnostic artifact 16645875534
+(ZIP SHA-256 3c2526b90272f2145059b7cb8f32877c36a7f0b8a98b766035fe1d5cfbf0e751)
+and script artifact 16645785744
+(ZIP SHA-256 cf55882dd90750fa6461d3a2d4f09c4fecb76e38cf5d661defd044c437a062f4).
+All three diagnostic file checksums and test merge identity
+6d6de08291abe646a16310b240b44740c90e9113 verified. Six script
+blobs (five above plus verify_d1_ai_indices.py
+e638b1cfb59d994316f07ce2427cacca8e876f8e) matched #108.
+Local rerun passed: 332 structure checks, 182 PIG checks,
+13 Python tests, 1144 PIG trials (410 accepted, 734 rejected),
+21 originals and 252 AI mutations (84 accepted, 168 rejected).
+Both private archives unchanged. No private data or logs committed.

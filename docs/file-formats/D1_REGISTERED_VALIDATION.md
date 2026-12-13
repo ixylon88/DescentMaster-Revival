@@ -946,3 +946,42 @@ These new C89/CI and mutation results remain unverified at this
 revision. The local full Git checkout still fails DNS; previous
 artifact run and Python inventory are separate evidence. No
 original-game execution or production write permission.
+
+## Saved robot model identity (PR #109, research only)
+
+Pinned published source:
+[GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C)
+verify_object (580ff) replaces the level object's polygon robot model
+with Robot_info[id].model_num and adjusts size.
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+(686ff, 928ff) completes morphing before saving or handles a missing
+morph record; the restore loop reads raw object records, resets
+alt_textures, relinks segments and restores the signature counter,
+but does not call verify_object there.
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+special_reset_objects reconstructs object bookkeeping.
+[FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C)
+(920ff, 938ff, 1016ff) can change the model during destruction and
+sets CT_NONE while exploding.
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C)
+(1039ff, 1173ff) uses the saved polygon model's submodel count,
+whereas [ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C)
+calc_gun_point uses the robot definition model. A model number
+mismatch therefore needs consumer-specific interpretation, not a
+blanket claim of corruption or guaranteed runtime failure.
+
+The separate diagnostic compares live OBJ_ROBOT records and counts
+CT_AI records of other types without interpreting an inactive render
+union. The packed object uses type +4, ID +5, control +10, render +12,
+signed model index +188 when RT_POLYOBJ or RT_MORPH; robot_info model
+is at +0 and gun count at +4. Existing exact-layout and explicit
+mission-resource mapping are reused, and the reference PIG must match
+the known SHA-256. Inventory: 21 originals, 918 live OBJ_ROBOT
+records, all CT_AI and RT_POLYOBJ, all model IDs equal the definition;
+909 nonzero-gun and nine zero-gun cases. No non-AI robots or
+alternate render records occurred. Three asset-free Python tests
+passed (equal/different and scope, invalid IDs, fingerprint failure).
+Both private archive hashes unchanged. No new C89 rejection policy
+or production write authorization. Actual saved-model compatibility
+checks, alternate states and original-game runtime evidence remain
+open. See [tools](../../modern/tools/README.md) for reproducibility.
