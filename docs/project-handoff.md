@@ -385,3 +385,20 @@ or saved-model rule, no writer authorization. Next verify #108
 CI and integrated private rerun; then investigate actual saved
 robot model identity/render compatibility and declared joint
 count, other parent consumers and remaining #54 work.
+
+PR #108 merged; both final CI workflows succeeded. Verified #108
+artifacts: 332 structure checks, 182 PIG checks, 13 Python tests,
+1144 PIG matrix runs and private AI matrix (21 originals, 84 accepted,
+168 rejected); archive hashes unchanged. PR #109 adds the saved
+robot model inventory: all 918 live robots in the 21 selected v7
+originals are CT_AI/RT_POLYOBJ with definition model ID equal to the
+saved ID; 909 have weapons and nine do not. Three synthetic tests
+passed locally. No non-AI or alternate-render robot sample observed.
+Level load corrects model identity; raw save restore does not do
+that in its object restore loop. Destruction may change the model.
+No blanket equality rejection, no C89 or writer change. Next derive
+consumer-specific saved model/render compatibility and remaining
+#54 rules, then actual integration and write gating. #109 also
+clarifies the didactic illustration policy in AGENTS.md, adds
+the illustrative robot to #103 and the unreachable root to #108;
+existing technical figure retained. New CI pending.

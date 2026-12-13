@@ -1656,7 +1656,16 @@ Animationsgruppen: Die Gruppe mit Index n_guns gehört zum übrigen
 Körper. Jede Gruppe hat fünf Zustände. Die Gelenklisten beschreiben
 jeweils einen Ausschnitt der gemeinsamen Gelenktabelle.
 
+![Kleiner Roboter mit zwei Waffenarmen und drei Animationsgruppen](figures/d1-robot-animation-overview.svg)
+
+Die anschauliche Figur zeigt die Zuordnung am Beispiel eines Roboters
+mit zwei Waffen. Die folgende technische Darstellung erklärt dieselbe
+Zuordnung und die Verweise in die Gelenktabelle genauer.
+
 ![Waffen- und Körpergruppen eines beispielhaften Roboters](figures/d1-robot-joint-groups.svg)
+
+Didaktische Ergänzung in [PR #109](https://github.com/ixylon88/DescentMaster-Revival/pull/109);
+die technische Abbildung aus #103 bleibt unverändert erhalten.
 
 Für eine nichtleere Liste mit Offset o und Anzahl n ist die physische
 Tabellengrenze durch 0 <= o und 0 <= n <= 600 - o beschrieben.
@@ -1805,7 +1814,11 @@ auf einer solchen Kette. Ist die Wurzel nach n-1 Schritten nicht
 erreicht, kann die Kette nicht gueltig sein. Ein erreichbarer
 Zyklus oder ein Index ausserhalb des Modells wird abgewiesen.
 
-![Gueltige Elternkette und erreichbarer Zyklus](figures/d1-gun-parent-chains.svg)
+![Gültige Elternkette und erreichbarer Zyklus mit gestrichelt dargestellter unerreichbarer Wurzel 0](figures/d1-gun-parent-chains.svg)
+
+Abbildung in #109 ergänzt: Die Wurzel 0 existiert auch im rechten
+Beispiel, ist dort aber nicht erreichbar; keine Kante verbindet sie
+mit dem Zyklus. Die technische Aussage von #108 bleibt unverändert.
 
 Geprueft werden bewusst nur die von definierten Waffenpositionen
 aus erreichbaren Ketten, nicht der gesamte Modellgraph. Der
@@ -1832,3 +1845,37 @@ Beide Archive unveraendert. Quellen und genaue Reproduktion:
 [PR #108](https://github.com/ixylon88/DescentMaster-Revival/pull/108).
 Die neue Gesamtintegration, andere Elternkettenverbraucher und
 das gespeicherte Robotermodell bleiben offen.
+
+## Gespeichertes Robotermodell und PIG-Definition (PR #109)
+
+![Zwei verschiedene Ladepfade für das Robotermodell](figures/d1-saved-robot-model.svg)
+
+Beim Laden eines Levels setzt verify_object die Modellnummer eines
+Polygonroboters anhand seiner Robotertypdefinition neu. Beim Laden
+eines Spielstands wird hingegen die gespeicherte Objektstruktur
+übernommen. Die Wiederherstellung der Objektverkettung ersetzt
+dabei nicht das Modell. Außerdem kann die Originalengine während
+der Zerstörung eines Objekts ein anderes Modell wählen und die
+Steuerung auf CT_NONE umstellen. Eine pauschale Forderung nach
+identischen Modellnummern wäre daher nicht gerechtfertigt.
+
+Die unabhängige Inventarisierung mit exakt zugeordneten Ressourcen
+erfasst 918 lebende, belegte Roboterobjektplätze in 21 v7-Spielständen.
+Alle haben CT_AI und RT_POLYOBJ, 909 haben Waffen laut Definition,
+neun sind waffenlos. In allen 918 Fällen ist die gespeicherte
+Modellnummer gleich der Nummer aus robot_info. Kein Originalfall
+mit abweichendem Modell oder anderem Steuer-/Rendertyp vertreten.
+Drei synthetische Python-Tests bestanden; beide privaten Archive
+blieben unverändert. Diese Stichprobe beweist keine universelle
+Gleichheitsregel. Als nächstes die Modell- und Renderkompatibilität
+für aktive KI-Verbraucher getrennt von anderen Objektzuständen prüfen.
+Keine neue Ablehnungsregel, keine C89- oder Schreibpfadänderung.
+
+#108 wurde gemergt, beide CI-Workflows erfolgreich. Mit den
+prüfsummenverifizierten Artefakten bestanden 332 Strukturprüfungen,
+182 PIG-Prüfungen, 13 Python-Tests und alle 1144 PIG-Matrixläufe;
+21 Originalspielstände und die 252 KI-Mutationen wurden erneut
+erfolgreich geprüft. Beide Archive unverändert. Quellen und
+Reproduktion: [Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #109](https://github.com/ixylon88/DescentMaster-Revival/pull/109).
