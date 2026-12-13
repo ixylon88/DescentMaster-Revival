@@ -227,3 +227,19 @@ new matrix includes 119 expected acceptances and 221 rejections
 cycles and invalid bounds). 1144 total runs, archive unchanged.
 See [tools](../../modern/tools/README.md) for exact revisions.
 New integrated CI and runtime tests pending. No writer change.
+
+## Vclip duration metadata (PR #114)
+
+For the packed DOS 82-byte Vclip entry, frame_time is a signed
+32-bit 16.16 field at record offset +8 (absolute 22920 + 82*i).
+See original
+[VCLIP.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.H).
+The reader retains one byte per physical slot indicating a defined
+frame count and a positive signed duration (raw 1..0x7fffffff).
+It reads the value within the existing record traversal; no second
+pass. Undefined slots have zero flags regardless of duration bytes.
+Nonpositive durations are not global metadata failures; the
+CT_POWERUP consumer enforces positivity in the resource helper.
+Existing frame-count and wall-clip handling are unchanged.
+See [saved-object validation](D1_REGISTERED_VALIDATION.md) and
+[tools](../../modern/tools/README.md) for scope and executed tests.

@@ -52,7 +52,12 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
     if (render == 2U && !clip(m, id)) return 0;
     /* POWERUP.C reads vclip_num through the control dispatcher, even
        if rendering is disabled. Hostages also use CT_POWERUP. */
-    if (control == 13U && !clip(m, le32(p + 188U))) return 0;
+    if (control == 13U) {
+        v = le32(p + 188U);
+        /* A negative remaining time must advance toward zero. The
+           resource duration is a signed 16.16 increment. */
+        if (!clip(m, v) || !m->vclip_positive_time[v]) return 0;
+    }
     if (render == 4U || render == 5U) {
         v = le32(p + 188U);
         if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;
