@@ -617,3 +617,24 @@ new writer authorization. Next consider original wrap-loop
 cost, additional animation consumers and independent initial
 level-object context; do not impose arbitrary sample-derived
 limits.
+
+PR #120 merged; final CI passed, verified artifact rerun:
+332 structure, 184 PIG, 32 object, 12 Python tests and ten
+integrated groups (18 lifetime cases). PR #121 retains raw
+WallAnims play_time (+120 metadata bytes) and checks
+defined WALL_DOOR clips with signed play_time >= num_frames;
+closed/waiting doors can animate later; blastable and other
+walls keep existing scope. Exact weapon wrap and powerup loop
+counts documented, no arbitrary runtime limit. Explicit
+LaTeX image index formula and variables added to #120 journal
+section as requested. 22 original saves, 1404 walls (738
+door walls, 58 blastable), six active door records; all wall
+records accepted. 15 sanitizer, 13 Python tests, 630 metadata
+mutations, 1890 wall checks (1230/660) and all previous
+component matrices passed. Seven tested/syntax-checked blobs
+and seven dependencies verified; nine integrated cases old
+CLI baseline passed, new full CLI and updated old resource
+fixture pending CI. Both archives unchanged. Next derive
+saved active-door timer arithmetic and state/part-dependent
+consumer checks, then remaining effects and initial level
+context. No new write authorization or original game test.

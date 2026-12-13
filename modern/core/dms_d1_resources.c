@@ -109,6 +109,13 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
 int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24])
 {
     unsigned int id = p[20];
+    unsigned long play;
     if (p[16] != 1U && p[16] != 2U) return 1;
-    return id < 30U && m->wall_frames[id] > 0U;
+    if (id >= 30U || m->wall_frames[id] == 0U) return 0;
+    if (p[16] != 2U) return 1;
+    /* WALL.C divides elapsed time by play_time / num_frames.
+       Even a positive total duration can yield a zero divisor.
+       A closed door can later enter this animation path. */
+    play = le32(m->wall_play_time[id]);
+    return play < 0x80000000UL && play >= m->wall_frames[id];
 }

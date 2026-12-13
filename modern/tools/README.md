@@ -1821,3 +1821,79 @@ and all ten integration groups (including eleven lifetime cases).
 The earlier robot-PIG and AI private mutation matrices were not
 rerun separately. No original-game execution, practical wrap-cost
 threshold or new writer authorization.
+
+### Door frame duration and exact loop-count inventory (#121)
+
+GCC 14.2.0, Python 3.13.5, strict C89.
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_wall_animation.c \
+  -o /tmp/dms-d1-wall-animation-tests
+/tmp/dms-d1-wall-animation-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+```
+
+15 new focused C89 checks with ASan/UBSan, 13 Python tests
+(2520 direct small wrap loop comparisons, plus signed limits)
+passed. On 22 v7 samples, all 1404 original wall records
+accepted unchanged (738 door, 58 blastable, 354 type 3,
+54 type 4, 200 type 5). Six active door records, each one part,
+raw times 0, 17317, 39321, 139498, 268918, 291096.
+Weapon wrap histogram {1:1,5:1,12:1,15:1,16:2,18:1,19:2}.
+Powerup maximum normal-frame loop histogram
+{1:54,2:305,3:234,4:86,6:158}. No new cost rejection.
+Independent Python oracle for each of 30 wall clip slots:
+frame counts -1,1,20; signed durations INT32_MIN,-1,0,1,19,20,
+INT32_MAX. 630 metadata reads and 1890 wall checks (1230
+accepted, 660 rejected) agreed. Previous full component
+matrix also passed: 74646 models, 60264 clips, 7533 active
+timers, 1400 frame-duration, 1880 lifetime-resource and
+11230 lifetime-arithmetic trials; all 23 original lifetime
+records accepted. Both archive SHA-256 values unchanged:
+1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0
+and 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c.
+
+Recovered source from previous verified local copies of #120,
+matching base blobs; compiled both current C sources directly.
+Seven final local source/script blobs matched:
+dms_d1_pig.c 57b701af99cb6d5a93c1c52c9b2ccb174e2600e2,
+dms_d1_pig.h 430c43287fad0062955b27720b724215d7fd74dc,
+dms_d1_resources.c 8fa9c72574ffbfc79e466494d4d1634c8d791626,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c,
+test_d1_wall_animation.c 8a0ad67ca422fbc6da46901c43a81dd5ae784f85,
+inspect_d1_saved_models.py 6dfc37ee4127ebe03375d4103239bdc157a20967,
+verify_d1_streaming_positions.py d9465c6347234341808648e2fdd827376b0ed41d.
+Seven unchanged Python dependencies were byte-compared with
+the verified #120 scripts artifact. New full CLI and adapted
+old C resource fixture not run locally. Nine new integration
+cases were syntax-checked and their old-parser baseline run
+passed (all nine accepted before the new rule):
+```sh
+cd modern/tools
+python -c 'from verify_d1_streaming_positions import wall_duration_self_test; from pathlib import Path; wall_duration_self_test(Path("/path/to/pr120/dms-d1-structure-tests").resolve(), baseline=True)'
+```
+Normal --self-test on the new CLI will require four duration
+rejections and five acceptances with byte preservation.
+No separate rerun of previous robot-PIG/AI private mutations.
+
+#120 final CI succeeded. Verified ZIPs: diagnostics artifact
+16692599260, SHA-256 02c214837fe6a2a383cd80c3d6280534068fc1c9f1675e70fd97584fafbf059c;
+scripts 16692454819, SHA-256
+e32a9c718e10a77f6a64e3d94528be641dd457752ae3e0a52c70f61e14b44268.
+All five diagnostic file checksums matched; test merge
+5b9c6ead11b89d73f0748160f00ec27acde9f8ce verified.
+Reran 332 structure, 184 PIG, 32 object checks, 12 Python
+tests and all ten integration groups including 18 lifetime
+cases. #121 CI pending; no production writer or runtime claim.

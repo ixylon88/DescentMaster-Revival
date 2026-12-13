@@ -158,7 +158,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time, m->vclip_play_time) ||
         !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
-        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, NULL) ||
+        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */

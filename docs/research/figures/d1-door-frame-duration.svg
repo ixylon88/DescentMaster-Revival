@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 310" role="img" aria-labelledby="t d">
+<title id="t">Ganzzahldivision der Türanimationsdauer</title><desc id="d">Die Division der Gesamtspieldauer durch die Zahl der Bilder muss einen positiven Rohwert ergeben. Beispiel n=5, p=4 ergibt d=0, p=5 ergibt d=1. Nur der positive Divisor erlaubt die nächste Zeitdivision.</desc>
+<rect width="720" height="310" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<text x="360" y="27" font-size="18" font-weight="bold">Zwei aufeinanderfolgende Divisionen</text>
+<rect x="165" y="45" width="390" height="48" rx="6" fill="#dbe4ef" stroke="#54718e"/>
+<text x="360" y="65" font-size="14">WallAnims: play_time p, num_frames n</text><text x="360" y="84" font-size="14">Einzelbilddauer d = floor(p / n)</text>
+<path d="M360 93V114H180V130M360 114H540V130" fill="none" stroke="#54718e" stroke-width="2"/>
+<rect x="25" y="130" width="310" height="69" rx="6" fill="#f5d5ce" stroke="#9e4d43"/><text x="180" y="151" font-size="15">p &lt; n (positiver Rohwert möglich)</text><text x="180" y="170" font-size="14">Beispiel: 4 / 5 → 0</text><text x="180" y="190" font-size="13">T / d wäre Division durch null</text>
+<rect x="385" y="130" width="310" height="69" rx="6" fill="#c9e9e0" stroke="#28796e"/><text x="540" y="151" font-size="15">p ≥ n (signed positiv)</text><text x="540" y="170" font-size="14">Beispiel: 5 / 5 → 1</text><text x="540" y="190" font-size="13">d ≥ 1; Zeitdivision möglich</text>
+<path d="M540 199V222" stroke="#54718e" stroke-width="2"/>
+<rect x="385" y="222" width="310" height="55" rx="6" fill="#dbe4ef" stroke="#54718e"/><text x="540" y="243" font-size="14">Öffnen: floor(T / d)</text><text x="540" y="263" font-size="14">Schließen: n − 1 − floor(T / d)</text>
+<text x="360" y="298" font-size="12">Alle Zeitwerte in 16.16-Rohwerten; T hier nichtnegativ.</text>
+</g></svg>
