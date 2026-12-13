@@ -1297,3 +1297,45 @@ consumers, then derive arithmetic constraints separately.
 Eleven Python tests passed, including 28,365 canonical modular frame
 comparisons. Archive hashes unchanged. No original-game execution
 or new production write authorization.
+
+## Lifetime Vclip resource prerequisites (PR #119)
+
+The consumers identified in #117 are now checked in the shared
+C89 resource helper. Pinned published
+[FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L376-L382)
+calls draw_vclip_object with object.id only if signed lifeleft > 0.
+The earlier defined-clip check for every RT_FIREBALL record is
+retained, including expired objects; the additional positive
+play_time rule applies only when lifeleft > 0.
+[VCLIP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.C#L79-L118)
+draw_weapon_vclip selects Weapon_info[id].weapon_vclip without
+the fireball's lifetime guard. After the existing weapon-ID bound,
+the new rule for occupied RT_WEAPON_VCLIP requires the referenced
+physical clip to be defined and its signed play_time positive,
+including zero/negative weapon lifeleft. An unsigned byte value
+>=70 also rejects negative signed encodings. Neither path uses
+the saved vclip union. Other render modes do not receive a new
+weapon_vclip restriction; OBJ_NONE slots remain ignored.
+The existing CT_POWERUP frame_time rule remains separate.
+
+The PIG reader stores 70 defined-positive-play flags and 30 raw
+weapon clip bytes in its existing traversal (100 additional
+bytes of metadata). Nonpositive total duration and invalid
+weapon clip bytes are not global metadata errors: the active
+consumer determines the prerequisite. See
+[D1 PIG metadata](D1_PIG_METADATA.md).
+
+The refreshed private reference collection contains 22 selected
+v7 saves, including the restored Venture sample. All nine
+weapon-vclip records and all 14 fireball records passed the
+component check; ten fireballs have positive lifeleft. The
+other lifetime references and values remain as in #117.
+14 focused sanitizer checks, eleven Python tests, 590 PIG
+mutations, 1880 consumer checks (1157/723), plus previous
+enlarged component matrices passed locally. Both archives
+unchanged. Eleven integrated cases prepared, syntax checked,
+execution pending CI. No mathematical multiplication/division
+bounds or wrapping-loop cost policy yet; a positive total
+duration is not proof of safe fixed-point evaluation. No
+original-game execution, full save validation, or production
+writer change. See [tools](../../modern/tools/README.md).

@@ -2253,3 +2253,60 @@ EXE-Inventar sowie die Abgrenzung zum HAM-Dateiformat. Beide
 Generatoren wurden auf denselben Dokumentationsstand gebracht;
 keine Waffenwerte verändert. Die beiden Python-Generatoren
 kompilieren lokal, die vollständige CI-Wiederholung steht aus.
+
+## Vclip-Ressourcen für Feuerbälle und animierte Waffen (PR #119)
+
+![Feuerball und Waffe verwenden unterschiedliche Ressourcenreferenzen](figures/d1-lifetime-vclip-consumers.svg)
+
+Feuerbälle beziehen ihre Vclip-ID aus object.id, animierte
+Waffen hingegen aus Weapon_info[id].weapon_vclip. Die
+gespeicherte Render-Union bestimmt diese beiden Clip-IDs nicht.
+Die neue gemeinsame C89-Prüfung verlangt einen definierten
+Clip mit positiver Gesamtdauer play_time. Bei Feuerbällen
+gilt die neue Dauerregel nur für positive Restlebensdauer;
+der bisherige Indexcheck bleibt auch für abgelaufene
+Feuerbälle erhalten. Der Waffen-Renderer besitzt diese
+Lebensdauer-Abfrage nicht. Unbenutzte Objektplätze sowie
+andere Renderpfade erhalten keine neue Regel.
+
+![Zwei Wege zur Vclip-Tabelle und ihre aktiven Bedingungen](figures/d1-lifetime-vclip-validation.svg)
+
+Die Gesamtdauer play_time ist nicht die Einzelbilddauer
+frame_time. Die Waffengrafik benötigt play_time zum
+wiederholten Abziehen der Clipdauer und die gemeinsame
+Bildberechnung als Divisor. Null und negative Werte sind
+daher keine zulässige Voraussetzung für diesen aktiven
+Verbraucher. Positive Werte allein garantieren allerdings
+noch keine sichere Festkommadivision oder akzeptable Laufzeit.
+Die neue Metadatenstruktur benötigt 100 zusätzliche Bytes.
+
+Mit dem wieder hinzugefügten Venture-Spielstand umfasst die
+ausgewählte Referenzmenge nun 22 v7-Spielstände. 957 Roboter
+und 837 Powerup-/Geiselobjekte, davon 60 Geiseln; weiterhin
+neun animierte Waffen und 14 Feuerbälle, zehn davon mit
+positiver Restlebensdauer. Alle 23 tatsächlichen
+lebensdauerbezogenen Objektprüfungen bestanden.
+
+Lokal: 14 neue C89-Sanitizerprüfungen, 11 Python-Tests,
+590 PIG-Kopien und 1880 Objektprüfungen (1157 Annahmen,
+723 Ablehnungen) stimmen mit der unabhängigen Referenz
+überein. Auch die vergrößerten Modell- (74646), Clip-
+(60264), Timer- (7533) und Bilddauer-Matrizen (1400)
+bestanden. Beide Originalarchive unverändert. Die beiden
+aktuellen C-Quelldateien wurden lokal neu kompiliert; 14
+Quell-/Test-/Werkzeug-Blobs abgeglichen. Elf neue integrierte
+Fälle vorbereitet, syntaxgeprüft, noch nicht ausgeführt.
+#118 CI und verifiziertes Artefakt bestanden. Keine neue
+Schreibfreigabe oder vollständige Validierung des neuen
+Venture-Spielstandes. Keine Originalspielausführung.
+Quellen und Details:
+[Format](../file-formats/D1_REGISTERED_VALIDATION.md),
+[PIG](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #119](https://github.com/ixylon88/DescentMaster-Revival/pull/119).
+
+Nachtrag zum Versionslog: Der Maintainer bestätigt in einem
+separaten XP-Versuch, dass die D2-Win95-Version grundsätzlich
+keinen Konsolenbanner ausgibt. Das Fehlen des Banners ist
+daher kein eigenständiger Fehlernachweis. Exitcode 13 und die
+eigentliche Versionsanzeige bleiben separat zu klären.

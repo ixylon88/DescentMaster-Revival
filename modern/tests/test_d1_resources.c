@@ -21,6 +21,8 @@ int main(void)
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
     m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
     m.wall_frames[25] = 7U; m.homing[15] = 1U;
+    m.vclip_positive_play[65] = 1U;
+    m.weapon_vclip[14] = m.weapon_vclip[15] = 65U;
     o[4] = 255U; o[5] = 255U; o[12] = 1U;
     put32(o + 188U, 0xffffffffUL); check(dms_d1_resource_object(&m,o), "unused slot");
     o[4] = 2U; o[5] = 23U; put32(o + 188U,77UL); put32(o + 256U,0xffffffffUL);

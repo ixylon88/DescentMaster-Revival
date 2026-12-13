@@ -147,3 +147,8 @@ runtime observations, not execution in this environment.
 See [historical D1 research](D1_HISTORICAL_FORMATS.md) for Test Flight's
 resource hashes and partial save section walk. The archive and any
 individual pilot/save files remain private.
+
+The maintainer subsequently tested the Win95 version separately
+and reports that it does not write a console banner in normal use.
+Missing console output is therefore not evidence of failure.
+The runtime version and the cause of exit code 13 remain unverified.

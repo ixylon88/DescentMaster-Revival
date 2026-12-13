@@ -579,3 +579,23 @@ and synchronize both weapon-reference generators with the revised
 provenance and historical heading. No numeric weapon changes.
 Both edited generators compile locally and their Git blobs match.
 Full asset-free suite pending the new CI run.
+
+PR #118 merged; final CI successful. Verified artifact rerun:
+332 structure, 184 PIG, 32 object tests, nine integration groups
+and 11 Python tests. PR #119 implements lifetime Vclip references:
+occupied RT_WEAPON_VCLIP resolves weapon_vclip from PIG and
+requires defined positive play_time; RT_FIREBALL retains existing
+clip bound and adds positive play_time only for positive lifeleft.
+100 additional metadata bytes; no writer or arithmetic change.
+Local 14 C89 sanitizer checks, 11 Python tests, 590 PIG mutations,
+1880 consumer checks (1157 accepted / 723 rejected). Restored
+Venture included: 22 selected v7 saves, 23 lifetime records
+accepted, 957 robot and 837 CT_POWERUP records. Enlarged previous
+component matrices passed; archives unchanged. Both current
+C sources compiled, 14 local source/script blobs verified.
+11 new integrated cases syntax checked, full new CLI and
+updated old resource tests pending CI. Next derive safe lifetime
+wrap, multiplication and fixed-point division bounds in VCLIP.C.
+No new production write authorization. Maintainer confirms D2
+Win95 has no console banner during normal execution; exit code
+13 not explained by this observation.

@@ -257,3 +257,16 @@ The matching original inventory covers weapon IDs 5, 6, 27 and
 clips 56, 64; all have positive total play_time. These fields are
 not yet retained in C89 metadata. No general global weapon_vclip
 constraint, and no new PIG rejection in this increment.
+
+## Positive total duration and weapon clip references (PR #119)
+
+From the existing Vclip record traversal retain one byte per
+slot indicating defined frame count and positive signed play_time
+(+0). The frame_time flag (+8) is unchanged and independent.
+The existing 22-byte weapon prefix includes the signed weapon_vclip
+at +15; retain the raw byte for each declared weapon, zero for
+unallocated capacity. No extra resource traversal and no global
+rejection for an unused clip or duration. The resource helper
+checks the fields according to the fireball/weapon consumers
+described in [validation](D1_REGISTERED_VALIDATION.md).
+100 additional bytes of metadata, no floating point or native64.

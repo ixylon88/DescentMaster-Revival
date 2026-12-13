@@ -49,7 +49,18 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
     }
     /* Fireballs use object.id; hostage/powerup rendering uses the union.
        Weapon vclips use Weapon_info, not the saved vclip union. */
-    if (render == 2U && !clip(m, id)) return 0;
+    if (render == 2U) {
+        if (!clip(m, id)) return 0;
+        /* FIREBALL.C only draws for signed lifeleft > 0. */
+        v = le32(p + 90U);
+        if (v > 0UL && v < 0x80000000UL && !m->vclip_positive_play[id]) return 0;
+    }
+    if (render == 7U) {
+        /* VCLIP.C resolves the clip through the already bounded weapon ID.
+           Positive play_time is required for wrapping and division. */
+        v = m->weapon_vclip[id];
+        if (!clip(m, v) || !m->vclip_positive_play[v]) return 0;
+    }
     /* POWERUP.C reads vclip_num through the control dispatcher, even
        if rendering is disabled. Hostages also use CT_POWERUP. */
     if (control == 13U) {

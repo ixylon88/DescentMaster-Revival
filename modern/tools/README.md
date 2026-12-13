@@ -1669,3 +1669,79 @@ generate_weapons.py 2da3d06be0e26a19d0a23f14b22ab98668d1f352,
 extend_d1_weapons.py 84ad96c86d54f391787d87f771d1f6a957390e44.
 Direct checkout blocked by DNS; the full revised test suite has not
 been run locally. New CI pending. No weapon table values changed.
+
+### Lifetime Vclip references (#119)
+
+Strict GCC 14.2.0 C89, Python 3.13.5. Locally executed:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_lifetime_clips.c \
+  -o /tmp/dms-d1-lifetime-tests
+/tmp/dms-d1-lifetime-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+```
+
+The refreshed private collection includes the restored Venture save.
+Input archive SHA-256 1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0,
+special archive 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c;
+both unchanged. All 22 selected in-level v7 saves resolved to the
+same fingerprinted reference PIG. This is a component-level test,
+not complete save validation. 957 robot records, 837 CT_POWERUP
+records (60 hostages, 777 powerups), nine RT_WEAPON_VCLIP and
+14 RT_FIREBALL records. Ten fireballs have positive lifeleft.
+All 23 original lifetime records accepted without modification.
+
+New matrix mutates the 70 physical clip play_time values to five
+signed boundaries (-2147483648, -1, 0, 1, 2147483647) and selects
+each clip through weapon zero. Four object consumer checks per
+copy. Additionally mutate each of 30 weapon_vclip bytes to eight
+signed values (-128, -1, 0, 56, 64, 69, 70, 127), with two consumer
+checks per copy. All 590 PIG metadata reads and 1880 object checks
+(1157 accepted, 723 rejected) matched the independent oracle.
+14 new focused sanitizer checks and all 11 Python tests passed.
+The enlarged prior matrices also passed: 74646 model, 60264 clip,
+7533 active timer variants, 350 frame-duration metadata mutations
+with 1400 object checks; all 957 original robot and 837 original
+powerup records and the three groups of 837 inactive/unused
+powerup variants accepted. No original archive modification.
+
+Git checkout unavailable (DNS); copied the two public C sources
+and headers, verified base Git blobs and built both current sources
+directly. Recovered scripts from the verified #118 artifact.
+Locally tested or syntax-checked final blobs:
+dms_d1_pig.c 8b5ebdb82b2bed6b4637a7cb3e6a696a62eb5fcb,
+dms_d1_pig.h 14e593771edf4c47c1bb359e0e90f82cc29b09e0,
+dms_d1_resources.c 54411029362c4002d4bf3825f3e91faee44a7503,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c,
+test_d1_lifetime_clips.c 5d9fa66ba9fe1d966152f9524fac65eff59bc396,
+inspect_d1_saved_models.py 56d6dd65470b263d4175d361183412042b5b3e79,
+verify_d1_streaming_positions.py b78e825edae98fff5b54bb4bd25edf48557f1285.
+Seven unchanged Python dependencies matched the #116/117 sources.
+The previous resource-test fixture now supplies a valid weapon clip
+mapping. Eleven new full-parser fixtures configured and syntax
+checked; new full parser and updated existing resource tests not
+run locally. CI pending.
+
+#118 final CI passed; verified ZIPs: diagnostics 16692008475,
+SHA-256 93f51adf4f2d8d32a3cbee9a48ed2b2e4dbcbd387bd03efea03d39e2cc582748;
+scripts 16692023360, SHA-256
+8344563a04bb703db17f4ff447d54140c3ed8b07af8da7b7c078e9b76b99db46.
+All five internal checksums match. Test merge
+cc809f4e4a8d8787049bc3db9be6002eba0641c9 verified.
+Executed #118 artifact: 332 structure, 184 PIG, 32 object tests,
+all nine integrated groups and 11 Python tests passed.
+No separate rerun of the older robot-PIG and AI private mutations.
+No runtime or writer authorization claim for the new rules.
