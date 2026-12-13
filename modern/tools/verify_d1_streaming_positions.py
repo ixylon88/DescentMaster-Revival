@@ -379,6 +379,34 @@ def ai_index_self_test(exe):
     print('13 integrated AI index cases; byte preservation passed')
 
 
+def saved_model_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+12] = 1
+    pig = bytearray(pig)
+    pig.extend(bytes(738))
+    for off, value in ((0, 69870), (61750, 2), (61754, 4),
+                       (62488, 3), (62492, 4), (38448, 1)):
+        struct.pack_into('<I', pig, off, value)
+    struct.pack_into('<HH', pig, 38444+302, 1, 0)
+    struct.pack_into('<h', pig, 53028, 3)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        p.write_bytes(pig)
+        s.write_bytes(save)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        assert run(exe,s,p,l,locate=True) == good
+        struct.pack_into('<I', save, robot+188, 1)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == (8,'objects',robot+264,(0,)*16)
+        struct.pack_into('<I', pig, 62488, 4)
+        p.write_bytes(pig)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (save,pig,rdl)
+    print('3 integrated saved-model cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -395,6 +423,7 @@ def main():
         reactor_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
+        saved_model_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

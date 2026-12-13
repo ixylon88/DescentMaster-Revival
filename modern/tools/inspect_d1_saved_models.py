@@ -2,11 +2,14 @@
 """Compare saved robot model references with matching D1 PIG definitions."""
 import argparse
 from collections import Counter
+import ctypes as C
+import os
 from pathlib import Path, PurePosixPath
 import struct
+import tempfile
 import unittest
 
-from inspect_d1_robot_joints import ROBOTS, MODELS, REFERENCE_SHA256
+from inspect_d1_robot_joints import ROBOTS, JOINTS, MODELS, REFERENCE_SHA256
 from verify_d1_archive_positions import key, resolve, scan, sha, hog_entry
 from verify_d1_reactor_state import locate
 
@@ -50,6 +53,83 @@ def compare_records(data, count, objects, pig, nr, nm):
     return totals
 
 
+def joint_minimum(pig, rid):
+    at = ROBOTS + 4 + 486*rid
+    guns, = struct.unpack_from('<i', pig, at+4)
+    if not 0 <= guns <= 8:
+        raise ValueError('invalid gun count')
+    if not guns:
+        return 0
+    indices = []
+    for group in range(guns+1):
+        for state in range(5):
+            n, offset = struct.unpack_from('<hh', pig, at+302+4*(5*group+state))
+            if not 0 <= offset <= 600 or not 0 <= n <= 600-offset:
+                raise ValueError('invalid list range')
+            for j in range(offset, offset+n):
+                index, = struct.unpack_from('<h', pig, JOINTS+4+8*j)
+                if not 0 <= index < 10:
+                    raise ValueError('invalid joint index')
+                indices.append(index)
+    return max(indices, default=-1)+1
+
+
+class PigMetadata(C.Structure):
+    _fields_ = [(name, C.c_uint) for name in ('textures', 'robots', 'weapons', 'powerups', 'models')] + [
+        (name, C.c_ubyte * size) for name, size in (
+            ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
+            ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85))]
+
+
+def load_resource_library(path):
+    lib = C.CDLL(str(path.resolve()))
+    lib.dms_d1_pig_metadata.argtypes = [C.c_char_p, C.POINTER(PigMetadata)]
+    lib.dms_d1_pig_metadata.restype = C.c_int
+    lib.dms_d1_resource_object.argtypes = [C.POINTER(PigMetadata), C.POINTER(C.c_ubyte)]
+    lib.dms_d1_resource_object.restype = C.c_int
+    return lib
+
+
+def verify_models(data, count, objects, pig, lib):
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('unsupported reference PIG fingerprint')
+    nr, = struct.unpack_from('<i', pig, ROBOTS)
+    nm, = struct.unpack_from('<i', pig, MODELS)
+    minimum = [joint_minimum(pig, rid) for rid in range(nr)]
+    sizes = [struct.unpack_from('<i', pig, MODELS+4+734*i)[0] for i in range(nm)]
+    m = PigMetadata()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        path.write_bytes(pig)
+        if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+            raise ValueError('C89 PIG metadata rejected or changed')
+    if (m.robots != nr or m.models != nm or list(m.robot_joint_min[:nr]) != minimum or
+            list(m.model_submodels[:nm]) != sizes or any(m.robot_joint_min[nr:]) or
+            any(m.model_submodels[nm:])):
+        raise ValueError('C89 metadata differs from independent reference')
+    totals = Counter()
+    for i in range(count):
+        at = objects+264*i
+        if (data[at+4], data[at+10], data[at+12]) != (2, 1, 1):
+            continue
+        rid = data[at+5]
+        original = data[at:at+264]
+        record = (C.c_ubyte*264).from_buffer_copy(original)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != original:
+            raise ValueError('original robot record rejected or changed')
+        totals['original robot records'] += 1
+        for model, size in enumerate(sizes):
+            changed = bytearray(original)
+            struct.pack_into('<i', changed, 188, model)
+            record = (C.c_ubyte*264).from_buffer_copy(changed)
+            expected = size >= minimum[rid]
+            actual = lib.dms_d1_resource_object(C.byref(m), record)
+            if bool(actual) != expected or bytes(record) != changed:
+                raise ValueError('saved model compatibility differs from Python oracle')
+            totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
 class Tests(unittest.TestCase):
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
@@ -80,6 +160,19 @@ class Tests(unittest.TestCase):
         struct.pack_into('<i', data, 188, -1)
         self.assertEqual(compare_records(data, 1, 0, pig, 1, 1)['AI invalid model ID'], 1)
 
+    def test_joint_minimum(self):
+        pig = bytearray(MODELS+4)
+        self.assertEqual(joint_minimum(pig, 0), 0)
+        struct.pack_into('<i', pig, ROBOTS+8, 1)
+        struct.pack_into('<hh', pig, ROBOTS+4+302, 1, 599)
+        struct.pack_into('<h', pig, JOINTS+4+8*599, 3)
+        self.assertEqual(joint_minimum(pig, 0), 4)
+        struct.pack_into('<h', pig, JOINTS+4+8*599, -1)
+        with self.assertRaises(ValueError):
+            joint_minimum(pig, 0)
+        struct.pack_into('<i', pig, ROBOTS+8, 0)
+        self.assertEqual(joint_minimum(pig, 0), 0)
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -93,6 +186,7 @@ def main():
     p.add_argument('--fallback')
     p.add_argument('--special', type=Path)
     p.add_argument('--special-root')
+    p.add_argument('--library', type=Path, help='matching host C89 resource library')
     args = p.parse_args()
     if args.self_test:
         return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
@@ -111,6 +205,8 @@ def main():
     if not cases:
         raise ValueError('no selected v7 saves')
     totals = Counter()
+    matrix = Counter()
+    lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
         rdl = hog_entry(level, entry) if entry else level
@@ -118,10 +214,14 @@ def main():
         segments, = struct.unpack_from('<H', rdl, mine+3)
         count, objects, _, _, _, _, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
+        if lib is not None:
+            matrix.update(verify_models(data, count, objects, pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
     print('Saved robot model inventory:', dict(sorted(totals.items())))
+    if lib is not None:
+        print('C89 saved model record matrix:', dict(sorted(matrix.items())))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 

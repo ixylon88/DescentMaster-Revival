@@ -985,3 +985,33 @@ Both private archive hashes unchanged. No new C89 rejection policy
 or production write authorization. Actual saved-model compatibility
 checks, alternate states and original-game runtime evidence remain
 open. See [tools](../../modern/tools/README.md) for reproducibility.
+
+## Saved active robot model joint compatibility (PR #110)
+
+For occupied OBJ_ROBOT (2), CT_AI (1), RT_POLYOBJ (1) records only,
+the resource helper now requires the saved model's actual submodel
+count to cover the joints referred to by the robot definition's
+normal animation lists. The PIG reader retains a per-robot minimum
+of one plus the largest referenced joint index, or zero when no
+joint is consumed (including zero guns). The existing model-definition
+check also considers gun positions; that requirement is deliberately
+not transferred to this saved-model rule. ROBOT.C calc_gun_point
+uses the definition model while AI.C do_silly_animation uses the
+saved model's n_models. A positive too-large joint is skipped by
+the published consumer; rejection here is a conservative animation
+compatibility prerequisite, not a claim of an inevitable crash.
+Different model IDs with sufficient submodel count are accepted by
+this rule, not certified as equivalent. Other object/control/render
+states, destruction models, payload compatibility and identity
+remain open. No saved union is newly interpreted outside scope.
+
+The shared metadata reader adds 30+85 bytes of compact arrays
+(per-robot joint minimum and declared model size) without duplicate
+reads or allocation. Local focused C89 ASan/UBSan 184 PIG and
+31 resource checks, four Python tests, 918 original active robot
+records and all 71,604 model substitutions compared with the
+independent oracle (15,652 accepted, 55,952 rejected). Earlier
+1,144 PIG trials passed again. Both archives unchanged.
+Full integrated CLI tests configured but not yet executed; no
+runtime or write authorization change. See #109 sources and
+[tools](../../modern/tools/README.md).

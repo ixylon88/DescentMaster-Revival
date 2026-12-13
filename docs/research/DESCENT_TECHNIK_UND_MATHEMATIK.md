@@ -1879,3 +1879,39 @@ erfolgreich geprüft. Beide Archive unverändert. Quellen und
 Reproduktion: [Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #109](https://github.com/ixylon88/DescentMaster-Revival/pull/109).
+
+## Modellabhängige Gelenkprüfung im Spielstand (PR #110)
+
+![Intuitiver Vergleich zweier Modelle für dieselben Gelenke](figures/d1-saved-model-joint-compatibility.svg)
+
+Ein Roboter besitzt laut seiner Definition beispielsweise ein
+Gelenk mit Index 3. Sein gespeichertes Modell muss mindestens vier
+Submodelle haben, damit die normale KI-Animation dieses Gelenk
+berücksichtigen kann. Ein anderes Modell mit vier oder mehr
+Submodellen erfüllt diese einzelne Bedingung ebenfalls. Das ist
+kein Beweis, dass beide Modelle geometrisch gleichwertig sind.
+
+Die genaue Regel für belegte OBJ_ROBOT/CT_AI/RT_POLYOBJ-Datensätze:
+m = 1 + maximaler referenzierter Gelenkindex (m = 0 ohne
+Gelenkverbrauch); die Submodellanzahl des gespeicherten Modells
+muss mindestens m betragen. Die Waffenpositionen werden hier
+nicht in m eingerechnet, da calc_gun_point das Definitionsmodell
+verwendet. Andere Steuer- und Renderzustände bleiben außerhalb
+der neuen Prüfung. Die Originalroutine überspringt ein Gelenk
+oberhalb der Modellgrenze; unsere Ablehnung ist deshalb ein
+konservatives Konsistenzkriterium, keine Absturzbehauptung.
+
+Der PIG-Leser speichert zusätzlich 30 Mindestgrößen und 85
+Modellgrößen in Byte-Arrays; 115 Byte zusätzliche Metadaten,
+keine zusätzlichen Datensatzlesevorgänge. Lokal: 184 PIG- und
+31 Ressourcenprüfungen mit ASan/UBSan, vier Python-Tests, alle
+1.144 bisherigen PIG-Varianten sowie 918 Original-Roboterrecords.
+Für jeden dieser Records wurden alle 78 Modellnummern eingesetzt
+(71.604 In-Memory-Varianten, davon 15.652 angenommen und 55.952
+abgelehnt); alle Ergebnisse entsprachen der unabhängigen Python-
+Referenz. Beide private Archive unverändert. Das ist ein
+Komponententest, keine vollständige Spielstandprüfung oder
+Spielausführung. Drei integrierte Prüfungen vorbereitet, CI
+noch offen. Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #110](https://github.com/ixylon88/DescentMaster-Revival/pull/110).

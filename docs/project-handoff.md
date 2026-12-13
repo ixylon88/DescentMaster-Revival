@@ -402,3 +402,18 @@ consumer-specific saved model/render compatibility and remaining
 clarifies the didactic illustration policy in AGENTS.md, adds
 the illustrative robot to #103 and the unreachable root to #108;
 existing technical figure retained. New CI pending.
+
+PR #109 merged; both final CI workflows passed. PR #110 implements
+a narrow saved-model joint compatibility rule only for occupied
+OBJ_ROBOT/CT_AI/RT_POLYOBJ records: saved model count >= actual
+joint minimum of the robot definition (zero without consumed
+joints). Different model IDs with sufficient count remain allowed.
+Adds 115 metadata bytes, no additional reads or allocation.
+Local 184 PIG and 31 resource sanitizer checks, four Python tests,
+1,144 PIG trials, 918 original robot records and all 71,604 model
+substitutions (15,652 accepted, 55,952 rejected) matched expectations;
+archive hashes unchanged. Component tests only; three integrated
+cases configured and new CI pending. No writer or complete identity
+rule. Next verify #110 integration, then research alternate render
+and control consumers, remaining model semantics and other #54
+requirements before write gating.

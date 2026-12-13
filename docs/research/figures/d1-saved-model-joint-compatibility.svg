@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="title desc">
+<title id="title">Ein Robotergelenk und zwei gespeicherte Modelle</title>
+<desc id="desc">Ein Robotertyp benötigt Gelenk 3. Das linke Modell mit vier Submodellen erfüllt die Bedingung, das rechte mit drei nicht. Die Modellnummern müssen nicht identisch sein.</desc>
+<rect width="720" height="300" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<rect x="245" y="18" width="230" height="76" rx="12" fill="#dbe4ef" stroke="#54718e"/>
+<rect x="270" y="34" width="70" height="40" rx="13" fill="#283e56"/><circle cx="290" cy="51" r="4" fill="#b7f0df"/><circle cx="320" cy="51" r="4" fill="#b7f0df"/><path d="M299 58 Q305 64 311 58" fill="none" stroke="#b7f0df" stroke-width="2"/>
+<text x="407" y="48" font-size="14" font-weight="bold">Robotertyp</text><text x="407" y="69" font-size="14">Gelenk 3</text>
+<path d="M360 94 V116 H180 V136 M360 116 H540 V136" fill="none" stroke="#54718e" stroke-width="2"/>
+<text x="180" y="156" font-size="15" font-weight="bold">Modell A: 4 Submodelle</text><text x="540" y="156" font-size="15" font-weight="bold">Modell B: 3 Submodelle</text>
+<rect x="66" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e"/><text x="94.5" y="200" font-size="17">0</text><rect x="123" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e"/><text x="151.5" y="200" font-size="17">1</text><rect x="180" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e"/><text x="208.5" y="200" font-size="17">2</text><rect x="237" y="172" width="57" height="44" fill="#9cd3c7" stroke="#54718e"/><text x="265.5" y="200" font-size="17">3</text>
+<rect x="426" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e" /><text x="454.5" y="200" font-size="17" fill="#172b45">0</text><rect x="483" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e" /><text x="511.5" y="200" font-size="17" fill="#172b45">1</text><rect x="540" y="172" width="57" height="44" fill="#dbe4ef" stroke="#54718e" /><text x="568.5" y="200" font-size="17" fill="#172b45">2</text><rect x="597" y="172" width="57" height="44" fill="none" stroke="#a83d3d" stroke-dasharray="5 4"/><text x="625.5" y="200" font-size="17" fill="#a83d3d">3</text>
+<text x="180" y="244" font-size="15" fill="#28796e">Gelenk 3 vorhanden</text><text x="540" y="244" font-size="15" fill="#a83d3d">Gelenk 3 fehlt</text>
+<text x="360" y="280" font-size="14">Modellgröße ≥ 1 + größter referenzierter Gelenkindex</text>
+</g></svg>
