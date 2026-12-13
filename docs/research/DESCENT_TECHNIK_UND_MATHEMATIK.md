@@ -2632,6 +2632,103 @@ den Zustand der ersten Vorderwand. Daher verlangen wir weder eine
 pauschale Mitgliedschaft aller nichtgeschlossenen Wände noch
 identische Zustände der beiden Wandseiten.
 
+### Warum Vorder- und Rückwand verschiedene Zustände haben können
+
+Der sichtbare Durchgang und seine beiden gespeicherten Wandseiten
+sind unterschiedliche Betrachtungsebenen. Die Türtextur kann zwei
+symmetrische Türblätter oder mehrere grafische Teilflächen zeigen.
+Die beiden Wanddatensätze entsprechen dagegen den gegenüberliegenden
+Segmentseiten, nicht jeweils einem beweglichen Türblatt. Auch die
+bis zu zwei Türteile eines ActiveDoors-Eintrags sind Paare von
+Wandseiten, keine Aussage über die Zahl der sichtbaren Türblätter.
+
+![Drei Phasen einer Tür: beide Seiten warten, nur die Vorderwand schließt, anschließend schließen beide Seiten](figures/d1-door-state-asymmetry.svg)
+
+Seien $S_{\mathrm{v}}$ und $S_{\mathrm{h}}$ die Zustände der
+Vorder- bzw. Hinterwand. Für den Zustandspaarvektor schreiben wir
+
+$
+\mathbf S=(S_{\mathrm{v}},S_{\mathrm{h}}).
+$
+
+Mit $W=\mathrm{WAITING}=2$ und $C=\mathrm{CLOSING}=3$
+zeigt der veröffentlichte Originalcode den folgenden möglichen
+Ablauf:
+
+$
+(W,W)\longrightarrow(C,W)\longrightarrow(C,C).
+$
+
+Die mittlere Phase ist kein physischer Widerspruch, sondern eine
+Asymmetrie der gespeicherten Zustandsvariablen. In
+[WALL.C, wall_frame_process](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L948-L971)
+wird zunächst die erste Vorderwand als $w$ ausgewählt. Nach
+Ablauf der Wartezeit ändert der Code nur ihren Zustand.
+Kurzer Originalquelltextauszug zur Erläuterung:
+
+```c
+if (d->time > DOOR_WAIT_TIME) {
+    w->state = WALL_DOOR_CLOSING;
+    d->time = 0;
+}
+```
+
+Die Rückwand bleibt bei diesem Übergang unverändert. Mit der
+verstrichenen Wartezeit $T$ nach der Timererhöhung und der
+Wartezeitschwelle $T_{\mathrm{wait}}$ gilt:
+
+$
+T>T_{\mathrm{wait}}
+\quad\Longrightarrow\quad
+(\mathbf S,T)\mapsto((C,W),0)
+$
+
+für den Ausgangszustand $\mathbf S=(W,W)$. Der entsprechende
+Zweig führt in demselben Aufruf nicht bereits die Schließroutine
+aus. Sobald die anschließende Schließroutine tatsächlich ein
+Zwischenbild zeichnet ($i>0$), aktualisiert sie beide Seiten.
+Siehe [WALL.C, do_door_close](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L740-L759),
+insbesondere die beiden Originalanweisungen:
+
+```c
+Walls[seg->sides[side].wall_num].state = WALL_DOOR_CLOSING;
+Walls[csegp->sides[Connectside].wall_num].state = WALL_DOOR_CLOSING;
+```
+
+Bei einem blockierten Durchgang kann die Schließroutine zuvor
+zurückkehren; bei erreichtem Animationsende kann sie beide Seiten
+direkt auf CLOSED setzen. Die drei gezeichneten Phasen sind daher
+ein möglicher Ablauf, keine Garantie dreier aufeinanderfolgender
+Frames. Der unterschiedliche Zustand allein erzeugt auch keine
+unterschiedliche Türtextur: [wall_set_tmap_num](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L308-L325)
+weist beim normalen Spielbetrieb beiden Seiten denselben
+ausgewählten Texturindex zu (primäre oder sekundäre Textur):
+
+$
+\tau_{\mathrm v}\gets\tau_i,\qquad
+\tau_{\mathrm h}\gets\tau_i.
+$
+
+Diese gemeinsame Zuweisung ist keine Behauptung, dass sämtliche
+Textur- und Zustandsfelder zu jeder Zeit identisch sind. Die
+Textur zeigt einen zusammenhängenden Durchgang, während die
+Steuerungsvariablen kurzzeitig auseinanderlaufen können.
+
+Die zunächst naheliegende Gleichheit
+
+$
+S_{\mathrm v}=S_{\mathrm h}
+$
+
+ist folglich **keine Invariante** der Originalengine. Unser
+bereits in #123 untersuchter Originalspielstand enthält genau
+das Paar $(C,W)=(3,2)$. Der Quelltext erklärt dessen Erreichbarkeit;
+er beweist nicht den konkreten zeitlichen Entstehungsverlauf
+dieses einzelnen Spielstands. Das ist ein besonders anschauliches
+Beispiel dafür, warum wir die tatsächliche Zustandsmaschine
+untersuchen und nicht eine idealisierte physikalische Welt
+als Validierungsmaßstab verwenden.
+
 | Gespeicherter Zustand einer Türwand | In ActiveDoors | Nicht in ActiveDoors |
 |---|---:|---:|
 | Geschlossen | 0 | 716 |
@@ -2667,3 +2764,7 @@ Quellen: [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30
 [Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Reproduktion](../../modern/tools/README.md),
 [PR #123](https://github.com/ixylon88/DescentMaster-Revival/pull/123).
+
+Nachtrag (PR #124): Die beiden #123-CI-Workflows sind erfolgreich;
+auch die zehn neuen integrierten Türlistenfälle bestanden.
+Die zusätzliche Abbildung und Erläuterung ändern keine Parserregel.

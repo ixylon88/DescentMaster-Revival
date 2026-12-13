@@ -1527,3 +1527,25 @@ three expected rejections/seven acceptances pending CI.
 14 Python self-tests passed, archives unchanged. No separate
 rerun of previous mutation matrices or original game, no
 production write authorization.
+
+### Front/back state asymmetry: reachable intermediate state (PR #124)
+
+The three-phase example (WAITING, WAITING) -> (CLOSING, WAITING)
+-> (CLOSING, CLOSING) is source-grounded, not a guarantee of
+three consecutive frames. WALL.C wall_frame_process selects
+Walls[d->front_wallnum[0]] and, after the wait threshold, sets
+only that wall to CLOSING and resets the clock. The later
+do_door_close routine sets both states when drawing an
+intermediate closing frame; an obstructed door can return early,
+and completion can set both to CLOSED instead. The texture
+assignment in wall_set_tmap_num updates the corresponding
+primary or secondary texture on both sides during normal play.
+A wall record represents a segment face, not an individual
+visible door leaf. The observed (3,2) pair remains valid under
+the existing #123 checks. This documents a reachable transition,
+not a complete characterization of all state pairs or the
+precise provenance of the observed sample.
+
+See the [illustrated explanation and source excerpts](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md#warum-vorder--und-rückwand-verschiedene-zustände-haben-können).
+Both #123 CI workflows passed, including all ten new door
+membership fixtures. Documentation only; no new validation rule.

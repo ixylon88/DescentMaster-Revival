@@ -679,3 +679,12 @@ CI pending. Previous private mutation matrices not rerun.
 Next consider remaining linked_wall association, active-door
 list transitions/capacity, then effects and initial level
 context; avoid inventing state equality. No writer change.
+
+PR #123 merged; both CI workflows passed, including ten
+integrated door membership cases. PR #124 is documentation-only:
+three-phase door state diagram, attributed short WALL.C excerpts,
+LaTeX state-pair transition and shared texture assignment.
+The (3,2) state is reachable; exact sample history is unknown.
+Closing can be blocked or complete before intermediate states
+are synchronized. No new parser rule or tests run for #124.
+Continue linked_wall association and remaining consumers.
