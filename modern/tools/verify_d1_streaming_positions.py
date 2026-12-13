@@ -588,6 +588,50 @@ def door_time_self_test(exe, baseline=False):
     print('11 integrated door time cases; byte preservation passed (baseline=%s)' % baseline)
 
 
+def door_membership_self_test(exe, baseline=False):
+    save, pig, rdl, _, _, _ = fixture(3)
+    start = FIXED_END+4+3*264
+    walls = []
+    for seg, side in ((0, 3), (1, 1), (1, 3), (2, 1)):
+        w = bytearray(24)
+        struct.pack_into('<II', w, 0, seg, side)
+        struct.pack_into('<I', w, 12, 0xffffffff)
+        w[16], w[19], w[20] = 2, 255, 29
+        walls.append(w)
+    pig = bytearray(pig)
+    struct.pack_into('<ih', pig, 36460+66*29, 65536, 5)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for states, parts, ids, failure in (
+                ((0,0,0,0), 0, (), None),
+                ((1,1,0,0), 0, (), None),
+                ((2,2,0,0), 0, (), None),
+                ((3,2,0,0), 0, (), 'door reversal membership'),
+                ((3,2,0,0), 1, (0,65535,1,65535), None),
+                ((1,1,3,2), 1, (0,65535,1,65535), 'door reversal membership'),
+                ((1,1,3,2), 2, (0,2,1,3), None),
+                ((1,1,3,2), 2, (0,2,3,1), 'door face pair'),
+                ((2,2,1,1), 2, (1,3,0,2), None),
+                ((0,0,0,0), 2, (0,2,3,1), None)):
+            for w, state in zip(walls, states):
+                w[18] = state
+            doors = struct.pack('<I', bool(parts))
+            if parts:
+                doors += struct.pack('<I4Hi', parts, *ids, 0)
+            changed = bytearray(save[:start]+struct.pack('<I', 4)+b''.join(walls)+doors+save[start+8:])
+            door_end = start+4+96+len(doors)
+            sides = door_end+4
+            for i, side in enumerate((3,7,9,13)):
+                struct.pack_into('<H', changed, sides+6*side, i)
+            s.write_bytes(changed)
+            expected = (0,'end of file',len(changed)) if failure is None or baseline else (7,failure,door_end)
+            assert run(exe,s,p,l,locate=True)[:3] == expected, (states, parts, ids, expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('10 integrated door membership cases; byte preservation passed (baseline=%s)' % baseline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -610,6 +654,7 @@ def main():
         lifetime_clip_self_test(exe)
         wall_duration_self_test(exe)
         door_time_self_test(exe)
+        door_membership_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

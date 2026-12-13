@@ -660,3 +660,22 @@ two-part private reference or production writer authorization.
 Next investigate active door list membership and reversal lookup
 consistency, including original list transitions and linked parts;
 then remaining effect/level context consumers.
+
+PR #122 merged; final CI green, verified artifact 332 structure,
+184 PIG,32 object,14 Python tests and all twelve prior integrated
+groups passed. PR #123 checks closing-wall membership in active
+door list (reversal lookup), and reciprocal face pairs when
+level geometry is available and first front wall is not closed.
+No retained metadata growth; reuse door_seen and wall arrays.
+Do not impose universal membership/state equality; original
+22 saves have ten opening unlisted walls, one asymmetric (3,2)
+pair, all three closing walls listed, all six active pairs
+reciprocal; no linked door walls/two-part samples. Python
+inventory and 14 self-tests passed; 10 new synthetic fixtures,
+including two parts, old CLI baseline passed. Updated scripts
+and independent mine-side dependency blobs matched. Archives
+unchanged. New streaming-parser source not compiled locally,
+CI pending. Previous private mutation matrices not rerun.
+Next consider remaining linked_wall association, active-door
+list transitions/capacity, then effects and initial level
+context; avoid inventing state equality. No writer change.

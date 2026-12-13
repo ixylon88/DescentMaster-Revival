@@ -13,6 +13,7 @@ import unittest
 from inspect_d1_robot_joints import ROBOTS, JOINTS, MODELS, REFERENCE_SHA256
 from verify_d1_archive_positions import key, resolve, scan, sha, hog_entry
 from verify_d1_reactor_state import locate
+from inspect_d1_side_textures import mine_sides
 
 
 def inventory(data, count, objects, pig):
@@ -581,6 +582,48 @@ def verify_door_clocks(lib):
     return totals
 
 
+def door_membership_inventory(data, count, objects, rdl):
+    """Independent active-door membership and level adjacency inventory."""
+    sides = mine_sides(rdl)
+    offset = objects+264*count
+    nw, = struct.unpack_from('<I', data, offset)
+    start = offset+4
+    end = start+24*nw
+    nd, = struct.unpack_from('<I', data, end)
+    if nw > 175 or nd > 50:
+        raise ValueError('door inventory count outside physical table')
+    walls = [data[at:at+24] for at in range(start, end, 24)]
+    seen, totals = set(), Counter()
+    for at in range(end+4, end+4+16*nd, 16):
+        parts, f0, f1, b0, b1, _ = struct.unpack_from('<I4Hi', data, at)
+        if not 1 <= parts <= 2:
+            raise ValueError('invalid door part count')
+        for front, back in zip((f0, f1)[:parts], (b0, b1)[:parts]):
+            if (front >= nw or back >= nw or front == back or
+                    front in seen or back in seen or
+                    walls[front][16] != 2 or walls[back][16] != 2):
+                raise ValueError('invalid door membership')
+            seen.update((front, back))
+            totals['state pair', walls[front][18], walls[back][18]] += 1
+            if walls[f0][18] != 0:
+                sf, tf = struct.unpack_from('<II', walls[front])
+                sb, tb = struct.unpack_from('<II', walls[back])
+                if not (sf < len(sides)//6 and sb < len(sides)//6 and
+                        tf < 6 and tb < 6 and sides[sf*6+tf][0] == sb and
+                        sides[sb*6+tb][0] == sf):
+                    raise ValueError('active door faces not reciprocal')
+                totals['reciprocal active pairs'] += 1
+    for i, w in enumerate(walls):
+        if w[16] != 2:
+            continue
+        totals['door state / member', w[18], i in seen] += 1
+        if w[18] == 3 and i not in seen:
+            raise ValueError('closing door missing reversal lookup entry')
+        if struct.unpack_from('<i', w, 12)[0] != -1:
+            totals['linked door walls'] += 1
+    return totals
+
+
 def wall_animation_inventory(data, count, objects, pig, lib=None):
     """Read bounded saved wall records and separate active door clocks."""
     totals, clips, clocks, wraps = Counter(), Counter(), Counter(), Counter()
@@ -923,6 +966,7 @@ def main():
     render_counts, render_refs, render_lives = Counter(), Counter(), Counter()
     lifetime_matrix, lifetime_records = Counter(), 0
     wall_counts, wall_clips, door_clocks, weapon_wraps, wall_matrix = (Counter() for _ in range(5))
+    door_memberships = Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -931,6 +975,7 @@ def main():
         segments, = struct.unpack_from('<H', rdl, mine+3)
         count, objects, timer, _, _, reactor, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
+        door_memberships.update(door_membership_inventory(data, count, objects, rdl))
         wc, wl, dc, ww = wall_animation_inventory(data, count, objects, pig, lib)
         wall_counts.update(wc)
         wall_clips.update(wl)
@@ -996,6 +1041,7 @@ def main():
     if lib is not None:
         print('C89 wall duration matrix:', dict(sorted(wall_matrix.items())))
         print('C89 door clock matrix:', dict(sorted(verify_door_clocks(lib).items())))
+    print('Door membership inventory:', {str(k): v for k, v in door_memberships.items()})
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 
