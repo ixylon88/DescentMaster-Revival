@@ -599,3 +599,21 @@ wrap, multiplication and fixed-point division bounds in VCLIP.C.
 No new production write authorization. Maintainer confirms D2
 Win95 has no console banner during normal execution; exit code
 13 not explained by this observation.
+
+PR #119 merged; both final CI workflows passed. Verified artifact
+332 structure, 184 PIG, 32 object, 11 Python and ten integrated
+groups including 11 lifetime cases passed. PR #120 adds source-
+derived signed product and IDIV quotient bounds for lifetime
+Vclip renderers, using raw 4-byte play_time (net +210 bytes)
+and bounded unsigned math. Weapon positive wrap via
+((L-1) mod p)+1 for L>p; fireball no wrap. Local 26 sanitizer
+checks, 12 Python tests, 11230 arithmetic variants (8733/2497:
+1288 product, 1209 IDIV), full prior private #119 matrix with
+22 originals and 23 lifetime records passed. Both archives
+unchanged. Seven new integrated cases syntax checked; full new
+CLI and adapted older resource fixture pending CI. Prior
+robot-PIG and AI mutation suites not rerun separately. No
+new writer authorization. Next consider original wrap-loop
+cost, additional animation consumers and independent initial
+level-object context; do not impose arbitrary sample-derived
+limits.

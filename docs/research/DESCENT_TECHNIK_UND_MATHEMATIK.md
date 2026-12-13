@@ -2310,3 +2310,57 @@ separaten XP-Versuch, dass die D2-Win95-Version grundsätzlich
 keinen Konsolenbanner ausgibt. Das Fehlen des Banners ist
 daher kein eigenständiger Fehlernachweis. Exitcode 13 und die
 eigentliche Versionsanzeige bleiben separat zu klären.
+
+## Vom Feuerball zur Bildnummer: Festkommadivision (PR #120)
+
+![Schematische Explosion mit fünf Einzelbildern](figures/d1-lifetime-frame-sequence.svg)
+
+Sei n die Anzahl der Bilder, p die Gesamtspieldauer und t die
+Restlebensdauer in Rohwerteinheiten. In VCLIP.C berechnet die
+Originalengine zunächst x = (n-1)*t. Darauf folgt fixdiv(x,p),
+also der vorzeichenbehaftete Quotient q = trunc(65536*x/p).
+Die nächste Operation f2i ist der arithmetische Rechtsshift
+um 16 Bit. Für gewöhnliche positive Zeiten entspricht dies
+i = n-1-floor((n-1)*t/p). Der letzte mathematische Endpunkt
+t=0 wird bei einem Feuerball nicht mehr gezeichnet.
+
+![Zwei unabhängige arithmetische Grenzen und die Bildauswahl](figures/d1-lifetime-fixed-division.svg)
+
+Ein gültiger positiver Divisor ist notwendig, aber nicht
+hinreichend: Das erste Produkt und danach der Quotient müssen
+in signed 32 Bit passen. Der veröffentlichte FIX.H benutzt
+IDIV auf EDX:EAX; die Division kann trotz eines gültigen
+Divisors einen Divide Error auslösen. Die Grenze ist asymmetrisch:
+-2147483648 ist darstellbar, +2147483648 nicht.
+Unser C89-Prüfer kontrolliert beide Grenzen mit unsigned
+Beträgen und Divisionen, ohne selbst eine gefährliche
+Multiplikation oder eine native 64-Bit-Zahl zu benötigen.
+Der PIG-Leser behält nun die tatsächlichen Gesamtdauern
+statt der bisherigen positiven Flags (netto 210 weitere Bytes).
+
+Bei animierten Waffen zieht die Engine die Clipdauer ab,
+solange die Restlebensdauer größer als p ist. Das ist nicht
+einfach L mod p: Bei einem exakten positiven Vielfachen bleibt
+p übrig. Wir berechnen für L>p deshalb ((L-1) mod p)+1
+in konstanter Schrittzahl, ohne die möglicherweise teure
+Originalschleife auszuführen. Feuerbälle werden nicht
+zyklisch umgewickelt. Die neue Regel begrenzt nur die
+arithmetische Darstellbarkeit, nicht die praktische Laufzeit
+der ursprünglichen Engine.
+
+Lokal bestanden 26 C89-Sanitizerprüfungen und 12 Python-Tests.
+In 11230 unabhängigen Grenzfällen stimmten die Entscheidungen
+mit exakter Python-Arithmetik überein: 8733 zulässig,
+1288 scheitern am Produkt, weitere 1209 am IDIV-Quotienten.
+Alle 23 tatsächlichen Waffen-/Feuerballobjekte und die
+gesamte frühere private Referenzmatrix mit 22 Spielständen
+bestanden ebenfalls. Beide Archive unverändert. Die #119-CI
+und das verifizierte Artefakt bestanden; sieben zusätzliche
+integrierte Fälle sind vorbereitet, noch nicht im neuen
+Gesamtparser ausgeführt. Keine neue Schreibfreigabe oder
+Originalspielausführung.
+Quellen und Reproduktion:
+[Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[PIG](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #120](https://github.com/ixylon88/DescentMaster-Revival/pull/120).
