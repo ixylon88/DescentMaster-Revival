@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="title desc">
+<title id="title">Geisel und Powerup teilen die Animationssteuerung</title>
+<desc id="desc">Eine schematische Geisel und ein leuchtendes Powerup besitzen unterschiedliche Render- und Kollisionsfunktionen, verwenden aber beide CT_POWERUP für die Bildanimation.</desc>
+<rect width="720" height="300" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<text x="180" y="28" font-size="17" font-weight="bold">Geisel</text><text x="540" y="28" font-size="17" font-weight="bold">Powerup</text>
+<g stroke="#54718e" stroke-width="2">
+<circle cx="180" cy="61" r="19" fill="#e8c7a3"/><rect x="154" y="84" width="52" height="49" rx="14" fill="#a9c7e8"/>
+<path d="M154 93 L135 112 M206 93 L225 112 M169 133 V151 M191 133 V151" fill="none" stroke-width="9" stroke-linecap="round"/>
+<circle cx="173" cy="59" r="2.5" fill="#172b45" stroke="none"/><circle cx="187" cy="59" r="2.5" fill="#172b45" stroke="none"/><path d="M175 68 Q180 72 185 68" fill="none"/>
+<path d="M540 43 L585 96 L540 149 L495 96 Z" fill="#9cd3c7" stroke="#28796e"/><path d="M540 61 L570 96 L540 131 L510 96 Z" fill="#28796e" stroke="none" opacity=".65"/>
+</g>
+<text x="180" y="177" font-size="14">RT_HOSTAGE · Rettung</text><text x="540" y="177" font-size="14">RT_POWERUP · Aufnahme</text>
+<path d="M180 187 V207 H360 M540 187 V207 H360 V224" fill="none" stroke="#54718e" stroke-width="2"/>
+<rect x="150" y="225" width="420" height="48" rx="8" fill="#c9e9e0" stroke="#28796e"/>
+<text x="360" y="244" font-size="15" font-weight="bold">CT_POWERUP</text><text x="360" y="262" font-size="13">do_powerup_frame() · gemeinsame Bildanimation</text>
+<text x="360" y="291" font-size="11">Schematische Figuren, keine Originalspielgrafik.</text>
+</g></svg>

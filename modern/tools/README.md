@@ -1286,3 +1286,63 @@ record substitutions. Both archives unchanged. The #111 scripts
 and dependencies were recovered from the matching ZIP. No new C89
 rule or writer change in #112; the prior PIG and AI private mutation
 matrices were not repeated in this increment.
+
+### Powerup-control clip references (#113)
+
+Use the same explicit roots and archive command as #112, with
+`--library /path/to/dms-d1-resources.so` as in #110. The maintained
+inventory now also counts occupied CT_POWERUP records, their Vclip
+indices, frame counts and raw resource frame durations. It compares
+the C89 resource helper with an independent Python oracle for all 72
+clip indices (-1 through 70) per original record, with rendering
+disabled to isolate the control consumer. It additionally checks the
+original record and one inactive-union variant per record.
+
+GCC 14.2.0 strict C89 ASan/UBSan focused resource test:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+  -o /tmp/dms-d1-resources-tests
+/tmp/dms-d1-resources-tests
+python modern/tools/inspect_d1_saved_models.py --self-test
+```
+For the local host-library run, the unchanged PIG reader was reused
+from the verified #111 Linux diagnostic library, not rebuilt:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_resources.c -Wl,--no-as-needed \
+  /path/to/verified-pr111/dms-d1-resources.so -o /tmp/dms-d1-resources.so
+```
+The link uses the new resource checker and the existing PIG reader.
+The normal complete-library build in #110 and CI instead compiles
+both current sources directly. The #111 diagnostic ZIP SHA-256 and all
+five internal file checksums were checked again (see #112).
+The test-merge build identity remains ff2fb1d36c5e3bffd51b50573b6a7887b910d165.
+The prior artifact passed 332 structure, 184 PIG and 32 object
+tests and all eight integrated diagnostic groups again.
+
+New local tests: 39 focused C89 checks, seven Python tests
+(Python 3.13.5), 21 originals containing 811 CT_POWERUP objects
+(58 hostages, 753 powerups). 23 distinct referenced clips,
+all with positive resource frame durations. All hostages use clip
+33, eight frames, duration 12288 raw fixed-point units per frame.
+Of the 70 physical clips, 53 have defined frame counts.
+The 58,392 clip variants produced 42,983 accepted and 15,409
+rejected cases; 811 original records and 811 inactive-union cases
+also accepted. All outcomes matched the independent oracle.
+The 71,604 saved-model record substitutions passed again.
+Both private archive hashes remained unchanged.
+No full-game execution or new production writer integration.
+
+Tested blobs: dms_d1_resources.c 3d7279c8e28389aeecac64169f0ca2472469a3f9,
+test_d1_resources.c 050d587278d583cbbd832546d1ef423a8cd785cb,
+inspect_d1_saved_models.py 82d70f9a3cbe9f5775e3c10cb512699e4e6ceffa,
+dms_d1_pig.h ef8c172d4dd2162a71bec616174ff1bd1f36ac0e,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c.
+Five new full-parser fixtures are configured, syntax checked at
+verify_d1_streaming_positions.py blob 96f3eac1f582d7e35d9484426df6a321a656ff5c,
+but not yet executed against the new integrated CLI. The previously
+verified private dependencies are unchanged from #112.
+New CI, full parser rerun, positive frame-duration enforcement and
+timer arithmetic remain open.

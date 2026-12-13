@@ -2000,3 +2000,49 @@ Quellen und genaue Feldpositionen:
 [Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #112](https://github.com/ixylon88/DescentMaster-Revival/pull/112).
+
+## Geiseln und Powerups: gemeinsame Bildanimation (PR #113)
+
+![Geisel und Powerup verwenden dieselbe Animationsroutine](figures/d1-hostage-powerup-overview.svg)
+
+Beim Laden eines Levels setzt die Originalengine für Geiseln
+ausdrücklich CT_POWERUP und RT_HOSTAGE. Dieselbe Steuerung
+aktualisiert bei gewöhnlichen Powerups die Bildanimation.
+Die Geisel wird jedoch als Geisel gezeichnet und über eine
+eigene Kollisionsroutine gerettet. Steuerung, Rendering und
+Spielbedeutung sind also bewusst getrennt.
+
+![Unabhängiger Steuerungszugriff auf die Vclip-Tabelle](figures/d1-powerup-clip-consumers.svg)
+
+do_powerup_frame liest den gespeicherten Vclip-Index auch dann,
+wenn der Renderingtyp RT_NONE ist. Deshalb prüfen wir nun bei
+jedem belegten CT_POWERUP-Objekt, ob der Index auf einen
+definierten Clip in der physischen 70-Einträge-Tabelle verweist.
+Unbenutzte Slots bleiben unberücksichtigt. Die bisherige
+Bildindexprüfung der Renderingroutine wird nicht pauschal
+auf unsichtbare Objekte ausgeweitet.
+
+In 21 Originalspielständen fanden wir 58 Geiseln und 753
+Powerups mit dieser Steuerung. Alle Geiseln verwenden Vclip 33
+mit acht Bildern. Die Bilddauer beträgt 12288 / 65536 = 0,1875
+Sekunden; ein Durchlauf dauert damit 1,5 Sekunden.
+Die 753 Powerups verwenden 22 andere Clips. Insgesamt sind
+23 Clips referenziert, bei allen ist die Ressourcendauer positiv.
+Die Dauer und mögliche Überläufe der Zeitrechnung sind noch
+nicht Teil der neuen Regel.
+
+39 lokale C89-Prüfungen mit ASan/UBSan und sieben Python-Tests
+bestanden. Für jedes der 811 Originalobjekte wurden alle 72
+Clipwerte von -1 bis 70 bei abgeschaltetem Rendering eingesetzt:
+58.392 Fälle, davon 42.983 erwartungsgemäß angenommen und 15.409
+abgewiesen. Zusätzlich bestanden 811 unveränderte Objektprüfungen,
+811 Varianten mit inaktiver Union und die früheren 71.604
+Modellvarianten. Beide Archive unverändert. #112 CI erfolgreich;
+das unveränderte #111-Diagnoseartefakt bestand erneut 332
+Struktur-, 184 PIG- und 32 Objektprüfungen sowie die acht
+integrierten Testgruppen. Die neue Gesamtintegration mit fünf
+zusätzlichen Fällen ist vorbereitet, nicht ausgeführt.
+Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #113](https://github.com/ixylon88/DescentMaster-Revival/pull/113).
+Keine neue Schreibfreigabe.

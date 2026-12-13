@@ -50,6 +50,9 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
     /* Fireballs use object.id; hostage/powerup rendering uses the union.
        Weapon vclips use Weapon_info, not the saved vclip union. */
     if (render == 2U && !clip(m, id)) return 0;
+    /* POWERUP.C reads vclip_num through the control dispatcher, even
+       if rendering is disabled. Hostages also use CT_POWERUP. */
+    if (control == 13U && !clip(m, le32(p + 188U))) return 0;
     if (render == 4U || render == 5U) {
         v = le32(p + 188U);
         if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;

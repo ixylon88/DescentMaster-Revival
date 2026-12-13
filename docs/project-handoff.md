@@ -453,3 +453,20 @@ writer change. Next derive other active control/render consumers
 (e.g. hostage/powerup), then independently compare original level
 object initialization before any stricter reactor identity rule.
 #112 CI pending.
+
+PR #112 merged; both final CI workflows passed. PR #113 explains
+hostage CT_POWERUP from GAMESAVE.C and the shared POWERUP.C animation
+consumer; the resource checker now validates defined physical clip
+indices for occupied CT_POWERUP objects independently of rendering.
+No blanket mode whitelist or hostage ID rule, no timer or writer change.
+Local 39 C89 sanitizer checks, seven Python tests, 811 originals
+(58 hostages use clip 33, 753 powerups use 22 other clips), 58,392
+clip variants (42,983 accepted, 15,409 rejected), 811 inactive-union
+cases, 71,604 model variants. All matched the oracle; both archives
+unchanged. Local host library linked the new resource checker to
+the verified #111 PIG reader. The unchanged #111 artifact also
+passed 332 structure, 184 PIG, 32 object and eight integrated test
+groups. Five new integrated fixtures syntax checked, new full CLI
+and CI pending. Next examine resource frame durations and saved
+animation timer arithmetic, then other active control/render consumers
+and independent level-object initialization. No new authorization.
