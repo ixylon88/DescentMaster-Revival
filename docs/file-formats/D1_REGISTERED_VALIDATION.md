@@ -1485,3 +1485,45 @@ is not built locally. CI pending. Two-part behavior tested in
 isolated arithmetic, not demonstrated by the private samples.
 No write authorization or original-game execution. See
 [tools](../../modern/tools/README.md) and the German journal.
+
+## Active door membership and reciprocal level faces (PR #123)
+
+Pinned WALL.C wall_open_door searches the existing ActiveDoors
+entries (both front/back indices of each declared part) when
+reopening a closing wall. The previous count, type and uniqueness
+checks already establish a set of participating wall indices
+(door_seen). After the door table, require each WALL_DOOR wall
+with WALL_DOOR_CLOSING state to belong to that set. Diagnostic
+"door reversal membership" (reference). No blanket requirement
+for every nonclosed wall: do_door_open removes nonautomatic
+doors from the list without setting their wall state to CLOSED.
+Nor require front/back state equality: wall_frame_process changes
+only the first front wall from WAITING to CLOSING before the
+closing routine updates both sides.
+
+When independently validated level topology is available, for
+each part of an entry whose first front wall has state != CLOSED,
+require both wall side indices < 6 and reciprocal children
+at the specified segment sides. Existing geometry validation
+ensures unique matching reciprocal faces; the later saved-side
+walk checks ownership of each wall index. Diagnostic "door face
+pair" (reference). Preserve the old shape-only and missing-
+geometry scopes, and do not add a new geometric rule to closed
+entries. No new linked_wall equivalence rule between distinct
+parts; that and full state-transition/list consistency remain
+future work. The implementation reuses reader arrays and adds
+no retained metadata.
+
+Independent private inventory of 22 matched v7 saves: 738 door
+walls (716 closed unlisted, 10 opening unlisted, 2 opening
+listed, 7 waiting listed, 3 closing listed); 6 reciprocal
+active pairs, states (1,1):1, (2,2):3, (3,3):1, (3,2):1.
+No linked door wall or two-part sample. All satisfy the new
+prerequisites. Ten synthetic full-parser fixtures include
+two-part entries, misplaced opposite walls, asymmetric states
+and missing reversal membership; all accepted by previous
+#122 CLI in baseline mode. New full parser not built locally;
+three expected rejections/seven acceptances pending CI.
+14 Python self-tests passed, archives unchanged. No separate
+rerun of previous mutation matrices or original game, no
+production write authorization.

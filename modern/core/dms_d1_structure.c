@@ -253,6 +253,18 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                     r->wall_type[front] != 2U || r->wall_type[back] != 2U ||
                     r->door_seen[front] || r->door_seen[back])
                     return reference_error(r);
+                /* The engine locates the opposite wall through the
+                   connected segment and its reciprocal side. Check the
+                   actual pair when that level topology is available. */
+                if (r->geometry && r->wall_state[le16(p + 4U)] != 0U &&
+                    (r->wall_side[front] >= 6U || r->wall_side[back] >= 6U ||
+                     r->geometry->children[r->wall_segment[front]][r->wall_side[front]] !=
+                        r->wall_segment[back] ||
+                     r->geometry->children[r->wall_segment[back]][r->wall_side[back]] !=
+                        r->wall_segment[front])) {
+                    r->report->section = "door face pair";
+                    return reference_error(r);
+                }
                 r->door_seen[front] = r->door_seen[back] = 1U;
             }
             /* First front wall selects the active door clock consumer. */
@@ -334,6 +346,17 @@ static int counted(Reader *r, const char *name, unsigned long min,
             unsigned int link = r->wall_link[i];
             if (link != 65535U && (link == i || r->wall_link[link] != i))
                 return reference_error(r);
+        }
+    }
+    if (kind == DOOR) {
+        /* Reopening a closing wall searches every active door part.
+           Opening nonautomatic walls can legitimately leave the list
+           without changing their state. Do not require their membership. */
+        for (i = 0UL; i < r->walls; ++i) {
+            if (r->wall_type[i] == 2U && r->wall_state[i] == 3U && !r->door_seen[i]) {
+                r->report->section = "door reversal membership";
+                return reference_error(r);
+            }
         }
     }
     if (kind == FUEL_CENTER) {

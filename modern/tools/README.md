@@ -1964,3 +1964,46 @@ All five internal diagnostic checksums matched; test merge
 7fa7011d59836f877f6f7fead80976da09f0d0b0 verified.
 332 structure, 184 PIG, 32 object checks reran successfully.
 No production writer change.
+
+### Active door reversal membership and face pairs (#123)
+
+The independent inventory reuses the existing archive resolver
+and mine_sides parser. Run from the tools directory with the
+private inputs as in #122, omitting --library (inventory only).
+```sh
+python inspect_d1_saved_models.py --self-test
+python inspect_d1_saved_models.py \
+  --archive /private/updated-installations.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15
+python -m py_compile inspect_d1_saved_models.py verify_d1_streaming_positions.py
+python -c 'from verify_d1_streaming_positions import door_membership_self_test; from pathlib import Path; door_membership_self_test(Path("/path/to/pr122/dms-d1-structure-tests").resolve(), baseline=True)'
+```
+Python 3.13.5: 14 self-tests passed; 22 originals inspected.
+Door membership inventory: 716 closed unlisted, 10 opening
+unlisted, 2 opening listed, 7 waiting listed, 3 closing listed.
+Six reciprocal active pairs, state pairs (1,1):1, (2,2):3,
+(3,3):1, (3,2):1. No linked door walls observed. Both archive
+hashes unchanged (1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0
+and 2a0f11c1cd2f8b73c34b1ac58bf591790affae5d353097392213c137db4a2a5c).
+Ten new fixtures passed baseline=True; normal --self-test
+requires three rejections/seven acceptances. Locally used
+scripts match final Git blobs:
+inspect_d1_saved_models.py fa84cf0bd53234178b4bb825092f1174ba05dce9,
+verify_d1_streaming_positions.py ea7f377838dba304fdd69dc98b5209e15ef56446,
+inspect_d1_side_textures.py 8e73a6bd12a2b50d9228e45b3973ed014338ea96.
+Other dependencies extracted unchanged from the verified
+#122 script archive. No new local C89 compilation, no new
+private mutation matrices. New CLI integration pending CI.
+
+#122 CI passed. Diagnostic ZIP 16695776827 SHA-256
+834ecaf274cb44b91cdb89e15a1bb4d87ee6e2b6e2bacea984667adbe69a3362,
+scripts ZIP 16696095872 SHA-256
+a9c48e473d662cab57890bbcdfaa366764dc31581c0837c85091029797f97f4f.
+Five internal diagnostic checksums verified; build commit
+9584da0d4eb68955ad5fb30c967d2cd1d597c256 verified.
+Reran 332 structure, 184 PIG, 32 object, 14 Python tests,
+all twelve integration groups including eleven door time
+cases. No new writer authorization.

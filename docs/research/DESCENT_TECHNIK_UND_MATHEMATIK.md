@@ -2581,3 +2581,89 @@ Quellen: [WALL.C, Richtungsumkehr](https://github.com/videogamepreservation/desc
 [Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #122](https://github.com/ixylon88/DescentMaster-Revival/pull/122).
+
+## Türlisten und gegenüberliegende Segmentseiten (PR #123)
+
+![Zwei Türseiten verbinden benachbarte Segmente](figures/d1-door-face-pairs.svg)
+
+Eine Tür besteht in der gespeicherten Welt aus zwei Wanddatensätzen,
+je einem auf jeder Seite des Durchgangs. Ein ActiveDoors-Eintrag
+verwaltet bis zu zwei solche Paare. Die Engine ermittelt die
+gegenüberliegende Seite über Segments[seg].children[side] und
+find_connect_side; zwei gültige Wandnummern allein beweisen deshalb
+noch nicht, dass sie tatsächlich zusammengehören.
+
+Seien $f=(a,s)$ und $b=(b,t)$ die beiden Segmentseiten und $c$
+die Kindsegment-Abbildung. Für jedes aktiv verarbeitete Paar
+verlangen wir mit der unabhängig gelesenen Leveltopologie:
+
+$$
+c(a,s)=b,\qquad c(b,t)=a.
+$$
+
+Die bisherige Prüfung der Segmentseiten stellt außerdem sicher,
+dass jede gespeicherte Wand ihrer angegebenen Seite zugeordnet ist.
+Die neue Paarprüfung greift nur, wenn die Leveltopologie vorliegt
+und die erste Vorderwand einen aktiven Zustand hat. Eine
+geschlossene Listeintragung wird dadurch nicht neu eingeschränkt.
+Die Referenzdiagnose lautet "door face pair".
+
+![Türzustand und Mitgliedschaft in der aktiven Liste](figures/d1-door-membership.svg)
+
+Bei der Richtungsumkehr einer schließenden Tür sucht WALL.C den
+Wandindex unter den Vorder- und Rückseiten aller aktiven Teile.
+Fehlt er, ist die Suchvoraussetzung nicht erfüllt. Sei $A$ die
+Menge der Wandnummern, die in den aktiven Listeneinträgen vorkommen.
+Für jede Türwand $w$ im Zustand CLOSING verlangen wir daher
+
+$$
+w\in A.
+$$
+
+Der Parser besitzt bereits die Mitgliedschaftsmarkierungen door_seen;
+die neue Prüfung nach der Türliste benötigt keinen zusätzlichen
+Speicher. Diagnose: "door reversal membership".
+
+Wichtig ist die Ausnahme beim Öffnen: Eine nichtautomatische Tür
+wird nach Abschluss der Öffnungsanimation aus ActiveDoors entfernt,
+ohne dass WALL.C dabei zwingend den Öffnungszustand zurücksetzt.
+Ebenso ändert der Übergang vom Warten zum Schließen zunächst nur
+den Zustand der ersten Vorderwand. Daher verlangen wir weder eine
+pauschale Mitgliedschaft aller nichtgeschlossenen Wände noch
+identische Zustände der beiden Wandseiten.
+
+| Gespeicherter Zustand einer Türwand | In ActiveDoors | Nicht in ActiveDoors |
+|---|---:|---:|
+| Geschlossen | 0 | 716 |
+| Öffnend | 2 | 10 |
+| Wartend | 7 | 0 |
+| Schließend | 3 | 0 |
+
+Alle sechs aktiven Paare in den 22 Originalspielständen liegen
+auf gegenüberliegenden Segmentseiten. Drei Paare haben Zustand
+(2,2), eines (1,1), eines (3,3) und eines (3,2). Die tatsächliche
+Asymmetrie (3,2) bleibt zulässig. Es gibt keine gespeicherten
+zweiteiligen aktiven Türen oder gesetzten linked_wall-Verweise
+bei Türwänden in dieser Referenzmenge. Die neuen synthetischen
+Fälle decken zwei Teile, vertauschte Gegenwände, asymmetrische
+Zustände und fehlende Einträge ab. Die Bezeichnung zweiteilig
+beschreibt hier die ActiveDoors-Struktur, nicht eine vollständig
+nachgewiesene ursprüngliche linked_wall-Topologie.
+
+Lokal wurden die 22 Originale lesend mit dem unabhängigen Python-
+Inventar ausgewertet; die sechs Paare und alle drei schließenden
+Wandseiten erfüllen die neuen Bedingungen. 14 Python-Tests
+bestanden, beide Archive unverändert. Zehn neue integrierte
+Fälle wurden mit dem vorherigen #122-Parser als Baseline
+ausgeführt und angenommen. Die neue C89-Parserfassung ist
+noch nicht lokal gebaut, ihre erwarteten drei Ablehnungen und
+sieben Annahmen sind Aufgabe der neuen CI. Die früheren privaten
+Mutationsmatrizen wurden diesmal nicht erneut ausgeführt.
+Die #122-CI und das verifizierte Diagnoseartefakt bestanden
+alle bisherigen Integrationsgruppen. Keine Schreibfreigabe.
+
+Quellen: [WALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L420-L638),
+[Zustandsdispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L948-L971),
+[Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Reproduktion](../../modern/tools/README.md),
+[PR #123](https://github.com/ixylon88/DescentMaster-Revival/pull/123).
