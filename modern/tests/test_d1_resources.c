@@ -70,6 +70,16 @@ int main(void)
     o[12]=0U; check(dms_d1_resource_object(&m,o), "inactive timing ignored");
     o[10]=13U; m.vclip_positive_time[65]=1U;
     check(dms_d1_resource_object(&m,o), "positive duration restored");
+    put32(o+192U,0x80000000UL); check(!dms_d1_resource_object(&m,o), "timer signed minimum");
+    put32(o+192U,0x80003332UL); check(!dms_d1_resource_object(&m,o), "timer one below safe bound");
+    put32(o+192U,0x80003333UL); check(dms_d1_resource_object(&m,o), "timer at safe bound");
+    put32(o+192U,0xffffffffUL); check(dms_d1_resource_object(&m,o), "negative timer allowed");
+    put32(o+192U,0x7fffffffUL); check(dms_d1_resource_object(&m,o), "positive timer not capped");
+    o[12]=4U; put32(o+192U,0x80000000UL);
+    check(!dms_d1_resource_object(&m,o), "visible active timer underflow risk");
+    o[10]=0U; check(dms_d1_resource_object(&m,o), "render-only timer ignored");
+    o[4]=255U; o[10]=13U; check(dms_d1_resource_object(&m,o), "unused timer ignored");
+    o[4]=3U; o[12]=0U; put32(o+192U,0UL);
     o[196]=255U; check(dms_d1_resource_object(&m,o), "hidden frame not a draw index");
     put32(o+188U,64UL); check(!dms_d1_resource_object(&m,o), "hidden undefined clip");
     put32(o+188U,70UL); check(!dms_d1_resource_object(&m,o), "hidden clip outside array");

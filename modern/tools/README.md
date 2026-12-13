@@ -1414,3 +1414,68 @@ Executed old artifact: 332 structure, 184 PIG and 32 object checks,
 all nine integrated groups (five powerup-control cases) and seven
 inventory tests passed. No original-game execution or production
 write authorization.
+
+### Powerup timer subtraction and loop cost (#116)
+
+Source: pinned GAME.C calc_frame_time clamps the normal simulation
+delta to 65536/150..65536/5; debug fixed_frametime can override
+it, arcade halves it. This check covers the ordinary bounded
+nonnegative delta, not arbitrary debug or demo timing. The resource
+checker rejects possible signed underflow of the saved CT_POWERUP
+timer at the maximum normal delta. No duration-dependent loop
+budget is imposed. Python computes the exact count without
+executing large loops, and tests the formula against 1050 short
+explicit loops and signed endpoint cases.
+
+Local reproducibility, GCC 14.2.0 and Python 3.13.5:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+  -o /tmp/dms-d1-resources-tests
+/tmp/dms-d1-resources-tests
+python modern/tools/inspect_d1_saved_models.py --self-test
+```
+Direct Git checkout failed DNS. Locally copied public core sources
+and test/header text were verified against their base Git blobs.
+The new local host-library run linked the new resource checker
+against the unchanged, verified #114 PIG reader:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_resources.c -Wl,--no-as-needed \
+  /path/to/verified-pr114/dms-d1-resources.so -o /tmp/dms-d1-resources.so
+```
+Use the full current-library build in #114 for an ordinary checkout.
+Run the same private archive command and explicit roots as #114
+with the matching library. Local 52 sanitizer checks, nine Python
+tests, 7299 active timer variants (5677 accepted, 1622 rejected),
+811 inactive and 811 unused timer variants accepted. The previous
+58,392 clip substitutions, 71,604 model substitutions and 350
+duration-mutated PIG reads / 1400 object checks passed again.
+All 811 original active timers are representable at maximum
+normal delta: worst-frame loop count distribution 1:54, 2:298,
+3:226, 4:84, 6:149. Both archive hashes unchanged.
+No private data committed, no original-game execution.
+
+Verified local final blobs: dms_d1_resources.c
+4b3f13d694a9f0018a2097abf985980681c35169, test_d1_resources.c
+777158e648fd7f5f05ed5b7765fa041aa02eb9e7, inspect_d1_saved_models.py
+efde1ea2b4cc1093766eea0ba1eb2e4da61fd26d. Header blobs unchanged
+from #114. Seven private/integration Python dependencies match #114.
+Integrated script syntax checked at blob
+c7954321705e35e4e27c69b86be5a9cf3ce0cab1; seven additional
+fixture cases prepared, not executed against the new full CLI.
+
+#114 follow-up: both final CI workflows passed. Downloaded
+diagnostics artifact 16650460324 (ZIP SHA-256
+2205b00e3d00766749f5d5f98a3aa203af374f693b8f166ec14c31c71996b24d)
+and scripts artifact 16649723513 (ZIP SHA-256
+24ab1825a33283e052fc1df1c0280e16308217fa65f99f6a42ff072d742c03a8).
+Both ZIP hashes and all five internal diagnostic checksums verified.
+Build test merge 16eda2a4dde6d539501287bb5068674486376777
+verified against the #114 head and base. The extracted artifact
+passed 332 structure, 184 PIG and 32 object tests, eight Python
+inventory tests and all nine integrated fixture groups, including
+ten powerup-control/duration cases. The earlier private robot
+PIG and AI mutation matrices were not repeated this increment.
+New full CLI rebuild and CI remain pending.

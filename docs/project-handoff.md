@@ -488,3 +488,22 @@ matrices not rerun in #114. Next derive FrameTime subtraction
 bounds and practical loop iteration cost from original sources
 before any saved-timer rule; continue other consumer checks and
 independent level-object initialization. No writer authorization.
+
+PR #114 merged; both final CI workflows passed. PR #115 promoted
+dev through #114 into main by merge commit; both Git trees identical
+at that milestone. Verified #114 artifact: 332 structure, 184 PIG,
+32 object tests, eight Python inventory tests and all nine integrated
+groups. PR #116 checks potential signed timer underflow for occupied
+CT_POWERUP objects at ordinary FrameTime <= 13107; no extra metadata
+or arbitrary loop cost threshold. Local 52 sanitizer checks, nine
+Python tests, 7299 active timer trials (5677/1622) and 811 each
+inactive/unused variants passed; prior model, clip and duration
+matrices rerun. 811 original objects require at most six additions
+at max normal delta; analytical count, not runtime measurement.
+Both archives unchanged. Local new resource library linked to
+verified unchanged #114 PIG reader; full new CLI and CI pending.
+Seven integrated cases configured, syntax checked. Prior robot PIG
+and AI private matrices not rerun. Next consider remaining animation
+consumer arithmetic (including frame byte semantics and practical
+loop cost policy), then other consumer and level-object checks.
+No new writer authorization.
