@@ -1073,3 +1073,50 @@ expected occupied-slot rejections (105 object-table runs).
 Both archive hashes unchanged. Five integrated fixture scenarios
 configured, syntax checked; full new CLI and CI pending.
 See [tools](../../modern/tools/README.md).
+
+## Ghost reactor and global presence state (PR #112, research)
+
+The observed (OBJ_GHOST, CT_CNTRLCEN, MT_NONE, RT_NONE) tuple is
+intentional in the published source. Pinned source revision
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C)
+init_controlcen_for_level (approximately 340-405) scans for a
+physical reactor and a robot with a nonzero boss flag. With a boss
+and outside multiplayer without robots, it changes the reactor's
+type to OBJ_GHOST and render to RT_NONE, and clears the global
+Control_center_present. It does not change the object's control
+or movement selectors in that branch. The alternate branch computes
+reactor gun positions and sets presence to one. The routine resets
+the hit/seen/fire-time fields and the dead-object sentinel.
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)
+StartNewLevelSub calls the initializer.
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+dispatches CT_CNTRLCEN regardless of the type selector;
+CNTRLCEN.C do_controlcen_frame returns immediately if presence is
+zero. [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+starts the level during restoration, then reads raw object records
+and separately restores the global reactor fields (1025ff).
+Presence (+12 in the 20-byte reactor state) is distinct from the
+destroyed flag (+0 in the earlier timer block).
+
+Independent matched reference inventory:
+
+| Present | Destroyed | Physical reactors | Ghost reactors | Noncanonical other control | Dead index sentinel | Boss flags/counts | Saves |
+|---:|---:|---:|---:|---:|---|---|---:|
+| 1 | 0 | 1 | 0 | 0 | yes | none | 18 |
+| 1 | 1 | 1 | 0 | 0 | no | none | 2 |
+| 0 | 0 | 0 | 1 | 0 | yes | 2:1 | 1 |
+
+The last row is built-in level 27. Boss presence in this inventory
+means an occupied OBJ_ROBOT whose independently selected PIG
+definition has a nonzero boss byte, not a proof of a live boss
+or of the initial level population. The producer explains the
+observed exception; it does not establish a complete cross-field
+rejection rule for altered or unusual missions. In particular,
+do not require a boss still present in a saved object table, or
+equate presence with not destroyed. Future independent level-object
+identity and initialization checks should establish the scope before
+tightening these cross-field constraints. No C89 rejection change,
+repair, runtime or writer authorization in this research step.
+Six Python tests and 21 original inventories passed; both archives
+unchanged. See [tools](../../modern/tools/README.md).

@@ -436,3 +436,20 @@ cases configured, new CI pending; shape-only and writer unchanged.
 Next verify #111 integration, investigate other type/control/render
 consumers (including the ghost/reactor observation) and derive
 narrow rules with source and private evidence.
+
+PR #111 merged; both final CI workflows passed. Verified #111
+diagnostics and scripts rerun: 332 structure, 184 PIG, 32 object
+checks, all integrated fixture groups (including five morph cases),
+105 private morph trials and 71,604 model trials, archive hashes
+unchanged. Prior private PIG and AI matrices not repeated this
+increment. PR #112 explains the ghost reactor from original
+CNTRLCEN.C: boss-level initialization clears presence and changes
+type/render to OBJ_GHOST/RT_NONE without changing control. Saved
+global presence is separate from destroyed. The 21 matched saves
+show 18 present undestroyed physical reactors, two present destroyed
+physical reactors, one absent undestroyed ghost with flag-2 boss
+in built-in level 27. Six Python tests passed. No new C89 or
+writer change. Next derive other active control/render consumers
+(e.g. hostage/powerup), then independently compare original level
+object initialization before any stricter reactor identity rule.
+#112 CI pending.
