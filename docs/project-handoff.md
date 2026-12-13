@@ -417,3 +417,22 @@ cases configured and new CI pending. No writer or complete identity
 rule. Next verify #110 integration, then research alternate render
 and control consumers, remaining model semantics and other #54
 requirements before write gating.
+
+PR #110 merged; both final CI workflows passed. Verified #110
+diagnostics and scripts rerun: 332 structure, 184 PIG checks,
+all integrated fixtures including three saved-model scenarios,
+71,604 saved-model trials, 1,144 PIG trials, 21 originals and
+252 AI mutations. Both archives unchanged. PR #111 inventories
+all occupied object mode tuples: 1,797 records, 12 tuples,
+no occupied morph selectors. A ghost with reactor control and
+hostages with powerup control are observed; do not use the
+sample as a blanket whitelist. New shared reference check rejects
+CT_MORPH or RT_MORPH in occupied in-level v7 object records only;
+the ordinary writer finishes morphs before serialization, and
+unused slots remain ignored. Local 32 C89 sanitizer checks,
+five Python tests, 105 private object-table cases (42 accepted,
+63 rejected); both archive hashes unchanged. Five integrated
+cases configured, new CI pending; shape-only and writer unchanged.
+Next verify #111 integration, investigate other type/control/render
+consumers (including the ghost/reactor observation) and derive
+narrow rules with source and private evidence.

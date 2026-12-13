@@ -6,6 +6,7 @@ import ctypes as C
 import os
 from pathlib import Path, PurePosixPath
 import struct
+import subprocess
 import tempfile
 import unittest
 
@@ -130,6 +131,46 @@ def verify_models(data, count, objects, pig, lib):
     return totals
 
 
+def object_modes(data, count, objects):
+    """Count occupied type/control/movement/render tuples, not stale unions."""
+    return Counter(tuple(data[at+j] for j in (4, 10, 11, 12))
+                   for at in range(objects, objects+264*count, 264)
+                   if data[at+4] != 255)
+
+
+def verify_morph_states(data, count, objects, executable):
+    """Test the shared object-table parser on isolated copies of an exact save."""
+    live = next((at for at in range(objects, objects+264*count, 264)
+                 if (data[at+4], data[at+10], data[at+12]) == (2, 1, 1)), None)
+    unused = next((at for at in range(objects, objects+264*count, 264)
+                   if data[at+4] == 255), None)
+    if live is None:
+        raise ValueError('no active polygon robot for the mutation test')
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory)/'reference.sg0'
+
+        def trial(blob, accepted):
+            target.write_bytes(blob)
+            result = subprocess.run([str(executable.resolve()), '--check-objects', str(target)],
+                                    capture_output=True, check=False)
+            if result.returncode != (0 if accepted else 1) or target.read_bytes() != blob:
+                raise ValueError(f'morph matrix: exit {result.returncode}, expected {accepted}')
+            totals['accepted' if accepted else 'rejected'] += 1
+
+        trial(data, True)
+        for control, render in ((11, 1), (1, 6), (11, 6)):
+            changed = bytearray(data)
+            changed[live+10], changed[live+12] = control, render
+            trial(changed, False)
+        if unused is not None:
+            changed = bytearray(data)
+            changed[unused+10], changed[unused+12] = 11, 6
+            trial(changed, True)
+            totals['unused slot cases'] += 1
+    return totals
+
+
 class Tests(unittest.TestCase):
     def test_scope(self):
         pig = bytearray(ROBOTS+4+486)
@@ -173,6 +214,16 @@ class Tests(unittest.TestCase):
         struct.pack_into('<i', pig, ROBOTS+8, 0)
         self.assertEqual(joint_minimum(pig, 0), 0)
 
+    def test_object_modes(self):
+        data = bytearray(264*4)
+        for i, values in enumerate(((2, 1, 1, 1), (2, 11, 1, 6),
+                                    (255, 11, 1, 6), (2, 0, 0, 1))):
+            for j, value in zip((4, 10, 11, 12), values):
+                data[264*i+j] = value
+        self.assertEqual(object_modes(data, 4, 0),
+                         Counter({(2, 1, 1, 1): 1, (2, 11, 1, 6): 1,
+                                  (2, 0, 0, 1): 1}))
+
     def test_fingerprint(self):
         with self.assertRaises(ValueError):
             inventory(b'', 0, 0, b'')
@@ -187,6 +238,7 @@ def main():
     p.add_argument('--special', type=Path)
     p.add_argument('--special-root')
     p.add_argument('--library', type=Path, help='matching host C89 resource library')
+    p.add_argument('--object-executable', type=Path, help='matching C89 object-table test CLI')
     args = p.parse_args()
     if args.self_test:
         return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
@@ -206,6 +258,7 @@ def main():
         raise ValueError('no selected v7 saves')
     totals = Counter()
     matrix = Counter()
+    modes, morph_matrix = Counter(), Counter()
     lib = load_resource_library(args.library) if args.library else None
     for root, data in cases:
         pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
@@ -214,12 +267,18 @@ def main():
         segments, = struct.unpack_from('<H', rdl, mine+3)
         count, objects, _, _, _, _, _ = locate(data, segments)
         totals.update(inventory(data, count, objects, pig))
+        modes.update(object_modes(data, count, objects))
+        if args.object_executable is not None:
+            morph_matrix.update(verify_morph_states(data, count, objects, args.object_executable))
         if lib is not None:
             matrix.update(verify_models(data, count, objects, pig, lib))
         totals['originals'] += 1
     if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
         raise ValueError('archive changed')
     print('Saved robot model inventory:', dict(sorted(totals.items())))
+    print('Occupied object modes (type, control, movement, render):', dict(sorted(modes.items())))
+    if args.object_executable is not None:
+        print('C89 morph-state object-table matrix:', dict(sorted(morph_matrix.items())))
     if lib is not None:
         print('C89 saved model record matrix:', dict(sorted(matrix.items())))
     print('Original archive hashes unchanged:', *hashes.values())

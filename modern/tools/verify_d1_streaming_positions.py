@@ -407,6 +407,31 @@ def saved_model_self_test(exe):
     print('3 integrated saved-model cases; byte preservation passed')
 
 
+def morph_state_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+12] = 1
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == good
+        for control, render in ((11,1), (1,6), (11,6)):
+            changed = bytearray(save)
+            changed[robot+10], changed[robot+12] = control, render
+            s.write_bytes(changed)
+            assert run(exe,s,p,l,locate=True) == (7,'objects',robot+264,(0,)*16)
+            assert s.read_bytes() == changed
+        changed = bytearray(save)
+        changed[robot+264+10], changed[robot+264+12] = 11, 6
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('5 integrated morph-state cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -424,6 +449,7 @@ def main():
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)
+        morph_state_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')

@@ -1015,3 +1015,61 @@ independent oracle (15,652 accepted, 55,952 rejected). Earlier
 Full integrated CLI tests configured but not yet executed; no
 runtime or write authorization change. See #109 sources and
 [tools](../../modern/tools/README.md).
+
+## Object mode tuples and transient morph selectors (PR #111)
+
+The packed object stores type at +4, control at +10, movement at
++11 and render at +12. Their individual numeric bounds do not prove
+that their combination is meaningful. Published source at
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[OBJECT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.H)
+defines the selectors; [MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C)
+morph_start changes CT_AI/RT_POLYOBJ to CT_MORPH/RT_MORPH and saves
+transient movement/control data in memory. [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C)
+dispatches CT_MORPH to do_morph_frame and falls through to AI.
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+686ff explicitly finishes occupied RT_MORPH objects before writing
+the object table. With morph data it restores saved control and
+movement and sets RT_POLYOBJ; without morph data it sets
+OF_SHOULD_BE_DEAD, CT_NONE, MT_NONE and RT_POLYOBJ. The transient
+morph work records are not serialized/restored by that object-state
+path. A persistent CT_MORPH selector, even if the render selector
+is inconsistent, is outside the supported ordinary in-level v7
+save state. Reject CT_MORPH (11) or RT_MORPH (6) in occupied slots
+as a conservative reference prerequisite; do not repair them.
+Unused OBJ_NONE slots remain ignored. Shape-only reading and
+the standalone resource helper are unchanged. The shared reference
+parser returns REFERENCE in section objects; no writer integration.
+This is not a general judgment of corruption or a claim of a crash.
+
+The independent inventory of 21 matched original saves yields:
+
+| Object type | Control | Movement | Render | Occupied |
+|---|---|---|---|---:|
+| 1 | 2 | 0 | 2 | 14 |
+| 2 | 1 | 1 | 1 | 918 |
+| 3 | 13 | 0 | 4 | 58 |
+| 4 | 4 | 1 | 1 | 21 |
+| 5 | 9 | 1 | 1 | 2 |
+| 5 | 9 | 1 | 7 | 9 |
+| 7 | 13 | 0 | 5 | 698 |
+| 7 | 13 | 1 | 5 | 55 |
+| 9 | 0 | 0 | 1 | 2 |
+| 9 | 16 | 0 | 1 | 18 |
+| 12 | 16 | 0 | 0 | 1 |
+| 13 | 14 | 0 | 0 | 1 |
+
+Total 1,797 occupied records; no occupied morph selectors. In
+particular the observed ghost with control 16 and hostages with
+control 13 show why a naive type/control equality table or a
+whitelist from only ordinary robot objects is inadequate. These
+observations are not a guarantee that all observed tuples are
+canonical; investigate the consumers and special ghost/reactor
+state separately. No other combination is newly rejected.
+
+Local strict C89 ASan/UBSan: 32 object checks, five Python tests,
+21 originals plus 21 unused-slot positive mutations and 63
+expected occupied-slot rejections (105 object-table runs).
+Both archive hashes unchanged. Five integrated fixture scenarios
+configured, syntax checked; full new CLI and CI pending.
+See [tools](../../modern/tools/README.md).
