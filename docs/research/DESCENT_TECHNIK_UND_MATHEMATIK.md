@@ -2184,3 +2184,32 @@ Quellen und Reproduktion:
 [PIG-Format](../file-formats/D1_PIG_METADATA.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #117](https://github.com/ixylon88/DescentMaster-Revival/pull/117).
+
+## Versionsbanner und EXE-Identität (PR #118)
+
+Ein Versionsbanner ist kein eindeutiger Fingerabdruck. Die
+beiden Registered-1.4a-Builds vom 2. und 15. Mai 1995 besitzen
+dieselbe Versionsnummer, aber unterschiedliche SHA-256-Werte.
+Venture und Anniversary verwenden im untersuchten Archiv hingegen
+byteidentische EXE-Dateien vom 2. Mai. Auch Descent II besitzt
+verschiedene 1.2-Builds. Bei D2 werden Edition, Datum und Uhrzeit
+aus getrennten Stringfragmenten gewonnen; die Formatzeichenkette
+enthält Platzhalter für die Versionsnummer.
+
+Der Maintainer meldet eine weitere D1-Variante, Test Flight,
+Shareware 1.5 (3-Level), datiert 7/5/95. Diese EXE ist in
+unseren bislang vorliegenden Archiven nicht enthalten. Der neue
+Scanner erkennt die gemeldete Zeichenkette im synthetischen Test;
+das ist noch kein unabhängiger Nachweis der Binäridentität oder
+eines weiteren Speicherformats.
+
+Lokal: vier Python-Tests und die lesende Inventarisierung
+aller 66 EXE-Vorkommen (42 unterschiedliche Prüfsummen).
+24 Vorkommen lieferten passende Bannerfragmente, 42 keine.
+Beide Archive unverändert. Die genaue Übersicht mit Daten und
+Fundpositionen steht in den
+[historischen Formatdetails](../file-formats/D1_HISTORICAL_FORMATS.md);
+[Werkzeuge](../../modern/tools/README.md).
+[PR #118](https://github.com/ixylon88/DescentMaster-Revival/pull/118).
+Keine EXE ausgeführt, keine vollständige Versionsressourcenanalyse
+oder Änderung der Schreibfreigabe. Neue CI ausstehend.

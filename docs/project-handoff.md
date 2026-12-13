@@ -524,3 +524,14 @@ consumers. No writer authorization. New CI pending.
 Potential additional D1 Shareware version reported by maintainer:
 identity/format not yet verified; do not apply Registered-v7 rules
 without independent identification and matching reference resources.
+
+PR #117 merged. PR #118 separate version research: Test Flight
+reported as D1 Shareware 1.5 (3-Level), banner date 7/5/95.
+New binary not yet supplied in the scanned archive; no format
+support assumed. Read-only banner scanner tested against 66 EXE
+occurrences / 42 distinct hashes; four synthetic tests passed,
+both archives unchanged. D1 May 2, 1995 Venture and Anniversary
+EXEs identical; May 15 build differs. D2 edition/date/time
+fragments recovered separately from the formatted banner. Historical
+format overview, tools and journal updated. No production changes.
+Continue #117 lifetime Vclip implementation separately; new CI pending.

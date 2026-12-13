@@ -89,6 +89,7 @@ jobs:
           /tmp/dms-d1-pig-tests
           python3 modern/tools/inspect_d1_robot_joints.py --self-test
           python3 modern/tools/inspect_d1_saved_models.py --self-test
+          python3 modern/tools/inspect_descent_exe_versions.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
             -o /tmp/dms-d1-resources-tests

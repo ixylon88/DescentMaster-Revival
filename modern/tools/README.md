@@ -1512,3 +1512,33 @@ nine previous Python self-tests and all nine integrated groups
 (including 17 powerup cases) passed. Private mutation matrices
 not rerun this increment. The new script is covered by the existing
 CI self-test; new CI pending. No C89/writer change.
+
+### EXE banner inventory (#118)
+
+Python 3.13.5, using the existing libarchive-backed private reader.
+```sh
+python modern/tools/inspect_descent_exe_versions.py --self-test
+python modern/tools/inspect_descent_exe_versions.py /private/installations.7z /private/special.7z > exe-versions.tsv
+```
+An extracted directory can also be supplied. The script records
+all EXE occurrences, size, SHA-256, exact matching ASCII fragment
+and byte offset, or an explicit no-match row. It uses narrowly
+targeted banner/date patterns and nearby D2 format-string fragments,
+not arbitrary generic driver or revision strings. Numeric D2
+versions are not reconstructed from machine code. It does not
+execute the EXEs, unpack internal executable compression, scan all
+possible encodings or parse PE version resources. Utility and
+launcher titles are labelled separately. Keep the private TSV out
+of the repository.
+
+Local four synthetic tests passed (Test Flight string fixture,
+Registered, D2 fragments, driver version negative). Private scan:
+66 EXE occurrences, 42 distinct SHA-256 hashes, 24 occurrences
+with matching banner fragments, 42 without, 92 TSV data rows.
+Both input archive SHA-256 hashes unchanged from #116.
+Tested Git blobs: inspect_descent_exe_versions.py
+b5277c724b1f1e0e19a46fd383bddfbf42383a93; reused audit_d1_assets.py
+0c98205299c2cac98ac6680830ecf3ae5ba54776, recovered from the
+#116 scripts ZIP (hash documented above). New Test Flight
+binary not in scanned archives; synthetic test is not binary evidence.
+The new self-test is included in CI; new CI pending.

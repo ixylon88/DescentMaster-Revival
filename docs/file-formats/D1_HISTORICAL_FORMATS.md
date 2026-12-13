@@ -14,7 +14,7 @@ Shareware and Registered were separate release tracks. The apparent gap in the R
 | 1.3 | Released | Not released |
 | 1.4 | Released | Released |
 | 1.4a | No release documented | Released |
-| 1.5 | No release documented | Released |
+| 1.5 | Test Flight (3-Level), maintainer report; binary not yet verified | Released |
 
 Shareware 1.0 appeared in December 1994; the 1.1–1.4 updates followed in 1995. Full in-level save/restore was introduced to Shareware in 1.4. Earlier versions require separate investigation of the embedded pilot slots. The supplied Registered 1.5 executable identifies itself as a January 5, 1996 build; executable build dates are not necessarily public release dates.
 
@@ -102,3 +102,56 @@ python modern/tools/inspect_d1_historical.py --profile shareware-v5 --segments 2
 ```
 
 Exit 0 means the candidate section lengths reach exact EOF, 1 means rejection/read failure, 2 means partial Shareware observation (not a success). The probe is not an object or semantic validator. 26 synthetic checks and Python compilation passed locally. The identical tested script was used on all nine new saves: eight exact-length matches, one partial Shareware result, both v6 cross-profile attempts rejected. Original archive SHA-256 unchanged. No game execution, C89 reference checks, or edited-save tests were performed in this increment. Keep #54's v7 work separate; revisit legacy slots, full DSSS layout, and profile-specific validation before enabling any historical write support.
+
+## Executable banner inventory (PR #118)
+
+Read-only scan of the existing two private archives: 66 EXE
+occurrences, 42 distinct SHA-256 hashes, 24 occurrences with
+matching targeted banner fragments, 42 without. The smaller
+special-state archive contains no EXEs. Neither archive changed.
+Strings below are exact matched fragments; edition/version labels
+in the left column are installation labels. Dates in banners are
+not necessarily release dates.
+
+| D1 installation label | Matching version/date or edition fragment | File offset |
+|---|---|---|
+| Shareware 1.0 | Version 1.0  12/15/94 | e371c |
+| Shareware 1.1 | Version 1.1  1/6/95 | e5fb8 |
+| Shareware 1.2 | Version 1.2  Feb 22, 1995 | e89b8 |
+| Shareware 1.3 | Version 1.3  March 6, 1995 | e8bb8 |
+| Shareware 1.4 | Version 1.4  4/11/95 | eb1b8 |
+| Registered 1.0 | v1.0   2/14/95 | f95ac |
+| Registered 1.4 | Registered v1.4 April 14, 1995 | f8620 |
+| Registered 1.4a (Venture and Anniversary) | Registered v1.4a May 2, 1995 | f6620 |
+| Registered 1.4a | Registered v1.4a May 15, 1995 | f7620 |
+| Registered 1.5 | Registered v1.5 Jan 5, 1996 | fda20 |
+| Destination Saturn | Destination Saturn | f4fb0 |
+
+Venture and Anniversary have identical executable SHA-256, distinct
+from the May 15 build. The supplied new Test Flight report reads
+`Descent  Shareware   Version 1.5   (3-Level)  7/5/95`. It is
+not present in the scanned archives; identity, actual byte string,
+resources and pilot/save format remain unverified. The older
+absence-of-documentation statement is superseded by this report,
+not by proof of release history or format compatibility.
+
+D2 executable banners contain the format string
+`DESCENT 2 %s v%d.%d` and separate edition/date/time fragments.
+The numeric version below is the installation label, not a parsed
+integer argument to the format string.
+
+| D2 installation label | Edition fragment(s) | Date fragment | Time fragment |
+|---|---|---|---|
+| Demo 1.0 | Interactive Demo | Dec 14 1995 | 20:34:30 |
+| Registered 1.0 | Full Version | Feb 25 1996 | 20:40:54 |
+| Registered 1.1 and Abyss 1.1 | Full Version | Jun 14 1996 | 15:20:14 |
+| Registered 1.2 | Full Version | Nov 27 1996 | 13:08:34 |
+| Vertigo Venture 1.2 | Full Version; Vertigo Enhanced | Oct 30 1996 | 11:46:00 |
+
+The two 1.1 game EXEs have identical SHA-256; the two 1.2 builds
+differ. The Win95 executable has no matching banner from this
+targeted scan. DLOW has launcher title fragments, not a game
+engine version. Utility setup banners are separate and may not
+match the engine version. No binary execution, unpacking or
+exhaustive PE version-resource analysis. See
+[reproducible inventory tool](../../modern/tools/README.md).
