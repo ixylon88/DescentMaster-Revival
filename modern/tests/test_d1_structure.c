@@ -1,4 +1,6 @@
 #include "../core/dms_d1_structure.h"
+#include "../core/dms_d1_position_policy.h"
+#include "../core/dms_d1_validation.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,6 +97,66 @@ static void test_references(void)
     data[5474UL] = 255U; /* no trigger */
     put32(5507UL, 1UL); /* one active door part */
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    /* Absolute independent fixture offsets: player ends at 0x1431.
+       Check all five slots/difficulties without requiring possession. */
+    for (i = 0U; i < 5U; ++i) {
+        data[0x1431UL] = data[0x1432UL] = (unsigned char)i;
+        put32(0x1433UL, (unsigned long)i);
+        expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    }
+    data[0x1431UL] = 5U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected primary weapon");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x1431UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected primary weapon");
+    data[0x1431UL] = 0U;
+    data[0x1432UL] = 5U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected secondary weapon");
+    data[0x1432UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "selected secondary weapon");
+    data[0x1432UL] = 0U;
+    put32(0x1433UL, 5UL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0x10000UL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_SETTINGS, "difficulty");
+    put32(0x1433UL, 0UL);
+    /* Deliberately not a new rule for noncanonical truth values. */
+    put32(0x1437UL, 2UL);
+    put32(0x143bUL, 0xffffffffUL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x1437UL, 0UL);
+    put32(0x143bUL, 0UL);
+    /* The level in the packed player and the 32-bit current level
+       agree even for secret levels, without truncating high bits. */
+    put32(0x13b1UL, 27UL);
+    data[0x13e6UL] = 27U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13b1UL, 0xffffffffUL);
+    data[0x13e6UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x13b1UL, 255UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    put32(0x13b1UL, 0x100ffUL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    put32(0x13b1UL, 0UL);
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player level");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x13e6UL] = 0U;
+    data[5192UL] = 1U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player object id");
+    data[5192UL] = 255U;
+    expect_reference(DMS_D1_STRUCTURE_REFERENCE, "player object id");
+    data[5192UL] = 0U;
+    /* Do not interpret the stored network connection byte as a
+       single-player proof, or change existing ghost type handling. */
+    data[0x13ccUL] = 3U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[0x13ccUL] = 0U;
+    data[5191UL] = 12U;
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    data[5191UL] = 4U;
     put32(0x13BDUL + 16UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_REFERENCE, "objects");
     put32(0x13BDUL + 16UL, 0UL);
@@ -239,6 +301,47 @@ static void test_ai_integration(void)
     expect_reference_size(111599UL, DMS_D1_STRUCTURE_OK, "end of file");
 }
 
+/* Test-only single-byte intent and plan, independent of the writer.
+   No file is created or activated by these diagnostic commands. */
+static int review_lives_cli(int argc, char **argv)
+{
+    DmsD1ResourcePaths resources;
+    DmsD1EditIntent intent;
+    DmsBytePatch patch;
+    DmsD1ReviewReport r;
+    DmsD1ReviewStatus result;
+    unsigned long lives;
+    unsigned int count;
+    char *end;
+    FILE *f;
+    int old;
+    lives = strtoul(argv[6], &end, 10);
+    if (end == argv[6] || *end || lives > 255UL) return 2;
+    resources.pig_path = argv[4];
+    resources.level_path = argv[5];
+    resources.level_entry = argc == 8 ? argv[7] : NULL;
+    memset(&intent, 0, sizeof(intent));
+    intent.lives = (unsigned int)lives;
+    f = fopen(argv[2], "rb");
+    if (!f) return 2;
+    old = fseek(f, 0x13e5L, SEEK_SET) == 0 ? fgetc(f) : EOF;
+    if (fclose(f) != 0 || old == EOF) return 2;
+    patch.file_offset = 0x13e5L;
+    patch.original_value = (unsigned char)old;
+    patch.new_value = (unsigned char)lives;
+    count = old == (int)lives ? 0U : 1U;
+    result = dms_d1_review_staged(argv[2], argv[3], &resources,
+        &intent, &patch, count, &r);
+    printf("review=%u source=%u staged=%u source_pending=%u staged_pending=%u plan=%d/%u output=%d/%u source_structure=%u staged_structure=%u source_spatial=%u staged_spatial=%u\n",
+        (unsigned int)result, (unsigned int)r.source.status, (unsigned int)r.staged.status,
+        r.source.pending, r.staged.pending, r.plan_checked, (unsigned int)r.plan_status,
+        r.output_checked, (unsigned int)r.output_status,
+        (unsigned int)r.source.structure_status, (unsigned int)r.staged.structure_status,
+        (unsigned int)r.source.spatial, (unsigned int)r.staged.spatial);
+    /* INCOMPLETE is deliberately not a successful authorization exit. */
+    return result == DMS_D1_REVIEW_INCOMPLETE ? 3 : 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -255,6 +358,53 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if ((argc == 7 || argc == 8) && strcmp(argv[1], "--review-lives") == 0)
+            return review_lives_cli(argc, argv);
+        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--validate-candidate") == 0) {
+            DmsD1ResourcePaths resources;
+            DmsD1ValidationReport v;
+            DmsD1CandidateStatus result;
+            resources.pig_path = argv[3];
+            resources.level_path = argv[4];
+            resources.level_entry = argc == 6 ? argv[5] : NULL;
+            result = dms_d1_validate_candidate(argv[2], &resources, &v);
+            printf("candidate=%u pending=%u structure=%u spatial=%u\n",
+                (unsigned int)result, v.pending, (unsigned int)v.structure_status,
+                (unsigned int)v.spatial);
+            return result == DMS_D1_CANDIDATE_INCOMPLETE ? 3 : 1;
+        }
+        if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||
+            strcmp(argv[1], "--locate-positions") == 0 ||
+            strcmp(argv[1], "--assess-positions") == 0)) {
+            DmsD1PositionReport p;
+            DmsD1LocationReport locations;
+            int assess = strcmp(argv[1], "--assess-positions") == 0;
+            int locate = assess || strcmp(argv[1], "--locate-positions") == 0;
+            if (locate)
+                status = dms_locate_d1_positions(argv[2], argv[3], argv[4],
+                    argc == 6 ? argv[5] : NULL, &report, &p, &locations);
+            else
+                status = dms_check_d1_positions(argv[2], argv[3], argv[4],
+                    argc == 6 ? argv[5] : NULL, &report, &p);
+            printf("%d: %s at %lu\n", (int)status,
+                   report.section ? report.section : "input", report.offset);
+            printf("objects=%u outside=%u ai=%u outside=%u object_offset=%lu object_mask=%u ai_offset=%lu ai_mask=%u\n",
+                p.objects, p.objects_outside, p.ai_points, p.ai_outside,
+                p.first_object_offset, p.first_object_mask, p.first_ai_offset, p.first_ai_mask);
+            if (locate)
+                printf("object_alternative=%u object_unmatched=%u ai_alternative=%u ai_unmatched=%u object_alternative_offset=%lu object_alternative_segment=%u ai_alternative_offset=%lu ai_alternative_segment=%u\n",
+                    locations.objects_alternative, locations.objects_unmatched,
+                    locations.ai_alternative, locations.ai_unmatched,
+                    locations.first_object_alternative_offset, locations.first_object_alternative_segment,
+                    locations.first_ai_alternative_offset, locations.first_ai_alternative_segment);
+            if (assess) {
+                DmsD1PositionDecision decision = dms_d1_position_decision(status, &report, &p, &locations);
+                printf("position_decision=%u\n", (unsigned int)decision);
+                if (decision == DMS_D1_POSITION_ACCEPTED) return 0;
+                return decision == DMS_D1_POSITION_UNAVAILABLE ? 1 : 3;
+            }
+            return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
+        }
         if ((argc == 5 || argc == 6) && strcmp(argv[1], "--check-geometry") == 0) {
             status = dms_check_d1_geometry(argv[2], argv[3], argv[4],
                 argc == 6 ? argv[5] : NULL, &report);

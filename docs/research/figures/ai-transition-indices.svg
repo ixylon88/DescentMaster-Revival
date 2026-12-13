@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330">
+<rect width="900" height="330" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#183044">
+<text x="24" y="32" font-size="20" font-weight="bold">KI-Zustandsübergänge: sichere Arrayindizes</text>
+<rect x="24" y="56" width="260" height="75" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="40" y="80" font-size="15" font-weight="bold">Aufmerksamkeit: 0 … 4</text>
+<text x="40" y="102" font-size="14">0: kein Tabellenzugriff</text>
+<text x="40" y="119" font-size="13">1 … 4: Ereignisindex 0 … 3</text>
+<rect x="320" y="56" width="260" height="75" rx="6" fill="#e1eaf5" stroke="#7299c4"/>
+<text x="336" y="80" font-size="15" font-weight="bold">CURRENT_STATE: 0 … 6</text>
+<text x="336" y="103" font-size="14">GOAL_STATE: 0 … 6</text>
+<rect x="616" y="56" width="260" height="75" rx="6" fill="#d9eff5" stroke="#1e6077"/>
+<text x="632" y="80" font-size="15" font-weight="bold">CURRENT_GUN: 0 … 9</text>
+<text x="632" y="103" font-size="13">Physische lokale Arraygrenze,</text>
+<text x="632" y="119" font-size="13">nicht tatsächliche Geschützzahl</text>
+<path d="M154 131 V152 H450 M450 131 V164 M746 131 V152 H450" fill="none" stroke="#64748b" stroke-width="2"/>
+<rect x="24" y="164" width="852" height="57" rx="6" fill="#d9eff5" stroke="#1e6077"/>
+<text x="450" y="187" text-anchor="middle" font-size="16" font-weight="bold">Ai_transition_table[4][7][7] · goal_state[10] · achieved_state[10]</text>
+<text x="450" y="207" text-anchor="middle" font-size="13">AIS_ERR_ = 7 ist ein möglicher Ergebniswert, aber kein gültiger Übergangsindex.</text>
+<rect x="24" y="239" width="852" height="50" rx="6" fill="#fff2cf" stroke="#c79d42"/>
+<text x="40" y="259" font-size="14" font-weight="bold">Nur CT_AI-Objekte und zugehörige lokale Datensätze prüfen.</text>
+<text x="40" y="278" font-size="13">Unbenutzte Plätze und fremde Unions ignorieren. Geschütz-/Gelenkressourcen bleiben offen.</text>
+<text x="24" y="313" font-size="13" fill="#475569">21 Referenzen · 918 KI-Objekte · 3672 Feldbeobachtungen innerhalb der neuen Grenzen.</text>
+</g></svg>

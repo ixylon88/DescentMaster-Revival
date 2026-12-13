@@ -28,13 +28,16 @@ static int build(void)
     ok = put(f, 0L, 69132UL, 4U) && put(f, 4L, 584UL, 4U) &&
          put(f, 38440L, 24UL, 4U) && put(f, 57828L, 30UL, 4U) &&
          put(f, 61282L, 28UL, 4U) && put(f, 61750L, 1UL, 4U) &&
-         put(f, 61754L, 1UL, 4U) && put(f, 61758L, 4UL, 4U) &&
+         put(f, 61754L, 10UL, 4U) && put(f, 61758L, 4UL, 4U) &&
          put(f, 69132L, 0UL, 4U) && put(f, 69136L, 0UL, 4U);
     for (i = 0U; ok && i < 70U; ++i)
         ok = put(f, 22916L + 82L*i, i == 65U ? 10UL : 0xffffffffUL, 4U);
     for (i = 0U; ok && i < 30U; ++i)
         ok = put(f, 36464L + 66L*i, i == 25U ? 7UL : 65535UL, 2U);
-    if (ok) ok = put(f, 57832L + 115L*15L + 19L, 1UL, 1U);
+    if (ok) ok = put(f, 57832L + 115L*15L + 19L, 1UL, 1U) &&
+        put(f, 38444L + 486L*17L + 298L, 1UL, 1U) &&
+        put(f, 38444L + 486L*23L + 298L, 2UL, 1U) &&
+        put(f, 38444L + 486L*29L + 298L, 255UL, 1U);
     return fclose(f) == 0 && ok;
 }
 
@@ -44,6 +47,186 @@ static void mutate(long offset, unsigned long value, unsigned int width)
     int ok = f != NULL;
     if (ok) { ok = put(f, offset, value, width); if (fclose(f) != 0) ok = 0; }
     check(ok, "fixture mutation");
+}
+
+static void robot_capacity(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, last_list = first + 302L + 44L*4L;
+    mutate(first + 4L, 9UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.robots == 0U,
+          "gun count exceeds capacity, output cleared");
+    mutate(first + 4L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative gun count");
+    mutate(first + 4L, 8UL, 4U);
+    mutate(first + 111L, 9UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "eight guns, physical submodel boundary");
+    mutate(first + 111L, 10UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "active gun submodel outside array");
+    mutate(first + 111L, 0UL, 1U);
+    mutate(last_list + 2L, 600UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "empty list at physical end");
+    mutate(last_list, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "nonempty list at physical end");
+    mutate(last_list + 2L, 599UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "last physical joint, declared count not enforced");
+    mutate(last_list, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative list count");
+    mutate(last_list, 0UL, 2U);
+    mutate(last_list + 2L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative list offset");
+    mutate(last_list + 2L, 601UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "empty list beyond physical end");
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 111L, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused gun and list ignored");
+    mutate(first + 302L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "first active list checked");
+    mutate(first + 4L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun animation lists ignored");
+    mutate(first + 486L*29L + 4L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused robot slot ignored");
+    check(build(), "restore fixture after robot capacity tests");
+}
+
+static void joint_indices(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, table = 53028L;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 302L, 2UL, 2U);
+    mutate(first + 304L, 7UL, 2U);
+    mutate(table + 7L*8L, 9UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "referenced joint index 9, bit boundary");
+    mutate(table + 8L*8L, 10UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.robots == 0U,
+          "referenced index 10, cleared output");
+    mutate(table + 8L*8L, 65535UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative referenced joint index");
+    mutate(table + 8L*8L, 0UL, 2U);
+    mutate(table + 9L*8L, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "unreferenced joint ignored");
+    mutate(first + 306L, 1UL, 2U);
+    mutate(first + 308L, 8UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "overlapping lists accepted");
+    mutate(first + 308L, 599UL, 2U);
+    mutate(table + 599L*8L, 10UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "last physical joint checked");
+    mutate(table + 599L*8L, 9UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "last physical joint valid beyond declared count");
+    mutate(first + 4L, 0UL, 4U);
+    mutate(table + 7L*8L, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun robot list does not mark joints");
+    mutate(first + 486L + 4L, 1UL, 4U);
+    mutate(first + 486L + 302L, 1UL, 2U);
+    mutate(first + 486L + 304L, 7UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "second active robot marks same joint");
+    check(build(), "restore fixture after joint index tests");
+}
+
+static void model_bounds(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, second = first + 486L, joint = 53028L;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(61754L, 4UL, 4U);
+    mutate(first + 104L, 3UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "gun within four-submodel model");
+    mutate(first + 104L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.models == 0U,
+          "gun outside actual model, cleared output");
+    mutate(first + 104L, 0UL, 1U);
+    mutate(first + 302L, 1UL, 2U);
+    mutate(joint, 3UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "joint at actual model boundary");
+    check(m.robot_joint_min[0] == 4U && m.model_submodels[0] == 4U &&
+          m.robot_joint_min[1] == 0U && m.model_submodels[1] == 0U,
+          "per-robot joint minimum and declared model size");
+    mutate(joint, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "joint outside actual model");
+    check(m.robot_joint_min[0] == 0U && m.model_submodels[0] == 0U,
+          "failed read clears new metadata");
+    mutate(joint, 3UL, 2U);
+    mutate(first, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model beyond declared count");
+    mutate(first, 85UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model beyond physical count");
+    mutate(first, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative model index");
+    mutate(first, 0UL, 4U);
+    mutate(second + 4L, 1UL, 4U);
+    mutate(second + 104L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "shared model uses maximum requirement");
+    mutate(second + 104L, 2UL, 1U);
+    mutate(61754L, 3UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "later smaller requirement cannot erase earlier one");
+    mutate(61754L, 4UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared model meets maximum requirement");
+    mutate(first + 4L, 0UL, 4U);
+    mutate(first, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun model not consumed by this check");
+    check(build(), "restore fixture before cross-model tests");
+    /* Add a second 734-byte descriptor and four-byte payload. The old
+       directory lies in zero-filled metadata and remains harmless. */
+    mutate(0L, 69870UL, 4U);
+    mutate(61750L, 2UL, 4U);
+    mutate(61754L, 4UL, 4U);
+    mutate(62488L, 3UL, 4U);
+    mutate(62492L, 4UL, 4U);
+    mutate(69870L, 0UL, 4U);
+    mutate(69874L, 0UL, 4U);
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 302L, 1UL, 2U);
+    mutate(joint, 3UL, 2U);
+    mutate(second, 1UL, 4U);
+    mutate(second + 4L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "distinct models keep separate requirements");
+    mutate(second + 302L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "shared joint must fit both models");
+    mutate(joint, 2UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared joint fits both models");
+    check(build(), "restore fixture after model bounds tests");
+}
+
+static void parent_chains(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 38444L, parents = 61754L + 452L;
+    unsigned int i;
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 104L, 3UL, 1U);
+    mutate(61754L, 4UL, 4U);
+    mutate(parents + 3L, 2UL, 1U);
+    mutate(parents + 2L, 1UL, 1U);
+    mutate(parents, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "longest chain reaches root, root byte ignored");
+    mutate(parents + 1L, 4UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.models == 0U,
+          "ancestor outside actual model, cleared output");
+    mutate(parents + 1L, 255UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "ancestor outside physical array");
+    mutate(parents + 1L, 1UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "self loop");
+    mutate(parents + 1L, 3UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "three-node cycle");
+    mutate(first + 104L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "unreachable cycle and root byte ignored");
+    mutate(first + 486L + 4L, 1UL, 4U);
+    mutate(first + 486L + 104L, 2UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "second robot contributes gun chain");
+    mutate(parents + 1L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared model valid again");
+    mutate(first + 486L + 4L, 0UL, 4U);
+    mutate(parents + 2L, 2UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-gun robot does not contribute chain");
+    mutate(61754L, 10UL, 4U);
+    mutate(first + 104L, 9UL, 1U);
+    for (i = 1U; i < 10U; ++i)
+        mutate(parents + (long)i, i - 1U, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "maximum nine-edge chain accepted");
+    mutate(parents + 1L, 9UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "nine-node cycle rejected");
+    check(build(), "restore fixture after parent chain tests");
 }
 
 static int self_test(void)
@@ -56,6 +239,13 @@ static int self_test(void)
     check(m.vclip_frames[65] == 10U && m.vclip_frames[0] == 0U, "sparse vclip with zero declared count");
     check(m.wall_frames[25] == 7U && m.wall_frames[0] == 0U, "sparse wall clip");
     check(m.homing[15] == 1U && m.homing[16] == 0U, "homing flag");
+    check(m.boss_flags[0] == 0U && m.boss_flags[17] == 1U &&
+          m.boss_flags[23] == 2U && m.boss_flags[29] == 0U,
+          "packed boss flags, unused slot ignored");
+    robot_capacity();
+    joint_indices();
+    model_bounds();
+    parent_chains();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

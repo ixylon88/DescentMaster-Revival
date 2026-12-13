@@ -47,6 +47,14 @@ Berichte, Modelle, Vermutungen und offene Punkte.
 Bewahre erklärende Skizzen und Diagramme als eigenständige, lesbare
 SVG-Dateien unter `docs/research/figures/` auf (relative Markdown-Links
 mit Alt-Text). Nicht nur flüchtige Chat-Abbildungen oder Links verwenden.
+Anschauliche, auch spielerische Überblicksabbildungen sollen den
+intuitiven Einstieg ermöglichen; technische Diagramme erklären danach
+die genaue Struktur, den Algorithmus oder die mathematische Regel.
+Bei didaktischem Mehrwert beide Darstellungen bewahren und in dieser
+Reihenfolge im Forschungsbericht anordnen, statt eine durch die andere
+zu ersetzen. Übernimm die im Chat erklärenden Details vollständig
+(z. B. gestrichelte, unerreichbare Knoten, Beschriftungen und Legenden).
+Vergleiche die gespeicherten Abbildungen mit der vermittelten Aussage.
 Keine privaten Spielstände, Originalassets oder persönlichen Daten
 einbetten. Korrekturen früherer Befunde transparent vermerken, nicht
 still überschreiben. Die technischen Formatdokumente bleiben die

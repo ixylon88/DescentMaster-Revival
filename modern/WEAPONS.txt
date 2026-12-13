@@ -19,21 +19,31 @@ stored byte or another weapon slot.
 Input files and reproducibility
 ===============================
 
+The original D1 Shareware resource filenames are DESCENT.HOG and DESCENT.PIG
+in all five versions (1.0-1.4). The current reference archive distinguishes
+installations by directory (D1DEMO10 through D1DEMO14), not by adding version
+suffixes to resource filenames. The paths below identify those archive
+members; they are not required local filenames for the generator. The D2 Demo
+1.0 archive is D2DEMO.HOG, distinct from D1 Shareware; its weapon records are
+read from D2DEMO.HAM.
+
   TABLE 1
   ----------------------------------------------------------------------
   Entry 001
     Edition / user-supplied version: D1 Shareware 1.0
-    File (size and SHA-256 refer to this file): DESCENT_DEMO10.PIG
+    File (size and SHA-256 refer to this file): D1DEMO10/DESCENT.PIG
     File bytes: 2,529,454
     SHA-256: c28a410eb71d9c37e977d6943114cac30035151983c75d63877a216960356594
-    Weapon-data source: DESCENT.HOG / BITMAPS.BIN: 28 slots (23 configured)
+    Weapon-data source: D1DEMO10/DESCENT.HOG / BITMAPS.BIN: 28 slots (23
+      configured)
 
   Entry 002
     Edition / user-supplied version: D1 Shareware 1.4
-    File (size and SHA-256 refer to this file): DESCENT_DEMO14.PIG
+    File (size and SHA-256 refer to this file): D1DEMO14/DESCENT.PIG
     File bytes: 2,509,799
     SHA-256: 710f1c1bafc4c2fcb9623ebe701e2fff34c21b5d3d3e0fe164c1162615971a54
-    Weapon-data source: DESCENT.HOG / BITMAPS.BIN: 28 slots (23 configured)
+    Weapon-data source: D1DEMO14/DESCENT.HOG / BITMAPS.BIN: 28 slots (23
+      configured)
 
   Entry 003
     Edition / user-supplied version: D1 Registered v1.5

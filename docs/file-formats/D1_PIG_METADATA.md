@@ -47,3 +47,199 @@ dms-d1-structure-tests.exe --check-resources path/to/SAVE.SG0 285 path/to/DESCEN
 Use the independently resolved actual segment count (285 is an example).
 
 **Deferred:** segment texture checks cannot simply bound every stored primary texture by NumTextures. Sixteen sides in the real samples contain primary texture 1056 despite NumTextures=584. Determine actual geometry/visibility and engine use before adding a rule. Model subobject constraints, weapon vclip relationships, full PIG validity, control/type compatibility and remaining save semantics also remain open. The new mode is not a write authorization, and the GUI/writer are unchanged.
+
+
+## Robot gun and joint inventory (PR #103, research only)
+
+Pinned published sources:
+[ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C).
+Packed offsets derived from the DOS declarations and exercised on the
+fingerprint-matched reference PIG in this increment:
+
+| Record | Relative byte | Interpretation |
+|---|---:|---|
+| robot_info | 0 | signed i32 model index |
+| robot_info | 4 | signed i32 gun count (physical maximum 8) |
+| robot_info | 104 | eight unsigned gun submodel indices |
+| robot_info | 302 | 9 x 5 joint lists, each signed i16 count then signed i16 offset |
+| jointpos | 0 | signed i16 submodel index, followed by three i16 angles |
+| polymodel | 0 | signed i32 submodel count |
+
+The animation lookup iterates groups 0 through n_guns inclusive;
+the extra group describes the body. Normal AI animation returns early for
+zero guns. The diagnostic inventories that body's lists too, without
+asserting they are consumed. The original loads the full 600-entry joint
+array independently of its declared count. Therefore distinguish the
+physical bounds from the declared count; an empty list at the physical
+end is not an out-of-bounds dereference. Negative values and nonempty
+ranges extending beyond capacity are reported separately. The published
+animation routine forms an angle pointer before checking the saved
+object's model submodel count; negative indices are not covered by its
+upper-bound comparison. The inventory compares against the robot
+definition's model only, not the saved object's potentially different
+model. Gun parent chains and saved render compatibility remain untested.
+The original gun-point lookup falls back to gun zero for an excessive
+nonnegative gun index. No new save-index rule follows from this finding.
+
+The independent Python diagnostic checks relevant fixed table extents
+only; it does not parse model payloads or replace the C89 reader.
+Eight synthetic tests passed under Python 3.13.5. The private installation
+archive contained 23 PIG occurrences with 13 distinct fingerprints;
+five matched the reference SHA-256. The single distinct matching PIG
+was inspected, with 24 robot types, 78 models and 500 declared joints.
+Gun count distribution (0..4): 2, 6, 12, 1, 3. All 345 inventoried
+lists (105 empty) and 500 joint references yielded no findings under
+the physical, declared and model-relative bounds. This is an inventory,
+not proof of all resource relationships or saved-object compatibility.
+The archive hash remained unchanged. Other fingerprints were not parsed.
+Private #102 mutation rerun and C89 integration remain pending.
+
+
+## Physical robot capacity checks (PR #105)
+
+The existing bounded C89 PIG reader reads one 486-byte robot record
+at a time for the declared robot types, preserves the raw boss flag,
+and skips unused robot slots. It rejects gun counts outside 0..8
+(including signed-negative encodings), active gun submodel bytes
+outside 0..9, and, for robots with nonzero gun count, any of the
+(guns+1)*5 animation lists whose signed count/offset cannot represent
+a subrange of the physical 600-entry joint table. Unsigned decoding
+makes negative encodings exceed the permitted range; the checked
+subtraction `count <= 600 - offset` avoids addition overflow. Empty
+lists may point to offset 600; nonempty lists may not. Inactive gun
+slots and zero-gun lists are not interpreted in this increment, based
+on the normal AI animation consumer described in #103. The declared
+joint count is not enforced as a list bound here, and no actual joint
+indices or saved-object model compatibility are checked yet. No change
+to the stored CURRENT_GUN bounds. This is a resource metadata check,
+not a complete resource validator, save authorization, or writer change.
+
+Local strict GCC C89 ASan/UBSan: 64 checks, zero failures; independent
+Python inventory eight tests. The fingerprint-matched PIG from the
+private installation archive passed, as did all 93 accepted and 180
+rejected mutation trials (accepted trials include no-ops); the archive
+SHA-256 remained unchanged. See the [tool instructions](../../modern/tools/README.md)
+for exact tested Git blobs and commands. CI, full private save
+integration, DOS/Win16 stack/runtime measurements, and #102 private
+AI mutation rerun are separate and pending.
+
+
+## Referenced physical joint indices (PR #106)
+
+While reading the validated animation-list ranges of each declared
+nonzero-gun robot, the reader marks their union in a 75-byte bitmap
+(one bit per physical joint record). It then reads the 600 eight-byte
+joint records once in order. For marked records only, the signed
+16-bit jointnum encoding must represent 0..9, the physical capacity
+of the angle arrays. Negative encodings exceed the unsigned bound.
+Overlapping ranges mark the same bit; empty ranges mark nothing.
+Unused capacity and zero-gun animation groups still contribute no
+references. This follows the active animation consumer in the
+published AI.C discussed in #103; it does not prove all original
+consumers equivalent. The declared joint count remains a separate
+question and model-relative indices, parent chains and the actual
+saved-object model are not yet validated. The existing reader
+returns failure with cleared metadata on an invalid referenced
+index. No production writer or authorization change.
+
+Local strict C89 ASan/UBSan: 92 checks, eight Python inventory
+tests, 485 unique referenced physical slots in the known PIG,
+115 unreferenced. The original and previous capacity matrix pass;
+new isolated joint matrix (42 used and two unused slots, four
+values each): 92 expected acceptances, 84 expected rejections.
+Archive unchanged. See [tools](../../modern/tools/README.md) for
+exact revision checks and reproducibility. Full new integration,
+DOS/Win16 memory/runtime and original-game compatibility pending.
+
+
+## Robot-definition model bounds (PR #107)
+
+The model index of a declared nonzero-gun robot must address a declared
+polygon model. The gun submodel and every jointnum referenced by its
+(guns+1)*5 active lists must fit the resource model's n_models, not
+only the physical ten-entry arrays. This is a resource consistency
+rule, grounded in the ROBOT.C gun-point lookup and robot_set_angles
+producer described in #103. AI.C also compares with the saved object's
+model; a positive index beyond that model is skipped by the published
+consumer, so this new rule is not a proof of a runtime memory error
+or of saved-object model identity. Zero-gun model/list relationships,
+parent chain validation, declared joint count and saved-object render
+compatibility remain separate.
+
+Implementation: replace the #106 bitmap with a compact 600-byte
+joint-index cache and 85-byte per-model minimum-size array. Read the
+joint records first using bounded lookahead, rewind to robot records,
+then seek to the verified end of the joint table. For each active robot
+accumulate the maximum referenced index plus one; combine multiple
+robots sharing a model by maximum. Compare once against each model
+descriptor. This needs 685 array bytes rather than 75, but no full
+robot/joint table, dynamic allocation or duplicate record reads.
+A bad index in an unreferenced joint slot remains irrelevant. No
+native legacy stack measurement or performance benchmark yet.
+
+Local strict C89 ASan/UBSan: 142 checks; independent Python: 11 tests.
+Known PIG has 22 distinct active robot models. All 804 private matrix
+runs matched expected outcomes: 291 accepted (including original
+and possible no-ops) and 513 rejected. Earlier physical-only matrices
+now reject 22 additional gun-boundary and 42 additional joint-boundary
+cases because the actual model is smaller. See
+[tool instructions](../../modern/tools/README.md). The original archive
+was unchanged. Full #107 integrated CLI and original-game runtime
+verification pending. No production writer or authorization change.
+
+
+## Weapon submodel parent chains (PR #108)
+
+Original sources at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H)
+declares submodel_parents as ten unsigned bytes;
+[POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C)
+loads the POF parent field into that array; the packed DOS polymodel
+offset is 452 (12-byte prefix, 40 bytes submodel pointers, three
+120-byte vector arrays, 40 bytes radii). The ten parent bytes end
+at 462, leaving 272 bytes of the 734-byte descriptor.
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C)
+calc_gun_point follows the parent chain until index zero, applying
+submodel transforms. No parent byte is consumed at root zero.
+The new bounded C89 rule checks each distinct gun start of each
+declared nonzero-gun robot model. A chain of an n-submodel model
+must reach zero in at most n-1 edges; a nonzero index outside
+0..n-1 or a longer chain is rejected. Cycles reachable from a gun
+start therefore fail. Unreachable nodes, root parent byte, unused
+gun positions and zero-gun robots remain outside this rule.
+
+An unsigned int mask per model records the union of gun start
+indices (ten bits). It uses 170 bytes on a 16-bit unsigned-int ABI,
+340 on a 32-bit unsigned-int ABI, plus ten parent bytes. No dynamic
+allocation or duplicate model record reads. These are array sizes,
+not measured legacy stack use. Model index/size and joint checks
+from #107 remain unchanged. Saved-object compatibility, other parent
+consumers, declared joint count and model payloads are not settled.
+
+Local ASan/UBSan C89 182 checks, Python 13 tests. Known PIG: 45 gun
+positions, 64 distinct reached model/node parent links; depths
+0:7, 1:9, 2:29. The original and three previous matrices pass; the
+new matrix includes 119 expected acceptances and 221 rejections
+(root, unreachable nodes, direct root links, self-loops, two-node
+cycles and invalid bounds). 1144 total runs, archive unchanged.
+See [tools](../../modern/tools/README.md) for exact revisions.
+New integrated CI and runtime tests pending. No writer change.
+
+## Vclip duration metadata (PR #114)
+
+For the packed DOS 82-byte Vclip entry, frame_time is a signed
+32-bit 16.16 field at record offset +8 (absolute 22920 + 82*i).
+See original
+[VCLIP.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.H).
+The reader retains one byte per physical slot indicating a defined
+frame count and a positive signed duration (raw 1..0x7fffffff).
+It reads the value within the existing record traversal; no second
+pass. Undefined slots have zero flags regardless of duration bytes.
+Nonpositive durations are not global metadata failures; the
+CT_POWERUP consumer enforces positivity in the resource helper.
+Existing frame-count and wall-clip handling are unchanged.
+See [saved-object validation](D1_REGISTERED_VALIDATION.md) and
+[tools](../../modern/tools/README.md) for scope and executed tests.

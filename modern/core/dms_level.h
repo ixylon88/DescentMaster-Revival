@@ -29,6 +29,18 @@ DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
 /* Same bounded HOG/RDL lookup; additionally walk compiled segment records. */
 DmsLevelStatus dms_read_d1_level_geometry(const char *path, const char *entry,
     DmsLevelMetadata *result, DmsD1Geometry *geometry);
+typedef struct DmsD1LevelIndex {
+    long vertex_start, vertex_end;
+    DmsD1SegmentVertices segments[900];
+} DmsD1LevelIndex;
+
+/* Resolve and validate once, retaining the same read-only level stream
+   and the checked vertex IDs. Caller owns *stream on success and must
+   close it. On failure *stream is NULL and index must not be used. */
+DmsLevelStatus dms_open_d1_level_index(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsD1Geometry *geometry,
+    DmsD1LevelIndex *index, FILE **stream);
+
 const char *dms_level_status_text(DmsLevelStatus status);
 
 #endif

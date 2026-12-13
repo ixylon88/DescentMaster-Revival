@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""Exercise the integrated C89 position diagnostic with synthetic/private inputs."""
+import argparse
+from pathlib import Path
+import re
+import struct
+import subprocess
+import tempfile
+
+from inspect_d1_layout import AI_BYTES, FIXED_END, MAP_BYTES, FOOTER_BYTES
+from verify_d1_saved_points import Inputs, inspect
+from verify_d1_points import load
+
+U = 65536
+
+
+def fixture(segments=1, reactor=False):
+    # Packed v25 RDL: a chain of cubes sharing real global face IDs.
+    cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
+            (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
+    vertices, vertex_ids, records = [], {}, []
+    for seg in range(segments):
+        ids = []
+        for x, y, z in cube:
+            point = x + seg*U, y, z
+            if point not in vertex_ids:
+                vertex_ids[point] = len(vertices)
+                vertices.append(point)
+            ids.append(vertex_ids[point])
+        children = {}
+        if seg:
+            children[1] = seg-1
+        if seg+1 < segments:
+            children[3] = seg+1
+        special = bytes([3, 0, 0, 0]) if reactor and seg == 0 else b''
+        mask = sum(1 << side for side in children) | (64 if special else 0)
+        records.append(bytes([mask]) +
+                       b''.join(struct.pack('<H', children[i]) for i in sorted(children)) +
+                       struct.pack('<8H', *ids) + special + bytes(3 + (6-len(children))*26))
+    mine = struct.pack('<BHH', 0, len(vertices), segments)
+    mine += b''.join(struct.pack('<iii', *p) for p in vertices) + b''.join(records)
+    game = 20 + len(mine)
+    header = bytearray(119)
+    struct.pack_into('<HHI', header, 0, 0x6705, 25, 119)
+    struct.pack_into('<III', header, 107, game+119, 0, 16)
+    rdl = b'LVLP' + struct.pack('<IIII', 1, 20, game, game+119) + mine + header
+    hog = b'DHF' + b'LEVEL01.RDL\0\0' + struct.pack('<I', len(rdl)) + rdl
+
+    # Same bounded synthetic PIG metadata layout as test_d1_pig.c.
+    pig = bytearray(69140)
+    for off, val in ((0, 69132), (4, 584), (38440, 24), (57828, 30),
+                     (61282, 28), (61750, 1), (61754, 1), (61758, 4)):
+        struct.pack_into('<I', pig, off, val)
+    for i in range(70):
+        struct.pack_into('<I', pig, 22916+82*i, 0xffffffff)
+    for i in range(30):
+        struct.pack_into('<H', pig, 36464+66*i, 65535)
+
+    prefix = bytearray(FIXED_END)
+    prefix[:8] = b'DGSS\x07\0\0\0'
+    player, robot, stale = (bytearray(264) for _ in range(3))
+    player[4], robot[4], stale[4] = 4, 2, 255
+    for rec in (player, robot):
+        struct.pack_into('<Hiii', rec, 16, 65535, U//2, U//2, U//2)
+    robot[10], robot[158], robot[162] = 1, 0x81, 1
+    struct.pack_into('<HHH', robot, 172, 5, 2, 0)
+    struct.pack_into('<H', stale, 14, 65535)
+    stale[10] = 1
+    struct.pack_into('<HH', stale, 172, 2499, 2)
+    save = prefix + struct.pack('<I', 3) + player + robot + stale + bytes(12)
+    save += struct.pack('<HHH', 65535, 0, 0)*(6*segments)
+    save += bytes(8 + 4 + 42) + struct.pack('<I', int(reactor))
+    if reactor:
+        save += struct.pack('<II', 3, 0) + bytes(32)
+    save += bytes(16) + struct.pack('<I', 0xffffffff)
+    ai = bytearray(AI_BYTES)
+    for i in (5, 6):
+        struct.pack_into('<iiii', ai, 8+350*184+16*i, 0, U//2, U//2, U//2)
+    struct.pack_into('<i', ai, 8+350*184+4*16, -1)  # unreferenced
+    ai_offset = len(save) + 8+350*184+5*16+4
+    save += ai + bytes(MAP_BYTES+FOOTER_BYTES)
+    return save, bytes(pig), rdl, hog, FIXED_END+4+18, ai_offset
+
+
+def run(exe, save, pig, level, entry=None, locate=False, assessment=None):
+    command = [str(exe), '--locate-positions' if locate else '--check-positions',
+               str(save), str(pig), str(level)]
+    if entry is not None:
+        command.append(entry)
+    p = subprocess.run(command, capture_output=True, text=True, check=False)
+    lines = p.stdout.splitlines(keepends=True)
+    location = ()
+    if locate and len(lines) == 3:
+        extra = re.fullmatch(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+)\n?', lines.pop())
+        if extra:
+            location = tuple(int(x) for x in extra.groups())
+    if locate and not location:
+        raise ValueError(f'missing location report: {p.stdout!r}')
+    m = re.fullmatch(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?', ''.join(lines))
+    if not m:
+        raise ValueError(f'unexpected diagnostic output: {p.stdout!r} {p.stderr!r}')
+    status, section, end = int(m[1]), m[2], int(m[3])
+    if p.returncode != (1 if status else 0):
+        raise ValueError('inconsistent exit status')
+    if assessment is not None:
+        if not locate:
+            raise ValueError('assessment requires location lookup')
+        command[1] = '--assess-positions'
+        q = subprocess.run(command, capture_output=True, text=True, check=False)
+        expected_exit = 0 if assessment == 1 else 1 if assessment == 0 else 3
+        if q.returncode != expected_exit or q.stdout != p.stdout + f'position_decision={assessment}\n':
+            raise ValueError(f'wrong spatial decision: {q.returncode}, {q.stdout!r}, {q.stderr!r}')
+    return status, section, end, tuple(int(x) for x in m.groups()[3:]) + location
+
+
+def self_test(exe):
+    save, pig, rdl, hog, obj_offset, ai_offset = fixture()
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, p, l, h = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+        good = (0, 'end of file', len(save), (2, 0, 2, 0, 0, 0, 0, 0))
+        assert run(exe, s, p, l) == good
+        assert run(exe, s, p, h, 'level01.rdl') == good
+        changed = bytearray(save)
+        struct.pack_into('<i', changed, obj_offset, U+251)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l) == (0, 'end of file', len(save), (2, 1, 2, 0, obj_offset, 8, 0, 0))
+        struct.pack_into('<i', changed, ai_offset, U+251)
+        s.write_bytes(changed)
+        assert run(exe, s, p, h, 'level01.rdl') == (0, 'end of file', len(save), (2, 1, 2, 1, obj_offset, 8, ai_offset, 8))
+        s.write_bytes(changed[:-1])
+        result = run(exe, s, p, l)
+        assert result[:2] == (4, 'v7 footer') and result[3] == (0,)*8
+        struct.pack_into('<i', changed, obj_offset, -2147483648)
+        s.write_bytes(changed)
+        result = run(exe, s, p, l)
+        assert result[:2] == (11, 'object position calculation') and result[3] == (0,)*8
+        s.write_bytes(save)
+        result = run(exe, s, p, h, 'missing.rdl')
+        assert result[:2] == (9, 'RDL geometry') and result[3] == (0,)*8
+        assert all(path.read_bytes() == data for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)))
+    print('7 integrated synthetic diagnostic cases and byte preservation passed')
+
+
+def lookup_self_test(exe):
+    save, pig, rdl, hog, obj, ai = fixture(3)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, p, l, h = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+        zeros = (0,)*8
+        assert run(exe, s, p, l, locate=True, assessment=1) == (
+            0, 'end of file', len(save), (2, 0, 2, 0, 0, 0, 0, 0) + zeros)
+        changed = bytearray(save)
+        struct.pack_into('<i', changed, obj, 3*U//2)
+        struct.pack_into('<i', changed, ai, 5*U//2)
+        s.write_bytes(changed)
+        result = run(exe, s, p, h, 'level01.rdl', locate=True, assessment=2)
+        assert result == (0, 'end of file', len(save),
+                          (2, 1, 2, 1, obj, 8, ai, 8, 1, 0, 1, 0, obj, 1, ai, 2))
+        assert s.read_bytes() == changed
+        # Shared boundary is still accepted in the declared segment.
+        struct.pack_into('<i', changed, obj, U)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True, assessment=2)[3] == (
+            2, 0, 2, 1, 0, 0, ai, 8, 0, 0, 1, 0, 0, 0, ai, 2)
+        struct.pack_into('<i', changed, obj, 4*U)
+        struct.pack_into('<i', changed, ai, 4*U)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True, assessment=3)[3] == (
+            2, 1, 2, 1, obj, 8, ai, 8, 0, 1, 0, 1, 0, 0, 0, 0)
+        # First outside object need not be the first alternative.
+        struct.pack_into('<i', changed, obj+264, 3*U//2)
+        s.write_bytes(changed)
+        assert run(exe, s, p, l, locate=True, assessment=3)[3] == (
+            2, 2, 2, 1, obj, 8, ai, 8, 1, 1, 0, 1, obj+264, 1, 0, 0)
+        s.write_bytes(changed[:-1])
+        result = run(exe, s, p, l, locate=True, assessment=0)
+        assert result[:2] == (4, 'v7 footer') and result[3] == (0,)*16
+        struct.pack_into('<i', changed, obj, -2147483648)
+        s.write_bytes(changed)
+        result = run(exe, s, p, l, locate=True, assessment=0)
+        assert result[:2] == (11, 'object position calculation') and result[3] == (0,)*16
+        assert s.read_bytes() == changed
+        assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
+    print('7 integrated alternative lookup and 7 assessment cases; byte preservation passed')
+
+
+def review_self_test(exe):
+    save, pig, rdl, hog, obj, _ = fixture(3)
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, t, p, l, h = (root / n for n in ('save.sg0', 'staged.sg0', 'assets.pig', 'level.rdl', 'levels.hog'))
+        for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)):
+            path.write_bytes(data)
+
+        def candidate(path, asset, entry, expected):
+            cmd = [str(exe), '--validate-candidate', str(path), str(p), str(asset)]
+            if entry:
+                cmd.append(entry)
+            q = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            assert (q.returncode, q.stdout.strip()) == expected, q.stdout + q.stderr
+
+        def review(lives, expected, entry=None):
+            cmd = [str(exe), '--review-lives', str(s), str(t), str(p),
+                   str(h if entry else l), str(lives)]
+            if entry:
+                cmd.append(entry)
+            before = (s.read_bytes(), t.read_bytes())
+            q = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            assert (q.returncode, q.stdout.strip()) == expected, q.stdout + q.stderr
+            assert (s.read_bytes(), t.read_bytes()) == before
+
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        candidate(s, h, 'missing.rdl', (1, 'candidate=2 pending=3 structure=9 spatial=0'))
+        clean = (3, 'review=1 source=1 staged=1 source_pending=3 staged_pending=3 plan=1/0 output=1/0 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=1')
+        t.write_bytes(save)
+        review(0, clean)
+        changed = bytearray(save)
+        changed[0x13e5] = 3
+        t.write_bytes(changed)
+        review(3, clean, 'level01.rdl')
+        output_error = (1, 'review=5 source=1 staged=0 source_pending=3 staged_pending=0 plan=1/0 output=1/6 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=0')
+        review(4, output_error)
+        bad = bytearray(changed)
+        bad[-1] ^= 1
+        for damaged in (bad, changed[:-1], changed+b'\0'):
+            t.write_bytes(damaged)
+            review(3, output_error)
+        t.write_bytes(changed)
+        s.write_bytes(save[:-1])
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=4 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        outside = bytearray(save)
+        struct.pack_into('<i', outside, obj, 4*U)
+        s.write_bytes(outside)
+        review(3, (1, 'review=3 source=3 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=0 staged_structure=0 source_spatial=3 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[0x1431] = 255
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=12 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=12 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[0x13e6] = 255
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=7 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=7 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        invalid = bytearray(save)
+        invalid[FIXED_END+4+5] = 1
+        s.write_bytes(invalid)
+        candidate(s, l, None, (1, 'candidate=2 pending=3 structure=7 spatial=0'))
+        review(3, (1, 'review=3 source=2 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=7 staged_structure=0 source_spatial=0 staged_spatial=0'))
+        # Future or expired effects alone do not block review. An active
+        # signed-arithmetic risk does; identical inactive timestamp does not.
+        timed = bytearray(save)
+        struct.pack_into('<I', timed, 0x13d9, 1)
+        struct.pack_into('<i', timed, 0x1415, 1000*U)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        struct.pack_into('<i', timed, 0x13b9, 1031*U)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        struct.pack_into('<i', timed, 0x1415, 0x7fffffff)
+        s.write_bytes(timed)
+        candidate(s, l, None, (1, 'candidate=4 pending=3 structure=0 spatial=1'))
+        review(3, (1, 'review=3 source=4 staged=0 source_pending=3 staged_pending=0 plan=0/0 output=0/0 source_structure=0 staged_structure=0 source_spatial=1 staged_spatial=0'))
+        struct.pack_into('<I', timed, 0x13d9, 0)
+        s.write_bytes(timed)
+        candidate(s, l, None, (3, 'candidate=1 pending=3 structure=0 spatial=1'))
+        assert all(path.read_bytes() == data for path, data in ((p, pig), (l, rdl), (h, hog)))
+    print('21 integrated common review cases; no authorization; byte preservation passed')
+
+
+def reactor_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3, reactor=True)
+    # Independent fixture offsets: 3 objects, no walls/doors/triggers,
+    # 3 segments, no robot centers, 1 station.
+    timer = FIXED_END+4+3*264+12+3*36
+    reactor = timer+8+4+42+4+40
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/n for n in ('save.sg0', 'assets.pig', 'level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        expected = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for destroyed, seconds, present, dead, section in (
+                (0, -32752, 0, -1, None),
+                (1, -32751, 0, -1, None),
+                (1, -32752, 0, -1, 'reactor countdown arithmetic'),
+                (1, -2147483648, 0, -1, 'reactor countdown arithmetic'),
+                (1, 2147483647, 0, -1, None),
+                (1, -4, 0, -1, None),
+                (0, 1, 1, 2, 'active dead reactor object'),
+                (0, 1, 0, 2, None),
+                (0, 0, 1, 2, None),
+                (0, 1, 1, 1, None)):
+            changed = bytearray(save)
+            struct.pack_into('<ii', changed, timer, destroyed, seconds)
+            struct.pack_into('<ii', changed, reactor+12, present, dead)
+            s.write_bytes(changed)
+            result = run(exe, s, p, l, locate=True)
+            assert result == ((7, section, reactor+20, (0,)*16) if section else expected), result
+            assert s.read_bytes() == changed
+        # With no type-3 station the rumble expression is not executed.
+        other, _, other_rdl, _, _, _ = fixture(3)
+        struct.pack_into('<ii', other, timer, 1, -2147483648)
+        s.write_bytes(other)
+        l.write_bytes(other_rdl)
+        assert run(exe, s, p, l, locate=True) == (0, 'end of file', len(other), expected[3])
+        assert s.read_bytes() == other and p.read_bytes() == pig and l.read_bytes() == other_rdl
+    print('11 reactor active-reference/arithmetic integration cases; byte preservation passed')
+
+
+def boss_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    boss = len(save)-MAP_BYTES-FOOTER_BYTES-52
+    flag_offset = 38444+298  # active fixture robot ID 0
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for flag, death, now, start, rejected in (
+            (0,1,0,2147483647,False),
+            (1,0,0,2147483647,False),
+            (1,1,0,2147483647,True),
+            (2,1,2147483647,-2147483648,True),
+            (2,1,-2147483648,0,False),
+            (1,1,0,2147483647-6*U,False),
+            (1,1,10*U,9*U,False),
+            (2,1,-2147483648,1,True)):
+            assets = bytearray(pig)
+            assets[flag_offset] = flag
+            changed = bytearray(save)
+            struct.pack_into('<i', changed, 0x13b9, now)
+            struct.pack_into('<ii', changed, boss+32, start, death)
+            p.write_bytes(assets)
+            s.write_bytes(changed)
+            expected = (7, 'boss death arithmetic', boss+52, (0,)*16) if rejected else good
+            assert run(exe,s,p,l,locate=True) == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,assets,rdl)
+        assets[flag_offset] = 3
+        p.write_bytes(assets)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == (
+            8, 'AI boss resource flag', FIXED_END+4+2*264, (0,)*16)
+        assert s.read_bytes() == save and p.read_bytes() == assets
+    print('9 resource-defined boss integration cases; byte preservation passed')
+
+
+def ai_index_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    local = len(save)-MAP_BYTES-FOOTER_BYTES-AI_BYTES+8+184
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        for at, bound, section, end in (
+                (robot+159,9,'objects',robot+264),
+                (robot+160,6,'objects',robot+264),
+                (robot+161,6,'objects',robot+264),
+                (local,4,'AI local state',local+184)):
+            for value in (bound, bound+1, 255):
+                changed = bytearray(save)
+                changed[at] = value
+                s.write_bytes(changed)
+                expected = good if value == bound else (7,section,end,(0,)*16)
+                assert run(exe,s,p,l,locate=True) == expected
+                assert s.read_bytes() == changed
+        # Stale bytes in unused slot and its local record must be ignored.
+        changed = bytearray(save)
+        changed[robot+264+159:robot+264+162] = b'\xff'*3
+        changed[local+184] = 255
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('13 integrated AI index cases; byte preservation passed')
+
+
+def saved_model_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+12] = 1
+    pig = bytearray(pig)
+    pig.extend(bytes(738))
+    for off, value in ((0, 69870), (61750, 2), (61754, 4),
+                       (62488, 3), (62492, 4), (38448, 1)):
+        struct.pack_into('<I', pig, off, value)
+    struct.pack_into('<HH', pig, 38444+302, 1, 0)
+    struct.pack_into('<h', pig, 53028, 3)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        p.write_bytes(pig)
+        s.write_bytes(save)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        assert run(exe,s,p,l,locate=True) == good
+        struct.pack_into('<I', save, robot+188, 1)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == (8,'objects',robot+264,(0,)*16)
+        struct.pack_into('<I', pig, 62488, 4)
+        p.write_bytes(pig)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (save,pig,rdl)
+    print('3 integrated saved-model cases; byte preservation passed')
+
+
+def morph_state_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+12] = 1
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        good = (0, 'end of file', len(save), (2,0,2,0,0,0,0,0)+(0,)*8)
+        s.write_bytes(save)
+        assert run(exe,s,p,l,locate=True) == good
+        for control, render in ((11,1), (1,6), (11,6)):
+            changed = bytearray(save)
+            changed[robot+10], changed[robot+12] = control, render
+            s.write_bytes(changed)
+            assert run(exe,s,p,l,locate=True) == (7,'objects',robot+264,(0,)*16)
+            assert s.read_bytes() == changed
+        changed = bytearray(save)
+        changed[robot+264+10], changed[robot+264+12] = 11, 6
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True) == good
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('5 integrated morph-state cases; byte preservation passed')
+
+
+def powerup_control_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    save[robot+4], save[robot+10], save[robot+12] = 3, 13, 0
+    pig = bytearray(pig)
+    struct.pack_into('<ii', pig, 22916+82*65, 10, 1)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for clip in (65, 64, 70, -1):
+            changed = bytearray(save)
+            struct.pack_into('<i', changed, robot+188, clip)
+            s.write_bytes(changed)
+            result = run(exe,s,p,l,locate=True)
+            expected = (0,'end of file',len(save)) if clip == 65 else (8,'objects',robot+264)
+            assert result[:3] == expected
+            assert s.read_bytes() == changed
+        changed[robot+10] = 0
+        s.write_bytes(changed)
+        assert run(exe,s,p,l,locate=True)[:3] == (0,'end of file',len(save))
+        assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+        changed[robot+10] = 13
+        struct.pack_into('<i', changed, robot+188, 65)
+        s.write_bytes(changed)
+        for duration in (0, -1, -2147483648, 1, 2147483647):
+            struct.pack_into('<i', pig, 22920+82*65, duration)
+            p.write_bytes(pig)
+            expected = (0,'end of file',len(save)) if duration > 0 else (8,'objects',robot+264)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('10 integrated powerup-control and duration cases; byte preservation passed')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('executable', type=Path)
+    parser.add_argument('--self-test', action='store_true')
+    parser.add_argument('--model-library', type=Path)
+    parser.add_argument('--pig', help='matching private PIG, optionally archive::member')
+    parser.add_argument('--pair', nargs=2, action='append', default=[], metavar=('SAVE', 'RDL'))
+    args = parser.parse_args()
+    exe = args.executable.resolve()
+    if args.self_test:
+        self_test(exe)
+        lookup_self_test(exe)
+        review_self_test(exe)
+        reactor_self_test(exe)
+        boss_self_test(exe)
+        ai_index_self_test(exe)
+        saved_model_self_test(exe)
+        morph_state_self_test(exe)
+        powerup_control_self_test(exe)
+    if args.pair:
+        if not args.pig or not args.model_library:
+            parser.error('--pair requires --pig and --model-library')
+        inputs = Inputs()
+        pig = inputs.read(args.pig)
+        lib = load(args.model_library)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            s, p, l = (root / n for n in ('save.sg0', 'assets.pig', 'level.rdl'))
+            p.write_bytes(pig)
+            for i, (save, level) in enumerate(args.pair, 1):
+                original, rdl = inputs.read(save), inputs.read(level)
+                stats = inspect(lib, original, rdl)
+                s.write_bytes(original)
+                l.write_bytes(rdl)
+                result = run(exe, s, p, l)
+                expected = (stats['object'], stats['object outside'], stats['ai'], stats['ai outside'])
+                if result[:3] != (0, 'end of file', len(original)) or result[3][:4] != expected:
+                    raise ValueError(f'pair {i}: integrated {result}, expected {expected}')
+                if s.read_bytes() != original or l.read_bytes() != rdl or p.read_bytes() != pig:
+                    raise ValueError('private working copy changed')
+                print(f'pair {i}: {expected}; matching counts and exact EOF')
+        if not inputs.unchanged():
+            raise ValueError('reference input changed')
+    elif not args.self_test:
+        parser.error('provide --self-test or --pair')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

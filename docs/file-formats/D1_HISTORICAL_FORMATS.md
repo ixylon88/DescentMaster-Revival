@@ -33,6 +33,10 @@ Sources: [RGB Classic Games — Descent](https://www.classicdosgames.com/game/De
 
 Destination Saturn is a distinct OEM edition rather than a missing intermediate Registered release. Anniversary Edition is represented separately in the inventory because the supplied executable differs from the other 1.4a build. Levels of the World is a mission collection, not an additional executable version. Release numbering, executable identity and on-disk format version must remain separate concepts; the release history alone does not establish parser compatibility or permission to write.
 
+## Original resource filenames
+
+The current combined private reference archive contains `D1DEMO10` through `D1DEMO14`, each with its original `DESCENT.HOG` and `DESCENT.PIG`. Version suffixes on previously renamed reference copies are not original game filenames. The D2 Demo 1.0 installation instead contains `D2DEMO.HOG`. The D1 reference HOG/PIG hashes in [WEAPONS.md](../../modern/WEAPONS.md) agree with the archive inventory; no format or weapon values changed. Reproduce the read-only name and hash check using `python modern/tools/audit_d1_assets.py /private/INSTALLATIONS.7z` (existing libarchive-backed tool; do not publish private output).
+
 ## Pilot and save inventory
 
 | Edition | RLPD version | Pilot bytes | In-level save signature/version |

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="262" viewBox="0 0 720 262">
+<rect width="720" height="262" rx="12" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#172b4d">
+<text x="24" y="28" font-size="19" font-weight="bold">Seitenkonstruktion: drei Repräsentationen</text>
+<g transform="translate(24,48)">
+<path d="M28 22 L172 15 L189 125 L14 136 Z" fill="#dbeafe" stroke="#537ba8" stroke-width="2"/>
+
+<g font-size="13"><text x="14" y="15">0</text><text x="179" y="12">1</text><text x="193" y="141">2</text><text x="3" y="153">3</text></g>
+<text x="102" y="177" text-anchor="middle" font-size="16" font-weight="bold">QUAD</text></g><g transform="translate(254,48)">
+<path d="M28 22 L172 15 L189 125 L14 136 Z" fill="#dbeafe" stroke="#537ba8" stroke-width="2"/>
+<path d="M28 22 L189 125" stroke="#27865b" stroke-width="3"/>
+<g font-size="13"><text x="14" y="15">0</text><text x="179" y="12">1</text><text x="193" y="141">2</text><text x="3" y="153">3</text></g>
+<text x="102" y="177" text-anchor="middle" font-size="16" font-weight="bold">TRI_02</text></g><g transform="translate(484,48)">
+<path d="M28 22 L172 15 L189 125 L14 136 Z" fill="#dbeafe" stroke="#537ba8" stroke-width="2"/>
+<path d="M172 15 L14 136" stroke="#27865b" stroke-width="3"/>
+<g font-size="13"><text x="14" y="15">0</text><text x="179" y="12">1</text><text x="193" y="141">2</text><text x="3" y="153">3</text></g>
+<text x="102" y="177" text-anchor="middle" font-size="16" font-weight="bold">TRI_13</text></g>
+<text x="24" y="246" font-size="13" fill="#475569">Die Diagonale kann nach der zweiten Ebenenprüfung wieder verworfen werden.</text>
+</g></svg>

@@ -1,0 +1,102 @@
+#include "dms_d1_validation.h"
+#include <string.h>
+
+static int nonempty(const char *path)
+{
+    return path && *path;
+}
+
+DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
+{
+    FILE *input;
+    int timing_ok;
+    if (!r) return DMS_D1_CANDIDATE_FAILED;
+    memset(r, 0, sizeof(*r));
+    r->pending = DMS_D1_PENDING_ALL;
+    r->status = DMS_D1_CANDIDATE_FAILED;
+    r->structure_status = DMS_D1_STRUCTURE_ARGUMENT;
+    if (!nonempty(path) || !resources || !nonempty(resources->pig_path) ||
+        !nonempty(resources->level_path)) return r->status;
+    r->structure_status = dms_locate_d1_positions(path, resources->pig_path,
+        resources->level_path, resources->level_entry, &r->structure,
+        &r->positions, &r->locations);
+    r->spatial = dms_d1_position_decision(r->structure_status, &r->structure,
+        &r->positions, &r->locations);
+    if (r->spatial == DMS_D1_POSITION_ACCEPTED) {
+        /* A separate bounded prefix read reuses the standalone timing
+           diagnostic. Stable path identity is still a caller obligation. */
+        input = fopen(path, "rb");
+        if (!input) return r->status;
+        timing_ok = dms_d1_read_effect_timing(input, &r->timing);
+        if (fclose(input) != 0) timing_ok = 0;
+        if (!timing_ok) {
+            memset(&r->timing, 0, sizeof(r->timing));
+            return r->status;
+        }
+        r->timing_checked = 1;
+        r->status = r->timing.cloak.risks || r->timing.invulnerable.risks
+            ? DMS_D1_CANDIDATE_TIMING_HOLD : DMS_D1_CANDIDATE_INCOMPLETE;
+    }
+    else if (r->spatial == DMS_D1_POSITION_HOLD_ALTERNATIVE ||
+             r->spatial == DMS_D1_POSITION_HOLD_UNMATCHED)
+        r->status = DMS_D1_CANDIDATE_SPATIAL_HOLD;
+    return r->status;
+}
+
+static DmsD1ReviewStatus review(const char *source, const char *staged,
+    int with_output, const DmsD1ResourcePaths *resources,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
+    unsigned int count, DmsD1ReviewReport *r)
+{
+    FILE *input, *output;
+    DmsD1ReviewStatus result = DMS_D1_REVIEW_INCOMPLETE;
+    if (!r) return DMS_D1_REVIEW_ARGUMENT;
+    memset(r, 0, sizeof(*r));
+    if (!nonempty(source) || !resources || !intent || (count && !bytes) ||
+        (with_output && (!nonempty(staged) || strcmp(source, staged) == 0)))
+        return DMS_D1_REVIEW_ARGUMENT;
+    if (dms_d1_validate_candidate(source, resources, &r->source) !=
+        DMS_D1_CANDIDATE_INCOMPLETE) return DMS_D1_REVIEW_SOURCE;
+    r->plan_checked = 1;
+    input = fopen(source, "rb");
+    if (!input) {
+        r->plan_status = DMS_D1_INTEGRITY_IO;
+        return DMS_D1_REVIEW_PLAN;
+    }
+    r->plan_status = dms_d1_verify_edit_plan(input, intent, bytes, count);
+    if (r->plan_status != DMS_D1_INTEGRITY_OK) result = DMS_D1_REVIEW_PLAN;
+    else if (with_output) {
+        r->output_checked = 1;
+        output = fopen(staged, "rb");
+        if (!output) r->output_status = DMS_D1_INTEGRITY_IO;
+        else {
+            r->output_status = dms_d1_verify_edit_output(input, output, intent);
+            if (fclose(output) != 0 && r->output_status == DMS_D1_INTEGRITY_OK)
+                r->output_status = DMS_D1_INTEGRITY_IO;
+        }
+        if (r->output_status != DMS_D1_INTEGRITY_OK) result = DMS_D1_REVIEW_OUTPUT;
+    }
+    if (fclose(input) != 0 && result == DMS_D1_REVIEW_INCOMPLETE) {
+        r->plan_status = DMS_D1_INTEGRITY_IO;
+        result = DMS_D1_REVIEW_PLAN;
+    }
+    if (result == DMS_D1_REVIEW_INCOMPLETE && with_output &&
+        dms_d1_validate_candidate(staged, resources, &r->staged) !=
+        DMS_D1_CANDIDATE_INCOMPLETE) return DMS_D1_REVIEW_STAGED;
+    return result;
+}
+
+DmsD1ReviewStatus dms_d1_review_plan(const char *source,
+    const DmsD1ResourcePaths *resources, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
+{
+    return review(source, NULL, 0, resources, intent, bytes, count, report);
+}
+
+DmsD1ReviewStatus dms_d1_review_staged(const char *source, const char *staged,
+    const DmsD1ResourcePaths *resources, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
+{
+    return review(source, staged, 1, resources, intent, bytes, count, report);
+}

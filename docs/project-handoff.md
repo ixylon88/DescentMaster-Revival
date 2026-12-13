@@ -38,8 +38,8 @@ regenerate the ASCII reference using the canonical renderer.
 
 ## Publication checkpoint
 
-The repository remains private at the final maintainer checkpoint of the
-[pre-publication audit](PUBLICATION_AUDIT.md). The authenticated
+The repository is public (verified 2026-12-12), after the
+[pre-publication audit](PUBLICATION_AUDIT.md) and merge-commit PR #86. The authenticated
 GitHub metadata review is complete for the recorded refs. The maintainer's
 corrected mirror audit reported 122 refs, 872 commits, 816 trees and 865
 unique blobs; all 63 reported candidates were explained (four scanner
@@ -55,9 +55,8 @@ Historic Actions runs and artifacts were deleted by the maintainer;
 independent API checks report zero runs and zero artifacts. The maintainer
 also reported Gitleaks scanning 845 commits and about 3.06 MB with no
 leaks found; the count differs from the earlier mirror inventory, so
-identical coverage remains unverified. Final steps are a merge-commit PR
-from dev to main, owner verification of repository settings and the
-explicit visibility change. Do not change visibility automatically.
+identical coverage remains unverified. The branch promotion and visibility change are complete; owner settings
+review remains separate.
 After publication, resume original DOS normal storage profile research
 as described below, followed by bounded C89 side construction and
 actual object/AI path-point containment.
@@ -76,8 +75,8 @@ robot-center records and reconstructed station linkage), and #73
 PR #74 (bounded standalone coordinate reader) and #75 (About Descent)
 are merged. PR #76 (source-derived Python normal reference model) is
 merged. PR #77 (portable C89 normal and plane arithmetic) is merged.
-The final side-selection research increment is diagnostic-only;
-check its PR and CI before merging. The production write gate
+PR #78 (both side-selection profiles in Python) and #87 (static retail
+binary profile confirmation) are merged. The production write gate
 has not yet been connected to these complete-in-progress checks.
 
 The updated integrated private batch now passes all 17 originals at
@@ -105,12 +104,143 @@ unverified. No production geometry integration yet.
 The Python side-type model now covers both original normal storage
 profiles, including de-triangulation. The 30-level campaign run shows
 17 final-type and 2704 final-normal differences between profiles.
-The exact released DOS build profile and executable comparison remain
+The exact Registered 1.5 EXE fingerprint is now confirmed to use stored
+normals by static disassembly (80-byte sides, 520-byte segments, direct
+normal writes). Other executables and full runtime equivalence remain
 unverified. A separate legacy CI artifact exposes the existing C89
 normal, coordinate and collinearity tests for the user's VM checks.
 
-Next: establish the released engine profile, implement bounded C89
-side construction and then actual point containment; remaining
+The standalone C89 stored-normal side constructor now matches the Python
+model on 40,000 generated cases and all 91,998 campaign sides. Fifteen
+focused sanitizer checks pass locally. No production integration, original
+runtime equivalence, DOS/Win16 memory measurement or write gate yet.
+
+PR #88 is merged. The new standalone radius-zero center mask matches
+40,000 generated face queries and 45,999 segment queries on 30
+campaign levels. 17 focused sanitizer checks pass. All 15,333 mean
+points were accepted; 25 local vertex-zero probes were outside.
+Do not infer invalid level/save data from these diagnostic findings.
+
+PR #89 is merged. The saved-point research harness compares the
+existing compiled C89 point function against Python on ten explicitly
+paired v7 saves: 922 active objects and 103 referenced AI points, no
+outside originals, and 16 in-memory coordinate mutations classified
+outside. Seven synthetic extraction checks pass. Earlier 17-pair
+corpus not completely rerun; older executable profiles remain
+unverified. No C89 streaming integration or rejection policy yet.
+The owner configured both active rulesets: dev squash only, main merge
+commit only, no bypass/deletions/force pushes, PR required. Rebase is
+disabled repository-wide. API configuration verified 2026-12-12.
+
+PR #90 is merged. The shared C89 parser now has an opt-in streaming
+position diagnostic using the retained topology index and bounded
+vertex cache. PR #91 is merged. The final head's GCC/Linux, MSVC and Open Watcom jobs
+passed; the Linux log confirms 258 structure checks and seven integrated
+synthetic diagnostic cases. No private integrated rerun or production write gate.
+
+The expanded corner-mask audit matches 122,664 local vertex occurrences
+across all 30 campaign levels; 326 nonzero masks, eight with no candidate
+under the model. 316 of 329 violated sides are reverted quads. Published
+segment search, object repair and AI offset evidence is documented.
+A Linux-only diagnostic artifact is configured for the private rerun;
+local source checkout is still blocked. No acceptance policy changed.
+
+PR #92 follow-up: verified Linux artifact 16624989558 locally (258
+structure checks). New private archive harness inventoried 22 pilot
+and 34 save occurrences; all 21 v7 pairs pass integrated exact EOF
+with 1,797 objects and 291 active AI points, zero outside originals.
+Independent extracted counts agree. 21 object and 14 AI coordinate-only
+mutations were diagnosed with correct offsets. Special saves use the
+supplied 1.5 installation as explicit reference assumption. D1/D2
+other headers inventoried only. No new production rejection policy.
+
+PR #92 is merged; both final CI runs succeeded. The optional C89
+alternative lookup is implemented in the next PR: declared segment,
+distinct direct children, then all remaining segments, at most 900
+queries per point. Separate location report and --locate-positions
+CLI preserve old interfaces. Code head CI passed on all three
+compilers, including 31 point checks and seven new integration
+cases. Local focused ASan/UBSan tests also passed against the
+previous arithmetic library. Verified new Linux artifact rerun:
+21 v7 originals, 1797 objects, 291 AI points, zero original
+outside/alternative/unmatched; 35 coordinate mutations unmatched.
+No positive alternative in private originals; synthetic tests cover
+that case. No runtime equivalence or write policy yet.
+
+PR #93 is merged, final GCC/MSVC and Open Watcom CI passed.
+A separate conservative spatial prerequisite policy now holds
+alternatives/unmatched points and marks failed/incomplete reports
+unavailable. It accepts only a complete diagnostic with all
+active centers in the declared segment. The focused 32 local
+sanitizer checks passed; new integrated CLI/CI and private batch
+verification remain separate. No production write path or GUI changed.
+
+PR #94 is merged and both final CI workflows passed. The previous
+private assessment rerun remains distinct from those CI results.
+The new independent D1 in-level v7 edit-intent verifier compares
+the actual plan and staged bytes against separately supplied raw
+intent; 38 focused local sanitizer checks pass. All three compiler jobs passed at the #95 code head, including
+cross-planner fixture checks. The private copy matrix passed all 21
+original assessments, 21 no-op and 147 edited copies (independent Python
+plans, C89 verification and repeated integrated spatial assessments),
+and rejected 84 negative cases. Original archives unchanged. No original
+runtime test, private production-planner run or production writer integration.
+
+PR #95 is merged and both final CI workflows passed.
+The common C89 candidate/plan/staged review now composes the
+location/position policy and independent byte verification.
+Original and staged files use exactly the same candidate function.
+Success is explicitly INCOMPLETE with identity and semantics pending;
+no authorization state. Local 29 ASan/UBSan orchestration checks pass
+with the location parser stubbed; actual parser integration CI and
+private rerun are separate. Stable path identity/contents are caller
+preconditions; no handle-bound transaction or writer change.
+
+PR #96 is merged; both final CI runs passed, including 29
+orchestration and ten real-parser common-review scenarios.
+The in-level reference parser now checks the two selected weapon
+indices and 32-bit difficulty (0..4); new status SETTINGS blocks
+common review on failure. Cheat/turbo and remaining settings/player
+semantics are not settled. Local inventory: all 21 private v7
+headers satisfy these three rules, two cheats enabled, no turbo.
+PR #97 is merged, both final CI workflows passed. Verified Linux
+artifact: 301 structure tests and private settings matrix 21 originals,
+42 boundary copies, 147 expected failures. Original hashes unchanged.
+The next increment checks full signed player/current level agreement
+and local player object ID 0, preserving existing range/type rules.
+Local inventory: all 21 originals agree; one connection byte is 3.
+PR #98 merged; both CI workflows passed. Verified local artifact:
+332 structure checks, 21 originals, 21 connection copies and 105
+expected reference failures. The next increment adds D1 effect timing
+classification and active arithmetic risk hold to common validation.
+25 timing and 39 orchestration checks with sanitizers, 10338 Python
+comparisons, 42 private effect states agree; no original arithmetic
+risk. Expired/future timestamps are not rejected solely for their
+state. PR #99 merged; both CI workflows passed. Verified local
+artifact: 332 structure tests, all 21 original common candidates
+INCOMPLETE (no timing holds), original hashes unchanged.
+New reactor reference liveness and active countdown expression bound
+in the shared parser; 21 original reactor/boss states inventoried.
+PR #100 merged; both CI workflows succeeded. Verified artifact
+332 structure checks, 21 originals, 105 accepted reactor copies,
+63 expected rejections. New PIG boss byte extraction and active
+AI boss death-time arithmetic checks; local inventory of 21 originals
+finds one super boss and no dying boss. New C89/CLI and private
+boss mutations pending verification. No complete boss rule.
+PR #101 merged; both final CI runs passed. Verified artifact 332
+structure checks, private boss matrix 21 originals, 103 accepted
+mutations and two expected rejections. New active CT_AI current/goal
+state, physical gun-state index and local awareness bounds; all 918
+active AI records from the 21 originals satisfy the rules in the
+local independent inventory. New C89/CI and private AI mutations
+pending verification. No actual gun-count or joint compatibility rule.
+#30 remains open; no writer or new authorization.
+
+Next: verify new AI index integration, then investigate resource gun counts,
+joint lists, submodel indices and remaining boss/AI states,
+remaining player/settings, other time consumers,
+footer, object/control and AI semantics and independent identity;
+then connect the common pre-/post-write and Restore gate; remaining
 object/control, AI, resource, settings and between-level semantics;
 independent mission/installation identity; common pre-/post-write and
 Restore gates; original-game load/save tests. Do not claim full validation
@@ -165,3 +295,196 @@ standalone scripts. Older chat-local working directories cannot be assumed
 available to a new chat. Review prior chat records and GitHub for missing
 tools, but mark unavailable artifacts as unverified; do not invent
 reproducibility. Apply AGENTS.md to every future change.
+
+
+PR #102 is merged; both final head CI workflows passed (GCC/Linux,
+MSVC/x86 and Open Watcom/x86). Private mutation rerun remains pending.
+PR #103 adds a read-only Python inventory of packed robot gun counts,
+joint lists and model-relative submodel indices, with eight passing
+synthetic tests and a research diagram. No C89 or write-policy change.
+Private archives were subsequently recovered through Library file listing
+and copied into the working environment. The #103 fingerprint-matched
+PIG inventory ran successfully (23 occurrences, 13 distinct fingerprints,
+five matching the reference; 24 robots, 345 lists, 500 joint references,
+no findings); archive unchanged. Direct Git checkout remains blocked.
+Next verify the private #102 matrix and choose a bounded C89 rule; retain physical versus declared counts,
+zero-gun consumers, original gun fallback and saved-model compatibility
+as distinct questions.
+
+The #102 Linux diagnostics artifact 16641172325 was recovered and
+verified against GitHub's ZIP SHA-256 and the two internal file checksums.
+Build commit 6e51311b5e962d8c29fbe3605431489c6af76621 is the PR test merge
+of 015941545f8b655638c2583294d9b2936f4f613f into
+3660b4c682ba59ba9a713da9dc74b13263758fc1. The extracted Linux executable
+ran locally: 332 checks, zero failures. The private mutation matrix was
+not rerun; the complete local copy of its dependent scripts is still
+missing.
+
+
+PRs #103 and #104 are merged; both final CI workflows for each passed.
+#104 documents original Shareware resource names rather than renamed
+reference copies. PR #105 adds physical robot gun/submodel and animation
+list capacity checks to the existing PIG reader; local GCC C89 ASan/UBSan
+64 checks, eight Python tests, private fingerprint-matched PIG matrix
+94 accepted runs including original, 180 rejected, archive unchanged.
+No actual joint index, declared-count or model-relative rule and no
+writer/authorization change. New Linux artifacts are configured to
+include matching public Python diagnostic scripts and the PIG test
+executable to mitigate direct Git checkout failures. Full new CI and
+private #102 AI mutation matrix remain unverified. Next check the
+matching integrated CLI and private matrix, then investigate actual
+joint indices, model submodel counts and parent chains separately.
+
+
+PR #105 is merged; both final CI workflows succeeded. The verified
+#105 Linux artifact ran locally (332 structure and 64 PIG checks).
+The private #102 AI mutation matrix is no longer pending: recovered
+matching public scripts, verified artifact and script identities,
+ran against #102 and #105 executables, each with 21 originals,
+918 active AI records, 84 accepted boundary and 168 expected
+rejection cases; archive hashes unchanged. See tools README.
+PR #106 marks the union of active animation-list ranges in a
+75-byte bitmap and validates referenced physical joint indices
+0..9 in a single sequential pass. Local strict C89 sanitizer
+92 checks, Python eight tests, previous PIG matrix 94/180 and
+new joint matrix 92/84 passed. Known PIG: 485 referenced,
+115 unreferenced physical slots. No declared-count or model-relative
+rule, writer or authorization change. Next verify full #106 CI
+and integrated private rerun, then investigate model-specific
+submodel counts, parent chains and saved-object compatibility.
+
+
+PR #106 merged; both final CI workflows succeeded. Verified #106
+Linux artifact and matching scripts: 332 structure and 92 PIG
+checks, capacity matrix 94/180, joint matrix 92/84; private AI
+rerun 21 originals, 84 accepted and 168 rejected mutations.
+Both archives unchanged. PR #107 adds model-definition bounds for
+active nonzero-gun robots: valid declared model and all referenced
+gun/joint indices below its actual submodel count. Replaces bitmap
+with 600-byte cached joint indices plus 85 per-model requirements;
+bounded lookahead, no duplicate record reads. Local 142 sanitizer
+checks, 11 Python tests, 804 private PIG runs (291 accepted, 513
+rejected) matched independent per-reference expectations; archive
+unchanged. New CI and integrated private rerun pending. Next review
+submodel parent chains and saved-object model compatibility, then
+remaining #54 checks. No new authorization.
+
+
+PR #107 merged; both final CI workflows passed. Verified #107
+Linux artifact and scripts: 332 structure and 142 PIG checks,
+11 Python tests, 804 private PIG matrix runs; private AI rerun
+21 originals, 84 accepted and 168 rejected mutations after
+correcting an initially wrong custom mission fallback. Both
+archives unchanged. PR #108 checks weapon-reachable parent
+chains, using per-model masks of defined gun starts and bounded
+walks to root zero. Local 182 sanitizer checks, 13 Python tests,
+1144 PIG runs (410 accepted, 734 rejected), including 340 new
+parent trials; original archive unchanged. Known PIG: 45 starts,
+64 distinct links, depths 0:7, 1:9, 2:29. No whole-model graph
+or saved-model rule, no writer authorization. Next verify #108
+CI and integrated private rerun; then investigate actual saved
+robot model identity/render compatibility and declared joint
+count, other parent consumers and remaining #54 work.
+
+PR #108 merged; both final CI workflows succeeded. Verified #108
+artifacts: 332 structure checks, 182 PIG checks, 13 Python tests,
+1144 PIG matrix runs and private AI matrix (21 originals, 84 accepted,
+168 rejected); archive hashes unchanged. PR #109 adds the saved
+robot model inventory: all 918 live robots in the 21 selected v7
+originals are CT_AI/RT_POLYOBJ with definition model ID equal to the
+saved ID; 909 have weapons and nine do not. Three synthetic tests
+passed locally. No non-AI or alternate-render robot sample observed.
+Level load corrects model identity; raw save restore does not do
+that in its object restore loop. Destruction may change the model.
+No blanket equality rejection, no C89 or writer change. Next derive
+consumer-specific saved model/render compatibility and remaining
+#54 rules, then actual integration and write gating. #109 also
+clarifies the didactic illustration policy in AGENTS.md, adds
+the illustrative robot to #103 and the unreachable root to #108;
+existing technical figure retained. New CI pending.
+
+PR #109 merged; both final CI workflows passed. PR #110 implements
+a narrow saved-model joint compatibility rule only for occupied
+OBJ_ROBOT/CT_AI/RT_POLYOBJ records: saved model count >= actual
+joint minimum of the robot definition (zero without consumed
+joints). Different model IDs with sufficient count remain allowed.
+Adds 115 metadata bytes, no additional reads or allocation.
+Local 184 PIG and 31 resource sanitizer checks, four Python tests,
+1,144 PIG trials, 918 original robot records and all 71,604 model
+substitutions (15,652 accepted, 55,952 rejected) matched expectations;
+archive hashes unchanged. Component tests only; three integrated
+cases configured and new CI pending. No writer or complete identity
+rule. Next verify #110 integration, then research alternate render
+and control consumers, remaining model semantics and other #54
+requirements before write gating.
+
+PR #110 merged; both final CI workflows passed. Verified #110
+diagnostics and scripts rerun: 332 structure, 184 PIG checks,
+all integrated fixtures including three saved-model scenarios,
+71,604 saved-model trials, 1,144 PIG trials, 21 originals and
+252 AI mutations. Both archives unchanged. PR #111 inventories
+all occupied object mode tuples: 1,797 records, 12 tuples,
+no occupied morph selectors. A ghost with reactor control and
+hostages with powerup control are observed; do not use the
+sample as a blanket whitelist. New shared reference check rejects
+CT_MORPH or RT_MORPH in occupied in-level v7 object records only;
+the ordinary writer finishes morphs before serialization, and
+unused slots remain ignored. Local 32 C89 sanitizer checks,
+five Python tests, 105 private object-table cases (42 accepted,
+63 rejected); both archive hashes unchanged. Five integrated
+cases configured, new CI pending; shape-only and writer unchanged.
+Next verify #111 integration, investigate other type/control/render
+consumers (including the ghost/reactor observation) and derive
+narrow rules with source and private evidence.
+
+PR #111 merged; both final CI workflows passed. Verified #111
+diagnostics and scripts rerun: 332 structure, 184 PIG, 32 object
+checks, all integrated fixture groups (including five morph cases),
+105 private morph trials and 71,604 model trials, archive hashes
+unchanged. Prior private PIG and AI matrices not repeated this
+increment. PR #112 explains the ghost reactor from original
+CNTRLCEN.C: boss-level initialization clears presence and changes
+type/render to OBJ_GHOST/RT_NONE without changing control. Saved
+global presence is separate from destroyed. The 21 matched saves
+show 18 present undestroyed physical reactors, two present destroyed
+physical reactors, one absent undestroyed ghost with flag-2 boss
+in built-in level 27. Six Python tests passed. No new C89 or
+writer change. Next derive other active control/render consumers
+(e.g. hostage/powerup), then independently compare original level
+object initialization before any stricter reactor identity rule.
+#112 CI pending.
+
+PR #112 merged; both final CI workflows passed. PR #113 explains
+hostage CT_POWERUP from GAMESAVE.C and the shared POWERUP.C animation
+consumer; the resource checker now validates defined physical clip
+indices for occupied CT_POWERUP objects independently of rendering.
+No blanket mode whitelist or hostage ID rule, no timer or writer change.
+Local 39 C89 sanitizer checks, seven Python tests, 811 originals
+(58 hostages use clip 33, 753 powerups use 22 other clips), 58,392
+clip variants (42,983 accepted, 15,409 rejected), 811 inactive-union
+cases, 71,604 model variants. All matched the oracle; both archives
+unchanged. Local host library linked the new resource checker to
+the verified #111 PIG reader. The unchanged #111 artifact also
+passed 332 structure, 184 PIG, 32 object and eight integrated test
+groups. Five new integrated fixtures syntax checked, new full CLI
+and CI pending. Next examine resource frame durations and saved
+animation timer arithmetic, then other active control/render consumers
+and independent level-object initialization. No new authorization.
+
+PR #113 merged; both final CI workflows succeeded. Verified #113
+artifacts: 332 structure, 184 PIG, 32 object checks, nine integrated
+groups and seven Python tests passed. PR #114 adds 70 compact
+positive-duration flags to PIG metadata and requires the flag
+only for occupied CT_POWERUP consumers, independent of rendering.
+Local strict C89 ASan/UBSan 44 resource tests, eight Python tests,
+full current host resource library built from both C sources.
+All 350 duration-mutated PIG metadata reads and 1,400 object
+checks (1071 accepted, 329 rejected), 58,392 prior clip and
+71,604 prior model trials passed. 811 original timers positive
+(raw 18..12192), none above corresponding duration; both
+archive hashes unchanged. New integrated cases configured, syntax
+checked, full CI pending. Previous private PIG/AI mutation
+matrices not rerun in #114. Next derive FrameTime subtraction
+bounds and practical loop iteration cost from original sources
+before any saved-timer rule; continue other consumer checks and
+independent level-object initialization. No writer authorization.

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 370" role="img" aria-labelledby="title desc">
+<title id="title">Ein kleiner Roboter mit zwei Waffen und drei Animationsgruppen</title>
+<desc id="desc">Ein freundlicher schematischer Roboter mit zwei beweglichen Waffenarmen. Linke Waffe Gruppe 0, rechte Waffe Gruppe 1, restlicher Körper Gruppe 2. Kreise markieren die Gelenke.</desc>
+<rect width="640" height="370" rx="16" fill="#f5f7fa"/>
+<g font-family="sans-serif" fill="#172b45" text-anchor="middle">
+<text x="320" y="32" font-size="20" font-weight="bold">Zwei Waffen, drei Animationsgruppen</text>
+<g stroke="#54718e" stroke-width="3" stroke-linejoin="round">
+<path d="M320 67 V49" stroke-linecap="round"/><circle cx="320" cy="47" r="5" fill="#9cd3c7"/>
+<rect x="252" y="67" width="136" height="75" rx="22" fill="#dbe4ef"/>
+<rect x="267" y="82" width="106" height="39" rx="16" fill="#283e56" stroke="none"/>
+<circle cx="293" cy="101" r="6" fill="#b7f0df" stroke="none"/><circle cx="347" cy="101" r="6" fill="#b7f0df" stroke="none"/>
+<path d="M309 109 Q320 116 331 109" stroke="#b7f0df" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<rect x="264" y="151" width="112" height="76" rx="16" fill="#dbe4ef"/>
+<rect x="299" y="171" width="42" height="30" rx="7" fill="#9cd3c7"/>
+<path d="M286 227 L276 250 H309 L312 227 M328 227 L331 250 H364 L354 227" fill="#dbe4ef"/>
+</g>
+<g stroke="#28796e" stroke-width="17" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M250 172 L209 178 L174 232 H133"/><path d="M390 172 L431 178 L466 232 H507"/>
+</g>
+<g fill="#9cd3c7" stroke="#28796e" stroke-width="3">
+<circle cx="250" cy="172" r="13"/><circle cx="209" cy="178" r="11"/><circle cx="174" cy="232" r="11"/>
+<circle cx="390" cy="172" r="13"/><circle cx="431" cy="178" r="11"/><circle cx="466" cy="232" r="11"/>
+<rect x="108" y="221" width="39" height="22" rx="5"/><rect x="493" y="221" width="39" height="22" rx="5"/>
+</g>
+<g font-size="15">
+<text x="126" y="279" font-weight="bold">Waffe 0</text><text x="126" y="300">Gruppe 0</text>
+<text x="320" y="279" font-weight="bold">Roboterkörper</text><text x="320" y="300">Gruppe 2 = n_guns</text>
+<text x="514" y="279" font-weight="bold">Waffe 1</text><text x="514" y="300">Gruppe 1</text>
+</g>
+<path d="M126 258 V246 M320 258 V230 M514 258 V246" stroke="#54718e" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
+<text x="320" y="335" font-size="14">Jede Gruppe besitzt fünf Animationszustände.</text>
+<text x="320" y="355" font-size="12">Schematische Figur, keine Originalspielgrafik.</text>
+</g></svg>

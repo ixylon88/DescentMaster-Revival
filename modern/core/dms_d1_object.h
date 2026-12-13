@@ -13,6 +13,9 @@ typedef struct DmsD1ObjectRefs {
 
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     unsigned int index, const unsigned char record[264]);
+/* Requires a completed successful record scan of the specified count. */
+int dms_d1_object_live(const DmsD1ObjectRefs *refs, unsigned int count,
+    unsigned int index);
 int dms_d1_object_links(const DmsD1ObjectRefs *refs, unsigned int count);
 
 #endif

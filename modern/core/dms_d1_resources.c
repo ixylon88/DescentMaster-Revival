@@ -36,13 +36,28 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         if (p[86] == 7U && p[87] >= m->powerups) return 0;
     }
     if (render == 1U || render == 6U) {
-        if (le32(p + 188U) >= m->models) return 0;
+        v = le32(p + 188U);
+        if (v >= m->models) return 0;
+        /* Normal AI animation compares joints against the saved model.
+           Model equality is not required; other render/control states
+           and the weapon-point consumer are separate checks. */
+        if (type == 2U && control == 1U && render == 1U &&
+            (id >= 30U || v >= 85UL ||
+             m->model_submodels[v] < m->robot_joint_min[id])) return 0;
         v = le32(p + 256U);
         if (v != 0xffffffffUL && v >= m->textures) return 0;
     }
     /* Fireballs use object.id; hostage/powerup rendering uses the union.
        Weapon vclips use Weapon_info, not the saved vclip union. */
     if (render == 2U && !clip(m, id)) return 0;
+    /* POWERUP.C reads vclip_num through the control dispatcher, even
+       if rendering is disabled. Hostages also use CT_POWERUP. */
+    if (control == 13U) {
+        v = le32(p + 188U);
+        /* A negative remaining time must advance toward zero. The
+           resource duration is a signed 16.16 increment. */
+        if (!clip(m, v) || !m->vclip_positive_time[v]) return 0;
+    }
     if (render == 4U || render == 5U) {
         v = le32(p + 188U);
         if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;

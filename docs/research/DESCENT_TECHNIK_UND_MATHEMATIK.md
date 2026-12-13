@@ -961,3 +961,1132 @@ sollen ohne Zugriff auf frühere Chats verständlich bleiben.
 - [Reproduzierbare Forschungs- und Testwerkzeuge](../../modern/tools/README.md)
 - [Projektübergabe](../project-handoff.md)
 
+
+## 16. Welche Normalenverwaltung steckt im ausgelieferten Descent?
+
+Die offene Frage aus Abschnitt 14 ist für die originale DOS-Version
+Registered 1.5 (5. Januar 1996) geklärt: **Sie speichert die Normalen
+direkt in jeder Segmentseite.** Das folgt nicht nur aus dem Makefile,
+sondern aus einer statischen Untersuchung der bereits zuvor per
+SHA-256 identifizierten Original-EXE.
+
+![Vergleich der beiden möglichen Seiten- und Segmentlayouts](figures/released-normal-layout.svg)
+
+Ein Vektor besteht aus drei 32-Bit-Festkommazahlen, also 12 Bytes.
+Zwei Normalen benötigen 24 Bytes. Die normale Seite ist 80 Bytes
+groß, die kompakte wäre 56 Bytes groß. Die Differenz bei sechs Seiten
+eines Segments beträgt 144 Bytes. Bei 900 reservierten Segmentplätzen
+entspricht das 129.600 Bytes bzw. 126,5625 KiB, ohne den Cache der
+kompakten Alternative zu berücksichtigen.
+
+Der Binärbefund ist wesentlich stärker als ein bloßer Größenvergleich:
+Die Seitenkonstruktion schreibt im Viereckpfad denselben Vektor an
+Offset 56 und Offset 68. Auch die Rücknahme einer Triangulierung
+schreibt beide Vektoren. Segment- und Seitenzugriffe verwenden
+520 bzw. 80 Bytes Abstand. Das entspricht der gepackten
+nicht-EDITOR-Struktur mit gespeicherten Normalen.
+
+Die früheren 17 Typ- und 2.704 Normalenunterschiede bleiben
+Modellvergleiche; wir haben nun aber die passende Variante für die
+nächste C89-Implementierung identifiziert. Es ist nicht nötig, das
+gesamte Original-Segmentarray in den Editor zu übernehmen. Wir
+können die jeweils benötigte Seite lokal konstruieren.
+
+Referenzen: [PR #87](https://github.com/ixylon88/DescentMaster-Revival/pull/87),
+[technischer Nachweis und Reproduktion](../file-formats/D1_SPATIAL_RESEARCH.md#released-dos-registered-15-profile--binary-confirmation),
+[Werkzeug-README](../../modern/tools/README.md),
+[Originalstruktur](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/SEGMENT.H),
+[Original-Seitenkonstruktion](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
+Fünf synthetische Prüffälle sowie der statische Referenzlauf bestanden;
+keine Originalspielausführung, keine C89-Seitenkonstruktion und keine
+neue Schreibfreigabe in diesem Schritt. Der frühere offene Profilpunkt
+in Abschnitt 15 ist damit für diesen Fingerabdruck erledigt; der
+Laufzeitvergleich bleibt offen.
+
+## 17. Die Seitenkonstruktion in portablem C89
+
+Für das in #87 bestätigte Stored-Normals-Profil gibt es jetzt einen
+eigenständigen Baustein. Er bekommt vier globale Eckpunktnummern und
+ihre Koordinaten sowie die Information, ob ein Nachbarsegment
+existiert. Er liefert den zunächst gewählten und den endgültigen
+Seitentyp sowie zwei Normalen. Die schon getestete Festkommaarithmetik
+wird wiederverwendet; es ist kein globales Normalenarray erforderlich.
+
+![Die drei möglichen Seitenrepräsentationen](figures/c89-side-types.svg)
+
+Die erste Ebenenprüfung benutzt das symmetrische Intervall
+[-250,250]. Für die Rücknahme einer Triangulierung werden hingegen
+die beiden gegenüberliegenden Punkte gegen die jeweils andere
+Dreiecksebene geprüft und nach [-251,250] klassifiziert. Nur zwei
+gleiche, von null verschiedene Vorzeichen behalten die Triangulierung.
+Dieser Unterschied ist beabsichtigt und kommt aus den ursprünglichen
+Regeln der Engine.
+
+| Lokaler Vergleich | Anzahl | Abweichungen |
+|---|---:|---:|
+| Gezielte C89-Tests, mit Sanitizern | 15 | 0 |
+| Generierte Seiten, beide Verbindungsarten | 40.000 | 0 |
+| Seiten der 30 Original-Kampagnenlevel | 91.998 | 0 |
+
+Dabei wurden jeweils beide Seitentypen und alle sechs
+Normalenkomponenten gegen das bisherige Python-Modell geprüft.
+Das ist ein erfolgreicher Modellvergleich, aber kein Nachweis
+der Laufzeitgleichheit mit der Original-EXE. Die neue Funktion
+ist noch nicht in den Produktionsvalidator eingebunden.
+DOS-/Win16-Laufzeit und Speicherbedarf bleiben separat zu messen.
+Die räumliche Punktklassifikation ist der nächste Schritt.
+
+Quellen: [PR #88](https://github.com/ixylon88/DescentMaster-Revival/pull/88),
+[technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md) und
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C).
+
+## 18. Punkt-in-Segment: zwei Ebenen, zwei logische Regeln
+
+Die Originalfunktion get_seg_masks in GAMESEG.C unterscheidet
+zwei Faltungsarten. Für eine Dreiecksseite sei A bzw. B die Aussage
+d >= -250 für die jeweilige nach innen orientierte Ebene. Der
+kleinere globale Eckpunkt auf der gemeinsamen Diagonale ist der
+Bezugspunkt. Der kleinere der beiden gegenüberliegenden Eckpunkte
+wird gegen die andere Dreiecksebene geprüft.
+
+![Logische Verknüpfung der Halbebenen](figures/point-containment.svg)
+
+Ist dessen Abstand größer als +250, gilt A UND B für innen;
+sonst A ODER B. Die numerische Toleranz beträgt 250/65536
+Welteinheiten. Die Grenze -251 ist bei der Punktprüfung bereits
+außen, anders als bei der früheren Rücknahme einer Triangulierung.
+Ein Segment liefert sechs Bits: Ein gesetztes Bit kennzeichnet eine
+verletzte Seitenbedingung. Eine leere Maske ist nicht dasselbe
+wie ein fehlgeschlagener Aufruf.
+
+| Lokale Prüfung | Ergebnis |
+|---|---:|
+| C89-Prüfungen mit Sanitizern | 17/17 |
+| Generierte Seiten-Punkt-Vergleiche | 40.000 ohne Abweichung |
+| Originallevel | 30 |
+| Segment-Punkt-Vergleiche | 45.999 ohne Abweichung |
+
+Alle 15.333 Eckpunktmittelwerte liegen nach dem Modell innerhalb.
+25 Proben des jeweils ersten lokalen Eckpunkts werden jedoch als
+außerhalb eingestuft. Alle 15.333 gezielt weiter außen liegenden
+x-Proben werden als außerhalb klassifiziert. Das ist ein wichtiger
+Unterschied zwischen mathematischer Geometrie und gerundeter
+Engine-Repräsentation; die Ursachen der Eckpunktbefunde sind noch
+zu untersuchen. Diese Ergebnisse sind keine Schreibfreigabe.
+
+Quellen: [PR #89](https://github.com/ixylon88/DescentMaster-Revival/pull/89),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[technische Dokumentation](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md).
+Noch keine Prüfung gespeicherter Objekt- oder KI-Koordinaten,
+keine Laufzeitausführung der Original-EXE und keine Integration
+in den Produktionsvalidator.
+
+## 19. Erste räumliche Prüfung gespeicherter Spielzustände
+
+![Vom gespeicherten Punkt zur Segmentmaske](figures/saved-point-validation.svg)
+
+Nach #89 werden erstmals die tatsächlichen gespeicherten Positionen
+gegen die jeweilige Originallevelgeometrie geprüft. Dazu werden
+Objektmittelpunkte aus den gepackten 264-Byte-Objektdatensätzen
+und die von lebenden KI-Objekten referenzierten 16-Byte-Pfadpunkte
+gelesen. Nicht belegte Objektplätze und unreferenzierte Pfadpunkte
+können alte Daten enthalten und werden nicht als aktive Positionen
+interpretiert.
+
+Zehn ausdrücklich zugeordnete DGSS-v7-Spielstand/Level-Paare ergeben
+922 aktive Objekte und 103 referenzierte KI-Pfadpunkte. Alle 1.025
+Positionen werden in ihrem angegebenen Segment akzeptiert; C89 und
+Python stimmen in jeder sechs Bit breiten Maske überein. Für zehn
+Objekte und sechs KI-Punkte wurde jeweils nur die 12-Byte-Position
+in einer Arbeitsspeicherkopie verändert. Alle 16 Veränderungen
+erzeugen eine von null verschiedene Maske. Die Originaldateien
+blieben unverändert. Sieben synthetische Extraktionstests bestehen.
+
+Das ist noch keine produktive Ablehnungsregel. Die originale Engine
+kann über find_point_seg und update_object_seg ein Objekt neu
+zuordnen; fix_object_segs kennt außerdem eine Reparaturposition.
+Ein Pfadpunkt auf einer gemeinsamen Seite kann zu mehr als einem
+Segment passen. Die frühere Eckpunktbeobachtung aus Abschnitt 18
+bleibt ebenfalls offen. Die jetzige Stichprobe umfasst nur zehn
+der früheren 17 Referenzpaare und verwendet das bestätigte 1.5-Modell
+auch diagnostisch für ältere v7-Speicherstände; sie bestätigt nicht
+deren jeweilige EXE-Variante. Keine Laufzeitprüfung des Originalspiels.
+
+Das nächste Ziel ist die Integration des bereits vorhandenen
+begrenzten Koordinatenlesers in die gemeinsame C89-Prüfung.
+Bis dahin ist der neue Python-Helfer ein Forschungswerkzeug, das
+die bestehende C89-Punktfunktion aufruft, kein Teil des Schreibpfads.
+
+Quellen: [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[technische Details und Messwerte](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeug-README](../../modern/tools/README.md).
+
+## 20. Vom Forschungsmodell zur gemeinsamen Streaming-Prüfung
+
+![Datenfluss der gemeinsamen räumlichen Diagnose](figures/streaming-position-check.svg)
+
+Der gemeinsame C89-Parser erhält einen optionalen Diagnosepfad.
+Die bisherige Topologieprüfung darf hierfür ihre Eckpunktnummern
+behalten. Aus dem bereits geöffneten und geprüften RDL- bzw.
+HOG-Datenstrom werden die Koordinaten über den bestehenden Cache
+gelesen. Es wird nur ein Segment mit acht Punkten aufgebaut,
+nicht das gesamte Normalen- oder Koordinatenarray der Engine.
+
+Die 900 möglichen Segmentplätze erfordern im Index maximal
+900 × 8 × 2 = 14.400 Bytes auf den vorgesehenen 16-Bit-short-Zielen.
+Der Cache enthält 768 Bytes Nutzdaten; dazu kommen Verwaltungsdaten,
+lokale Vektoren und der bestehende Parser. Dies ist eine Berechnung
+der Datenstruktur, keine gemessene Spitzenbelegung. Bei kleineren
+Leveln reserviert der neue optionale Index mehr als die bisherige
+temporäre, an die Segmentanzahl angepasste Topologietabelle.
+
+Ein gültiger Diagnoseaufruf kann außerhalb liegende Punkte melden.
+Ein Fehler bei der Koordinatenbeschaffung oder Festkommarechnung
+ist hingegen ein Fehlerstatus, keine leere gültige Maske. Der
+Bericht enthält die Anzahl geprüfter Objekte und aktiver KI-Punkte
+sowie Anzahl, ersten Datei-Offset und Seitenmaske der Auffälligkeiten.
+Bei einem späteren Parserfehler werden Teilergebnisse verworfen.
+Die Ergebnisse autorisieren noch keine Schreiboperation.
+
+Ein synthetisches Würfellevel mit zwei Objekten und zwei aktiven
+KI-Punkten wurde lokal mit dem bisherigen Modell überprüft. Vier
+Originalpositionen des Fixtures wurden akzeptiert, zwei veränderte
+Koordinaten ergaben jeweils die Maske 0x08. Der neue Python-Helfer
+ist kompiliert; seine Git-Blob-ID stimmt mit dem PR überein.
+Sieben vollständige Integrationstests sind in der CI vorbereitet,
+aber noch nicht ausgeführt. Der neue gemeinsame C89-Pfad und
+die früheren privaten Referenzpaare wurden hier noch nicht lokal
+durchlaufen. Keine Aussagen über tatsächliche DOS-/Win16-Laufzeit.
+
+Quellen: [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #90](https://github.com/ixylon88/DescentMaster-Revival/pull/90).
+
+## 21. Warum ein Originaleckpunkt außerhalb liegen kann
+
+![Auswertung der Eckpunktmasken](figures/corner-mask-audit.svg)
+
+Nun wurden alle acht Eckpunkte jedes der 15.333 Kampagnensegmente
+untersucht. Von 122.664 lokalen Eckpunktvorkommen werden 326 im
+eigenen Segment als außerhalb klassifiziert; darunter erneut die
+25 lokalen Eckpunkte null. Bei 315 akzeptiert ein direkter Nachbar
+die Position, bei drei ein anderes Segment mit derselben globalen
+Eckpunkt-ID. Acht finden selbst bei vollständiger Modellprüfung
+des Levels kein akzeptierendes Segment.
+
+Von 329 verletzten Seitenbedingungen betreffen 327 Vierecke,
+davon 316 nach einer zurückgenommenen Triangulierung. Bei einem
+solchen Viereck wird eine einzige Ebene für vier möglicherweise
+nicht koplanare Punkte verwendet. Von den 327 Viereckbefunden
+liegen 139 nach dem idealen, ganzzahlig berechneten Ebenenabstand
+noch innerhalb der Toleranz. Das ist keine neue Validierungsregel:
+Die Originalarithmetik entscheidet nicht immer wie die ideale
+Ebene. Das erklärt einen Teil der Abweichungen, ohne die Geometrie
+als fehlerhaft zu deklarieren.
+
+Die Originalquelle unterscheidet die Suche nach dem passenden
+Segment, das Umhängen von Objekten und die Reparaturposition.
+KI-Sicherheitsstützpunkte erhalten zusätzlich einen Versatz
+von 1/16 in Richtung des Zielsegments. Ein Modellbefund
+darf weder automatisch als Reparaturauftrag noch als Beweis
+eines beschädigten Spielstands behandelt werden.
+
+Die CI von #91 bestätigt sieben integrierte synthetische Fälle
+und 258 bestehende Strukturtests; alle drei Compilerjobs waren
+erfolgreich. Die neue Eckpunktuntersuchung stimmt für alle
+122.664 Masken zwischen Python und C89 überein. Fünf synthetische
+Ebenenprüfungen bestanden; Original-HOG unverändert. Keine
+Originalspielausführung und keine neue integrierte private
+Spielstandprüfung. Ein Linux-Testartifact mit eigener CLI und
+Punktbibliothek ist für den privaten Streaming-Test vorgesehen.
+
+Quellen: [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #91](https://github.com/ixylon88/DescentMaster-Revival/pull/91),
+[GAMESEG.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEG.C),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
+
+### Nachtrag: 21 echte Spielstände im integrierten Validator
+
+Mit dem neuen privaten Variantenbestand und dem verifizierten
+Linux-CI-Artefakt aus #92 ist die zuvor offene integrierte Prüfung
+ausgeführt worden. Die beiden Archive enthalten 22 Pilotendateien
+und 34 Spielstanddateien als Vorkommen. Davon gehören 21 zum
+DGSS-v7-Format; die anderen Formate bleiben hier unvalidiert.
+
+| Teilbestand | Spielstände | Objektmittelpunkte | Aktive KI-Pfadpunkte |
+|---|---:|---:|---:|
+| Hauptarchiv | 14 | 1.196 | 169 |
+| Besondere Zustände | 7 | 601 | 122 |
+| Gesamt | 21 | 1.797 | 291 |
+
+Alle 2.088 Positionen wurden im angegebenen Segment akzeptiert;
+alle 21 Dateien wurden bis zum exakten Dateiende verarbeitet.
+Eine unabhängige Extraktion bestätigt die Anzahlen aktiver
+Datensätze. Die sieben besonderen Zustände wurden mit den
+bereitgestellten Registered-1.5-Ressourcen als ausdrücklich
+gewählter Referenz geprüft. Darunter ist ein Geheimlevel.
+
+In 35 getrennten temporären Negativtests (21 Objekte, 14 KI-Punkte)
+wurde nur die x-Koordinate geändert, ohne Segmentnummer oder andere
+Datensatzbytes zu ändern. Der gemeinsame C89-Parser meldete in
+jedem Fall genau die betreffende Position mit korrektem Datei-Offset
+und nichtleerer Seitenmaske. Die Originalarchive blieben unverändert.
+Der Diagnosemodus meldet solche Befunde; er ist keine Schreibsperre.
+
+Quellen und Reproduktion:
+[PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[Linux-CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/48996016061).
+Keine erneute Ausführung des Originalspiels und keine vollständige
+Validierung anderer Speicherformate. Die genaue Identität und
+Spielzustandsbedeutung der sieben Spezialfälle sowie die Laufzeit
+historischer Varianten bleiben separat zu bestätigen.
+
+## 22. Vier räumliche Diagnosezustände
+
+![Begrenzte Suche nach einem akzeptierenden Segment](figures/bounded-position-lookup.svg)
+
+Die bisherige Maske beantwortet lediglich, ob der gespeicherte
+Mittelpunkt im angegebenen Segment akzeptiert wird. Die neue
+optionale C89-Suche prüft bei einer Abweichung zunächst direkte
+Nachbarn und dann die übrigen Segmente, bis ein Kandidat gefunden
+ist. Die gespeicherte Segmentnummer hat Vorrang, selbst wenn ein
+Punkt auf einer gemeinsamen Fläche auch zu einem Nachbarn passt.
+
+Es gibt vier Zustände: angegebenes Segment akzeptiert, alternatives
+Segment akzeptiert, kein Kandidat und Berechnungsfehler. Der dritte
+Zustand setzt voraus, dass alle nötigen Prüfungen erfolgreich
+ausgeführt wurden. Ein Berechnungsfehler wird nicht als räumliche
+Ablehnung interpretiert. Die Suche benötigt höchstens 900 Abfragen
+pro Position; ohne Rekursion und zusätzliche Besuchstabelle.
+Das ist eine Existenzsuche, nicht die originale rekursive
+Suchreihenfolge oder eine Kollisionsprüfung.
+
+Die bisherigen Schnittstellen bleiben erhalten; der zusätzliche
+Aufruf --locate-positions liefert die neuen Zähler und je Kategorie
+den ersten alternativen Segmentkandidaten mit Koordinatenoffset.
+14 neue C89-Tests und sieben synthetische Integrationstests
+sind erfolgreich; insgesamt 31 Punktprüfungen. GCC/Linux, MSVC
+und Open Watcom bestanden die CI. Lokal wurden die neue
+Punktfunktion und ihre Tests mit Sanitizern gegen die bereits
+vorhandene Arithmetikbibliothek kompiliert und geprüft. Das neue
+verifizierte Linux-CI-Artefakt lief außerdem lokal gegen alle 21
+Referenzspielstände: 1.797 Objektpositionen, 291 KI-Pfadpunkte,
+keine Originalabweichung. Alle 35 gezielten Koordinatenmutationen
+wurden als ohne Segmentkandidaten gemeldet. Die Originalarchive
+blieben unverändert. Positive Alternativen wurden synthetisch,
+nicht in den privaten Originalspielständen beobachtet. Die beiden abschließenden
+CI-Läufe von #92 waren erfolgreich. Es findet keine Reparatur,
+kein Umhängen und keine neue Schreibsperre statt.
+
+Quellen: [PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #92](https://github.com/ixylon88/DescentMaster-Revival/pull/92).
+
+## 23. Räumliche Diagnose und Bearbeitungsfreigabe trennen
+
+![Räumliche Voraussetzung für die spätere Schreibfreigabe](figures/position-prerequisite.svg)
+
+Bisherige Ergebnisse beantworten die geometrische Frage. Nun gibt es
+eine getrennte, konservative C89-Entscheidung für die spätere Freigabe.
+Wenn alle aktiven Objektmittelpunkte und KI-Pfadpunkte im gespeicherten
+Segment akzeptiert werden, ist die räumliche Voraussetzung erfüllt.
+Eine alternative Zuordnung oder ein fehlender Kandidat führt zunächst
+zu einem Prüfvorbehalt. Ein Berechnungs- oder Parserfehler bedeutet,
+dass die Prüfung nicht möglich war, und hat immer Vorrang.
+
+Das bedeutet nicht, dass ein solcher Originalspielstand beschädigt
+sein muss. Die ursprüngliche Engine kennt Korrekturen von
+Objektzuordnungen; die KI erzeugt eigene Pfadstützpunkte. Unsere
+21 Referenzspielstände zeigen keine räumliche Abweichung, während
+die Eckpunktuntersuchung legitime Originalgeometrie mit nichtleeren
+Masken gefunden hat. Deshalb keine pauschale größere Toleranz,
+keine automatische Reparatur, kein stiller Ausnahmefall.
+Die Entscheidung ist für beide Datensatzarten konservativ gleich,
+die Diagnose bleibt getrennt.
+
+Lokal bestanden 32 gezielte C89-Prüfungen mit Sanitizern. Sieben
+zusätzliche Aufrufe der synthetischen integrierten Prüffälle sind
+in der CI eingerichtet; der private Batch kann die Entscheidung
+nun mit dem Diagnosebericht vergleichen. Die vollständigen neuen
+CLI-/Privattests sind noch nicht lokal ausgeführt. Die eigentliche
+Bearbeitungsfreigabe muss zusätzlich Format, Ressourcenidentität,
+alle weiteren Zustandsprüfungen und die unabhängige Prüfung
+der geplanten und tatsächlich geschriebenen Bytes umfassen.
+
+Quellen: [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94),
+[technische Details](../file-formats/D1_SPATIAL_RESEARCH.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #93](https://github.com/ixylon88/DescentMaster-Revival/pull/93),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
+[OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C),
+[AIPATH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C).
+
+## 24. Änderungsplan und tatsächliche Bytes unabhängig prüfen
+
+![Unabhängiger Soll-Ist-Vergleich beim Speichern](figures/edit-integrity.svg)
+
+Der bisherige Schreiber prüft, ob die fertige Datei genau dem
+Änderungsplan entspricht. Ein Fehler im Plan könnte damit trotzdem
+unerkannt bleiben. Deshalb gibt es jetzt eine getrennte C89-Prüfung,
+die aus dem unveränderten Original und der unabhängig übergebenen
+Benutzeranforderung das erwartete Bytebild für den gepackten
+D1-Spielerblock bestimmt. Sie ruft den vorhandenen Planer nicht auf.
+
+Für die Eingabewerte wird genau die beabsichtigte Gruppe berücksichtigt:
+Leben, Energie/Schild, Besitzmasken, Inventar, Munition, zeitliche
+Effekte und der rohe Laserwert. Nicht ausgewählte Felder sowie
+unbekannte Bits bleiben erhalten. Insbesondere ändert das Abschalten
+eines zeitlichen Effekts nicht dessen historischen Zeitstempel.
+Nur eine ausdrücklich gewünschte Erneuerung übernimmt GameTime.
+Der Sollplan enthält ausschließlich tatsächlich verschiedene Bytes
+(bei D1 höchstens 36). Jede Abweichung oder ausgelassene Änderung
+führt zu einem Fehler.
+
+Die zweite Prüfung vergleicht die tatsächlich erzeugte temporäre
+Datei mit dem unabhängigen Sollbytebild und sämtlichen unveränderten
+Bytes des Originals. Zwei 155-Byte-Fenster und zwei 256-Byte-Puffer
+genügen für diese feste Datenstruktur; keine vollständige Datei im
+Speicher erforderlich. Das ist keine gemessene Spitzenbelegung
+unter DOS oder Win16. Die vollständige strukturelle und semantische
+Prüfung bleibt eine separate Voraussetzung.
+
+Lokal: 38 gezielte C89-Prüfungen mit ASan/UBSan bestanden. Die
+vorhandenen Planer erhalten in der CI zusätzliche Vergleichstests
+mit getrennt formulierten Anforderungen. Diese wurden noch nicht
+lokal ausgeführt. Der Produktionsschreiber bleibt unverändert;
+kein Originalspielstand wurde bearbeitet. D2 und Spielstände
+zwischen Leveln sind nicht Teil dieser neuen Prüffunktion.
+
+Quellen: [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95),
+[gepacktes DGSS-v7-Format und technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #94](https://github.com/ixylon88/DescentMaster-Revival/pull/94).
+
+### Nachtrag: Änderungen an 21 privaten Referenzspielständen
+
+Die CI von [PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95)
+bestand mit GCC, MSVC und Open Watcom. Die tatsächlichen Planer und
+Erweiterungen wurden mit synthetischen Fixtures gegen den unabhängigen
+Prüfer verglichen. Mit dem verifizierten Linux-Artefakt und der lokal
+kompilierten Integritätsbibliothek wurden außerdem alle 21 privaten
+v7-Spielstände erneut geprüft. Je Spielstand entstanden acht temporäre
+Kopien (eine unverändert, sieben mit unterschiedlichen Änderungsgruppen).
+Alle 168 Kopien bestanden die unabhängige Plan-/Byteprüfung und die
+erneute integrierte räumliche Voraussetzung; die Diagnoseausgabe blieb
+identisch. 21 ausgelassene Planbytes und 63 manipulierte, verkürzte oder
+verlängerte Ausgaben wurden abgelehnt. Die Archive blieben unverändert.
+Die privaten Pläne stammen aus einem separaten Python-Testencoder;
+die Originalspielausführung und die vollständige Produktionsfreigabe
+stehen weiterhin aus. Details und Reproduktion:
+[D1-Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49019679855).
+
+## 25. Ein gemeinsamer Prüfer für Original und Ausgabedatei
+
+![Gemeinsame Vorher-/Nachher-Prüfung](figures/common-validation-review.svg)
+
+Die bereits entwickelten Bausteine werden im gemeinsamen C89-Kern
+zusammengeführt, ohne Geometrie oder Integritätsprüfung zu duplizieren.
+Die Kandidatenprüfung liest die Datei mit der vorhandenen Struktur-,
+Ressourcen- und Positionsdiagnose. Der Plan wird anschließend unabhängig
+von der Erzeugung geprüft. Nach dem Schreiben einer separaten temporären
+Datei werden ihre Bytes unabhängig kontrolliert und **dieselbe**
+Kandidatenprüfung wird auf die tatsächliche Ausgabedatei angewendet.
+Bei einem Fehler wird die restliche Prüfkette nicht durchlaufen.
+
+Es gibt bewusst noch keinen positiven Schreibfreigabestatus: Sind
+alle implementierten Prüfungen erfolgreich, lautet das Ergebnis
+INCOMPLETE. Die noch offene eindeutige Ressourcenidentität und die
+restliche Semantik werden ausdrücklich als zwei offene Voraussetzungen
+geführt. Auch Restore-Kandidaten können dieselbe Leseprüfung nutzen;
+die Backup-Identität und Aktivierung sind noch nicht implementiert.
+Die plattformabhängige Sicherung der Dateiidentität und der unveränderten
+Datenströme ist weiterhin Pflicht des späteren Schreibpfads.
+
+Lokal bestanden 29 C89-Orchestrierungsprüfungen mit ASan und UBSan.
+Die echte Byte- und räumliche Entscheidungsprüfung war eingebunden;
+der vorhandene Positionsparser wurde gezielt durch einen Teststub
+ersetzt, um Fehler in beiden Phasen zu simulieren. Zehn integrierte
+Prüffälle mit dem echten Parser sind in der CI eingerichtet, aber noch
+nicht als ausgeführt bestätigt. Keine neue Originalspielstandprüfung
+und kein Schreibzugriff im produktiven Editor.
+
+Quellen: [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #95](https://github.com/ixylon88/DescentMaster-Revival/pull/95).
+
+## 26. Semantische Grenzen der Spieleinstellungen
+
+![Drei sicherheitskritische Indizes im gespeicherten Einstellungsblock](figures/settings-indices.svg)
+
+Die ausgewählte Primär- und Sekundärwaffe sind gespeicherte
+Arrayindizes, nicht die Projektil-ID oder der Laserlevel. Die
+Original-Engine benutzt fünf Waffenslots je Kategorie und fünf
+Schwierigkeitsgrade. Die Grenzen 0 bis 4 sind deshalb eine
+Sicherheitsprüfung und keine Einschränkung der zulässigen Cheats
+oder ungewöhnlicher Munitionswerte. Die vier Bytes des
+Schwierigkeitsgrades werden vollständig geprüft; ein Wert mit
+ungültigen oberen 16 Bits darf nicht durch einen verkürzten
+Vergleich akzeptiert werden.
+
+Der gemeinsame Parser prüft diese drei Felder vor der Objekttabelle.
+Der reine Strukturtest bleibt unverändert. Fehler erhalten eine
+eigene Diagnose und verhindern die nachfolgende Planprüfung.
+Cheat- und Turbo-Flags werden hier bewusst noch nicht auf die
+kanonischen Werte 0/1 eingeschränkt. Es findet keine Korrektur statt.
+
+Die 21 privaten v7-Spielstände wurden lokal hinsichtlich ihrer
+Einstellungsbytes inventarisiert: alle drei Indizes liegen in den
+zulässigen Bereichen, zwei Cheat-Flags sind gesetzt, alle Turbo-Flags
+sind null. Die Originalarchive blieben unverändert. Die neuen
+C89-/Integrationstests sowie die private Grenzwert-/Negativmatrix
+sind vorbereitet, noch nicht als ausgeführt bestätigt. PR #96
+bestand die abschließende CI einschließlich 29 Orchestrierungs-
+und zehn Integrationstests. Die vollständige Semantik bleibt offen.
+
+Quellen: [PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md), [PR #96](https://github.com/ixylon88/DescentMaster-Revival/pull/96),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C),
+[WEAPON.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 27. Spielerblock und referenziertes Spielerobjekt
+
+![Konsistenz von Levelnummer und Spielerobjekt](figures/player-identity.svg)
+
+Der gespeicherte Spielerblock enthält einerseits die Levelnummer
+als vorzeichenbehaftetes Byte, andererseits einen Index auf das
+zugehörige Objekt. Die Levelnummer steht zusätzlich als 32-Bit-Wert
+im Spielstand. Beide Darstellungen müssen im laufenden Level
+übereinstimmen; insbesondere entspricht das Byte 0xff dem
+Geheimlevel -1, nicht dem Level 255. Ein Vergleich nur der unteren
+Bits wäre unzureichend.
+
+Das bisher geprüfte Spielerobjekt muss außerdem die lokale
+Einzelspieler-ID 0 besitzen. Objektindex und Spieler-ID sind
+unterschiedliche Felder. Die bestehende Behandlung von Ghost-Typen
+bleibt unverändert; eine vollständige Todeszustandsprüfung ist
+noch offen. Die Identität des Spielers ist auch nicht mit der
+Identität der zugehörigen Installation oder Mission gleichzusetzen.
+
+Alle 21 privaten v7-Spielstände erfüllen die beiden neuen Regeln
+in der unabhängigen Inventarisierung. In allen steht das
+Spielerobjekt an Index 0 und hat Typ 4, ID 0, Steuerung 4,
+Bewegung 1 und Render-Typ 1. Ein Spielstand hat allerdings den
+Verbindungsstatus 3 statt 0. Dieser Wert wird nicht pauschal
+abgelehnt. Die Originalarchive blieben unverändert. Die
+übernommene Pilotenkennung wird beim Laden vom aktuellen
+Spielernamen ersetzt; kein Namensabgleich als Identitätsbeweis.
+
+Die abschließende CI von #97 war erfolgreich. Das verifizierte
+Linux-Artefakt bestand lokal 301 Strukturprüfungen sowie die
+private Einstellungs-Matrix mit 21 Originalen, 42 Grenzwertkopien
+und 147 erwarteten Ablehnungen. Die neuen Spielerregeln haben
+zusätzliche synthetische und private Tests vorbereitet, deren
+C89-Ausführung noch separat zu bestätigen ist. Keine neue
+Schreibfreigabe.
+
+Quellen: [PR #98](https://github.com/ixylon88/DescentMaster-Revival/pull/98),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #97](https://github.com/ixylon88/DescentMaster-Revival/pull/97),
+[PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H),
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C).
+
+## 28. Zeitabhängige Effekte: Zeitstempel sind keine Ablaufzeiten
+
+![Zeitachse und Zeitüberlaufrisiko](figures/effect-timing.svg)
+
+Die Engine prüft aktive Tarnung und Unverwundbarkeit anhand der
+Differenz zwischen GameTime und gespeichertem Startzeitpunkt. Erst
+eine Differenz größer als 30 Sekunden beendet den Effekt. Der
+ursprüngliche Unverwundbarkeitscheat kann den Start um 1000 Sekunden
+in die Zukunft verschieben. Ein gesetztes Flag mit einem abgelaufenen
+oder zukünftigen Start ist deshalb kein allgemeiner Ablehnungsgrund.
+Bei deaktiviertem Effekt bleibt sein Zeitstempel unberücksichtigt.
+
+Die neue C89-Zeitdiagnose unterscheidet fünf Zustände und mögliche
+Überläufe bei der Ablaufprüfung und den HUD-Ausdrücken. Ein solcher
+arithmetischer Befund führt in der gemeinsamen Kandidatenprüfung zu
+einem Prüfvorbehalt, nicht zu einer Behauptung eines Spielabsturzes.
+Der Vergleich nutzt vorzeichengetreu geordnete unsigned 32-Bit-Werte,
+ohne überlaufende signed Subtraktion. Keine automatische Reparatur.
+Der bestehende Erneuerungsmodus von #30 bleibt unverändert.
+
+25 C89-Zeitprüfungen und 39 Orchestrierungsprüfungen mit Sanitizern
+bestanden lokal; 10338 Vergleiche mit exakter Python-Arithmetik
+stimmten überein. In 21 privaten Spielständen fanden sich zwei
+regulär aktive Tarnungen, je ein abgelaufener Effekt mit gesetztem
+Flag und eine Unverwundbarkeit mit zukünftigem Start. Keine der
+42 Effektbeobachtungen hatte ein untersuchtes Rechenüberlaufrisiko.
+Die Archive blieben unverändert. Die fünf zusätzlichen integrierten
+Prüffälle warten auf die neue CI. Originalspieltests bleiben offen.
+
+Quellen: [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
+[Issue #30](https://github.com/ixylon88/DescentMaster-Revival/issues/30),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
+[GAUGES.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.C).
+
+## 29. Reaktor-Countdown und Bosszustände
+
+![Aktive Reaktor-Referenz und Countdown-Arithmetik](figures/reactor-countdown.svg)
+
+Der gespeicherte Countdown ist nicht immer aktiv. Zwei private
+Referenzspielstände zeigen 48 bzw. 31 Sekunden bei zerstörtem
+Reaktor, ein intakter Reaktor dagegen −4 Sekunden. Die Engine
+verwendet die alte Sekundenzahl für das Taumeln des Schiffs nur
+bei zerstörtem Reaktor und einer entsprechenden Station. Die
+Multiplikation 65536 · (16 − fc) passt bei fc ≥ −32751 in einen
+vorzeichenbehafteten 32-Bit-Wert, nachdem fc nach oben auf 16
+begrenzt wurde. Der nächste negative Wert −32752 überschreitet
+die Grenze. Wir prüfen nur diesen konkreten aktiven Ausdruck,
+keine pauschale Timerober- oder -untergrenze.
+
+Die Referenz auf das zerstörte Objekt ist bei vorhandenem
+Reaktor und positiven Restsekunden aktiv; dann darf sie nicht
+auf einen unbenutzten Objektplatz zeigen. Der bereits geführte
+Objektstatus genügt, ohne zusätzliche Tabelle. Ein Boss kann
+den Countdown hingegen ohne solche Objektreferenz auslösen.
+Die Boss-Zeitwerte sind inventarisiert, noch ohne neue strikte
+Regel: In keinem der 21 Originale ist die Boss-Todessequenz aktiv.
+
+Die unabhängige Inventarisierung und die erneute Prüfung aller
+21 Originale mit dem verifizierten #99-Artefakt waren erfolgreich
+(INCOMPLETE, keine Timing-Holds); 332 Strukturtests bestanden.
+Die neuen C89- und Mutationstests sind vorbereitet, noch nicht
+als ausgeführt bestätigt. Die Originalarchive blieben unverändert.
+Keine automatische Reparatur oder Schreibfreigabe.
+
+Quellen: [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #99](https://github.com/ixylon88/DescentMaster-Revival/pull/99),
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C),
+[CNTRLCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 30. Boss-Kennung aus den Spielressourcen
+
+![Ressourcenabhängige Boss-Erkennung und Todeszeitprüfung](figures/boss-activation.svg)
+
+Die Bedeutung der Roboter-ID ergibt sich aus den Roboterdaten
+in DESCENT.PIG. Die Engine unterscheidet im KI-Zweig die Kennungen
+0 (gewöhnlicher Roboter), 1 (Boss) und 2 (Superboss). Im gepackten
+DOS-Roboterdatensatz liegt dieses Byte an Position 298 von 486.
+Der vorhandene PIG-Metadatenleser übernimmt nun diese Kennung;
+wir codieren keine festen Boss-IDs im Parser.
+
+Die 21 privaten Ressourcenzuordnungen ergeben übereinstimmend ID 17
+mit Kennung 1 und ID 23 mit Kennung 2. Ein Spielstand enthält einen
+KI-gesteuerten Superboss, keiner eine aktive Boss-Todessequenz.
+Nur wenn ein KI-Boss vorhanden und das Todessequenz-Flag gesetzt
+ist, prüfen wir zwei belegte Ausdrücke: die Zeitdifferenz zum
+Todesbeginn und den Endzeitpunkt sechs Sekunden danach. Das sind
+konservative arithmetische Grenzen, keine vollständige Simulation.
+Eine unbekannte aktive Boss-Kennung wird als Ressourcenfehler
+behandelt. Andere Boss-Timer und ungenutzte Werte bleiben offen.
+
+Die abschließende CI von #100 und die zuvor offene private
+Reaktormatrix sind erfolgreich: 332 Strukturprüfungen, 21
+Originale, 105 zulässige Kopien und 63 erwartete Ablehnungen.
+Die neue Boss-Inventarisierung ist lokal ausgeführt, die C89-
+und privaten Mutationstests für diesen Schritt sind vorbereitet.
+Keine neue Produktionsfreigabe oder Aussage über Originalspiel-
+verhalten bei extremen Zeitwerten.
+
+Quellen: [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #100](https://github.com/ixylon88/DescentMaster-Revival/pull/100),
+[ROBOT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.H),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C).
+
+## 31. KI-Zustandsübergänge und Schussindizes
+
+![Grenzen der KI-Zustandsübergangstabelle](figures/ai-transition-indices.svg)
+
+Die Engine benutzt eine Zustandsübergangstabelle mit vier Ereignissen
+und sieben aktuellen bzw. Zielzuständen. Der Fehlerzustand 7 kann
+als Ergebnis entstehen, wird dann aber durch den Ruhezustand ersetzt.
+Als gespeicherter Tabellenindex ist 7 nicht zulässig. Aufmerksamkeit
+0 bedeutet, dass die Tabelle nicht abgefragt wird; 1 bis 4 wählen
+die vier Ereignisse. Der aktuelle Schussindex wird außerdem für die
+zehn Plätze der lokalen Zustandsarrays benutzt. Negative Indizes
+und Werte ab 10 sind dort unzulässig. Das bedeutet noch nicht, dass
+jeder Roboter zehn Geschütze besitzt; die tatsächliche Geschütz- und
+Gelenkzuordnung ist ein eigener ressourcenabhängiger Prüfschritt.
+
+Die neuen Grenzen gelten nur für aktive CT_AI-Objekte und deren
+lokale Datensätze. In 21 Referenzspielständen wurden 918 solche
+Objekte bzw. 3672 Feldwerte inventarisiert. Keiner lag außerhalb
+der neuen Grenzen. Unbenutzte Objektplätze und inaktive Unions
+bleiben weiterhin unberücksichtigt.
+
+PR #101 ist gemergt und die abschließende CI war erfolgreich.
+Das verifizierte Artefakt bestand lokal 332 Strukturprüfungen,
+21 Originalprüfungen sowie 103 zulässige und zwei erwartungsgemäß
+abgelehnte Boss-Mutationen. Der neue KI-Prüfschritt hat lokale
+Inventarisierung und vorbereitete C89-/Integrationstests;
+die neue C89-Ausführung und 252 private Mutationen sind noch offen.
+Keine Originalspielausführung oder neue Schreibfreigabe.
+
+Quellen: [PR #102](https://github.com/ixylon88/DescentMaster-Revival/pull/102),
+[technische Details](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md), [PR #101](https://github.com/ixylon88/DescentMaster-Revival/pull/101),
+[AISTRUCT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H),
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C),
+[ROBOT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/ROBOT.C).
+
+
+## Roboterwaffen und Gelenkgruppen (PR #103)
+
+Ein Robotertyp enthält bis zu acht Waffenpositionen, aber neun mögliche
+Animationsgruppen: Die Gruppe mit Index n_guns gehört zum übrigen
+Körper. Jede Gruppe hat fünf Zustände. Die Gelenklisten beschreiben
+jeweils einen Ausschnitt der gemeinsamen Gelenktabelle.
+
+![Kleiner Roboter mit zwei Waffenarmen und drei Animationsgruppen](figures/d1-robot-animation-overview.svg)
+
+Die anschauliche Figur zeigt die Zuordnung am Beispiel eines Roboters
+mit zwei Waffen. Die folgende technische Darstellung erklärt dieselbe
+Zuordnung und die Verweise in die Gelenktabelle genauer.
+
+![Waffen- und Körpergruppen eines beispielhaften Roboters](figures/d1-robot-joint-groups.svg)
+
+Didaktische Ergänzung in [PR #109](https://github.com/ixylon88/DescentMaster-Revival/pull/109);
+die technische Abbildung aus #103 bleibt unverändert erhalten.
+
+Für eine nichtleere Liste mit Offset o und Anzahl n ist die physische
+Tabellengrenze durch 0 <= o und 0 <= n <= 600 - o beschrieben.
+Ein Gelenkindex muss separat zur Winkelarray-Kapazität passen.
+Die tatsächlich deklarierte Gelenkanzahl und die Zahl der Submodelle
+sind zusätzliche, davon zu unterscheidende Bezugsgrößen. Die Originalengine
+kann einen zu großen Waffenindex auf null zurücksetzen; daher wird
+kein pauschales Verbot solcher gespeicherten Werte eingeführt.
+
+Quellen und genaue Feldpositionen:
+[D1 PIG metadata](../file-formats/D1_PIG_METADATA.md), dort auch die
+Grenzen des Modells. [PR #103](https://github.com/ixylon88/DescentMaster-Revival/pull/103).
+Acht synthetische Tests des neuen
+[Diagnosewerkzeugs](../../modern/tools/inspect_d1_robot_joints.py)
+wurden lokal mit Python 3.13.5 ausgeführt. Die Zeichnung ist ein Modell,
+kein Messergebnis. Der nachträgliche Archivtest ergab 23 PIG-Vorkommen
+mit 13 unterschiedlichen Prüfsummen; fünf Vorkommen entsprachen
+bytegenau der bekannten Registered-Referenz. Darin sind 24 Robotertypen,
+78 Modelle und 500 deklarierte Gelenke enthalten. Die Zahl der Waffen
+verteilt sich auf 0: 2, 1: 6, 2: 12, 3: 1, 4: 3 Robotertypen.
+Alle 345 untersuchten Listen (105 leer) und 500 Gelenkverweise waren
+unter den geprüften Grenzen unauffällig. Die 345 ergeben sich aus
+5 mal (24 Körpergruppen + 45 Waffenpositionen). Das Archiv blieb
+unverändert. Andere PIG-Fingerprints wurden nicht interpretiert.
+Integration in C89 und Laufzeitverhalten sind noch nicht verifiziert.
+Keine neue Schreibfreigabe.
+
+Nachtrag zu #102: Das Linux-Diagnoseartefakt 16641172325 wurde anhand
+der ZIP- und internen Dateiprüfsummen verifiziert und lokal ausgeführt:
+332 Strukturtests, kein Fehler. Der private Mutationstest wurde noch
+nicht wiederholt; siehe [Projektübergabe](../project-handoff.md).
+
+
+## Physische Grenzen der Roboteranimation (PR #105)
+
+Die in #103 unabhängig untersuchten Felder sind nun teilweise in
+unserem gemeinsamen C89-PIG-Leser abgesichert. Die Anzahl der Waffen
+muss zwischen 0 und 8 liegen, ihre aktiven Submodellindizes zwischen
+0 und 9. Eine Gelenkliste verweist auf einen Ausschnitt der physischen
+600-Einträge-Tabelle.
+
+![Physischer Ausschnitt der Gelenktabelle](figures/d1-joint-list-capacity.svg)
+
+Ein leerer Ausschnitt darf bei Offset 600 beginnen; ein nichtleerer
+Ausschnitt darf nicht darüber hinausreichen. Der Leser prüft erst den
+Offset und dann die Anzahl gegen 600 minus Offset; dadurch ist keine
+potenziell überlaufende Addition nötig. Das ist bewusst noch keine
+Prüfung der tatsächlich deklarierten Gelenkanzahl, der einzelnen
+Gelenkindizes oder der konkreten Modelle. Die normale KI überspringt
+die Animation von Robotern ohne Waffen; unbenutzte Listen werden in
+diesem Schritt nicht interpretiert.
+
+Lokaler strikter GCC-C89-Test mit ASan/UBSan: 64 Prüfungen, kein Fehler.
+Python: acht synthetische Tests. Das bekannte Original-PIG und
+93 zulässige Testvarianten (einschließlich möglicher No-ops) wurden
+angenommen, 180 gezielt ungültige Varianten zurückgewiesen; 274
+Durchläufe insgesamt. Originalarchiv unverändert. Kein neuer
+Schreibpfad, keine vollständige Schreibfreigabe und kein Nachweis
+des Laufzeitverhaltens der Originalengine. Weitere Quellen, exakte
+Feldgrenzen, Testumfang und reproduzierbare Aufrufe:
+[D1 PIG metadata](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuganleitung](../../modern/tools/README.md),
+[PR #105](https://github.com/ixylon88/DescentMaster-Revival/pull/105).
+
+
+## Referenzierte Gelenkindizes und Bitmaske (PR #106)
+
+Eine Animationsliste beschreibt einen Ausschnitt der Gelenktabelle.
+Die vorherige Prüfung sichert nur dessen Lage. Jetzt müssen auch
+die tatsächlich referenzierten Gelenknummern in das physische
+Winkelarray mit zehn Einträgen passen. Die Vereinigung aller
+relevanten Ausschnitte wird in einer Bitmaske gespeichert:
+600 Bits / 8 = 75 Bytes. Mehrfachverweise setzen dasselbe Bit;
+leere Listen setzen keines.
+
+![Bitmaske der referenzierten Gelenke](figures/d1-joint-reference-bitmap.svg)
+
+Anschliessend wird die Gelenktabelle einmal sequentiell gelesen.
+Nur markierte Datensätze werden interpretiert: Gelenkindizes 0
+bis 9 sind erlaubt, negative und groessere Werte werden abgewiesen.
+Die physische Kapazitaet ist nicht die tatsaechliche Submodellzahl.
+Die Referenzdaten enthalten 485 verschiedene markierte Slots und
+115 unmarkierte physische Slots. Die 500 Referenzen aus #103
+bezogen auch die Koerpergruppen der Null-Waffen-Roboter ein;
+dieser Schritt folgt der engeren normalen KI-Animationsroutine.
+
+Lokal: 92 C89-Pruefungen mit ASan/UBSan und acht Python-Tests
+bestanden. Die bisherige PIG-Kapazitaetsmatrix (94/180) blieb
+unveraendert erfolgreich. Neue Stichprobe: 42 markierte und zwei
+unmarkierte Slots, je vier Werte (0, 9, 10, 65535), insgesamt
+92 erwartete Annahmen und 84 erwartete Zurueckweisungen.
+Originalarchiv unveraendert. Die nachgeholte private #102-KI-Matrix
+bestand auf den verifizierten #102- und #105-Linux-Artefakten
+jeweils mit 21 Originalen, 918 aktiven KI-Objekten, 84 akzeptierten
+Grenzfaellen und 168 erwarteten Ablehnungen. Beide privaten Archive
+blieben unveraendert. Details: [PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #106](https://github.com/ixylon88/DescentMaster-Revival/pull/106).
+Keine neue Schreibfreigabe; die neue Gesamtintegration und
+DOS/Win16-Laufzeitmessungen sind offen.
+
+
+## Modellabhaengige Gelenkgrenzen (PR #107)
+
+Die physische Grenze 0..9 genuegt nicht: Ein Modell mit vier
+Submodellen besitzt nur die Indizes 0..3. Fuer jeden Robotertyp mit
+Waffen bestimmen wir aus den Waffen- und Gelenkverweisen die kleinste
+notwendige Submodellanzahl. Bei gemeinsamem Modell gilt das Maximum
+aller Anforderungen. Die echte Modellgroesse muss mindestens so gross
+sein. Das ist eine Konsistenzpruefung der Roboterdaten in der PIG,
+noch keine Pruefung des im Spielstand gespeicherten Modells.
+
+![Modellbezogene Anforderungen aus Waffen und Gelenken](figures/d1-model-relative-joint-bounds.svg)
+
+Der bisherige 75-Byte-Bitvektor wird durch einen 600-Byte-Cache fuer
+die Gelenkindizes und 85 Bytes Modellanforderungen ersetzt. Ein
+begrenzter Vorgriff auf die Gelenktabelle erlaubt die Auswertung
+jedes Roboterdatensatzes mit nur einem physischen Lesevorgang pro
+Datensatz. Der zusaetzliche Speicherbedarf der beiden Arrays
+betraegt 610 Bytes. Keine Messung auf DOS/Win16, kein Performancebeleg.
+
+Lokal bestanden: 142 C89-Pruefungen mit ASan/UBSan und 11 Python-Tests.
+Die Referenz-PIG hat 22 verschiedene Modelle von Robotern mit Waffen.
+Alle 804 Testlaeufe entsprachen der Erwartung: 291 Annahmen (inklusive
+Original und moeglicher No-ops), 513 Ablehnungen. Von den bisherigen
+physisch zulaessigen Faellen werden 22 Waffen- und 42 Gelenkgrenzfaelle
+wegen der kleineren tatsaechlichen Modellgroesse nun abgewiesen.
+Originalarchiv unveraendert. #106 CI und der anschliessende private
+Test auf dem verifizierten #106-Artefakt waren erfolgreich:
+332 Strukturtests, 92 PIG-Tests, die 274/176 PIG-Matrixlaeufe sowie
+21 Originalspielstaende und 252 KI-Mutationen. Details:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #107](https://github.com/ixylon88/DescentMaster-Revival/pull/107).
+Die neue Gesamtintegration, Elternketten der Submodelle und das
+gespeicherte Robotermodell sind noch nicht geprueft.
+
+
+## Elternketten der Waffenpositionen (PR #108)
+
+Die Originalroutine calc_gun_point wandert von der Waffenposition
+ueber die Elternindizes zur Wurzel 0. Jeder Schritt transformiert
+die Koordinaten in das uebergeordnete Submodell. Ein Modell mit
+n Submodellen hat hoechstens n-1 verschiedene Nichtwurzelknoten
+auf einer solchen Kette. Ist die Wurzel nach n-1 Schritten nicht
+erreicht, kann die Kette nicht gueltig sein. Ein erreichbarer
+Zyklus oder ein Index ausserhalb des Modells wird abgewiesen.
+
+![Gültige Elternkette und erreichbarer Zyklus mit gestrichelt dargestellter unerreichbarer Wurzel 0](figures/d1-gun-parent-chains.svg)
+
+Abbildung in #109 ergänzt: Die Wurzel 0 existiert auch im rechten
+Beispiel, ist dort aber nicht erreichbar; keine Kante verbindet sie
+mit dem Zyklus. Die technische Aussage von #108 bleibt unverändert.
+
+Geprueft werden bewusst nur die von definierten Waffenpositionen
+aus erreichbaren Ketten, nicht der gesamte Modellgraph. Der
+Elternwert der Wurzel ist fuer diese Routine bedeutungslos.
+Pro Modell genuegt eine Zehn-Bit-Maske der Startpositionen.
+Die C89-Implementierung verwendet einen begrenzten Schrittzaehler;
+das Python-Referenzmodell unabhaengig davon eine Menge besuchter
+Knoten. Die 85 Masken benoetigen auf einem 16-Bit-ABI 170 Bytes,
+auf einem 32-Bit-ABI 340 Bytes, zusaetzlich zehn Elternbytes;
+keine gemessene Stack-Aussage.
+
+Die bekannte PIG enthaelt 45 Waffenpositionen: 7 direkt an der
+Wurzel, 9 mit einem und 29 mit zwei Elternschritten. 64
+verschiedene Modell/Knoten-Elternverweise werden erreicht.
+Lokal: 182 C89-Pruefungen mit ASan/UBSan, 13 Python-Tests und
+1144 private PIG-Testlaeufe (410 Annahmen, 734 Ablehnungen).
+Die neue Elternkettenmatrix umfasst 340 Faelle (119/221);
+Originalarchiv unveraendert. #107 CI und verifiziertes Artefakt
+waren ebenfalls erfolgreich: 332 Strukturtests, 142 PIG-Tests,
+804 PIG-Matrixfaelle, 21 Originalspielstaende und 252 KI-Mutationen.
+Beide Archive unveraendert. Quellen und genaue Reproduktion:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #108](https://github.com/ixylon88/DescentMaster-Revival/pull/108).
+Die neue Gesamtintegration, andere Elternkettenverbraucher und
+das gespeicherte Robotermodell bleiben offen.
+
+## Gespeichertes Robotermodell und PIG-Definition (PR #109)
+
+![Zwei verschiedene Ladepfade für das Robotermodell](figures/d1-saved-robot-model.svg)
+
+Beim Laden eines Levels setzt verify_object die Modellnummer eines
+Polygonroboters anhand seiner Robotertypdefinition neu. Beim Laden
+eines Spielstands wird hingegen die gespeicherte Objektstruktur
+übernommen. Die Wiederherstellung der Objektverkettung ersetzt
+dabei nicht das Modell. Außerdem kann die Originalengine während
+der Zerstörung eines Objekts ein anderes Modell wählen und die
+Steuerung auf CT_NONE umstellen. Eine pauschale Forderung nach
+identischen Modellnummern wäre daher nicht gerechtfertigt.
+
+Die unabhängige Inventarisierung mit exakt zugeordneten Ressourcen
+erfasst 918 lebende, belegte Roboterobjektplätze in 21 v7-Spielständen.
+Alle haben CT_AI und RT_POLYOBJ, 909 haben Waffen laut Definition,
+neun sind waffenlos. In allen 918 Fällen ist die gespeicherte
+Modellnummer gleich der Nummer aus robot_info. Kein Originalfall
+mit abweichendem Modell oder anderem Steuer-/Rendertyp vertreten.
+Drei synthetische Python-Tests bestanden; beide privaten Archive
+blieben unverändert. Diese Stichprobe beweist keine universelle
+Gleichheitsregel. Als nächstes die Modell- und Renderkompatibilität
+für aktive KI-Verbraucher getrennt von anderen Objektzuständen prüfen.
+Keine neue Ablehnungsregel, keine C89- oder Schreibpfadänderung.
+
+#108 wurde gemergt, beide CI-Workflows erfolgreich. Mit den
+prüfsummenverifizierten Artefakten bestanden 332 Strukturprüfungen,
+182 PIG-Prüfungen, 13 Python-Tests und alle 1144 PIG-Matrixläufe;
+21 Originalspielstände und die 252 KI-Mutationen wurden erneut
+erfolgreich geprüft. Beide Archive unverändert. Quellen und
+Reproduktion: [Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #109](https://github.com/ixylon88/DescentMaster-Revival/pull/109).
+
+## Modellabhängige Gelenkprüfung im Spielstand (PR #110)
+
+![Intuitiver Vergleich zweier Modelle für dieselben Gelenke](figures/d1-saved-model-joint-compatibility.svg)
+
+Ein Roboter besitzt laut seiner Definition beispielsweise ein
+Gelenk mit Index 3. Sein gespeichertes Modell muss mindestens vier
+Submodelle haben, damit die normale KI-Animation dieses Gelenk
+berücksichtigen kann. Ein anderes Modell mit vier oder mehr
+Submodellen erfüllt diese einzelne Bedingung ebenfalls. Das ist
+kein Beweis, dass beide Modelle geometrisch gleichwertig sind.
+
+Die genaue Regel für belegte OBJ_ROBOT/CT_AI/RT_POLYOBJ-Datensätze:
+m = 1 + maximaler referenzierter Gelenkindex (m = 0 ohne
+Gelenkverbrauch); die Submodellanzahl des gespeicherten Modells
+muss mindestens m betragen. Die Waffenpositionen werden hier
+nicht in m eingerechnet, da calc_gun_point das Definitionsmodell
+verwendet. Andere Steuer- und Renderzustände bleiben außerhalb
+der neuen Prüfung. Die Originalroutine überspringt ein Gelenk
+oberhalb der Modellgrenze; unsere Ablehnung ist deshalb ein
+konservatives Konsistenzkriterium, keine Absturzbehauptung.
+
+Der PIG-Leser speichert zusätzlich 30 Mindestgrößen und 85
+Modellgrößen in Byte-Arrays; 115 Byte zusätzliche Metadaten,
+keine zusätzlichen Datensatzlesevorgänge. Lokal: 184 PIG- und
+31 Ressourcenprüfungen mit ASan/UBSan, vier Python-Tests, alle
+1.144 bisherigen PIG-Varianten sowie 918 Original-Roboterrecords.
+Für jeden dieser Records wurden alle 78 Modellnummern eingesetzt
+(71.604 In-Memory-Varianten, davon 15.652 angenommen und 55.952
+abgelehnt); alle Ergebnisse entsprachen der unabhängigen Python-
+Referenz. Beide private Archive unverändert. Das ist ein
+Komponententest, keine vollständige Spielstandprüfung oder
+Spielausführung. Drei integrierte Prüfungen vorbereitet, CI
+noch offen. Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #110](https://github.com/ixylon88/DescentMaster-Revival/pull/110).
+
+## Objektzustände und vorübergehendes Morphing (PR #111)
+
+![Ein neu entstehender Roboter wird vor dem Speichern fertiggestellt](figures/d1-morph-save-overview.svg)
+
+Ein Roboter kann während seiner Entstehung in einem besonderen
+Animationszustand sein. Die Engine schreibt diesen Zustand
+normalerweise nicht unverändert in den Spielstand. Sie beendet
+die Morphing-Phase vorher. Fehlen die temporären Morph-Daten,
+wird das Objekt stattdessen bewegungs- und steuerungslos und
+zur Löschung markiert.
+
+![Technischer Ablauf der Morphing-Normalisierung vor dem Schreiben](figures/d1-morph-save-flow.svg)
+
+Die neue gemeinsame Objektprüfung weist deshalb die gespeicherten
+Morph-Selektoren CT_MORPH (11) oder RT_MORPH (6) in belegten
+Objektplätzen zurück. Sie repariert nichts und lässt unbenutzte
+Objektplätze weiterhin außer Betracht. Andere Steuerungs-,
+Bewegungs- und Renderkombinationen bleiben unverändert.
+
+In den 21 Originalspielständen befinden sich 1.797 belegte
+Objektplätze mit zwölf verschiedenen Kombinationen. Ein
+Ghost-Objekt hat beispielsweise Steuerungstyp 16 (Reaktor),
+58 Geiseln verwenden Typ 13 (Powerup-Steuerung). Das sind
+Beobachtungen, keine vollständige Typmatrix. Eine bloß aus den
+Bezeichnungen oder aus der Stichprobe abgeleitete Whitelist
+wäre daher nicht ausreichend. Kein belegtes Objekt enthält
+einen Morph-Selektor.
+
+Lokal bestanden: 32 C89-Prüfungen mit ASan/UBSan und fünf
+Python-Tests; in der privaten Objekttabellenmatrix 21 Originale,
+21 erlaubte Änderungen an unbenutzten Slots und 63 erwartete
+Ablehnungen belegter Morph-Zustände. Beide Archive unverändert.
+Die fünf neuen integrierten Fälle sind vorbereitet, noch nicht
+ausgeführt. #110 CI und verifiziertes Artefakt bestanden
+einschließlich 332 Strukturprüfungen, 184 PIG-Prüfungen, 1.144
+PIG-Varianten, 71.604 Modellvarianten und 252 KI-Mutationen.
+Quellen und genaue Typmatrix:
+[Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #111](https://github.com/ixylon88/DescentMaster-Revival/pull/111).
+Keine neue Schreibfreigabe oder Originalspiel-Laufzeitprüfung.
+
+## Der unsichtbare Reaktor auf Boss-Leveln (PR #112)
+
+![Normaler Reaktor und ausgeblendeter Reaktor auf einem Boss-Level](figures/d1-ghost-reactor-overview.svg)
+
+Das ungewöhnliche Ghost-Objekt aus #111 ist kein zufälliger
+Typfehler. Die Originalengine blendet bei der Initialisierung
+eines Boss-Levels den gewöhnlichen Reaktor absichtlich aus.
+Der Boss übernimmt die Rolle des Reaktors für den Levelabschluss.
+Der ausgeblendete Reaktor behält seine Steuerungskennung, seine
+Steuerungsroutine beendet sich aber sofort, wenn die globale
+Reaktorpräsenz null ist.
+
+![Technischer Ablauf von Levelinitialisierung, Ghost-Umwandlung und Steuerungsaufruf](figures/d1-ghost-reactor-flow.svg)
+
+Bei der Wiederherstellung wird zunächst das Level initialisiert,
+dann werden die gespeicherten Objekte und globalen Reaktorfelder
+separat eingelesen. Die Präsenz des Reaktors ist dabei nicht
+gleichbedeutend mit seiner Unversehrtheit. In 18 unserer 21
+Originalspielstände existiert ein normaler, unzerstörter Reaktor;
+in zwei weiteren ist der Reaktor zerstört, aber weiterhin als
+vorhanden gekennzeichnet. Im letzten Fall, dem eingebauten
+Level 27, finden wir genau einen Ghost-Reaktor, keine physische
+Reaktorinstanz und einen Robotertyp mit Boss-Flag 2. Präsenz und
+Zerstörungsflag sind beide null, der Index des zerstörten Reaktors
+ist -1.
+
+Sechs Python-Tests und die Inventarisierung aller 21 Originale
+bestanden; beide Archive blieben unverändert. Die #111-CI war
+erfolgreich, und das verifizierte Linux-Artefakt bestand lokal
+332 Struktur-, 184 PIG- und 32 Objektprüfungen, sämtliche
+integrierten Testgruppen einschließlich der fünf Morphing-Fälle,
+105 private Morphing- und 71.604 Modellvarianten.
+Die früheren privaten PIG- und KI-Mutationen wurden diesmal nicht
+erneut ausgeführt. Keine neue C89-Ablehnungsregel: Wir kennen
+noch nicht alle möglichen Level- und Objektzustände. Insbesondere
+muss ein Boss nicht in jedem späteren Spielstand noch vorhanden
+sein. Für eine strengere Konsistenzprüfung benötigen wir den
+unabhängigen Abgleich mit den ursprünglichen Levelobjekten.
+Quellen und genaue Feldpositionen:
+[Formatdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #112](https://github.com/ixylon88/DescentMaster-Revival/pull/112).
+
+## Geiseln und Powerups: gemeinsame Bildanimation (PR #113)
+
+![Geisel und Powerup verwenden dieselbe Animationsroutine](figures/d1-hostage-powerup-overview.svg)
+
+Beim Laden eines Levels setzt die Originalengine für Geiseln
+ausdrücklich CT_POWERUP und RT_HOSTAGE. Dieselbe Steuerung
+aktualisiert bei gewöhnlichen Powerups die Bildanimation.
+Die Geisel wird jedoch als Geisel gezeichnet und über eine
+eigene Kollisionsroutine gerettet. Steuerung, Rendering und
+Spielbedeutung sind also bewusst getrennt.
+
+![Unabhängiger Steuerungszugriff auf die Vclip-Tabelle](figures/d1-powerup-clip-consumers.svg)
+
+do_powerup_frame liest den gespeicherten Vclip-Index auch dann,
+wenn der Renderingtyp RT_NONE ist. Deshalb prüfen wir nun bei
+jedem belegten CT_POWERUP-Objekt, ob der Index auf einen
+definierten Clip in der physischen 70-Einträge-Tabelle verweist.
+Unbenutzte Slots bleiben unberücksichtigt. Die bisherige
+Bildindexprüfung der Renderingroutine wird nicht pauschal
+auf unsichtbare Objekte ausgeweitet.
+
+In 21 Originalspielständen fanden wir 58 Geiseln und 753
+Powerups mit dieser Steuerung. Alle Geiseln verwenden Vclip 33
+mit acht Bildern. Die Bilddauer beträgt 12288 / 65536 = 0,1875
+Sekunden; ein Durchlauf dauert damit 1,5 Sekunden.
+Die 753 Powerups verwenden 22 andere Clips. Insgesamt sind
+23 Clips referenziert, bei allen ist die Ressourcendauer positiv.
+Die Dauer und mögliche Überläufe der Zeitrechnung sind noch
+nicht Teil der neuen Regel.
+
+39 lokale C89-Prüfungen mit ASan/UBSan und sieben Python-Tests
+bestanden. Für jedes der 811 Originalobjekte wurden alle 72
+Clipwerte von -1 bis 70 bei abgeschaltetem Rendering eingesetzt:
+58.392 Fälle, davon 42.983 erwartungsgemäß angenommen und 15.409
+abgewiesen. Zusätzlich bestanden 811 unveränderte Objektprüfungen,
+811 Varianten mit inaktiver Union und die früheren 71.604
+Modellvarianten. Beide Archive unverändert. #112 CI erfolgreich;
+das unveränderte #111-Diagnoseartefakt bestand erneut 332
+Struktur-, 184 PIG- und 32 Objektprüfungen sowie die acht
+integrierten Testgruppen. Die neue Gesamtintegration mit fünf
+zusätzlichen Fällen ist vorbereitet, nicht ausgeführt.
+Quellen und Details: [Format](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #113](https://github.com/ixylon88/DescentMaster-Revival/pull/113).
+Keine neue Schreibfreigabe.
+
+## Terminierung der Bildanimation (PR #114)
+
+Die gemeinsame Geisel-/Powerup-Steuerung zieht zuerst die vergangene
+FrameTime von der gespeicherten Restzeit ab. Solange die Restzeit
+negativ ist, addiert sie die Bilddauer aus der Vclip-Ressource.
+Für eine Restzeit t0 nach der Subtraktion und eine Bilddauer d
+gilt nach k Schleifendurchläufen t(k) = t0 + k*d.
+
+![Fortschritt der Animationsschleife bei positiver, null und negativer Bilddauer](figures/d1-vclip-duration-termination.svg)
+
+Ist t0 negativ und d positiv, endet die Schleife nach
+ceil(-t0/d) Additionen, sofern die vorherige Subtraktion definiert
+war. Bei d = 0 bleibt die Restzeit stehen, bei d < 0 bewegt sie
+sich weiter von null weg (bis gegebenenfalls ein Unterlauf
+eintritt). Die Addition eines positiven d zu einer negativen
+32-Bit-Restzeit kann nicht überlaufen. Die Subtraktion von FrameTime
+muss dagegen separat betrachtet werden. Selbst d = 1 kann bei
+großer negativer Restzeit eine praktisch sehr lange Schleife
+erzeugen.
+
+Der PIG-Leser merkt sich 70 zusätzliche Byte-Flags für definierte
+Clips mit positiver Bilddauer. Nur bei belegtem CT_POWERUP-Objekt
+wird dieses Flag verlangt, unabhängig vom Rendering. Eine rein
+zeichnende oder inaktive Union erhält keine neue Zeitregel.
+Die 811 gespeicherten Restzeiten in 21 Originalspielständen
+waren sämtlich positiv (roh 18 bis 12192), keine überschritt ihre
+jeweilige Bilddauer. Das ist eine Beobachtung, keine pauschale
+Gültigkeitsregel für alle gespeicherten Timer.
+
+Lokal bestanden: 44 C89-Prüfungen mit ASan/UBSan, acht Python-Tests,
+350 PIG-Kopien mit je vier Objektprüfungen (1.400 Prüfungen,
+1.071 Annahmen und 329 Ablehnungen). Die früheren 58.392
+Clip- und 71.604 Modellvarianten bestanden ebenfalls. Beide
+Originalarchive blieben unverändert. Diesmal wurden beide
+C-Quelldateien der Host-Ressourcenbibliothek neu kompiliert.
+Die #113-CI und die neun integrierten Testgruppen ihres verifizierten
+Artefakts waren erfolgreich. Fünf weitere integrierte Zeitfälle sind
+vorbereitet, noch nicht ausgeführt. Keine neue Schreibfreigabe,
+keine Originalspielausführung. Quellen und Reproduktion:
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #114](https://github.com/ixylon88/DescentMaster-Revival/pull/114).

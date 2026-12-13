@@ -35,9 +35,13 @@ jobs:
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_probe.c modern/core/dms_format.c \
             modern/core/dms_fields.c modern/core/dms_fixed16.c \
-            modern/tests/test_fields.c \
+            modern/core/dms_d1_edit_integrity.c modern/tests/test_fields.c \
             -o /tmp/dms-fields-tests
           /tmp/dms-fields-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_edit_integrity.c \
+            -o /tmp/dms-d1-edit-integrity-tests
+          /tmp/dms-d1-edit-integrity-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/tests/test_level.c \
             -o /tmp/dms-level-tests
@@ -49,9 +53,28 @@ jobs:
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
             modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c \
-            modern/tests/test_d1_structure.c \
+            modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+            modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
+            modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_structure.c \
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_validation.c modern/core/dms_d1_position_policy.c \
+            modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_validation.c \
+            -o /tmp/dms-d1-validation-tests
+          /tmp/dms-d1-validation-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_effect_timing.c modern/tests/test_d1_effect_timing.c \
+            -o /tmp/dms-d1-effect-timing-tests
+          /tmp/dms-d1-effect-timing-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_effect_timing.c -o /tmp/dms-d1-effect-timing.so
+          python3 modern/tools/verify_d1_effect_timing.py /tmp/dms-d1-effect-timing.so --self-test
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_position_policy.c modern/tests/test_d1_position_policy.c \
+            -o /tmp/dms-d1-position-policy-tests
+          /tmp/dms-d1-position-policy-tests
+          python3 modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_ai.c modern/tests/test_d1_ai.c \
             -o /tmp/dms-d1-ai-tests
@@ -64,10 +87,14 @@ jobs:
             modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c \
             -o /tmp/dms-d1-pig-tests
           /tmp/dms-d1-pig-tests
+          python3 modern/tools/inspect_d1_robot_joints.py --self-test
+          python3 modern/tools/inspect_d1_saved_models.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
             -o /tmp/dms-d1-resources-tests
           /tmp/dms-d1-resources-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o /tmp/dms-d1-resources.so
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_geometry.c modern/tests/test_d1_geometry.c \
             -o /tmp/dms-d1-geometry-tests
@@ -92,6 +119,24 @@ jobs:
           cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
             modern/core/dms_d1_normal.c -o /tmp/dms-d1-normal.so
           python3 modern/tools/verify_d1_normals.py /tmp/dms-d1-normal.so --self-test
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/tests/test_d1_side.c \
+            -o /tmp/dms-d1-side-tests
+          /tmp/dms-d1-side-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c -o /tmp/dms-d1-side.so
+          python3 modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so --self-test
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+            modern/tests/test_d1_point.c -o /tmp/dms-d1-point-tests
+          /tmp/dms-d1-point-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+            -o /tmp/dms-d1-point.so
+          python3 modern/tools/verify_d1_points.py /tmp/dms-d1-point.so --self-test
+          python3 modern/tools/verify_d1_saved_points.py /tmp/dms-d1-point.so --self-test
+          python3 modern/tools/inspect_d1_corner_masks.py /tmp/dms-d1-point.so --self-test
+          python3 modern/tools/verify_d1_archive_positions.py --self-test
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_fixed16.c modern/tests/test_fixed16.c \
             -o /tmp/dms-fixed-tests
@@ -123,6 +168,35 @@ jobs:
         run: |
           node modern/tools/render_weapons_text.js --check
           node modern/tests/test_weapons_text.js
+
+      - name: Record Linux diagnostic build identity
+        shell: bash
+        run: |
+          git rev-parse HEAD > /tmp/dms-d1-build-commit.txt
+          (cd /tmp && sha256sum dms-d1-structure-tests dms-d1-point.so dms-d1-pig-tests dms-d1-resources.so dms-d1-object-tests > dms-d1-sha256sums.txt)
+
+      - name: Publish Linux standalone D1 diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Linux-D1-Diagnostics
+          path: |
+            /tmp/dms-d1-structure-tests
+            /tmp/dms-d1-point.so
+            /tmp/dms-d1-pig-tests
+            /tmp/dms-d1-resources.so
+            /tmp/dms-d1-object-tests
+            /tmp/dms-d1-build-commit.txt
+            /tmp/dms-d1-sha256sums.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish matching private diagnostic scripts (public source only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: DescentSaveEditor-Linux-D1-Diagnostic-Scripts
+          path: modern/tools/*.py
+          if-no-files-found: error
+          retention-days: 7
 
   win32:
     name: Win32 Build & Tests - MSVC/x86

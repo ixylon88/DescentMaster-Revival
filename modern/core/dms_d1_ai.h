@@ -20,6 +20,9 @@ int dms_d1_ai_local(const DmsD1AiReferences *refs, unsigned int index,
 int dms_d1_ai_point(const DmsD1AiReferences *refs, unsigned int index,
     const unsigned char record[DMS_D1_AI_POINT_BYTES], unsigned int segments);
 
+/* True only for a pool slot referenced by a live AI path. */
+int dms_d1_ai_point_required(const DmsD1AiReferences *refs, unsigned int index);
+
 /* True only when a referenced path spans the preceding point and index. */
 int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index);
 

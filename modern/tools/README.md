@@ -293,7 +293,9 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
   modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
   modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
   modern/core/dms_d1_resources.c modern/core/dms_level.c \
-  modern/core/dms_d1_geometry.c -o /tmp/d1-full.so
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c -o /tmp/d1-full.so
 python modern/tools/verify_d1_side_textures.py /tmp/d1-full.so \
   /private/saves /private/levels --textures 584 --pig /private/DESCENT.PIG
 ```
@@ -346,3 +348,1069 @@ by the independently implemented compare_original_centers function in
 verify_d1_side_textures.py. No separate one-off diagnostic remains
 necessary for reproducing these three findings. The seven changed
 code/test/tool Git blobs are recorded in the segment-geometry document.
+
+### Released DOS normal-storage profile
+
+Python 3.13.5 and GNU objdump 2.44 were used. The optional archive mode
+reuses libarchive and audit_d1_assets.py. Use the separately obtained
+fingerprint-matched Registered 1.5 executable or its private 7z archive:
+
+```sh
+python modern/tools/inspect_d1_normal_profile.py --self-test
+python modern/tools/inspect_d1_normal_profile.py /private/DESCENTR.EXE
+python modern/tools/inspect_d1_normal_profile.py /private/INSTALLATION.7z --member DESCENTR.EXE
+```
+
+Use `--objdump PATH` if the GNU x86 disassembler is not on PATH. Expected
+reference result: stored normals, 80-byte sides, 520-byte segments,
+three targeted instruction ranges, unchanged input hash. The temporary
+code object is deleted automatically. The tool refuses other executable
+hashes; no general LE format support or runtime execution is claimed.
+See [binary confirmation](../../docs/file-formats/D1_SPATIAL_RESEARCH.md).
+
+
+### Portable stored-normal side construction
+
+Standalone local focused test and Python cross-check (GCC 14.2.0,
+Python 3.13.5; no original assets required for the synthetic tests):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/tests/test_d1_side.c -o /tmp/dms-d1-side-tests
+/tmp/dms-d1-side-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC -O2 \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c -o /tmp/dms-d1-side.so
+python modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so --self-test
+python modern/tools/verify_d1_sides.py /tmp/dms-d1-side.so \
+  --archive /private/INSTALLATION.7z --member DESCENT.HOG
+```
+
+The tool also accepts loose RDL/HOG inputs after the library argument.
+Expected: 15 focused checks, 40,000 generated comparisons, and for the
+documented Registered HOG 91,998 matching sides across 30 levels.
+All archive inputs remain read-only. Archive mode requires libarchive;
+use extracted files otherwise. The legacy core-test package now includes
+dms-d1-side-tests.exe. No original game execution or full validator test.
+
+
+### Radius-zero center mask
+
+GCC 14.2.0 and Python 3.13.5, using the existing side and normal helpers:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c modern/tests/test_d1_point.c -o /tmp/dmr-point-tests
+/tmp/dmr-point-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -O2 -shared -fPIC \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c -o /tmp/dmr-point.so
+python -m py_compile modern/tools/verify_d1_points.py
+python modern/tools/verify_d1_points.py /tmp/dmr-point.so \
+  --self-test --archive /private/INSTALLATION.7z --member DESCENT.HOG
+
+```
+
+The synthetic-only run uses --self-test without --archive/--member.
+Loose RDL/HOG inputs are also accepted after the library argument.
+Expected campaign results: 17 focused checks, 40,000 generated face
+queries, 45,999 segment queries; all comparisons match. The 25 outside
+vertex-zero probes are diagnostic only. Input hashes unchanged.
+Legacy core-test package adds dms-d1-point-tests.exe. No game execution.
+
+
+### Saved object and active AI center diagnostics
+
+Use GCC 14.2.0 and Python 3.13.5; for 7z input the existing libarchive
+helper is required. The tool reads files and archives locally and does
+not extract or overwrite originals. Compile the same point library as
+above, then run:
+
+```sh
+python modern/tools/verify_d1_saved_points.py /tmp/dmr-point.so --self-test
+python modern/tools/verify_d1_saved_points.py /tmp/dmr-point.so \
+  --pair /private/SAVE.SG0 /private/LEVEL.RDL \
+  --pair '/private/SAVES.zip::member/SAVE.SG1' '/private/DESCENT.HOG::level02.rdl' \
+  --pair '/private/INSTALL.7z::SAVE.SG2' '/private/INSTALL.7z::MISSION.HOG::level.rdl'
+```
+
+Pass each save with its independently identified matching RDL; archive
+members use exact names, HOG RDL entries are case-insensitive. Check
+mission field/current level and the actual MSN entry before pairing;
+no count-based guessing. The ten reference occurrences are listed in
+D1_SPATIAL_RESEARCH.md, without personal filenames. The local command
+used the earlier private archives directly via these pair arguments.
+Expected synthetic result: seven record checks passed. The reference
+run yielded 922 live objects, 103 active AI pool entries and 16
+in-memory outside mutations, no original outside masks. Nonzero masks
+are observations, not rejection; the tool does not validate every
+field or establish original runtime equivalence. The whole-level
+Python model is not the bounded production C89 reader.
+
+
+### Streaming C89 position diagnostics
+
+Build the existing structure test CLI (strict C89 host):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c \
+  modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c \
+  modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c \
+  modern/core/dms_d1_normal.c modern/core/dms_d1_side.c \
+  modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c \
+  modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c \
+  modern/tests/test_d1_structure.c \
+  -o /tmp/dms-d1-structure-tests
+python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+
+```
+
+Use the same binary directly with a correctly matched resource set:
+
+```text
+dms-d1-structure-tests.exe --check-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+dms-d1-structure-tests.exe --check-positions SAVE.SG0 DESCENT.PIG LEVEL01.RDL
+```
+
+The report includes objects/AI counts, outside counts and the first
+outside coordinate byte offset and mask for each kind. Exit 0 means
+structural checks and calculations succeeded, not that every center
+was inside; any nonzero exit invalidates the position report. No write
+permission. For the private batch, compile the point shared library
+above, then use:
+
+```sh
+python modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests \
+  --model-library /tmp/dmr-point.so --pig /private/DESCENT.PIG \
+  --pair /private/SAVE.SG0 '/private/DESCENT.HOG::level01.rdl'
+
+```
+
+Repeat --pair for independently identified save/level pairs, with a
+matching PIG for the entire invocation. The batch compares model counts
+and exact EOF and verifies original/temporary copy hashes. Archive
+specifiers are the same as the saved-point diagnostics. The synthetic
+fixtures are generated locally and not game-valid gameplay examples.
+
+Actual local fixture/model check (using the previously built point
+library, not the new full structure executable):
+
+```sh
+cd modern/tools
+python -m py_compile verify_d1_streaming_positions.py
+python - <<'PY'
+from verify_d1_streaming_positions import fixture, U
+from verify_d1_saved_points import records, inspect
+from verify_d1_points import load
+from inspect_d1_layout import probe
+from inspect_d1_normals import hog_levels
+from pathlib import Path
+import struct
+s,p,r,h,o,a = fixture()
+assert probe(s,1) == [1]
+assert list(hog_levels(h)) == [('LEVEL01.RDL',r)]
+assert len(list(records(s,1))) == 4
+lib = load(Path('/tmp/dmr-point.so'))
+print(inspect(lib,s,r))
+t = bytearray(s)
+struct.pack_into('<i',t,o,U+251)
+struct.pack_into('<i',t,a,U+251)
+print(inspect(lib,t,r))
+assert len(p) == 69140
+PY
+```
+
+Expected fixture result: two objects/two AI points, zero outside;
+mutated fixture: one outside in each category. Full integration
+self-test and private batch are pending until actually run.
+
+
+### All campaign corner masks and alternative candidates
+
+Use the same compiled point library as for #89. Python 3.13.5 and GCC
+14.2.0 were used. The command is read-only:
+
+```sh
+python modern/tools/inspect_d1_corner_masks.py /tmp/dmr-point.so --self-test
+python modern/tools/inspect_d1_corner_masks.py /tmp/dmr-point.so /private/DESCENT.HOG
+```
+
+Expected campaign result: 30 RDLs, 122664 corner occurrences, 326
+outside, 315 accepting neighbors, 3 other incident candidates,
+8 with no candidate; 329 violated sides. The HOG hash is recorded
+in D1_SPATIAL_RESEARCH.md. All declared masks and positive alternative
+masks are checked in C89; exact-plane comparison uses Python integer
+arithmetic and is diagnostic only. Five focused assertions in CI.
+
+The Linux CI job publishes DescentSaveEditor-Linux-D1-Diagnostics
+for seven days, containing only dms-d1-structure-tests,
+dms-d1-point.so, dms-d1-build-commit.txt and dms-d1-sha256sums.txt.
+Use the artifact matching the checked-out source/test revision;
+for a PR the recorded SHA may be the synthetic merge commit. Verify
+checksums and executable compatibility before running locally:
+
+```sh
+cd /path/to/extracted/artifact
+sha256sum -c dms-d1-sha256sums.txt
+chmod +x dms-d1-structure-tests
+cat dms-d1-build-commit.txt
+```
+
+Then invoke verify_d1_streaming_positions.py with that executable
+and model library as described above. Never supply private inputs to
+public CI. The artifact build runs only on the existing CI triggers.
+
+
+### Expanded private installation archive
+
+The archive-oriented harness reads 7z members with the existing libarchive
+helper, inventories pilot/save headers and tests explicitly selected v7
+installations. Python 3.13.5 was used. The CI CLI is the verified artifact
+binary described above. Example (replace private archive paths):
+
+```sh
+python modern/tools/verify_d1_archive_positions.py --self-test \
+  --archive /private/INSTALLATIONS.7z --description-member info.txt \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --fallback Descent-LevelsOfTheWorld \
+  --special /private/SPECIAL-SAVES.7z --special-root Descent-15 \
+  --executable /path/to/artifact/dms-d1-structure-tests
+
+```
+
+The roots identify the reference installations from the supplied description;
+`--special-root` is an explicit resource pairing, not edition detection.
+The optional description is displayed locally; omit it for aggregate-only
+output. Never upload private archive inputs or local logs to CI. The
+custom mission parser intentionally supports positive level indices in
+the supplied subset, not arbitrary mission syntax or custom secret levels.
+It refuses malformed HOG directories and duplicate matching entries.
+The harness uses the existing integrated CLI and independent record
+extraction to check counts, exact EOF and 35 coordinate-only mutations.
+Expected reference result: 21 successful originals, 1797 objects,
+291 AI points, zero original outside counts, 21 object mutations,
+14 AI mutations. Nonzero exit means incomplete processing or a diagnostic
+failure; a reported nonzero position mask is not itself a rejection.
+The input archive SHA-256 values and binary identity are in the spatial
+research document. No private filenames, pilots or game assets belong
+in the repository.
+
+### Optional bounded alternative-segment lookup
+
+Compile the structure test CLI as in the streaming diagnostics section.
+The old --check-positions mode retains its original output and does
+not search for alternatives. The new mode is read-only:
+
+```text
+dms-d1-structure-tests.exe --locate-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+```
+
+The third output line counts alternative and unmatched occurrences for
+objects and active AI points, and reports the first alternative's
+coordinate offset and segment index for each. Counts partition outside
+observations; zero outside means no alternative search. Failure clears
+both reports, so check the exit status first. An accepting alternative
+is not a relocation instruction or a write authorization.
+
+The existing test_d1_point.c now includes 14 bounded-search cases.
+The existing verify_d1_streaming_positions.py --self-test adds seven
+three-cube integration cases. Run both using the previous documented
+strict C89 build commands; the Linux CI already invokes both suites.
+The code head CI passed both suites. Local focused build used
+GCC 14.2.0 with the previous, checksum-verified CI point library
+as the link dependency (not a full sanitizer rebuild):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_point.c modern/tests/test_d1_point.c \
+  /path/to/previous/dms-d1-point.so \
+  -Wl,-rpath,/path/to/previous -o /tmp/point-tests
+/tmp/point-tests
+```
+
+Expected 31 checks, zero failures. For the full validator, use the
+new verified Linux artifact (IDs/checksums in the spatial research
+document). Repeat the expanded private archive command above with
+its executable and append `--locate`. Actual: all 21 originals
+accepted, no alternatives or unmatched originals; all 35 coordinate
+mutations unmatched, original hashes unchanged. Python compilation
+and eight mapping assertions passed. Positive alternatives are tested
+in the synthetic three-cube fixture.
+
+
+### Spatial prerequisite policy (read-only)
+
+Local GCC 14.2.0 strict C89 focused check:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_position_policy.c modern/tests/test_d1_position_policy.c \
+  -o /tmp/dms-d1-position-policy-tests
+/tmp/dms-d1-position-policy-tests
+
+```
+
+Expected: 32 checks, zero failures. Build the complete structure test CLI
+using the updated command above, then run:
+
+```text
+dms-d1-structure-tests.exe --assess-positions SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+```
+
+The extra line is position_decision=0 unavailable, 1 accepted,
+2 hold alternative or 3 hold unmatched. Exit 0 = accepted spatial
+prerequisite, 1 = unavailable, 3 = either hold. No full write permission.
+Old CLI modes and return codes unchanged. The integrated fixture
+suite runs the same seven lookup cases with the additional assessment
+mode. For private archives use the existing explicit-root invocation
+of verify_d1_archive_positions.py with --assess (implies --locate),
+using a new matching diagnostic artifact. Expected for the #92/#93
+corpus: 21 accepted prerequisites and 35 coordinate mutation holds;
+these are expected values until the new CLI is actually run. Keep all
+private inputs local. No game execution or production writer change.
+
+
+### Independent D1 edit integrity
+
+Focused local command (GCC 14.2.0):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_edit_integrity.c \
+  -o /tmp/dms-d1-edit-integrity-tests
+/tmp/dms-d1-edit-integrity-tests
+
+```
+
+Expected: 38 checks, zero failures. The existing save-field test
+suite now also links the independent D1 verifier:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_probe.c modern/core/dms_format.c \
+  modern/core/dms_fields.c modern/core/dms_fixed16.c \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_fields.c \
+  -o /tmp/dms-fields-tests
+/tmp/dms-fields-tests
+
+```
+
+The six planner/extension stages use separate raw intents, a
+synthetic source file and temporary staged streams. This latter
+command is configured in CI but has not been executed locally in
+this increment. Windows/legacy test builds include the new
+standalone executable. This verifies fixed-length in-level DGSS
+v7 edits only; no production write gate or full save validation.
+
+### Private edited-copy matrix (Linux host)
+
+The strict-C89 focused verifier and the existing cross-planner fixture
+suite passed in #95 CI. To reproduce the separate private test encoder
+matrix, build the integrity shared library with the local compiler:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_edit_integrity.c -o /tmp/d1-integrity.so
+python -m py_compile modern/tools/verify_d1_archive_edits.py
+python modern/tools/verify_d1_archive_edits.py /tmp/d1-integrity.so \
+  /path/to/verified/dms-d1-structure-tests \
+  --archive /private/variants.7z --root INSTALLATION_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT
+```
+
+Repeat --root for the same explicitly chosen v7 installation roots as
+the archive-position harness. Omit optional arguments if not needed.
+Use the checksum-verified #95 artifact or a matching complete build.
+Requires Python 3.13.5 on the tested Linux host, native ctypes ABI and
+libarchive for 7z. Expected for the supplied corpus: 21 original
+assessments, 168 accepted copies (21 no-op, 147 edited), 21 omitted-plan
+rejections and 63 bad-output rejections; original hashes unchanged.
+The helper encodes an independent test plan, not the production
+planner, and repeats the existing C89 spatial/structural checks.
+It creates only temporary copies and never activates an edited save.
+No original-game runtime or full semantic safety assertion.
+
+
+### Common candidate/plan/staged review
+
+Local GCC 14.2.0 strict C89 orchestration tests:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_validation.c modern/core/dms_d1_position_policy.c \
+  modern/core/dms_d1_edit_integrity.c modern/tests/test_d1_validation.c \
+  -o /tmp/dms-d1-validation-tests
+/tmp/dms-d1-validation-tests
+
+```
+
+Actual local result: 29 checks, zero failures. The location parser is
+stubbed; the byte verifier and spatial decision are real. For actual
+parser integration, build the updated structure CLI (see above) and
+run the existing streaming fixture self-test. Ten new review scenarios
+are configured in that suite. The read-only CLI commands are:
+
+```text
+dms-d1-structure-tests.exe --validate-candidate SAVE.SG0 DESCENT.PIG DESCENT.HOG level01.rdl
+dms-d1-structure-tests.exe --review-lives ORIGINAL.SG0 STAGED.SG0 DESCENT.PIG DESCENT.HOG 3 level01.rdl
+```
+
+The second command constructs a test-only lives plan, does not write
+any file, and reviews an independently supplied actual staged copy.
+For loose RDL omit the final entry name. Exit 3 = INCOMPLETE, exit
+1 = failure/hold, exit 2 = command input error. The common candidate
+report shows pending=3 for identity and semantics; never interpret
+it as permission to write. The review report distinguishes source,
+plan, output, and staged failures. Caller must keep inputs stable
+and ensure distinct files. Full new CLI CI and private rerun pending.
+
+
+### In-level settings index checks
+
+Python 3.13.5 local inventory (read only):
+
+```sh
+python -m py_compile modern/tools/verify_d1_settings.py
+python modern/tools/verify_d1_settings.py --archive /private/variants.7z \
+  --special /private/special.7z
+
+```
+
+Actual: 21 v7 occurrences; distributions and original SHA-256 values
+in D1_REGISTERED_VALIDATION.md. The same helper can check the updated
+structure CLI with the explicit resource roots used by the archive
+position batch:
+
+```sh
+python modern/tools/verify_d1_settings.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT \
+  --executable /path/to/new/dms-d1-structure-tests
+
+```
+
+Repeat --root for all selected installation roots. The expected matrix
+is 21 original successes, 42 boundary copies and 147 settings failures
+(42 primary, 42 secondary, 63 difficulty), exact section and cleared
+position reports. This mutation matrix is pending the new build, not a
+reported test result yet. Only isolated temporary working files are
+changed; archive hashes are checked. No gameplay or write authorization.
+
+
+### In-level player identity and level consistency
+
+Python 3.13.5 read-only inventory:
+
+```sh
+python -m py_compile modern/tools/verify_d1_player_identity.py
+python modern/tools/verify_d1_player_identity.py --archive /private/variants.7z \
+  --special /private/special.7z
+
+```
+
+Actual inventory: 21 in-level v7 occurrences with consistent signed
+level and local player object identity; 20 connection bytes zero, one
+3. Original archive hashes unchanged. For the integrated mutation
+matrix use the new matching structure CLI and explicit resource roots
+(as in the settings/position harness):
+
+```sh
+python modern/tools/verify_d1_player_identity.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT \
+  --executable /path/to/new/dms-d1-structure-tests
+
+```
+
+Repeat --root as needed. Expected: 21 originals, 21 connection-byte
+copies, 105 expected reference failures (42 level, 42 ID, 21 player
+object range), exact consumed offsets and zeroed partial reports.
+This new matrix awaits the updated C89 binary. The #97 settings
+matrix has now actually passed using its checksum-verified artifact:
+21 originals, 42 boundary copies, 147 expected rejections. No private
+inputs or logs committed, no original-game runtime or write permission.
+
+
+### Active D1 effect timing
+
+Local GCC 14.2.0 / Python 3.13.5 on Linux:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_effect_timing.c modern/tests/test_d1_effect_timing.c \
+  -o /tmp/dms-d1-effect-timing-tests
+/tmp/dms-d1-effect-timing-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_effect_timing.c -o /tmp/dms-d1-effect-timing.so
+python modern/tools/verify_d1_effect_timing.py /tmp/dms-d1-effect-timing.so \
+  --self-test --archive /private/variants.7z --archive /private/special.7z
+
+```
+
+25 focused checks, 10338 comparisons and 42 matching private effect
+states passed. Add modern/core/dms_d1_effect_timing.c to the earlier
+orchestration and full structure CLI build commands; local orchestration
+result 39/39 with the parser stubbed. Candidate code 4 is an arithmetic
+risk hold (not a corruption verdict). The private helper uses stable
+temporary input streams; no original-game run or complete validation.
+
+
+### Active reactor references and countdown arithmetic
+
+Python 3.13.5, explicit roots as in the earlier private archive batch:
+
+```sh
+python -m py_compile modern/tools/verify_d1_reactor_state.py
+python modern/tools/verify_d1_reactor_state.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root for each installation. The inventory uses the matching
+RDL segment count, not a guessed save layout. Append `--executable
+/path/to/verified/dms-d1-structure-tests --baseline-only` for the
+read-only original location/common-candidate rerun. Actual #99
+artifact result: all 21 originals INCOMPLETE, no timing hold, 332
+structure tests. To test the new reactor rules, omit --baseline-only
+and use a new matching binary. Expected: 21 originals, 63 accepted
+countdown copies, 42 countdown failures, 42 inactive-target copies,
+21 active-target failures. This new matrix and the 11 added synthetic
+integration cases are pending execution. The extreme boundary
+mutations test only the added expression/reference rules, not safe
+original-game play. No private inputs or logs committed.
+
+
+### Resource-defined boss state
+
+Python 3.13.5, same explicit resource roots as reactor matrix:
+
+```sh
+python -m py_compile modern/tools/verify_d1_boss_state.py
+python modern/tools/verify_d1_boss_state.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root for all chosen installations. Actual inventory: 21
+originals, one active super boss, no active boss death sequence.
+Append `--executable /path/to/new/dms-d1-structure-tests` for the new
+private mutation matrix (expected 103 accepted and two rejected
+mutations, not yet executed). The regular C89 PIG metadata fixture
+and streaming fixture self-test now cover the boss byte and the
+resource-gated arithmetic. These test outcomes do not establish
+safe original-game play for mutated times. The #100 reactor matrix
+has actually passed with its verified CI artifact: 21 originals,
+105 accepted copies, 63 expected rejections. See the validation
+document for artifact checksums and source evidence.
+
+
+### Active AI transition and gun-state indices
+
+Python 3.13.5, same explicit resource roots as the reactor and boss
+matrices:
+
+```sh
+python -m py_compile modern/tools/verify_d1_ai_indices.py
+python modern/tools/verify_d1_ai_indices.py --archive /private/variants.7z \
+  --root INSTALLATION_ROOT --fallback CUSTOM_COLLECTION_ROOT \
+  --special /private/special.7z --special-root MATCHING_INSTALLATION_ROOT
+
+```
+
+Repeat --root as needed. Actual inventory: 21 originals, 918 active
+AI records, all 3672 field observations within new limits. Append
+`--executable /path/to/new/dms-d1-structure-tests` to verify the new
+private mutations (84 expected boundary successes, 168 expected
+rejections; pending new build). The existing C89 test_d1_ai suite
+and streaming self-test add focused and 13 integrated cases.
+Boundary gun index 9 tests physical local array bounds only; not
+a promise that the actual robot can fire from gun 9. No runtime game
+claim. The previous #101 boss matrix actually passed using the
+verified artifact: 21 originals, 103 accepted and two rejected
+mutations, 332 structure checks. See validation document for hashes.
+
+
+### D1 robot gun and joint metadata inventory (#103)
+
+Python 3.13.5; no third-party packages. The diagnostic reads a separately
+supplied packed DOS Registered PIG, checks relevant fixed table boundaries
+and reports aggregate counts and findings, not a write authorization.
+```sh
+python modern/tools/inspect_d1_robot_joints.py --self-test
+python modern/tools/inspect_d1_robot_joints.py /private/DESCENT.PIG
+```
+Eight synthetic unittest cases passed locally, including after the
+archive-mode addition. Tested script Git blob:
+`78aa543d5983a512df52d7a9a8a6b2d856b05373`.
+Use the existing libarchive-backed reader for private 7z archives:
+```sh
+python modern/tools/inspect_d1_robot_joints.py --archive /private/INSTALLATIONS.7z
+```
+This selects only the known Registered reference by SHA-256, counts all
+PIG occurrences and distinct hashes, and verifies that the input archive
+hash remains unchanged. On the supplied archive: 23 PIG occurrences,
+13 distinct fingerprints, five matching the reference; 24 robot types,
+78 models, 345 lists (105 empty), 500 joint references, no findings.
+Other fingerprints are counted, not interpreted. Python 3.13.5; the
+existing audit reader blob was 0c98205299c2cac98ac6680830ecf3ae5ba54776. Expected reference PIG fingerprint and
+layout: [D1 PIG metadata](../../docs/file-formats/D1_PIG_METADATA.md).
+The tool reports findings without treating them as rejection rules;
+malformed input preventing the inventory raises an error. It checks
+input SHA-256 before/after reading. Do not commit private inputs or logs.
+
+
+### Physical robot capacity checks (#105)
+
+The shared PIG reader now checks the physical gun count, gun submodel
+indices and animation list ranges for each declared robot. See the
+[format reference](../../docs/file-formats/D1_PIG_METADATA.md).
+Reproduce locally (GCC 14.2.0, Python 3.13.5, existing libarchive reader):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-d1-pig-tests
+/tmp/dms-d1-pig-tests
+python modern/tools/inspect_d1_robot_joints.py --self-test
+python modern/tools/inspect_d1_robot_joints.py --archive /private/INSTALLATIONS.7z \
+  --executable /tmp/dms-d1-pig-tests
+```
+
+Local results: 64 C89 checks, eight Python tests, 94 accepted runs
+(including the original and possible no-op boundary cases), 180
+expected rejections. The input archive SHA-256 was unchanged.
+Tested Git blobs: C source 2c02cb6f940d259b3bbe3285f35f5850f79e7471,
+header 558608d0207d6a294866e60fb45ddb8a91251b46,
+C test 26ffb4436f1497ac1b52d423a0ed3d85d6b0df23,
+Python tool 1f0f0ca8eea9a5c9ac95f51b8eff8c446fb07f9e and
+archive reader 0c98205299c2cac98ac6680830ecf3ae5ba54776.
+Only the known Registered PIG fingerprint is used for the mutation matrix.
+The C89 checks do not establish all model/joint relationships.
+
+The Linux CI artifact is configured to additionally include the PIG
+test executable with its SHA-256. A second artifact
+`DescentSaveEditor-Linux-D1-Diagnostic-Scripts` contains only the public
+Python tools from the matching CI checkout, to permit running the
+private test matrices even if a direct Git checkout is unavailable.
+Verify ZIP digests and compare the script blob IDs against the build
+commit before use. No private inputs are uploaded. New CI execution
+and the #102 private save mutation rerun are pending.
+
+
+### Physical referenced joint indices (#106)
+
+Same compilation and archive commands as #105 above; the current
+`inspect_d1_robot_joints.py --archive ... --executable ...` runs both
+capacity and joint-index matrices. Local GCC 14.2.0 strict C89 with
+ASan/UBSan: 92 checks, zero failures; Python 3.13.5: eight tests.
+Known PIG: 485 distinct slots referenced by nonzero-gun robots,
+115 unreferenced physical slots. The #105 capacity matrix still
+passes (94 accepted runs including original, 180 rejected).
+The new matrix selects 42 referenced slots (first/last per robot
+and available bit boundaries), plus the first/last unreferenced
+slots; each receives 0, 9, 10 and 65535. All 92 accepted and 84
+rejected runs matched their expected outcomes. Original archive
+hash unchanged. No inference about actual model counts or
+runtime game compatibility.
+
+Tested Git blobs: source `817228414677f2e668ed7f383bed95392b3608d4`,
+C test `a784f22c7fcea96f339954a3d8bcc1cda85502c4`, Python tool
+`f736ba88e168509ee001636c0c05db82fa3a0b77`, header and archive
+reader unchanged from #105. The full new integrated CLI is pending CI.
+
+The earlier private AI mutation matrix (#102) was rerun using the
+verified #102 diagnostic artifact 16641172325 and scripts recovered
+from #105 artifact 16643630693. The same matrix passed on #105's
+verified diagnostic artifact 16643332235. Each run: 21 originals,
+918 active AI records, 84 accepted boundary cases, 168 expected
+rejections. Both archive hashes remained unchanged. The five script
+blob IDs matched the #105 merged tree: verify_d1_ai_indices.py
+e638b1cfb59d994316f07ce2427cacca8e876f8e, verify_d1_archive_positions.py
+e0890c80207542cca88594a1d027a8535cbc353a, verify_d1_reactor_state.py
+077b84e2db95c91acd56c2299c613c08adae0143, inspect_d1_layout.py
+7d4689f406f45c8560410eaa32efef78f23284f6, audit_d1_assets.py
+0c98205299c2cac98ac6680830ecf3ae5ba54776.
+Use the existing AI-index command with explicit matching roots and
+a separately verified executable from each revision. #105 artifact
+ZIP digests: scripts 35641c8d98cd225bf13b91140a7b5e877e83677038b58ff788123967befbe90f,
+diagnostics ff5b97b89ad6fc9fc7499f2a629708efa8b3c29221f5bf976a3c6493fd2e8605.
+All three internal diagnostic checksums verified; build identity
+2225a6bcd386a79822a9510f15b8ef4eec35928f, the #105 test merge.
+
+
+### Robot definition model bounds (#107)
+
+Use the same C89 compilation and archive command as #105/#106.
+The current tool checks all three matrices with a Python per-reference
+oracle for the new model-dependent bounds. Older executables must use
+their matching script versions; the expectations for some previously
+valid physical boundaries intentionally change. The new reader accepts
+the original reference PIG. Capacity matrix: 72 accepted, 202 rejected;
+joint index matrix: 50 accepted, 126 rejected; new model matrix:
+169 accepted, 185 rejected. All 804 runs matched the expectations
+(including unchanged/no-op cases), with 22 distinct active robot models.
+Original archive SHA-256 unchanged. Local GCC 14.2.0 strict C89 ASan/UBSan:
+142 checks, zero failures; Python 3.13.5: 11 tests.
+
+Tested Git blobs: source 6aa76769762755ba26d31474b86161c0ede4d988,
+C test 54a8a923df89dee8c1ebd876ca637c3eff45a534, Python tool
+3fecd286c7df4e1cd780e5c9cf8bf727cba5bfbe; header and archive reader
+unchanged from #106. The new full integrated parser and CI remain pending.
+
+#106 follow-up: verified Linux diagnostics artifact 16644228198
+(ZIP SHA-256 708feb300f281c59decbd019ac8c756414292852cf303a9accbf5627543add61)
+and scripts artifact 16644288894
+(ZIP SHA-256 b3c6c8c6815438dcf98811c749c2a43e249337e34fd3a1343c515074002968ce).
+All three internal checksums, build test merge
+b12239aba7706a31ffa70d4c4c95b123131f5e4d, and six relevant script blob
+IDs verified (five unchanged AI dependencies listed above, plus #106
+robot joint tool). Local artifact: 332 structure, 92 PIG checks, 274
+capacity and 176 joint matrix runs matched previous expectations.
+The private AI matrix on the #106 executable passed again: 21 originals,
+918 active AI records, 84 accepted and 168 rejected mutations. Both
+archives unchanged. No private data added to Git.
+
+
+### Gun-position parent chains (#108)
+
+Use the same focused C89 build and private archive invocation as #105.
+The current inspect_d1_robot_joints.py runs four mutation matrices;
+the independent oracle uses a visited-node set rather than the C89
+bounded step counter. GCC 14.2.0 strict C89 with ASan/UBSan: 182 checks;
+Python 3.13.5: 13 tests. Previous three matrices still pass
+(72/202, 50/126, 169/185 accepted/rejected); new parent matrix
+119/221, 340 cases. Totals: 1144 runs, 410 accepted and 734 rejected,
+including no-op possibilities. The original reference PIG has 45 gun
+positions with depths 0:7, 1:9, 2:29; 64 distinct model/parent links.
+Archive SHA-256 unchanged. The new C89 rule covers only paths starting
+at defined gun positions, not all submodel hierarchies.
+
+Tested Git blobs: C source b8f4a3100261470458ca35ebbb52fa8cccd57eed,
+C test 77e52527a81c3127647411e1e15d50af2f62e4da, Python tool
+4d4212f41f4402e2fd7b27bd66c291349564adf6; header and archive reader
+unchanged. New CI and integrated CLI verification remain pending.
+
+#107 follow-up: CI artifacts 16645195507 (diagnostics ZIP SHA-256
+b35ea25816dee548f7b627aabf1c1c79b149fd2a4605bb068af196a53ea87020)
+and 16645460162 (scripts ZIP SHA-256
+f855838c84227c6397930c65ad927d959b48a0a651033a8e35df014555f095c8).
+All three internal checksums and build test merge
+6a5fdca6f5188318dc04d7454fe034b93d2c7fdb verified. Six script blob
+IDs checked against #107 (five AI dependencies unchanged from #106;
+robot tool 3fecd286c7df4e1cd780e5c9cf8bf727cba5bfbe).
+Local rerun: 332 structure and 142 PIG checks, 11 Python tests, 804
+PIG matrix cases and the private AI matrix (21 originals, 918 active
+AI records, 84 accepted and 168 rejected mutations). Both private
+archive hashes remained unchanged. The first AI invocation used an
+incorrect custom mission fallback and stopped; the corrected run used
+the explicitly supplied Levels of the World collection and completed.
+Use the existing command with matching roots, fallback and special
+root; no source or private data modified by that correction.
+
+### Saved robot model inventory (#109)
+
+Python 3.13.5 and the same libarchive reader and explicit installation
+roots as the existing AI-index matrix. No original-game execution.
+```sh
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT
+```
+Repeat --root for each intended installation; the special saves use
+the explicitly selected matching resource assumption. The script
+uses the existing exact v7 layout and resource resolver; only the
+known Registered PIG fingerprint is interpreted. Findings are
+aggregate diagnostic counts, not a rejection policy. Three local
+synthetic tests passed. All 21 originals had 918 live robots, all
+CT_AI/RT_POLYOBJ, matching model IDs; 909 nonzero-gun and nine
+zero-gun. No non-AI robot or alternate render state observed.
+Both private archive SHA-256 values were unchanged. Tested new
+script blob 7ef324356d777a51da86759673ac5fefe31a53d2.
+Reused script blob IDs matched #108:
+inspect_d1_robot_joints.py 4d4212f41f4402e2fd7b27bd66c291349564adf6,
+verify_d1_archive_positions.py e0890c80207542cca88594a1d027a8535cbc353a,
+verify_d1_reactor_state.py 077b84e2db95c91acd56c2299c613c08adae0143,
+inspect_d1_layout.py 7d4689f406f45c8560410eaa32efef78f23284f6,
+audit_d1_assets.py 0c98205299c2cac98ac6680830ecf3ae5ba54776.
+The CI now includes the asset-free self-test (new run pending).
+
+#108 follow-up: verified diagnostic artifact 16645875534
+(ZIP SHA-256 3c2526b90272f2145059b7cb8f32877c36a7f0b8a98b766035fe1d5cfbf0e751)
+and script artifact 16645785744
+(ZIP SHA-256 cf55882dd90750fa6461d3a2d4f09c4fecb76e38cf5d661defd044c437a062f4).
+All three diagnostic file checksums and test merge identity
+6d6de08291abe646a16310b240b44740c90e9113 verified. Six script
+blobs (five above plus verify_d1_ai_indices.py
+e638b1cfb59d994316f07ce2427cacca8e876f8e) matched #108.
+Local rerun passed: 332 structure checks, 182 PIG checks,
+13 Python tests, 1144 PIG trials (410 accepted, 734 rejected),
+21 originals and 252 AI mutations (84 accepted, 168 rejected).
+Both private archives unchanged. No private data or logs committed.
+
+### Saved AI polygon-model joint compatibility (#110)
+
+Compile the existing focused PIG and resource tests as in the CI
+workflow. GCC 14.2.0 strict C89, ASan/UBSan: 184 PIG and 31 resource
+checks passed. Python 3.13.5: four saved-model inventory tests.
+For private object-record comparisons, build the matching host
+library (not a legacy DLL; ctypes uses this native host ABI):
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT --library /tmp/dms-d1-resources.so
+```
+Same explicit roots and reference PIG assumption as #109. The Python
+oracle decodes the resource joint lists and model sizes independently.
+Check all 918 original robot records and all 78 declared model IDs
+for each record on isolated in-memory copies: 71,604 trials (15,652
+accepted, 55,952 rejected, including unchanged model IDs). The C89
+metadata arrays also matched Python in each case. No original bytes
+changed; both archive SHA-256 hashes unchanged. This matrix exercises
+the resource helper, not a full save restore or production write.
+The previous 1,144 PIG mutations were rerun on the new PIG reader
+and passed. Three new integrated fixture cases are configured in
+verify_d1_streaming_positions.py; script syntax checked, execution
+against the new full CLI and final CI pending. CI packages the
+matching host library and includes its checksum.
+
+Tested Git blobs: dms_d1_pig.c 0f9616bdf158e1b632ccffffb7a8a0da13c38363,
+dms_d1_pig.h ef8c172d4dd2162a71bec616174ff1bd1f36ac0e,
+dms_d1_resources.c cf9c44fe1990206f8702fc542bbdc63f05416904,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c,
+test_d1_pig.c 4ac2b1bb8e71155ab8e50ebdf3c6ff55d412e4c2,
+test_d1_resources.c 487d73a874bea4e876dc3dbfa5c043f756fe65cd,
+inspect_d1_saved_models.py 15eae32b01f9af2f8fe5ee089d4ba4e45b32540c.
+The five reused Python dependencies are unchanged from #109.
+Integrated script syntax checked at blob ae99d6316e963de3137efdfdc3546499da884b01.
+
+### Object mode inventory and transient morph states (#111)
+
+GCC 14.2.0 strict C89 with ASan/UBSan; Python 3.13.5.
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o /tmp/dms-d1-object-tests
+/tmp/dms-d1-object-tests
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT --object-executable /tmp/dms-d1-object-tests
+```
+
+The existing exact-layout and resource pairing command now additionally
+reports occupied object (type, control, movement, render) tuples.
+Use the same explicit roots as #110; the optional object executable
+checks the object table, not the entire save. 32 C89 checks and five
+Python tests passed locally. The 21 originals have 1,797 occupied
+slots with 12 distinct tuples, no occupied morph selector. For each
+original, test three independent occupied morph mutations and both
+selectors in one unused slot. All 105 runs matched expectations:
+21 originals and 21 unused-slot mutations accepted, 63 occupied
+mutations rejected. Both private archive SHA-256 values unchanged.
+Five new full-parser fixture cases are configured and syntax checked,
+not yet executed against #111. The CI artifact adds the matching
+object-table executable and checksum.
+
+Tested Git blobs: dms_d1_object.c 513f1cabf784e615fd192c4de96f608131aa9975,
+dms_d1_object.h 723e0ae3b3829fccd410e947fc02fe262c6b72fa,
+test_d1_object.c 5574b6bca62abd261196c3f76051fb90c37728ec,
+inspect_d1_saved_models.py d379d71dbf63f25e0ef5ddb304fbb23cfb2d01a6.
+Integrated fixture script syntax checked at 885af72236314d88cb5c46ff61f961856d0f9689.
+The five private inventory Python dependencies are unchanged from #109.
+The integrated fixture's other dependencies remain unchanged from #110.
+
+#110 follow-up: both CI workflows passed. Downloaded diagnostics
+artifact 16645774755 (ZIP SHA-256
+25e9912358bbd30c69dcefd1ee7626ec36391c89132cc7d588e70dc1b9ff74c6)
+and scripts artifact 16646900915 (ZIP SHA-256
+cb79007d4bf152df4f532fd1d1613ea4151e8eb5c92da17ecd0c00e90ff92b48).
+All four diagnostic file checksums verified; build test merge
+f1b064de83722d56ae2709260f25f57ccc4c80f6 verified. Script hashes
+for the private and integration tests matched the corresponding
+source revisions (as listed above and in #110).
+Local rerun: 332 structure, 184 PIG checks, all integrated synthetic
+diagnostics including three saved-model cases, four inventory tests,
+71,604 object-model substitutions, 1,144 PIG trials, 21 original
+saves and 252 AI mutations. Both archives unchanged. No runtime
+game execution or production authorization claim.
+
+### Ghost reactor inventory (#112)
+
+Use the same explicit roots and command as #111. The maintained
+inspect_d1_saved_models.py now additionally correlates the global
+reactor fields, occupied physical/ghost reactor records, other
+reactor-control records and PIG-defined boss flags. For the private
+archive currently in use, the exact relative installation selections
+are Descent-14, Descent-14a, Descent-15 and DescentAnniversary-14a;
+fallback Descent-LevelsOfTheWorld and special root Descent-15.
+These are archive member roots, not required local filenames.
+
+Python self-test: six tests passed. The 21 original snapshots:
+18 present/undestroyed physical reactors, two present/destroyed
+physical reactors, and one absent/undestroyed ghost reactor
+with a flag-2 boss, dead-object sentinel -1, in built-in level 27.
+No other reactor-control object observed. Both archives unchanged.
+Tested tool blob 3bebe0efcf3023ed7a39045908052bf38d1f08c1; the
+five inventory dependencies are unchanged from #111.
+
+#111 follow-up: both final CI workflows passed. Verified diagnostics
+artifact 16647228427 (ZIP SHA-256
+3585ae5b194ec013101be512b012e6449fa69a636daf30cc42cce5dcc4bbd324)
+and scripts artifact 16646989334 (ZIP SHA-256
+9ecce53d95ba6ad4d7a2006ddbc8a2aca716de5dd79a9637b0557a6ddf3dc96d).
+All five internal diagnostic checksums passed, test merge identity
+ff2fb1d36c5e3bffd51b50573b6a7887b910d165 confirmed. Local artifact
+rerun: 332 structure, 184 PIG and 32 object checks, all integrated
+fixture groups including five morph-state cases, five Python inventory
+tests, 105 private morph object-table runs and 71,604 saved-model
+record substitutions. Both archives unchanged. The #111 scripts
+and dependencies were recovered from the matching ZIP. No new C89
+rule or writer change in #112; the prior PIG and AI private mutation
+matrices were not repeated in this increment.
+
+### Powerup-control clip references (#113)
+
+Use the same explicit roots and archive command as #112, with
+`--library /path/to/dms-d1-resources.so` as in #110. The maintained
+inventory now also counts occupied CT_POWERUP records, their Vclip
+indices, frame counts and raw resource frame durations. It compares
+the C89 resource helper with an independent Python oracle for all 72
+clip indices (-1 through 70) per original record, with rendering
+disabled to isolate the control consumer. It additionally checks the
+original record and one inactive-union variant per record.
+
+GCC 14.2.0 strict C89 ASan/UBSan focused resource test:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+  -o /tmp/dms-d1-resources-tests
+/tmp/dms-d1-resources-tests
+python modern/tools/inspect_d1_saved_models.py --self-test
+```
+For the local host-library run, the unchanged PIG reader was reused
+from the verified #111 Linux diagnostic library, not rebuilt:
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_resources.c -Wl,--no-as-needed \
+  /path/to/verified-pr111/dms-d1-resources.so -o /tmp/dms-d1-resources.so
+```
+The link uses the new resource checker and the existing PIG reader.
+The normal complete-library build in #110 and CI instead compiles
+both current sources directly. The #111 diagnostic ZIP SHA-256 and all
+five internal file checksums were checked again (see #112).
+The test-merge build identity remains ff2fb1d36c5e3bffd51b50573b6a7887b910d165.
+The prior artifact passed 332 structure, 184 PIG and 32 object
+tests and all eight integrated diagnostic groups again.
+
+New local tests: 39 focused C89 checks, seven Python tests
+(Python 3.13.5), 21 originals containing 811 CT_POWERUP objects
+(58 hostages, 753 powerups). 23 distinct referenced clips,
+all with positive resource frame durations. All hostages use clip
+33, eight frames, duration 12288 raw fixed-point units per frame.
+Of the 70 physical clips, 53 have defined frame counts.
+The 58,392 clip variants produced 42,983 accepted and 15,409
+rejected cases; 811 original records and 811 inactive-union cases
+also accepted. All outcomes matched the independent oracle.
+The 71,604 saved-model record substitutions passed again.
+Both private archive hashes remained unchanged.
+No full-game execution or new production writer integration.
+
+Tested blobs: dms_d1_resources.c 3d7279c8e28389aeecac64169f0ca2472469a3f9,
+test_d1_resources.c 050d587278d583cbbd832546d1ef423a8cd785cb,
+inspect_d1_saved_models.py 82d70f9a3cbe9f5775e3c10cb512699e4e6ceffa,
+dms_d1_pig.h ef8c172d4dd2162a71bec616174ff1bd1f36ac0e,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c.
+Five new full-parser fixtures are configured, syntax checked at
+verify_d1_streaming_positions.py blob 96f3eac1f582d7e35d9484426df6a321a656ff5c,
+but not yet executed against the new integrated CLI. The previously
+verified private dependencies are unchanged from #112.
+New CI, full parser rerun, positive frame-duration enforcement and
+timer arithmetic remain open.
+
+### Positive animation frame duration (#114)
+
+Use the same archive roots and matching host-library build as #110
+and #113. The extended private inventory independently decodes the
+signed resource duration and tests the shared C89 reader and resource
+consumer. Locally executed with GCC 14.2.0 and Python 3.13.5:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
+  -o /tmp/dms-d1-resources-tests
+/tmp/dms-d1-resources-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c \
+  -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --self-test
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15 \
+  --library /tmp/dms-d1-resources.so
+python -m py_compile modern/tools/verify_d1_streaming_positions.py
+```
+
+44 resource checks and eight Python tests passed. The 21 originals
+contain 811 occupied CT_POWERUP objects. Their raw saved timers
+are all positive, range 18..12192, none above its resource duration.
+All 58,392 clip substitutions (42,983 accepted, 15,409 rejected),
+811 original and 811 inactive-union checks, and 71,604 saved-model
+substitutions passed again. New matrix: each of 70 physical Vclip
+slots receives signed frame_time INT32_MIN, -1, 0, 1, INT32_MAX in
+isolated PIG copies. All 350 metadata reads, positive flags and
+copy byte comparisons passed. For each PIG variant, four synthetic
+object records are tested: active hidden CT_POWERUP, render-only
+hostage, inactive and unused slot. All 1,400 outcomes agreed with
+the independent oracle (1,071 accepted, 329 rejected). Resource
+reader retains flag only, no global rejection for unused clip
+durations. Both original archives SHA-256 unchanged.
+
+Exact locally tested blobs: dms_d1_pig.c fc833fd8d3a9d5069efcbd46714e84ce692f1fa3,
+dms_d1_pig.h 7cb4c128eeed0342f221d1f8656182090564b613,
+dms_d1_resources.c 6eb8d0dfdaae0209dd7cfe78c21a4d6761baf092,
+test_d1_resources.c f217ca182645b65635b0efa97018e10b83b924a1,
+inspect_d1_saved_models.py 14cbeb3d0cf34083992ab93f067df2c0610b229d.
+The integrated script was syntax checked at
+7cab7ed4ff1395af6b02f40f0d504b9254f23ac8; five additional fixture
+cases prepared, not executed against the new CLI. Unchanged
+header and seven Python dependencies match #113. Direct Git
+checkout remained blocked by DNS; the PIG reader was reconstructed
+from its fetched public source with base blob verified, other local
+sources and scripts were reused from verified prior copies/artifact.
+Unlike #113, the current host library compiles both current C
+sources directly. No previous PIG/AI private mutation rerun on
+this revision; new full CLI and CI pending.
+
+#113 follow-up: final CI passed. ZIP digests matched:
+diagnostic artifact 16649667796
+e74f20e4e26a360a6fe52765bed968115ab27d85cf6f2b97d201892e57546649,
+scripts artifact 16649483525
+e27d7d64f9856d2b4c17acbadccd685a306cb9b75c27c9f3feb6496d8b0f7b45.
+All five internal diagnostic checksums matched, test merge
+f9d5e5de693c4610642ecd4b2d2fdff27624d4fe verified.
+Executed old artifact: 332 structure, 184 PIG and 32 object checks,
+all nine integrated groups (five powerup-control cases) and seven
+inventory tests passed. No original-game execution or production
+write authorization.

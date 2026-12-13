@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="250" viewBox="0 0 920 250">
+<rect width="920" height="250" rx="12" fill="#f7fafc"/>
+<g font-family="sans-serif" fill="#183044">
+<text x="24" y="33" font-size="20" font-weight="bold">DGSS v7 — gespeicherte Spieleinstellungen</text>
+<text x="24" y="58" font-size="14">14 Bytes nach dem Spielerblock (Offsets hexadezimal)</text>
+<g stroke="#1e6077" stroke-width="1.5" fill="#d9eff5">
+<rect x="24" y="82" width="154" height="70" rx="5"/><rect x="184" y="82" width="154" height="70" rx="5"/><rect x="344" y="82" width="178" height="70" rx="5"/></g>
+<g stroke="#a1a8ad" fill="#ebedef"><rect x="528" y="82" width="178" height="70" rx="5"/><rect x="712" y="82" width="178" height="70" rx="5"/></g>
+<g font-size="14" text-anchor="middle">
+<text x="101" y="101">0x1431 · 1 Byte</text><text x="101" y="122">Primärwaffe</text><text x="101" y="142" font-weight="bold">0 … 4</text>
+<text x="261" y="101">0x1432 · 1 Byte</text><text x="261" y="122">Sekundärwaffe</text><text x="261" y="142" font-weight="bold">0 … 4</text>
+<text x="433" y="101">0x1433 · 4 Bytes</text><text x="433" y="122">Schwierigkeit</text><text x="433" y="142" font-weight="bold">0 … 4</text>
+<text x="617" y="101">0x1437 · 4 Bytes</text><text x="617" y="122">Cheat-Status</text><text x="617" y="142">Regel offen</text>
+<text x="801" y="101">0x143b · 4 Bytes</text><text x="801" y="122">Turbo-Modus</text><text x="801" y="142">Regel offen</text>
+</g>
+<path d="M101 159 V175 H433 V159 M261 159 V175 M261 175 V188" fill="none" stroke="#1e6077" stroke-width="2"/>
+<rect x="24" y="188" width="498" height="38" rx="5" fill="#1e6077"/>
+<text x="273" y="212" fill="white" font-size="15" text-anchor="middle">Ungültiger Index → SETTINGS → Prüfung abbrechen</text>
+<text x="709" y="185" font-size="13" text-anchor="middle">Noch keine neue Ablehnungsregel</text>
+</g></svg>

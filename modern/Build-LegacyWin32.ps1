@@ -115,6 +115,9 @@ $level = Join-Path $root 'core\dms_level.c'
 $d1Geometry = Join-Path $root 'core\dms_d1_geometry.c'
 $d1Spatial = Join-Path $root 'core\dms_d1_spatial.c'
 $d1Normal = Join-Path $root 'core\dms_d1_normal.c'
+$d1Side = Join-Path $root 'core\dms_d1_side.c'
+$d1Point = Join-Path $root 'core\dms_d1_point.c'
+$d1PositionPolicy = Join-Path $root 'core\dms_d1_position_policy.c'
 $d1Vertices = Join-Path $root 'core\dms_d1_vertices.c'
 $mission = Join-Path $root 'core\dms_mission.c'
 $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
@@ -123,6 +126,9 @@ $d1Object = Join-Path $root 'core\dms_d1_object.c'
 $d1Pig = Join-Path $root 'core\dms_d1_pig.c'
 $d1Resources = Join-Path $root 'core\dms_d1_resources.c'
 $fields = Join-Path $root 'core\dms_fields.c'
+$d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
+$d1Validation = Join-Path $root 'core\dms_d1_validation.c'
+$d1EffectTiming = Join-Path $root 'core\dms_d1_effect_timing.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
 $saveName = Join-Path $root 'core\dms_save_name.c'
@@ -137,6 +143,9 @@ $tests = @(
     @{ Name = 'probe';  Source = Join-Path $root 'tests\test_probe.c' },
     @{ Name = 'format'; Source = Join-Path $root 'tests\test_formats.c' },
     @{ Name = 'fields'; Source = Join-Path $root 'tests\test_fields.c' },
+    @{ Name = 'd1-edit-integrity'; Source = Join-Path $root 'tests\test_d1_edit_integrity.c' },
+    @{ Name = 'd1-validation'; Source = Join-Path $root 'tests\test_d1_validation.c' },
+    @{ Name = 'd1-effect-timing'; Source = Join-Path $root 'tests\test_d1_effect_timing.c' },
     @{ Name = 'level';  Source = Join-Path $root 'tests\test_level.c' },
     @{ Name = 'mission'; Source = Join-Path $root 'tests\test_mission.c' },
     @{ Name = 'd1-structure'; Source = Join-Path $root 'tests\test_d1_structure.c' },
@@ -147,6 +156,9 @@ $tests = @(
     @{ Name = 'd1-geometry'; Source = Join-Path $root 'tests\test_d1_geometry.c' },
     @{ Name = 'd1-spatial'; Source = Join-Path $root 'tests\test_d1_spatial.c' },
     @{ Name = 'd1-normal'; Source = Join-Path $root 'tests\test_d1_normal.c' },
+    @{ Name = 'd1-side'; Source = Join-Path $root 'tests\test_d1_side.c' },
+    @{ Name = 'd1-point'; Source = Join-Path $root 'tests\test_d1_point.c' },
+    @{ Name = 'd1-position-policy'; Source = Join-Path $root 'tests\test_d1_position_policy.c' },
     @{ Name = 'd1-vertices'; Source = Join-Path $root 'tests\test_d1_vertices.c' },
     @{ Name = 'fixed';  Source = Join-Path $root 'tests\test_fixed16.c' },
     @{ Name = 'laser';  Source = Join-Path $root 'tests\test_laser_labels.c' },
@@ -159,8 +171,17 @@ try {
     foreach ($test in $tests) {
         $name = "dms-$($test.Name)-tests.exe"
         $sources = @($probe, $format, $test.Source)
+        if ($test.Name -eq 'd1-effect-timing') {
+            $sources = @($d1EffectTiming, $test.Source)
+        }
+        if ($test.Name -eq 'd1-validation') {
+            $sources = @($d1Validation, $d1PositionPolicy, $d1EditIntegrity, $d1EffectTiming, $test.Source)
+        }
+        if ($test.Name -eq 'd1-edit-integrity') {
+            $sources = @($d1EditIntegrity, $test.Source)
+        }
         if ($test.Name -eq 'fields') {
-            $sources = @($probe, $format, $fields, $fixed, $test.Source)
+            $sources = @($probe, $format, $fields, $fixed, $d1EditIntegrity, $test.Source)
         }
         if ($test.Name -eq 'level') {
             $sources = @($level, $d1Geometry, $test.Source)
@@ -169,7 +190,7 @@ try {
             $sources = @($mission, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-structure') {
-            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $test.Source)
+            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $d1PositionPolicy, $d1EditIntegrity, $d1Validation, $d1EffectTiming, $test.Source)
         }
         if ($test.Name -eq 'd1-ai') {
             $sources = @($d1Ai, $test.Source)
@@ -185,6 +206,15 @@ try {
         }
         if ($test.Name -eq 'd1-normal') {
             $sources = @($d1Normal, $test.Source)
+        }
+        if ($test.Name -eq 'd1-side') {
+            $sources = @($d1Normal, $d1Side, $test.Source)
+        }
+        if ($test.Name -eq 'd1-position-policy') {
+            $sources = @($d1PositionPolicy, $test.Source)
+        }
+        if ($test.Name -eq 'd1-point') {
+            $sources = @($d1Normal, $d1Side, $d1Point, $test.Source)
         }
         if ($test.Name -eq 'd1-spatial') {
             $sources = @($d1Spatial, $test.Source)

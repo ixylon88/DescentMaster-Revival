@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""Compare saved robot model references with matching D1 PIG definitions."""
+import argparse
+from collections import Counter
+import ctypes as C
+import os
+from pathlib import Path, PurePosixPath
+import struct
+import subprocess
+import tempfile
+import unittest
+
+from inspect_d1_robot_joints import ROBOTS, JOINTS, MODELS, REFERENCE_SHA256
+from verify_d1_archive_positions import key, resolve, scan, sha, hog_entry
+from verify_d1_reactor_state import locate
+
+
+def inventory(data, count, objects, pig):
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('unsupported reference PIG fingerprint')
+    nr, = struct.unpack_from('<i', pig, ROBOTS)
+    nm, = struct.unpack_from('<i', pig, MODELS)
+    return compare_records(data, count, objects, pig, nr, nm)
+
+
+def compare_records(data, count, objects, pig, nr, nm):
+    totals = Counter()
+    for i in range(count):
+        at = objects + 264*i
+        kind, rid, control, render = (data[at+j] for j in (4, 5, 10, 12))
+        if kind == 255:
+            continue
+        if kind != 2 and control != 1:
+            continue
+        if kind != 2:
+            totals['AI nonrobot'] += 1
+            continue
+        totals['robots'] += 1
+        scope = 'AI' if control == 1 else 'non-AI'
+        totals[scope] += 1
+        totals[scope+' render '+str(render)] += 1
+        if not 0 <= rid < nr:
+            totals[scope+' invalid robot ID'] += 1
+            continue
+        if render not in (1, 6):
+            continue  # never interpret an inactive render union
+        saved, = struct.unpack_from('<i', data, at+188)
+        model, guns = struct.unpack_from('<ii', pig, ROBOTS+4+486*rid)
+        if not 0 <= saved < nm or not 0 <= model < nm:
+            totals[scope+' invalid model ID'] += 1
+            continue
+        totals[scope+' equal' if saved == model else scope+' different'] += 1
+        totals[scope+' zero guns' if guns == 0 else scope+' nonzero guns'] += 1
+    return totals
+
+
+def joint_minimum(pig, rid):
+    at = ROBOTS + 4 + 486*rid
+    guns, = struct.unpack_from('<i', pig, at+4)
+    if not 0 <= guns <= 8:
+        raise ValueError('invalid gun count')
+    if not guns:
+        return 0
+    indices = []
+    for group in range(guns+1):
+        for state in range(5):
+            n, offset = struct.unpack_from('<hh', pig, at+302+4*(5*group+state))
+            if not 0 <= offset <= 600 or not 0 <= n <= 600-offset:
+                raise ValueError('invalid list range')
+            for j in range(offset, offset+n):
+                index, = struct.unpack_from('<h', pig, JOINTS+4+8*j)
+                if not 0 <= index < 10:
+                    raise ValueError('invalid joint index')
+                indices.append(index)
+    return max(indices, default=-1)+1
+
+
+class PigMetadata(C.Structure):
+    _fields_ = [(name, C.c_uint) for name in ('textures', 'robots', 'weapons', 'powerups', 'models')] + [
+        (name, C.c_ubyte * size) for name, size in (
+            ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
+            ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
+            ('vclip_positive_time', 70))]
+
+
+def load_resource_library(path):
+    lib = C.CDLL(str(path.resolve()))
+    lib.dms_d1_pig_metadata.argtypes = [C.c_char_p, C.POINTER(PigMetadata)]
+    lib.dms_d1_pig_metadata.restype = C.c_int
+    lib.dms_d1_resource_object.argtypes = [C.POINTER(PigMetadata), C.POINTER(C.c_ubyte)]
+    lib.dms_d1_resource_object.restype = C.c_int
+    return lib
+
+
+def verify_models(data, count, objects, pig, lib):
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('unsupported reference PIG fingerprint')
+    nr, = struct.unpack_from('<i', pig, ROBOTS)
+    nm, = struct.unpack_from('<i', pig, MODELS)
+    minimum = [joint_minimum(pig, rid) for rid in range(nr)]
+    sizes = [struct.unpack_from('<i', pig, MODELS+4+734*i)[0] for i in range(nm)]
+    m = PigMetadata()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        path.write_bytes(pig)
+        if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+            raise ValueError('C89 PIG metadata rejected or changed')
+    if (m.robots != nr or m.models != nm or list(m.robot_joint_min[:nr]) != minimum or
+            list(m.model_submodels[:nm]) != sizes or any(m.robot_joint_min[nr:]) or
+            any(m.model_submodels[nm:])):
+        raise ValueError('C89 metadata differs from independent reference')
+    totals = Counter()
+    for i in range(count):
+        at = objects+264*i
+        if (data[at+4], data[at+10], data[at+12]) != (2, 1, 1):
+            continue
+        rid = data[at+5]
+        original = data[at:at+264]
+        record = (C.c_ubyte*264).from_buffer_copy(original)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != original:
+            raise ValueError('original robot record rejected or changed')
+        totals['original robot records'] += 1
+        for model, size in enumerate(sizes):
+            changed = bytearray(original)
+            struct.pack_into('<i', changed, 188, model)
+            record = (C.c_ubyte*264).from_buffer_copy(changed)
+            expected = size >= minimum[rid]
+            actual = lib.dms_d1_resource_object(C.byref(m), record)
+            if bool(actual) != expected or bytes(record) != changed:
+                raise ValueError('saved model compatibility differs from Python oracle')
+            totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
+def object_modes(data, count, objects):
+    """Count occupied type/control/movement/render tuples, not stale unions."""
+    return Counter(tuple(data[at+j] for j in (4, 10, 11, 12))
+                   for at in range(objects, objects+264*count, 264)
+                   if data[at+4] != 255)
+
+
+def reactor_snapshot(data, count, objects, timer, reactor, pig):
+    """Relate reactor selectors to the saved global state and boss definitions."""
+    present, dead = struct.unpack_from('<ii', data, reactor+12)
+    destroyed, = struct.unpack_from('<i', data, timer)
+    nr, = struct.unpack_from('<i', pig, ROBOTS)
+    physical = ghost = other = 0
+    bosses = Counter()
+    for at in range(objects, objects+264*count, 264):
+        kind, rid, control, render = (data[at+j] for j in (4, 5, 10, 12))
+        if kind == 255:
+            continue
+        if kind == 9:
+            physical += 1
+        if control == 16:
+            if kind == 12 and render == 0:
+                ghost += 1
+            elif kind != 9:
+                other += 1
+        if kind == 2:
+            if rid >= nr:
+                raise ValueError('robot ID outside matched definition table')
+            flag = pig[ROBOTS+4+486*rid+298]
+            if flag:
+                bosses[flag] += 1
+    return (present, destroyed, physical, ghost, other,
+            dead == -1, tuple(sorted(bosses.items())))
+
+
+def verify_morph_states(data, count, objects, executable):
+    """Test the shared object-table parser on isolated copies of an exact save."""
+    live = next((at for at in range(objects, objects+264*count, 264)
+                 if (data[at+4], data[at+10], data[at+12]) == (2, 1, 1)), None)
+    unused = next((at for at in range(objects, objects+264*count, 264)
+                   if data[at+4] == 255), None)
+    if live is None:
+        raise ValueError('no active polygon robot for the mutation test')
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory)/'reference.sg0'
+
+        def trial(blob, accepted):
+            target.write_bytes(blob)
+            result = subprocess.run([str(executable.resolve()), '--check-objects', str(target)],
+                                    capture_output=True, check=False)
+            if result.returncode != (0 if accepted else 1) or target.read_bytes() != blob:
+                raise ValueError(f'morph matrix: exit {result.returncode}, expected {accepted}')
+            totals['accepted' if accepted else 'rejected'] += 1
+
+        trial(data, True)
+        for control, render in ((11, 1), (1, 6), (11, 6)):
+            changed = bytearray(data)
+            changed[live+10], changed[live+12] = control, render
+            trial(changed, False)
+        if unused is not None:
+            changed = bytearray(data)
+            changed[unused+10], changed[unused+12] = 11, 6
+            trial(changed, True)
+            totals['unused slot cases'] += 1
+    return totals
+
+
+def powerup_clip_inventory(data, count, objects, pig):
+    """Inspect clip references of every occupied CT_POWERUP object."""
+    totals, clips = Counter(), Counter()
+    for at in range(objects, objects+264*count, 264):
+        kind, control, render = (data[at+j] for j in (4, 10, 12))
+        if kind == 255 or control != 13:
+            continue
+        totals[(kind, render)] += 1
+        clip, = struct.unpack_from('<i', data, at+188)
+        if not 0 <= clip < 70:
+            raise ValueError('active powerup clip outside physical table')
+        frames, frame_time = struct.unpack_from('<ii', pig, 22916+82*clip)
+        clips[(clip, frames, frame_time)] += 1
+    return totals, clips
+
+
+def verify_powerup_clips(data, count, objects, pig, lib):
+    """Exhaust clip indices with rendering disabled to isolate CT_POWERUP."""
+    m = PigMetadata()
+    clips = [struct.unpack_from('<ii', pig, 22916+82*i) for i in range(70)]
+    frames = [n for n, _ in clips]
+    positive = [int(1 <= n <= 30 and t > 0) for n, t in clips]
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        path.write_bytes(pig)
+        if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != pig:
+            raise ValueError('C89 PIG metadata rejected or changed')
+    if list(m.vclip_frames) != [n if 1 <= n <= 30 else 0 for n in frames]:
+        raise ValueError('C89 clip counts differ from reference')
+    if list(m.vclip_positive_time) != positive:
+        raise ValueError('C89 clip duration flags differ from reference')
+    totals = Counter()
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+10] != 13:
+            continue
+        original = data[at:at+264]
+        record = (C.c_ubyte*264).from_buffer_copy(original)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != original:
+            raise ValueError('original powerup-controlled record rejected or changed')
+        totals['original records'] += 1
+        for clip in range(-1, 71):
+            changed = bytearray(original)
+            changed[12] = 0
+            struct.pack_into('<i', changed, 188, clip)
+            record = (C.c_ubyte*264).from_buffer_copy(changed)
+            expected = 0 <= clip < 70 and positive[clip] != 0
+            actual = lib.dms_d1_resource_object(C.byref(m), record)
+            if bool(actual) != expected or bytes(record) != changed:
+                raise ValueError('powerup clip compatibility differs from Python oracle')
+            totals['accepted' if expected else 'rejected'] += 1
+        changed[10] = 0
+        record = (C.c_ubyte*264).from_buffer_copy(changed)
+        if not lib.dms_d1_resource_object(C.byref(m), record) or bytes(record) != changed:
+            raise ValueError('inactive union unexpectedly rejected or changed')
+        totals['inactive accepted'] += 1
+    return totals
+
+
+def verify_frame_durations(pig, lib):
+    """Mutate each physical clip's duration, comparing control and render use."""
+    if sha(pig) != REFERENCE_SHA256:
+        raise ValueError('duration matrix requires the known reference PIG')
+    clips = [struct.unpack_from('<ii', pig, 22916+82*i) for i in range(70)]
+    totals = Counter()
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'reference.pig'
+        for clip, (frames, _) in enumerate(clips):
+            for duration in (-2147483648, -1, 0, 1, 2147483647):
+                changed = bytearray(pig)
+                struct.pack_into('<i', changed, 22920+82*clip, duration)
+                path.write_bytes(changed)
+                m = PigMetadata()
+                if not lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)) or path.read_bytes() != changed:
+                    raise ValueError('duration mutation changed or rejected by metadata reader')
+                expected_flags = [int(1 <= n <= 30 and (duration if i == clip else t) > 0)
+                                  for i, (n, t) in enumerate(clips)]
+                if list(m.vclip_positive_time) != expected_flags:
+                    raise ValueError('duration metadata differs from independent oracle')
+                totals['metadata'] += 1
+                for kind, control, render, expected in (
+                        (3, 13, 0, 1 <= frames <= 30 and duration > 0),
+                        (3, 0, 4, 1 <= frames <= 30),
+                        (3, 0, 0, True), (255, 13, 4, True)):
+                    obj = bytearray(264)
+                    obj[4], obj[10], obj[12] = kind, control, render
+                    struct.pack_into('<i', obj, 188, clip)
+                    record = (C.c_ubyte*264).from_buffer_copy(obj)
+                    actual = lib.dms_d1_resource_object(C.byref(m), record)
+                    if bool(actual) != expected or bytes(record) != obj:
+                        raise ValueError('duration consumer differs from independent oracle')
+                    totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
+def saved_frame_times(data, count, objects, pig):
+    """Report raw signed saved timers separately from resource durations."""
+    totals = Counter()
+    for at in range(objects, objects+264*count, 264):
+        if data[at+4] == 255 or data[at+10] != 13:
+            continue
+        clip, timer = struct.unpack_from('<ii', data, at+188)
+        if not 0 <= clip < 70:
+            raise ValueError('active powerup clip outside physical table')
+        duration, = struct.unpack_from('<i', pig, 22920+82*clip)
+        totals['negative' if timer < 0 else 'zero' if timer == 0 else 'positive'] += 1
+        if timer > duration:
+            totals['above resource duration'] += 1
+        totals[('timer', timer)] += 1
+    return totals
+
+
+class Tests(unittest.TestCase):
+    def test_scope(self):
+        pig = bytearray(ROBOTS+4+486)
+        struct.pack_into('<ii', pig, ROBOTS+4, 1, 2)
+        data = bytearray(264*6)
+        for i, (kind, rid, control, render, model) in enumerate((
+                (2, 0, 1, 1, 1), (2, 0, 1, 1, 0),
+                (2, 0, 0, 1, 0), (2, 0, 1, 0, -1),
+                (255, 255, 1, 1, -1), (3, 0, 1, 1, 1))):
+            at = 264*i
+            for j, value in zip((4, 5, 10, 12), (kind, rid, control, render)):
+                data[at+j] = value
+            struct.pack_into('<i', data, at+188, model)
+        self.assertEqual(compare_records(data, 6, 0, pig, 1, 2),
+                         Counter({'robots': 4, 'AI': 3, 'AI render 1': 2,
+                                  'AI equal': 1, 'AI different': 1,
+                                  'AI nonzero guns': 2, 'non-AI': 1,
+                                  'non-AI render 1': 1, 'non-AI different': 1,
+                                  'non-AI nonzero guns': 1, 'AI render 0': 1,
+                                  'AI nonrobot': 1}))
+
+    def test_invalid_ids(self):
+        pig = bytearray(ROBOTS+4+486)
+        data = bytearray(264)
+        data[4], data[5], data[10], data[12] = 2, 1, 1, 1
+        self.assertEqual(compare_records(data, 1, 0, pig, 1, 1)['AI invalid robot ID'], 1)
+        data[5] = 0
+        struct.pack_into('<i', data, 188, -1)
+        self.assertEqual(compare_records(data, 1, 0, pig, 1, 1)['AI invalid model ID'], 1)
+
+    def test_joint_minimum(self):
+        pig = bytearray(MODELS+4)
+        self.assertEqual(joint_minimum(pig, 0), 0)
+        struct.pack_into('<i', pig, ROBOTS+8, 1)
+        struct.pack_into('<hh', pig, ROBOTS+4+302, 1, 599)
+        struct.pack_into('<h', pig, JOINTS+4+8*599, 3)
+        self.assertEqual(joint_minimum(pig, 0), 4)
+        struct.pack_into('<h', pig, JOINTS+4+8*599, -1)
+        with self.assertRaises(ValueError):
+            joint_minimum(pig, 0)
+        struct.pack_into('<i', pig, ROBOTS+8, 0)
+        self.assertEqual(joint_minimum(pig, 0), 0)
+
+    def test_object_modes(self):
+        data = bytearray(264*4)
+        for i, values in enumerate(((2, 1, 1, 1), (2, 11, 1, 6),
+                                    (255, 11, 1, 6), (2, 0, 0, 1))):
+            for j, value in zip((4, 10, 11, 12), values):
+                data[264*i+j] = value
+        self.assertEqual(object_modes(data, 4, 0),
+                         Counter({(2, 1, 1, 1): 1, (2, 11, 1, 6): 1,
+                                  (2, 0, 0, 1): 1}))
+
+    def test_reactor_snapshot(self):
+        pig = bytearray(ROBOTS+4+486)
+        struct.pack_into('<i', pig, ROBOTS, 1)
+        pig[ROBOTS+4+298] = 2
+        data = bytearray(264*3+28)
+        data[4], data[10], data[12] = 12, 16, 0
+        data[264+4], data[264+10] = 2, 1
+        data[528+4], data[528+10] = 255, 16
+        timer = 792
+        reactor = timer+8
+        struct.pack_into('<ii', data, reactor+12, 0, -1)
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig),
+                         (0, 0, 0, 1, 0, True, ((2, 1),)))
+        struct.pack_into('<i', data, reactor+12, 1)
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 0, 1, 0))
+        data[4], data[12] = 9, 1
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 1, 0, 0))
+        data[4] = 4
+        self.assertEqual(reactor_snapshot(data, 3, 0, timer, reactor, pig)[:5],
+                         (1, 0, 0, 0, 1))
+        data[264+5] = 1
+        with self.assertRaises(ValueError):
+            reactor_snapshot(data, 3, 0, timer, reactor, pig)
+
+    def test_powerup_clip_inventory(self):
+        pig = bytearray(22916+82*70)
+        struct.pack_into('<ii', pig, 22916+82*65, 10, 1000)
+        data = bytearray(264*3)
+        for i, kind in enumerate((3, 7, 255)):
+            at = 264*i
+            data[at+4], data[at+10], data[at+12] = kind, 13, 4 if kind == 3 else 0
+            struct.pack_into('<i', data, at+188, 65)
+        self.assertEqual(powerup_clip_inventory(data, 3, 0, pig),
+                         (Counter({(3, 4): 1, (7, 0): 1}), Counter({(65, 10, 1000): 2})))
+        struct.pack_into('<i', data, 188, -1)
+        with self.assertRaises(ValueError):
+            powerup_clip_inventory(data, 3, 0, pig)
+
+    def test_saved_frame_times(self):
+        pig = bytearray(22920+82*70)
+        struct.pack_into('<i', pig, 22920+82*33, 100)
+        data = bytearray(264*4)
+        for i, timer in enumerate((-1, 0, 101, -2147483648)):
+            at = 264*i
+            data[at+4], data[at+10] = (255 if i == 3 else 3), 13
+            struct.pack_into('<ii', data, at+188, 33, timer)
+        self.assertEqual(saved_frame_times(data, 4, 0, pig),
+                         Counter({'negative': 1, 'zero': 1, 'positive': 1,
+                                  'above resource duration': 1,
+                                  ('timer', -1): 1, ('timer', 0): 1, ('timer', 101): 1}))
+
+    def test_fingerprint(self):
+        with self.assertRaises(ValueError):
+            inventory(b'', 0, 0, b'')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--self-test', action='store_true')
+    p.add_argument('--archive', type=Path)
+    p.add_argument('--root', action='append', default=[])
+    p.add_argument('--fallback')
+    p.add_argument('--special', type=Path)
+    p.add_argument('--special-root')
+    p.add_argument('--library', type=Path, help='matching host C89 resource library')
+    p.add_argument('--object-executable', type=Path, help='matching C89 object-table test CLI')
+    args = p.parse_args()
+    if args.self_test:
+        return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
+    if not args.archive or not args.root or (args.special and not args.special_root):
+        p.error('supply an archive, explicit roots and a special root if needed')
+    paths = [args.archive] + ([args.special] if args.special else [])
+    hashes = {path: sha(path.read_bytes()) for path in paths}
+    roots = args.root + [r for r in (args.fallback, args.special_root) if r]
+    assets, saves, _ = scan(args.archive, roots)
+    chosen = {key(r): r for r in args.root}
+    cases = [(chosen[key(str(PurePosixPath(n).parent))], d) for n, d in saves
+             if key(str(PurePosixPath(n).parent)) in chosen]
+    if args.special:
+        _, saves, _ = scan(args.special, [])
+        cases.extend((args.special_root, d) for _, d in saves)
+    if not cases:
+        raise ValueError('no selected v7 saves')
+    totals = Counter()
+    matrix = Counter()
+    modes, morph_matrix = Counter(), Counter()
+    reactor_states, ghost_levels = Counter(), Counter()
+    powerup_modes, powerup_clips, powerup_matrix = Counter(), Counter(), Counter()
+    duration_matrix, timers = Counter(), Counter()
+    lib = load_resource_library(args.library) if args.library else None
+    for root, data in cases:
+        pig, level, entry, _, _ = resolve(assets, root, args.fallback, data)
+        rdl = hog_entry(level, entry) if entry else level
+        mine, = struct.unpack_from('<I', rdl, 8)
+        segments, = struct.unpack_from('<H', rdl, mine+3)
+        count, objects, timer, _, _, reactor, _ = locate(data, segments)
+        totals.update(inventory(data, count, objects, pig))
+        modes.update(object_modes(data, count, objects))
+        pmodes, pclips = powerup_clip_inventory(data, count, objects, pig)
+        powerup_modes.update(pmodes)
+        powerup_clips.update(pclips)
+        timers.update(saved_frame_times(data, count, objects, pig))
+        state = reactor_snapshot(data, count, objects, timer, reactor, pig)
+        reactor_states[state] += 1
+        if state[3]:
+            level_number, = struct.unpack_from('<i', data, 5041)
+            ghost_levels[(data[5032] == 0, level_number)] += 1
+        if args.object_executable is not None:
+            morph_matrix.update(verify_morph_states(data, count, objects, args.object_executable))
+        if lib is not None:
+            matrix.update(verify_models(data, count, objects, pig, lib))
+            powerup_matrix.update(verify_powerup_clips(data, count, objects, pig, lib))
+            if not duration_matrix:
+                duration_matrix.update(verify_frame_durations(pig, lib))
+        totals['originals'] += 1
+    if any(sha(path.read_bytes()) != digest for path, digest in hashes.items()):
+        raise ValueError('archive changed')
+    print('Saved robot model inventory:', dict(sorted(totals.items())))
+    print('Occupied object modes (type, control, movement, render):', dict(sorted(modes.items())))
+    print('Reactor snapshots (present, destroyed, physical, ghost, other control, dead sentinel, boss flags):', dict(sorted(reactor_states.items())))
+    print('Ghost reactor levels (built-in, level):', dict(sorted(ghost_levels.items())))
+    print('Powerup control modes (type, render):', dict(sorted(powerup_modes.items())))
+    print('Powerup control clips (index, frames, frame_time):', dict(sorted(powerup_clips.items())))
+    print('Saved frame timer classes:', {k: v for k, v in timers.items() if isinstance(k, str)})
+    values = [k[1] for k in timers if isinstance(k, tuple)]
+    if values:
+        print('Saved frame timer raw range:', min(values), max(values))
+    if args.object_executable is not None:
+        print('C89 morph-state object-table matrix:', dict(sorted(morph_matrix.items())))
+    if lib is not None:
+        print('C89 saved model record matrix:', dict(sorted(matrix.items())))
+        print('C89 powerup clip record matrix:', dict(sorted(powerup_matrix.items())))
+        print('C89 duration matrix:', dict(sorted(duration_matrix.items())))
+    print('Original archive hashes unchanged:', *hashes.values())
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
