@@ -2230,3 +2230,17 @@ Scanner-Tests erneut bestanden. Die vollständige
 [EXE-Tabelle](../file-formats/EXE_VERSION_INVENTORY.md) und
 Kompatibilitätsdokumentation ersetzen veraltete Versionsübersichten.
 Keine Änderung des C89-Kerns oder der Schreibfreigabe.
+
+Nachtrag: Der Maintainer hat die XP-Batch-Datei ausgeführt.
+Das private Log enthält 19 vollständige DOS-Versionsbanner
+(13 D1 und sechs D2), alle mit Exitcode 0. Damit sind auch die
+zuvor nur aus Installationsnamen abgeleiteten D2-Versionsnummern
+durch die tatsächliche Programmausgabe belegt. Die Win95-EXE
+liefert keinen Konsolenbanner und endet mit Exitcode 13; die
+Ursache ist ungeklärt. Das Log enthält keinen abschließenden
+Sitzungsmarker. Die aktualisierte EXE-Inventarisierung zählt
+68 Vorkommen und 44 unterschiedliche Hashes; gegenüber dem
+vorigen Archiv fehlt eine separate Windows-EXE, alle übrigen
+94 Scanner-Zeilen stimmen überein. Die ausführliche Tabelle,
+Batch-Datei und Reproduktionsanleitung sind im selben PR
+erhalten, nicht aber das private Log. Keine neue Schreibfreigabe.

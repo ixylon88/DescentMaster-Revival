@@ -1609,3 +1609,47 @@ Sort TSV rows before comparison (archive member order changed); all
 95 data rows match. Sorted Registered 1.0 EXE/HOG/PIG audit rows
 also match. The Venture save header is DGSS v7, 141519 bytes.
 No full new Venture save validation or runtime D2 banner test.
+
+#### Runtime version banners (XP)
+
+The maintainer executed `Descent-Versionen-XP.bat` under XP and
+returned the log inside the updated archive. The script is retained
+under [tools](Descent-Versionen-XP.bat); it is an opt-in launcher,
+not executed by CI. No raw log or executable is committed.
+Latest archive SHA-256:
+`1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0`.
+The scanner and its four self-tests passed again. 68 EXE occurrences,
+44 unique hashes, 25 with matching fragments and 43 without.
+94 TSV rows match the preceding scan; the standalone Windows
+EXE in Descent2-12 was removed (one no-match row). The other
+EXE hashes are unchanged. Read-only log extraction, using the
+existing archive helper (run from the tools directory):
+
+```sh
+python - /private/updated-installations.7z <<'PY'
+from pathlib import Path
+from audit_d1_assets import archive_entries
+import re, sys
+p = Path(sys.argv[1])
+n, d = next(archive_entries(p, lambda n:
+    n.lower().endswith('descent-versionen.log')))
+s = d.decode('cp850')
+blocks = re.split(r'^EXE: ', s, flags=re.M)[1:]
+for b in blocks:
+    print(b.splitlines()[0], '|', ' | '.join(l for l in b.splitlines()
+          if re.match(r'^DESCENT\s+', l, re.I)
+          and 'trademark' not in l.lower()), '|',
+          ' | '.join(l for l in b.splitlines()
+          if re.match(r'^(EXIT CODE|BANNER|SKIP|ERROR|MANUAL)', l, re.I)))
+PY
+```
+
+Observed: 20 invocation blocks, 19 DOS banners with exit code 0;
+one Win95 invocation with no console text and exit code 13.
+No session-end marker. The D2 numeric arguments are now confirmed
+from the runtime log rather than the folder names. The precise
+cause of the Win95 exit code is not inferred. The batch was
+executed by the maintainer, not in the Linux working environment.
+The private archive remained unchanged. The scanner and helper
+Git blobs match those documented above. The exact user-supplied
+launcher file has Git blob b72e2fe7bf8867b3f80f67bc63b823afabc6bce0.

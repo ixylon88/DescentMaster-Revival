@@ -560,3 +560,13 @@ by maintainer; EXE/HOG/PIG hashes match the preceding archive.
 Restored Venture save DGSS v7, 141519 bytes, header only. All 95
 sorted EXE scanner rows unchanged. D2 runtime banner arguments not
 independently decoded; common format template documented once.
+
+XP runtime banner log returned by maintainer in updated archive.
+19 DOS game banners captured with exit code 0 (13 D1, six D2);
+D2 numeric versions confirmed independently of directory labels.
+Win95 EXE exit code 13 without console output; no session-end
+record. Static scan now 68 EXEs / 44 unique hashes, one standalone
+Windows EXE removed; remaining 94 TSV rows unchanged. Batch
+launcher and reproduction retained, raw log private. No new
+save support or original-game edit tests. Next lifetime Vclip
+validation after #118 merge.

@@ -17,7 +17,7 @@ The examined D1 Shareware 1.0-1.4 resources retain the original `DESCENT.HOG` an
 | D2 Demo 1.0 | `D2DEMO.HAM` | 1,961,015 | `747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6` | `D2DEMO.HAM`: 53 x 118-byte records (HAM v2) |
 | D2 Registered v1.2 (Vertigo Enhanced) | `descent2.ham` | 1,307,598 | `5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d` | `DESCENT2.HAM`: 62 x 125-byte records (HAM v3) |
 
-Registered executable banner fragments from the reference installations confirm **Descent Registered v1.5 - Jan 5, 1996** and the D2 **Full Version / Vertigo Enhanced - Oct 30 1996 11:46:00** build. D2 numeric version 1.2 is the installation label; its banner contains numeric format placeholders. These identifiers are not the D2 HAM format version (v2 or v3). See the separate executable inventory for exact strings and their scope. The original executables are not redistributed.
+Runtime console banners captured by the maintainer confirm **Descent Registered v1.5 - Jan 5, 1996** and **DESCENT 2 Full Version v1.2  Vertigo Enhanced  Oct 30 1996 11:46:00**. These identifiers are not the D2 HAM format version (v2 or v3). See the separate executable inventory for exact strings and their scope. The original executables are not redistributed.
 
 Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.
 
