@@ -68,13 +68,14 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
 /* Record the minimum number of submodels required by active gun and
    joint references. Zero-gun animation lists are not consumed by the
    normal AI animation routine. */
-static int robot(PigReader *r, unsigned char *boss,
+static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     const unsigned char indices[600], unsigned char required[85],
     unsigned int gun_starts[85])
 {
     unsigned char b[486];
     unsigned long guns, model;
     unsigned int i, n, offset, j, index, need = 1U;
+    unsigned int joint_need = 0U;
     if (!take(r, b, sizeof(b))) return 0;
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
@@ -97,8 +98,10 @@ static int robot(PigReader *r, unsigned char *boss,
             index = indices[j];
             if (index >= 10U) return 0;
             if (index + 1U > need) need = index + 1U;
+            if (index + 1U > joint_need) joint_need = index + 1U;
         }
     }
+    *joint_min = (unsigned char)joint_need;
     if (need > required[model]) required[model] = (unsigned char)need;
     return 1;
 }
@@ -158,7 +161,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     /* Do not interpret unused capacity or enforce canonical boss flags. */
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
-            if (!robot(r, &m->boss_flags[i], indices, required, gun_starts)) return 0;
+            if (!robot(r, &m->boss_flags[i], &m->robot_joint_min[i],
+                indices, required, gun_starts)) return 0;
         } else if (!skip(r, 486UL)) return 0;
     }
     if (!seek_to(r, joint_end) || !count(r, 30U, &m->weapons)) return 0;
@@ -176,6 +180,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
             !take(r, parents, 10U) || !skip(r, 272UL)) return 0;
         if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
         if (!gun_parents(parents, (unsigned int)le32(b), gun_starts[i])) return 0;
+        m->model_submodels[i] = (unsigned char)le32(b);
         size = le32(b + 4U);
         if (size == 0UL || size > r->limit - payload) return 0;
         payload += size;

@@ -24,6 +24,17 @@ int main(void)
     put32(o + 188U, 0xffffffffUL); check(dms_d1_resource_object(&m,o), "unused slot");
     o[4] = 2U; o[5] = 23U; put32(o + 188U,77UL); put32(o + 256U,0xffffffffUL);
     check(dms_d1_resource_object(&m,o), "robot model and no override");
+    o[10] = 1U; m.robot_joint_min[23] = 4U;
+    m.model_submodels[77] = 4U; m.model_submodels[76] = 5U; m.model_submodels[75] = 3U;
+    check(dms_d1_resource_object(&m,o), "active AI exact minimum");
+    put32(o + 188U,76UL); check(dms_d1_resource_object(&m,o), "different sufficient model");
+    put32(o + 188U,75UL); check(!dms_d1_resource_object(&m,o), "insufficient saved model");
+    o[10] = 0U; check(dms_d1_resource_object(&m,o), "inert robot exempt");
+    o[10] = 1U; o[12] = 6U; check(dms_d1_resource_object(&m,o), "morph scope unchanged");
+    o[12] = 0U; put32(o + 188U,0xffffffffUL); check(dms_d1_resource_object(&m,o), "inactive render union ignored");
+    o[12] = 1U; put32(o + 188U,75UL); m.robot_joint_min[23] = 0U;
+    check(dms_d1_resource_object(&m,o), "no animation joint requirement");
+    o[10] = 0U; put32(o + 188U,77UL);
     o[5] = 24U; check(!dms_d1_resource_object(&m,o), "robot bound"); o[5] = 23U;
     put32(o + 188U,78UL); check(!dms_d1_resource_object(&m,o), "model bound");
     put32(o + 188U,77UL); put32(o + 256U,583UL); check(dms_d1_resource_object(&m,o), "texture upper bound");

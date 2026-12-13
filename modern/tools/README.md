@@ -1161,3 +1161,42 @@ Local rerun passed: 332 structure checks, 182 PIG checks,
 13 Python tests, 1144 PIG trials (410 accepted, 734 rejected),
 21 originals and 252 AI mutations (84 accepted, 168 rejected).
 Both private archives unchanged. No private data or logs committed.
+
+### Saved AI polygon-model joint compatibility (#110)
+
+Compile the existing focused PIG and resource tests as in the CI
+workflow. GCC 14.2.0 strict C89, ASan/UBSan: 184 PIG and 31 resource
+checks passed. Python 3.13.5: four saved-model inventory tests.
+For private object-record comparisons, build the matching host
+library (not a legacy DLL; ctypes uses this native host ABI):
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+  modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o /tmp/dms-d1-resources.so
+python modern/tools/inspect_d1_saved_models.py --archive /private/variants.7z \
+  --root REGISTERED_ROOT --root OTHER_MATCHING_ROOT \
+  --fallback CUSTOM_COLLECTION_ROOT --special /private/special.7z \
+  --special-root MATCHING_INSTALLATION_ROOT --library /tmp/dms-d1-resources.so
+```
+Same explicit roots and reference PIG assumption as #109. The Python
+oracle decodes the resource joint lists and model sizes independently.
+Check all 918 original robot records and all 78 declared model IDs
+for each record on isolated in-memory copies: 71,604 trials (15,652
+accepted, 55,952 rejected, including unchanged model IDs). The C89
+metadata arrays also matched Python in each case. No original bytes
+changed; both archive SHA-256 hashes unchanged. This matrix exercises
+the resource helper, not a full save restore or production write.
+The previous 1,144 PIG mutations were rerun on the new PIG reader
+and passed. Three new integrated fixture cases are configured in
+verify_d1_streaming_positions.py; script syntax checked, execution
+against the new full CLI and final CI pending. CI packages the
+matching host library and includes its checksum.
+
+Tested Git blobs: dms_d1_pig.c 0f9616bdf158e1b632ccffffb7a8a0da13c38363,
+dms_d1_pig.h ef8c172d4dd2162a71bec616174ff1bd1f36ac0e,
+dms_d1_resources.c cf9c44fe1990206f8702fc542bbdc63f05416904,
+dms_d1_resources.h c6976281088f23554588099b484fed7be19a778c,
+test_d1_pig.c 4ac2b1bb8e71155ab8e50ebdf3c6ff55d412e4c2,
+test_d1_resources.c 487d73a874bea4e876dc3dbfa5c043f756fe65cd,
+inspect_d1_saved_models.py 15eae32b01f9af2f8fe5ee089d4ba4e45b32540c.
+The five reused Python dependencies are unchanged from #109.
+Integrated script syntax checked at blob ae99d6316e963de3137efdfdc3546499da884b01.

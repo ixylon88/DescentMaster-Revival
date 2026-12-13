@@ -139,8 +139,13 @@ static void model_bounds(void)
     mutate(first + 302L, 1UL, 2U);
     mutate(joint, 3UL, 2U);
     check(dms_d1_pig_metadata(fixture, &m), "joint at actual model boundary");
+    check(m.robot_joint_min[0] == 4U && m.model_submodels[0] == 4U &&
+          m.robot_joint_min[1] == 0U && m.model_submodels[1] == 0U,
+          "per-robot joint minimum and declared model size");
     mutate(joint, 4UL, 2U);
     check(!dms_d1_pig_metadata(fixture, &m), "joint outside actual model");
+    check(m.robot_joint_min[0] == 0U && m.model_submodels[0] == 0U,
+          "failed read clears new metadata");
     mutate(joint, 3UL, 2U);
     mutate(first, 1UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m), "model beyond declared count");

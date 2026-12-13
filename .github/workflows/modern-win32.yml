@@ -93,6 +93,8 @@ jobs:
             modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c \
             -o /tmp/dms-d1-resources-tests
           /tmp/dms-d1-resources-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
+            modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o /tmp/dms-d1-resources.so
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_geometry.c modern/tests/test_d1_geometry.c \
             -o /tmp/dms-d1-geometry-tests
@@ -171,7 +173,7 @@ jobs:
         shell: bash
         run: |
           git rev-parse HEAD > /tmp/dms-d1-build-commit.txt
-          (cd /tmp && sha256sum dms-d1-structure-tests dms-d1-point.so dms-d1-pig-tests > dms-d1-sha256sums.txt)
+          (cd /tmp && sha256sum dms-d1-structure-tests dms-d1-point.so dms-d1-pig-tests dms-d1-resources.so > dms-d1-sha256sums.txt)
 
       - name: Publish Linux standalone D1 diagnostics
         uses: actions/upload-artifact@v4
@@ -181,6 +183,7 @@ jobs:
             /tmp/dms-d1-structure-tests
             /tmp/dms-d1-point.so
             /tmp/dms-d1-pig-tests
+            /tmp/dms-d1-resources.so
             /tmp/dms-d1-build-commit.txt
             /tmp/dms-d1-sha256sums.txt
           if-no-files-found: error

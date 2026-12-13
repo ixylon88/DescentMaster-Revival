@@ -36,7 +36,14 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         if (p[86] == 7U && p[87] >= m->powerups) return 0;
     }
     if (render == 1U || render == 6U) {
-        if (le32(p + 188U) >= m->models) return 0;
+        v = le32(p + 188U);
+        if (v >= m->models) return 0;
+        /* Normal AI animation compares joints against the saved model.
+           Model equality is not required; other render/control states
+           and the weapon-point consumer are separate checks. */
+        if (type == 2U && control == 1U && render == 1U &&
+            (id >= 30U || v >= 85UL ||
+             m->model_submodels[v] < m->robot_joint_min[id])) return 0;
         v = le32(p + 256U);
         if (v != 0xffffffffUL && v >= m->textures) return 0;
     }
