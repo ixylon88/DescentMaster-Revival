@@ -243,3 +243,17 @@ CT_POWERUP consumer enforces positivity in the resource helper.
 Existing frame-count and wall-clip handling are unchanged.
 See [saved-object validation](D1_REGISTERED_VALIDATION.md) and
 [tools](../../modern/tools/README.md) for scope and executed tests.
+
+## Lifetime rendering references (PR #117, research)
+
+The signed byte weapon_vclip at packed weapon_info +15 is selected
+by saved RT_WEAPON_VCLIP rendering (VCLIP.C), regardless of the
+bytes in the object's saved render union. Physical weapon table
+start 57832, stride 115. Vclip.play_time is a signed 16.16 field
+at Vclip record +0 (absolute 22912 + 82*i), distinct from frame_time
+at +8. Pinned WEAPON.H, VCLIP.H and VCLIP.C declarations/consumers
+are linked from [validation details](D1_REGISTERED_VALIDATION.md).
+The matching original inventory covers weapon IDs 5, 6, 27 and
+clips 56, 64; all have positive total play_time. These fields are
+not yet retained in C89 metadata. No general global weapon_vclip
+constraint, and no new PIG rejection in this increment.

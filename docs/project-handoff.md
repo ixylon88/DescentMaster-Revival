@@ -507,3 +507,20 @@ and AI private matrices not rerun. Next consider remaining animation
 consumer arithmetic (including frame byte semantics and practical
 loop cost policy), then other consumer and level-object checks.
 No new writer authorization.
+
+PR #116 merged; both CI workflows successful. Verified #116
+artifact: 332 structure, 184 PIG, 32 object, nine previous Python
+tests and all integrated groups including 17 powerup cases passed.
+PR #117 research: signed frame byte; canonical frame advance modulo
+n; weapon Vclip from weapon_info +15, lifetime +90 and clip play_time
++0 for lifetime-based rendering. 21 original saves, 811 canonical
+frame records, nine weapon-vclip objects, 14 fireballs (four draw
+skipped), all 19 active lifetime references defined with positive
+play_time. Eleven Python self-tests including 28,365 frame comparisons
+passed. Archive hashes unchanged. Private mutation matrices not
+rerun this step. Next implement active weapon Vclip resolution and
+play_time prerequisites in C89, then arithmetic and remaining
+consumers. No writer authorization. New CI pending.
+Potential additional D1 Shareware version reported by maintainer:
+identity/format not yet verified; do not apply Registered-v7 rules
+without independent identification and matching reference resources.

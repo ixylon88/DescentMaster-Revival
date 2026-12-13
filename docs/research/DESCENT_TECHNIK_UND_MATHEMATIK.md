@@ -2138,3 +2138,49 @@ Quellen und Reproduktion:
 [Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #116](https://github.com/ixylon88/DescentMaster-Revival/pull/116).
+
+## Bildnummern und lebensdauerabhängiges Rendering (PR #117)
+
+![Zyklischer Bildindex und drei Vclip-Zugriffswege](figures/d1-vclip-render-paths.svg)
+
+Die gespeicherte Bildnummer ist ein signed char. Bei gültigem
+Anfangsindex i und n Bildern entspricht die Fortschaltung um k
+Schritte genau (i+k) mod n. Für nichtkanonische Werte gilt das
+nicht allgemein. Negative Werte können bestehen bleiben; beim
+Übergang von 127 auf 128 ist die Konvertierung zum signed char
+implementierungsabhängig. Die bestehenden sichtbaren
+Bildindexprüfungen bleiben unverändert.
+
+Die Engine besitzt außerdem drei verschiedene Zugriffswege:
+Geisel/Powerup aus der gespeicherten Render-Union, Feuerball aus
+object.id bei positiver Restlebensdauer, Waffengrafik aus
+Weapon_info[id].weapon_vclip. Der letzte Weg verwendet eine
+Schleife, die die gesamte Clipdauer p von der Restlebensdauer
+L abzieht, solange L > p. Bei L > p > 0 gilt exakt
+k = floor((L-1)/p); bei L <= p sind es null Durchläufe.
+Anschließend berechnet eine weitere Routine den Bildindex mittels
+Festkommamultiplikation und -division. Die Division durch die
+Clipdauer und die Grenzen dieser Ausdrücke sind eigenständige
+Prüfaufgaben.
+
+Die 21 Originalspielstände enthalten 811 kanonische Bildindizes,
+neun Waffengrafiken (IDs 5, 6, 27; Clips 56 und 64, je fünf
+Bilder, Gesamtdauer 0,5 s) und 14 Feuerbälle. Vier Feuerbälle
+werden aufgrund ihrer Restlebensdauer nicht gezeichnet. Alle
+19 aktiven lebensdauerabhängigen Referenzen zeigen definierte
+Clips mit positiver Gesamtdauer. Alle neun Waffen benötigen
+mindestens eine Umwicklung der Clipzeit. Elf Python-Tests,
+darunter 28.365 Vergleiche der Moduloformel, bestanden lokal.
+Beide Archive unverändert.
+
+#116 CI und verifizierte Linux-Artefakte erfolgreich:
+332 Struktur-, 184 PIG-, 32 Objektprüfungen, neun frühere
+Python-Tests und alle neun integrierten Testgruppen, darunter
+17 Powerup-Fälle. Die privaten Mutationsmatrizen wurden
+diesmal nicht erneut ausgeführt. Dieser Schritt ist Forschung,
+keine neue C89-Ablehnungsregel oder Schreibfreigabe.
+Quellen und Reproduktion:
+[Validierungsdetails](../file-formats/D1_REGISTERED_VALIDATION.md),
+[PIG-Format](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuge](../../modern/tools/README.md),
+[PR #117](https://github.com/ixylon88/DescentMaster-Revival/pull/117).
