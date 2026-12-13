@@ -2213,3 +2213,20 @@ Fundpositionen steht in den
 [PR #118](https://github.com/ixylon88/DescentMaster-Revival/pull/118).
 Keine EXE ausgeführt, keine vollständige Versionsressourcenanalyse
 oder Änderung der Schreibfreigabe. Neue CI ausstehend.
+
+Nachtrag zu #118: Die aktualisierte private Sammlung enthält nun
+Test Flight tatsächlich. In DCNTSHR.EXE wurde der String
+`Version 1.5  (3-LEVEL) 7/5/95` gefunden; der Versionsbanner und
+die Installationsbezeichnung sind getrennte Nachweise. Der Pilot
+(RLPD 5, 472 Byte) und der Spielstand (DSSS 5, 121982 Byte)
+entsprechen den Kennungen und Größen von Shareware 1.4. Mit den
+unabhängig aus level01.sdl ermittelten 285 Segmenten erreicht der
+historische Probe dieselbe KI-Grenze 35994. Die restlichen 85988
+Byte sind noch nicht vollständig verstanden. Der gleich große PIG
+hat eine andere Prüfsumme. Weder vollständige Format- noch
+Waffengleichheit wird behauptet. 69 EXE-Vorkommen, 45 verschiedene
+Hashes, 25 Vorkommen mit passenden Strings, 44 ohne. Vier
+Scanner-Tests erneut bestanden. Die vollständige
+[EXE-Tabelle](../file-formats/EXE_VERSION_INVENTORY.md) und
+Kompatibilitätsdokumentation ersetzen veraltete Versionsübersichten.
+Keine Änderung des C89-Kerns oder der Schreibfreigabe.

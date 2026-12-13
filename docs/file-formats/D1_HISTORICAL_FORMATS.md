@@ -1,6 +1,6 @@
 # Historical Descent I reference formats
 
-Research only, refs #61 and #54. No production reader/writer changes and no claim of game compatibility. Private archive inventory verified 2026-12-11. Edition names are the supplied installation labels (including info.txt), not independently authenticated retail releases. EXE hashes identify the specific supplied binaries, not every build of an edition. No executables, personal saves, configuration or game assets are included.
+Research only, refs #61 and #54. No production reader/writer changes and no claim of game compatibility. Initial private archive inventory verified 2026-12-11; expanded inventory including Test Flight verified 2026-12-13. Edition names are the supplied installation labels (including info.txt), not independently authenticated retail releases. EXE hashes identify the specific supplied binaries, not every build of an edition. No executables, personal saves, configuration or game assets are included.
 
 ## Release and patch history
 
@@ -14,7 +14,7 @@ Shareware and Registered were separate release tracks. The apparent gap in the R
 | 1.3 | Released | Not released |
 | 1.4 | Released | Released |
 | 1.4a | No release documented | Released |
-| 1.5 | Test Flight (3-Level), maintainer report; binary not yet verified | Released |
+| 1.5 | Test Flight (3-Level), executable verified July 5, 1995 | Released |
 
 Shareware 1.0 appeared in December 1994; the 1.1–1.4 updates followed in 1995. Full in-level save/restore was introduced to Shareware in 1.4. Earlier versions require separate investigation of the embedded pilot slots. The supplied Registered 1.5 executable identifies itself as a January 5, 1996 build; executable build dates are not necessarily public release dates.
 
@@ -46,6 +46,7 @@ The current combined private reference archive contains `D1DEMO10` through `D1DE
 | Shareware 1.2 | 4 | 2212 | No separate sample |
 | Shareware 1.3 | 4 | 2212 | No separate sample |
 | Shareware 1.4 | 5 | 472 | DSSS 5 |
+| Shareware 1.5 Test Flight (3-Level) | 5 | 472 | DSSS 5 |
 | Registered 1.0 | 7 | 522 | DGSS 6 |
 | Registered 1.4 | 7 | 522 | DGSS 7 |
 | Registered 1.4a | 7 | 522 | DGSS 7 |
@@ -53,7 +54,7 @@ The current combined private reference archive contains `D1DEMO10` through `D1DE
 | Destination Saturn 1.0 | 7 | 532 | DGSS 6 |
 | Registered 1.5 (earlier installation) | 7 | 522 | DGSS 7 |
 
-All ten new pilot headers contain player-struct version 16. Shareware 1.1–1.3 pilots are byte-identical; 1.0 differs. [PLAYSAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYSAVE.C) describes embedded legacy slots and the old highest-level field. The four RLPD v4 files have zero name-leading bytes at all ten candidate slot offsets (20 + 174 * i, derived from the later packed declarations); no occupied legacy slot demonstrated. The v5 sample is substantially shorter and does not contain that full candidate slot array. Do not assume the later reader describes every early writer. An occupied legacy slot would be useful eventually, but is not a prerequisite for #54.
+All ten pilot headers from the initial historical-format study contain player-struct version 16; the new Test Flight pilot also has version 16. Shareware 1.1–1.3 pilots are byte-identical; 1.0 differs. [PLAYSAVE.C](https://github.com/videogamepreservation/descent/blob/master/MAIN/PLAYSAVE.C) describes embedded legacy slots and the old highest-level field. The four RLPD v4 files have zero name-leading bytes at all ten candidate slot offsets (20 + 174 * i, derived from the later packed declarations); no occupied legacy slot demonstrated. The v5 samples are substantially shorter and does not contain that full candidate slot array. Do not assume the later reader describes every early writer. An occupied legacy slot would be useful eventually, but is not a prerequisite for #54.
 
 ## Independently resolved level counts and observed section boundaries
 
@@ -62,6 +63,7 @@ Read the supplied HOG directory (DHF, 13-byte names and 32-bit sizes) and LVLP c
 | Sample | Level | Segments | Objects | Walls | Doors | Triggers | Robot centers | Fuel centers | Bytes | AI start | Remaining |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Shareware 1.4 | level01.sdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 121982 | 35994 | 85988 |
+| Shareware 1.5 Test Flight | level01.sdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 121982 | 35994 | 85988 |
 | Registered 1.0 | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141495 | 36007 | 105488 |
 | Registered 1.4 | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141519 | 36007 | 105512 |
 | Registered 1.4a | level01.rdl | 285 | 74 | 30 | 0 | 1 | 0 | 4 | 141519 | 36007 | 105512 |
@@ -77,6 +79,16 @@ Shareware v5: object count is at 5170 (13 bytes earlier than Registered); bytes 
 
 ## Executable fingerprints (SHA-256)
 
+The maintainer reports that the supplied Registered 1.0 installation
+was obtained separately from a download and that its game files
+match their original CD byte-for-byte, excluding a non-original
+additional file, personal pilot/save files and configuration files.
+The filesystem dates differ by about a year. This comparison was
+reported by the maintainer, not independently reproduced against
+the CD in this project. Filesystem dates are not executable build
+dates; the banner and SHA-256 identify the inspected executable.
+No claim is made that every file in the directory is original media.
+
 | Edition | File | SHA-256 |
 |---|---|---|
 | Shareware 1.0 | DESCENT.EXE | e9e00294bf49e3a34430999cd1c4a9a385753e32a2e6a8d2bd7c7ee6fefebd58 |
@@ -84,6 +96,7 @@ Shareware v5: object count is at 5170 (13 bytes earlier than Registered); bytes 
 | Shareware 1.2 | DESCENT.EXE | 142499cab5bed1217f7e49573ef4d4e57fe20e235592b4bf2787d12df0683ef4 |
 | Shareware 1.3 | DESCENT.EXE | e9fc6e966ca85c248223eacb7bdc496ab10ef60bba7c332e8049c29d1bc3f3a9 |
 | Shareware 1.4 | DCNTSHR.EXE | e0d19438c3cff4449ff0a4bfd5636553281c4239accf194063e35619d8736262 |
+| Shareware 1.5 Test Flight | DCNTSHR.EXE | 557c12898613a13b3ca90036458bd77bcdcd6cd6cce892d3ab0f8023f2068fab |
 | Registered 1.0 | DESCENTR.EXE | be65143a69d954ea17c2a61644560f12e3ea316d1acc60cb919fb40e26999840 |
 | Registered 1.4 | DESCENTR.EXE | 10dac50745a2f131b925f5598f4158c403b0686a108d514ca0339293860c7ce4 |
 | Registered 1.4a | DESCENTR.EXE | 8a07e46a47a077e7e08128e510787a2c338fc7682f3d6f5a8ea210f054a04e97 |
@@ -105,53 +118,32 @@ Exit 0 means the candidate section lengths reach exact EOF, 1 means rejection/re
 
 ## Executable banner inventory (PR #118)
 
-Read-only scan of the existing two private archives: 66 EXE
-occurrences, 42 distinct SHA-256 hashes, 24 occurrences with
-matching targeted banner fragments, 42 without. The smaller
-special-state archive contains no EXEs. Neither archive changed.
-Strings below are exact matched fragments; edition/version labels
-in the left column are installation labels. Dates in banners are
-not necessarily release dates.
+The complete updated per-EXE inventory, including D2, is maintained
+in [EXE_VERSION_INVENTORY.md](EXE_VERSION_INVENTORY.md). Test Flight
+is independently confirmed by the exact string
+`Version 1.5  (3-LEVEL) 7/5/95` at offset 0xeddb8 of DCNTSHR.EXE.
+Its separate edition identification and the updated installation
+description agree with the reported Shareware banner. The date
+identifies the build string, not necessarily its public release date.
 
-| D1 installation label | Matching version/date or edition fragment | File offset |
-|---|---|---|
-| Shareware 1.0 | Version 1.0  12/15/94 | e371c |
-| Shareware 1.1 | Version 1.1  1/6/95 | e5fb8 |
-| Shareware 1.2 | Version 1.2  Feb 22, 1995 | e89b8 |
-| Shareware 1.3 | Version 1.3  March 6, 1995 | e8bb8 |
-| Shareware 1.4 | Version 1.4  4/11/95 | eb1b8 |
-| Registered 1.0 | v1.0   2/14/95 | f95ac |
-| Registered 1.4 | Registered v1.4 April 14, 1995 | f8620 |
-| Registered 1.4a (Venture and Anniversary) | Registered v1.4a May 2, 1995 | f6620 |
-| Registered 1.4a | Registered v1.4a May 15, 1995 | f7620 |
-| Registered 1.5 | Registered v1.5 Jan 5, 1996 | fda20 |
-| Destination Saturn | Destination Saturn | f4fb0 |
+The new Test Flight HOG has 96 entries and valid directory structure,
+1,626,232 bytes, SHA-256
+`40c5754bb1e4cc0b0e176d50154568cb754d689df434511e0d8bdc1053f4de4a`.
+Its PIG has 2,509,799 bytes, SHA-256
+`4a53a9d69061c6a8eef40a25070a4709a5d7b9a6f95537dfb808b8bcab505358`.
+The PIG size equals Shareware 1.4 but the hash differs; do not
+infer resource or weapon-data equality. The RLPD 5 pilot (472 bytes)
+also has player-struct version 16. Its DSSS 5 save is 121982 bytes.
+Using the independently obtained 285 segments of level01.sdl in
+the matched HOG, the existing shareware-v5 probe returns the same
+counts and AI boundary as 1.4 (see table above). This is a partial
+section walk, not full format compatibility. The 85988-byte tail
+remains unvalidated. Neither Shareware v5 edition is supported for
+editing. No game or executable was run.
 
-Venture and Anniversary have identical executable SHA-256, distinct
-from the May 15 build. The supplied new Test Flight report reads
-`Descent  Shareware   Version 1.5   (3-Level)  7/5/95`. It is
-not present in the scanned archives; identity, actual byte string,
-resources and pilot/save format remain unverified. The older
-absence-of-documentation statement is superseded by this report,
-not by proof of release history or format compatibility.
-
-D2 executable banners contain the format string
-`DESCENT 2 %s v%d.%d` and separate edition/date/time fragments.
-The numeric version below is the installation label, not a parsed
-integer argument to the format string.
-
-| D2 installation label | Edition fragment(s) | Date fragment | Time fragment |
-|---|---|---|---|
-| Demo 1.0 | Interactive Demo | Dec 14 1995 | 20:34:30 |
-| Registered 1.0 | Full Version | Feb 25 1996 | 20:40:54 |
-| Registered 1.1 and Abyss 1.1 | Full Version | Jun 14 1996 | 15:20:14 |
-| Registered 1.2 | Full Version | Nov 27 1996 | 13:08:34 |
-| Vertigo Venture 1.2 | Full Version; Vertigo Enhanced | Oct 30 1996 | 11:46:00 |
-
-The two 1.1 game EXEs have identical SHA-256; the two 1.2 builds
-differ. The Win95 executable has no matching banner from this
-targeted scan. DLOW has launcher title fragments, not a game
-engine version. Utility setup banners are separate and may not
-match the engine version. No binary execution, unpacking or
-exhaustive PE version-resource analysis. See
-[reproducible inventory tool](../../modern/tools/README.md).
+Reproduce with the existing archive audit, extract only the supplied
+Test Flight save and level context privately, and use the
+`inspect_d1_historical.py --profile shareware-v5 --segments 285`
+probe. See [tools](../../modern/tools/README.md) for the exact archive
+reader/level extraction example. The earlier 2026-12-11 sample counts
+in this document are historical, not the updated archive total.

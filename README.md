@@ -178,6 +178,24 @@ wired into the editor**. See the
 [illustrated journal](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
 and [mission resolution and format research](docs/file-formats/D1_REGISTERED_VALIDATION.md).
 
+## Identified game releases and executable builds
+
+The private reference collection now contains six D1 Shareware releases
+(1.0–1.4 and **1.5 Test Flight, 3-Level, July 5, 1995**), four D1
+Registered version numbers (1.0, 1.4, 1.4a and 1.5), the Anniversary
+and Venture 1.4a editions, Destination Saturn, D2 Demo 1.0 and
+D2 Registered 1.0/1.1/1.2 (including Infinite Abyss and Vertigo/Venture).
+Levels of the World is a level collection, not an additional engine
+release. Different editions may share the same executable; different
+builds may share the same version number.
+
+See the [complete executable banner inventory](docs/file-formats/EXE_VERSION_INVENTORY.md)
+for exact strings, individual executable paths, build dates and
+the distinction between found banners and installation labels.
+See [historical formats](docs/file-formats/D1_HISTORICAL_FORMATS.md)
+for independently investigated file layouts. These are reference
+samples, **not a list of supported editor releases**.
+
 ## Independent Win32 editor: supported save formats
 
 **Before trying the editor, check the pilot and savegame formats.**
@@ -189,7 +207,11 @@ Descent Master 2.0a reconstruction.
 |---|---|---|---|
 | Descent I Registered (v1.5) | `RLPD` v7 | `DGSS` v7 | Supported, subject to file validation |
 | Descent II Registered (v1.2, Vertigo Enhanced) | `RLPD` v24 | `DGSS` v22 | Supported; writes require validated Registered single-player save data |
-| Descent I Shareware / demos 1.0 and 1.4 | Not established | Not verified | **Not supported** |
+| Descent I Shareware 1.0–1.3 | `RLPD` v4 | No separate save sample | **Not supported** |
+| Descent I Shareware 1.4 / 1.5 Test Flight | `RLPD` v5 | `DSSS` v5 | **Not supported**; historical section research only |
+| Descent I Registered 1.0 / Destination Saturn | `RLPD` v7 | `DGSS` v6 | **Not supported**; distinct object layouts |
+| Descent I Registered 1.4 / 1.4a (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary | Header recognized; release-specific complete validation pending |
+| Descent II Registered 1.0 / 1.1 (including Infinite Abyss) | `RLPD` v21 / v23 | `DGSS` v22 | Pilot headers not accepted; save header recognized, variant validation pending |
 | Descent II Demo 1.0 | `RLPD` v17 | `DGSS` v19 | **Not supported yet** ([research #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
 
 The v7/v19/v22/v24 numbers are **file-format versions**, not game

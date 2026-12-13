@@ -1542,3 +1542,62 @@ b5277c724b1f1e0e19a46fd383bddfbf42383a93; reused audit_d1_assets.py
 #116 scripts ZIP (hash documented above). New Test Flight
 binary not in scanned archives; synthetic test is not binary evidence.
 The new self-test is included in CI; new CI pending.
+
+#### Updated Test Flight archive (same PR #118)
+
+Re-executed the unchanged scanner and four self-tests on the updated
+private archive (SHA-256
+b084f0ac990806f0270f11da5e76335920c19051c41d407bee2e06b535765af3)
+and unchanged special archive. 69 EXE occurrences, 45 distinct hashes,
+25 with matching fragments, 44 without, 95 TSV rows. Tested scanner
+and reader blob IDs remain as above. The complete table is in
+[EXE_VERSION_INVENTORY.md](../../docs/file-formats/EXE_VERSION_INVENTORY.md).
+The original 66-EXE count above describes the earlier archive.
+
+For the new Test Flight partial-layout comparison, run the existing
+archive audit, then the following from the tools directory with
+an explicit archive argument. No save names or private bytes are
+published; the code uses the actual matched SDL segment count.
+
+```sh
+python audit_d1_assets.py /private/updated-installations.7z
+python - /private/updated-installations.7z <<'PY'
+from pathlib import Path
+import sys, struct
+from audit_d1_assets import archive_entries
+from inspect_d1_historical import inspect
+root = 'Descent-TestFlight/'
+assets = [(n, d) for n, d in archive_entries(Path(sys.argv[1]),
+          lambda n: n.startswith(root) and
+          n.lower().endswith(('.hog', '.sg0')))]
+hog, = [d for n, d in assets if n.lower().endswith('.hog')]
+save, = [d for n, d in assets if n.lower().endswith('.sg0')]
+assert hog[:3] == b'DHF'
+pos = 3
+while pos < len(hog):
+    name = hog[pos:pos+13].split(b'\0')[0].lower()
+    size = struct.unpack_from('<I', hog, pos+13)[0]
+    pos += 17
+    assert pos+size <= len(hog)
+    if name == b'level01.sdl':
+        level = hog[pos:pos+size]
+        mine, = struct.unpack_from('<I', level, 8)
+        segments, = struct.unpack_from('<I', level, mine+5)
+        print(segments, inspect(save, 'shareware-v5', segments))
+    pos += size
+PY
+```
+
+Observed output: 285 ((74, 30, 0, 1, 0, 4), 35994, 85988, False).
+False means the tail is unknown, not a full validation success.
+The audit reports RLPD 5 / 472 bytes, DSSS 5 / 121982 bytes,
+and HOG directory OK (96 entries). The executable and resource
+hashes are in the historical format reference. No new writer rule.
+
+The historical section probe was rerun from the command above;
+locally used inspect_d1_historical.py blob
+4e7376d0469d5fcf88b308930ce19e51ae106326. The updated info.txt
+installation labels agree with the inventory. The generated
+WEAPONS.txt was also checked against the unchanged canonical
+renderWeaponsText function (370 records, 20 tables, 78-column
+ASCII output); byte-identical result. No weapon values changed.

@@ -99,3 +99,16 @@ intentionally reported unsupported rather than silently misread.
 
 No user-identifying pilot name, historical executables, private real
 save files or screenshots are committed.
+
+## Expanded reference inventory (PR #118)
+
+The observed D1 Shareware pilots are RLPD v4 in 1.0–1.3 (2212
+bytes each) and RLPD v5 in 1.4/Test Flight 1.5 (472 bytes each).
+Both latter samples use DSSS v5 separate saves; the older four
+installations contain no separate save sample. D1 Registered and
+Saturn pilots have RLPD v7, while D2 Demo 1.0, Registered 1.0, 1.1
+and 1.2 samples have RLPD v17, v21, v23 and v24 respectively.
+These are reference observations, not changes to the independent
+pilot reader (only v7/v24 accepted). See the
+[per-edition inventory](EXE_VERSION_INVENTORY.md) and
+[historical D1 layouts](D1_HISTORICAL_FORMATS.md) for exact scope.

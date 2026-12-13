@@ -535,3 +535,22 @@ EXEs identical; May 15 build differs. D2 edition/date/time
 fragments recovered separately from the formatted banner. Historical
 format overview, tools and journal updated. No production changes.
 Continue #117 lifetime Vclip implementation separately; new CI pending.
+
+PR #118 updated with the maintainer's new private reference archive.
+Test Flight confirmed by DCNTSHR.EXE exact version string
+Version 1.5  (3-LEVEL) 7/5/95, RLPD 5 pilot and DSSS 5 save.
+Its 285-segment level01.sdl permits the same partial section walk
+as Shareware 1.4 (AI start 35994, unknown tail 85988); full layout
+and resource/weapon equality unverified. PIG same size, different
+SHA-256. Updated archive scan 69 EXE occurrences, 45 unique hashes,
+25 matching banner occurrences, 44 no match, 95 TSV data rows.
+README, modern compatibility table and complete executable
+inventory updated. Four scanner self-tests rerun; no binaries
+executed or new support/write authorization. Continue #117
+lifetime Vclip validation after this documentation PR.
+
+Registered 1.0 installation provenance clarified by maintainer:
+downloaded copy reportedly byte-identical to their original CD for
+game files, apart from additional non-original and personal/config
+files, with different filesystem dates. CD comparison not independently
+reproduced; do not treat filesystem timestamps as build identity.

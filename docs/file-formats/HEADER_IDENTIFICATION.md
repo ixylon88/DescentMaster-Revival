@@ -64,3 +64,13 @@ The C89 core uses a maximum eight-byte read buffer and no dynamic
 allocation. A modern compiler and CI are not sufficient to guarantee
 Windows 95, Win16 or DOS compatibility; each platform must be built and
 tested independently.
+
+## Historical reference inventory (PR #118)
+
+D1 Shareware 1.4 and 1.5 Test Flight are observed with DSSS v5;
+D1 Registered 1.0 and Destination Saturn with DGSS v6 (different
+object widths). These signatures are not added to the accepted
+production save headers by this research. D2 Registered 1.0/1.1
+already use DGSS v22 in the supplied samples despite older
+RLPD pilot versions. See the [version and header inventory](EXE_VERSION_INVENTORY.md)
+and [historical layout notes](D1_HISTORICAL_FORMATS.md).

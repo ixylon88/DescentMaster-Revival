@@ -1,3 +1,8 @@
 # Descent I/II file formats
 
 Descriptions based on reproducible observations and source references, not redistributed game code.
+
+- [Complete executable version banner inventory (D1/D2)](EXE_VERSION_INVENTORY.md)
+- [Historical D1 reference formats, including Test Flight](D1_HISTORICAL_FORMATS.md)
+- [Pilot files and save slots](PILOT_AND_SAVE_SLOTS.md)
+- [Current independent editor compatibility](../../modern/README.md#supported-pilot-files-and-save-slots)

@@ -7,7 +7,7 @@ This document contains **derived numeric parameters and short descriptions**, no
 
 ## Input files and reproducibility
 
-The original D1 Shareware resource filenames are `DESCENT.HOG` and `DESCENT.PIG` in all five versions (1.0-1.4). The current reference archive distinguishes installations by directory (`D1DEMO10` through `D1DEMO14`), not by adding version suffixes to resource filenames. The paths below identify those archive members; they are not required local filenames for the generator. The D2 Demo 1.0 archive is `D2DEMO.HOG`, distinct from D1 Shareware; its weapon records are read from `D2DEMO.HAM`.
+The examined D1 Shareware 1.0-1.4 resources retain the original `DESCENT.HOG` and `DESCENT.PIG` filenames. The reference archive distinguishes installations by directory (`D1DEMO10` through `D1DEMO14`), not by adding version suffixes to resource filenames. Test Flight 1.5 has the same filenames, but different resource hashes; its weapon data has not yet been independently compared. The paths below identify archive members, not required local filenames for the generator. The D2 Demo 1.0 archive is `D2DEMO.HOG`; its weapon records are read from `D2DEMO.HAM`.
 
 | Edition / user-supplied version | File (size and SHA-256 refer to this file) | File bytes | SHA-256 | Weapon-data source |
 |---|---|---:|---|---|
@@ -17,7 +17,7 @@ The original D1 Shareware resource filenames are `DESCENT.HOG` and `DESCENT.PIG`
 | D2 Demo 1.0 | `D2DEMO.HAM` | 1,961,015 | `747ccf2494916892061e13601cd8695c35e46f2a99062fff3e3f298da94b9be6` | `D2DEMO.HAM`: 53 x 118-byte records (HAM v2) |
 | D2 Registered v1.2 (Vertigo Enhanced) | `descent2.ham` | 1,307,598 | `5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d` | `DESCENT2.HAM`: 62 x 125-byte records (HAM v3) |
 
-Registered game version identifiers reported by the maintainer from the corresponding installations: **Descent Registered v1.5 - Jan 5, 1996**; **Descent 2 Full Version v1.2 - Vertigo Enhanced - Oct 30 1996 11:46:00**. These dates/versions describe the game releases/build identifiers, **not** the on-disk D2 HAM format version (v2 or v3). The original proprietary executables are not redistributed or independently version-verified here.
+Registered executable banner fragments from the reference installations confirm **Descent Registered v1.5 - Jan 5, 1996** and the D2 **Full Version / Vertigo Enhanced - Oct 30 1996 11:46:00** build. D2 numeric version 1.2 is the installation label; its banner contains numeric format placeholders. These identifiers are not the D2 HAM format version (v2 or v3). See the separate executable inventory for exact strings and their scope. The original executables are not redistributed.
 
 Original demo executable strings identify D1 Shareware **1.0 (15 December 1994)** and **1.4 (11 April 1995)**. Each HOG contains encoded `BITMAPS.BIN`; D1 demo PIGs contain graphics/resources. D1 shareware weapon attributes below are from each version-matched HOG, **not inferred from Registered**.
 
@@ -551,7 +551,7 @@ Total changed/available-state-different weapon records among IDs 0..52: **28**. 
 
 <!-- BEGIN D1 HISTORICAL WEAPON COMPARISON -->
 
-## D1 historical edition cross-check (all supplied releases)
+## D1 historical edition cross-check (examined releases)
 
 The five baseline tables remain unchanged. This supplement extends D1 coverage
 to Shareware 1.1/1.2/1.3, Registered 1.0/1.4/1.4a, Anniversary Edition
