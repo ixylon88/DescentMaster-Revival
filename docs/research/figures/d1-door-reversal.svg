@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-labelledby="t d">
+<title id="t">Richtungsumkehr einer Tür</title><desc id="d">Zwei Zeitachsen für Schließen und erneutes Öffnen, mit komplementären Zeiten. Die schematische Tür ist halb geöffnet und die Richtungsumkehr bewahrt den kontinuierlichen Öffnungsgrad.</desc>
+<rect width="720" height="300" rx="12" fill="#f5f7fa"/>
+<g font-family="sans-serif" text-anchor="middle" fill="#172b45">
+<text x="360" y="30" font-size="19" font-weight="bold">Richtungsumkehr: dieselbe Öffnung, neue Zeitrichtung</text>
+<rect x="296" y="48" width="128" height="100" rx="7" fill="#62748a"/><rect x="307" y="59" width="106" height="78" fill="#172536"/><rect x="307" y="59" width="27" height="78" fill="#a7b7c8"/><rect x="386" y="59" width="27" height="78" fill="#a7b7c8"/>
+<path d="M280 82H245L253 74M245 82L253 90 M440 114H475L467 106M475 114L467 122" fill="none" stroke="#28796e" stroke-width="3"/>
+<text x="360" y="173" font-size="15">T_neu = max(0, p − T)</text>
+<path d="M70 201H650" stroke="#aab8c7" stroke-width="3"/><path d="M70 201H360" stroke="#d97706" stroke-width="5"/><circle cx="360" cy="201" r="5" fill="#d97706"/>
+<text x="70" y="192" font-size="12">0</text><text x="650" y="192" font-size="12">p</text><text x="215" y="221" font-size="13">Schließen: T</text>
+<path d="M70 246H650" stroke="#aab8c7" stroke-width="3"/><path d="M360 246H650" stroke="#28796e" stroke-width="5"/><circle cx="360" cy="246" r="5" fill="#28796e"/>
+<text x="505" y="266" font-size="13">Erneut öffnen: p − T</text>
+<text x="360" y="288" font-size="12">Kontinuierliches Modell; diskrete Bildauswahl kann abweichen.</text></g></svg>

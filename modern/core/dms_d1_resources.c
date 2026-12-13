@@ -119,3 +119,18 @@ int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24])
     play = le32(m->wall_play_time[id]);
     return play < 0x80000000UL && play >= m->wall_frames[id];
 }
+
+int dms_d1_door_time(unsigned long elapsed, unsigned int parts,
+    unsigned int state)
+{
+    unsigned long additions;
+    if (parts < 1U || parts > 2U || state > 3U) return 0;
+    /* WALL.C dispatches using the first front wall. A closed entry
+       has no clock consumer in wall_frame_process. */
+    if (state == 0U) return 1;
+    /* Active clocks start at zero or a clamped reversal. Bound the
+       maximum number of ordinary frame additions, even if an early
+       transition or a blocked closing door could avoid some of them. */
+    additions = state == 2U ? 1UL : (unsigned long)parts;
+    return elapsed <= 0x7fffffffUL - additions * (65536UL / 5UL);
+}

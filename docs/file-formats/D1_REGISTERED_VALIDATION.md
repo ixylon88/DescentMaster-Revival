@@ -1441,3 +1441,47 @@ verified against the earlier #120 CLI in baseline mode and
 syntax checked. New complete parser execution pending CI.
 No new save-write authorization. See
 [tools](../../modern/tools/README.md).
+
+## Active door elapsed time and reversal (PR #122)
+
+Pinned WALL.C wall_frame_process selects its consumer from the first
+front wall's state (0 closed, 1 opening, 2 waiting, 3 closing).
+The active_door record is 16 bytes: n_parts at +0, front indices
+at +4, back indices at +8, signed 16.16 time at +12. Existing
+part count and wall-reference checks run first. The streaming
+reader retains one additional state byte per physical wall
+(175 bytes); no extra PIG metadata. Reference-only and resource
+checks share the same clock prerequisite and diagnostic "door timer".
+Shape-only validation is unchanged.
+
+WALL.C initializes elapsed time to zero, increments it during
+ordinary frames, and when reopening a closing door computes
+play_time - time then clamps negative results to zero. We require
+a nonnegative active clock (a semantic prerequisite), not a
+canonical upper limit based on clip duration. Given positive
+play_time from #121, the subtraction of two nonnegative signed
+32-bit operands fits signed 32 bits before the clamp.
+
+For ordinary gameplay, bound each possible addition using
+D = F1_0/5 = 13107. For waiting k=1, for opening/closing k=n_parts.
+Require 0 <= time <= INT32_MAX - k*D. This is intentionally
+conservative for the maximum possible frame additions; early
+transitions, list changes, or blocked closing can avoid some
+additions. Not an exact simulation of the original frame loop.
+Closed state has no clock consumer in wall_frame_process and is
+not newly restricted. No new equality requirement for front/back
+or linked-part states and no claim that closed active entries are
+canonical. Debug/demo timing and full active-list consistency are
+separate. No blanket time <= play_time rule.
+
+Local: all six actual active clocks (one opening, three waiting,
+two closing; all one part) accepted, 240 focused sanitizer checks,
+14 Python tests, 20640 independent boundary comparisons (5676
+accepted, 14964 rejected), all prior private component matrices
+passed in 22 selected v7 saves. Both archives unchanged.
+Eleven new integrated one-part cases syntax checked and executed
+on the previous #121 CLI in baseline mode; the new parser source
+is not built locally. CI pending. Two-part behavior tested in
+isolated arithmetic, not demonstrated by the private samples.
+No write authorization or original-game execution. See
+[tools](../../modern/tools/README.md) and the German journal.

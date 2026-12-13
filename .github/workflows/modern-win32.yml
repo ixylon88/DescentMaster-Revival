@@ -102,6 +102,10 @@ jobs:
             modern/core/dms_d1_resources.c modern/tests/test_d1_wall_animation.c \
             -o /tmp/dms-d1-wall-animation-tests
           /tmp/dms-d1-wall-animation-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/core/dms_d1_resources.c modern/tests/test_d1_door_time.c \
+            -o /tmp/dms-d1-door-time-tests
+          /tmp/dms-d1-door-time-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
             modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o /tmp/dms-d1-resources.so
           cc -std=c89 -pedantic -Wall -Wextra -Werror \

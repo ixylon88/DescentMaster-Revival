@@ -34,7 +34,7 @@ typedef struct Reader {
     int references;
     unsigned int segments, objects, walls, required_triggers, robot_centers;
     unsigned int wall_segment[175], wall_side[175], wall_link[175];
-    unsigned char wall_type[175], wall_seen[175], door_seen[175];
+    unsigned char wall_type[175], wall_state[175], wall_seen[175], door_seen[175];
     unsigned int robot_segment[20], robot_station[20];
     unsigned int station_segment[50];
     unsigned char station_type[50];
@@ -235,6 +235,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             r->wall_segment[index] = (unsigned int)le32(p);
             r->wall_side[index] = link == 0xffffffffUL ? 65535U : (unsigned int)link;
             r->wall_type[index] = p[16];
+            r->wall_state[index] = p[18];
             link = le32(p + 12U);
             if ((link != 0xffffffffUL && link >= r->walls) || p[16] > 5U || p[18] > 3U)
                 return reference_error(r);
@@ -253,6 +254,12 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                     r->door_seen[front] || r->door_seen[back])
                     return reference_error(r);
                 r->door_seen[front] = r->door_seen[back] = 1U;
+            }
+            /* First front wall selects the active door clock consumer. */
+            if (!dms_d1_door_time(le32(p + 12U), (unsigned int)link,
+                r->wall_state[le16(p + 4U)])) {
+                r->report->section = "door timer";
+                return reference_error(r);
             }
             break;
         case TRIGGER:

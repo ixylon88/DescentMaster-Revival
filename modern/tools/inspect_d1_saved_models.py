@@ -92,6 +92,8 @@ def load_resource_library(path):
     lib.dms_d1_resource_object.restype = C.c_int
     lib.dms_d1_resource_wall.argtypes = [C.POINTER(PigMetadata), C.POINTER(C.c_ubyte)]
     lib.dms_d1_resource_wall.restype = C.c_int
+    lib.dms_d1_door_time.argtypes = [C.c_ulong, C.c_uint, C.c_uint]
+    lib.dms_d1_door_time.restype = C.c_int
     return lib
 
 
@@ -553,6 +555,32 @@ def weapon_wrap_steps(life, play):
     return max(0, (life-1)//play)
 
 
+def door_clock_valid(elapsed, parts, state):
+    """Independent unbounded arithmetic for the conservative frame budget."""
+    if not 1 <= parts <= 2 or not 0 <= state <= 3:
+        return False
+    if state == 0:
+        return True
+    steps = 1 if state == 2 else parts
+    return elapsed >= 0 and elapsed + steps*13107 <= INT32_MAX
+
+
+def verify_door_clocks(lib):
+    totals = Counter()
+    values = {INT32_MIN, -1, 0, 1, 327680, INT32_MAX}
+    for steps in (1, 2):
+        values.update(INT32_MAX-steps*13107+d for d in range(-256, 257))
+    for parts in range(4):
+        for state in range(5):
+            for elapsed in sorted(values):
+                expected = door_clock_valid(elapsed, parts, state)
+                actual = bool(lib.dms_d1_door_time(elapsed & 0xffffffff, parts, state))
+                if actual != expected:
+                    raise ValueError('door clock arithmetic differs from oracle')
+                totals['accepted' if expected else 'rejected'] += 1
+    return totals
+
+
 def wall_animation_inventory(data, count, objects, pig, lib=None):
     """Read bounded saved wall records and separate active door clocks."""
     totals, clips, clocks, wraps = Counter(), Counter(), Counter(), Counter()
@@ -594,7 +622,17 @@ def wall_animation_inventory(data, count, objects, pig, lib=None):
     for at in range(end+4, end+4+16*nd, 16):
         parts, = struct.unpack_from('<i', data, at)
         elapsed, = struct.unpack_from('<i', data, at+12)
-        clocks[parts, elapsed] += 1
+        front, = struct.unpack_from('<H', data, at+4)
+        if not 1 <= parts <= 2 or front >= nw:
+            raise ValueError('active door references outside bounds')
+        state = data[start+24*front+18]
+        clocks[state, parts, elapsed] += 1
+        if not door_clock_valid(elapsed, parts, state):
+            raise ValueError('original door clock outside prerequisite')
+        if lib is not None:
+            if not lib.dms_d1_door_time(elapsed & 0xffffffff, parts, state):
+                raise ValueError('original door clock rejected')
+            totals['C89 original door clocks'] += 1
     for at in range(objects, objects+264*count, 264):
         if data[at+4] == 255 or data[at+12] != 7:
             continue
@@ -643,6 +681,18 @@ def verify_wall_durations(pig, lib):
 
 
 class Tests(unittest.TestCase):
+    def test_door_clock_valid(self):
+        for state in (1, 2, 3):
+            for parts in (1, 2):
+                steps = 1 if state == 2 else parts
+                bound = INT32_MAX-steps*13107
+                self.assertTrue(door_clock_valid(bound, parts, state))
+                self.assertFalse(door_clock_valid(bound+1, parts, state))
+                self.assertFalse(door_clock_valid(-1, parts, state))
+        self.assertTrue(door_clock_valid(INT32_MIN, 2, 0))
+        self.assertFalse(door_clock_valid(0, 3, 1))
+        self.assertFalse(door_clock_valid(0, 1, 4))
+
     def test_weapon_wrap_steps(self):
         for play in range(1, 21):
             for life in range(-5, 121):
@@ -941,10 +991,11 @@ def main():
             print('Lifetime raw range:', render, min(lives), max(lives))
     print('Saved wall inventory:', {str(k): v for k, v in wall_counts.items()})
     print('Saved wall clips (type, ID, frames, play_time):', dict(sorted(wall_clips.items())))
-    print('Active door clocks (parts, elapsed):', dict(sorted(door_clocks.items())))
+    print('Active door clocks (state, parts, elapsed):', dict(sorted(door_clocks.items())))
     print('Weapon wrap loop counts:', dict(sorted(weapon_wraps.items())))
     if lib is not None:
         print('C89 wall duration matrix:', dict(sorted(wall_matrix.items())))
+        print('C89 door clock matrix:', dict(sorted(verify_door_clocks(lib).items())))
     print('Original archive hashes unchanged:', *hashes.values())
     return 0
 

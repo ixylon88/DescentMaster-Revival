@@ -550,6 +550,44 @@ def wall_duration_self_test(exe, baseline=False):
     print('9 integrated wall duration cases; byte preservation passed (baseline=%s)' % baseline)
 
 
+def door_time_self_test(exe, baseline=False):
+    save, pig, rdl, _, _, _ = fixture(3)
+    start = FIXED_END+4+3*264
+    walls = []
+    for seg, side in ((0, 3), (1, 1)):
+        w = bytearray(24)
+        struct.pack_into('<II', w, 0, seg, side)
+        struct.pack_into('<I', w, 12, 0xffffffff)
+        w[16], w[19], w[20] = 2, 255, 29
+        walls.append(w)
+    save = bytearray(save[:start]+struct.pack('<I', 2)+b''.join(walls)+save[start+4:])
+    door_count = start+4+48
+    door = struct.pack('<I4Hi', 1, 0, 65535, 1, 65535, 0)
+    save[door_count:door_count+4] = struct.pack('<I', 1)+door
+    sides = door_count+4+16+4
+    struct.pack_into('<H', save, sides+6*3, 0)
+    struct.pack_into('<H', save, sides+6*7, 1)
+    pig = bytearray(pig)
+    struct.pack_into('<ih', pig, 36460+66*29, 65536, 5)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for state, elapsed, accepted in (
+                (0, -1, True), (1, -1, False), (2, -1, False),
+                (3, -2147483648, False), (1, 0, True),
+                (2, 327680, True), (3, 65537, True),
+                (1, 2147483647-13107, True), (1, 2147483647-13106, False),
+                (2, 2147483647, False), (3, 2147483647, False)):
+            save[start+4+18] = save[start+4+24+18] = state
+            struct.pack_into('<i', save, door_count+4+12, elapsed)
+            s.write_bytes(save)
+            expected = (0,'end of file',len(save)) if accepted or baseline else (7,'door timer',door_count+20)
+            assert run(exe,s,p,l,locate=True)[:3] == expected
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (save,pig,rdl)
+    print('11 integrated door time cases; byte preservation passed (baseline=%s)' % baseline)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -571,6 +609,7 @@ def main():
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
         wall_duration_self_test(exe)
+        door_time_self_test(exe)
     if args.pair:
         if not args.pig or not args.model_library:
             parser.error('--pair requires --pig and --model-library')
