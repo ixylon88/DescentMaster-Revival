@@ -2184,3 +2184,72 @@ Quellen und Reproduktion:
 [PIG-Format](../file-formats/D1_PIG_METADATA.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #117](https://github.com/ixylon88/DescentMaster-Revival/pull/117).
+
+## Versionsbanner und EXE-Identität (PR #118)
+
+Ein Versionsbanner ist kein eindeutiger Fingerabdruck. Die
+beiden Registered-1.4a-Builds vom 2. und 15. Mai 1995 besitzen
+dieselbe Versionsnummer, aber unterschiedliche SHA-256-Werte.
+Venture und Anniversary verwenden im untersuchten Archiv hingegen
+byteidentische EXE-Dateien vom 2. Mai. Auch Descent II besitzt
+verschiedene 1.2-Builds. Bei D2 werden Edition, Datum und Uhrzeit
+aus getrennten Stringfragmenten gewonnen; die Formatzeichenkette
+enthält Platzhalter für die Versionsnummer.
+
+Der Maintainer meldet eine weitere D1-Variante, Test Flight,
+Shareware 1.5 (3-Level), datiert 7/5/95. Diese EXE ist in
+unseren bislang vorliegenden Archiven nicht enthalten. Der neue
+Scanner erkennt die gemeldete Zeichenkette im synthetischen Test;
+das ist noch kein unabhängiger Nachweis der Binäridentität oder
+eines weiteren Speicherformats.
+
+Lokal: vier Python-Tests und die lesende Inventarisierung
+aller 66 EXE-Vorkommen (42 unterschiedliche Prüfsummen).
+24 Vorkommen lieferten passende Bannerfragmente, 42 keine.
+Beide Archive unverändert. Die genaue Übersicht mit Daten und
+Fundpositionen steht in den
+[historischen Formatdetails](../file-formats/D1_HISTORICAL_FORMATS.md);
+[Werkzeuge](../../modern/tools/README.md).
+[PR #118](https://github.com/ixylon88/DescentMaster-Revival/pull/118).
+Keine EXE ausgeführt, keine vollständige Versionsressourcenanalyse
+oder Änderung der Schreibfreigabe. Neue CI ausstehend.
+
+Nachtrag zu #118: Die aktualisierte private Sammlung enthält nun
+Test Flight tatsächlich. In DCNTSHR.EXE wurde der String
+`Version 1.5  (3-LEVEL) 7/5/95` gefunden; der Versionsbanner und
+die Installationsbezeichnung sind getrennte Nachweise. Der Pilot
+(RLPD 5, 472 Byte) und der Spielstand (DSSS 5, 121982 Byte)
+entsprechen den Kennungen und Größen von Shareware 1.4. Mit den
+unabhängig aus level01.sdl ermittelten 285 Segmenten erreicht der
+historische Probe dieselbe KI-Grenze 35994. Die restlichen 85988
+Byte sind noch nicht vollständig verstanden. Der gleich große PIG
+hat eine andere Prüfsumme. Weder vollständige Format- noch
+Waffengleichheit wird behauptet. 69 EXE-Vorkommen, 45 verschiedene
+Hashes, 25 Vorkommen mit passenden Strings, 44 ohne. Vier
+Scanner-Tests erneut bestanden. Die vollständige
+[EXE-Tabelle](../file-formats/EXE_VERSION_INVENTORY.md) und
+Kompatibilitätsdokumentation ersetzen veraltete Versionsübersichten.
+Keine Änderung des C89-Kerns oder der Schreibfreigabe.
+
+Nachtrag: Der Maintainer hat die XP-Batch-Datei ausgeführt.
+Das private Log enthält 19 vollständige DOS-Versionsbanner
+(13 D1 und sechs D2), alle mit Exitcode 0. Damit sind auch die
+zuvor nur aus Installationsnamen abgeleiteten D2-Versionsnummern
+durch die tatsächliche Programmausgabe belegt. Die Win95-EXE
+liefert keinen Konsolenbanner und endet mit Exitcode 13; die
+Ursache ist ungeklärt. Das Log enthält keinen abschließenden
+Sitzungsmarker. Die aktualisierte EXE-Inventarisierung zählt
+68 Vorkommen und 44 unterschiedliche Hashes; gegenüber dem
+vorigen Archiv fehlt eine separate Windows-EXE, alle übrigen
+94 Scanner-Zeilen stimmen überein. Die ausführliche Tabelle,
+Batch-Datei und Reproduktionsanleitung sind im selben PR
+erhalten, nicht aber das private Log. Keine neue Schreibfreigabe.
+
+CI-Nachtrag zu #118: Die C89-Prüfungen und die Windows-Builds
+waren erfolgreich. Der Dokumentationstest erwartete noch die
+alte, mit Bindestrichen zusammengesetzte Versionsangabe. Der
+Test prüft nun den Laufzeitbanner in der Waffenreferenz und im
+EXE-Inventar sowie die Abgrenzung zum HAM-Dateiformat. Beide
+Generatoren wurden auf denselben Dokumentationsstand gebracht;
+keine Waffenwerte verändert. Die beiden Python-Generatoren
+kompilieren lokal, die vollständige CI-Wiederholung steht aus.

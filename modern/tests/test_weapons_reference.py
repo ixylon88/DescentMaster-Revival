@@ -41,12 +41,18 @@ assert '| 19 | damage | 60 (all) | 22/24/26/28/30 |' in historical
 assert historical.count('| 14 | damage | 30 (all) | 60 (all) |') == 2
 assert historical.count('| 28 | damage | 120/120/120/159/199 | 80/80/80/120/150 |') == 2
 assert historical.count('| 29 | damage | 22/24/26/28/30 | 11/12/13/14/15 |') == 2
-# Game version strings are supplied by the maintainer and must remain
-# distinct from the on-disk HAM v2/v3 serialization format identifiers.
+# The runtime log confirmed the D2 numeric version. Keep the captured
+# banner distinct from the on-disk HAM v2/v3 serialization version.
+# Both provenance paragraphs must survive regeneration.
+assert weapons.REFERENCE_RESOURCE_SCOPE in reference
+assert weapons.REFERENCE_BUILD_BANNERS in reference
 assert "Descent Registered v1.5 - Jan 5, 1996" in reference
-assert ("Descent 2 Full Version v1.2 - Vertigo Enhanced - "
-        "Oct 30 1996 11:46:00") in reference
-assert "**not** the on-disk D2 HAM format version (v2 or v3)" in reference
+d2_banner = "DESCENT 2 Full Version v1.2  Vertigo Enhanced  Oct 30 1996 11:46:00"
+assert d2_banner in reference
+assert "not the D2 HAM format version (v2 or v3)" in reference
+inventory = (root.parent / "docs" / "file-formats" / "EXE_VERSION_INVENTORY.md").read_text(encoding="utf-8")
+assert f"| `Descent2Vertigo-Venture-12/DESCENT2.EXE` | `{d2_banner}` (runtime) |" in inventory
+assert "## D1 historical edition cross-check (examined releases)" in historical
 expected_files = {
     "D1 Shareware 1.0": ("D1DEMO10/DESCENT.PIG", "D1DEMO10/DESCENT.HOG"),
     "D1 Shareware 1.4": ("D1DEMO14/DESCENT.PIG", "D1DEMO14/DESCENT.HOG"),

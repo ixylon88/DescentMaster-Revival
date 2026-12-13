@@ -19,7 +19,11 @@ edition selected in the interface.
 |---|---|---|---|
 | **Descent I Registered** (v1.5) | `RLPD` **v7** | `DGSS` **v7** | Pilot browsing and save reading; editing only after validation |
 | **Descent II Registered** (v1.2, Vertigo Enhanced) | `RLPD` **v24** | `DGSS` **v22** | Pilot browsing and save reading; editing requires a validated Registered single-player layout/footer |
-| **Descent I Shareware / demos 1.0 and 1.4** | Not established | Not supported | No verified demo save support |
+| **D1 Shareware 1.0–1.3** | `RLPD` v4 | No separate save sample | Not supported |
+| **D1 Shareware 1.4 / 1.5 Test Flight** | `RLPD` v5 | `DSSS` v5 | Not supported; partial historical layout research |
+| **D1 Registered 1.0 / Destination Saturn** | `RLPD` v7 | `DGSS` v6 | Pilot header recognized, save not supported; distinct object widths |
+| **D1 Registered 1.4 / 1.4a** (including Anniversary/Venture) | `RLPD` v7 | `DGSS` v7 observed in 1.4/1.4a/Anniversary/Venture | Headers recognized; full variant validation pending |
+| **D2 Registered 1.0 / 1.1** (including Infinite Abyss) | `RLPD` v21 / v23 | `DGSS` v22 | Pilot headers not accepted; save header recognized, variant validation pending |
 | **Descent II Demo 1.0** | `RLPD` **v17** - not accepted | `DGSS` **v19** - not accepted | **Not supported yet** ([research issue #52](https://github.com/ixylon88/DescentMaster-Revival/issues/52)) |
 
 These are **internal file-format version numbers**, not game release
@@ -51,7 +55,12 @@ independent editor**, not the separate historical Descent Master 2.0a.
 
 ## Weapon reference for DOS and Windows 9x
 
-The weapon analysis (five baseline editions plus historical D1 releases, including Saturn) is supplied in two text formats:
+The weapon analysis covers its five original baseline editions plus the
+historical D1 releases examined in the supplement, including Saturn.
+Test Flight 1.5 is newly identified but its weapon records have not yet
+been cross-checked. See the [executable inventory](../docs/file-formats/EXE_VERSION_INVENTORY.md)
+for the broader reference collection. The weapon analysis is supplied
+in two text formats:
 
 - [WEAPONS.md](WEAPONS.md) is the authoritative Markdown reference.
 - [WEAPONS.txt](WEAPONS.txt) is the **generated** plain-text version,
@@ -59,7 +68,7 @@ The weapon analysis (five baseline editions plus historical D1 releases, includi
   to readable field/value records. It works with DOS `TYPE` / `MORE` and
   classic Windows Notepad without a Markdown viewer.
 
-See [historical D1 weapon comparison](WEAPONS.md#d1-historical-edition-cross-check-all-supplied-releases) and the [research tool instructions](tools/README.md) for the reproducible historical supplement. The baseline generator must not silently discard it.
+See [historical D1 weapon comparison](WEAPONS.md#d1-historical-edition-cross-check-examined-releases) and the [research tool instructions](tools/README.md) for the reproducible historical supplement. The baseline generator must not silently discard it.
 
 When `WEAPONS.md` changes, regenerate the derived text on a development
 machine using:

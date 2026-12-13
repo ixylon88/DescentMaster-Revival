@@ -524,3 +524,58 @@ consumers. No writer authorization. New CI pending.
 Potential additional D1 Shareware version reported by maintainer:
 identity/format not yet verified; do not apply Registered-v7 rules
 without independent identification and matching reference resources.
+
+PR #117 merged. PR #118 separate version research: Test Flight
+reported as D1 Shareware 1.5 (3-Level), banner date 7/5/95.
+New binary not yet supplied in the scanned archive; no format
+support assumed. Read-only banner scanner tested against 66 EXE
+occurrences / 42 distinct hashes; four synthetic tests passed,
+both archives unchanged. D1 May 2, 1995 Venture and Anniversary
+EXEs identical; May 15 build differs. D2 edition/date/time
+fragments recovered separately from the formatted banner. Historical
+format overview, tools and journal updated. No production changes.
+Continue #117 lifetime Vclip implementation separately; new CI pending.
+
+PR #118 updated with the maintainer's new private reference archive.
+Test Flight confirmed by DCNTSHR.EXE exact version string
+Version 1.5  (3-LEVEL) 7/5/95, RLPD 5 pilot and DSSS 5 save.
+Its 285-segment level01.sdl permits the same partial section walk
+as Shareware 1.4 (AI start 35994, unknown tail 85988); full layout
+and resource/weapon equality unverified. PIG same size, different
+SHA-256. Updated archive scan 69 EXE occurrences, 45 unique hashes,
+25 matching banner occurrences, 44 no match, 95 TSV data rows.
+README, modern compatibility table and complete executable
+inventory updated. Four scanner self-tests rerun; no binaries
+executed or new support/write authorization. Continue #117
+lifetime Vclip validation after this documentation PR.
+
+Registered 1.0 installation provenance clarified by maintainer:
+downloaded copy reportedly byte-identical to their original CD for
+game files, apart from additional non-original and personal/config
+files, with different filesystem dates. CD comparison not independently
+reproduced; do not treat filesystem timestamps as build identity.
+
+Latest archive refresh: Registered 1.0 CD-origin replacement reported
+by maintainer; EXE/HOG/PIG hashes match the preceding archive.
+Restored Venture save DGSS v7, 141519 bytes, header only. All 95
+sorted EXE scanner rows unchanged. D2 runtime banner arguments not
+independently decoded; common format template documented once.
+
+XP runtime banner log returned by maintainer in updated archive.
+19 DOS game banners captured with exit code 0 (13 D1, six D2);
+D2 numeric versions confirmed independently of directory labels.
+Win95 EXE exit code 13 without console output; no session-end
+record. Static scan now 68 EXEs / 44 unique hashes, one standalone
+Windows EXE removed; remaining 94 TSV rows unchanged. Batch
+launcher and reproduction retained, raw log private. No new
+save support or original-game edit tests. Next lifetime Vclip
+validation after #118 merge.
+
+#118 CI follow-up: MSVC and legacy succeeded; GCC C89 tests passed,
+but test_weapons_reference.py retained the old D2 banner prose.
+Update its assertions to the actual runtime banner, require the
+matching inventory row and distinction from HAM format version,
+and synchronize both weapon-reference generators with the revised
+provenance and historical heading. No numeric weapon changes.
+Both edited generators compile locally and their Git blobs match.
+Full asset-free suite pending the new CI run.

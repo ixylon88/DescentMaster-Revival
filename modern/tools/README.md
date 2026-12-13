@@ -1512,3 +1512,160 @@ nine previous Python self-tests and all nine integrated groups
 (including 17 powerup cases) passed. Private mutation matrices
 not rerun this increment. The new script is covered by the existing
 CI self-test; new CI pending. No C89/writer change.
+
+### EXE banner inventory (#118)
+
+Python 3.13.5, using the existing libarchive-backed private reader.
+```sh
+python modern/tools/inspect_descent_exe_versions.py --self-test
+python modern/tools/inspect_descent_exe_versions.py /private/installations.7z /private/special.7z > exe-versions.tsv
+```
+An extracted directory can also be supplied. The script records
+all EXE occurrences, size, SHA-256, exact matching ASCII fragment
+and byte offset, or an explicit no-match row. It uses narrowly
+targeted banner/date patterns and nearby D2 format-string fragments,
+not arbitrary generic driver or revision strings. Numeric D2
+versions are not reconstructed from machine code. It does not
+execute the EXEs, unpack internal executable compression, scan all
+possible encodings or parse PE version resources. Utility and
+launcher titles are labelled separately. Keep the private TSV out
+of the repository.
+
+Local four synthetic tests passed (Test Flight string fixture,
+Registered, D2 fragments, driver version negative). Private scan:
+66 EXE occurrences, 42 distinct SHA-256 hashes, 24 occurrences
+with matching banner fragments, 42 without, 92 TSV data rows.
+Both input archive SHA-256 hashes unchanged from #116.
+Tested Git blobs: inspect_descent_exe_versions.py
+b5277c724b1f1e0e19a46fd383bddfbf42383a93; reused audit_d1_assets.py
+0c98205299c2cac98ac6680830ecf3ae5ba54776, recovered from the
+#116 scripts ZIP (hash documented above). New Test Flight
+binary not in scanned archives; synthetic test is not binary evidence.
+The new self-test is included in CI; new CI pending.
+
+#### Updated Test Flight archive (same PR #118)
+
+Re-executed the unchanged scanner and four self-tests on the updated
+private archive (SHA-256
+b084f0ac990806f0270f11da5e76335920c19051c41d407bee2e06b535765af3)
+and unchanged special archive. 69 EXE occurrences, 45 distinct hashes,
+25 with matching fragments, 44 without, 95 TSV rows. Tested scanner
+and reader blob IDs remain as above. The complete table is in
+[EXE_VERSION_INVENTORY.md](../../docs/file-formats/EXE_VERSION_INVENTORY.md).
+The original 66-EXE count above describes the earlier archive.
+
+For the new Test Flight partial-layout comparison, run the existing
+archive audit, then the following from the tools directory with
+an explicit archive argument. No save names or private bytes are
+published; the code uses the actual matched SDL segment count.
+
+```sh
+python audit_d1_assets.py /private/updated-installations.7z
+python - /private/updated-installations.7z <<'PY'
+from pathlib import Path
+import sys, struct
+from audit_d1_assets import archive_entries
+from inspect_d1_historical import inspect
+root = 'Descent-TestFlight/'
+assets = [(n, d) for n, d in archive_entries(Path(sys.argv[1]),
+          lambda n: n.startswith(root) and
+          n.lower().endswith(('.hog', '.sg0')))]
+hog, = [d for n, d in assets if n.lower().endswith('.hog')]
+save, = [d for n, d in assets if n.lower().endswith('.sg0')]
+assert hog[:3] == b'DHF'
+pos = 3
+while pos < len(hog):
+    name = hog[pos:pos+13].split(b'\0')[0].lower()
+    size = struct.unpack_from('<I', hog, pos+13)[0]
+    pos += 17
+    assert pos+size <= len(hog)
+    if name == b'level01.sdl':
+        level = hog[pos:pos+size]
+        mine, = struct.unpack_from('<I', level, 8)
+        segments, = struct.unpack_from('<I', level, mine+5)
+        print(segments, inspect(save, 'shareware-v5', segments))
+    pos += size
+PY
+```
+
+Observed output: 285 ((74, 30, 0, 1, 0, 4), 35994, 85988, False).
+False means the tail is unknown, not a full validation success.
+The audit reports RLPD 5 / 472 bytes, DSSS 5 / 121982 bytes,
+and HOG directory OK (96 entries). The executable and resource
+hashes are in the historical format reference. No new writer rule.
+
+The historical section probe was rerun from the command above;
+locally used inspect_d1_historical.py blob
+4e7376d0469d5fcf88b308930ce19e51ae106326. The updated info.txt
+installation labels agree with the inventory. The generated
+WEAPONS.txt was also checked against the unchanged canonical
+renderWeaponsText function (370 records, 20 tables, 78-column
+ASCII output); byte-identical result. No weapon values changed.
+
+Latest archive refresh: SHA-256
+`d2a35fe4578fde3f97cc15607286330d17da7d7fb5e4b379badc9e922250dc6d`.
+Rerun the existing scanner and asset audit on both archive versions.
+Sort TSV rows before comparison (archive member order changed); all
+95 data rows match. Sorted Registered 1.0 EXE/HOG/PIG audit rows
+also match. The Venture save header is DGSS v7, 141519 bytes.
+No full new Venture save validation or runtime D2 banner test.
+
+#### Runtime version banners (XP)
+
+The maintainer executed `Descent-Versionen-XP.bat` under XP and
+returned the log inside the updated archive. The script is retained
+under [tools](Descent-Versionen-XP.bat); it is an opt-in launcher,
+not executed by CI. No raw log or executable is committed.
+Latest archive SHA-256:
+`1ff1914da1a4927db6e8e3f617d2b97ecd6ddd999c861911d99e8002c5f90af0`.
+The scanner and its four self-tests passed again. 68 EXE occurrences,
+44 unique hashes, 25 with matching fragments and 43 without.
+94 TSV rows match the preceding scan; the standalone Windows
+EXE in Descent2-12 was removed (one no-match row). The other
+EXE hashes are unchanged. Read-only log extraction, using the
+existing archive helper (run from the tools directory):
+
+```sh
+python - /private/updated-installations.7z <<'PY'
+from pathlib import Path
+from audit_d1_assets import archive_entries
+import re, sys
+p = Path(sys.argv[1])
+n, d = next(archive_entries(p, lambda n:
+    n.lower().endswith('descent-versionen.log')))
+s = d.decode('cp850')
+blocks = re.split(r'^EXE: ', s, flags=re.M)[1:]
+for b in blocks:
+    print(b.splitlines()[0], '|', ' | '.join(l for l in b.splitlines()
+          if re.match(r'^DESCENT\s+', l, re.I)
+          and 'trademark' not in l.lower()), '|',
+          ' | '.join(l for l in b.splitlines()
+          if re.match(r'^(EXIT CODE|BANNER|SKIP|ERROR|MANUAL)', l, re.I)))
+PY
+```
+
+Observed: 20 invocation blocks, 19 DOS banners with exit code 0;
+one Win95 invocation with no console text and exit code 13.
+No session-end marker. The D2 numeric arguments are now confirmed
+from the runtime log rather than the folder names. The precise
+cause of the Win95 exit code is not inferred. The batch was
+executed by the maintainer, not in the Linux working environment.
+The private archive remained unchanged. The scanner and helper
+Git blobs match those documented above. The exact user-supplied
+launcher file has Git blob b72e2fe7bf8867b3f80f67bc63b823afabc6bce0.
+
+#### CI correction after runtime banner update
+
+Run 49152542593, GCC job 151202513192, failed in
+`test_weapons_reference.py` line 47 after the C89 checks passed:
+the old hyphenated version string was still required. The test now
+checks the actual runtime banner in WEAPONS.md and the EXE inventory,
+the HAM version distinction, and the generator provenance paragraphs.
+Both generator sources were synchronized; the historical supplement
+heading no longer claims coverage of every supplied release.
+Local `python -m py_compile modern/tools/generate_weapons.py modern/tools/extend_d1_weapons.py`
+passed (Python 3.13.5). Verified Git blobs:
+generate_weapons.py 2da3d06be0e26a19d0a23f14b22ab98668d1f352,
+extend_d1_weapons.py 84ad96c86d54f391787d87f771d1f6a957390e44.
+Direct checkout blocked by DNS; the full revised test suite has not
+been run locally. New CI pending. No weapon table values changed.

@@ -19,13 +19,14 @@ stored byte or another weapon slot.
 Input files and reproducibility
 ===============================
 
-The original D1 Shareware resource filenames are DESCENT.HOG and DESCENT.PIG
-in all five versions (1.0-1.4). The current reference archive distinguishes
-installations by directory (D1DEMO10 through D1DEMO14), not by adding version
-suffixes to resource filenames. The paths below identify those archive
-members; they are not required local filenames for the generator. The D2 Demo
-1.0 archive is D2DEMO.HOG, distinct from D1 Shareware; its weapon records are
-read from D2DEMO.HAM.
+The examined D1 Shareware 1.0-1.4 resources retain the original DESCENT.HOG
+and DESCENT.PIG filenames. The reference archive distinguishes installations
+by directory (D1DEMO10 through D1DEMO14), not by adding version suffixes to
+resource filenames. Test Flight 1.5 has the same filenames, but different
+resource hashes; its weapon data has not yet been independently compared. The
+paths below identify archive members, not required local filenames for the
+generator. The D2 Demo 1.0 archive is D2DEMO.HOG; its weapon records are read
+from D2DEMO.HAM.
 
   TABLE 1
   ----------------------------------------------------------------------
@@ -66,12 +67,11 @@ read from D2DEMO.HAM.
     SHA-256: 5233242206c677d65db7f075dd61f2b0a1b7bbe8cd65f56d769efaee1cc38b4d
     Weapon-data source: DESCENT2.HAM: 62 x 125-byte records (HAM v3)
 
-Registered game version identifiers reported by the maintainer from the
-corresponding installations: *Descent Registered v1.5 - Jan 5, 1996*; *Descent
-2 Full Version v1.2 - Vertigo Enhanced - Oct 30 1996 11:46:00*. These
-dates/versions describe the game releases/build identifiers, *not* the on-disk
-D2 HAM format version (v2 or v3). The original proprietary executables are not
-redistributed or independently version-verified here.
+Runtime console banners captured by the maintainer confirm *Descent Registered
+v1.5 - Jan 5, 1996* and *DESCENT 2 Full Version v1.2 Vertigo Enhanced Oct 30
+1996 11:46:00*. These identifiers are not the D2 HAM format version (v2 or
+v3). See the separate executable inventory for exact strings and their scope.
+The original executables are not redistributed.
 
 Original demo executable strings identify D1 Shareware *1.0 (15 December
 1994)* and *1.4 (11 April 1995)*. Each HOG contains encoded BITMAPS.BIN; D1
@@ -4050,8 +4050,8 @@ Historical Descent Master 2.0 naming ambiguities explained by game data
   - *D2 raw 18 / 19:* different Phoenix variants (IDs 44/45), with different
     speeds/damage values.
 
-D1 historical edition cross-check (all supplied releases)
-=========================================================
+D1 historical edition cross-check (examined releases)
+=====================================================
 
 The five baseline tables remain unchanged. This supplement extends D1 coverage
 to Shareware 1.1/1.2/1.3, Registered 1.0/1.4/1.4a, Anniversary Edition
