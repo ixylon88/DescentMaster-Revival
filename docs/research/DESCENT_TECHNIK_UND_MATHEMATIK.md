@@ -3164,7 +3164,21 @@ Beide Operationen benötigen nur einen Verweisschritt. Selbst wenn
 $A$ auf $B$ und $B$ auf $A$ verweist, folgt aus diesen Verbrauchern
 keine rekursive Schleife: Der Bildzugriff liest nicht erneut
 `crit_clip`. Deshalb ist ein allgemeines Zyklenverbot nicht
-begründet. Ein Clip ohne eigenes Ziel kann trotzdem indirekt
+begründet.
+
+![Zyklische Eclip-Verweise A und B ohne rekursiven Zugriff](figures/d1-eclip-critical-cycle.svg)
+
+Bei gegenseitigen Verweisen gilt für die kritische Bildauswahl
+(sofern beide Ursprungsclips die Laufzeitbedingungen erfüllen):
+
+$
+b_A=F_B[k_B],\qquad b_B=F_A[k_A].
+$
+
+Keiner der beiden Zugriffe verfolgt den nächsten `crit_clip`-Verweis.
+Der Zyklus ist daher für diese Verbraucher allein kein Fehler.
+
+Ein Clip ohne eigenes Ziel kann trotzdem indirekt
 gelesen werden; für ihn erzwingen wir keine nicht konsumierte
 Bilddauer. Bei einem direkten Ziel bleiben die Prüfungen aus
 #128 vollständig erhalten.
