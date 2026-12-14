@@ -723,7 +723,7 @@ mutation rerun or new writer authorization. Next investigate
 effect resource consumers and initial level context, while
 keeping unresolved complete door transition semantics open.
 
-Next increment (Eclip research, #54): #126 both CI workflows
+PR #127 (Eclip research, #54): #126 both CI workflows
 confirmed successful via GitHub; artifact local rerun remains pending.
 The pinned EFFECTS.C, EFFECTS.H, BM.C/BM.H, PIGGY.C, STATE.C,
 GAMESEQ.C, GAME.C and COLLIDE.C establish resource versus save-state
