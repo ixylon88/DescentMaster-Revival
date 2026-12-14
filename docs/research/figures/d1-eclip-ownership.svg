@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Einmal-Eclip: belegen, abspielen, freigeben</title>
+  <desc id="desc">Ein freier Clip wird einer Segmentseite zugeordnet. Beim ersten Bildumlauf wird die endgültige Textur gesetzt und der Clip freigegeben; ein weiterer Treffer während der Belegung benutzt den direkten Übergang. Level-Reset löscht die Belegung, ohne den Bildindex oder Zeitgeber neu zu initialisieren.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="900" height="330" rx="16" fill="#f8fafc"/>
+  <text x="450" y="32" text-anchor="middle" font-size="24" font-weight="bold" fill="#172b43">Einmal-Eclip: belegen, abspielen, freigeben</text>
+  <rect x="35" y="70" width="225" height="88" rx="10" fill="#e1eefb" stroke="#487eaf" stroke-width="1.5"/>
+  <g fill="#234e77" text-anchor="middle"><text x="147" y="96" font-size="18" font-weight="bold">Frei</text><text x="147" y="122" font-size="15">segnum = −1</text><text x="147" y="143" font-size="14">EF_ONE_SHOT gelöscht</text></g>
+  <rect x="337" y="70" width="225" height="88" rx="10" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+  <g fill="#704c09" text-anchor="middle"><text x="449" y="96" font-size="18" font-weight="bold">Belegt</text><text x="449" y="122" font-size="15">Segmentseite zugeordnet</text><text x="449" y="143" font-size="14">s = d, k = 0</text></g>
+  <rect x="640" y="70" width="225" height="88" rx="10" fill="#e8f4ed" stroke="#29966d" stroke-width="1.5"/>
+  <g fill="#216047" text-anchor="middle"><text x="752" y="96" font-size="18" font-weight="bold">Abschluss</text><text x="752" y="122" font-size="15">Endtextur einsetzen</text><text x="752" y="143" font-size="14">Besitz freigeben</text></g>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M260 114H337"/><path d="M562 114H640"/><path d="M752 158V180H147V158"/><path d="M449 158V217"/></g>
+  <g fill="#526a80" text-anchor="middle" font-size="13"><text x="298" y="103">Treffer</text><text x="601" y="103">1. Umlauf</text><text x="449" y="197">wieder frei</text></g>
+  <rect x="297" y="219" width="305" height="49" rx="8" fill="#fce9e4" stroke="#bd6a55" stroke-width="1.5"/>
+  <g fill="#873f31" text-anchor="middle"><text x="449" y="239" font-size="15" font-weight="bold">Weiterer Treffer: Ziel belegt</text><text x="449" y="257" font-size="14">Direkter Texturwechsel der anderen Seite</text></g>
+  <text x="450" y="291" text-anchor="middle" font-size="14" fill="#526a80">Level-Reset löscht die Belegung; Zeitgeber und Bildindex bleiben dabei unverändert.</text>
+  <text x="450" y="312" text-anchor="middle" font-size="13" fill="#526a80">Modell des normalen Ablaufes; keine Simulation konkurrierender Texturänderungen.</text>
+</svg>
