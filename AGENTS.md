@@ -57,7 +57,17 @@ zu ersetzen. Übernimm die im Chat erklärenden Details vollständig
 Vergleiche die gespeicherten Abbildungen mit der vermittelten Aussage.
 Keine privaten Spielstände, Originalassets oder persönlichen Daten
 einbetten. Korrekturen früherer Befunde transparent vermerken, nicht
-still überschreiben. Die technischen Formatdokumente bleiben die
+still überschreiben.
+
+Übernimm nach Möglichkeit die klare Bildsprache der Chat-Skizzen in die
+SVGs: abgerundete Kästen, eindeutige Pfeile, ausreichend Freiraum und
+helle, kontrastreiche Farbflächen. Verwende Farben konsistent und
+funktional (z. B. Grau für Daten oder übersprungene Pfade, Gelb für
+Entscheidungen, Grün für Prüfungen, Blau für Zuordnungen und Ergebnisse).
+Entscheidungen als Rauten und übersprungene Pfade gestrichelt darstellen,
+wenn dies die Aussage verdeutlicht. Bewahre die präzisen fachlichen
+Beschriftungen und den erklärenden Berichtstext; Farbe allein darf
+keine Bedeutung tragen. Die Eclip-Abbildungen dienen als Stilbeispiele. Die technischen Formatdokumente bleiben die
 autoritative Detailreferenz; der Bericht ergänzt sie als verständliche,
 chronologische Darstellung. Bei reinen nichttechnischen Änderungen
 genügt ein Vermerk, falls kein neuer Forschungsbefund entsteht.
