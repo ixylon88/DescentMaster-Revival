@@ -390,3 +390,53 @@ Independent Python 3.13.5 matrix on synthetic metadata: 33 trials
 PIG occurrences; one inspected, archive SHA-256 unchanged.
 Previous unrelated private mutation suites and full save integration
 not rerun; new CI pending. See the tools README.
+
+## Critical Eclip consumers (PR #129)
+
+Pinned [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+and [PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+consume the signed crit_clip field at +98 differently. The runtime
+substitution selects the alternate's current physical frame when the
+reactor is destroyed, the source has a destination, lacks EF_CRITICAL
+and crit_clip != -1. EF_STOPPED does not exempt a source because reset
+can restart it. Wall-effect paging (potentially reachable for any
+declared wall destination) touches the alternate's declared frame
+range if crit_clip >= 0, independently of the source's EF_CRITICAL
+flag and reactor state. Object-effect paging has no equivalent
+alternate lookup. Both consumers use a single lookup, not recursion.
+
+For either potential consumer require the target in 0..Num_effects-1,
+a conservative declared-entry prerequisite (physical storage is 60).
+For runtime require the target current frame in physical 0..29 and
+its bitmap in 0..directory count. For paging, positive target frame
+count must not exceed 30 and all declared frame bitmap indices must
+fit the directory. A nonpositive signed count does not iterate.
+For targets with no direct destination this rule does not invent a
+positive duration or require current index below declared count;
+the direct animation prerequisites still apply to any target with a
+destination. Unconsumed links are ignored. Cycles and self-links are
+not rejected solely for being cycles: no recursive traversal occurs.
+No claim about other consumers (e.g. destruction or stop_effect) or
+future changes to a static target's frame index.
+
+Reuse the existing Eclip read. Temporary per-slot flags and two
+unsigned-int maxima arrays summarize runtime and paging needs,
+allowing forward/backward references. 60 bytes + 120 unsigned ints
+(300 bytes with 16-bit unsigned int, 540 with 32-bit), no retained
+metadata growth, no extra seek, no new heap allocation. An out-of-range
+frame/count maps to 65535, rejected by the existing bitmap maximum
+comparison; valid bitmap IDs never reach this sentinel. No actual
+level texture reachability analysis: all declared wall destinations
+are considered potential paging sources.
+
+Local GCC strict C89 ASan/UBSan: 273 checks, zero failures, including
+49 additional checks with fixture mutations. Independent Python
+oracle and plain strict C89 executable: 31 synthetic trials (19/12),
+1668 private reference trials (894/774), all expected. The initial
+sanitized matrix invocation timed out; the complete plain matrix
+passed. Reference PIG: nine potential runtime and nine potential
+paging edges (same nine links), seven distinct targets, all with
+direct destinations. 18 raw links are not 18 consumed links. Five
+matching archive occurrences, inspected once, archive unchanged.
+Older independent mutation matrices and full save integration not
+rerun. No new write authorization or original-game execution.
