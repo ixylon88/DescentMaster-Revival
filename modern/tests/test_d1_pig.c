@@ -30,6 +30,8 @@ static int build(void)
          put(f, 61282L, 28UL, 4U) && put(f, 61750L, 1UL, 4U) &&
          put(f, 61754L, 10UL, 4U) && put(f, 61758L, 4UL, 4U) &&
          put(f, 69132L, 0UL, 4U) && put(f, 69136L, 0UL, 4U);
+    for (i = 0U; ok && i < 800U; ++i)
+        ok = put(f, 1608L + 26L*i + 22L, 0xffffffffUL, 4U);
     for (i = 0U; ok && i < 70U; ++i)
         ok = put(f, 22916L + 82L*i, i == 65U ? 10UL : 0xffffffffUL, 4U);
     for (i = 0U; ok && i < 30U; ++i)
@@ -376,6 +378,54 @@ static void destruction_paging(void)
     check(build(), "restore fixture after destruction paging checks");
 }
 
+static void monitor_hit(void)
+{
+    DmsD1PigMetadata m;
+    const long a = 28656L, b = a + 130L, tex = 1608L + 26L + 22L;
+    mutate(a - 4L, 2UL, 4U);
+    mutate(tex, 0UL, 4U);
+    mutate(a + 90L, 65535UL, 2U);
+    mutate(a + 92L, 65535UL, 2U);
+    mutate(a + 102L, 2UL, 4U);
+    mutate(a + 106L, 65UL, 4U);
+    mutate(a + 110L, 1UL, 4U);
+    mutate(22912L + 82L*65L, 1UL, 4U);
+    mutate(b + 4L, 1UL, 4U);
+    mutate(b + 8L, 1UL, 4U);
+    mutate(b + 90L, 3UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "texture-linked source need not animate directly");
+    mutate(a + 106L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U,
+          "monitor explosion must reference a Vclip");
+    mutate(a + 106L, 65UL, 4U);
+    mutate(22912L + 82L*65L, 0UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "explosion lifetime must be positive");
+    mutate(22912L + 82L*65L, 1UL, 4U);
+    mutate(a + 102L, 0UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "destroyed texture cannot be zero");
+    mutate(a + 102L, 2UL, 4U);
+    mutate(10L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "hit source bitmap outside directory");
+    mutate(10L, 0UL, 2U);
+    mutate(b + 90L, 0UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "one-shot target requires nonzero wall texture");
+    mutate(a + 110L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "direct destruction without one-shot");
+    mutate(a + 110L, 0xfffffffeUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative non-sentinel runtime link rejected");
+    mutate(a + 110L, 0xffffffffUL, 4U);
+    mutate(tex, 2UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "texture links must name declared effects");
+    mutate(tex, 0xffffffffUL, 4U);
+    mutate(a + 106L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "unlinked nonanimating source is ignored");
+    mutate(1608L + 22L, 0UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "orientation bits can select texture zero");
+    mutate(a + 102L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "linked nondestructible source ignores explosion");
+    check(build(), "restore fixture after monitor hit checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -396,6 +446,7 @@ static int self_test(void)
     effect_basics();
     critical_effects();
     destruction_paging();
+    monitor_hit();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
