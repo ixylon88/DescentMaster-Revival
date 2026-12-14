@@ -738,3 +738,20 @@ added. No C89 validation or new authorization. Next verify #126
 artifact and derive narrow destination/frame duration/index checks,
 then critical/destruction consumers with separate reachability
 analysis; do not treat the inventory as a full PIG validator.
+
+PR #127 merged; both final CI workflows passed. PR #128 checks
+declared Eclips with at least one destination: physical wall/object
+bounds, 1..30 frames, positive signed frame_time, current index
+within declared frame count and actual bitmap indices (aggregate
+maximum checked at existing bitmap directory read, inclusive of
+built-in bitmap zero). Unused slots, unused frames and effects
+without a destination are not checked by this rule; critical and
+destruction reachability remain separate. One 130-byte temporary
+record, no retained metadata or extra seek. Local C89 ASan/UBSan:
+224 checks, zero failures. Independent synthetic 33 trials (15/18)
+and private PIG 1207 trials (517/690) passed; five matching reference
+occurrences, main archive unchanged. All five tested source/script
+blobs verified. New CI pending; #126/#127 artifact local rerun and
+earlier unrelated private matrices not repeated. No writer change.
+Next investigate critical clip consumers and indirect frame safety,
+then destruction and timing arithmetic.

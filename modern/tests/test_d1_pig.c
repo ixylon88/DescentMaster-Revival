@@ -229,6 +229,53 @@ static void parent_chains(void)
     check(build(), "restore fixture after parent chain tests");
 }
 
+static void effect_basics(void)
+{
+    DmsD1PigMetadata m;
+    const long first = 28656L, second = first + 130L;
+    mutate(first - 4L, 1UL, 4U);
+    mutate(first + 4L, 2UL, 4U);
+    mutate(first + 8L, 1UL, 4U);
+    mutate(first + 90L, 799UL, 2U);
+    mutate(first + 92L, 209UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "physical texture boundaries and bitmap zero");
+    mutate(first + 90L, 800UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U,
+          "wall target out of range, output cleared");
+    mutate(first + 90L, 65535UL, 2U);
+    mutate(first + 92L, 210UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "object target out of range");
+    mutate(first + 92L, 209UL, 2U);
+    mutate(first + 4L, 31UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "too many effect frames");
+    mutate(first + 4L, 30UL, 4U);
+    mutate(first + 86L, 29UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "last of thirty frames");
+    mutate(first + 86L, 30UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "initial frame outside clip");
+    mutate(first + 86L, 0UL, 4U);
+    mutate(first + 8L, 0UL, 4U);
+    mutate(first + 94L, 4UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "stopped clip can restart");
+    mutate(first + 8L, 0x80000000UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative frame duration");
+    mutate(first + 8L, 0x7fffffffUL, 4U);
+    mutate(first + 76L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "last frame exceeds actual bitmap count");
+    mutate(69132L, 1UL, 4U);
+    mutate(69156L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "last registered bitmap inclusive");
+    mutate(first + 4L, 1UL, 4U);
+    mutate(first + 76L, 65535UL, 2U);
+    mutate(second + 90L, 800UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused frame and undeclared clip ignored");
+    mutate(first + 92L, 65535UL, 2U);
+    mutate(first + 4L, 0xffffffffUL, 4U);
+    mutate(first + 8L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "no destination, direct animation not consumed");
+    check(build(), "restore fixture after effect checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -246,6 +293,7 @@ static int self_test(void)
     joint_indices();
     model_bounds();
     parent_chains();
+    effect_basics();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

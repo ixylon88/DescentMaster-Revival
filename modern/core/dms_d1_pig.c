@@ -148,7 +148,38 @@ static int gun_parents(const unsigned char parents[10],
     return 1;
 }
 
-static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
+/* Only declared effects with a wall or object destination are consumed
+   by reset and ordinary animation. Track the maximum referenced bitmap
+   until the actual bitmap directory count becomes available. */
+static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max)
+{
+    unsigned char b[130];
+    unsigned int i, j, wall, obj, bitmap;
+    unsigned long frames_count, duration, frame;
+    for (i = 0U; i < n; ++i) {
+        if (!take(r, b, sizeof(b))) return 0;
+        wall = (unsigned int)b[90] | ((unsigned int)b[91] << 8);
+        obj = (unsigned int)b[92] | ((unsigned int)b[93] << 8);
+        if (wall == 65535U && obj == 65535U) continue;
+        if ((wall != 65535U && wall >= 800U) ||
+            (obj != 65535U && obj >= 210U)) return 0;
+        frames_count = le32(b + 4U);
+        duration = le32(b + 8U);
+        frame = le32(b + 86U);
+        if (frames_count < 1UL || frames_count > 30UL ||
+            duration == 0UL || duration >= 0x80000000UL ||
+            frame >= frames_count) return 0;
+        for (j = 0U; j < frames_count; ++j) {
+            bitmap = (unsigned int)b[18U + 2U*j] |
+                     ((unsigned int)b[19U + 2U*j] << 8);
+            if (bitmap > *bitmap_max) *bitmap_max = bitmap;
+        }
+    }
+    return skip(r, (60UL - n) * 130UL);
+}
+
+static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
+    unsigned int *effect_bitmap_max)
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
@@ -157,7 +188,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m)
     memset(gun_starts, 0, sizeof(gun_starts));
     if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
         !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time, m->vclip_play_time) ||
-        !count(r, 60U, &n) || !skip(r, 60UL * 130UL) ||
+        !count(r, 60U, &n) || !effects(r, n, effect_bitmap_max) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -208,6 +239,7 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     unsigned char raw[8];
     long length;
     unsigned long bitmaps, sounds;
+    unsigned int effect_bitmap_max = 0U;
     int ok = 0;
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
@@ -220,10 +252,10 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     r.limit = le32(raw);
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
-        !read_metadata(&r, &m) || fread(raw, 1U, 8U, r.file) != 8U) goto done;
+        !read_metadata(&r, &m, &effect_bitmap_max) || fread(raw, 1U, 8U, r.file) != 8U) goto done;
     bitmaps = le32(raw);
     sounds = le32(raw + 4U);
-    if (bitmaps >= 1800UL || sounds > 250UL ||
+    if (bitmaps >= 1800UL || sounds > 250UL || effect_bitmap_max > bitmaps ||
         bitmaps * 17UL + sounds * 20UL > (unsigned long)length - r.limit - 8UL) goto done;
     ok = 1;
 done:

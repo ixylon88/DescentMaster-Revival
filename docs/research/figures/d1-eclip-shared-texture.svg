@@ -1,17 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="sans-serif">
- <rect width="900" height="330" fill="#f4f7fb"/>
- <text x="450" y="32" font-size="22" text-anchor="middle" fill="#172b43">Eine Animation, viele Wände</text>
- <g stroke="#24435e" stroke-width="3" fill="#d8e6f3">
- <rect x="35" y="65" width="230" height="190" rx="12"/><rect x="635" y="65" width="230" height="190" rx="12"/>
- </g>
- <g stroke="#526a80" stroke-width="6" fill="#243b52">
- <circle cx="150" cy="150" r="58"/><circle cx="750" cy="150" r="58"/>
- </g>
- <g stroke="#f0cc72" stroke-width="16" stroke-linecap="round"><path d="M150 112v76 M112 150h76"/><path d="M723 123l54 54 M723 177l54-54"/></g>
- <g font-size="17" text-anchor="middle" fill="#172b43"><text x="150" y="235">Bild k</text><text x="750" y="235">Bild k + 1 (mod n)</text></g>
- <rect x="330" y="85" width="240" height="125" rx="10" fill="#fff" stroke="#24435e" stroke-width="2"/>
- <g font-size="16" text-anchor="middle" fill="#172b43"><text x="450" y="115">Eclip: Zeit &amp; Bildindex</text><text x="450" y="147">Textures[t] ← Bitmap</text><text x="450" y="180">oder ObjBitmaps[t]</text></g>
- <g stroke="#24435e" stroke-width="3" fill="none"><path d="M265 150h65 M570 150h65"/><path d="M317 142l13 8-13 8 M622 142l13 8-13 8"/></g>
- <text x="450" y="292" text-anchor="middle" font-size="17" fill="#172b43">Die Flächen behalten ihre Textur-ID. Die gemeinsame Bitmap-Zuordnung wechselt.</text>
- <text x="450" y="315" text-anchor="middle" font-size="13" fill="#526a80">Schematische Lüfter, keine Originalgrafiken</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 540" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Eine Animation, viele Wände</title>
+  <desc id="desc">Vier schematische Lüfterbilder bilden eine zyklische Animation. Der Eclip ändert die gemeinsame Bitmap-Zuordnung, nicht die Textur-ID der Wandflächen.</desc>
+  <defs>
+    <g id="fan">
+      <circle r="39" fill="#182838" stroke="#8193a5" stroke-width="3"/>
+      <g fill="#a5b5c5">
+        <path d="M-4 -4 Q-24 -24 -9 -33 Q12 -36 6 -10 L4 0Z"/>
+        <path d="M-4 -4 Q-24 -24 -9 -33 Q12 -36 6 -10 L4 0Z" transform="rotate(90)"/>
+        <path d="M-4 -4 Q-24 -24 -9 -33 Q12 -36 6 -10 L4 0Z" transform="rotate(180)"/>
+        <path d="M-4 -4 Q-24 -24 -9 -33 Q12 -36 6 -10 L4 0Z" transform="rotate(270)"/>
+      </g>
+      <circle r="7" fill="#dce5ed"/>
+    </g>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="900" height="540" rx="16" fill="#f8fafc"/>
+  <g fill="#172b43" text-anchor="middle">
+    <text x="450" y="35" font-size="24" font-weight="bold">Eine Animation, viele Wände</text>
+    <text x="450" y="60" font-size="15">Beispiel: vier Bilder einer zyklischen Lüfteranimation</text>
+  </g>
+  <g fill="#445568" stroke="#8193a5" stroke-width="1.5">
+    <rect x="65" y="82" width="145" height="106" rx="9"/>
+    <rect x="273" y="82" width="145" height="106" rx="9"/>
+    <rect x="481" y="82" width="145" height="106" rx="9"/>
+    <rect x="689" y="82" width="145" height="106" rx="9"/>
+  </g>
+  <use xlink:href="#fan" transform="translate(137.5 135)"/>
+  <use xlink:href="#fan" transform="translate(345.5 135) rotate(22.5)"/>
+  <use xlink:href="#fan" transform="translate(553.5 135) rotate(45)"/>
+  <use xlink:href="#fan" transform="translate(761.5 135) rotate(67.5)"/>
+  <g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M219 135H263"/><path d="M427 135H471"/><path d="M635 135H679"/>
+    <path d="M834 135H861V238H39V135H55" stroke-dasharray="5 5"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#334155">
+    <text x="137.5" y="208">Bitmap 0</text><text x="345.5" y="208">Bitmap 1</text>
+    <text x="553.5" y="208">Bitmap 2</text><text x="761.5" y="208">Bitmap 3</text>
+    <text x="450" y="231" fill="#526a80">Bild k → Bild (k + 1) mod n</text>
+  </g>
+  <rect x="285" y="259" width="330" height="51" rx="9" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+  <text x="450" y="281" text-anchor="middle" font-size="17" font-weight="bold" fill="#704c09">Eclip: Zeit &amp; Bildindex</text>
+  <text x="450" y="299" text-anchor="middle" font-size="13" fill="#704c09">wählt das aktuelle Bild</text>
+  <path d="M450 310V327" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="285" y="332" width="330" height="61" rx="9" fill="#e1eefb" stroke="#487eaf" stroke-width="1.5"/>
+  <text x="450" y="355" text-anchor="middle" font-size="17" font-weight="bold" fill="#234e77">Textures[t] ← Bitmap</text>
+  <text x="450" y="378" text-anchor="middle" font-size="15" fill="#234e77">oder ObjBitmaps[t]</text>
+  <g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M450 393V410H156V423"/><path d="M450 393V423"/><path d="M450 410H744V423"/>
+  </g>
+  <g fill="#e8f4ed" stroke="#29966d" stroke-width="1.5">
+    <rect x="64" y="426" width="184" height="42" rx="8"/><rect x="358" y="426" width="184" height="42" rx="8"/><rect x="652" y="426" width="184" height="42" rx="8"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#216047">
+    <text x="156" y="452">Fläche A · Textur t</text><text x="450" y="452">Fläche B · Textur t</text><text x="744" y="452">Fläche C · Textur t</text>
+  </g>
+  <text x="450" y="496" text-anchor="middle" font-size="16" font-weight="bold" fill="#172b43">Die Flächen behalten ihre Textur-ID. Die gemeinsame Bitmap-Zuordnung wechselt.</text>
+  <text x="450" y="520" text-anchor="middle" font-size="13" fill="#526a80">Schematische Lüfter, keine Originalgrafiken</text>
 </svg>

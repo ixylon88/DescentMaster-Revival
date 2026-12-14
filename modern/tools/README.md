@@ -2105,3 +2105,36 @@ failed, so the helper was reconstructed byte-identically from GitHub
 and the new script tested locally before upload. Reproduction:
 fetch these two scripts from the same revision and use the commands
 above. No new C89 test, no new game execution, no private data committed.
+
+### Direct Eclip prerequisite mutation matrix (PR #128)
+
+Use GCC 14.2.0, Python 3.13.5 and the existing libarchive helper.
+From repository root, run in a clean test directory if using the
+C test executable without arguments (it creates a synthetic fixture):
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-pig-tests
+/tmp/dms-pig-tests
+python modern/tools/verify_d1_eclip_basics.py /tmp/dms-pig-tests
+python modern/tools/verify_d1_eclip_basics.py /tmp/dms-pig-tests \
+  --archive /private/variants.7z
+```
+
+Expected local results: 224 C checks, zero failures; synthetic
+matrix 33 trials (15/18); matching PIG matrix 1207 trials (517/690),
+five matching reference PIG occurrences. Input SHA-256 unchanged.
+Only temporary private copies are mutated and restored. The existing
+archive helper and same fingerprint as #127 are used.
+Direct checkout DNS unavailable; local source files were reconstructed
+byte-identically from the GitHub content and verified using git
+hash-object. Exact tested blobs:
+
+- dms_d1_pig.c: d462d1bc02644133757ccf015e35bfeaa9540bc2
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- test_d1_pig.c: 6b0b749813b2351be8c6ac3df5eaec552ae7aa49
+- verify_d1_eclip_basics.py: c7d436cba96210fab21d6c93a6b7f6479f58839d
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+No separate original-game run, full parser or prior private matrices.
