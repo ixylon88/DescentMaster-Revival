@@ -722,3 +722,19 @@ new C source not locally compiled, CI pending. No previous
 mutation rerun or new writer authorization. Next investigate
 effect resource consumers and initial level context, while
 keeping unresolved complete door transition semantics open.
+
+Next increment (Eclip research, #54): #126 both CI workflows
+confirmed successful via GitHub; artifact local rerun remains pending.
+The pinned EFFECTS.C, EFFECTS.H, BM.C/BM.H, PIGGY.C, STATE.C,
+GAMESEQ.C, GAME.C and COLLIDE.C establish resource versus save-state
+scope, shared texture/bitmap mapping, critical selection and
+one-shot texture replacement. The read-only Eclip inventory passes
+12 synthetic cases; matching reference PIG inspected once (24
+occurrences, five matching, 55 effects, 46 destinations, 293 frame
+references, zero diagnostic findings). Main private archive recovered,
+hash unchanged. Correct packed TmapInfo stride to 26, combined
+2+26; following offsets unchanged. Research journal and two SVGs
+added. No C89 validation or new authorization. Next verify #126
+artifact and derive narrow destination/frame duration/index checks,
+then critical/destruction consumers with separate reachability
+analysis; do not treat the inventory as a full PIG validator.
