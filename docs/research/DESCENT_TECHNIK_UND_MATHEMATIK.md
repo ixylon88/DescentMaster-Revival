@@ -3069,3 +3069,67 @@ Zerstörungs-Verbraucher sowie Zeitüberläufe sind noch getrennt
 zu untersuchen. Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md)
 enthält die Bytepositionen, die [Werkzeuganleitung](../../modern/tools/README.md)
 den reproduzierbaren Aufruf.
+
+## Spezialeffekte: sichere direkte Bildreferenzen ([PR #128](https://github.com/ixylon88/DescentMaster-Revival/pull/128))
+
+Für eine Wand- oder Objekttextur muss ein deklarierter Eclip zunächst
+ein sinnvolles Ziel und eine gültige Bildfolge besitzen. Die Engine
+verwendet dabei nicht die Zahl aller belegten Einträge, sondern die
+physisch vorhandenen Arrays. Die Ziele können einzeln den Sentinel
+-1 haben; wenn beide -1 sind, überspringt die gewöhnliche direkte
+Animation den Datensatz. Auch ein zunächst gestoppter Clip mit Ziel
+muss geprüft werden, da reset_special_effects ihn wieder freigibt
+und seinen Bildindex verwendet. Ein kritischer Clip kann ebenfalls
+beim Reset direkt gelesen werden.
+
+![Ein Durchlauf durch die Eclips mit nachgelagerter Bitmap-Grenze](figures/d1-eclip-streaming-validation.svg)
+
+Seien $w$ und $o$ die Wand- und Objekttexturziele, $n$ die Anzahl
+Bilder, $d$ die rohe 16.16-Bilddauer und $k$ der Anfangsbildindex.
+Für direkt adressierte Clips gilt als konservative Voraussetzung:
+
+$$
+w\in\{-1,0,\ldots,799\},\quad
+o\in\{-1,0,\ldots,209\},\quad
+1\le n\le30,\quad 1\le d\le 2^{31}-1,\quad 0\le k<n.
+$$
+
+Für die registrierte Bitmapanzahl $N$ muss jeder verwendete
+Bitmapindex $b_j$ im Bereich $0,\ldots,N$ liegen. Warum inklusive
+$N$? [PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C)
+registriert vor den im PIG-Verzeichnis enthaltenen Bitmaps noch
+einen internen Ersatzbitmap-Eintrag an Position null.
+
+Die PIG-Bitmapanzahl wird im Reader erst später gelesen. Anstatt
+alle Bildindizes aufzubewahren oder die Eclips erneut zu lesen,
+genügt der maximale Index $B$:
+
+$$
+B=\max(\{0\}\cup\{b_j:\text{direkt adressierte Eclips},\,0\le j<n\}),
+\qquad B\le N.
+$$
+
+Da die Bitmapindizes vorzeichenlos sind, ist diese Prüfung
+äquivalent zur Prüfung jedes einzelnen Index gegen die obere Grenze.
+Die laufende Aktualisierung benötigt nur einen Zähler und den
+Maximalwert; die temporäre Datensatzgröße ist 130 Byte. Keine
+zusätzliche dauerhaft gespeicherte Metadatentabelle, kein
+zusätzlicher Seek und keine Heap-Allokation.
+
+Quellen: [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
+[EFFECTS.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.H),
+[BM.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.H),
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C).
+Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md) dokumentieren den
+genauen Geltungsbereich und die Reproduktion.
+
+**Ausgeführte lokale Tests:** 224 C89-Prüfungen mit ASan/UBSan ohne
+Fehler, darunter 40 neue Prüfungen einschließlich Fixture-Mutationen.
+33 synthetische unabhängige Varianten (15 akzeptiert, 18 abgelehnt)
+und 1207 Versuche mit der Referenz-PIG (517 akzeptiert, 690 abgelehnt)
+entsprachen den Erwartungen. Fünf übereinstimmende PIG-Vorkommen,
+eines untersucht; Archiv unverändert. Neue vollständige CI und
+Originalspieltests stehen aus. Indirekte kritische Clip-Verweise,
+Zerstörungslogik und die eigentliche Zeitgeberarithmetik sind noch
+nicht durch diese Regel abgedeckt. Keine neue Schreibfreigabe.
