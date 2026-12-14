@@ -543,3 +543,48 @@ regressions; these and full legacy integration await CI, not
 locally run. No actual level reachability, collision rules,
 one-shot ownership, positive explosion lifetime, timer or sound
 checks added here. No new write authorization.
+
+## Potential monitor-hit resources (PR #132)
+
+Pinned [COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+(check_effect_blowup) selects its effect through the secondary texture's
+TmapInfo entry, not through changing_wall_texture. Read the declared
+26-byte TmapInfo records in the existing resource pass; for each signed
+eclip_num (+22), accept -1 or a declared Eclip index. Include texture
+index zero: a nonzero encoded secondary texture can consist solely of
+orientation bits. Ignore undeclared texture entries; the declared
+bound is a conservative resource prerequisite, not a level reachability
+proof.
+
+For each linked Eclip with dest_bm_num != -1, require a nonzero
+declared destroyed texture ID, source and destroyed bitmap mappings
+within the actual bitmap directory, a defined physical dest_vclip
+with positive signed play_time and valid used frame bitmap indices.
+There is no sentinel for dest_vclip in this collision branch.
+Require dest_eclip == -1 or a declared Eclip whose changing_wall_texture
+is nonzero and declared. Existing direct-effect checks provide its
+frame count, positive duration and bitmap prerequisites. Reset can
+clear EF_ONE_SHOT, so the initial flag does not exempt a linked source.
+The optional target is conservatively checked even if it could be
+occupied at a particular hit. No additional rule for unlinked
+nonanimating clips or nondestructible linked clips beyond prior checks.
+
+Temporarily retain 60 source flags, 60 unsigned-int source bitmap
+maxima and 60 one-shot eligibility bytes (240 bytes with 16-bit
+unsigned int, 360 with 32-bit), plus a 26-byte TmapInfo read buffer
+during the texture pass. No retained metadata growth or added seek.
+Reuse the existing bitmap maximum and per-target needs mask. No
+new sound, pixel dimensions, UV, timer, ownership-state or subsequent
+collision transition checks. No original-game execution or new
+write authorization.
+
+Local strict C89 shared reader with UBSan compared against the
+previous #131 reader plus independent Python signed-field oracle:
+60 synthetic trials (26 accepted, 34 rejected), 3874 reference
+trials (1897 accepted, 1977 rejected), all expected; five matching
+PIG occurrences, archive unchanged, temporary copies restored.
+After adapting the shared synthetic fixture's absent links to -1,
+all 60 synthetic cases passed again; reference matrix used the same
+unchanged reference data and earlier dependency revision. Added C89
+fixture cases and corrected synthetic integration fixture sentinels,
+not compiled/executed locally; CI pending.

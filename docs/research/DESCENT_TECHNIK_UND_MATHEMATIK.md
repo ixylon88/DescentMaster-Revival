@@ -3363,3 +3363,65 @@ Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
 genauen Grenzen und reproduzierbaren Aufrufe. Die tatsächliche
 Trefferlogik in COLLIDE.C, insbesondere das Erzeugen der Explosion
 und die Übernahme eines freien Einmal-Eclips, folgt getrennt.
+
+## Spezialeffekte: Ressourcen beim Monitor-Treffer ([PR #132](https://github.com/ixylon88/DescentMaster-Revival/pull/132))
+
+Beim Treffer ist nicht entscheidend, ob ein Eclip eine eigene
+Texturanimation besitzt. Entscheidend ist vielmehr, ob eine
+Sekundärtextur über TmapInfo auf ihn verweist. Die Engine liest
+diesen Verweis in [COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C).
+Auch ein Eclip ohne eigenes Animationsziel kann so einen
+Zerstörungsprozess auslösen.
+
+![Potenzielle Monitor-Trefferquellen und benötigte Ressourcen](figures/d1-monitor-hit-validation.svg)
+
+Für die deklarierte Texturmenge $T$ und die Zuordnung $g(t)$
+(TmapInfo.eclip_num) bilden wir die Menge möglicher Quellen:
+
+$$
+S=\{g(t):t\in T,\ g(t)\ne-1\}.
+$$
+
+Dabei muss jeder Verweis in $S$ einen deklarierten Eclip bezeichnen.
+Auch Textur-ID null wird konservativ berücksichtigt: Der kodierte
+Sekundärtexturwert kann durch die oberen Orientierungsbits
+ungleich null sein. Die tatsächliche Verwendung in einem Level
+ist damit noch nicht bewiesen.
+
+Für einen Eclip aus $S$ mit dest_bm_num ungleich -1 muss die
+endgültige zerstörte Textur gültig und ungleich null sein. Ebenso
+müssen die Ursprungs- und Zielzuordnungen im Bitmap-Verzeichnis
+liegen. Die Explosion benötigt einen definierten Vclip mit
+positiver Gesamtdauer und gültigen Bildreferenzen. Beim Erzeugen
+des Explosionsobjekts wird diese Gesamtdauer zur Lebenszeit
+(siehe [FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C)).
+
+Der Einmal-Eclip bleibt optional. Für einen vorhandenen Zielclip
+muss dessen Wandtexturziel deklariert und ungleich null sein;
+die vorherigen direkten Animationsprüfungen sichern seine
+Bildfolge und Bilddauer ab. Anders als beim Vorladen ist -1
+der einzige Sentinel für einen fehlenden Einmal-Eclip. Eine
+anfängliche EF_ONE_SHOT-Markierung ist keine dauerhafte Ausnahme,
+weil die Engine sie beim Reset löscht.
+
+Der Reader ermittelt für jeden Eclip die Menge seiner verweisenden
+Texturen durch ein Flag und den maximalen Bitmap-Index dieser
+Quellen. Er prüft später nur die für den Trefferpfad benötigten
+Maxima; die bestehende Bedarfsmaske markiert auch Einmal-Ziele.
+Zusätzlich temporär 240 Byte auf 16-Bit- bzw. 360 Byte auf
+32-Bit-unsigned-int-Systemen, zuzüglich 26 Byte im TmapInfo-Leser
+während dessen Laufzeit. Keine zusätzlichen Seek-Operationen
+oder dauerhaft gespeicherten Metadaten.
+
+**Ausgeführte Tests:** Lokaler strikter C89-Reader mit UBSan
+gegen #131 plus unabhängiges Python-Modell: 60 synthetische Fälle
+(26 akzeptiert, 34 abgelehnt) und 3874 Referenzvarianten (1897
+akzeptiert, 1977 abgelehnt). Alle erwartungsgemäß, fünf identische
+PIG-Vorkommen, privates Archiv unverändert. Nach Korrektur der
+gemeinsamen synthetischen Fixture (fehlende Verweise = -1)
+erneut 60/60. Neue feste C89- und korrigierte Integrationsfixtures
+warten auf CI. Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md)
+und [Werkzeuganleitung](../../modern/tools/README.md) enthalten
+Geltungsbereich und Aufrufe. Keine vollständige Simulation der
+Treffer, keine neuen Sound-, UV-, Zeitgeber- oder Eigentumsregeln,
+kein Originalspieltest und keine neue Schreibfreigabe.

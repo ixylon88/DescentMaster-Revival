@@ -19,6 +19,8 @@ def fixture():
     data = bytearray(end + 8 + 2 * 17)
     struct.pack_into('<II', data, 0, end, 1)
     struct.pack_into('<I', data, end, 2)
+    for i in range(800):
+        struct.pack_into('<i', data, 1608+26*i+22, -1)
     for i in range(70):
         struct.pack_into('<i', data, 22916 + 82*i, -1)
     for i in range(30):

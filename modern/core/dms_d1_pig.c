@@ -160,13 +160,17 @@ static int gun_parents(const unsigned char parents[10],
    consumers: current-frame substitution and wall-effect bitmap paging.
    Summarize each declared record once, then resolve one-hop references. */
 static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
-    unsigned int textures, const unsigned char maps[1600], const unsigned int vpage[70])
+    const DmsD1PigMetadata *m, const unsigned char maps[1600],
+    const unsigned int vpage[70], const unsigned char linked[60],
+    const unsigned int source_max[60])
 {
-    unsigned char b[130], needs[60];
+    unsigned char b[130], needs[60], one_shot[60];
     unsigned int i, j, wall, obj, bitmap, current[60], page[60];
-    unsigned long frames_count, duration, frame, critical, flags, target;
+    unsigned long frames_count, duration, frame, critical, flags, target, destroyed, vclip;
     int direct, runtime, paging;
     memset(needs, 0, sizeof(needs));
+    for (i = n; i < 60U; ++i)
+        if (linked[i]) return 0;
     for (i = 0U; i < n; ++i) {
         if (!take(r, b, sizeof(b))) return 0;
         wall = (unsigned int)b[90] | ((unsigned int)b[91] << 8);
@@ -192,6 +196,27 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
                 if (bitmap > page[i]) page[i] = bitmap;
             }
         }
+        one_shot[i] = wall > 0U && wall < m->textures;
+        /* The collision consumer follows TmapInfo, even without a direct
+           animation destination. Reset clears EF_ONE_SHOT. */
+        destroyed = le32(b + 102U);
+        if (linked[i] && destroyed != 0xffffffffUL) {
+            if (destroyed == 0UL || destroyed >= m->textures) return 0;
+            if (source_max[i] > *bitmap_max) *bitmap_max = source_max[i];
+            bitmap = (unsigned int)maps[2UL*destroyed] |
+                     ((unsigned int)maps[2UL*destroyed+1UL] << 8);
+            if (bitmap > *bitmap_max) *bitmap_max = bitmap;
+            vclip = le32(b + 106U);
+            if (vclip >= 70UL || m->vclip_frames[vclip] == 0U ||
+                le32(m->vclip_play_time[vclip]) == 0UL ||
+                le32(m->vclip_play_time[vclip]) >= 0x80000000UL) return 0;
+            if (vpage[vclip] > *bitmap_max) *bitmap_max = vpage[vclip];
+            target = le32(b + 110U);
+            if (target != 0xffffffffUL) {
+                if (target >= n) return 0;
+                needs[target] |= 4U;
+            }
+        }
         if (!direct) continue;
         if ((wall != 65535U && wall >= 800U) ||
             (obj != 65535U && obj >= 210U) ||
@@ -203,7 +228,7 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
         if (wall != 65535U) {
             target = le32(b + 102U);
             if (target < 0x80000000UL) {
-                if (target >= textures) return 0;
+                if (target >= m->textures) return 0;
                 bitmap = (unsigned int)maps[2UL*target] |
                          ((unsigned int)maps[2UL*target+1UL] << 8);
                 if (bitmap > *bitmap_max) *bitmap_max = bitmap;
@@ -229,6 +254,7 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
         }
     }
     for (i = 0U; i < n; ++i) {
+        if ((needs[i] & 4U) && !one_shot[i]) return 0;
         if ((needs[i] & 1U) && current[i] > *bitmap_max)
             *bitmap_max = current[i];
         if ((needs[i] & 2U) && page[i] > *bitmap_max)
@@ -237,17 +263,41 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
     return skip(r, (60UL - n) * 130UL);
 }
 
+/* Every declared texture may be selected by a secondary texture value.
+   Index zero is included because orientation bits can make that value nonzero. */
+static int texture_effects(PigReader *r, unsigned int textures,
+    const unsigned char maps[1600], unsigned char linked[60],
+    unsigned int source_max[60])
+{
+    unsigned char b[26];
+    unsigned int i, bitmap;
+    unsigned long e;
+    memset(linked, 0, 60U);
+    memset(source_max, 0, 60U * sizeof(*source_max));
+    for (i = 0U; i < textures; ++i) {
+        if (!take(r, b, sizeof(b))) return 0;
+        e = le32(b + 22U);
+        if (e == 0xffffffffUL) continue;
+        if (e >= 60UL) return 0;
+        linked[e] = 1U;
+        bitmap = (unsigned int)maps[2U*i] | ((unsigned int)maps[2U*i+1U] << 8);
+        if (bitmap > source_max[e]) source_max[e] = bitmap;
+    }
+    return skip(r, (800UL - textures) * 26UL + 500UL);
+}
+
 /* Keep lookup summaries local to the effect section, not the robot walk. */
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max)
 {
-    unsigned char maps[1600];
-    unsigned int n, vpage[70];
+    unsigned char maps[1600], linked[60];
+    unsigned int n, vpage[70], source_max[60];
     return count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
-        skip(r, 800UL * 26UL + 500UL) && count(r, 70U, &n) &&
+        texture_effects(r, m->textures, maps, linked, source_max) &&
+        count(r, 70U, &n) &&
         frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
                m->vclip_play_time, vpage) &&
-        count(r, 60U, &n) && effects(r, n, bitmap_max, m->textures, maps, vpage);
+        count(r, 60U, &n) && effects(r, n, bitmap_max, m, maps, vpage, linked, source_max);
 }
 
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,

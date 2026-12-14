@@ -806,3 +806,19 @@ artifact/mutation suites not rerun. Next derive actual collision
 sources via TmapInfo and validate explosion / one-shot consumers
 separately, then timers, sounds and remaining level context.
 No writer change.
+
+PR #131 merged; both final CI workflows passed. PR #132 checks
+potential hit sources selected by declared TmapInfo links, including
+texture zero when encoded orientation makes the secondary value
+nonzero. For destructible sources require valid nonzero final texture,
+source/final bitmap mappings, defined positive-lifetime explosion
+Vclip and optional declared one-shot with nonzero declared wall
+destination. No permanent EF_ONE_SHOT exemption. Temporary flags
+and maxima, no extra seek or retained growth. Local C89 UBSan vs
+#131 baseline and independent oracle: 60 synthetic (26/34), 3874
+reference (1897/1977), five matching PIG occurrences, archive unchanged.
+60 synthetic cases rerun after shared fixture sentinel correction.
+New C regression cases and integrated fixture changes pending CI.
+Earlier private matrices/artifacts not rerun. Next investigate
+one-shot ownership and time consumers, sound and UV/bitmap safety,
+and remaining initial level context. No new writer authorization.
