@@ -2995,7 +2995,7 @@ Quellen:
 [Werkzeuge](../../modern/tools/README.md),
 [PR #126](https://github.com/ixylon88/DescentMaster-Revival/pull/126).
 
-## Spezialeffekte: eine Animation für viele Flächen (#54)
+## Spezialeffekte: eine Animation für viele Flächen ([PR #127](https://github.com/ixylon88/DescentMaster-Revival/pull/127))
 
 Ein Lüfter muss nicht als geometrisch rotierendes Objekt gebaut werden.
 Mehrere Bilder derselben Textur erzeugen die Bewegung. Die Engine kann
