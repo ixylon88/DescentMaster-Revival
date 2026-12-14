@@ -2175,3 +2175,27 @@ The final tested blob IDs are:
 No previous private matrices, full parser or original-game run.
 The older direct-only Python matrix needs scope-aware expectations
 before rerun on targets with incoming critical references.
+
+### Eclip destruction resource inventory (PR #130)
+
+Python 3.13.5, existing libarchive helper. From the repository root:
+
+```sh
+python modern/tools/inspect_d1_eclip_destruction.py --self-test
+python modern/tools/inspect_d1_eclip_destruction.py --self-test /private/variants.7z
+```
+
+Only the known Registered reference PIG is interpreted (SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe).
+Actual local result: 14 synthetic cases passed, five matching PIG
+occurrences, 37 wall paging sources (9 texture, 37 Vclip, 9 Eclip
+links), nine potential collision source clips with one-shot links,
+zero findings. Archive SHA-256 unchanged. Direct checkout DNS failed;
+existing audit_d1_assets.py was reconstructed and checked against its
+Git blob. Local Git blobs:
+
+- inspect_d1_eclip_destruction.py: eff2c217b8e78f97507326436818a830a2ebb161
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+Only aggregate results are printed for matching PIGs; no game data
+committed. Research only, no C89 test or write authorization.
