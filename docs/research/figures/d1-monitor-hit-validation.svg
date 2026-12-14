@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 482" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Monitor-Treffer: erreichbare Ressourcen</title>
+  <desc id="desc">TmapInfo bestimmt die potenziellen Eclip-Quellen unabhängig vom eigenen Animationsziel. Bei einem zerstörbaren Eclip muss die endgültige Textur und der Explosions-Vclip gültig sein. Ein Einmal-Eclip ist optional, benötigt aber ein gültiges nichtnull Wandziel.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="940" height="482" rx="16" fill="#f8fafc"/>
+  <text x="470" y="34" font-size="24" font-weight="bold" text-anchor="middle" fill="#172b43">Monitor-Treffer: erreichbare Ressourcen</text>
+  <g stroke-width="1.5"><rect x="32" y="60" width="260" height="72" rx="9" fill="#e9edf2" stroke="#64748b"/><rect x="340" y="60" width="260" height="72" rx="9" fill="#e1eefb" stroke="#487eaf"/><rect x="648" y="60" width="260" height="72" rx="9" fill="#e1eefb" stroke="#487eaf"/></g>
+  <g text-anchor="middle" font-size="16"><g fill="#334155"><text x="162" y="87" font-weight="bold">Sekundärtextur u ≠ 0</text><text x="162" y="110">t = u &amp; 0x3fff (auch 0)</text></g><g fill="#234e77"><text x="470" y="87" font-weight="bold">TmapInfo[t].eclip_num</text><text x="470" y="110">−1 oder deklarierter Eclip</text><text x="778" y="87" font-weight="bold">Potenzielle Quelle</text><text x="778" y="110">eigenes Texturziel nicht nötig</text></g></g>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M292 96H340"/><path d="M600 96H648"/><path d="M778 132V151H470V164"/></g>
+  <path d="M470 165L625 214L470 263L315 214Z" fill="#fff4d2" stroke="#b69236" stroke-width="1.6"/>
+  <g text-anchor="middle" fill="#704c09"><text x="470" y="209" font-size="17" font-weight="bold">dest_bm_num ≠ −1?</text><text x="470" y="232" font-size="14">potenziell zerstörbar</text></g>
+  <path d="M315 214H162V278" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="234" y="204" font-size="15" fill="#526a80">Nein</text>
+  <rect x="32" y="280" width="260" height="70" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-dasharray="6 4"/>
+  <g text-anchor="middle" fill="#334155"><text x="162" y="306" font-size="16" font-weight="bold">Kein neuer Trefferpfad</text><text x="162" y="329" font-size="14">Paging bleibt getrennt</text></g>
+  <path d="M470 263V278" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/><text x="482" y="276" font-size="14" fill="#216047">Ja</text>
+  <rect x="340" y="280" width="568" height="154" rx="10" fill="#e8f4ed" stroke="#29966d" stroke-width="1.5"/>
+  <g fill="#216047" font-size="16"><text x="358" y="306" font-weight="bold">Verbrauchte Ressourcen prüfen</text><text x="358" y="333">• Ursprungs- und zerstörte Bitmap-Zuordnung</text><text x="358" y="357">• dest_bm_num: nichtnull, deklarierte Textur</text><text x="358" y="381">• dest_vclip: definierte Bilder, positive play_time</text><text x="358" y="405">• dest_eclip: −1 oder deklarierter Clip mit nichtnull Wandziel</text></g>
+  <text x="470" y="460" text-anchor="middle" font-size="14" fill="#526a80">Konservative Ressourcenprüfung; tatsächliche Level-Sichtbarkeit und Treffer sind nicht simuliert.</text>
+</svg>
