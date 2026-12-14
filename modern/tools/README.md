@@ -2080,7 +2080,7 @@ Unchanged inventory script came from the checksum-verified
 repository API, not locally compiled; CI pending.
 No new private mutation matrices or original-game tests.
 
-### D1 Eclip inventory (research, #54)
+### D1 Eclip inventory (PR #127, #54)
 
 Python 3.13.5; existing audit_d1_assets.py libarchive helper for 7z
 input. Run from repository root:
