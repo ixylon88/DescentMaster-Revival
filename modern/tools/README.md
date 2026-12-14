@@ -2199,3 +2199,35 @@ Git blob. Local Git blobs:
 
 Only aggregate results are printed for matching PIGs; no game data
 committed. Research only, no C89 test or write authorization.
+
+### Destruction paging boundary matrix (PR #131)
+
+Use GCC 14.2.0, Python 3.13.5 and the existing libarchive helper.
+From repository root on the Linux host:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fPIC -shared \
+  -fsanitize=undefined modern/core/dms_d1_pig.c -o /tmp/dms-pig.so
+UBSAN_OPTIONS=halt_on_error=1 python modern/tools/verify_d1_destruction_paging.py \
+  /tmp/dms-pig.so --archive /private/variants.7z
+```
+
+Without --archive run only the synthetic cases. The host ctypes
+metadata layout mirrors the existing public C struct; this is
+not a DOS/Win16 ABI test. The independent paging oracle compares
+acceptance/rejection and verifies cleared output on rejection.
+Actual final local result: 39 synthetic trials (27/12), 1092
+private reference trials (722/370), five matching occurrences,
+archive SHA-256 unchanged. All temporary mutation copies restored.
+The pre-optimization matrix also passed. Reconstructed source
+and archive helper checked against GitHub because direct
+checkout DNS remains unavailable. Exact final tested blobs:
+
+- dms_d1_pig.c: d13e2f07958a50736836bf040271b51361cb42b6
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- verify_d1_destruction_paging.py: de85967e50893fc1bc683c7cc8edf19921830254
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+New regressions in test_d1_pig.c are configured but were not
+compiled/run locally; full CI pending. Earlier independent
+matrices, previous CI artifacts and original game not rerun.

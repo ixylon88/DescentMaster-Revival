@@ -3301,3 +3301,65 @@ Noch keine C89-Implementierung für diese Zerstörungsreferenzen.
 Sound, Bildabmessungen, UV-/Transparenz-Zugriff, Zeitgeber und
 vollständige Level-Erreichbarkeit bleiben getrennte Fragen.
 Keine Originalspielausführung und keine neue Schreibfreigabe.
+
+## Spezialeffekte: die Zerstörungsbilder vorladen ([PR #131](https://github.com/ixylon88/DescentMaster-Revival/pull/131))
+
+Die beim Treffer sichtbare Monitorzerstörung benötigt verschiedene
+Bilder. Damit diese beim Spielen möglichst rechtzeitig bereitstehen,
+kennt die Engine bereits beim Vorladen drei getrennte Verweise.
+[PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+prüft jeden der drei Verweise eines passenden Wand-Eclips einzeln
+auf Nichtnegativität. Die Animation oder Zerstörung muss dafür
+noch nicht stattgefunden haben.
+
+![Drei Zerstörungsreferenzen und gemeinsamer Bitmap-Grenzwert](figures/d1-destruction-paging-validation.svg)
+
+Bei der zerstörten Textur gelangen wir über den Texturindex
+$t$ zur tatsächlichen Bitmap. Bei der Explosion (Vclip $v$)
+oder der Einmal-Animation (Eclip $e$) wird eine Bildfolge gelesen.
+Seien $T$ die Texturtabelle, $V_v$ die Bitmapfolge des Vclips,
+$F_e$ die Bitmapfolge des Eclips und $N$ die Zahl der im
+PIG-Verzeichnis enthaltenen Bitmaps. Für die potenziell benutzten,
+nichtnegativen Verweise genügt wiederum ein gemeinsames Maximum:
+
+$$
+B=\max\bigl(\{0\}\cup
+\{T[t]\}\cup
+\{V_v[j]:0\le j<n_v\}\cup
+\{F_e[j]:0\le j<n_e\}\bigr),\qquad B\le N.
+$$
+
+Die Mengen eines negativen Verweises entfallen vollständig.
+Das ist wichtig: Die Laufzeitlogik behandelt manche negativen
+Werte anders, aber das Vorladen benutzt sie nicht. Bei einer
+leeren Bildfolge wird ebenfalls kein Bitmap-Index gelesen.
+Die bereits vorhandenen Strukturregeln für die Vclip-Tabelle
+bleiben unverändert. Ein Eclip ohne direkte Animation darf
+als Paging-Ziel eine leere Bildfolge haben. Die Textur-ID null
+ist für das Vorladen nicht neu verboten; der Trefferpfad ist
+eine andere Frage.
+
+Wir lesen die separate Textur-Bitmap-Tabelle mit 1600 Byte
+und bilden 70 Vclip-Maxima aus den ohnehin durchlaufenen
+Datensätzen. Diese temporären Summaries werden nur während der
+Effekt-Ressourcenphase gebraucht. Zusätzliche temporäre
+Tabellen: 1740 Byte bei 16-Bit- bzw. 1880 Byte bei 32-Bit-unsigned-int,
+zuzüglich 70 Byte im Vclip-Lesehelfer während seiner Ausführung.
+Keine zusätzliche Seek-Operation, keine dynamische Allokation
+und kein Wachstum der dauerhaft gespeicherten Metadaten.
+Der tatsächliche maximale Stackbedarf auf DOS/Win16 ist noch
+nicht gemessen.
+
+**Tests:** Der strikte C89-Reader mit UBSan bestand 39 synthetische
+Varianten (27 akzeptiert, 12 abgelehnt) und 1092 private
+Referenzvarianten (722 akzeptiert, 370 abgelehnt) im Vergleich
+mit einem unabhängigen Python-Modell. Auch die Ausgabe bei
+Fehlern wurde geprüft. Beide Matrixläufe vor und nach der
+Leseoptimierung waren erfolgreich. Fünf übereinstimmende
+PIG-Vorkommen, Archiv unverändert. Neue feste C89-Regressionsfälle
+warten noch auf CI; kein Originalspieltest oder neuer Schreibpfad.
+Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md) enthalten die
+genauen Grenzen und reproduzierbaren Aufrufe. Die tatsächliche
+Trefferlogik in COLLIDE.C, insbesondere das Erzeugen der Explosion
+und die Übernahme eines freien Einmal-Eclips, folgt getrennt.

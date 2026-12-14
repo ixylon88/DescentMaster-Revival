@@ -496,3 +496,50 @@ archive occurrences, inspected once; archive unchanged. Fourteen
 synthetic cases passed, including direct fallback, negative sentinel
 distinction and invalid index/frame/duration mutations. No C89 change,
 original-game execution or new write authorization.
+
+## Destruction paging prerequisites (PR #131)
+
+The existing streaming metadata reader now checks the three signed
+destruction links at Eclip offsets 102, 106 and 110 independently for
+each declared Eclip with a wall destination. This follows the
+nonnegative tests in pinned
+[PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+(paging_touch_wall_effects). No new restriction on negative links;
+object-only effects and effects with no destination have no new
+destruction paging consumer.
+
+For a nonnegative dest_bm_num require a declared texture ID and
+check the unsigned mapped bitmap index from the separate Textures
+array. The declared texture bound is conservative, not simply
+the physical capacity of 800. Zero is allowed in this paging path.
+For nonnegative dest_vclip require physical index 0..69 and check
+all frames of its already validated frame count. Undefined Vclip
+slots (count -1, previously accepted by the reader) have an empty
+paging range and are not newly rejected. For nonnegative dest_eclip
+require a declared Eclip index and reuse the existing one-hop
+paging need and maximum; a signed nonpositive frame count makes
+the paging loop empty. No recursive traversal.
+
+The metadata reader retains 1600 raw texture mapping bytes and
+70 temporary unsigned-int Vclip maxima within the effect resource
+phase (1740 bytes for a 16-bit unsigned int, 1880 for 32-bit).
+Reading each Vclip's remaining 70 bytes replaces a skip; reading
+the 1600-byte Textures array replaces the corresponding portion
+of a skip. No new seek, no second pass, no heap allocation or
+retained metadata growth. A temporary Vclip record buffer adds
+70 bytes while that helper runs; stack high-water mark is not
+measured on DOS/Win16. Referenced bitmap maxima are folded into
+the existing final directory bound (inclusive of the built-in
+index zero). Failure clears output as before.
+
+Local strict GCC C89 shared reader with UBSan: independent
+Python paging-only oracle, 39 synthetic variants (27 accepted,
+12 rejected), 1092 reference variants (722 accepted, 370 rejected),
+all as expected including cleared failure output and restored
+temporary copies. Five fingerprint matches, archive SHA-256
+unchanged. Both complete matrix runs (before and after the
+read optimization) passed. Existing C89 test file has additional
+regressions; these and full legacy integration await CI, not
+locally run. No actual level reachability, collision rules,
+one-shot ownership, positive explosion lifetime, timer or sound
+checks added here. No new write authorization.

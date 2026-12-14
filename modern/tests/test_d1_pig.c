@@ -331,6 +331,51 @@ static void critical_effects(void)
     check(build(), "restore fixture after critical effect checks");
 }
 
+static void destruction_paging(void)
+{
+    DmsD1PigMetadata m;
+    const long a = 28656L, b = a + 130L;
+    mutate(a - 4L, 2UL, 4U);
+    mutate(a + 4L, 1UL, 4U);
+    mutate(a + 8L, 1UL, 4U);
+    mutate(a + 92L, 65535UL, 2U);
+    mutate(a + 98L, 0xffffffffUL, 4U);
+    mutate(b + 90L, 65535UL, 2U);
+    mutate(b + 92L, 65535UL, 2U);
+    mutate(a + 102L, 583UL, 4U);
+    mutate(a + 106L, 69UL, 4U);
+    mutate(a + 110L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "paging accepts last declared texture and physical Vclip");
+    mutate(8L + 2L*583L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U,
+          "destroyed texture mapping exceeds directory, output cleared");
+    mutate(8L + 2L*583L, 0UL, 2U);
+    mutate(a + 102L, 584UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "destroyed texture outside declared range");
+    mutate(a + 102L, 0xfffffffeUL, 4U);
+    mutate(a + 106L, 70UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "destruction Vclip beyond physical array");
+    mutate(a + 106L, 65UL, 4U);
+    mutate(22912L + 82L*65L + 18L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "paged Vclip frame bitmap checked");
+    mutate(22912L + 82L*65L + 18L, 0UL, 2U);
+    mutate(a + 106L, 0x80000000UL, 4U);
+    mutate(a + 110L, 2UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "destruction Eclip beyond declared count");
+    mutate(a + 110L, 1UL, 4U);
+    mutate(b + 4L, 31UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "static destruction target paging overflow");
+    mutate(b + 4L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "negative paging links and empty frame loop");
+    mutate(a + 90L, 65535UL, 2U);
+    mutate(a + 92L, 0UL, 2U);
+    mutate(a + 102L, 800UL, 4U);
+    mutate(a + 106L, 70UL, 4U);
+    mutate(a + 110L, 60UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "object-only effect has no destruction paging consumer");
+    check(build(), "restore fixture after destruction paging checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -350,6 +395,7 @@ static int self_test(void)
     parent_chains();
     effect_basics();
     critical_effects();
+    destruction_paging();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
