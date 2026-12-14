@@ -2307,3 +2307,50 @@ on both SVG files. Rendered SVG blobs:
 34c3baf76dbf2fbc65fe7347723102c122881b10 and
 044e7b8831c20bdcd60ef984b73de1a7f1b230bd. No new C89 tests or
 prior artifact/mutation reruns for this research-only change.
+
+### One-shot texture restore inventory (PR #134)
+
+Python 3.13.5 and existing libarchive helper. From repository root:
+
+```sh
+python modern/tools/inspect_d1_oneshot_restore.py --self-test
+python modern/tools/inspect_d1_oneshot_restore.py --self-test \
+  --archive /private/variants.7z \
+  --root Descent-14 --root Descent-14a --root Descent-15 \
+  --root DescentAnniversary-14a --root Descent-Venture-14a \
+  --fallback Descent-LevelsOfTheWorld \
+  --special /private/special.7z --special-root Descent-15
+```
+
+Use the same explicitly matched corpus and assumptions as the
+previous private reference inventory. Actual result: nine synthetic
+checks; 22 saves, 11 distinct RDLs, 50244 side records, 29952
+candidate face observations. Seven temporary texture roles, nine
+source/final pairs. Six initial and six saved temporary-role
+observations, all unchanged including orientation bits; zero newly
+observed temporary-role assignments; four source-to-final
+candidates. Both archive hashes unchanged. No private member paths
+or raw saves printed or committed.
+
+The prior #133 GitHub Actions script ZIP (artifact 16762715859,
+SHA-256 2a6ce9cc5809bb0b5b380425320889ecbe68a675942621c50ff9c6f7503c021c)
+provided the reused modules because direct Git DNS is still
+unavailable. Local tested blob IDs:
+
+- inspect_d1_oneshot_restore.py: 7b68a21863043580c3b780187325233a9ae3f8db
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_archive_positions.py: e0890c80207542cca88594a1d027a8535cbc353a
+- inspect_d1_layout.py: 7d4689f406f45c8560410eaa32efef78f23284f6
+- inspect_d1_side_textures.py: 8e73a6bd12a2b50d9228e45b3973ed014338ea96
+
+The new SVG was rendered and visually inspected locally using
+CairoSVG:
+
+```sh
+python -m cairosvg docs/research/figures/d1-oneshot-restore.svg -o /tmp/oneshot-restore.png
+```
+
+SVG blob 7c5b2885ac45043897560d9c2c5a23c4f9351d5e.
+No C89 tests or original-game runtime reproduction in this
+research-only step. The earlier diagnostic executable artifact
+and mutation matrices were not rerun.
