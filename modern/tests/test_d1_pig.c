@@ -276,6 +276,61 @@ static void effect_basics(void)
     check(build(), "restore fixture after effect checks");
 }
 
+static void critical_effects(void)
+{
+    DmsD1PigMetadata m;
+    const long a = 28656L, b = a + 130L;
+    mutate(a - 4L, 2UL, 4U);
+    mutate(a + 4L, 1UL, 4U);
+    mutate(a + 8L, 1UL, 4U);
+    mutate(a + 92L, 65535UL, 2U);
+    mutate(a + 98L, 1UL, 4U);
+    mutate(b + 90L, 65535UL, 2U);
+    mutate(b + 92L, 65535UL, 2U);
+    mutate(b + 4L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "static forward critical target, no duration consumed");
+    mutate(b + 86L, 30UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "critical target current index outside physical frames");
+    mutate(b + 86L, 29UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "static target physical current frame, not declared count");
+    mutate(b + 76L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "critical current bitmap outside directory");
+    mutate(b + 76L, 0UL, 2U);
+    mutate(b + 4L, 31UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "wall preloading checks target frame range");
+    mutate(a + 90L, 65535UL, 2U);
+    mutate(a + 92L, 0UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "object substitution does not preload alternate frame list");
+    mutate(a + 94L, 1UL, 4U);
+    mutate(a + 98L, 60UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "critical object source skips alternate substitution");
+    mutate(a + 90L, 0UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "wall preload consumes positive link even for critical source");
+    mutate(a + 98L, 0xfffffffeUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "critical source with negative link skips both consumers");
+    mutate(a + 94L, 4UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "stopped source can restart and consume invalid link");
+    mutate(a + 98L, 2UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "alternate beyond declared count");
+    mutate(a + 98L, 1UL, 4U);
+    mutate(b + 4L, 2UL, 4U);
+    mutate(b + 86L, 0UL, 4U);
+    mutate(b + 20L, 1UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "paging checks unselected declared bitmap");
+    mutate(b + 20L, 0UL, 2U);
+    mutate(b + 4L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "negative static frame count makes paging loop empty");
+    mutate(a + 98L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "self alternate is not recursion");
+    mutate(a + 98L, 1UL, 4U);
+    mutate(b + 90L, 0UL, 2U);
+    mutate(b + 4L, 1UL, 4U);
+    mutate(b + 8L, 1UL, 4U);
+    mutate(b + 98L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "two direct alternates can form a cycle");
+    check(build(), "restore fixture after critical effect checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -294,6 +349,7 @@ static int self_test(void)
     model_bounds();
     parent_chains();
     effect_basics();
+    critical_effects();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
