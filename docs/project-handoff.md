@@ -822,3 +822,25 @@ New C regression cases and integrated fixture changes pending CI.
 Earlier private matrices/artifacts not rerun. Next investigate
 one-shot ownership and time consumers, sound and UV/bitmap safety,
 and remaining initial level context. No new writer authorization.
+
+PR #132 merged; both final CI workflows passed. PR #133 is
+one-shot clock/ownership research. For normal initialized direct
+clocks, positive duration and valid frame count already imply
+safe subtraction, negative-only additions and bounded frame index.
+No new rejection on raw PIG timer. Fresh one-shot completes when
+cumulative processed time strictly exceeds n*d; completion only
+once even with further wraps. Python 22376 loop comparisons plus
+four explicit completion cases passed. Reference PIG: 46 direct
+effects, seven distinct one-shot targets, d=72..16384, all raw
+timers differ from d, none negative, worst normal-frame advances
+183 per direct clip, one-shot n*d=32766..32768. Five fingerprint
+matches, archive unchanged. Both script blobs and two locally
+rendered SVGs matched GitHub. No C89 change, new authorization
+or original-game execution. STATE.C restores saved secondary
+textures after level reset without restoring Eclip ownership;
+possible orphaned temporary texture is an open research question,
+not an established defect or rejection criterion. Next investigate
+actual level/save evidence and source semantics of restored
+one-shot textures, sound consumers, UV/bitmap dimensions and
+remaining level context. Earlier private matrices/artifacts
+not rerun.
