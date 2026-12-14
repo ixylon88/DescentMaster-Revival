@@ -1633,3 +1633,40 @@ New parser expects five acceptances/four rejections (51
 already rejected by baseline). New C89 code not locally
 compiled; CI pending. No real linked door sample, previous
 mutation matrices not rerun, no writer authorization.
+
+## One-shot Eclip texture restore research (PR #134)
+
+Pinned [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+writes wall_num, tmap_num and tmap_num2 for all six sides of
+each segment (lines 725–733). The in-level restore invokes
+StartNewLevelSub before reading these fields (lines 900 and
+1006–1014). [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)
+calls reset_special_effects; [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+clears ownership and EF_ONE_SHOT. The saved secondary texture
+does not reconstruct that ownership. The resulting hypothetical
+orphaned temporary texture is not a reproduced game defect.
+
+The independent read-only inventory derives temporary texture
+roles from declared TmapInfo source links, dest_bm_num and
+dest_eclip, and the latter's changing_wall_texture. It compares
+the low 14 bits of original and saved secondary textures and
+separately counts unchanged full encoded values. Candidate faces
+are exterior faces or faces with an original or saved wall;
+internal faces without either wall are not counted. Require exact
+in-level v7 layout with independently resolved RDL segment count
+and the known PIG fingerprint. No attempt to infer hit history,
+visibility, or original ownership from a texture alone.
+
+Actual result: 22 selected original saves, 11 distinct matched
+RDLs, 50,244 side records, 29,952 candidate face observations.
+Seven temporary roles and nine source/final pairs in the matching
+PIG. Six original and six saved temporary-role observations;
+all six retain the full encoded original secondary texture.
+Zero source-to-temporary or other-to-temporary observations.
+Four source-to-final candidates, not proof of actual hits.
+Counts include repeated observations of the same level. The
+six unchanged observations disprove a blanket assumption that
+a texture used as a one-shot destination is necessarily a
+transient state in a save. No new rejection or repair policy.
+Nine synthetic comparisons/layout checks passed, both archives
+unchanged. No C89 change or runtime game reproduction.
