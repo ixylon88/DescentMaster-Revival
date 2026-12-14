@@ -755,3 +755,19 @@ blobs verified. New CI pending; #126/#127 artifact local rerun and
 earlier unrelated private matrices not repeated. No writer change.
 Next investigate critical clip consumers and indirect frame safety,
 then destruction and timing arithmetic.
+
+PR #128 merged; both final CI workflows passed. PR #129 validates
+potential one-hop critical alternate consumers (runtime current frame
+and wall-effect paging range), including forward/backward references.
+No recursion or cycle prohibition. Conservative declared target bound;
+static no-destination targets only checked for consumed fields.
+Temporary 60 bytes plus 120 unsigned ints, no retained growth or
+extra seeks. C89 ASan/UBSan 273 checks passed; plain compiled reader
+versus Python oracle: 31 synthetic and 1668 reference trials all
+expected (19/12, 894/774), five matching occurrences, archive unchanged.
+Sanitized matrix timed out; plain full matrix completed. Reference
+has nine consumed links to seven targets, all with direct destinations.
+Six tested blobs verified. Earlier matrices and local CI artifact
+rerun pending; no writer change. Next examine destruction links in
+COLLIDE.C and PAGING.C (texture, Vclip, Eclip), then Eclip timer
+arithmetic and remaining initial level context.
