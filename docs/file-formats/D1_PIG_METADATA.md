@@ -588,3 +588,54 @@ all 60 synthetic cases passed again; reference matrix used the same
 unchanged reference data and earlier dependency revision. Added C89
 fixture cases and corrected synthetic integration fixture sentinels,
 not compiled/executed locally; CI pending.
+
+## Eclip clock and one-shot ownership (PR #133, research)
+
+Pinned [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C),
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C),
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C),
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C).
+
+init_game calls init_special_effects, which initializes every declared
+time_left to vc.frame_time; a newly acquired one-shot similarly initializes
+time_left and frame_count. Level reset clears ownership (segnum = -1) and
+EF_ONE_SHOT/EF_STOPPED but does not reset time_left or frame_count itself.
+The model below assumes initialized, unstopped direct effects, valid
+positive duration d and frame count n as checked by #128, nonnegative
+normal FrameTime D <= 13107, and current timer 0 <= s <= d.
+The subtraction s-D lies in [-13107, INT32_MAX]. While negative,
+adding positive d cannot overflow signed 32-bit (the sum lies between
+-13106 and INT32_MAX-1 under these assumptions). The loop restores
+0 <= s <= d. The increment of an already valid frame index is at most
+n <= 30 before the wrap. Thus the normal initialized clock needs no
+additional bound on the raw resource time_left. This is an inductive
+arithmetic result, not a complete proof of every engine execution path;
+debug/demo timing, other writers and competing state changes remain open.
+
+The mathematical count q is max(0, ceil((D-s)/d)); the resulting index
+is (k+q) mod n and timer s-D+q*d. An active one-shot completes exactly
+once if q >= n-k, even with further wraps in the same call. A fresh
+one-shot starts at s=d, k=0, so completion occurs on the first processed
+cumulative time E strictly greater than n*d. At E=n*d the last frame
+is still selected and the timer is zero. n*d is a mathematical product
+only: the engine does not need to compute it in a signed 32-bit value.
+q <= ceil(13107/d) <= 13107; no arbitrary loop-cost rejection.
+
+Reference PIG inventory: 46 direct effects, d=72..16384 raw, all
+46 initial time_left values differ from d, none negative. Seven
+distinct one-shot targets, n*d=32766..32768 raw (about half a second);
+worst per-direct-clip normal frame catch-up bound 183. Five matching
+archive occurrences, one inspected, archive unchanged. Independent
+Python direct loop versus closed formula: 22376 comparisons plus
+four explicit completion cases passed. No C89 change, no original
+game execution or new authorization.
+
+STATE.C saves/restores secondary texture indices, but does not
+serialize the Eclip ownership table. It starts the level (including
+reset_special_effects) before restoring saved segment-side textures.
+A snapshot during a one-shot may therefore leave a temporary texture
+without its former owner after restore. This is a source-derived
+possibility, not a reproduced game bug or a rejection criterion.
+Investigate private save/level evidence and runtime behavior before
+imposing any constraint on such saved textures.
