@@ -297,7 +297,7 @@ of unused negative or zero resource durations. The blastable
 and nonanimated scope is unchanged. Net metadata growth 120
 bytes. See [validation details](D1_REGISTERED_VALIDATION.md).
 
-## Effect clips (Eclips): resource inventory (research)
+## Effect clips (Eclips): resource inventory (PR #127)
 
 Pinned [EFFECTS.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.H),
 [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
