@@ -3425,3 +3425,100 @@ und [Werkzeuganleitung](../../modern/tools/README.md) enthalten
 Geltungsbereich und Aufrufe. Keine vollständige Simulation der
 Treffer, keine neuen Sound-, UV-, Zeitgeber- oder Eigentumsregeln,
 kein Originalspieltest und keine neue Schreibfreigabe.
+
+## Spezialeffekte: Besitz und Zeitsteuerung der Einmal-Eclips ([PR #133](https://github.com/ixylon88/DescentMaster-Revival/pull/133))
+
+Ein Einmal-Eclip ist keine zusätzliche Instanz pro getroffener Wand.
+Die Engine benutzt einen bereits vorhandenen Ressourcendatensatz,
+ordnet ihn vorübergehend einer Segmentseite zu und gibt ihn beim
+ersten vollständigen Bildumlauf wieder frei. Ein weiterer Treffer
+mit demselben bereits belegten Ziel führt direkt zur zerstörten
+Textur auf der weiteren betroffenen Seite.
+
+![Einmal-Eclip: Belegung, Abschluss und direkter Ersatz bei belegtem Ziel](figures/d1-eclip-ownership.svg)
+
+Die Zeitsteuerung ist vom Besitz zu unterscheiden.
+In [GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C)
+ruft init_game die Initialisierung der Spezialeffekte auf.
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+setzt dabei die Restzeit auf die Bilddauer.
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+initialisiert zusätzlich den Bildindex auf null, wenn ein
+Einmal-Eclip neu belegt wird. Der Level-Reset in EFFECTS.C
+löscht dagegen Besitz- und Stopp-Markierungen, nicht jedoch
+den Zeitgeber und Bildindex. Das ist ein wichtiger Unterschied
+zwischen den anfänglichen Rohdaten und dem Laufzeitzustand.
+
+Seien $s$ die Restzeit, $d$ die positive Bilddauer, $D$ die
+vergangene Frame-Zeit, $n$ die Bildanzahl und $k$ der Bildindex.
+Ein normal initialisierter, laufender Clip besitzt die Invariante
+
+$$0\le s\le d,\qquad 0\le k<n\le30.$$
+
+Für gewöhnliche Frame-Zeiten $0\le D\le13107$ und
+$1\le d\le 2^{31}-1$ bleibt die Subtraktion
+$s-D$ im vorzeichenbehafteten 32-Bit-Bereich. Die Schleife
+addiert $d$ ausschließlich zu einem negativen Wert.
+Auch diese Addition kann unter der Invariante nicht
+überlaufen. Die Bildanzahl begrenzt die Indexerhöhung vor
+jedem Umlauf. Nach dem Update gilt die Invariante erneut.
+
+Wie zuvor ist die Anzahl der Bildwechsel
+
+$$q=\max\left(0,\left\lceil\frac{D-s}{d}\right\rceil\right).$$
+
+Der erste Umlauf eines aktuell belegten Clips erfolgt genau
+dann, wenn $q\ge n-k$. Der Besitz wird dabei gelöscht.
+Weitere Umläufe im selben Schleifendurchlauf dürfen den
+Einmal-Abschluss daher nicht wiederholen.
+
+Bei einer neuen Belegung gilt $s=d$ und $k=0$. Sei $E$
+die kumulierte verarbeitete Zeit eines ununterbrochen laufenden
+Clips seit der Belegung. Die Engine beendet die Animation beim
+ersten verarbeiteten Zeitpunkt mit
+
+$$E>nd.$$
+
+Das strikte Größerzeichen ist wesentlich: Die Schleifenbedingung
+in EFFECTS.C lautet (kurzer zugeschriebener Originalauszug,
+Parallax Software, Copyright 1993–1998) "while (ec->time_left < 0)".
+Bei $E=nd$ ist die Restzeit null und das letzte Bild noch
+ausgewählt. Die Multiplikation $nd$ dient hier der mathematischen
+Erklärung; sie muss in der Engine nicht als 32-Bit-Produkt
+berechnet werden.
+
+![Strikter Abschlusszeitpunkt am Beispiel von vier Bildern](figures/d1-eclip-clock-boundary.svg)
+
+**Befund aus der Referenz-PIG:** 46 direkt animierte Eclips,
+Bilddauer 72 bis 16384 rohe Einheiten. Alle 46 anfänglichen
+Restzeitwerte unterscheiden sich von der Bilddauer, keiner ist
+negativ. Die sieben unterschiedlichen Einmal-Zielclips besitzen
+Produkte $nd$ von 32766 bis 32768, also etwa eine halbe Sekunde.
+Für einen direkten Referenzclip sind bei einem maximalen
+normalen Frame höchstens 183 Bildwechsel nötig (analytische
+Schranke, keine gemessene Laufzeit). Allgemein ist
+$q\le\lceil13107/d\rceil\le13107$. Eine beliebige
+Laufzeit-Obergrenze als zusätzliche Ablehnungsregel ist daraus
+nicht abzuleiten.
+
+**Für den Spielstandeditor:** [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+speichert die Sekundärtextur der Segmentseite, aber nicht die
+Eclip-Besitztabelle. Beim Wiederherstellen wird das Level
+zuerst gestartet und danach die gespeicherte Textur gelesen.
+Damit ist denkbar, dass eine während eines Einmal-Eclips
+gespeicherte temporäre Textur ihren damaligen Besitzer beim
+Wiederherstellen nicht mehr hat. Ob und wie das im Spiel
+sichtbar wird, bleibt zu untersuchen. Das ist keine
+nachgewiesene Fehlfunktion und keine Ablehnungsregel.
+
+**Tests:** 22.376 lokale Python-Vergleiche des geschlossenen
+Modells mit einer direkten Schleifeniteration sowie vier
+zusätzliche explizite Abschlussfälle bestanden. Fünf passende
+PIG-Vorkommen, eines ausgewertet, Archiv unverändert.
+Beide SVGs lokal gerendert und kontrolliert. Die
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md) dokumentieren
+Voraussetzungen und Reproduktion. Das Modell liefert für den
+untersuchten normalen initialisierten Zeitgeber keinen Grund
+für eine neue Ablehnung der rohen PIG-Restzeit. Keine
+C89-Änderung, Originalspielausführung oder neue Schreibfreigabe.
