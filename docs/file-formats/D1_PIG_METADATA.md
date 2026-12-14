@@ -353,3 +353,40 @@ consumed; the inventory does not establish graph reachability,
 destruction target safety, timer safety or canonical unused fields.
 12 synthetic cases pass. The existing C89 reader still skips all
 effect records; no change to rejection rules in this increment.
+
+## Direct Eclip prerequisites (PR #128)
+
+The existing bounded metadata reader now visits each declared 130-byte
+Eclip once. A record with both signed texture destinations equal to -1
+is not directly consumed by reset_special_effects or do_special_effects;
+the frame fields in such records and undeclared records are not examined
+by this rule. Potential indirect consumers are separate future work.
+For all other declared Eclips, including stopped or critical ones,
+require each destination to be -1 or within its physical array
+(Textures 0..799, ObjBitmaps 0..209), num_frames 1..30, initial
+frame_count 0..num_frames-1, signed frame_time 1..INT32_MAX.
+The physical destination bound is not a proof of a declared texture
+or a valid mapping. Reset can restart a stopped effect and reads its
+frame index even for a critical effect; flags do not bypass the check.
+Checking every declared animation frame is a conservative prerequisite
+for subsequent cyclic animation, not a claim each frame is always used.
+
+Track the maximum unsigned bitmap index over the declared frame ranges
+of these directly consumed clips, ignoring unused frame slots. Compare
+it against the PIG bitmap directory count at its existing read site,
+inclusive because PIGGY.C registers an additional built-in bitmap zero.
+No second Eclip pass, new seek, heap allocation or retained metadata
+growth; one 130-byte temporary record and a maximum accumulator.
+The existing failure path leaves the caller's output cleared.
+No new TmapInfo links, critical/destruction target checks, timer
+overflow or loop-cost restrictions, save-write gate or original-game
+execution.
+
+Local GCC 14.2.0 strict C89 with ASan/UBSan: 224 checks, zero
+failures (184 prior checks plus 40 including fixture mutations).
+Independent Python 3.13.5 matrix on synthetic metadata: 33 trials
+(15 accepted, 18 rejected); fingerprint-matched private reference PIG:
+1207 trials (517 accepted, 690 rejected), all expected. Five matching
+PIG occurrences; one inspected, archive SHA-256 unchanged.
+Previous unrelated private mutation suites and full save integration
+not rerun; new CI pending. See the tools README.
