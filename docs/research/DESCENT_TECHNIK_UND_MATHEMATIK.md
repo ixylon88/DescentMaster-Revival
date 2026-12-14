@@ -3133,3 +3133,66 @@ eines untersucht; Archiv unverändert. Neue vollständige CI und
 Originalspieltests stehen aus. Indirekte kritische Clip-Verweise,
 Zerstörungslogik und die eigentliche Zeitgeberarithmetik sind noch
 nicht durch diese Regel abgedeckt. Keine neue Schreibfreigabe.
+
+## Spezialeffekte: kritische Alternativclips ([PR #129](https://github.com/ixylon88/DescentMaster-Revival/pull/129))
+
+Nach der Reaktorzerstörung kann eine Textur ihre Animation wechseln.
+Dafür hält ein Eclip einen weiteren Eclip als Alternative bereit.
+Wichtig ist die Unterscheidung zwischen der Bildauswahl zur Laufzeit
+und dem Vorladen von Wandtexturen: Beide lesen denselben Verweis,
+aber nicht dieselben Felder des Zielclips.
+
+![Zwei unabhängige Verbraucher eines kritischen Alternativclips](figures/d1-eclip-critical-consumers.svg)
+
+In [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+wird nach der Reaktorzerstörung das aktuelle Bild des Alternativclips
+verwendet. Sei $A$ der Ursprungsclip, $B$ sein Alternativclip,
+$k_B$ dessen aktueller Bildindex und $F_B$ sein Bitmap-Array.
+Die Bildauswahl ist schlicht
+
+$$ b=F_B[k_B]. $$
+
+Dagegen lädt [PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+für eine benutzte Wandtextur gegebenenfalls die deklarierte Bildfolge
+des Alternativclips vor. Sei $n_B$ die vorzeichenbehaftete Bildanzahl.
+Es werden die Indizes $0\le j<n_B$ gelesen; bei $n_B\le0$ läuft
+die Schleife gar nicht. Bei einem positiven Wert über 30 würde
+die physische Bildtabelle verlassen. Ein Objekttexturziel hat
+keinen entsprechenden Alternativ-Paging-Zugriff in dieser Funktion.
+
+Beide Operationen benötigen nur einen Verweisschritt. Selbst wenn
+$A$ auf $B$ und $B$ auf $A$ verweist, folgt aus diesen Verbrauchern
+keine rekursive Schleife: Der Bildzugriff liest nicht erneut
+`crit_clip`. Deshalb ist ein allgemeines Zyklenverbot nicht
+begründet. Ein Clip ohne eigenes Ziel kann trotzdem indirekt
+gelesen werden; für ihn erzwingen wir keine nicht konsumierte
+Bilddauer. Bei einem direkten Ziel bleiben die Prüfungen aus
+#128 vollständig erhalten.
+
+Wir prüfen konservativ alle deklarierten Wandziele als mögliche
+Paging-Quellen, ohne bereits zu behaupten, dass die jeweilige
+Wandtextur im aktuellen Level sichtbar ist. Der Zielindex muss
+einen deklarierten Eclip bezeichnen. Für vorwärts und rückwärts
+gerichtete Verweise genügen pro Slot eine Bedarfsmaske und zwei
+temporäre Maxima (aktuelles Bild und Paging-Bildfolge).
+60 Byte plus 120 unsigned-int-Werte, auf 16-Bit-Systemen
+300 Byte insgesamt, auf 32-Bit-Systemen 540 Byte; kein Wachstum
+der dauerhaft gespeicherten Metadaten und kein zusätzlicher Seek.
+
+**Befund:** Die 18 rohen kritischen Verweise aus #127 führen bei
+den hier betrachteten Verbrauchern zu neun potentiell gelesenen
+Verweisen auf sieben verschiedene Zielclips; alle sieben haben
+ein eigenes Texturziel. Die beiden Zugriffsmengen enthalten
+dieselben neun Verweise. Das ist eine Ressourceninventur, keine
+Messung tatsächlich ausgeführter Spielzustände.
+
+**Tests:** 273 lokale C89-Prüfungen mit ASan/UBSan ohne Fehler.
+Der vollständige unabhängige Python-Vergleich mit dem uninstrumentierten
+strikten C89-Build ergab 31 synthetische Fälle (19 akzeptiert, 12
+abgelehnt) und 1668 Referenzvarianten (894 akzeptiert, 774 abgelehnt).
+Alle erwartungsgemäß; privates Archiv unverändert. Der instrumentierte
+Matrixlauf erreichte zuvor das Zeitlimit. Keine neue Schreibfreigabe,
+kein Originalspieltest. Zerstörungsreferenzen, übrige Verbraucher
+und Zeitgeberarithmetik bleiben offen. Siehe
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md).
