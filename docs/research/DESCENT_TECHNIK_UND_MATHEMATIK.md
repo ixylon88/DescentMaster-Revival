@@ -3210,3 +3210,94 @@ kein Originalspieltest. Zerstörungsreferenzen, übrige Verbraucher
 und Zeitgeberarithmetik bleiben offen. Siehe
 [Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
 [Werkzeuganleitung](../../modern/tools/README.md).
+
+## Spezialeffekte: zerstörbare Monitore ([PR #130](https://github.com/ixylon88/DescentMaster-Revival/pull/130))
+
+Ein Monitor kann zunächst eine zyklisch animierte Textur zeigen,
+dann für kurze Zeit eine eigene Zerstörungsanimation abspielen
+und schließlich als dauerhaft zerstörte Textur zurückbleiben.
+Anders als bei der gemeinsamen Bitmap-Zuordnung eines normalen
+Eclips wird dabei die Textur-ID einer konkreten Segmentseite
+geändert. Zusätzlich entsteht beim Treffer ein separates
+Explosionsobjekt.
+
+![Schematische Monitorzerstörung in drei Zuständen](figures/d1-eclip-destruction-overview.svg)
+
+Die drei Ressourcentypen sind zu unterscheiden:
+
+| Feld (Eclip-Offset) | Bedeutung |
+|---|---|
+| dest_bm_num (+102) | Index in Textures, nicht direkt in GameBitmaps |
+| dest_vclip (+106) | Vclip des Explosionsobjekts |
+| dest_eclip (+110) | Optionaler Eclip der einmaligen Wandanimation |
+
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+beginnt mit der zweiten Textur der getroffenen Fläche. Für den
+16-Bit-Wert $u$ sind die unteren 14 Bits die Textur-ID $t$ und
+die oberen beiden Bits die Orientierung $r$:
+
+$$
+t=u\mathbin{\mathrm{AND}}\mathtt{0x3fff},\qquad
+r=u\mathbin{\mathrm{AND}}\mathtt{0xc000}.
+$$
+
+Über TmapInfo gelangt die Engine zum zugehörigen Eclip. Ist
+dieser zerstörbar, nicht als Einmal-Effekt markiert und trifft
+der Schuss tatsächlich einen nichttransparenten Bildpunkt
+(Palettenindex ungleich 255), wird die Explosion ausgelöst.
+[FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C)
+initialisiert die Lebenszeit des neuen Explosionsobjekts aus
+Vclip.play_time. Das ist ein anderer Verbraucher als die
+Animation der Wandtextur.
+
+![Ressourcenverweise und alternative Übergänge bei der Monitorzerstörung](figures/d1-eclip-destruction-consumers.svg)
+
+Der Einmal-Eclip ist nur verwendbar, wenn er vorhanden und gerade
+keiner Segmentseite zugeordnet ist (segnum = -1). Für einen freien
+Zielclip setzt COLLIDE.C die Restzeit auf die Bilddauer, den
+Bildindex auf null, trägt Segment und Seite ein und setzt
+EF_ONE_SHOT. Die zerstörte Textur wird dem Zielclip übergeben.
+Ist kein Ziel vorhanden oder ist es bereits belegt, wird direkt
+die endgültige Textur zugewiesen.
+
+Seien $a$ die temporäre Textur-ID des Einmal-Eclips, $b$ die
+endgültige zerstörte Textur-ID. Unter der Voraussetzung gültiger
+Textur-IDs gilt:
+
+$$
+u_{\mathrm{temp}}=a\mathbin{\mathrm{OR}}r,\qquad
+u_{\mathrm{final}}=b\mathbin{\mathrm{OR}}r.
+$$
+
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+setzt bei Abschluss des Einmal-Eclips die endgültige Textur und
+gibt den Eclip wieder frei. Zwei gleichzeitige Treffer müssen
+also nicht zwei Instanzen derselben Animation erzeugen; ein
+belegter Zielclip führt zum direkten Übergang. Die Skizze ist
+ein schematisches Modell, keine gemessene Spielsequenz.
+
+[PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+benutzt unabhängig davon jeden nichtnegativen Zerstörungsverweis
+eines passenden Wand-Eclips zum Vorladen. Ein nichtnegativer
+dest_vclip kann also auch dann gelesen werden, wenn der Eclip
+gar nicht zerstörbar ist. Umgekehrt wird bei der tatsächlichen
+Zerstörung der Explosions-Vclip ohne Sentinel-Prüfung benutzt.
+Wir müssen daher die beiden Verbraucher getrennt behandeln.
+
+**Binärbefund:** 37 potenzielle Wand-Paging-Quellen besitzen
+37 Vclip-, neun Textur- und neun Eclip-Verweise. Über die
+deklarierten, von null verschiedenen Textur-IDs lassen sich neun
+potenzielle Zerstörungsquellen ermitteln. Alle neun besitzen einen
+Einmal-Eclip-Verweis. Die Auswertung beweist keine Sichtbarkeit im
+aktuellen Level und keine tatsächlichen Treffer. Unter den
+untersuchten Kandidatenprüfungen keine Auffälligkeiten.
+
+**Ausgeführte Tests:** 14 synthetische Fälle des unabhängigen
+Python-Inventars bestanden, fünf identische PIG-Vorkommen im
+privaten Archiv (eine PIG ausgewertet), Archiv unverändert.
+Siehe [Formatreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md).
+Noch keine C89-Implementierung für diese Zerstörungsreferenzen.
+Sound, Bildabmessungen, UV-/Transparenz-Zugriff, Zeitgeber und
+vollständige Level-Erreichbarkeit bleiben getrennte Fragen.
+Keine Originalspielausführung und keine neue Schreibfreigabe.
