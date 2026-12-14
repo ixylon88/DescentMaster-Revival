@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 570" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+ <title id="title">Zerstörungsreferenzen und Verbraucher</title><desc id="desc">Eine Wandtextur liefert über TmapInfo den Ursprungs-Eclip. Bei einem gültigen Treffer wird der Explosions-Vclip benutzt; ein freier Ziel-Eclip kann als einmalige Animation gestartet werden. Andernfalls wird direkt die zerstörte Textur zugewiesen. Paging hat eigene Bedingungen.</desc>
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+ <rect width="940" height="570" rx="16" fill="#f8fafc"/>
+ <text x="470" y="33" text-anchor="middle" font-size="24" font-weight="bold" fill="#172b43">Zerstörungsreferenzen und Verbraucher</text>
+ <g stroke-width="1.5"><rect x="35" y="55" width="260" height="65" rx="9" fill="#e9edf2" stroke="#64748b"/><rect x="340" y="55" width="260" height="65" rx="9" fill="#e1eefb" stroke="#487eaf"/><rect x="645" y="55" width="260" height="65" rx="9" fill="#e1eefb" stroke="#487eaf"/></g>
+ <g text-anchor="middle" font-size="16"><text x="165" y="81" font-weight="bold" fill="#334155">Segmentseite</text><text x="165" y="104" fill="#334155">tmap_num2 &amp; 0x3fff</text><text x="470" y="81" font-weight="bold" fill="#234e77">TmapInfo[t]</text><text x="470" y="104" fill="#234e77">eclip_num</text><text x="775" y="81" font-weight="bold" fill="#234e77">Effects[e]</text><text x="775" y="104" fill="#234e77">Zerstörungsreferenzen</text></g>
+ <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M295 87H340"/><path d="M600 87H645"/><path d="M775 120V140H470V155"/></g>
+ <rect x="305" y="155" width="330" height="70" rx="9" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+ <g fill="#704c09" text-anchor="middle"><text x="470" y="180" font-size="17" font-weight="bold">Zerstörbarer, getroffener Monitor</text><text x="470" y="203" font-size="14">dest_bm_num ≠ −1; nicht transparent</text></g>
+ <path d="M470 225V244H165V260" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <rect x="35" y="260" width="260" height="77" rx="9" fill="#fce9e4" stroke="#bd6a55" stroke-width="1.5"/>
+ <g fill="#873f31" text-anchor="middle"><text x="165" y="285" font-size="16" font-weight="bold">dest_vclip</text><text x="165" y="309" font-size="15">Explosionsobjekt erzeugen</text></g>
+ <path d="M470 225V249" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+ <path d="M470 250L620 300L470 350L320 300Z" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+ <g fill="#704c09" text-anchor="middle"><text x="470" y="291" font-size="16" font-weight="bold">dest_eclip vorhanden</text><text x="470" y="312" font-size="15">und segnum = −1?</text></g>
+ <path d="M620 300H775V359 M470 350V430" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <text x="659" y="289" fill="#216047" font-size="15">Ja</text><text x="480" y="380" fill="#526a80" font-size="15">Nein</text>
+ <rect x="645" y="360" width="260" height="60" rx="9" fill="#e8f4ed" stroke="#29966d" stroke-width="1.5"/>
+ <g fill="#216047" text-anchor="middle"><text x="775" y="384" font-size="16" font-weight="bold">Einmal-Eclip starten</text><text x="775" y="404" font-size="14">temporäre Wandtextur-ID</text></g>
+ <path d="M775 420V452H635" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"/><text x="775" y="444" text-anchor="middle" font-size="13" fill="#526a80">am Ende</text>
+ <rect x="305" y="431" width="330" height="57" rx="9" fill="#e1eefb" stroke="#487eaf" stroke-width="1.5"/>
+ <g text-anchor="middle" fill="#234e77"><text x="470" y="453" font-size="16" font-weight="bold">dest_bm_num = zerstörte Textur-ID</text><text x="470" y="473" font-size="14">Orientierungsbits bleiben erhalten</text></g>
+ <rect x="35" y="509" width="870" height="41" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-dasharray="5 4"/>
+ <text x="470" y="534" font-size="15" text-anchor="middle" fill="#334155">PAGING.C: lädt jeden nichtnegativen Zerstörungsverweis eines passenden Wand-Eclips vor.</text>
+</svg>

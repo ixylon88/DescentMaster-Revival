@@ -440,3 +440,59 @@ direct destinations. 18 raw links are not 18 consumed links. Five
 matching archive occurrences, inspected once, archive unchanged.
 Older independent mutation matrices and full save integration not
 rerun. No new write authorization or original-game execution.
+
+## Destruction references: consumer inventory (PR #130)
+
+Pinned [COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+(check_effect_blowup), [PAGING.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C)
+(paging_touch_wall_effects), [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+(do_special_effects, reset_special_effects), and
+[FIREBALL.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C)
+(object_create_explosion_sub).
+
+The three signed 32-bit destruction indices are Eclip offsets
+102 (dest_bm_num), 106 (dest_vclip), 110 (dest_eclip).
+The first is a texture-table index despite its name, the second a
+physical Vclip index, the third an Eclip index. Paging reads each
+nonnegative destruction reference independently for matching wall
+destinations. Object-effect paging does not do this. In contrast,
+collision starts with a nonzero encoded secondary texture, reads
+TmapInfo[texture & 0x3fff].eclip_num, and tests dest_bm_num != -1
+and absence of EF_ONE_SHOT before checking the hit pixel. Transparent
+pixels (255) do not destroy the effect. The explosion Vclip is
+then consumed without a -1 check. Its play_time supplies the created
+fireball lifetime; its sound_num is read by collision. The target
+Eclip is optional (-1), otherwise its segnum is tested for -1
+(free). If free, initialize timer from its frame_time, reset current
+frame to zero, assign the actual segment and side, set EF_ONE_SHOT,
+and copy the original destroyed texture index to it. The temporary
+secondary texture is the target's changing_wall_texture. If absent
+or occupied, immediately assign the destroyed texture. Both texture
+assignments preserve orientation bits; on animation completion
+EFFECTS.C assigns the final texture and clears one-shot ownership.
+
+Research inventory (not a new production rule): inspect declared
+nonzero texture IDs for potential collision sources, and all wall
+destinations for potential paging sources, not the actual level
+visibility or observed hits. For these paths the Python tool checks
+candidate conservative declared texture bounds, corresponding
+bitmap mappings, physical Vclip bounds and frame ranges, declared
+Eclip bounds, and positive frame count/play_time or frame_time
+for runtime explosion and one-shot consumers. Paging alone accepts
+negative destruction indices as unconsumed; signed nonpositive
+frame count makes its loop empty. Collision uses != -1, not >= 0.
+Flags and ownership are not inferred from initial values as permanent
+exemptions. Texture ID 0, other TmapInfo entries beyond declared
+count, actual level reachability, bitmap dimensions, transparency/RLE,
+sound IDs, orientation-dependent UV safety and timer arithmetic are
+not established by this inventory. No production enforcement yet.
+
+Fingerprint-matched PIG inventory: 37 wall-paging sources, nine
+nonnegative destroyed-texture links, 37 nonnegative Vclip links,
+nine nonnegative Eclip links. Nine potential collision texture links
+to nine distinct source clips, all with an optional one-shot target.
+Zero findings under the candidate diagnostic checks. Five matching
+archive occurrences, inspected once; archive unchanged. Fourteen
+synthetic cases passed, including direct fallback, negative sentinel
+distinction and invalid index/frame/duration mutations. No C89 change,
+original-game execution or new write authorization.
