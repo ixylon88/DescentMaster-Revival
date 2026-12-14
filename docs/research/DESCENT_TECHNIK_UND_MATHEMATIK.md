@@ -3522,3 +3522,88 @@ Voraussetzungen und Reproduktion. Das Modell liefert für den
 untersuchten normalen initialisierten Zeitgeber keinen Grund
 für eine neue Ablehnung der rohen PIG-Restzeit. Keine
 C89-Änderung, Originalspielausführung oder neue Schreibfreigabe.
+
+## Spezialeffekte: Einmal-Texturen im Spielstand ([PR #134](https://github.com/ixylon88/DescentMaster-Revival/pull/134))
+
+Wir hatten im vorherigen Schritt die Frage aufgeworfen, ob eine
+Monitor-Zerstörungsanimation beim Speichern ihre Zuordnung verlieren
+kann. Nun vergleichen wir den Original-Level mit dem tatsächlichen
+Spielstand, statt allein aus der Textur-ID auf eine laufende
+Animation zu schließen.
+
+In [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+wird die Sekundärtextur jeder Segmentseite gespeichert und beim
+Laden wieder gelesen. Der Level-Start erfolgt davor.
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)
+ruft beim Start reset_special_effects auf; diese Funktion löscht
+in [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+die Belegung. Der Spielstand enthält keinen eigenen Eclip-
+Besitzblock, der diese Zuordnung wiederherstellen könnte.
+
+![Hypothetischer Wiederherstellungsablauf und tatsächlicher Referenzbefund](figures/d1-oneshot-restore.svg)
+
+Das bedeutet nicht, dass jede Textur mit der Rolle eines
+Einmal-Eclip-Ziels auf eine unterbrochene Animation schließen lässt.
+Sei $P$ die Menge der aus der passenden PIG abgeleiteten Tripel
+$(a,t,b)$ aus Ursprungstextur, temporärer Textur und Endtextur.
+Für jede betrachtete Segmentseite vergleichen wir
+
+$$
+x=u_{\mathrm{RDL}}\mathbin{\mathrm{AND}}\mathtt{0x3fff},
+\qquad y=u_{\mathrm{DGSS}}\mathbin{\mathrm{AND}}\mathtt{0x3fff}.
+$$
+
+Ein neuer Kandidat für die temporäre Phase erfüllt
+$x=a$, $y=t$ und $x\ne y$ für mindestens ein Tripel in $P$.
+Ein Kandidat für die Endphase erfüllt $x=a$, $y=b$.
+Dies sind beobachtete Texturzuordnungen, keine Rekonstruktion
+der tatsächlichen Trefferhistorie. Wenn hingegen $x=y=t$,
+war die betreffende Textur bereits im ursprünglichen Level
+vorhanden. Zusätzlich vergleichen wir in diesem Fall den
+vollständigen kodierten Wert inklusive der Orientierung.
+
+Wir verwenden die unabhängig aufgelöste Level-Geometrie und
+den exakten DGSS-v7-Layoutabgleich. Innere Flächen ohne eine
+Wand im ursprünglichen oder gespeicherten Zustand werden
+nicht als Kandidatenflächen ausgewertet. Die PIG muss den
+bekannten Referenzfingerabdruck besitzen.
+
+| Beobachtung | Anzahl |
+|---|---:|
+| Originalspielstände | 22 |
+| Unterschiedliche zugeordnete RDLs | 11 |
+| Alle gespeicherten Segmentseiten-Datensätze | 50.244 |
+| Betrachtete Kandidatenflächen | 29.952 |
+| Temporäre Texturrollen in der PIG | 7 |
+| Ursprung/Endtextur-Paare | 9 |
+| Temporäre Texturrolle im RDL | 6 |
+| Temporäre Texturrolle im Save | 6 |
+| Davon vollständig unveränderte kodierte Textur | 6 |
+| Ursprung zu neuer temporärer Textur | 0 |
+| Sonstige neue temporäre Textur | 0 |
+| Ursprung zu Endtextur (Kandidaten) | 4 |
+
+![Vergleich der beobachteten Texturübergänge zwischen Original-Level und Spielstand: 6 unveränderte temporäre Texturen, 0 neue temporäre Texturen, 4 Endtextur-Kandidaten](figures/d1-oneshot-texture-comparison.svg)
+
+Die Zählungen sind Beobachtungen über Spielstände und können
+dieselbe Level-Fläche mehrfach enthalten. Besonders die sechs
+unveränderten Beobachtungen sind wichtig: Die Original-Level
+verwenden solche Texturen bereits unabhängig von einem
+gespeicherten Monitor-Treffer. Eine pauschale Ablehnung würde
+damit zulässige Originaldaten betreffen.
+
+**Ausgeführte Tests:** Neun synthetische Prüfungen des Vergleichs
+und der Layoutgrenzen bestanden. Beide privaten Archive blieben
+unverändert. Die benötigten Skripte wurden aus dem verifizierten
+#133-CI-Skriptpaket übernommen, das neue Werkzeug und die
+Abbildung anhand ihrer Git-Blobs abgeglichen. Das SVG wurde
+lokal gerendert und visuell geprüft. Siehe
+[Formatreferenz](../file-formats/D1_REGISTERED_VALIDATION.md) und
+[Werkzeuganleitung](../../modern/tools/README.md).
+
+Ein tatsächlich während einer Monitorzerstörung erzeugter
+Spielstand fehlt weiterhin in diesem Korpus. Ob nach dem
+Wiederherstellen eine Animation ohne Abschluss weiterläuft,
+stehen bleibt oder durch andere Vorgänge beendet wird, muss
+im Originalspiel untersucht werden. Keine neue C89-Regel,
+keine automatische Reparatur und keine neue Schreibfreigabe.
