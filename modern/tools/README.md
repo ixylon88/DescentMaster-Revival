@@ -2231,3 +2231,42 @@ checkout DNS remains unavailable. Exact final tested blobs:
 New regressions in test_d1_pig.c are configured but were not
 compiled/run locally; full CI pending. Earlier independent
 matrices, previous CI artifacts and original game not rerun.
+
+### Monitor hit prerequisite matrix (PR #132)
+
+GCC 14.2.0, Python 3.13.5, existing libarchive helper. Obtain
+the #131 source revision separately (e.g. merged dev commit
+4791ffc536272b1c862b0aaeeb967b914486880e, before #132).
+From the new checkout, with BASELINE pointing at that checkout:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fPIC -shared \
+  "$BASELINE/modern/core/dms_d1_pig.c" -o /tmp/dms131.so
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fPIC -shared \
+  -fsanitize=undefined modern/core/dms_d1_pig.c -o /tmp/dms132.so
+UBSAN_OPTIONS=halt_on_error=1 python modern/tools/verify_d1_monitor_hit.py \
+  /tmp/dms131.so /tmp/dms132.so --archive /private/variants.7z
+```
+
+Actual results: 60 synthetic trials (26/34), 3874 reference trials
+(1897/1977), five matching PIG occurrences, archive hash unchanged.
+The baseline checks earlier prerequisites; the independent Python
+oracle checks the new rules, including cleared failure output and
+restored mutation copies. With the corrected shared fixture, the 60
+synthetic tests were rerun successfully. The prior reference run
+used the earlier fixture module (de85967e50893fc1bc683c7cc8edf19921830254);
+the fixture change does not modify archive input. Local tested blobs:
+
+- #131 baseline dms_d1_pig.c: d13e2f07958a50736836bf040271b51361cb42b6
+- #132 dms_d1_pig.c: efc2431883195a1f66d9708b2f6eeae82d8cbd60
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- verify_d1_monitor_hit.py: bfa77449d5b037c7abd02e9b432d6978e558ec4d
+- updated verify_d1_destruction_paging.py: d6f424e33fdfc99c9a955bd916b8f6caaedb1252
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+Direct checkout DNS failed; reconstructed sources compared by git
+hash-object. The existing C89 and integrated Python fixtures now
+explicitly initialize absent TmapInfo links; their new versions
+await CI. Older single-rule mutation matrices use their corresponding
+reader revisions, not the stronger #132 policy without adapting
+their expected results. No separate prior artifact rerun.
