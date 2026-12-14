@@ -51,6 +51,8 @@ def fixture(segments=1, reactor=False):
     for off, val in ((0, 69132), (4, 584), (38440, 24), (57828, 30),
                      (61282, 28), (61750, 1), (61754, 1), (61758, 4)):
         struct.pack_into('<I', pig, off, val)
+    for i in range(800):
+        struct.pack_into('<i', pig, 1608+26*i+22, -1)
     for i in range(70):
         struct.pack_into('<I', pig, 22916+82*i, 0xffffffff)
     for i in range(30):
