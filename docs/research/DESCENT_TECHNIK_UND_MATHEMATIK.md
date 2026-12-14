@@ -3583,6 +3583,8 @@ bekannten Referenzfingerabdruck besitzen.
 | Sonstige neue temporäre Textur | 0 |
 | Ursprung zu Endtextur (Kandidaten) | 4 |
 
+![Vergleich der beobachteten Texturübergänge zwischen Original-Level und Spielstand: 6 unveränderte temporäre Texturen, 0 neue temporäre Texturen, 4 Endtextur-Kandidaten](figures/d1-oneshot-texture-comparison.svg)
+
 Die Zählungen sind Beobachtungen über Spielstände und können
 dieselbe Level-Fläche mehrfach enthalten. Besonders die sechs
 unveränderten Beobachtungen sind wichtig: Die Original-Level
