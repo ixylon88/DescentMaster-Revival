@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 322" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Einmal-Eclip: der strikte Zeitgebervergleich</title>
+  <desc id="desc">Ein schematischer Clip mit vier Bildern und fünf Rohzeiteinheiten Bilddauer. Bei der Zeit 20 steht der Zeitgeber auf null und das letzte Bild bleibt aktiv; erst bei 21 erfolgt der Umlauf und die Freigabe.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="900" height="322" rx="16" fill="#f8fafc"/>
+  <text x="450" y="33" text-anchor="middle" font-size="24" font-weight="bold" fill="#172b43">Einmal-Eclip: erst bei negativer Restzeit</text>
+  <text x="450" y="57" text-anchor="middle" font-size="15" fill="#526a80">Beispiel: n = 4 Bilder, d = 5 rohe Zeiteinheiten</text>
+  <g fill="#e1eefb" stroke="#487eaf" stroke-width="1.5"><rect x="57" y="89" width="175" height="62" rx="8"/><rect x="232" y="89" width="175" height="62" rx="8"/><rect x="407" y="89" width="175" height="62" rx="8"/><rect x="582" y="89" width="175" height="62" rx="8"/></g>
+  <g fill="#234e77" text-anchor="middle" font-size="18" font-weight="bold"><text x="144" y="115">Bild 0</text><text x="319" y="115">Bild 1</text><text x="494" y="115">Bild 2</text><text x="669" y="115">Bild 3</text></g>
+  <g fill="#526a80" text-anchor="middle" font-size="14"><text x="144" y="137">0…5</text><text x="319" y="137">6…10</text><text x="494" y="137">11…15</text><text x="669" y="137">16…20</text></g>
+  <path d="M57 170H850" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <g stroke="#64748b" stroke-width="1.5"><path d="M57 163V177 M232 163V177 M407 163V177 M582 163V177 M757 163V177 M792 163V177"/></g>
+  <g fill="#334155" text-anchor="middle" font-size="14"><text x="57" y="194">0</text><text x="232" y="194">5</text><text x="407" y="194">10</text><text x="582" y="194">15</text><text x="757" y="194">20</text><text x="792" y="194">21</text></g>
+  <path d="M757 200V215H570" stroke="#b69236" stroke-width="1.5" fill="none"/><path d="M792 200V215H825V230" stroke="#29966d" stroke-width="1.5" fill="none"/>
+  <rect x="365" y="215" width="255" height="58" rx="8" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+  <g fill="#704c09" text-anchor="middle"><text x="492" y="237" font-size="16" font-weight="bold">E = n·d = 20</text><text x="492" y="258" font-size="14">s = 0, k = 3 — noch belegt</text></g>
+  <rect x="646" y="230" width="218" height="58" rx="8" fill="#e8f4ed" stroke="#29966d" stroke-width="1.5"/>
+  <g fill="#216047" text-anchor="middle"><text x="755" y="252" font-size="16" font-weight="bold">E &gt; n·d</text><text x="755" y="272" font-size="14">Textur ersetzen, freigeben</text></g>
+  <text x="450" y="307" text-anchor="middle" font-size="14" fill="#526a80">E = kumulierte verarbeitete Zeit eines laufenden, neu belegten Clips; Schleife nur bei s &lt; 0.</text>
+</svg>
