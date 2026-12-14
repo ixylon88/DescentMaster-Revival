@@ -50,11 +50,12 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 
 static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     unsigned int width, unsigned int max, int short_count, unsigned char *positive_time,
-    unsigned char (*play_time)[4])
+    unsigned char (*play_time)[4], unsigned int *page_max)
 {
     unsigned int i;
     unsigned long n;
-    unsigned char b[4];
+    unsigned char b[4], images[60];
+    unsigned int j, bitmap;
     for (i = 0U; i < slots; ++i) {
         if (!take(r, b, 4U)) return 0;
         if (play_time != NULL) memcpy(play_time[i], b, 4U);
@@ -68,7 +69,14 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
             if (!take(r, b, 4U)) return 0;
             duration = le32(b);
             positive_time[i] = out[i] != 0U && duration > 0UL && duration < 0x80000000UL;
-            if (!skip(r, width - 12U)) return 0;
+            if (page_max != NULL) {
+                if (!skip(r, 6UL) || !take(r, images, 60U) || !skip(r, width - 78U)) return 0;
+                page_max[i] = 0U;
+                for (j = 0U; j < out[i]; ++j) {
+                    bitmap = (unsigned int)images[2U*j] | ((unsigned int)images[2U*j+1U] << 8);
+                    if (bitmap > page_max[i]) page_max[i] = bitmap;
+                }
+            } else if (!skip(r, width - 12U)) return 0;
         } else if (!skip(r, width - (short_count ? 6U : 8U))) return 0;
     }
     return 1;
@@ -151,11 +159,12 @@ static int gun_parents(const unsigned char parents[10],
 /* Direct effects animate; critical alternates also have two independent
    consumers: current-frame substitution and wall-effect bitmap paging.
    Summarize each declared record once, then resolve one-hop references. */
-static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max)
+static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
+    unsigned int textures, const unsigned char maps[1600], const unsigned int vpage[70])
 {
     unsigned char b[130], needs[60];
     unsigned int i, j, wall, obj, bitmap, current[60], page[60];
-    unsigned long frames_count, duration, frame, critical, flags;
+    unsigned long frames_count, duration, frame, critical, flags, target;
     int direct, runtime, paging;
     memset(needs, 0, sizeof(needs));
     for (i = 0U; i < n; ++i) {
@@ -190,6 +199,26 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max)
             duration == 0UL || duration >= 0x80000000UL ||
             frame >= frames_count) return 0;
         if (page[i] > *bitmap_max) *bitmap_max = page[i];
+        /* Paging consumes each nonnegative destruction link independently. */
+        if (wall != 65535U) {
+            target = le32(b + 102U);
+            if (target < 0x80000000UL) {
+                if (target >= textures) return 0;
+                bitmap = (unsigned int)maps[2UL*target] |
+                         ((unsigned int)maps[2UL*target+1UL] << 8);
+                if (bitmap > *bitmap_max) *bitmap_max = bitmap;
+            }
+            target = le32(b + 106U);
+            if (target < 0x80000000UL) {
+                if (target >= 70UL) return 0;
+                if (vpage[target] > *bitmap_max) *bitmap_max = vpage[target];
+            }
+            target = le32(b + 110U);
+            if (target < 0x80000000UL) {
+                if (target >= n) return 0;
+                needs[target] |= 2U;
+            }
+        }
         runtime = !(flags & 1UL) && critical != 0xffffffffUL;
         paging = wall != 65535U && critical < 0x80000000UL;
         if (runtime || paging) {
@@ -208,6 +237,19 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max)
     return skip(r, (60UL - n) * 130UL);
 }
 
+/* Keep lookup summaries local to the effect section, not the robot walk. */
+static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
+    unsigned int *bitmap_max)
+{
+    unsigned char maps[1600];
+    unsigned int n, vpage[70];
+    return count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
+        skip(r, 800UL * 26UL + 500UL) && count(r, 70U, &n) &&
+        frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
+               m->vclip_play_time, vpage) &&
+        count(r, 60U, &n) && effects(r, n, bitmap_max, m->textures, maps, vpage);
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *effect_bitmap_max)
 {
@@ -216,10 +258,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned long payload = 0UL, size, robot_start, joint_end;
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
-    if (!count(r, 800U, &m->textures) || !skip(r, 800UL * 28UL + 500UL) ||
-        !count(r, 70U, &n) || !frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time, m->vclip_play_time) ||
-        !count(r, 60U, &n) || !effects(r, n, effect_bitmap_max) ||
-        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time) ||
+    if (!effect_resources(r, m, effect_bitmap_max) ||
+        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */
