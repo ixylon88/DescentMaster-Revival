@@ -2079,3 +2079,29 @@ Unchanged inventory script came from the checksum-verified
 #125 script ZIP. New streaming-parser C source edited via
 repository API, not locally compiled; CI pending.
 No new private mutation matrices or original-game tests.
+
+### D1 Eclip inventory (PR #127, #54)
+
+Python 3.13.5; existing audit_d1_assets.py libarchive helper for 7z
+input. Run from repository root:
+
+```sh
+python modern/tools/inspect_d1_eclips.py --self-test
+python modern/tools/inspect_d1_eclips.py --archive /private/variants.7z
+python modern/tools/inspect_d1_eclips.py /private/DESCENT.PIG
+```
+
+Reference PIG SHA-256:
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe.
+Only matching PIGs are interpreted; no unsupported layout inferred.
+12 synthetic cases passed, 24 archive PIG occurrences / five matching
+reference occurrences, 55 declared effects, 46 destination effects,
+293 destination frame references, zero findings under the diagnostic
+scope. The input archive SHA-256 was unchanged. The separate special
+save archive is not needed for this resource-only research. Tested
+script blob 61be5831786555e5f3015bda2772e56fe8f05ff9; reused helper
+blob 0c98205299c2cac98ac6680830ecf3ae5ba54776. Direct checkout DNS
+failed, so the helper was reconstructed byte-identically from GitHub
+and the new script tested locally before upload. Reproduction:
+fetch these two scripts from the same revision and use the commands
+above. No new C89 test, no new game execution, no private data committed.

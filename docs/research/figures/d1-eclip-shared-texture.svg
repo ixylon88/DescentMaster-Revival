@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="sans-serif">
+ <rect width="900" height="330" fill="#f4f7fb"/>
+ <text x="450" y="32" font-size="22" text-anchor="middle" fill="#172b43">Eine Animation, viele Wände</text>
+ <g stroke="#24435e" stroke-width="3" fill="#d8e6f3">
+ <rect x="35" y="65" width="230" height="190" rx="12"/><rect x="635" y="65" width="230" height="190" rx="12"/>
+ </g>
+ <g stroke="#526a80" stroke-width="6" fill="#243b52">
+ <circle cx="150" cy="150" r="58"/><circle cx="750" cy="150" r="58"/>
+ </g>
+ <g stroke="#f0cc72" stroke-width="16" stroke-linecap="round"><path d="M150 112v76 M112 150h76"/><path d="M723 123l54 54 M723 177l54-54"/></g>
+ <g font-size="17" text-anchor="middle" fill="#172b43"><text x="150" y="235">Bild k</text><text x="750" y="235">Bild k + 1 (mod n)</text></g>
+ <rect x="330" y="85" width="240" height="125" rx="10" fill="#fff" stroke="#24435e" stroke-width="2"/>
+ <g font-size="16" text-anchor="middle" fill="#172b43"><text x="450" y="115">Eclip: Zeit &amp; Bildindex</text><text x="450" y="147">Textures[t] ← Bitmap</text><text x="450" y="180">oder ObjBitmaps[t]</text></g>
+ <g stroke="#24435e" stroke-width="3" fill="none"><path d="M265 150h65 M570 150h65"/><path d="M317 142l13 8-13 8 M622 142l13 8-13 8"/></g>
+ <text x="450" y="292" text-anchor="middle" font-size="17" fill="#172b43">Die Flächen behalten ihre Textur-ID. Die gemeinsame Bitmap-Zuordnung wechselt.</text>
+ <text x="450" y="315" text-anchor="middle" font-size="13" fill="#526a80">Schematische Lüfter, keine Originalgrafiken</text>
+</svg>

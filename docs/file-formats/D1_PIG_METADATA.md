@@ -6,7 +6,7 @@ Source: [BM.C](https://github.com/videogamepreservation/descent/blob/master/MAIN
 
 | Count field offset | Table | Capacity | Packed record bytes | Reference count |
 |---:|---|---:|---:|---:|
-| 4 | Textures and tmap info | 800 | 2 + 28 | 584 |
+| 4 | Textures and tmap info | 800 | 2 + 26 | 584 |
 | 22908 | Vclips | 70 | 82 | 0 (53 defined slots) |
 | 28652 | Effects | 60 | 130 | 55 |
 | 36456 | Wall clips | 30 | 66 | 26 (24 defined slots) |
@@ -296,3 +296,60 @@ rather than merely a nonzero duration. No global rejection
 of unused negative or zero resource durations. The blastable
 and nonanimated scope is unchanged. Net metadata growth 120
 bytes. See [validation details](D1_REGISTERED_VALIDATION.md).
+
+## Effect clips (Eclips): resource inventory (PR #127)
+
+Pinned [EFFECTS.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.H),
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C),
+[BM.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.H),
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C).
+Clarification of the first table above: its combined texture width is
+28 bytes (2 + 26), not 2 + 28. The two arrays are separate: 800 unsigned
+16-bit bitmap indices start at 8, 800 packed 26-byte TmapInfo records at
+1608. The signed eclip_num is at record +22. Subsequent table offsets
+are unchanged.
+
+Effect count at 28652, 60 physical 130-byte records at 28656.
+All multibyte fields little endian. Embedded Vclip width 82:
+num_frames +4 (signed 32-bit), frame_time +8, 30 unsigned 16-bit
+bitmap IDs at +18. The following offsets are relative to the Eclip:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 82 | 4 | time_left |
+| 86 | 4 | frame_count (current index) |
+| 90 | 2 | changing_wall_texture |
+| 92 | 2 | changing_object_texture |
+| 94 | 4 | flags |
+| 98 | 4 | crit_clip |
+| 102 | 4 | dest_bm_num |
+| 106 | 4 | dest_vclip |
+| 110 | 4 | dest_eclip |
+| 114 | 4 | dest_size |
+| 118 | 4 | sound_num |
+| 122 | 4 | segnum |
+| 126 | 4 | sidenum |
+
+Flags: critical 1, one-shot 2, stopped 4. Destination indices are
+signed shorts, -1 means absent. Physical wall/object destination
+capacities 800/210. Normal animation skips entries with both
+destinations absent or stopped; reset still uses destinations and the
+current frame index. Critical substitution selects a different clip's
+current frame, and one-shot completion replaces a segment's secondary
+texture index (not a raw bitmap ID). The two upper orientation bits
+are preserved. The PIG bitmap count excludes the built-in index zero,
+so 0..count is the registered bitmap index range.
+
+Independent fingerprint-specific research tool: 24 PIG occurrences,
+five byte-identical reference matches, inspected once. 55 declared
+effects, 46 with destinations (37 wall, 9 object), 9 without; 293
+destination frame references, 18 raw critical links, 18 raw
+destruction bitmap/eclip links each, 55 raw destruction Vclip links,
+10 sound links, 37 declared texture-to-effect links, zero findings
+under the diagnostic checks. No critical/one-shot/stopped flag set
+in these initial records. Raw non-sentinel fields are not necessarily
+consumed; the inventory does not establish graph reachability,
+destruction target safety, timer safety or canonical unused fields.
+12 synthetic cases pass. The existing C89 reader still skips all
+effect records; no change to rejection rules in this increment.
