@@ -148,32 +148,62 @@ static int gun_parents(const unsigned char parents[10],
     return 1;
 }
 
-/* Only declared effects with a wall or object destination are consumed
-   by reset and ordinary animation. Track the maximum referenced bitmap
-   until the actual bitmap directory count becomes available. */
+/* Direct effects animate; critical alternates also have two independent
+   consumers: current-frame substitution and wall-effect bitmap paging.
+   Summarize each declared record once, then resolve one-hop references. */
 static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max)
 {
-    unsigned char b[130];
-    unsigned int i, j, wall, obj, bitmap;
-    unsigned long frames_count, duration, frame;
+    unsigned char b[130], needs[60];
+    unsigned int i, j, wall, obj, bitmap, current[60], page[60];
+    unsigned long frames_count, duration, frame, critical, flags;
+    int direct, runtime, paging;
+    memset(needs, 0, sizeof(needs));
     for (i = 0U; i < n; ++i) {
         if (!take(r, b, sizeof(b))) return 0;
         wall = (unsigned int)b[90] | ((unsigned int)b[91] << 8);
         obj = (unsigned int)b[92] | ((unsigned int)b[93] << 8);
-        if (wall == 65535U && obj == 65535U) continue;
-        if ((wall != 65535U && wall >= 800U) ||
-            (obj != 65535U && obj >= 210U)) return 0;
+        direct = wall != 65535U || obj != 65535U;
         frames_count = le32(b + 4U);
         duration = le32(b + 8U);
         frame = le32(b + 86U);
-        if (frames_count < 1UL || frames_count > 30UL ||
+        flags = le32(b + 94U);
+        critical = le32(b + 98U);
+        current[i] = 65535U;
+        if (frame < 30UL)
+            current[i] = (unsigned int)b[18U + 2U*frame] |
+                         ((unsigned int)b[19U + 2U*frame] << 8);
+        page[i] = 0U;
+        /* A signed nonpositive count makes the paging loop empty. */
+        if (frames_count > 30UL && frames_count < 0x80000000UL)
+            page[i] = 65535U;
+        else if (frames_count <= 30UL) {
+            for (j = 0U; j < frames_count; ++j) {
+                bitmap = (unsigned int)b[18U + 2U*j] |
+                         ((unsigned int)b[19U + 2U*j] << 8);
+                if (bitmap > page[i]) page[i] = bitmap;
+            }
+        }
+        if (!direct) continue;
+        if ((wall != 65535U && wall >= 800U) ||
+            (obj != 65535U && obj >= 210U) ||
+            frames_count < 1UL || frames_count > 30UL ||
             duration == 0UL || duration >= 0x80000000UL ||
             frame >= frames_count) return 0;
-        for (j = 0U; j < frames_count; ++j) {
-            bitmap = (unsigned int)b[18U + 2U*j] |
-                     ((unsigned int)b[19U + 2U*j] << 8);
-            if (bitmap > *bitmap_max) *bitmap_max = bitmap;
+        if (page[i] > *bitmap_max) *bitmap_max = page[i];
+        runtime = !(flags & 1UL) && critical != 0xffffffffUL;
+        paging = wall != 65535U && critical < 0x80000000UL;
+        if (runtime || paging) {
+            /* Require a declared alternate, not merely a physical slot. */
+            if (critical >= n) return 0;
+            if (runtime) needs[critical] |= 1U;
+            if (paging) needs[critical] |= 2U;
         }
+    }
+    for (i = 0U; i < n; ++i) {
+        if ((needs[i] & 1U) && current[i] > *bitmap_max)
+            *bitmap_max = current[i];
+        if ((needs[i] & 2U) && page[i] > *bitmap_max)
+            *bitmap_max = page[i];
     }
     return skip(r, (60UL - n) * 130UL);
 }
