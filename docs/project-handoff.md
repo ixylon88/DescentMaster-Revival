@@ -771,3 +771,21 @@ Six tested blobs verified. Earlier matrices and local CI artifact
 rerun pending; no writer change. Next examine destruction links in
 COLLIDE.C and PAGING.C (texture, Vclip, Eclip), then Eclip timer
 arithmetic and remaining initial level context.
+
+PR #129 merged; both final CI workflows passed, including the
+documentation follow-up with a separate cyclic-reference SVG.
+PR #130 researches destruction consumers from COLLIDE.C, PAGING.C,
+EFFECTS.C and FIREBALL.C: paging independently reads nonnegative
+links, collision starts from TmapInfo and consumes dest_vclip
+without a sentinel check, optionally claims a free one-shot Eclip
+and preserves orientation bits when assigning secondary textures.
+Read-only Python inventory: 14 synthetic cases passed, 37 wall
+paging sources (9 texture,37 Vclip,9 Eclip links), nine potential
+collision sources all with one-shot targets, zero findings; five
+matching PIG occurrences, archive unchanged. Two local Git blobs
+verified; direct checkout DNS still unavailable. Two new SVGs and
+German journal. No C89 change or new authorization. Next implement
+narrow paging prerequisites (separate actual texture/bitmap and
+Vclip/Eclip range checks), then collision source reachability,
+one-shot ownership, remaining resource consumers and timing.
+No earlier artifact/mutation rerun or original game execution.
