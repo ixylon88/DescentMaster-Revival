@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Drei Zerstörungsreferenzen, ein gemeinsamer Bitmap-Grenzwert</title>
+  <desc id="desc">Ein Wand-Eclip besitzt drei unabhängige Paging-Verweise. Der erste liefert über die Texturtabelle eine Bitmap-ID, der zweite über einen Vclip eine Bildfolge, der dritte über einen Eclip eine Bildfolge. Negative Referenzen werden übersprungen; die maximalen verwendeten Bitmap-Indizes werden gemeinsam gegen das PIG-Verzeichnis geprüft.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="960" height="500" rx="16" fill="#f8fafc"/>
+  <text x="480" y="33" text-anchor="middle" font-size="24" font-weight="bold" fill="#172b43">Drei Zerstörungsreferenzen beim Vorladen</text>
+  <rect x="320" y="54" width="320" height="57" rx="9" fill="#e9edf2" stroke="#64748b" stroke-width="1.5"/>
+  <g text-anchor="middle" fill="#334155"><text x="480" y="77" font-size="17" font-weight="bold">Deklarierter Eclip</text><text x="480" y="97" font-size="14">mit Wandtexturziel</text></g>
+  <g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"><path d="M480 111V134H170V151"/><path d="M480 111V151"/><path d="M480 134H790V151"/></g>
+  <g stroke="#b69236" stroke-width="1.5" fill="#fff4d2"><rect x="35" y="153" width="270" height="61" rx="8"/><rect x="345" y="153" width="270" height="61" rx="8"/><rect x="655" y="153" width="270" height="61" rx="8"/></g>
+  <g fill="#704c09" text-anchor="middle" font-size="16"><text x="170" y="176" font-weight="bold">dest_bm_num ≥ 0</text><text x="170" y="198">Textur-ID</text><text x="480" y="176" font-weight="bold">dest_vclip ≥ 0</text><text x="480" y="198">Vclip-ID</text><text x="790" y="176" font-weight="bold">dest_eclip ≥ 0</text><text x="790" y="198">Eclip-ID</text></g>
+  <g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"><path d="M170 214V239"/><path d="M480 214V239"/><path d="M790 214V239"/></g>
+  <g stroke="#29966d" stroke-width="1.5" fill="#e8f4ed"><rect x="35" y="241" width="270" height="84" rx="9"/><rect x="345" y="241" width="270" height="84" rx="9"/><rect x="655" y="241" width="270" height="84" rx="9"/></g>
+  <g fill="#216047" text-anchor="middle"><text x="170" y="265" font-size="16" font-weight="bold">Textures[t]</text><text x="170" y="288" font-size="14">t im deklarierten Bereich</text><text x="170" y="309" font-size="14">eine Bitmap-ID</text><text x="480" y="265" font-size="16" font-weight="bold">Vclip[v].frames</text><text x="480" y="288" font-size="14">v = 0…69</text><text x="480" y="309" font-size="14">Maximum der Bildfolge</text><text x="790" y="265" font-size="16" font-weight="bold">Effects[e].vc.frames</text><text x="790" y="288" font-size="14">e im deklarierten Bereich</text><text x="790" y="309" font-size="14">Maximum der Bildfolge</text></g>
+  <g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"><path d="M170 325V350H480V369"/><path d="M480 325V369"/><path d="M790 325V350H480"/></g>
+  <rect x="280" y="371" width="400" height="65" rx="9" fill="#e1eefb" stroke="#487eaf" stroke-width="1.5"/>
+  <g fill="#234e77" text-anchor="middle"><text x="480" y="396" font-size="17" font-weight="bold">Gemeinsamer Grenzwert B ≤ N</text><text x="480" y="418" font-size="14">N = PIG-Bitmapanzahl, einschließlich Index 0 als Zusatz</text></g>
+  <rect x="85" y="455" width="790" height="29" rx="7" fill="#f1f5f9" stroke="#64748b" stroke-dasharray="5 4"/>
+  <text x="480" y="475" text-anchor="middle" font-size="14" fill="#334155">Negative Verweise werden einzeln übersprungen; leere Bildfolgen tragen kein Bild bei.</text>
+</svg>
