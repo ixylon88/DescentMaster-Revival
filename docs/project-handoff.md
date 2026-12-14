@@ -789,3 +789,20 @@ narrow paging prerequisites (separate actual texture/bitmap and
 Vclip/Eclip range checks), then collision source reachability,
 one-shot ownership, remaining resource consumers and timing.
 No earlier artifact/mutation rerun or original game execution.
+
+PR #130 merged; both final CI workflows passed. PR #131 validates
+destruction paging references independently on declared wall
+Eclips: declared texture ID and bitmap mapping, physical Vclip
+ID and its frame bitmap maximum, declared Eclip ID and existing
+paging maximum. Negative links skipped, no new object-only
+rule. Temporary texture map (1600 bytes) and 70 unsigned-int
+maxima, no retained growth or extra seeks. Local strict C89
+UBSan shared reader matched independent oracle on 39 synthetic
+(27/12) and 1092 reference trials (722/370), both before and
+after read optimization; five matching PIG occurrences,
+archive unchanged. Four tested source/script blobs verified.
+New C89 regression fixture pending CI, not locally run. Earlier
+artifact/mutation suites not rerun. Next derive actual collision
+sources via TmapInfo and validate explosion / one-shot consumers
+separately, then timers, sounds and remaining level context.
+No writer change.
