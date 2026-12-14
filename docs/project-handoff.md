@@ -844,3 +844,20 @@ actual level/save evidence and source semantics of restored
 one-shot textures, sound consumers, UV/bitmap dimensions and
 remaining level context. Earlier private matrices/artifacts
 not rerun.
+
+PR #133 merged; both final CI workflows passed. PR #134 follows
+the one-shot restore question using the exact matched reference
+corpus. The source-derived restore order remains confirmed.
+Nine synthetic checks and 22 original saves (11 distinct RDLs,
+50244 side records, 29952 candidate face observations). Seven
+temporary texture roles, nine source/final pairs; six saved
+temporary-role observations all unchanged from the original
+level, including orientation bits. Zero newly observed temporary
+assignments, four source-to-final candidates. Texture role alone
+is not evidence of active ownership; no new rejection or repair.
+Both archives unchanged. Reused scripts recovered from verified
+#133 script ZIP; five script blobs and locally rendered SVG
+checked. Direct Git DNS still unavailable. No C89 change, game
+execution or earlier mutation rerun. Next investigate Eclip
+sound consumers and their resource mapping; keep an actual
+mid-animation save/restore game test open.
