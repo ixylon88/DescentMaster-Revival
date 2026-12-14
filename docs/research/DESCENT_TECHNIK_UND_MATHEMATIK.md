@@ -2994,3 +2994,78 @@ Quellen:
 [Validierung](../file-formats/D1_REGISTERED_VALIDATION.md),
 [Werkzeuge](../../modern/tools/README.md),
 [PR #126](https://github.com/ixylon88/DescentMaster-Revival/pull/126).
+
+## Spezialeffekte: eine Animation für viele Flächen (#54)
+
+Ein Lüfter muss nicht als geometrisch rotierendes Objekt gebaut werden.
+Mehrere Bilder derselben Textur erzeugen die Bewegung. Die Engine kann
+die Zuordnung einer Textur-ID zu einem Bitmap zentral ändern. Alle
+Flächen, die diese Textur-ID verwenden, zeigen dann das neue Bild.
+Dasselbe Prinzip gilt für animierte Objekttexturen.
+
+![Schematischer Lüfter und zentrale Bitmap-Zuordnung](figures/d1-eclip-shared-texture.svg)
+
+Ein Eclip ist eine 130 Byte große Ressourcenstruktur mit eingebettetem
+82-Byte-Vclip, aktuellem Bildindex, Zeitgeber, Zielindizes und
+Verweisen für kritische beziehungsweise zerstörte Zustände. Im
+ursprünglichen [EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)
+wird der Zeitgeber zunächst durch die vergangene Frame-Zeit verringert,
+danach solange negativ um die Bilddauer erhöht. Kurzer Originalauszug
+(Parallax Software, Copyright 1993–1998): `ec->time_left -= FrameTime;`
+
+Für einen laufenden zyklischen Clip mit gültigem Startindex und ohne
+Einmal- oder Stopp-Übergang seien $s$ der vorherige Restzeitgeber,
+$D$ die Frame-Zeit, $d>0$ die Dauer eines Bildes und $n>0$ die
+Anzahl Bilder. Alle Zeiten sind rohe 16.16-Festkommawerte.
+Die Anzahl nachzuholender Bildwechsel lautet mathematisch:
+
+$$
+q=\max\left(0,\left\lceil\frac{D-s}{d}\right\rceil\right),
+\qquad s'=s-D+qd,\qquad k'=(k+q)\bmod n.
+$$
+
+Beispiel (schematische Rohwerte): $s=3,D=14,d=5,n=4,k=2$.
+Dann $q=3$, $s'=4$, $k'=1$. Der Zeitgeber bleibt bei genau null
+stehen, da die Schleife strikt negative Werte prüft. Die Formeln
+beschreiben das mathematische Modell, keine Zusicherung über
+Überlaufsicherheit oder praktische Laufzeit des Originalcodes.
+
+![Textur, Effektclip, Bitmap, kritischer und zerstörter Zustand](figures/d1-eclip-resource-paths.svg)
+
+Die zweite Textur einer Segmentseite enthält 14 Bits Textur-ID
+und zwei Orientierungsbits. [COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+verwendet die Textur-ID, um den zugehörigen Eclip zu bestimmen.
+Bei einem zerstörbaren Effekt kann ein separater Explosions-Vclip
+und ein Einmal-Eclip gestartet werden. Nach Ablauf ersetzt letzterer
+die zweite Textur der betroffenen Seite durch die zerstörte Textur,
+unter Erhaltung der ursprünglichen Orientierung:
+
+$$
+u'=b\mathbin{\mathrm{OR}}(u\mathbin{\mathrm{AND}}\mathtt{0xc000}).
+$$
+
+Dabei ist $u$ die alte kodierte Textur und $b$ die Zieltextur-ID,
+nicht die Bitmap-ID. Kritische Alternativclips hingegen werden nach
+Zerstörung des Reaktors zur Bildauswahl benutzt. Nicht jeder
+Rohverweis ist in jedem Zustand aktiv. Die Initialisierung erfolgt
+aus den Ressourcen; die Eclip-Tabelle wird nicht als eigener
+DGSS-v7-Block wiederhergestellt (siehe
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C)
+und [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)).
+Gespeicherte Textur-IDs und der Reaktorstatus können die späteren
+Verbraucher dennoch beeinflussen.
+
+**Binärbefund:** In 24 PIG-Vorkommen finden sich fünf identische
+Exemplare der bekannten Referenz-PIG. Eine Auswertung ergibt 55
+deklarierte Effekte, davon 37 mit Wandtexturziel, neun mit
+Objekttexturziel und neun ohne Ziel. 293 Bildreferenzen in den
+46 Zielclips, 37 Textur-zu-Eclip-Verweise und 18 kritische
+Rohverweise. Keine Auffälligkeit unter den bisherigen
+Inventarprüfungen. Keine der drei Flag-Bits ist im Anfangsbestand
+gesetzt. 12 synthetische Prüfungen des Inventarwerkzeugs bestanden;
+das private Archiv blieb unverändert. Keine Originalspielausführung,
+keine neue C89-Regel oder Schreibfreigabe. Kritische und
+Zerstörungs-Verbraucher sowie Zeitüberläufe sind noch getrennt
+zu untersuchen. Die [Formatreferenz](../file-formats/D1_PIG_METADATA.md)
+enthält die Bytepositionen, die [Werkzeuganleitung](../../modern/tools/README.md)
+den reproduzierbaren Aufruf.
