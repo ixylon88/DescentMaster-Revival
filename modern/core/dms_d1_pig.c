@@ -54,7 +54,7 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
 {
     unsigned int i;
     unsigned long n;
-    unsigned char b[4], images[60];
+    unsigned char b[4], images[70];
     unsigned int j, bitmap;
     for (i = 0U; i < slots; ++i) {
         if (!take(r, b, 4U)) return 0;
@@ -70,10 +70,10 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
             duration = le32(b);
             positive_time[i] = out[i] != 0U && duration > 0UL && duration < 0x80000000UL;
             if (page_max != NULL) {
-                if (!skip(r, 6UL) || !take(r, images, 60U) || !skip(r, width - 78U)) return 0;
+                if (width != 82U || !take(r, images, sizeof(images))) return 0;
                 page_max[i] = 0U;
                 for (j = 0U; j < out[i]; ++j) {
-                    bitmap = (unsigned int)images[2U*j] | ((unsigned int)images[2U*j+1U] << 8);
+                    bitmap = (unsigned int)images[6U+2U*j] | ((unsigned int)images[7U+2U*j] << 8);
                     if (bitmap > page_max[i]) page_max[i] = bitmap;
                 }
             } else if (!skip(r, width - 12U)) return 0;
