@@ -2270,3 +2270,40 @@ explicitly initialize absent TmapInfo links; their new versions
 await CI. Older single-rule mutation matrices use their corresponding
 reader revisions, not the stronger #132 policy without adapting
 their expected results. No separate prior artifact rerun.
+
+### Eclip clock and one-shot completion model (PR #133)
+
+Python 3.13.5 with existing libarchive helper, from repository root:
+
+```sh
+python modern/tools/inspect_d1_eclip_clock.py --self-test
+python modern/tools/inspect_d1_eclip_clock.py --self-test /private/variants.7z
+```
+
+Only fingerprint-matched reference PIGs are interpreted (same SHA-256
+as #132). Actual local result: 22376 independent loop comparisons,
+four explicit completion cases, all passed. 46 direct effects, seven
+distinct one-shot targets; raw durations 72..16384, all 46 raw timer
+values differ from duration, no negative raw timer. Normal catch-up
+bound at most 183 for an individual reference direct clip. One-shot
+duration products 32766..32768. Five matching occurrences, archive
+SHA-256 unchanged. No engine runtime test.
+Direct checkout DNS unavailable; local tested script and reused
+archive helper compared against GitHub blobs:
+
+- inspect_d1_eclip_clock.py: b9062cbd951befac1551b9a98128b3f8a586c9a3
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+The two SVGs were rendered and visually inspected locally with
+CairoSVG 2.8.2. Reproduce the render (output directory chosen locally):
+
+```sh
+python -m cairosvg docs/research/figures/d1-eclip-ownership.svg -o /tmp/eclip-ownership.png
+python -m cairosvg docs/research/figures/d1-eclip-clock-boundary.svg -o /tmp/eclip-clock.png
+```
+
+The initial render used the equivalent cairosvg.svg2png Python API
+on both SVG files. Rendered SVG blobs:
+34c3baf76dbf2fbc65fe7347723102c122881b10 and
+044e7b8831c20bdcd60ef984b73de1a7f1b230bd. No new C89 tests or
+prior artifact/mutation reruns for this research-only change.
