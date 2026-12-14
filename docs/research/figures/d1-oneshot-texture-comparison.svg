@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Beobachtete Texturzuordnungen im Original-Level und Spielstand</title>
+  <desc id="desc">Sechs Beobachtungen einer unveränderten temporären Texturrolle, keine neu entstandene temporäre Textur aus einer Ursprungstextur und vier Kandidaten für den Übergang zur zerstörten Endtextur. Die Zahlen beziehen sich auf Beobachtungen, nicht auf eindeutige Flächen oder nachgewiesene Treffer.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="900" height="400" rx="16" fill="#f8fafc"/>
+  <g text-anchor="middle" fill="#172b43">
+    <text x="450" y="35" font-size="24" font-weight="bold">Beobachtete Texturzuordnungen</text>
+    <text x="450" y="59" font-size="15" fill="#526a80">22 Originalspielstände im Vergleich mit 11 unterschiedlichen RDLs</text>
+    <text x="200" y="96" font-size="17" font-weight="bold">Original-Level</text>
+    <text x="450" y="96" font-size="15" font-weight="bold">Anzahl</text>
+    <text x="700" y="96" font-size="17" font-weight="bold">Spielstand</text>
+  </g>
+  <g fill="#e1eefb" stroke="#487eaf" stroke-width="1.5">
+    <rect x="45" y="113" width="310" height="58" rx="9"/>
+    <rect x="45" y="199" width="310" height="58" rx="9"/>
+    <rect x="45" y="285" width="310" height="58" rx="9"/>
+  </g>
+  <g fill="#234e77" text-anchor="middle" font-size="16">
+    <text x="200" y="137" font-weight="bold">Temporäre Texturrolle</text><text x="200" y="157" font-size="14">bereits im RDL vorhanden</text>
+    <text x="200" y="223" font-weight="bold">Ursprungstextur</text><text x="200" y="243" font-size="14">vor möglicher Zerstörung</text>
+    <text x="200" y="309" font-weight="bold">Ursprungstextur</text><text x="200" y="329" font-size="14">vor möglicher Zerstörung</text>
+  </g>
+  <g stroke="#29966d" stroke-width="1.5" fill="#e8f4ed">
+    <rect x="545" y="113" width="310" height="58" rx="9"/>
+    <rect x="545" y="285" width="310" height="58" rx="9"/>
+  </g>
+  <rect x="545" y="199" width="310" height="58" rx="9" stroke="#b69236" stroke-width="1.5" stroke-dasharray="6 4" fill="#fff4d2"/>
+  <g fill="#216047" text-anchor="middle" font-size="16">
+    <text x="700" y="137" font-weight="bold">Dieselbe temporäre Textur</text><text x="700" y="157" font-size="14">inklusive Orientierungsbits unverändert</text>
+    <text x="700" y="309" font-weight="bold">Zerstörte Endtextur</text><text x="700" y="329" font-size="14">möglicher Zerstörungsübergang</text>
+  </g>
+  <g fill="#704c09" text-anchor="middle">
+    <text x="700" y="223" font-size="16" font-weight="bold">Neue temporäre Textur</text><text x="700" y="243" font-size="14">kein Kandidat beobachtet</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" marker-end="url(#arrow)" fill="none"><path d="M355 142H545"/><path d="M355 228H545" stroke-dasharray="5 4"/><path d="M355 314H545"/></g>
+  <g fill="#29966d"><rect x="425" y="123" width="50" height="38" rx="8"/><rect x="425" y="295" width="50" height="38" rx="8"/></g>
+  <rect x="425" y="209" width="50" height="38" rx="8" fill="#b69236"/>
+  <g font-size="22" font-weight="bold" text-anchor="middle" fill="#ffffff"><text x="450" y="150">6</text><text x="450" y="236">0</text><text x="450" y="322">4</text></g>
+  <text x="450" y="369" font-size="15" fill="#172b43" font-weight="bold" text-anchor="middle">Die Texturrolle allein belegt keine aktive Einmal-Animation.</text>
+  <text x="450" y="389" font-size="13" fill="#526a80" text-anchor="middle">Beobachtungen über Spielstände; wiederholte Flächen möglich, keine nachgewiesene Trefferhistorie.</text>
+</svg>
