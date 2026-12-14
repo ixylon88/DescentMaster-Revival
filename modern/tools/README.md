@@ -2138,3 +2138,40 @@ hash-object. Exact tested blobs:
 - audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
 
 No separate original-game run, full parser or prior private matrices.
+
+### Critical Eclip reference matrix (PR #129)
+
+From the repository root, GCC 14.2.0 and Python 3.13.5,
+existing libarchive helper and #128 synthetic fixture:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-pig-tests
+/tmp/dms-pig-tests
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-pig-fast
+python modern/tools/verify_d1_eclip_critical.py /tmp/dms-pig-fast \
+  --archive /private/variants.7z
+```
+
+Use a clean test directory for the C self-test. The complete plain
+matrix (sanitized matrix timed out) compares a separate signed-field
+Python oracle with the compiled reader on temporary PIG copies:
+31 synthetic trials (19 accepted, 12 rejected), 1668 reference
+trials (894 accepted, 774 rejected), 5 matching occurrences, archive
+hash unchanged. C89 sanitizer self-test: 273/273. Reference SHA-256
+and archive dependency as in #128. Direct checkout DNS unavailable;
+retained #128 source files were checked against dev Git blobs.
+The final tested blob IDs are:
+
+- dms_d1_pig.c: 448990e7f832f6f67af962932157a37b3ed8926f
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- test_d1_pig.c: 6426b5078edbf7705cc880d118995e8e4f911d9a
+- verify_d1_eclip_critical.py: bbae04e3355b17069800eea45a4ece18185b9eef
+- verify_d1_eclip_basics.py: c7d436cba96210fab21d6c93a6b7f6479f58839d
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+No previous private matrices, full parser or original-game run.
+The older direct-only Python matrix needs scope-aware expectations
+before rerun on targets with incoming critical references.
