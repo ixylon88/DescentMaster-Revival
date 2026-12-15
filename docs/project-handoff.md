@@ -1106,3 +1106,37 @@ and POF command operands / LOD compatibility as follow-up
 increments. Do not claim complete paging/cache lifetime
 or full #54 save validity. No platform build, game run
 or private save matrix in this research.
+
+### PR #144 — C89 normal model texture bounds (2026-12-15)
+
+[PR #144](https://github.com/ixylon88/DescentMaster-Revival/pull/144)
+implements #143's normal slice/indirection/texture checks.
+Mark used pointer slots (27 bytes) in descriptor scan,
+require exact 6640-byte tail, resolve used ObjBitmapPtrs
+through a single reused 420-byte read buffer and used
+ObjBitmaps bitset (27 bytes). Mark initial bitmap IDs.
+Reread declared Eclips and only selected critical target
+clips (8-byte bitset), add normal/direct/critical IDs
+to the former wall candidate set; existing one-hop
+translation, 64x64 directory shape and raw/RLE checks
+cover the union. No new public metadata, no writer change.
+Unused table positions, empty-list first sentinel and
+bitmap zero preserved. No optional network validation.
+C89/UBSan 735 checks (base 603), 456 synthetic (343/113)
+and 1503 reference (908/595) differential outcomes vs
+merged #143 and independent Python model; all 78 model
+descriptors covered, identical accepted diagnostic output.
+Five fingerprint matches, archive unchanged. Earlier
+synthetic Eclip/sound/bitmap/RLE regressions passed.
+
+Next: research actual polygon model payload commands
+(POF/interpreter opcodes, operand lengths and bounds,
+texture-list indices, subobject offsets and control flow),
+including reference inventory and valid synthetic cases.
+Keep simpler-model links and compatibility with alternate
+lists (network six, object override ten), optional
+network pointer ranges, and full paging/cache lifecycle as
+separate source-derived prerequisites. Do not infer runtime
+validity from model texture metadata alone. No local DOS/
+Win16/Windows build, original game run or full private
+save matrix; #54 remains open.

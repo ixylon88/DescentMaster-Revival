@@ -49,20 +49,28 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 }
 
 /* Bitmap zero is the built-in placeholder, not a directory record.
-   Track only potential wall textures; other bitmap consumers differ. */
+   Track potential wall and model textures; other consumers differ. */
 #define BITMAP_SLOTS 1800U
 #define BITMAP_SET_BYTES (BITMAP_SLOTS / 8U)
+#define OBJECT_SLOTS 210U
+#define OBJECT_SET_BYTES ((OBJECT_SLOTS + 7U) / 8U)
+#define MODEL_TEXTURE_CAPACITY 50U
+
+static void set_bit(unsigned char *set, unsigned int i)
+{
+    set[i / 8U] |= (unsigned char)(1U << (i % 8U));
+}
+
+static int is_marked(const unsigned char *set, unsigned int i)
+{
+    return (set[i / 8U] & (1U << (i % 8U))) != 0U;
+}
 
 static int mark_bitmap(unsigned char set[BITMAP_SET_BYTES], unsigned int i)
 {
     if (i >= BITMAP_SLOTS) return 0;
-    set[i / 8U] |= (unsigned char)(1U << (i % 8U));
+    set_bit(set, i);
     return 1;
-}
-
-static int marked_bitmap(const unsigned char set[BITMAP_SET_BYTES], unsigned int i)
-{
-    return (set[i / 8U] & (1U << (i % 8U))) != 0U;
 }
 
 static unsigned int le16(const unsigned char *p)
@@ -210,7 +218,7 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
     const DmsD1PigMetadata *m, const unsigned char maps[1600],
     const unsigned int vpage[70], const unsigned char linked[60],
     const unsigned int source_max[60], const SoundReferences *sounds,
-    unsigned char wall_bitmaps[BITMAP_SET_BYTES])
+    unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned char b[130], needs[60], one_shot[60];
     unsigned int i, j, wall, obj, bitmap, current[60], page[60];
@@ -284,7 +292,7 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
         needs[i] |= 16U;
         /* Paging consumes each nonnegative destruction link independently. */
         if (wall != 65535U) {
-            if (!mark_frames(wall_bitmaps, b)) return 0;
+            if (!mark_frames(texture_bitmaps, b)) return 0;
             needs[i] |= 32U;
             target = le32(b + 102U);
             if (target < 0x80000000UL) {
@@ -325,13 +333,13 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
             *bitmap_max = page[i];
         if (needs[i] & 8U) {
             if (!(needs[i] & 16U)) {
-                if (!mark_bitmap(wall_bitmaps, current[i])) return 0;
+                if (!mark_bitmap(texture_bitmaps, current[i])) return 0;
             } else if (!(needs[i] & 32U)) {
                 /* Object-only advancing target: reread just this record
-                   instead of retaining all frame lists or marking every
-                   object bitmap as a wall texture. */
+                   instead of retaining all frame lists. Object texture
+                   destinations are handled after the model scan. */
                 if (!seek_to(r, start + 130UL*i) || !take(r, b, sizeof(b)) ||
-                    !mark_frames(wall_bitmaps, b)) return 0;
+                    !mark_frames(texture_bitmaps, b)) return 0;
             }
         }
     }
@@ -342,7 +350,7 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
    Index zero is included because orientation bits can make that value nonzero. */
 static int texture_effects(PigReader *r, unsigned int textures,
     const unsigned char maps[1600], unsigned char linked[60],
-    unsigned int source_max[60], unsigned char wall_bitmaps[BITMAP_SET_BYTES])
+    unsigned int source_max[60], unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned char b[26];
     unsigned int i, bitmap;
@@ -352,7 +360,7 @@ static int texture_effects(PigReader *r, unsigned int textures,
     for (i = 0U; i < textures; ++i) {
         if (!take(r, b, sizeof(b))) return 0;
         bitmap = le16(maps + 2U*i);
-        if (!mark_bitmap(wall_bitmaps, bitmap)) return 0;
+        if (!mark_bitmap(texture_bitmaps, bitmap)) return 0;
         e = le32(b + 22U);
         if (e == 0xffffffffUL) continue;
         if (e >= 60UL) return 0;
@@ -382,24 +390,114 @@ static int sound_mappings(PigReader *r, SoundReferences *sounds)
     return 1;
 }
 
+typedef struct EffectRange {
+    unsigned long start;
+    unsigned int count;
+} EffectRange;
+
 /* Keep lookup summaries local to the effect section, not the robot walk. */
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
-    unsigned int *bitmap_max, unsigned char wall_bitmaps[BITMAP_SET_BYTES])
+    unsigned int *bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES],
+    EffectRange *range)
 {
     unsigned char maps[1600], linked[60];
     SoundReferences sounds;
     unsigned int n, vpage[70], source_max[60];
-    return count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
-        texture_effects(r, m->textures, maps, linked, source_max, wall_bitmaps) &&
+    if (!(count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
+        texture_effects(r, m->textures, maps, linked, source_max, texture_bitmaps) &&
         sound_mappings(r, &sounds) && count(r, 70U, &n) &&
         frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
                m->vclip_play_time, vpage, &sounds) &&
-        count(r, 60U, &n) && effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, wall_bitmaps);
+        count(r, 60U, &n))) return 0;
+    range->start = r->pos;
+    range->count = n;
+    return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps);
+}
+
+/* The earlier effects pass has already checked direct frame counts,
+   destinations, runtime critical IDs and current-frame operands.
+   Now select only those object destinations actually used by models. */
+static int object_effect_textures(PigReader *r, const EffectRange *range,
+    const unsigned char used[OBJECT_SET_BYTES],
+    unsigned char textures[BITMAP_SET_BYTES])
+{
+    unsigned char b[130], alternates[(60U + 7U) / 8U];
+    unsigned int i, obj;
+    unsigned long link, frame;
+    memset(alternates, 0, sizeof(alternates));
+    if (!seek_to(r, range->start)) return 0;
+    for (i = 0U; i < range->count; ++i) {
+        if (!take(r, b, sizeof(b))) return 0;
+        obj = le16(b + 92U);
+        if (obj == 65535U) continue;
+        if (obj >= OBJECT_SLOTS) return 0;
+        if (!is_marked(used, obj)) continue;
+        if (!mark_frames(textures, b)) return 0;
+        link = le32(b + 98U);
+        if (!(le32(b + 94U) & 1UL) && link != 0xffffffffUL) {
+            if (link >= range->count) return 0;
+            set_bit(alternates, (unsigned int)link);
+        }
+    }
+    for (i = 0U; i < range->count; ++i) {
+        if (!is_marked(alternates, i)) continue;
+        if (!seek_to(r, range->start + 130UL*i) ||
+            !take(r, b, sizeof(b))) return 0;
+        if (le16(b + 90U) != 65535U || le16(b + 92U) != 65535U) {
+            if (!mark_frames(textures, b)) return 0;
+        } else {
+            frame = le32(b + 86U);
+            if (frame >= 30UL || !mark_bitmap(textures, le16(b + 18U + 2UL*frame)))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+/* Count zero consumes no first_texture. Subtraction avoids overflow
+   even when unsigned int is 16 bits. */
+static int model_texture_slots(unsigned char used[OBJECT_SET_BYTES],
+    unsigned int count, unsigned int first)
+{
+    unsigned int i;
+    if (count == 0U) return 1;
+    if (count > MODEL_TEXTURE_CAPACITY || first >= OBJECT_SLOTS ||
+        count > OBJECT_SLOTS - first) return 0;
+    for (i = 0U; i < count; ++i) set_bit(used, first + i);
+    return 1;
+}
+
+/* At the validated fixed tail, map consumed pointer slots to object
+   entries, then object entries to bitmap IDs. Reuse a single buffer
+   for both tables. Unused entries and network-only ranges are ignored. */
+static int object_textures(PigReader *r, const unsigned char pointers[OBJECT_SET_BYTES],
+    const EffectRange *range, unsigned char textures[BITMAP_SET_BYTES])
+{
+    unsigned char table[2U * OBJECT_SLOTS], used[OBJECT_SET_BYTES];
+    unsigned long tail = r->pos;
+    unsigned int i, obj;
+    for (i = 0U; i < OBJECT_SET_BYTES; ++i)
+        if (pointers[i]) break;
+    if (i == OBJECT_SET_BYTES) return skip(r, 3040UL);
+    memset(used, 0, sizeof(used));
+    if (!skip(r, 1260UL) || !take(r, table, sizeof(table))) return 0;
+    for (i = 0U; i < OBJECT_SLOTS; ++i) {
+        if (!is_marked(pointers, i)) continue;
+        obj = le16(table + 2U*i);
+        if (obj >= OBJECT_SLOTS) return 0;
+        set_bit(used, obj);
+    }
+    if (!seek_to(r, tail + 840UL) || !take(r, table, sizeof(table))) return 0;
+    for (i = 0U; i < OBJECT_SLOTS; ++i)
+        if (is_marked(used, i) && !mark_bitmap(textures, le16(table + 2U*i)))
+            return 0;
+    return object_effect_textures(r, range, used, textures) &&
+        seek_to(r, tail + 3040UL);
 }
 
 /* Keep the original set unchanged during the one-hop translation.
    Unused entries and the translation of built-in bitmap zero are ignored. */
-static int wall_translation(PigReader *r, unsigned char wall[BITMAP_SET_BYTES],
+static int texture_translation(PigReader *r, unsigned char textures[BITMAP_SET_BYTES],
     unsigned int *bitmap_max)
 {
     unsigned char low[BITMAP_SET_BYTES], b[120];
@@ -409,7 +507,7 @@ static int wall_translation(PigReader *r, unsigned char wall[BITMAP_SET_BYTES],
         if (!take(r, b, sizeof(b))) return 0;
         for (j = 0U; j < 60U; ++j) {
             index = i + j;
-            if (index == 0U || !marked_bitmap(wall, index)) continue;
+            if (index == 0U || !is_marked(textures, index)) continue;
             target = le16(b + 2U*j);
             if (!mark_bitmap(low, target)) return 0;
             if (index > *bitmap_max) *bitmap_max = index;
@@ -417,19 +515,22 @@ static int wall_translation(PigReader *r, unsigned char wall[BITMAP_SET_BYTES],
         }
     }
     for (i = 0U; i < BITMAP_SET_BYTES; ++i)
-        wall[i] |= low[i];
+        textures[i] |= low[i];
     return 1;
 }
 
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
-    unsigned int *effect_bitmap_max, unsigned char wall_bitmaps[BITMAP_SET_BYTES])
+    unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
+    unsigned char pointers[OBJECT_SET_BYTES], model_textures[3];
+    EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end;
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
-    if (!effect_resources(r, m, effect_bitmap_max, wall_bitmaps) ||
+    memset(pointers, 0, sizeof(pointers));
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -459,9 +560,12 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     for (i = m->models; i < 85U; ++i)
         if (required[i] != 0U) return 0;
     for (i = 0U; i < m->models; ++i) {
-        /* Packed polymodel: parent bytes at 452..461. */
+        /* Packed polymodel: parents 452..461, textures 730..732. */
         if (!take(r, b, 8U) || !skip(r, 444UL) ||
-            !take(r, parents, 10U) || !skip(r, 272UL)) return 0;
+            !take(r, parents, 10U) || !skip(r, 268UL) ||
+            !take(r, model_textures, sizeof(model_textures)) || !skip(r, 1UL) ||
+            !model_texture_slots(pointers, model_textures[0], le16(model_textures + 1U)))
+            return 0;
         if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
         if (!gun_parents(parents, (unsigned int)le32(b), gun_starts[i])) return 0;
         m->model_submodels[i] = (unsigned char)le32(b);
@@ -470,8 +574,9 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         payload += size;
     }
     /* Remaining fixed tables and bitmap translation in this DOS ABI. */
-    return skip(r, payload) && skip(r, 3040UL) &&
-        wall_translation(r, wall_bitmaps, effect_bitmap_max) && r->pos == r->limit;
+    if (!skip(r, payload) || r->limit - r->pos != 6640UL) return 0;
+    return object_textures(r, pointers, &range, texture_bitmaps) &&
+        texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }
 
 /* A row ends only at an E0 token, not an E0 run operand. Count
@@ -520,9 +625,9 @@ static int rle_rows(PigReader *r, unsigned long size,
 
 /* Read bounded blocks of headers; seek to each RLE block and validate
    its encoded rows, then restore the header position once per block.
-   Do not expand pixels or require non-wall shapes to be 64x64. */
+   Do not expand pixels or require unrelated shapes to be 64x64. */
 static int bitmap_headers(PigReader *r, unsigned long bitmaps, unsigned long sounds,
-    const unsigned char wall[BITMAP_SET_BYTES])
+    const unsigned char textures[BITMAP_SET_BYTES])
 {
     unsigned char headers[17U * 16U], raw[4];
     const unsigned char *h;
@@ -539,7 +644,7 @@ static int bitmap_headers(PigReader *r, unsigned long bitmaps, unsigned long sou
             h = headers + 17U*j;
             width = (unsigned int)h[9] + ((h[8] & 128U) ? 256U : 0U);
             height = h[10];
-            if (marked_bitmap(wall, i+j+1U) && (width != 64U || height != 64U))
+            if (is_marked(textures, i+j+1U) && (width != 64U || height != 64U))
                 return 0;
             offset = le32(h + 13U);
             if (offset > available) return 0;
@@ -583,7 +688,7 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
 {
     PigReader r;
     DmsD1PigMetadata m;
-    unsigned char raw[8], wall[BITMAP_SET_BYTES];
+    unsigned char raw[8], textures[BITMAP_SET_BYTES];
     long length;
     unsigned long bitmaps, sounds;
     unsigned int effect_bitmap_max = 0U;
@@ -594,14 +699,14 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     r.file = fopen(path, "rb");
     if (r.file == NULL) return 0;
     memset(&m, 0, sizeof(m));
-    memset(wall, 0, sizeof(wall));
+    memset(textures, 0, sizeof(textures));
     if (fseek(r.file, 0L, SEEK_END) != 0 || (length = ftell(r.file)) < 12L ||
         (unsigned long)length > 0x7fffffffUL ||
         fseek(r.file, 0L, SEEK_SET) != 0 || fread(raw, 1U, 4U, r.file) != 4U) goto done;
     r.limit = le32(raw);
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
-        !read_metadata(&r, &m, &effect_bitmap_max, wall)) goto done;
+        !read_metadata(&r, &m, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -609,7 +714,7 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     sounds = le32(raw + 4U);
     if (bitmaps >= 1800UL || sounds > 250UL || effect_bitmap_max > bitmaps ||
         bitmaps * 17UL + sounds * 20UL > r.limit - r.pos ||
-        !bitmap_headers(&r, bitmaps, sounds, wall) ||
+        !bitmap_headers(&r, bitmaps, sounds, textures) ||
         !sound_headers(&r, sounds)) goto done;
     ok = 1;
 done:

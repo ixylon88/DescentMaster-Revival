@@ -4468,3 +4468,91 @@ Lebenszyklus sind eigene Prüfaufgaben. Kein C89- oder
 Schreibpfad geändert; keine Originaldaten veröffentlicht,
 kein Originalspiel-Lauf, Plattform-Build oder erneuter
 Durchlauf der gesamten privaten Savegame-Matrix.
+
+## PR #144 — C89-Prüfung der Modelltexturen (2026-12-15)
+
+Die in [PR #143](https://github.com/ixylon88/DescentMaster-Revival/pull/143)
+hergeleitete normale Modelltextur-Zuordnung wird nun im
+gemeinsamen portablen C89-Kern geprüft.
+
+![Zwei Modelle nutzen eine gemeinsame animierte Textur](figures/d1-object-bitmap-indirection.svg)
+
+### Kleine Mengen statt großer Kopien
+
+Für die 210 möglichen Zeigerstellen und 210 Objektbitmap-
+Einträge benötigen wir jeweils ceil(210/8) = 27 Bytes.
+Beim Lesen der Modelldeskriptoren werden ausschließlich
+die verbrauchten Zeiger markiert. Bei n = 0 wird der
+Startindex nicht ausgewertet; sonst gelten n <= 50,
+f < 210 und n <= 210 − f (Überlaufschutz auch bei
+16-Bit-unsigned-int). Nach dem variablen Modelldatenblock
+müssen genau 6640 Bytes bis zum Verzeichnis verbleiben.
+Wir lesen die beiden festen Tabellen nacheinander in
+denselben 420-Byte-Puffer:
+
+```text
+P = Vereinigung aller normal verbrauchten Modell-Zeigerplätze
+O = { ObjBitmapPtrs[p] | p aus P }
+B = { ObjBitmaps[o] | o aus O }
+```
+
+Jeder benutzte Objektindex muss kleiner als 210 sein,
+jede positive ID registriert und kleiner als 1800.
+Unbenutzte Tabellenfelder sind nicht Gegenstand der neuen
+Prüfung; ID 0 ist der eingebaute Platzhalter.
+
+Dann werden die Eclips erneut gelesen, aber nur solche
+Objekt-Ziele als Modelltextur-Kandidaten betrachtet, die
+in O liegen. Direkte Animation: alle Frames. Nichtkritischer
+Eclip mit kritischem Ersatz: alle Frames des weiterlaufenden
+Zielclips bzw. nur der aktuelle Frame beim statischen
+Zielclip. Ein 8-Byte-Bitset (60 mögliche Eclips) sammelt
+die Ersatzclips für gezielte zweite Lesezugriffe.
+Die schon geprüften Wand- und neuen Objektkandidaten
+verwenden jetzt dasselbe Bitmap-Bitset: ein gemeinsamer
+Übersetzungsschritt für Low Memory (genau ein xlat-
+Zugriff pro ursprünglicher positiver ID), anschließend
+64×64-, Dateigrenzen- und RLE-Zeilenprüfung.
+
+Keine dauerhaft zusätzlichen Metadaten, keine Bildpuffer,
+kein neuer Schreibpfad. Auf dem tiefsten zusätzlichen
+Aufrufpfad liegen 615 neue Arraybytes (einschließlich
+der 420-Byte-Tabellenkopie und eines 130-Byte-Eclip-
+Lesepuffers) plus Skalaren und Compiler-Stacklayout.
+Ohne verbrauchte Modelltexturen werden weder die
+beiden Tabellen noch die Eclips erneut gelesen.
+Das ist eine Analyse der logischen Lesezugriffe, keine
+Messung der tatsächlichen Festplattenzugriffe.
+
+### Prüfergebnisse
+
+| Prüfung | akzeptiert | abgelehnt | geprüft |
+|---|---:|---:|---:|
+| Synthetische Modell-/Objekttextur-Mutationen | 343 | 113 | 456 |
+| Registered-1.5-PIG-Mutationen | 908 | 595 | 1503 |
+
+Alle erwarteten Ergebnisse stimmen mit dem unabhängigen
+Python-Modell aus #143 und der bisherigen C89-Prüfung
+überein. Über alle 78 Modelldeskriptoren hinweg wurden
+Anzahl und Startindex mutiert; zusätzlich ausgewählte
+gebrauchte und freie Tabellenplätze, Anfangs-IDs,
+Eclip-Zuordnungen, Frames, kritische Links und
+Low-Memory-Ziele. Die Diagnoseausgabe aller akzeptierten
+Dateien ist identisch mit dem bisherigen Reader.
+
+Lokaler GCC-C89/UBSan-Prüflauf: 735 Prüfungen und null
+Fehler (vorher 603). Dazu die 41 synthetischen
+Forschungsprüfungen aus #143 und die bisherigen
+synthetischen Bitmap-, RLE-, Sound- und Eclip-Matrizen
+erfolgreich wiederholt. Fünf identische PIG-Vorkommen,
+Archiv-SHA-256 unverändert. Sämtliche Mutationen an
+temporären Kopien; keine Originaldaten im PR.
+
+[Technische Details und Quellen](../file-formats/D1_PIG_METADATA.md),
+[reproduzierbare Tests](../../modern/tools/README.md).
+Noch nicht geprüft: Mehrspieler-Farbpfad, LOD- und Override-
+Listenkompatibilität, die eigentlichen Polygonbefehle und
+der gesamte Cache-Lebenszyklus. Kein Originalspiel-Lauf,
+Plattform-Build oder vollständiger privater Savegame-
+Mutationsdurchlauf in diesem Arbeitsschritt. Das ist
+kein Abschluss von #54.

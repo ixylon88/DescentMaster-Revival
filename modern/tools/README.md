@@ -2790,3 +2790,84 @@ Exact tested Git blobs (reconstructed from base
 
 No C89 change, no full cache/POF validation, original game
 runtime, complete private save matrix or platform builds.
+
+## D1 normal model bitmap validation: C89 differential tests (PR #144)
+
+From the repository root, with free temporary worktree paths,
+GCC 14.2.0, Python 3.12.16 and libarchive.so.13 for 7z archives:
+
+```sh
+git worktree add --detach /tmp/dms-pre-object d507e66794f26cf994a4cfda4bad87508e689cc7
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    /tmp/dms-pre-object/modern/core/dms_d1_pig.c /tmp/dms-pre-object/modern/tests/test_d1_pig.c -o /tmp/pig-pre-object
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/pig-model-textures
+/tmp/pig-pre-object
+/tmp/pig-model-textures
+python modern/tools/inspect_d1_object_bitmaps.py --self-test
+python modern/tools/verify_d1_object_bitmaps.py /tmp/pig-pre-object /tmp/pig-model-textures \
+    --archive /path/to/local-reference.7z
+# Without --archive: synthetic matrix only.
+# Reuse historical baseline builds from the sections above:
+python modern/tools/verify_d1_eclip_basics.py /tmp/pig-model-textures
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-model-textures
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-model-textures --rle
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/pig-model-textures --large-sparse
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/pig-model-textures
+```
+
+The archived baselines in the last four calls are #141,
+#139, pre-#136 and pre-#138 respectively; build them using
+the earlier instructions. Use --large-sparse only on a
+cheap sparse filesystem with 64-bit long. The new script
+uses the normal-only inventory functions from #143
+(read_layout, model_slots, slot_map, effect_candidates)
+and an independent set/shape/one-hop predicate. The old
+reader contributes all earlier prerequisites. Compare
+every acceptance/rejection and accepted diagnostic stdout.
+Fingerprinted reference input only, restored temporary
+copies, archive SHA-256 checked. All 78 reference model
+descriptors plus representative used/unused tables,
+texture ID/dimension, xlat and Eclip mutations; not an
+exhaustive all-byte reference mutation matrix. Synthetic
+paired mutations cover shared slots, static/advancing
+critical targets, one-hop chains and ignored network sentinel.
+
+Results: base 603, new 735 strict C89 checks, zero failures.
+Model matrix 456 synthetic (343 accepted, 113 rejected),
+1503 reference (908 accepted, 595 rejected), five matching
+PIG occurrences, archive unchanged. Previous synthetic
+RLE 426 (124/302), bitmap+row 302 (203/99), Eclip 33
+(15/18), sound directory 1289 (775/514) plus 2 aggregate
+and 2 sparse (1/1 each), active sound 4356 (3752/604),
+research model 41 checks; all matched. Historical regression
+matrices repeated only on synthetic input this increment.
+
+Exact tested Git blobs (local sources reconstructed from
+the merged base, not a full repository checkout):
+
+- modern/core/dms_d1_pig.c: cac8f3226ccef2756b93dd2f9a0ccb347c9fa48d
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: 1e6269e877a3e26a7014264d67bcbaeeaa7f8b93
+- verify_d1_object_bitmaps.py: f1e3db3c83c15296d842fb7cc042a76489edccbd
+- inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+
+Baseline source/test blobs:
+- #143: 2279bd0e7c36b635fef1bd6b68c9f6a8643af554 / d8aa4494d9b19c219ed7c122e76d2ede4109eea0
+- #141: 6969f68ba248f49590d5df25f538f35ca3d8782a / 9a3de3bf633176394525c4798e2a5a672537bb3c
+- #139: 4f62c3a86e47d93a1fb77d51754f3e15523f2433 / a1ff576aa0cf2f23622f4a953a6f7e9549cc230e
+- pre-#136: efc2431883195a1f66d9708b2f6eeae82d8cbd60 / 135b206740f59f2f4d10388fa8614fda9594c769
+- pre-#138: 8782ff4b74aeda8e1c307e55489fd6dc9932f5f3 / 8bffa20bed40181db22577932310c5e97d6f4366
+
+No local Windows/DOS/Win16 build, complete private save
+matrix, original game run, POF/LOD/network/override or cache
+lifecycle validation. CI tracked separately.
