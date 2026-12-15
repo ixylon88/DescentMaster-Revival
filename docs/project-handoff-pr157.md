@@ -33,3 +33,5 @@ distinction between dead-only and dying-then-dead paths, including
 mask/override, debris and nonpolygon target-union concerns. Other
 model producers, network, numeric safety, cache lifecycle, full
 write gate and original-game tests remain open (#54).
+
+Continued in [PR #158 — scheduled explosion model transitions](project-handoff-pr158.md).

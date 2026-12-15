@@ -86,3 +86,5 @@ Quellen: [BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a0
 Masken- und Override-Kompatibilität, gespeicherte Explosionsziele
 und Trümmererzeugung. Danach weitere Objektproduzenten, numerische
 Geometrie, Netzwerk und Cache-Lebensdauer.
+
+Fortsetzung: [PR #158 – Modellwechsel und Teilmodellmasken](DESCENT_TECHNIK_UND_MATHEMATIK_PR158.md).

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 608" width="1120" height="608">
+  <title>Geplante Explosion: Teilmodellmaske nach dem Modellwechsel</title>
+  <desc>Beispiel mit vier Wurzeln im Ausgangsmodell, zwei Wurzeln im Explosionsmodell und einer im zerstörten Modell. Die ursprüngliche Maske 8 ist gültig; der Spawn-Pfad setzt die Maske auf 1 zurück, der direkte Delete-Pfad nicht. Ein aktiver Textur-Override wird übernommen und separat geprüft.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#40516b"/></marker>
+  </defs>
+  <rect width="1120" height="608" rx="16" fill="#fff"/>
+  <g font-family="sans-serif" fill="#18283e">
+    <text x="32" y="39" font-size="25" font-weight="bold">Die Maske bleibt nicht in jedem Explosionspfad gleich</text>
+    <text x="32" y="65" font-size="15">Synthetisches Beispiel · Modell A hat vier Wurzeln, B zwei, C eine</text>
+    <rect x="32" y="88" width="1056" height="58" rx="11" fill="#eef1f5" stroke="#8190a4"/>
+    <text x="52" y="111" font-size="16" font-weight="bold">Spielstand: aktiver CT_EXPLOSION mit Zielindex</text>
+    <text x="52" y="132" font-size="15">spawn_time ≥ 0: Explosionspfad · delete_time ≥ 0: Löschpfad · beide negativ: kein aktiver Verweis</text>
+    <g stroke="#40516b" stroke-width="2.1" fill="none" marker-end="url(#arrow)">
+      <path d="M256 227H388"/>
+      <path d="M672 227H800"/>
+      <path d="M144 288V371H800"/>
+    </g>
+    <g stroke="#8190a4" stroke-width="1.5">
+      <rect x="32" y="168" width="224" height="120" rx="12" fill="#eef1f5"/>
+      <rect x="388" y="168" width="284" height="120" rx="12" fill="#e4efff"/>
+      <rect x="800" y="168" width="288" height="120" rx="12" fill="#e3f4e9" stroke="#64a37a"/>
+      <rect x="800" y="312" width="288" height="120" rx="12" fill="#fde9e5" stroke="#c67b6d"/>
+    </g>
+    <g font-size="15">
+      <text x="50" y="194" font-size="17" font-weight="bold">A · n=4</text>
+      <g stroke="#60748c" stroke-width="1">
+        <rect x="50" y="208" width="35" height="32" rx="4" fill="#c9d4df"/><rect x="90" y="208" width="35" height="32" rx="4" fill="#c9d4df"/>
+        <rect x="130" y="208" width="35" height="32" rx="4" fill="#c9d4df"/><rect x="170" y="208" width="35" height="32" rx="4" fill="#275a9d"/>
+      </g>
+      <text x="67" y="229" text-anchor="middle">0</text><text x="107" y="229" text-anchor="middle">1</text><text x="147" y="229" text-anchor="middle">2</text><text x="187" y="229" text-anchor="middle" fill="#fff">3</text>
+      <text x="50" y="265" font-weight="bold">Maske: 8 (gültig)</text>
+      <text x="406" y="194" font-size="17" font-weight="bold">B · n=2</text>
+      <rect x="406" y="208" width="35" height="32" rx="4" fill="#275a9d"/><rect x="446" y="208" width="35" height="32" rx="4" fill="#c9d4df" stroke="#60748c"/>
+      <text x="423" y="229" text-anchor="middle" fill="#fff">0</text><text x="463" y="229" text-anchor="middle">1</text>
+      <text x="493" y="229">Trümmer: Bit 1</text>
+      <text x="406" y="265" font-weight="bold">Elternmaske wird 1</text>
+      <text x="818" y="194" font-size="17" font-weight="bold">C · n=1 · akzeptiert</text>
+      <rect x="818" y="208" width="35" height="32" rx="4" fill="#275a9d"/>
+      <text x="835" y="229" text-anchor="middle" fill="#fff">0</text>
+      <text x="868" y="229">Maske 1</text>
+      <text x="818" y="265">1 &lt; 2¹ · passt</text>
+      <text x="818" y="338" font-size="17" font-weight="bold">C · n=1 · abgelehnt</text>
+      <rect x="818" y="352" width="35" height="32" rx="4" fill="#c9d4df" stroke="#60748c"/>
+      <text x="835" y="373" text-anchor="middle">0</text>
+      <text x="868" y="373">Maske 8</text>
+      <text x="818" y="411">8 ≥ 2¹ · Wurzel 3 fehlt</text>
+      <text x="322" y="214" text-anchor="middle" font-size="14">Dying[A]</text>
+      <text x="736" y="214" text-anchor="middle" font-size="14">Dead[B]</text>
+      <text x="466" y="355" text-anchor="middle" font-size="15">Direkt Dead[A]: ursprüngliche Maske 8</text>
+      <text x="466" y="392" text-anchor="middle" font-size="14">Kein Reset und keine Dying-Auswahl</text>
+    </g>
+    <rect x="32" y="458" width="1056" height="112" rx="11" fill="#e3f4e9" stroke="#64a37a"/>
+    <text x="52" y="484" font-size="16" font-weight="bold">Zusatzprüfung bei aktivem Texture Override: derselbe Wert, neue Texturliste</text>
+    <text x="52" y="509" font-size="15">Maske = 0 → Ganzmodell inklusive möglicher LOD-Auswahl; Maske ≠ 0 → gewählte Teilmodelle ohne LOD.</text>
+    <text x="52" y="534" font-size="15">Jedes erzeugte Trümmerobjekt hat eine eigene Nichtnullmaske und übernimmt den Override.</text>
+    <text x="52" y="554" font-size="15">Gültige Modell-ID und passende Maske genügen allein noch nicht: auch die Listen-Kapazität muss passen.</text>
+  </g>
+</svg>

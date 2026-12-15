@@ -314,11 +314,63 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     return 1;
 }
 
+#define EXPLOSION_SET_BYTES ((DMS_D1_OBJECT_LIMIT + 7U) / 8U)
+
+static void mark_explosion_target(unsigned char spawn[EXPLOSION_SET_BYTES],
+    unsigned char deletion[EXPLOSION_SET_BYTES], const unsigned char record[264])
+{
+    unsigned int actions, target;
+    unsigned char mask;
+    if (record[13] & 2U) return; /* deleted before object movement */
+    actions = dms_d1_explosion_actions(record);
+    if (!actions) return;
+    /* The preceding structural object check bounded this target. */
+    target = le16(record + 166U);
+    mask = (unsigned char)(1U << (target % 8U));
+    if (actions & DMS_D1_EXPLOSION_SPAWN) spawn[target / 8U] |= mask;
+    if (actions & DMS_D1_EXPLOSION_DELETE) deletion[target / 8U] |= mask;
+}
+
+/* Targets may precede or follow their explosion records. Revisit only
+   selected slots, at most once each, after the ordinary object pass. */
+static int explosion_targets(Reader *r, unsigned long start,
+    const unsigned char spawn[EXPLOSION_SET_BYTES],
+    const unsigned char deletion[EXPLOSION_SET_BYTES])
+{
+    unsigned char record[264], mask;
+    unsigned int i;
+    unsigned long end = r->report->offset, offset;
+    int moved = 0;
+    for (i = 0U; i < r->objects; ++i) {
+        mask = (unsigned char)(1U << (i % 8U));
+        if (!((spawn[i / 8U] | deletion[i / 8U]) & mask)) continue;
+        r->report->section = "explosion target model";
+        offset = start + 264UL * i;
+        if (fseek(r->file, (long)offset, SEEK_SET) != 0) goto io;
+        moved = 1;
+        r->report->offset = offset;
+        if (!take(r, record, sizeof(record))) return 0;
+        if (!dms_d1_resource_explosion_target(r->resources, record,
+                spawn[i / 8U] & mask, deletion[i / 8U] & mask)) {
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
+    }
+    if (moved && fseek(r->file, (long)end, SEEK_SET) != 0) goto io;
+    r->report->offset = end;
+    r->report->section = "objects";
+    return 1;
+io:
+    r->status = DMS_D1_STRUCTURE_IO;
+    return 0;
+}
+
 static int counted(Reader *r, const char *name, unsigned long min,
     unsigned long max, unsigned long width, RecordKind kind)
 {
     unsigned char raw[4], record[264];
-    unsigned long count, i;
+    unsigned long count, i, start;
+    unsigned char spawn[EXPLOSION_SET_BYTES], deletion[EXPLOSION_SET_BYTES];
     r->report->section = name;
     if (!take(r, raw, sizeof(raw))) return 0;
     count = le32(raw);
@@ -341,11 +393,19 @@ static int counted(Reader *r, const char *name, unsigned long min,
         (kind == FUEL_CENTER && count != r->geometry->stations))) return reference_error(r);
     if (kind == ROBOT_CENTER) r->robot_centers = (unsigned int)count;
     if (kind == FUEL_CENTER) r->stations = (unsigned int)count;
+    start = r->report->offset;
+    if (kind == OBJECT && r->resources) {
+        memset(spawn, 0, sizeof(spawn));
+        memset(deletion, 0, sizeof(deletion));
+    }
     for (i = 0UL; i < count; ++i) {
         if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
+        if (kind == OBJECT && r->resources) mark_explosion_target(spawn, deletion, record);
     }
-    if (kind == OBJECT && !dms_d1_object_links(&r->object_refs, r->objects))
-        return reference_error(r);
+    if (kind == OBJECT) {
+        if (!dms_d1_object_links(&r->object_refs, r->objects)) return reference_error(r);
+        if (r->resources && !explosion_targets(r, start, spawn, deletion)) return 0;
+    }
     if (kind == WALL) {
         for (i = 0UL; i < count; ++i) {
             unsigned int link = r->wall_link[i];

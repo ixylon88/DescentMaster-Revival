@@ -77,12 +77,67 @@ static void weapon_inner_models(void)
     check(!dms_d1_resource_object(&m,o), "high bit still rejected on outer mask");
 }
 
+static void explosion_models(void)
+{
+    DmsD1PigMetadata m;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o));
+    m.models = 4U; m.textures = 1U; m.weapons = 1U;
+    m.model_submodels[0] = 4U; m.model_submodels[1] = 2U;
+    m.model_submodels[2] = 1U; m.model_submodels[3] = 3U;
+    m.model_override_modes[0] = m.model_override_modes[2] =
+        DMS_D1_OVERRIDE_PARTS | DMS_D1_OVERRIDE_WHOLE;
+    m.model_override_modes[1] = DMS_D1_OVERRIDE_PARTS;
+    m.model_override_modes[3] = 0U;
+    m.model_dying[0] = 2U; m.model_dead[0] = 3U; m.model_dead[1] = 3U;
+    o[4] = 4U; o[12] = 1U;
+    put32(o + 256U, 0xffffffffUL);
+    put32(o + 252U, 8UL);
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "dying model resets mask before dead");
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "direct dead preserves old mask");
+    check(!dms_d1_resource_explosion_target(&m,o,1,1), "both possible stages tested");
+    check(dms_d1_resource_explosion_target(&m,o,0,0), "no scheduled stage");
+    m.model_dying[0] = 3U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "single-root dying preserves old mask");
+    put32(o + 252U, 1UL);
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "single-root dying fits exactly");
+    m.model_dying[0] = 2U;
+    put32(o + 252U, 0UL); put32(o + 256U, 0UL);
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "whole to partial skips LOD");
+    m.model_dead[0] = 2U;
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "direct whole draws LOD");
+    m.model_dead[1] = 4U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "post-dying target override too large");
+    m.model_dead[1] = 0U;
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "absent dead replacement");
+    m.model_dying[0] = 4U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "debris and parent partial override");
+    m.model_dying[0] = 0U; m.model_dead[0] = 0U;
+    check(dms_d1_resource_explosion_target(&m,o,1,1), "absent dying and dead use current model");
+    m.model_dying[0] = 1U; m.model_dead[0] = 1U;
+    check(dms_d1_resource_explosion_target(&m,o,1,1), "zero target is a real self-link");
+    m.model_dying[0] = 86U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "invalid encoded target rejected");
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "inactive dying link ignored");
+    o[13] = 2U;
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "already removed target out of scope");
+    o[13] = 0U; o[12] = 2U;
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "nonpolygon target out of draw scope");
+    o[12] = 1U; o[4] = 255U;
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "unused target out of draw scope");
+    o[4] = 5U; m.weapon_inner_model[0] = 2U;
+    m.model_dying[0] = 2U; m.model_dead[0] = 3U;
+    put32(o + 256U, 0xffffffffUL);
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "inner draw shares reset mask");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     weapon_inner_models();
+    explosion_models();
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
     m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
     m.wall_frames[25] = 7U; m.homing[15] = 1U;

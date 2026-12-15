@@ -870,6 +870,60 @@ def replacement_self_test(exe):
     print('12 integrated replacement table cases; byte preservation passed')
 
 
+def explosion_target_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    pig = pig_fixture((4,2,1,3))
+    directory, = struct.unpack_from('<I', pig)
+    tail = directory-6640
+    struct.pack_into('<170i', pig, tail+160, *([-1]*170))
+    struct.pack_into('<i', pig, tail+160, 1)  # dying[0]
+    struct.pack_into('<i', pig, tail+500, 2)  # dead[0]
+    struct.pack_into('<i', pig, tail+504, 2)  # dead[1]
+    slots = FIXED_END+4
+    cases = (
+        (0,-1,8,-1,1,2,2,0,True),     # spawn: mask resets
+        (-1,0,8,-1,1,2,2,0,False),     # delete: mask preserved
+        (0,0,8,-1,1,2,2,0,False),      # both stages
+        (-1,-1,8,-1,1,2,2,0,True),     # inactive timers
+        (-2,-2,8,-1,1,2,2,0,True),     # other negative values
+        (0,-1,8,-1,2,2,2,0,False),     # one-root dying preserves mask
+        (0,-1,1,-1,2,2,2,0,True),
+        (0,-1,0,0,1,2,3,0,False),      # bad post-dying override
+        (0,-1,0,0,3,2,2,0,False),      # bad dying/debris override
+        (0,-1,0,-1,3,2,2,0,True),      # normal list independent
+        (0,-1,8,-1,1,2,2,2,True),      # flagged source is out of scope
+        (-1,0,1,-1,1,2,2,0,True),
+        (0,-1,8,-1,-1,2,2,0,True),     # absent dying still resets current mask
+        (0,-1,8,-1,1,2,-1,0,True),     # absent post-dying dead
+    )
+    # Make the last model's override list too large, without making its
+    # ordinary polygon texture list invalid.
+    pig[61754+734*3+730] = 11
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False,True):
+            for spawn,delete,mask,override,dying,dead0,dead1,flags,accepted in cases:
+                changed = bytearray(save)
+                target,source = ((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,typ in ((target,2),(source,1)):
+                    changed[pos:pos+264] = bytes(264)
+                    changed[pos+4] = typ
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+12] = 1
+                struct.pack_into('<Ii',changed,target+252,mask,override)
+                changed[source+10],changed[source+13] = 2,flags
+                struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
+                struct.pack_into('<i',pig,tail+160,dying)
+                struct.pack_into('<ii',pig,tail+500,dead0,dead1)
+                s.write_bytes(changed); p.write_bytes(pig)
+                result = run(exe,s,p,l)
+                expected = (0,'end of file',len(changed)) if accepted else (8,'explosion target model',target+264)
+                assert result[:3] == expected, (reverse,spawn,delete,mask,override,dying,dead0,dead1,flags,result[:3])
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print(f'{2*len(cases)} integrated scheduled explosion model cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -890,6 +944,7 @@ def main():
         override_self_test(exe)
         inner_weapon_self_test(exe)
         replacement_self_test(exe)
+        explosion_target_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
