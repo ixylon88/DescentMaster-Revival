@@ -2884,3 +2884,138 @@ occurrences, archive unchanged. Older object bitmap (41),
 polygon (76), morph (51) and wall bitmap self-tests passed;
 see [reproduction](../../modern/tools/README.md). No new C89
 test, game execution, platform builds or full save matrix.
+
+
+## C89 bounded normal LOD selection (PR #154)
+
+Refs #54, research #153. Add the independent format gate to
+`read_metadata` before any polygon payload work. Public
+metadata and write decisions are unchanged. Based on
+[descriptor layout](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H#L142-L161),
+[draw selection](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L537-L555)
+and [detail settings](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L423-L448)
+([custom](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L515-L528)).
+All active descriptor links are checked, not only robot
+references or IDs observed in the supplied saves. A future
+normal whole-object draw may start at any declared model.
+
+### Range, termination, arithmetic
+
+For N <= 85 declared descriptors, a nonzero simpler_model
+byte b consumes descriptor b−1. Require 1 <= b <= N before
+indexing it. A chain that still has a nonzero link at stage
+k >= N must repeat a descriptor: a path between distinct
+nodes has at most N−1 edges. Reject that path. The index is
+bounded before every transition, and a repeated descriptor
+never leads to unbounded work. Link zero ends the walk even
+when the terminal radius is negative or huge: that operand
+is not used by this consumer.
+
+The original uses a signed 32-bit fixed-point comparison
+against k*s*r_raw, where k starts at 1 at each draw, and
+the positive detail scale s is at most 50. The independent
+validator deliberately selects the nonnegative linked-radius
+domain (negative active values rejected; zero allowed)
+and tests the worst-case unclipped signed 32-bit product.
+For r_raw > 0, compute
+
+    L = min(84, floor(floor(2147483647 / 50) / r_raw))
+
+directly by unsigned long division, which is equivalent to
+floor(2147483647 / (50*r_raw)) before clamping, without an
+overflow-prone multiplication. For zero, use L=84; a raw
+signed-negative little-endian pattern is >= 2^31 and has
+quotient zero. Require k <= L for every nonzero link on
+the chain. k*50 <= 4200 even on a 16-bit-int target.
+No signed conversion or signed shift of the raw field, no
+dependence on a host LP64 signed-long size, no recursion.
+For every start, even when the actual depth would stop
+earlier, the gate proves the finite sequence of possible
+threshold operands in this domain. It does not prove
+the earlier view-matrix/depth arithmetic or other uses
+of a model radius.
+
+The reader extracts +726..733 in its existing descriptor
+walk. Two byte arrays of 85 elements hold the one-based
+link and saturated stage limit. No full radius array, extra
+heap allocation, output metadata or extra descriptor pass.
+Compared with the earlier scan, 5 additional logical
+bytes per model are read (radius and link), so 390 in the
+78-model reference; 175 additional bytes in local arrays
+(170 summary bytes plus 5-byte trailer-buffer growth).
+This is not a measured DOS stack footprint. The bounded
+walk has at most 85 starts, each at most 84 successful
+transitions, and exits immediately on an invalid stage.
+On a single 85-node valid chain the total successful
+transitions over every start is 85*84/2 = 3570.
+
+![Bounded LOD validation and stage-dependent signed threshold](../research/figures/d1-lod-validation.svg)
+
+Example: a synthetic chain A→B→C→D has C radius
+14316558 raw. From C the stage-1 product with s=50 is
+715827900; from B the stage-2 product is 1431655800.
+From A the stage-3 product is 2147483700, exceeding
+2147483647 by 53. Checking only direct successors
+would miss that third-stage overflow. The limit stored
+for C is 2. The next model's terminal radius is not
+checked by this gate. Forward IDs, decreasing radius,
+decreasing texture counts and strictly increasing
+thresholds are not imposed; normal model texture growth
+remains valid. Caller-owned list limits are still a
+separate predicate.
+
+### Verification
+
+Strict GCC C89 + UBSan: 1265 checks, zero failed
+(previous exact merged baseline 1203). New fixtures
+include linked signed-minimum and −1, zero, one-based
+range/self/multi-node cycles, finite backward links,
+shared successor, inactive terminal operands, the largest
+85-node chain, stage 1/2/84 quotient and next-unit boundary,
+and normal texture growth. Failed reads must clear the
+entire public metadata object.
+
+Independent Python oracle uses a topological traversal with
+in-degree counts and longest predecessor paths, then direct
+arbitrary-precision signed products: it does not implement
+the C89 bounded walk or division summary. Compose its
+predicate with the unchanged baseline reader; compare
+output for every accepted case. The fixed-seed synthetic
+generator includes joined, permuted and deliberately invalid
+graphs; tested stages 1,2,3,4,8,16,42,83,84 at exact
+floor boundaries. Targeted real mutations cover every
+descriptor's link and radius; original bytes restored
+after each trial in a disposable file.
+
+| Differential matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| Focused + generated synthetic LOD | 195 | 288 | 483 |
+| Normal-only synthetic polygon | 151 | 356 | 507 |
+| Targeted Registered LOD | 784 | 409 | 1193 |
+| General Registered polygon mutations | 496 | 2017 | 2513 |
+
+All 4696 differential trials agree, accepted stdout is unchanged.
+All 78 models in the unmodified reference still pass, five
+fingerprint-matched occurrences and unchanged archive SHA-256.
+The general reference polygon matrix has the same 496/2017
+outcomes as #152; no unrelated change was observed.
+
+Integrated GCC/C89 structure diagnostic: 6 additional
+LOD cases, 2 accepted and 4 rejected with status 8,
+PIG metadata, offset zero, cleared counters; input
+save/PIG/RDL bytes unchanged. The complete streaming
+position synthetic suite (all 15 groups) also passed.
+Sources/commands/exact blobs in
+[tool README](../../modern/tools/README.md); figure
+rendered and inspected. No local DOS, Win16 or Win32
+build, no original-game run or full private save matrix.
+CI tracked independently.
+
+### Next
+
+Validate the actual saved override context (base count <= 10,
+initialized-list count vs every selectable LOD, and actual
+bitmap/translation candidates), then inner weapon IDs with
+saved type/render predicates. Optional network lists, numeric
+geometry/coordinate checks, cache lifecycle and final game
+round trips remain separate. #54 remains open.
