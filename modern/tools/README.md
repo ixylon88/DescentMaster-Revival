@@ -2537,3 +2537,46 @@ inkscape docs/research/figures/d1-active-sound-bounds.svg --export-type=png --ex
 ```
 
 SVG blob f4d8c82aa0d9a038d813a38d7c5e23f42a106cc8. CI separate.
+
+### Wall bitmap dimensions, UVs and rotations (after PR #138, #54)
+
+Python 3.12.16 and existing libarchive helper. From the repository root:
+
+```sh
+python modern/tools/inspect_d1_wall_bitmaps.py --self-test
+python modern/tools/inspect_d1_wall_bitmaps.py --self-test --archive /private/variants.7z
+inkscape docs/research/figures/d1-uv-coordinates.svg --export-type=png --export-filename=/tmp/d1-uv-coordinates.png
+inkscape docs/research/figures/d1-wall-texture-rotation.svg --export-type=png --export-filename=/tmp/d1-wall-texture-rotation.png
+```
+
+The tool uses the exact Registered PIG fingerprint and pairs only
+Descent HOG files in matching installation roots. Redundant HOGs
+and RDLs are deduplicated by SHA-256; no private save files read,
+no originals republished, pixels not decoded. It reads bitmap
+headers, the RLE size word for compressed records, mapping tables
+and original compiled RDL UVLs via the existing mine_sides helper
+(now with optional aligned UVL output; prior return values
+unchanged). Actual results: 5 matching roots with HOG, 2 distinct
+HOGs, 30 distinct RDLs; archive SHA-256 unchanged. 1555 bitmap
+records, 998 64x64, 557 other dimensions, 1472 RLE; zero bad
+offsets/basic spans. 765 potential wall source IDs, 592 distinct
+low-memory targets, all registered 64x64. 58502 stored UVL
+faces, 56932 outside unit interval, 468016 UV components.
+See illustrated report for full aggregate inventory and limitations.
+
+Synthetic: 65536 signed-coordinate cases, four 4096-coordinate
+rotation bijections, six dimension/translation cases, eleven
+directory/candidate assertions, compiled-face and corner checks.
+Both SVGs rendered with Inkscape 1.4 and visually inspected.
+Direct checkout unavailable; base helper blobs matched GitHub.
+Tested Git blobs:
+
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: a4083103b1d83e595569fdf24b643cd07bcd2a5c
+- d1-uv-coordinates.svg: 3a8eedca769e410a22e181a73692a57a6b3f66ba
+- d1-wall-texture-rotation.svg: dfe0b89ea11a91e55fc7c0371ca1bc854da9adef
+
+No C89 code or runtime game test in this step; earlier complete
+save/archive matrices not rerun.

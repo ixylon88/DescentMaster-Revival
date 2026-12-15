@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="345" viewBox="0 0 760 345" role="img" aria-labelledby="title desc">
+  <title id="title">UV-Koordinaten: von der Textur zur Oberfläche</title>
+  <desc id="desc">Eine vier mal vier Schachbrett-Textur mit normierten UV-Ecken wird als geneigtes Viereck im dreidimensionalen Raum abgebildet. Die UV-Koordinaten bleiben Texturkoordinaten, XYZ legt die Geometrie fest.</desc>
+  <defs>
+    <pattern id="checker" width="62" height="62" patternUnits="userSpaceOnUse">
+      <rect width="62" height="62" fill="#a6bedb"/>
+      <rect x="31" width="31" height="31" fill="#526c8b"/>
+      <rect y="31" width="31" height="31" fill="#526c8b"/>
+    </pattern>
+    <g id="tile">
+      <rect width="124" height="124" fill="url(#checker)" stroke="#253a54" stroke-width="1.5"/>
+    </g>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#17283c}
+      .heading{font-size:22px;font-weight:bold}
+      .label{font-size:16px;font-weight:bold}
+      .small{font-size:14px}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="758" height="343" rx="15" fill="#f7f9fc" stroke="#c3cddd"/>
+  <text x="26" y="35" class="heading">UV-Koordinaten verbinden Textur und Geometrie</text>
+  <path d="M220 86 L466 95 M220 210 L490 245" stroke="#788da7" stroke-width="1.5" stroke-dasharray="6 5" fill="none"/>
+  <use href="#tile" transform="translate(96 86)"/>
+  <use href="#tile" transform="matrix(1.45 -.25 .19 1.21 466 95)"/>
+  <g class="small">
+    <text x="96" y="76">(0,0)</text>
+    <text x="220" y="76" text-anchor="end">(1,0)</text>
+    <text x="96" y="228">(0,1)</text>
+    <text x="220" y="228" text-anchor="end">(1,1)</text>
+    <text x="450" y="84" text-anchor="end">(0,0)</text>
+    <text x="650" y="52" text-anchor="end">(1,0)</text>
+    <text x="478" y="259" text-anchor="end">(0,1)</text>
+    <text x="684" y="224">(1,1)</text>
+  </g>
+  <text x="158" y="254" text-anchor="middle" class="label">2D-Textur (U,V)</text>
+  <text x="566" y="278" text-anchor="middle" class="label">3D-Oberfläche (X,Y,Z)</text>
+  <text x="26" y="312" class="small">U und V wählen die Position in der Textur; X, Y und Z die Position im Raum.</text>
+  <text x="26" y="332" class="small">Descent verwendet UVL: L ist der Beleuchtungswert.</text>
+</svg>

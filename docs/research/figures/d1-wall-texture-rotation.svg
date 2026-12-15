@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="480" viewBox="0 0 1040 480" role="img" aria-labelledby="title desc">
+  <title id="title">Wandtexturen: periodische UV-Abtastung und vier Orientierungen</title>
+  <desc id="desc">Das 64-mal-64-Abtastraster wiederholt sich für negative und positive UV-Koordinaten. Vier Orientierungen ordnen die vier Ecken einer rein symbolischen Textur um; alle Abtastindizes liegen zwischen null und 4095.</desc>
+  <defs>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#17283c}
+      .heading{font-size:23px;font-weight:bold}
+      .label{font-size:16px;font-weight:bold}
+      .body{font-size:15px}
+      .small{font-size:13px}
+    </style>
+    <g id="a"><rect width="64" height="64" fill="#dbe8fa" stroke="#91a8c7"/><text x="32" y="39" text-anchor="middle" class="label">A</text></g>
+    <g id="b"><rect width="64" height="64" fill="#e4f3e8" stroke="#76a989"/><text x="32" y="39" text-anchor="middle" class="label">B</text></g>
+    <g id="c"><rect width="64" height="64" fill="#fff1d5" stroke="#d9ac56"/><text x="32" y="39" text-anchor="middle" class="label">C</text></g>
+    <g id="d"><rect width="64" height="64" fill="#e9e2f7" stroke="#ad98cb"/><text x="32" y="39" text-anchor="middle" class="label">D</text></g>
+  </defs>
+  <rect x="1" y="1" width="1038" height="478" rx="15" fill="#f7f9fc" stroke="#c3cddd"/>
+  <text x="28" y="36" class="heading">Wandtexturen: Wiederholung und Rotation</text>
+  <text x="28" y="65" class="body">U und V werden mit 64 skaliert; der ganzzahlige Texel-Anteil wiederholt sich modulo 64.</text>
+  <g transform="translate(30 89)">
+    <rect width="326" height="82" rx="8" fill="#e5edf8" stroke="#91a8c7"/>
+    <text x="16" y="25" class="label">u = −0,25</text><text x="16" y="50" class="body">⌊64u⌋ = −16 → x = 48</text><text x="16" y="69" class="small">Negative Wiederholung</text>
+  </g>
+  <g transform="translate(357 89)">
+    <rect width="326" height="82" rx="8" fill="#e4f3e8" stroke="#76a989"/>
+    <text x="16" y="25" class="label">u = 0,25</text><text x="16" y="50" class="body">⌊64u⌋ = 16 → x = 16</text><text x="16" y="69" class="small">Innerhalb der Grundkachel</text>
+  </g>
+  <g transform="translate(684 89)">
+    <rect width="326" height="82" rx="8" fill="#e5edf8" stroke="#91a8c7"/>
+    <text x="16" y="25" class="label">u = 1,25</text><text x="16" y="50" class="body">⌊64u⌋ = 80 → x = 16</text><text x="16" y="69" class="small">Positive Wiederholung</text>
+  </g>
+  <text x="30" y="207" class="label">Top-Textur: r = oberste 2 Bits der Sekundär-ID (0 bis 3)</text>
+  <g transform="translate(76 248)">
+    <text x="64" y="-12" text-anchor="middle" class="label">r = 0</text>
+    <use href="#a"/><use href="#b" x="64"/><use href="#c" y="64"/><use href="#d" x="64" y="64"/>
+    <text x="64" y="151" text-anchor="middle" class="body">(x,y)</text>
+  </g>
+  <g transform="translate(330 248)">
+    <text x="64" y="-12" text-anchor="middle" class="label">r = 1</text>
+    <use href="#b"/><use href="#d" x="64"/><use href="#a" y="64"/><use href="#c" x="64" y="64"/>
+    <text x="64" y="151" text-anchor="middle" class="body">(63−y,x)</text>
+  </g>
+  <g transform="translate(584 248)">
+    <text x="64" y="-12" text-anchor="middle" class="label">r = 2</text>
+    <use href="#d"/><use href="#c" x="64"/><use href="#b" y="64"/><use href="#a" x="64" y="64"/>
+    <text x="64" y="151" text-anchor="middle" class="body">(63−x,63−y)</text>
+  </g>
+  <g transform="translate(838 248)">
+    <text x="64" y="-12" text-anchor="middle" class="label">r = 3</text>
+    <use href="#c"/><use href="#a" x="64"/><use href="#d" y="64"/><use href="#b" x="64" y="64"/>
+    <text x="64" y="151" text-anchor="middle" class="body">(y,63−x)</text>
+  </g>
+  <text x="30" y="446" class="body">Alle vier Formeln sind Bijektionen des Rasters; der lineare Index 64y+x bleibt in [0,4095].</text>
+  <text x="30" y="466" class="small">Symbolische Ecken, keine Original-Texturen. Vollständige Prüfung der perspektivischen Raster-Arithmetik bleibt offen.</text>
+</svg>
