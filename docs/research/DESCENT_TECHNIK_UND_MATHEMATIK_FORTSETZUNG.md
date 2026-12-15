@@ -211,8 +211,9 @@ Vorherige synthetische Bitmap-/Payload-Matrizen ebenfalls bestanden.
 Anonymisierte Prüfergebnisse; privates Archiv unverändert. Kein
 Originalspiel-Laufzeittest, keine Simulation mehrfacher Spawns.
 
-### Sekundäre Explosion: Bitmap-Referenzen erzeugter Powerups
+### PR #166 – Sekundäre Explosion: Bitmap-Referenzen erzeugter Powerups
 
+[PR #166](https://github.com/ixylon88/DescentMaster-Revival/pull/166) ·
 [Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#powerup-bitmap-consumers-after-secondary-explosions).
 
 ![Vorladen und späteres Zeichnen von Powerups](figures/d1-powerup-bitmap-consumers.svg)
