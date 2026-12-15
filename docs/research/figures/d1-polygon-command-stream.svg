@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="770" viewBox="0 0 1200 770" role="img" aria-labelledby="title desc">
+  <title id="title">Descent I: Polygonmodell als Befehlsstrom</title>
+  <desc id="desc">Synthetischer Befehlsstrom mit drei Punkten, SORTNORM, zwei aufgerufenen Polygonlisten und einer Fortsetzung. Beide Teillisten kehren nach EOF zurück. Bytepositionen stimmen mit dem Testbeispiel überein.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#52657d"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,Arial,sans-serif;fill:#172c45}
+      .title {font-size:30px;font-weight:bold}
+      .subtitle {font-size:17px;fill:#36506c}
+      .head {font-size:20px;font-weight:bold}
+      .body {font-size:17px}
+      .small {font-size:15px}
+      .mono {font-family:DejaVu Sans Mono,monospace;font-size:15px}
+      .flow {fill:none;stroke:#52657d;stroke-width:2.7;marker-end:url(#arrow)}
+      .return {fill:none;stroke:#52657d;stroke-width:2.3;stroke-dasharray:7 6;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1200" height="770" rx="22" fill="#f4f7fa"/>
+  <text x="36" y="47" class="title">Descent I · Ein Modell als kleines Programm</text>
+  <text x="36" y="76" class="subtitle">Synthetisches Beispiel: 3 Punkte, 2 Flächenlisten, 186 Bytes (keine Originalgeometrie)</text>
+
+  <rect x="390" y="105" width="420" height="105" rx="13" fill="#e7effa" stroke="#5983bb" stroke-width="2"/>
+  <text x="413" y="135" class="head">0 · DEFPOINTS (40 Bytes)</text>
+  <text x="413" y="163" class="body">Definiere die Punkte 0, 1 und 2.</text>
+  <text x="413" y="186" class="small">Gemeinsamer Punktepuffer</text>
+  <!-- diagrammatic, invented triangle -->
+  <path d="M758 125 L722 178 L792 178 Z" stroke="#5983bb" stroke-width="2" fill="#cbdcf4"/>
+  <g fill="#315f99"><circle cx="758" cy="125" r="4"/><circle cx="722" cy="178" r="4"/><circle cx="792" cy="178" r="4"/></g>
+  <text x="766" y="122" class="small">0</text><text x="706" y="177" class="small">1</text><text x="795" y="177" class="small">2</text>
+  <path class="flow" d="M600 210 V239"/>
+
+  <rect x="340" y="239" width="520" height="105" rx="13" fill="#fff0cb" stroke="#b48731" stroke-width="2"/>
+  <text x="365" y="269" class="head">40 · SORTNORM (32 Bytes)</text>
+  <text x="365" y="295" class="body">Zwei relative Aufrufe: +34 und +72.</text>
+  <text x="365" y="320" class="body">Beide ausführen; die Blickrichtung bestimmt die Folge.</text>
+  <path class="flow" d="M340 289 H214 V370"/>
+  <path class="flow" d="M860 289 H986 V370"/>
+
+  <rect x="36" y="370" width="355" height="120" rx="13" fill="#e5f1e8" stroke="#599775" stroke-width="2"/>
+  <text x="56" y="400" class="head">74 · FLATPOLY (36 B)</text>
+  <text x="56" y="427" class="body">Punkte 0, 1, 2; Flächenfarbe</text>
+  <line x1="56" y1="442" x2="371" y2="442" stroke="#b1c8b8"/>
+  <text x="56" y="468" class="head">110 · EOF (2 B) → Rückkehr</text>
+  <rect x="809" y="370" width="355" height="120" rx="13" fill="#e5f1e8" stroke="#599775" stroke-width="2"/>
+  <text x="829" y="400" class="head">112 · TMAPPOLY (72 B)</text>
+  <text x="829" y="427" class="body">Punkte 0, 1, 2; Texturslot 0; UVL</text>
+  <line x1="829" y1="442" x2="1144" y2="442" stroke="#b1c8b8"/>
+  <text x="829" y="468" class="head">184 · EOF (2 B) → Rückkehr</text>
+  <path class="return" d="M391 469 H423 V350 H478 V344"/>
+  <path class="return" d="M809 469 H777 V350 H722 V344"/>
+  <path class="flow" d="M600 344 V414"/>
+  <rect x="455" y="414" width="290" height="76" rx="12" fill="#e7effa" stroke="#5983bb" stroke-width="2"/>
+  <text x="475" y="442" class="head">72 · EOF (2 B)</text>
+  <text x="475" y="467" class="body">Nach beiden Aufrufen</text>
+  <text x="36" y="522" class="small">Durchgezogen: Befehlsfolge bzw. Aufruf · Gestrichelt: Rückkehr · EOF beendet die aktuelle Liste.</text>
+
+  <line x1="36" y1="546" x2="1164" y2="546" stroke="#d0dbe7" stroke-width="2"/>
+  <text x="36" y="579" class="head">Physische Reihenfolge im Datenstrom (schematisch, nicht maßstäblich)</text>
+  <g stroke="#52657d" stroke-width="1.5">
+    <rect x="36" y="608" width="190" height="70" rx="6" fill="#e7effa"/>
+    <rect x="226" y="608" width="174" height="70" rx="6" fill="#fff0cb"/>
+    <rect x="400" y="608" width="88" height="70" rx="6" fill="#e7effa"/>
+    <rect x="488" y="608" width="188" height="70" rx="6" fill="#e5f1e8"/>
+    <rect x="676" y="608" width="88" height="70" rx="6" fill="#e5f1e8"/>
+    <rect x="764" y="608" width="305" height="70" rx="6" fill="#e5f1e8"/>
+    <rect x="1069" y="608" width="95" height="70" rx="6" fill="#e5f1e8"/>
+  </g>
+  <g class="mono">
+    <text x="47" y="600">0</text><text x="236" y="600">40</text><text x="410" y="600">72</text>
+    <text x="498" y="600">74</text><text x="685" y="600">110</text><text x="776" y="600">112</text>
+    <text x="1080" y="600">184</text>
+  </g>
+  <g class="body">
+    <text x="50" y="636">DEFPOINTS</text><text x="50" y="659">40 B</text>
+    <text x="237" y="636">SORTNORM</text><text x="237" y="659">32 B</text>
+    <text x="410" y="636">EOF</text><text x="410" y="659">2 B</text>
+    <text x="501" y="636">FLATPOLY</text><text x="501" y="659">36 B</text>
+    <text x="686" y="636">EOF</text><text x="686" y="659">2 B</text>
+    <text x="779" y="636">TMAPPOLY</text><text x="779" y="659">72 B</text>
+    <text x="1080" y="636">EOF</text><text x="1080" y="659">2 B</text>
+  </g>
+  <text x="36" y="714" class="body">40 + 34 = 74 · 40 + 72 = 112 · Die Fortsetzung liegt bei 40 + 32 = 72.</text>
+  <text x="36" y="741" class="small">Alle Adressen sind relativ zum Modellpayload. Sortieren bedeutet nicht, einen Zweig zu verwerfen.</text>
+</svg>
