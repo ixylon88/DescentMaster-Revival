@@ -1100,16 +1100,124 @@ Rekonstruktion aller dynamischen Engine-Zustände;
 die neu gewonnenen Geometrieerkenntnisse bleiben
 als Diagnose und Forschungsgrundlage getrennt.
 
+### PR #177 – Objektidentität, wiederverwendbare Slots und Signaturen
+
+[PR #177](https://github.com/ixylon88/DescentMaster-Revival/pull/177) ·
+[Formatdetails, Originalquellen, Tests und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#slot-identity-signature-reconstruction-and-index-only-explosion-targets-pr-177).
+
+![Objektindex, Signatur, verzögerte Explosion und Wiederherstellung des Signaturzählers](figures/d1-object-slot-identity.svg)
+
+Zwei Objekte können zeitlich nacheinander denselben der
+350 Speicherplätze belegen. Ein Slot ist eine Adresse,
+nicht notwendigerweise die Identität des ursprünglichen
+Objekts. In einem 264-Byte-DGSS-Objektrecord steht die
+32-Bit-Signatur bei Offset 0. CT_WEAPON speichert
+parent_type (158, 2 Byte), parent_num (160, 2 Byte) und
+parent_signature (162, 4 Byte). Der Vergleich des Paars
+(i, σ) unterscheidet gewöhnliche Slot-Wiederverwendung.
+Ein Beispiel: Die Waffe erinnert sich an (17,42). Wird
+Slot 17 freigegeben und erneut mit Signatur 43 belegt,
+stimmt der Index weiterhin, die Signatur aber nicht.
+
+**Allokation und Freigabe:** Bei der Freiliste F und
+n belegten Slots gilt beim Erfolg i=F[n], n'=n+1.
+Freigabe setzt OBJ_NONE und Signatur −1, dann n'=n−1,
+F[n']=i. Der zuletzt freigegebene Platz ist ohne
+zwischenzeitliche Änderungen der nächste Allocator-Treffer.
+OF_SHOULD_BE_DEAD ist hingegen nur eine vorgemerkte
+Entfernung. Der Spieler hat dabei einen eigenen Ablauf.
+Ein voller Pool mit n=350 liefert −1, ohne den
+Signaturzähler zu erhöhen.
+
+**Laden eines Spielstands:** STATE.C übernimmt belegte
+Signaturen und rekonstruiert den nächsten Wert als
+
+    σ_neu = 1 + max({0} ∪ {σ_i | type_i ≠ OBJ_NONE}).
+
+Der Vergleich ist vorzeichenbehaftet. Auch belegte,
+zur Entfernung vorgemerkte Slots zählen mit; leere Slots
+nicht. Die Freiliste wird rückwärts neu aufgebaut,
+sodass nach dem Laden der kleinste freie Slot zuerst
+belegt wird. Die frühere LIFO-Historie ist nicht im
+Spielstand enthalten. Der Diagnosekern meldet den nicht
+darstellbaren nächsten signed-32-Bit-Wert separat.
+
+Bei normaler monotoner Erzeugung eines Projektils gilt
+vor einem eventuellen Überlauf und ohne atypische
+Referenzzuweisung
+
+    σ_eltern < σ_waffe ≤ max(0, belegte σ) < σ_neu.
+
+Eine gewöhnliche alte Elternsignatur kann somit nicht
+allein durch Rücksetzen des Zählers zum unmittelbar
+nächsten Wert werden, solange ihre Waffe noch belegt ist.
+Ein bewusst widersprüchlicher synthetischer Datensatz
+(Waffe 41 verweist auf den freien Slot 1 mit historischer
+Signatur 42, rekonstruierter Zähler 42) illustriert
+hingegen, dass das gespeicherte Paar keine Historie
+beweist. Dieses Beispiel verletzt die normale
+Erzeugungsreihenfolge und ist ausdrücklich kein
+nachgewiesener weiterer Originalbug.
+
+Die Konsumenten unterscheiden sich: laser_are_related
+prüft Index plus Signatur (mit der bereits bekannten
+Proximity-Zeitbedingung in Vorwärtsrichtung), Geschwister
+vergleichen die Elternsignaturen und einige Kollisions-
+bzw. Scorepfade prüfen nur Teile der Identität.
+Die Smart-Kinder-Erzeugung folgt dagegen den aktuellen
+Slotinhalten und prüft diese Signatur nicht. Ein
+Typwechsel bei gleicher Signatur (etwa Spieler/Ghost)
+ist nicht zwingend eine neue Objektidentität.
+
+**Explosionen:** Die expl_info-Union speichert bei Offset
+166 nur delete_objnum, keine Signatur des Ziels.
+OF_EXPLODING und CT_NONE halten im normalen Ablauf
+das Objekt bis zur nächsten Stufe vor; gewöhnliche
+Roboter sind auch nicht in der Reclaim-Auswahl
+für kurzlebige Effekte. Die zweite Feuerballstufe
+bekommt bei Erfolg delete_time=lifeleft/2 und denselben
+Zielindex; bei Allokationsfehler wird unmittelbar die
+Zielbehandlung ausgeführt. Bei Ablauf liest sie den
+Index erneut, ohne historische Identität nachzuweisen.
+Ein belegter Slot ist folglich nur ein aktueller
+Kandidat, keine Garantie, dass das ursprüngliche
+Objekt noch dort ist. Wir diagnostizieren die
+Unterscheidung unabhängig, ohne das originale Spiel,
+seinen 1.5a-Grafikpatch oder die Editor-Schreibfreigabe
+zu verändern.
+
+**Ergebnisse:** 75 C89/UBSan-Objektprüfungen (31 neu),
+332 Strukturprüfungen, 31 integrierte Testgruppen,
+79 statische Assembleranker. Gegen einen unabhängigen
+Python-Oracle: 402 künstliche Tabellen mit 29.846 Slots
+(60.094 Vergleiche), 15 exakte private Layoutkandidaten
+mit 1.769 Slots (3.553 Vergleiche); zusammen 63.647
+Vergleiche ohne Abweichung. 506 Slots leer, 1.263
+belegt, keine negativen oder doppelten belegten
+Signaturen. Vier aktive Waffen-Elternreferenzen,
+alle mit übereinstimmender Signatur und Typ;
+keine aktiven geplanten Explosionsziele. Die privaten
+Daten blieben unverändert; die synthetischen
+Grenzfälle sind keine Stichprobe der Spielrealität
+und liefern keine Häufigkeit von Bugs. Das SVG ist
+gespeichert, gerendert und geprüft.
+
+Der zuvor gefundene FVI-Listen-Grenzfall (PR #176)
+ist außerdem als **vermuteter historischer
+Implementierungsfehler** separat im Referenzprojekt
+erfasst. Ein realer Spielablauf oder Absturz ist
+nach wie vor nicht nachgewiesen; eine statistische
+Auftretenswahrscheinlichkeit ist nicht schätzbar.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Weitere Parent-Konsumenten, Zielidentität und Slot-Historie;
-   direkte zukünftige Spieler-/Wand-Ressourcen, gespeicherte
-   Powerups und neue Roboter. Exakte Sonderkontakte, lebende
-   Wandzustände und FVI-Fallbacks bleiben separate
-   Geometrieforschung, keine Vorbedingung für jede Feldänderung.
-2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
-   Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
-   geänderter Inhalt und fehlgeschlagene Allokation).
+1. Weitere Parent-Konsumenten, direkte zukünftige Spieler-/Wand-
+   Ressourcen, gespeicherte Powerups und neue Roboter. Exakte
+   Sonderkontakte, lebende Wandzustände und FVI-Fallbacks bleiben
+   separate Geometrieforschung, keine Vorbedingung für jede Feldänderung.
+2. Reihenfolge mehrfacher Explosionsstufen und überlappender
+   Zieltermine prüfen (insbesondere Allokationsfehler und
+   tatsächliche Zielbindung im zeitlichen Ablauf).
 3. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

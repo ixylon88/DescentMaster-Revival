@@ -10,6 +10,72 @@ static unsigned int le16(const unsigned char *p)
     return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
 }
 
+static unsigned long identity_le32(const unsigned char *p)
+{
+    return (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
+        ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+}
+
+static DmsD1Identity slot_identity(unsigned int index, unsigned int count,
+    const unsigned char target[264])
+{
+    if (count > DMS_D1_OBJECT_LIMIT || index >= DMS_D1_OBJECT_LIMIT)
+        return DMS_D1_ID_INVALID;
+    if (index >= count) return DMS_D1_ID_NOT_SAVED;
+    if (!target) return DMS_D1_ID_INVALID;
+    if (target[4] == 255U) return DMS_D1_ID_FREE;
+    if (target[13] & 2U) return DMS_D1_ID_PENDING;
+    return DMS_D1_ID_OCCUPIED_UNVERIFIED;
+}
+
+DmsD1Identity dms_d1_parent_identity(const unsigned char source[264],
+    unsigned int count, const unsigned char target[264])
+{
+    DmsD1Identity state;
+    if (!source || !count || count > DMS_D1_OBJECT_LIMIT) return DMS_D1_ID_INVALID;
+    if (source[10] != 9U || source[4] == 255U || (source[13] & 2U))
+        return DMS_D1_ID_INACTIVE;
+    state = slot_identity(le16(source + 160U), count, target);
+    if (state != DMS_D1_ID_OCCUPIED_UNVERIFIED) return state;
+    if (memcmp(source + 162U, target, 4U) != 0)
+        return DMS_D1_ID_SIGNATURE_MISMATCH;
+    /* Type is descriptive, not a required part of the original
+       signature-only or index+signature collision predicates. */
+    if (le16(source + 158U) != target[4]) return DMS_D1_ID_TYPE_CHANGED;
+    return DMS_D1_ID_MATCH;
+}
+
+DmsD1Identity dms_d1_explosion_identity(const unsigned char source[264],
+    unsigned int count, unsigned int source_index,
+    const unsigned char target[264])
+{
+    unsigned int index;
+    if (!source || count > DMS_D1_OBJECT_LIMIT || source_index >= count)
+        return DMS_D1_ID_INVALID;
+    if ((source[13] & 2U) || !dms_d1_explosion_actions(source))
+        return DMS_D1_ID_INACTIVE;
+    index = le16(source + 166U);
+    /* Unlike weapon ancestry, active explosions require a saved target.
+       Their union contains no historical target signature. */
+    if (index >= count || index == source_index) return DMS_D1_ID_INVALID;
+    return slot_identity(index, count, target);
+}
+
+unsigned long dms_d1_signature_max(unsigned long maximum,
+    const unsigned char record[264])
+{
+    unsigned long signature;
+    if (record[4] == 255U) return maximum;
+    signature = identity_le32(record);
+    return signature <= 0x7fffffffUL && signature > maximum ?
+        signature : maximum;
+}
+
+unsigned long dms_d1_signature_next(unsigned long maximum)
+{
+    return maximum < 0x7fffffffUL ? maximum + 1UL : 0UL;
+}
+
 /* No weapon ancestry is read at an occupied nonweapon terminal.
    Free/pending slots could be reused by the new child before traversal. */
 void dms_d1_smart_record(DmsD1SmartRefs *refs, unsigned int index,

@@ -3031,3 +3031,248 @@ questions can be researched separately if needed, but
 the next validation priority is signed parent identity
 and slot lifecycle, with strict focus on fields relevant
 to safe save editing rather than full engine simulation.
+
+## Slot identity, signature reconstruction and index-only explosion targets (PR #177)
+
+Follow-up to #176 and the Smart parent walk (#169). The
+previous FVI boundary finding is now also tracked as a
+suspected historical implementation defect in the separate
+reference project. Its runtime reachability is unverified;
+neither original 1.5 nor the separate graphics patch is
+changed here.
+
+### Allocation, deletion and restored identity
+
+The registered object array has capacity 350. The packed v7
+record is 264 bytes. Its signed 32-bit signature is at
+offset 0; type 4, control 10, flags 13. In the weapon union,
+signed parent_type is at 158 (2 bytes), parent_num at 160
+(2 bytes), and parent_signature at 162 (4 bytes). In the
+explosion union those same bytes describe different data:
+spawn_time at 158 (4), delete_time at 162 (4), delete_objnum
+at 166 (2). No separate target signature follows: the
+remaining three shorts are the attachment links (168, 170,
+172), not identity fields. Respect the active control union.
+
+OBJECT.C manages the immediately reusable slots with
+free_obj_list and num_objects (occupied count, not the
+highest occupied index). Successful allocation reads the
+free-list entry at n and increments n. Deallocation
+decrements n and stores the released slot at the new n:
+
+    alloc: i = F[n]; n' = n+1
+    free:  n' = n-1; F[n'] = i
+
+For ordinary sequential single allocation/free operations
+this is LIFO; without intervening changes the next allocation
+uses the just-released slot. At capacity allocation returns
+-1 before the allocation counter or signature is advanced.
+obj_create can also fail earlier for debris quota or bad
+segment. After successful allocation the record is cleared
+and gets the current Object_next_signature, which is then
+incremented. obj_delete detaches/unlinks the object, makes
+its type OBJ_NONE (255) and signature -1, then returns its
+index to the free list. Merely setting OF_SHOULD_BE_DEAD
+(bit 2) is not deallocation. The frame deletes pending
+nonplayer objects before iterating occupied, non-pending
+slots in increasing index order; a pending player instead
+enters its special death sequence. The loop uses the
+current high-water index, not a frozen copy of it.
+
+On level data load, GAMESAVE.C resets the counter and
+assigns fresh signatures to loaded objects. In contrast,
+STATE.C reads the saved object prefix and relinks non-NONE
+records with their saved signatures. It computes the next
+counter as a signed maximum, starting with zero:
+
+    S_next = 1 + max({0} union {s_i : type_i != OBJ_NONE})
+
+A pending occupied record participates; an unused slot
+does not. Negative signed values cannot exceed the initial
+zero. The diagnostic returns no representable next value
+if the maximum is INT32_MAX, rather than doing a signed
+overflow. This is a mathematical diagnostic, not a claim
+that the historical game handles overflow gracefully.
+special_reset_objects rebuilds the free suffix by scanning
+the entire 350-slot array in descending index order,
+writing unused slots while decrementing the occupied
+count. Consequently the first allocation after restore
+chooses the lowest free index, not the pre-save LIFO history.
+The previous free-stack order is not part of the DGSS
+object table. Original identity is not just its array index.
+
+### Different consumers of weapon parent fields
+
+- LASER.C::laser_are_related (143–174) tests parent index
+  plus signature for the direct weapon/parent relationship
+  (not parent_type). The forward direction has a special
+  proximity-bomb condition: creation_time + 2*F1_0 >=
+  GameTime keeps that pair related, inclusive; the reverse
+  direction returns related on a matching pair without that
+  additional test. For two weapons, sibling recognition
+  compares stored parent signatures (not parent indices),
+  with the proximity-bomb exclusion. This is not one generic
+  uniform equality rule for all contacts.
+- LASER.C::Laser_create_new (305–319) records the parent's
+  type, index and signature and overwrites those values while
+  walking weapon parents to the reached slot. As #169
+  established, that walk itself does not compare saved
+  signatures against the current records; it has different
+  safety requirements from collision filtering.
+- COLLIDE.C::collide_robot_and_weapon (1302–1341) first
+  compares parent signature with the robot signature to
+  exclude the original shooter, uses saved parent_type and
+  passes parent_num to damage attribution. Score attribution
+  separately compares parent signature with ConsoleObject's
+  signature. The wall, reactor and player consumers also
+  have direct index or type tests (888–916, 1188–1203,
+  1638–1646); a global requirement of matching both type and
+  signature would not reproduce their behavior.
+- Parent type is descriptive and can change while an
+  occupied slot retains its signature (e.g. player/ghost
+  transition). An actual historical parent can cease to
+  exist, so a signature mismatch, free entry, or parent
+  outside the saved prefix but within the 350-slot capacity
+  is not inherently a malformed save.
+
+An ideal generation handle (index, signature) distinguishes
+ordinary reuse. It does not reconstruct history. In normal
+monotonic weapon creation, the parent is already present and
+its signature precedes the child's own signature. Thus for
+a normally produced still-occupied weapon before signed
+overflow:
+
+    s_parent < s_weapon <= max(0, occupied signatures) < S_next
+
+its old parent signature cannot be the first new signature
+after restore. A deliberately inconsistent synthetic table
+with a weapon of signature 41 referencing the now-free slot
+1 with historical parent signature 42 (higher than the
+weapon's own signature) illustrates only the information
+limit: the next allocation could produce (1,42) again.
+The underlying stored pair violates that ordinary creation
+ordering. It is not an observed gameplay path, a confirmed
+second defect, or evidence that a normal stale parent is
+such a pair. The diagnostic does not invent a new strict
+ordering rule for every original producer/profile or require
+uniqueness in malformed fixtures.
+
+### Explosion lifetime and target uncertainty
+
+The normal delayed explosion producer (FIREBALL.C:954–1017)
+creates an invisible placeholder with lifeleft=delay,
+spawn_time=0, delete_time=-1 and delete_objnum=the hit
+object's index. On success the target gets OF_EXPLODING and
+CT_NONE; repeated explode_object calls return immediately
+when OF_EXPLODING is already set. Ordinary robot targets
+are not candidates for the free_object_slots pressure
+reclamation (OBJECT.C:1301–1374); that routine prefers
+debris and disposable fireballs then weapons, excluding
+fireballs with an index-bound destruction target. The
+intended target is therefore usually retained until its
+next stage, not promptly reclaimed. CT_NONE suppresses
+control but does not itself prevent lifetime countdown or
+other events, and an already pending slot must be diagnosed
+separately. Pending is not always equivalent to physical
+deletion, notably for the player.
+
+At the spawn threshold, do_explosion_sequence checks the
+signed target index against the current Highest_object_index.
+The source's type/segment checks are assertions, not
+generation comparisons. It re-reads the current target's
+position/type/model/content; after the secondary allocation,
+its timer receives half the secondary life and its target
+index is copied. If secondary creation fails, the producer
+does not keep a nonexistent fireball; it invokes
+maybe_delete_object immediately. On reaching delete_time it
+resolves the index again, resets the timer and invokes
+maybe_delete_object without a second index check in this
+branch. Spawn precedes delete if both thresholds are reached
+in the same invocation. The existing structural/resource
+checks bound scheduled indices and selected model resources;
+they cannot prove that the original index still names the
+object intended when the timer was created.
+
+The independent new C89 diagnostic works on two 264-byte
+records supplied by the caller (no full object table or
+extra stream pass). dms_d1_parent_identity distinguishes
+inactive, invalid, not-saved, free, pending, mismatched
+signature, changed type with equal signature, and matching
+pair. The caller provides the actual target record at the
+decoded referenced index, or NULL when not saved. Byte
+equality compares the raw signature bits; status TYPE_CHANGED
+is not a failed signature test. dms_d1_explosion_identity
+uses the existing timer-activation helper and distinguishes
+invalid target, free, pending and occupied-but-historically-
+unverified. It does not infer an absent signature. Pending
+sources are marked inactive for this snapshot diagnostic;
+this is not the full within-frame simulation. Signature
+maximum and bounded next helpers receive one record at a
+time. No new input constraints or editor write gates,
+no raw object allocator or engine simulation are introduced.
+
+### Reproduction and verification
+
+Public original sources at commit
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+
+    abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1023–1067, 1236–1285, 1301–1374, 1385–1423, 1524–1556, 1831–1858, 1918–1995, 2036–2061)
+    8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (359–376, 403)
+    60653fc8a80c4f41a5e799bbba13be31b3180f64 MAIN/GAMESAVE.C (1297–1312)
+    49acde87f394f336ab9167b3970d701ad7494204 MAIN/STATE.C (928–970)
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (143–174, 305–319)
+    a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (888–916, 1188–1203, 1302–1341, 1638–1646)
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (938–1017, 1033–1133)
+
+79 matching static DOS executable anchors (some earlier
+anchors revisited): allocation 0xcc14–0xcc47, record
+signature assignment and increment 0xcf28–0xcf8f,
+delete/free 0xd1b4–0xd1d3, rebuild 0xcac0–0xcb09,
+restore signed max 0x5a152–0x5a23a, related pairs
+0xe1a0–0xe29d, parent assignment 0xe5e8–0xe667, and
+explosion index producer/consumers 0x17e48–0x18169.
+The static control-flow evidence is not a runtime trace.
+
+```bash
+B=out/slot-identity
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+"$B/object"
+cc $flags -shared -fPIC modern/core/dms_d1_object.c -o "$B/object.so"
+python3 modern/tools/verify_d1_slot_identity.py "$B/object.so"
+# Optional supplied private reference archive, aggregates only:
+python3 modern/tools/verify_d1_slot_identity.py "$B/object.so" --archive "$A"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+"$B/structure"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+inkscape docs/research/figures/d1-object-slot-identity.svg --export-width=840 --export-filename="$B/identity.png"
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+Comparison with a direct independent Python signed-field
+oracle: 400 seeded artificial tables plus two special
+witness states, 29,846 synthetic slot records, two
+classification comparisons per slot plus 402 counter
+comparisons = 60,094. Random forensic tables intentionally
+include impossible/inconsistent values and the signed-end
+counter boundary; these are not rates of gameplay defects.
+15 exact candidate DGSS v7 in-level layouts contain 1,769
+saved slots (506 unused, 1,263 occupied), zero negative or
+duplicate occupied signatures, and no unrepresentable next
+counter. Four active weapon parent records: all matching
+pairs and matching types, none with parent signature at or
+above own signature. No active scheduled explosion target
+in this sample. Two classifications for each slot and 15
+counter comparisons = 3,553. Total 63,647 comparisons,
+zero mismatches. Archive unchanged. No actual gameplay
+or scheduler simulation conducted, no claims about
+unobserved target reuse. 75 C89/UBSan object checks (31 new),
+332 structure checks, all 31 integrated groups passed.
+[SVG diagram](../research/figures/d1-object-slot-identity.svg)
+rendered and inspected. CI separate.
+
+Next: investigate concurrency/order of several scheduled
+explosion targets, including overlapping timer events and
+allocation failure; keep independent diagnostics distinct
+from evidence-based editor write gates.
