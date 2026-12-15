@@ -166,8 +166,9 @@ Kein Originalspiel-Laufzeittest. Statische lokale
 Low-Memory-Zuordnung, keine vollständige Cache-Alias-Simulation;
 andere Vorlade-/Draw-Konsumenten bleiben offen.
 
-### Sekundäre Explosion: enthaltene Objekte
+### PR #165 – Sekundäre Explosion: enthaltene Objekte
 
+[PR #165](https://github.com/ixylon88/DescentMaster-Revival/pull/165) ·
 [Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#secondary-explosion-contained-object-producer).
 
 ![Auswahl und initiale Ressourcen enthaltener Objekte](figures/d1-secondary-explosion-contents.svg)
