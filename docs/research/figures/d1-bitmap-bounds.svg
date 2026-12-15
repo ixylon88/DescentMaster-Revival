@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title desc">
+  <title id="title">D1 bitmap directory: bounded payloads and wall texture candidates</title>
+  <desc id="desc">Independent validation of every registered bitmap span and shape checks only for wall texture candidates in both memory modes, with one translation per original nonzero ID. RLE rows are not decoded.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#52637a"/></marker>
+    <style>
+      text { font-family: sans-serif; fill:#172b43; font-size:18px; }
+      .small { font-size:16px; }
+      .head { font-size:23px; font-weight:bold; }
+      .box { fill:#fff; stroke:#788da8; stroke-width:1.5; }
+      .wall { fill:#e7f4ed; stroke:#47866c; stroke-width:1.5; }
+      .data { fill:#e8f0fa; stroke:#547ba8; stroke-width:1.5; }
+      .line { stroke:#52637a; stroke-width:2; fill:none; marker-end:url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1000" height="620" rx="12" fill="#f6f8fb"/>
+  <text x="40" y="40" class="head">Descent I · PIG bitmap bounds (C89)</text>
+  <rect x="40" y="62" width="920" height="90" rx="8" class="box"/>
+  <text x="58" y="88" font-weight="bold">Directory and shared payload</text>
+  <text x="58" y="116">D: counts B, N  →  B × 17-byte bitmap headers  →  N × 20-byte sound headers  →  P</text>
+  <text x="58" y="140" class="small">P = D + 8 + 17B + 20N · F = file size · header for ID i: D + 8 + 17(i − 1)</text>
+  <path class="line" d="M260 152 V182"/><path class="line" d="M740 152 V182"/>
+  <rect x="40" y="184" width="442" height="64" rx="8" class="data"/>
+  <text x="58" y="211" font-weight="bold">Every registered bitmap ID (1…B)</text>
+  <text x="58" y="235" class="small">Decode width, height, offset and RLE flag.</text>
+  <rect x="518" y="184" width="442" height="64" rx="8" class="wall"/>
+  <text x="536" y="211" font-weight="bold">Potential wall bitmap IDs</text>
+  <text x="536" y="235" class="small">Texture table, Eclip frames, critical substitutes.</text>
+  <path class="line" d="M260 248 V274"/><path class="line" d="M740 248 V274"/>
+  <rect x="40" y="276" width="442" height="74" rx="8" class="data"/>
+  <text x="58" y="305">0 ≤ offset o ≤ F − P</text>
+  <text x="58" y="332" class="small">Available payload bytes A = F − P − o</text>
+  <rect x="518" y="276" width="442" height="74" rx="8" class="wall"/>
+  <text x="536" y="305">Normal set S; low-memory set L</text>
+  <text x="536" y="332" class="small">L = { xlat[i] : i ∈ S, i ≠ 0 } · one hop only</text>
+  <path class="line" d="M261 350 V367 H146 V384"/><path class="line" d="M261 350 V367 H375 V384"/>
+  <path class="line" d="M740 350 V384"/>
+  <rect x="40" y="386" width="212" height="104" rx="8" class="data"/>
+  <text x="56" y="414" font-weight="bold">Raw</text><text x="56" y="442">width × height ≤ A</text>
+  <text x="56" y="470" class="small">No pixel read.</text>
+  <rect x="268" y="386" width="214" height="104" rx="8" class="data"/>
+  <text x="284" y="414" font-weight="bold">RLE</text><text x="284" y="442">4 ≤ size word z ≤ A</text>
+  <text x="284" y="470" class="small">Rows not decoded.</text>
+  <rect x="518" y="386" width="442" height="104" rx="8" class="wall"/>
+  <text x="536" y="414" font-weight="bold">For S ∪ L only</text>
+  <text x="536" y="442">ID 0 or registered ID with width = height = 64</text>
+  <text x="536" y="470" class="small">ID 0 is a built-in placeholder, no disk header.</text>
+  <path class="line" d="M260 490 V510 H500 V525"/><path class="line" d="M740 490 V510 H507"/>
+  <rect x="40" y="527" width="920" height="64" rx="8" class="box"/>
+  <text x="58" y="554" font-weight="bold">Bounded file spans + required wall shapes</text>
+  <text x="58" y="578" class="small">Not a compressed-row, cache-lifecycle or full resource validity proof.</text>
+</svg>
