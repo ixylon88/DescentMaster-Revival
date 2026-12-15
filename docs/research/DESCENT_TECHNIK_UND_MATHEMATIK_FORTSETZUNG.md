@@ -622,11 +622,149 @@ fehlen, synthetische Fälle decken die Grenzwerte ab.
 Das private Referenzarchiv wurde nicht verändert.
 Kein Originalspiel-Laufzeittest.
 
+### PR #173 – Spielertod und Wandexplosion: zwei Zeitgeber
+
+[PR #173](https://github.com/ixylon88/DescentMaster-Revival/pull/173) ·
+[Technische Detailreferenz, öffentliche Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#player-death-and-exploding-wall-producers-pr-173).
+
+![Vier Kurven: Rotationsvorgaben und Kameraziel beim Spielertod, kumulative Wandfeuerbälle sowie Größe und Normalversatz](figures/d1-player-wall-explosion-timelines.svg)
+
+Der Spielertod besitzt einen eigenen, nicht im v7-Save
+gespeicherten Zeitgeber. Beim Start werden Schub und
+Drehschub auf null gesetzt; die Engine versucht ein
+Kameraobjekt zu erzeugen, schaltet ins Letterbox-Cockpit,
+sichert Rendertyp, Steuerung und Viewer und setzt
+das Schiff auf CT_NONE. Die Objekt-Schildvariable erhält
+vorübergehend 1000 (nicht der Spieler-Schildwert).
+
+Mit t = verstrichener Zeit in Sekunden und r = Schiffsgröße
+liefert OBJECT.C die Rotationsvorgaben und den Kamera-
+Zielabstand:
+
+    f(t) = max(0, 2 − t)
+    ωx = f/4,  ωy = f/2,  ωz = f/3
+    d_Ziel = r + min(8t, 20)
+
+Die exakte rohe 16.16-Auswertung mit Q=65536 lautet
+f=max(0,2Q−T), jeweils ganzzahlige Division; der
+Kamerawert ist S+min(8T,20Q). Das sind Sollwerte, keine
+integrierten Winkel oder gemessenen Flugbahnen. Die Kamera
+testet die Geometrie (bis zu sechs Versuche), mit zufälligen
+Alternativrichtungen und 1,5-fach verlängerter Prüfreichweite
+nach einem Treffer. Tatsächlich kann sie näher bleiben;
+sie blickt auf das Schiff und das Soll erreicht bei 2,5 s
+sein Maximum.
+
+Bis einschließlich 2 s können zufällig kleine am Schiff
+angehängte Feuerbälle (Vclip 2, eventuell Sound 31)
+entstehen. Erst strikt nach 2 s und einmalig werden die
+normalen Inventar-Powerups abgelegt und zwei Explosionen
+angestoßen:
+
+| Produzent | Max. Schaden A | Radius R | Impuls B |
+| --- | ---: | ---: | ---: |
+| Spielertod (radial) | 50 | 40 | 150 |
+| Spielertod (gewöhnlich) | 0 | 0 | 0 |
+| Wand (jeder vierte Versuch) | 4 | 20 | 50 |
+| Wand (übrige Versuche) | 0 | 0 | 0 |
+
+Beide Spielerexplosionen verwenden den Schiffs-Vclip
+(Stage 0, falls negativ Standard 2). Die radiale Explosion
+verwendet den eigenen Objektindex als Parent und Sound 11
+bei erfolgreicher Erzeugung. Die zweite bewirkt u. a. die
+Modellzerlegung: Sie ist **keine zweite Schadensexplosion**.
+Die Engine setzt das Schiff anschließend unsichtbar und
+wandelt es in OBJ_GHOST. Der gültige Parent unterscheidet
+sich von der Wand. Der Spieler-Schadenspfad überspringt
+bereits laufende Todessequenzen, nicht jedoch die unmittelbar
+vorher ausgeführten Impulsroutinen. Bei normalem Einzelspiel
+beendet nach dem ersten Input-Flush eine weitere Eingabe
+die Sequenz; dann wird das Leben abgezogen. Die 5-s-Grenze
+betrifft den Arcade-Zweig, nicht den gewöhnlichen Einzelspieler.
+
+**Die Wandexplosion ist quadratisch.** Die Engine setzt
+WALL_BLASTED auf beiden Wandseiten sofort, bei WCF_EXPLODES
+startet einer von zehn separaten Zeitgebern mit Sound 31.
+In einer Sekunde ergibt sich die kumulierte Anzahl der
+Erzeugungsversuche:
+
+    N(t) = floor(32 t²),   0 ≤ t ≤ 1
+    N(T) = floor(32 floor(T²/Q)/Q) = floor(32 T²/Q²)
+    ΔN = N(T_neu) − N(T_alt)
+
+Der Index e = 0…31 wird bei vollständig durchlaufenem
+Timer jeweils einmal versucht: acht ausgewählte radiale
+Explosionen (e mod 4 = 0), 24 gewöhnliche. Alle verwenden
+Vclip 2; Objekterzeugung kann fehlschlagen. Die letzte
+Wandtextur wird strikt nach 0,75 s gesetzt, bevor die
+aktuellen Feuerbälle erzeugt werden. Die Zeitverteilung
+wurde vollständig über 65.537 rohe Zeitwerte geprüft.
+
+Die Größe s und der Versatz h entlang der Seitennormale
+sind (in decodierten Einheiten, exakt für diese 32 Indizes):
+
+    s(e) = 4,5 (1 + e/16)
+    h(e) = s(e) (1 − e/32)
+
+Mit den Eckpunkten V0,V1,V2, zufälligen Anteilen a,b und
+Seitennormale n lautet die nominale Position
+P=V1+a(V0−V1)+b(V2−V1)+h·n. Die nicht triangulierte Seite
+ist eine Quellcodeannahme. Anders als der Kommentar
+vermuten lässt, steigt der Normalversatz erst von 4,5 auf
+5,0625 (e=8) und fällt danach; die Größe nimmt monoton zu.
+Der Graph zeigt den Versatzanteil, keine gemessene Entfernung
+zur realen Seitenfläche.
+
+**Ein belegter statischer Grenzfehler:** Die Wand übergibt
+Parent −1 und keinen Quellobjektzeiger. Im radialen Pfad
+wird für Robotertypen trotzdem Objects[parent].type bereits
+vor Entfernungs- und Sichtprüfung gelesen. Das Original-
+Assembler multipliziert den Parent mit 264 (33·8) und liest
+damit im betreffenden Fall außerhalb des Objektarrays,
+im hypothetischen vorangehenden Record.
+Ein tatsächlich sichtbarer Fehler oder Absturz wurde nicht
+beobachtet oder getestet. Die Instruktionen bestätigen
+den fehlenden Bounds-Guard, nicht seine Laufzeitfolge.
+Wir ändern die Original-Engine hier nicht.
+
+**Konsequenz für DGSS v7:** Der normale Save-Hotkey kann
+während Player_is_dead nicht zum Save-Aufruf gelangen.
+Der Writer speichert weder den Todessequenz-Timer noch
+Viewer-/Cockpit-Sicherungen oder die expl_wall_list.
+Er speichert dagegen die bereits erzeugten Objekt-Records,
+Wände, ActiveDoors und Seitentexturen. Eine bereits als
+WALL_BLASTED markierte Wand kann noch eine ältere Textur
+haben. Daraus darf man weder einen beschädigten Save noch
+eine berechenbare Rest-Explosionszeit ableiten.
+
+Die neue konservative Ressourcenprüfung verweigert den
+lokalen OBJ_GHOST mit konkreter Diagnose; die strukturelle
+Vorschau bleibt unverändert lesbar. Nichtlokale Ghosts und
+ein bloßer OF_SHOULD_BE_DEAD-Flag werden von dieser neuen
+Regel nicht erfasst (er kann der Sequenz vorausgehen).
+CT_NONE allein ist ebenfalls kein Beweis. Kein zusätzlicher
+PIG-Pass, keine Schreibfreigabe, keine Simulation der
+nicht gespeicherten Zeitgeber. Die Gültigkeit der direkten
+zukünftigen Ressourcen (u. a. Sound 31) bleibt separat.
+
+Lokal: 65.537 Zeitwerte, 32 Stufensprünge, 1.000
+Frame-Zerlegungen, 32 Größen-/Versatzpaare, acht
+Todeszeit-Grenzen; 88 statische DOS-Anker.
+332 C89/UBSan-Strukturprüfungen und 31 integrierte
+Prüfgruppen, davon fünf neue Fälle. 15 genau passende
+Layout-Kandidaten: 15 lokale Spielerobjekte, kein lokaler
+Ghost, kein CT_NONE oder gespeichertes Pending-Death-Flag;
+1.008 Wandseiten, zwei mit WALL_BLASTED. Nur anonymisierte
+Statistik; keine Aussage, dass alle Ressourcenpaare vollständig
+validiert wurden. Archiv unverändert; kein Originalspiel-
+Laufzeittest. SVG deterministisch aus dem Prüfskript erzeugt
+und mit Inkscape gerendert/visuell kontrolliert.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Spieler-Todes-/Wandexplosionen und Parent-Grenzen, exakte
-   Sichtgeometrie und Rotationsarithmetik; gespeicherte
-   Powerups und neue Roboter.
+1. Exakte Sichtgeometrie, weitere Parent-Konsumenten und
+   Rotationsarithmetik; direkte zukünftige Spieler-/Wand-
+   Ressourcen, gespeicherte Powerups und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

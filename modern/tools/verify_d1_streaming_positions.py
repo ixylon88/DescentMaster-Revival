@@ -1796,6 +1796,38 @@ def explosion_force_self_test(exe):
     print(f'{len(cases)+3} integrated explosion force cases; byte preservation passed')
 
 
+def player_death_state_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture()
+    slot = FIXED_END + 4
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        s, p, l = (root / n for n in ('save.sg0', 'asset.pig', 'level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        for typ, flags, nonlocal_ghost, expected in (
+                (4, 0, False, 0), (4, 2, False, 0),
+                (12, 0, False, 8), (12, 1, False, 8),
+                (4, 0, True, 0)):
+            changed = bytearray(save)
+            changed[slot+4], changed[slot+13] = typ, flags
+            if nonlocal_ghost:
+                # Change the unused slot; retain the separate local player.
+                other = slot + 528
+                changed[other:other+264] = bytes(264)
+                changed[other+4] = 12
+                struct.pack_into('<Hiii', changed, other+16, 65535, U//2, U//2, U//2)
+            s.write_bytes(changed)
+            result = run(exe, s, p, l)
+            want = (8, 'local player death state', slot+264) if expected else (0, 'end of file', len(changed))
+            assert result[:3] == want, (result[:3], want)
+            if typ == 12:
+                preview = subprocess.run([str(exe), '--check', str(s), '1'],
+                                         capture_output=True, text=True)
+                assert preview.returncode == 0, preview.stdout
+            assert (s.read_bytes(), p.read_bytes(), l.read_bytes()) == (changed,pig,rdl)
+    print('5 integrated local death-state cases; structural preview and byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1828,6 +1860,7 @@ def main():
         smart_parent_self_test(exe)
         smart_creation_self_test(exe)
         explosion_force_self_test(exe)
+        player_death_state_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

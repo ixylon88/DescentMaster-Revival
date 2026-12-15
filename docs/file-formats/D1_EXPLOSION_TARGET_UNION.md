@@ -2145,3 +2145,237 @@ Resolve the distinct player-death/wall producers and the
 unguarded signed parent lookup; then exact geometric
 visibility and candidate target/slot history, full rotational
 arithmetic, saved powerup draw shape and newly spawned robots.
+
+## Player death and exploding-wall producers (PR #173)
+
+[PR #173](https://github.com/ixylon88/DescentMaster-Revival/pull/173),
+Refs #54. The source selects two very different nonweapon producers.
+They share the same radial effect routine with the weapon sources from
+PR #172, but neither has a weapon-info row representing the whole
+sequence. Do not infer the presence of a pending producer from the
+existence of a saved fireball.
+
+| Producer | Damage A | Radius R | Impulse B | Vclip | Parent |
+| --- | ---: | ---: | ---: | --- | --- |
+| Player death, radial | 50 | 40 | 150 | player stage 0 or default 2 | player slot |
+| Player death, ordinary | 0 | 0 | 0 | same stage 0 | -1 (unused) |
+| Wall, e mod 4 = 0 | 4 | 20 | 50 | 2 | -1 |
+| Wall, other attempts | 0 | 0 | 0 | 2 | -1 (unused) |
+
+Units are decoded 16.16 values. The earlier D=A(1-d/R) and
+J=B(1-d/R) formulas apply for d<R, visibility and successful
+allocation; the player-death and wall sources differ from weapons
+in that B is not equal to A. The radial player source uses the
+original ship size and links logical sound 11 only after allocation.
+The ordinary source uses its scaled explosion size, copies physics
+if active, and can perform the dying/debris/dead model path. Both
+select stage 0 before the local object becomes a ghost. This is not
+two radial damage events. The player damage function returns while
+Player_is_dead is set; the radial translation and rotation calls
+precede that damage-function guard.
+
+### Local death clock and camera
+
+Let Q=65536, T be the elapsed raw GameTime - Player_time_of_death,
+and S be the raw object size. On entry from the pending-dead object
+scan, the original sets Player_is_dead, clears thrust and rotational
+thrust, saves control/render/flags and viewer, tries to allocate a
+camera, selects letterbox, clears OF_SHOULD_BE_DEAD, sets CT_NONE
+and sets object shields to 1000*Q (not the player-table shields).
+Camera allocation is retried if the saved viewer is still in use.
+
+For ordinary small nonnegative elapsed times the assigned values
+are:
+
+    f = max(0, 2*Q - T)
+    rotvel = (trunc(f/4), trunc(f/2), trunc(f/3))
+    camera_goal = S + min(8*T, 20*Q)
+
+They are per-frame setpoints, not integrated angles or a measured
+trajectory. The camera moves outward only when its Quick-Distance
+is below the goal; the first ray uses the requested separation,
+up to five further attempts use randomized directions and a
+1.5-times longer test ray (zero radius, FVI flags 0). A clear
+test moves the camera to the nearer point. The orientation is
+rebuilt towards the player. The target therefore does not guarantee
+the actual distance; it saturates at 2.5 s while the rotation
+commands reach zero at 2 s.
+
+For T <= 2*Q, rand() < 4*FrameTime can produce an attached small
+fireball (clip 2, potentially sound 31). The first update with
+T > 2*Q and Player_exploded false drops eggs (normal non-arcade),
+sets Player_exploded, calls explode_badass_player then
+explode_object(player,0), clears pending death, makes the ship
+invisible and changes its type to OBJ_GHOST. The normal single-
+player sequence waits for Death_sequence_aborted, not the 5-s
+arcade timeout. Input handling first flushes inputs after the
+explosion, then subsequent input can end the sequence.
+DoPlayerDead ends the sequence, restores saved control/render
+and viewer, releases the camera, and decrements lives in the
+non-network branch; remaining actions depend on reactor/level
+and remaining lives. No reproduction of the game or RNG stream
+is attempted.
+
+### Exploding walls
+
+WALL.C marks **both** reciprocal wall sides WALL_BLASTED before
+the time-dependent fireballs. If WCF_EXPLODES is set, the wall
+slot receives a separate clock and sound 31. Ten slots exist,
+initialized to segnum -1, taken until exhausted. During each
+update, T advances by FrameTime and caps at Q (one second).
+The final texture is selected strictly when T > 3*Q/4, before
+this update's fireball creation; the slot frees at T >= Q.
+
+For 0 <= T <= Q the exact integer count is
+
+    q2 = floor(T*T/Q)
+    N(T) = floor(32*q2/Q) = floor(32*T*T/(Q*Q))
+    new attempts = N(new_T) - N(old_T)
+
+The equality holds because 32 divides Q. Every index e from 0
+through 31 is attempted exactly once for a complete noninterrupted
+clock, independent of frame partition; allocation failures mean
+fewer actual objects. First fireball is attempted when the count
+first reaches 1, not at T=0. e divisible by 4 selects the radial
+effect (8 attempts), other e select the visual effect (24).
+Frame-dependent batching and object availability can change
+actual outcomes.
+
+Three side corners determine a nominal position; the public
+source explicitly assumes a non-triangulated side. Define the
+decoded random fractions a,b from 2*rand()/Q and side normal n:
+
+    P = V1 + a*(V0 - V1) + b*(V2 - V1) + h(e)*n
+    size(e) = 0x48000 + trunc(2*0x48000*e/32)  [raw]
+    h(e) = trunc(size(e)*(32-e)/32)           [raw]
+
+In decoded real units the size is 4.5*(1+e/16); the normal
+offset is 4.5*(1+e/16)*(1-e/32), a concave quadratic.
+Despite the source comment suggesting progressively closer
+fireballs, the product initially increases from 4.5 to 5.0625
+at e=8 and then decreases. This is a position-offset component,
+not the perpendicular distance to a triangulated surface or a
+recorded animation. The code uses stored normal[0] in the
+matching DOS executable. Actual coordinates also depend on
+the sampled side vectors and fixed-point scales.
+
+### Parent -1: confirmed static bounds defect, runtime impact unknown
+
+For a radial wall explosion the producer passes parent=-1 and
+objp=NULL. The common producer allocates the fireball before the
+damage loop. In that loop the robot target type test indexes
+Objects[parent] before distance or visibility. The 264-byte
+stride computed as (parent*33)*8 is used unconditionally on
+the robot branch. Thus the wall's signed sentinel causes an
+out-of-bounds object-type read one record before Objects[0],
+and potentially an ID read. The player-target branch itself
+guards parent > -1. This is a source-level bounds defect with
+matching DOS instruction evidence, not proof of a crash, wrong
+robot damage or any observed game symptom. It only occurs if
+allocation succeeds and a robot slot is considered. Do not
+translate the intentional wall sentinel to a forged saved
+weapon parent or reject every saved level containing a
+blastable wall. The earlier weapon parent and Smart-chain
+checks stand unchanged. Further damage-attribution consumers
+and exact visibility require their own research.
+
+### Serialization boundary and conservative validator increment
+
+STATE.C writes object/wall/active-door tables, side textures
+and the other documented v7 sections. It does not serialize
+Player_is_dead, Player_time_of_death, Player_exploded,
+saved viewer/control state, or expl_wall_list (segment/side/
+clock). Normal save-menu shortcut handling in GAME.C breaks
+out of key processing while Player_is_dead before Alt+F2 can
+reach state_save_all. The ordinary single-player level startup
+resets Player_is_dead. The writer function itself does not
+impose a death condition; other callers, debug/multiplayer and
+modified executables are outside the normal shortcut proof.
+
+The new resource-aware policy rejects a local object slot of
+type OBJ_GHOST with diagnostic "local player death state".
+The structural preview continues to accept it as a recognized
+object type. Non-local ghosts are not rejected by this policy,
+nor is OF_SHOULD_BE_DEAD alone: pending death can occur before
+the unsaved sequence starts. A CT_NONE value alone is not used
+as proof. This is a conservative unsupported-state refusal,
+not proof that every accepted local-player record is valid,
+and not an identity/edition or write-authorization change.
+No PIG bytes, seeks, heap or table additions.
+
+A wall state may include WALL_BLASTED and unfinished texture
+frames during the unsaved wall clock. The fireballs already
+created are saved objects; the future producer clock is not
+recoverable from the saved wall/door tables alone. The source
+initializes the list in init_game; do not assume an in-process
+restore necessarily clears all prior process-local state.
+No new inference of clock from the texture, no requirement of
+final texture merely because the wall is blasted. Current
+saved clips remain subject to existing validation. Direct
+future player/wall resource payloads (including sound 31)
+and full repeated-force envelopes remain separate from this
+snapshot check.
+
+### Public source and reproducible static evidence
+
+Public repository videogamepreservation/descent, master, blob
+IDs and source ranges:
+
+    abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (765–795, 1559–1859)
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (150–318, 902–1016, 1141–1283)
+    a8b96b8c0dab275761f8e181b8dd225f85a4e19d MAIN/GAME.C (562–579, 2959–2979, 3263–3283, 3568–3577, 3984–4014)
+    5084cffcd0a6dea4f9fb9cd0ab578efd24684c1f MAIN/GAMESEQ.C (571, 614, 1305–1343)
+    49acde87f394f336ab9167b3970d701ad7494204 MAIN/STATE.C (567–590, 657–767, 874–899, 921–1014)
+    1112ebf08c652a60a7de5b42269fd1e0400de4f9 MAIN/WALL.C (330–356)
+    a2520988bda01a011d64565356276f25c4c0969e MAIN/WALL.H (WCF_EXPLODES, WALL_BLASTED)
+    a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (1548–1594)
+    f981f765a81a357c6ed611e7350fc3bd54f39df7 MAIN/SOUNDS.H (175,185)
+    df1a468729f6179f07e87dc8578d070899e183e0 MAIN/VCLIP.H (141)
+    8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (type, flag, controller definitions)
+
+88 static instruction checks in one matching DOS executable:
+0xd48c–0xd60f (clock, camera, shifts/IDIV and strict trigger);
+0xd663–0xd6e1 (two explosions and ghost state);
+0x17004–0x170a0 (player constants and parent-index division);
+0x18270–0x183b8 (wall clock, final frame, fixed square and
+integer count); 0x18410–0x184e6 (size, normal offset, e & 3,
+wall constants and signed parent); 0x16bee–0x16c56 (parent
+stride and unguarded robot filter). Static checks establish
+instruction structure, not a runtime trace.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Build the structure test with the existing C89/UBSan command
+above, B=out/player-wall. Run the structure executable
+and full integrated synthetic suite. The new script reuses
+the existing archive reader, exact candidate layout probe and
+registered instruction profile checker:
+
+```bash
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_player_wall_explosion.py --figure docs/research/figures/d1-player-wall-explosion-timelines.svg
+# Optional supplied private archive; aggregate results only:
+python3 modern/tools/verify_d1_player_wall_explosion.py --archive "$A"
+inkscape docs/research/figures/d1-player-wall-explosion-timelines.svg --export-type=png --export-filename="$B/timelines.png" --export-width=1120
+```
+
+The optional --inspect mode is local disassembly discovery only;
+do not publish its raw output. The normal invocation verifies
+anchors and emits anonymous aggregate counts only.
+
+Results: 65,537 raw wall-clock values, 32 count crossings,
+1,000 seeded frame partitions, 32 size/offset pairs and eight
+death boundaries, all passed. 332 C89/UBSan structure checks,
+31 integrated groups including five new local-death cases
+(two also verify the less strict preview); no changed input bytes.
+15 distinct exact candidate v7 save layouts, local slot of
+type player in all 15, none ghost/CT_NONE/pending/exploding.
+1,008 saved wall-side records, two marked blasted. No inference
+of whether a wall clock was active in those samples; not a
+fully validated asset/level pairing. Archive unchanged.
+No in-game execution or new write authorization; CI separate.
+
+Next: exact visibility and signed parent consumers, then
+new robot and powerup payloads/slot history and future
+player/wall resource validation.
