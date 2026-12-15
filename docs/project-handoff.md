@@ -1371,3 +1371,48 @@ context (morph does not initialize normal GLOW globals or
 use normal TMAPPOLY), and actual candidate references before
 any new C89 gate. LOD/overrides/optional network, geometry
 and cache lifecycle remain separate.
+
+
+
+### [PR #151](https://github.com/ixylon88/DescentMaster-Revival/pull/151) — D1 morph consumer eligibility (2026-12-15, research)
+
+Pinned MORPH.C/H, FUELCEN.C/H, AI.C, INTERP.ASM, STATE.C,
+GAMESAVE.C, BM.C. Five slots of 200 morph vectors/deltas/timers.
+Root starts first, descendants start after parent completion,
+completed parts remain visible. Initial point definition must
+be nonempty, original assert exclusive end < 200 vs physical
+<= 200. Draw uses each declared root and passes alternate base
+root.first; every encountered point-definition handler uses
+that same source base independently of destination. Shared
+SUBCALL/SORT handlers; alternate TMAPPOLY does not consume
+GLOW; save finalizes live morph objects. No runtime traces.
+
+All 24 declared robots -> 24 distinct candidate models,
+124 roots, max exclusive end 160. Five matching PIG roots
+paired with two distinct HOGs, 30 distinct RDLs v1/game v25,
+79 matcen records. 18 robot types in flags include all 13
+boss gate types, 94 model roots, max end 142. All 187
+separate entries across 78 models start with point definition,
+rooted parent trees, no overlap, no later point definition
+or nested SUBCALL. Eight root ends > 200 all in non-robot
+models 40/42/43/44/45. Historical unused final U/V pair
+read crosses model extent at 18 hypothetical fan sites,
+5 among declared robot models (7,14,18,24,34), 4 among
+factory/boss candidates (14,18,24,34), up to 4 bytes beyond
+payload. Not corrupt UV operands; do not require extra
+padding or reject unmodified reference for this. No additional
+GLOW or rods reachable from robot separate roots.
+51 synthetic inspector checks plus 76 polygon, 41 object
+bitmap and wall bitmap self-tests; five fingerprint matches
+and unchanged archive. Two rendered figures plus source/
+tool blobs in docs. No C89 change or local platform/game run.
+
+Next: bounded candidate-only producer/consumer constraints,
+root point source and destination, parent tree and instance
+depth (separate tree draws consume contexts before any
+shared SUBCALL). Keep unused final UV reads diagnostic and
+don't restrict the normal 1000-point table to 200. Need
+conservative custom-level robot set, not only the 18 observed
+factory/boss candidates. Demo/network/other callers, LOD,
+override, geometry and cache lifecycle remain independent.
+#54 open.
