@@ -283,7 +283,20 @@ static int texture_effects(PigReader *r, unsigned int textures,
         bitmap = (unsigned int)maps[2U*i] | ((unsigned int)maps[2U*i+1U] << 8);
         if (bitmap > source_max[e]) source_max[e] = bitmap;
     }
-    return skip(r, (800UL - textures) * 26UL + 500UL);
+    /* The ordinary sound mapping is not consumed by this bounds check. */
+    return skip(r, (800UL - textures) * 26UL + 250UL);
+}
+
+/* The low-memory loader scans all alternate slots. 255 omits a sound;
+   250..254 would be used as out-of-range logical array indices. */
+static int sound_alternates(PigReader *r)
+{
+    unsigned char b[250];
+    unsigned int i;
+    if (!take(r, b, sizeof(b))) return 0;
+    for (i = 0U; i < sizeof(b); ++i)
+        if (b[i] >= 250U && b[i] != 255U) return 0;
+    return 1;
 }
 
 /* Keep lookup summaries local to the effect section, not the robot walk. */
@@ -294,7 +307,7 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int n, vpage[70], source_max[60];
     return count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
         texture_effects(r, m->textures, maps, linked, source_max) &&
-        count(r, 70U, &n) &&
+        sound_alternates(r) && count(r, 70U, &n) &&
         frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
                m->vclip_play_time, vpage) &&
         count(r, 60U, &n) && effects(r, n, bitmap_max, m, maps, vpage, linked, source_max);
@@ -352,6 +365,30 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     return skip(r, payload) && skip(r, 6640UL) && r->pos == r->limit;
 }
 
+/* Directory count/extent has already been bounded. Only sound headers
+   are read here; bitmap headers and audio payloads remain untouched.
+   The DOS loader sums all declared signed lengths before adding 16. */
+static int sound_headers(PigReader *r, unsigned long bitmaps,
+    unsigned long sounds)
+{
+    unsigned char b[20];
+    unsigned long i, available, length, offset, total = 0UL;
+    if (sounds == 0UL) return 1;
+    if (!skip(r, bitmaps * 17UL)) return 0;
+    available = r->limit - r->pos - sounds * 20UL;
+    for (i = 0UL; i < sounds; ++i) {
+        if (!take(r, b, sizeof(b))) return 0;
+        length = le32(b + 8U);
+        offset = le32(b + 16U);
+        /* Explicit signed-32-bit allocation bound, even on LP64 hosts.
+           The file-size bound also excludes negative signed offsets. */
+        if (offset > available || length > available - offset ||
+            length > 0x7fffffefUL - total) return 0;
+        total += length;
+    }
+    return 1;
+}
+
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
 {
     PigReader r;
@@ -368,15 +405,20 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     if (r.file == NULL) return 0;
     memset(&m, 0, sizeof(m));
     if (fseek(r.file, 0L, SEEK_END) != 0 || (length = ftell(r.file)) < 12L ||
+        (unsigned long)length > 0x7fffffffUL ||
         fseek(r.file, 0L, SEEK_SET) != 0 || fread(raw, 1U, 4U, r.file) != 4U) goto done;
     r.limit = le32(raw);
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
-        !read_metadata(&r, &m, &effect_bitmap_max) || fread(raw, 1U, 8U, r.file) != 8U) goto done;
+        !read_metadata(&r, &m, &effect_bitmap_max)) goto done;
+    /* The original CFILE size and raw position are signed 32-bit. */
+    r.limit = (unsigned long)length;
+    if (!take(&r, raw, sizeof(raw))) goto done;
     bitmaps = le32(raw);
     sounds = le32(raw + 4U);
     if (bitmaps >= 1800UL || sounds > 250UL || effect_bitmap_max > bitmaps ||
-        bitmaps * 17UL + sounds * 20UL > (unsigned long)length - r.limit - 8UL) goto done;
+        bitmaps * 17UL + sounds * 20UL > r.limit - r.pos ||
+        !sound_headers(&r, bitmaps, sounds)) goto done;
     ok = 1;
 done:
     if (fclose(r.file) != 0) ok = 0;
