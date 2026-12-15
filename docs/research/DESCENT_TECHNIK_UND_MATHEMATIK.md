@@ -3877,7 +3877,7 @@ Spielstand-Mutationsmatrix. Nächster Schritt: aktive
 Sound-ID-Grenzen im C89-Kern, nicht pauschal alle ungenutzten
 normalen Tabellenwerte, anschließend UV-/Bitmap-Prüfung.
 
-## Spezialeffekte: aktive Sound-IDs in C89 (nach [PR #137](https://github.com/ixylon88/DescentMaster-Revival/pull/137))
+## Spezialeffekte: aktive Sound-IDs in C89 ([PR #138](https://github.com/ixylon88/DescentMaster-Revival/pull/138))
 
 Jetzt übertragen wir die nachgewiesenen Grenzen in den gemeinsamen
 Metadaten-Reader. Nicht jeder Eintrag der normalen Soundtabelle
