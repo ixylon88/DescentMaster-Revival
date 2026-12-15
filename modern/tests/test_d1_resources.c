@@ -282,6 +282,40 @@ static void explosion_spawn_payloads(void)
           !dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "bounded independent helper calls");
 }
 
+static void explosion_bitmap_consumers(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionMetadata e;
+    DmsD1ExplosionBitmapMetadata v;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(&e, 0, sizeof(e));
+    memset(&v, 0, sizeof(v)); memset(o, 0, sizeof(o));
+    m.vclip_frames[2] = m.vclip_frames[69] = 1U;
+    put32(m.vclip_play_time[2], 1UL);
+    put32(m.vclip_play_time[69], 1UL);
+    o[4] = 2U; o[5] = 29U; e.robot_exp2_vclip[29] = 69U;
+    check(dms_d1_resource_secondary_preload(&e,&v,o), "negative robot selector skips direct preload");
+    v.robot_exp2_pages[29] = 1U;
+    check(!dms_d1_resource_secondary_preload(&e,&v,o), "nonnegative robot selector needs paging");
+    o[13] = 2U;
+    check(!dms_d1_resource_secondary_preload(&e,&v,o), "restore paging does not skip deletion-flagged robot");
+    check(dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,1), "deletion-flagged target not drawn by spawn");
+    o[13] = 0U; v.vclip_pages_ok[69] = 1U;
+    check(dms_d1_resource_secondary_preload(&e,&v,o), "page-safe not necessarily draw-safe");
+    check(!dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,1), "active secondary needs drawable frames");
+    put32(m.vclip_play_time[69], 0UL);
+    check(dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,1), "zero lifetime skips secondary draw");
+    o[4] = 4U; e.player_exp_vclip = 2U;
+    check(!dms_d1_resource_secondary_preload(&e,&v,o), "player always pages selected clip");
+    o[4] = 11U;
+    check(dms_d1_resource_secondary_preload(&e,&v,o), "other type no direct secondary preload");
+    check(!dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,128), "other type selects default draw clip");
+    v.vclip_draw_ok[2] = 1U;
+    check(dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,128), "default drawable clip accepted");
+    o[4] = 255U;
+    check(dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,1), "unused target ignored");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -289,6 +323,7 @@ int main(void)
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     explosion_spawn_indices();
     explosion_spawn_payloads();
+    explosion_bitmap_consumers();
     weapon_inner_models();
     explosion_models();
     explosion_union();

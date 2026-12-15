@@ -122,16 +122,59 @@ waren für diesen Commit erfolgreich. Kein Originalspiel-Laufzeittest.
 Dieses Journal übernimmt nur bereits veröffentlichte anonymisierte
 Prüfergebnisse, keine privaten Referenzdaten.
 
+### PR #164 – Bitmap-Referenzen und Paging der sekundären Explosion
+
+[PR #164](https://github.com/ixylon88/DescentMaster-Revival/pull/164).
+
+[Technische Details, öffentliche Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#secondary-explosion-frame-bitmaps-and-direct-restore-paging).
+
+![Bitmap-Referenzen und Paging der sekundären Explosion](figures/d1-secondary-explosion-bitmap-paging.svg)
+
+Ein Vclip enthält 30 physische Bitmap-Wörter, von denen n aktive
+Frames konsumiert werden. Beim Wiederherstellen des Spielstands
+lädt die Engine nach dem Verknüpfen der Objekte die Level-Bitmaps:
+Ein Roboter mit nichtnegativem sekundären Selector löst bereits
+jetzt die Vorladung aus, selbst wenn keine sekundäre Spawn-Stufe
+geplant ist. Negativ heißt hier **überspringen**; erst der
+spätere Explosionsselector benutzt in diesem Fall Vclip 2.
+Der Spieler verwendet die Schiffsreferenz bereits beim Vorladen.
+
+Für den möglichen Draw bei positiver Fireball-Lebensdauer kommen
+die Anforderungen des Renderers hinzu. Ein Blob darf nichtquadratisch
+sein (positive Dimensionen; Skalierung mit dem Seitenverhältnis).
+Ein texturierter Rod benutzt dagegen den 64×64-Texturmapper.
+
+![Blob und Textured Rod: Seitenverhältnis und Texturgröße](figures/d1-secondary-explosion-blob-vs-rod.svg)
+
+Für beide Darstellungsarten und die Vorladung gilt die physische
+Bitmap-Referenz in beiden Modi: i in 0..N; im Low-Memory-Modus
+j = GameBitmapXlat[i], ebenfalls in 0..N. Bitmap 0 ist der eingebaute
+64×64-Platzhalter und wird nicht übersetzt.
+
+Diese Unterscheidung wird in der gemeinsamen C89-Validierung
+mit zwei getrennten Diagnosen umgesetzt. Ein optionaler
+170-Byte-Summary erhält die beiden bisherigen Metadaten-ABIs.
+9340 weitere Bytes aus den beiden kleinen Tabellen, kein zusätzlicher
+vollständiger Dateidurchlauf, keine implizite Schreibfreigabe.
+
+Lokal: 110.180 Clip-Vergleiche und 159.104 Zielobjekt-Vergleiche
+(je zwei Prädikate), 1.601 PIG-Vergleiche, 47 statische DOS-Anker;
+keine Oracle-Abweichungen. 39 neue integrierte Fälle,
+bestehende Sound-/Vclip-Prüfungen weiterhin bestanden. Nur
+anonymisierte Ergebnisse; privates Archiv unverändert.
+Kein Originalspiel-Laufzeittest. Statische lokale
+Low-Memory-Zuordnung, keine vollständige Cache-Alias-Simulation;
+andere Vorlade-/Draw-Konsumenten bleiben offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-Nach dem gemergten PR #162:
+Nach Integration der Bitmap-/Paging-Prüfung:
 
-1. Tatsächlich verwendete Vclip-Frame-Bitmap-Referenzen und Paging prüfen.
-2. Den Pfad zur Erzeugung enthaltener Objekte untersuchen.
-3. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
+1. Den Pfad zur Erzeugung enthaltener Objekte untersuchen.
+2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen.
-4. Abgrenzung zu zeitlicher Simulation und zu noch nicht untersuchten
-   Konsumenten dokumentieren.
+3. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
+   Konsumenten und Cache-Alias-Historien dokumentieren.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten

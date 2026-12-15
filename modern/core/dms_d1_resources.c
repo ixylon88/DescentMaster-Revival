@@ -166,21 +166,56 @@ static int lifetime_arithmetic(const DmsD1PigMetadata *m, unsigned long id,
    the ordinary draw arithmetic is safe for decreasing positive times.
    Nonpositive time is not drawn, but the initial FrameTime subtraction
    must not underflow before the explosion controller clamps it. */
+static unsigned int explosion_vclip(const DmsD1ExplosionMetadata *e,
+    const unsigned char p[264])
+{
+    if (p[4] == 2U) return p[5] < 30U ? e->robot_exp2_vclip[p[5]] : 255U;
+    if (p[4] == 4U) return e->player_exp_vclip;
+    return 2U;
+}
+
 int dms_d1_resource_explosion_spawn_vclip(const DmsD1PigMetadata *m,
     const DmsD1ExplosionMetadata *e, const unsigned char p[264], int spawn)
 {
-    unsigned int id = 2U;
+    unsigned int id;
     unsigned long play;
     if (!active_spawn(p, spawn)) return 1;
-    if (p[4] == 2U) {
-        if (p[5] >= 30U) return 0;
-        id = e->robot_exp2_vclip[p[5]];
-    } else if (p[4] == 4U) id = e->player_exp_vclip;
+    id = explosion_vclip(e, p);
     if (!clip(m, id)) return 0;
     play = le32(m->vclip_play_time[id]);
     if (play > 0UL && play < 0x80000000UL)
         return lifetime_arithmetic(m, id, play, 0);
     return play < 0x80000000UL || play >= 0x80000000UL + 65536UL/5UL;
+}
+
+/* STATE.C restores and links occupied objects before paging their level.
+   For a robot, negative raw stage-2 selector skips the preload (not the
+   fallback clip); a player uses the ship/default selector in both stages.
+   A signed unused (-1) frame count has no paging iterations. */
+int dms_d1_resource_secondary_preload(const DmsD1ExplosionMetadata *e,
+    const DmsD1ExplosionBitmapMetadata *v, const unsigned char p[264])
+{
+    unsigned int id;
+    if (p[4] == 2U) {
+        if (p[5] >= 30U) return 0;
+        if (!v->robot_exp2_pages[p[5]]) return 1;
+    } else if (p[4] != 4U) return 1;
+    id = explosion_vclip(e, p);
+    return id < 70U && v->vclip_pages_ok[id];
+}
+
+int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionMetadata *e, const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264], int spawn)
+{
+    unsigned int id;
+    unsigned long play;
+    if (!active_spawn(p, spawn)) return 1;
+    id = explosion_vclip(e, p);
+    if (!clip(m, id)) return 0;
+    play = le32(m->vclip_play_time[id]);
+    /* Nonpositive fireballs are not drawn; preload is separate. */
+    return play == 0UL || play >= 0x80000000UL || v->vclip_draw_ok[id];
 }
 
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])

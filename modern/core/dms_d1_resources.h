@@ -12,6 +12,13 @@ int dms_d1_resource_explosion_spawn_sound(const DmsD1ExplosionMetadata *e,
     const unsigned char p[264], int spawn);
 int dms_d1_resource_explosion_spawn_vclip(const DmsD1PigMetadata *m,
     const DmsD1ExplosionMetadata *e, const unsigned char p[264], int spawn);
+/* Direct restore paging of the actual robot stage-2/ship clip, and
+   deferred drawing of the selected secondary explosion. */
+int dms_d1_resource_secondary_preload(const DmsD1ExplosionMetadata *e,
+    const DmsD1ExplosionBitmapMetadata *v, const unsigned char p[264]);
+int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionMetadata *e, const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264], int spawn);
 /* Model draw / Dead source and clip-union prerequisites of scheduled targets. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion);
