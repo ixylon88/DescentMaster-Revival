@@ -307,8 +307,9 @@ und 17.048 Kind-Kandidaten-Vergleiche, null Oracle-Abweichungen;
 Matrizen bestanden. Ausschließlich anonymisierte Testergebnisse;
 privates Archiv unverändert. Kein Originalspiel-Laufzeittest.
 
-### PR #PENDING – Negatives lifeleft: generische Schadensexplosion
+### PR #168 – Negatives lifeleft: generische Schadensexplosion
 
+[PR #168](https://github.com/ixylon88/DescentMaster-Revival/pull/168) ·
 [Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#generic-negative-life-weapon-payload).
 
 ![Zwei mögliche Schadensexplosionspfade und ihre Ressourcen](figures/d1-life-death-routing.svg)
