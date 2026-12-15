@@ -52,6 +52,9 @@ typedef struct Reader {
     const DmsD1PowerupExpiryMetadata *powerup_expiry;
     const DmsD1LifeDeathMetadata *life_death;
     const DmsD1SmartChildMetadata *smart;
+    const DmsD1ExplosionForceMetadata *force;
+    DmsD1ForceLimits force_limits;
+    unsigned long force_bad;
     const DmsD1Geometry *geometry;
     PositionContext *positions;
 } Reader;
@@ -443,6 +446,12 @@ static int explosion_targets(Reader *r, unsigned long start,
             r->status = DMS_D1_STRUCTURE_RESOURCE;
             return 0;
         }
+        if (r->force && !dms_d1_resource_explosion_content_force(
+                r->resources, r->contained, record, spawn[i / 8U] & mask, r->force_bad)) {
+            r->report->section = "explosion spawn powerup force";
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
         if (!dms_d1_resource_explosion_target(r->resources, record,
                 spawn[i / 8U] & mask, deletion[i / 8U] & mask)) {
             r->status = DMS_D1_STRUCTURE_RESOURCE;
@@ -462,7 +471,8 @@ static int counted(Reader *r, const char *name, unsigned long min,
     unsigned long max, unsigned long width, RecordKind kind)
 {
     unsigned char raw[4], record[264];
-    unsigned long count, i, start;
+    unsigned long count, i, start, force_sources = 0UL;
+    const char *force_error;
     unsigned char spawn[EXPLOSION_SET_BYTES], deletion[EXPLOSION_SET_BYTES];
     unsigned char smart[EXPLOSION_SET_BYTES];
     DmsD1SmartRefs ancestry;
@@ -493,11 +503,16 @@ static int counted(Reader *r, const char *name, unsigned long min,
         memset(spawn, 0, sizeof(spawn));
         memset(deletion, 0, sizeof(deletion));
         memset(smart, 0, sizeof(smart));
+        if (r->force) dms_d1_force_limits_init(&r->force_limits);
     }
     for (i = 0UL; i < count; ++i) {
         if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
         if (kind == OBJECT && r->resources) {
             mark_explosion_target(spawn, deletion, record);
+            if (r->force) {
+                dms_d1_force_limits_record(&r->force_limits, record);
+                force_sources |= dms_d1_force_sources(r->resources, r->life_death, record);
+            }
             if (r->life_death) {
                 dms_d1_smart_record(&ancestry, (unsigned int)i, record);
                 /* Only a weapon source enters Laser_create_new's parent walk. */
@@ -517,6 +532,21 @@ static int counted(Reader *r, const char *name, unsigned long min,
                     r->report->offset = start + 264UL * (i + 1UL);
                     r->status = DMS_D1_STRUCTURE_RESOURCE;
                     return 0;
+                }
+            }
+        }
+        if (r->force) {
+            r->force_bad=0UL;
+            for (i=0UL; i<30UL; ++i) {
+                force_error=dms_d1_force_row(r->force, &r->force_limits, (unsigned int)i, r->difficulty);
+                if (force_error) {
+                    r->force_bad|=1UL<<i;
+                    if (force_sources & (1UL<<i)) {
+                        r->report->section=force_error;
+                        r->report->offset=0UL; /* global snapshot envelope */
+                        r->status=DMS_D1_STRUCTURE_RESOURCE;
+                        return 0;
+                    }
                 }
             }
         }
@@ -842,6 +872,7 @@ static DmsD1StructureStatus check(const char *path,
     const DmsD1PowerupExpiryMetadata *powerup_expiry,
     const DmsD1LifeDeathMetadata *life_death,
     const DmsD1SmartChildMetadata *smart,
+    const DmsD1ExplosionForceMetadata *force,
     const DmsD1Geometry *geometry,
     PositionContext *positions)
 {
@@ -861,6 +892,7 @@ static DmsD1StructureStatus check(const char *path,
     r.powerup_expiry = powerup_expiry;
     r.life_death = life_death;
     r.smart = smart;
+    r.force = force;
     r.geometry = geometry;
     r.positions = positions;
     memset(&r.ai, 0, sizeof(r.ai));
@@ -901,13 +933,13 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    return check(path, segments, report, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    return check(path, segments, report, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
@@ -921,17 +953,18 @@ DmsD1StructureStatus dms_check_d1_resources(const char *path,
     DmsD1PowerupExpiryMetadata powerup_expiry;
     DmsD1LifeDeathMetadata life_death;
     DmsD1SmartChildMetadata smart;
+    DmsD1ExplosionForceMetadata force;
     if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (!path || !*path || segments < 1U || segments > 900U ||
         !pig_path || !*pig_path) return DMS_D1_STRUCTURE_ARGUMENT;
-    if (!dms_d1_pig_metadata_with_smart_children(pig_path, &resources, &explosion, &explosion_bitmaps,
-        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart)) {
+    if (!dms_d1_pig_metadata_with_explosion_force(pig_path, &resources, &explosion, &explosion_bitmaps,
+        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, &force)) {
         report->section = "PIG metadata";
         return DMS_D1_STRUCTURE_RESOURCE;
     }
     return check(path, segments, report, 1, &resources, &explosion, &explosion_bitmaps,
-        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, NULL, NULL);
+        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, &force, NULL, NULL);
 }
 
 static DmsD1StructureStatus check_geometry(const char *path,
@@ -947,6 +980,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     DmsD1PowerupExpiryMetadata powerup_expiry;
     DmsD1LifeDeathMetadata life_death;
     DmsD1SmartChildMetadata smart;
+    DmsD1ExplosionForceMetadata force;
     DmsLevelMetadata metadata;
     DmsD1Geometry *geometry;
     DmsD1LevelIndex *index = NULL;
@@ -981,8 +1015,8 @@ static DmsD1StructureStatus check_geometry(const char *path,
     if (level_status != DMS_LEVEL_OK) {
         report->section = "RDL geometry";
         status = DMS_D1_STRUCTURE_GEOMETRY;
-    } else if (!dms_d1_pig_metadata_with_smart_children(pig_path, &resources, &explosion, &explosion_bitmaps,
-        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart)) {
+    } else if (!dms_d1_pig_metadata_with_explosion_force(pig_path, &resources, &explosion, &explosion_bitmaps,
+        &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, &force)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
     } else if (positions && !dms_d1_vertices_init(&ctx->vertices, stream,
@@ -996,7 +1030,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
             ctx->locations = locations;
         }
         status = check(path, metadata.segments, report, 1, &resources, &explosion, &explosion_bitmaps,
-            &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, geometry, ctx);
+            &contained, &powerup_bitmaps, &powerup_expiry, &life_death, &smart, &force, geometry, ctx);
     }
     if (stream && fclose(stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
         report->section = "RDL close";

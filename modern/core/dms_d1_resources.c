@@ -484,6 +484,134 @@ int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
     return explosion_contents(m, c, NULL, p, spawn, 1, bad);
 }
 
+/* Raw quick magnitude in the published VECMAT assembly: sort, shift,
+   add, then add half of the shifted sum. No signed negation of INT_MIN
+   and no overflowing intermediate on a 32-bit C89 implementation. */
+int dms_d1_force_quick(unsigned long x, unsigned long y, unsigned long z,
+    unsigned long *out)
+{
+    unsigned long t, q;
+    if (x > 0x7fffffffUL || y > 0x7fffffffUL || z > 0x7fffffffUL) return 0;
+    if (x < y) { t=x; x=y; y=t; }
+    if (y < z) { t=y; y=z; z=t; }
+    if (x < y) { t=x; x=y; y=t; }
+    q = y/4UL + z/8UL;
+    if (q + q/2UL > 0x7fffffffUL - x) return 0;
+    if (out) *out = x + q + q/2UL;
+    return 1;
+}
+
+/* floor(65536 * a / b), saturated at signed MAX. Long division
+   of only the 16 fractional bits; 2*remainder fits unsigned 32 bits. */
+static unsigned long scaled_limit(unsigned long a, unsigned long b)
+{
+    unsigned long whole = a/b, remainder = a%b, result;
+    unsigned int i;
+    if (whole >= 32768UL) return 0x7fffffffUL;
+    result = whole;
+    for (i=0U; i<16U; ++i) {
+        result *= 2UL;
+        remainder *= 2UL;
+        if (remainder >= b) {
+            remainder -= b;
+            ++result;
+        }
+    }
+    return result;
+}
+
+void dms_d1_force_limits_init(DmsD1ForceLimits *limits)
+{
+    unsigned int i;
+    for (i=0U; i<3U; ++i) {
+        limits->low[i]=0xffffffffUL;
+        limits->high[i]=0UL;
+    }
+    limits->radius=limits->strength=0x7fffffffUL;
+    limits->targets=limits->robots=limits->bad_mass=0U;
+}
+
+void dms_d1_force_limits_record(DmsD1ForceLimits *limits,
+    const unsigned char p[264])
+{
+    unsigned int i, type=p[4];
+    unsigned long raw, cap, mass, reciprocal;
+    if (type == 255U) return;
+    /* Include occupied slots, including pending-removal records: the
+       radius loop does not test that flag. The bounding box is a
+       conservative snapshot, not a claim about future positions. */
+    for (i=0U; i<3U; ++i) {
+        raw = le32(p+18U+4U*i)^0x80000000UL;
+        if (raw < limits->low[i]) limits->low[i]=raw;
+        if (raw > limits->high[i]) limits->high[i]=raw;
+    }
+    if (type != 2U && type != 4U && type != 9U) return;
+    ++limits->targets;
+    if (type == 2U) ++limits->robots;
+    raw=le32(p+66U); /* pos_hit divides by size + dist, even on reactor. */
+    cap=raw && raw < 0x80000000UL ? 0x80000000UL-raw : 0UL;
+    if (cap < limits->radius) limits->radius=cap;
+    if (type == 9U || p[11] != 1U) return;
+    mass=le32(p+118U);
+    if (mass < 3UL || mass >= 0x80000000UL) {
+        limits->bad_mass=1U;
+        return;
+    }
+    /* Exact floor(2^32 / mass), without an unrepresentable numerator.
+       The positive reciprocal is required even for zero force. */
+    reciprocal=0xffffffffUL/mass + (0xffffffffUL%mass == mass-1UL);
+    for (i=0U; i<3U; ++i) {
+        raw=le32(p+94U+4U*i);
+        cap=raw < 0x80000000UL ? 0x7fffffffUL-raw : raw-0x80000000UL;
+        cap=scaled_limit(cap,reciprocal);
+        if (cap < limits->strength) limits->strength=cap;
+    }
+}
+
+unsigned long dms_d1_force_sources(const DmsD1PigMetadata *m,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264])
+{
+    unsigned int child, id=p[5];
+    unsigned long rows=0UL;
+    if (p[4]==255U || (p[13]&2U)) return 0UL;
+    if (id<30U && d->impact[id] && (p[4]==5U || potential_life_death(m,p)))
+        rows=1UL<<id;
+    child=dms_d1_resource_smart_child_id(m,d,p);
+    if (child) rows|=1UL<<child;
+    return rows;
+}
+
+const char *dms_d1_force_row(const DmsD1ExplosionForceMetadata *f,
+    const DmsD1ForceLimits *limits, unsigned int id, unsigned int difficulty)
+{
+    unsigned long strength, radius;
+    if (id >= 30U || difficulty >= 5U) return "explosion force row";
+    strength=le32(f->strength[id][difficulty]);
+    radius=le32(f->radius[id]);
+    if (!radius || !strength || strength >= 0x80000000UL || !limits->targets) return NULL;
+    if (!dms_d1_force_quick(limits->high[0]-limits->low[0],
+            limits->high[1]-limits->low[1],limits->high[2]-limits->low[2],NULL))
+        return "explosion force distance";
+    /* A negative signed radius cannot admit a nonnegative distance.
+       The distance evaluation still precedes this comparison. */
+    if (radius >= 0x80000000UL) return NULL;
+    if (radius > limits->radius) return "explosion force size";
+    if (limits->robots && strength > 0x7fffffffUL/(2UL*(7UL-difficulty)))
+        return "explosion force rotation";
+    if (limits->bad_mass) return "explosion force mass";
+    if (strength > limits->strength) return "explosion force velocity";
+    return NULL;
+}
+
+int dms_d1_resource_explosion_content_force(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn,
+    unsigned long force_bad)
+{
+    /* Reuse the exact same finite drop and substitution candidates as
+       the prior death-payload check. */
+    return !force_bad || explosion_contents(m,c,NULL,p,spawn,1,force_bad);
+}
+
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
     const unsigned char p[264])
 {

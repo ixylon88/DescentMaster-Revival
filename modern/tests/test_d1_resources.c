@@ -622,6 +622,55 @@ static void smart_creation(void)
     check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "free source has no child");
 }
 
+static void explosion_force(void)
+{
+    DmsD1ForceLimits l;
+    DmsD1ExplosionForceMetadata f;
+    unsigned char o[264];
+    unsigned long q;
+    const char *error;
+    memset(o,0,sizeof(o)); memset(&f,0,sizeof(f));
+    put32(f.strength[17][0],65536UL); put32(f.radius[17],65536UL);
+    dms_d1_force_limits_init(&l);
+    check(dms_d1_force_quick(65536UL,65536UL,65536UL,&q) && q==102400UL, "quick diagonal weight");
+    check(dms_d1_force_quick(7UL,3UL,2UL,&q) && q==7UL, "quick shift order");
+    check(!dms_d1_force_quick(0x80000000UL,0UL,0UL,&q), "quick abs INT_MIN");
+    check(!dms_d1_force_quick(0x7fffffffUL,8UL,0UL,&q), "quick addition overflow");
+    check(!dms_d1_force_row(&f,&l,17U,0U), "no targets");
+    o[4]=4U; o[11]=1U; put32(o+66U,65536UL); put32(o+118U,65536UL);
+    dms_d1_force_limits_record(&l,o);
+    check(!dms_d1_force_row(&f,&l,17U,0U), "unit mass impulse");
+    dms_d1_force_limits_init(&l); put32(o+118U,2UL);
+    dms_d1_force_limits_record(&l,o);
+    error=dms_d1_force_row(&f,&l,17U,0U);
+    check(error && !strcmp(error,"explosion force mass"), "invalid reciprocal");
+    dms_d1_force_limits_init(&l); put32(o+118U,65536UL); put32(o+94U,0x7fff0000UL);
+    dms_d1_force_limits_record(&l,o);
+    error=dms_d1_force_row(&f,&l,17U,0U);
+    check(error && !strcmp(error,"explosion force velocity"), "positive velocity headroom");
+    dms_d1_force_limits_init(&l); put32(o+94U,0x7ffeffffUL);
+    dms_d1_force_limits_record(&l,o);
+    check(!dms_d1_force_row(&f,&l,17U,0U), "exact velocity headroom");
+    dms_d1_force_limits_init(&l); o[4]=2U; o[11]=0U;
+    dms_d1_force_limits_record(&l,o);
+    put32(f.strength[17][0],0x7fffffffUL/14UL+1UL);
+    error=dms_d1_force_row(&f,&l,17U,0U);
+    check(error && !strcmp(error,"explosion force rotation"), "robot rotation intermediate even without physics");
+    put32(f.strength[17][0],0x7fffffffUL/14UL);
+    check(!dms_d1_force_row(&f,&l,17U,0U), "robot rotation boundary");
+    dms_d1_force_limits_init(&l); o[4]=9U; put32(o+66U,0UL);
+    dms_d1_force_limits_record(&l,o);
+    error=dms_d1_force_row(&f,&l,17U,0U);
+    check(error && !strcmp(error,"explosion force size"), "reactor size even without force");
+    put32(f.radius[17],0xffffffffUL);
+    check(!dms_d1_force_row(&f,&l,17U,0U), "negative radius excludes nonnegative distance");
+    put32(o+18U,0x80000000UL); dms_d1_force_limits_record(&l,o);
+    error=dms_d1_force_row(&f,&l,17U,0U);
+    check(error && !strcmp(error,"explosion force distance"), "negative radius still computes distance");
+    put32(f.strength[17][0],0UL);
+    check(!dms_d1_force_row(&f,&l,17U,0U), "zero damage skips target loop");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -636,6 +685,7 @@ int main(void)
     life_death_consumers();
     smart_selectors();
     smart_creation();
+    explosion_force();
     weapon_inner_models();
     explosion_models();
     explosion_union();

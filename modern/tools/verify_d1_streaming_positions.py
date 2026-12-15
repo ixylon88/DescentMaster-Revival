@@ -101,6 +101,7 @@ def fixture(segments=1, reactor=False):
     player[4], robot[4], stale[4] = 4, 2, 255
     for rec in (player, robot):
         struct.pack_into('<Hiii', rec, 16, 65535, U//2, U//2, U//2)
+        struct.pack_into('<i', rec, 66, U) # physically sized target
     robot[10], robot[158], robot[162] = 1, 0x81, 1
     struct.pack_into('<HHH', robot, 172, 5, 2, 0)
     struct.pack_into('<H', stale, 14, 65535)
@@ -1702,6 +1703,99 @@ def smart_creation_self_test(exe):
     print(f'{len(cases)} integrated Smart creation cases; byte preservation passed')
 
 
+def explosion_force_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    slots=FIXED_END+4
+    # Baseline source is an occupied nonweapon with a finite life, raw
+    # ID 29 and a safe impact clip. The player/robot are possible targets.
+    cases=(
+        ((),(),None),
+        (((109,'i',0),),((118,'i',0),),None),
+        (((45,'i',0),),((118,'i',0),),None),
+        (((109,'i',-1),),((118,'i',0),),None),
+        ((),((66,'i',0),),'explosion force size'),
+        ((),((66,'i',-1),),'explosion force size'),
+        (((109,'i',2147483647),),(), 'explosion force size'),
+        ((),((118,'i',0),),'explosion force mass'),
+        ((),((118,'i',2),),'explosion force mass'),
+        ((),((118,'i',3),),None),
+        ((),((118,'i',-1),),'explosion force mass'),
+        ((),((94,'i',2147483647),),'explosion force velocity'),
+        ((),((98,'i',-2147483648),),'explosion force velocity'),
+        ((),((94,'i',2147483647-U),),None),
+        (((45,'i',2147483647//14+1),),(),'explosion force rotation'),
+        (((45,'i',2147483647//14),),(),None),
+        ((),((18,'i',-2147483648),),'explosion force distance'),
+        ((),((18,'i',2147483647),(22,'i',2147483647),(26,'i',2147483647)),'explosion force distance'),
+        ((),((11,'B',0),(118,'i',0)),None),
+        ((),((13,'B',2),(118,'i',0)),'explosion force mass'),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for row_changes,target_changes,error in cases:
+            changed=bytearray(save); pig=smart_child_fixture()
+            source=slots+528; target=slots
+            changed[source:source+264]=bytes(264)
+            changed[source+4]=11; changed[source+5]=29
+            struct.pack_into('<Hiii',changed,source+16,65535,U//2,U//2,U//2)
+            changed[target+11]=1
+            struct.pack_into('<i',changed,target+118,U)
+            row=57832+115*29
+            pig[row+7]=69
+            struct.pack_into('<i',pig,row+45,U)
+            struct.pack_into('<i',pig,row+109,2*U)
+            for off,fmt,value in row_changes: struct.pack_into('<'+fmt,pig,row+off,value)
+            for off,fmt,value in target_changes: struct.pack_into('<'+fmt,changed,target+off,value)
+            s.write_bytes(changed);p.write_bytes(pig)
+            want=(8,error,0) if error else (0,'end of file',len(changed))
+            # Extreme coordinates can first fail the independent point
+            # calculation. Exercise the resource-only entry separately.
+            if error=='explosion force distance':
+                result=subprocess.run([str(exe),'--check-resources',str(s),'1',str(p)],capture_output=True,text=True)
+                assert result.returncode==1 and result.stdout==f'{want[0]}: {want[1]} at {want[2]}\n',result.stdout
+            else:
+                actual=run(exe,s,p,l)
+                assert actual[:3]==want,(row_changes,target_changes,actual[:3],want)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+        # Potential direct collision even with immortal life, the chosen
+        # new Smart row, and a later finite contained powerup producer.
+        for route in ('collision','smart','contained'):
+            changed=bytearray(save); pig=smart_child_fixture()
+            player,mid,last=slots,slots+264,slots+528
+            changed[player+11]=1 # deliberately zero mass
+            for pos in (mid,last):
+                changed[pos:pos+264]=bytes(264)
+                struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+            if route=='contained':
+                changed[mid+4]=11
+                changed[mid+86:mid+90]=bytes((7,2,1,0))
+                changed[last+4]=1; changed[last+10]=2
+                struct.pack_into('<iiH',changed,last+158,0,-1,1)
+                struct.pack_into('<iiiIh',pig,22912+82*62,100,1,1,0,-1)
+                rowid=2
+                want=(8,'explosion spawn powerup force',mid+264)
+            else:
+                changed[mid+4]=11
+                changed[last+4]=5; changed[last+10]=9
+                changed[last+5]=17 if route=='smart' else 29
+                struct.pack_into('<i',changed,last+90,0x3fffffff)
+                struct.pack_into('<hh',changed,last+158,4,0)
+                rowid=19 if route=='smart' else 29
+                if route=='smart':
+                    off=57832+115*17; pig[off+7]=69
+                    struct.pack_into('<i',pig,off+109,U)
+                want=(8,'explosion force mass',0)
+            off=57832+115*rowid; pig[off+7]=69
+            struct.pack_into('<i',pig,off+45,U)
+            struct.pack_into('<i',pig,off+109,U)
+            s.write_bytes(changed);p.write_bytes(pig)
+            got=run(exe,s,p,l)
+            assert got[:3]==want,(route,got[:3],want)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{len(cases)+3} integrated explosion force cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1733,6 +1827,7 @@ def main():
         life_death_self_test(exe)
         smart_parent_self_test(exe)
         smart_creation_self_test(exe)
+        explosion_force_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
