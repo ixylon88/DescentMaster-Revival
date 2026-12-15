@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="504" viewBox="0 0 340 168" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+  <title id="title">Blob und Textured Rod</title>
+  <desc id="desc">Schematischer Vergleich aus der Forschungsbesprechung: Ein Blob hat ein beliebiges Seitenverhältnis mit positiven Bitmap-Dimensionen. Ein texturierter Rod verwendet eine 64 mal 64 Pixel große Textur.</desc>
+  <rect x="4" y="4" width="160" height="160" rx="12" fill="#e4edf7" stroke="#8aa6c4"/>
+  <rect x="176" y="4" width="160" height="160" rx="12" fill="#e4edf7" stroke="#8aa6c4"/>
+  <text x="84" y="25" font-size="12" font-weight="bold" fill="#27496a" text-anchor="middle">Blob</text>
+  <text x="256" y="25" font-size="12" font-weight="bold" fill="#27496a" text-anchor="middle">Textured Rod</text>
+  <ellipse cx="84" cy="81" rx="44" ry="28" fill="#fbbf24" opacity=".28"/>
+  <ellipse cx="84" cy="81" rx="32" ry="20" fill="#fb923c" opacity=".9"/>
+  <ellipse cx="84" cy="81" rx="19" ry="12" fill="#fde68a"/>
+  <rect x="34" y="46" width="100" height="70" fill="none" stroke="#476b90" stroke-dasharray="4 4"/>
+  <polygon points="233,38 273,39 285,116 240,118" fill="#fbbf24" opacity=".35" stroke="#476b90" stroke-dasharray="4 4"/>
+  <polygon points="248,42 261,42 272,113 251,113" fill="#fb923c"/>
+  <polygon points="251,54 258,54 265,108 255,108" fill="#fde68a"/>
+  <text x="84" y="137" font-size="11" fill="#27496a" text-anchor="middle">Beliebiges Seitenverhältnis</text>
+  <text x="84" y="151" font-size="11" fill="#27496a" text-anchor="middle">w, h &gt; 0</text>
+  <text x="256" y="137" font-size="11" fill="#27496a" text-anchor="middle">Texturierte Stabgeometrie</text>
+  <text x="256" y="151" font-size="11" fill="#27496a" text-anchor="middle">64 × 64 Pixel</text>
+</svg>

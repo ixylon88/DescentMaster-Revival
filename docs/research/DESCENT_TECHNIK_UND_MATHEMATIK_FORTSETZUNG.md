@@ -143,6 +143,9 @@ Für den möglichen Draw bei positiver Fireball-Lebensdauer kommen
 die Anforderungen des Renderers hinzu. Ein Blob darf nichtquadratisch
 sein (positive Dimensionen; Skalierung mit dem Seitenverhältnis).
 Ein texturierter Rod benutzt dagegen den 64×64-Texturmapper.
+
+![Blob und Textured Rod: Seitenverhältnis und Texturgröße](figures/d1-secondary-explosion-blob-vs-rod.svg)
+
 Für beide Darstellungsarten und die Vorladung gilt die physische
 Bitmap-Referenz in beiden Modi: i in 0..N; im Low-Memory-Modus
 j = GameBitmapXlat[i], ebenfalls in 0..N. Bitmap 0 ist der eingebaute
