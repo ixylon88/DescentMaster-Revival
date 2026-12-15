@@ -3171,3 +3171,100 @@ CI tracked separately. No local DOS/Win16/Windows builds,
 original game run or complete private save matrix. This is not
 a whole-runtime stack/performance proof or GLOW/morph/LOD/
 network/override, geometry or cache lifecycle validation.
+
+
+## D1 normal scalar GLOW pending state (C89, [PR #150](https://github.com/ixylon88/DescentMaster-Revival/pull/150))
+
+From repository root with a free temporary worktree path;
+GCC 14.2.0, Python 3.12.16, libarchive.so.13 for archive input.
+
+```sh
+git worktree add --detach /tmp/dms-pre-glow abf65f1ecfbf9a8c0a5a0403da76be7160029690
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    /tmp/dms-pre-glow/modern/core/dms_d1_pig.c /tmp/dms-pre-glow/modern/tests/test_d1_pig.c -o /tmp/pig-pre-glow
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/pig-glow
+/tmp/pig-pre-glow
+/tmp/pig-glow
+python modern/tools/inspect_d1_polygon_commands.py --self-test
+python modern/tools/inspect_d1_object_bitmaps.py --self-test
+python modern/tools/verify_d1_polygon_glow.py /tmp/pig-pre-glow /tmp/pig-glow \
+    --archive /path/to/local-reference.7z
+# Without --archive: synthetic / generated / focused cases.
+# Historical baselines from preceding sections:
+python modern/tools/verify_d1_object_bitmaps.py /tmp/pig-pre-object /tmp/pig-glow
+python modern/tools/verify_d1_eclip_basics.py /tmp/pig-glow
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-glow
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-glow --rle
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/pig-glow --large-sparse
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/pig-glow
+inkscape docs/research/figures/d1-glow-pending-state.svg --export-type=png --export-filename=/tmp/d1-glow-pending-state.png
+```
+
+Use --large-sparse only on a cheap sparse filesystem with
+64-bit long. The new differential tool supplies independent
+per-command set relations to the existing mutation matrix;
+merged #149 provides all earlier predicates. Prior execution
+fixture intentionally had one consumed nonzero GLOW and is
+adjusted in the new synthetic matrix. The old standalone
+execution/point-flow oracles do not enforce glow semantics:
+use the new tool for this tightened reader. Seed 150, 350
+five-block DAGs. Direct concrete-value execution explores both
+sort orders and both normal facing outcomes, checking incoming
+off, zero, 1 and 65535 against abstraction; starts off with
+NULL pointer also checked. 19 focused cases, including
+0xffff (unsigned, not sentinel), overwrite before read and
+after failure, flat/rod, child/caller, swapped SORT targets,
+shared double child, tail vs independent root and large
+shared GLOW-only graph. Reference all six GLOW operands each
+mutated to 0/1/32767/32768/65535, plus usual 78 descriptor
+reference matrix. Original data stays private; output counts
+only, mutations restored. Five fingerprint matches SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe;
+archive unchanged.
+
+Results: baseline 1007, new 1132 strict C89/UBSan checks
+zero failures. Inspector self-tests 76 polygon / 41 object.
+507 synthetic (151 accepted/356 rejected), 369 DAG/focused
+(205/164), 30 targeted reference GLOW (6/24), 2513 general
+reference (763/1750). All expected outcomes match and accepted
+stdout unchanged. Six GLOWs in three models, all zero; three
+whole and four separate entries possibly leave zero pending
+under conservative facing abstraction. Historical synthetic
+object 456 (343/113), Eclip 33 (15/18), RLE 426 (124/302),
+bitmap+RLE 302 (203/99), sound 1289 (775/514) plus 2 aggregate
+/ 2 sparse (1/1 each), active sounds 4356 (3752/604).
+All matched. SVG rendered and visually checked.
+
+Exact tested Git blobs (local sources reconstructed from merged
+base abf65f1ecfbf9a8c0a5a0403da76be7160029690, not a full checkout):
+
+- modern/core/dms_d1_pig.c: 8e3efb1b646121b27dfed969033a7eb0ddd0129a
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: ab09ed17091dd70b85a7bb5d90dee3691004e2b4
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+- modern/tools/verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- modern/tools/verify_d1_object_bitmaps.py: f1e3db3c83c15296d842fb7cc042a76489edccbd
+- modern/tools/verify_d1_point_definitions.py: be456b073fa74f6e7540e6b2cfbf25a9c92f5824
+- modern/tools/verify_d1_polygon_commands.py: 06cd28dd194d27613afaa6b0197061ea48496d71
+- modern/tools/verify_d1_polygon_execution.py: 29b53352cdecd1793c5bac4e8c6491d49a7852a1
+- modern/tools/verify_d1_polygon_glow.py: 44b516543cf7e9db895462d6006e26f6e2860324
+- modern/tools/verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- modern/tools/verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- docs/research/figures/d1-glow-pending-state.svg: e2ec10f1eda6e799b828f7f066742fcaab3bf626
+
+Baseline source/test: e9342158e9f79ab251aead37df43340276ed48a2 /
+eb268f52ecaa6cac2a5c34af0b59d345f370e91e. Historical baseline
+blobs as documented above. Pinned original source and blob IDs
+in format notes. No local DOS/Win16/Windows build, game run or
+complete private save matrix; CI tracked separately. Normal
+scalar caller abstraction only, no numeric lighting, actual
+visibility, morph/LOD/network/override, geometry or cache
+lifecycle proof.
