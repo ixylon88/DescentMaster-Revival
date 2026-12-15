@@ -37,6 +37,13 @@ mitgeliefert.
 - [14. Triangulierung und ihre Rücknahme](#14-triangulierung-und-ihre-rücknahme)
 - [15. Aktueller Stand und nächste Schritte](#15-aktueller-stand-und-nächste-schritte)
 
+**Aktuelle Forschungsabschnitte:**
+
+- [PR #155 – Textur-Override und Teilmodellmaske](#pr-155)
+- [PR #156 – Inneres Waffenmodell](#pr-156)
+- [PR #157 – Modellwechsel bei Explosion und Zerstörung](#pr-157)
+- [PR #158 – Teilmodellmaske nach dem Explosionspfad](#pr-158)
+
 ## 1. About Descent – Ingenieurskunst von 1995
 
 Als *Descent* 1995 erschien, waren die verfügbaren Rechen- und
@@ -5686,3 +5693,371 @@ Writer-Eingriff. #54 bleibt offen.
 Textur-Ersatzlisten beim gespeicherten Modell,
 danach die inneren Waffenmodelle und optionalen
 Netzwerkpfade.
+
+<a name="pr-155"></a>
+
+## PR #155 – C89: Textur-Override und Teilmodellmaske
+
+[PR #155](https://github.com/ixylon88/DescentMaster-Revival/pull/155) ·
+[Formatreferenz](../file-formats/D1_OVERRIDE_VALIDATION.md) ·
+[Reproduktion](../../modern/tools/D1_OVERRIDE_VALIDATION.md)
+
+Ein Detail aus der LOD-Forschung betrifft nicht das Modell
+selbst, sondern die Liste, die der Aufrufer ihm übergibt.
+Bei einem Texture Override besitzt der Aufrufer zehn
+Bitmap-Index-Plätze, aber er befüllt davon nur so viele,
+wie das **Startmodell** benötigt. Modell B darf normalerweise
+eine andere Anzahl eigener Texturen besitzen als Modell A.
+Wird jedoch dessen Ersatzliste verwendet, könnte B auf einen
+Platz zugreifen, den A überhaupt nicht initialisiert hat.
+
+![Ersatztexturen: initialisierte Einträge, Ganz- und Teilmodell](figures/d1-override-list-validation.svg)
+
+Im synthetischen Beispiel braucht A drei Texturen und
+B fünf. Bei der normalen Liste ist das erlaubt. Bei einem
+Ganzmodell-Override dürfte B dagegen die Plätze 3 und 4
+lesen: sie sind zwar physisch vorhanden, aber nicht
+initialisiert. Bei einer gültigen Teilmodellmaske wird
+LOD umgangen, sodass nur das aktuelle Modell berücksichtigt
+werden muss. Null ist eine gültige Textur-ID; erst −1
+bedeutet „kein Override“.
+
+Sei n die Anzahl der deklarierten Teilmodelle und p der
+vorzeichenlos interpretierte 32-Bit-Rohwert der Maske.
+Wir verlangen unabhängig vom Override:
+
+$$
+0\leq p < 2^n,\qquad 1\leq n\leq 10.
+$$
+
+Sei c(m) die Texturanzahl des Startmodells m und S(m)
+die Menge aus m und allen Nachfolgern seiner bereits
+geprüften LOD-Kette. Beim aktiven Override gilt:
+
+- Teilmodell (p ungleich Null): c(m) <= 10.
+- Ganzmodell (p = 0): c(m) <= 10 und
+  max(c(j) für j in S(m)) <= c(m).
+
+Die zweite Bedingung betrachtet konservativ alle Ketten-
+nachfolger, unabhängig vom aktuellen Blickpunkt. Die normale
+Modellliste bleibt von dieser speziellen Grenze unberührt.
+Das ist keine globale Forderung nach abnehmenden Texturlisten.
+
+Der C89-Kern speichert zwei Bits in einem Byte je Modell
+für die beiden Aufruferfälle. Er verwendet dafür die schon
+vorhandene Deskriptor- und LOD-Schleife; 85 zusätzliche
+temporäre Bytes und 85 logische Metadatenbytes je Instanz,
+kein neuer Heap oder zusätzlicher Asset-Lesevorgang.
+Die Bitmap-ID stammt aus der bereits geprüften Textures-
+Tabelle und den zugehörigen Eclip- und Low-Memory-Kandidaten.
+In der Referenz sind das zusammen 765 bzw. 592 verschiedene
+Bitmap-Kandidaten, alle mit 64 x 64 Pixeln und gültiger ID.
+Die Anzahl sagt nichts über die tatsächlich gezeichneten
+Flächen oder Cache-Lebenszeiten aus.
+
+#### Prüfungen
+
+Die aus dem vorherigen Arbeitsstand wiederhergestellte
+Implementierung wurde erneut lokal kompiliert und getestet.
+1282 PIG-Prüfungen und 64 Ressourcenprüfungen in C89/UBSan
+(gegenüber 1265 und 52 zuvor), keine Fehler. Das Python-
+Orakel kombiniert den alten Validator mit einem unabhängig
+formulierten Mengen-/Maskenprädikat.
+
+| Matrix | Akzeptiert | Abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| Synthetische Objektdatensätze | 3192 | 9038 | 12230 |
+| Referenz-Objektdatensätze | 8593 | 15203 | 23796 |
+
+Alle 36026 Vergleiche stimmen überein. Fünf passende PIG-
+Vorkommen, 78 Modelle erlauben beide Override-Modi.
+Von 1769 Objektplätzen in 15 unterschiedlichen, direkt
+zur passenden Installation zugeordneten In-Level-Spielständen
+sind 661 aktive Polygon-Objekte; alle bestehen, alle haben
+Maske Null, neun verwenden eine Ersatztextur. Das ist eine
+isolierte Objektprüfung, kein vollständiger Spielstandtest.
+Die 12 neuen integrierten Fälle und alle 16 Gruppen der
+Streaming-Selbsttests bestehen; Originalarchiv unverändert.
+14 Python-Selbsttests des bisherigen Modellinspectors
+bestehen ebenfalls. Abbildung gerendert und kontrolliert.
+
+Quellen: [ursprünglicher Override-Aufrufer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L640-L674) ·
+[LOD und Teilmodellzeichnung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L527-L607).
+Kein Spieltest, kein lokaler Plattformbuild, keine
+Schreibfreigabe. Die CI wird getrennt geprüft.
+Nächster Schritt: innere Waffenmodelle, insbesondere der
+tatsächlich gespeicherte Typ und Renderer sowie ihr eigener
+LOD-/Teilmodell-Kontext. Modellwechsel, Netzwerk, numerische
+Geometrie und Cache-Lebensdauer bleiben separat. #54 offen.
+
+<a name="pr-156"></a>
+
+## PR #156 – Inneres Waffenmodell: dieselbe Maske, andere Wurzelmenge
+
+[PR #156](https://github.com/ixylon88/DescentMaster-Revival/pull/156) ·
+[Formatreferenz](../file-formats/D1_INNER_WEAPON_VALIDATION.md) ·
+[Reproduktion](../../modern/tools/D1_INNER_WEAPON_VALIDATION.md)
+
+Das äußere Modell einer Waffe steht im gespeicherten
+Objekt. Das optionale innere Modell stammt dagegen aus der
+Waffendefinition. Der Zeichner kann bei geringem Abstand
+beide nacheinander darstellen. Dabei übergibt er dieselbe
+Teilmodellmaske und dieselben Winkel. Ein gültiger Index
+für das äußere Modell ist also noch nicht notwendigerweise
+ein gültiger Index für das innere.
+
+![Zwei Modellkontexte mit derselben Teilmodellmaske](figures/d1-inner-model-validation.svg)
+
+Seien a und i die Modell-IDs, n(m) die jeweilige Anzahl der
+Wurzeln des Modells m und p die gespeicherte Teilmodellmaske.
+Für eine mögliche Innenzeichnung gilt zusätzlich zur
+äußeren Prüfung:
+
+$$
+0\leq i < N,\quad i<85,\quad
+1\leq n(i)\leq 10,\quad 0\leq p<2^{n(i)}.
+$$
+
+Zusammen lautet die Maskengrenze
+$p < 2^{\min(n(a),n(i))}$. Im Bild besitzt A vier und B zwei
+Wurzeln. Die Maske p=4 wählt Wurzel 2: 4 < 16 gilt außen,
+4 < 4 gilt nicht innen. Bei p=0 werden dagegen beide Modelle
+als Ganzmodelle mit jeweils eigener LOD-Kette ausgewählt;
+die normalen Texturlisten sind unabhängig. Eine Nichtnullmaske
+umgeht die LOD-Auswahl in beiden Zeichnungen.
+
+Die Prüfung folgt dem tatsächlich gespeicherten Objekttyp
+und Renderer, nicht allein dem nominalen Waffentyp. Bei
+einem Texture Override wird das Innenmodell gar nicht
+gezeichnet. Negative innere IDs (nicht nur −1) überspringen
+die zweite Zeichnung; Null dagegen ist ein gültiger
+Modellindex. Wir betrachten den Nahsicht-Zweig konservativ
+als erreichbar, ohne eine bestimmte Kameraposition
+vorauszusetzen.
+
+Im C89-Kern genügt dieselbe Teilmodell-Prüffunktion
+für beide Aufrufe. Aus der ohnehin gelesenen Waffentabelle
+werden 30 weitere Bytes in die Metadaten übernommen;
+kein zusätzlicher Asset-Lesevorgang, keine zusätzliche
+Heap-Allokation.
+
+### Ergebnisse
+
+| Matrix | Akzeptiert | Abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| Synthetische Objektprüfungen | 12336 | 43599 | 55935 |
+| Referenz-Objektvarianten | 901 | 318 | 1219 |
+| Gezielte Referenz-Ressourcenmutationen | 7372 | 5732 | 13104 |
+| Summe | 20609 | 49649 | 70258 |
+
+Alle Vergleiche stimmen mit dem unabhängigen Python-Orakel
+überein. 4430 zusätzliche Ablehnungen gegenüber #155.
+1297 PIG- und 85 Ressourcenprüfungen bestanden.
+14 neue integrierte Fälle, alle 17 Streaming-Testgruppen
+und 14 Python-Tests bestanden. Die 36026 Vergleiche aus
+#155 erneut ohne Abweichung.
+
+Wichtig: Alle 661 Original-Polygonobjekte in 15 zugeordneten
+In-Level-Spielständen bestehen zwar, aber nur eines ist ein
+Polygon-Waffenobjekt und keines aktiviert das mögliche
+Innenmodell. Wir haben somit noch kein positives originales
+Innenmodell-Spielstandsbeispiel. Die gezielten synthetischen
+Fälle und disponiblen Kopien liefern diesen Testumfang.
+Keine vollständige Spielstandprüfung, kein Lauf des
+Originalspiels und keine Schreibfreigabe.
+
+Quellen: [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L640-L674) ·
+[POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L532-L607) ·
+[WEAPON.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.H#L140-L156) ·
+[STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L948-L954).
+
+**Nächstes Forschungspaket:** spätere Modellwechsel (insbesondere
+dying/dead-Referenzen und ihr Masken-/Override-Kontext),
+getrennt vom normalen Waffenmodell-Aufbau. Netzwerk,
+numerische Geometrie und Cache-Lebensdauer bleiben offen.
+
+<a name="pr-157"></a>
+
+## PR #157 – Modellwechsel bei Explosion und Zerstörung
+
+[PR #157](https://github.com/ixylon88/DescentMaster-Revival/pull/157) ·
+[Formatreferenz](../file-formats/D1_MODEL_REPLACEMENT_VALIDATION.md) ·
+[Reproduktion](../../modern/tools/D1_MODEL_REPLACEMENT_VALIDATION.md)
+
+Ein Polygonobjekt kann im Laufe seiner Existenz ein anderes Modell
+erhalten. Dying bezeichnet die Variante für die Explosion,
+Dead dagegen das nach dem Zerstören verbleibende Modell. Beide sind
+separate Tabellen mit 85 vorzeichenbehafteten 32-Bit-Indizes.
+Der Wert −1 schaltet die jeweilige Ersetzung aus; die Null ist
+ein gültiger Modellindex.
+
+![Zwei Modellreferenzen und unterschiedliche Explosionspfade](figures/d1-model-replacements.svg)
+
+Für N deklarierte Modelle prüfen wir die beiden Tabellen D (Dying)
+und E (Dead) unabhängig von den gerade gespeicherten Objekten:
+
+$$
+0\leq N\leq 85,\qquad
+\forall m\in\{0,\ldots,N-1\}:\quad
+D[m],E[m]\in\{-1,0,\ldots,N-1\}.
+$$
+
+Nicht belegte Quellen sind hier nicht Gegenstand der Prüfung.
+Anders als bei LOD wird keine Kette bis zum letzten Glied verfolgt;
+Selbstverweise und Zyklen werden daher nicht allein aufgrund ihrer
+Graphstruktur abgelehnt.
+
+Der interessante Teil ist der Übergang selbst. Sei m das
+Ausgangsmodell, p die Teilmodellmaske, n(d) die Zahl der Teilmodelle
+der ausgewählten Explosionsvariante d:
+
+$$
+d=\begin{cases}m&D[m]=-1\\D[m]&\text{sonst},\end{cases}
+\qquad
+p'=\begin{cases}1&n(d)>1\\p&n(d)=1.\end{cases}
+$$
+
+Mehrere Teilmodelle führen zur Erzeugung von Trümmerobjekten: jedes
+erhält einen eigenen Teilmodell-Bitwert und übernimmt den
+Textur-Override des Elternobjekts; das Elternobjekt erhält Maske 1.
+Bei nur einem Teilmodell bleibt die vorherige Maske unverändert.
+Der nächste Wechsel (falls E[d] vorhanden ist) ändert nur das
+Modell und das Destroyed-Flag. Es ist also nicht automatisch
+E[m]! Bei einer fehlgeschlagenen Explosionsobjekt-Allokation
+kann der direkte Pfad hingegen E[m] einsetzen, ohne p zu ändern.
+
+Im nächsten Schritt muss deshalb die tatsächlich wirksame
+Maske zum jeweiligen Zielmodell passen, beispielsweise
+$p'<2^{n(E[d])}$ bei vorhandenem E[d]. Eine Nullmaske benutzt
+die Ganzmodell- und LOD-Regeln; eine Nichtnullmaske die
+Teilmodellregeln. Die Textur-Override-Prüfung benötigt ebenfalls
+das tatsächliche Modell. Zusätzlich müssen gespeicherte
+Explosionsziele untersucht werden: der Löschhelfer greift sogar
+ohne Renderer-Prüfung auf die Polygon-Render-Union zu.
+
+### Ergebnisse
+
+| Vergleichsmatrix | Akzeptiert | Abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| Synthetische PIG-Varianten | 4068 | 720 | 4788 |
+| Referenz-PIG und Mutationen | 191 | 156 | 347 |
+| Summe | 4259 | 876 | 5135 |
+
+Alle 5135 Vergleiche stimmen mit dem unabhängigen Python-Orakel
+überein; 876 zusätzliche erwartete Ablehnungen gegenüber #156.
+Fünf passende Installationen enthalten bytegleiche Referenz-PIGs
+mit 78 deklarierten Modellen, einem Dying- und zwei Dead-Verweisen.
+Die privaten Referenzen wurden nur gelesen, Mutationen liefen
+auf temporären Kopien; keine privaten Dateinamen oder Prüfsummen
+werden veröffentlicht. 1351 C89-PIG- und 85 Ressourcenprüfungen
+sowie 18 integrierte Testgruppen (12 neue Fälle) bestanden.
+Kein Lauf des Originalspiels und keine vollständige Schreibfreigabe.
+
+Quellen: [BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L153-L165),
+[BMREAD.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1334-L1356),
+[FIREBALL.C: Trümmer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L323-L350),
+[Modellwechsel](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L919-L950),
+[unmittelbare Explosion](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L954-L1018),
+[zeitverzögerte Explosion](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L1033-L1132).
+
+**Nächstes Forschungspaket:** konkrete Aufrufpfade mit Modellwechseln,
+Masken- und Override-Kompatibilität, gespeicherte Explosionsziele
+und Trümmererzeugung. Danach weitere Objektproduzenten, numerische
+Geometrie, Netzwerk und Cache-Lebensdauer.
+
+<a name="pr-158"></a>
+
+## PR #158 – Modellwechsel: Die Teilmodellmaske hängt vom Explosionspfad ab
+
+[PR #158](https://github.com/ixylon88/DescentMaster-Revival/pull/158) ·
+[Formatreferenz](../file-formats/D1_EXPLOSION_TARGET_MODELS.md) ·
+[Reproduktion](../../modern/tools/D1_EXPLOSION_TARGET_MODELS.md)
+
+Warum genügt eine gültige Modell-ID nicht? Die Teilmodellmaske ist
+eine Menge von Bitpositionen, die Wurzeln des aktuell gewählten
+Modells bezeichnet. Ein Wechsel kann diese Menge ungültig machen.
+
+![Beispiel einer zurückgesetzten oder unveränderten Maske bei zwei Explosionspfaden](figures/d1-explosion-target-models.svg)
+
+Im Beispiel bezeichnet p=8 ausschließlich Wurzel 3 des Modells A
+mit vier Wurzeln. Ist das Explosionsmodell B zweigeteilt, erhält das
+Elternobjekt anschließend q=1 (Wurzel 0), ein Trümmerobjekt die
+Maske 2 (Wurzel 1). Ein zerstörtes Modell C mit nur einer Wurzel
+kann q=1 darstellen. Der direkte Dead-Wechsel A→C behält hingegen
+p=8 und verletzt die Grenze 8 ≥ 2¹.
+
+Seien D[m] die Dying- und E[m] die Dead-Referenzen. Eine vorhandene
+Referenz wird als ID, eine fehlende als −1 dargestellt. Die
+gemeinsame Zeichenprädikatsfunktion P(m,p,v) prüft den Modellindex,
+die zulässigen Wurzeln und ggf. die Texturliste für Override v
+(einschließlich der bisherigen Auswahl des inneren Waffenmodells).
+Für eine bereits geplante Explosion gilt:
+
+$$
+d=\begin{cases}m&D[m]=-1\\D[m]&\text{sonst},\end{cases}
+\qquad q=\begin{cases}1&n(d)>1\\p&n(d)=1.\end{cases}
+$$
+
+- Spawn: P(d,q,v) und bei vorhandenem E[d] zusätzlich P(E[d],q,v).
+- Delete: bei vorhandenem E[m] zusätzlich P(E[m],p,v).
+
+Bei n(d)>1 passen alle Trümmer-Bits, da 2^i < 2^n(d) für
+1 ≤ i < n(d). Die Nichtnullmasken verwenden dieselbe
+Teilmodell-Override-Kapazität; Trümmer haben kein inneres
+Waffenmodell. Bei Nullmaske gilt dagegen die Prüfung für das
+ganze Modell einschließlich möglicher LOD-Auswahl.
+Override, Geometrie und Submodellmaske sind unterschiedliche
+Prüfbedingungen. Die Prüfung deckt nur die Zeichen-Kontexte ab,
+nicht die vollständige Erzeugung oder Physik der Trümmer.
+
+Wir verfolgen nur im Spielstand aktiv vorgesehene Übergänge:
+CT_EXPLOSION mit nichtnegativem Spawn- oder Delete-Timer, jeweils
+bezogen auf ein derzeit vorhandenes, nicht zum Löschen markiertes
+Polygon-Zielobjekt. Sind beide Stufen für ein Ziel aktiv, werden
+beide Pfade konservativ vom gespeicherten Ausgangszustand geprüft.
+Zeitliche Reihenfolge, wiederholte Modellwechsel, Ziel-Lebensdauer
+und nichtpolygone Union-Zugriffe sind noch nicht bewiesen.
+
+Beide Tabellen benötigen 170 zusätzliche logische Metadatenbytes;
+je 44 Bytes genügen, um die beiden Zielmengen während des
+Objektlesens zu markieren. Danach wird nur jedes markierte Ziel
+einmal nachgelesen, ohne zusätzliche Heap-Allokation und ohne
+einen zweiten vollständigen Lesedurchlauf.
+
+### Ergebnisse
+
+| Vergleichsmatrix | Akzeptiert | Abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| Synthetische Zeichenübergänge | 40421 | 48334 | 88755 |
+| Hypothetische Varianten auf Referenz-Polygonobjekten | 15864 | 13881 | 29745 |
+| Summe | 56285 | 62215 | 118500 |
+
+Alle Vergleiche stimmen mit dem unabhängigen Python-Orakel überein.
+In 4948 synthetischen Fällen bestand das Ausgangsobjekt die bisherige
+Ressourcenprüfung, aber der geplante Modellwechsel nicht. Die 5135
+Vergleiche aus #157 stimmen ebenfalls weiterhin exakt überein.
+1357 PIG-, 104 Ressourcen-, 332 Struktur- und 32 Objektprüfungen
+bestanden in C89/UBSan, zusätzlich 19 integrierte Testgruppen
+(28 neue Fälle) und 14 Python-Tests.
+
+**Wichtige Einschränkung:** Die fünf passenden Installationen
+und 15 verschiedenen zugeordneten Originalspielstände enthalten
+661 aktive Polygonobjekte, jedoch **keine gespeicherte aktive
+Explosionsstufe**. Die 29745 Referenzvarianten sind deshalb
+hypothetische Stufen und Masken/Overrides auf temporären
+Objektkopien, keine beobachteten ursprünglichen Explosionen.
+Keine neuen Ablehnungen bei bisher gültigen aktuellen
+Objektvarianten dieser Referenzmatrix. Das private Archiv blieb
+unverändert und wird nicht veröffentlicht.
+
+Quellen: [FIREBALL.C 919–950](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L919-L950),
+[Trümmer 323–350](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L323-L350),
+[verzögerte Stufen 1033–1132](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L1033-L1132),
+[OBJECT.C 2034–2059](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2034-L2059).
+
+**Nächstes Forschungspaket:** aktive Explosionsziele außerhalb des
+Polygon-Renderers, insbesondere der unbedingte Zugriff des
+Löschhelfers auf die Render-Union. Lebensdauer, Ziel-ID/-Slot,
+mehrere Stufen sowie nicht bereits gespeicherte Explosionspfade
+bleiben gesondert zu untersuchen. Kein Originalspieltest oder
+Schreibfreigabe.

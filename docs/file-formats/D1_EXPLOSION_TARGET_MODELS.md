@@ -111,5 +111,5 @@ index and resulting nonpolygon fields, timer ordering/repeated
 actions, unscheduled immediate explosions, producers and numeric
 geometry need further research. No full runtime-safety claim.
 
-[German research](../research/DESCENT_TECHNIK_UND_MATHEMATIK_PR158.md) ·
+[German research](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-158) ·
 [Reproduction and results](../../modern/tools/D1_EXPLOSION_TARGET_MODELS.md).

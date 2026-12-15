@@ -2,7 +2,7 @@
 
 Read this together with [AGENTS.md](../AGENTS.md). This is a navigation
 and continuity document, not a compatibility guarantee. Last review:
-2026-12-12; check current GitHub state before resuming.
+2026-12-15; check current GitHub state before resuming.
 
 ## Project boundaries
 
@@ -57,11 +57,17 @@ also reported Gitleaks scanning 845 commits and about 3.06 MB with no
 leaks found; the count differs from the earlier mirror inventory, so
 identical coverage remains unverified. The branch promotion and visibility change are complete; owner settings
 review remains separate.
-After publication, resume original DOS normal storage profile research
-as described below, followed by bounded C89 side construction and
-actual object/AI path-point containment.
+At the publication checkpoint, the next steps were original DOS normal storage profile research,
+bounded C89 side construction and actual object/AI path-point containment.
+See the current checkpoint below for subsequent progress.
 
 ## Current work
+
+**Latest checkpoint — [PR #158](#pr-158):** Scheduled polygon explosion draw transitions. The code-only PR head passed both CI workflows before this documentation consolidation; check CI for the current head separately. The next research step is the unguarded deletion lookup of nonpolygon targets, target identity/lifetime and stage ordering. No complete write gate or original-game test is claimed.
+
+Recent increments: [#155](#pr-155) · [#156](#pr-156) · [#157](#pr-157) · [#158](#pr-158). The earlier paragraphs below are retained as the historical progression.
+
+The documentation consolidation is reproducible with [the migration/check tool](../modern/tools/consolidate_d1_journal.py). Run it normally to check the consolidated layout, or use `--root /path/to/pre-consolidation-checkout --apply` on the previous PR #158 head to replay the one-time migration. No game data is required.
 
 Issue [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)
 is the D1 Registered DGSS v7 full-validation effort. PR #60 (structure,
@@ -1564,3 +1570,161 @@ override bitmap/translation candidates); then inner weapon
 refs with actual saved type/render predicate. Optional
 network, numeric geometry/depth and cache lifecycle remain
 separate.
+
+<a name="pr-155"></a>
+
+### [PR #155](https://github.com/ixylon88/DescentMaster-Revival/pull/155) — Saved normal polygon override / part mask (2026-12-15)
+
+Following merged PR #154. See [format notes](file-formats/D1_OVERRIDE_VALIDATION.md), [research journal continuation](research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-155) and [reproduction instructions](../modern/tools/D1_OVERRIDE_VALIDATION.md).
+
+Restored the locally retained override increment and reran
+from exact merged #154 baseline 48f5339b56ea9b196359cdd6c6c9263286f8d6f8.
+Live RT_POLYOBJ mask +252 fits declared submodels; +256
+override -1 or declared texture (zero valid). On active
+override require base count <=10; mask zero additionally
+requires every LOD successor count <= base count. Valid
+nonzero mask bypasses LOD. Conservative over all successors,
+no global ordinary-list monotonicity, no new gate for unused
+slots/inactive render union. Existing wall/Eclip candidate
+and low-memory bitmap validation reused. Add one temporary
+85-byte count array and one retained mode byte per model;
+reuse the descriptor and LOD walks. Internal metadata ABI
+and ctypes layout updated together; no new heap/read or writer.
+
+Strict C89/UBSan: 1282 PIG and 64 resource checks (baseline
+1265/52), zero failures. 12230 synthetic record comparisons
+(3192/9038) and 23796 reference comparisons (8593/15203).
+Five matching PIG occurrences, 78 models allow both modes;
+15 distinct same-directory v7 saves, 661 original normal
+polygon records accepted, nine active overrides. All masks
+zero. Candidate sets 765 normal/592 low-memory, in range
+64x64. Archive unchanged; dying/dead links inventoried only.
+12 new integrated cases and all 16 streaming groups passed;
+14 saved-model Python self-tests passed. Report, diagram,
+format notes, reproduction and tested blobs updated.
+No full private save matrix, original gameplay, local
+platform builds or authorization change. CI tracked
+separately. #54 open.
+
+Next: actual saved normal polygon weapon inner model
+reference (weapon type, render, override branch and
+nonnegative inner ID), including nonzero mask compatibility
+and its own LOD. Distinguish nominal producer from saved
+consumer, later model transitions/dying/dead references,
+optional network, numeric geometry/depth, cache lifecycle.
+
+<a name="pr-156"></a>
+
+### PR #156 — Saved polygon weapon inner-model validation (2026-12-15)
+
+The #155 PR is merged
+with both CI workflows passing.
+
+- The existing weapon scan retains signed-byte raw inner model
+  (+2), 30 additional logical metadata bytes. No new resource
+  reads or heap. Actual live OBJ_WEAPON / RT_POLYOBJ with no
+  override and raw inner <128 may draw the inner model
+  regardless of nominal Weapon_info.render_type. Negative
+  raw values skip that draw. Zero is active.
+- Use the shared model/part-mask predicate for the outer and
+  inner; a zero mask allows independent, already checked LOD
+  chains and normal lists. A nonzero mask bypasses each LOD
+  chain. Restore resets network alternate selectors; optional
+  network and subsequent changes are not checked here.
+- Strict C89/UBSan: 1297 PIG and 85 resource checks, no failure.
+  70258 differential trials (55935 synthetic, 1219 reference
+  record, 13104 reference PIG mutations), 4430 additional
+  expected rejections. All 661 original polygon records pass;
+  one polygon weapon, zero original potential inner draws,
+  so actual positive inner coverage is via disposable
+  synthetic/resource cases. Original archive unchanged.
+  Previous 36026 #155 comparison outcomes unchanged.
+  14 new integrated cases, 17 streaming groups and 14 Python
+  self-tests pass. No local platform or original game run,
+  no complete personal save matrix or writer authorization.
+- [Format notes](file-formats/D1_INNER_WEAPON_VALIDATION.md),
+  [German research continuation](research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-156),
+  [reproduction](../modern/tools/D1_INNER_WEAPON_VALIDATION.md).
+
+Next: later model replacements including dying/dead tables
+and their actual callers, saved-mask/override capacities
+when the starting model changes; independent producer
+weapon initialization. Network, numeric coordinate/lighting
+safety, cache lifecycle, full write gate and original-game
+tests remain open (#54).
+
+<a name="pr-157"></a>
+
+### PR #157 — Dying/dead model table bounds (2026-12-15)
+
+#156 merged with both CI workflows passing.
+
+- At the fixed PIG tail, validate both signed 32-bit replacement
+  tables for declared model slots only: -1 or a declared ID, zero
+  included. Do not follow chains or interpret unused source slots.
+  8N additional logical input bytes, four-byte scratch buffer,
+  unchanged metadata layout and no new allocation or file pass.
+- Old model texture/translation table boundaries remain unchanged.
+  Invalid entries fail closed via the existing PIG metadata
+  diagnostic, with cleared reader output.
+- The actual model switch is caller-dependent: explosion chooses
+  Dying[current] and resets the parent part mask to 1 only when
+  multiple roots exist. Dead[current] retains the mask and override.
+  Immediate failures can bypass dying selection; saved delayed
+  explosion stages can invoke deletion against a target, including
+  a render-union access without a renderer guard.
+- C89/UBSan: 1351 PIG and 85 resource checks pass; 5135 differential
+  trials (4788 synthetic, 347 reference, 876 additional expected
+  rejections), exact accepted metadata and unchanged inputs.
+  Five matching installations share one reference PIG; 78 declared
+  models, one dying and two dead references. 18 integrated streaming
+  groups, including 12 new cases, pass. Original archive unchanged.
+  No original-game/Windows execution or write authorization.
+- [Format notes](file-formats/D1_MODEL_REPLACEMENT_VALIDATION.md),
+  [German research continuation](research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-157),
+  [reproduction](../modern/tools/D1_MODEL_REPLACEMENT_VALIDATION.md).
+
+Next: caller-specific transition and target checks, preserving the
+distinction between dead-only and dying-then-dead paths, including
+mask/override, debris and nonpolygon target-union concerns. Other
+model producers, network, numeric safety, cache lifecycle, full
+write gate and original-game tests remain open (#54).
+
+<a name="pr-158"></a>
+
+### PR #158 — Scheduled explosion polygon draw transitions (2026-12-15)
+
+Supplement to the [project handoff](project-handoff.md) and
+[#157](project-handoff.md#pr-157). #157 merged with both CI workflows passing.
+
+- Retain 170 logical bytes of dying/dead lookup metadata: zero
+  is absent/unused, 1..85 represent model ID + 1, no extra PIG
+  reads compared with #157.
+- Share current and replacement model draw prerequisites.
+  Collect active explosion spawn/delete target sets during
+  the original object pass (two 44-byte bitsets), revisit only
+  marked targets once after attachment checks, restore file
+  position. Current unflagged polygon targets only: direct
+  Dead retains original mask; spawn selects Dying/current,
+  resets parent mask to 1 for >1 roots (debris part mode),
+  then checks Dead from that model. Override is preserved,
+  zero mask follows whole/LOD list limits. Both stages marked:
+  conservatively validate both starting from snapshot.
+- C89/UBSan: 1357 PIG, 104 resource, 332 structure and 32 object
+  checks pass; 19 streaming groups (28 new cases), 14 Python
+  self-tests. 118500 independent draw-state comparisons,
+  4948 synthetic prior-current-valid / transition-invalid cases.
+  Prior 5135 table-bound comparisons also pass. Original archive
+  unchanged. Reference: 15 distinct paired saves, 661 normal
+  polygon records, zero active explosion sources/targets, so
+  original positive scheduled transitions are **not covered**.
+  Reference object variants are hypothetical, not original
+  scheduled events. No original-game/Windows execution or write gate.
+- [Format notes](file-formats/D1_EXPLOSION_TARGET_MODELS.md),
+  [German research continuation](research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-158),
+  [reproduction](../modern/tools/D1_EXPLOSION_TARGET_MODELS.md).
+
+Next: the unguarded deletion lookup of nonpolygon targets,
+target liveness/slot lifetime, stage ordering and repeated
+actions, unscheduled explosion/other model producers, numeric
+geometry, network/cache and full write gate (#54).

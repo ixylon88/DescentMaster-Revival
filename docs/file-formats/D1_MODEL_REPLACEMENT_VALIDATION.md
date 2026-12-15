@@ -86,5 +86,5 @@ network behavior, or repeated lifecycle actions. Those are separate
 follow-up checks; no complete resource validation or write gate is
 claimed.
 
-[Research illustration](../research/DESCENT_TECHNIK_UND_MATHEMATIK_PR157.md) ·
+[Research illustration](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-157) ·
 [Tests and reproduction](../../modern/tools/D1_MODEL_REPLACEMENT_VALIDATION.md).

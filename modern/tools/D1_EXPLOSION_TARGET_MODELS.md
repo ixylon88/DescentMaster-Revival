@@ -1,7 +1,7 @@
 # Reproduce PR #158 — scheduled explosion target draw compatibility
 
 [Format notes](../../docs/file-formats/D1_EXPLOSION_TARGET_MODELS.md) ·
-[Research](../../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_PR158.md)
+[Research](../../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-158)
 
 Run from the candidate checkout, with separate baseline checkouts
 #157 (`21e205ffe65da6374fb8190a23a69a30b657f0c5`) and
