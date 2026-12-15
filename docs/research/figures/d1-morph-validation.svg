@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="458" viewBox="0 0 940 458">
+  <title>Morph-Quellen und Instanzstack: zwei verschiedene Grenzen</title>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#46627f"/></marker></defs>
+  <rect width="940" height="458" rx="18" fill="#f0f5fa"/>
+  <g font-family="sans-serif" fill="#17263b">
+    <text x="25" y="30" font-size="20" font-weight="bold">1. Initialisierte Morph-Punkte / transformierte Zielpunkte</text>
+    <rect x="25" y="45" width="890" height="72" rx="12" fill="#e0edfc" stroke="#90accb"/>
+    <text x="43" y="70" font-size="16" font-weight="bold">Morph-Quelle: 200 Punkte</text>
+    <g text-anchor="middle" font-size="14">
+      <rect x="275" y="59" width="70" height="40" rx="6" fill="#e8ebef" stroke="#b2bdcb"/>
+      <text x="310" y="84">0…9</text>
+      <rect x="349" y="59" width="68" height="40" rx="6" fill="#c9ebd4" stroke="#81af92"/><text x="383" y="84">10</text>
+      <rect x="421" y="59" width="68" height="40" rx="6" fill="#c9ebd4" stroke="#81af92"/><text x="455" y="84">11</text>
+      <rect x="493" y="59" width="68" height="40" rx="6" fill="#c9ebd4" stroke="#81af92"/><text x="527" y="84">12</text>
+      <rect x="565" y="59" width="68" height="40" rx="6" fill="#c9ebd4" stroke="#81af92"/><text x="599" y="84">13</text>
+      <rect x="637" y="59" width="43" height="40" rx="6" fill="#e8ebef" stroke="#b2bdcb"/><text x="658.5" y="84">14</text>
+      <rect x="684" y="59" width="70" height="40" rx="6" fill="#e8ebef" stroke="#b2bdcb"/><text x="719" y="84">15…199</text>
+      <text x="827" y="73" font-weight="bold">4 initialisiert</text><text x="827" y="94">[10, 14)</text>
+    </g>
+    <path d="M349 101V110H561V101" stroke="#46627f" stroke-width="2" fill="none"/>
+    <path d="M455 110V125H248V145" stroke="#46627f" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M658 100V130H680V145" stroke="#a16b27" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <rect x="25" y="148" width="445" height="85" rx="12" fill="#dff3e6" stroke="#81af92"/>
+    <text x="43" y="173" font-size="17" font-weight="bold">Spätere Definition: 3 Punkte</text>
+    <text x="43" y="196" font-size="15">Quelle 10…12; Ziel 997…999 im 1000er-Puffer</text>
+    <text x="43" y="218" font-size="15" font-weight="bold">Zulässig: 3 ≤ 4, Ziel passt in normale Tabelle</text>
+    <rect x="482" y="148" width="433" height="85" rx="12" fill="#fff0d2" stroke="#c6a764"/>
+    <text x="500" y="173" font-size="17" font-weight="bold">Spätere Definition: 5 Punkte</text>
+    <text x="500" y="196" font-size="15">Quelle 10…14; Punkt 14 ist nicht initialisiert</text>
+    <text x="500" y="218" font-size="15" font-weight="bold">Ablehnen: 5 &gt; 4 trotz physisch gültiger Adresse</text>
+    <text x="25" y="272" font-size="20" font-weight="bold">2. Instanzstack: Objekt + Untermodellkanten + SUBCALLs</text>
+    <g text-anchor="middle" font-size="14">
+      <rect x="25" y="286" width="143" height="62" rx="10" fill="#dce9f8" stroke="#90accb"/>
+      <text x="96.5" y="310" font-weight="bold">Objekt</text><text x="96.5" y="332">1 Kontext</text>
+      <rect x="178" y="286" width="143" height="62" rx="10" fill="#dce9f8" stroke="#90accb"/>
+      <text x="249.5" y="310" font-weight="bold">Kind</text><text x="249.5" y="332">2 Kontexte</text>
+      <rect x="331" y="286" width="143" height="62" rx="10" fill="#dce9f8" stroke="#90accb"/>
+      <text x="402.5" y="310" font-weight="bold">Enkel</text><text x="402.5" y="332">3 Kontexte</text>
+      <rect x="484" y="286" width="143" height="62" rx="10" fill="#dff3e6" stroke="#81af92"/>
+      <text x="555.5" y="310" font-weight="bold">SUBCALL</text><text x="555.5" y="332">4 Kontexte</text>
+      <rect x="637" y="286" width="143" height="62" rx="10" fill="#dff3e6" stroke="#81af92"/>
+      <text x="708.5" y="310" font-weight="bold">SUBCALL</text><text x="708.5" y="332">5 Kontexte</text>
+      <rect x="790" y="286" width="125" height="62" rx="10" fill="#fff0d2" stroke="#c6a764" stroke-dasharray="5 4"/>
+      <text x="852.5" y="310" font-weight="bold">SUBCALL</text><text x="852.5" y="332">6: Fehler</text>
+    </g>
+    <path d="M25 359V369H780V359" stroke="#52926b" stroke-width="2.5" fill="none"/>
+    <text x="402.5" y="392" text-anchor="middle" font-size="17" font-weight="bold">1 + 2 + 2 = 5: physische Kapazität erreicht</text>
+    <rect x="25" y="407" width="890" height="33" rx="8" fill="#fff" stroke="#bdc8d6"/>
+    <text x="470" y="429" text-anchor="middle" font-size="14">Bei Rückkehr wird der Kontext wieder frei. SORTNORM selbst legt keinen Instanzkontext an.</text>
+  </g>
+</svg>
