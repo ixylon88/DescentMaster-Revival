@@ -19,7 +19,7 @@ def u32(data, pos):
     return struct.unpack('<I', take(data, pos, 4))[0]
 
 
-def mine_sides(data, child_offsets=None, segment_vertices=None):
+def mine_sides(data, child_offsets=None, segment_vertices=None, uvls=None):
     if data[:8] != b'LVLP\x01\x00\x00\x00':
         raise ValueError('unsupported RDL')
     mine, end = u32(data, 8), u32(data, 12)
@@ -66,8 +66,12 @@ def mine_sides(data, child_offsets=None, segment_vertices=None):
                     secondary = u16(data, pos)
                     pos += 2
                 primary &= 32767
-                take(data, pos, 24)
+                raw_uvls = take(data, pos, 24)
+                if uvls is not None:
+                    uvls.append(tuple(struct.iter_unpack('<hhH', raw_uvls)))
                 pos += 24
+            elif uvls is not None:
+                uvls.append(None)
             result.append((child, wall, primary, secondary))
     if pos != end:
         raise ValueError('mine length mismatch')
