@@ -3405,3 +3405,47 @@ ab09ed17091dd70b85a7bb5d90dee3691004e2b4.
 Earlier regression baseline sources/blobs as documented above.
 C89 normal model checks remain separate; no original-game run,
 local platform build or full save matrix. CI tracked separately.
+
+
+### PR #152 integrated fixture follow-up
+
+Initial GitHub C89 Conformance job
+[152336152212](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49484609430/job/152336152212)
+stopped in verify_d1_streaming_positions.py because its
+synthetic PIG declared 24 robots referencing an EOF-only model.
+The tightened validator correctly refused that fixture. The
+fixture now emits synthetic one-point DEFP_START records with
+disjoint slices, root parent 255 and valid computed model and
+directory lengths. The saved-model test uses two complete
+four-root payloads, initially declares only three roots for the
+second (non-robot) model and then exposes its fourth root. No
+expectation or validation rule weakened. Two integrated
+negative cases corrupt the candidate root opcode and root
+parent separately and require status 8, PIG metadata, offset
+zero, cleared counters and unchanged save data.
+
+Reproduce the integrated check with exactly the compile
+command in the C89 Conformance workflow:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c \
+  modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+  modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
+  modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_structure.c \
+  -o /tmp/dms-d1-structure-tests
+python3 modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+```
+
+GCC 14.2.0 / Python 3.12.16: full previously failed workflow
+step "Check C89 language rules and run core tests" replayed
+locally from first command to last, including 1203 PIG tests,
+all integrated position/resource tests (nine initial cases,
+two new negative cases) and later core/diagnostic tests,
+exit zero. Not a local execution of the remaining CI steps
+or Windows build. Reconstructed 95 source/dependency files
+from pre-fix PR head 54778f2e7bbcbc1cbecc2e1bc62e2c96c84c11e1: all 94 unchanged
+local blob IDs matched that head exactly. The only changed
+executed source is modern/tools/verify_d1_streaming_positions.py,
+blob a3855eeb89b7b5f357074d25101a3c5262bf5520.
