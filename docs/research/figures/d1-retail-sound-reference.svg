@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="490" viewBox="0 0 1040 490" role="img" aria-labelledby="title desc">
+  <title id="title">Sound mappings in the Registered reference</title>
+  <desc id="desc">Two active clip fields resolve in normal and low-memory modes. Ambient sound is intentionally omitted in low-memory mode. Physical indexes are distinct from registered directory records.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#52647b"/></marker>
+    <style>
+      text {font-family:DejaVu Sans, sans-serif;fill:#17283c}
+      .heading {font-size:21px;font-weight:bold}
+      .label {font-size:16px;font-weight:bold}
+      .body {font-size:15px}
+      .small {font-size:13px}
+      .link {stroke:#52647b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1038" height="488" rx="14" fill="#f7f9fc" stroke="#c3cddd"/>
+  <text x="32" y="38" class="heading">Registered reference: two reachable logical sound fields</text>
+  <text x="32" y="65" class="body">Static EXE + PIG evidence · 98 registered records · 250 physical runtime slots</text>
+  <text x="35" y="105" class="label">Consumer</text>
+  <text x="385" y="105" class="label">Normal: S[s]</text>
+  <text x="720" y="105" class="label">Low-memory: S[A[s]]</text>
+  <g>
+    <rect x="32" y="122" width="260" height="80" rx="9" fill="#e5edf8" stroke="#91a8c7"/>
+    <text x="48" y="148" class="label">Ambient Eclip 3</text><text x="48" y="172" class="body">logical s = 121</text><text x="48" y="190" class="small">1 of 37 potential source clips</text>
+    <path d="M292 162 H366" class="link"/>
+    <rect x="380" y="122" width="230" height="80" rx="9" fill="#e4f3e8" stroke="#76a989"/>
+    <text x="398" y="154" class="label">S[121] = 42</text><text x="398" y="178" class="body">Registered record</text>
+    <path d="M292 187 H321 V211 H670 V162 H706" class="link"/>
+    <rect x="720" y="122" width="288" height="80" rx="9" fill="#fff1d5" stroke="#d9ac56"/>
+    <text x="738" y="154" class="label">A[121] = 255</text><text x="738" y="178" class="body">Intentionally omitted</text>
+  </g>
+  <g>
+    <rect x="32" y="236" width="260" height="80" rx="9" fill="#e5edf8" stroke="#91a8c7"/>
+    <text x="48" y="262" class="label">Explosion Vclip 3</text><text x="48" y="286" class="body">logical s = 157</text><text x="48" y="304" class="small">Shared by 9 destruction sources</text>
+    <path d="M292 276 H366" class="link"/>
+    <rect x="380" y="236" width="230" height="80" rx="9" fill="#e4f3e8" stroke="#76a989"/>
+    <text x="398" y="268" class="label">S[157] = 60</text><text x="398" y="292" class="body">Registered record</text>
+    <path d="M292 301 H321 V325 H670 V276 H706" class="link"/>
+    <rect x="720" y="236" width="288" height="80" rx="9" fill="#e4f3e8" stroke="#76a989"/>
+    <text x="738" y="268" class="label">A[157] = 20</text><text x="738" y="292" class="body">S[20] = 1 · registered</text>
+  </g>
+  <text x="32" y="369" class="label">Physical result p (after translation, before playback)</text>
+  <rect x="32" y="385" width="328" height="45" rx="6" fill="#e4f3e8" stroke="#76a989"/>
+  <rect x="368" y="385" width="328" height="45" rx="6" fill="#fff1d5" stroke="#d9ac56"/>
+  <rect x="704" y="385" width="304" height="45" rx="6" fill="#fae5e5" stroke="#cb8585"/>
+  <text x="48" y="405" class="label">0–97</text><text x="48" y="422" class="small">Registered directory record</text>
+  <text x="384" y="405" class="label">98–249</text><text x="384" y="422" class="small">In bounds, unregistered slot</text>
+  <text x="720" y="405" class="label">250–255</text><text x="720" y="422" class="small">Outside physical array</text>
+  <text x="32" y="466" class="small">Reference counts only. No playback test; the nine destruction sources have no sound to stop.</text>
+</svg>

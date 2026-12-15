@@ -3799,3 +3799,80 @@ Kein Wachstum dauerhaft gespeicherter Metadaten, 250 zusätzliche
 temporäre Bytes für die Alternativtabelle und 20 Byte pro
 Sound-Header (separate Funktionen). Keine vollständige
 Originalspiel-/Treiberprüfung, kein neuer Schreibpfad.
+
+## Spezialeffekte: Sound-Übersetzung der Registered-DOS-EXE
+
+Die Untersuchung in #135 stützte sich auf die veröffentlichten,
+teilweise auskommentierten Funktionen. Nach der Loader-Prüfung in
+#136 haben wir nun die tatsächlich übersetzte Registered-EXE
+(Jan 5, 1996) statisch mit GNU objdump untersucht. Der
+EXE-Fingerabdruck und die Codeobjekt-Offsets stehen in der
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md).
+Die beiden 250-Byte-Tabellen sind durch die aufeinanderfolgenden
+Lesevorgänge identifizierbar; die separate Übersetzungsroutine,
+die positionsgebundene Wiedergabe und das Stoppen verwenden
+dieselben Tabellen. Der Low-Memory-Loader scannt tatsächlich 250
+Plätze. Die Positionswiedergabe prüft das Ergebnis auf negative
+Werte und anschließend den Datenzeiger, jedoch nicht vorher auf
+eine positive obere Indexgrenze.
+
+![Sound-Zuordnung der zwei erreichbaren Referenzfelder](figures/d1-retail-sound-reference.svg)
+
+### Mathematische Unterscheidung der Grenzen
+
+Mit $I=\{0,\ldots,249\}$, $R=\{0,\ldots,N-1\}$ und
+$N\le250$ ist die sichere Auswertung der Tabellen definiert durch
+
+$$
+p_{\mathrm{normal}}(s)=S[s],\quad
+p_{\mathrm{low}}(s)=S[A[s]]\quad(s\in I,\ A[s]\in I).
+$$
+
+Negative Eingaben ergeben −1 (der Aufrufer überspringt speziell
+−1); $A[s]=255$ bedeutet im Low-Memory-Modus ebenfalls Auslassung.
+Dagegen ist $S[s]=255$ in der Original-EXE **kein** solcher
+Auslassungswert: der Bytewert wird zu einer positiven Ganzzahl.
+Die Datenzeigerprüfung der positionsgebundenen Wiedergabe greift
+auf einen 8-Byte-Record mit Datenzeiger bei Offset +4 zu.
+Für die physische Arraygrenze gilt daher $p\in I$;
+$p\in R$ ist zusätzlich die Vollständigkeit des Verweises auf ein
+registriertes Sample. Die beiden Voraussetzungen sind nicht
+gleichwertig. Ein innerhalb des Arrays liegender, unregistrierter
+Slot hat nach der veröffentlichten Initialisierung einen
+NULL-Zeiger; die tatsächlich beobachtete Positionsroutine
+bricht bei NULL ab. Diese Initialisierung ist hier nicht
+zusätzlich in der EXE nachgewiesen. Der Stop-Aufruf vergleicht
+den übersetzten Index, ohne in der untersuchten Funktion den
+Sample-Record zu lesen.
+
+| Referenz | Normal | Low-Memory |
+|---|---|---|
+| Wandgeräusch Eclip 3, s=121 | p=42 | A[121]=255, absichtlich ausgelassen |
+| Explosionsgeräusch Vclip 3, s=157 | p=60 | A[157]=20, p=1 |
+| Geräusch stoppen bei Zerstörung | 9-mal −1 | 9-mal −1 |
+
+Alle tatsächlich zugeordneten Indizes liegen in den 98
+registrierten Records. Die neun potenziellen Zerstörungsquellen
+teilen sich den Explosions-Vclip. Die 37 potenziellen Ambient-
+Quellclips ergeben nur einen expliziten Soundverweis.
+Das sagt noch nicht aus, welche Seite in einem Level erreicht
+oder zerstört wird. Es ist auch keine Wiedergabemessung.
+
+**Quellenabgleich:** veröffentlichte
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C),
+[DIGI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/DIGI.C),
+[GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C),
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+und [PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C).
+Die fehlenden proprietären Low-Level-Treiber bleiben ununtersucht.
+
+**Tests:** 17 synthetische Klassifikationen, 72 statische
+Instruktions-Prüfpunkte in neun Bereichen, ein EXE- und fünf
+PIG-Fingerabdrucktreffer, Archiv unverändert. Grafik lokal
+gerendert und geprüft. Das Werkzeug ist in der
+[Werkzeuganleitung](../../modern/tools/README.md) dokumentiert.
+Kein neuer C89-Validierungsschritt oder Schreibpfad, keine
+Originalspiel-Ausführung und keine erneute private
+Spielstand-Mutationsmatrix. Nächster Schritt: aktive
+Sound-ID-Grenzen im C89-Kern, nicht pauschal alle ungenutzten
+normalen Tabellenwerte, anschließend UV-/Bitmap-Prüfung.
