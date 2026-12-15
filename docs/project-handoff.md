@@ -1019,3 +1019,36 @@ placeholder RLE size words without encoded rows, add positive
 and negative C tests, compare old/new with independent Python
 model on temporary reference mutations. Cache lifecycle and
 unrelated consumers remain separate.
+
+### PR #142 — streamed D1 C89 RLE validation (2026-12-15)
+
+[PR #142](https://github.com/ixylon88/DescentMaster-Revival/pull/142)
+implements #141's exact row predicate after the #140 size-word
+bounds. Read h one-byte lengths, require every row length
+positive and table sum exactly the remaining block size; then
+read each row in sequence, count pixels without expanding,
+bound every run operand, require E0 at the final token position
+and exactly w output pixels. Temporary 255-byte table and
+255-byte row only (510 extra scratch bytes + scalars); no
+extra seeks, no retained metadata or writer change. Noncanonical,
+larger-than-raw, structurally valid zero-dimensional non-wall
+cases accepted as modeled; wall IDs still exactly 64x64.
+Additional logical reads for reference: 2750005 bytes.
+New standalone intuitive SVG (16 pixels / 3 runs / 0xE8 bitfield)
+before technical 8x2 SVG in journal; both examples tested.
+
+C89/UBSan 603/603. Differential vs #141: 426 synthetic + 705
+reference; combined bitmap/RLE vs #139: 302 synthetic + 730
+reference. Accepted diagnostic stdout unchanged, all expected
+negative cases rejected, five matched PIG occurrences per run,
+archive unchanged. Earlier synthetic Eclip/sound checks pass.
+No local DOS/Win16/Windows build, complete private save matrix
+or original game run; CI tracked separately.
+
+Next: continue the source-derived D1 resource-consumer work,
+starting with reviewing the remaining bitmap consumers and
+paging/cache assumptions (including object bitmap references
+and translation). Establish reference inventory and independently
+validated bounds before adding rules; do not infer safety of
+all caches/models/levels from RLE row validation. Consult #54
+and the earlier outstanding resource/position prerequisites.
