@@ -1262,8 +1262,10 @@ def explosion_contents_self_test(exe):
         (11,(7,2,1),(0,0,0,0),255,(2,1),0,0,0,0,err),
         (11,(7,13,1),(0,0,0,0),0,(22,70),0,0,0,0,err),
         (11,(7,14,1),(0,0,0,0),0,(1,70),0,0,0,0,err),
-        (11,(7,14,1),(0,0,0,0),0,(1,70),255,0,0,0,None),
-        (11,(7,1,1),(0,0,0,0),0,(1,70),255,0,0,0,None),
+        # Negative selector is skipped by global preload; these two
+        # cases isolate suppression of the child draw/creation path.
+        (11,(7,14,1),(0,0,0,0),0,(1,-1),255,0,0,0,None),
+        (11,(7,1,1),(0,0,0,0),0,(1,-1),255,0,0,0,None),
         (2,(7,2,0),(2,1,127,7),0,(2,0),0,0,0,0,None),
     )
     with tempfile.TemporaryDirectory() as folder:
@@ -1292,6 +1294,81 @@ def explosion_contents_self_test(exe):
     print(f'{2*len(cases)} integrated contained-object cases; byte preservation passed')
 
 
+def powerup_bitmap_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base=bitmap_fixture()
+    d,=struct.unpack_from('<I',base)
+    slots=FIXED_END+4
+    draw='explosion spawn powerup bitmap'
+    table='powerup table preload'
+    saved='saved powerup preload'
+    expiry='powerup disappearance preload'
+    # (target type, stored content, robot template, creator, active spawn,
+    # selected powerup slot, raw clip selector, clip to mutate, frame index,
+    # bitmap, translation, clip flags, saved renderer, expected outcome)
+    cases=(
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,0,2,2,1,0,None),  # rod flag ignored
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,2,2,2,1,0,None),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,2,3,3,0,0,draw),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,2,1,3,0,0,draw),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,2,3,1,0,0,draw),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,2,4,4,0,0,draw),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,3,4,4,0,0,None),
+        (11,(7,2,1),(0,0,0,0),0,0,2,69,69,0,0,65535,1,0,None),
+        (2,(7,0,0),(2,1,1,7),0,0,2,69,69,1,3,3,0,0,draw),
+        (11,(7,13,1),(0,0,0,0),0,0,22,69,69,2,3,3,0,0,draw),
+        (11,(7,14,1),(0,0,0,0),0,0,1,69,69,2,3,3,0,0,draw),
+        (11,(7,14,1),(0,0,0,0),255,0,1,69,69,2,3,3,0,0,None),
+        (11,(7,14,1),(0,0,0,0),255,0,1,69,69,2,4,4,0,0,table),
+        (11,(7,14,1),(0,0,0,0),255,0,1,70,69,2,0,0,0,0,table),
+        (11,(7,2,1),(0,0,0,0),0,-1,2,69,69,2,4,4,0,0,table),
+        (11,(7,2,1),(0,0,0,0),0,-1,2,69,69,2,3,3,0,0,None),
+        (11,(0,0,0),(0,0,0,0),0,-1,27,70,69,0,0,0,0,0,table),
+        (11,(0,0,0),(0,0,0,0),0,-1,28,70,69,0,0,0,0,0,None),
+        (11,(0,0,0),(0,0,0,0),0,-1,27,-2,69,0,4,4,0,0,None),
+        (11,(0,0,0),(0,0,0,0),0,-1,27,-2147483648,69,0,4,4,0,0,None),
+        (11,(0,0,0),(0,0,0,0),0,-1,27,2147483647,69,0,0,0,0,0,table),
+        (11,(0,0,0),(0,0,0,0),0,-1,27,68,68,0,4,4,0,0,None), # unused clip
+        (7,(0,0,0),(0,0,0,0),0,-1,2,-1,69,2,4,4,0,5,saved),
+        (7,(0,0,0),(0,0,0,0),0,-1,2,-1,69,2,3,3,0,5,None), # shape deferred
+        (11,(0,0,0),(0,0,0,0),0,-1,2,-1,62,0,4,4,0,0,expiry),
+        (11,(0,0,0),(0,0,0,0),0,-1,2,-1,62,0,3,3,0,0,None),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False,True):
+            for typ,content,template,creator,spawn,slot,selector,clip,frame,bm,xlat,flag,renderer,error in cases:
+                pig=bytearray(base);changed=bytearray(save)
+                target,source=((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,typ),(source,1)):
+                    changed[pos:pos+264]=bytes(264)
+                    changed[pos+4]=t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+86:target+90]=bytes((*content,creator))
+                changed[target+12]=renderer
+                if renderer==5:
+                    struct.pack_into('<i',changed,target+188,69)
+                changed[source+10]=2
+                struct.pack_into('<iiH',changed,source+158,spawn,-1,(target-slots)//264)
+                pig[38444+122:38444+126]=bytes(template)
+                struct.pack_into('<i',pig,61286+16*slot,selector)
+                off=22912+82*clip
+                if clip==62:
+                    struct.pack_into('<iii',pig,off,100,1,1)
+                struct.pack_into('<I',pig,off+12,flag)
+                struct.pack_into('<H',pig,off+18+2*frame,bm)
+                if bm<1800:
+                    struct.pack_into('<H',pig,d-3600+2*bm,xlat)
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                offset=0 if error in (table,expiry) else target+264
+                expected=(0,'end of file',len(changed)) if error is None else (8,error,offset)
+                assert result[:3]==expected,(reverse,typ,content,slot,selector,clip,frame,bm,xlat,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{2*len(cases)} integrated powerup draw and preload cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1318,6 +1395,7 @@ def main():
         explosion_spawn_payload_self_test(exe)
         explosion_bitmap_self_test(exe)
         explosion_contents_self_test(exe)
+        powerup_bitmap_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

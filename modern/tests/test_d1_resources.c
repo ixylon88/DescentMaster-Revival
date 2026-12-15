@@ -360,6 +360,52 @@ static void explosion_contents(void)
     check(dms_d1_resource_explosion_contents(&m,&c,o,1), "unused target ignores content");
 }
 
+static void powerup_bitmap_consumers(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ContainedMetadata c;
+    DmsD1PowerupBitmapMetadata b;
+    DmsD1ExplosionBitmapMetadata v;
+    unsigned char o[264];
+    memset(&m,0,sizeof(m)); memset(&c,0,sizeof(c)); memset(&b,0,sizeof(b));
+    memset(&v,0,sizeof(v)); memset(o,0,sizeof(o));
+    m.powerups=28U; m.robots=24U; m.models=1U; m.model_submodels[0]=1U;
+    m.vclip_frames[0]=m.vclip_frames[69]=3U;
+    m.vclip_positive_time[0]=m.vclip_positive_time[69]=1U;
+    o[4]=11U; o[86]=7U; o[87]=2U; o[88]=1U;
+    c.powerup_vclip[2]=69U; v.vclip_draw_ok[69]=1U;
+    check(!dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "fireball predicate not sufficient for child");
+    b.vclip_blob_ok[69]=1U; v.vclip_draw_ok[69]=0U;
+    check(dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "child ignores rod drawing predicate");
+    b.vclip_blob_ok[69]=0U;
+    check(dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,0), "no spawn skips child bitmap");
+    o[13]=2U;
+    check(dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "pending removal skips child bitmap");
+    o[13]=0U; o[87]=13U; b.vclip_blob_ok[0]=1U; c.powerup_vclip[22]=69U;
+    check(!dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "ammo substitute needs blob frames");
+    o[87]=14U; c.powerup_vclip[1]=69U;
+    check(!dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "energy substitute needs blob frames");
+    o[89]=255U;
+    check(dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "suppressed boss energy needs no blob frames");
+    o[4]=2U; o[88]=0U; c.robot_contents[0][0]=2U; c.robot_contents[0][1]=1U;
+    c.robot_contents[0][2]=1U; c.robot_contents[0][3]=7U;
+    check(!dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "template powerup needs blob frames");
+    o[86]=2U; o[87]=0U; o[88]=1U;
+    check(dms_d1_resource_explosion_content_bitmaps(&m,&c,&b,o,1), "child robot no powerup bitmap obligation");
+    o[4]=7U; o[12]=5U; put32(o+188U,69UL);
+    check(!dms_d1_resource_saved_powerup_preload(&v,o), "saved render selector independently paged");
+    v.vclip_pages_ok[69]=1U;
+    check(dms_d1_resource_saved_powerup_preload(&v,o), "saved powerup preload needs no draw shape");
+    put32(o+188U,70UL);
+    check(!dms_d1_resource_saved_powerup_preload(&v,o), "signed nonnegative out of range");
+    put32(o+188U,0x80000000UL);
+    check(dms_d1_resource_saved_powerup_preload(&v,o), "signed negative skips paging");
+    o[12]=0U; put32(o+188U,70UL);
+    check(dms_d1_resource_saved_powerup_preload(&v,o), "no saved powerup renderer no preload");
+    o[12]=5U; o[4]=255U;
+    check(dms_d1_resource_saved_powerup_preload(&v,o), "unused saved record ignored");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -369,6 +415,7 @@ int main(void)
     explosion_spawn_payloads();
     explosion_bitmap_consumers();
     explosion_contents();
+    powerup_bitmap_consumers();
     weapon_inner_models();
     explosion_models();
     explosion_union();

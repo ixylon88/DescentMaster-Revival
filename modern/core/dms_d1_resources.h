@@ -23,6 +23,13 @@ int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
    No RNG, allocation, future object movement or target history simulation. */
 int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn);
+int dms_d1_resource_explosion_content_bitmaps(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *v,
+    const unsigned char p[264], int spawn);
+/* Direct paging of a saved RT_POWERUP uses the saved render union,
+   separately from the global declared Powerup_info loop. */
+int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264]);
 /* Model draw / Dead source and clip-union prerequisites of scheduled targets. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion);

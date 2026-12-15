@@ -1,4 +1,5 @@
 #include "dms_d1_resources.h"
+#include <stddef.h>
 
 static unsigned long le32(const unsigned char *p)
 {
@@ -219,18 +220,20 @@ int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
 }
 
 static int contained_powerup(const DmsD1PigMetadata *m,
-    const DmsD1ContainedMetadata *c, unsigned int id, int boss)
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
+    unsigned int id, int boss)
 {
     unsigned int v;
     /* Energy from a boss-gated robot is deterministically suppressed. */
     if (boss && id == 1U) return 1;
     if (id >= m->powerups || id >= 29U) return 0;
     v = c->powerup_vclip[id];
-    return clip(m, v) && m->vclip_positive_time[v];
+    return clip(m, v) && m->vclip_positive_time[v] && (!b || b->vclip_blob_ok[v]);
 }
 
-int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
-    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn)
+static int explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
+    const unsigned char p[264], int spawn)
 {
     unsigned int type, id, robot, model;
     int boss;
@@ -258,14 +261,36 @@ int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
     }
     if (type != 7U) return 0;
     boss = p[89] == 255U;
-    if (!contained_powerup(m, c, id, boss)) return 0;
+    if (!contained_powerup(m, c, b, id, boss)) return 0;
     /* Over all inventory/proximity/RNG outcomes, an extra candidate can
        replace a weapon or quad laser. A suppressed candidate needs no
        resource; do not require loot to exist or allocate any slots. */
-    if (id == 13U) return contained_powerup(m, c, 22U, boss);
+    if (id == 13U) return contained_powerup(m, c, b, 22U, boss);
     if (id == 12U || (id >= 14U && id <= 16U))
-        return contained_powerup(m, c, 1U, boss);
+        return contained_powerup(m, c, b, 1U, boss);
     return 1;
+}
+
+int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn)
+{
+    return explosion_contents(m, c, NULL, p, spawn);
+}
+
+int dms_d1_resource_explosion_content_bitmaps(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *v,
+    const unsigned char p[264], int spawn)
+{
+    return explosion_contents(m, c, v, p, spawn);
+}
+
+int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264])
+{
+    unsigned long id;
+    if (p[4] == 255U || p[12] != 5U) return 1;
+    id = le32(p + 188U);
+    return id >= 0x80000000UL || (id < 70UL && v->vclip_pages_ok[id]);
 }
 
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])

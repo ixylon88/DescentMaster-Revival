@@ -211,11 +211,54 @@ Vorherige synthetische Bitmap-/Payload-Matrizen ebenfalls bestanden.
 Anonymisierte Prüfergebnisse; privates Archiv unverändert. Kein
 Originalspiel-Laufzeittest, keine Simulation mehrfacher Spawns.
 
+### Sekundäre Explosion: Bitmap-Referenzen erzeugter Powerups
+
+[Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#powerup-bitmap-consumers-after-secondary-explosions).
+
+![Vorladen und späteres Zeichnen von Powerups](figures/d1-powerup-bitmap-consumers.svg)
+
+Beim Laden führt die Engine zwei Schleifen über alle deklarierten
+Powerup_info-Typen aus. Dazwischen liegen Waffen-Vorladezugriffe.
+Beide Schleifen haben dieselbe Auswahlregel: nichtnegative
+Vclip-Selektoren und deren aktive Bitmap-Referenzen. Dies ist
+auch dann relevant, wenn gar kein entsprechendes Objekt vorhanden
+ist. Die Cache-Historien müssen nicht gleich sein; kein belegter Bug.
+Gespeicherte RT_POWERUP-Objekte laden ihren eigenen Selektor,
+und der feste Verschwinde-Clip 62 wird immer vorgeladen.
+
+Ein neu erzeugtes Powerup startet mit Frame 0 und positiver
+Frame-Zeit Δ. Bei verbleibender Zeit t und verstrichenem
+FrameTime F werden r = max(0, ceil((F-t)/Δ)) Frames weitergeschaltet;
+die verbleibende Zeit ist t-F+r·Δ, der Frame-Index (k+r) mod n.
+Genau bei null erfolgt noch kein Wechsel. Alle aktiven Frames
+sind mögliche Draw-Eingaben.
+
+Der entscheidende Unterschied: draw_powerup() ruft unabhängig
+von VF_ROD direkt draw_object_blob() auf. Für Original und
+direkten Low-Memory-Ersatz sind deshalb positive Breite und
+Höhe erforderlich, aber kein Quadrat und keine feste Größe
+64 × 64. Reines Vorladen benötigt hingegen nur gültige
+Bitmap-Referenzen. Der neue Pfad berücksichtigt sämtliche
+möglichen Powerup-Kandidaten aus PR #165 und trennt diese
+Draw-Prüfung von der globalen Vorladung.
+
+Die optionale 71-Byte-Zusammenfassung entsteht im bestehenden
+PIG-Pass, ohne zusätzliche Lese-Bytes oder Seeks; bestehende
+Metadaten-ABIs unverändert. Keine neue Schreibfreigabe.
+
+Lokal: 572 PIG-, 36.540 Clip-, 30.708 Kind-Kandidaten- und
+19.312 gespeicherte Vorlade-Vergleiche, null Oracle-Abweichungen;
+33 statische DOS-Anker. 15 neue C89-Ressourcenprüfungen und
+52 neue integrierte Fälle bestanden. Die bisherigen Bitmap- und
+Inhaltsmatrizen bestanden ebenfalls. Ausschließlich anonymisierte
+Resultate, privates Archiv unverändert. Kein Originalspiel-
+Laufzeittest oder vollständige dynamische Cache-Simulation.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Die Bitmap- und Paging-Konsumenten frisch erzeugter Powerups
-   sowie weitere Anforderungen an deren Animation und an neu
-   erzeugte Roboter untersuchen.
+1. Den Verschwinde-Effekt der Powerups (Sound, Erzeugung,
+   Darstellung, Lebensdauer) sowie weitere Anforderungen an
+   gespeicherte Powerups und neu erzeugte Roboter untersuchen.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

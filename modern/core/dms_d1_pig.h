@@ -50,6 +50,13 @@ typedef struct DmsD1ContainedMetadata {
     unsigned char robot_contents[30][4], powerup_vclip[29], radius_model;
 } DmsD1ContainedMetadata;
 
+/* Powerup draw ignores VF_ROD. The global level paging loop instead
+   visits every nonnegative selector of a declared powerup, regardless
+   of whether it is instantiated. Preserve earlier metadata ABIs. */
+typedef struct DmsD1PowerupBitmapMetadata {
+    unsigned char vclip_blob_ok[70], declared_pages_ok;
+} DmsD1PowerupBitmapMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -60,5 +67,8 @@ int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadat
 int dms_d1_pig_metadata_with_contained(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
     DmsD1ContainedMetadata *contained);
+int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups);
 
 #endif
