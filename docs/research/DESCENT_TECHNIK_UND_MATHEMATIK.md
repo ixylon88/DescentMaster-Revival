@@ -4336,3 +4336,135 @@ ausgeführt: Windows-, DOS-/Win16-Build, Originalspiel-Lauf,
 gesamte private Spielstand-Mutationsmatrix. Die Prüfung ist
 kein vollständiger Beweis des Paging-/Cache-Lebenszyklus oder
 aller anderen Bitmap- und Modellverbraucher.
+
+## PR #143 — Modelltexturen, gemeinsame Animationen und Low Memory (2026-12-15)
+
+Nach der C89-RLE-Prüfung untersuchen wir den anderen großen
+Texturverbraucher: Polygonmodelle. Die PIG speichert keine
+eigene Bitmap-Liste für jedes Modell, sondern zwei indirekte
+Tabellen mit je 210 Einträgen (uint16).
+
+![Modelltexturen und gemeinsam genutzte Animationen](figures/d1-object-bitmap-indirection.svg)
+
+### Warum zwei Tabellen?
+
+Ein Modell besitzt einen Startindex f und n lokale
+Texturplätze. Für jeden lokalen Index i gilt
+
+```text
+p = f + i
+o = ObjBitmapPtrs[p]
+b = ObjBitmaps[o]
+```
+
+Im synthetischen Bild verwenden Modell A und B beide den
+ObjBitmaps-Eintrag 5, obwohl ihre Zeigerpositionen verschieden
+sind. Ändert ein Eclip den Eintrag von 42 auf 43, sehen beide
+Modelle sofort Bitmap 43. Im Low-Memory-Modus wird beim
+Nachladen genau einmal xlat[43] = 42 nachgeschlagen. Die
+synthetischen Zahlen und Zuordnungen sind im Test enthalten,
+nicht aus Originalbildern entnommen.
+
+Die sichere Verarbeitung der Modellbereiche verlangt bei
+n > 0: n <= 50, f < 210 und n <= 210 − f; jeder tatsächlich
+verbrauchte Zeiger muss < 210 sein. Bei n = 0 wird f nicht
+verwendet. Die Bitmap-ID muss registriert sein (ID 0 ist der
+eingebaute Platzhalter, positive ID <= B und < 1800).
+Der ursprüngliche Erzeuger verwendet n < 50, die physische
+Verbraucherliste fasst 50. Unbenutzte Tabellenplätze stellen
+keine zusätzliche pauschale Gültigkeitsbedingung dar.
+
+T = 61754 + 734*M + Summe der Modell-Payloadgrößen, D = T + 6640.
+ObjBitmaps beginnt bei T+840, ObjBitmapPtrs bei T+1260.
+Die Modellfelder n und f stehen bei +730 bzw. +731 im
+734-Byte-Deskriptor. Der Texmapper verlangt dieselbe
+64×64-Form wie bei Wandtexturen; dazu gehören auch alle
+möglichen Frames eines Eclips, der einen verbrauchten
+ObjBitmaps-Eintrag schreiben kann, und die entsprechenden
+kritischen Ersatzframes (je nach deren Taktquelle).
+Nicht jeder Sprite und nicht jeder reine Paging-Verweis
+hat diese Formverpflichtung.
+
+### Referenzmessung: Registered 1.5
+
+| Menge verschiedener Bitmap-IDs | Normal | Low Memory |
+|---|---:|---:|
+| Anfängliche Modelltexturen | 59 | 59 |
+| Direkte Objekt-Eclip-Frames | 72 | 42 |
+| Vereinigungsmenge normaler Modelle | 122 | 92 |
+| Zusätzliche Multiplayer-Farbtexturen | 14 | 14 |
+| Objekttexturen insgesamt | 136 | 106 |
+| Davon RLE | 131 | 101 |
+| Wand- und Objekttexturen zusammen | 898 | 695 |
+
+78 Modelle, davon 24 ohne Texturplätze, maximal 6 pro
+Modell. 177 belegte Plätze über die Modelllisten, 171
+verschiedene Zeigerstellen und 152 verschiedene
+ObjBitmaps-Einträge. Die getrennte Mehrspieler-Farbzuordnung
+belegt zusätzlich 14 Zeigerstellen (7 Spielerfarben mit je
+2 Ersatztexturen) und 14 Objekt-Einträge. 25 Zeigerplätze und
+44 ObjBitmaps-Einträge werden von beiden Mengen nicht
+verbraucht. Neun direkte Objekt-Eclips, keine kritischen
+Ersatzkandidaten im Referenzfall. 24 LOD-Verweise,
+längste Kette aus drei Modellen. Alle Kandidaten und
+ihre Übersetzungsziele sind 64×64, positive registrierte
+IDs. Wand/Objekt-Überschneidung jeweils 3.
+
+### Cache und Grenzen des Befunds
+
+Für positive registrierte Bitmap-IDs gibt es 456
+nichtidentische Low-Memory-Übersetzungen. Alle Ziele sind
+registriert, gleich dimensioniert und fix unter xlat.
+244 Tabellenwerte für nichtregistrierte Ausgangs-IDs
+liegen außerhalb des Verzeichnisses; daraus folgt
+keine neue pauschale Gültigkeitsregel.
+
+Unter der RLE-Regel aus #142 benötigt ein 64×64-Bild
+roh 4096 Bytes und komprimiert maximal
+
+```text
+4 + 64 + 64 × (2 × 64 + 1) = 8324 Bytes
+50 × 8324 = 416200 Bytes
+2 × 416200 = 832400 Bytes < 2 MiB
+```
+
+Zwei Lade-Durchläufe für eine Modellliste passen somit
+unter diesen Annahmen in das 2-MiB-Budget (validierte
+stabile Deskriptoren, korrekte Cache-Abrechnung, keine
+weiteren dazwischenliegenden Allokationen). Für die
+Referenz beträgt die konservative Summe der größten
+möglichen gespeicherten Bitmapgröße je Texturplatz
+maximal 20480 Bytes (20 KiB), auch mit Low Memory;
+für die Mehrspieler-Farbvarianten 18145 Bytes. Duplikate
+sind eingerechnet. Das sind modellierte Dateibyte-Summen,
+keine Laufzeitmessung. Der originale Pager kopiert
+Deskriptoren nach dem Nachladen und setzt beim Flush
+Pagingzustand und Datenzeiger zurück; damit ist dessen
+gesamter Lebenszyklus noch nicht bewiesen.
+
+### Quellen, Tests und nächster Schritt
+
+Quellen mit festen Revisionen, alle Offsets und
+Verbrauchergrenzen stehen in
+[der PIG-Formatreferenz](../file-formats/D1_PIG_METADATA.md).
+Die unabhängige Python-Inventur erläutert die einzelnen
+Mengen und ihre Überschneidungen:
+[inspect_d1_object_bitmaps.py](../../modern/tools/inspect_d1_object_bitmaps.py).
+41 synthetische Layout-, Modell-, Zeiger-, Animations-,
+LOD- und Übersetzungsprüfungen bestanden. Fünf identische
+fingerprint-geprüfte PIG-Vorkommen; Archiv-SHA-256
+unverändert, SVG gerendert und visuell überprüft.
+[Reproduzierbarer Aufruf und Git-Blob-IDs](../../modern/tools/README.md).
+
+Als Nächstes übertragen wir die normalen Modellbereiche
+und verbrauchten Objekt-Eclip-Kandidaten in C89 mit
+kleinen festen Tabellen bzw. Bitsets. Den bestehenden
+Wandkandidaten-Bitset um die Objektkandidaten erweitern,
+nach der Zuordnung die einschlägigen Eclips erneut
+begrenzt lesen und wieder den einmaligen xlat-Pfad
+prüfen. Mehrspieler-Farbzuordnung, LOD-/Override-
+Kompatibilität, tatsächliche Modellbefehle und Cache-
+Lebenszyklus sind eigene Prüfaufgaben. Kein C89- oder
+Schreibpfad geändert; keine Originaldaten veröffentlicht,
+kein Originalspiel-Lauf, Plattform-Build oder erneuter
+Durchlauf der gesamten privaten Savegame-Matrix.
