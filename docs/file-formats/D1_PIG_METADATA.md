@@ -2533,3 +2533,160 @@ the historical unused fan reads a diagnostic, not a new global
 format rejection. Additional runtime callers, demo/network,
 geometry/cache, LOD and override paths are unproven. #54 remains
 open; no original-game runtime or platform build.
+
+
+
+## Candidate-only morph source and instance validation (PR #152)
+
+The source evidence in #151 supports a bounded C89 rule for
+every model referenced by a **declared** robot definition,
+including zero-gun robots and robot types absent from the supplied
+level masks. Custom levels can select these types. Do not apply
+the morph limits to arbitrary non-robot models or only to the
+18 demonstrated factory/boss candidates.
+
+The existing robot record pass now reads the signed-on-disk
+model index before the zero-gun early return. A declared index
+must be within both the physical 85 slots and declared model
+count. Reuse the existing minimum-submodels array: every
+declared robot contributes at least one, larger gun/joint
+requirements still take the maximum. A zero entry denotes
+no declared robot reference. Undeclared slots and zero-gun
+animation lists remain ignored. Duplicate robot references
+do not repeat model validation. No public metadata change.
+
+### Producer ranges and alternate source summary
+
+After normal graph, extent, point-flow, cost and GLOW checks,
+each separate entry of a candidate model must start with
+a nonempty DEFPOINTS or DEFP_START. For initial count n and
+source base b, require b < 200 and n <= 200-b (checked subtraction),
+with all initial half-open ranges [b,b+n) pairwise disjoint.
+The released producer's assertion is stricter (b+n < 200);
+we deliberately validate the physical exclusive end <= 200,
+not impose the historical debug assertion on this retail
+format. A boundary case at end 200 is therefore accepted.
+An overlapping completed parent still owns visible points, so
+a subsequent child is not allowed to reuse its initialization
+range. This is conservative lifetime validation.
+
+For the root's reachable opcode graph define M, the largest
+count from any point-definition command, including executions
+inside SORT/SUBCALL and a tail continuation. Every alternate
+definition reads starting from b, irrespective of its rotated
+destination index, so require M <= n. This both bounds the
+source and ensures that it comes from that root's initialized
+prefix, without relying on data initialized by other parts at
+particular animation times. Destination bounds remain the
+normal 1000-entry table with previous must-define analysis.
+A later definition writing destination 999 can read just one
+valid alternative point; conversely reading two from a
+one-point prefix fails even if both addresses are in the
+physical 200-array. Source math and pixel/geometry correctness
+are not proved by this rule. See
+[MORPH.C producer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L172-L274),
+[draw call](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L524-L536) and
+[alternate definitions](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L710-L737).
+
+M is composed by maximum for local commands, shared calls
+(counts are independent of order) and suffixes. Values larger
+than 200 are saturated to 201: no root candidate has a longer
+valid prefix. A single unsigned byte per entry retains M
+alongside cost/instance metrics, including summaries with no
+live point-bitset slot. No recursive expansion or third full
+graph pass. The same summaries for non-robot models are
+computed but not used to impose the morph limit.
+
+### Parent graph and combined instance count
+
+The root parent byte must not identify any declared submodel,
+since the morph loops test parent equality even for index zero.
+No canonical sentinel byte is required; it just must be outside
+[0,n_models). Every other node's parent chain must reach zero,
+without encountering an undeclared node or exceeding physical
+instance capacity. The bounded chain walk needs no separate
+visited allocation. Let d be its number of edges to root;
+the object caller contributes one instance and each edge adds
+one. Reuse the normal per-entry maximum instance depth I
+(shared SUBCALLs). For every separate morph root require
+
+    1 + d + I <= 5.
+
+This is not the same as the normal two-context separate draw;
+the deepest morph hierarchy leaves less available stack.
+Sibling instances return before the next child. SORT itself
+does not add an instance context. Source:
+[MORPH.C tree draw](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L455-L569),
+[SUBCALL](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L479-L509),
+[INSTANCE.ASM physical capacity](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L65-L125).
+Normal separate/root budgets remain unchanged, including the
+existing conservative independent separate-draw context.
+The candidate-only check reads ten parent bytes per model
+and at most eight header bytes per separately declared root
+after the normal passes; no vectors or UV records read for
+this new rule. In the reference at most 24*10 + 124*8 =
+1232 additional logical input bytes (not actual disk I/O).
+The temporary occupancy bitmap is 25 bytes; no additional
+heap allocation. M fits the existing ModelEntry padding at
+32-bit-long/4-byte or 2-byte struct alignment and LP64/8-byte
+alignment; previous estimated 13156-byte workspace on the
+common 32-bit-long ABI unchanged. Added scalar locals and
+bounded scratch space are not a measured DOS stack footprint.
+
+The historic unused final index/U/V fetches are **not** made
+a new format restriction. The five declared-robot reference
+fan sites described in #151 remain accepted. A safe independent
+renderer would avoid those fetches; this reader does not render
+or alter model data. No new shared-GLOW morph state or runtime
+visibility guarantee. Model selection through demo/network,
+alternate textures, actual LOD/overrides, geometry/numerical
+fixed-point safety and cache lifecycle remain independent.
+
+### Verification
+
+Strict C89/UBSan: 1203 checks, zero failed (baseline 1132).
+The old normal-only synthetic fixture intentionally pointed
+24 robots at an EOF model; unrelated tests now use a no-robot
+normal fixture; robot/gun/joint tests use real independent
+point-definition streams with a valid hierarchy. Previous
+zero-gun-model and otherwise gun-unreachable-cycle acceptance
+tests have intentionally tightened. Four-edge parent paths can
+fit, nine-edge paths cannot. No earlier unrelated acceptance
+criteria were deliberately relaxed.
+
+The independent Python oracle maps declared model membership,
+expands each parent tree from root zero, computes reachable
+commands and independent per-command SUBCALL high-water marks,
+uses sets for initialized ranges and tests the largest reachable
+definition for each root. It composes the new predicate with
+the merged #151 C89 reader (all preceding checks). The generated
+case seed is fixed at 152; all 400 small programs are accepted
+by the previous reader. Focused cases exercise source/destination
+distinction, exact end 200, shared call across unequal roots,
+both SORT branches, tail into another entry, ordinary-only
+whole drawing, candidate membership and tree+SUBCALL depth.
+The targeted reference matrix mutates all 24 robot model IDs,
+parent bytes and DEFP_START first operands in robot roots,
+restoring each mutation. No original geometry exported.
+
+| Differential matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| Normal-only synthetic polygon | 151 | 356 | 507 |
+| Focused morph | 31 | 30 | 61 |
+| Generated morph | 110 | 290 | 400 |
+| Targeted reference | 419 | 1309 | 1728 |
+| General reference polygon mutations | 496 | 2017 | 2513 |
+
+All expected outcomes agree, accepted output matches baseline,
+five matching PIG occurrences and unchanged archive hash.
+All 78 original models still pass; max exclusive candidate
+point end 160. General reference matrix previously accepted
+763: 267 formerly accepted mutations now rejected. Historical
+synthetic regression matrices for object bitmap, Eclip, RLE,
+bitmap, directory sound and active sounds all matched.
+
+No game execution, local DOS/Win16/Windows builds, full save
+matrix, or new production write authorization. Exact tool
+blobs and reproduction in [tools README](../../modern/tools/README.md).
+Source commit and original source blob IDs in #151 and the
+normal execution notes above. #54 remains open.
