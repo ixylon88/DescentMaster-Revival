@@ -1318,3 +1318,56 @@ independent entry initialization. Derive a conservative
 potential-consumption predicate rather than globally requiring
 all GLOW operands to be zero. Then handle actual morph eligibility,
 LOD/alternate lists/network, geometry and cache lifecycle.
+
+
+### [PR #150](https://github.com/ixylon88/DescentMaster-Revival/pull/150) — Normal scalar GLOW pending flow (2026-12-15)
+
+Rechecked pinned INTERP.ASM, OBJECT.C, POLYOBJ.C. Fresh normal
+entry initializes signed dword -1, NULL glow pointer ignores
+GLOW. Encoded GLOW operand unsigned 16-bit zero-extended:
+0xffff is 65535, not sentinel. The normal object caller supplies
+one fix scalar including cloak/override/inner draws. Only a
+facing TMAPPOLY reads pending index and resets it; skipping
+preserves state, flat/rod/points don't consume. SUBCALL shares
+global pending; SORT both orders, a tail continuation is not a
+fresh draw. Surface light override (thrust/speed) not emitted
+light; original lighting arithmetic documented.
+
+Extend #148/#149 entry summaries with relation on N (off),
+Z (zero), B (nonzero) plus absorbing E (unsafe read). Three
+byte masks. Sequential relational composition, SORT both
+orders union after composition, shared calls and suffixes
+preserve state. Each independent root starts in N and may
+not reach E. Nonzero unused or overwritten index accepted;
+conservative scalar-caller and independent facing assumptions
+for all models, not geometry or actual caller proof. No
+extra graph read pass, two more logical bytes per GLOW operand
+(12 retail), +1024 fixed heap bytes at 32-bit-long alignment,
+workspace estimate 13156, no writer/public metadata change.
+
+1132 C89/UBSan vs 1007 baseline, zero failures. 507 synthetic
+(151/356), 369 generated/targeted (205/164), 30 direct reference
+GLOW operand mutations (6/24), 2513 general reference
+(763/1750; four additional rejection cases). 350 small generated
+graphs also executed directly with concrete operands, both
+sort orders/facing choices and NULL caller. Six GLOW opcodes
+in three reference models, all zero. Three whole/four separate
+entries can leave zero pending at EOF. All original models pass;
+five archive matches, unchanged archive SHA-256/accepted stdout.
+Older synthetic regressions passed, diagram inspected, exact
+sources/tests in tools README. #54 open; no original game run,
+platform build or full private save matrix.
+
+Next: morph consumer eligibility and its separate opcode
+handlers. Start with MORPH.C, materialization centers,
+boss/robot creation and every morph-start caller, mapping
+actual eligible model IDs and reachable separate entries in
+fingerprint-matched resources. The #145 inventory found eight
+root definitions beyond 200 morph points and 18 hypothetical
+fan UV reads beyond a payload, but do not globally reject
+normal models. Establish activated producer/consumer constraints,
+morph point ranges, extra index/UV fetches, shared handler
+context (morph does not initialize normal GLOW globals or
+use normal TMAPPOLY), and actual candidate references before
+any new C89 gate. LOD/overrides/optional network, geometry
+and cache lifecycle remain separate.
