@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="494" viewBox="0 0 960 494" role="img" aria-labelledby="title desc">
+  <title id="title">Punktdefinitionen vor beiden SORTNORM-Aufrufreihenfolgen</title>
+  <desc id="desc">A definiert 0, 1 und 2. B benötigt 0, 1 und 2. Mit Eingangsmenge 1, 2, 3 gelingt A vor B; B vor A scheitert am undefinierten Punkt 0. Vor SORTNORM müssen daher alle drei Punkte definiert sein.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#45556d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="494" rx="14" fill="#f7f9fc"/>
+  <g font-family="Arial, sans-serif" font-size="17" fill="#26384c">
+    <text x="32" y="37" font-size="24" font-weight="bold">SORTNORM: Beide Reihenfolgen müssen sicher sein</text>
+    <text x="32" y="64" fill="#42566c">Synthetischer C89-Test · vor dem Aufruf definiert: {1, 2, 3}</text>
+    <rect x="32" y="91" width="432" height="314" rx="12" fill="#fff" stroke="#bac8d6"/>
+    <rect x="496" y="91" width="432" height="314" rx="12" fill="#fff" stroke="#bac8d6"/>
+    <text x="248" y="123" text-anchor="middle" font-weight="bold">Reihenfolge A → B</text>
+    <text x="712" y="123" text-anchor="middle" font-weight="bold">Reihenfolge B → A</text>
+    <rect x="69" y="141" width="358" height="47" rx="8" fill="#e7f0ff" stroke="#8ab2e6"/>
+    <text x="248" y="170" text-anchor="middle">Eingang: {1, 2, 3}</text>
+    <rect x="533" y="141" width="358" height="47" rx="8" fill="#e7f0ff" stroke="#8ab2e6"/>
+    <text x="712" y="170" text-anchor="middle">Eingang: {1, 2, 3}</text>
+    <path d="M248 188V206" stroke="#45556d" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M712 188V206" stroke="#45556d" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="69" y="210" width="358" height="53" rx="8" fill="#e0f4e8" stroke="#76b58d"/>
+    <text x="248" y="232" text-anchor="middle" font-weight="bold">A · DEFPOINTS</text>
+    <text x="248" y="252" text-anchor="middle">Definiert {0, 1, 2}</text>
+    <rect x="533" y="210" width="358" height="53" rx="8" fill="#fff1d3" stroke="#d8ab4e"/>
+    <text x="712" y="232" text-anchor="middle" font-weight="bold">B · FLATPOLY</text>
+    <text x="712" y="252" text-anchor="middle" fill="#993b35">Benötigt {0, 1, 2} · 0 fehlt!</text>
+    <path d="M248 263V282" stroke="#45556d" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M712 263V282" stroke="#a25b58" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <rect x="69" y="286" width="358" height="53" rx="8" fill="#fff1d3" stroke="#d8ab4e"/>
+    <text x="248" y="308" text-anchor="middle" font-weight="bold">B · FLATPOLY</text>
+    <text x="248" y="328" text-anchor="middle">Alle benötigten Punkte definiert</text>
+    <rect x="533" y="286" width="358" height="53" rx="8" fill="#edf0f3" stroke="#aeb8c3" stroke-dasharray="5 4"/>
+    <text x="712" y="308" text-anchor="middle" fill="#596574" font-weight="bold">A · DEFPOINTS</text>
+    <text x="712" y="328" text-anchor="middle" fill="#596574">Zu spät für B</text>
+    <rect x="69" y="351" width="358" height="38" rx="8" fill="#d9f3e0" stroke="#76b58d"/>
+    <text x="248" y="376" text-anchor="middle" font-weight="bold" fill="#195f36">Sicher in dieser Reihenfolge</text>
+    <rect x="533" y="351" width="358" height="38" rx="8" fill="#ffe2df" stroke="#d4918b"/>
+    <text x="712" y="376" text-anchor="middle" font-weight="bold" fill="#983b34">Nicht sicher · Punkt 0 undefiniert</text>
+    <rect x="32" y="423" width="896" height="52" rx="9" fill="#e7f0ff" stroke="#8ab2e6"/>
+    <text x="480" y="445" font-weight="bold" text-anchor="middle">R(SORTNORM) = R(A) ∪ R(B) = {0, 1, 2}</text>
+    <text x="480" y="465" text-anchor="middle">D(SORTNORM) = D(A) ∪ D(B) = {0, 1, 2}</text>
+  </g>
+</svg>
