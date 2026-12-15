@@ -13,7 +13,7 @@ REFERENCE = '093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe'
 START, STRIDE = 28656, 130
 
 
-def fixture():
+def fixture(wall_bitmaps=False):
     # Minimal full metadata shape: no robots, weapons, or models.
     end = 61754 + 6640
     data = bytearray(end + 8 + 2 * 17)
@@ -32,6 +32,10 @@ def fixture():
     struct.pack_into('<ii', data, START+4, 2, 1)
     struct.pack_into('<2H', data, START+18, 0, 2)
     struct.pack_into('<h', data, START+90, 0)
+    if wall_bitmaps:
+        for i in range(2):
+            data[end+8+17*i+9:end+8+17*i+11] = bytes((64, 64))
+        data += bytes(4096)
     return data
 
 
@@ -110,7 +114,7 @@ def main():
     args = p.parse_args()
     exe = args.exe.resolve()
     print('Synthetic PIG:')
-    run_cases(exe, fixture())
+    run_cases(exe, fixture(wall_bitmaps=True))
     if args.archive:
         before = hashlib.sha256(args.archive.read_bytes()).digest()
         matches = 0
