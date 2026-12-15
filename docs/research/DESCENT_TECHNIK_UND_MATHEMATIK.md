@@ -4150,3 +4150,100 @@ Spielgrafiken, Rohdateien oder private Spielstände im PR.
 Nicht getestet: vollständige private Save-Matrix, Originalspiel-
 Lauf oder Windows-Build lokal. Nächster Schritt: RLE-Zeilentabelle,
 Token und exakt dekodierte Zeilenlänge quellengestützt untersuchen.
+
+## Wie Descent I Bitmap-Zeilen komprimiert (PR #141)
+
+[PR #141](https://github.com/ixylon88/DescentMaster-Revival/pull/141)
+untersucht die RLE-Struktur (Run-Length Encoding), ohne den
+C89-Leser bereits zu ändern.
+[Quellbasis: RLE.C, Decoder](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L111-L154),
+[Encoder und Kompression](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L281-L401),
+[Texturdecoder](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L502-L520),
+[allgemeine Blitter](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/BITBLT.C#L930-L992)
+und [Paging](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L871-L894).
+D1 verwendet eine Byte-Tabelle, keine hier aus D2 abgeleitete
+Erweiterung.
+
+### Prinzip und Beispiel
+
+Jede Bildzeile wird unabhängig kodiert. Einzelne Werte 00h–DFh
+benötigen nur ein Byte. E1h–FFh stehen für 1–31 Wiederholungen
+des nachfolgenden Bytes. Dieser Wert kann beliebig sein, auch
+E0h: Nur E0h an der Position eines Tokens beendet die Zeile.
+
+![Synthetische Bitmap mit zwei RLE-Zeilen](figures/d1-rle-rows.svg)
+
+Für die synthetische 8×2-Bitmap im Bild betragen die kodierten
+Zeilenlängen 6 und 3 Bytes. Die 4-Byte-Gesamtgröße z enthält
+auch sich selbst und die zwei Tabellenbytes: z = 4+2+6+3 = 15.
+Die erste Zeile ergibt 1+6+1 = 8 Pixel, die zweite ebenfalls 8.
+Keine Spielgrafik ist dafür notwendig.
+
+### Drei unabhängige Prüfungen
+
+Mit h als Höhe, w als Breite und L[i] als Länge der i-ten Zeile:
+
+1. **Blockgrenze:** z = 4 + h + Summe L[i], mit 1 <= L[i] <= 255.
+   Beginn der Zeile i: 4+h + Summe der vorherigen Zeilenlängen.
+   Die Dateigrenze aus PR #140 bleibt Voraussetzung.
+2. **Zeilengrenze:** Der Endmarker muss genau am letzten Byte
+   liegen; jedes Wiederholungstoken braucht sein Wertbyte innerhalb
+   derselben Zeile.
+3. **Ausgabegrenze:** Die Summe der erzeugten Pixel muss genau w
+   sein; bereits beim Zählen darf w nicht überschritten werden.
+
+Der Original-Texturdecoder erhält keine solche Eingabegrenze:
+Er dekodiert bis zum Marker, während sein Aufrufer unabhängig
+die nächste Zeile anhand der Tabelle findet. Für eine 64×64-
+Textur erwartet er exakt 64 Ausgabebytes je Zeile. Das erklärt,
+weshalb ein gültiges Größenwort alleine nicht genügt. Generische
+Bitmap-Ausgabe benutzt dagegen die gespeicherte Höhe und kann
+auf Teilbereiche begrenzen; daraus folgt keine vollständige
+Gültigkeit aller komprimierten Zeilen.
+
+Aus der maximalen Zeilenlänge von 255 folgt z <= 4+256h,
+also z <= 65284 für h <= 255. Aus dem Tokenmodell folgt für
+eine 64×64-Textur die mathematische Spanne 516–8324 Bytes.
+Der Original-Kompressor entscheidet zusätzlich, ob Kompression
+überhaupt lohnt: Größer als das Rohbild wird nicht gespeichert.
+Ein größerer, aber strukturell gültiger Block ist damit nicht
+automatisch ein Decoderfehler. Wir prüfen die Struktur, nicht
+ob die Kodierung exakt so vom Original-Kompressor gewählt wurde.
+
+### Messung an der bekannten Registered-PIG
+
+| Gruppe (Mengen überlappen) | RLE-Bitmaps | Zeilen | Zeilenbytes min–max |
+|---|---:|---:|---:|
+| Alle | 1472 | 85020 | 3–252 |
+| 64×64 | 924 | 59136 | 7–82 |
+| Andere Dimensionen | 548 | 25884 | 3–252 |
+| Wandkandidaten normal | 696 | 44544 | 7–81 |
+| Wandziele Low Memory | 528 | 33792 | 7–81 |
+
+Alle 85.020 Zeilen sind strukturell gültig; 83 unkomprimierte
+Bitmaps liegen außerhalb dieser Prüfung. Die Referenz besitzt
+fünf identische PIG-Vorkommen (ein Fingerprint), deren Archiv
+unverändert blieb. Für die 1.472 komprimierten Bitmaps entsprechen
+2.755.893 gespeicherte Bytes einschließlich Tabellen und Größenworten
+5.858.546 Bytes unkomprimiert. Das sind 47,04 % der Rohgröße bzw.
+52,96 % Einsparung. Tatsächliche Einzelblockgrößen 36–21.160 Bytes;
+für 64×64-Texturen 516–4090 Bytes. Keine Original-Bilddaten im PR.
+
+**Reproduzierbare Prüfungen:** 77.130 kleine Grammatik/Breiten-
+Vergleiche zwischen unabhängiger regulärer Grammatik und
+begrenztem Zählmodell, 256 Literal-Fälle, alle 7.936 möglichen
+Laufanzahl/Wert-Kombinationen, 1.024 erzeugte Zeilen mit jeweils
+drei Vergleichen sowie 8 gültige und 15 ungültige synthetische
+Blöcke. Darunter ein Block mit unverändertem Größenwort, aber
+verschobener Zeilengrenze, ein 65.284-Byte-Grenzfall und das
+Beispiel im SVG. SVG gerendert und visuell geprüft.
+[Formatdetails](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md).
+
+Dies ist ein Forschungs- und Diagnoseschritt: kein neuer
+C89-Prüfpfad, keine neue EXE-Disassemblierung, kein Originalspiel-
+oder kompletter privater Spielstandtest. Keine Aussage über den
+gesamten Cache-Lebenszyklus, alle Renderingpfade oder Schreibfreigabe.
+Nächster Schritt: C89-Implementierung mit kleiner Zeilentabelle,
+begrenztem Lesen und Zählen statt Bilddekodierung; Differenztests
+mit veränderten temporären Dateien.
