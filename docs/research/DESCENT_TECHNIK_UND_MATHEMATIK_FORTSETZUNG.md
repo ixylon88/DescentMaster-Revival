@@ -255,8 +255,9 @@ Inhaltsmatrizen bestanden ebenfalls. Ausschließlich anonymisierte
 Resultate, privates Archiv unverändert. Kein Originalspiel-
 Laufzeittest oder vollständige dynamische Cache-Simulation.
 
-### Powerups: Verschwinde-Effekt und Lebensdauer
+### PR #167 – Powerups: Verschwinde-Effekt und Lebensdauer
 
+[PR #167](https://github.com/ixylon88/DescentMaster-Revival/pull/167) ·
 [Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#powerup-disappearance-effect-expiry-clip-and-sound).
 
 ![Lebensdauer und Verschwinde-Effekt eines Powerups](figures/d1-powerup-expiry.svg)
