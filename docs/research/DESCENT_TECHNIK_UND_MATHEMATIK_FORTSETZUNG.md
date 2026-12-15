@@ -422,8 +422,9 @@ Fälle bestanden. Vorige Negativ-Lebensdauer-Matrix
 bestanden. Ausschließlich anonymisierte Ergebnisse,
 Referenzarchiv unverändert. Kein Originalspiel-Laufzeittest.
 
-### PR – Smart-Kinder: Darstellung, Sound, Lebensdauer und Physik
+### PR #170 – Smart-Kinder: Darstellung, Sound, Lebensdauer und Physik
 
+[PR #170](https://github.com/ixylon88/DescentMaster-Revival/pull/170) ·
 [Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#smart-child-creation-render-sound-lifetime-and-physics).
 
 ![Smart-Kind-Erzeugung und Flug](figures/d1-smart-child-creation.svg)
