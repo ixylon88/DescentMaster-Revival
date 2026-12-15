@@ -2175,3 +2175,178 @@ Not a proof of all runtime stack contexts, render performance,
 GLOW, morph/LOD/network/override, geometry or cache lifetime.
 No local platform build, original game run or complete private
 save matrix. #54 remains open.
+
+
+## Normal GLOW: caller and pending-state dataflow — [PR #150](https://github.com/ixylon88/DescentMaster-Revival/pull/150)
+
+### Source-derived behavior
+
+Rechecked the pinned D1 source at
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+- [INTERP.ASM, global state](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L123-L125)
+  and [normal entry](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L190-L210):
+  a fresh normal interpreter invocation saves the caller's
+  glow_values pointer and initializes the 32-bit pending index
+  glow_num to -1.
+- [GLOW handler](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L299-L306):
+  if the pointer is NULL, skip the assignment. Otherwise clear
+  EAX, read the low 16-bit operand and store the zero-extended
+  result in glow_num. Important clarification of #145: the
+  internal dword sentinel -1 is not an encoded uint16 sentinel.
+  0xffff becomes 65535, and 0x8000 becomes 32768.
+- [TMAPPOLY handler](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L310-L339):
+  the normal-facing test occurs first. A non-facing polygon skips
+  the read and leaves the pending index unchanged. A facing
+  polygon with a nonnegative pending index reads a 32-bit fix
+  value from glow_values[index] and resets pending to -1, before
+  the actual rasterizer call. This is conditional on facing,
+  not on whether a later clipping/draw actually produces pixels.
+  A second GLOW replaces the pending index; EOF may leave it
+  unused. FLATPOLY and RODBM do not consume it.
+- [SORTNORM and SUBCALL](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L414-L509)
+  call lists with the same global pending state. Return does not
+  save/restore this value. Both possible SORT orders must be
+  considered. A tail entry does not reset pending.
+- [OBJECT.C, normal object draw](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L613-L674)
+  supplies the address of one fix scalar (engine_glow_value),
+  including normal, override, network alternative and inner
+  weapon model draw paths. Cloak fading uses another single
+  scaled scalar; [cloaked draws](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L596-L610).
+  Thus index zero is the only valid consumed index for this
+  caller. [POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L584-L613)
+  forwards the pointer for whole and separately selected
+  submodels, each a fresh interpreter invocation. The
+  [model-to-bitmap helper](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L775-L778)
+  passes NULL, for which all GLOW assignments are ignored.
+
+Scope: validate every model for potential use by the scalar
+normal object caller (conservative, not an exhaustive set of
+actual call sites or a guarantee that every model is drawn in
+that context). A NULL-only model could work despite a consumed
+nonzero operand under the scalar abstraction. No blanket
+rejection of every nonzero encoded GLOW word. The morph
+interpreter [changes four handlers](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L962-L989)
+and its textured handler does not use the normal GLOW read;
+morph caller/global-state/eligibility remain separate.
+Source blob IDs (read from pinned GitHub, not copied):
+INTERP.ASM c0728b4c99799c6ad8ec22fe91f557dae3b04c9d,
+OBJECT.C abecf7abceb472073d56a69375a301185520a731,
+POLYOBJ.C 9776ff78dd36a92e6e13c41cad607da45a70ada0,
+3D.H 562c0b387e57f8ea316d17a46c32cfd5fef9c348.
+
+### What the value means
+
+The caller calculates engine_glow_value as a baseline fixed-point
+f1_0/5 and, for physics objects, adds four fifths of a ratio:
+local thrust-controlled player thrust magnitude / maximum thrust,
+otherwise speed magnitude / i2f(50). This is the source arithmetic
+with fixed-point rounding and no new clamping assumption. The
+fading cloak branch scales both the model light and glow scalar.
+See [OBJECT.C lines 509–513, 626–638](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L626-L638).
+Without a pending glow the normal textured light calculation is
+approximately L = model_light * (1/4 + 3/4 * (-dot(view_forward,
+surface_normal))), with the original fixed-point operations.
+With pending glow it uses the indexed value instead. It writes
+L to each vertex UVL record before textured drawing
+([INTERP.ASM lines 330–362](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L330-L362)).
+The opcode itself is a surface-light override, not a new dynamic
+light source or post-processing bloom. This validation does not
+interpret numerical lighting values or verify rendering.
+
+### Three states plus absorbing error
+
+For a non-NULL scalar caller define the pending-state classes:
+N = off (-1 internally), Z = index zero, B = index 1..65535.
+E denotes a potentially unsafe read (absorbing error). A list
+maps each input state to a set of reachable successful exit
+states plus E if any path errors. Both facing/skipped alternatives
+are considered independently (conservative; actual normals,
+transforms and camera may constrain realizability).
+
+| Operation | Incoming N | Incoming Z | Incoming B |
+|---|---|---|---|
+| EOF, FLATPOLY, RODBM, point definitions | N | Z | B |
+| GLOW 0 | Z | Z | Z |
+| GLOW nonzero | B | B | B |
+| TMAPPOLY | N | N or Z | B or E |
+
+For TMAPPOLY, the B exit represents a skipped face; E the
+possible read on a facing face. Z may be retained or consumed.
+E propagates through all subsequent operations including GLOW.
+The NULL-pointer context starts in N and GLOW is identity,
+so never produces a read from the scalar pointer.
+
+For sequential lists A;B, compose their relations as
+F(A;B)(s) = union over t in F(A)(s) of F(B)(t), with E -> E.
+SUBCALL uses the child's relation followed by continuation.
+SORTNORM composes A;B and B;A separately, then unions their
+results before composing with the continuation. Merely unioning
+the child relations would miss sequential effects (even when
+both targets are identical). The #148 point summaries and #149
+runtime metrics remain unchanged. Only the independent entry
+row for N is required to exclude E. Leaving B at EOF, or
+overwriting it before any potential read, is allowed. A fresh
+external call resets N; a SUBCALL or suffix does not.
+
+[Diagram](../research/figures/d1-glow-pending-state.svg):
+A sets index 1 and B is TMAPPOLY. With no incoming index,
+B then A can leave index 1 unused at EOF; A then B can attempt
+a bad read. Swapping encoded sort offsets cannot remove that
+possibility. A second call of a shared child can also see the
+pending index left by the first. Both cases are tested.
+
+### C89 implementation and cost
+
+In the existing reverse entry pass store three byte masks per
+entry (one mask per input state, bits N/Z/B/E), including an
+entry whose point sets are empty. Sequential composition is
+constant-size, no call expansion. Both sort orders are composed
+before the shared summary slots are released. Each root starts
+in N. No additional graph traversal, retained metadata or writer
+change. The structural pass still extent-checks GLOW. The
+summary pass now reads its two operand bytes: for the retail
+inventory six commands, 12 additional logical bytes; no
+measurement of actual disk I/O.
+
+With 32-bit long and 4-byte struct alignment entry size grows
+16 to 20 bytes (3 new bytes plus padding); fixed ModelFlow
+workspace becomes 13156 bytes (previously 12132). With 16-bit
+int and 2-byte alignment, estimated 13154 bytes. Small temporary
+three-byte relations, no additional allocation; ABI estimates
+not local DOS/Win16 measurements.
+
+### Verification
+
+All 78 Registered 1.5 reference models pass. Six GLOW commands
+in three models, all operands zero. Three whole entries and
+four declared separate entries may leave zero pending at
+EOF under conservative facing/order choices; none may leave a
+bad pending index or read error. This is not an observed game
+frame. All six operands were tested individually at 0, 1,
+32767, 32768, 65535: six accepted and 24 rejected.
+Strict GCC C89/UBSan 1132 checks, zero failures (baseline 1007).
+
+| Differential matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| 11 synthetic models and mutations | 151 | 356 | 507 |
+| 350 generated DAGs + 19 focused cases | 205 | 164 | 369 |
+| All reference GLOW operand probes | 6 | 24 | 30 |
+| Representative fingerprinted reference matrix | 763 | 1750 | 2513 |
+
+All expected outcomes and accepted stdout match the merged
+#149 predicate plus the independent per-command set oracle.
+The 350 generated graphs also compared concrete unsigned
+operand execution for each input state (including two distinct
+nonzero values), all possible sort orders and facing/skipped
+paths, and verified NULL entry safety. Direct evaluation is for
+small synthetic programs only. The shared fourteen-level
+GLOW-only graph is summarized without expanding the trace.
+Four previously accepted cases in the representative reference
+matrix now fail. Five reference occurrences, archive SHA-256
+unchanged; older synthetic regression matrices passed.
+
+No local platform build, original-game runtime or complete private
+save matrix. No proof of numerical lighting or geometry,
+actual morph eligibility, LOD and alternate lists, network,
+arbitrary call contexts or cache lifecycle. #54 remains open.
+[Reproduction](../../modern/tools/README.md).
