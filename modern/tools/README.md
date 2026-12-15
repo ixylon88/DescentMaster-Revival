@@ -2435,3 +2435,40 @@ inkscape docs/research/figures/d1-sound-directory-bounds.svg --export-type=png -
 SVG blob b5bfd272f66c7d21e8a70a4a1168d7a0cc5da7a3.
 CI separate; previous private save/archive matrices and retail
 game execution not repeated.
+
+### Registered DOS sound translation anchors (follow-up to #136, #54)
+
+Python 3.12.16, GNU objdump 2.44 and the existing libarchive
+helper. From the repository root:
+
+```sh
+python modern/tools/inspect_d1_retail_sound.py --self-test
+python modern/tools/inspect_d1_retail_sound.py --self-test /private/variants.7z
+inkscape docs/research/figures/d1-retail-sound-reference.svg --export-type=png --export-filename=/tmp/d1-retail-sound-reference.png
+```
+
+Only the exact EXE and PIG fingerprints in D1_PIG_METADATA.md
+are accepted. The script selects matching archive occurrences,
+extracts the LE code object into a private temporary file for
+objdump, verifies branch/operand anchors, and inventories clip
+fields and their mapped IDs. No disassembly dump, member paths,
+samples or original assets are exported. The anchors corroborate
+the manually inspected branch paths; they do not constitute
+an emulator or a proof about all possible callers. The model
+deliberately separates an unregistered in-bounds slot from a
+physical out-of-bounds index. 17 synthetic cases and 72 static
+anchors passed; one matching EXE, five matching PIG occurrences;
+archive SHA-256 unchanged. Rendered SVG visually checked.
+No original-game execution, no C89 change, earlier private
+save/archive mutation matrices not rerun.
+
+Tested Git blobs:
+
+- inspect_d1_retail_sound.py: 0db9105866618377c55b7a14dc943f2203e515c7
+- inspect_d1_normal_profile.py: 59ffce5ff847ac7f33bf5ebd31a2d3b2d1f2810b
+- inspect_d1_eclip_sounds.py: 4efd1a7757651900f64b206031b592adbd9b6af8
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- d1-retail-sound-reference.svg: 2aeace787d1c7b276acd7ff86b5d46e5285f122b
+
+Direct checkout unavailable; matching source blobs recovered via
+the GitHub connector.
