@@ -357,8 +357,9 @@ C89-Ressourcenprüfungen und 44 integrierte Fälle bestanden;
 vorige vier synthetische Matrizen bestanden. Ausschließlich
 anonymisierte Ergebnisse, Referenzarchiv unverändert.
 
-### PR #PENDING – Smart-Kinder: Zielkandidaten und Parent-Kette
+### PR #169 – Smart-Kinder: Zielkandidaten und Parent-Kette
 
+[PR #169](https://github.com/ixylon88/DescentMaster-Revival/pull/169) ·
 [Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#smart-child-selector-and-weapon-ancestry).
 
 ![Smart-Kind-Auswahl und Parent-Kette](figures/d1-smart-parent-chain.svg)
