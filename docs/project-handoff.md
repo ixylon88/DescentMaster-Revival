@@ -934,7 +934,7 @@ Next UV/bitmap size and rotation access, remaining initial level
 context. Keep actual mid-animation/sound restore testing and
 other sound-consumer/completeness questions open.
 
-PR #138 merged; both final CI workflows passed. Follow-up UV /
+PR #138 merged; both final CI workflows passed. PR #139 UV /
 wall bitmap research: published DOS source scales signed RDL
 UV q to 16.16 by *32 then by *64, representable for all int16 q;
 affine texels wrap modulo 64, no [0,1] rejection. Four top-texture
