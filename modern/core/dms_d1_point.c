@@ -173,3 +173,111 @@ DmsD1PointLocation dms_d1_locate_point(unsigned int segments,
     *declared_mask = initial;
     return DMS_D1_POINT_NOT_FOUND;
 }
+
+#define PORTAL_CAP 100U
+#define PORTAL_EXTERNAL 65534U
+#define PORTAL_BOUNDARY 65535U
+#define PORTAL_DISTANCE_MAX 2147483647UL
+
+typedef struct PortalFrame {
+    unsigned short segment, entry, next_face;
+} PortalFrame;
+
+static void portal_clear(DmsD1PortalReport *r)
+{
+    r->discovered = r->entered = r->entry_skips = r->visited_skips = 0U;
+    r->endpoint = r->wall_segment = r->wall_face = PORTAL_BOUNDARY;
+    r->stop_segment = r->stop_face = PORTAL_BOUNDARY;
+    r->nearest = PORTAL_DISTANCE_MAX;
+}
+
+static int portal_node_valid(const DmsD1PortalNode *n, unsigned int count,
+    unsigned int segment)
+{
+    unsigned int s, masks = n->pass_mask | n->wall_mask | n->unknown_mask;
+    if (n->face_mask > 4095U || n->center_mask > 63U ||
+        (masks & ~n->face_mask) ||
+        (n->pass_mask & n->wall_mask) ||
+        (n->pass_mask & n->unknown_mask) || (n->wall_mask & n->unknown_mask))
+        return 0;
+    for (s=0U;s<6U;++s) {
+        unsigned int c = n->children[s];
+        if (c == segment || (c >= count && c < PORTAL_EXTERNAL) ||
+            ((n->pass_mask & (3U << (2U*s))) && c >= count)) return 0;
+    }
+    for (s=0U;s<12U;++s)
+        if ((n->wall_mask & (1U<<s)) && n->distance[s] > PORTAL_DISTANCE_MAX)
+            return 0;
+    return 1;
+}
+
+DmsD1PortalOutcome dms_d1_portal_audit(const DmsD1PortalNode nodes[],
+    unsigned int segments, unsigned int start, DmsD1PortalReport *report)
+{
+    PortalFrame frames[PORTAL_CAP-1U], *f;
+    unsigned short visited[PORTAL_CAP];
+    unsigned int depth, face, bit, child, i;
+    const DmsD1PortalNode *n;
+    DmsD1PortalReport r;
+    if (!report) return DMS_D1_PORTAL_INVALID;
+    portal_clear(report);
+    portal_clear(&r);
+    if (!nodes || !segments || segments > 900U || start >= segments ||
+        !portal_node_valid(&nodes[start],segments,start)) return DMS_D1_PORTAL_INVALID;
+    depth = 1U;
+    visited[0] = (unsigned short)start;
+    frames[0].segment = (unsigned short)start;
+    frames[0].entry = PORTAL_EXTERNAL;
+    frames[0].next_face = 0U;
+    r.discovered = r.entered = 1U;
+    if (!nodes[start].center_mask) r.endpoint = start;
+    while (depth) {
+        f = &frames[depth-1U];
+        n = &nodes[f->segment];
+        if (f->next_face == 12U) { --depth; continue; }
+        face = f->next_face++;
+        bit = 1U<<face;
+        if (!(n->face_mask & bit)) continue;
+        child = n->children[face/2U];
+        if (child == f->entry) { ++r.entry_skips; continue; }
+        if (n->unknown_mask & bit) {
+            r.stop_segment = f->segment;
+            r.stop_face = face;
+            *report = r;
+            return DMS_D1_PORTAL_UNKNOWN;
+        }
+        if (n->wall_mask & bit) {
+            if (n->distance[face] < r.nearest) {
+                r.nearest = n->distance[face];
+                r.wall_segment = f->segment;
+                r.wall_face = face;
+            }
+            continue;
+        }
+        if (!(n->pass_mask & bit)) continue;
+        for (i=0U;i<r.discovered && visited[i]!=child;++i) {}
+        if (i < r.discovered) { ++r.visited_skips; continue; }
+        if (r.discovered == PORTAL_CAP-1U) {
+            /* The source records the 100th discovery before quitting
+               only its current frame. Our audit stops the entire walk
+               and never enters the 100th node. */
+            ++r.discovered;
+            r.stop_segment = f->segment;
+            r.stop_face = face;
+            *report = r;
+            return DMS_D1_PORTAL_LIMIT;
+        }
+        if (!portal_node_valid(&nodes[child],segments,child))
+            return DMS_D1_PORTAL_INVALID;
+        visited[r.discovered++] = (unsigned short)child;
+        frames[depth].segment = (unsigned short)child;
+        frames[depth].entry = f->segment;
+        frames[depth].next_face = 0U;
+        ++depth;
+        ++r.entered;
+        if (!nodes[child].center_mask) r.endpoint = child;
+    }
+    *report = r;
+    if (r.wall_segment != PORTAL_BOUNDARY) return DMS_D1_PORTAL_WALL;
+    return r.endpoint != PORTAL_BOUNDARY ? DMS_D1_PORTAL_ENDPOINT : DMS_D1_PORTAL_UNRESOLVED;
+}

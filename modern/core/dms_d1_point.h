@@ -61,4 +61,40 @@ DmsD1PointLocation dms_d1_locate_point(unsigned int segments,
     const long point[3], DmsD1PointQuery query, void *context,
     unsigned int *declared_mask, unsigned int *found);
 
+/* Read-only audit of PRECLASSIFIED portal candidates, not a ray caster.
+   Face bits follow the twelve-bit mask. All distances are raw nonnegative
+   distances from the same original start point. A known contact is
+   either a pass or a wall; an uncertain contact stops the audit.
+   Unmarked candidate faces mean definitively no contact. Children use
+   65534 (external) / 65535 (boundary). Nodes remain immutable. */
+typedef struct DmsD1PortalNode {
+    unsigned short children[6];
+    unsigned short face_mask, center_mask, pass_mask, wall_mask, unknown_mask;
+    unsigned long distance[12];
+} DmsD1PortalNode;
+
+typedef enum DmsD1PortalOutcome {
+    DMS_D1_PORTAL_INVALID = 0,
+    DMS_D1_PORTAL_ENDPOINT,
+    DMS_D1_PORTAL_WALL,
+    DMS_D1_PORTAL_UNRESOLVED,
+    DMS_D1_PORTAL_LIMIT,
+    DMS_D1_PORTAL_UNKNOWN
+} DmsD1PortalOutcome;
+
+typedef struct DmsD1PortalReport {
+    unsigned int discovered, entered, entry_skips, visited_skips;
+    unsigned int endpoint, wall_segment, wall_face, stop_segment, stop_face;
+    unsigned long nearest;
+} DmsD1PortalReport;
+
+/* Audit ordered, already classified contacts only. A definitive result
+   requires complete exploration of this input; LIMIT and UNKNOWN never
+   authorize visibility. At the original visit cap, stop globally before
+   any further writes/re-entry. No game-state IO, no original FVI globals.
+   Return INVALID on bad visited node; output is cleared on invalid input.
+   Caller owns nodes and output; output must not overlap nodes. */
+DmsD1PortalOutcome dms_d1_portal_audit(const DmsD1PortalNode nodes[],
+    unsigned int segments, unsigned int start, DmsD1PortalReport *report);
+
 #endif

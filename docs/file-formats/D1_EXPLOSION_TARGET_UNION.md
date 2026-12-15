@@ -2794,3 +2794,240 @@ rendered and visually inspected. CI separately reported.
 No new original game execution. Full recursive portal traversal,
 special starting-face/sphere/edge logic, wall-state and visited
 cap behavior still require separate validation.
+
+## Ordered portal traversal audit and the visited-list boundary (PR #176)
+
+Follow-up to #174/#175. This is an independent, bounded audit
+of **preclassified** geometric candidates, not the original
+FVI engine, not a save-validation gate. It does not resolve
+live wall flags or bitmap transparency, simulate object
+intersections, or guarantee ray visibility in a saved game.
+
+### Ordering, endpoint and distance
+
+For a query with original endpoints A and B and source
+segment S, find_vector_intersection sets the visited list
+to [S] and calls fvi_sub with entry_seg=-2. In each frame,
+get_seg_masks(B,segment,r) supplies the 12-bit face mask
+and six-bit center mask. The center mask equal to zero
+initially identifies the frame as a potential endpoint.
+Each candidate face is visited in side-major, triangle-minor
+order: bit index b=2s+f, s=0..5, f=0..1.
+A set bit selects a candidate; there must additionally
+be a face contact. A reachable graph edge alone is not a
+geometric contact.
+
+Before geometry or wall classification, the source skips
+a candidate whose child equals entry_seg. **Refinement of
+the earlier WALL_IS_DOORWAY table:** external child -2
+normally classifies as WID_EXTERNAL_FLAG (8, not passable).
+However the root frame uses -2 as entry_seg, so an external
+candidate in that frame is skipped before its WID is
+consulted. Subsequent recursion uses the actual parent
+segment ID; external -2 then does not match it. The
+radius-zero retry also passes -2. Boundary child -1 is
+not the root sentinel. This is an ordering fact, not proof
+that an outward ray from a real root actually reaches it.
+
+A matching start-face bit chooses the special face routine;
+otherwise the normal face routine is called. When a real
+passable child has a confirmed contact, the source checks
+its ID against the **global** visited list, inserts an unseen
+one, and visits it recursively with the **original A and B**.
+The entry segment becomes the current segment. The next
+face in the parent is not processed until the child returns.
+The global visited set is not reset on child return.
+
+For the wall-only radial case, nearest contact selection
+compares d=vm_vec_dist(A,P) with best, initialized to
+0x7fffffff:
+
+    best_0 = INT32_MAX
+    best_(j+1) = d_j if d_j < best_j; otherwise best_j
+    selected_(j+1) = j if d_j < best_j; otherwise selected_j
+
+This is the fixed Euclidean distance routine (not the
+quick distance used for the radial explosion filter).
+The child result is compared with the same original A,
+not the portal crossing point and not an accumulated
+distance along a graph path. Strict comparison means
+equal distances retain the earlier selected wall. A
+distance INT32_MAX does not beat the initial sentinel.
+The audit receives distances already computed by the
+caller; it does not introduce a new square-root model.
+
+In a wall-free completed abstract walk the last encountered
+zero center mask supplies an endpoint candidate. In the
+source a child HIT_NONE with a resolved nonnegative segment
+can update hit_none_seg; unresolved returns do not clear
+a previously found candidate. Returning HIT_NONE without
+a resolved segment is possible, and the outer function's
+fallback and global hit metadata are separate. The audit
+reports the last center candidate independently of the
+nearest wall; that field is not the engine's resolved
+hit_seg and is not a visibility guarantee. A discovered
+wall dominates endpoint candidates in a completed walk.
+It does not reproduce object hit metadata, FQ_GET_SEGLIST
+or the outer hit-segment fallback.
+
+### The 100-entry limit and the conditional index-100 witness
+
+MAX_SEGS_VISITED=100, the global short array starts with
+one entry. The original code scans for the child, then
+stores at index n and increments n **before** comparing
+n>=100. Consequently the 100th newly discovered segment
+(index 99) is recorded but not entered. The source goto
+quit_looking terminates the current recursive frame, not
+all suspended callers. Earlier frames may resume later
+faces with the shared count already equal to 100.
+
+The static conditional witness uses an abstract graph
+only: a chain of ordered candidate contacts from node 0
+through node 99, plus a later sibling edge from node 0 to
+previously unseen node 100. When node 98 discovers node 99,
+entry 99 is stored and recursion stops at this frame.
+After unwinding, root still has an unseen sibling. The
+source ordering would next attempt the write at index
+100, outside the 0..99 table. The Python test detects that
+attempt *before* writing; no out-of-bounds write is actually
+performed. The binary confirms the store/increment/compare
+ordering and recursive return path. This is evidence of
+a conditional unguarded access, not evidence of an
+attainable ray in a real level, a fault in any supplied
+save, or an observed crash. An actual in-game reproduction
+would need separate evidence.
+
+### Safe audit implementation and explicit limits
+
+The new standalone C89 function dms_d1_portal_audit takes
+an immutable table of preclassified nodes (at most 900),
+not mine/save input streams. Input has a face and center
+mask, children in local side order and disjoint subsets of
+the face mask for confirmed through-portal contacts,
+confirmed wall contacts and unknown contacts. Distance
+fields are meaningful only for confirmed walls. An
+unmarked candidate means the preclassifier definitively
+found no contact. Validation is local to visited input
+nodes and refuses overlapping masks, invalid IDs or a
+pass to a sentinel, without claiming all unused nodes
+are valid. No resource read, heap allocation, new
+save rejection or write authorization.
+
+The diagnostic uses a bounded explicit frame stack
+(99 frames of three unsigned-short fields) and a
+100-element visited array. It follows candidate face
+order and strict nearest-distance comparison but avoids
+the original local-cap hazard: discovery 100 returns
+LIMIT globally, with 99 entered and no 100th frame.
+The report can include partial evidence but LIMIT
+and UNKNOWN are not definitive results. An unresolved
+endpoint without a wall is a separate outcome; invalid
+node input clears the report. No recursive C stack growth.
+The root external entry-sentinel behavior is modeled.
+These API results describe only the supplied classified
+contacts; no call to the editor's read/write gate.
+
+For the reference geometry probe, existing point and
+intersection/edge models are composed **only as a
+hypothetical radius-zero preclassifier** (Python). A
+positive contact with zero projected edge mask is eligible,
+whereas any unsupported arithmetic or nonzero outside
+edge mask is UNKNOWN (not necessarily a miss). If the
+start-face bit is set and its projected start point is
+outside/unsupported, the special contact is also UNKNOWN.
+The actual special routine's fallback to the ordinary face
+case when projected start edge mask is zero is represented.
+For r=0 a nonnegative special closest-distance value
+cannot satisfy the strict 3r/4 threshold; however this
+does not supply all arithmetic and ordinary edge-contact
+semantics. The ordinary source checks the first outside
+edge and accepts an edge contact with distance<=r, while
+the endpoint-only case returns IT_NONE. Those exact
+normalization/line-line/distance cases remain outside the
+preclassifier. Live WID flags, textures and door history
+are not read. Each real child is provisionally passable,
+and both sentinels provisionally wall contacts. Root -2
+is then skipped by traversal ordering. No actual
+wall/visibility claim follows.
+
+### Reproduction and evidence
+
+Public source:
+    b80747581e13ce2c2af220b410a66d2cd896d925 MAIN/FVI.C (401–463, 568–656, 853–855, 895–944, 1094–1308)
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (458–483)
+    7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4 VECMAT/VECMAT.ASM (vm_vec_dist)
+
+34 static control-flow anchors in one matching DOS profile,
+including some previously verified anchors in a new
+context: 0x2ec44 initial -2; 0x2f1f3–0x2f1f8 signed
+child/entry comparison and skip; 0x2f224 / 0x2f24c
+special/ordinary calls; 0x2f3a3–0x2f3d4 visited check
+and store before cap; 0x2f40c recursive call; 0x2f424/
+0x2f529 exact distance calls and strict nearest comparisons;
+0x2f4d6–0x2f4db nonnegative child endpoint adoption.
+Static instruction evidence is not a runtime trace.
+
+```bash
+B=out/fvi-portals
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/{dms_d1_normal,dms_d1_side,dms_d1_point}.c modern/tests/test_d1_point.c -o "$B/point"
+"$B/point"
+cc $flags -shared -fPIC modern/core/{dms_d1_normal,dms_d1_side,dms_d1_point}.c -o "$B/model.so"
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --portals
+# Earlier regression modes:
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so"
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --intersections
+# Optional supplied private archive, anonymous aggregates only:
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --portals --archive "$A"
+# Reuse the earlier structure build command and integrated suite:
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+inkscape docs/research/figures/d1-fvi-portal-traversal.svg --export-type=png --export-filename="$B/portals.png"
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+Independent Python recursive oracle vs C explicit stack:
+2,500 seeded abstract graph walks plus six boundary
+walks, and one separate conditional index-100 witness.
+Reference topology stress marks all real child links
+as candidate/open (three distinct roots per level);
+this is deliberately non-geometric. Four deterministic
+neighboring-center rays per compatible level are
+preclassified lazily by the independent geometry model;
+unreached C table slots are deliberately invalid to detect
+unexpected extra traversal. Counts are diagnostics with
+hypothetical open links, not an actual visibility census.
+
+| Outcome | Synthetic | Topology stress | Hypothetical r=0 rays |
+| --- | ---: | ---: | ---: |
+| Audits | 2,506 | 531 | 708 |
+| Endpoint candidate | 4 | 4 | 570 |
+| Wall | 1,660 | 0 | 0 |
+| Unresolved | 1 | 2 | 0 |
+| Limit | 649 | 525 | 0 |
+| Unknown | 192 | 0 | 138 |
+| Entered segments (including repeats across queries) | 149,167 | 52,249 | 1,359 |
+| Skipped entry candidates | 16,401 | 31,596 | 0 |
+| Skipped already visited children | 639,036 | 10,795 | 1 |
+
+3,745 audits and report comparisons, zero mismatches.
+177 compatible distinct level candidates, 81,453 segments;
+six unsupported distinct levels and six unreadable
+containers separately counted. The 525 cap hits in
+topology stress are not 525 game bugs; geometrically
+hypothetical rays did not reach the limit. The 138
+unknown ray cases are not classified as clear.
+One conditional abstract legacy index-100 attempt,
+no unsafe execution. 59 C89/UBSan point checks (15 new),
+332 structure checks and 31 integrated groups passed;
+60,612 earlier synthetic mask and 36,954 earlier
+synthetic plane/edge queries unchanged. Archive unchanged.
+[Schematic SVG](../research/figures/d1-fvi-portal-traversal.svg)
+rendered and inspected. CI separate. No in-game execution.
+
+Next: keep the audit independent of save acceptance.
+The remaining exact edge/special contact and wall-state
+questions can be researched separately if needed, but
+the next validation priority is signed parent identity
+and slot lifecycle, with strict focus on fields relevant
+to safe save editing rather than full engine simulation.

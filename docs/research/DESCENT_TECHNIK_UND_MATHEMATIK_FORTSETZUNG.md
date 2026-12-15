@@ -982,14 +982,131 @@ Level- und sechs unlesbare Containerkandidaten separat
 gezählt. Archiv unverändert, SVG gerendert und geprüft.
 Keine Laufzeit- oder Sichtbarkeitsgarantie.
 
+### PR #176 – Portalrekursion, Besuchsliste und bedingte Indexgrenze
+
+[PR #176](https://github.com/ixylon88/DescentMaster-Revival/pull/176) ·
+[Formatdokument, Quellcodebelege und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#ordered-portal-traversal-audit-and-the-visited-list-boundary-pr-176).
+
+![Geometrische Portalrekursion, Distanzminimum und globale Besuchsgrenze](figures/d1-fvi-portal-traversal.svg)
+
+Die drei bisherigen Geometriebausteine (Masken,
+Ebenenschnitt, projizierte Kanten) erklären die Auswahl der
+Portal-Kandidaten. Nun wird auch die Reihenfolge der bereits
+klassifizierten Kontakte unabhängig geprüft. FVI untersucht
+die gesetzten einzelnen Face-Bits in der Reihenfolge
+b=2s+f, s=0…5, f=0…1. Es sucht nicht beliebig in
+erreichbaren Nachbarsegmenten: Erst ein geometrischer
+Kontakt und ein passierbares Portal führen zur Rekursion.
+Die ursprünglichen Endpunkte bleiben bei jedem
+rekursiven Aufruf identisch. Die globale Besuchsliste
+verhindert, dass ein bereits besuchtes Kind erneut
+betreten wird; die Eingangsseite wird davor übersprungen.
+
+**Eine interessante Präzisierung zu PR #174:** Im ersten
+Aufruf ist entry_seg=−2. Genau −2 ist aber auch der
+Sentinel einer externen Seite. Falls ein solcher
+Nachbar am Start ein Face-Kandidat ist, überspringt
+die Engine ihn vor dem geometrischen Test und vor der
+WID-Wandprüfung. In späteren Aufrufen wird das wirkliche
+Elternsegment übergeben; dort greift der externe
+Sentinel nicht als Eingangssegment. Dass eine externe
+Wand normalerweise WID=8 ist, bleibt richtig; die
+Prüfungsreihenfolge ist entscheidend.
+
+**Nächstgelegener Wandkontakt.** Die Distanz wird vom
+ursprünglichen Startpunkt der Sichtlinie berechnet,
+nicht vom zuletzt durchquerten Portal. Es ist die
+euklidische Distanz, keine Quick-Distance und auch
+keine Summe von Portalabständen:
+
+$$
+d_	ext{best}^{(0)}=2^{31}-1,qquad
+d_	ext{best}^{(j+1)}=
+egin{cases}
+d_j & d_j<d_	ext{best}^{(j)},\
+d_	ext{best}^{(j)} & 	ext{sonst}.
+end{cases}
+$$
+
+Bei Gleichstand bleibt der erste Kandidat der
+Tiefensuche erhalten. Bei einem Wandtreffer und einem
+vorhandenen Endpunktkandidaten hat der Wandtreffer
+Vorrang. Kein Wandtreffer bedeutet im Original
+jedoch nicht automatisch, dass ein Endsegment
+ermittelt werden konnte; HIT_NONE kann auch mit einem
+nicht aufgelösten Segment auftreten.
+
+**Die globale 100er-Grenze.** Der Quellcode speichert
+einen zuvor unbesuchten Nachbarindex in der Besuchsliste,
+erhöht den Zähler und prüft erst dann n≥100. Die
+100. Entdeckung steht daher noch in der Liste (Index
+99), das Segment wird aber nicht mehr betreten.
+Die Begrenzung ist global pro Suche, keine reine
+Rekursionstiefengrenze.
+
+Bei einer künstlichen Kette mit 100 Segmenten und einem
+späteren, noch offenen Geschwisterzweig des ersten
+Segments lässt sich die zuvor vermutete Reihenfolge
+konkret zeigen: Beim Zurückkehren aus den rekursiven
+Aufrufen bleibt n=100 erhalten; der nächste unbesuchte
+Nachbar würde einen Schreibversuch an Index 100
+auslösen. Der Prüfzeiger stoppt **vor** diesem Zugriff.
+Der Originalassembler bestätigt die Reihenfolge.
+Ein realer Spielstrahl, mit dem dieser bedingte
+Out-of-bounds-Fall auftritt, wurde nicht nachgewiesen.
+Es handelt sich deshalb nicht um einen beobachteten
+Spielabsturz oder einen belegten Save-Defekt.
+
+Die unabhängige C89-Diagnose führt die Tiefensuche mit
+einem kleinen beschränkten expliziten Frame-Stack aus,
+bricht beim Limit global ab und unterscheidet
+Endpunktkandidat, Wand, nicht aufgelöstes Ziel,
+Limit, unbekannten Kontakt und ungültige Eingabe.
+Es ist ein Audit bereits klassifizierter Kontakte,
+keine komplette FVI-Implementierung und kein
+neuer Schreibfilter. Insbesondere die genaue
+Normalisierung/Kantenkontaktlogik und die lebenden
+Wandzustände werden nicht erraten.
+
+**Belege.** 34 statische Kontrollfluss-Anker in
+einem passenden DOS-Profil (teils frühere Anker
+in neuem Kontext), 59 C89/UBSan-Punktprüfungen
+(15 neu), 332 Strukturprüfungen, 31 integrierte
+Gruppen. Die 3.745 abstrakten und geometrisch
+vorklassifizierten Traversierungen stimmen mit dem
+unabhängigen rekursiven Python-Modell überein.
+Aus 177 kompatiblen Levelkandidaten und 81.453
+Segmenten bilden wir 531 reine Topologie-Stresstests:
+525 gelangen an die globale Grenze. Das ist eine
+absichtlich ungeometrische Prüfung, keine
+Häufigkeitsangabe für einen Originalspiel-Fehler.
+
+Außerdem führen 708 hypothetische Radius-null-Strahlen
+zwischen benachbarten Segmentzentren zu 570
+Endpunktkandidaten und 138 unbekannten Kontakten;
+keiner erreicht die Besuchsgrenze. Alle echten
+Nachbarlinks wurden dabei hypothetisch als offen
+angenommen; echte Türen, Bitmap-/Wandzustände,
+Sonderkontaktfälle und Spielverläufe sind nicht
+vollständig geprüft. Sechs nicht unterstützte
+Level- und sechs unlesbare Container-Kandidaten
+separat gezählt. Archiv unverändert, SVG gerendert
+und geprüft. Die früheren synthetischen Masken-
+und Schnittpunktprüfungen sind unverändert grün.
+
+Die Untersuchung soll die sichere Editorvalidierung
+unterstützen. Wir brauchen dafür keine vollständige
+Rekonstruktion aller dynamischen Engine-Zustände;
+die neu gewonnenen Geometrieerkenntnisse bleiben
+als Diagnose und Forschungsgrundlage getrennt.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Rekursive Portalprüfung, Sonderfälle für die Endpunkt-/
-   Kantenkontakte und die Besuchsliste auf Basis der neuen
-   FVI-Masken und Schnittarithmetik; weitere
-   Parent-Konsumenten und Rotationsarithmetik; direkte
-   zukünftige Spieler-/Wand-Ressourcen, gespeicherte Powerups
-   und neue Roboter.
+1. Weitere Parent-Konsumenten, Zielidentität und Slot-Historie;
+   direkte zukünftige Spieler-/Wand-Ressourcen, gespeicherte
+   Powerups und neue Roboter. Exakte Sonderkontakte, lebende
+   Wandzustände und FVI-Fallbacks bleiben separate
+   Geometrieforschung, keine Vorbedingung für jede Feldänderung.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).
