@@ -616,7 +616,9 @@ static void bitmap_bounds(void)
     mutate(h+17L+13L, 4092UL, 4U);
     mutate(h+17L+11L, 8UL, 1U);
     mutate(p+4092L, 4UL, 4U);
-    check(dms_d1_pig_metadata(fixture, &m), "RLE length word at EOF, row decoding separate");
+    check(!dms_d1_pig_metadata(fixture, &m), "RLE size word at EOF missing declared rows");
+    mutate(h+17L+10L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-height RLE block with only size word");
     mutate(p+4092L, 3UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m), "RLE size less than own word");
     mutate(p+4092L, 5UL, 4U);
@@ -671,14 +673,119 @@ static void bitmap_bounds(void)
        read from exactly the right position after RLE length seeks. */
     mutate(d, 17UL, 4U);
     mutate(d+4L, 1UL, 4U);
-    mutate(h+17L*17L+20L+3L, 0UL, 1U);
+    mutate(h+9L, 1UL, 1U);
+    mutate(h+10L, 1UL, 1U);
     mutate(h+11L, 8UL, 1U);
+    mutate(h+16L*17L+9L, 1UL, 1U);
+    mutate(h+16L*17L+10L, 1UL, 1U);
     mutate(h+16L*17L+11L, 8UL, 1U);
-    mutate(h+17L*17L+20L, 4UL, 4U);
+    mutate(h+16L*17L+13L, 7UL, 4U);
+    mutate(h+17L*17L+20L, 7UL, 4U);
+    mutate(h+17L*17L+20L+4L, 2UL, 1U);
+    mutate(h+17L*17L+20L+5L, 0xe007UL, 2U);
+    mutate(h+17L*17L+20L+7L, 7UL, 4U);
+    mutate(h+17L*17L+20L+11L, 2UL, 1U);
+    mutate(h+17L*17L+20L+12L, 0xe008UL, 2U);
     check(dms_d1_pig_metadata(fixture, &m), "RLE in both blocks, sound header restored");
-    mutate(h+17L*17L+8L, 5UL, 4U);
+    mutate(h+17L*17L+8L, 15UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m), "sound span still checked after final bitmap block");
     check(build(), "restore fixture after directory block checks");
+}
+
+/* Prepare one unreferenced compressed bitmap; data is synthetic and
+   can be structurally valid without being a useful image. */
+static int rle_fixture(unsigned int width, unsigned int height,
+    const unsigned char *block, unsigned int len)
+{
+    FILE *f;
+    int ok;
+    if (!build()) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    ok = put(f, 69132L, 1UL, 4U) &&
+        put(f, 69140L+8L, width >= 256U ? 128UL : 0UL, 1U) &&
+        put(f, 69140L+9L, width & 255U, 1U) &&
+        put(f, 69140L+10L, height, 1U) &&
+        put(f, 69140L+11L, 8UL, 1U) &&
+        put(f, 69140L+13L, 0UL, 4U) &&
+        fseek(f, 69157L, SEEK_SET) == 0 &&
+        fwrite(block, 1U, len, f) == len;
+    return fclose(f) == 0 && ok;
+}
+
+static void rle_trial(unsigned int width, unsigned int height,
+    const unsigned char *block, unsigned int len, int accepted, const char *label)
+{
+    DmsD1PigMetadata m, zero;
+    memset(&m, 255, sizeof(m));
+    memset(&zero, 0, sizeof(zero));
+    if (!rle_fixture(width, height, block, len)) {
+        check(0, "build RLE fixture");
+        return;
+    }
+    check(dms_d1_pig_metadata(fixture, &m) == accepted &&
+        (accepted || memcmp(&m, &zero, sizeof(m)) == 0), label);
+}
+
+static void rle_bounds(void)
+{
+    /* Illustrations in the research report: 8x2, 16x1 respectively. */
+    unsigned char two[] = {15,0,0,0,6,3,7,230,42,225,224,224,232,255,224};
+    unsigned char groups[] = {12,0,0,0,7,232,17,228,34,228,51,224};
+    unsigned char empty[] = {4,0,0,0};
+    unsigned char zero[] = {6,0,0,0,1,224};
+    unsigned char exact[] = {8,0,0,0,3,225,224,224};
+    unsigned char noncanonical[] = {10,0,0,0,5,4,4,225,4,224};
+    unsigned char wide[40], full[260];
+    unsigned int i;
+
+    rle_trial(8U, 2U, two, sizeof(two), 1, "diagram 8x2 valid");
+    rle_trial(16U, 1U, groups, sizeof(groups), 1, "diagram 16x1 valid");
+    rle_trial(8U, 2U, two, sizeof(two)-1U, 0, "RLE truncated at EOF");
+    rle_trial(7U, 2U, two, sizeof(two), 0, "decoded run exceeds width");
+    rle_trial(9U, 2U, two, sizeof(two), 0, "decoded row too short");
+    rle_trial(8U, 3U, two, sizeof(two), 0, "row count changed");
+    two[4] = 7U; two[5] = 2U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "shifted row boundary same block size");
+    two[4] = 0U; two[5] = 9U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "zero row length same block size");
+    two[4] = 6U; two[5] = 4U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "row sum exceeds size");
+    two[5] = 2U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "row sum short of size");
+    two[5] = 3U; two[11] = 225U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "missing run operand at row boundary");
+    two[11] = 7U;
+    rle_trial(9U, 2U, two, sizeof(two), 0, "no end marker after exact width");
+    two[11] = 224U; two[12] = 224U;
+    rle_trial(8U, 2U, two, sizeof(two), 0, "early terminator in second row");
+    two[12] = 232U;
+    rle_trial(8U, 2U, two, sizeof(two), 1, "restored two rows");
+    rle_trial(1U, 1U, exact, sizeof(exact), 1, "E0 run value not marker");
+    exact[6] = 255U;
+    rle_trial(1U, 1U, exact, sizeof(exact), 1, "FF run value");
+    exact[5] = 255U;
+    rle_trial(31U, 1U, exact, sizeof(exact), 1, "maximum run count");
+    rle_trial(0U, 0U, empty, sizeof(empty), 1, "zero height structural case");
+    rle_trial(0U, 1U, empty, sizeof(empty), 0, "missing row table");
+    rle_trial(0U, 1U, zero, sizeof(zero), 1, "zero width marker-only row");
+    rle_trial(1U, 1U, zero, sizeof(zero), 0, "marker-only positive width");
+    rle_trial(3U, 1U, noncanonical, sizeof(noncanonical), 1,
+        "valid noncanonical encoding larger than raw");
+    /* 511 pixels: sixteen runs of 31, then 15, then marker. */
+    memset(wide, 0, sizeof(wide));
+    wide[0] = 40U; wide[4] = 35U;
+    for (i = 0U; i < 16U; ++i) wide[5U+2U*i] = 255U;
+    wide[37] = 239U; wide[39] = 224U;
+    rle_trial(511U, 1U, wide, sizeof(wide), 1, "wide 511 pixel row");
+    rle_trial(510U, 1U, wide, sizeof(wide), 0, "wide row count mismatch");
+    /* One row with the maximum 255 encoded bytes. */
+    memset(full, 0, sizeof(full));
+    full[0] = 4U; full[1] = 1U; full[4] = 255U; full[259] = 224U;
+    rle_trial(254U, 1U, full, sizeof(full), 1, "maximum encoded row length");
+    full[259] = 225U;
+    rle_trial(254U, 1U, full, sizeof(full), 0, "run operand absent at 255 byte limit");
+    check(build(), "restore fixture after RLE validation");
 }
 
 static int self_test(void)
@@ -705,6 +812,7 @@ static int self_test(void)
     sound_bounds();
     active_sound_references();
     bitmap_bounds();
+    rle_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

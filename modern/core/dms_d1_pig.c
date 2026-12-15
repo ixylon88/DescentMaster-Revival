@@ -474,9 +474,53 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         wall_translation(r, wall_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }
 
-/* Read bounded blocks of headers; seek to each RLE length word,
-   then restore the header position once per block. Do not read image
-   data or require all non-wall bitmap shapes to be 64x64. */
+/* A row ends only at an E0 token, not an E0 run operand. Count
+   pixels without materializing them, never read a second row. */
+static int rle_row(const unsigned char *row, unsigned int n, unsigned int width)
+{
+    unsigned int i = 0U, pixels = 0U, token, count;
+    while (i < n) {
+        token = row[i++];
+        if (token == 224U) return i == n && pixels == width;
+        if (token < 224U) count = 1U;
+        else {
+            count = token - 224U;
+            if (i == n) return 0;
+            ++i; /* Value byte, including E0 and FF. */
+        }
+        if (count > width - pixels) return 0;
+        pixels += count;
+    }
+    return 0;
+}
+
+/* The size word has already been read and bounded against the file.
+   Check all row lengths before consuming any encoded row bytes. */
+static int rle_rows(PigReader *r, unsigned long size,
+    unsigned int width, unsigned int height)
+{
+    unsigned char lengths[255], row[255];
+    unsigned int i, n;
+    unsigned long remaining = size - 4UL;
+    if ((unsigned long)height > remaining ||
+        !take(r, lengths, height)) return 0;
+    remaining -= height;
+    for (i = 0U; i < height; ++i) {
+        n = lengths[i];
+        if (n == 0U || (unsigned long)n > remaining) return 0;
+        remaining -= n;
+    }
+    if (remaining != 0UL) return 0;
+    for (i = 0U; i < height; ++i) {
+        n = lengths[i];
+        if (!take(r, row, n) || !rle_row(row, n, width)) return 0;
+    }
+    return 1;
+}
+
+/* Read bounded blocks of headers; seek to each RLE block and validate
+   its encoded rows, then restore the header position once per block.
+   Do not expand pixels or require non-wall shapes to be 64x64. */
 static int bitmap_headers(PigReader *r, unsigned long bitmaps, unsigned long sounds,
     const unsigned char wall[BITMAP_SET_BYTES])
 {
@@ -504,7 +548,8 @@ static int bitmap_headers(PigReader *r, unsigned long bitmaps, unsigned long sou
                     !seek_to(r, payload + offset) || !take(r, raw, sizeof(raw)))
                     return 0;
                 size = le32(raw);
-                if (size < 4UL || size > available - offset) return 0;
+                if (size < 4UL || size > available - offset ||
+                    !rle_rows(r, size, width, height)) return 0;
             } else if ((unsigned long)width * height > available - offset)
                 return 0;
         }

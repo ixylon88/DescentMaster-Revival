@@ -4171,6 +4171,23 @@ benötigen nur ein Byte. E1h–FFh stehen für 1–31 Wiederholungen
 des nachfolgenden Bytes. Dieser Wert kann beliebig sein, auch
 E0h: Nur E0h an der Position eines Tokens beendet die Zeile.
 
+**Anschaulich (ergänzt in [PR #142](https://github.com/ixylon88/DescentMaster-Revival/pull/142)):**
+Sechzehn aufeinanderfolgende Farbwerte — acht gleiche, danach
+vier gleiche und nochmals vier gleiche — werden in drei
+Wiederholungsgruppen gespeichert. Idealisiert benötigen die
+Gruppen nur sechs Bytes statt 16. Bei D1 kommen E0 als
+Endmarker, ein Byte Zeilenlänge und vier Bytes Gesamtgröße
+hinzu. Die vollständige synthetische 16×1-Bitmap hat daher
+12 gespeicherte Bytes. Die Farbwerte 11h, 22h und 33h sind
+rein illustrativ; kein Originalpalettenausschnitt. E8h ist
+binär 111 01000: Die oberen drei Bits kennzeichnen RLE,
+die unteren fünf ergeben acht Wiederholungen des folgenden
+Farbwertes. 00h–DFh bleiben direkt kodierbare Einzelwerte.
+RLE ist verlustfrei und leicht zu dekodieren, lohnt aber
+nicht bei beliebig wechselnden Farbwerten.
+
+![Intuitiver RLE-Einstieg: 16 Pixel und Bitfelder](figures/d1-rle-intuition.svg)
+
 ![Synthetische Bitmap mit zwei RLE-Zeilen](figures/d1-rle-rows.svg)
 
 Für die synthetische 8×2-Bitmap im Bild betragen die kodierten
@@ -4247,3 +4264,75 @@ gesamten Cache-Lebenszyklus, alle Renderingpfade oder Schreibfreigabe.
 Nächster Schritt: C89-Implementierung mit kleiner Zeilentabelle,
 begrenztem Lesen und Zählen statt Bilddekodierung; Differenztests
 mit veränderten temporären Dateien.
+
+## C89: Komprimierte Bildzeilen zählen statt dekomprimieren (PR #142)
+
+[PR #142](https://github.com/ixylon88/DescentMaster-Revival/pull/142)
+überträgt PR #141 in den gemeinsamen C89-Kern. Quellen:
+[Token und kompletter Zeilendecoder](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L111-L154),
+[Kompressor und Längentabelle](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L281-L401),
+[64×64-Texturdecoder](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L502-L520)
+und [Paging](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L871-L894).
+Die zusätzliche anschauliche Skizze aus unserem Gespräch steht
+vor dem technischen 8×2-Beispiel im vorherigen Abschnitt; beide
+Beispiele sind nun echte C89-Tests.
+
+### Algorithmus und Speicherbedarf
+
+Nach der Dateigrenzenprüfung lesen wir zuerst die h Längenbytes.
+Jede Länge wird vom verfügbaren Rest subtrahiert. Null ist keine
+gültige kodierte Zeilenlänge; negative Reste oder ein Rest
+ungleich null am Ende der Tabelle führen zum Abbruch. Erst dann
+lesen wir die Zeilen nacheinander, höchstens 255 Bytes auf einmal.
+Farbwerte werden nie rekonstruiert. Ein Literal zählt 1, ein
+Wiederholungscode zählt token − E0 (1 bis 31) und überspringt
+genau ein Wertbyte. Invariant vor jedem Schritt: 0 <= Pixelzahl
+<= w; der nächste Beitrag darf w − Pixelzahl nicht übersteigen.
+Nur ein Endmarker in Tokenposition an der letzten Stelle der
+Zeile mit Pixelzahl = w ist gültig.
+
+Die C89-Implementierung benötigt zwei temporäre Bytefelder zu
+je 255 Bytes, also 510 Byte plus Skalare, und keine
+Bildpuffer/zusätzliche dauerhafte Metadaten. Der bestehende
+Kopfzeilen-Leseblock aus PR #140 und die Cursor-Wiederherstellung
+bleiben erhalten. Für die bekannte Referenz werden logisch
+2.750.005 zusätzliche Bytes gelesen (RLE-Größenwörter waren
+bereits in #140 erfasst); tatsächliche Datenträgerzugriffe
+hängen vom stdio-Puffer ab. Keine zusätzlichen Dateiseeks
+innerhalb der RLE-Prüfung.
+
+Strukturell mögliche, aber nicht unbedingt vom Originalkompressor
+erzeugte Folgen bleiben zulässig: z > Rohgröße, benachbarte
+gleichwertige Literale oder Wiederholungen mit Anzahl 1.
+Auch wird keine allgemeine positive Dimensionsregel erfunden.
+Wandkandidaten müssen weiterhin 64×64 sein. Rohbilder werden
+weiterhin nur auf Dateigrenzen geprüft. Schreibpfad unverändert.
+
+### Prüfergebnis
+
+| Test | akzeptiert | abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| RLE synthetisch gegen #141 | 124 | 302 | 426 |
+| RLE Referenz gegen #141 | 178 | 527 | 705 |
+| Bitmap + RLE synthetisch gegen #139 | 203 | 99 | 302 |
+| Bitmap + RLE Referenz gegen #139 | 338 | 392 | 730 |
+
+Alle erwarteten Ergebnisse stimmen mit dem unabhängigen
+Python-Modell überein. Gültige Ausgaben des Diagnoseprogramms
+bleiben identisch; manipulierte Zeilenlängen können selbst bei
+unverändertem Größenwort abgewiesen werden. Das synthetische
+Maximum von 65.284 Blockbytes und 511 Pixel Breite werden
+getestet. Lokale GCC-C89/UBSan-Unit-Tests: 603 Prüfungen,
+0 Fehler (zuvor 565). Frühere synthetische Eclip- und
+Sound-Prüfungen erneut erfolgreich. Fünf identische PIG-Vorkommen,
+temporäre Kopien vollständig wiederhergestellt, Archiv
+unverändert. Kein Originalbild, keine Rohdatei oder private
+Savegame-Daten im PR.
+
+[Formatreferenz und Grenzen](../file-formats/D1_PIG_METADATA.md),
+[Reproduzierbare Tests](../../modern/tools/README.md).
+Das SVG wurde gerendert und visuell geprüft. Nicht lokal
+ausgeführt: Windows-, DOS-/Win16-Build, Originalspiel-Lauf,
+gesamte private Spielstand-Mutationsmatrix. Die Prüfung ist
+kein vollständiger Beweis des Paging-/Cache-Lebenszyklus oder
+aller anderen Bitmap- und Modellverbraucher.

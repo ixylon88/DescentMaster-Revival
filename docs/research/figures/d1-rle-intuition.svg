@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1060" height="585" viewBox="0 0 1060 585" role="img" aria-labelledby="title desc">
+  <title id="title">RLE anschaulich: 16 Pixel, drei Wiederholungsgruppen und E8 in Bits</title>
+  <desc id="desc">Acht blaue Pixel mit Wert 11h, vier gelbe mit Wert 22h und vier grüne mit Wert 33h werden in drei Gruppen kodiert. Sechs Bytes für die drei Gruppen, sieben mit E0-Endmarkierung und zwölf einschließlich D1-Größe und Tabellenbyte. E8 besteht aus 111 und 01000, der RLE-Kennung und Anzahl acht.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#52637a"/></marker>
+    <style>
+      text { font-family:sans-serif; fill:#182c42; font-size:18px; }
+      .title { font-size:25px; font-weight:bold; }
+      .head { font-size:20px; font-weight:bold; }
+      .small { font-size:16px; }
+      .bits { font-family:monospace; font-size:26px; font-weight:bold; }
+      .byte { font-family:monospace; font-weight:bold; font-size:20px; }
+      .blue { fill:#4478cc; stroke:#315fa7; }
+      .gold { fill:#e5ad48; stroke:#b18536; }
+      .green { fill:#3b9b72; stroke:#287b55; }
+      .line { stroke:#52637a; stroke-width:2; fill:none; marker-end:url(#arrow); }
+    </style>
+    <rect id="pixel" width="43" height="36" rx="5" stroke-width="1.5"/>
+  </defs>
+  <rect width="1060" height="585" rx="12" fill="#f6f8fb"/>
+  <text x="36" y="38" class="title">Run-Length Encoding: Wiederholungen statt Einzelwerte</text>
+  <text x="36" y="72" class="head">Unkomprimiert: 16 Pixel = 16 Farbwerte = 16 Bytes</text>
+  <g>
+    <use xlink:href="#pixel" x="36" y="90" class="blue"/><use xlink:href="#pixel" x="84" y="90" class="blue"/>
+    <use xlink:href="#pixel" x="132" y="90" class="blue"/><use xlink:href="#pixel" x="180" y="90" class="blue"/>
+    <use xlink:href="#pixel" x="228" y="90" class="blue"/><use xlink:href="#pixel" x="276" y="90" class="blue"/>
+    <use xlink:href="#pixel" x="324" y="90" class="blue"/><use xlink:href="#pixel" x="372" y="90" class="blue"/>
+    <use xlink:href="#pixel" x="420" y="90" class="gold"/><use xlink:href="#pixel" x="468" y="90" class="gold"/>
+    <use xlink:href="#pixel" x="516" y="90" class="gold"/><use xlink:href="#pixel" x="564" y="90" class="gold"/>
+    <use xlink:href="#pixel" x="612" y="90" class="green"/><use xlink:href="#pixel" x="660" y="90" class="green"/>
+    <use xlink:href="#pixel" x="708" y="90" class="green"/><use xlink:href="#pixel" x="756" y="90" class="green"/>
+  </g>
+  <text x="36" y="151" class="small">8 × 11h (hier blau dargestellt)</text>
+  <text x="420" y="151" class="small">4 × 22h</text>
+  <text x="612" y="151" class="small">4 × 33h</text>
+  <text x="835" y="103" class="small">Synthetische</text>
+  <text x="835" y="123" class="small">Palette, keine</text>
+  <text x="835" y="143" class="small">Spielgrafik.</text>
+  <path class="line" d="M215 159 V190"/><path class="line" d="M511 159 V190"/><path class="line" d="M708 159 V190"/>
+  <rect x="36" y="192" width="350" height="66" rx="8" fill="#e9f0fb" stroke="#547bb0"/>
+  <text x="52" y="218" class="head">8 × 11h</text>
+  <text x="52" y="244" class="byte">E8 11</text>
+  <rect x="402" y="192" width="184" height="66" rx="8" fill="#fff2d6" stroke="#b18b3d"/>
+  <text x="418" y="218" class="head">4 × 22h</text>
+  <text x="418" y="244" class="byte">E4 22</text>
+  <rect x="602" y="192" width="184" height="66" rx="8" fill="#e4f3ea" stroke="#4c896b"/>
+  <text x="618" y="218" class="head">4 × 33h</text>
+  <text x="618" y="244" class="byte">E4 33</text>
+  <rect x="802" y="192" width="222" height="66" rx="8" fill="#e8edf3" stroke="#8b9aab"/>
+  <text x="818" y="218" class="head">Ende der Zeile</text>
+  <text x="818" y="244" class="byte">E0</text>
+  <rect x="36" y="281" width="988" height="60" rx="8" fill="#fff" stroke="#8b9aab"/>
+  <text x="52" y="306">Drei Gruppen = 6 Bytes · mit Endmarker = 7 Bytes</text>
+  <text x="52" y="329" class="small">Vollständiger D1-Block: 4 Byte Größe + 1 Byte Zeilenlänge + 7 Byte Zeile = 12 Byte</text>
+  <text x="36" y="380" class="head">Warum 0xE8 acht Wiederholungen bedeutet</text>
+  <g stroke-width="1.5">
+    <rect x="36" y="398" width="60" height="58" rx="6" fill="#dbeafe" stroke="#547bb0"/>
+    <rect x="102" y="398" width="60" height="58" rx="6" fill="#dbeafe" stroke="#547bb0"/>
+    <rect x="168" y="398" width="60" height="58" rx="6" fill="#dbeafe" stroke="#547bb0"/>
+    <rect x="246" y="398" width="60" height="58" rx="6" fill="#dcfce7" stroke="#4c896b"/>
+    <rect x="312" y="398" width="60" height="58" rx="6" fill="#dcfce7" stroke="#4c896b"/>
+    <rect x="378" y="398" width="60" height="58" rx="6" fill="#dcfce7" stroke="#4c896b"/>
+    <rect x="444" y="398" width="60" height="58" rx="6" fill="#dcfce7" stroke="#4c896b"/>
+    <rect x="510" y="398" width="60" height="58" rx="6" fill="#dcfce7" stroke="#4c896b"/>
+  </g>
+  <g class="bits" text-anchor="middle">
+    <text x="66" y="435">1</text><text x="132" y="435">1</text><text x="198" y="435">1</text>
+    <text x="276" y="435">0</text><text x="342" y="435">1</text><text x="408" y="435">0</text>
+    <text x="474" y="435">0</text><text x="540" y="435">0</text>
+  </g>
+  <text x="36" y="481" class="small">Obere 3 Bits: RLE-Kennung</text>
+  <text x="246" y="481" class="small">Untere 5 Bits: Anzahl = 8</text>
+  <rect x="608" y="398" width="416" height="84" rx="8" fill="#fff" stroke="#8b9aab"/>
+  <text x="624" y="425" class="byte">0xE8 = 0xE0 | 8</text>
+  <text x="624" y="454">Nächstes Byte = Farbwert 11h</text>
+  <rect x="36" y="516" width="988" height="45" rx="8" fill="#e4f3ea" stroke="#4c896b"/>
+  <text x="52" y="545">Verlustfrei: 8 + 4 + 4 = 16 Pixel · Zählen genügt für die Breitenprüfung.</text>
+</svg>

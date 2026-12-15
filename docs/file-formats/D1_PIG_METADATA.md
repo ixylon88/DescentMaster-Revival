@@ -1184,3 +1184,72 @@ original game runtime, full save matrix or writer change in
 this research step. Next implement streamed row/table validation
 for all D1 RLE directory records, with bounded scratch storage
 and an independent old/new differential test on temporary copies.
+
+## Shared C89 RLE row validation (PR #142)
+
+[PR #142](https://github.com/ixylon88/DescentMaster-Revival/pull/142)
+implements the #141 row grammar in the existing bounded bitmap
+header reader. Source basis and consumer restrictions are linked
+in the preceding section (pinned RLE.C, BITBLT.C, PIGGY.C).
+After #140's signed-32-bit-compatible size/span check, the
+reader is positioned immediately after the size word. It reads
+exactly h length bytes, bounds and subtracts each positive
+length from the remaining block bytes, and requires zero
+remaining before reading any encoded row. Each bounded row is
+then read once in sequence. If a token is 00–DF, count one
+pixel; E1–FF contributes token−E0 and consumes one following
+value byte, regardless of its value. At E0 in token position,
+require precisely the declared row boundary and width. Reject
+missing operands, premature/missing end markers and any
+increment exceeding width−pixels. The latter subtraction is
+safe by the invariant pixels <= width.
+
+Scratch arrays: 255 length bytes plus one 255-byte row, only
+510 extra bytes plus scalars, no decompressed bitmap, heap or
+retained metadata. Arithmetic uses the existing bounded
+unsigned long file extents, and accumulated pixel counts never
+exceed the <=511 declared width. Even 16-bit unsigned int suffices
+for those per-row counters; actual 16-bit binaries are not
+locally tested here. The helper has no additional seeks;
+keep the existing header cursor restoration per block. Sound
+headers follow unchanged. On the fingerprint-matched PIG the
+additional logical read count is sum(z−4) = 2,750,005 bytes
+(1,472 size words were already read). Actual physical I/O and
+runtime depend on stdio buffering.
+
+No new producer canonicality, larger-than-raw, or blanket
+positive-dimension rule: non-wall marker-only zero-width rows
+and a size-word-only zero-height block match this structural
+predicate. Shape obligations for potential wall candidates
+remain exactly 64x64; non-wall zero dimensions do not imply
+validity for other consumers. Raw spans, low-memory translation,
+sound validation, public metadata and save write logic are
+unchanged. Cache lifetime, other bitmap consumers and full
+game execution remain outside this increment.
+
+The introductory 16-pixel synthetic example now has its own
+diagram, distinct from the previous technical 8x2 diagram.
+Three two-byte run tokens encode 8 + 4 + 4 = 16 pixels;
+including E0, the one-byte row table and four-byte size word,
+the complete D1 block occupies 12 bytes, not merely six.
+![RLE intuition and bit fields](../research/figures/d1-rle-intuition.svg)
+Both examples are exercised by C89 fixture tests.
+
+Local strict C89/UBSan: 603 checks, zero failures (merged base
+565). Independent Python row predicate plus merged #141 reader:
+426 synthetic cases (124 accepted, 302 rejected) and 705
+fingerprint-matched reference cases (178 accepted, 527
+rejected). All 9 synthetic RLE records and 8 selected reference
+RLE records mutated, including size, dimensions, row length,
+row bytes and paired row-length changes preserving total size;
+the unmodified file also passes. Combined former bitmap
+predicate and new row predicate vs pre-#140 baseline:
+302 synthetic (203 accepted, 99 rejected), 730 reference
+(338 accepted, 392 rejected). For every acceptance, emitted
+diagnostic stdout equals the previous reader. Five matched PIG
+occurrences per archive pass; archive unchanged. Earlier
+synthetic Eclip 33, sound directory 1289 + 2 aggregate + 2
+sparse, sound IDs 4356 also passed. No full private save
+matrix, DOS/Win16 or Windows compilation locally or original
+game runtime rerun. See reproducible commands and exact blob IDs
+in [tools README](../../modern/tools/README.md).
