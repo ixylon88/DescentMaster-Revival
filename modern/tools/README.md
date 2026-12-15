@@ -2354,3 +2354,31 @@ SVG blob 7c5b2885ac45043897560d9c2c5a23c4f9351d5e.
 No C89 tests or original-game runtime reproduction in this
 research-only step. The earlier diagnostic executable artifact
 and mutation matrices were not rerun.
+
+### Eclip sound consumer inventory (PR #135, #54)
+
+Python 3.12.16, standard library only. From the repository root:
+
+```sh
+python modern/tools/inspect_d1_eclip_sounds.py --self-test
+python modern/tools/inspect_d1_eclip_sounds.py --self-test /path/to/DESCENT.PIG
+```
+
+The script requires the exact Registered reference fingerprint already
+documented in D1_PIG_METADATA.md. One matching PIG was read; no previous
+archive or executable test rerun. 11 translation, 11 mutation and six
+inventory/boundary cases passed. Input hash unchanged; no sound payload
+exported or played. See the illustrated report for aggregate findings
+and limitations. The translation model does not test the retail driver.
+
+Tested script blob: 4efd1a7757651900f64b206031b592adbd9b6af8.
+Illustrations rendered and inspected with Inkscape 1.4:
+
+```sh
+inkscape docs/research/figures/d1-eclip-sound-consumers.svg --export-type=png --export-filename=/tmp/d1-eclip-sound-consumers.png
+inkscape docs/research/figures/d1-eclip-sound-mapping.svg --export-type=png --export-filename=/tmp/d1-eclip-sound-mapping.png
+```
+
+SVG blobs: a6251f3d73341c7b2963f5c44d26baefb123e9d1 and
+83974c957f164a77abc41de96653bc08c43d8678. Direct checkout transport
+authentication unavailable; GitHub connector used. No C89 changes.

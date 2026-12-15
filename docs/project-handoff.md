@@ -861,3 +861,17 @@ checked. Direct Git DNS still unavailable. No C89 change, game
 execution or earlier mutation rerun. Next investigate Eclip
 sound consumers and their resource mapping; keep an actual
 mid-animation save/restore game test open.
+
+PR #134 merged; both final CI workflows passed. PR #135 studies Eclip
+sound consumers and the separate logical/alternate/physical sound
+mapping. Published DIGI.C routines are commented or stubbed; do not
+claim retail driver equivalence. PIGGY.C low-memory scan makes
+alternate values 250..254 out-of-table accesses; 255 intentionally
+omits a sound. The reference aggregate results, sound directory
+bounds and diagrams are in the format reference and journal.
+28 synthetic checks passed; exact reference unchanged; both SVGs
+rendered and script/SVG blobs checked. No private archive matrix
+or retail game rerun, no C89 change or writer authorization.
+Next derive narrow sound directory/whole-loader alternative-index
+bounds, then UV/bitmap dimensions and remaining level context.
+Keep the actual mid-animation and sound restore game tests open.

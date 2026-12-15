@@ -639,3 +639,67 @@ without its former owner after restore. This is a source-derived
 possibility, not a reproduced game bug or a rejection criterion.
 Investigate private save/level evidence and runtime behavior before
 imposing any constraint on such saved textures.
+
+## Eclip sound sources and translation (PR #135, research)
+
+Pinned source: [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C) (set_sound_sources),
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C) (check_effect_blowup),
+[VCLIP.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.H), [BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C),
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C), [DIGI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/DIGI.C) and
+[README.TXT](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/README.TXT). The published original-style
+translator and positional sound routines in DIGI.C are commented
+out or stubbed; the release omits third-party low-level sound code.
+The following translation is a source-derived model, not retail-driver
+equivalence.
+
+On level load, set_sound_sources clears old sounds, scans all segment
+sides (no render/wall filter), extracts the low 14 bits of nonzero
+encoded secondary textures, and follows TmapInfo.eclip_num. An Eclip's
+signed 32-bit sound_num at +118, if not -1, requests a looping sound at
+the side center with max volume F1_0/2. Do not exclude texture zero if
+orientation bits make the encoded value nonzero.
+
+On a successful hit, the signed 16-bit sound_num at +16 of the separate
+explosion Vclip (dest_vclip) requests non-looping playback at the hit
+position with max volume F1_0, unless -1. The source Eclip sound_num,
+if present, is passed to the segment/side-linked sound killer. The
+commented historical body matches segment, side and translated sound.
+Neither sound is mandatory; the one-shot target's sound is not
+read by this collision path. The embedded Eclip Vclip.sound_num
+must not be confused with Eclip.sound_num.
+
+Sounds and AltSounds are 250-byte logical-to-physical/alternate tables
+at 22408 and 22658. The historical translator skips negative logical
+IDs; normal mode uses Sounds[s]. Low-memory first obtains a=AltSounds[s],
+skips a==255, otherwise uses Sounds[a]. Active logical indices must be
+0..249; an actual mapped sample must refer to a registered sound
+record. Unlike bitmaps, sound index zero is the first directory
+record; 255 in Sounds is not explicitly handled by the commented
+translator like 255 in AltSounds. Do not reject unused mapping slots.
+PIGGY.C's active low-memory loading scan indexes Sounds for every
+AltSounds value below 255, so 250..254 exceed the physical table.
+This is a separate, whole-loader prerequisite.
+
+At directory D, B bitmap headers and N sound headers give payload
+base P=D+8+17B+20N. The 20-byte sound header at D+8+17B+20i has
+name[8], signed length (+8), data_length (+12), and relative offset
+(+16). The DOS loader uses length (not data_length) at P+offset.
+Inventory checks: N<=250, directory bounded, 0<=offset<=file_size-P
+and 0<=length<=file_size-P-offset. Zero length and unequal data_length
+are counted, not additional rejection rules. Overlap, aggregate
+allocation arithmetic and other sound consumers remain separate.
+The loader allocates the full sum of sound lengths plus 16;
+low-memory selected bytes are not measured overall RAM savings.
+
+The aggregate reference results already illustrated in the research
+journal are 98 registered sounds (35 selected in low-memory mode),
+one linked ambient sound (omitted by the alternate map), and nine
+potential destruction sources sharing an explosion Vclip mapped in
+both modes. All 98 header spans were bounded. This is read-only
+diagnostic evidence, not proof of actual sound playback or any
+particular side being present/hit. 28 synthetic checks passed,
+reference hash unchanged. No new C89 rule, retail runtime check or
+write authorization. On restore, level sound initialization precedes
+the saved texture reads; whether a stale sound is audible remains open.
+Next derive narrow sound directory and alternate-table prerequisites
+before UV/bitmap safety.
