@@ -1477,3 +1477,50 @@ self-parent root. Entire failed GCC/C89 core workflow step
 replayed locally to last test, exit zero (95 exact reconstructed
 source/dependency files, only test script changed). No core
 rule weakened. See tools README for blob/test reproduction.
+
+
+### [PR #153](https://github.com/ixylon88/DescentMaster-Revival/pull/153) — Normal LOD and alternate lists (2026-12-15, research)
+
+Pinned POLYOBJ.C/H, BMREAD.C, BM.C, POINTS.ASM,
+MATRIX.ASM, MENU.C, OBJECT.C, MULTI.C/H, WEAPON.H,
+LASER.C, GAMESAVE.C and STATE.C. Packed radius +726,
+link +733 (target+1, zero absent). Normal whole model
+selects while scaled-view depth > k*s*current radius,
+k starts at 1 per draw, scales 2/4/8/16/50 (initial 5).
+Nonzero subobject flags bypass LOD; selection changes
+local descriptor only, not saved ID/size; payloads already
+loaded. Selected normal texture slice, or selected count
+into caller-owned list: override ten slots but only base
+count initialized; network six with seven replacement
+pairs. Override bypasses inner/cloak; inner separately
+drawn on quick distance < 2*s; same alternate pointer.
+Restore resets alt_textures to -1. Nonpolygon inactive
+weapon bytes not interchangeable with consumed saved
+polygon weapon refs.
+
+78 models, 24 edges (20 two-model and 4 three-model
+suffixes), max chain 3. All links forward, all radii
+positive; 14 edges grow radius, all shrink payload, 13
+change root count, textures 8 decrease/16 equal/0 grow.
+All threshold products fit; max raw at scale 50 22710100.
+Four 3-step chains 46/50/54/58 start, raw thresholds
+931704/1863232 at scale 8. Ship 43→44 both six,
+same normal initial bitmap prefix; network first 156.
+16 declared polygon weapons, eight inner refs, those
+models zero textures; nonpolygon slot 7 raw 0/0/0.
+34 synthetic checks, five matching PIG occurrences,
+unchanged archive; 41 object bitmap, 76 polygon, 51
+morph plus wall bitmap self-tests passed. Exact source
+and tested tool blobs in README; inspected SVG. No C89
+change, game test or platform build.
+
+Next: C89 bounded graph selection safety (declared
+range, acyclic links, signed 32-bit threshold product
+for every possible start with k*50, considering only
+linked sources); do not require forward IDs, globally
+decreasing radius, count or payload. Then caller-specific
+save override compatibility and inner weapon references
+with actual saved type/render predicate; optional network
+separately. Coordinate numeric safety, cache lifecycle,
+other variant formats and full save matrix remain open.
+#54 open.
