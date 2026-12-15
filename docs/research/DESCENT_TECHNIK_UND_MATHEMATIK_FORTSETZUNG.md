@@ -462,6 +462,23 @@ zu 4·FrameTime zusätzlich an Lebensdauer kosten
 Eine gesetzte Thrust-Vektorgröße allein setzt bei der
 normalen Waffenerzeugung noch nicht PF_USES_THRUST.
 
+![Schematischer Geschwindigkeitsverlauf eines Smart-Kindes mit Bounce- und Homing-Phase](figures/d1-smart-child-speed-curve.svg)
+
+Nachtrag [PR #171](https://github.com/ixylon88/DescentMaster-Revival/pull/171):
+Die blaue Kurve illustriert den Start bei S/4 (T = 0),
+das anfängliche Bounce-Fenster und die mögliche Beschleunigung
+bis zur Sollgeschwindigkeit S bei erfolgreicher Zielverfolgung.
+Sie ist keine gemessene oder berechnete Flugkurve; tatsächliches
+Tempo hängt unter anderem von Drag, Kollisionen, Zielwahl und
+FrameTime ab. Bei T ≠ 0 startet das Kind stattdessen bei S/8
+(jeweils mit trunc in Rohwerten). Die Zeitachse nach dem
+0,5-s-Übergang ist nicht quantitativ skaliert.
+Das SVG wurde mit Inkscape 1.4 gerendert und visuell geprüft:
+
+```bash
+inkscape docs/research/figures/d1-smart-child-speed-curve.svg --export-type=png --export-filename=smart-child-speed-curve.png --export-width=960
+```
+
 Die neue strikte Prüfung verlangt für den ausgewählten
 Schwierigkeitsgrad u. a. nichtnegative Geschwindigkeit,
 positive Masse mit darstellbarem Kehrwert, Drag zwischen
