@@ -1272,3 +1272,49 @@ stack. Establish caller-specific GLOW consumption including
 pending state across visibility-dependent draws, not a blanket
 index restriction. After those, handle actual morph eligibility,
 LOD/overrides/network, geometric consistency and cache lifecycle.
+
+
+### [PR #149](https://github.com/ixylon88/DescentMaster-Revival/pull/149) — Normal polygon execution / instance budgets (2026-12-15)
+
+Extends #148's reverse entry summaries with C (expanded opcode
+visits, including EOF), H (nested interpreter calls), I
+(nested SUBCALL instance contexts). Every call occurrence adds
+its cost even if the target is shared; siblings return so
+depths use maxima, not sums. A tail continuation adds its cost
+but no stack depth. SORTNORM adds one call and no instance,
+SUBCALL adds one call and one instance to its child's depths.
+Reject before overflowing via checked subtraction, no new
+payload reads or recursion. Policies: C <= 65536, H <= 64 per
+entry (not hardware stack / POF format limits). Physical DOS
+instance stack 5, normal caller consumes one for whole model
+and two for separate entry, so I <= 4 / <= 3. Full/separate
+root bits independent including alias byte zero. Context
+assumptions limited to normal draw_polygon_model; not arbitrary
+outer calls, morph or total per-frame work. Metadata/writer
+unchanged. Store scalar metrics in entry table even if point
+sets empty; fixed heap estimate 12132 bytes on 32-bit-long /
+4-byte alignment (+1024 from #148).
+
+1007 C89/UBSan checks vs 974 baseline. Synthetic 461 (138/323),
+316 generated/boundary (119/197), 2513 reference (767/1746),
+9 additional rejected reference mutations. Max C/H/I whole
+457/32/4, separate 457/32/0. 300 generated small DAGs compared
+against independent direct traces and per-command Python
+summaries. Large doubled calls not expanded; 65536/65537
+with only 32/33 distinct instructions, 64/65 nesting, instance
+caller budgets and tail/alias/shared suffix checks. Five
+fingerprint matches and unchanged archive, accepted stdout
+identical, older synthetic regression matrices passed.
+Diagram, source links and reproducible blob IDs in docs.
+No local platform builds, original game runtime/full private
+save matrix, #54 remains open.
+
+Next: GLOW caller/state research; inspect original normal
+draw calls (scalar pointer vs NULL / other contexts), GLOW's
+pending index, signed sentinel and conditional textured-polygon
+consumption/reset, effects of both SORT orders, shared SUBCALL
+global state without restoring pending value, repeated draws and
+independent entry initialization. Derive a conservative
+potential-consumption predicate rather than globally requiring
+all GLOW operands to be zero. Then handle actual morph eligibility,
+LOD/alternate lists/network, geometry and cache lifecycle.
