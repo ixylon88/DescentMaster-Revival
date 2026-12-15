@@ -933,3 +933,25 @@ matrix rerun, no original-game playback or writer change.
 Next UV/bitmap size and rotation access, remaining initial level
 context. Keep actual mid-animation/sound restore testing and
 other sound-consumer/completeness questions open.
+
+PR #138 merged; both final CI workflows passed. Follow-up UV /
+wall bitmap research: published DOS source scales signed RDL
+UV q to 16.16 by *32 then by *64, representable for all int16 q;
+affine texels wrap modulo 64, no [0,1] rejection. Four top-texture
+orientations are 64x64 bijections; merge and texture-specific RLE
+expansion assume 64x64. Bitmap zero is built-in, low-memory bitmap
+xlat is one hop, 1800 uint16 entries before directory. 1555 bitmap
+records, 998 64x64, 557 other dimensions; all basic spans bounded.
+765 distinct potential wall bitmap IDs, 592 low-memory targets,
+all registered 64x64. Five matched PIG/HOG roots, two distinct
+HOGs, 30 distinct RDLs, 58502 stored UVL faces, 56932 outside
+unit interval; 8243 nonzero overlays across all four orientations.
+Archive unchanged; no private saves read. 65536 coordinate tests,
+four 4096-coordinate bijections, six dimension/translation and
+eleven header/candidate checks plus compiled-face/corner checks.
+Two rendered SVGs (including chat UV sketch). No C89, writer,
+full game execution or EXE reanalysis. Next bitmap header/basic
+span bounds and 64x64 wall-candidate/one-hop xlat prerequisites;
+separate bounded RLE row validation and other resource consumers.
+Do not infer full perspective/light arithmetic safety, all active
+levels or complete validation from the static inventory.
