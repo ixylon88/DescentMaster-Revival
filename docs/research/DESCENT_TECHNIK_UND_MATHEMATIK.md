@@ -4712,3 +4712,69 @@ Geometrie- und Cachevalidierung bleiben gegebenenfalls
 eigene Schritte. Kein C89- oder Schreibpfad geändert,
 kein Originalspiel-Lauf, kein Plattform-Build und
 kein vollständiger privater Savegame-Durchlauf.
+
+
+## C89 — Die Struktur der Polygonprogramme prüfen (nach #145/#146)
+
+[Das Beispiel aus der Untersuchung](figures/d1-polygon-command-stream.svg)
+besteht aus sieben Befehlen in 186 Bytes. Die C89-Validierung
+prüft jetzt genau diesen Befehlsstrom und alle neun Opcodes.
+Die Deskriptoren geben die Nutzdatenbereiche jedes Modells vor.
+Kein Befehl darf aus seinem eigenen Bereich hinauslesen.
+
+Statt SORTNORM und SUBCALL rekursiv auszuführen, sammeln wir
+alle noch zu prüfenden Adressen in einer sortierten Liste.
+Die kleinste Adresse wird zuerst bearbeitet. Weil jeder Aufruf
+und jede Fortsetzung im Payload vorwärts zeigt, kann eine
+bereits bearbeitete Adresse nicht erneut erreicht werden.
+Mehrere Aufrufe mit demselben Ziel werden zusammengefasst.
+Zieladressen innerhalb des vorherigen Befehls sind dagegen
+ein Fehler, denn dann wären zwei Befehlsbereiche überlappend.
+
+Damit ist auch eine Lücke zwischen zwei Befehlslisten erlaubt.
+Bei EOF bearbeiten wir einfach die nächste noch offene Adresse.
+Beim Beispiel beginnt die Prüfung bei 0 und läuft über
+40, 72, 74, 110, 112 und 184. Das ist die Prüf-Reihenfolge,
+nicht die tatsächliche Zeichenreihenfolge.
+
+### Begrenzter Speicher
+
+Wir lesen nur die benötigten Befehlsheader und Indexfelder;
+Vektor- und UVL-Bereiche werden auf ihre Länge geprüft.
+Die zusätzliche feste Adressliste hat 128 Plätze, pro Modell
+werden maximal 65536 verschiedene Befehle geprüft.
+Das sind bewusst gewählte Grenzen unseres Validators,
+keine Grenzen des Originalformats. In der Referenz benötigen
+wir höchstens 17 offene Adressen und 457 Befehle.
+Die neuen temporären Arrays belegen bei 32-Bit-long 644 Bytes
+(512 für Adressen, 52 für Deskriptor, 80 für Befehlsheader)
+zuzüglich Skalaren und Stacklayout. Keine rekursive Traversierung,
+kein modellgroßer Speicherpuffer, keine neuen dauerhaft
+gespeicherten Metadaten und kein geänderter Schreibpfad.
+
+### Ergebnisse
+
+| Prüfung | akzeptiert | abgelehnt | gesamt |
+|---|---:|---:|---:|
+| Synthetische Mutationen | 90 | 167 | 257 |
+| Validator-Grenzen | 2 | 2 | 4 |
+| Registered 1.5 | 812 | 1701 | 2513 |
+
+871 C89/UBSan-Prüfungen bestanden; gegenüber bisher 735.
+Alle erwarteten Dateientscheidungen und akzeptierten
+Diagnoseausgaben stimmen mit dem unabhängigen Python-Modell
+in Verbindung mit dem alten Leser überein.
+Fünf identische Referenzvorkommen, SHA-256 des Archivs
+unverändert; keine Originaldaten veröffentlicht.
+Auch die älteren synthetischen Regressionstests sind grün.
+
+Eine gültige physische Punktnummer heißt noch nicht, dass
+der Punkt vorher definiert wurde. Als Nächstes untersuchen
+wir die C89-Umsetzung der Mengen R und D mit Bitsets
+unter einem expliziten Speicherbudget. GLOW, Instanzstacks,
+Morph, LOD, alternative Texturlisten, Geometrie und
+Cache-Lebensdauer sind weiterhin getrennte Prüfaufgaben.
+Kein Originalspiel-Lauf, kein Plattform-Build und kein
+vollständiger privater Savegame-Durchlauf in diesem Schritt.
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).
