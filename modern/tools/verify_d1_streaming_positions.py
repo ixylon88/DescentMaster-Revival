@@ -874,6 +874,9 @@ def explosion_target_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
     pig = pig_fixture((4,2,1,3))
     directory, = struct.unpack_from('<I', pig)
+    # The newly checked spawn may select clip 0 (robot) or 2 (default).
+    for clip in (0, 2):
+        struct.pack_into('<iii', pig, 22912+82*clip, 1, 1, 1)
     tail = directory-6640
     struct.pack_into('<170i', pig, tail+160, *([-1]*170))
     struct.pack_into('<i', pig, tail+160, 1)  # dying[0]
@@ -927,6 +930,9 @@ def explosion_target_self_test(exe):
 def explosion_union_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
     pig = pig_fixture()
+    # The newly checked spawn may select clip 0 (robot) or 2 (default).
+    for clip in (0, 2):
+        struct.pack_into('<iii', pig, 22912+82*clip, 1, 1, 1)
     tail = struct.unpack_from('<I', pig)[0]-6640
     struct.pack_into('<170i', pig, tail+160, *([-1]*170))
     # Sparse clips 0, 65 and 69; 69 has no positive frame duration.
@@ -989,6 +995,9 @@ def explosion_union_self_test(exe):
 def explosion_spawn_index_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
     pig = pig_fixture()
+    # The newly checked spawn may select clip 0 (robot) or 2 (default).
+    for clip in (0, 2):
+        struct.pack_into('<iii', pig, 22912+82*clip, 1, 1, 1)
     tail = struct.unpack_from('<I', pig)[0]-6640
     struct.pack_into('<170i', pig, tail+160, *([-1]*170))
     slots = FIXED_END+4
@@ -1041,6 +1050,93 @@ def explosion_spawn_index_self_test(exe):
 
 
 
+
+def explosion_spawn_payload_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = pig_fixture()
+    tail = struct.unpack_from('<I', base)[0]-6640
+    struct.pack_into('<170i', base, tail+160, *([-1]*170))
+    for clip in (0, 2, 69):
+        struct.pack_into('<iii', base, 22912+82*clip, 1, 3, 1)
+    slots = FIXED_END+4
+    # Target type, ID, raw robot clip, sound, normal/alternate/indirect
+    # values, play time of selected clip, active timers/flags, diagnosis.
+    cases = (
+        (2,0,69,249,249,255,0,1,0,-1,0,0,None),
+        (2,23,-2,-32768,255,255,255,1,0,-1,0,0,None),
+        (2,0,70,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
+        (2,0,256,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
+        (2,0,68,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
+        (2,0,69,250,0,255,0,1,0,-1,0,0,'explosion spawn sound'),
+        (11,29,32767,249,249,255,0,1,0,-1,0,0,None),
+        (11,29,32767,250,0,255,0,1,0,-1,0,0,'explosion spawn sound'),
+        (11,29,32767,249,250,255,0,1,0,-1,0,0,'explosion spawn sound'),
+        (11,29,32767,249,249,1,255,1,0,-1,0,0,'explosion spawn sound'),
+        (11,29,32767,249,249,1,249,1,0,-1,0,0,None),
+        (11,29,32767,249,249,255,255,0x40000000,0,-1,0,0,'explosion spawn vclip'),
+        (11,29,32767,249,249,255,255,0x3fffffff,0,-1,0,0,None),
+        (11,29,32767,249,249,255,255,0,0,-1,0,0,None),
+        (11,29,32767,249,249,255,255,-2147483648,0,-1,0,0,'explosion spawn vclip'),
+        (11,29,32767,249,249,255,255,-2147483648+65536//5,0,-1,0,0,None),
+        (11,29,32767,250,250,255,0,-2147483648,-1,0,0,0,None),
+        (11,29,32767,250,250,255,0,-2147483648,0,-1,2,0,None),
+        (11,29,32767,250,250,255,0,-2147483648,0,-1,0,2,None),
+        (11,30,32767,250,250,255,0,1,0,-1,0,0,'explosion spawn robot index'),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False, True):
+            for typ,rid,rv,sound,n,a,other,play,spawn,delete,sflags,tflags,error in cases:
+                changed, pig = bytearray(save), bytearray(base)
+                target,source = ((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,typ),(source,1)):
+                    changed[pos:pos+264] = bytes(264)
+                    changed[pos+4] = t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+5],changed[target+13] = rid,tflags
+                changed[source+10],changed[source+13] = 2,sflags
+                struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
+                if rid < 30:
+                    struct.pack_into('<hh',pig,38444+486*rid+116,rv,sound)
+                if 0 <= sound < 250:
+                    pig[tail+1824+sound],pig[tail+2074+sound] = n,a
+                    pig[tail+1824+1] = other
+                # Type-specific Vclip selection; for invalid selector use
+                # an independent defined clip as a harmless mutation.
+                selected = rv if typ == 2 and rv >= 0 else 2
+                if selected in (0,2,69):
+                    struct.pack_into('<i',pig,22912+82*selected,play)
+                s.write_bytes(changed); p.write_bytes(pig)
+                result = run(exe,s,p,l)
+                expected = (0,'end of file',len(changed)) if error is None else (8,error,target+264)
+                assert result[:3] == expected, (reverse,typ,rid,rv,sound,n,a,other,play,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+        # Use the actual player slot to prove the ship-specific selector
+        # is reached by the integrated validator, not only its unit helper.
+        for ship, sound, spawn, error in (
+            (69, -1, 0, None), (-2, -1, 0, None),
+            (256, -1, 0, 'explosion spawn vclip'),
+            (68, -1, 0, 'explosion spawn vclip'),
+            (69, 250, 0, 'explosion spawn sound'),
+            (256, 250, -1, None),
+        ):
+            changed, pig = bytearray(save), bytearray(base)
+            source = slots+264
+            changed[source:source+264] = bytes(264)
+            changed[source+4],changed[source+10] = 1,2
+            struct.pack_into('<Hiii',changed,source+16,65535,U//2,U//2,U//2)
+            struct.pack_into('<iiH',changed,source+158,spawn,0,0)
+            struct.pack_into('<i',pig,tail+1684,ship)
+            struct.pack_into('<hh',pig,38444+116,32767,sound)
+            s.write_bytes(changed); p.write_bytes(pig)
+            result = run(exe,s,p,l)
+            expected = (0,'end of file',len(changed)) if error is None else (8,error,slots+264)
+            assert result[:3] == expected, (ship,sound,spawn,result[:3],expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print(f'{2*len(cases)+6} integrated secondary explosion sound and clip cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1064,6 +1160,7 @@ def main():
         explosion_target_self_test(exe)
         explosion_union_self_test(exe)
         explosion_spawn_index_self_test(exe)
+        explosion_spawn_payload_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

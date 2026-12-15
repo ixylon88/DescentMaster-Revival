@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="650" viewBox="0 0 1120 650">
+  <title>Sekundäre Explosion: unabhängige Sound- und Clip-Auswahl</title>
+  <desc>Bei einem aktiven Spawn wird unverzweigt der Sound der physischen Robotertabelle gelesen. Die Explosionsclip-Auswahl verzweigt dagegen nach Objekttyp. Signed negative Auswahlwerte führen bei der Clip-Auswahl zu Clip 2, bei der Sound-ID zu Stille.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#4d6380"/></marker>
+  </defs>
+  <rect width="1120" height="650" rx="16" fill="#fff"/>
+  <g font-family="sans-serif" fill="#18283e">
+    <text x="32" y="40" font-size="25" font-weight="bold">Sekundäre Explosion · zwei unabhängige Referenzen</text>
+    <text x="32" y="66" font-size="15">Aktiver Spawn im gespeicherten Explosionszustand; Delete allein benötigt keine der beiden Referenzen.</text>
+    <rect x="32" y="87" width="1056" height="51" rx="9" fill="#eef2f6" stroke="#8b9bb0"/>
+    <text x="560" y="118" font-size="17" text-anchor="middle" font-weight="bold">Aktives Explosionsziel · Objekttyp t, unsigned Objekt-ID i</text>
+    <path d="M560 138V154H279V174M560 154H821V174" fill="none" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="32" y="176" width="494" height="67" rx="9" fill="#e1edfb" stroke="#7091bc"/>
+    <text x="50" y="202" font-size="18" font-weight="bold">Sound · unabhängig vom Typ</text>
+    <text x="50" y="225" font-size="15">Robot_info[i].exp2_sound_num (signed 16 Bit)</text>
+    <rect x="550" y="176" width="538" height="67" rx="9" fill="#e1edfb" stroke="#7091bc"/>
+    <text x="570" y="202" font-size="18" font-weight="bold">Vclip · Auswahl nach Objekttyp</text>
+    <text x="570" y="225" font-size="15">get_explosion_vclip(target, 1)</text>
+    <path d="M279 243V266" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="32" y="268" width="494" height="48" rx="9" fill="#fff1cf" stroke="#c6a150"/>
+    <text x="50" y="297" font-size="16" font-weight="bold">Ist die Sound-ID negativ?</text>
+    <path d="M279 316V329H140V345M279 329H397V345" fill="none" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="171" y="341" font-size="13">ja</text><text x="357" y="341" font-size="13">nein</text>
+    <rect x="32" y="347" width="213" height="59" rx="9" fill="#f2f4f7" stroke="#92a0b2"/>
+    <text x="49" y="372" font-size="16" font-weight="bold">Stille</text>
+    <text x="49" y="391" font-size="14">Kein Sound-Aufruf</text>
+    <rect x="255" y="347" width="271" height="59" rx="9" fill="#dfeee1" stroke="#5b9d71"/>
+    <text x="272" y="372" font-size="16" font-weight="bold">Logische ID 0…249</text>
+    <text x="272" y="391" font-size="14">Zweite PIG-Zuordnung</text>
+    <path d="M397 406V428" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="32" y="430" width="494" height="105" rx="9" fill="#dfeee1" stroke="#5b9d71"/>
+    <text x="50" y="455" font-size="16" font-weight="bold">Beide Sound-Modi prüfen</text>
+    <text x="50" y="479" font-size="15">Normal: Sounds[s] muss in 0…249 liegen.</text>
+    <text x="50" y="501" font-size="15">Low Memory: AltSounds[s] = 255 → auslassen,</text>
+    <text x="50" y="521" font-size="15">sonst Sounds[AltSounds[s]] ebenfalls 0…249.</text>
+    <path d="M820 243V262H633V276M820 262V276M820 262H1005V276" fill="none" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="550" y="278" width="166" height="83" rx="8" fill="#fff1cf" stroke="#c6a150"/>
+    <text x="633" y="303" font-size="16" text-anchor="middle" font-weight="bold">Roboter</text>
+    <text x="633" y="326" text-anchor="middle" font-size="14">exp2_vclip_num</text>
+    <text x="633" y="345" text-anchor="middle" font-size="13">signed 16 Bit</text>
+    <rect x="736" y="278" width="166" height="83" rx="8" fill="#fff1cf" stroke="#c6a150"/>
+    <text x="819" y="303" font-size="16" text-anchor="middle" font-weight="bold">Spieler</text>
+    <text x="819" y="326" text-anchor="middle" font-size="14">expl_vclip_num</text>
+    <text x="819" y="345" text-anchor="middle" font-size="13">signed 32 Bit</text>
+    <rect x="922" y="278" width="166" height="83" rx="8" fill="#f2f4f7" stroke="#92a0b2"/>
+    <text x="1005" y="303" font-size="16" text-anchor="middle" font-weight="bold">Sonstige</text>
+    <text x="1005" y="329" text-anchor="middle" font-size="14">Standardclip 2</text>
+    <path d="M633 361V376H819V391M819 361V391M1005 361V376H819" fill="none" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="550" y="394" width="538" height="47" rx="9" fill="#eef2f6" stroke="#8b9bb0"/>
+    <text x="819" y="423" font-size="16" text-anchor="middle" font-weight="bold">Negative Auswahl → Standardclip 2</text>
+    <path d="M819 441V453" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="550" y="455" width="538" height="80" rx="9" fill="#dfeee1" stroke="#5b9d71"/>
+    <text x="570" y="480" font-size="16" font-weight="bold">Ausgewählter Clip: 0…69 und definiert</text>
+    <text x="570" y="504" font-size="15">lifeleft = play_time · initiale Subtraktion und</text>
+    <text x="570" y="523" font-size="15">bei positivem Wert Frame-Index-Arithmetik prüfen.</text>
+    <rect x="32" y="560" width="1056" height="62" rx="9" fill="#f6f8fa" stroke="#a2aec0"/>
+    <text x="50" y="585" font-size="15" font-weight="bold">Wichtig: Ein Nicht-Roboter kann einen Robotersound auslösen, verwendet aber nicht dessen Roboter-Vclip.</text>
+    <text x="50" y="607" font-size="14">Das Soundfeld des Vclips selbst wird von diesem Spawn-Pfad nicht abgespielt. Keine zeitliche Simulation.</text>
+  </g>
+</svg>
