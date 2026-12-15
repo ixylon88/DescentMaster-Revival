@@ -207,6 +207,17 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                     r->report->section = "player object id";
                     return reference_error(r);
                 }
+                /* The normal single-player save hotkey is disabled
+                   during Player_is_dead. OBJ_GHOST is a transient local
+                   death state; its global sequencer is not serialized.
+                   Preserve structural preview, but reject this state
+                   with resources. Pending OF_SHOULD_BE_DEAD alone can
+                   precede the sequence and is not rejected here. */
+                if (r->resources && p[4] == 12U) {
+                    r->report->section = "local player death state";
+                    r->status = DMS_D1_STRUCTURE_RESOURCE;
+                    return 0;
+                }
             }
             if (!dms_d1_object_record(&r->object_refs, r->objects, (unsigned int)index, p))
                 return reference_error(r);
