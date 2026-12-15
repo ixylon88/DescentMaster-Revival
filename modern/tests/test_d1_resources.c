@@ -191,11 +191,49 @@ static void explosion_union(void)
     check(dms_d1_resource_explosion_target(&m,o,1,0), "nonpolygon spawn bypasses dying");
 }
 
+static void explosion_spawn_indices(void)
+{
+    unsigned char o[264];
+    unsigned int i;
+    memset(o, 0, sizeof(o));
+    o[4] = 4U;
+    o[5] = 0U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "player id zero fits robot table");
+    o[5] = 29U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "last physical robot slot");
+    o[5] = 30U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "one past physical robot table");
+    check(dms_d1_resource_explosion_spawn_index(o, 0), "delete alone never reads robot sound");
+    o[5] = 255U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "unsigned high ID is not sentinel");
+    o[4] = 255U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "unused target outside snapshot scope");
+    o[4] = 2U; o[13] = 2U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "flagged target outside snapshot scope");
+    o[13] = 0U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "robot also needs physical bound");
+    o[4] = 11U; o[12] = 1U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "polygon clutter shares sound lookup");
+    o[12] = 0U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "hidden clutter shares sound lookup");
+    o[4] = 9U; o[5] = 29U;
+    check(dms_d1_resource_explosion_spawn_index(o, 128), "nonzero bitset flag activates check");
+    o[5] = 30U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 128), "bitset flag rejects index 30");
+    o[4] = 1U;
+    for (i = 0U; i < 256U; ++i) {
+        o[5] = (unsigned char)i;
+        check(dms_d1_resource_explosion_spawn_index(o, 1) == (i < 30U),
+            "all unsigned object IDs");
+    }
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
+    explosion_spawn_indices();
     weapon_inner_models();
     explosion_models();
     explosion_union();

@@ -985,6 +985,62 @@ def explosion_union_self_test(exe):
     print(f'{2*len(cases)} integrated nonpolygon explosion union cases; byte preservation passed')
 
 
+
+def explosion_spawn_index_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    pig = pig_fixture()
+    tail = struct.unpack_from('<I', pig)[0]-6640
+    struct.pack_into('<170i', pig, tail+160, *([-1]*170))
+    slots = FIXED_END+4
+    # Declared robots, target type, id, renderer, spawn, delete, flags,
+    # expected diagnostic; no change to the earlier model/union bounds.
+    cases = (
+        (0,11,0,0,0,-1,0,0,None),
+        (0,11,29,0,0,-1,0,0,None),
+        (0,11,30,0,0,-1,0,0,'explosion spawn robot index'),
+        (24,11,24,0,0,-1,0,0,None),
+        (24,11,29,1,0,-1,0,0,None),
+        (24,11,30,1,0,-1,0,0,'explosion spawn robot index'),
+        (30,11,29,1,0,0,0,0,None),
+        (30,11,30,1,0,0,0,0,'explosion spawn robot index'),
+        (24,11,255,0,0,-1,0,0,'explosion spawn robot index'),
+        (24,11,255,0,-1,0,0,0,None),
+        (24,11,255,0,-1,-1,0,0,None),
+        (24,11,255,0,-2,0,0,0,None),
+        (24,11,255,0,0,-1,2,0,None),
+        (24,11,255,0,0,-1,0,2,None),
+        (24,255,255,0,0,-1,0,0,None),
+        (24,3,30,0,0,-1,0,0,'explosion spawn robot index'),
+        (24,3,29,0,0,-1,0,0,None),
+        (24,2,23,0,0,-1,0,0,None),
+        (24,2,24,0,0,-1,0,0,'objects'),
+        (30,2,30,0,-1,0,0,0,'objects'),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False,True):
+            for n,typ,oid,render,spawn,delete,sflags,tflags,error in cases:
+                changed = bytearray(save)
+                target,source = ((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,typ),(source,1)):
+                    changed[pos:pos+264] = bytes(264)
+                    changed[pos+4] = t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+5],changed[target+12],changed[target+13] = oid,render,tflags
+                struct.pack_into('<i',changed,target+256,-1)
+                changed[source+10],changed[source+13] = 2,sflags
+                struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
+                struct.pack_into('<I',pig,38440,n)
+                s.write_bytes(changed); p.write_bytes(pig)
+                result = run(exe,s,p,l)
+                expected = (0,'end of file',len(changed)) if error is None else (8,error,target+264)
+                assert result[:3] == expected, (reverse,n,typ,oid,render,spawn,delete,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print(f'{2*len(cases)} integrated explosion spawn index cases; byte preservation passed')
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1007,6 +1063,7 @@ def main():
         replacement_self_test(exe)
         explosion_target_self_test(exe)
         explosion_union_self_test(exe)
+        explosion_spawn_index_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

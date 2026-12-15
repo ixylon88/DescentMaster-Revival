@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 520" width="1120" height="520">
+  <title>Physischer Roboterindex bei einer sekundären Explosion</title>
+  <desc>Ein Spawn greift auch bei Nicht-Robotern auf die physische Tabelle Robot_info zu. Die Roboteranzahl begrenzt tatsächliche Roboter, die physische Grenze gilt für jeden betrachteten Spawn. Delete allein benötigt diesen Zugriff nicht.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#4d6380"/></marker>
+  </defs>
+  <rect width="1120" height="520" rx="16" fill="#fff"/>
+  <g font-family="sans-serif" fill="#18283e">
+    <text x="32" y="42" font-size="25" font-weight="bold">Sekundäre Explosion: Was darf die Objekt-ID adressieren?</text>
+    <text x="32" y="68" font-size="16">Synthetisches Beispiel mit 24 deklarierten Robotertypen und 30 physischen Plätzen</text>
+    <rect x="32" y="90" width="1056" height="53" rx="9" fill="#eef2f6" stroke="#8b9bb0"/>
+    <text x="52" y="123" font-size="17" font-weight="bold">Gespeichertes aktives Explosionsziel · unsigned Objekt-ID i (Byte 5)</text>
+    <path d="M560 143V161H294V180M560 161H826V180" fill="none" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="32" y="182" width="524" height="70" rx="9" fill="#e1edfb" stroke="#7091bc"/>
+    <text x="51" y="208" font-size="17" font-weight="bold">Spawn: Robot_info[i]</text>
+    <text x="51" y="232" font-size="15">Zugriff ohne Test auf OBJ_ROBOT.</text>
+    <rect x="580" y="182" width="508" height="70" rx="9" fill="#f2f4f7" stroke="#92a0b2"/>
+    <text x="599" y="208" font-size="17" font-weight="bold">Delete allein</text>
+    <text x="599" y="232" font-size="15">Kein Robot_info-Zugriff in diesem Pfad.</text>
+    <path d="M294 252V279" stroke="#4d6380" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="32" y="301" font-size="17" font-weight="bold">Physische Tabelle mit 30 Einträgen</text>
+    <rect x="32" y="312" width="695" height="54" rx="7" fill="#dfeee1" stroke="#5b9d71"/>
+    <rect x="727" y="312" width="188" height="54" rx="7" fill="#fff1cf" stroke="#c6a150"/>
+    <rect x="915" y="312" width="173" height="54" rx="7" fill="#f8dddd" stroke="#c76b6b"/>
+    <text x="48" y="334" font-size="16" font-weight="bold">0 … 23</text>
+    <text x="48" y="353" font-size="14">deklarierte Roboter</text>
+    <text x="741" y="334" font-size="16" font-weight="bold">24 … 29</text>
+    <text x="741" y="353" font-size="14">Restkapazität</text>
+    <text x="929" y="334" font-size="16" font-weight="bold">30 … 255</text>
+    <text x="929" y="353" font-size="14">außerhalb</text>
+    <rect x="32" y="388" width="1056" height="106" rx="10" fill="#f6f8fa" stroke="#a2aec0"/>
+    <text x="52" y="417" font-size="17" font-weight="bold">Zwei getrennte Prüfungen</text>
+    <text x="52" y="441" font-size="16">Tatsächlicher Roboter: i &lt; Anzahl deklarierter Typen (bereits bestehende Prüfung).</text>
+    <text x="52" y="464" font-size="16">Aktiver Spawn: i &lt; 30 — auch bei einem Nicht-Roboter. Werte des gelesenen Soundfelds sind separat zu prüfen.</text>
+    <text x="52" y="483" font-size="13" fill="#53647a">Nur derzeit belegte, nicht zum Löschen markierte Ziele; keine zeitliche Simulation.</text>
+  </g>
+</svg>

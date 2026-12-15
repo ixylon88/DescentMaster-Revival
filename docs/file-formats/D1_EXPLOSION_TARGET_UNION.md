@@ -64,12 +64,86 @@ N=78); at most 340. A dormant union receives no invented clip
 restriction. The existing explosion-target diagnostic section
 is used for both union branches.
 
+## Secondary explosion: physical robot sound-field index
+
+Follow-on on the same branch. The spawn sequence at
+[FIREBALL.C:1045–1087](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L1045-L1087)
+selects a secondary explosion clip, creates an explosion and
+conditionally handles contained objects. The subsequent
+`Robot_info[del_obj->id].exp2_sound_num` read is **not** guarded
+by an object-type predicate. The sound result's sign is tested
+*after* indexing. In contrast, the direct delete path does
+not read that robot field.
+
+The saved object ID at byte 5 is unsigned (OBJECT.H:404–405).
+ROBOT.H:182 defines 30 physical entries, ROBOT.C:111 allocates
+the array, and BM.C:138–139 reads the declared count separately
+from all 30 entries. If N robot types are declared, an actual
+robot still needs its existing ID < N predicate. But a
+nonrobot target of a scheduled spawn may safely address the
+physical slot N..29 for this specific access. Do not require
+a robot type or ID < N for all targets. The raw 255 object ID
+is not a sentinel; object type 255 denotes an unused slot.
+
+The additional physical predicate for an active, occupied,
+unflagged target is ID < 30 whenever the saved spawn stage is
+active. It is evaluated independently of the earlier model
+and union checks during the same targeted reread. Diagnostic:
+`explosion spawn robot index`, resource status 8, after reading
+the target record. No PIG changes, metadata bytes, extra file
+reads, full object pass, writer or authorization change.
+A source flagged for deletion remains excluded by the prior
+stage collector. Direct delete alone and negative/inactive
+spawn markers do not trigger this predicate.
+
+The physical bound does not validate the sound value at the
+selected slot, its translation, the selected explosion clip
+or the contained-object producer. The published DIGI.C
+implementation of the positional link entrypoint is stubbed
+at lines 1675–1679; do not infer retail sound behavior from
+that stub. Actual DOS executable behavior, rather than a
+source-only sound call, must be established separately.
+The original-game runtime was not executed for this increment.
+
+### Deutschsprachige Erläuterung
+
+![Physische Robotertabelle und aktive Spawn-Stufe](../research/figures/d1-explosion-spawn-robot-index.svg)
+
+Beim Spawn greift die Engine auf die Roboter-Metadaten zu,
+auch wenn die Objekt-ID zum Beispiel eine Geisel oder ein
+Dekorationsobjekt bezeichnet. Für eine tatsächlich belegte
+Robotereinheit ist die bisherige Bedingung i < N nötig;
+für den zusätzlichen unbedingten Arrayzugriff genügt zunächst
+0 ≤ i < 30. Die beiden Bedingungen sind nicht gleich:
+Bei N = 24 sind die Plätze 24 bis 29 physisch vorhanden,
+obwohl sie keine deklarierten Robotertypen bezeichnen. Ob das
+dort gelesene Soundfeld sicher weiterverarbeitet werden kann,
+ist eine gesonderte Frage.
+
+Die Prüfung unterscheidet Spawn von Delete, berücksichtigt
+die bisherigen Aktivitätsbedingungen und benutzt die bereits
+vorhandene gezielte zweite Objektlesung. Alle 1.057.452
+Vergleiche mit dem unabhängigen Orakel stimmen überein.
+15 verschiedene zugeordnete Referenzspielstände aus fünf
+passenden Installationen: 1.263 aktive betrachtete Objekte,
+alle 1.263 IDs innerhalb der physischen Grenze. Keine
+originale aktive Explosionsstufe; Referenzvarianten wurden
+hypothetisch in temporären Puffern geprüft. Die Originaldaten
+blieben unverändert.
+
+**Nächster Schritt:** die tatsächlich konsumierten Sound- und
+Explosionsclip-Werte der Spawn-Stufe untersuchen, dann
+Ziel-Lebensdauer und zeitliche Abfolge. Der vollständige
+Forschungsbericht bleibt bei diesem Branch wegen der
+blockierten Übertragung des historischen Gesamtdokuments
+noch zu ergänzen; kein separates Forschungsjournal angelegt.
+
 ## Limitations
 
 This is a scoped snapshot access/draw check, not an explosion
 simulation. Repeated/ordered stages, reusing a changed word for
 another Dead index, target liveness/identity and unguarded accesses
-elsewhere in the spawn sequence (including the robot sound lookup),
+elsewhere in the spawn sequence (including the value of the robot sound field),
 mixed polygon/controller states, numeric physics, other producers,
 and unscheduled future explosions remain open. The original game,
 Windows and legacy targets have not been executed in this increment;

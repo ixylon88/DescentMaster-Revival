@@ -74,6 +74,15 @@ static int dead_draw(const DmsD1PigMetadata *m, unsigned long model,
     return !link || model_draw(m, link - 1U, parts, override, type, id);
 }
 
+/* The scheduled secondary explosion reads Robot_info[id].exp2_sound_num
+   without a target type test. Only an active spawn reaches that lookup.
+   The loader reads all 30 physical entries, not just declared robots. */
+int dms_d1_resource_explosion_spawn_index(const unsigned char p[264], int spawn)
+{
+    if (!spawn || p[4] == 255U || (p[13] & 2U)) return 1;
+    return p[5] < 30U;
+}
+
 /* An explosion can reach maybe_delete_object even for a nonpolygon
    target. Dead indexes the first render-union word unconditionally.
    No Dying lookup occurs in that renderer case. */
