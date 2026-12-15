@@ -153,9 +153,12 @@ static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
     *boss = b[298];
-    if (guns == 0UL) return 1;
     model = le32(b);
     if (model >= 85UL) return 0;
+    /* Every declared robot may be materialized, even without guns.
+       The nonzero minimum also marks its model as a morph candidate. */
+    if (required[model] == 0U) required[model] = 1U;
+    if (guns == 0UL) return 1;
     for (i = 0U; i < guns; ++i) {
         index = b[104U + i];
         if (index >= 10U) return 0;
@@ -526,6 +529,7 @@ static int texture_translation(PigReader *r, unsigned char textures[BITMAP_SET_B
 #define MODEL_PENDING 128U
 #define MODEL_COMMAND_LIMIT 65536UL
 #define MODEL_POINT_CAPACITY 1000U
+#define MODEL_MORPH_CAPACITY 200U
 #define MODEL_POLYGON_CAPACITY 25U
 #define MODEL_ANGLE_CAPACITY 10U
 #define MODEL_POINT_BYTES (MODEL_POINT_CAPACITY / 8U)
@@ -567,12 +571,13 @@ typedef struct ModelGlow {
 typedef struct ModelEntry {
     unsigned long offset, uses, commands;
     unsigned char root, slot, calls, instances;
+    unsigned char morph_count; /* Max reachable definition length, capped at 201. */
     ModelGlow glow;
 } ModelEntry;
 
 typedef struct ModelCost {
     unsigned long commands;
-    unsigned int calls, instances;
+    unsigned int calls, instances, morph_count;
 } ModelCost;
 
 typedef struct ModelFlow {
@@ -583,7 +588,7 @@ typedef struct ModelFlow {
 } ModelFlow;
 
 typedef struct ModelCommand {
-    unsigned int length, first_call, second_call;
+    unsigned int length, first_call, second_call, point_first, point_count;
     int eof;
 } ModelCommand;
 
@@ -639,6 +644,7 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
         !take(r, b, 2U)) return 0;
     op = le16(b);
     cmd->first_call = cmd->second_call = 0U;
+    cmd->point_first = cmd->point_count = 0U;
     cmd->eof = op == 0U;
     switch (op) {
     case 0U:
@@ -653,6 +659,8 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
         if (n == 0U || first >= MODEL_POINT_CAPACITY ||
             n > MODEL_POINT_CAPACITY - first) return 0;
         cmd->length = header + 12U*n;
+        cmd->point_first = first;
+        cmd->point_count = n;
         if (points)
             for (i = first; i < first+n; ++i) set_bit(points->defined, i);
         break;
@@ -836,6 +844,7 @@ static int model_include_cost(ModelCost *sum, const ModelEntry *child,
         child->instances > MODEL_INSTANCE_CAPACITY - 1U - instance)
         return 0;
     sum->commands += child->commands;
+    if (child->morph_count > sum->morph_count) sum->morph_count = child->morph_count;
     depth = (unsigned int)child->calls + nested;
     if (depth > sum->calls) sum->calls = depth;
     depth = (unsigned int)child->instances + instance;
@@ -900,6 +909,7 @@ static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum,
     entry->commands = cost->commands;
     entry->calls = (unsigned char)cost->calls;
     entry->instances = (unsigned char)cost->instances;
+    entry->morph_count = (unsigned char)cost->morph_count;
     for (j = 0U; j < MODEL_POINT_BYTES; ++j) {
         if (entry->root && sum->required[j]) return 0;
         any |= (unsigned int)(sum->required[j] | sum->defined[j]);
@@ -937,7 +947,7 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
         next = i+1U < flow->count ? flow->entries[i+1U].offset : size;
         memset(&sum, 0, sizeof(sum));
         cost.commands = 0UL;
-        cost.calls = cost.instances = 0U;
+        cost.calls = cost.instances = cost.morph_count = 0U;
         glow.exits[0] = MODEL_GLOW_NONE;
         glow.exits[1] = MODEL_GLOW_ZERO;
         glow.exits[2] = MODEL_GLOW_OTHER;
@@ -948,6 +958,9 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
                 cmd.length > next-off) return 0;
             ++work;
             ++cost.commands;
+            if (cmd.point_count > cost.morph_count)
+                cost.morph_count = cmd.point_count > MODEL_MORPH_CAPACITY ?
+                    MODEL_MORPH_CAPACITY+1U : cmd.point_count;
             if (cmd.eof) break;
             if (cmd.first_call &&
                 (cmd.first_call > size-off-2UL ||
@@ -968,13 +981,57 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
     return 1;
 }
 
+/* A morph call reads every alternate definition from the initial
+   root's source base, not from that command's destination index.
+   The reverse summaries include the maximum count across shared
+   calls and tail continuations. The initial ranges remain live
+   while descendants animate; completed visible parts still read them.
+   Normal rotated destination bounds and must-define checks already
+   passed. No historical unused final fan fetch is required here. */
+static int model_morph(PigReader *r, unsigned long start, unsigned long size,
+    const unsigned char *roots, const unsigned char parents[10],
+    unsigned int n, unsigned int textures, const ModelFlow *flow)
+{
+    unsigned char occupied[MODEL_MORPH_CAPACITY/8U];
+    unsigned int i, j, node, depth, entry;
+    unsigned long off;
+    ModelCommand cmd;
+    memset(occupied, 0, sizeof(occupied));
+    /* draw_model scans all children, even index zero. A root
+       parent inside the declared tree would allow reactivation. */
+    if (parents[0] < n) return 0;
+    for (i = 0U; i < n; ++i) {
+        node = i;
+        depth = 1U; /* Object instance, then each tree edge. */
+        while (node != 0U) {
+            if (node >= n || depth == MODEL_INSTANCE_CAPACITY) return 0;
+            node = parents[node];
+            ++depth;
+        }
+        off = le32(roots+4U*i);
+        entry = model_entry_index(flow, off);
+        if (entry == flow->count || flow->entries[entry].offset != off ||
+            flow->entries[entry].instances > MODEL_INSTANCE_CAPACITY-depth ||
+            !model_command(r, start, size, off, textures, &cmd, NULL, NULL) ||
+            cmd.point_count == 0U || cmd.point_first >= MODEL_MORPH_CAPACITY ||
+            cmd.point_count > MODEL_MORPH_CAPACITY-cmd.point_first ||
+            flow->entries[entry].morph_count > cmd.point_count) return 0;
+        for (j = cmd.point_first; j < cmd.point_first+cmd.point_count; ++j) {
+            if (is_marked(occupied, j)) return 0;
+            set_bit(occupied, j);
+        }
+    }
+    return 1;
+}
+
 /* Revisit each descriptor instead of retaining 85 root tables or
    allocating a model-sized buffer. The first pass established the
    complete descriptor/payload/tail boundary. */
 static int model_payloads(PigReader *r, const DmsD1PigMetadata *m,
-    unsigned long descriptors, unsigned long payload, unsigned long tail)
+    unsigned long descriptors, unsigned long payload, unsigned long tail,
+    const unsigned char required[85])
 {
-    unsigned char b[52], textures;
+    unsigned char b[52], textures, parents[10];
     unsigned int i, n;
     unsigned long desc, size;
     ModelFlow *flow;
@@ -994,7 +1051,10 @@ static int model_payloads(PigReader *r, const DmsD1PigMetadata *m,
         if (le32(b) != n || textures > MODEL_TEXTURE_CAPACITY ||
             size > tail-payload ||
             !model_stream(r, payload, size, b+12U, n, textures, flow) ||
-            !model_definitions(r, payload, size, textures, flow)) {
+            !model_definitions(r, payload, size, textures, flow) ||
+            (required[i] && (!seek_to(r, desc+452UL) ||
+                !take(r, parents, sizeof(parents)) ||
+                !model_morph(r, payload, size, b+12U, parents, n, textures, flow)))) {
             ok = 0;
             break;
         }
@@ -1063,7 +1123,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     if (r->limit - r->pos < 6640UL ||
         payload != r->limit - r->pos - 6640UL) return 0;
     tail = r->pos + payload;
-    if (!model_payloads(r, m, descriptors, r->pos, tail)) return 0;
+    if (!model_payloads(r, m, descriptors, r->pos, tail, required)) return 0;
     return object_textures(r, pointers, &range, texture_bitmaps) &&
         texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }
