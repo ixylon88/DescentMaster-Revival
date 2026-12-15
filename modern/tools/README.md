@@ -2633,3 +2633,51 @@ Tested Git blobs:
 Local source files reconstructed from exact base blobs, not a
 full Git checkout. RLE row decoding and cache arithmetic are
 outside this increment. See [format notes](../../docs/file-formats/D1_PIG_METADATA.md).
+
+## D1 RLE row structure research (PR #141)
+
+Run from the repository root with Python 3. No proprietary
+resource is required for the synthetic tests. The optional 7z
+reader uses libarchive via ctypes; the reference PIG is gated
+by the same Registered SHA-256 as the preceding tools.
+
+```sh
+python modern/tools/inspect_d1_rle_rows.py --self-test
+python modern/tools/inspect_d1_rle_rows.py --self-test --archive /path/to/local-reference.7z
+# Alternatively, a separately held fingerprint-matched PIG:
+python modern/tools/inspect_d1_rle_rows.py --pig /path/to/DESCENT.PIG
+inkscape docs/research/figures/d1-rle-rows.svg --export-type=png --export-filename=/tmp/d1-rle-rows.png
+```
+
+The audit reuses the #139 directory and wall-candidate helpers.
+It checks each RLE block against the total-size word, byte row
+lengths, grammar and exact decoded width; no decoded pixel is
+stored or written. Only aggregate counts/ranges are printed.
+Normal, low-memory and union candidate counts can overlap.
+Synthetic tests compare the exact bounded token-count model
+against a regular grammar; they also exercise all run-count/value
+pairs and malformed row/table boundaries. One-pixel run values
+are not restricted to a particular palette range.
+
+Observed with Python 3.12.16, libarchive.so.13 and Inkscape 1.4:
+77,130 small grammar/width comparisons, 256 literal candidates,
+7,936 run-count/value pairs, 1,024 generated rows (three checks
+each), 8 positive/15 negative block cases all pass. All 1,472
+RLE records, 85,020 rows, no outlier; 83 raw records excluded.
+2,755,893 compressed bytes vs 5,858,546 raw-equivalent bytes;
+five identical reference PIG occurrences; archive unchanged.
+The SVG example and maximum block extent are included in the tests.
+SVG rendered and visually inspected. Source basis and detailed
+inventory: [format notes](../../docs/file-formats/D1_PIG_METADATA.md).
+
+Exact local and GitHub source blobs used:
+- inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- docs/research/figures/d1-rle-rows.svg: 19f65892ec55759bc4f9be9d853ec046aee5eb1f
+
+No local full checkout available; reused helper files matched the
+actual merged base blobs. No new C89 code or Windows build, no
+full save/archive mutation matrix or original game runtime rerun.
