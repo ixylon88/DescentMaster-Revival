@@ -2350,3 +2350,186 @@ save matrix. No proof of numerical lighting or geometry,
 actual morph eligibility, LOD and alternate lists, network,
 arbitrary call contexts or cache lifecycle. #54 remains open.
 [Reproduction](../../modern/tools/README.md).
+
+
+
+## Morph producer eligibility and alternate interpreter (PR #151, research only)
+
+Unlike normal drawing, morphing stages points in an additional
+per-object array of 200 vectors, with parallel displacement and
+remaining-time arrays. The released source declares five concurrent
+morph slots; no free slot means morph_start returns without changing
+the object. Sources:
+[MORPH.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.H#L65-L82),
+[MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L172-L451).
+The initial submodel must begin with DEFPOINTS or DEFP_START and
+contain at least one point (find_min_max reads the first vector
+before looping). The producer uses first=0 or the encoded unsigned
+first index. Its assertion is first+count < 200; physical array
+accesses require first+count <= 200. Distinguish the original
+assert condition from the exclusive physical bound.
+
+### Which models enter the alternate interpreter?
+
+Two concrete producers in the pinned tree:
+[FUELCEN.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L528-L572)
+creates an AI robot and selects Robot_info[id].model_num;
+[factory choice and start](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L719-L774)
+enumerates the bits of the 32-bit matcen robot_flags, then invokes
+morph_start for the chosen robot.
+[AI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2147-L2186)
+creates a gated robot with the model from its robot descriptor;
+the [boss table](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L399-L401)
+contains 13 distinct robot IDs (0, 1, 8, 9, 10, 11, 12, 15, 16,
+18, 19, 20, 22). These are positive call-site witnesses, not an
+exhaustive whole-program or demo/network proof. Other normal models,
+including variants selected through other render pathways, do not
+become morph candidates merely by appearing in the PIG.
+
+morph_start switches CT_AI/RT_POLYOBJ to CT_MORPH/RT_MORPH
+and stores the original control, movement and physics. Root zero
+starts first. Its initial points are projected toward a small
+bounding box; child points start at zero in their own coordinate
+space. Approximate direction and distance use fixed-point quick
+normalization and a rate of 3 units/s. A point is integrated with
+the elapsed frame time until its timer expires, then snapped to the
+target. Completing a parent marks it visible and starts all
+children. Completion of all active submodels restores the original
+state. [MORPH.C update and draw](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L280-L383).
+The separate draw walks the active parent tree (including completed
+parts), sorted using each child's separating normal, with an
+external object instance and nested child instances.
+[MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L455-L569).
+Parent byte zero must not refer back to any declared node in this
+tree; every other declared node should reach zero without a cycle.
+Completed and animated parts share the same point storage, so
+overlapping root ranges are suspicious even after one part completes.
+The normal independent point-flow test remains necessary.
+
+The save producer explicitly finalizes live RT_MORPH objects
+before serializing the object array, restoring normal state or
+marking an object without morph data dead and neutralizing its
+control/movement. See [STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L685-L710).
+This supports investigating actual runtime producers instead of
+assuming a save contains the transient point arrays. No new
+save-side rule is added here.
+
+### Four replacement handlers and two distinct point indices
+
+[INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L710-L737) replaces
+the two point definitions, and
+[alternate dispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L962-L989)
+also substitutes flat/textured polygon handlers. SORTNORM,
+RODBM, SUBCALL and GLOW remain shared. Morph calls begin at the
+declared submodel entry (not necessarily whole-model byte zero).
+They pass the address of morph_vecs[root.first]. Every point
+definition encountered in this invocation reads from that same
+base, even within a shared call; DEFPOINTS writes rotated points
+starting at zero, DEFP_START at its own encoded destination index.
+For a later definition of m points the source range is therefore
+[root.first, root.first+m), not [definition.first, definition.first+m).
+A later definition may read beyond that root's initialized prefix
+even if its destination fits the normal 1000-point table.
+The alternate textured handler calculates surface light itself,
+does not consume the normal GLOW value; morph entry does not
+initialize the normal GLOW globals. Keep shared-handler state and
+actual caller conditions separate. No GLOW, RODBM, SUBCALL or
+additional point definition was reachable from any declared
+separate entry of the 24 candidate robot models in the reference.
+
+### Triangle fans and the unused final read
+
+Flat/textured morph handlers split n-gons into n-2 triangles with
+a fixed first vertex. For example a quadrilateral is drawn as
+(0,1,2), (0,2,3). For n>3 the assembly advances the last vertex
+after *every* iteration, including the last; it fetches one extra
+16-bit point index at polygon_offset + 30 + 2*n and computes a
+point pointer, which is not used to draw another triangle.
+For even n this is the padding word. For odd n it reads the next
+word (textured: first U word; flat: following opcode). The normal
+decoder already bounds the command and its continuation. A
+textured fan also advances U,V and fetches one additional pair
+of 32-bit values starting at polygon_offset + command_size,
+with exclusive end +8, after the final draw.
+[Fan loops](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L739-L955).
+It does not read a third light component there; the computed
+morph surface light is reused. The three-vertex shortcut does
+not make this extra index/UV fetch.
+
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L150-L156) allocates
+model_data_size bytes for each model. Even if allocator rounding
+happens to make more bytes accessible, a read crossing this logical
+extent is not justified by the model format. The fetched final
+values are not subsequently consumed in drawing that fan. This is
+a historical out-of-extent read, not evidence of a corrupt UV
+field, and not proof of an observed DOS fault. A safe independent
+consumer should omit the unused final advance; a format validator
+must not require invented padding or reject the reference
+merely to accommodate the historical access.
+
+### Static reference results
+
+The read-only inspector maps all 24 declared robot records to
+24 distinct model indices (conservative set for custom level
+flags). It then pairs the five fingerprint-matched PIG occurrences
+with the HOGs in their own installation directories, deduplicates
+by SHA-256 (two HOGs, 30 distinct RDLs), and reads 79 matcen records.
+For RDL LVLP v1 / game fileinfo v25 the game data pointer is at
+byte 12; the packed 119-byte game_fileinfo's final three i32s
+(offset 107) are the matcen offset, count and record size.
+Matcen records are 16 bytes, flags the first unsigned 32-bit word,
+maximum 20 centers. See
+[GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C#L423-L452),
+[explicit read](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C#L1249-L1278),
+[matcen loader](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C#L1461-L1476),
+[FUELCEN.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.H#L221-L233).
+Only record extents and used robot flag range are checked, not
+trigger reachability or whether a spawn actually happened.
+18 distinct robot IDs occur in those masks; the 13 boss gate
+IDs are a subset. Models corresponding to that union are
+0, 2, 3, 5, 9, 11, 14, 16, 18, 19, 20, 24, 25, 28, 30, 32,
+34, 36.
+
+| Metric | All models (hypothetical) | Declared robot models | Built-in factory or boss candidates |
+|---|---:|---:|---:|
+| Distinct models | 78 | 24 | 18 |
+| Separate entries | 187 | 124 | 94 |
+| Maximum exclusive point end | 407 | 160 | 142 |
+| Root point ranges over 200 | 8 | 0 | 0 |
+| Textured fans (unique commands) | 1808 | 667 | 525 |
+| Unused final U/V reads crossing payload | 18 | 5 | 4 |
+
+All 187 entries begin with a point definition; ranges within
+each descriptor are disjoint, parent trees rooted, no later
+point definition or SUBCALL reachable from a declared entry,
+no incoming rotated points required. No extra index read crosses
+the payload. The eight excessive root point ends are in five
+non-robot models (40, 42, 43, 44, 45). All 24 declared robot
+models fit the strict original assertion; candidate UV outliers
+are model IDs 7, 14, 18, 24, 34. Only 7 is outside the observed
+factory/boss set. The boss subset has three cases (14, 18, 24).
+Maximum extra UV extent beyond the allocated payload is four
+bytes. These are static command locations, not runtime reaction
+or frame counts.
+
+Original source blobs (pinned above):
+MORPH.C 6c4d7b123bd0a4749e3c0486300e01de2240564c,
+MORPH.H 0ba61af1dc06e659b2b4bf78ee91f338641a475d,
+FUELCEN.C 8af10e2644805f1dd41a73df71b24198d386c0bd,
+AI.C 85a092e4844ff0f3ff17405438052a91883ce876,
+STATE.C 49acde87f394f336ab9167b3970d701ad7494204,
+POLYOBJ.H 7bd62b7bb5126dea7f483be3a94c0147fcf10114,
+ROBOT.H 348df42c7122178906a5cd9ca2f56ad3f080a4d8,
+INTERP.ASM c0728b4c99799c6ad8ec22fe91f557dae3b04c9d,
+BM.C 07f0c5dc309cbe5afad84d82c0836b707683d99e,
+GAMESAVE.C 60653fc8a80c4f41a5e799bbba13be31b3180f64,
+FUELCEN.H 16a7bb4c771d740c2b8c4f6ee27f3d93444d7c2e.
+51 synthetic checks plus fingerprinted archive analysis;
+[reproduction and exact tool blobs](../../modern/tools/README.md).
+No C89 changes in this research increment. Next establish a
+bounded candidate-only producer/consumer rule (including parent
+tree/instance depth and point-source slices); explicitly keep
+the historical unused fan reads a diagnostic, not a new global
+format rejection. Additional runtime callers, demo/network,
+geometry/cache, LOD and override paths are unproven. #54 remains
+open; no original-game runtime or platform build.
