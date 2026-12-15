@@ -135,6 +135,100 @@ static void test_visibility_masks(void)
         !m.face && !m.side && !m.center,"invalid topology mask");
 }
 
+/* Immutable abstract contacts, never game geometry. */
+static DmsD1PortalNode portals[101];
+static void portal_reset(unsigned int count)
+{
+    unsigned int i,j;
+    for (i=0U;i<count;++i) {
+        DmsD1PortalNode *n = &portals[i];
+        n->face_mask = n->pass_mask = n->wall_mask = n->unknown_mask = 0U;
+        n->center_mask = 1U;
+        for (j=0U;j<6U;++j) n->children[j] = 65535U;
+        for (j=0U;j<12U;++j) n->distance[j] = 0UL;
+    }
+}
+
+static void portal_pass(unsigned int s, unsigned int f, unsigned int c)
+{
+    portals[s].children[f/2U] = (unsigned short)c;
+    portals[s].face_mask |= 1U<<f;
+    portals[s].pass_mask |= 1U<<f;
+}
+
+static void portal_wall(unsigned int s, unsigned int f, unsigned long distance)
+{
+    portals[s].face_mask |= 1U<<f;
+    portals[s].wall_mask |= 1U<<f;
+    portals[s].distance[f] = distance;
+}
+
+static void test_portal_audit(void)
+{
+    DmsD1PortalReport r;
+    unsigned int i;
+    portal_reset(3U);
+    portals[0].center_mask = 0U;
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_ENDPOINT &&
+        r.endpoint==0U && r.entered==1U, "portal same segment");
+    portals[0].center_mask = 1U;
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_UNRESOLVED &&
+        r.endpoint==65535U, "no wall not proof of endpoint");
+    portal_pass(0U,0U,1U); portal_pass(1U,0U,0U);
+    portal_pass(1U,2U,2U); portal_pass(2U,0U,0U);
+    portals[2].center_mask = 0U;
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_ENDPOINT &&
+        r.endpoint==2U && r.entered==3U && r.entry_skips==1U &&
+        r.visited_skips==1U, "portal cycle and back edge");
+    portal_pass(0U,1U,1U);
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_ENDPOINT &&
+        r.visited_skips==2U, "second triangle same child already visited");
+    portal_wall(2U,2U,10UL); portal_wall(0U,2U,10UL);
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_WALL &&
+        r.wall_segment==2U && r.nearest==10UL, "strict equal distance keeps earlier DFS wall");
+    portal_wall(0U,2U,9UL);
+    check(dms_d1_portal_audit(portals,3U,0U,&r)==DMS_D1_PORTAL_WALL &&
+        r.wall_segment==0U && r.wall_face==2U && r.nearest==9UL, "global nearest distance");
+    portal_reset(2U);
+    portals[0].children[0] = 65534U;
+    portal_wall(0U,0U,1UL);
+    portal_pass(0U,2U,1U);
+    portals[1].children[0] = 65534U;
+    portal_wall(1U,0U,2UL);
+    check(dms_d1_portal_audit(portals,2U,0U,&r)==DMS_D1_PORTAL_WALL &&
+        r.wall_segment==1U && r.entry_skips==1U, "root external sentinel skipped, child external not skipped");
+    portal_reset(1U);
+    portal_wall(0U,0U,2147483647UL);
+    check(dms_d1_portal_audit(portals,1U,0U,&r)==DMS_D1_PORTAL_UNRESOLVED &&
+        r.wall_segment==65535U, "maximum distance does not beat initial best");
+    portals[0].face_mask |= 2U; portals[0].unknown_mask = 2U;
+    check(dms_d1_portal_audit(portals,1U,0U,&r)==DMS_D1_PORTAL_UNKNOWN &&
+        r.stop_segment==0U && r.stop_face==1U, "unknown contact not clear");
+    portal_reset(101U);
+    for (i=0U;i<100U;++i) portal_pass(i,0U,i+1U);
+    portal_pass(0U,2U,100U);
+    check(dms_d1_portal_audit(portals,101U,0U,&r)==DMS_D1_PORTAL_LIMIT &&
+        r.discovered==100U && r.entered==99U && r.stop_segment==98U,
+        "global stop before 100th segment entry");
+    portal_reset(99U);
+    for (i=0U;i<98U;++i) portal_pass(i,0U,i+1U);
+    portals[98].center_mask=0U;
+    check(dms_d1_portal_audit(portals,99U,0U,&r)==DMS_D1_PORTAL_ENDPOINT &&
+        r.endpoint==98U && r.entered==99U, "99 complete segment entries");
+    portal_reset(2U);
+    portal_pass(0U,0U,1U); portals[1].face_mask=4096U;
+    check(dms_d1_portal_audit(portals,2U,0U,&r)==DMS_D1_PORTAL_INVALID &&
+        !r.entered && r.wall_segment==65535U, "invalid reached node clears report");
+    portal_reset(1U);
+    portal_pass(0U,0U,65535U);
+    check(dms_d1_portal_audit(portals,1U,0U,&r)==DMS_D1_PORTAL_INVALID,
+        "cannot pass boundary sentinel");
+    check(dms_d1_portal_audit(NULL,1U,0U,&r)==DMS_D1_PORTAL_INVALID,
+        "null node table");
+    check(dms_d1_portal_audit(portals,1U,0U,NULL)==DMS_D1_PORTAL_INVALID,
+        "null audit report");
+}
+
 int main(void)
 {
     unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
@@ -174,6 +268,7 @@ int main(void)
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
     test_visibility_masks();
     test_lookup();
+    test_portal_audit();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
