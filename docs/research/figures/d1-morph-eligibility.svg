@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="465" viewBox="0 0 920 465">
+  <title>Auswahl von Morph-Kandidaten und Befunde in den Registered-Referenzressourcen</title>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#45627f"/></marker></defs>
+  <rect width="920" height="465" rx="18" fill="#f0f5fa"/>
+  <g font-family="sans-serif" text-anchor="middle" fill="#17263b">
+    <rect x="25" y="20" width="870" height="65" rx="12" fill="#dce7f4" stroke="#92acc9"/>
+    <text x="460" y="47" font-size="20" font-weight="bold">78 Polygonmodelle · 187 separate Einstiege</text>
+    <text x="460" y="70" font-size="15">D1 Registered 1.5: PIG-Fingerprint und zugehörige HOGs</text>
+    <path d="M460 85V101H245V116M460 101H675V116" fill="none" stroke="#45627f" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="25" y="119" width="440" height="88" rx="12" fill="#d9ebff" stroke="#87b2df"/>
+    <text x="245" y="146" font-size="19" font-weight="bold">24 Robotermodelle</text>
+    <text x="245" y="170" font-size="15">124 separate Einstiege · max. Punktende 160</text>
+    <text x="245" y="192" font-size="15">0 Bereichsüberschreitungen · 5 UV-Nachlesefälle</text>
+    <rect x="477" y="119" width="418" height="88" rx="12" fill="#e8ebef" stroke="#b1b8c1"/>
+    <text x="686" y="146" font-size="19" font-weight="bold">54 andere Modelle</text>
+    <text x="686" y="170" font-size="15">8 Punktbereiche über 200 · max. Ende 407</text>
+    <text x="686" y="192" font-size="15">Nicht über Robotertabelle als Morph-Kandidat belegt</text>
+    <path d="M245 207V224H245V240" stroke="#45627f" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <rect x="25" y="243" width="440" height="91" rx="12" fill="#dcf5e4" stroke="#83b99a"/>
+    <text x="245" y="268" font-size="18" font-weight="bold">18 belegte mögliche Spawnmodelle</text>
+    <text x="245" y="291" font-size="15">30 RDLs · 79 Fabrikdatensätze · 13 Boss-Typen</text>
+    <text x="245" y="313" font-size="15">94 separate Einstiege · max. Punktende 142</text>
+    <path d="M465 288H486" stroke="#45627f" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="491" y="243" width="404" height="91" rx="12" fill="#fff3cd" stroke="#c5a75d"/>
+    <text x="693" y="268" font-size="18" font-weight="bold">4 zusätzliche UV-Lesezugriffe</text>
+    <text x="693" y="292" font-size="15">Modelle 14, 18, 24, 34</text>
+    <text x="693" y="313" font-size="15">Bis 4 Bytes über das Modellende, nicht gezeichnet</text>
+    <rect x="25" y="360" width="870" height="80" rx="12" fill="#fff" stroke="#b6c9df"/>
+    <text x="460" y="386" font-size="17" font-weight="bold">Folgerung: die 200-Punkte-Grenze gehört zum Morph-Aufrufer.</text>
+    <text x="460" y="410" font-size="15">Die historischen UV-Nachlesefälle nicht als beschädigte Originaldaten werten.</text>
+    <text x="460" y="430" font-size="13">Statische Kandidatenanalyse, keine Laufzeitbeobachtung; noch keine neue C89-Regel.</text>
+  </g>
+</svg>

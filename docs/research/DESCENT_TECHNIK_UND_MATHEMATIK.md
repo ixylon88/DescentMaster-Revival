@@ -5023,6 +5023,19 @@ Triebwerksfläche unabhängig von der normalen Schattierung
 heller darstellen. Das ist keine eigene dynamische Lichtquelle
 und kein moderner Bloom-Filter.
 
+Ein vier Byte langer Befehl (zwei Byte Opcode, zwei Byte Index)
+genügt, um die nächste passende Texturfläche statt mit ihrer
+gewöhnlichen Schattierung mit dem Triebwerkswert zu beleuchten.
+Für G = 0,2 + 0,8 · r ergibt sich beim lokalen Spieler für
+r = 0, 0,5 und 1 idealisiert G = 0,2, 0,6 und 1. Bei anderen
+Physikobjekten ist r der Geschwindigkeitsbetrag geteilt durch
+50. Die Abbildung ist keine Messung der Pixelfarbe; die
+Festkommarechnung rundet und der Quelltext begrenzt den Wert
+hier nicht zusätzlich. Das Triebwerk kann in einem dunklen
+Gang hell aussehen, ohne dass GLOW selbst den Gang beleuchtet.
+
+![Drei schematische Triebwerkshelligkeiten bei 0, 50 und 100 Prozent Schub](figures/d1-glow-thrust.svg)
+
 ![Ausstehender GLOW-Index, bedingter Zugriff und beide SORTNORM-Reihenfolgen](figures/d1-glow-pending-state.svg)
 
 ### Wann wird der Index tatsächlich verwendet?
@@ -5126,3 +5139,125 @@ LOD, alternative Texturlisten, Netzpfad, Geometrie und
 Cache-Lebensdauer bleiben offen. Kein Originalspiel-Lauf,
 Plattform-Build oder vollständiger privater
 Savegame-Durchlauf in diesem Schritt.
+
+
+
+## [PR #151](https://github.com/ixylon88/DescentMaster-Revival/pull/151) — Morphing: ein eigener Punktvorrat und die tatsächlichen Kandidaten (2026-12-15)
+
+### Wie ein Roboter Gestalt annimmt
+
+Ein normaler Polygonzugriff dreht die fest gespeicherten
+Modellpunkte in den Betrachtungsraum. Bei der Materialisierung
+werden stattdessen alternative Punkte pro Objekt vorgehalten.
+Die Engine hat fünf Morph-Slots, je 200 Punkte mit
+Geschwindigkeitsvektoren und Restzeiten. Beginnt ein Morph,
+wird die Hauptform aus einer kleinen Begrenzungsbox entfaltet.
+Erst nach Abschluss einer Teilform starten deren Kinder aus
+ihrem lokalen Ursprung. Fertige Teile bleiben sichtbar.
+
+In idealisierter kontinuierlicher Schreibweise, bei Zielpunkt
+p, Startpunkt q und Rate v = 3 Einheiten/s:
+
+```text
+d = |p − q|
+T = d / v
+x(t) = q + min(1, t/T) · (p − q)     für d > 0
+x(t) = p                             für d = 0
+```
+
+Das Original verwendet approximierte Normierung und
+16.16-Festkommaarithmetik, integriert pro Frame und setzt
+den Punkt bei Ablauf des Timers exakt auf den Zielwert.
+Nach Abschluss der gesamten Hierarchie werden normale
+Steuerung, Bewegung, Physik und Rendering wiederhergestellt.
+Sogar beim Speichern beendet die Engine den Morph-Vorgang
+vor dem Schreiben der Objekttabelle (bei fehlenden
+Morph-Daten wird das Objekt zur Entfernung markiert).
+Die PIG-Modellbefehle bleiben unverändert.
+
+![Vom PIG über die Robotertabelle und Levelmasken zu belegten Morph-Kandidaten und den UV-Ausnahmen](figures/d1-morph-eligibility.svg)
+
+Der Unterschied ist für unsere C89-Prüfung entscheidend:
+Die normale Tabelle umfasst 1000 transformierte Punkte.
+Die Morph-Punktquelle umfasst nur 200. Bei der PIG-weiten
+Inventur hatten wir acht Punktbereiche oberhalb dieser
+Grenze gefunden. Eine pauschale Einschränkung auf 200
+würde also gültige normale Modelle verwerfen.
+
+Wir können diese Fälle präziser einordnen: Roboterfabriken
+wählen Roboter-IDs aus der 32-Bit-Maske ihrer Leveldatensätze,
+der Endgegner aus einer vorgegebenen Tabelle. Die Robotertabelle
+ordnet jede dieser IDs dem Polygonmodell zu. Von den 78
+Modellen der Registered-1.5-PIG gehören 24 zu den 24
+Roboterdefinitionen. In zwei zugehörigen HOGs mit 30
+unterschiedlichen RDLs und 79 Fabrikdatensätzen sind 18
+Robotertypen durch die Masken belegt; die 13 Typen der
+Boss-Tabelle sind darin enthalten. Das sind mögliche
+Materialisierungen, keine im Spiel beobachteten Ereignisse.
+Auch die sechs weiteren Robotermodelle bleiben für eigene
+Level konservative Kandidaten.
+
+| Eigenschaft | Alle Modelle | Roboter | Fabrik-/Boss-Kandidaten |
+|---|---:|---:|---:|
+| Modelle | 78 | 24 | 18 |
+| Separate Einstiege | 187 | 124 | 94 |
+| Größtes exklusives Punktende | 407 | 160 | 142 |
+| Punktbereiche über 200 | 8 | 0 | 0 |
+| Textur-Fächer (eindeutige Befehle) | 1808 | 667 | 525 |
+| Unbenutzte UV-Nachlesefälle jenseits des Modellendes | 18 | 5 | 4 |
+
+Die acht großen Punktbereiche gehören alle zu fünf
+Nicht-Robotermodellen (40, 42, 43, 44, 45).
+Alle 187 separaten Einstiege starten mit einer
+Punktdefinition; keine weiteren Definitionen oder SUBCALL
+sind von diesen Einstiegen erreichbar. Alle Parent-Bäume
+sind gewurzelt, alle Punktbereiche innerhalb eines
+Modells disjunkt. Der Morph-Interpreter ersetzt die
+Punktdefinitionen sowie die zwei Polygonhandler. Er liest
+alternative Punkte ab dem Startindex des **aufrufenden**
+Untermodells, schreibt aber ab dem Zielindex der jeweiligen
+Definition. Die anderen Handler bleiben geteilt.
+Bei den Robotereinstiegen werden weder GLOW noch RODBM
+erreicht.
+
+### Ein historischer unnötiger Lesezugriff
+
+Beim Morph-Rendering wird ein Vieleck als Dreiecksfächer
+gezeichnet: (0,1,2), (0,2,3), … mit insgesamt n−2
+Dreiecken. Die alte Schleife liest nach jeder Iteration
+den nächsten Index und bei Texturflächen das nächste U/V-Paar,
+auch nach dem letzten gezeichneten Dreieck. Drei-Eck-Polygone
+haben einen eigenen Pfad ohne diesen Nachlesevorgang.
+Das letzte U/V-Paar liegt ab Befehlsende; es werden acht
+Bytes gelesen, obwohl sie für diesen Fächer nicht mehr
+verwendet werden. Bei vier der 18 belegten möglichen
+Spawnmodelle (14, 18, 24, 34) reicht der Zugriff bis zu
+vier Bytes über das logische Modellende. Bei allen Roboter-
+modellen kommt Modell 7 hinzu. Das Original reserviert
+genau die deklarierte Modellgröße; mögliche Heap-Polster
+sind keine zugesicherten Formatbytes. Dass dieser Lesezugriff
+existiert, beweist weder einen beobachteten Absturz noch
+eine fehlerhafte Originaltextur.
+
+Für eine unabhängige sichere Implementierung lässt man die
+letzte unnötige Fortschaltung aus. Unsere Formatprüfung
+soll deswegen nicht die echten Originalmodelle ablehnen.
+Die Untersuchung führt noch keine neue C89-Sperre ein.
+Als nächstes werden die spezifischen Morph-Quellbereiche,
+Parent-Hierarchie und Instanzgrenzen kandidatenspezifisch
+bewertet, ohne die normalen Modelle auf 200 Punkte zu
+beschränken.
+
+51 synthetische Prüfungen, fünf Fingerprint-Übereinstimmungen,
+unverändertes Archiv. Die bisherigen Polygon-, Objektbitmap-
+und Wandbitmap-Inspector-Selbsttests bestanden. Beide SVGs
+wurden gerendert und visuell geprüft. Keine Originalassets,
+kein Spiel-Lauf, kein Plattform-Build und keine Änderung am
+Editor oder C89-Kern.
+
+[Morph-Implementierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C) ·
+[Alternative Interpreterhandler](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L708-L989) ·
+[Robotermaterialisierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L719-L774) ·
+[Boss-Tabelle](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L399-L401) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).

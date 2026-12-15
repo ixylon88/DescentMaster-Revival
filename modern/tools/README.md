@@ -3268,3 +3268,60 @@ complete private save matrix; CI tracked separately. Normal
 scalar caller abstraction only, no numeric lighting, actual
 visibility, morph/LOD/network/override, geometry or cache
 lifecycle proof.
+
+
+
+## D1 morph candidate inventory ([PR #151](https://github.com/ixylon88/DescentMaster-Revival/pull/151), research)
+
+Python 3.12.16 and libarchive.so.13; Inkscape 1.4 for
+figure rendering. From repo root:
+
+```sh
+python modern/tools/inspect_d1_morph_models.py --self-test
+python modern/tools/inspect_d1_morph_models.py --archive /path/to/local-reference.7z
+# Or PIG-only inventory (no paired level masks):
+python modern/tools/inspect_d1_morph_models.py --pig /path/to/DESCENT.PIG
+python modern/tools/inspect_d1_polygon_commands.py --self-test
+python modern/tools/inspect_d1_object_bitmaps.py --self-test
+python modern/tools/inspect_d1_wall_bitmaps.py --self-test
+inkscape docs/research/figures/d1-glow-thrust.svg --export-type=png --export-filename=/tmp/d1-glow-thrust.png
+inkscape docs/research/figures/d1-morph-eligibility.svg --export-type=png --export-filename=/tmp/d1-morph-eligibility.png
+```
+
+Locally executed combined --self-test --archive. Four
+synthetic factory-record cases plus 47 root, parent, range,
+alternate-input and fan cases, all 51 pass. Older inspectors:
+76 polygon, 41 object bitmap, wall bitmap 65536 signed
+coordinate and four 4096-coordinate rotations plus
+dimension/translation/directory/face assertions. Figures
+rendered and visually inspected. Exactly matched PIG SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe,
+five occurrences in five installation roots, all paired
+with HOGs; two distinct HOGs, 30 distinct RDLs, 79 factory
+records. Unchanged input SHA-256. Inventory: 78 models,
+187 roots, eight roots > 200, 18 final UV read extent
+outliers; 24 conservative robot models/124 roots/max end
+160/five outliers; factory or boss union 18/94/142/four.
+All counts are static (no spawn replay). No game data,
+file names inside archive, coordinates or raw UV bytes
+emitted. Model/type IDs are numerical metadata only.
+
+Exact tested blobs (local sources reconstructed, not
+full checkout, base 27128f90e6784fb9f574c2945d8538b23fbe6b7c):
+
+- modern/tools/inspect_d1_morph_models.py: 725dd301c80fadcda08a98481c7af4ebc8085536
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- docs/research/figures/d1-glow-thrust.svg: f8c5b8c4500664bc1a05626d00dae73570c18ebf
+- docs/research/figures/d1-morph-eligibility.svg: 5b4a506e6ec1feb48518037c9bde83617cda308a
+
+Pinned source links/blob IDs and precise assumptions in
+[format note](../../docs/file-formats/D1_PIG_METADATA.md).
+Not a full validator, does not run the engine or enforce
+new C89 conditions. Custom levels, demo and network
+callers and arbitrary runtime conditions not exercised.
+No local platform builds or save matrix; CI separate.
