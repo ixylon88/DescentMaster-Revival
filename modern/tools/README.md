@@ -2382,3 +2382,56 @@ inkscape docs/research/figures/d1-eclip-sound-mapping.svg --export-type=png --ex
 SVG blobs: a6251f3d73341c7b2963f5c44d26baefb123e9d1 and
 83974c957f164a77abc41de96653bc08c43d8678. Direct checkout transport
 authentication unavailable; GitHub connector used. No C89 changes.
+
+### Sound directory and alternate table matrix (PR #136, #54)
+
+Local GCC 12.2.0, Python 3.12.16, strict ANSI C89 and UBSan.
+Use the merge commit of #135 (dac804b5fc17fbd2ebcd7cfb619d68ec80981fb6)
+as the baseline. From the new checkout (old worktree path must be free):
+
+```sh
+git worktree add --detach /tmp/dms-sound-old dac804b5fc17fbd2ebcd7cfb619d68ec80981fb6
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all /tmp/dms-sound-old/modern/core/dms_d1_pig.c /tmp/dms-sound-old/modern/tests/test_d1_pig.c -o /tmp/dms-pig-old
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-pig-new
+/tmp/dms-pig-old
+/tmp/dms-pig-new
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pig-old /tmp/dms-pig-new --pig /path/to/DESCENT.PIG
+python modern/tools/verify_d1_eclip_basics.py /tmp/dms-pig-new
+```
+
+Add `--large-sparse` to the sound matrix only on a filesystem
+supporting cheap 2 GiB sparse files and a host with 64-bit C long.
+It creates temporary sparse files of sizes 2^31-1 and 2^31, not
+original game files. The aggregate length test uses ~9 MB synthetic
+overlapping sound spans, checks the exact signed allocation limit
+and one beyond. The script imports the existing synthetic Eclip
+fixture and reference hash; no new dependency besides the existing
+Python helpers. Old reader acceptance plus independent Python
+oracle determines expected results; successful reader stdout must
+match the old reader. No original is modified.
+
+Actual results: baseline 352, new 394 C89 checks, zero failures.
+Synthetic matrix 1289 (775/514), allocation 2 (1/1), sparse size
+2 (1/1), reference matrix 2537 (1447/1090); SHA-256 unchanged.
+Existing basic Eclip synthetic 33 (15/18). Local fixture and
+matrix test blobs:
+
+- old reader: efc2431883195a1f66d9708b2f6eeae82d8cbd60
+- old tests: 135b206740f59f2f4d10388fa8614fda9594c769
+- new reader: 8782ff4b74aeda8e1c307e55489fd6dc9932f5f3
+- new tests: 8bffa20bed40181db22577932310c5e97d6f4366
+- verify_d1_sound_directory.py: d0826aa453b3a8659b6e3b72efa086f918f8336b
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- verify_d1_eclip_basics.py: a4083103b1d83e595569fdf24b643cd07bcd2a5c
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+Direct checkout unavailable; verified base blobs recovered through
+GitHub connector. Rendered and checked illustration using Inkscape 1.4:
+
+```sh
+inkscape docs/research/figures/d1-sound-directory-bounds.svg --export-type=png --export-filename=/tmp/d1-sound-directory-bounds.png
+```
+
+SVG blob b5bfd272f66c7d21e8a70a4a1168d7a0cc5da7a3.
+CI separate; previous private save/archive matrices and retail
+game execution not repeated.

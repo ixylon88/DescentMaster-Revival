@@ -703,3 +703,56 @@ write authorization. On restore, level sound initialization precedes
 the saved texture reads; whether a stale sound is audible remains open.
 Next derive narrow sound directory and alternate-table prerequisites
 before UV/bitmap safety.
+
+## Sound directory and low-memory loader prerequisites (PR #136)
+
+Implements only the source-established bounds from #135, not the
+commented retail-driver translation model. Pinned
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C) (piggy_init, piggy_is_needed,
+piggy_read_sounds), [CFILE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/CFILE/CFILE.C) (size/raw
+position and seek/read), [BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C).
+
+The common metadata reader now reads all 250 AltSounds bytes after
+skipping the normal mapping. Allow 0..249 or 255, reject 250..254
+even for slots not used by declared effects: the loader scans all
+physical alternate slots when selecting a sound in low-memory mode.
+This conservative resource prerequisite applies independently of any
+current mode or particular save. Do not constrain normal Sounds
+entries, Eclip/Vclip sound IDs or mapped physical IDs here.
+
+The original CFILE size and raw position are signed 32-bit. Require
+file size F <= 0x7fffffff on all hosts, including LP64. Existing
+bitmap/sound directory count and complete extent checks are retained.
+For directory D, bitmap count B and sound count N, after reading
+the counts skip B*17 bytes and read N 20-byte sound headers only.
+With payload base P=D+8+17B+20N and available=F-P, require the
+unsigned interpretations of signed fields to satisfy offset <= available
+and length <= available-offset. Negative encodings cannot satisfy
+these bounds because available <= 0x7fffffff. A zero-length span at
+EOF is accepted. Do not decode data or impose ordering, non-overlap,
+a positive length, or equality with data_length (unused by the DOS
+read loop). Bitmap header/payload validity is a separate increment.
+
+piggy_init also sums all sound lengths in a signed DOS int before
+allocating total+16. Accumulate in unsigned long only after verifying
+length <= 0x7fffffef-total, so sum(lengths)+16 <= 0x7fffffff.
+Even overlapping spans count separately. No proof that an otherwise
+bounded allocation will succeed on a particular system. Nonnegative
+lengths ensure every selected partial sum is likewise bounded.
+
+No retained metadata change or dynamic allocation. One additional
+250-byte table read; one directory seek when N>0 and 20N bytes of
+sound headers read. 250-byte temporary alternate buffer and 20-byte
+header in separate functions; actual legacy stack usage not measured.
+Reader continues clearing output on failure.
+
+Local strict GCC C89/UBSan: 394 checks, zero failures (baseline 352).
+Independent baseline-plus-oracle comparison: 1289 synthetic
+(775/514), 2 allocation boundary (1/1), 2 sparse file-size boundary
+(1/1) and 2537 fingerprint-matched reference trials (1447/1090).
+Actual reference accepted and SHA-256 unchanged. Earlier basic
+Eclip synthetic matrix 33/33 also passed (15/18). No integrated
+private save matrix rerun, original-game sound test, complete
+resource validation or editor write authorization. Further
+sound-ID reachability/retail behavior and UV/bitmap dimensions
+remain separate questions.

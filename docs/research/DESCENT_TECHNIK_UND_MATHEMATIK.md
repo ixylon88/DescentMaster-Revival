@@ -3715,3 +3715,87 @@ Keine Änderung des C89-Parsers oder Schreibpfads, kein
 Originalspieltest. Als Nächstes folgen die sichere Prüfung
 des Soundverzeichnisses und der Alternativindizes, danach
 UV-/Bitmap-Sicherheit und restlicher Level-Kontext.
+
+## Spezialeffekte: Sound-Verzeichnis sicher einlesen ([PR #136](https://github.com/ixylon88/DescentMaster-Revival/pull/136))
+
+Nach der Untersuchung der Geräuschzuordnung im vorherigen PR
+übertragen wir jetzt ausschließlich die belegten Grenzen des
+PIG-Loaders in den gemeinsamen C89-Kern. Dazu ist es nicht nötig,
+auch nur ein einziges Sound-Sample zu lesen oder wiederzugeben.
+
+![Alternativtabelle, Sound-Nutzdatengrenzen und sichere Puffergröße](figures/d1-sound-directory-bounds.svg)
+
+### Alternativtabelle
+
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C) untersucht für die
+Low-Memory-Auswahl die vollständige AltSounds-Tabelle. Für jedes
+Byte $a$ ist eine der beiden Möglichkeiten erforderlich:
+
+$$a\in\{0,\ldots,249\}\cup\{255\}.$$
+
+Die fünf Werte 250 bis 254 würden außerhalb der 250 Einträge
+von Sounds zugreifen; 255 dagegen ist die absichtliche Auslassung.
+Dieser potenzielle Verbraucher ist nicht auf Eclips beschränkt.
+Wir prüfen daher alle 250 Plätze, unabhängig vom aktuellen
+Spielstand. Die normale Tabelle und die noch offene
+Sound-ID-Semantik werden nicht neu eingeschränkt.
+
+### Dateigrenzen und Puffergröße
+
+[CFILE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/CFILE/CFILE.C) benutzt vorzeichenbehaftete
+32-Bit-Dateigrößen und Positionen der DOS-Version. Daher gilt
+$F\le M=2^{31}-1$ auch auf einem 64-Bit-Host.
+
+Seien $D$ der Verzeichnisoffset, $B$ die Bitmapanzahl und $N$
+die Soundanzahl. Die vorhandene Verzeichnisprüfung sichert
+$P=D+8+17B+20N\le F$ ab. Der Reader überspringt die Bitmap-Header
+und liest nur die 20 Byte jedes Sound-Headers, nicht die
+Nutzdaten. Für Offset $o_i$ und Länge $l_i$ gilt:
+
+$$
+o_i\le F-P,\qquad l_i\le F-P-o_i.
+$$
+
+Die beiden Felder werden in C89 als unsigned long aus den vier
+Little-Endian-Bytes zusammengesetzt. Wegen der vorher geprüften
+Dateigröße fällt auch jede negative 32-Bit-Kodierung aus dem
+zulässigen Bereich. Die Subtraktion erfolgt erst nach der
+vorherigen Grenzprüfung; weder $o_i+l_i$ noch $P+o_i+l_i$ müssen
+berechnet werden.
+
+Der Original-Loader summiert sämtliche Längen (auch bei
+überlappenden Nutzdatenspans) und addiert 16 Byte für den Puffer.
+Damit ist außerdem erforderlich:
+
+$$
+\sum_{i=0}^{N-1}l_i+16\le M.
+$$
+
+Für die laufende Summe $T$ prüft unser Reader daher zuerst
+$l_i\le M-16-T$ und addiert erst dann. Die Grenze ist eine
+arithmetische Voraussetzung, keine Garantie einer erfolgreichen
+Speicherallokation. Null-Längen, überlappende Datenspans und
+abweichende data_length-Werte (vom DOS-Leser nicht benutzt)
+werden nicht pauschal abgelehnt. Die tatsächliche Nutzung
+einzelner Geräuschverweise bleibt eine eigene Prüfung.
+
+### Ausgeführte Tests
+
+| Prüfung | Anzahl | Ergebnis |
+|---|---:|---:|
+| C89-Festtests mit UBSan (bisher 352) | 394 | 0 Fehler |
+| Synthetische Matrix gegen alten Reader und unabhängiges Modell | 1.289 | 775 akzeptiert / 514 abgelehnt |
+| Puffergrenze inklusive +16 | 2 | 1 / 1 |
+| Dateigröße bei 2³¹−1 bzw. 2³¹ Byte (Sparse-Datei) | 2 | 1 / 1 |
+| Referenz-PIG-Mutationsmatrix | 2.537 | 1.447 / 1.090 |
+
+Alle erwarteten Entscheidungen stimmen überein; auch die
+frühere synthetische Eclip-Basismatrix (33 Fälle) blieb grün.
+Der Fingerabdruck der unveränderten Referenz-PIG wurde erneut
+bestätigt. Das neue Werkzeug ist in der
+[Werkzeuganleitung](../../modern/tools/README.md) reproduzierbar
+beschrieben. Siehe [Formatreferenz](../file-formats/D1_PIG_METADATA.md).
+Kein Wachstum dauerhaft gespeicherter Metadaten, 250 zusätzliche
+temporäre Bytes für die Alternativtabelle und 20 Byte pro
+Sound-Header (separate Funktionen). Keine vollständige
+Originalspiel-/Treiberprüfung, kein neuer Schreibpfad.

@@ -426,6 +426,63 @@ static void monitor_hit(void)
     check(build(), "restore fixture after monitor hit checks");
 }
 
+static void sound_bounds(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long normal = 22408L, alt = 22658L, directory = 69132L;
+    const long first = directory + 8L + 17L;
+    const long payload = first + 2L*20L;
+    memset(&zero, 0, sizeof(zero));
+    mutate(normal + 249L, 255UL, 1U);
+    mutate(alt, 249UL, 1U);
+    mutate(alt + 249L, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m),
+          "logical 249 and alternate omission, ordinary mapping unrestricted");
+    mutate(alt, 250UL, 1U);
+    memset(&m, 255, sizeof(m));
+    check(!dms_d1_pig_metadata(fixture, &m) && memcmp(&m, &zero, sizeof(m)) == 0,
+          "first alternate out of physical table even with no sounds, output cleared");
+    mutate(alt, 0UL, 1U);
+    mutate(alt + 249L, 254UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "last alternate out of physical table");
+    mutate(alt + 249L, 255UL, 1U);
+
+    mutate(directory, 1UL, 4U);
+    mutate(directory + 4L, 2UL, 4U);
+    mutate(payload + 2L, 0UL, 1U);
+    mutate(first + 8L, 3UL, 4U);
+    mutate(first + 12L, 0xffffffffUL, 4U);
+    mutate(first + 16L, 0UL, 4U);
+    mutate(first + 20L + 16L, 3UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m),
+          "sound headers follow bitmap directory, exact EOF and zero-length end accepted");
+    mutate(first + 8L, 4UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "sound length exceeds payload");
+    mutate(first + 8L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative sound length");
+    mutate(first + 8L, 3UL, 4U);
+    mutate(first + 16L, 0x80000000UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative relative offset");
+    mutate(first + 16L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "nonnegative span crosses EOF");
+    mutate(first + 16L, 0UL, 4U);
+    mutate(first + 20L + 16L, 4UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "zero-length offset beyond EOF");
+    mutate(first + 20L + 16L, 0UL, 4U);
+    mutate(first + 20L + 8L, 3UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "overlapping bounded spans not rejected");
+    mutate(directory + 4L, 3UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "truncated sound directory");
+
+    check(build(), "restore fixture before sound count boundary");
+    mutate(directory + 4L, 250UL, 4U);
+    mutate(directory + 8L + 250L*20L - 1L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "250 physical sound records accepted");
+    mutate(directory + 4L, 251UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "251 physical sound records rejected");
+    check(build(), "restore fixture after sound checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -447,6 +504,7 @@ static int self_test(void)
     critical_effects();
     destruction_paging();
     monitor_hit();
+    sound_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

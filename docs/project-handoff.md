@@ -875,3 +875,21 @@ or retail game rerun, no C89 change or writer authorization.
 Next derive narrow sound directory/whole-loader alternative-index
 bounds, then UV/bitmap dimensions and remaining level context.
 Keep the actual mid-animation and sound restore game tests open.
+
+PR #135 merged; both CI workflows passed. PR #136 implements
+whole-loader sound bounds in the shared C89 PIG reader: every
+AltSounds slot is 0..249 or 255; DOS signed file size <= INT_MAX,
+sound headers bounded after bitmap headers, nonnegative span
+within payload and total lengths + 16 <= INT_MAX. No normal
+mapping, active Eclip/Vclip sound-ID, data_length equality,
+non-overlap, or zero-length rule. No retained metadata growth;
+no sound payload reads. Strict C89/UBSan: 394 checks, zero
+failures; independent baseline comparison 1289 synthetic
+(775/514), allocation 2 (1/1), sparse 2 (1/1), reference 2537
+(1447/1090). Earlier Eclip basic synthetic 33/33. One known PIG
+unchanged, no previous private save/archive matrix or original
+runtime rerun. Diagram rendered and blobs checked. No writer
+authorization. Next clarify active sound references against
+the retail translation rather than impose unused table
+constraints, then UV/bitmap size/rotation access and remaining
+initial level context.
