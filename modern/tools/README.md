@@ -3525,3 +3525,129 @@ Exact local tested source/dependency blobs:
 Existing inspected C89 reader blob (not changed or run):
 modern/core/dms_d1_pig.c: 5ea8928e118687dd7e8088372aefd76cfdfbcf06.
 CI tracked independently.
+
+
+## PR #154 – Bounded C89 LOD chain validation
+
+GCC 14.2.0 with `-std=c89 -pedantic -Wall -Wextra -Werror`,
+UBSan with no recovery on the metadata tests, Python 3.12.16.
+Reproduce from the new checkout, using the immutable merged
+#153 commit (b8a9c889453bbe209a8b8b95bc3736826b7c5fff) as the old reader:
+
+```sh
+tmp=$(mktemp -d)
+base=b8a9c889453bbe209a8b8b95bc3736826b7c5fff
+mkdir -p "$tmp/old/modern/core" "$tmp/old/modern/tests"
+for f in modern/core/dms_d1_pig.c modern/core/dms_d1_pig.h modern/tests/test_d1_pig.c; do
+  git show "$base:$f" > "$tmp/old/$f" || exit 1
+done
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined \
+  "$tmp/old/modern/core/dms_d1_pig.c" "$tmp/old/modern/tests/test_d1_pig.c" -o "$tmp/baseline"
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined \
+  modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$tmp/reader"
+(cd "$tmp" && ./baseline && ./reader)
+python3 modern/tools/verify_d1_lod.py "$tmp/baseline" "$tmp/reader" \
+  --archive /path/to/private-reference.7z --general-reference
+```
+
+Omit archive flags for synthetic-only matrices. Matching
+PIG SHA-256 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe.
+Same archive/7z prerequisites as #153. Composed oracle uses
+topological indegree/longest incoming path plus exact signed
+Python integer product; C89 implementation uses bounded
+walk and saturated quotient. The Python data are never
+published. Expected baseline 1203 and new 1265 tests, zero
+failures; 483 LOD synthetic (195/288), 507 polygon synthetic
+(151/356), 1193 targeted reference (784/409), 2513 general
+reference (496/2017); unchanged accepted stdout, five
+matching occurrences, archive SHA-256 unchanged. General
+matrix counts identical to #152.
+
+Also ran integrated structure diagnostic and all synthetic
+streaming position groups, using the workflow compilation:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c \
+  modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+  modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
+  modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_structure.c \
+  -o "$tmp/structure"
+python3 modern/tools/verify_d1_streaming_positions.py "$tmp/structure" --self-test
+inkscape docs/research/figures/d1-lod-validation.svg --export-type=png --export-filename="$tmp/lod-validation.png" --export-width=1120
+```
+
+First group 15 cases (including 2 morph rejections and 4
+LOD rejections, plus 2 valid LOD cases); status 8, PIG
+metadata, offset zero, cleared counters, input file bytes
+unchanged for invalid resource. Other 14 groups passed.
+No local complete CI step/platform build or original game
+execution. Figure visually inspected.
+
+Original evidence/source blob IDs documented in #153.
+Baseline compiled source/test/header blobs:
+- modern/core/dms_d1_pig.c: 5ea8928e118687dd7e8088372aefd76cfdfbcf06
+- modern/tests/test_d1_pig.c: 88158b6edb0ee06978fb90763907030903f0205c
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+
+Exact local tested current source/dependency blobs (headers
+enumerated with `cc -MM` on the above integrated sources;
+Python dependencies identified with `python3 -X importtime`
+on the two command-line scripts):
+
+- docs/research/figures/d1-lod-validation.svg: d5ca0449da642ec4fe4986146fb7550ad3bab25c
+- modern/core/dms_byte_patch.h: 78ad8999de7032c1faa8c349692cb84c089d2b2f
+- modern/core/dms_d1_ai.c: 1808b4abc770a7acede154e79a0f77b748cf1fcd
+- modern/core/dms_d1_ai.h: 701fdacfc3ccdabb4ac1b304ecae44b07c3db129
+- modern/core/dms_d1_edit_integrity.c: 5f37f45864880e6af72c2f0acbf46e455c4c5a61
+- modern/core/dms_d1_edit_integrity.h: ce22397b1eed1c3267fa2e7b628a90596ad639a3
+- modern/core/dms_d1_effect_timing.c: 364987bb65f205ab8a1384f712d87abc0b44ae68
+- modern/core/dms_d1_effect_timing.h: 93ff3fa77794b521ff944742de8f61b2cb537d71
+- modern/core/dms_d1_geometry.c: 8f8fa2f967638428a96cea5e9259f2ca4af7ac53
+- modern/core/dms_d1_geometry.h: ee12c7681bc2bca7b884be1bf001a92ef613697d
+- modern/core/dms_d1_normal.c: 36888f11c102ce993783cd0e7a4cb501bf38e8b6
+- modern/core/dms_d1_normal.h: 497ea039f6d683564cbc0017529518ad6d100f5c
+- modern/core/dms_d1_object.c: 513f1cabf784e615fd192c4de96f608131aa9975
+- modern/core/dms_d1_object.h: 723e0ae3b3829fccd410e947fc02fe262c6b72fa
+- modern/core/dms_d1_pig.c: c5d224fea3191813faa3653af937c2603984b9e5
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/core/dms_d1_point.c: f943751837a0e4d1e6223da076b9a6bbf28d5db6
+- modern/core/dms_d1_point.h: bb276a99e458bf690c899fe1889279bb28e180ce
+- modern/core/dms_d1_position_policy.c: 4a1febd3e1bac15001561786a122cbb69e871d9d
+- modern/core/dms_d1_position_policy.h: 1dd8393393fe66ebf5c9f8e41214c272f9be6ee3
+- modern/core/dms_d1_resources.c: b79d5e805317b1cd8a1a7a75804613f1f7f25261
+- modern/core/dms_d1_resources.h: c65451d941401ee7bd4b6ef4cebd394fd022e03b
+- modern/core/dms_d1_side.c: 61e060a2c63eeba330b865fe1643b5ec0b4f2fb6
+- modern/core/dms_d1_side.h: 570bc2f2170f8e093bc6cda9897e06051aec4a6d
+- modern/core/dms_d1_structure.c: 36826e1d94c10b9537c82b8767eb7af1eda4e0ab
+- modern/core/dms_d1_structure.h: 6722ec954f1cf685ddb74a725d64dbd445dbffcb
+- modern/core/dms_d1_validation.c: 3aafccc0450a45f7d12e2aeea58e1b00fa5623f6
+- modern/core/dms_d1_validation.h: bb9c1889e34ab1e76b28f4d6f02d1eae09ffe665
+- modern/core/dms_d1_vertices.c: 29b4c4b8ef844d14b31268e1037463eb24e701b3
+- modern/core/dms_d1_vertices.h: 458e0a5e7939a041ffe4422709d2af8750729fe0
+- modern/core/dms_level.c: 8aff0c50edbff9662f99ea00f57ee1017d76a648
+- modern/core/dms_level.h: 4fa46968123f8f83b694a16d7b2c0ee3906be90f
+- modern/tests/test_d1_pig.c: fc607017b754f15c9ea2c6fbdb465a9a95382e24
+- modern/tests/test_d1_structure.c: 08d42bdb7313785ebfacf4f7575e3ff742f9baec
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/inspect_d1_layout.py: 7d4689f406f45c8560410eaa32efef78f23284f6
+- modern/tools/inspect_d1_normals.py: 31292fa6949399b8a8202e252f4cf05681521ec0
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/inspect_d1_side_types.py: 93eb26f80f0f143f6f0759d41d1a9e1ae9277f20
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- modern/tools/verify_d1_lod.py: 980b75476182bd11a1bf64486c0548eb92a1ca8e
+- modern/tools/verify_d1_point_definitions.py: be456b073fa74f6e7540e6b2cfbf25a9c92f5824
+- modern/tools/verify_d1_points.py: f1a71602c5f1db6c3d547aa8f5bee99bab6dd064
+- modern/tools/verify_d1_polygon_commands.py: 06cd28dd194d27613afaa6b0197061ea48496d71
+- modern/tools/verify_d1_polygon_execution.py: 29b53352cdecd1793c5bac4e8c6491d49a7852a1
+- modern/tools/verify_d1_polygon_glow.py: 44b516543cf7e9db895462d6006e26f6e2860324
+- modern/tools/verify_d1_saved_points.py: 60baaf302c4f2f10204d8599e11c1c8d45d0667a
+- modern/tools/verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- modern/tools/verify_d1_streaming_positions.py: 02762a86e4a4be2b6ccfddf6d8bec52f8e25d407
+
+The independent reader's public metadata structure and
+writer remain unchanged. CI checked separately.

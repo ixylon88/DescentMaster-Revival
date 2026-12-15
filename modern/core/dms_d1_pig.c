@@ -1064,12 +1064,44 @@ static int model_payloads(PigReader *r, const DmsD1PigMetadata *m,
     return ok && payload == tail && seek_to(r, tail);
 }
 
+/* The DOS chooser compares depth with k*scale*radius in signed
+   32-bit arithmetic. Scale <= 50, k starts at one for every draw.
+   Store the largest safe stage (capped at 84), not the radius.
+   The unsigned raw decode also maps negative radii to limit zero.
+   A terminal descriptor never evaluates this operand. */
+static unsigned char lod_stage_limit(unsigned long radius)
+{
+    unsigned long limit = radius ? (0x7fffffffUL / 50UL) / radius : 84UL;
+    return (unsigned char)(limit > 84UL ? 84UL : limit);
+}
+
+/* Every declared model can be the start. A nonzero stored link is
+   target ID + 1. An N-node terminating chain has at most N-1 edges;
+   exceeding this bound proves a cycle without a visited allocation.
+   Do not impose forward ID order or decreasing texture/radius values. */
+static int model_lod(unsigned int count, const unsigned char links[85],
+    const unsigned char limits[85])
+{
+    unsigned int i, j, stage, link;
+    for (i = 0U; i < count; ++i) {
+        j = i;
+        for (stage = 1U; links[j]; ++stage) {
+            link = links[j];
+            if (link > count || stage >= count || stage > limits[j])
+                return 0;
+            j = link - 1U;
+        }
+    }
+    return 1;
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
-    unsigned char pointers[OBJECT_SET_BYTES], model_textures[3];
+    unsigned char pointers[OBJECT_SET_BYTES], model_tail[8];
+    unsigned char lod_links[85], lod_limits[85];
     EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
@@ -1106,12 +1138,15 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         if (required[i] != 0U) return 0;
     descriptors = r->pos;
     for (i = 0U; i < m->models; ++i) {
-        /* Packed polymodel: parents 452..461, textures 730..732. */
+        /* Packed polymodel: parents 452..461, radius 726..729,
+           textures 730..732, simpler-model link 733. */
         if (!take(r, b, 8U) || !skip(r, 444UL) ||
-            !take(r, parents, 10U) || !skip(r, 268UL) ||
-            !take(r, model_textures, sizeof(model_textures)) || !skip(r, 1UL) ||
-            !model_texture_slots(pointers, model_textures[0], le16(model_textures + 1U)))
+            !take(r, parents, 10U) || !skip(r, 264UL) ||
+            !take(r, model_tail, sizeof(model_tail)) ||
+            !model_texture_slots(pointers, model_tail[4], le16(model_tail + 5U)))
             return 0;
+        lod_links[i] = model_tail[7];
+        lod_limits[i] = lod_links[i] ? lod_stage_limit(le32(model_tail)) : 0U;
         if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
         if (!gun_parents(parents, (unsigned int)le32(b), gun_starts[i])) return 0;
         m->model_submodels[i] = (unsigned char)le32(b);
@@ -1119,6 +1154,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         if (size == 0UL || size > r->limit - payload) return 0;
         payload += size;
     }
+    if (!model_lod(m->models, lod_links, lod_limits)) return 0;
     /* Remaining fixed tables and bitmap translation in this DOS ABI. */
     if (r->limit - r->pos < 6640UL ||
         payload != r->limit - r->pos - 6640UL) return 0;

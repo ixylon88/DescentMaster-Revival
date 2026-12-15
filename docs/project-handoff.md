@@ -1524,3 +1524,43 @@ with actual saved type/render predicate; optional network
 separately. Coordinate numeric safety, cache lifecycle,
 other variant formats and full save matrix remain open.
 #54 open.
+
+
+### [PR #154](https://github.com/ixylon88/DescentMaster-Revival/pull/154) — C89 normal LOD chain safety (2026-12-15)
+
+Packed +726..733 in existing descriptor scan. Two byte
+arrays (85 link bytes, 85 stage limits), five extra byte
+reads per model (390 reference), 175 extra local array
+bytes incl trailer growth, no heap or metadata change.
+For linked positive radius limit=min(84,(2147483647/50)/r),
+zero gets 84, signed-negative raw gets zero; terminal
+radius ignored. For every declared starting ID walk
+one-based links until zero, requiring link<=N, k<N,
+k<=limit for each consumed edge. Nonrecursive; no global
+forward order, monotone radius/texture/payload restriction
+or radius geometry claim. 85 nodes at most 84 transitions
+per start, max valid-chain aggregate 3570. All s<=50
+and k*50<=4200 (even 16-bit int); no risky multiplication.
+
+1265 strict C89/UBSan checks vs baseline 1203, zero failed.
+Independent topological oracle calculates longest incoming
+path, exact arbitrary-precision products, composed with
+merged baseline: 483 focused/generated (195/288);
+507 normal polygon (151/356); 1193 targeted reference
+(784/409); 2513 general reference (496/2017, unchanged
+from #152). 4696 total comparisons, unchanged accepted
+stdout, five matching occurrences, unchanged archive;
+all 78 reference models pass. 6 added integrated resource
+cases (2 pass, 4 status 8 PIG metadata/offset zero/cleared
+counters and input bytes unchanged), all 15 streaming
+position test groups passed. Figure rendered and checked.
+Exact baseline, local dependency and tool blobs in README.
+No local platform builds, original gameplay or full save
+matrix; no writer or public metadata change. #54 open.
+
+Next: caller-specific saved texture override (ten physical
+slots, only base count initialized, selected LOD counts,
+override bitmap/translation candidates); then inner weapon
+refs with actual saved type/render predicate. Optional
+network, numeric geometry/depth and cache lifecycle remain
+separate.

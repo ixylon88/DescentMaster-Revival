@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="588" viewBox="0 0 1120 588">
+  <title>LOD-Validierung: begrenzte Modellketten und sichere Festkomma-Schwellen</title>
+  <desc>Synthetischer Modellgraph mit zwei Startpfaden zum gleichen Modell. Dessen Radius muss auch für die längere Kette passen. Zwei temporäre Bytewerte pro Modell genügen. Ein ungültiger Verweis oder Zyklus wird abgewiesen.</desc>
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#38566d"/></marker>
+  </defs>
+  <rect width="1120" height="588" rx="16" fill="#f8fbfd"/>
+  <g font-family="sans-serif" fill="#17334d">
+    <text x="36" y="43" font-size="26" font-weight="bold">Sichere LOD-Ketten: Jede Startposition zählt</text>
+    <text x="36" y="73" font-size="16">Synthetische Modelle A, B, C, D · Radius in signed 16.16-Rohwerten · größter Detailfaktor 50</text>
+    <g stroke="#83a1b7" stroke-width="1.5">
+      <rect x="36" y="115" width="150" height="66" rx="10" fill="#dfeffc"/>
+      <rect x="262" y="115" width="150" height="66" rx="10" fill="#dfeffc"/>
+      <rect x="500" y="115" width="235" height="66" rx="10" fill="#fff0cb" stroke="#bfa15a"/>
+      <rect x="814" y="115" width="270" height="66" rx="10" fill="#e2efe4" stroke="#79a589"/>
+    </g>
+    <g text-anchor="middle" font-size="17" font-weight="bold">
+      <text x="111" y="142">A</text><text x="111" y="165" font-weight="normal">Link → B</text>
+      <text x="337" y="142">B</text><text x="337" y="165" font-weight="normal">Link → C</text>
+      <text x="617" y="142">C</text><text x="617" y="165" font-weight="normal">r = 14316558 raw</text>
+      <text x="949" y="142">D</text><text x="949" y="165" font-weight="normal">Link = 0: Ende</text>
+    </g>
+    <g stroke="#38566d" stroke-width="2.4" marker-end="url(#a)">
+      <path d="M188 148 H254"/><path d="M414 148 H492"/><path d="M737 148 H806"/>
+    </g>
+    <g font-size="14" text-anchor="middle">
+      <text x="221" y="138">k=1</text><text x="454" y="138">k=2</text><text x="774" y="138">k=3</text>
+    </g>
+    <rect x="36" y="204" width="1048" height="72" rx="9" fill="#fff3d7" stroke="#c9b36c"/>
+    <text x="54" y="230" font-size="17" font-weight="bold">Direkt bei C: k=1, 715 827 900 (passt) · von B: k=2, 1 431 655 800 (passt)</text>
+    <text x="54" y="256" font-size="17" font-weight="bold" fill="#8c2821">Von A starten: k=3, Schwelle = 2 147 483 700 (überschreitet 2 147 483 647)</text>
+    <text x="36" y="314" font-size="19" font-weight="bold">Zwei temporäre Bytes pro Modell</text>
+    <rect x="36" y="334" width="285" height="92" rx="10" fill="#e0eef9" stroke="#819bb0"/>
+    <rect x="335" y="334" width="460" height="92" rx="10" fill="#edf3fa" stroke="#819bb0"/>
+    <rect x="809" y="334" width="275" height="92" rx="10" fill="#e0f0e5" stroke="#79a589"/>
+    <g font-size="16">
+      <text x="54" y="362" font-weight="bold">Link-Byte</text><text x="54" y="387">0 = Ende, sonst Ziel + 1</text><text x="54" y="408">Ziel muss deklariert sein.</text>
+      <text x="353" y="362" font-weight="bold">Stufenlimit L (Radius r &gt; 0)</text><text x="353" y="387">L = min(84, ⌊(2³¹−1) / 50 / r⌋)</text><text x="353" y="408">r = 0: L = 84; r &lt; 0: L = 0</text>
+      <text x="827" y="362" font-weight="bold">Prüfe jede Kette</text><text x="827" y="387">Nur bei Link ≠ 0:</text><text x="827" y="408">k ≤ L und k &lt; N</text>
+    </g>
+    <rect x="36" y="450" width="1048" height="90" rx="10" fill="#e7edf2" stroke="#9dabba"/>
+    <text x="54" y="478" font-size="18" font-weight="bold">Warum k &lt; N auch Zyklen erkennt</text>
+    <text x="54" y="505" font-size="16">Bei N deklarierten Modellen sind höchstens N−1 Verweise in einer endenden Kette möglich.</text>
+    <text x="54" y="528" font-size="16">Ein weiterer Verweis bedeutet: Ein Modell wurde wieder besucht. Kein rekursiver Aufruf nötig.</text>
+    <text x="36" y="565" font-size="14" fill="#536b80">Kein globaler Vergleich von Radius, Modell-ID oder Texturanzahl. Ein terminaler Radius wird für LOD nicht ausgewertet.</text>
+  </g>
+</svg>
