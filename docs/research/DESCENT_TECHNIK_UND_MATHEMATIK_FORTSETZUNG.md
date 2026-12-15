@@ -122,7 +122,9 @@ waren für diesen Commit erfolgreich. Kein Originalspiel-Laufzeittest.
 Dieses Journal übernimmt nur bereits veröffentlichte anonymisierte
 Prüfergebnisse, keine privaten Referenzdaten.
 
-### Bitmap-Referenzen und Paging der sekundären Explosion (nach PR #162)
+### PR #164 – Bitmap-Referenzen und Paging der sekundären Explosion
+
+[PR #164](https://github.com/ixylon88/DescentMaster-Revival/pull/164).
 
 [Technische Details, öffentliche Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#secondary-explosion-frame-bitmaps-and-direct-restore-paging).
 
