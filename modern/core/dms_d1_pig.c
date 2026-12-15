@@ -450,7 +450,7 @@ typedef struct EffectRange {
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES],
     EffectRange *range, unsigned char sound_slots[SOUND_SET_BYTES],
-    DmsD1PowerupExpiryMetadata *expiry)
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death)
 {
     unsigned char maps[1600], linked[60];
     SoundReferences sounds;
@@ -468,6 +468,7 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
             if (sounds.logical_ok[i]) set_bit(sound_slots, i);
     }
     if (expiry) expiry->disappearance_sound_ok = sounds.vclip_ok[62];
+    if (death) death->sound_ok = sounds.logical_ok[11];
     range->start = r->pos;
     range->count = n;
     return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps);
@@ -1191,7 +1192,7 @@ static int model_lod(unsigned int count, const unsigned char links[85],
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetadata *e,
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     DmsD1PowerupBitmapMetadata *p, unsigned char powerup_pages[CLIP_SET_BYTES],
-    DmsD1PowerupExpiryMetadata *expiry,
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
@@ -1205,7 +1206,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, e ? sound_slots : NULL, expiry) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, e ? sound_slots : NULL, expiry, death) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -1234,12 +1235,28 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     }
     if (!seek_to(r, joint_end) || !count(r, 30U, &m->weapons)) return 0;
     for (i = 0U; i < 30U; ++i) {
-        if (!take(r, b, 22U) || !skip(r, 115UL - 22UL)) return 0;
+        unsigned int hit, j;
+        if (!take(r, b, 22U)) return 0;
+        hit = b[7];
         if (i < m->weapons) {
             m->weapon_inner_model[i] = b[2];
             m->homing[i] = b[19] != 0U;
             m->weapon_vclip[i] = b[15];
         }
+        if (death) {
+            /* Read the five strength words and the radius of every
+               physical row, not only the declared weapon types. */
+            if (!skip(r, 23UL) || !take(r, b, 20U)) return 0;
+            for (j = 0U; j < 5U; ++j) {
+                size = le32(b + 4U*j);
+                if (size && size < 0x80000000UL)
+                    death->positive_strength[i] |= (unsigned char)(1U << j);
+            }
+            if (!skip(r, 44UL) || !take(r, b, 4U) || !skip(r, 2UL)) return 0;
+            if (le32(b))
+                death->impact[i] = hit < 70U ? (unsigned char)(hit + 1U) :
+                    (hit >= 128U ? 71U : 255U);
+        } else if (!skip(r, 115UL - 22UL)) return 0;
     }
     if (!count(r, 29U, &m->powerups)) return 0;
     if (c || p) {
@@ -1460,10 +1477,10 @@ static int sound_headers(PigReader *r, unsigned long sounds)
     return 1;
 }
 
-int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *out,
+int dms_d1_pig_metadata_with_life_death(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
-    DmsD1PowerupExpiryMetadata *expiry)
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1472,6 +1489,7 @@ int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *
     DmsD1ContainedMetadata c;
     DmsD1PowerupBitmapMetadata p;
     DmsD1PowerupExpiryMetadata x;
+    DmsD1LifeDeathMetadata y;
     unsigned char powerup_pages[CLIP_SET_BYTES];
     unsigned char raw[8], textures[BITMAP_SET_BYTES];
     unsigned char positive[BITMAP_SET_BYTES], square[BITMAP_SET_BYTES];
@@ -1484,6 +1502,7 @@ int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *
     if (contained) memset(contained, 0, sizeof(*contained));
     if (powerups) memset(powerups, 0, sizeof(*powerups));
     if (expiry) memset(expiry, 0, sizeof(*expiry));
+    if (death) memset(death, 0, sizeof(*death));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1495,6 +1514,7 @@ int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *
     memset(&c, 0, sizeof(c));
     memset(&p, 0, sizeof(p));
     memset(&x, 0, sizeof(x));
+    memset(&y, 0, sizeof(y));
     p.declared_pages_ok = 1U;
     memset(powerup_pages, 0, sizeof(powerup_pages));
     memset(positive, 0, sizeof(positive)); memset(square, 0, sizeof(square));
@@ -1508,7 +1528,7 @@ int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
         !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
             bitmap_info ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
-            powerup_pages, expiry ? &x : NULL, &effect_bitmap_max, textures)) goto done;
+            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1531,8 +1551,18 @@ done:
         if (contained) *contained = c;
         if (powerups) *powerups = p;
         if (expiry) *expiry = x;
+        if (death) *death = y;
     }
     return ok;
+}
+
+int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry)
+{
+    return dms_d1_pig_metadata_with_life_death(path, out, explosion, bitmaps,
+        contained, powerups, expiry, NULL);
 }
 
 int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata *out,

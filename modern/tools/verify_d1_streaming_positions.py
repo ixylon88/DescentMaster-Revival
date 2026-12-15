@@ -632,7 +632,9 @@ def lifetime_clip_self_test(exe):
                 (5, 15, 7, -3640, 65, 1, True),
                 (5, 15, 7, -3641, 65, 1, False)):
             changed = bytearray(save)
-            changed[obj+4], changed[obj+5], changed[obj+10], changed[obj+12] = kind, rid, 0, render
+            changed[obj+4], changed[obj+5], changed[obj+10], changed[obj+12] = kind, rid, 2 if kind == 1 else 0, render
+            if kind == 1:
+                struct.pack_into("<ii", changed, obj+158, -1, -1)
             struct.pack_into('<i', changed, obj+90, life)
             struct.pack_into('<i', changed, obj+188, -1)
             pig[57832+115*15+15] = clip
@@ -1057,6 +1059,7 @@ def explosion_spawn_index_self_test(exe):
                     changed[pos+4] = t
                     struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
                 changed[target+5],changed[target+12],changed[target+13] = oid,render,tflags
+                struct.pack_into("<I",changed,target+90,0x3fffffff)
                 struct.pack_into('<i',changed,target+256,-1)
                 changed[source+10],changed[source+13] = 2,sflags
                 struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
@@ -1115,6 +1118,7 @@ def explosion_spawn_payload_self_test(exe):
                     changed[pos+4] = t
                     struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
                 changed[target+5],changed[target+13] = rid,tflags
+                struct.pack_into("<I",changed,target+90,0x3fffffff)
                 changed[source+10],changed[source+13] = 2,sflags
                 struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
                 if rid < 30:
@@ -1450,6 +1454,101 @@ def powerup_expiry_self_test(exe):
     print(f'{len(cases)+2*len(child_cases)} integrated powerup expiry cases; byte preservation passed')
 
 
+
+def life_death_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = bitmap_fixture()
+    struct.pack_into('<iiiIh',base,22912+82*62,100,1,1,0,-1)
+    slots = FIXED_END+4
+    d,=struct.unpack_from('<I',base)
+    err='object life death payload'
+    global_err='weapon damage impact preload'
+    # type, controller, ID, life, flags, declared weapons, radius,
+    # raw hit clip, bitmap/rod, selected strength, difficulty, parent,
+    # sound map, expected diagnostic.
+    cases=(
+        (11,0,29,0,0,28,0,255,0,0,0,0,65535,255,None),
+        (11,0,30,0,0,28,0,0,0,0,0,0,0,0,err),
+        (11,0,255,0,0,28,0,0,0,0,0,0,0,0,err),
+        (11,0,255,0x3fffffff,0,28,0,0,0,0,0,0,0,0,None),
+        (11,0,255,0x40000000,0,28,0,0,0,0,0,0,0,0,err),
+        (11,0,255,0,2,28,0,0,0,0,0,0,0,0,None),
+        (255,0,255,0,0,28,0,0,0,0,0,0,0,0,None),
+        (1,2,69,-1,0,28,0,0,0,0,0,0,0,0,None),
+        (1,2,69,-2147483648,0,28,0,0,0,0,0,0,0,0,err),
+        (1,2,69,-2147483648+13107,0,28,0,0,0,0,0,0,0,0,None),
+        (7,13,2,0,0,28,0,255,0,0,0,0,0,255,None),
+        (7,13,2,0,0,28,1,255,0,0,0,0,0,0,err),
+        (7,13,2,0,0,28,-1,69,0,0,0,0,0,0,None),
+        (11,0,29,0,0,28,1,69,2,1,0,0,0,0,err),
+        (11,0,29,0,0,28,1,69,2,0,0,0,0,0,None),
+        (11,0,29,0,0,28,1,69,3,0,0,0,0,0,err),
+        (11,0,29,0,0,28,1,69,0,0,0,0,65535,255,err),
+        (11,0,29,0,0,28,1,69,0,0,1,0,65535,0,err),
+        (11,0,29,0,0,28,1,69,0,0,1,1,65535,0,None),
+        (11,0,29,0,0,28,1,69,0,0,1,0,349,0,None),
+        (11,0,29,0,0,28,1,69,0,0,1,0,350,0,err),
+        (11,0,17,0,0,28,1,69,0,0,0,0,350,0,err),
+        (5,9,15,0,0,28,1,69,0,0,0,0,0,0,None),
+        (11,0,29,0x3fffffff,0,30,1,70,0,0,0,0,0,0,global_err),
+        (11,0,29,0x3fffffff,0,28,1,70,0,0,0,0,0,0,None),
+        (11,0,29,0x3fffffff,0,30,1,255,0,0,0,0,0,0,None),
+        (11,0,29,0x3fffffff,0,30,1,69,4,0,0,0,0,0,global_err),
+        (11,0,29,0x3fffffff,0,30,1,69,3,1,0,0,0,0,None),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for typ,ctrl,oid,life,flags,n,radius,hit,bm,rod,strength,diff,parent,sound,error in cases:
+            changed=bytearray(save);pig=bytearray(base);target=slots+264
+            changed[target:target+264]=bytes(264)
+            changed[target+4],changed[target+5],changed[target+10],changed[target+13]=typ,oid,ctrl,flags
+            struct.pack_into('<Hiii',changed,target+16,65535,U//2,U//2,U//2)
+            struct.pack_into('<I',changed,target+90,life&0xffffffff)
+            struct.pack_into('<H',changed,target+160,parent)
+            if ctrl==2: struct.pack_into('<ii',changed,target+158,-1,-1)
+            struct.pack_into('<I',changed,0x13a8+139,diff)
+            struct.pack_into('<I',pig,57828,n)
+            row=57832+115*min(oid,29)
+            pig[row+7]=hit
+            struct.pack_into('<i',pig,row+109,radius)
+            struct.pack_into('<i',pig,row+45,strength)
+            struct.pack_into('<I',pig,22912+82*69+12,rod)
+            struct.pack_into('<H',pig,22912+82*69+18,bm)
+            pig[d-6640+1824+11]=sound
+            s.write_bytes(changed);p.write_bytes(pig)
+            result=run(exe,s,p,l)
+            expected=(8,error,0 if error==global_err else target+264) if error else (0,'end of file',len(changed))
+            assert result[:3]==expected,(typ,ctrl,oid,life,radius,hit,parent,result[:3],expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+        # Direct candidate energy, substitution, suppression and inactive spawn.
+        child_err='explosion spawn powerup death'
+        child_cases=((2,0,0,2,child_err),(1,0,0,1,child_err),
+                     (10,0,0,10,child_err),(11,0,0,11,child_err),
+                     (13,0,0,2,None),(14,0,0,1,child_err),
+                     (14,255,0,1,None),(2,0,-1,2,None))
+        for reverse in (False,True):
+            for child,creator,when,rowid,error in child_cases:
+                pig=bytearray(base);changed=bytearray(save)
+                target,source=((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,11),(source,1)):
+                    changed[pos:pos+264]=bytes(264);changed[pos+4]=t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+86:target+90]=bytes((7,child,1,creator))
+                changed[source+10]=2
+                struct.pack_into('<iiH',changed,source+158,when,-1,(target-slots)//264)
+                # Negative selector deliberately skips independent paging.
+                row=57832+115*rowid
+                pig[row+7]=255
+                struct.pack_into('<i',pig,row+109,1)
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                expected=(8,error,target+264) if error else (0,'end of file',len(changed))
+                assert result[:3]==expected,(reverse,child,creator,when,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{len(cases)+2*len(child_cases)} integrated life death payload cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1478,6 +1577,7 @@ def main():
         explosion_contents_self_test(exe)
         powerup_bitmap_self_test(exe)
         powerup_expiry_self_test(exe)
+        life_death_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

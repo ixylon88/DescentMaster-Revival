@@ -244,6 +244,59 @@ int dms_d1_resource_saved_powerup_expiry(const DmsD1PigMetadata *m,
     return disappearance(m, v, x);
 }
 
+/* Direct payload of explode_badass_weapon. The physical row can be
+   addressed by a nonweapon ID or even an undeclared weapon row.
+   Parent provenance/identity, visibility, geometry, force/damage
+   arithmetic and smart child creation are separate prerequisites. */
+static int death_payload(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    unsigned int id, unsigned int difficulty, unsigned int parent)
+{
+    unsigned int link;
+    unsigned long play;
+    if (id >= 30U || difficulty >= 5U) return 0;
+    link = d->impact[id];
+    if (!link) return 1;
+    if (link > 70U || !d->sound_ok || !initial_fireball(m, link - 1U)) return 0;
+    play = le32(m->vclip_play_time[link - 1U]);
+    if (play && play < 0x80000000UL && !v->vclip_draw_ok[link - 1U]) return 0;
+    /* Positive damage can reach Objects[parent] through a robot.
+       The smart path also may use that slot. Use physical capacity
+       rather than requiring current occupancy or matching signature. */
+    if (((d->positive_strength[id] & (1U << difficulty)) || id == 17U) &&
+        parent >= 350U) return 0;
+    return 1;
+}
+
+int dms_d1_resource_life_death(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const unsigned char p[264], unsigned int difficulty)
+{
+    unsigned long life;
+    if (p[4] == 255U || (p[13] & 2U)) return 1;
+    life = le32(p + 90U);
+    /* This subtraction precedes all controllers, including CT_EXPLOSION. */
+    if (life >= 0x80000000UL && life < 0x80000000UL + 65536UL/5UL) return 0;
+    if (p[10] == 2U) return 1; /* The ordinary explosion controller clamps. */
+    /* Normal finite objects may reach the shared strictly-negative
+       branch; an immortal homing weapon may consume life while turning. */
+    if (life == 0x3fffffffUL && !(p[10] == 9U && p[5] < 30U && m->homing[p[5]]))
+        return 1;
+    return death_payload(m, v, d, p[5], difficulty, le16(p + 160U));
+}
+
+int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d)
+{
+    unsigned int i, link;
+    for (i = 0U; i < m->weapons && i < 30U; ++i) {
+        link = d->impact[i];
+        if (link == 0U || link == 71U) continue;
+        if (link > 70U || !v->vclip_pages_ok[link - 1U]) return 0;
+    }
+    return 1;
+}
+
 /* Only these four child IDs override obj_create's immortal lifetime. */
 static int finite_powerup(unsigned int id)
 {
@@ -252,20 +305,20 @@ static int finite_powerup(unsigned int id)
 
 static int contained_powerup(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    unsigned int id, int boss, int expiry_ok)
+    unsigned int id, int boss, int expiry_ok, unsigned long death_bad)
 {
     unsigned int v;
     /* Energy from a boss-gated robot is deterministically suppressed. */
     if (boss && id == 1U) return 1;
     if (id >= m->powerups || id >= 29U) return 0;
-    if (finite_powerup(id) && !expiry_ok) return 0;
+    if (finite_powerup(id) && (!expiry_ok || (death_bad & (1UL << id)))) return 0;
     v = c->powerup_vclip[id];
     return clip(m, v) && m->vclip_positive_time[v] && (!b || b->vclip_blob_ok[v]);
 }
 
 static int explosion_contents(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    const unsigned char p[264], int spawn, int expiry_ok)
+    const unsigned char p[264], int spawn, int expiry_ok, unsigned long death_bad)
 {
     unsigned int type, id, robot, model;
     int boss;
@@ -293,34 +346,49 @@ static int explosion_contents(const DmsD1PigMetadata *m,
     }
     if (type != 7U) return 0;
     boss = p[89] == 255U;
-    if (!contained_powerup(m, c, b, id, boss, expiry_ok)) return 0;
+    if (!contained_powerup(m, c, b, id, boss, expiry_ok, death_bad)) return 0;
     /* Over all inventory/proximity/RNG outcomes, an extra candidate can
        replace a weapon or quad laser. A suppressed candidate needs no
        resource; do not require loot to exist or allocate any slots. */
-    if (id == 13U) return contained_powerup(m, c, b, 22U, boss, expiry_ok);
+    if (id == 13U) return contained_powerup(m, c, b, 22U, boss, expiry_ok, death_bad);
     if (id == 12U || (id >= 14U && id <= 16U))
-        return contained_powerup(m, c, b, 1U, boss, expiry_ok);
+        return contained_powerup(m, c, b, 1U, boss, expiry_ok, death_bad);
     return 1;
 }
 
 int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn)
 {
-    return explosion_contents(m, c, NULL, p, spawn, 1);
+    return explosion_contents(m, c, NULL, p, spawn, 1, 0UL);
 }
 
 int dms_d1_resource_explosion_content_bitmaps(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *v,
     const unsigned char p[264], int spawn)
 {
-    return explosion_contents(m, c, v, p, spawn, 1);
+    return explosion_contents(m, c, v, p, spawn, 1, 0UL);
 }
 
 int dms_d1_resource_explosion_content_expiry(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
     const DmsD1PowerupExpiryMetadata *x, const unsigned char p[264], int spawn)
 {
-    return explosion_contents(m, c, NULL, p, spawn, disappearance(m, v, x));
+    return explosion_contents(m, c, NULL, p, spawn, disappearance(m, v, x), 0UL);
+}
+
+int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264], int spawn,
+    unsigned int difficulty)
+{
+    unsigned int i;
+    unsigned long bad = 0UL;
+    /* obj_create zeros the union and sets CT_POWERUP count to 1;
+       the overlaid signed parent index is consequently 0. */
+    for (i = 1U; i <= 11U; ++i)
+        if (finite_powerup(i) && !death_payload(m, v, d, i, difficulty, 0U))
+            bad |= 1UL << i;
+    return explosion_contents(m, c, NULL, p, spawn, 1, bad);
 }
 
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
