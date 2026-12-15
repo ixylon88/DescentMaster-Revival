@@ -1903,3 +1903,127 @@ and cache lifecycle. No original game execution, platform
 build or full private save matrix in this increment; not closure
 of #54. Next step: design bounded C89 must-define summaries
 using bitsets; establish and test resource policy before enforcement.
+
+
+## Normal point use before definition — [PR #148](https://github.com/ixylon88/DescentMaster-Revival/pull/148)
+
+This extends the structural predicate of #147. The normal interpreter
+shares its transformed point array across nested calls; definition
+operations populate point slots, and potential polygon draws read
+them. See the pinned
+[normal interpreter](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L214-L509)
+and [whole/separate model draws](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L584-L613).
+This is a conservative independent-entry normal-mode check: byte
+zero and every declared root must work without borrowing previously
+transformed points. It does not prove correct coordinate spaces,
+visibility, morph validity or actual runtime execution safety.
+
+For a list, R is the set of slots required to be defined at entry
+and D the slots always defined before return. Both are 1000-bit
+sets (125 bytes each). Definitions never remove a slot from D;
+a polygon adds each of its used slots not already in D to R.
+Later definitions do not clear earlier requirements.
+The original sequential rule from #145 is implemented directly:
+
+```text
+R(A;B) = R(A) union (R(B) minus D(A))
+D(A;B) = D(A) union D(B)
+```
+
+SUBCALL composes the child summary with the current summary.
+SORTNORM may execute either child first. The union of both order
+requirements simplifies to R(A) union R(B):
+each branch can be first, so each needs its own requirements met
+before the pair starts. The definitions are D(A) union D(B).
+Compose the pair as one operation with the prefix and continuation.
+EOF contributes no requirements or definitions. RODBM and GLOW
+do not consume transformed point indices in this model.
+
+[Illustrated example](../research/figures/d1-sort-point-definitions.svg):
+A defines {0,1,2}, B needs {0,1,2}. Starting with {1,2,3},
+A then B is safe but B then A is not. Both orders are necessary,
+even though the final defined set would be the same on success.
+The C89 test changes DEFP_START's first index from 0 to 1,
+and also swaps both encoded branch targets.
+
+### Segment summaries, not expanded interpreter traces
+
+During the previous ascending structural sweep, additionally
+record all distinct entry addresses (byte zero, declared roots,
+call targets). Record a use for every call edge (including two
+identical SORT targets), and a use if the preceding non-EOF
+instruction has its continuation at a recorded entry. A later
+forward edge cannot discover a new entry at an earlier address,
+so all references are known when that address is processed.
+
+Now iterate entries in descending address order. Decode commands
+forward from each entry, stopping at EOF or at the next recorded
+entry, in which case compose that entry's already-computed suffix.
+Both call targets are higher than their source and therefore
+already summarized. Disjoint segments partition reachable
+commands; each decoded command is visited once in each pass,
+including a heavily shared callee. The second pass enforces
+command/count/extent limits again and verifies consumed references.
+Required bits must be zero at every independent root.
+
+Store only summaries still needed by lower-address consumers.
+After composition, decrement the use count for each consumed
+edge; release a slot at zero. Empty (R,D) is represented by a
+single shared zero summary and needs no pool slot. For identical
+targets, compose before decrementing both counts. Roots are
+checked when calculated, not counted as synthetic call consumers.
+
+### Workspace and validator policy
+
+Maximum 256 distinct entry addresses and 32 live nonempty
+summary slots per model; fingerprinted reference maxima are
+115 and 14. These are rejection policies for bounded resources,
+not original format constraints. A larger otherwise valid model
+may be rejected. The previously established 128 pending-offset
+and 65536 distinct-command limits still apply. The entry table
+contains two unsigned longs and two bytes per entry (plus ABI
+padding), an 8000-byte fixed summary pool, 32 occupancy bytes,
+and the entry count. Allocate one fixed-size ModelFlow on the
+heap only if there are models, reuse it for all models and free
+on every exit path. Allocation failure rejects. With ordinary
+32-bit-long, 4-byte struct alignment and 32-bit int, this is
+11108 bytes; with 16-bit int and 2-byte alignment about
+10594 bytes. ABI estimates, not measured DOS/Win16 builds.
+One additional 250-byte temporary summary (stack) and a static
+250-byte zero summary. The previous pending array is not live
+during summary evaluation. No allocation proportional to payload
+size, no recursion, no retained metadata or writer change.
+The second pass rereads the same limited command header/index
+fields; not point vector/UVL payloads. This is logical I/O,
+not a disk timing measurement.
+
+### Verification
+
+Strict GCC C89/UBSan: 974 checks, zero failures (baseline 871).
+Differential comparison uses merged #147 for earlier predicates,
+the independent #145 per-instruction summaries, and a lifetime
+oracle based on lowest-address consumers rather than C refcounts.
+
+| Matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| Four synthetic models and mutations | 103 | 253 | 356 |
+| 300 seeded small DAGs + shared-call case + four policy boundaries | 107 | 198 | 305 |
+| Fingerprinted Registered 1.5 | 776 | 1737 | 2513 |
+
+All expected outcomes match, including unchanged accepted stdout.
+All 300 generated programs were also checked by direct small-graph
+execution in both sort orders, independent of summary algebra.
+The shared-call fixture doubles call expansion for 64 levels
+without expanding the trace during validation. The entry and
+live-slot policies were checked at 256/257 and 32/33. All 78
+retail models pass; 36 of the earlier 812 accepted reference
+mutation trials now fail the stricter point-definition predicate.
+Five fingerprint-matched archive occurrences, archive SHA-256
+unchanged. All earlier synthetic object/Eclip/bitmap/RLE/sound
+matrices passed. See [reproduction](../../modern/tools/README.md).
+
+No actual original game execution, local platform build or full
+private save matrix. Still unresolved: actual instance-stack and
+runtime-call/work budgets, pending GLOW consumer context, morph,
+LOD/alternate texture lists and network/overrides, geometry
+and cache lifecycle. Not closure of #54.
