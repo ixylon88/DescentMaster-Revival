@@ -1062,3 +1062,125 @@ Windows build or original game runtime tested locally. RLE size
 bounds are not row decoding, cache arithmetic or complete resource
 validity. Next research and verify bounded RLE row tables, tokens
 and decoded row lengths before adding another C89 constraint.
+
+## RLE row consistency, before C89 integration (PR #141)
+
+[PR #141](https://github.com/ixylon88/DescentMaster-Revival/pull/141)
+investigates the exact D1 byte grammar, without implementing new
+C89 acceptance rules. The pinned published DOS source is the
+control-flow evidence, not a new retail EXE disassembly:
+
+- [RLE.C:111–154](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L111-L154):
+  the complete-row decoder stops on an end token, with no input
+  row byte-length or destination width argument.
+- [RLE.C:159–278](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L159-L278):
+  masked and unmasked clipped scanline consumers can stop after
+  requested pixels, or at the marker. Clipping is not a proof
+  that the original unbounded row stream is valid.
+- [RLE.C:281–401](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L281-L401):
+  the encoder emits a marker for each row; the compressor stores
+  the total size, a single unsigned byte per row, then concatenated
+  encoded rows. It declines compression when a row would exceed
+  255 bytes or the whole compressed representation exceeds w*h.
+- [RLE.C:502–520](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L502-L520):
+  texture expansion advances the input using the 64 length bytes
+  independently of decoding, advances the output by 64 bytes
+  and asserts the decoder returned that same output boundary.
+- [BITBLT.C:930–992](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/BITBLT.C#L930-L992):
+  generic bitmap consumers use the declared height and row lengths,
+  not a fixed 64-row table.
+- [GR.H:193–197](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/GR.H#L193-L197)
+  defines the D1 RLE bit (8). No D2 large-row-table format is
+  inferred here. [PIGGY.C:871–894](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L871-L894)
+  reads the compressed size word then its remaining payload.
+
+### Exact producer layout and independent consumer preconditions
+
+Let z be the signed little-endian 32-bit total size (including
+itself), w and h the header dimensions, and L[i] the unsigned
+one-byte length of row i, 0 <= i < h. Relative to the payload
+start, the table is [4,4+h), row i begins at
+s[i] = 4+h + sum(L[j], j < i), and ends exclusively at
+s[i]+L[i]. The #140 file-span checks must hold first. Require
+z >= 4+h, 1 <= L[i] <= 255, and z = 4+h + sum(L[i]).
+These exact extents match the producer; trailing padding or early
+termination could sometimes remain within the allocation but
+are not structurally consistent rows.
+
+| Token byte (hex) | Input bytes | Decoded width contribution |
+|---|---:|---:|
+| 00–DF | 1 | 1 |
+| E0 | 1 | 0; end of row |
+| E1–FF | 2 | 1–31 (token minus E0) |
+
+A run consumes the next byte as a value (any 00–FF, including E0
+and FF). Do not parse that operand as another token. Only E0 in
+token position ends a row. At most L[i] bytes may be inspected,
+and every run must have its operand inside that row. The end token
+must be its final byte, with the accumulated pixel count exactly w;
+reject overflow of the width at each contribution. This avoids
+both cross-row input reads and a too-short or too-long complete
+decoded row. No palette lookup or pixel buffer is necessary.
+Noncanonical encodings, e.g. adjacent literals of the same value
+or a one-pixel run for a literal-range value, are structurally
+valid. The source compressor's z <= w*h is a producer policy,
+not a decoder precondition; do not reject a larger but structurally
+valid block solely on that basis. Likewise the structural model
+does not add a separate positive-dimension rule for non-wall
+bitmaps: a zero-width E0-only row or zero-height empty row table
+is modeled separately from safe producer input or visibility.
+Neither occurs among the reference RLE records.
+
+![Synthetic RLE byte layout](../research/figures/d1-rle-rows.svg)
+
+Since a run expands to at most 31 pixels and any token uses at
+most two input bytes per pixel, for a width w >= 0:
+
+- minimum possible L = 1 + 2*floor(w/31) + min(w mod 31, 2);
+- maximum possible L <= min(255, 2*w+1).
+- z <= 4+h+255*h <= 65284 for h <= 255; for a 64x64
+  bitmap the mathematical extent is 516 <= z <= 8324.
+  The source producer's stricter size preference is z <= 4096
+  for this wall shape.
+
+Thus an individually structurally valid record has a bounded
+compressed extent well below the published non-editor cache
+capacity of 2 MiB ([PIGGY.C:417](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L417)).
+This is not a proof of aggregate cache lifetime, aliasing, editor
+allocation arithmetic, or all clipped/rendering call sites.
+
+### Read-only registered reference results
+
+Fingerprint as in the preceding sections. Five archive occurrences
+of the same PIG; one distinct PIG scanned, original archive unchanged.
+All 1,472 RLE records (83 raw excluded) and all 85,020 rows passed
+the exact grammar/extent model; no zero dimensions, size > w*h,
+missing operand/terminator, row-length or decoded-width outlier.
+
+| RLE category (overlapping sets) | Records | Rows | L range | z range |
+|---|---:|---:|---:|---:|
+| All | 1472 | 85020 | 3–252 | 36–21160 |
+| 64x64 | 924 | 59136 | 7–82 | 516–4090 |
+| Other sizes | 548 | 25884 | 3–252 | 36–21160 |
+| Normal wall candidates | 696 | 44544 | 7–81 | 516–4090 |
+| Low-memory wall targets | 528 | 33792 | 7–81 | 516–4090 |
+| Wall union | 696 | 44544 | 7–81 | 516–4090 |
+
+Width 9–320, height 3–200. 2,755,893 compressed bytes including
+the size words/table, versus 5,858,546 raw-equivalent bytes for
+these RLE records (47.04%, saving 52.96%). Aggregate counts:
+1,158,389 literal tokens; 710,788 run tokens including 56,704
+single-pixel runs and 57,352 31-pixel runs. No payloads/pixels
+exported. See [reproduction](../../modern/tools/README.md).
+
+Independent regex grammar and bounded token-count model agree
+in 77,130 small grammar/width comparisons; all 256 single-byte
+literal candidates and 7,936 run-length/value combinations
+tested, 1,024 generated rows with three comparisons each,
+8 valid and 15 malformed synthetic blocks (including a shifted
+row boundary with unchanged total size). Diagram example and
+maximum 65284-byte synthetic block tested. No C89 reader,
+original game runtime, full save matrix or writer change in
+this research step. Next implement streamed row/table validation
+for all D1 RLE directory records, with bounded scratch storage
+and an independent old/new differential test on temporary copies.
