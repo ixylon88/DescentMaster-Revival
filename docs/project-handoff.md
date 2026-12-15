@@ -1416,3 +1416,52 @@ conservative custom-level robot set, not only the 18 observed
 factory/boss candidates. Demo/network/other callers, LOD,
 override, geometry and cache lifecycle remain independent.
 #54 open.
+
+
+
+### [PR #152](https://github.com/ixylon88/DescentMaster-Revival/pull/152) — Candidate-only C89 morph validation (2026-12-15)
+
+Every declared robot (including zero guns and custom level
+potential) contributes minimum one to the existing required
+submodels array. Both physical and declared model indices
+checked; unused slots/lists still ignored. Nonzero required
+marks candidate, so no new per-model storage. After normal
+validation require nonempty initial root point definitions,
+disjoint [first,first+count) ranges within 200 (physical
+exclusive end <=200, not strict debug assertion <200).
+Every alternate definition reads from root.first; ensure
+largest reachable point-definition count M <= root.count
+even for a later destination outside the 200 range. M is
+max-composed in already-existing reverse entry summaries for
+local/call/SORT/suffix; saturate 201, one byte in existing
+entry padding. Normal rotated table remains 1000. Candidate
+root parent not a declared node; every chain reaches zero
+within object+tree+SUBCALL instance budget 1+d+I<=5. Use
+existing I summary; root-specific, no recursive expansion.
+25-byte local occupancy bitmap; 10 descriptor parent bytes
+per candidate plus <=8 header bytes per root (<=1232 logical
+bytes reference), no full extra pass or heap increase on
+usual 32-bit-long alignment. Historical unused UV fan reads
+not a format gate; numeric lighting/geometry not proved.
+
+1203 strict C89/UBSan checks vs 1132 baseline; all pass.
+Prior robot fixture replaced with valid disjoint synthetic
+point roots; normal-only fixture no robots. Tightened
+zero-gun model and non-gun parent chain expectations.
+Independent set/command oracle plus merged baseline:
+507 normal-only (151/356), 61 targeted (31/30), 400
+generated (110/290), 1728 targeted reference (419/1309),
+2513 general reference (496/2017; 267 additional rejections
+vs #150). Accepted stdout identical, all 78 reference models
+pass, 5 fingerprint matches unchanged archive. Historical
+synthetic object bitmap/Eclip/RLE/bitmap/sound/active sound
+matrices matched. Figure checked. Tools README gives exact
+blobs and commands. No platform builds, actual original game
+run or full save matrix, no public metadata/writer change.
+#54 open.
+
+Next: actual normal LOD (simpler_model links, choice/iteration,
+threshold/size/lifetime) and alternate texture-list callers
+(texture override, inner weapon and multiplayer contexts)
+before new gates. Keep demo/network, geometry/numeric
+bounds and cache lifecycle separate.
