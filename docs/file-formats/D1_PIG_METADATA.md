@@ -2690,3 +2690,197 @@ matrix, or new production write authorization. Exact tool
 blobs and reproduction in [tools README](../../modern/tools/README.md).
 Source commit and original source blob IDs in #151 and the
 normal execution notes above. #54 remains open.
+
+
+## Normal model LOD and caller-owned texture lists (PR #153, research)
+
+Scope: packed DOS Registered reference, published sources pinned
+to f6fb1c30a06725b403dfa7db4b251ecea1c3efc1. Static inspection,
+not a runtime trace. The independent C89 reader currently skips
+the last descriptor byte and radius; normal command/slice checks
+alone therefore do not prove safe model selection. No validator,
+public metadata, renderer or writer changed in this PR.
+
+### Descriptor, selection and lifetime
+
+| Field relative to 734-byte descriptor | Type | Meaning |
+|---|---|---|
+| +726 | signed LE32 (16.16) | model radius |
+| +730 | U8 | selected texture count |
+| +731 | LE16 | first normal pointer slot |
+| +733 | U8 | simpler model target + 1 (0 means absent) |
+
+[MAIN/POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H#L142-L161) declares these fields.
+[MAIN/BMREAD.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1214-L1230) (robots),
+[ship](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1450-L1469) and
+[weapons](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1747-L1769) show how
+successive models are linked; production initially sets link
+zero ([MAIN/POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L700-L730)).
+This explains forward-linked reference IDs, but forward order
+need not be imposed on a finite acyclic graph.
+
+At draw time ([MAIN/POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L527-L607))
+let the full-object starting ID be m0. Follow the descriptor's
+link only when the subobject mask is zero and
+
+    z_raw > k * s * radius_raw(current model)
+
+where k starts at 1 and advances on each successful transition,
+and s is the integer object-complexity scale. At equality the
+current model stays selected. A missing link short-circuits the
+test. Starting directly at a later descriptor resets k to 1.
+The initial scale is 5; preset/custom menu values are 2, 4, 8,
+16, 50 ([MAIN/MENU.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L420-L455),
+[custom](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L515-L528)).
+No second 16-bit shift is needed for integer times fixed-point
+radius. The product in the DOS C expression is signed 32-bit;
+a portable validator should prove representability by checked
+division before multiplication, not emulate signed overflow.
+For an acyclic graph of at most 85 nodes, k <= 84; k*s itself
+fits even an ANSI-C89 16-bit int.
+
+The depth is the rotated **z coordinate**, not radial distance
+or saved object size. [3D/POINTS.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/POINTS.ASM#L311-L338) takes
+three signed products of (pos - View_position) by components
+of View_matrix.fvec, adds them into a 64-bit accumulator and
+extracts bits 16..47. In ordinary non-overflowing arithmetic:
+
+    z_raw = floor(sum((p_raw - eye_raw) * f_raw) / 65536)
+
+The forward row is from the **scaled** view matrix (see
+[3D/MATRIX.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/MATRIX.ASM#L103-L142)); aspect/zoom setup can
+affect it. Coordinate difference, accumulator and output range
+safety are separate from this threshold inventory. The model
+radius used here is not necessarily the object's collision
+radius: see [MAIN/GAMESAVE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESAVE.C#L584-L598) for robots,
+[MAIN/LASER.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L283-L287) for the weapon radius/length
+calculation. LOD chooses only a local descriptor pointer; the
+stored object model, size and animation array do not change.
+No loading or freeing happens during selection. BM.C allocates
+each declared payload separately at load
+([MAIN/BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L150-L157)); cleanup frees model payloads
+([MAIN/POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L519-L522),
+[cleanup](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L617-L623)).
+A selected texture list is paged independently after selection.
+Cache lifetime is not established by this observation.
+
+For a chain with thresholds T1, T2, ... and starting depth z,
+model j (j >= 1) is reached only if z > max(T1,...,Tj).
+If the next threshold does not exceed that maximum, the
+intermediate model has no depth interval from that start.
+That is valid selection behavior, not proof of a malformed
+graph. Nonzero subobject flags bypass the entire chain, as
+needed by separately drawn debris. The same ten-angle array
+is passed; equal declared submodel counts between LODs
+are not required. Existing independent payload checks still
+apply to every model.
+
+![Measured reference chain and caller-owned texture list limits](../research/figures/d1-lod-selection.svg)
+
+### Caller contracts
+
+- Normal list: the **selected** model supplies first_texture and
+  n_textures. Existing graph/bitmap checks already cover each
+  declared normal list and command operand separately. It need
+  not share the initial IDs or number of textures of its source.
+- Override: [MAIN/OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L640-L652) constructs a
+  ten-element local array; only exactly the base model's
+  n_textures elements are initialized, each from Textures[tmap_override].
+  The selected descriptor supplies the read count, not the base.
+  Thus base count <= 10 is necessary even for nonzero flags;
+  for whole-object drawing every reachable selected count must
+  be <= base count. This is a **caller-specific** rule, not a
+  universal assertion that all normal model lists decrease. The
+  override branch skips the cloak/inner-weapon branch. Validating
+  its actual bitmap and low-memory candidate is a separate task.
+- Multiplayer: [MAIN/MULTI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MULTI.C#L1909-L1936) resets the
+  player model to Player_ship->model_num, copies six textures
+  (asserts base count 6), replaces slots 4 and 5 per player/team,
+  and sets a positive list selector for a nonzero ID. The
+  physical array has eight rows of six, but the seven alternate
+  pairs and the actual player/team range determine initialized
+  rows ([MAIN/MULTI.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MULTI.H#L465-L467)). All selectable
+  ship LODs must fit those six elements. A valid physical pointer
+  alone is not evidence of a populated row. The Registered
+  DGSS loader resets alt_textures to -1 for every restored
+  object ([MAIN/STATE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L934-L954)); the positive
+  network selector is therefore not a new saved-field gate.
+  No multiplayer-save support inferred.
+- Inner weapon: in the non-override, non-cloaked branch, after
+  the outer draw, a weapon with nonnegative inner reference gets
+  another draw if the quick eye distance is strictly less than
+  s * 2 in world units. This is a different distance function
+  and inequality; each draw starts its own LOD search. The same
+  flags, angles and alternate list pointer are passed. A real
+  saved RT_POLYOBJ weapon can reach this consumer independently
+  of the nominal Weapon_info render type; the producer stores
+  signed byte outer and inner at weapon +1/+2 (type at +0;
+  [MAIN/WEAPON.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WEAPON.H#L140-L145), [MAIN/LASER.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L219-L243),
+  [consumer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L653-L674)). Keep the
+  intended polygon producer predicate and actual saved-object
+  type/render rules distinct. Non-polygon slots may contain
+  inactive bytes, and a negative inner value is skipped by the
+  consumer; -1 is the producer's initialization, not evidence
+  to reject every other dormant byte. The network pointer, if
+  used, has the same six-element capacity for each separate draw.
+- Morph does not call this normal LOD chooser; it has a distinct
+  selection/draw contract established in #151/#152.
+
+### Fingerprint-matched static results
+
+| Measurement | Result |
+|---|---:|
+| Declared models / nonzero simpler links | 78 / 24 |
+| Starts with a two-model / three-model suffix | 20 / 4 |
+| Maximal nontrivial chains | 20 |
+| Out-of-range, cyclic or nonforward links | 0 |
+| Nonpositive radii (all models) | 0 |
+| Target larger radius | 14 edges |
+| Target smaller payload bytes | 24 edges |
+| Different declared submodel count | 13 edges |
+| Texture count decreases / same / increases | 8 / 16 / 0 |
+| Matching normal initial bitmap prefix (including empty) | 18 of 24 edges |
+| Base override count or transitive selected count outliers | 0 |
+| Whole-entry texture indices outside starting count | 0 |
+| Nonincreasing thresholds, scale 8 | 0 chains |
+| Largest threshold over all starts at scale 50 | 22710100 raw (346.5286255) |
+
+All threshold products for the six listed scales fit signed
+32-bit. Four three-model maximal chains are 46→47→48,
+50→51→52, 54→55→56, 58→59→60. Each has raw radii
+116463,116452,118015, and zero textures. At s=8,
+T1=931704 (14.2166748), T2=1863232 (28.4306641).
+Compare at raw integer equality and one unit above;
+do not round threshold decisions to displayed decimal units.
+A larger radius does not contradict lower polygon detail,
+and no global monotonic radius rule is justified.
+
+Ship chain 43→44: six slots each, identical initial normal
+bitmap prefix; network block first=156, 14 consecutive pointer
+slots fit. This does not prove live network state/paging.
+16 declared polygon weapons, eight with inner (0,1,2,3,10,14,24,25);
+each of those outer and inner models has zero textures.
+Non-polygon slot 7 has raw (render,outer,inner) = (0,0,0):
+do not interpret all model fields indiscriminately as active.
+
+### Next bounded validation step
+
+Read radius and link during the existing descriptor scan;
+for every possible starting model prove target range, termination
+and non-overflow of k*50*radius for each consumed source along
+its chain (including k advancing, not only the first edge).
+Acyclicity and the signed radius domain for active links are
+reasonable safety requirements; terminal radius is not used
+by this chooser, so its other semantic uses need separate proof.
+Retain separate context-specific limits for override and network,
+rather than globally rejecting texture growth. Decide the saved
+weapon type/render predicate before gating inner IDs. A short
+fixed summary or bounded walk over at most 85 descriptors is
+sufficient; no new game code or asset needed. Keep #54 open.
+
+34 synthetic selection, boundary, chain, override and weapon
+checks passed. Fingerprint-matched inventory of five identical
+occurrences, archive unchanged. Older object bitmap (41),
+polygon (76), morph (51) and wall bitmap self-tests passed;
+see [reproduction](../../modern/tools/README.md). No new C89
+test, game execution, platform builds or full save matrix.

@@ -5411,3 +5411,153 @@ zurückgewiesen werden, ohne die Eingaben zu ändern. Der zuvor
 rote vollständige GCC/C89-Core-Testschritt lief lokal anschließend
 mit Exitcode 0 durch. Die Validierungsregeln des Kerns blieben
 unverändert. [Reproduktion](../../modern/tools/README.md).
+
+
+## PR #153 – LOD: Weniger Details, abhängig von der Blicktiefe
+
+[PR #153](https://github.com/ixylon88/DescentMaster-Revival/pull/153)
+· [Technische Formatdetails](../file-formats/D1_PIG_METADATA.md)
+· [Reproduzierbares Werkzeug](../../modern/tools/README.md)
+
+LOD steht für *Level of Detail*. Modelle werden im PIG nicht
+durch einen neuen Vereinfachungsalgorithmus während des Spiels
+erzeugt: Die vorbereiteten Varianten sind bereits vorhanden.
+Ein Byte im Deskriptor verweist auf das nächste Modell
+(Zielindex + 1, Null bedeutet Ende). Die Engine kann sich
+dadurch mehrere Stufen Arbeit sparen, ohne das Spielobjekt
+selbst auszutauschen.
+
+### Die Mathematik hinter dem Wechsel
+
+Aus der relativen Position p−e und dem vorwärts gerichteten,
+bereits skalierten Matrixvektor f ergibt sich die Sichttiefe
+
+$
+\tilde z=(p-e)\cdot f.
+$
+
+Bei normalen, nicht überlaufenden 16.16-Rohwerten werden die
+drei Produkte zunächst als 64-Bit-Summe zusammengefasst
+und erst danach um 16 Bits verschoben. Das unterscheidet sich
+vom euklidischen Abstand: Ein seitlicher Versatz muss die
+Tiefe nicht verändern. Die Ansichtsmatrix kann auch Zoom-
+und Aspekt-Skalierung enthalten.
+
+Ist die Teilmodellmaske Null, prüft die Engine am aktuellen
+Modell mit Radius r:
+
+$
+\tilde z > k\,s\,r,\qquad k=1,2,3,\dots
+$
+
+s ist die Detailstufe (2, 4, 8, 16 oder 50; Initialwert 5),
+k beginnt bei jedem Zeichnen wieder bei 1. Bei Gleichheit
+bleibt das aktuelle Modell erhalten. Bei Erfolg wechselt
+die lokale Modellreferenz, und **der Radius des jetzt
+gewählten Modells** gilt für die nächste Schwelle. Bei
+Trümmern mit gesetzter Teilmodellmaske bleibt dagegen das
+ursprüngliche Modell erhalten.
+
+![Sichttiefe, tatsächliche Modellkette und alternative Texturlisten](figures/d1-lod-selection.svg)
+
+Die abgebildete Kette 46 → 47 → 48 stammt aus der
+fingerprint-geprüften Registered-PIG. Bei s=8 sind die
+exakten Rohwert-Schwellen 931704 und 1863232; das entspricht
+rund 14,2167 und 28,4307 Welteinheiten skalierten z-Abstands.
+Es wird also beim Überschreiten der jeweiligen Grenze
+gewechselt, nicht schon beim Erreichen.
+
+Weitere interessante Konsequenz: Wäre die nächste
+Schwelle kleiner als oder gleich der vorherigen, würde
+die mittlere Stufe beim Überschreiten direkt übersprungen.
+Formal gilt für das Erreichen der Stufe j:
+
+$
+\tilde z>\max_{1\leq i\leq j} T_i.
+$
+
+In der Referenz tritt dieser Fall nicht auf. Er ist
+mathematisch aber zulässig; wir dürfen ihn nicht mit einem
+beschädigten Modell verwechseln.
+
+### Was bleibt, was ändert sich?
+
+Das Objekt behält primäre Modell-ID, Größe und Winkel.
+Nur die Zeichnung verwendet eine andere Polygonliste.
+Alle Modelle werden beim Laden der PIG mit eigener
+Payload eingelesen; LOD löst kein Nachladen von
+Polygonmodellen aus. Texturen sind davon getrennt:
+Normalerweise lädt die Zeichnung die Texturliste des
+gewählten Modells.
+
+Eine Ausnahme ist eine bereits vom Aufrufer befüllte
+Ersatzliste: Bei einem Objekt-Override gibt es zehn
+physische Elemente, aber nur so viele initialisierte
+Einträge wie das ursprüngliche Modell Texturen hat.
+Verlangt ein späteres LOD mehr Elemente, liest es einen
+nicht initialisierten Eintrag. Der Multiplayer-Pfad hat
+stattdessen sechs Elemente für die Schiffstexturen.
+Das ist also nicht nur eine Frage physischer Kapazität,
+sondern auch der Initialisierung – ähnlich wie vorhin
+bei der Morph-Punktliste.
+
+Der innere Teil einer Polygonwaffe wird separat in
+Nähe des Betrachters gezeichnet. Hier wird der schnelle
+räumliche Abstand mit zwei mal Detailfaktor verglichen,
+und zwar strikt kleiner. Auch dieser Aufruf hat einen
+eigenen LOD-Durchlauf. Override-, Netzwerk- und
+Waffen-Zustände dürfen deshalb nicht durch eine einzige
+globale Texturregel vermischt werden.
+
+### Was zeigen die Originaldaten?
+
+| Beobachtung | Ergebnis |
+|---|---:|
+| Modell-Deskriptoren | 78 |
+| LOD-Verweise | 24 |
+| Maximale Kettenlänge | 3 Modelle |
+| Maximale Ketten mit exakt drei Modellen | 4 |
+| Übergänge mit kleinerer Modell-Payload | 24 |
+| Übergänge mit größerem Radius | 14 |
+| Übergänge mit anderer Teilmodellzahl | 13 |
+| Texturzahl sinkt / bleibt / wächst | 8 / 16 / 0 |
+| Override-Grenzverletzungen in Referenz | 0 |
+| Größte Schwelle bei Faktor 50 | 22710100 raw |
+
+Weniger Polygonbefehlsdaten bedeuten also keineswegs
+einen kleineren Radius! Hätten wir ungeprüft angenommen,
+dass der Radius bei jedem Verweis kleiner werden muss,
+würden wir 14 gültige Übergänge fälschlich abweisen.
+
+Das Schiff hat die Kette 43 → 44 mit jeweils sechs
+Texturen; die initialen Bitmap-IDs stimmen überein.
+16 Waffentypen deklarieren Polygonmodelle, acht davon
+auch ein separates inneres Modell. Ihre betreffenden
+Modelle benötigen keine Texturliste. Nicht alle Bytes
+der übrigen Waffen sind Modellverweise (Slot 7 hat
+beispielsweise Renderart 0 und zwei Nullbytes).
+
+34 synthetische Prüfungen bestanden, fünf identische
+Fingerprint-Vorkommen, unverändertes privates Archiv.
+Die älteren Bitmap-/Polygon-/Morph-Selbsttests liefen
+ebenfalls erfolgreich. Das Diagramm wurde gerendert und
+visuell kontrolliert. Es zeigt nur numerische Metadaten,
+keine Originalgeometrie.
+
+Quellen (gepinnt):
+[Modellauswahl](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L527-L607),
+[Sichttiefe](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/POINTS.ASM#L311-L338),
+[Matrixskalierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/MATRIX.ASM#L103-L142),
+[Detailstufen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L420-L455),
+[Aufrufer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L640-L674),
+[Netzwerk](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MULTI.C#L1909-L1936),
+[Save-Restore](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L934-L954).
+Weitere Quellen samt Blobs in der Werkzeuganleitung.
+
+**Nächster Schritt:** C89-Grenzen für LOD-Verweise,
+zyklusfreie Ketten und überlaufsichere Schwellwerte.
+Die aufruferspezifischen Texturgrenzen folgen getrennt.
+Der größte Faktor 50 und die tatsächliche Stufennummer
+müssen bei der Prüfung gemeinsam berücksichtigt werden.
+Kein neuer C89-Gate, kein Spieltest oder Plattform-Build
+in diesem Forschungs-PR. #54 bleibt offen.
