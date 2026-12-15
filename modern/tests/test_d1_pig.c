@@ -1830,6 +1830,55 @@ static void inner_model_metadata(void)
     check(build(), "restore after inner model checks");
 }
 
+static void replacement_bounds(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long dying = 61754L + 738L*3L + 160L, dead = dying + 340L;
+    long table;
+    unsigned int i;
+    check(lod_fixture(3U), "three-model replacement fixture");
+    memset(&zero, 0, sizeof(zero));
+    for (i = 0U; i < 2U; ++i) {
+        table = i ? dead : dying;
+        mutate(table, 0xffffffffUL, 4U);
+        mutate(table + 4L, 2UL, 4U);
+        check(dms_d1_pig_metadata(fixture, &m), "absent and last declared replacements");
+        mutate(table, 0UL, 4U);
+        check(dms_d1_pig_metadata(fixture, &m), "zero and self replacement");
+        mutate(table + 8L, 1UL, 4U);
+        check(dms_d1_pig_metadata(fixture, &m), "replacement cycle is not a traversal");
+        mutate(table + 8L, 3UL, 4U);
+        memset(&m, 255, sizeof(m));
+        check(!dms_d1_pig_metadata(fixture, &m) &&
+            memcmp(&m, &zero, sizeof(m)) == 0, "undeclared target clears output");
+        mutate(table + 8L, 85UL, 4U);
+        check(!dms_d1_pig_metadata(fixture, &m), "outside physical table");
+        mutate(table + 8L, 0xfffffffeUL, 4U);
+        check(!dms_d1_pig_metadata(fixture, &m), "negative non-sentinel replacement");
+        mutate(table + 8L, 0x80000000UL, 4U);
+        check(!dms_d1_pig_metadata(fixture, &m), "minimum signed replacement");
+        mutate(table + 8L, 0x7fffffffUL, 4U);
+        check(!dms_d1_pig_metadata(fixture, &m), "maximum signed replacement");
+        mutate(table + 8L, 0xffffffffUL, 4U);
+        mutate(table + 12L, 0xfffffffeUL, 4U);
+        mutate(table + 336L, 85UL, 4U);
+        check(dms_d1_pig_metadata(fixture, &m), "undeclared source slots ignored");
+    }
+    check(lod_fixture(85U), "maximum replacement capacity");
+    table = 61754L + 738L*85L + 160L;
+    mutate(table + 336L, 84UL, 4U);
+    mutate(table + 340L + 336L, 84UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "last physical source and target");
+    mutate(table + 340L + 336L, 85UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "last dead source invalid target");
+    check(lod_fixture(0U), "no declared replacement sources");
+    table = 61754L + 160L;
+    mutate(table, 0xfffffffeUL, 4U);
+    mutate(table + 340L, 85UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero-model fixture ignores tables");
+    check(build(), "restore after model replacement checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1864,6 +1913,7 @@ static int self_test(void)
     lod_bounds();
     override_metadata();
     inner_model_metadata();
+    replacement_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

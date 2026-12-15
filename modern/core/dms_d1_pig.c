@@ -471,6 +471,27 @@ static int model_texture_slots(unsigned char used[OBJECT_SET_BYTES],
     return 1;
 }
 
+/* Two fixed signed 32-bit replacement tables follow the gauge IDs.
+   Only declared source models are covered here. -1 means no replacement;
+   every other value names a declared model, including zero. These are
+   single-step runtime lookups, not chains like the simpler-model links. */
+static int model_replacements(PigReader *r, unsigned int models)
+{
+    unsigned char b[4];
+    unsigned int table, i;
+    unsigned long target;
+    if (!skip(r, 160UL)) return 0;
+    for (table = 0U; table < 2U; ++table) {
+        for (i = 0U; i < models; ++i) {
+            if (!take(r, b, sizeof(b))) return 0;
+            target = le32(b);
+            if (target != 0xffffffffUL && target >= models) return 0;
+        }
+        if (!skip(r, (85UL - models) * 4UL)) return 0;
+    }
+    return 1;
+}
+
 /* At the validated fixed tail, map consumed pointer slots to object
    entries, then object entries to bitmap IDs. Reuse a single buffer
    for both tables. Unused entries and network-only ranges are ignored. */
@@ -478,25 +499,25 @@ static int object_textures(PigReader *r, const unsigned char pointers[OBJECT_SET
     const EffectRange *range, unsigned char textures[BITMAP_SET_BYTES])
 {
     unsigned char table[2U * OBJECT_SLOTS], used[OBJECT_SET_BYTES];
-    unsigned long tail = r->pos;
+    unsigned long start = r->pos;
     unsigned int i, obj;
     for (i = 0U; i < OBJECT_SET_BYTES; ++i)
         if (pointers[i]) break;
-    if (i == OBJECT_SET_BYTES) return skip(r, 3040UL);
+    if (i == OBJECT_SET_BYTES) return skip(r, 2200UL);
     memset(used, 0, sizeof(used));
-    if (!skip(r, 1260UL) || !take(r, table, sizeof(table))) return 0;
+    if (!skip(r, 420UL) || !take(r, table, sizeof(table))) return 0;
     for (i = 0U; i < OBJECT_SLOTS; ++i) {
         if (!is_marked(pointers, i)) continue;
         obj = le16(table + 2U*i);
         if (obj >= OBJECT_SLOTS) return 0;
         set_bit(used, obj);
     }
-    if (!seek_to(r, tail + 840UL) || !take(r, table, sizeof(table))) return 0;
+    if (!seek_to(r, start) || !take(r, table, sizeof(table))) return 0;
     for (i = 0U; i < OBJECT_SLOTS; ++i)
         if (is_marked(used, i) && !mark_bitmap(textures, le16(table + 2U*i)))
             return 0;
     return object_effect_textures(r, range, used, textures) &&
-        seek_to(r, tail + 3040UL);
+        seek_to(r, start + 2200UL);
 }
 
 /* Keep the original set unchanged during the one-hop translation.
@@ -1171,7 +1192,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         payload != r->limit - r->pos - 6640UL) return 0;
     tail = r->pos + payload;
     if (!model_payloads(r, m, descriptors, r->pos, tail, required)) return 0;
-    return object_textures(r, pointers, &range, texture_bitmaps) &&
+    return model_replacements(r, m->models) &&
+        object_textures(r, pointers, &range, texture_bitmaps) &&
         texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }
 
