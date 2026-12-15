@@ -756,3 +756,71 @@ private save matrix rerun, original-game sound test, complete
 resource validation or editor write authorization. Further
 sound-ID reachability/retail behavior and UV/bitmap dimensions
 remain separate questions.
+
+## Registered DOS executable: active sound translation (follow-up to #136)
+
+The earlier source-derived translation model is now corroborated for
+the fingerprint-matched Registered 1.5 DOS executable (Jan 5, 1996).
+SHA-256: `7940375a9e5ed4d097842290523b14edff984235d43f1f71a6db6e223bcf940e`.
+Use the existing reference PIG fingerprint. Static analysis only:
+no executable or payload redistributed, no original runtime test.
+Code-object-relative half-open ranges (contiguous LE code at file
+offset 0x668a4, length 0x9615a):
+
+| Range | Observation |
+|---|---|
+| 0x11ace–0x11afa | Two 250-byte reads, normal then alternate mapping. |
+| 0x212c0–0x212f7 | Standalone translation: negative input returns −1; only alternate 255 suppresses; normal byte is zero-extended. |
+| 0x22c64–0x22cfe, 0x22eb4–0x22ed8 | Positional playback and wrapper; inlined translation and negative/NULL checks. |
+| 0x22ed8–0x22f95 | Position-linked stop matches translated ID, segment and side. |
+| 0x25503–0x2550c | Sound registration uses 8-byte records. |
+| 0x25b40–0x25b8d | Low-memory scan loops over 250 entries and skips alternate 255. |
+| 0x29f66–0x29fbd | Destruction reads explosion Vclip sound and source Eclip sound. |
+| 0x37e47–0x37eb6 | Side scan uses 26-byte texture records and 130-byte Eclips. |
+
+The normal and alternate data-object offsets are 0xd0bde and
+0xd0ae4, respectively; their separation is 250 bytes. At 0x22ce6
+the positional consumer checks the data pointer at GameSounds
+base 0x121f64 plus 8*p+4, after the nonnegative test at 0x22cd4.
+There is no positive upper-bound guard in that path before the
+indexed pointer read. The sound registration stride independently
+corroborates the array identification. The published PIGGY.C
+initializes the 250 physical slots with NULL pointers; this is
+source evidence, not a separately verified retail initialization
+sequence. The stop path translates and compares an ID but does not
+index the sample array in the inspected routine.
+
+For signed logical input s, separate these cases:
+
+- s = −1: the two caller paths skip the call.
+- s < −1: the translator returns −1 before a table access.
+- s >= 250: outside the logical tables; do not access.
+- Low-memory A[s] = 255: deliberate omission; 250..254 remains an
+  invalid alternate index, already covered by #136.
+- Mapped p = S[s] or S[A[s]] is a nonnegative byte, even when 255.
+  For p >= 250, positional playback can index outside the physical
+  array when initialized and called with nonnegative volume.
+- N <= p < 250 is physically in bounds but lacks a registered
+  directory record. The source-derived NULL initialization and the
+  observed positional NULL guard distinguish this from out-of-bounds.
+  A stricter registered-record completeness rule is separate from
+  the proven physical bound. Do not generalize to other consumers.
+
+Reference inventory (N = 98):
+
+| Potential consumer | Source count | Logical ID | Normal p | Alternate a | Low-memory p |
+|---|---:|---:|---:|---:|---:|
+| Ambient Eclip 3 | 1 of 37 | 121 | 42 | 255 | omitted |
+| Explosion Vclip 3 | 9 (shared clip) | 157 | 60 | 20 | 1 |
+| Destruction stop | 0 of 9 | −1 | skipped | — | skipped |
+
+Nine unlinked raw Eclip sound fields remain outside this consumer
+inventory. It is potential reachability through declared texture
+links, not proof of an actual side/hit or audible playback.
+17 synthetic classification cases, 72 static anchors across nine
+ranges, one matching executable and five matching PIG occurrences;
+archive SHA-256 unchanged. No new C89 rule in this research step.
+Next implement only the justified active logical/physical bounds
+with independent tests, keeping completeness and other sound
+consumers separate. See [research journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+and [reproduction instructions](../../modern/tools/README.md).
