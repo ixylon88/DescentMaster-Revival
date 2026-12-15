@@ -34,6 +34,17 @@ int dms_d1_resource_explosion_content_expiry(const DmsD1PigMetadata *m,
 int dms_d1_resource_saved_powerup_expiry(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1PowerupExpiryMetadata *x,
     const unsigned char p[264]);
+/* Negative-life generic payload, direct declared weapon impact paging,
+   and candidate finite child payloads. No world/target simulation. */
+int dms_d1_resource_life_death(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const unsigned char p[264], unsigned int difficulty);
+int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d);
+int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264], int spawn,
+    unsigned int difficulty);
 /* Direct paging of a saved RT_POWERUP uses the saved render union,
    separately from the global declared Powerup_info loop. */
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,

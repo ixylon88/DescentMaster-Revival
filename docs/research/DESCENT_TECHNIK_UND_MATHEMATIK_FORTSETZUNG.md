@@ -307,11 +307,61 @@ und 17.048 Kind-Kandidaten-Vergleiche, null Oracle-Abweichungen;
 Matrizen bestanden. Ausschließlich anonymisierte Testergebnisse;
 privates Archiv unverändert. Kein Originalspiel-Laufzeittest.
 
+### PR #168 – Negatives lifeleft: generische Schadensexplosion
+
+[PR #168](https://github.com/ixylon88/DescentMaster-Revival/pull/168) ·
+[Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#generic-negative-life-weapon-payload).
+
+![Zwei mögliche Schadensexplosionspfade und ihre Ressourcen](figures/d1-life-death-routing.svg)
+
+Der allgemeine Objektpfad und der CT_WEAPON-Controller können
+bei L < 0 beide dieselbe Schadensexplosion aufrufen. Der
+Controller kehrt zum allgemeinen Objektpfad zurück; eine
+zweite Ausführung ist daher statisch möglich, nicht als
+Laufzeitereignis nachgewiesen. CT_EXPLOSION begrenzt die
+Lebensdauer dagegen auf null. Die Unterscheidung zum festen
+Powerup-Verschwinde-Effekt bei L ≤ 0 bleibt bestehen.
+
+Die generische Funktion verwendet den Objekt-ID-Wert direkt
+als Index in die **30 physischen Waffenzeilen**, auch bei
+Nichtwaffen und nicht deklarierten Zeilen. Radius null
+unterbindet die Schadensexplosion; bei ungleich null gelten
+Impact-Vclip, Impact-Größe, der schwierigkeitsabhängige
+Stärkewert S und der überlagerte Parent-Index. Die Sound-ID 11
+ist fest vorgegeben, unabhängig vom Vclip-Sound. Der ideale
+Schadens- und Kraftabfall bei positivem Radius R ist
+S·(1−d/R), vor weiteren Zielmodifikationen und unter
+Sichtbarkeitsbedingungen. Der physische Parent-Index muss bei
+positiver Stärke oder Smart-ID 17 in den 350 Objekt-Slots
+liegen. Dynamische Identität, Smart-Kinder und numerische
+Schadens-/Kraftberechnung sind noch nicht validiert.
+
+Besonders interessant: Im untersuchten Referenzprofil haben
+**0 von 4** endlich lebenden Powerup-Kindtypen einen
+überlagerten Waffenradius ungleich null. Ihr normaler
+Verschwinde-Effekt wählt damit über diese anfänglichen IDs
+keinen zusätzlichen Schadenspfad. Das erklärt den statischen
+Befund, ist aber kein Originalspiel-Laufzeitnachweis.
+
+Der unabhängige globale Vorladepfad läuft dagegen nur über
+deklarierte Waffen und überspringt negative Impact-Clip-
+Selektoren. Die neue optionale 61-Byte-Zusammenfassung liest
+720 zusätzliche logische Bytes und benötigt 60 zusätzliche
+Seeks im bestehenden PIG-Pass. Vorige API-Ausgaben bleiben
+unverändert. Keine neue Schreibfreigabe.
+
+Lokal: 364 PIG-, 10.920 Zeilen-, 364 Vorlade-, 725.296
+gespeicherte und 20.570 Kind-Kandidaten-Vergleiche, null
+Oracle-Abweichungen; 42 statische DOS-Anker. 29 neue
+C89-Ressourcenprüfungen und 44 integrierte Fälle bestanden;
+vorige vier synthetische Matrizen bestanden. Ausschließlich
+anonymisierte Ergebnisse, Referenzarchiv unverändert.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Den allgemeinen Weapon_info-Zugriff bei negativem lifeleft
-   und den möglichen zusätzlichen Schadensexplosionspfad prüfen;
-   danach gespeicherte Powerup-Darstellung und neue Roboter.
+1. Smart-Kinder, Schadens-/Kraftberechnung und Geometrie des
+   Schadensexplosionspfads prüfen; danach gespeicherte Powerup-
+   Darstellung und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

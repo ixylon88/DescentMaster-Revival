@@ -63,6 +63,14 @@ typedef struct DmsD1PowerupExpiryMetadata {
     unsigned char disappearance_sound_ok;
 } DmsD1PowerupExpiryMetadata;
 
+/* Physical weapon rows consumed by negative-life routing. Impact:
+   0 = zero radius; 1..70 = clip ID + 1; 71 = signed negative
+   selector; 255 = other out-of-range positive selector. Strength
+   bits mark the five signed positive difficulty-specific strengths. */
+typedef struct DmsD1LifeDeathMetadata {
+    unsigned char impact[30], positive_strength[30], sound_ok;
+} DmsD1LifeDeathMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -81,5 +89,10 @@ int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry);
+
+int dms_d1_pig_metadata_with_life_death(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death);
 
 #endif

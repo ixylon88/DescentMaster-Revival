@@ -1188,3 +1188,206 @@ Resolve OBJECT.C's generic weapon damage-radius access after
 negative life and the potential extra damage-producing explosion;
 then saved powerup draw shape, spawned robot requirements and
 ordered explosion stages/target lifetime and slot identity.
+
+## Generic negative-life weapon payload
+
+![Negative-life routing and impact resources](../research/figures/d1-life-death-routing.svg)
+
+### Two consumers, one physical table
+
+The fixed powerup disappearance effect above is not the same
+operation as the generic negative-life damage explosion.
+OBJECT.C subtracts FrameTime unless lifeleft is exactly
+IMMORTAL_TIME, dispatches the controller and then tests
+lifeleft < 0. It marks the object for deletion and reads
+Weapon_info[obj->id].damage_radius **without a type guard**.
+LASER.C independently performs the same test in the CT_WEAPON
+controller, then returns to its caller. If the object still
+reaches the generic branch with negative life, the same
+damage-explosion function can be invoked again within that
+update. Homing turning can also reduce life after the first
+test. These are static control-flow findings, not a measured
+duplicate explosion or a proof of developer intent.
+
+The ordinary CT_EXPLOSION controller clamps nonpositive life
+to zero, so it does not reach that strictly negative generic
+test. The countdown itself precedes the clamp. Pending-deletion
+and vacant slots are skipped by the outer object loop.
+
+The physical Weapon_info array holds 30 entries regardless of
+the declared weapon count. A nonweapon object's ID is simply
+used as an index into this unrelated table. No semantic weapon
+identity or membership in the declared weapon count is implied.
+BM.C reads all 30 packed rows. The following offsets are for
+the tested DOS Registered PIG layout (row start 57832 + 115*i):
+
+| Field | Row offset | Interpretation |
+| --- | ---: | --- |
+| robot_hit_vclip | 7 | signed byte |
+| impact_size | 41 | signed 16.16 fixed |
+| strength[k] | 45 + 4*k | signed 16.16 fixed, difficulty k = 0..4 |
+| damage_radius | 109 | signed 16.16 fixed |
+
+Radius zero skips the payload. Any other signed value, even
+negative, enters it. FIREBALL.C uses the impact size, signed
+hit Vclip, strength for both initial damage and force, radius,
+and the signed 16-bit parent number overlaid at object-record
+offset 160. Difficulty is read from the previously validated
+32-bit save prefix field at offset 139. The fixed sound is
+logical ID **11** (SOUND_BADASS_EXPLOSION), linked to the
+old object before the explosion allocation; it is not the
+hit Vclip's sound_num. Both effective sound-mapping modes must
+be safe. Unlike paging, the direct consumer requires a valid
+defined hit clip even when the signed selector is negative.
+For positive play_time the initial fireball's shared draw
+predicate checks the normal and directly translated low-memory
+bitmap requirements under VF_ROD; the existing initial timing
+predicate also checks its arithmetic bounds.
+
+When strength S is positive and a robot is encountered, the
+damage constructor may access Objects[parent] before checking
+distance or visibility. The validator therefore requires
+0 <= parent < 350 (physical object capacity), not current
+occupancy or matching signature. Smart ID 17 also requires
+that physical bound because create_smart_children can access
+the parent. Smart child selection and allocation are not yet
+validated. In the ordinary positive-radius R case and before
+target-specific modifiers, the ideal fixed-point falloff is
+
+    damage(d) = force(d) = S - fixmuldiv(d, S, R)
+    ideal real-valued form: S * (1 - d/R), for 0 <= d < R
+
+subject to target type and visibility conditions. Negative
+radius is truthy but ordinarily fails the nonnegative-distance
+test; the parent lookup still precedes that comparison.
+No claim is made here about the numerical safety of impact
+size, the force/damage arithmetic, geometry, target visibility,
+allocation success, or the effects of a first call on a
+potential second call.
+
+### Snapshot policy and declared paging
+
+The resource-dependent reader checks the countdown lower
+bound for occupied non-pending slots using the established
+maximum FrameTime of 65536/5 raw units. It conservatively
+checks potential generic consumers with finite life, even
+when their controller might remove or reset them beforehand.
+Exact immortal life normally bypasses the potential payload,
+except for CT_WEAPON with a declared homing resource. The
+ordinary explosion controller is exempt from the payload test
+but not from the preceding countdown check. Physical ID bounds
+are enforced before reading radius, including undeclared
+physical rows. This is prospective safety, not a simulation
+or a promise that every reported consumer will execute.
+
+For the finite explosion-produced powerup candidates (IDs
+1, 2, 10, 11), the newly created object is zero-initialized
+and count is set to 1. Its overlaid parent word at offset 160
+is zero at creation. This is not evidence of later parent
+provenance. The same substitution and boss suppression policy
+is used as for the preceding child predicates. In the one
+compatible reference profile, **0 of 4** finite child IDs have
+a nonzero overlaid weapon radius; their normal disappearance
+does not select this damage payload by that initial ID.
+
+An independent level-load paging consumer loops over declared
+weapons. For nonzero damage_radius it pages robot_hit_vclip
+only if its signed value is nonnegative. The new global
+predicate validates this impact clip's page requirements, not
+its draw-time requirements or sound. Other weapon paging
+fields and indirect calls (including the helper's inclusive
+upper-bound comparison) remain out of scope.
+
+The optional DmsD1LifeDeathMetadata summary is 61 bytes:
+30 encoded impact entries (0 = zero radius, 1..70 = clip+1,
+71 = signed negative selector, 255 = other invalid selector),
+30 masks for positive strength by difficulty, one effective
+fixed-sound predicate. It reads 24 additional logical bytes
+per physical row (720 in total), with two extra seeks per row
+(60); no second PIG pass. Existing summaries, ABI and logical
+reads remain unchanged when the new optional output is absent.
+New failure sections: object life death payload; explosion
+spawn powerup death; weapon damage impact preload (global
+offset zero). Both structural resource modes use the new
+summary. No new write permission.
+
+### Sources and binary cross-check
+
+Public DOS source tree f6fb1c30a06725b403dfa7db4b251ecea1c3efc1,
+[videogamepreservation/descent](https://github.com/videogamepreservation/descent).
+Public blob IDs:
+
+```text
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1419, 1919–1994, 2057)
+4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (915–920, 989–1000, 1270ff.)
+a45d375468243db7f18c52c2623d6f363fea4e14 MAIN/LASER.H (196)
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (171–198, 288–301, 1042)
+f981f765a81a357c6ed611e7350fc3bd54f39df7 MAIN/SOUNDS.H (175)
+17cb66bd1eab01b16361c766a3af4a3a4a505db7 MAIN/WEAPON.H (140–194)
+07f0c5dc309cbe5afad84d82c0836b707683d99e MAIN/BM.C (145)
+ba125fb5902caacca95887dc24c567beffddd0b4 MAIN/PAGING.C (198–216, 410–435)
+```
+
+42 independent DOS code-object-relative anchors: 0xdbdf–0xdbfc
+(generic negative life), 0xf357–0xf378 (weapon controller
+negative life), 0x16f6c–0x16ff1 (damage payload), 0xfdcb
+(smart ID), 0x55c18–0x55c47 (impact paging), 0x56130–0x5614b
+(declared paging loop). The static checks do not establish
+original-game runtime frequency.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same C89/UBSan build commands as the contained producer
+section, OLD at immutable merged #167 commit
+9e6f4f771390dc4e8681f023b30b37c2be8bdffb,
+and B=out/life-death. Build all five C89 executables and both
+shared readers, run the executables, then:
+
+```bash
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_powerup_expiry.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_powerup_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_life_death.py "$B/baseline.so" "$B/reader.so"
+# Optional private input supplied by caller; no reference data committed.
+python3 modern/tools/verify_d1_life_death.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_life_death.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-life-death-routing.svg --export-type=png --export-filename="$B/death.png" --export-width=720
+```
+
+The independent raw oracle verifies all six earlier summaries
+byte-for-byte, all 30 physical entries, both sound modes,
+the declared paging predicate, saved consumers and independently
+constructed finite candidate sets. Inputs and reference archive
+were unchanged. Only anonymized counts are published.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 182 | 182 | 364 |
+| Physical row comparisons | 5,460 | 5,460 | 10,920 |
+| Global preload comparisons | 182 | 182 | 364 |
+| Global preload rejected | 35 | 35 | 70 |
+| Saved comparisons | 362,648 | 362,648 | 725,296 |
+| Saved rejected | 124,918 | 146,058 | 270,976 |
+| Child candidate comparisons | 10,285 | 10,285 | 20,570 |
+| Child candidate rejected | 1,145 | 1,149 | 2,294 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One distinct compatible reference PIG and one matching
+executable. C89/UBSan: 1402 PIG, 505 resource, 332 structure,
+32 object, 26 lifetime checks; 27 integrated groups including
+44 new cases (28 saved, 16 child in both record orders).
+Previous synthetic expiry, powerup bitmap, explosion contents
+and explosion bitmap matrices passed. Earlier artificial spawn
+targets now use immortal life to isolate the spawn predicates;
+earlier isolated fireball timing fixtures use CT_EXPLOSION
+with inactive timers. CI separate. No original-game execution.
+
+### Next
+
+Investigate Smart child creation, the damage/force and
+geometry prerequisites, saved powerup draw shape, spawned
+robot requirements, and ordered explosions with target slot
+identity and lifetime changes.

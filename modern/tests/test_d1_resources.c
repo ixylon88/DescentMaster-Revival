@@ -464,6 +464,76 @@ static void powerup_expiry_consumers(void)
     check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "safe finite child");
 }
 
+static void life_death_consumers(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1LifeDeathMetadata d;
+    DmsD1ContainedMetadata c;
+    unsigned char o[264];
+    memset(&m,0,sizeof(m)); memset(&v,0,sizeof(v)); memset(&d,0,sizeof(d));
+    memset(&c,0,sizeof(c)); memset(o,0,sizeof(o));
+    m.weapons=28U; m.powerups=28U; m.vclip_frames[0]=1U; m.vclip_positive_time[0]=1U;
+    o[4]=11U; o[5]=29U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "physical undeclared row with zero radius");
+    o[5]=30U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "generic weapon index physical boundary");
+    o[10]=2U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "explosion clamp bypasses generic lookup");
+    put32(o+90U,0x80000000UL+13106UL);
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "countdown precedes clamp");
+    put32(o+90U,0x80000000UL+13107UL);
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "safe countdown boundary");
+    o[10]=0U; o[13]=2U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "pending removal skips tick");
+    o[13]=0U; o[4]=255U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "empty record skips tick");
+    o[4]=11U; put32(o+90U,0x3fffffffUL);
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "exact immortal sentinel");
+    put32(o+90U,0x40000000UL);
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "greater than sentinel not immortal");
+    o[5]=29U; d.impact[29]=71U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "negative hit clip cannot create fireball");
+    d.impact[29]=70U; m.vclip_frames[69]=3U; put32(m.vclip_play_time[69],100UL);
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "fixed sound required");
+    d.sound_ok=1U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "positive lifetime needs draw");
+    v.vclip_draw_ok[69]=1U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "valid physical row payload");
+    o[160]=255U; o[161]=255U;
+    d.positive_strength[29]=2U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,0), "zero damage needs no parent");
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,1), "positive selected strength requires parent");
+    o[160]=93U; o[161]=1U;
+    check(dms_d1_resource_life_death(&m,&v,&d,o,1), "physical final parent 349");
+    o[160]=94U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,1), "physical parent 350 rejected");
+    check(dms_d1_resource_death_preload(&m,&v,&d), "undeclared row not in global loop");
+    m.weapons=30U;
+    check(!dms_d1_resource_death_preload(&m,&v,&d), "declared damage clip preloaded");
+    d.impact[29]=71U;
+    check(dms_d1_resource_death_preload(&m,&v,&d), "negative selector skips paging");
+    d.impact[29]=255U;
+    check(!dms_d1_resource_death_preload(&m,&v,&d), "nonnegative invalid selector");
+    d.impact[29]=70U; v.vclip_pages_ok[69]=1U;
+    check(dms_d1_resource_death_preload(&m,&v,&d), "page predicate independent of draw");
+    o[5]=17U; d.impact[17]=70U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,0), "potential smart child parent");
+    o[5]=29U; o[10]=9U; put32(o+90U,0x3fffffffUL); m.homing[29]=1U;
+    check(!dms_d1_resource_life_death(&m,&v,&d,o,1), "homing can consume sentinel life");
+    o[10]=0U; o[4]=11U; o[86]=7U; o[87]=2U; o[88]=1U;
+    d.impact[2]=71U;
+    check(!dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "finite child direct payload");
+    o[87]=13U;
+    check(dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "immortal vulcan child");
+    o[87]=14U; d.impact[1]=71U;
+    check(!dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "finite replacement energy");
+    o[89]=255U;
+    check(dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "boss suppression");
+    o[89]=0U; o[87]=2U; d.impact[2]=70U; d.positive_strength[2]=1U;
+    check(dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "new child parent overlay zero");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -475,6 +545,7 @@ int main(void)
     explosion_contents();
     powerup_bitmap_consumers();
     powerup_expiry_consumers();
+    life_death_consumers();
     weapon_inner_models();
     explosion_models();
     explosion_union();
