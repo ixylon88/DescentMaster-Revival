@@ -562,6 +562,7 @@ def powerup_control_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     robot = FIXED_END+4+264
     save[robot+4], save[robot+10], save[robot+12] = 3, 13, 0
+    struct.pack_into("<I", save, robot+90, 0x3fffffff)
     pig = bytearray(pig)
     struct.pack_into('<ii', pig, 22916+82*65, 10, 1)
     with tempfile.TemporaryDirectory() as folder:
@@ -994,6 +995,8 @@ def explosion_union_self_test(exe):
                     struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
                 changed[target+10],changed[target+12],changed[target+13] = control,render,tflags
                 changed[target+196] = frame
+                if control == 13:
+                    struct.pack_into("<I", changed, target+90, 0x3fffffff)
                 struct.pack_into('<i',changed,target+188,raw)
                 changed[source+10],changed[source+13] = 2,sflags
                 struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
@@ -1235,6 +1238,7 @@ def explosion_bitmap_self_test(exe):
 def explosion_contents_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
     base = bitmap_fixture()
+    struct.pack_into("<iiiIh", base, 22912+82*62, 100, 1, 1, 0, -1)
     slots = FIXED_END+4
     # type, saved (type,id,count), template (id,count,prob,type),
     # radius ObjId, powerup override (id,clip), creator, spawn, source
@@ -1297,6 +1301,7 @@ def explosion_contents_self_test(exe):
 def powerup_bitmap_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
     base=bitmap_fixture()
+    struct.pack_into("<iiiIh", base, 22912+82*62, 100, 1, 1, 0, -1)
     d,=struct.unpack_from('<I',base)
     slots=FIXED_END+4
     draw='explosion spawn powerup bitmap'
@@ -1369,6 +1374,82 @@ def powerup_bitmap_self_test(exe):
     print(f'{2*len(cases)} integrated powerup draw and preload cases; byte preservation passed')
 
 
+
+def powerup_expiry_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = bitmap_fixture()
+    slots = FIXED_END+4
+    off = 22912+82*62
+    d, = struct.unpack_from('<I', base)
+    saved = 'saved powerup expiry'
+    spawn = 'explosion spawn powerup expiry'
+    # Saved controller/renderer are independent. Exact immortal sentinel,
+    # minimum signed decrement bound, flag and type, sound and shape.
+    cases = (
+        (7,13,0,0,0,3,100,0,0,-1,None),
+        (3,13,0,0,1,3,100,0,0,-2,None),
+        (7,13,0,0,0x3fffffff,-1,0,0,0,250,None),
+        (7,13,0,0,0x40000000,-1,0,0,0,-1,saved),
+        (7,13,0,2,0,-1,0,0,0,250,None),
+        (255,13,0,0,0,-1,0,0,0,250,None),
+        (7,0,5,0,0,-1,0,0,0,250,None),
+        (3,13,0,0,-2147483648,1,100,0,0,-1,saved),
+        (3,13,0,0,-2147483648+13106,1,100,0,0,-1,saved),
+        (3,13,0,0,-2147483648+13107,1,100,0,0,-1,None),
+        (7,13,0,0,0,2,2147483647,0,0,-1,None),
+        (7,13,0,0,0,3,2147483647,0,0,-1,saved),
+        (7,13,0,0,0,3,0,3,1,-1,None),
+        (7,13,0,0,0,1,-2147483648,0,0,-1,saved),
+        (7,13,0,0,0,1,-2147483648+13107,3,1,-1,None),
+        (7,13,0,0,0,1,100,2,0,-1,None),
+        (7,13,0,0,0,1,100,2,1,-1,saved),
+        (7,13,0,0,0,1,100,3,0,-1,saved),
+        (7,13,0,0,0,1,100,0,0,249,None),
+        (7,13,0,0,0,1,100,0,0,250,saved),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for typ,ctrl,render,flags,life,n,play,bm,rod,sound,error in cases:
+            pig=bytearray(base); changed=bytearray(save); target=slots+264
+            changed[target:target+264]=bytes(264)
+            changed[target+4],changed[target+10],changed[target+12],changed[target+13]=typ,ctrl,render,flags
+            struct.pack_into('<Hiii',changed,target+16,65535,U//2,U//2,U//2)
+            struct.pack_into('<I',changed,target+90,life&0xffffffff)
+            struct.pack_into('<iiiIhH',pig,off,play,n,1,rod,sound,bm)
+            s.write_bytes(changed);p.write_bytes(pig)
+            result=run(exe,s,p,l)
+            expect=(8,error,target+264) if error else (0,'end of file',len(changed))
+            assert result[:3]==expect,(typ,ctrl,life,n,play,bm,rod,sound,result[:3],expect)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+        # Same invalid expiry clip, only genuinely finite child candidates
+        # require it. Test both record orders, and a suppressed energy
+        # substitution vs a potential finite replacement.
+        child_cases=((0,0,0,None),(1,0,0,spawn),(2,0,0,spawn),
+                     (10,0,0,spawn),(11,0,0,spawn),(12,0,0,spawn),
+                     (13,0,0,None),(14,255,0,None),(1,255,0,None),
+                     (2,0,-1,None),(16,0,0,spawn),(22,0,0,None))
+        for reverse in (False,True):
+            for child,creator,when,error in child_cases:
+                pig=bytearray(base);changed=bytearray(save)
+                target,source=((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,11),(source,1)):
+                    changed[pos:pos+264]=bytes(264);changed[pos+4]=t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+86:target+90]=bytes((7,child,1,creator))
+                changed[source+10]=2
+                struct.pack_into('<iiH',changed,source+158,when,-1,(target-slots)//264)
+                struct.pack_into('<iiiIh',pig,off,100,1,1,0,249)
+                # Logical sound 249 has a bad effective normal mapping.
+                pig[d-6640+1824+249]=255
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                expect=(8,error,target+264) if error else (0,'end of file',len(changed))
+                assert result[:3]==expect,(reverse,child,creator,when,result[:3],expect)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{len(cases)+2*len(child_cases)} integrated powerup expiry cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1396,6 +1477,7 @@ def main():
         explosion_bitmap_self_test(exe)
         explosion_contents_self_test(exe)
         powerup_bitmap_self_test(exe)
+        powerup_expiry_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

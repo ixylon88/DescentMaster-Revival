@@ -449,7 +449,8 @@ typedef struct EffectRange {
    walk only needs one bit per logical sound slot. */
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES],
-    EffectRange *range, unsigned char sound_slots[SOUND_SET_BYTES])
+    EffectRange *range, unsigned char sound_slots[SOUND_SET_BYTES],
+    DmsD1PowerupExpiryMetadata *expiry)
 {
     unsigned char maps[1600], linked[60];
     SoundReferences sounds;
@@ -466,6 +467,7 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
         for (i = 0U; i < 250U; ++i)
             if (sounds.logical_ok[i]) set_bit(sound_slots, i);
     }
+    if (expiry) expiry->disappearance_sound_ok = sounds.vclip_ok[62];
     range->start = r->pos;
     range->count = n;
     return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps);
@@ -1189,6 +1191,7 @@ static int model_lod(unsigned int count, const unsigned char links[85],
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetadata *e,
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     DmsD1PowerupBitmapMetadata *p, unsigned char powerup_pages[CLIP_SET_BYTES],
+    DmsD1PowerupExpiryMetadata *expiry,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
@@ -1202,7 +1205,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, e ? sound_slots : NULL) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, e ? sound_slots : NULL, expiry) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -1457,9 +1460,10 @@ static int sound_headers(PigReader *r, unsigned long sounds)
     return 1;
 }
 
-int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata *out,
+int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info,
-    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups)
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1467,6 +1471,7 @@ int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata 
     DmsD1ExplosionBitmapMetadata v;
     DmsD1ContainedMetadata c;
     DmsD1PowerupBitmapMetadata p;
+    DmsD1PowerupExpiryMetadata x;
     unsigned char powerup_pages[CLIP_SET_BYTES];
     unsigned char raw[8], textures[BITMAP_SET_BYTES];
     unsigned char positive[BITMAP_SET_BYTES], square[BITMAP_SET_BYTES];
@@ -1478,6 +1483,7 @@ int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata 
     if (bitmap_info) memset(bitmap_info, 0, sizeof(*bitmap_info));
     if (contained) memset(contained, 0, sizeof(*contained));
     if (powerups) memset(powerups, 0, sizeof(*powerups));
+    if (expiry) memset(expiry, 0, sizeof(*expiry));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1488,6 +1494,7 @@ int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata 
     memset(&v, 0, sizeof(v));
     memset(&c, 0, sizeof(c));
     memset(&p, 0, sizeof(p));
+    memset(&x, 0, sizeof(x));
     p.declared_pages_ok = 1U;
     memset(powerup_pages, 0, sizeof(powerup_pages));
     memset(positive, 0, sizeof(positive)); memset(square, 0, sizeof(square));
@@ -1501,7 +1508,7 @@ int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata 
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
         !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
             bitmap_info ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
-            powerup_pages, &effect_bitmap_max, textures)) goto done;
+            powerup_pages, expiry ? &x : NULL, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1523,8 +1530,17 @@ done:
         if (bitmap_info) *bitmap_info = v;
         if (contained) *contained = c;
         if (powerups) *powerups = p;
+        if (expiry) *expiry = x;
     }
     return ok;
+}
+
+int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups)
+{
+    return dms_d1_pig_metadata_with_powerup_expiry(path, out, explosion, bitmap_info,
+        contained, powerups, NULL);
 }
 
 int dms_d1_pig_metadata_with_contained(const char *path, DmsD1PigMetadata *out,

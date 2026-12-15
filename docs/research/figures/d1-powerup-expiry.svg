@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660" role="img" aria-labelledby="title desc">
+  <title id="title">Power-up: Lebensdauer und Verschwinde-Effekt</title>
+  <desc id="desc">Nur Energie, Schild, Einzel- und Vierfach-Missile erhalten bei der Erzeugung eine endliche Lebensdauer. Bei exakt null wird der Effekt ausgelöst, aber die allgemeine Entfernung erfolgt erst bei negativer Lebensdauer. Wenn das Objekt bis zum nächsten Update überlebt, ist eine erneute Erzeugung möglich. Clip 62 erzeugt einen Fireball, dessen Lebensdauer aus play_time kommt; der Sound wird unabhängig vom Allokationserfolg am alten Objekt ausgelöst.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#486984"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;font-size:17px;fill:#213e59;text-anchor:middle}
+      .head{font-size:23px;font-weight:700}.label{font-size:19px;font-weight:700}.small{font-size:15px}
+      .data{fill:#e8edf2;stroke:#9caec1;stroke-width:2}.decision{fill:#fff0c5;stroke:#c69d42;stroke-width:2}
+      .check{fill:#dcf0e3;stroke:#75a78a;stroke-width:2}.result{fill:#e2edf9;stroke:#83a8ce;stroke-width:2}
+      .edge{fill:none;stroke:#486984;stroke-width:2.4;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="658" rx="18" fill="#fcfdff" stroke="#d7e0e9"/>
+  <text x="480" y="35" class="head">Lebensdauer und Verschwinde-Effekt eines Power-ups</text>
+  <rect x="28" y="55" width="904" height="148" rx="13" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="480" y="82" class="label">Objekt erzeugen</text>
+  <rect x="50" y="96" width="420" height="86" rx="10" class="result"/>
+  <text x="260" y="124" font-weight="700">IDs 1, 2, 10, 11</text>
+  <text x="260" y="148">192 bis knapp 224 Sekunden</text>
+  <text x="260" y="169" class="small">Mehrspieler: halbe Zeit</text>
+  <rect x="490" y="96" width="420" height="86" rx="10" class="data"/>
+  <text x="700" y="124" font-weight="700">Andere IDs</text>
+  <text x="700" y="148">IMMORTAL_TIME = 0x3FFFFFFF</text>
+  <text x="700" y="169" class="small">Keine reguläre Lebenszeit-Subtraktion</text>
+  <rect x="28" y="218" width="904" height="202" rx="13" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="480" y="245" class="label">Grenzfall: Restzeit trifft genau null</text>
+  <text x="480" y="269" class="small">Beispiel mit gleicher positiver FrameTime F; keine sonstige Entfernung</text>
+  <rect x="50" y="285" width="250" height="102" rx="10" class="data"/>
+  <text x="175" y="311" font-weight="700">L = F</text>
+  <text x="175" y="336">Noch kein Effekt</text>
+  <text x="175" y="359" class="small">vor dem Update</text>
+  <path d="M300 336H345" class="edge"/>
+  <rect x="345" y="285" width="270" height="102" rx="10" class="decision"/>
+  <text x="480" y="311" font-weight="700">L = 0</text>
+  <text x="480" y="336">Effekt wird ausgelöst</text>
+  <text x="480" y="359" class="small">noch nicht zur Entfernung markiert</text>
+  <path d="M615 336H660" class="edge" stroke-dasharray="6 4"/>
+  <rect x="660" y="285" width="250" height="102" rx="10" class="decision"/>
+  <text x="785" y="311" font-weight="700">L = −F</text>
+  <text x="785" y="336">Effekt erneut möglich</text>
+  <text x="785" y="359" class="small">jetzt zur Entfernung markiert</text>
+  <text x="480" y="407" class="small">Gestrichelt: nur wenn das Objekt das erste Update überlebt.</text>
+  <rect x="28" y="435" width="904" height="200" rx="13" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="480" y="462" class="label">Bei L ≤ 0: zwei getrennte Verbraucher</text>
+  <rect x="50" y="478" width="420" height="137" rx="10" class="check"/>
+  <text x="260" y="505" font-weight="700">Vclip 62 → Fireball</text>
+  <text x="260" y="530">Radius 3,5 · Schaden 0</text>
+  <text x="260" y="553">Lebensdauer = play_time</text>
+  <text x="260" y="576" class="small">Nur bei positiver Restzeit zeichnen</text>
+  <text x="260" y="597" class="small">VF_ROD entscheidet hier: Rod oder Blob</text>
+  <rect x="490" y="478" width="420" height="137" rx="10" class="check"/>
+  <text x="700" y="505" font-weight="700">Vclip 62 → sound_num</text>
+  <text x="700" y="530">Signed negativ: stumm</text>
+  <text x="700" y="553">Sonst Sounds / AltSounds prüfen</text>
+  <text x="700" y="576" class="small">Altes Objekt als Soundquelle</text>
+  <text x="700" y="597" class="small">Unabhängig vom Fireball-Allokationserfolg</text>
+</svg>

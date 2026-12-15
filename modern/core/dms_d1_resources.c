@@ -175,18 +175,21 @@ static unsigned int explosion_vclip(const DmsD1ExplosionMetadata *e,
     return 2U;
 }
 
-int dms_d1_resource_explosion_spawn_vclip(const DmsD1PigMetadata *m,
-    const DmsD1ExplosionMetadata *e, const unsigned char p[264], int spawn)
+static int initial_fireball(const DmsD1PigMetadata *m, unsigned int id)
 {
-    unsigned int id;
     unsigned long play;
-    if (!active_spawn(p, spawn)) return 1;
-    id = explosion_vclip(e, p);
     if (!clip(m, id)) return 0;
     play = le32(m->vclip_play_time[id]);
     if (play > 0UL && play < 0x80000000UL)
         return lifetime_arithmetic(m, id, play, 0);
     return play < 0x80000000UL || play >= 0x80000000UL + 65536UL/5UL;
+}
+
+int dms_d1_resource_explosion_spawn_vclip(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionMetadata *e, const unsigned char p[264], int spawn)
+{
+    if (!active_spawn(p, spawn)) return 1;
+    return initial_fireball(m, explosion_vclip(e, p));
 }
 
 /* STATE.C restores and links occupied objects before paging their level.
@@ -219,21 +222,50 @@ int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
     return play == 0UL || play >= 0x80000000UL || v->vclip_draw_ok[id];
 }
 
+static int disappearance(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1PowerupExpiryMetadata *x)
+{
+    unsigned long play = le32(m->vclip_play_time[62]);
+    return initial_fireball(m, 62U) && x->disappearance_sound_ok &&
+        (play == 0UL || play >= 0x80000000UL || v->vclip_draw_ok[62]);
+}
+
+int dms_d1_resource_saved_powerup_expiry(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1PowerupExpiryMetadata *x,
+    const unsigned char p[264])
+{
+    unsigned long life;
+    /* OBJECT.C dispatches CT_POWERUP even for a hostage or an inactive
+       renderer. Pending removal skips the entire movement tick. */
+    if (p[4] == 255U || p[10] != 13U || (p[13] & 2U)) return 1;
+    life = le32(p + 90U);
+    if (life == 0x3fffffffUL) return 1;
+    if (life >= 0x80000000UL && life < 0x80000000UL + 65536UL/5UL) return 0;
+    return disappearance(m, v, x);
+}
+
+/* Only these four child IDs override obj_create's immortal lifetime. */
+static int finite_powerup(unsigned int id)
+{
+    return id == 1U || id == 2U || id == 10U || id == 11U;
+}
+
 static int contained_powerup(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    unsigned int id, int boss)
+    unsigned int id, int boss, int expiry_ok)
 {
     unsigned int v;
     /* Energy from a boss-gated robot is deterministically suppressed. */
     if (boss && id == 1U) return 1;
     if (id >= m->powerups || id >= 29U) return 0;
+    if (finite_powerup(id) && !expiry_ok) return 0;
     v = c->powerup_vclip[id];
     return clip(m, v) && m->vclip_positive_time[v] && (!b || b->vclip_blob_ok[v]);
 }
 
 static int explosion_contents(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    const unsigned char p[264], int spawn)
+    const unsigned char p[264], int spawn, int expiry_ok)
 {
     unsigned int type, id, robot, model;
     int boss;
@@ -261,27 +293,34 @@ static int explosion_contents(const DmsD1PigMetadata *m,
     }
     if (type != 7U) return 0;
     boss = p[89] == 255U;
-    if (!contained_powerup(m, c, b, id, boss)) return 0;
+    if (!contained_powerup(m, c, b, id, boss, expiry_ok)) return 0;
     /* Over all inventory/proximity/RNG outcomes, an extra candidate can
        replace a weapon or quad laser. A suppressed candidate needs no
        resource; do not require loot to exist or allocate any slots. */
-    if (id == 13U) return contained_powerup(m, c, b, 22U, boss);
+    if (id == 13U) return contained_powerup(m, c, b, 22U, boss, expiry_ok);
     if (id == 12U || (id >= 14U && id <= 16U))
-        return contained_powerup(m, c, b, 1U, boss);
+        return contained_powerup(m, c, b, 1U, boss, expiry_ok);
     return 1;
 }
 
 int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn)
 {
-    return explosion_contents(m, c, NULL, p, spawn);
+    return explosion_contents(m, c, NULL, p, spawn, 1);
 }
 
 int dms_d1_resource_explosion_content_bitmaps(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *v,
     const unsigned char p[264], int spawn)
 {
-    return explosion_contents(m, c, v, p, spawn);
+    return explosion_contents(m, c, v, p, spawn, 1);
+}
+
+int dms_d1_resource_explosion_content_expiry(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
+    const DmsD1PowerupExpiryMetadata *x, const unsigned char p[264], int spawn)
+{
+    return explosion_contents(m, c, NULL, p, spawn, disappearance(m, v, x));
 }
 
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,

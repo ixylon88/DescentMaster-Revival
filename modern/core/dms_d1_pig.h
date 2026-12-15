@@ -57,6 +57,12 @@ typedef struct DmsD1PowerupBitmapMetadata {
     unsigned char vclip_blob_ok[70], declared_pages_ok;
 } DmsD1PowerupBitmapMetadata;
 
+/* The fixed disappearance Vclip uses a signed logical sound ID.
+   Its sound predicate is separate from unconditional paging. */
+typedef struct DmsD1PowerupExpiryMetadata {
+    unsigned char disappearance_sound_ok;
+} DmsD1PowerupExpiryMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -70,5 +76,10 @@ int dms_d1_pig_metadata_with_contained(const char *path, DmsD1PigMetadata *out,
 int dms_d1_pig_metadata_with_powerup_bitmaps(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups);
+
+int dms_d1_pig_metadata_with_powerup_expiry(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry);
 
 #endif
