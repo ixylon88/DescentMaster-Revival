@@ -67,6 +67,42 @@ privat bereitgestellten passenden Referenzvorkommen gab es jedoch
 insgesamt null Unterschiede in beiden Tabellen. Das erklärt, weshalb
 die frühere Prüfung bei diesen Referenzen nicht auffiel.
 
+## Historische Fehlerklassifikation (Arbeitshypothese)
+
+Die Schreibseite bestätigt die Redundanz: Der veröffentlichte
+[BMREAD.C:1929–1995](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1929-L1995)
+enthält in `bm_write_all()` zwei Serialisierungen derselben Arrays
+(1937–1938 und 1981–1982). [PIGGY.C:1041–1048](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L1041-L1048)
+ruft diese Funktion beim Aufbau der PIG auf und bestimmt anschließend
+den Verzeichnisoffset. Pro Datei entstehen so **500 redundante Bytes**.
+Der Leser und der Schreiber stimmen in diesem Format überein.
+
+Wir klassifizieren den Befund vorläufig als **vermuteten historischen
+Serialisierungs-/Formatfehler (Redundanz)**, nicht als nachgewiesenen
+Spielablauffehler. Beide Lesevorgänge und beide Schreibvorgänge sind
+belegt; ob die Redundanz unbeabsichtigt entstand, ist unbekannt.
+Ein früherer Formatübergang oder bewusst beibehaltene
+Kompatibilitätsfelder bleiben mögliche Erklärungen.
+
+- Informeller Schätzwert für die Hypothese einer unbeabsichtigt
+  entstandenen Redundanz: **80 %**.
+- Subjektiver Plausibilitätsbereich: **60–95 %**; kein statistisches
+  Konfidenzintervall und keine kalibrierte Wahrscheinlichkeitsangabe.
+- Statistisches 95-%-Konfidenzintervall: **nicht bestimmbar**.
+  Die Mutationstests und übereinstimmenden Referenzvorkommen belegen
+  das beobachtbare Verhalten, nicht die historische Absicht. Es gibt
+  keine unabhängige Stichprobe solcher Designentscheidungen oder ein
+  geeignetes Stichprobenmodell.
+
+Die Klassifikation ist im DOS-Referenzprojekt als Untersuchungsaufgabe
+erfasst. Eine Änderung des historischen Dateiformats wird daraus nicht
+abgeleitet: Beide Plätze und die nachfolgenden Offsets müssen erhalten
+bleiben. Ein Entfernen der ersten Leseaufrufe ohne entsprechenden
+positionswahrenden Skip würde das Parsen verschieben. Künftige Änderungen
+sollten widersprüchliche synthetische Kopien in beiden Richtungen,
+Grenzen, beide Sound-Modi und unveränderte Verzeichnispositionen in der
+CI prüfen. Es wurde hierfür noch kein neuer DOS-Lauf ausgeführt.
+
 ## Reproduktion
 
 Vergleichsbasis: gemergter Stand #159, Commit
@@ -141,6 +177,8 @@ Quellen: gepinnter [veröffentlichter DOS-Quelltext](https://github.com/videogam
 
 ```text
 07f0c5dc309cbe5afad84d82c0836b707683d99e MAIN/BM.C
+f7273a9c56838545bba463ddcac219e1513ce3bb MAIN/BMREAD.C
+5a360a4e069d426021efd2bb24d38490fc646410 MAIN/PIGGY.C
 f981f765a81a357c6ed611e7350fc3bd54f39df7 MAIN/SOUNDS.H
 8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C
 ```
