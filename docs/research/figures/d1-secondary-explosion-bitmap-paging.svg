@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="738" viewBox="0 0 1120 738" role="img" aria-labelledby="title desc">
+  <title id="title">Sekundäre Explosion: Bitmap-Referenzen und Paging</title>
+  <desc id="desc">Zwei unabhängige Konsumenten: direkte Vorladepfade realer Roboter und Spieler, und die Darstellung des ausgewählten sekundären Vclips. Beide prüfen normale und Low-Memory-Referenzen. Zeichnen prüft außerdem die Bitmap-Dimensionen.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#506984"/></marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #15263d; font-size: 16px; }
+      .heading { font-size: 24px; font-weight: 700; }
+      .bold { font-size: 18px; font-weight: 700; }
+      .small { font-size: 14px; }
+      .blue { fill:#e1edfa; stroke:#83a5c7; }
+      .yellow { fill:#fff2ce; stroke:#d5af5c; }
+      .green { fill:#e1f3e7; stroke:#72ad88; }
+      .gray { fill:#eef2f6; stroke:#a5b3c3; }
+      rect { stroke-width:1.3; }
+      .arrow { fill:none; stroke:#506984; stroke-width:2; marker-end:url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1120" height="738" fill="#fff" stroke="none"/>
+  <text class="heading" x="32" y="38">Sekundäre Explosion · Bitmap-Referenzen und Paging</text>
+  <text x="32" y="66">Zwei Konsumenten, eine physische Bitmap-Tabelle – Vorladen ist nicht dasselbe wie Zeichnen.</text>
+  <rect rx="10" class="blue" x="32" y="89" width="516" height="85"/>
+  <text class="bold" x="50" y="116">Spielstand laden · direkte Vorladepfade</text>
+  <text x="50" y="141">Roboter: roher exp2_vclip_num ≥ 0; sonst überspringen.</text>
+  <text x="50" y="161">Spieler: Schiffsclip, ggf. Fallback 2.</text>
+  <rect rx="10" class="blue" x="572" y="89" width="516" height="85"/>
+  <text class="bold" x="590" y="116">Aktiver sekundärer Spawn · Fireball zeichnen</text>
+  <text x="590" y="141">Vclip nach Zieltyp auflösen (ggf. Fallback 2).</text>
+  <text x="590" y="161">Nur bei positiver Lebensdauer wird gezeichnet.</text>
+  <path class="arrow" d="M290 174V196"/>
+  <path class="arrow" d="M830 174V196"/>
+  <rect rx="10" class="yellow" x="32" y="198" width="516" height="69"/>
+  <text class="bold" x="50" y="225">Alle n Frames anfassen</text>
+  <text x="50" y="250">n = −1: leere Paging-Schleife; sonst 1..30.</text>
+  <rect rx="10" class="yellow" x="572" y="198" width="516" height="69"/>
+  <text class="bold" x="590" y="225">Alle möglichen Frame-Referenzen prüfen</text>
+  <text x="590" y="250">Draw-Pfad: VF_ROD entscheidet über die Formprüfung.</text>
+  <path class="arrow" d="M290 267V283H560V300"/>
+  <path class="arrow" d="M830 267V283H560V300"/>
+  <rect rx="10" class="blue" x="32" y="302" width="1056" height="66"/>
+  <text class="bold" x="50" y="328">Frame enthält unsigned 16-Bit Bitmap-ID i</text>
+  <text x="50" y="352">i = 0: eingebauter 64×64-Platzhalter; sonst 1 ≤ i ≤ N ≤ 1799 (N Verzeichniseinträge).</text>
+  <path d="M560 368V380" fill="none" stroke="#506984" stroke-width="2"/>
+  <rect rx="10" class="green" x="32" y="393" width="510" height="80"/>
+  <text class="bold" x="50" y="421">Normalmodus</text>
+  <text x="50" y="447">GameBitmaps[i] · registrierter Bitmap-Datensatz</text>
+  <rect rx="10" class="green" x="578" y="393" width="510" height="80"/>
+  <text class="bold" x="596" y="421">Low-Memory-Modus</text>
+  <text x="596" y="447">i = 0 bleibt 0; sonst j = GameBitmapXlat[i], 0 ≤ j ≤ N.</text>
+  <path class="arrow" d="M560 380H287V391"/>
+  <path class="arrow" d="M560 380H833V391"/>
+  <path class="arrow" d="M287 473V493H560V507"/>
+  <path class="arrow" d="M833 473V493H560V507"/>
+  <rect rx="10" class="gray" x="32" y="509" width="1056" height="65"/>
+  <text class="bold" x="50" y="536">PIG-Verzeichnis und Paging</text>
+  <text x="50" y="559">Vorhandene Rohdaten-/RLE-Spannen und Zeilengrammatik; ein einzelnes Bitmap passt in den 2-MiB-Cache.</text>
+  <path d="M560 574V585" fill="none" stroke="#506984" stroke-width="2"/>
+  <rect rx="10" class="green" x="32" y="594" width="510" height="72"/>
+  <text class="bold" x="50" y="622">Vorladen abgeschlossen</text>
+  <text x="50" y="648">Keine neue allgemeine 64×64-Formvorgabe.</text>
+  <rect rx="10" class="green" x="578" y="594" width="510" height="72"/>
+  <text class="bold" x="596" y="622">Zeichnen benötigt zusätzlich</text>
+  <text x="596" y="648">Blob: w,h &gt; 0 · texturierter Rod: 64×64 (beide Modi).</text>
+  <path class="arrow" d="M560 585H287V592"/>
+  <path class="arrow" d="M560 585H833V592"/>
+  <rect rx="10" class="gray" x="32" y="684" width="1056" height="37"/>
+  <text class="small" x="50" y="708">Lokale Referenzprüfung, keine vollständige Cache-Historie, kein Rasterizer- oder Explosions-Zeitsimulator.</text>
+</svg>

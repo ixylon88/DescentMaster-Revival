@@ -36,9 +36,19 @@ typedef struct DmsD1ExplosionMetadata {
     unsigned char robot_exp2_sound_ok[30];
 } DmsD1ExplosionMetadata;
 
+/* Consumer-specific frame predicates; preserve both earlier metadata ABIs.
+   Paging uses the raw nonnegative robot stage-2 selector, independently
+   of play_time. Drawing uses the selected clip and its VF_ROD flag. */
+typedef struct DmsD1ExplosionBitmapMetadata {
+    unsigned char robot_exp2_pages[30], vclip_pages_ok[70], vclip_draw_ok[70];
+} DmsD1ExplosionBitmapMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion);
+
+int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps);
 
 #endif

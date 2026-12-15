@@ -351,3 +351,229 @@ Die Forschung wird hier im vorhandenen Formatdokument
 fortgeführt; das zentrale Forschungsjournal und Handoff
 bleiben wegen der zuvor blockierten Gesamtübertragung
 unverändert. Kein neues separates Markdown-Journal.
+
+## Secondary explosion: frame bitmaps and direct restore paging
+
+Follow-on to #162. See [research continuation](../research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md).
+No new writer or write authorization.
+
+![Sekundäre Explosion: Bitmap-Referenzen und Paging](../research/figures/d1-secondary-explosion-bitmap-paging.svg)
+
+### Zwei getrennte Konsumenten
+
+STATE.C:948–964 verknüpft die belegten wiederhergestellten Objekte
+mit ihren Segmenten; STATE.C:1062–1063 ruft danach das Laden
+der Level-Bitmaps auf. PAGING.C:142–148 läuft über alle
+Frames des gewählten Clips; PAGING.C:238–246 greift für
+Roboter auf den rohen vorzeichenbehafteten exp2_vclip_num
+zu, unabhängig von der gespeicherten Spawn-/Delete-Stufe.
+Negative Auswahl bedeutet hier **überspringen**, nicht
+Standardclip 2. Ein positiver oder nullwertiger Rohwert
+muss in die physische Vclip-Tabelle passen. Die Spieler-
+Vorladung in PAGING.C:291–298 verwendet get_explosion_vclip
+mit Stufe 0; der Schiffswert gilt in beiden Stufen und ein
+negativer Wert ergibt Standardclip 2. Bei n = −1 ist die
+Vorladeschleife leer (die bestehende Metadatenprüfung lässt
+sonst nur 1..30 zu). Markierung zur Löschung verhindert nicht
+die Verknüpfung beim Restore. Die neue Diagnose
+`secondary explosion preload` wird deshalb bereits beim
+gewöhnlichen Objektpass für direkte, belegte Roboter und
+Spieler ausgewertet, auch ohne aktiven sekundären Spawn.
+Diese neue Diagnose kann einem früheren Spawn-Fehler für
+denselben ungültigen positiven Selector zuvorkommen.
+
+Beim tatsächlichen sekundären Spawn (vorherige Prüfungen
+unverändert) wird hingegen der typabhängig aufgelöste
+Vclip benutzt. FIREBALL.C:376–381 ruft den Zeichenpfad
+nur bei positiver Lebensdauer auf. VCLIP.C:79–99 benutzt
+das Active-Frame-Feld und verzweigt mittels VF_ROD (Bit 0
+des 32-Bit-Felds bei +12) zu Blob oder texturiertem Rod.
+Alle n potenziell konsumierten Frames werden geprüft,
+nicht die unbenutzte Kapazität n..29. Nichtpositive
+Lebensdauer braucht diese Draw-Prüfung nicht; ein direkter
+Vorladezugriff bleibt trotzdem zu prüfen. Diagnose
+`explosion spawn bitmap` in der bisherigen gezielten
+zweiten Objektlesung, Resource-Status 8.
+
+### Physische Grenzen und Einlagerung
+
+Für Clip v und Frame k lautet der unsigned 16-Bit-Wert:
+PIG[22912 + 82·v + 18 + 2·k]. N ist die Anzahl der
+Bitmap-Verzeichniseinträge (0..1799). Die eingebaute Bitmap
+0 ist 64×64, resident und besitzt keinen Verzeichniseintrag.
+PIGGY.H:85–91 liest GameBitmaps[i].bm_flags **vor** dem
+eigentlichen Aufruf von piggy_bitmap_page_in. Daher reicht
+der interne Schutz in PIGGY.C:834–855 nicht aus, wenn i
+außerhalb der physischen 1800er-Tabelle liegt.
+
+- Originalreferenz: 0 ≤ i ≤ N.
+- Normalmodus: verwende i.
+- Low-Memory: falls i=0, bleibe bei 0; sonst lese
+  j = unsigned16(PIG[D − 3600 + 2·i]); fordere 0 ≤ j ≤ N.
+  D bezeichnet den PIG-Verzeichnisoffset. Keine rekursive
+  Übersetzung und keine erfundene Sentinel-Bedeutung für
+  Bitmap 65535. Bitmap 0 ignoriert ihre eigene Zuordnung.
+- Der bereits vorhandene globale Header-/Rohdaten-/RLE-Test
+  prüft alle registrierten Bitmaps. Maximaler Rohdatenumfang
+  einer Bitmap: 511·255 = 130305 Byte. Bei gültiger
+  RLE-Zeilengrammatik maximal 4+255+255·255 = 65284 Byte.
+  Beide liegen unter der 2-MiB-Retail-Cachegröße
+  (PIGGY.C:417,746). Ein einzelnes korrekt begrenztes Bitmap
+  passt nach einem Cache-Flush hinein. Kein Beweis, dass alle
+  Level-Ressourcen gleichzeitig in den Cache passen.
+- Direkte Vorladung benötigt dieselbe physische Referenz-
+  und Paging-Prüfung; keine neue allgemeine Formatvorgabe
+  an die Bitmap-Geometrie.
+- Blob-Draw (OBJECT.C:465–477): positive Breite und Höhe
+  des Quell- und direkten Ersatzbitmap. Die Engine liest
+  nach dem Page-in die Dimensionen und erhält das
+  Seitenverhältnis über die Division durch die größere
+  Dimension. Keine 64×64-Beschränkung für Sprites.
+- Rod-Draw (OBJECT.C:481–505, 3D/ROD.ASM:178–197,
+  TEXMAP/NTMAP.C:1021–1123): 64×64 für beide Modi,
+  analog zur vorhandenen Texturmapper-Prüfung. Die
+  UV-Umrechnung skaliert mit 64 unabhängig von den
+  Headerdimensionen. Das Rod-Bit bestimmt die Regel;
+  es ändert nicht die Paging-Schleife.
+
+### Implementierung
+
+Optionale, ABI-erhaltende Erweiterung
+`DmsD1ExplosionBitmapMetadata`: 30 rohe Preload-Marker,
+70 Paging-Prädikate und 70 Draw-Prädikate (170 Byte).
+Der bisherige 61-Byte-Explosions-Summary und der allgemeine
+PIG-Summary bleiben unverändert; die beiden bisherigen
+API-Aufrufe lesen keine zusätzlichen Dateibytes.
+`dms_d1_pig_metadata_with_explosion_bitmaps` ermittelt
+die Bitmap-Dimensionen im vorhandenen Headerpass,
+speichert sie als zwei 225-Byte-Bitsets und verwendet
+nach dem validierten Verzeichnis die bereits positions-
+geprüfte 1800-Wort-Translation. Drei weitere temporäre
+225-Byte-Bitsets klassifizieren die Original- und direkt
+übersetzten Indizes für Paging, Blob und Rod.
+Eine zusätzliche begrenzte Lektüre von 3600+70·82 =
+9340 Byte und zwei absolute Seeks; keine zweite vollständige
+PIG-/Save-Passage und kein Heap. Der zusätzliche Stack
+enthält 170 Byte Staging, 450 Byte Dimensions-Bitsets,
+im Summary 675 Byte Prädikat-Bitsets und 120 Byte Puffer
+(zuzüglich Skalaren); beim Aufrufer 170 Byte.
+Bei Nichtanforderung des optionalen Summary entfällt
+die zusätzliche Tabellenlektüre. Note: the common wrapper
+still reserves its fixed local summary/dimension buffers.
+
+Ungültige, nicht konsumierte Clip-Frame-Referenzen werden
+nur klassifiziert, nicht global abgelehnt. Vorlade- und
+Zeichenprädikate bleiben unabhängig. Vorhandene globale
+Ressourcen-, Modell-, Sound- und Formatprüfungen bleiben
+erhalten. Die PIG-Lektüre ist schreibgeschützt.
+
+### Quellen und statischer Abgleich
+
+Öffentlicher Commit
+[f6fb1c30](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1).
+Öffentliche Git-Blob-IDs:
+
+```text
+49acde87f394f336ab9167b3970d701ad7494204 MAIN/STATE.C
+ba125fb5902caacca95887dc24c567beffddd0b4 MAIN/PAGING.C
+5a360a4e069d426021efd2bb24d38490fc646410 MAIN/PIGGY.C
+bfe41f31c052b0748fd23fed52242ba4d166f66b MAIN/PIGGY.H
+07f0c5dc309cbe5afad84d82c0836b707683d99e MAIN/BM.C
+745a6a8e598ff47c359384b3a690ea209380f383 MAIN/VCLIP.C
+df1a468729f6179f07e87dc8578d070899e183e0 MAIN/VCLIP.H
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C
+4fdaae14b1af9036f4a6e48bc7f6198b0da1255f 3D/ROD.ASM
+51a39ad8bf606ba5c132c443160bda4bde13168d TEXMAP/NTMAP.C
+dba33b789d44d8536cd5d1b6d853f952b72807a7 2D/SCALE.C
+```
+
+47 statische Anker in einer passenden DOS-Executable:
+0x55990 Paging-Schleife mit Zugriff +18 und Stride 2,
+0x55d09 Roboter-exp2-Feld, 0x55e40 Spieler-Selector Stufe 0,
+0x2d70f VF_ROD und Frame-Wort, 0xbf00 Blob mit Division,
+0xbf80 Rod-Page-in, 0x25c88 Bitmap-Grenzen und
+einmalige Xlat, 0x25ed0 Rückkopieren des Bitmap-Descriptors,
+0x25af3 2-MiB-Cache und 0x5a650 Level-Paging nach Restore.
+Kein ausführbarer Originalcode oder Originalassets
+werden veröffentlicht. Kein Retail-Laufzeittest.
+
+### Reproduktion und Ergebnis (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44,
+Inkscape 1.4; optional libarchive für 7z.
+Baseline ist der unveränderte dev-Commit
+`943eb1ff823220773cf04ece99e1bb1722e965cc` (nach #163).
+Bash aus dem Repository-Wurzelverzeichnis:
+
+```bash
+OLD=/path/to/baseline
+B=out/explosion-bitmaps
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c -o "$B/resources"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_lifetime_clips.c -o "$B/lifetime"
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+for test in pig resources lifetime object structure; do "$B/$test"; done
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/reader.so"
+python3 modern/tools/inspect_d1_saved_models.py --self-test
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_explosion_payload.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so"
+# Optional: eigenes Referenz-PIG oder 7z, nur aggregierte Ausgabe.
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-secondary-explosion-bitmap-paging.svg --export-type=png --export-filename="$B/bitmap.png" --export-width=1120
+```
+
+Das Oracle liest Bitmap-Header, Xlat und Frame-Wörter
+direkt; vergleicht frühere API-Ergebnisse byteweise,
+die beiden neuen Prädikate einschließlich unabhängiger
+Vorlade-/Draw-Bedingungen, sowie unveränderte Eingaben.
+Referenzmutationen sind hypothetisch und keine echten
+gespeicherten Explosionsstufen.
+
+| Vergleich | Synthetisch | Referenz | Summe |
+| --- | ---: | ---: | ---: |
+| PIG-Vergleiche | 1534 | 67 | 1601 |
+| davon bereits laut Baseline PIG ungültig | 0 | 27 | 27 |
+| physische Clip-Vergleiche (je zwei Prädikate) | 107380 | 2800 | 110180 |
+| Zielobjekt-Vergleiche (je zwei Prädikate) | 151264 | 7840 | 159104 |
+| Preload-Prädikat negativ | 20260 | 1216 | 21476 |
+| Draw-Prädikat negativ | 16766 | 668 | 17434 |
+| Oracle-Abweichungen | 0 | 0 | 0 |
+
+Eine einzigartige passende Referenz-PIG: 70 physische
+Clip-Slots paging-sicher (einschließlich leerer
+Schleifen), 53 draw-sicher; 30 nichtnegative rohe
+physische Robot-Selector, nicht 30 deklarierte Roboter.
+Ein passendes Executable, 47 Anker. Archiv unverändert;
+keine Dateinamen, Pfade oder Fingerprints veröffentlicht.
+
+C89/UBSan: 1402 PIG, 423 Ressourcen, 332 Struktur,
+32 Objekt, 26 Lifetime, 14 Python-Modell-Selbsttests;
+23 integrierte Streaming-Gruppen, einschließlich
+39 neuer Bitmap-/Paging-Fälle. Vorherige Spawn-
+Sound-/Vclip-Matrix erneut bestanden. Lokale Tests
+ohne Fehler; GitHub-CI getrennt.
+
+### Grenzen
+
+Die direkte Vorladung der Roboter-Sekundärclips und
+des Spielerclips sowie der mögliche Draw eines neu
+gespawnten sekundären Fireballs sind abgedeckt. Kein
+Anspruch auf Vollständigkeit aller Vorladepfade:
+primäre Roboter-Explosion, Boss-Gating, Matcen,
+andere Vclip-Produzenten sowie schon gespeicherte
+Fireball-/Weapon-/Powerup-/Hostage-Draws bleiben
+gesondert zu untersuchen. Low-Memory wird als
+direkte Einzelschritt-Zuordnung geprüft; geordnete
+Cache-Alias-Historien durch das Rückkopieren ganzer
+Bitmap-Deskriptoren und andere Cache-Konsumenten
+werden nicht simuliert. Keine vollständige Rasterizer-,
+Physics-/Liveness- oder zeitliche Simulation. Nächster
+Schritt: der Produzent enthaltener Objekte innerhalb
+des sekundären Explosionspfads.

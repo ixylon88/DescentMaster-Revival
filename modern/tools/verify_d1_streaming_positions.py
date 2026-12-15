@@ -44,6 +44,23 @@ def pig_fixture(submodels=(1,)):
     return pig
 
 
+def bitmap_fixture():
+    data = pig_fixture()
+    d, = struct.unpack_from('<I', data)
+    struct.pack_into('<170i', data, d-6640+160, *([-1]*170))
+    struct.pack_into('<I', data, d, 3)
+    for i in range(1800):
+        struct.pack_into('<H', data, d-3600+2*i, i)
+    struct.pack_into('<H', data, d-3600, 65535)  # zero ignores Xlat
+    data.extend(bytes(3*17+4096))
+    for j,(w,h) in enumerate(((64,64),(8,4),(0,0))):
+        data[d+8+17*j+9:d+8+17*j+11] = bytes((w,h))
+    for clip in (0,2,69):
+        struct.pack_into('<iii',data,22912+82*clip,100,3,1)
+    struct.pack_into('<h',data,38444+116,-1)
+    return data
+
+
 def fixture(segments=1, reactor=False):
     # Packed v25 RDL: a chain of cubes sharing real global face IDs.
     cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
@@ -1064,8 +1081,8 @@ def explosion_spawn_payload_self_test(exe):
     cases = (
         (2,0,69,249,249,255,0,1,0,-1,0,0,None),
         (2,23,-2,-32768,255,255,255,1,0,-1,0,0,None),
-        (2,0,70,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
-        (2,0,256,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
+        (2,0,70,0,0,255,0,1,0,-1,0,0,'secondary explosion preload'),
+        (2,0,256,0,0,255,0,1,0,-1,0,0,'secondary explosion preload'),
         (2,0,68,0,0,255,0,1,0,-1,0,0,'explosion spawn vclip'),
         (2,0,69,250,0,255,0,1,0,-1,0,0,'explosion spawn sound'),
         (11,29,32767,249,249,255,0,1,0,-1,0,0,None),
@@ -1116,10 +1133,10 @@ def explosion_spawn_payload_self_test(exe):
         # is reached by the integrated validator, not only its unit helper.
         for ship, sound, spawn, error in (
             (69, -1, 0, None), (-2, -1, 0, None),
-            (256, -1, 0, 'explosion spawn vclip'),
+            (256, -1, 0, 'secondary explosion preload'),
             (68, -1, 0, 'explosion spawn vclip'),
             (69, 250, 0, 'explosion spawn sound'),
-            (256, 250, -1, None),
+            (256, 250, -1, 'secondary explosion preload'),
         ):
             changed, pig = bytearray(save), bytearray(base)
             source = slots+264
@@ -1136,6 +1153,84 @@ def explosion_spawn_payload_self_test(exe):
             assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
     print(f'{2*len(cases)+6} integrated secondary explosion sound and clip cases; byte preservation passed')
 
+
+def explosion_bitmap_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = bitmap_fixture()
+    slots = FIXED_END+4
+    d, = struct.unpack_from('<I',base)
+    xlat = d-3600
+    # Actual robot preload, fallback/dormant spawn, separate rod/blobs.
+    # type, raw robot clip, selected frame, translation, flags, life,
+    # spawn marker, target flags, expected diagnostic.
+    cases = (
+        (2,69,1,1,0,100,0,0,None),
+        (2,69,4,1,0,100,-1,0,'secondary explosion preload'),
+        (2,69,1,4,0,0,-1,2,'secondary explosion preload'),
+        (2,-2,4,1,0,100,0,0,'explosion spawn bitmap'),
+        (2,-2,4,1,0,0,0,0,None),
+        (2,-2,4,1,0,100,-1,0,None),
+        (11,69,4,1,0,100,0,0,'explosion spawn bitmap'),
+        (11,69,1,4,0,100,0,0,'explosion spawn bitmap'),
+        (11,69,1,0,0,100,0,0,None),
+        (11,69,2,2,0,100,0,0,None),
+        (11,69,2,2,1,100,0,0,'explosion spawn bitmap'),
+        (11,69,1,2,1,100,0,0,'explosion spawn bitmap'),
+        (11,69,1,1,1,100,0,0,None),
+        (11,69,3,3,0,100,0,0,'explosion spawn bitmap'),
+        (11,69,3,3,0,0,0,0,None),
+        (11,69,4,1,0,100,0,2,None),
+        (11,69,4,1,0,100,-1,0,None),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False, True):
+            for typ,raw,frame,translated,flag,life,spawn,tflags,error in cases:
+                changed,pig=bytearray(save),bytearray(base)
+                target,source=((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,typ),(source,1)):
+                    changed[pos:pos+264]=bytes(264)
+                    changed[pos+4]=t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+13]=tflags
+                changed[source+10]=2
+                struct.pack_into('<iiH',changed,source+158,spawn,-1,(target-slots)//264)
+                struct.pack_into('<h',pig,38444+116,raw)
+                selected=raw if typ==2 and raw>=0 else 2
+                v=22912+82*selected
+                struct.pack_into('<iiiI',pig,v,life,1,1,flag)
+                struct.pack_into('<H',pig,v+18,frame)
+                if frame<1800:
+                    struct.pack_into('<H',pig,xlat+2*frame,translated)
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                expected=(0,'end of file',len(changed)) if error is None else (8,error,target+264)
+                assert result[:3]==expected,(reverse,typ,raw,frame,translated,flag,life,spawn,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+        # Player paging selects the same ship clip even with no active spawn.
+        player_cases=((69,4,0,0,-1,'secondary explosion preload'),
+                      (-2,4,0,100,-1,'secondary explosion preload'),
+                      (69,2,1,100,0,'explosion spawn bitmap'),
+                      (69,2,1,0,0,None),
+                      (-2,2,0,100,0,None))
+        for ship,frame,flag,life,spawn,error in player_cases:
+            changed,pig=bytearray(save),bytearray(base)
+            source=slots+264
+            changed[source:source+264]=bytes(264)
+            changed[source+4],changed[source+10]=1,2
+            struct.pack_into('<Hiii',changed,source+16,65535,U//2,U//2,U//2)
+            struct.pack_into('<iiH',changed,source+158,spawn,-1,0)
+            struct.pack_into('<i',pig,d-6640+1684,ship)
+            v=22912+82*(2 if ship<0 else ship)
+            struct.pack_into('<iiiI',pig,v,life,1,1,flag)
+            struct.pack_into('<H',pig,v+18,frame)
+            s.write_bytes(changed);p.write_bytes(pig)
+            result=run(exe,s,p,l)
+            expected=(0,'end of file',len(changed)) if error is None else (8,error,slots+264)
+            assert result[:3]==expected,(ship,frame,flag,life,spawn,result[:3],expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{2*len(cases)+len(player_cases)} integrated explosion bitmap/preload cases; byte preservation passed')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1161,6 +1256,7 @@ def main():
         explosion_union_self_test(exe)
         explosion_spawn_index_self_test(exe)
         explosion_spawn_payload_self_test(exe)
+        explosion_bitmap_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
