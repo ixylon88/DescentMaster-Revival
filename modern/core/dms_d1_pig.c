@@ -49,6 +49,10 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
     return 1;
 }
 
+/* Fixed layout after the variable model payloads, before the directory. */
+#define PIG_FIXED_TAIL 6640UL
+#define PIG_FINAL_SOUND_MAP 1824UL
+
 /* Bitmap zero is the built-in placeholder, not a directory record.
    Track potential wall and model textures; other consumers differ. */
 #define BITMAP_SLOTS 1800U
@@ -374,15 +378,24 @@ static int texture_effects(PigReader *r, unsigned int textures,
     return skip(r, (800UL - textures) * 26UL);
 }
 
-/* The low-memory loader scans all alternate slots. 255 omits a sound;
-   250..254 are out-of-range logical indices even if unused by effects.
-   Summarize mappings without rejecting unused normal-table entries. */
+/* BM.C and the Registered DOS loader read both mapping pairs into the
+   same arrays. The late pair replaces the first before sound loading.
+   Skip the first pair, read the effective pair from the fixed tail,
+   then return to the Vclip cursor. The full metadata pass will still
+   verify the actual model-payload/tail boundary.
+   Low-memory scans all alternate slots; 255 is omission. */
 static int sound_mappings(PigReader *r, SoundReferences *sounds)
 {
     unsigned char normal[250];
     unsigned int i, alternate;
-    if (!take(r, normal, sizeof(normal)) ||
-        !take(r, sounds->logical_ok, sizeof(sounds->logical_ok))) return 0;
+    unsigned long resume, final;
+    if (r->limit < PIG_FIXED_TAIL || !skip(r, 500UL)) return 0;
+    resume = r->pos;
+    final = r->limit - PIG_FIXED_TAIL + PIG_FINAL_SOUND_MAP;
+    if (final < resume || !seek_to(r, final) ||
+        !take(r, normal, sizeof(normal)) ||
+        !take(r, sounds->logical_ok, sizeof(sounds->logical_ok)) ||
+        !seek_to(r, resume)) return 0;
     for (i = 0U; i < sizeof(normal); ++i) {
         alternate = sounds->logical_ok[i];
         if (alternate >= 250U && alternate != 255U) return 0;
@@ -1197,8 +1210,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     if (!model_lod(m->models, lod_links, lod_limits, lod_textures,
         m->model_override_modes)) return 0;
     /* Remaining fixed tables and bitmap translation in this DOS ABI. */
-    if (r->limit - r->pos < 6640UL ||
-        payload != r->limit - r->pos - 6640UL) return 0;
+    if (r->limit - r->pos < PIG_FIXED_TAIL ||
+        payload != r->limit - r->pos - PIG_FIXED_TAIL) return 0;
     tail = r->pos + payload;
     if (!model_payloads(r, m, descriptors, r->pos, tail, required)) return 0;
     return model_replacements(r, m) &&

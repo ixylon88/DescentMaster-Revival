@@ -458,10 +458,14 @@ static void monitor_hit(void)
 static void sound_bounds(void)
 {
     DmsD1PigMetadata m, zero;
-    const long normal = 22408L, alt = 22658L, directory = 69132L;
+    const long normal = 69132L - 6640L + 1824L, alt = normal + 250L, directory = 69132L;
     const long first = directory + 8L + 17L;
     const long payload = first + 2L*20L;
     memset(&zero, 0, sizeof(zero));
+    mutate(22658L, 250UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m),
+          "early alternate invalid but overwritten by valid final mapping");
+    mutate(22658L, 0UL, 1U);
     mutate(normal + 249L, 255UL, 1U);
     mutate(alt, 249UL, 1U);
     mutate(alt + 249L, 255UL, 1U);
@@ -516,7 +520,7 @@ static void active_sound_references(void)
 {
     DmsD1PigMetadata m, zero;
     const long a = 28656L, b = a + 130L, tex = 1608L + 22L;
-    const long normal = 22408L, alt = 22658L, v = 22912L + 82L*65L;
+    const long normal = 69132L - 6640L + 1824L, alt = normal + 250L, v = 22912L + 82L*65L;
     memset(&zero, 0, sizeof(zero));
     mutate(a - 4L, 2UL, 4U);
     mutate(a + 90L, 65535UL, 2U);
@@ -530,6 +534,9 @@ static void active_sound_references(void)
     mutate(tex, 0UL, 4U);
     check(dms_d1_pig_metadata(fixture, &m),
           "texture zero, last logical/physical slot, no registered samples, low-memory omission");
+    mutate(22408L + 249L, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "invalid early active sound overwritten");
+    mutate(22408L + 249L, 0UL, 1U);
     mutate(normal + 249L, 250UL, 1U);
     memset(&m, 255, sizeof(m));
     check(!dms_d1_pig_metadata(fixture, &m) && memcmp(&m, &zero, sizeof(m)) == 0,
