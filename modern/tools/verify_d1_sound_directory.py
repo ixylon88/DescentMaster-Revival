@@ -40,16 +40,18 @@ def oracle(data):
 
 
 def with_sounds(lengths):
-    data = fixture()
+    data = fixture(wall_bitmaps=True)
     end, = struct.unpack_from('<I', data)
     bitmaps, = struct.unpack_from('<I', data, end)
     struct.pack_into('<I', data, end+4, len(lengths))
+    del data[end+8+17*bitmaps:]
     for length in lengths:
         # Deliberately overlapping payloads: the original sums lengths,
         # not the union of the physical spans.
         data += struct.pack('<8siii', b'', length, length, 0)
-    data += bytes(max(lengths, default=0))
-    assert len(data) == end + 8 + 17*bitmaps + 20*len(lengths) + max(lengths, default=0)
+    payload_size = max(4096, max(lengths, default=0))
+    data += bytes(payload_size)
+    assert len(data) == end + 8 + 17*bitmaps + 20*len(lengths) + payload_size
     return data
 
 
@@ -147,7 +149,7 @@ def sparse_size_boundary(old, new):
         raise ValueError('large sparse boundary requires a 64-bit C long host')
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/'sparse.pig'
-        path.write_bytes(fixture())
+        path.write_bytes(fixture(wall_bitmaps=True))
         stats = Counter()
         for size, expected in ((DOS_MAX, True), (DOS_MAX+1, False)):
             with path.open('r+b') as f:
