@@ -3276,3 +3276,144 @@ Next: investigate concurrency/order of several scheduled
 explosion targets, including overlapping timer events and
 allocation failure; keep independent diagnostics distinct
 from evidence-based editor write gates.
+
+## Frame order, overlapping thresholds and allocation failure
+
+The previous identity diagnostic is extended with a separate
+read-only scheduling diagnostic, not a simulation of the engine.
+In OBJECT.C the initial pressure cleanup and pending-object
+deletion precede the increasing-index movement loop. The upper
+bound is the current Highest_object_index, reread on iteration.
+At each visit the engine skips OBJ_NONE and OF_SHOULD_BE_DEAD.
+Let H denote Highest_object_index+1 (not occupied count), i the
+current source index and d the nonnegative frame duration in
+16.16 raw units. For an eligible CT_EXPLOSION record:
+
+    q = L - d                       if L != IMMORTAL_TIME
+    q = L                           otherwise
+    L' = max(0, q)
+    due_s = (T_s >= 0) && (L' <= T_s)
+    due_d = (T_d >= 0) && (L' <= T_d)
+
+IMMORTAL_TIME = 0x3fffffff. For q <= 0 the original marks
+the source for deletion and clamps life to zero, but continues
+both timer tests. Signed 32-bit subtraction outside the
+representable range is reported as arithmetic underflow by the
+diagnostic, not assigned speculative wraparound semantics.
+The spawn test comes first, even when a larger delete threshold
+would have been crossed earlier in continuous time. For example
+L=10, T_s=2, T_d=4, d=8 gives L'=2, both due: spawn precedes
+delete. These combined timers are deliberately artificial:
+ordinary placeholder production sets only spawn=0, delete=-1;
+ordinary secondary production sets spawn=-1, delete=floor(P/2)
+for a nonnegative vclip play time P. Neither a normal combined
+producer nor an observed combined timer is established here.
+
+For a due spawn, the signed target index must lie in [0,H).
+An invalid index makes the original return before the delete
+test. A self-target within the prefix is not excluded by that
+range guard, but is an unresolved alias for this diagnostic.
+The original tries to create the second fireball; payload work
+and sound continue even if creation returned NULL, then spawn
+is disarmed and polygonal debris is handled as applicable.
+On success the secondary inherits relevant physics and target
+index, with life=P and delete=floor(P/2). On failure the existing
+target is handled immediately by maybe_delete_object. In an
+artificial combined case the old delete test still follows on
+ordinary return, even after the failure fallback. The delete
+branch itself has no equivalent target range guard; an attempted
+delete is not proof of valid access, a successful deletion,
+or a reachable gameplay defect. The existing editor's structural
+target validation is unchanged. Model replacement, destruction
+flags, and pending deletion are not synonymous with freeing a
+slot; repeated target handling need not be idempotent.
+
+If the newly allocated slot j is greater than i, it can be
+visited later in the same movement pass; if j<i, that pass has
+already visited it. The next eligible visit subtracts the full
+FrameTime, not the residual time past the spawn threshold.
+For P=10, d=6 the child therefore has L'=4 on its first
+eligible visit and its delete threshold 5 is already due.
+This example assumes no intervening callback or state mutation
+prevents the visit. For two eligible sources in increasing
+slots, with 349/350 occupied after initial cleanup and no
+intervening allocation/free, the first successful secondary
+allocation fills the pool and the second allocation fails.
+Marking a target pending-dead does not immediately return its
+slot. The initial placeholder allocation failure is a separate
+path in explode_object: immediate target handling and return
+before setting OF_EXPLODING/CT_NONE. It is not modeled as a
+secondary allocation attempt.
+
+dms_d1_explosion_schedule takes a single unchanged 264-byte
+record, a duration, current prefix length H, source index and
+explicit hypothetical allocation outcome (unknown/success/failure).
+It returns status, clamped life, due mask, raw due target and
+a sequence of at most four events. It neither allocates nor
+dereferences another record, does not compute free-list
+history, and stops at unknown allocation or source alias.
+The events describe the timer branch order conditional on
+ordinary callback return without changes to the current source;
+not all callback, damage, direct demo explosion invocations,
+or within-frame engine side effects are modeled. An eligible
+visit is the unit of analysis, not an entire simultaneous
+object-table update. The six placement/overlap witnesses are
+conditional examples, not complete scheduler traces. There
+are no new editor input restrictions or write gates.
+
+### Reproduction and verification
+
+Original public source commit f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+
+    abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1246–1285, 1524–1556, 1831–1858, 1918–1919, 1953, 1988–1995, 2036–2061)
+    8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (object flags and limits)
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (147–169, 938–1017, 1033–1133)
+
+82 static DOS executable anchors, including earlier evidence
+revisited in this context: 0xdb27–0xdb92, 0xdbdf–0xdc0f,
+0xdccc–0xdd3e, 0xcc14–0xcc47, 0x16b68–0x16bc7,
+0x17dc0–0x17df0, 0x17f40–0x17fbf, 0x17fe8–0x180cc,
+0x180eb–0x18164. Static control-flow confirmation is not a
+runtime trace.
+
+```bash
+B=out/explosion-schedule
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+"$B/object"
+cc $flags -shared -fPIC modern/core/dms_d1_object.c -o "$B/object.so"
+python3 modern/tools/verify_d1_explosion_schedule.py "$B/object.so"
+# Optional supplied private reference archive, aggregates only:
+python3 modern/tools/verify_d1_explosion_schedule.py "$B/object.so" --archive "$A"
+python3 modern/tools/verify_d1_slot_identity.py "$B/object.so"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+"$B/structure"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+inkscape docs/research/figures/d1-explosion-frame-order.svg --export-width=900 --export-filename="$B/frame-order.png"
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+90,552 systematic and 5,000 seeded random comparisons against an
+independent signed Python oracle; six conditional witness
+comparisons. Among the 95,552 synthetic cases: 27,607 both due,
+32,199 early range returns, 1,165 fallback followed by delete,
+11,512 delete attempts outside the prefix, 14,218 signed
+underflow and 7,160 unresolved statuses (overlapping categories,
+deliberately including inconsistent states). The previous
+60,094 synthetic slot-identity comparisons still pass.
+15 exact reference layout candidates, 1,769 saved slots,
+four hypothetical durations per slot: 7,076 comparisons,
+7,068 inactive, eight complete, two expiry events, two
+CT_EXPLOSION records and no active scheduled targets.
+Total 102,634 new comparisons, zero mismatches. No estimate
+of gameplay defect frequency is possible from these cases.
+Reference archive unchanged; no original gameplay executed.
+101 C89/UBSan object checks (26 new), 332 structure checks,
+all 31 integrated groups passed. CI separate.
+[SVG](../research/figures/d1-explosion-frame-order.svg) rendered
+and inspected.
+
+Next: investigate further parent-reference consumers and
+direct future player/wall resource consumers, preserving
+the snapshot/temporal simulation boundary.

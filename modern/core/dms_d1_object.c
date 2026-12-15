@@ -133,6 +133,73 @@ unsigned int dms_d1_explosion_actions(const unsigned char record[264])
         (record[165] & 128U ? 0U : DMS_D1_EXPLOSION_DELETE);
 }
 
+DmsD1ExplosionScheduleStatus dms_d1_explosion_schedule(
+    const unsigned char record[264], unsigned long frame_time,
+    unsigned int count, unsigned int source_index,
+    DmsD1ExplosionAllocation allocation, DmsD1ExplosionSchedule *out)
+{
+    unsigned long life, biased;
+    unsigned int scheduled;
+    if (!out) return DMS_D1_SCHEDULE_INVALID;
+    memset(out, 0, sizeof(*out));
+    if (!record || count > DMS_D1_OBJECT_LIMIT || source_index >= count ||
+        frame_time > 0x7fffffffUL ||
+        (allocation != DMS_D1_ALLOCATION_UNKNOWN &&
+         allocation != DMS_D1_ALLOCATION_SUCCESS &&
+         allocation != DMS_D1_ALLOCATION_FAILURE))
+        return DMS_D1_SCHEDULE_INVALID;
+    if (record[4] == 255U || record[10] != 2U || (record[13] & 2U))
+        return DMS_D1_SCHEDULE_INACTIVE;
+
+    life = identity_le32(record + 90U);
+    /* Bias maps the signed 32-bit domain onto unsigned ordering.
+       The original IMMORTAL_TIME sentinel skips subtraction. */
+    if (life != 0x3fffffffUL) {
+        biased = life ^ 0x80000000UL;
+        if (frame_time > biased) return DMS_D1_SCHEDULE_UNDERFLOW;
+        life = (biased - frame_time) ^ 0x80000000UL;
+    }
+    if (life == 0UL || (life & 0x80000000UL)) {
+        life = 0UL;
+        out->events[out->event_count++] = DMS_D1_EVENT_EXPIRE;
+    }
+    out->remaining = life;
+    scheduled = dms_d1_explosion_actions(record);
+    if ((scheduled & DMS_D1_EXPLOSION_SPAWN) &&
+        life <= identity_le32(record + 158U))
+        out->due |= DMS_D1_EXPLOSION_SPAWN;
+    if ((scheduled & DMS_D1_EXPLOSION_DELETE) &&
+        life <= identity_le32(record + 162U))
+        out->due |= DMS_D1_EXPLOSION_DELETE;
+    if (!out->due) return DMS_D1_SCHEDULE_COMPLETE;
+    out->target = le16(record + 166U);
+
+    if (out->due & DMS_D1_EXPLOSION_SPAWN) {
+        /* The original spawn path returns before the delete test on
+           a signed index outside the current high-water prefix. */
+        if (out->target >= count) {
+            out->events[out->event_count++] = DMS_D1_EVENT_SPAWN_RANGE_RETURN;
+            return DMS_D1_SCHEDULE_COMPLETE;
+        }
+        /* A self-target is not a normal explosion target. The original
+           range guard alone would not exclude it. Stop the diagnostic. */
+        if (out->target == source_index) {
+            out->events[out->event_count++] = DMS_D1_EVENT_SPAWN_ALIAS_UNKNOWN;
+            return DMS_D1_SCHEDULE_UNRESOLVED;
+        }
+        out->events[out->event_count++] = DMS_D1_EVENT_SPAWN_ATTEMPT;
+        if (allocation == DMS_D1_ALLOCATION_UNKNOWN)
+            return DMS_D1_SCHEDULE_UNRESOLVED;
+        out->events[out->event_count++] = allocation == DMS_D1_ALLOCATION_SUCCESS ?
+            DMS_D1_EVENT_SECONDARY_TIMER : DMS_D1_EVENT_IMMEDIATE_TARGET;
+    }
+    /* Even a failed secondary allocation does not return from the
+       current invocation. The old delete-time test follows. */
+    if (out->due & DMS_D1_EXPLOSION_DELETE)
+        out->events[out->event_count++] = DMS_D1_EVENT_DELETE_ATTEMPT;
+    return DMS_D1_SCHEDULE_COMPLETE;
+}
+
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     unsigned int index, const unsigned char record[264])
 {

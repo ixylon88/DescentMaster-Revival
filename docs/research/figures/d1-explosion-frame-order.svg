@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 800" width="1120" height="800" role="img" aria-labelledby="title desc">
+  <title id="title">Descent I: Explosionszeitgeber, Frame-Reihenfolge und voller Objektpool</title>
+  <desc id="desc">Ein künstlicher kombinierter Zeitgeber zeigt, dass in einer einzelnen Invocation Spawn vor Delete verarbeitet wird. Abhängig vom Slotindex kann ein neuer Feuerball im selben Frame seinen Timer verringern. Ein voller Pool lässt eine zweite Allokation scheitern, auch bei bereits zur Entfernung markierten Objekten.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#a9bacd"/></marker>
+    <marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#6ee7b7"/></marker>
+    <marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#fbbf66"/></marker>
+  </defs>
+  <rect width="1120" height="800" rx="18" fill="#101b2b"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#e5edf7">
+    <text x="30" y="39" font-size="29" font-weight="bold">Explosionen: Zeitgeber, Slotreihenfolge, Allokation</text>
+    <text x="30" y="66" fill="#afc1d4" font-size="15">Descent I · künstliche Kontrollflussbeispiele, keine Laufzeitmessung</text>
+    <rect x="25" y="86" width="1070" height="267" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="115" font-size="21" font-weight="bold">1. Beide Zeitgeber im selben Aufruf fällig</text>
+    <text x="45" y="137" fill="#afc1d4" font-size="14">Künstlich kombiniert (normale Produzenten aktivieren nur jeweils einen).</text>
+    <path d="M80 159 V301 H448" fill="none" stroke="#a9bacd" stroke-width="1.5"/>
+    <g font-size="12" fill="#afc1d4">
+      <text x="48" y="162">L</text><text x="62" y="170">10</text><text x="65" y="225">6</text>
+      <text x="65" y="250">4</text><text x="65" y="277">2</text>
+      <text x="68" y="306">0</text><text x="80" y="319">0</text>
+      <text x="295" y="319">6</text><text x="368" y="319">8</text>
+      <text x="438" y="319">10</text><text x="179" y="338">verstrichene Rohzeit</text>
+    </g>
+    <path d="M81 246 H448" fill="none" stroke="#fbbf66" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <path d="M81 274 H448" fill="none" stroke="#6ee7b7" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <path d="M80 164 L448 301" stroke="#75bfff" stroke-width="2.7" fill="none"/>
+    <path d="M300 246 V301 M374 274 V301" stroke="#8796a8" stroke-dasharray="4 4" fill="none"/>
+    <circle cx="300" cy="246" r="4.5" fill="#fbbf66"/>
+    <circle cx="374" cy="274" r="5.5" fill="#6ee7b7" stroke="#19283b" stroke-width="1"/>
+    <text x="87" y="239" fill="#fbd69e" font-size="13">Tdelete = 4</text>
+    <text x="87" y="267" fill="#a7f3d0" font-size="13">Tspawn = 2</text>
+    <text x="278" y="165" fill="#aad7fa" font-size="13">Frame Δ = 8 → L = 2</text>
+    <path d="M460 229 H522" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="534" y="166" width="505" height="44" rx="8" fill="#233c56" stroke="#6db6ed"/>
+    <text x="786" y="193" text-anchor="middle" font-weight="bold">Spawn-Versuch zuerst (L ≤ Tspawn)</text>
+    <path d="M786 210 V226" stroke="#a9bacd" stroke-width="1.7" marker-end="url(#arrow)"/>
+    <rect x="534" y="231" width="242" height="44" rx="8" fill="#19463d" stroke="#6ee7b7"/>
+    <text x="655" y="249" text-anchor="middle" font-weight="bold" font-size="14">Erfolg: Sekundärtimer</text><text x="655" y="267" text-anchor="middle" font-size="13" fill="#a7f3d0">Tdelete = floor(P/2)</text>
+    <rect x="797" y="231" width="242" height="44" rx="8" fill="#473c2b" stroke="#fbbf66"/>
+    <text x="918" y="249" text-anchor="middle" font-weight="bold" font-size="14">Fehler: Zielbehandlung</text><text x="918" y="267" text-anchor="middle" font-size="13" fill="#fbd69e">kein neuer Feuerball</text>
+    <path d="M655 275 V286 H786 M918 275 V286 H786 V295" stroke="#a9bacd" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+    <rect x="534" y="299" width="505" height="37" rx="8" fill="#233c56" stroke="#6db6ed"/>
+    <text x="786" y="323" text-anchor="middle" font-size="14">Danach alter Delete-Zeitgeber · außer vorzeitigem Bereichs-Return</text>
+    <rect x="25" y="365" width="1070" height="213" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="394" font-size="21" font-weight="bold">2. Die Einfügeposition bestimmt den frühesten weiteren Besuch</text>
+    <path d="M66 419 H1053" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="558" y="413" text-anchor="middle" fill="#afc1d4" font-size="12">aufsteigende Objektindizes · oberste belegte Position wird neu gelesen</text>
+    <rect x="50" y="435" width="307" height="54" rx="9" fill="#303d4d" stroke="#8796a8"/>
+    <text x="203" y="457" text-anchor="middle" font-weight="bold">Slot 8: bereits passiert</text>
+    <text x="203" y="476" text-anchor="middle" font-size="14" fill="#d4dce6">Alternative A · späterer Frame</text>
+    <rect x="407" y="435" width="307" height="54" rx="9" fill="#233c56" stroke="#6db6ed"/>
+    <text x="560" y="457" text-anchor="middle" font-weight="bold">Slot 12: aktueller Feuerball</text>
+    <text x="560" y="476" text-anchor="middle" font-size="14" fill="#aad7fa">erzeugt sekundären Feuerball</text>
+    <rect x="764" y="435" width="307" height="54" rx="9" fill="#19463d" stroke="#6ee7b7"/>
+    <text x="917" y="457" text-anchor="middle" font-weight="bold">Slot 24: noch nicht besucht</text>
+    <text x="917" y="476" text-anchor="middle" font-size="14" fill="#a7f3d0">Alternative B · gleicher Frame möglich</text>
+    <path d="M535 489 Q535 522 203 522 V492" stroke="#fbbf66" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#orange)"/>
+    <path d="M585 489 Q585 522 917 522 V492" stroke="#6ee7b7" stroke-width="1.8" fill="none" marker-end="url(#green)"/>
+    <text x="46" y="548" fill="#e5edf7" font-size="15">Sekundär: P=10, Tdelete=5; bei Δ=6 am ersten Besuch L=4 → Delete fällig.</text>
+    <text x="46" y="567" fill="#afc1d4" font-size="13">Voraussetzung: Der neue Feuerball bleibt aktiv. Rohwerte sind rein illustrativ.</text>
+    <rect x="25" y="590" width="1070" height="185" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="619" font-size="21" font-weight="bold">3. Zwei fällige Quellen, ein freier Platz</text>
+    <rect x="45" y="635" width="246" height="57" rx="8" fill="#233c56" stroke="#6db6ed"/>
+    <text x="168" y="656" text-anchor="middle" font-weight="bold">Belegt: 349 / 350</text>
+    <text x="168" y="678" text-anchor="middle" fill="#aad7fa" font-size="13">Nach anfänglichem Cleanup</text>
+    <path d="M291 664 H355" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="366" y="635" width="326" height="57" rx="8" fill="#19463d" stroke="#6ee7b7"/>
+    <text x="529" y="656" text-anchor="middle" font-weight="bold">A in Slot 12 · Erfolg</text>
+    <text x="529" y="678" text-anchor="middle" fill="#a7f3d0" font-size="13">350 / 350, neuer Sekundärtimer</text>
+    <path d="M692 664 H746" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="757" y="635" width="314" height="57" rx="8" fill="#473c2b" stroke="#fbbf66"/>
+    <text x="914" y="656" text-anchor="middle" font-weight="bold">B in Slot 18 · Fehler</text>
+    <text x="914" y="678" text-anchor="middle" fill="#fbd69e" font-size="13">Zielbehandlung ohne neuen Slot</text>
+    <text x="46" y="720" fill="#afc1d4" font-size="15">OF_SHOULD_BE_DEAD markiert nur; es gibt den Platz nicht sofort frei.</text>
+    <text x="46" y="746" fill="#afc1d4" font-size="14">Bedingtes Beispiel ohne weitere Allokationen, Freigaben oder Callback-Eingriffe; keine Aussage über Spielhäufigkeit.</text>
+  </g>
+</svg>

@@ -1209,16 +1209,95 @@ erfasst. Ein realer Spielablauf oder Absturz ist
 nach wie vor nicht nachgewiesen; eine statistische
 Auftretenswahrscheinlichkeit ist nicht schätzbar.
 
+### Explosionszeitgeber, Frame-Reihenfolge und Allokationsgrenzen
+
+[Detailreferenz und reproduzierbare Prüfung](../file-formats/D1_EXPLOSION_TARGET_UNION.md#frame-order-overlapping-thresholds-and-allocation-failure)
+
+![Zeitgeber, Slotreihenfolge und Allokation](figures/d1-explosion-frame-order.svg)
+
+OBJECT.C durchläuft nach dem anfänglichen Cleanup die
+Objekte in aufsteigenden Slotindizes. Die obere Grenze
+Highest_object_index wird dabei erneut gelesen. Für einen
+aktiven Feuerball und eine Frame-Dauer Δ gilt in 16.16-Rohwerten
+
+    L' = max(0, L − Δ),
+    S = (Tspawn ≥ 0) ∧ (L' ≤ Tspawn),
+    D = (Tdelete ≥ 0) ∧ (L' ≤ Tdelete).
+
+Der spezielle Wert IMMORTAL_TIME (0x3fffffff) überspringt
+die Subtraktion. Bei nicht darstellbarem signed-32-Bit-Ergebnis
+meldet unser Diagnosekern Unterlauf, statt Wraparound
+anzunehmen. Beim Erreichen von null wird der Feuerball zur
+Entfernung vorgemerkt; die Zeitgeber werden trotzdem geprüft.
+
+FIREBALL.C prüft immer zuerst den Spawn-Zweig. Selbst bei
+L=10, Tdelete=4, Tspawn=2 und Δ=8 kommt die Spawnprüfung vor
+der Deleteprüfung, obwohl in kontinuierlicher Zeit die
+Delete-Schwelle zuerst erreicht würde. Das ist ein künstlich
+kombinierter Zustand: Die gewöhnlichen Produzenten aktivieren
+jeweils nur einen der beiden Zeitgeber. Beim Spawn ist ein
+Ziel außerhalb des aktuellen Indexpräfixes ein vorzeitiger
+Return; somit wird der alte Delete-Zweig dann nicht erreicht.
+Schlägt nur die sekundäre Allokation fehl, wird das Ziel
+unmittelbar behandelt und die alte Delete-Prüfung folgt
+bei normaler Rückkehr dennoch. Ein Delete-Versuch ist
+nicht gleichbedeutend mit einer erfolgreichen Entfernung.
+Hier ist kein weiterer Originalbug nachgewiesen.
+
+**Neue Objekte altern gegebenenfalls noch im selben Frame.**
+Für den aktuell bearbeiteten Slot i und einen neu belegten
+Slot j gilt unter unveränderten Bedingungen:
+
+    j > i: frühester weiterer Besuch im selben Frame,
+    j < i: frühester weiterer Besuch im nächsten Frame.
+
+Die neue Stufe startet mit der Clip-Spielzeit P und
+Tdelete=floor(P/2). Beim ersten Besuch wird die gesamte
+Frame-Dauer abgezogen, nicht die Restzeit nach dem
+Spawn-Schwellenübertritt. Für P=10 und Δ=6 ergibt sich
+L'=4 ≤ 5. Das Ziel wird somit schon beim ersten zulässigen
+Besuch zur Halbzeit behandelt. Der tatsächliche Besuch
+ist von Belegung, Flags und zwischenzeitlichen Eingriffen
+abhängig; es handelt sich nicht um eine Laufzeitmessung.
+
+**Poolgrenze:** Bei 349 von 350 belegten Slots nach
+initialem Cleanup und zwei fälligen Quellen füllt die
+erste erfolgreiche Sekundärallokation den Pool, die
+zweite scheitert ohne intervenierende Freigabe. Das Flag
+OF_SHOULD_BE_DEAD gibt den Slot nicht unmittelbar frei.
+Die erste und die zweite Quelle können daher einen
+unterschiedlichen Ablauf nehmen. Die Zielbehandlung kann
+das Modell ersetzen, das Rendern deaktivieren oder die
+Entfernung vormerken; sie muss nicht idempotent sein.
+
+Der unabhängige C89-Diagnosekern beschreibt einen
+einzelnen bedingten Timeraufruf mit explizit vorgegebenem
+Allokationsergebnis. Er dereferenziert keine Zielobjekte
+und simuliert weder Freiliste noch Callback-Seiteneffekte.
+Die bisherigen Strukturgrenzen und Schreibfreigaben
+bleiben unverändert.
+
+**Prüfbefund:** 101 C89/UBSan-Objektprüfungen (26 neu),
+332 Strukturprüfungen, alle 31 integrierten Gruppen.
+82 statische DOS-Assembleranker. Gegen den unabhängigen
+Python-Oracle: 90.552 systematische und 5.000 zufällige
+synthetische Vergleiche, sechs bedingte Ordnungsbeispiele,
+7.076 Vergleiche aus 15 privaten Layoutkandidaten mit
+1.769 Slots und je vier hypothetischen Frame-Dauern.
+Insgesamt 102.634 Vergleiche ohne Abweichung. Nur zwei
+CT_EXPLOSION-Objekte, keine aktiven geplanten Ziele im
+Referenzbestand. Die synthetischen Grenzfälle sind keine
+Häufigkeitsstichprobe; die Originalspiel-Laufzeit wurde
+nicht ausgeführt. Private Referenzdaten blieben unverändert.
+Das SVG wurde gerendert und geprüft.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Weitere Parent-Konsumenten, direkte zukünftige Spieler-/Wand-
    Ressourcen, gespeicherte Powerups und neue Roboter. Exakte
    Sonderkontakte, lebende Wandzustände und FVI-Fallbacks bleiben
    separate Geometrieforschung, keine Vorbedingung für jede Feldänderung.
-2. Reihenfolge mehrfacher Explosionsstufen und überlappender
-   Zieltermine prüfen (insbesondere Allokationsfehler und
-   tatsächliche Zielbindung im zeitlichen Ablauf).
-3. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
+2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
