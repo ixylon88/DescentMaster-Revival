@@ -3964,7 +3964,7 @@ Privatspielstand-Mutationsmatrix oder Originalspiel-Wiedergabe
 in diesem Schritt. Keine neue Schreibfreigabe. Nächster
 Schritt: UV-/Bitmap-Dimensionen und Zugriff bei Rotation.
 
-## UV-Koordinaten, Bitmap-Größe und Texturrotation (nach PR #138)
+## UV-Koordinaten, Bitmap-Größe und Texturrotation ([PR #139](https://github.com/ixylon88/DescentMaster-Revival/pull/139))
 
 Im dreidimensionalen Raum definieren X, Y und Z die Position
 eines Punkts. Die zweidimensionalen Texturkoordinaten U und V
