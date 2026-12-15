@@ -1209,7 +1209,9 @@ erfasst. Ein realer Spielablauf oder Absturz ist
 nach wie vor nicht nachgewiesen; eine statistische
 Auftretenswahrscheinlichkeit ist nicht schätzbar.
 
-### Explosionszeitgeber, Frame-Reihenfolge und Allokationsgrenzen
+### PR #178 – Explosionszeitgeber, Frame-Reihenfolge und Allokationsgrenzen
+
+[PR #178](https://github.com/ixylon88/DescentMaster-Revival/pull/178)
 
 [Detailreferenz und reproduzierbare Prüfung](../file-formats/D1_EXPLOSION_TARGET_UNION.md#frame-order-overlapping-thresholds-and-allocation-failure)
 
@@ -1291,12 +1293,106 @@ Häufigkeitsstichprobe; die Originalspiel-Laufzeit wurde
 nicht ausgeführt. Private Referenzdaten blieben unverändert.
 Das SVG wurde gerendert und geprüft.
 
+### PR #179 – Waffen-Eltern: welche Referenz prüft welcher Konsument?
+
+[PR #179](https://github.com/ixylon88/DescentMaster-Revival/pull/179) ·
+[Detailreferenz mit Quelltext- und Assemblerankern](../file-formats/D1_EXPLOSION_TARGET_UNION.md#parent-consumers-stored-metadata-current-slot-and-local-attribution)
+
+![Waffen-Eltern: Typ, Index, Signatur und ID](figures/d1-weapon-parent-consumers.svg)
+
+Die Elternreferenz besteht aus gespeichertem Typ t,
+Index p und Signatur s. Der aktuelle Inhalt des Slots p
+hat Typ T, typabhängige ID I und Signatur S. Für den
+lokalen Spieler seien pL, iL, sL Index, Spielernummer und
+ConsoleObject-Signatur. Sechs unterschiedliche Aussagen
+werden in der Originalengine benutzt:
+
+    A = (t == OBJ_PLAYER)    gespeicherter Typ
+    B = (T == OBJ_PLAYER)    aktueller Typ
+    C = (p == pL)            lokaler Index
+    D = (s == sL)            lokale Signatur
+    E = (I == iL)            numerische ID
+    F = (s == S)             aktuelle Signaturgleichheit.
+
+Eine gewöhnliche Elternreferenz auf den lokalen Spieler
+erfüllt alle sechs. Bei einer Wiederbelegung oder einem
+Typwechsel können sie auseinanderfallen. Eine ID ist
+typabhängig: Roboter-ID 0 ist keineswegs Spieler 0.
+
+**Homing:** Die erste Zielsuche im Einzelspielermodus
+verwendet C, im Multiplayer A. Die vollständige
+Zielsuche überspringt den Elternindex p ohne
+Signaturprüfung. Bei Verlust des Ziels und fälliger
+Neusuche wird stattdessen B geprüft; das Spiel sucht
+abhängig von Spielmodus und bisherigem Zieltyp. Das
+ist nicht dieselbe Auswahlregel wie bei der ersten
+Zielsuche. Die Teamprüfung benutzt aktuelle Slotdaten.
+
+**Wand und Reaktor:** Die Wandkollision übergibt die
+aktuelle ID I, sofern B wahr ist, andernfalls −1.
+Sprengbare Wände werden in wall_hit_process noch vor
+dem Vergleich mit der lokalen Spielernummer behandelt.
+Schlüssel und Türbedingungen folgen erst danach.
+Der direkte Reaktortreffer benutzt zuerst A. Bei E
+kann er das frühe Hit-Flag setzen, obwohl im späteren
+Schadenspfad der Elternindex zusätzlich im aktuellen
+Indexpräfix liegen und B wahr sein muss. Ein numerisch
+gleiches Objekt-ID-Feld ist also kein Beweis für
+Spieleridentität oder tatsächlichen Reaktorschaden.
+
+**Punktevergabe:** Beim direkten Robotertreffer ist
+nach erfolgreicher Zerstörung die Elternsignatur
+maßgeblich (D); bei radialem Schaden ist der
+Elternindex maßgeblich (C, bei vorhandenem
+Explosionsquellobjekt). Auch die KI-Aufmerksamkeit
+prüft den Index. Andere Bedingungen bleiben dabei
+erhalten. Die Originalfunktionen sind keine einzige
+einheitliche Identitätsprüfung.
+
+**Zwei Projektile:** Sind K die Gleichheit der
+Waffen-ID, N die Gleichheit der Elternindizes und Q
+die Gleichheit der Elternsignaturen, dann prüft
+laser_are_related im Geschwisterzweig Q (mit der
+Proximity-Ausnahme). Die spätere Abkürzung in
+collide_weapon_and_weapon prüft K ∧ N unter der
+Destroyable-Vorbedingung. Für K=N=wahr, Q=falsch
+sind die Aussagen offensichtlich verschieden.
+Eine tatsächliche Kollision oder ein weiterer
+historischer Bug ist aus dem synthetischen Beispiel
+nicht nachgewiesen.
+
+Der neue C89-Diagnosekern hält die Teilinformationen
+getrennt, markiert fehlende aktuelle Slotdaten als
+unbekannt und dereferenziert keine unsaved Indizes.
+Auch freie bzw. zur Entfernung vorgemerkte Slots
+bleiben als solche gekennzeichnet. Die bisherige
+Identitätsdiagnose und die Schreibfreigabe bleiben
+unverändert. Keine Implementierung von Spielphysik
+oder vollständigem Homing-/Kollisionsablauf.
+
+**Prüfbefund:** 121 C89/UBSan-Objektprüfungen (20 neu),
+332 Strukturprüfungen, alle 31 integrierten Testgruppen,
+63 statische Assembleranker. 70.088 synthetische
+Vergleiche (33.224 Einzelquellen, 36.864 Paarfälle),
+1.769 Einzelquellen- und zwei Paarvergleiche aus
+15 privaten Layoutkandidaten: insgesamt 71.859 ohne
+Abweichung. Bei den vier aktiven Waffen stimmen
+die aktuellen Signaturen überein; keine Differenz
+der gespeicherten/aktuellen Spielertyp-Prüfung oder
+der lokalen Index-/Signaturprüfung. Zwei aktive
+innerhalb desselben Layouts gebildete Waffenpaare,
+keine Divergenz der verglichenen Kriterien. Keine
+Aussage zur statistischen Fehlerhäufigkeit. Die
+Referenzdaten blieben unverändert, keine Originalspiel-
+Laufzeitmessung. Das SVG wurde gerendert und geprüft.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Weitere Parent-Konsumenten, direkte zukünftige Spieler-/Wand-
-   Ressourcen, gespeicherte Powerups und neue Roboter. Exakte
-   Sonderkontakte, lebende Wandzustände und FVI-Fallbacks bleiben
-   separate Geometrieforschung, keine Vorbedingung für jede Feldänderung.
+1. Ziel- und letzte Trefferreferenzen der Waffen-Union (track_goal,
+   last_hitobj): aktive Konsumenten, Slot-Reuse und persistente Treffer.
+   Danach direkte zukünftige Spieler-/Wand-Ressourcen, gespeicherte
+   Powerups und neue Roboter. Exakte Sonderkontakte, lebende Wandzustände
+   und FVI-Fallbacks bleiben separate Geometrieforschung.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

@@ -244,7 +244,7 @@ ANCHORS = (
 )
 
 
-def static(archive, objdump, inspect):
+def static(archive, objdump, inspect, anchors=ANCHORS):
     seen = set()
     for _, data in archive_entries(archive, lambda n: n.lower().endswith('.exe')):
         digest = hashlib.sha256(data).digest()
@@ -258,7 +258,7 @@ def static(archive, objdump, inspect):
                 print(disassemble(path, objdump))
                 continue
             count = 0
-            for low, high, checks in ANCHORS:
+            for low, high, checks in anchors:
                 listing = {}
                 for line in disassemble(path, objdump, low, high).splitlines():
                     fields = line.split('\t')

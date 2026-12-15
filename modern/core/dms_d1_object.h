@@ -41,6 +41,36 @@ DmsD1Identity dms_d1_explosion_identity(const unsigned char source[264],
     unsigned int count, unsigned int source_index,
     const unsigned char target[264]);
 
+/* Raw evidence for different consumers, not a collision or homing
+   simulation. Current-slot bits are meaningful only with SLOT_SAVED,
+   including raw free/pending records. The caller supplies the record
+   at parent_num, and the independent local player index/id/signature. */
+#define DMS_D1_PARENT_ACTIVE          1U
+#define DMS_D1_PARENT_STORED_PLAYER   2U
+#define DMS_D1_PARENT_LOCAL_INDEX      4U
+#define DMS_D1_PARENT_LOCAL_SIGNATURE  8U
+#define DMS_D1_PARENT_SLOT_SAVED      16U
+#define DMS_D1_PARENT_CURRENT_PLAYER  32U
+#define DMS_D1_PARENT_CURRENT_ID_LOCAL 64U
+#define DMS_D1_PARENT_CURRENT_SIGNATURE 128U
+#define DMS_D1_PARENT_CURRENT_TYPE   256U
+#define DMS_D1_PARENT_CURRENT_FREE   512U
+#define DMS_D1_PARENT_CURRENT_PENDING 1024U
+#define DMS_D1_PARENT_CURRENT_ROBOT  2048U
+unsigned int dms_d1_parent_consumer_evidence(const unsigned char source[264],
+    unsigned int count, const unsigned char target[264],
+    unsigned int local_index, unsigned int local_id,
+    unsigned long local_signature);
+
+/* Equality evidence for two active weapon records. Neither the sibling
+   path nor the later collision shortcut is a full collision decision. */
+#define DMS_D1_PAIR_ACTIVE           1U
+#define DMS_D1_PAIR_WEAPON_ID        2U
+#define DMS_D1_PAIR_PARENT_INDEX     4U
+#define DMS_D1_PAIR_PARENT_SIGNATURE 8U
+unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
+    const unsigned char second[264]);
+
 /* Start maximum at zero; ignore unused records and signed negative values.
    Pending-deletion occupied records still participate in STATE.C's scan.
    A zero return from next means signed increment is not representable. */

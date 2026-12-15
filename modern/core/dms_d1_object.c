@@ -61,6 +61,58 @@ DmsD1Identity dms_d1_explosion_identity(const unsigned char source[264],
     return slot_identity(index, count, target);
 }
 
+static int active_weapon(const unsigned char record[264])
+{
+    return record && record[4] == 5U && record[10] == 9U &&
+        !(record[13] & 2U);
+}
+
+unsigned int dms_d1_parent_consumer_evidence(const unsigned char source[264],
+    unsigned int count, const unsigned char target[264],
+    unsigned int local_index, unsigned int local_id,
+    unsigned long local_signature)
+{
+    unsigned int mask, index, parent_type;
+    unsigned long signature;
+    if (!active_weapon(source) || count > DMS_D1_OBJECT_LIMIT ||
+        local_index >= count || local_id > 255U ||
+        local_signature > 0xffffffffUL) return 0U;
+    mask = DMS_D1_PARENT_ACTIVE;
+    index = le16(source + 160U);
+    parent_type = le16(source + 158U);
+    signature = identity_le32(source + 162U);
+    if (parent_type == 4U) mask |= DMS_D1_PARENT_STORED_PLAYER;
+    if (index == local_index) mask |= DMS_D1_PARENT_LOCAL_INDEX;
+    if (signature == local_signature) mask |= DMS_D1_PARENT_LOCAL_SIGNATURE;
+
+    /* Do not read an unavailable slot. The original consumers differ
+       in bounds checks; absence here is unknown, not a negative test. */
+    if (index >= count || !target) return mask;
+    mask |= DMS_D1_PARENT_SLOT_SAVED;
+    if (target[4] == 4U) mask |= DMS_D1_PARENT_CURRENT_PLAYER;
+    if (target[4] == 2U) mask |= DMS_D1_PARENT_CURRENT_ROBOT;
+    if (target[5] == local_id) mask |= DMS_D1_PARENT_CURRENT_ID_LOCAL;
+    if (identity_le32(target) == signature)
+        mask |= DMS_D1_PARENT_CURRENT_SIGNATURE;
+    if (target[4] == parent_type) mask |= DMS_D1_PARENT_CURRENT_TYPE;
+    if (target[4] == 255U) mask |= DMS_D1_PARENT_CURRENT_FREE;
+    if (target[13] & 2U) mask |= DMS_D1_PARENT_CURRENT_PENDING;
+    return mask;
+}
+
+unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
+    const unsigned char second[264])
+{
+    unsigned int mask = DMS_D1_PAIR_ACTIVE;
+    if (!active_weapon(first) || !active_weapon(second)) return 0U;
+    if (first[5] == second[5]) mask |= DMS_D1_PAIR_WEAPON_ID;
+    if (le16(first + 160U) == le16(second + 160U))
+        mask |= DMS_D1_PAIR_PARENT_INDEX;
+    if (memcmp(first + 162U, second + 162U, 4U) == 0)
+        mask |= DMS_D1_PAIR_PARENT_SIGNATURE;
+    return mask;
+}
+
 unsigned long dms_d1_signature_max(unsigned long maximum,
     const unsigned char record[264])
 {
