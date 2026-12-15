@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="628" viewBox="0 0 1000 628" role="img" aria-labelledby="title desc">
+  <title id="title">GLOW im normalen Polygoninterpreter</title>
+  <desc id="desc">Bei einem aktiven GLOW-Zeiger setzt GLOW einen ausstehenden Index. Eine abgewandte Texturfläche lässt ihn unverändert. Bei einer zugewandten Texturfläche wird der Wert am Index gelesen und der Zustand zurückgesetzt. Ein Index größer null ist für den einzigen Skalar ungültig. SORTNORM kann den GLOW-Befehl und die Texturfläche in beiden Reihenfolgen ausführen.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#43576d"/>
+    </marker>
+    <marker id="red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#a4403c"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="628" rx="14" fill="#f7f9fc"/>
+  <g font-family="Arial,sans-serif" fill="#24364a" font-size="17">
+    <text x="30" y="38" font-size="24" font-weight="bold">GLOW · Der Index wartet auf eine zugewandte Texturfläche</text>
+    <rect x="30" y="58" width="940" height="324" rx="12" fill="#fff" stroke="#b9c7d6"/>
+    <text x="52" y="88" font-size="19" font-weight="bold">Normaler Aufruf mit einem Beleuchtungswert</text>
+    <rect x="54" y="110" width="230" height="58" rx="8" fill="#e7efff" stroke="#8ba9da"/>
+    <text x="169" y="132" text-anchor="middle" font-weight="bold">GLOW (Index i)</text>
+    <text x="169" y="153" text-anchor="middle">pending ← i</text>
+    <path d="M284 139H327" fill="none" stroke="#43576d" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M400 99L478 139L400 179L322 139Z" fill="#fff1d3" stroke="#d6ad58" stroke-width="1.5"/>
+    <text x="400" y="134" text-anchor="middle" font-size="15" font-weight="bold">TMAPPOLY</text>
+    <text x="400" y="153" text-anchor="middle" font-size="15">zugewandt?</text>
+    <path d="M478 139H532" fill="none" stroke="#43576d" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="505" y="130" text-anchor="middle" font-size="14">ja</text>
+    <path d="M400 179V228H284" fill="none" stroke="#43576d" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="412" y="204" font-size="14">nein</text>
+    <rect x="54" y="204" width="230" height="54" rx="8" fill="#edf0f3" stroke="#b1bdc8"/>
+    <text x="169" y="226" text-anchor="middle" font-weight="bold">Kein Zugriff</text>
+    <text x="169" y="246" text-anchor="middle">Index bleibt gespeichert</text>
+    <path d="M600 99L670 139L600 179L530 139Z" fill="#fff1d3" stroke="#d6ad58" stroke-width="1.5"/>
+    <text x="600" y="135" text-anchor="middle" font-size="15" font-weight="bold">i = 0?</text>
+    <text x="600" y="154" text-anchor="middle" font-size="14">Skalar</text>
+    <path d="M670 139H707" fill="none" stroke="#43576d" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="689" y="130" text-anchor="middle" font-size="14">ja</text>
+    <rect x="710" y="110" width="234" height="86" rx="8" fill="#e1f3e7" stroke="#77b690"/>
+    <text x="827" y="132" text-anchor="middle" font-weight="bold">Wert verwenden</text>
+    <text x="827" y="153" text-anchor="middle" font-size="16">L = glow_values[0]</text>
+    <text x="827" y="177" text-anchor="middle" font-size="15">pending ← aus</text>
+    <path d="M600 179V231H707" fill="none" stroke="#a4403c" stroke-width="2" marker-end="url(#red)"/>
+    <text x="612" y="204" font-size="14">nein</text>
+    <rect x="710" y="209" width="234" height="56" rx="8" fill="#ffe1dd" stroke="#d18b86"/>
+    <text x="827" y="230" text-anchor="middle" font-weight="bold" fill="#953c36">Ungültiger Zugriff</text>
+    <text x="827" y="250" text-anchor="middle" font-size="15">i = 1 … 65535</text>
+    <rect x="54" y="283" width="890" height="76" rx="8" fill="#f0f5fb" stroke="#b7c9df"/>
+    <text x="72" y="307" font-weight="bold">Nicht mit der normalen Flächenbeleuchtung verwechseln:</text>
+    <text x="72" y="331">Ohne ausstehenden Index gilt die vom Modelllicht und der Normalen abhängige Beleuchtung.</text>
+    <text x="72" y="351" font-size="15" fill="#43576d">Bei NULL-Zeiger ignoriert der normale Interpreter GLOW vollständig.</text>
+
+    <rect x="30" y="399" width="940" height="202" rx="12" fill="#fff" stroke="#b9c7d6"/>
+    <text x="52" y="430" font-size="19" font-weight="bold">SORTNORM · Beide Reihenfolgen des gleichen synthetischen Tests</text>
+    <text x="52" y="454" fill="#43576d">A setzt GLOW 1. B ist TMAPPOLY. Zu Beginn ist kein Index ausstehend.</text>
+    <rect x="54" y="470" width="429" height="72" rx="8" fill="#ffe1dd" stroke="#d18b86"/>
+    <text x="268" y="493" text-anchor="middle" font-weight="bold">A → B</text>
+    <text x="268" y="518" text-anchor="middle">B kann Index 1 lesen: Fehler möglich</text>
+    <rect x="515" y="470" width="429" height="72" rx="8" fill="#e1f3e7" stroke="#77b690"/>
+    <text x="729" y="493" text-anchor="middle" font-weight="bold">B → A</text>
+    <text x="729" y="518" text-anchor="middle">Kein GLOW-Zugriff, Index 1 bleibt bis EOF</text>
+    <text x="52" y="578" font-weight="bold" fill="#953c36">Validierung: Eine mögliche fehlerhafte Reihenfolge genügt für die Ablehnung.</text>
+  </g>
+</svg>
