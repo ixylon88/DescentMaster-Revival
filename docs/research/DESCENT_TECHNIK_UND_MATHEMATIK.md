@@ -5395,3 +5395,19 @@ Kein Originalspiel-Test, kein Plattform-Build und keine
 Verweise und alternative Texturlisten im tatsächlichen
 Aufruferkontext; außerdem bleiben Demo-/Netzpfad, Geometrie
 und Cache-Lebensdauer offen. #54 bleibt geöffnet.
+
+
+**CI-Nachtrag zu PR #152:** Der erste Linux-Integrationstest
+scheiterte, da seine künstliche PIG 24 Roboter auf ein
+Modell mit bloßem EOF verwies. Genau das weist die neue
+Morph-Prüfung zu Recht ab. Die Testdaten enthalten nun
+gültige synthetische Punktdefinitionen, disjunkte Bereiche
+und einen Parent-Baum. Beim Test des gespeicherten
+Modellwechsels wird ein vierter tatsächlich vorhandener
+Untermodell-Einstieg freigegeben. Zwei zusätzliche
+Negativfälle verifizieren, dass eine ungültige Punktdefinition
+und eine auf sich selbst verweisende Wurzel als PIG-Ressourcenfehler
+zurückgewiesen werden, ohne die Eingaben zu ändern. Der zuvor
+rote vollständige GCC/C89-Core-Testschritt lief lokal anschließend
+mit Exitcode 0 durch. Die Validierungsregeln des Kerns blieben
+unverändert. [Reproduktion](../../modern/tools/README.md).
