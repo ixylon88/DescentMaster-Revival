@@ -2620,3 +2620,177 @@ Next: exact plane, projected-edge and portal traversal
 arithmetic as a separately tested diagnostic (including
 radius-zero branches and visited limits), then signed
 parent consumers and direct future resource payloads.
+
+## Plane and projected-edge arithmetic diagnostics (PR #175)
+
+Follow-up to #174. The C89 normal module now exposes a checked
+line-plane calculation and a projected triangle/quad edge mask.
+Both reuse the existing explicitly 32-bit limb arithmetic; no
+64-bit C type, floating point, file read, allocation, additional
+save refusal, or write-authorization change. These are independent
+geometry diagnostics, not a replacement collision engine.
+
+### Rational scaling and guard domain
+
+With raw Q=65536, D=B-A, w=A-q, source-style saturating dot,
+N=dot(n,w)-r and K=-dot(n,D), the tested source guards are:
+
+    K == 0
+    K > 0 and N > K
+    K < 0 and N < K
+    floor(abs(N)/32768) >= abs(K)
+    abs(D_i * k) >= 2^47 for at least one component
+
+Here k=trunc(Q*N/K) for the last guard. The positive-K
+additional source test floor(-N/32768)>=K is subsumed by the
+absolute-ratio guard on the supported signed domain after
+the first three tests. The product guard follows the original
+absolute values, IMUL, SAR EDX,15 and OR DX,DX: for signed
+magnitudes below 2^31, those instructions test bit 47 or
+above. There is deliberately no k>=0 test. Exact k=1 can
+pass; a negative k can also pass. This is a line/plane
+diagnostic, not necessarily a forward finite segment hit.
+
+After the guards the coordinate calculation is per component:
+
+    P_i = A_i + trunc(D_i*N/K)
+
+The original executable uses IMUL EBX / IDIV ECX three times
+at 0x670a9. It does not apply the rounded k to D. The returned
+k is a diagnostic, not an input to coordinate scaling. The
+C89 implementation uses magnitude multiplication and unsigned
+limb division; signed results truncate toward zero. For
+division, the denominator is at most 2^31, so a doubled
+partial remainder plus one fits 32 bits. A signed quotient
+or final coordinate outside the modeled range is refused.
+
+For A=(0,0,1), B=(200000,0,-2), q=(0,0,0), n=(0,0,Q),
+r=0: N=1, K=3, k=21845. The actual x is 66666, not the
+rounded-parameter floor result 66665. Reversing the endpoints
+gives x=66667 (truncation toward zero applied to a negative
+displacement). The ideal x is 66666+2/3. This difference
+is a raw coordinate unit (1/65536 world units in this case),
+not proof of a gameplay defect. At r=16 the parallel offset
+plane is used by this calculation; a later projection and
+sphere/edge contact policy remain outside this API.
+
+The API distinguishes POINT, NONE (the modeled engine guard)
+and UNSUPPORTED (invalid inputs or unrepresentable arithmetic).
+The latter refuses a zero normal, signed difference/negation
+or abs(INT32_MIN) hazard, quotient/position overflow, or
+radius outside [0,INT32_MAX]. No asserted output is published
+on either failure. The existing saturating dot model remains
+unchanged. This conservative domain is not an emulation of
+wrapped or undefined original C arithmetic. The outputs
+must not alias inputs.
+
+### Projected edge arithmetic
+
+Given a caller-selected ordered triangle or quad and normal
+n, choose the largest |n|; ties favor z then y then x.
+For positive dominant x,y,z the respective axes are
+(z,y), (x,z), (y,x), swapped for negative dominant normal.
+For each edge e and relative point u, the predicate is
+
+    g = floor(u_i*e_j/Q)-floor(u_j*e_i/Q)
+    edge bit = [g<0]
+
+The DOS code at 0x2e376 and 0x2e384 performs two separate
+IMUL/SHRD 16 operations, then subtracts and tests sign.
+It does not compute one cross product and shift once. For
+projected e=(3,2), u=(1,1) in raw units, the ideal difference
+is 2-3=-1, while both shifted products are zero, so no edge
+bit is set. A vertex or a point on a boundary is accepted
+by that edge predicate (zero is not negative). Note this
+does not validate polygon winding, area or geometry on its own.
+
+The C89 implementation checks both projected differences,
+each fixed product, and the subtraction for representability.
+The binary SHRD narrows to 32 bits, whereas an out-of-range
+mathematical product is refused by this API rather than
+wrapped. This is independent of the saturating dot rule.
+No unsupported case is treated as a successful mask.
+The integer-axis choice and order are source-defined; the
+binary confirms the tie branches and sign-dependent table
+lookup, not additional data-table-byte checks.
+
+### Binary/source evidence and reproduction
+
+Public videogamepreservation/descent master blob IDs:
+
+    b80747581e13ce2c2af220b410a66d2cd896d925 MAIN/FVI.C (239–397, 472–514)
+    7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4 VECMAT/VECMAT.ASM (382–395, 660–696)
+
+57 new static anchors in one matching executable profile:
+0x2e100–0x2e240 (plane guards, fixed quotient and call to
+rational scaling); 0x2e240–0x2e3c0 (axis ties, sign swap
+and two shifted products); 0x2e504–0x2e624 (anchor selection,
+plane call, optional normal projection, sphere-test call);
+0x670a9–0x670ce (three pairs of IMUL/IDIV). These are static
+instruction checks, not execution traces.
+
+The existing verification script gains --intersections.
+It shares the level-candidate parser with the previous mask
+research; independent Python arbitrary-precision arithmetic
+checks the C diagnostics. Tests use seeded synthetic inputs,
+including small raw-coordinate edge tests, all axes and
+ties, extreme differences and guard domains. Reference
+queries select one side per segment (index modulo six),
+iterate its ordered face(s), extend the line from the
+segment center through the face centroid, and test plane
+radius 0 and 16. At radius zero a successful intersection
+and separately one face vertex are edge-tested. This probes
+geometry on compatible level candidates, not observed
+gameplay rays, nor a fully validated asset pairing.
+
+```bash
+B=out/fvi-intersections
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_normal.c modern/tests/test_d1_normal.c -o "$B/normal"
+"$B/normal"
+cc $flags -shared -fPIC modern/core/{dms_d1_normal,dms_d1_side,dms_d1_point}.c -o "$B/model.so"
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so"
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --intersections
+# Optional private data, anonymous aggregate output only:
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --intersections --archive "$A"
+# Reuse prior point/structure build commands; integrated self-test:
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+inkscape docs/research/figures/d1-fvi-intersection-rounding.svg --export-type=png --export-filename="$B/intersections.png"
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+Anonymized results (2026-12-15):
+
+| Check | Synthetic | Reference |
+| --- | ---: | ---: |
+| Plane queries | 20,225 | 192,070 |
+| Successful points | 10,770 | 192,065 |
+| Source no-intersection guards | 7,516 | 5 |
+| Unsupported plane arithmetic/input | 1,939 | 0 |
+| Negative fraction (successful) | 6,670 | 1 |
+| Rounded-parameter floor comparison differs | 8,686 | 150,319 |
+| Projected edge queries | 16,729 | 192,068 |
+| Zero edge mask | 1,578 | 191,862 |
+| At least one real determinant sign differs | 2,131 | 0 |
+| Unsupported edge arithmetic | 1,822 | 205 |
+
+421,092 plane/edge queries, zero disagreements with the
+independent arithmetic model, including conservative refusals.
+177 compatible distinct level candidates, 81,453 segments;
+six unsupported distinct level and six unreadable container
+candidates counted separately. A negative fraction is not a
+valid forward ray proof. None of these counts estimates a
+population-level game-bug frequency. The rounded-parameter
+comparison uses a fixed multiply with floor, not a second
+actual engine implementation or measured gameplay discrepancy.
+Archive unchanged.
+
+36 C89/UBSan normal/plane/edge checks (15 new), 44 point
+checks, 332 structure checks and 31 integrated groups passed.
+Existing mask regression 60,612 synthetic queries unchanged.
+SVG [rational precision and projected edges](../research/figures/d1-fvi-intersection-rounding.svg)
+rendered and visually inspected. CI separately reported.
+No new original game execution. Full recursive portal traversal,
+special starting-face/sphere/edge logic, wall-state and visited
+cap behavior still require separate validation.

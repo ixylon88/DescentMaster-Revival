@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="650" viewBox="0 0 1120 650" role="img" aria-labelledby="t d">
+<title id="t">Descent I: rationale Schnittpunkte und projizierte Kantentests</title>
+<desc id="d">Oben der Schnitt einer Linie durch eine Ebene mit zwei Auswertungswegen. Unten die ganzzahlige Rundung des Schnittpunktes und ein vergrößerter projizierter Kantentest.</desc>
+<defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#e8effb;font-size:17px}.title{font-weight:bold;font-size:28px}.head{font-weight:bold;font-size:20px}.small{font-size:14px;fill:#b7c7df}.mono{font-family:DejaVu Sans Mono,monospace;font-size:17px}.green{fill:#7be2b7}.blue{fill:#80c9ff}.red{fill:#ff9a98}.amber{fill:#ffc573}</style>
+<marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L7 4 0 8Z" fill="#80c9ff"/></marker>
+</defs>
+<rect width="1120" height="650" rx="18" fill="#101b2c"/>
+<text x="30" y="40" class="title">Schnittpunkt und Kanten: Wo Festkomma-Präzision zählt</text>
+<text x="30" y="66" class="small">D1 · Q = 65536 · rohe Koordinaten · Geometrie schematisch und vergrößert, keine Spielaufnahme</text>
+<rect x="30" y="87" width="520" height="250" rx="12" fill="#18263a" stroke="#40516a"/>
+<rect x="570" y="87" width="520" height="250" rx="12" fill="#18263a" stroke="#40516a"/>
+<text x="48" y="117" class="head">Schnitt mit der Ebene z = 0</text>
+<path d="M70 213H510" stroke="#7b91ab" stroke-width="3"/>
+<path d="M104 178L476 283" stroke="#80c9ff" stroke-width="3" marker-end="url(#a)"/>
+<circle cx="104" cy="178" r="6" fill="#ffc573"/>
+<circle cx="228" cy="213" r="6" fill="#7be2b7"/>
+<circle cx="476" cy="283" r="6" fill="#80c9ff"/>
+<text x="65" y="163" class="small">A = (0, 0, 1)</text>
+<text x="239" y="197" class="small green">P · Schnitt</text>
+<text x="305" y="301" class="small">B = (200000, 0, −2)</text>
+<path d="M440 202V153" stroke="#7be2b7" stroke-width="2" marker-end="url(#a)"/>
+<text x="449" y="160" class="small">n</text>
+<text x="48" y="323" class="mono">N = 1, K = 3, Dₓ = 200000</text>
+<text x="588" y="117" class="head">Zwei Rechenwege</text>
+<rect x="588" y="134" width="484" height="77" rx="8" fill="#233750" stroke="#80c9ff"/>
+<text x="604" y="159" class="small blue">Gerundetes k zuerst (Vergleich)</text>
+<text x="604" y="185" class="mono">floor(200000 × 21845 / Q) = 66665</text>
+<rect x="588" y="226" width="484" height="77" rx="8" fill="#193a31" stroke="#7be2b7"/>
+<text x="604" y="251" class="small green">Direkt IMUL / IDIV (Original)</text>
+<text x="604" y="277" class="mono green">trunc(200000 × 1 / 3)    = 66666</text>
+<text x="588" y="320" class="small">k = trunc(Q / 3) = 21845 · Differenz: ein Rohwert</text>
+<rect x="30" y="352" width="520" height="268" rx="12" fill="#18263a" stroke="#40516a"/>
+<rect x="570" y="352" width="520" height="268" rx="12" fill="#18263a" stroke="#40516a"/>
+<text x="48" y="382" class="head">Start-/Endpunktumkehr (Rohwerte)</text>
+<text x="48" y="408" class="small">Analytischer Schnitt x = 66666⅔</text>
+<path d="M110 493H472" stroke="#8ca3be" stroke-width="2"/>
+<path d="M110 486V500M230 486V500M350 486V500M470 486V500" stroke="#8ca3be" stroke-width="2"/>
+<g class="mono"><text x="110" y="524" text-anchor="middle">66665</text><text x="230" y="524" text-anchor="middle">66666</text><text x="350" y="524" text-anchor="middle">66667</text><text x="470" y="524" text-anchor="middle">66668</text></g>
+<circle cx="110" cy="493" r="7" fill="#80c9ff"/><circle cx="230" cy="493" r="7" fill="#7be2b7"/><circle cx="350" cy="493" r="7" fill="#ffc573"/>
+<path d="M310 444V493" stroke="#e8effb" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="310" y="437" class="small" text-anchor="middle">ideal</text>
+<text x="110" y="470" class="small blue" text-anchor="middle">k-Methode</text>
+<text x="230" y="552" class="small green" text-anchor="middle">A → B</text>
+<text x="350" y="552" class="small amber" text-anchor="middle">B → A</text>
+<text x="48" y="593" class="small">IDIV rundet gegen null: Richtungsumkehr ist nicht bitgleich.</text>
+<text x="588" y="382" class="head">Projizierte Kante im Rohwert-Raster</text>
+<g stroke="#42556f" stroke-width="1">
+<path d="M620 541H805M620 501H805M620 461H805M620 421H805M620 421V541M660 421V541M700 421V541M740 421V541M780 421V541"/>
+</g>
+<path d="M620 541L740 461" stroke="#80c9ff" stroke-width="3" marker-end="url(#a)"/>
+<path d="M620 541L660 501" stroke="#ffc573" stroke-width="3"/>
+<circle cx="660" cy="501" r="5" fill="#ffc573"/>
+<text x="685" y="493" class="small amber">u=(1,1)</text>
+<text x="748" y="457" class="small blue">e=(3,2)</text>
+<text x="820" y="432" class="small">Getrennt gerundet:</text>
+<text x="820" y="457" class="mono">floor(2/Q)</text>
+<text x="820" y="481" class="mono">− floor(3/Q)</text>
+<text x="820" y="505" class="mono green">= 0 → kein Bit</text>
+<text x="820" y="539" class="small red">Unskaliert: 2−3 = −1</text>
+<text x="588" y="575" class="small">Der negative reelle Determinantentest und die diskrete</text>
+<text x="588" y="594" class="small">Kantenentscheidung können sich unterscheiden.</text>
+</svg>

@@ -19,6 +19,52 @@ static int equals(const long v[3], long x, long y, long z)
     return v[0] == x && v[1] == y && v[2] == z;
 }
 
+static void intersections(void)
+{
+    long a[3] = {0L,0L,1L}, b[3] = {200000L,0L,-2L};
+    long q[3] = {0L,0L,0L}, n[3] = {0L,0L,U};
+    long verts[12] = {0L,0L,0L, U,0L,0L, U,U,0L, 0L,U,0L};
+    DmsD1PlaneIntersection hit;
+    unsigned int mask;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_POINT &&
+        hit.fraction == 21845L && equals(hit.point,66666L,0L,0L),
+        "rational point avoids rounded parameter loss");
+    check(dms_d1_plane_intersection(b,a,q,n,0UL,&hit) == DMS_D1_INTERSECTION_POINT &&
+        hit.fraction == 43690L && equals(hit.point,66667L,0L,0L),
+        "reversing line may shift one raw coordinate");
+    b[2] = 1L;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_NONE &&
+        !hit.fraction && equals(hit.point,0L,0L,0L), "parallel");
+    b[2] = 2L;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_POINT &&
+        hit.fraction == -U && equals(hit.point,-200000L,0L,0L), "negative fraction allowed");
+    a[2] = 2L; b[2] = 1L;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_NONE,
+        "fraction greater than one");
+    a[2] = U; b[2] = -U;
+    check(dms_d1_plane_intersection(a,b,q,n,16UL,&hit) == DMS_D1_INTERSECTION_POINT &&
+        hit.point[2] == 16L, "radius-offset plane");
+    a[2] = 32768L; b[2] = 32769L;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_NONE,
+        "conservative 32768 ratio guard");
+    a[0] = MIN32; b[0] = MAX32;
+    check(dms_d1_plane_intersection(a,b,q,n,0UL,&hit) == DMS_D1_INTERSECTION_UNSUPPORTED &&
+        !hit.fraction && equals(hit.point,0L,0L,0L), "coordinate delta overflow");
+    a[0] = a[1] = U/2L; a[2] = 0L;
+    check(dms_d1_projected_edges(verts,4U,n,a,&mask) && mask == 0U, "quad center");
+    a[1] = -1L;
+    check(dms_d1_projected_edges(verts,4U,n,a,&mask) && mask == 1U, "quad outside bottom");
+    a[1] = 0L;
+    check(dms_d1_projected_edges(verts,4U,n,a,&mask) && mask == 0U, "edge accepted");
+    a[0] = a[1] = U;
+    check(dms_d1_projected_edges(verts,4U,n,a,&mask) && mask == 0U, "vertex accepted");
+    check(!dms_d1_projected_edges(verts,2U,n,a,&mask) && !mask, "unsupported face count");
+    verts[3] = MAX32; a[1] = MAX32;
+    check(!dms_d1_projected_edges(verts,4U,n,a,&mask) && !mask, "edge product overflow");
+    n[2] = 0L;
+    check(!dms_d1_projected_edges(verts,4U,n,a,&mask) && !mask, "zero normal refused");
+}
+
 int main(void)
 {
     long a[3] = {0L,0L,0L}, b[3] = {U,0L,0L}, c[3] = {0L,U,0L};
@@ -61,6 +107,7 @@ int main(void)
     a[0] = 2147483648L;
     check(!dms_d1_normal(a,b,c,n), "reject wider host coordinate");
 #endif
+    intersections();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
