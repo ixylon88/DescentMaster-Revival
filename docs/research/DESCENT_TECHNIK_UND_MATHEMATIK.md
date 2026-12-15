@@ -5023,6 +5023,19 @@ Triebwerksfläche unabhängig von der normalen Schattierung
 heller darstellen. Das ist keine eigene dynamische Lichtquelle
 und kein moderner Bloom-Filter.
 
+Ein vier Byte langer Befehl (zwei Byte Opcode, zwei Byte Index)
+genügt, um die nächste passende Texturfläche statt mit ihrer
+gewöhnlichen Schattierung mit dem Triebwerkswert zu beleuchten.
+Für G = 0,2 + 0,8 · r ergibt sich beim lokalen Spieler für
+r = 0, 0,5 und 1 idealisiert G = 0,2, 0,6 und 1. Bei anderen
+Physikobjekten ist r der Geschwindigkeitsbetrag geteilt durch
+50. Die Abbildung ist keine Messung der Pixelfarbe; die
+Festkommarechnung rundet und der Quelltext begrenzt den Wert
+hier nicht zusätzlich. Das Triebwerk kann in einem dunklen
+Gang hell aussehen, ohne dass GLOW selbst den Gang beleuchtet.
+
+![Drei schematische Triebwerkshelligkeiten bei 0, 50 und 100 Prozent Schub](figures/d1-glow-thrust.svg)
+
 ![Ausstehender GLOW-Index, bedingter Zugriff und beide SORTNORM-Reihenfolgen](figures/d1-glow-pending-state.svg)
 
 ### Wann wird der Index tatsächlich verwendet?
@@ -5130,21 +5143,6 @@ Savegame-Durchlauf in diesem Schritt.
 
 
 ## [PR #151](https://github.com/ixylon88/DescentMaster-Revival/pull/151) — Morphing: ein eigener Punktvorrat und die tatsächlichen Kandidaten (2026-12-15)
-
-### Nachtrag zu GLOW
-
-![Drei schematische Triebwerkshelligkeiten bei 0, 50 und 100 Prozent Schub](figures/d1-glow-thrust.svg)
-
-Ein vier Byte langer Befehl (zwei Byte Opcode, zwei Byte Index)
-genügt, um die nächste passende Texturfläche statt mit ihrer
-gewöhnlichen Schattierung mit dem Triebwerkswert zu beleuchten.
-Für G = 0,2 + 0,8 · r ergibt sich beim lokalen Spieler für
-r = 0, 0,5 und 1 idealisiert G = 0,2, 0,6 und 1. Bei anderen
-Physikobjekten ist r der Geschwindigkeitsbetrag geteilt durch
-50. Die Abbildung ist keine Messung der Pixelfarbe; die
-Festkommarechnung rundet und der Quelltext begrenzt den Wert
-hier nicht zusätzlich. Das Triebwerk kann in einem dunklen
-Gang hell aussehen, ohne dass GLOW selbst den Gang beleuchtet.
 
 ### Wie ein Roboter Gestalt annimmt
 
