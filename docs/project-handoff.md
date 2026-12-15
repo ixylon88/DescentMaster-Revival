@@ -1052,3 +1052,57 @@ and translation). Establish reference inventory and independently
 validated bounds before adding rules; do not infer safety of
 all caches/models/levels from RLE row validation. Consult #54
 and the earlier outstanding resource/position prerequisites.
+
+### PR #143 — D1 model texture indirection and cache research (2026-12-15)
+
+[PR #143](https://github.com/ixylon88/DescentMaster-Revival/pull/143)
+documents model bitmap references following #142; no reader
+or writer changes. Model descriptor +730 count (u8), +731
+first (u16), +733 simpler model (u8). Fixed tail T+840
+ObjBitmaps[210], T+1260 ObjBitmapPtrs[210], both uint16;
+T = 61754 + 734*M + sum(model payload bytes), D = T+6640.
+Normal renderer/morph use ObjBitmaps[ObjBitmapPtrs[first+i]].
+Slice count <= 50, bounds checked by subtraction, zero
+count ignores first, only consumed pointers require <210
+and corresponding registered bitmap IDs. Eclip destination
+is an ObjBitmaps slot. Mark all potential initial/direct/
+critical substitute IDs of consumed slots; 64x64 original
+and one-hop low-memory targets, as with wall candidates.
+No blanket checks on unused entries or global xlat
+idempotence. Reference: 78 models, 171 consumed pointers,
+152 object entries; 122 normal and 92 low-memory candidate
+IDs, additional 14 network candidates, all 64x64.
+Combined wall/object union including network 898/695.
+456 nonidentity registered xlat entries, all positive,
+same dimensions, fixed-point targets. Per-model stored
+byte bound in reference 20480 in either mode; conditional
+two-pass bound 832400 vs 2 MiB, not a lifecycle proof.
+41 synthetic checks; five identical fingerprint-matched
+PIG occurrences, archive unchanged; rendered SVG.
+Source links, exact local blobs and commands in format
+notes, research journal and tools README.
+
+Next: implement normal model slices and consumed object
+Eclip candidate bounds in shared C89. Record used pointer
+slots during the model descriptor scan; after bounded
+fixed tail location, resolve through two fixed tables /
+bitsets. Add original IDs to existing wall candidate
+bitset (generalize its name as appropriate); bounded
+reread of Eclips to mark direct and appropriate critical
+frames for consumed ObjBitmaps entries, then use the
+existing one-hop shape and raw/RLE extent predicates.
+No writer changes or permanent metadata growth. Test
+zero-count first sentinel, used vs unused p/o, count 50/51,
+offset 209/210, shared slots, ID zero, bad ID, direct and
+critical substitutions, one-hop targets and 64x64 shape.
+Adjust synthetic fixtures and differential oracle as
+needed; run strict C89/UBSan and reference mutation tests.
+
+Keep optional network path separate: First_multi at
+T+2928, 14 consecutive pointer slots, absent sentinel -1
+does not imply network safety; ship list six, simpler
+links target+1, object override list ten. Validate these
+and POF command operands / LOD compatibility as follow-up
+increments. Do not claim complete paging/cache lifetime
+or full #54 save validity. No platform build, game run
+or private save matrix in this research.

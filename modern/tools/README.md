@@ -2749,3 +2749,44 @@ merged base, not a full repository checkout):
 
 No local Windows/DOS/Win16 builds, original game runtime or
 complete private save matrix rerun; no full paging/cache proof.
+
+### PR #143: D1 model texture indirection and low-memory inventory
+
+Run the read-only source-derived inspector on a local
+fingerprint-matching Registered 1.5 PIG or archive:
+
+```sh
+python modern/tools/inspect_d1_object_bitmaps.py --self-test --archive /path/to/local-reference.7z
+# Alternatively:
+python modern/tools/inspect_d1_object_bitmaps.py --self-test --pig /path/to/DESCENT.PIG
+inkscape docs/research/figures/d1-object-bitmap-indirection.svg --export-type=png --export-filename=/tmp/d1-object-bitmap-indirection.png
+```
+
+Python 3.12.16, libarchive.so.13 for the archive route.
+41 synthetic tests passed, including the exact illustrated
+two-model shared Eclip slot and one-hop translation.
+Five archive members matched SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe;
+archive SHA-256 unchanged. Aggregate counts only, no
+original data published. 78 models, 122/92 normal/low
+model candidates plus 14 network candidates; all 64x64.
+Combined wall/object union 898/695; 456 nonidentity
+registered translations; maximum per-model modeled stored
+bytes 20480 in either mode. See the format notes for
+assumptions, padding/unused slot distinctions, and
+limitations. The tool is an inventory, not a general
+arbitrary-file validator; it relies on the reference
+fingerprint and previously established prerequisites.
+
+Exact tested Git blobs (reconstructed from base
+644321449568ef6e21f2f7e5654fd2f464937050, not a full checkout):
+
+- inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- docs/research/figures/d1-object-bitmap-indirection.svg: bcf0ddde1f0b6656e2f05ff26f3e1668f90659c4 (rendered and inspected)
+
+No C89 change, no full cache/POF validation, original game
+runtime, complete private save matrix or platform builds.

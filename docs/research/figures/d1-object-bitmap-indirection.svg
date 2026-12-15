@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="620" viewBox="0 0 1120 620" role="img" aria-labelledby="title desc">
+  <title id="title">Descent I: Drei Ebenen der Modelltextur-Zuordnung</title>
+  <desc id="desc">Synthetische Modelle A und B wählen verschiedene Zeigerpositionen, die Positionen null und zwei zeigen beide auf den Objektbitmap-Eintrag fünf. Ein Eclip ändert Eintrag fünf einmal, sodass beide Modelle die neue Bitmap nutzen. Ein separater Low-Memory-Übersetzungsschritt wählt einmalig einen Bitmap-Index.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#53677c"/></marker>
+    <marker id="goldarrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="#af8432"/></marker>
+    <style>
+      text { font-family:sans-serif; fill:#182c42; font-size:18px; }
+      .title { font-size:25px; font-weight:bold; }
+      .head { font-size:20px; font-weight:bold; }
+      .small { font-size:15px; }
+      .blue { fill:#e9f0fb; stroke:#547bb0; stroke-width:1.5; }
+      .white { fill:#fff; stroke:#8b9aab; stroke-width:1.5; }
+      .gray { fill:#e8edf3; stroke:#8b9aab; stroke-width:1.5; }
+      .gold { fill:#fff2d6; stroke:#b18b3d; stroke-width:1.5; }
+      .green { fill:#e4f3ea; stroke:#4c896b; stroke-width:1.5; }
+      .line { stroke:#53677c; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .effect { stroke:#af8432; stroke-width:2.5; fill:none; marker-end:url(#goldarrow); }
+    </style>
+  </defs>
+  <rect width="1120" height="620" rx="12" fill="#f6f8fb"/>
+  <text x="40" y="39" class="title">Descent I · Modelltexturen und gemeinsam genutzte Animationen</text>
+  <text x="40" y="67" class="small">Synthetische Tabellenbeispiele (keine Originalmodelle oder Spielgrafiken)</text>
+  <text x="40" y="113" class="head">Polygonmodelle</text>
+  <text x="304" y="113" class="head">ObjBitmapPtrs</text>
+  <text x="570" y="113" class="head">ObjBitmaps</text>
+  <text x="842" y="113" class="head">GameBitmaps</text>
+  <text x="40" y="136" class="small">first_texture + lokaler Index</text>
+  <text x="304" y="136" class="small">210 Indexeinträge (uint16)</text>
+  <text x="570" y="136" class="small">210 Bitmap-Indexeinträge</text>
+  <text x="842" y="136" class="small">Registrierte Bitmap-ID</text>
+
+  <rect x="40" y="159" width="222" height="120" rx="9" class="white"/>
+  <text x="54" y="186" class="head">Modell A</text>
+  <text x="54" y="211" class="small">first = 0, count = 2</text>
+  <text x="54" y="238">Textur 0</text><text x="54" y="263">Textur 1</text>
+  <rect x="40" y="304" width="222" height="94" rx="9" class="white"/>
+  <text x="54" y="331" class="head">Modell B</text>
+  <text x="54" y="356" class="small">first = 2, count = 1</text>
+  <text x="54" y="380">Textur 0</text>
+
+  <rect x="304" y="174" width="222" height="64" rx="8" class="blue"/>
+  <text x="320" y="201" class="head">[0] → 5</text><text x="320" y="223" class="small">Objektbitmap-Eintrag 5</text>
+  <rect x="304" y="252" width="222" height="64" rx="8" class="blue"/>
+  <text x="320" y="279" class="head">[1] → 9</text><text x="320" y="301" class="small">Objektbitmap-Eintrag 9</text>
+  <rect x="304" y="330" width="222" height="64" rx="8" class="blue"/>
+  <text x="320" y="357" class="head">[2] → 5</text><text x="320" y="379" class="small">Derselbe Eintrag wie [0]</text>
+  <path class="line" d="M262 232 H282 V206 H304"/>
+  <path class="line" d="M262 260 H282 V284 H304"/>
+  <path class="line" d="M262 374 H282 V362 H304"/>
+
+  <rect x="570" y="174" width="222" height="86" rx="8" class="green"/>
+  <text x="586" y="201" class="head">[5] → 43</text>
+  <text x="586" y="226">Animierter Eintrag</text>
+  <text x="586" y="247" class="small">vorher 42, jetzt 43</text>
+  <rect x="570" y="306" width="222" height="64" rx="8" class="blue"/>
+  <text x="586" y="333" class="head">[9] → 77</text>
+  <text x="586" y="355" class="small">Statische Zuordnung</text>
+  <path class="line" d="M526 206 H570"/>
+  <path class="line" d="M526 284 H549 V338 H570"/>
+  <path class="line" d="M526 362 H553 V242 H570"/>
+
+  <rect x="842" y="174" width="238" height="86" rx="8" class="green"/>
+  <text x="858" y="202" class="head">Bitmap 43</text>
+  <text x="858" y="226">64 × 64</text>
+  <text x="858" y="247" class="small">Normale Textur</text>
+  <rect x="842" y="306" width="238" height="64" rx="8" class="blue"/>
+  <text x="858" y="333" class="head">Bitmap 77</text>
+  <text x="858" y="355" class="small">64 × 64</text>
+  <path class="line" d="M792 217 H842"/>
+  <path class="line" d="M792 338 H842"/>
+
+  <rect x="40" y="423" width="752" height="75" rx="8" class="gold"/>
+  <text x="56" y="449" class="head">Eclip: Ziel = ObjBitmaps[5], Frames = 42, 43, 44</text>
+  <text x="56" y="476">Ein Eintrag ändert sich – beide Modelle erhalten die aktuelle Bitmap.</text>
+  <path class="effect" d="M680 423 V399 H805 V264 H684 V260"/>
+
+  <rect x="842" y="423" width="238" height="75" rx="8" class="gray"/>
+  <text x="858" y="449" class="head">Low Memory</text>
+  <text x="858" y="475">xlat[43] = 42</text>
+  <path class="line" stroke-dasharray="6 4" d="M1080 217 H1098 V460 H1080"/>
+
+  <rect x="40" y="525" width="1040" height="65" rx="9" class="white"/>
+  <text x="56" y="552" class="head">Prüfung: Modellbereich → Zeigerindex → Bitmap-ID → ggf. einmal xlat</text>
+  <text x="56" y="576" class="small">Nur konsumierte Zeiger/Objekteinträge; nicht pauschal die unbenutzten Tabellenplätze erzwingen.</text>
+</svg>
