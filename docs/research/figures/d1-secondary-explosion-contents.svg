@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 790" width="960" height="790" role="img" aria-labelledby="title desc">
+  <title id="title">Sekundäre Explosion: Auswahl enthaltener Objekte</title>
+  <desc id="desc">Der aktive Spawn liest zuerst den gespeicherten Inhalt. Nur ohne positiven Count und bei einem Roboter ist die probabilistische Robot_info-Vorlage erreichbar. Beide Pfade führen zur Prüfung der möglichen Powerups bzw. Roboter. Die Robotergröße stammt aus einem getrennten Tabellenpfad.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#486984"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;fill:#213e59;font-size:18px;text-anchor:middle}
+      .head{font-weight:700;font-size:22px}.small{font-size:15px}.edge{fill:none;stroke:#486984;stroke-width:2.4;marker-end:url(#arr)}
+      .skip{stroke-dasharray:7 5}.data{fill:#e8edf2;stroke:#9caec1;stroke-width:2}.decision{fill:#fff0c5;stroke:#c69d42;stroke-width:2}
+      .result{fill:#e2edf9;stroke:#83a8ce;stroke-width:2}.check{fill:#dcf0e3;stroke:#75a78a;stroke-width:2}
+      .note{fill:#f3f6f9;stroke:#b2c1d0;stroke-width:2}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="788" rx="18" fill="#fcfdff" stroke="#d7e0e9"/>
+  <text x="480" y="35" class="head">Welche Inhalte können aus der sekundären Explosion entstehen?</text>
+  <rect x="334" y="53" width="292" height="49" rx="11" class="result"/>
+  <text x="480" y="83" font-weight="700">Aktiver sekundärer Spawn</text>
+  <path d="M480 102V116" class="edge"/>
+  <path d="M480 116L638 169L480 222L322 169Z" class="decision"/>
+  <text x="480" y="164">Gespeicherter</text><text x="480" y="186">Count &gt; 0?</text>
+  <path d="M322 169H195V245" class="edge"/><text x="253" y="158" class="small">ja</text>
+  <rect x="48" y="245" width="294" height="90" rx="11" class="data"/>
+  <text x="195" y="272" font-weight="700">Aus dem Objekt (Save)</text>
+  <text x="195" y="295">Typ · ID · Anzahl</text><text x="195" y="316" class="small">Offsets 86 · 87 · 88</text>
+  <path d="M638 169H726V205" class="edge"/><text x="673" y="158" class="small">nein</text>
+  <path d="M726 205L899 257L726 309L553 257Z" class="decision"/>
+  <text x="726" y="253">Roboter, Count ≠ 0</text><text x="726" y="275">und Prob &gt; 0?</text>
+  <path d="M899 257H925V350" class="edge skip"/>
+  <text x="912" y="241" class="small">nein</text>
+  <rect x="780" y="350" width="160" height="56" rx="10" class="data"/>
+  <text x="860" y="373" class="small">Kein Inhaltspfad</text><text x="860" y="392" class="small">erreichbar</text>
+  <path d="M726 309V350H611" class="edge"/><text x="744" y="336" class="small">ja</text>
+  <rect x="367" y="350" width="244" height="56" rx="10" class="data"/>
+  <text x="489" y="372" font-weight="700">Aus Robot_info</text><text x="489" y="394" class="small">mindestens eine Möglichkeit</text>
+  <path d="M195 335V434H430V446" class="edge"/>
+  <path d="M489 406V422" class="edge"/>
+  <path d="M489 422L594 466L489 510L384 466Z" class="decision"/>
+  <text x="489" y="471">Inhaltstyp?</text>
+  <path d="M384 466H215V532" class="edge"/><text x="279" y="455" class="small">Powerup (7)</text>
+  <path d="M594 466H733V532" class="edge"/><text x="654" y="455" class="small">Roboter (2)</text>
+  <path d="M489 510V522" class="edge skip"/>
+  <rect x="408" y="522" width="162" height="40" rx="8" fill="#fbe1dd" stroke="#c67e75" stroke-width="2"/>
+  <text x="489" y="547" class="small">Andere: Ablehnung</text>
+  <rect x="44" y="532" width="342" height="96" rx="11" class="check"/>
+  <text x="215" y="558" font-weight="700">Mögliche Powerup-IDs</text>
+  <text x="215" y="583" class="small">Original · Energie · Vulcan-Munition</text>
+  <text x="215" y="605" class="small">Boss-Energie: sicher unterdrückt</text>
+  <rect x="574" y="532" width="324" height="96" rx="11" class="check"/>
+  <text x="736" y="558" font-weight="700">Roboter-ID und Radiuspfad</text>
+  <text x="736" y="583" class="small">Kind-ID → deklariertes Robotermodell</text>
+  <text x="736" y="605" class="small">ObjId[2] → Radiusmodell (separat!)</text>
+  <path d="M215 628V650" class="edge"/><path d="M736 628V650" class="edge"/>
+  <rect x="44" y="650" width="342" height="74" rx="11" class="result"/>
+  <text x="215" y="678">Powerup_info → Vclip</text><text x="215" y="700" class="small">Frame-Anzahl und positive Frame-Zeit</text>
+  <rect x="574" y="650" width="324" height="74" rx="11" class="result"/>
+  <text x="736" y="678">Robot_info → Polygon_models</text><text x="736" y="700" class="small">Deklariertes Radiusmodell erforderlich</text>
+  <text x="480" y="761" class="small">Statische Kandidatenprüfung – keine RNG-, Slot-Allokations- oder zeitliche Simulation.</text>
+</svg>

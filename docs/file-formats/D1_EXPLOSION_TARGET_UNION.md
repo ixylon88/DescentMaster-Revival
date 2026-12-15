@@ -577,3 +577,226 @@ werden nicht simuliert. Keine vollständige Rasterizer-,
 Physics-/Liveness- oder zeitliche Simulation. Nächster
 Schritt: der Produzent enthaltener Objekte innerhalb
 des sekundären Explosionspfads.
+
+## Secondary explosion contained-object producer
+
+### Source selection and signed-byte semantics
+
+This increment addresses the single-player branch inside
+`do_explosion_sequence`, before the sound, model breakup and
+secondary fireball deletion setup. Contained-object creation is
+attempted even if allocation of that secondary fireball failed.
+It does not follow from a delete-only timer.
+
+Packed saved object (264 bytes), offsets 86/87/88/89:
+signed type, ID, count and matcen creator. The first three have
+different order in each physical 486-byte robot record in the PIG:
+starting at 38444 + 486·i + 122, the four signed bytes are
+ID, count, probability, type.
+
+1. If signed saved count is positive, use the object's explicit
+   type and ID, even if the target is not a robot. Do not consult the
+   robot template (also when a later powerup replacement suppresses
+   every item).
+2. Otherwise, only an actual robot target selects its declared
+   Robot_info entry. The template is eligible if its signed count
+   is nonzero and its signed probability q is positive. A negative
+   saved count is not an unsigned number of objects.
+3. The dispatch accepts only types 2 (robot) and 7 (powerup);
+   any other selected type reaches the original error branch.
+   IDs are signed bytes when indexing the initial resource table;
+   valid IDs are nonnegative and less than the corresponding
+   declared count and physical capacity (30 / 29).
+
+For a 15-bit random result r in [0,32767], the probability
+bucket is floor(16·r/32768), an integer from 0 through 15.
+The test is strictly bucket < q. If the buckets are uniform,
+the marginal trigger probability for a nonzero template count is
+min(16,max(0,q))/16. This is a mathematical conditional result,
+not an empirically fitted distribution.
+
+For a second result s in the same interval and signed template
+count c, the initial result is floor(s·c/32768)+1, using the
+retail arithmetic right shift. For positive c it lies in [1,c].
+Even a **negative** nonzero template count can produce one
+candidate when s=0, whereas many other results are <=0.
+The consumer dispatch still examines the type. We intentionally
+quantify over possible draw values without simulating the RNG
+state or proving correlations between successive draws; negative
+counts are not converted to a large positive unsigned count.
+
+### Initial resource consumers and replacements
+
+The powerup creation branch consumes Powerup_info[id].size
+before allocation, then the powerup Vclip selector and its frame
+time if allocation succeeds. The PIG table starts at 61286,
+physical record width 16; its signed 32-bit clip ID is the first
+word. Require the declared ID (physical 0..28), a defined physical
+clip (0..69, 1..30 frames), and positive frame_time for the
+subsequent powerup animation. No assumption that the saved
+target's render-union clip equals the new powerup's clip.
+
+The single-player replacement step can remove items (e.g.
+nearby cloak, inventory limits) or change the ID:
+
+| Original powerup | Additional candidate |
+| --- | --- |
+| Vulcan (13) | Vulcan ammunition (22) |
+| Quad (12), Spreadfire (14), Plasma (15), Fusion (16) | Energy (1) |
+| Other IDs | None |
+
+We validate the union of original and possible substitute IDs,
+independent of current inventory, nearby objects and random draws.
+This is a conservative candidate policy, not an assertion that
+each branch is reachable from every specific save. Deterministic
+boss-gated energy suppression is recognized: if the target's
+signed creator is -1, candidate energy produces no item, so its
+initial resource lookup is skipped. The existing general object
+check of explicit positive contained ID bounds is unchanged and
+may still fail first. Neither suppression nor lack of free
+object slots requires creating an item.
+
+For robot children, the declared child's actual model is
+already validated by the global PIG reader. A separate oddity
+in the historical source is the initial radius expression:
+the input to ObjId is the **contained type** (2), not the
+contained robot ID. Consequently the chain is:
+
+- fixed-tail offset 2430 (ObjId[2]), signed byte k
+- 0 <= k < 30 (physical robot table, independent of declared count);
+- model selector at 38444 + 486·k, signed 32-bit;
+- declared valid polygon model required by our resource policy.
+
+The newly allocated robot receives Robot_info[child_id].model_num
+later. These two selectors are not equivalent in general.
+Requiring a declared decoded radius model is stronger than
+merely bounding the physical 85-slot array; no requirement
+for the radius robot and child to be the same robot or for their
+model IDs to match. The matching DOS executable confirms the
+separate signed ObjId and physical robot/model lookups. It is a
+surprising historical implementation detail, not proof of a bug
+or of visible wrong geometry on original data.
+
+### Implementation and bounds
+
+`DmsD1ContainedMetadata` is an optional 150-byte extension.
+It retains four raw bytes per declared robot (undeclared contents
+zeroed), 29 physical normalized powerup clip IDs, and the resolved
+radius model (255 for invalid physical selectors). The three
+existing public metadata layouts and earlier APIs are unchanged.
+No extra complete PIG or save pass: the declared robot records
+were already read; each undeclared robot requires four additional
+bytes only when the optional summary is requested; powerup
+selectors require 29·4 bytes and the tail radius selector one
+byte. At most 237 additional bytes; two absolute seeks for the
+tail byte, bounded per-record reads/skips instead of skipping
+the full powerup table. The local reader reserves the 150-byte
+staging summary and 30-byte normalized model array, plus
+scalars; the caller adds 150 bytes. No new heap buffer.
+
+The existing targeted explosion-record revisit checks
+`dms_d1_resource_explosion_contents`; the status is RESOURCE,
+section "explosion spawn contents", offset immediately following
+the target record. Both resource-only and geometry/position
+entry points share it, after previous clip/bitmap diagnostics.
+No new write authorization, no changes to existing parsers
+without resource context, no extra target read. Inactive spawn,
+unused target, pre-deletion flags follow the previous
+snapshot-policy guard. Multiple source records are still reduced
+to the existing spawn/delete bitsets.
+
+### Public evidence
+
+Commit [f6fb1c30](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1).
+Public source blob IDs:
+
+```text
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (625–686, 690–884, 1033–1134)
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1385–1489)
+8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (240–247, 418–421)
+348df42c7122178906a5cd9ca2f56ad3f080a4d8 MAIN/ROBOT.H (146–149, 182)
+86d41e7d54b304e0029cd4742e561eec2c62f8f4 MAIN/POWERUP.H (146–194, 210–223)
+07f0c5dc309cbe5afad84d82c0836b707683d99e MAIN/BM.C (138–186)
+756d7c161d9de04fc60178d3744c33892a87234e MAIN/BM.H (275–280)
+30a83719971fb9d778b126e0336b6e14640c4825 MAIN/AI.H (150)
+```
+
+The static tool confirms 45 code-object-relative anchors:
+0x17fed saved count and precedence, 0x18033 template count,
+0x1803e probability bucket and signed probability, 0x18059
+signed count arithmetic, 0x17831/0x17880 substitutions,
+0x17890 boss creator, 0x1799f signed powerup size lookup,
+0x17a26 clip and 0x17a35 frame time, 0x17b37–0x17b7c
+independent radius chain and child ID, 0x17cbf dispatch.
+These are independent static checks, not original game execution.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4;
+optional libarchive. Use the immutable merged #164 commit
+2829993c572377f5750cd055ac3c2d89874f5793 as OLD.
+Bash from the repository root (same compilation as the previous
+section; build old shared reader from matching checkout).
+
+```bash
+OLD=/path/to/baseline
+B=out/explosion-contents
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c -o "$B/resources"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_lifetime_clips.c -o "$B/lifetime"
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+for test in pig resources lifetime object structure; do "$B/$test"; done
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/reader.so"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_payload.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so"
+# Optional caller-supplied private reference archive:
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+# Optional local-only disassembly ranges for the static inspection:
+# --inspect-static 0x17fed 0x1807d; 0x17cb4 0x17cf0;
+# 0x17900 0x17cb4; 0x17b30 0x17b84; 0x17990 0x17a4b; 0x17748 0x178c8.
+inkscape docs/research/figures/d1-secondary-explosion-contents.svg --export-type=png --export-filename="$B/contents.png" --export-width=960
+```
+
+The independent Python oracle reads signed raw fields with
+struct, constructs a candidate set and compares both the
+previous summaries byte-for-byte and the new predicate against
+synthetic and private reference mutations, with input preservation.
+All 408 PIG comparisons were consistent with the baseline;
+17 were already rejected by its unchanged global PIG checks.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 204 | 204 | 408 |
+| Candidate comparisons | 32,766 | 32,628 | 65,394 |
+| Candidate predicate rejected | 15,247 | 15,197 | 30,444 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One distinct compatible PIG and one matching executable.
+Only anonymized counts; reference archive byte integrity
+verified. These mutations are not observed live explosions.
+
+C89/UBSan: 1402 PIG, 438 resource, 332 structure, 32 object,
+26 lifetime checks; 24 integrated synthetic groups, including
+48 new contained-object cases in both record orders. The earlier
+bitmap (1534 PIG, 151264 targets) and payload (1234 PIG,
+50952 targets) synthetic matrices also passed. CI separate.
+
+### Remaining work
+
+This increment covers the selected content dispatch, possible
+substitutions and initial resource IDs; it does not model
+future animation/bitmap paging of newly created powerups,
+AI/movement of spawned robots, velocity arithmetic, recursive
+nearby-object lookup/topology or reachable inventory and RNG
+correlations. Original game execution and actual spawned-object
+behaviour were not tested. Next: child powerup bitmap consumers,
+then target lifetime/identity and ordered multiple explosion
+records (including allocation failure, reused slots and mutations
+of contains fields). No claim of full dynamic validation.

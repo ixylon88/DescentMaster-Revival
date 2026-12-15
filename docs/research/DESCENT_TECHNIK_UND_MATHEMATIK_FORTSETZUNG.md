@@ -166,13 +166,58 @@ Kein Originalspiel-Laufzeittest. Statische lokale
 Low-Memory-Zuordnung, keine vollständige Cache-Alias-Simulation;
 andere Vorlade-/Draw-Konsumenten bleiben offen.
 
+### Sekundäre Explosion: enthaltene Objekte
+
+[Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#secondary-explosion-contained-object-producer).
+
+![Auswahl und initiale Ressourcen enthaltener Objekte](figures/d1-secondary-explosion-contents.svg)
+
+Ein explodierendes Objekt kann bereits einen Inhalt gespeichert
+haben. Die Engine bevorzugt ihn bei positivem **signed** Count.
+Nur wenn er nicht positiv ist und das Ziel ein Roboter ist, kommt
+die Robot_info-Vorlage zum Zuge. Ein positiver Wahrscheinlichkeitswert
+q wird gegen 16 mögliche Zufalls-Buckets (0 bis 15) geprüft:
+bei gleichverteilten Buckets ist die Auswahlwahrscheinlichkeit
+min(16,max(0,q))/16, sofern der Vorlagen-Count nicht null ist.
+Der zweite Zufallswert s (0 bis 32767) ergibt mit c als
+Vorlagen-Count die Anzahl floor(s·c/32768)+1. Selbst ein negativer
+Vorlagen-Count kann beim Wert s=0 noch einen Gegenstand ergeben.
+Das ist eine Kandidatenanalyse, keine Vorhersage einer konkreten
+Zufallsfolge.
+
+Powerups können in Abhängigkeit von Inventar und Umgebung ausfallen
+oder durch Energie bzw. Vulcan-Munition ersetzt werden. Der neue
+Prüfpfad betrachtet alle möglichen Kandidaten (mit Ausnahme sicher
+unterdrückter Energie bei Boss-Gating) und deren initialen Clip
+einschließlich Frame-Zeit. Er simuliert nicht den tatsächlichen
+Inventar- oder Zufallsverlauf.
+
+Bei enthaltenen Robotern ist ein überraschender separater Zugriff
+im Originalcode und im DOS-Binary nachweisbar: Für den Anfangsradius
+wird ObjId[2] verwendet; das gezeichnete Modell des neuen Roboters
+kommt aus Robot_info[Kind-ID]. Wir prüfen beide Referenzen, verlangen
+aber nicht ihre Gleichheit. Daraus allein folgt kein bewiesener
+historischer Bug.
+
+Die neue 150-Byte-Erweiterung lässt die bisherigen Metadaten-ABIs
+unverändert. Höchstens 237 zusätzlich gelesene Bytes, kein weiterer
+vollständiger Datei- oder Objektpass. Keine neue Schreibfreigabe.
+
+Lokal: 65.394 Kandidaten- und 408 PIG-Vergleiche, keine
+Oracle-Abweichung; 45 statische DOS-Anker. 15 neue C89-Ressourcen-
+und 48 integrierte Prüfungen in beiden Objekt-Reihenfolgen bestanden.
+Vorherige synthetische Bitmap-/Payload-Matrizen ebenfalls bestanden.
+Anonymisierte Prüfergebnisse; privates Archiv unverändert. Kein
+Originalspiel-Laufzeittest, keine Simulation mehrfacher Spawns.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-Nach Integration der Bitmap-/Paging-Prüfung:
-
-1. Den Pfad zur Erzeugung enthaltener Objekte untersuchen.
+1. Die Bitmap- und Paging-Konsumenten frisch erzeugter Powerups
+   sowie weitere Anforderungen an deren Animation und an neu
+   erzeugte Roboter untersuchen.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
-   Explosionsstufen prüfen.
+   Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
+   geänderter Inhalt und fehlgeschlagene Allokation).
 3. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

@@ -19,6 +19,10 @@ int dms_d1_resource_secondary_preload(const DmsD1ExplosionMetadata *e,
 int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
     const DmsD1ExplosionMetadata *e, const DmsD1ExplosionBitmapMetadata *v,
     const unsigned char p[264], int spawn);
+/* Candidate contained-object dispatch and initial resource lookups.
+   No RNG, allocation, future object movement or target history simulation. */
+int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn);
 /* Model draw / Dead source and clip-union prerequisites of scheduled targets. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion);

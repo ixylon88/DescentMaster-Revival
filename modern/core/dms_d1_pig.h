@@ -43,6 +43,13 @@ typedef struct DmsD1ExplosionBitmapMetadata {
     unsigned char robot_exp2_pages[30], vclip_pages_ok[70], vclip_draw_ok[70];
 } DmsD1ExplosionBitmapMetadata;
 
+/* Secondary contained-object producer. Raw signed robot fields in disk
+   order (id, count, probability, type); invalid selectors encode as 255.
+   The radius model comes from the physical ObjId[OBJ_ROBOT] path. */
+typedef struct DmsD1ContainedMetadata {
+    unsigned char robot_contents[30][4], powerup_vclip[29], radius_model;
+} DmsD1ContainedMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -50,5 +57,8 @@ int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
 
 int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps);
+int dms_d1_pig_metadata_with_contained(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained);
 
 #endif

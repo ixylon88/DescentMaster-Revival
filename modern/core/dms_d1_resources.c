@@ -218,6 +218,56 @@ int dms_d1_resource_explosion_spawn_bitmaps(const DmsD1PigMetadata *m,
     return play == 0UL || play >= 0x80000000UL || v->vclip_draw_ok[id];
 }
 
+static int contained_powerup(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, unsigned int id, int boss)
+{
+    unsigned int v;
+    /* Energy from a boss-gated robot is deterministically suppressed. */
+    if (boss && id == 1U) return 1;
+    if (id >= m->powerups || id >= 29U) return 0;
+    v = c->powerup_vclip[id];
+    return clip(m, v) && m->vclip_positive_time[v];
+}
+
+int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn)
+{
+    unsigned int type, id, robot, model;
+    int boss;
+    if (!active_spawn(p, spawn)) return 1;
+    if (p[88] > 0U && p[88] < 128U) {
+        type = p[86]; id = p[87];
+    } else {
+        if (p[4] != 2U) return 1;
+        robot = p[5];
+        if (robot >= m->robots || robot >= 30U) return 0;
+        /* Both fields are signed bytes. Any nonzero count can produce
+           one item at a zero count draw, even a negative count. A
+           positive probability permits at least one probability bucket. */
+        if (!c->robot_contents[robot][1] || !c->robot_contents[robot][2] ||
+            c->robot_contents[robot][2] >= 128U) return 1;
+        id = c->robot_contents[robot][0];
+        type = c->robot_contents[robot][3];
+    }
+    if (type == 2U) {
+        /* The original radius selector is independent of the child ID.
+           The declared child model is already proved by the PIG reader. */
+        model = c->radius_model;
+        return id < m->robots && id < 30U && model < m->models &&
+            model < 85U && m->model_submodels[model] > 0U;
+    }
+    if (type != 7U) return 0;
+    boss = p[89] == 255U;
+    if (!contained_powerup(m, c, id, boss)) return 0;
+    /* Over all inventory/proximity/RNG outcomes, an extra candidate can
+       replace a weapon or quad laser. A suppressed candidate needs no
+       resource; do not require loot to exist or allocate any slots. */
+    if (id == 13U) return contained_powerup(m, c, 22U, boss);
+    if (id == 12U || (id >= 14U && id <= 16U))
+        return contained_powerup(m, c, 1U, boss);
+    return 1;
+}
+
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])
 {
     unsigned int type = p[4], id = p[5], control = p[10], render = p[12];

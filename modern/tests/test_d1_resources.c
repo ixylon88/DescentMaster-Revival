@@ -316,6 +316,50 @@ static void explosion_bitmap_consumers(void)
     check(dms_d1_resource_explosion_spawn_bitmaps(&m,&e,&v,o,1), "unused target ignored");
 }
 
+static void explosion_contents(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ContainedMetadata c;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(&c, 0, sizeof(c)); memset(o, 0, sizeof(o));
+    m.robots = 24U; m.powerups = 28U; m.models = 1U;
+    m.model_submodels[0] = 1U; m.vclip_frames[0] = 1U;
+    m.vclip_positive_time[0] = 1U;
+    o[4] = 11U; o[86] = 99U; o[87] = 255U; o[88] = 1U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "unsupported active content type");
+    check(dms_d1_resource_explosion_contents(&m,&c,o,0), "delete only ignores content");
+    o[13] = 2U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "discarded target ignores content");
+    o[13] = 0U; o[88] = 255U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "negative explicit count is inactive");
+    o[4] = 2U; o[5] = 23U;
+    c.robot_contents[23][0] = 255U; c.robot_contents[23][1] = 255U;
+    c.robot_contents[23][2] = 128U; c.robot_contents[23][3] = 7U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "negative probability never selects");
+    c.robot_contents[23][2] = 1U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "negative template count can produce one");
+    c.robot_contents[23][1] = 0U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "zero template count skips");
+    c.robot_contents[23][1] = 1U;
+    o[86] = 2U; o[87] = 23U; o[88] = 127U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "explicit contents shadow template");
+    c.radius_model = 255U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "independent radius model invalid");
+    c.radius_model = 0U; o[87] = 24U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "child robot must be declared");
+    o[86] = 7U; o[87] = 13U;
+    c.powerup_vclip[22] = 70U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "possible Vulcan ammo replacement");
+    c.powerup_vclip[22] = 0U; o[87] = 12U; c.powerup_vclip[1] = 255U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "possible energy replacement");
+    o[89] = 255U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "boss-gated energy suppressed");
+    o[89] = 0U; o[87] = 2U; m.vclip_positive_time[0] = 0U;
+    check(!dms_d1_resource_explosion_contents(&m,&c,o,1), "active child animation needs duration");
+    o[4] = 255U;
+    check(dms_d1_resource_explosion_contents(&m,&c,o,1), "unused target ignores content");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -324,6 +368,7 @@ int main(void)
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();
+    explosion_contents();
     weapon_inner_models();
     explosion_models();
     explosion_union();

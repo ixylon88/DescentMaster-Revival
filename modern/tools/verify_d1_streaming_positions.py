@@ -1232,6 +1232,66 @@ def explosion_bitmap_self_test(exe):
             assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
     print(f'{2*len(cases)+len(player_cases)} integrated explosion bitmap/preload cases; byte preservation passed')
 
+def explosion_contents_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = bitmap_fixture()
+    slots = FIXED_END+4
+    # type, saved (type,id,count), template (id,count,prob,type),
+    # radius ObjId, powerup override (id,clip), creator, spawn, source
+    # flags, target flags, expected diagnostic (None means accepted).
+    err = 'explosion spawn contents'
+    cases = (
+        (11,(99,255,1),(0,0,0,0),0,(0,0),0,0,0,0,err),
+        (11,(99,255,0),(0,0,0,0),0,(0,0),0,0,0,0,None),
+        (11,(99,255,255),(0,0,0,0),0,(0,0),0,0,0,0,None),
+        (11,(99,255,1),(0,0,0,0),0,(0,0),0,-1,0,0,None),
+        (11,(99,255,1),(0,0,0,0),0,(0,0),0,0,2,0,None),
+        (11,(99,255,1),(0,0,0,0),0,(0,0),0,0,0,2,None),
+        (2,(7,2,1),(255,1,16,99),0,(2,0),0,0,0,0,None),
+        (2,(7,2,0),(255,1,16,99),0,(2,0),0,0,0,0,err),
+        (2,(7,2,255),(255,1,0,99),0,(2,0),0,0,0,0,None),
+        (2,(7,2,0),(255,1,128,99),0,(2,0),0,0,0,0,None),
+        (2,(7,2,0),(255,255,1,7),0,(2,0),0,0,0,0,err),
+        (2,(7,2,0),(23,1,1,2),23,(0,0),0,0,0,0,None),
+        (2,(7,2,0),(24,1,1,2),0,(0,0),0,0,0,0,err),
+        (11,(2,23,1),(0,0,0,0),29,(0,0),0,0,0,0,None),
+        (11,(2,23,1),(0,0,0,0),30,(0,0),0,0,0,0,err),
+        (11,(2,23,1),(0,0,0,0),255,(0,0),0,0,0,0,err),
+        (11,(7,2,1),(0,0,0,0),255,(2,70),0,0,0,0,err),
+        (11,(7,2,1),(0,0,0,0),255,(2,-1),0,0,0,0,err),
+        (11,(7,2,1),(0,0,0,0),255,(2,1),0,0,0,0,err),
+        (11,(7,13,1),(0,0,0,0),0,(22,70),0,0,0,0,err),
+        (11,(7,14,1),(0,0,0,0),0,(1,70),0,0,0,0,err),
+        (11,(7,14,1),(0,0,0,0),0,(1,70),255,0,0,0,None),
+        (11,(7,1,1),(0,0,0,0),0,(1,70),255,0,0,0,None),
+        (2,(7,2,0),(2,1,127,7),0,(2,0),0,0,0,0,None),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False,True):
+            for typ,content,template,radius,override,creator,spawn,sflags,tflags,error in cases:
+                pig=bytearray(base); changed=bytearray(save)
+                target,source=((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,t in ((target,typ),(source,1)):
+                    changed[pos:pos+264]=bytes(264)
+                    changed[pos+4]=t
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+86:target+90]=bytes((*content,creator))
+                changed[target+13]=tflags
+                changed[source+10],changed[source+13]=2,sflags
+                struct.pack_into('<iiH',changed,source+158,spawn,-1,(target-slots)//264)
+                pig[38444+122:38444+126]=bytes(template)
+                pig[struct.unpack_from('<I',pig)[0]-6640+2430]=radius
+                struct.pack_into('<i',pig,61286+16*override[0],override[1])
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                expected=(0,'end of file',len(changed)) if error is None else (8,error,target+264)
+                assert result[:3]==expected,(reverse,typ,content,template,override,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{2*len(cases)} integrated contained-object cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1257,6 +1317,7 @@ def main():
         explosion_spawn_index_self_test(exe)
         explosion_spawn_payload_self_test(exe)
         explosion_bitmap_self_test(exe)
+        explosion_contents_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)
