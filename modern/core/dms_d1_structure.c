@@ -45,6 +45,7 @@ typedef struct Reader {
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
+    const DmsD1ExplosionMetadata *explosion;
     const DmsD1Geometry *geometry;
     PositionContext *positions;
 } Reader;
@@ -352,6 +353,16 @@ static int explosion_targets(Reader *r, unsigned long start,
         if (!take(r, record, sizeof(record))) return 0;
         if (!dms_d1_resource_explosion_spawn_index(record, spawn[i / 8U] & mask)) {
             r->report->section = "explosion spawn robot index";
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
+        if (!dms_d1_resource_explosion_spawn_sound(r->explosion, record, spawn[i / 8U] & mask)) {
+            r->report->section = "explosion spawn sound";
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
+        if (!dms_d1_resource_explosion_spawn_vclip(r->resources, r->explosion, record, spawn[i / 8U] & mask)) {
+            r->report->section = "explosion spawn vclip";
             r->status = DMS_D1_STRUCTURE_RESOURCE;
             return 0;
         }
@@ -723,7 +734,8 @@ static void parse(Reader *r)
 
 static DmsD1StructureStatus check(const char *path,
     unsigned int segments, DmsD1StructureReport *report, int references,
-    const DmsD1PigMetadata *resources, const DmsD1Geometry *geometry,
+    const DmsD1PigMetadata *resources, const DmsD1ExplosionMetadata *explosion,
+    const DmsD1Geometry *geometry,
     PositionContext *positions)
 {
     Reader r;
@@ -735,6 +747,7 @@ static DmsD1StructureStatus check(const char *path,
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
     r.resources = resources;
+    r.explosion = explosion;
     r.geometry = geometry;
     r.positions = positions;
     memset(&r.ai, 0, sizeof(r.ai));
@@ -754,28 +767,29 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0, NULL, NULL, NULL);
+    return check(path, segments, report, 0, NULL, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1, NULL, NULL, NULL);
+    return check(path, segments, report, 1, NULL, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
     unsigned int segments, const char *pig_path, DmsD1StructureReport *report)
 {
     DmsD1PigMetadata resources;
+    DmsD1ExplosionMetadata explosion;
     if (!report) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (!path || !*path || segments < 1U || segments > 900U ||
         !pig_path || !*pig_path) return DMS_D1_STRUCTURE_ARGUMENT;
-    if (!dms_d1_pig_metadata(pig_path, &resources)) {
+    if (!dms_d1_pig_metadata_with_explosion(pig_path, &resources, &explosion)) {
         report->section = "PIG metadata";
         return DMS_D1_STRUCTURE_RESOURCE;
     }
-    return check(path, segments, report, 1, &resources, NULL, NULL);
+    return check(path, segments, report, 1, &resources, &explosion, NULL, NULL);
 }
 
 static DmsD1StructureStatus check_geometry(const char *path,
@@ -784,6 +798,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     DmsD1LocationReport *locations)
 {
     DmsD1PigMetadata resources;
+    DmsD1ExplosionMetadata explosion;
     DmsLevelMetadata metadata;
     DmsD1Geometry *geometry;
     DmsD1LevelIndex *index = NULL;
@@ -818,7 +833,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     if (level_status != DMS_LEVEL_OK) {
         report->section = "RDL geometry";
         status = DMS_D1_STRUCTURE_GEOMETRY;
-    } else if (!dms_d1_pig_metadata(pig_path, &resources)) {
+    } else if (!dms_d1_pig_metadata_with_explosion(pig_path, &resources, &explosion)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
     } else if (positions && !dms_d1_vertices_init(&ctx->vertices, stream,
@@ -831,7 +846,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
             ctx->report = positions;
             ctx->locations = locations;
         }
-        status = check(path, metadata.segments, report, 1, &resources, geometry, ctx);
+        status = check(path, metadata.segments, report, 1, &resources, &explosion, geometry, ctx);
     }
     if (stream && fclose(stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
         report->section = "RDL close";

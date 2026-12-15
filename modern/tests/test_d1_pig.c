@@ -516,6 +516,55 @@ static void sound_bounds(void)
     check(build(), "restore fixture after sound checks");
 }
 
+static void explosion_payload(void)
+{
+    DmsD1PigMetadata m, base, zero;
+    DmsD1ExplosionMetadata e, empty;
+    const long directory = 61754L + 734L + 22L + 6640L;
+    const long first = 38444L + 116L, last = first + 486L*29L;
+    const long ship = directory - 6640L + 1684L;
+    const long normal = directory - 6640L + 1824L, alt = normal + 250L;
+    memset(&zero, 0, sizeof(zero)); memset(&empty, 0, sizeof(empty));
+    check(build_robot_models(1U, 0U), "explosion payload fixture");
+    mutate(first, 69UL, 2U); mutate(first+2L, 249UL, 2U);
+    mutate(last, 65534UL, 2U); mutate(last+2L, 32768UL, 2U);
+    mutate(ship, 70UL, 4U);
+    mutate(normal+249L, 249UL, 1U);
+    mutate(alt+249L, 255UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &base) &&
+          dms_d1_pig_metadata_with_explosion(fixture, &m, &e) &&
+          memcmp(&base, &m, sizeof(m)) == 0, "extension keeps base metadata");
+    check(e.robot_exp2_vclip[0] == 69U && e.robot_exp2_sound_ok[0],
+          "declared robot last clip/logical sound");
+    check(e.robot_exp2_vclip[29] == 2U && e.robot_exp2_sound_ok[29],
+          "undeclared robot negative selector and silent sound");
+    check(e.player_exp_vclip == 255U, "positive player clip 70 is not truncated");
+    mutate(ship, 0x80000000UL, 4U);
+    mutate(first, 256UL, 2U); mutate(last, 70UL, 2U);
+    mutate(first+2L, 250UL, 2U); mutate(last+2L, 249UL, 2U);
+    mutate(normal+249L, 250UL, 1U);
+    check(dms_d1_pig_metadata_with_explosion(fixture, &m, &e),
+          "unconsumed bad explosion references do not reject PIG");
+    check(e.player_exp_vclip == 2U && e.robot_exp2_vclip[0] == 255U &&
+          e.robot_exp2_vclip[29] == 255U, "signed fallback and no narrowing");
+    check(!e.robot_exp2_sound_ok[0] && !e.robot_exp2_sound_ok[29],
+          "logical bound and non-omittable normal physical bound");
+    mutate(normal+249L, 249UL, 1U); mutate(alt+249L, 1UL, 1U);
+    mutate(normal+1L, 255UL, 1U);
+    check(dms_d1_pig_metadata_with_explosion(fixture, &m, &e) &&
+          !e.robot_exp2_sound_ok[29], "alternate maps to unsafe physical sound");
+    mutate(alt+249L, 255UL, 1U);
+    mutate(22408L+249L, 255UL, 1U);
+    check(dms_d1_pig_metadata_with_explosion(fixture, &m, &e) &&
+          e.robot_exp2_sound_ok[29], "overwritten early map and low-memory omission");
+    mutate(alt+249L, 250UL, 1U);
+    memset(&m, 255, sizeof(m)); memset(&e, 255, sizeof(e));
+    check(!dms_d1_pig_metadata_with_explosion(fixture, &m, &e) &&
+          memcmp(&m, &zero, sizeof(m)) == 0 &&
+          memcmp(&e, &empty, sizeof(e)) == 0, "failure clears both summaries");
+    check(build(), "restore after secondary explosion tests");
+}
+
 static void active_sound_references(void)
 {
     DmsD1PigMetadata m, zero;
@@ -1944,6 +1993,7 @@ static int self_test(void)
     override_metadata();
     inner_model_metadata();
     replacement_bounds();
+    explosion_payload();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

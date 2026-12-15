@@ -25,7 +25,20 @@ typedef struct DmsD1PigMetadata {
     unsigned char model_dead[85];
 } DmsD1PigMetadata;
 
+/* Optional consumer-specific extension; the existing metadata ABI stays
+   unchanged for earlier diagnostic readers. */
+typedef struct DmsD1ExplosionMetadata {
+    /* Resolved stage-2 clip (0..69, 255 outside physical array).
+       The signed negative selector maps to the default clip 2. */
+    unsigned char robot_exp2_vclip[30], player_exp_vclip;
+    /* Signed negative sound is silent; otherwise both mapping modes
+       must fit the physical arrays. Includes undeclared robot slots. */
+    unsigned char robot_exp2_sound_ok[30];
+} DmsD1ExplosionMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
+int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion);
 
 #endif
