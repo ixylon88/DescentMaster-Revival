@@ -1253,3 +1253,195 @@ sparse, sound IDs 4356 also passed. No full private save
 matrix, DOS/Win16 or Windows compilation locally or original
 game runtime rerun. See reproducible commands and exact blob IDs
 in [tools README](../../modern/tools/README.md).
+
+## Polygon-model texture indirection and low-memory inventory (PR #143)
+
+Research only, building on #139–#142. A polygon model consumes
+a **slice of a table of pointers**, not a contiguous slice of
+bitmap IDs:
+
+```text
+p = first_texture + i, 0 <= i < n_textures
+o = ObjBitmapPtrs[p]
+b = ObjBitmaps[o]
+bitmap = GameBitmaps[b]
+```
+
+Both serialized tables contain 210 little-endian uint16 entries.
+For M declared models and positive model payload lengths s[m],
+the payload end T = 61754 + 734*M + sum(s[m]); the directory
+offset D = T + 6640. All offsets below are relative to T unless
+specified otherwise.
+
+| Field | Offset | Bytes |
+|---|---:|---:|
+| Gauge bitmap indices | 0 | 160 |
+| Dying/dead model arrays | 160 | 680 |
+| ObjBitmaps | 840 | 420 |
+| ObjBitmapPtrs | 1260 | 420 |
+| Player ship descriptor (model number at start) | 1680 | 132 |
+| First_multi_bitmap_num | 2928 | 4 |
+
+Model descriptor m begins at 61754 + 734*m (absolute).
+Its texture count is uint8 at +730, first texture uint16 at
++731 and simpler-model link uint8 at +733.
+The relevant storage/reader/producer evidence is
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L150-L180),
+[BM.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.H#L275-L285),
+[GAUGES.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.H#L122-L124),
+[POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H#L142-L161),
+[BMREAD.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1063-L1092) and
+[BMREAD.C writer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1965-L1989).
+The fixed tail does not serialize the producer's two object
+bitmap allocation counts.
+
+### Consumer-derived bounds
+
+For n > 0, require n <= 50 (temporary texture-list capacity),
+first < 210, n <= 210 - first; for every consumed p, require
+ObjBitmapPtrs[p] < 210, then validate b as a bitmap ID
+(0 is the built-in placeholder; positive IDs must be registered
+and < 1800). At n = 0, first is not consumed. The original
+producer asserts n < 50; this research uses the physical
+consumer capacity as the slice bound, not canonical producer
+output. Do not blanket-reject unused table entries.
+[Normal draw and paging](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L524-L581),
+[producer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L705-L724),
+[morph](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L499-L524),
+[preload](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PAGING.C#L174-L196).
+
+The interpreter independently indexes the temporary texture
+list from polygon command operands. This is a separate model
+payload validation obligation, not proved by the slice bounds
+([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L319-L322),
+[texture dispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L386)).
+The default texture mapper scales UV by 64 and expands RLE
+into a 64-by-64 cache, also for model textures
+([DRAW.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/DRAW.ASM#L566-L574),
+[NTMAP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/NTMAP.C#L1043-L1101),
+[RLE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C#L502-L519)).
+Require 64x64 for possible consumed texture bitmaps, both
+original IDs and one-hop low-memory targets, as for wall
+textures. A flat-rendering shortcut is not evidence that a
+candidate cannot reach the mapper. This does not impose that
+shape on unrelated sprites.
+
+An Eclip's changing_object_texture is an **ObjBitmaps index**,
+not a pointer position or bitmap ID. Every model referring to
+that entry sees the update. Include initial IDs and all direct
+effect frames for consumed entries. For a non-critical source
+with an active critical link, include all target frames if the
+target has its own wall or object destination (its clock can
+advance), otherwise only the static current-frame operand.
+Restore/reset behavior and direct sound/frame bounds from
+earlier increments are independent. A paging-only reference
+does not itself establish a 64x64 obligation.
+[Effect reset](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C#L130-L145),
+[frame updates](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C#L148-L204),
+[critical and object write](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C#L208-L240).
+
+![Synthetic model indirection and shared Eclip update](../research/figures/d1-object-bitmap-indirection.svg)
+
+### Optional network path and simpler models
+
+The multiplayer ship color list copies six ship textures,
+then substitutes two from 14 consecutive pointer slots
+(7 alternatives, first + 2*(player_id-1)). A supplied block
+must fit the 210 pointer slots. First_multi_bitmap_num = -1
+is a producer sentinel for an absent block, not proof of
+safety if the network consumer executes. The player ship
+descriptor and fixed counts leading to this field are in
+[PLAYER.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PLAYER.H#L257-L267) and
+[BM.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.H#L245-L285).
+[Network producer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BMREAD.C#L1427-L1456),
+[network consumer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MULTI.C#L1909-L1936).
+The simpler-model link stores target + 1 (zero: none).
+Reference inventory checks its range, cycles and chain
+length; runtime selection, command indices and alternate
+texture-list compatibility (object override list of 10,
+network list of 6) remain separate
+([OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L640-L673)).
+These observations are not editor multiplayer-save support.
+
+### Fingerprint-matched Registered 1.5 reference
+
+All distinct candidate and translated target IDs in the table
+are registered, positive and 64x64. There are 78 models
+(24 empty lists, maximum n=6), T=516550. 177 per-model slot
+occurrences consume 171 distinct pointer indices and 152
+ObjBitmaps indices. The network block adds 14 independent
+pointer slots and 14 independent object entries; combined
+185/166, leaving 25/44 unused. Nine direct object Eclips
+write consumed normal entries; zero critical substitutes.
+24 simpler-model links, maximum chain length three models;
+the ship and its LODs use at most six texture slots.
+
+| Candidate set (distinct IDs) | Normal | Low memory |
+|---|---:|---:|
+| Initial model textures | 59 | 59 |
+| Direct object Eclip frames | 72 | 42 |
+| Normal model union | 122 | 92 |
+| Additional network candidates | 14 | 14 |
+| Combined object union | 136 | 106 |
+| RLE within combined object union | 131 | 101 |
+| Wall + combined object union | 898 | 695 |
+
+Sets overlap: 59 + 72 does not equal 122; object/wall
+intersection is three in both modes. All 30 remapped
+object source IDs come from direct effect frames.
+The reference has 456 nonidentity translations among
+registered positive IDs, all with registered positive
+targets of identical dimensions and xlat[xlat[b]]=xlat[b].
+244 xlat entries for unregistered IDs point outside the
+registered directory. These are observations, not a new
+global canonicality rule.
+
+### Paging and conditional memory bound
+
+[PIGGY.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.H#L73-L98) and
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L834-L941) show the page-in
+condition, special ID 0 bypass, exactly one low-memory
+lookup per page-in and copying of the target descriptor
+back to the original ID. Flush resets paging state/data
+pointers; this is not simply a pure translation table for
+all descriptor lifetimes. The non-editor cache is 2 MiB
+([PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C#L417)).
+#142's structural RLE predicate gives a 64x64 raw size
+4096 bytes, or compressed upper bound 4+64+64*(2*64+1)
+= 8324 bytes. For 50 slots even counting duplicates,
+one pass <= 416200 bytes; the two draw passes
+([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L568-L581)) <= 832400
+< 2097152. This is conditional on validated/stable
+descriptors, correct accounting and no unrelated
+intervening allocations; it is not a complete
+cache/alias/flush lifecycle proof.
+
+Reference maximum sum over model lists of the largest
+stored byte count per slot across possible initial,
+effect and translated choices (duplicates counted)
+is 20480 bytes in either mode; network variants 18145
+in either mode. These are modeled disk-byte sums,
+not measured cache traffic.
+
+### Next validation increment
+
+Retain the current C89 prerequisite predicate. Mark
+normal consumed pointer slots while scanning descriptors,
+then map them through the fixed tail to a consumed object
+entry set. Mark initial bitmap IDs and revisit relevant
+Eclips once consumed object entries are known. Generalize
+the wall candidate set to the union with these object
+candidates, preserve the one-hop low-memory shape checks
+and existing physical payload checks. Bounded rereads,
+fixed bitsets/tables, no new retained metadata or writer
+change. Separate optional network, LOD/override compatibility,
+interpreter operands and broader cache behavior from
+normal slice validation; do not reject unused fields
+by inventing producer invariants.
+
+41 synthetic checks passed, five identical fingerprint
+matches in a read-only archive pass, archive SHA-256
+unchanged. See [tool instructions](../../modern/tools/README.md)
+and [German research journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md).
+No C89 patch, runtime execution, platform build or complete
+private save matrix in this research increment.
