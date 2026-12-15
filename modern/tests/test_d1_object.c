@@ -235,6 +235,80 @@ static void schedule_check(const unsigned char *record, unsigned long frame,
         memcmp(record, before, sizeof(before)) == 0, label);
 }
 
+static void consumer_checks(void)
+{
+    unsigned char w[264], t[264], other[264];
+    unsigned int base, mask;
+    memset(w, 0, sizeof(w));
+    memset(t, 0, sizeof(t));
+    w[4] = 5U; w[5] = 7U; w[10] = 9U;
+    put16(w + 158U, 4U); put16(w + 160U, 1U);
+    put32(w + 162U, 42UL);
+    t[4] = 4U; put32(t, 42UL);
+    base = DMS_D1_PARENT_ACTIVE | DMS_D1_PARENT_STORED_PLAYER |
+        DMS_D1_PARENT_LOCAL_INDEX | DMS_D1_PARENT_LOCAL_SIGNATURE;
+    mask = base | DMS_D1_PARENT_SLOT_SAVED | DMS_D1_PARENT_CURRENT_PLAYER |
+        DMS_D1_PARENT_CURRENT_ID_LOCAL | DMS_D1_PARENT_CURRENT_TYPE |
+        DMS_D1_PARENT_CURRENT_SIGNATURE;
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == mask, "all ownership evidence agrees");
+    put32(t, 43UL);
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (mask & ~DMS_D1_PARENT_CURRENT_SIGNATURE), "same slot/type reused");
+    t[4] = 2U;
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (base | DMS_D1_PARENT_SLOT_SAVED | DMS_D1_PARENT_CURRENT_ROBOT |
+        DMS_D1_PARENT_CURRENT_ID_LOCAL), "robot id alone matches local");
+    put32(t, 42UL); t[4] = 12U;
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (base | DMS_D1_PARENT_SLOT_SAVED | DMS_D1_PARENT_CURRENT_ID_LOCAL |
+        DMS_D1_PARENT_CURRENT_SIGNATURE), "same signature ghost type change");
+    t[4] = 255U; put32(t, 0xffffffffUL); t[13] = 2U;
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (base | DMS_D1_PARENT_SLOT_SAVED | DMS_D1_PARENT_CURRENT_ID_LOCAL |
+        DMS_D1_PARENT_CURRENT_FREE | DMS_D1_PARENT_CURRENT_PENDING),
+        "raw free/pending field evidence");
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, NULL, 1U, 0U, 42UL)
+        == base, "no current slot evidence");
+    put16(w + 160U, 349U);
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (base & ~DMS_D1_PARENT_LOCAL_INDEX), "unsaved tail slot not read");
+    put16(w + 160U, 65535U);
+    identity_expect(dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL)
+        == (base & ~DMS_D1_PARENT_LOCAL_INDEX), "negative index not read");
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 351U, t, 1U, 0U, 42UL),
+        "invalid table size");
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 4U, t, 4U, 0U, 42UL),
+        "invalid local slot");
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 256U, 42UL),
+        "invalid local id");
+    w[13] = 2U;
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL),
+        "pending source inactive");
+    w[13] = 0U; w[4] = 2U;
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL),
+        "not a weapon source");
+    w[4] = 5U; w[10] = 2U;
+    identity_expect(!dms_d1_parent_consumer_evidence(w, 4U, t, 1U, 0U, 42UL),
+        "not a weapon control");
+    w[10] = 9U; put16(w + 160U, 1U);
+    memcpy(other, w, sizeof(other));
+    identity_expect(dms_d1_weapon_pair_evidence(w, other) == 15U,
+        "all pair fields agree");
+    put32(other + 162U, 43UL);
+    identity_expect(dms_d1_weapon_pair_evidence(w, other) == 7U,
+        "same weapon and slot, different parent signature");
+    put16(other + 160U, 2U); put32(other + 162U, 42UL);
+    identity_expect(dms_d1_weapon_pair_evidence(w, other) == 11U,
+        "same signature different slot");
+    other[5] = 8U;
+    identity_expect(dms_d1_weapon_pair_evidence(w, other) == 9U,
+        "only parent signature agrees");
+    other[13] = 2U;
+    identity_expect(!dms_d1_weapon_pair_evidence(w, other), "pending pair");
+    identity_expect(!dms_d1_weapon_pair_evidence(NULL, other), "null pair");
+}
+
 static void schedule_checks(void)
 {
     unsigned char r[264];
@@ -319,6 +393,7 @@ int main(int argc, char **argv)
     smart_chains();
     identity_checks();
     schedule_checks();
+    consumer_checks();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||

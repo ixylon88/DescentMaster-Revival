@@ -3417,3 +3417,171 @@ and inspected.
 Next: investigate further parent-reference consumers and
 direct future player/wall resource consumers, preserving
 the snapshot/temporal simulation boundary.
+
+## Parent consumers: stored metadata, current slot and local attribution
+
+Follow-up to the slot-identity and frame-order diagnostics. The
+producer stores the descriptive parent type t (signed 16-bit,
+offset 158), parent index p (signed 16-bit, 160) and parent
+signature s (signed 32-bit, 162). If slot p is present in the
+saved prefix, write T, I, S for its current type, type-dependent
+object ID and signature. Independently let pL, iL, sL be the
+local player object index, player number and console signature.
+
+These are distinct partial predicates (not interchangeable):
+
+    A = (t == OBJ_PLAYER)       stored type
+    B = (T == OBJ_PLAYER)       current slot type
+    C = (p == pL)              local slot
+    D = (s == sL)              local signature
+    E = (I == iL)              numeric ID only
+    F = (s == S)               equality to current slot signature
+
+The ordinary correct local-player parent satisfies A–F, but
+even an equal signature does not establish a current type
+(e.g. a player/ghost transition). A reused slot can have a
+different signature with the same type or ID. No temporal
+history is inferred from raw equality. There are no new write
+gates.
+
+| Consumer (conditional on earlier gates) | Parent information used |
+|---|---|
+| Initial homing, single-player | C: local index means rendered-list search; otherwise local uncloaked player |
+| Initial homing, multiplayer | A: stored type selects candidate types |
+| Complete homing scan | Candidate index equals p: skip; team branch checks current T and I |
+| Lost-target periodic reacquisition | B: current type; mode and old target type additionally select search |
+| Smart children | Stored type and p; team check reads current I, ancestry separately covered |
+| Wall collision | B: forward I or -1 to wall_hit_process |
+| Wall awareness | A && C, plus non-silent weapon |
+| Reactor collision | A enters player-weapon branch; E can set early hit flag without type test |
+| apply_damage_to_controlcen | Signed p in current prefix and B; network invulnerability and other gates follow |
+| Robot direct collision | s == robot.signature skips; A enables player-weapon branch; C gives local awareness; D gives score conditional on kill |
+| Robot radial explosion score | p == pL, with non-null explosion source and successful kill |
+| Radial robot filter | Current T and I compared with robot type/ID |
+| Direct player hit (nonradial) | p > -1 makes killer pointer, no signature check at this site |
+| Coop FVI radius adjustment | Stored t == OBJ_PLAYER (other object types and mode checked separately) |
+| Debris collision | A and not already exploding |
+
+Wall forwarding is not a universal authorization: WALL.C
+returns for non-walls, handles blastable damage **before**
+checking playernum == Player_num and checks key/door conditions
+afterwards. In the reactor path the first ID lookup occurs
+before the separate range and current-player-type check in
+apply_damage_to_controlcen. A robot may have numerical ID 0
+without being player 0; hence E is not sufficient for actual
+reactor damage. In the illustrative inconsistent snapshot
+(t=PLAYER,p=12,s=42), slot 12 is a robot (I=0,S=99),
+and local player is (pL=1,iL=0,sL=7). A and E are true,
+B,C,D,F false. The wall forwards -1; the direct reactor
+weapon branch could set its early hit flag, but the damage
+callee rejects the current robot type, conditional on
+normal callbacks and unchanged state. This is not a proved
+reachable game fault. The previously documented negative
+radial wall parent defect is separate; see Parent -1 above.
+
+For two active weapon records a,b define
+
+    K = (weapon_id_a == weapon_id_b)
+    N = (p_a == p_b)
+    Q = (s_a == s_b).
+
+laser_are_related first tests directed parent index+signature
+relationships (including the earlier proximity time exception).
+If it reaches the sibling branch, it tests Q and excludes
+either proximity ID; the source comment does not add K or N.
+collide_weapon_and_weapon instead has a later early-return
+shortcut K && N under the destroyable-resource gate, without Q.
+For example same weapon ID and parent slot, signatures 42
+and 99: K=N=true, Q=false. This does not establish that the
+pair reaches either collision path in the original engine.
+Conversely same signature with different indices or weapon
+IDs can satisfy Q without K && N. The checks serve different
+purposes and are not interchangeable.
+
+dms_d1_parent_consumer_evidence returns an active bit and
+raw stored/local evidence for a non-pending OBJ_WEAPON /
+CT_WEAPON record, and current-slot evidence only if the
+caller supplies the record at the decoded in-prefix index.
+A zero mask means inactive/invalid arguments. It deliberately
+retains raw current type, ID, signature, free and pending
+bits even for free or flagged targets; absence of SLOT_SAVED
+means unknown, not a failed current-type test. The caller
+supplies independent local slot/ID/signature; the helper
+does not find the console or player. dms_d1_weapon_pair_evidence
+returns raw K/N/Q bits for two such weapon records. These
+are not gameplay predicates on their own, do not imply
+target dereference or callback outcome, and do not replace
+dms_d1_parent_identity. Parent identity classification remains
+unchanged. No collision, score, homing or wall behavior is
+implemented; no absent slot is read. Earlier or later
+consumers and multiplayer-specific conditions outside the
+listed expressions are not modeled.
+
+### Reproduction
+
+Pinned original source commit f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+
+    8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (359–362)
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (143–174, 534–605, 611–676, 681–734, 1270–1355)
+    a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (862–940, 1089–1144, 1185–1209, 1233–1273, 1302–1346, 1548–1590, 1638–1647, 1807–1825, 1835–1847)
+    1112ebf08c652a60a7de5b42269fd1e0400de4f9 MAIN/WALL.C (820–898)
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (171–253, 288–302)
+    b80747581e13ce2c2af220b410a66d2cd896d925 MAIN/FVI.C (835–848, 1065–1082)
+
+63 checked static anchors in the matching DOS executable:
+0xebe5–0xebf4 (initial SP index); 0xed89–0xedeb
+(complete scan index/team), 0xeede–0xeefb (reacquisition
+current type), 0x290f6–0x2911c (wall blastable before
+local-player check), 0x2a0fd–0x2a141 (wall attribution),
+0x2a50c–0x2a53b (reactor callee guard), 0x2a7a1–0x2a7d7
+and 0x2a860–0x2a86d (reactor entry and forwarding),
+0x2aade–0x2ab04 and 0x2ac3d–0x2ac5a (direct robot
+signature checks), 0x2b44f–0x2b480 (player killer pointer),
+0x2ba16–0x2ba29 (weapon ID/index shortcut). Other table
+rows are source evidence or earlier findings, not newly
+verified instruction sequences.
+
+```bash
+B=out/parent-consumers
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+"$B/object"
+cc $flags -shared -fPIC modern/core/dms_d1_object.c -o "$B/object.so"
+python3 modern/tools/verify_d1_parent_consumers.py "$B/object.so"
+# Optional supplied private archive; only aggregate results are published:
+python3 modern/tools/verify_d1_parent_consumers.py "$B/object.so" --archive "$A"
+python3 modern/tools/verify_d1_slot_identity.py "$B/object.so"
+python3 modern/tools/verify_d1_explosion_schedule.py "$B/object.so"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+"$B/structure"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+inkscape docs/research/figures/d1-weapon-parent-consumers.svg --export-width=900 --export-filename="$B/parents.png"
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+Independent signed-field oracle: 28,224 systematic + 5,000
+seeded random single-source comparisons, 36,864 systematic
+weapon-pair comparisons. 70,088 synthetic comparisons:
+including 459 available-slot cases where stored/current
+player tests differ, 818 local index/signature divergences,
+48 pair cases with equal ID/index but different signatures
+and 240 pairs with equal signatures but not equal ID/index.
+These are deliberately inconsistent cases, not rates.
+15 exact candidate layouts: 1,769 single-source comparisons,
+four active weapon records, all current signatures match, no
+stored/current-player or local-index/local-signature
+disagreement; two within-layout active weapon pair
+comparisons, no divergence of the compared criteria.
+Total 71,859 comparisons, zero mismatches. 121 C89/UBSan
+object checks (20 new), 332 structure checks, 31 integrated
+groups passed. Earlier synthetic identity (60,094) and
+explosion schedule (95,552 + six) comparisons still pass.
+Archive unchanged; no original gameplay executed. The
+[SVG](../research/figures/d1-weapon-parent-consumers.svg)
+was rendered and inspected; CI separate.
+
+Next: track_goal and last_hitobj — the target and previous
+hit references carried by the weapon union — examine
+eligibility, slot reuse, persistent-hit suppression and
+their distinction from parent identity.

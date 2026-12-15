@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="734" viewBox="0 0 1120 734" font-family="DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#94a9c0"/></marker>
+    <style>
+      .panel{fill:#172638;stroke:#32465b;stroke-width:1.3}.box{stroke-width:1.2}
+      .blue{fill:#203d59;stroke:#5d9aca}.green{fill:#163e38;stroke:#5fbf9b}
+      .gold{fill:#4b3e29;stroke:#d6a756}.gray{fill:#2b3544;stroke:#708498}
+      .head{fill:#e6edf7;font-size:20px;font-weight:bold}.body{fill:#e0e9f5;font-size:15px}
+      .small{fill:#b5c5d8;font-size:13px}.label{fill:#e6edf7;font-size:15px;font-weight:bold}
+      .yes{fill:#81dfb7;font-weight:bold}.no{fill:#f4ba70;font-weight:bold}
+      .arrow{stroke:#94a9c0;stroke-width:1.6;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="734" rx="22" fill="#101a28"/>
+  <text x="28" y="40" fill="#edf4ff" font-size="28" font-weight="bold">Waffen-Eltern: Typ, Index, Signatur und ID</text>
+  <text x="28" y="65" class="small">Descent I · künstliche Snapshot-Beispiele, keine Laufzeitmessung</text>
+
+  <rect x="25" y="84" width="1070" height="340" rx="14" class="panel"/>
+  <text x="44" y="111" class="head">1. Derselbe gespeicherte Elternindex – anderer Slotinhalt</text>
+  <rect x="45" y="128" width="320" height="88" rx="10" class="box blue"/>
+  <text x="60" y="151" class="label">Projektil: gespeicherte Elternfelder</text>
+  <text x="60" y="174" class="body">Typ = PLAYER, Index = 12</text>
+  <text x="60" y="196" class="body">Signatur = 42</text>
+  <path d="M365 171 H408" class="arrow"/>
+  <rect x="416" y="128" width="320" height="88" rx="10" class="box gold"/>
+  <text x="431" y="151" class="label">Slot 12: hypothetisch neu belegt</text>
+  <text x="431" y="174" class="body">Typ = ROBOT, Signatur = 99</text>
+  <text x="431" y="196" class="body">Typabhängige Objekt-ID = 0</text>
+  <rect x="754" y="128" width="320" height="88" rx="10" class="box gray"/>
+  <text x="769" y="151" class="label">Lokaler Spieler (unabhängig)</text>
+  <text x="769" y="174" class="body">Index = 1, Signatur = 7</text>
+  <text x="769" y="196" class="body">Spielernummer = 0</text>
+
+  <text x="48" y="241" class="small">Verwendetes Kriterium</text>
+  <text x="450" y="241" class="small">Beispielwert</text>
+  <text x="610" y="241" class="small">Ausgewählte Konsumenten / Teilprüfungen</text>
+  <path d="M45 251 H1075 M45 284 H1075 M45 317 H1075 M45 350 H1075 M45 383 H1075" stroke="#34465a" stroke-width="1"/>
+  <text x="48" y="274" class="body">Gespeicherter Typ = PLAYER?</text><text x="450" y="274" class="body yes">Ja</text><text x="610" y="274" class="body">Reaktor-Vorprüfung; Robotertreffer; MP-Homing initial</text>
+  <text x="48" y="307" class="body">Aktueller Slottyp = PLAYER?</text><text x="450" y="307" class="body no">Nein</text><text x="610" y="307" class="body">Wand (−1); Reaktor-Schaden; Homing-Neusuche</text>
+  <text x="48" y="340" class="body">Elternindex = lokaler Spielerindex?</text><text x="450" y="340" class="body no">Nein</text><text x="610" y="340" class="body">SP-Homing initial; KI-Aufmerksamkeit; Flächenscore</text>
+  <text x="48" y="373" class="body">Elternsignatur = lokale Signatur?</text><text x="450" y="373" class="body no">Nein</text><text x="610" y="373" class="body">Direkter Robotertreffer: Punkte nach Zerstörung</text>
+  <text x="48" y="406" class="body">Aktuelle Objekt-ID = Spielernummer?</text><text x="450" y="406" class="body yes">Ja, 0 = 0</text><text x="610" y="406" class="body">Frühes Reaktor-Hit-Flag, nicht tatsächlicher Schaden</text>
+
+  <rect x="25" y="438" width="1070" height="235" rx="14" class="panel"/>
+  <text x="44" y="467" class="head">2. Zwei Projektile, gleicher Elternindex, verschiedene Signaturen</text>
+  <rect x="45" y="484" width="320" height="65" rx="10" class="box blue"/>
+  <text x="60" y="508" class="label">Waffe A: ID 7 · Elternindex 12</text>
+  <text x="60" y="531" class="body">Elternsignatur 42</text>
+  <rect x="45" y="568" width="320" height="65" rx="10" class="box blue"/>
+  <text x="60" y="592" class="label">Waffe B: ID 7 · Elternindex 12</text>
+  <text x="60" y="615" class="body">Elternsignatur 99</text>
+  <path d="M365 516 H385 V600 H365" fill="none" stroke="#94a9c0" stroke-width="1.6"/><path d="M385 516 H408" class="arrow"/><path d="M385 600 H408" class="arrow"/>
+  <rect x="416" y="484" width="658" height="65" rx="10" class="box gold"/>
+  <text x="431" y="508" class="label">laser_are_related: Geschwister-Signaturprüfung</text>
+  <text x="431" y="531" class="body">42 ≠ 99 → keine Gleichheit; andere Vorzweige gesondert</text>
+  <rect x="416" y="568" width="658" height="65" rx="10" class="box green"/>
+  <text x="431" y="592" class="label">collide_weapon_and_weapon: ID und Elternindex</text>
+  <text x="431" y="615" class="body">7 = 7 ∧ 12 = 12 → Shortcut bei erfüllter Destroyable-Vorbedingung</text>
+  <text x="45" y="655" class="small">Keine Aussage, ob beide Projektile in einer echten Spielsituation zur Kollision gelangen.</text>
+
+  <text x="28" y="702" class="small">Alle Aussagen gelten für die einzelnen Teilprüfungen. Slot-Reuse, Callback-Reihenfolge, Ressourcen und Erreichbarkeit bleiben getrennt.</text>
+</svg>
