@@ -914,7 +914,7 @@ logical/physical bounds (separate registered-record completeness),
 then UV/bitmap dimensions, rotation access and remaining level
 context. Keep actual mid-animation/sound restore game tests open.
 
-PR #137 merged; both final CI workflows passed. Follow-up C89
+PR #137 merged; both final CI workflows passed. PR #138 C89
 implementation validates physical logical/translated sound bounds
 for declared TmapInfo-linked Eclip ambient IDs and destructible
 sources' Vclip IDs, both normal and low-memory. Negative signed
