@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 555" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+ <title id="title">Grenzen für Sound-Ressourcen im C89-Reader</title>
+ <desc id="desc">Der Reader begrenzt die DOS-Dateigröße, prüft alle 250 AltSounds-Bytes, überspringt die Bitmap-Verzeichniseinträge und liest nur die Sound-Header. Die Nutzdatenbasis ist D plus 8 plus 17B plus 20N. Offset und Länge müssen innerhalb der nachfolgenden Dateidaten liegen. Die Summe aller Längen plus 16 muss in eine vorzeichenbehaftete 32-Bit-Zahl passen. Gültige Überlappungen werden nicht verworfen; Sounddaten werden nicht gelesen.</desc>
+ <rect width="960" height="555" rx="16" fill="#f8fafc"/>
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+ <text x="480" y="36" font-size="26" font-weight="bold" text-anchor="middle" fill="#172b43">Sound-Ressourcen: drei belegte Grenzen</text>
+ <text x="480" y="61" font-size="15" text-anchor="middle" fill="#526a80">DOS-Dateigröße ≤ 2³¹ − 1 Byte · keine Audiodaten lesen oder dekodieren</text>
+ <g fill="#e8f4ed" stroke="#29966d" stroke-width="1.5">
+  <rect x="30" y="85" width="282" height="90" rx="12"/><rect x="339" y="85" width="282" height="90" rx="12"/><rect x="648" y="85" width="282" height="90" rx="12"/>
+ </g>
+ <g text-anchor="middle" fill="#216047">
+  <text x="171" y="111" font-size="18" font-weight="bold">1. Alternativindizes</text><text x="171" y="136" font-size="16">0 … 249 oder 255</text><text x="171" y="158" font-size="14">Alle 250 AltSounds-Plätze</text>
+  <text x="480" y="111" font-size="18" font-weight="bold">2. Dateigrenzen</text><text x="480" y="136" font-size="16">0 ≤ o ≤ F − P</text><text x="480" y="158" font-size="16">0 ≤ l ≤ F − P − o</text>
+  <text x="789" y="111" font-size="18" font-weight="bold">3. Puffer-Summe</text><text x="789" y="136" font-size="16">Σ lᵢ + 16 ≤ 2³¹ − 1</text><text x="789" y="158" font-size="14">Alle Längen, auch bei Überlappung</text>
+ </g>
+ <text x="480" y="211" text-anchor="middle" font-size="19" font-weight="bold" fill="#172b43">PIG-Verzeichnis und Nutzdaten (schematisch, nicht maßstabsgetreu)</text>
+ <g stroke="#94a3b8" stroke-width="1.5">
+  <rect x="30" y="235" width="115" height="70" rx="6" fill="#eef2f7"/>
+  <rect x="145" y="235" width="112" height="70" rx="6" fill="#e1eefb" stroke="#487eaf"/>
+  <rect x="257" y="235" width="192" height="70" rx="6" fill="#eef2f7" stroke-dasharray="6 4"/>
+  <rect x="449" y="235" width="193" height="70" rx="6" fill="#e8f4ed" stroke="#29966d"/>
+  <rect x="642" y="235" width="288" height="70" rx="6" fill="#eef2f7"/>
+ </g>
+ <g text-anchor="middle" fill="#172b43" font-size="15">
+  <text x="87" y="261" font-weight="bold">Metadaten</text><text x="87" y="284">…</text>
+  <text x="201" y="261" font-weight="bold">B, N</text><text x="201" y="284">8 Byte</text>
+  <text x="353" y="261" font-weight="bold">Bitmap-Header</text><text x="353" y="284">17B · übersprungen</text>
+  <text x="545" y="261" font-weight="bold">Sound-Header</text><text x="545" y="284">20N · gelesen</text>
+  <text x="786" y="261" font-weight="bold">Nutzdaten</text><text x="786" y="284">nicht gelesen</text>
+ </g>
+ <g stroke="#64748b" stroke-width="1.6" fill="none">
+  <path d="M145 226V313M642 226V319M930 226V319"/>
+  <path d="M145 319H642M145 313V325M642 313V325"/>
+  <path d="M642 345H930M642 339V351M930 339V351"/>
+ </g>
+ <g fill="#234e77" font-size="15" font-weight="bold" text-anchor="middle">
+  <text x="145" y="227">D</text><text x="642" y="227">P</text><text x="930" y="227">F</text>
+  <text x="393" y="338">P = D + 8 + 17B + 20N</text><text x="786" y="366">verfügbar = F − P</text>
+ </g>
+ <rect x="642" y="382" width="288" height="42" rx="6" fill="#eef2f7" stroke="#94a3b8"/>
+ <rect x="695" y="388" width="136" height="30" rx="4" fill="#dceee4" stroke="#29966d"/>
+ <g font-size="14" text-anchor="middle" fill="#216047"><text x="763" y="408" font-weight="bold">Sound i · Länge lᵢ</text></g>
+ <path d="M642 434H695M642 429V439M695 429V439" stroke="#64748b" fill="none"/>
+ <text x="669" y="455" font-size="14" text-anchor="middle" fill="#526a80">oᵢ</text>
+ <path d="M545 305V402H692" stroke="#64748b" stroke-width="2" marker-end="url(#a)" fill="none"/>
+ <text x="524" y="389" font-size="14" text-anchor="end" fill="#526a80">Offset + Länge</text>
+ <rect x="30" y="474" width="900" height="60" rx="10" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+ <g text-anchor="middle" fill="#704c09"><text x="480" y="498" font-size="17" font-weight="bold">Nicht neu verboten: Null-Länge, überlappende Spans, beliebiges data_length</text><text x="480" y="519" font-size="14">Keine Prüfung der tatsächlichen Soundwiedergabe oder der noch ungeklärten Sound-ID-Semantik.</text></g>
+</svg>
