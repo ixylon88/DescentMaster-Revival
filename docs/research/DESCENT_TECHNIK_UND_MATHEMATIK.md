@@ -4987,3 +4987,142 @@ eine neue C89-Regel ableiten. Morphing, LOD, alternative
 Texturlisten, Netzpfad, Geometrie und Cache-Lebensdauer
 bleiben offen. Kein Originalspiel-Lauf, Plattform-Build
 oder vollständiger privater Savegame-Durchlauf.
+
+
+## [PR #150](https://github.com/ixylon88/DescentMaster-Revival/pull/150) — GLOW: eine ausstehende Beleuchtungszuweisung (2026-12-15)
+
+Der Befehl ist besonders schön, weil er den normalen
+Texturinterpreter um eine sehr kleine Zustandsmaschine
+erweitert. Er verändert nicht sofort eine Fläche, sondern
+speichert einen Index für die nächste passende Texturfläche.
+
+Der normale Objektaufrufer berechnet einen einzelnen
+Festkommawert für den Triebwerks-Glow. Er beginnt bei etwa
+20 % und erhöht ihn je nach Schub des lokalen Spielers oder
+Geschwindigkeit des Physikobjekts. In normierter Schreibweise
+(mit Rundung der Original-Festkommaarithmetik):
+
+```text
+G = 1/5 + (4/5) · Verhältnis
+```
+
+Das Verhältnis ist Schubbetrag/maximaler Schub oder
+Geschwindigkeitsbetrag/50; ohne Physik bleibt die Grundhelligkeit.
+Der Code enthält an dieser Stelle keine zusätzliche Begrenzung
+auf 100 %. Beim normalen texturierten Polygon entsteht die
+Beleuchtung ansonsten aus Modelllicht und Flächennormale:
+
+```text
+L = Modelllicht · (1/4 + 3/4 · (−dot(Blickrichtung, Normale)))
+```
+
+Bei aktivem GLOW wird stattdessen L aus dem Glow-Wert gelesen
+und in die Lichtkomponente der UVL-Daten jedes Eckpunkts
+geschrieben. Dadurch lässt sich beispielsweise eine
+Triebwerksfläche unabhängig von der normalen Schattierung
+heller darstellen. Das ist keine eigene dynamische Lichtquelle
+und kein moderner Bloom-Filter.
+
+![Ausstehender GLOW-Index, bedingter Zugriff und beide SORTNORM-Reihenfolgen](figures/d1-glow-pending-state.svg)
+
+### Wann wird der Index tatsächlich verwendet?
+
+Beim Eintritt in den normalen Interpreter steht der interne
+32-Bit-Index auf −1 (aus). Ist der übergebene Glow-Zeiger NULL,
+wird GLOW ignoriert. Andernfalls speichert der Interpreter
+den unsigned 16-Bit-Operanden. Achtung: 0xffff ist deshalb
+65.535, **nicht** der interne −1-Sentinel.
+
+Nur wenn TMAPPOLY der Kamera zugewandt ist, wird der
+ausstehende Index benutzt und dann zurückgesetzt. Bei
+einer abgewandten Fläche bleibt er für später erhalten.
+FLATPOLY, RODBM und Punktdefinitionen verbrauchen ihn nicht.
+Ein weiteres GLOW überschreibt ihn; EOF darf ihn ungenutzt
+zurücklassen. Jeder neue unabhängige normale Aufruf
+initialisiert den Zustand erneut, eine SUBCALL-Unterliste
+teilt ihn dagegen mit dem Aufrufer.
+
+Der Objektaufrufer übergibt die Adresse genau eines
+Beleuchtungswerts. Daher ist nur Index 0 bei einem tatsächlichen
+Glow-Zugriff gültig. Der Validator betrachtet konservativ
+die skalare Aufruferart für jedes Modell, auch wenn manche
+Modelle womöglich nur ohne Glow-Zeiger gezeichnet werden.
+Eine geometrisch unmögliche Blickrichtung kann er noch
+nicht ausschließen.
+
+### Drei Zustände reichen
+
+Wir unterscheiden lediglich N (aus), Z (Index null),
+B (Index ungleich null). E bezeichnet einen möglichen
+Fehler. Jeder Befehlsabschnitt beschreibt für jede der
+drei Eingangsarten eine Menge möglicher Ausgänge.
+
+| Operation | N | Z | B |
+|---|---|---|---|
+| GLOW 0 | Z | Z | Z |
+| GLOW ≠ 0 | B | B | B |
+| TMAPPOLY | N | N oder Z | B oder E |
+| Andere hier betrachtete Nicht-Aufrufbefehle | N | Z | B |
+
+Ein Fehler bleibt ein Fehler. Eine spätere Zuweisung
+kann einen bereits möglichen fehlerhaften Zugriff nicht
+ungeschehen machen. Zwei Abschnitte werden wie Relationen
+hintereinander zusammengesetzt. Bei SORTNORM müssen wir
+A → B und B → A getrennt komponieren, bevor wir die
+Ausgangsmengen vereinigen. Die Zeichnung oben entspricht
+genau einem C89-Grenzfall. Auch derselbe zweimal aufgerufene
+Kindabschnitt kann beim zweiten Aufruf den vom ersten
+hinterlassenen Index lesen.
+
+Die Prüfung startet für jeden unabhängigen Einstieg mit N.
+Sie lehnt nur ab, wenn E erreichbar ist; ein am Ende
+ungenutzter ungültiger Index ist erlaubt. Die drei kleinen
+Bitmasken passen in die bestehende Eintragstabelle. Bei
+32-Bit-long und üblicher Ausrichtung steigt der feste
+Heap-Bedarf um 1024 Bytes auf 13156 Bytes. Kein weiterer
+Lesedurchlauf, lediglich zwei zusätzliche gelesene Bytes
+pro erreichbarem GLOW-Befehl.
+
+### Originaldaten und Prüfergebnisse
+
+In der Registered-1.5-PIG finden wir sechs GLOW-Befehle
+in drei Modellen, alle mit Operand null. Bei konservativer
+Betrachtung von Blickrichtung und Aufrufreihenfolge können
+drei Gesamteinstiege und vier deklarierte Untermodelleinstiege
+am Ende noch den gültigen Index null gespeichert haben.
+Bei jedem der sechs Befehle wurde der Operand einzeln auf
+0, 1, 32767, 32768 und 65535 geändert. Alle 24 nichtnull
+Mutationen führen zu einem potenziell fehlerhaften Lesezugriff;
+alle sechs Originalwerte bleiben gültig.
+
+| Prüfung | akzeptiert | abgelehnt | gesamt |
+|---|---:|---:|---:|
+| Synthetische Modellmutationen | 151 | 356 | 507 |
+| Erzeugte Graphen und gezielte GLOW-Fälle | 205 | 164 | 369 |
+| Alle sechs Referenz-GLOW-Operanden | 6 | 24 | 30 |
+| Registered-1.5-Mutationsmatrix | 763 | 1750 | 2513 |
+
+1132 C89/UBSan-Prüfungen bestanden (vorher 1007).
+350 kleine erzeugte Graphen mit festem Seed wurden zusätzlich
+direkt mit konkreten Operanden, allen SORT-Reihenfolgen und
+beiden möglichen Sichtbarkeitsentscheidungen ausgewertet.
+Alle 78 Originalmodelle bestehen; vier zuvor akzeptierte
+Fälle der allgemeinen Referenzmatrix werden zusätzlich
+abgelehnt. Fünf Fingerprint-Vorkommen und unveränderte
+Archiv-SHA-256. Frühere synthetische Regressionen bestanden.
+Die Abbildung wurde gerendert und visuell geprüft.
+
+[Originaler GLOW- und Texturhandler](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L299-L362) ·
+[Originale Glow-Berechnung und Aufrufer](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L613-L674) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).
+
+Als Nächstes ist der andersartige Morph-Interpreter an der
+Reihe: Welche Objekte werden tatsächlich gemorpht und
+welche ihrer separaten Einstiegspunkte und Punktlisten sind
+dabei aktiv? Erst nach der Klärung können wir die spezifischen
+200-Punkte-Grenzen und zusätzlichen Lesezugriffe bewerten.
+LOD, alternative Texturlisten, Netzpfad, Geometrie und
+Cache-Lebensdauer bleiben offen. Kein Originalspiel-Lauf,
+Plattform-Build oder vollständiger privater
+Savegame-Durchlauf in diesem Schritt.

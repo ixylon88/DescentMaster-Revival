@@ -1111,7 +1111,7 @@ static void polygon_commands(void)
     check(polygon_payload(6UL, 1U, 0U), "GLOW fixture");
     mutate(p, 8UL, 2U);
     mutate(p+2L, 65535UL, 2U);
-    check(polygon_result(1), "GLOW caller semantics separate");
+    check(polygon_result(1), "unused unsigned GLOW operand may return at EOF");
     check(polygon_payload(4UL, 1U, 0U), "GLOW missing continuation fixture");
     mutate(p, 8UL, 2U);
     check(polygon_result(0), "non-EOF missing continuation");
@@ -1407,6 +1407,156 @@ static void polygon_execution(void)
     check(build(), "restore fixture after polygon execution");
 }
 
+/* Point zero is defined by the caller; polygon vertices all use it. */
+static void glow_tmap(long at)
+{
+    mutate(at, 3UL, 2U);
+    mutate(at+2L, 3UL, 2U);
+}
+
+static void polygon_glow(void)
+{
+    const long p = 62488L, desc = 61754L;
+
+    /* Direct scalar read: all nonzero unsigned words are invalid
+       when consumed, including 0xffff (not the dword -1 sentinel). */
+    check(polygon_payload(94UL, 1U, 1U), "glow direct read fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 8UL, 2U);
+    glow_tmap(p+20L);
+    check(polygon_result(1), "scalar glow index zero");
+    mutate(p+18L, 1UL, 2U);
+    check(polygon_result(0), "scalar glow index one outside array");
+    mutate(p+18L, 32768UL, 2U);
+    check(polygon_result(0), "glow operand zero-extends high bit");
+    mutate(p+18L, 65535UL, 2U);
+    check(polygon_result(0), "0xffff glow is not sentinel");
+
+    check(polygon_payload(98UL, 1U, 1U), "glow overwrite fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 8UL, 2U);
+    mutate(p+18L, 65535UL, 2U);
+    mutate(p+20L, 8UL, 2U);
+    glow_tmap(p+24L);
+    check(polygon_result(1), "unconsumed bad glow overwritten before textured read");
+    mutate(p+22L, 1UL, 2U);
+    check(polygon_result(0), "invalid replacement consumed");
+    /* Changing the earlier GLOW to a read is tested below; a later
+       overwrite cannot repair any error on a facing path. */
+
+    check(polygon_payload(166UL, 1U, 1U), "nonconsuming polygons fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 8UL, 2U);
+    mutate(p+18L, 1UL, 2U);
+    mutate(p+20L, 2UL, 2U);
+    mutate(p+22L, 3UL, 2U);
+    mutate(p+56L, 5UL, 2U);
+    check(polygon_result(1), "FLATPOLY and RODBM do not consume glow");
+    glow_tmap(p+92L);
+    check(polygon_result(0), "pending glow survives flat polygon and rod");
+
+    /* An invalid read must remain an error even if a subsequent
+       instruction replaces the index with zero. */
+    check(polygon_payload(98UL, 1U, 1U), "read then overwrite fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 8UL, 2U);
+    mutate(p+18L, 1UL, 2U);
+    glow_tmap(p+20L);
+    mutate(p+92L, 8UL, 2U);
+    check(polygon_result(0), "later good operand cannot erase bad read");
+
+    /* A child with empty point summary still changes global glow. */
+    check(polygon_payload(116UL, 1U, 1U), "subcall sets pending glow fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 6UL, 2U);
+    mutate(p+32L, 94UL, 2U);
+    glow_tmap(p+36L);
+    mutate(p+110L, 8UL, 2U);
+    mutate(p+112L, 1UL, 2U);
+    check(polygon_result(0), "child pending glow flows back to caller");
+    mutate(p+112L, 0UL, 2U);
+    check(polygon_result(1), "child sets valid glow");
+    mutate(p+112L, 65535UL, 2U);
+    mutate(p+36L, 0UL, 2U);
+    check(polygon_result(1), "bad child glow unused at caller EOF");
+
+    check(polygon_payload(116UL, 1U, 1U), "subcall consumes caller glow fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 8UL, 2U);
+    mutate(p+18L, 1UL, 2U);
+    mutate(p+20L, 6UL, 2U);
+    mutate(p+36L, 22UL, 2U);
+    glow_tmap(p+42L);
+    check(polygon_result(0), "child reads bad caller glow");
+    mutate(p+18L, 0UL, 2U);
+    check(polygon_result(1), "valid glow shared with child");
+
+    /* The figure: A sets bad glow, B may consume it or be culled.
+       B before A is safe by itself; A before B is potentially unsafe. */
+    check(polygon_payload(130UL, 1U, 1U), "sort orders glow fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 4UL, 2U);
+    mutate(p+44L, 34UL, 2U);
+    mutate(p+46L, 40UL, 2U);
+    mutate(p+50L, 8UL, 2U);
+    mutate(p+52L, 1UL, 2U);
+    glow_tmap(p+56L);
+    check(polygon_result(0), "one possible SORT order reads a bad index");
+    mutate(p+44L, 40UL, 2U);
+    mutate(p+46L, 34UL, 2U);
+    check(polygon_result(0), "swapping sort fields cannot hide an unsafe order");
+    mutate(p+52L, 0UL, 2U);
+    check(polygon_result(1), "valid index in both sort orders");
+
+    /* Same child is executed twice: first draw can have no pending
+       glow, but first return sets bad glow for the second draw. */
+    check(polygon_payload(128UL, 1U, 1U), "repeated glow child fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 4UL, 2U);
+    mutate(p+44L, 34UL, 2U);
+    mutate(p+46L, 34UL, 2U);
+    glow_tmap(p+50L);
+    mutate(p+122L, 8UL, 2U);
+    mutate(p+124L, 1UL, 2U);
+    check(polygon_result(0), "shared child second execution consumes first exit state");
+    mutate(p+46L, 32UL, 2U);
+    check(polygon_result(1), "one child call leaves bad glow unused");
+    mutate(p+46L, 34UL, 2U);
+    mutate(p+124L, 0UL, 2U);
+    check(polygon_result(1), "valid glow in both repeated executions");
+
+    /* Separate root calls start off, while fallthrough into the
+       very same entry must use the caller's pending state. */
+    check(polygon_payload(94UL, 1U, 1U), "tail entry glow fixture");
+    mutate(p, 8UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+4L, 1UL, 2U);
+    mutate(p+6L, 1UL, 2U);
+    glow_tmap(p+20L);
+    mutate(desc+12L, 4UL, 4U);
+    check(polygon_result(0), "tail continuation into declared root preserves bad glow");
+    mutate(p+2L, 0UL, 2U);
+    check(polygon_result(1), "tail continuation with zero index");
+
+    check(polygon_payload(96UL, 1U, 1U), "separate invocation resets glow fixture");
+    mutate(p, 8UL, 2U);
+    mutate(p+2L, 65535UL, 2U);
+    mutate(p+6L, 1UL, 2U);
+    mutate(p+8L, 1UL, 2U);
+    glow_tmap(p+22L);
+    mutate(desc+12L, 6UL, 4U);
+    check(polygon_result(1), "new independent draw discards previous pending glow");
+    check(build(), "restore fixture after glow checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1436,6 +1586,7 @@ static int self_test(void)
     polygon_commands();
     point_definitions();
     polygon_execution();
+    polygon_glow();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
