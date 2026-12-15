@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title desc">
+<title id="title">D1: Sichtprüfung und Festkomma-Masken</title>
+<desc id="desc">Zwei schematische Segmentpaare zeigen eine durchlässige und eine nicht durchlässige Wand. Ein Stufendiagramm zeigt die strikten Schwellen des Center- und Face-Bits für Radius null und sechzehn.</desc>
+<defs>
+  <pattern id="wall" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#3b1825"/><path d="M0 0V9" stroke="#ee8790" stroke-width="3"/></pattern>
+  <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#75e2b5"/></marker>
+  <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#e9effa;font-size:17px}.title{font-size:29px;font-weight:bold}.sub{font-size:15px;fill:#a8bad4}.label{font-size:20px;font-weight:bold}.small{font-size:14px;fill:#bccde4}.mono{font-family:DejaVu Sans Mono,monospace;font-size:15px}.green{fill:#75e2b5}.red{fill:#ff929b}.blue{fill:#7dc9ff}.amber{fill:#ffc46d}.grid{stroke:#35465d;stroke-width:1}</style>
+</defs>
+<rect width="1120" height="680" rx="18" fill="#101b2c"/>
+<text class="title" x="32" y="42">Sichtlinie einer Explosion: FVI und Maskengeometrie</text>
+<text class="sub" x="32" y="67">Descent I · 16.16-Festkomma · schematische Geometrie, keine Spielaufnahme</text>
+<rect x="30" y="88" width="520" height="240" rx="12" fill="#18263a" stroke="#35465d"/>
+<rect x="570" y="88" width="520" height="240" rx="12" fill="#18263a" stroke="#35465d"/>
+<text x="48" y="117" class="label green">Durchlässige Wand</text><text x="588" y="117" class="label red">Undurchlässige Wand</text>
+<g fill="#122033" stroke="#7b91ac" stroke-width="2">
+<path d="M56 147H290V256H56ZM290 147H524V256H290Z"/>
+<path d="M596 147H830V256H596ZM830 147H1064V256H830Z"/>
+</g>
+<path d="M290 148V255" stroke="#75e2b5" stroke-width="8" stroke-dasharray="5 6"/>
+<rect x="823" y="148" width="14" height="107" fill="url(#wall)"/>
+<g stroke="#75e2b5" stroke-width="3" fill="none" marker-end="url(#arrow)"><path d="M112 229L469 172"/></g>
+<path d="M652 229L830 200" stroke="#ff929b" stroke-width="3" fill="none"/><path d="M830 200L1009 172" stroke="#8192aa" stroke-dasharray="6 5" stroke-width="2"/>
+<g fill="#ffc46d"><circle cx="112" cy="229" r="9"/><circle cx="652" cy="229" r="9"/></g>
+<g fill="#7dc9ff"><circle cx="469" cy="172" r="8"/><circle cx="1009" cy="172" r="8"/></g>
+<g fill="#101b2c" stroke-width="2"><circle cx="290" cy="200.6" r="5" stroke="#75e2b5"/><circle cx="830" cy="200" r="5" stroke="#ff929b"/></g>
+<g class="small"><text x="74" y="168">Segment A</text><text x="404" y="244">Segment B</text><text x="614" y="168">Segment A</text><text x="944" y="244">Segment B</text><text x="96" y="250">A</text><text x="482" y="179">B</text><text x="636" y="250">A</text><text x="1022" y="179">B</text></g>
+<text x="48" y="283" class="mono green">HIT_NONE → sichtbar</text>
+<text x="588" y="283" class="mono red">HIT_WALL → nicht sichtbar</text>
+<text x="48" y="306" class="small">WID_FLY oder WID=6 und FQ_TRANSWALL</text>
+<text x="588" y="306" class="small">Schnittpunkt liegt auf blockierender Fläche</text>
+<rect x="30" y="345" width="1060" height="307" rx="12" fill="#18263a" stroke="#35465d"/>
+<text x="48" y="377" class="label">Strikte Schwellen an einer ebenen Seite</text>
+<text x="48" y="403" class="small">d = Festkomma-Abstand zur Ebene (Rohwert); Bit gesetzt = 1. Toleranz: 250.</text>
+<!-- Scale d=-270..-214: 14px / raw unit; x=240+(d+270)*14 -->
+<rect x="520" y="422" width="224" height="146" fill="#ffc46d" opacity=".11"/>
+<g class="grid"><path d="M240 442H1024M240 479H1024M240 518H1024M240 555H1024"/><path d="M520 422V568M744 422V568" stroke-dasharray="5 4"/></g>
+<g class="small"><text x="48" y="452" class="blue">Center / Face r=0</text><text x="48" y="527" class="amber">Face r=16 (nom.)</text><text x="220" y="447">1</text><text x="220" y="484">0</text><text x="220" y="523">1</text><text x="220" y="560">0</text></g>
+<g fill="none" stroke-width="3"><path d="M240 442H520M520 479H1024" stroke="#7dc9ff"/><path d="M240 518H744M744 555H1024" stroke="#ffc46d"/></g>
+<g stroke-width="2"><circle cx="520" cy="442" r="5" fill="#18263a" stroke="#7dc9ff"/><circle cx="520" cy="479" r="5" fill="#7dc9ff" stroke="#7dc9ff"/><circle cx="744" cy="518" r="5" fill="#18263a" stroke="#ffc46d"/><circle cx="744" cy="555" r="5" fill="#ffc46d" stroke="#ffc46d"/></g>
+<g class="mono"><text x="215" y="586">−270</text><text x="494" y="586">−250</text><text x="718" y="586">−234</text><text x="996" y="586">−214</text></g>
+<text x="632" y="468" text-anchor="middle" class="small amber">nur nominales Face-Bit</text>
+<text x="48" y="620" class="small">Feuerball/Wand: tatsächlicher Radius = 0; der gelbe Bereich entfällt. Für gefaltete Seiten: je Dreieck ein Face-Bit.</text>
+</svg>

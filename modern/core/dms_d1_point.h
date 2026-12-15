@@ -1,6 +1,29 @@
 #ifndef DMS_D1_POINT_H
 #define DMS_D1_POINT_H
 
+/* Geometry diagnostics for a fixed-point sphere. Face bits occupy two
+   slots per side (quad uses only the even bit); the side/center masks
+   each occupy six bits. A side mask includes radius, center does not.
+   The general visibility wrapper requests radius 16 (raw 16.16);
+   the collision policy reduces it to zero for fireball/wall pairs.
+   This is not a ray cast or a determination of visibility. */
+#define DMS_D1_VISIBILITY_RADIUS 16UL
+
+typedef struct DmsD1PointMasks {
+    unsigned int face, side, center;
+} DmsD1PointMasks;
+
+/* Local side uses face bits 0/1 and side/center bit 0.
+   Outputs are cleared on failure, must not overlap inputs.
+   Check signed 32-bit dist-radius before forming the predicate. */
+int dms_d1_side_masks(const unsigned int ids[4], const long points[12],
+    int internal, const long point[3], unsigned long radius,
+    DmsD1PointMasks *masks);
+
+int dms_d1_point_masks(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, const long point[3], unsigned long radius,
+    DmsD1PointMasks *masks);
+
 /* Registered 1.5 center classification (radius zero). Inputs in local
    side/segment order. Output must not overlap inputs. Return 0 on
    invalid input or unsupported arithmetic, clearing non-null output.

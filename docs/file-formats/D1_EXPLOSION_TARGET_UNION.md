@@ -2379,3 +2379,244 @@ No in-game execution or new write authorization; CI separate.
 Next: exact visibility and signed parent consumers, then
 new robot and powerup payloads/slot history and future
 player/wall resource validation.
+
+## Exact visibility prerequisites: FVI masks and wall traversal (PR #174)
+
+This extends the previous registered geometry/center model, not
+the save write gate. The radial filter first compares the quick
+distance with the damage radius (strictly less), then invokes
+object-to-object visibility. The visibility source is the newly
+created OBJ_FIREBALL, not the weapon or signed damage parent.
+
+### Query and the effective radius
+
+The wrapper supplies the centers A and B, A's declared segment,
+the source object index, no ignore list, and radius 0x10 (16 raw
+units = 1/4096 world units). FIREBALL.C requests FQ_TRANSWALL
+(2), without FQ_CHECK_OBJS (1) or FQ_TRANSPOINT (4). The wall
+collision policy in fvi_sub changes the radius to zero when
+the source/wall CollisionResult is RESULT_NOTHING. COLLIDE.C
+initializes all pairs to NOTHING and does not enable
+OBJ_FIREBALL/OBJ_WALL; the normal radial explosion therefore
+uses effective radius zero. Other users of the same wrapper
+need not have this collision policy.
+
+Only HIT_NONE (0) is accepted by object_to_object_visibility.
+HIT_WALL (1), HIT_OBJECT (2) and HIT_BAD_P0 (3) are false.
+The initial source center is checked at radius zero against
+its declared segment. The destination segment is not a query
+input, and the wrapper does not require a resolved hit segment.
+Unrelated intervening objects do not block this query.
+
+### Three different masks
+
+For inward unit normal n, plane anchor q, raw point p and
+nonnegative raw radius r, let Q=65536 and define
+
+    d = floor(sum(n_i * (p_i-q_i))/Q)
+    C_i = [d_i < -250]
+    F_i = [d_i - r < -250] = [d_i < r - 250]
+
+The dot operation shifts the accumulated products once. This
+is the supported signed arithmetic domain of the existing
+normal model; the new implementation also rejects signed
+32-bit underflow in d-r. Do not replace refusal with wraparound
+or claim it reproduces an overflowing engine result.
+
+Quads use the smallest global vertex as anchor; the split
+triangles use the smaller global diagonal vertex. A quad
+occupies only even face bit 2s, s=0..5. A split side uses
+bits 2s and 2s+1 independently. The side/center masks use
+one bit per side. The existing fold comparison f (smaller
+opposite vertex against the other triangle's normal) determines
+the aggregation, independently of r:
+
+    A_f(a,b) = a OR b   if f > 250
+             = a AND b  otherwise
+    face = sum(F_i * 2^(2s+i))
+    side = sum(A_f(F_0,F_1) * 2^s)
+    center = sum(A_f(C_0,C_1) * 2^s)
+
+For a quad replace A_f by its single operand. At r=0
+side equals center, but neither is the face mask: for an AND
+fold, one outside triangle need not mark the side outside.
+At nominal r=16, d=-250 through -235 sets the face bit but
+not the center predicate. d=-234 is not outside; d=-251
+sets both. For the radial fireball the nominal difference
+band disappears, not the individual face bits.
+
+FVI examines the endpoint's individual face bits and uses
+the center mask for potential endpoint containment. Collapsing
+the face bits into a side mask before intersection can lose
+candidate triangles, including at effective r=0.
+The existing C89 center functions delegate to the new
+dms_d1_side_masks/dms_d1_point_masks at r=0. They retain their
+success and output contracts; the resource and streaming
+readers are unchanged. The new API exposes the three masks
+without declaring the segment valid or the destination visible.
+
+### Line-plane intersection and projected polygon
+
+Let A,B be the original raw endpoints, q a plane anchor,
+n its inward normal and D=B-A, w=A-q. The source forms
+
+    N = dot(n,w) - r
+    K = -dot(n,D)
+    k = trunc(Q*N/K)
+    P_i = A_i + trunc(D_i*N/K)
+
+K=0 is rejected. The source checks the signs and upper bound
+of the fraction and intermediate overflow; it does not impose
+a generic k>=0 test. k is used for overflow checks. The
+position uses vm_vec_scale2 with the original numerator and
+denominator, not fixmul(D_i,k); a rounded k would lose
+precision. The plane-normal displacement is then removed
+from the intersection for nonzero r. The radial case r=0
+uses P directly.
+
+For the point-in-face predicate the code discards the axis
+of the largest absolute normal component (tie priority
+z, y, x). For a positive dominant component, projected axes
+(i,j) for x,y,z are respectively (z,y),(x,z),(y,x);
+a negative dominant component swaps the axes. Given each
+projected directed edge e=V_next-V and u=P-V:
+
+    E = floor(u_i*e_j/Q) - floor(u_j*e_i/Q)
+
+E<0 sets that edge bit. Two independently shifted products
+matter; do not substitute a real-valued determinant with
+only one final shift. E=0 is accepted. The finite-radius
+branch tests the first outside edge and closest point, with
+special handling for endpoint/edge intersections; the
+special starting-face branch includes a strict 3r/4 distance
+test. Those branches, the exact overflow predicates and
+recursive traversal are source research, not a new C89
+ray-cast implementation.
+
+### Wall semantics and traversal
+
+The portal test is conditional on a geometrically intersected
+face. WALL_IS_DOORWAY and wall_is_doorway classify it:
+
+| Case (in source precedence) | WID | Radial visibility can cross |
+| --- | ---: | --- |
+| Child -1 (boundary), -2 (external) | 2, 8 | No |
+| Real child and no wall; WALL_OPEN | 5 | Yes |
+| WALL_ILLUSION off | 5 | Yes |
+| Active illusion | 3 or 7 | Yes |
+| Blastable, already blasted | 7 | Yes |
+| Blastable, not blasted | 6 or 2 | If transparent |
+| Other wall with WALL_DOOR_OPENED | 7 | Yes |
+| Door opening | 6 | Yes |
+| Other wall | 6 or 2 | If transparent |
+
+The actual predicate is (WID & 1) or (WID == 6 and
+FQ_TRANSWALL); the FQ_TRANSPOINT pixel-sampling branch is
+not used here. Texture transparency is not an individual
+pixel check: when tmap_num2 & 0x3fff is zero the primary
+texture's resolved bitmap BM_FLAG_TRANSPARENT is tested.
+Otherwise the secondary texture's resolved bitmap
+BM_FLAG_SUPER_TRANSPARENT is tested instead. The primary
+flag is then irrelevant; upper orientation bits are masked
+off. The live flags and cache/effect state must not be
+inferred solely from a nominal bitmap resource index.
+
+Traversal skips the entry segment and visits intersected
+passable portals recursively with the original endpoints.
+It compares actual Euclidean distance among wall hits.
+It is neither unrestricted graph reachability nor simply
+checking all six side masks once. A 100-entry visited table
+caps exploration: the newly discovered index is stored
+before the >=100 check. The initial hit type can survive
+a radius-zero fallback when hit_seg remains -1; the retry
+does not reset the global visited list or replace hit_type.
+Consequently HIT_NONE alone is not proof of a valid target
+segment or exhaustive geometric traversal. A possible
+out-of-bounds visited-table write after an earlier cap is
+a conditional static question, not an established gameplay
+bug; no new save refusal is based on it.
+
+Illustration: [FVI masks and wall crossing](../research/figures/d1-fvi-visibility-masks.svg).
+It is schematic, not a captured game frame or full traversal.
+
+### Sources and static evidence
+
+Public videogamepreservation/descent, master, blob IDs and
+source ranges:
+
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (150–198)
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (458–483)
+    a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (1970–2032)
+    8d58e7ec4decb4ea60e936fcca00799379361b96 MAIN/GAMESEG.C (427–621)
+    b80747581e13ce2c2af220b410a66d2cd896d925 MAIN/FVI.C (261–656, 881–1001, 1094–1305)
+    9072a48d9807be59597367b6133def832e4e8498 MAIN/FVI.H (query flags, hit codes)
+    1112ebf08c652a60a7de5b42269fd1e0400de4f9 MAIN/WALL.C (175–259)
+    a2520988bda01a011d64565356276f25c4c0969e MAIN/WALL.H (doorway flags, macro 211)
+    7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4 VECMAT/VECMAT.ASM (vm_vec_scale2)
+
+New static instruction checks in the matching registered
+DOS profile: 0xe9d0–0xea5a wrapper (0x10, 264-byte object
+index calculation, HIT_NONE); 0x26578–0x26830 masks (250,
+-250, subtraction and fold); 0x2ebbc–0x2ee44 outer FVI
+(start guard, first hit result, fallback with zero radius);
+0x2ee44–0x2f750 recursive FVI (collision-policy zero radius,
+face masks, wall bits 1, 2, 4 and WID=6, visited cap 100).
+The collision-table initialization, plane and edge algorithms
+are established here from source, not additionally anchored
+in their individual DOS routines. Static evidence is not a
+runtime trace.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Reuse the structure build command above with B=out/visibility:
+
+```bash
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+mkdir -p "$B"
+cc $flags modern/core/{dms_d1_normal,dms_d1_side,dms_d1_point}.c modern/tests/test_d1_point.c -o "$B/point"
+"$B/point"
+cc $flags -shared -fPIC modern/core/{dms_d1_normal,dms_d1_side,dms_d1_point}.c -o "$B/model.so"
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+# Optional supplied private archive; publish aggregate results only:
+python3 modern/tools/verify_d1_visibility_masks.py "$B/model.so" --archive "$A"
+inkscape docs/research/figures/d1-fvi-visibility-masks.svg --export-type=png --export-filename="$B/visibility.png"
+```
+
+The synthetic oracle uses Python integer arithmetic and existing
+independent plane reconstruction. The reference probe deduplicates
+level candidates by content locally, parses compatible geometry
+without publishing names, bytes, IDs or hashes, and queries four
+deterministic points per segment with r=0 and r=16. Unsupported
+level/container candidates are counted rather than claimed valid.
+No exact asset/level pairing nor actual line-of-sight verdict is
+tested against the game. Optional --inspect emits local raw
+disassembly; do not publish it.
+
+| Mask comparison | Count |
+| --- | ---: |
+| Synthetic side queries | 60,612 |
+| Synthetic side/center difference (all radii; r=16 subset) | 11,827 (64) |
+| Synthetic face set without aggregate side bit | 1,882 |
+| Synthetic refused arithmetic (both models agree) | 4,749 |
+| Supported distinct private level candidates | 177 |
+| Segments in supported candidates | 81,453 |
+| Reference segment queries | 651,624 |
+| Reference side/center difference (all at r=16) | 35 |
+| Reference at least one face set without corresponding side bit | 9,246 |
+| Legacy center API comparisons at r=0 | 325,812 |
+| Unsupported distinct level candidates / unreadable container candidates | 6 / 6 |
+| New static instruction anchors / matching executable profiles | 47 / 1 |
+
+Zero mismatches in 712,236 synthetic/reference mask queries;
+44 point unit checks (13 new), 332 structure checks and 31
+integrated groups passed under the C89/UBSan builds. Archive
+unchanged. SVG rendered and inspected. CI separate;
+no gameplay trace, new reads, new save rejection or
+write authorization.
+
+Next: exact plane, projected-edge and portal traversal
+arithmetic as a separately tested diagnostic (including
+radius-zero branches and visited limits), then signed
+parent consumers and direct future resource payloads.

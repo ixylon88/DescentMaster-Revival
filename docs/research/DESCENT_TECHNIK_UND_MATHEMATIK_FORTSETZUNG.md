@@ -760,11 +760,133 @@ validiert wurden. Archiv unverändert; kein Originalspiel-
 Laufzeittest. SVG deterministisch aus dem Prüfskript erzeugt
 und mit Inkscape gerendert/visuell kontrolliert.
 
+### PR #174 – Sichtbarkeit: Warum ein Segmentgraph nicht genügt
+
+[PR #174](https://github.com/ixylon88/DescentMaster-Revival/pull/174) ·
+[Formatdokument und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#exact-visibility-prerequisites-fvi-masks-and-wall-traversal-pr-174).
+
+![Sichtlinie durch zwei Segmente und strikte Festkomma-Masken](figures/d1-fvi-visibility-masks.svg)
+
+Eine Explosion umfasst nicht automatisch sämtliche Objekte in
+ihrem Schadensradius. Nach der Quick-Distance-Prüfung fragt die
+Engine FVI (Find Vector Intersection) nach der Sichtlinie vom
+neu erzeugten Feuerball zum Zielmittelpunkt. Die allgemeine
+Sichtfunktion übergibt 0x10 als Radius, also 16/65536 =
+0,000244140625 Welteinheiten. **Für die radiale Explosion
+reduziert die Kollisionsmatrix den Radius jedoch auf null**:
+Feuerballobjekte besitzen keine Wandkollision. Der Radius im
+Aufruf ist daher nicht der eigentliche Schnittradius. Andere
+Objekte blockieren die Sichtlinie nicht (kein FQ_CHECK_OBJS).
+
+**Drei verschiedene Masken.** Für Q=65536, inward-Normale n,
+Ebenenanker q und Mittelpunkt p lautet der rohe Abstand
+
+$$
+d=\left\lfloor \frac{\sum_j n_j(p_j-q_j)}{Q}\right\rfloor
+$$
+
+$$
+C_i=[d_i<-250],\qquad F_i=[d_i-r<-250].
+$$
+
+Der Center-Test ist unabhängig von r. Bei r=16 wäre das
+Face-Bit bereits für d<-234 gesetzt, der Center-Test erst
+für d<-250. Bei d=-234 ist das Face-Bit nicht gesetzt.
+Für eine Explosion entfällt diese Differenz, doch an einer
+gefalteten Seite bleibt die Unterscheidung entscheidend:
+Zwei Face-Bits (je eines pro Dreieck, Bits 2s und 2s+1)
+werden abhängig von der Faltung mit OR oder AND zu einem
+Side-Bit zusammengefasst:
+
+$$
+S_s=\begin{cases}
+F_0\lor F_1 & f>250,\\
+F_0\land F_1 & f\le250.
+\end{cases}
+$$
+
+Die Center-Maske verwendet dieselbe Faltung mit C statt F.
+Bei einer ungeteilten Seite ist nur der gerade Face-Bit
+belegt. **FVI prüft die einzelnen Face-Bits**, nicht nur die
+aggregierte Seitenmaske. Bei einem AND-Fold kann daher eine
+einzelne Fläche als Schnittkandidat markiert sein, obwohl
+die Seiten- und Center-Maske kein Bit setzen.
+
+**Geometrie der Sichtlinie.** Mit A,B als ursprünglichen
+Endpunkten, D=B−A und N=dot(n,A−q)−r, K=−dot(n,D)
+berechnet die Engine zunächst k=trunc(Q N/K). Bei zulässiger
+Arithmetik gilt für den Schnittpunkt komponentenweise:
+
+$$
+P_j=A_j+\operatorname{trunc}\left(\frac{D_j N}{K}\right).
+$$
+
+Das ist nicht dasselbe wie eine vorab auf 16.16 gerundete
+Multiplikation mit k. Das öffentliche VECMAT.ASM zeigt
+das elegante IMUL/IDIV-Verfahren: je Komponente direkt
+den vollen Zähler multiplizieren und durch K teilen.
+Anschließend projiziert die Engine den Schnittpunkt und
+die Eckpunkte auf zwei Achsen. Sie lässt die betragsmäßig
+größte Normalkomponente weg (Gleichstand: z vor y vor x),
+kehrt bei negativer Komponente die Achsenfolge um und
+berechnet pro orientierter Kante e und u=P−V:
+
+$$
+E=\left\lfloor\frac{u_i e_j}{Q}\right\rfloor-
+\left\lfloor\frac{u_j e_i}{Q}\right\rfloor.
+$$
+
+Ein negatives E markiert eine außerhalb liegende Kante,
+null ist zulässig. Die getrennten Fixed-Multiplikationen
+und die genaue Wahl der Projektionsachsen sind wesentlich.
+Der endliche Radius und die besonderen Randfälle sind
+weiterhin Gegenstand der nächsten Implementierung.
+
+Bei einem passierbaren geometrischen Schnitt durchsucht
+FVI das nächste Segment rekursiv mit den ursprünglichen
+Endpunkten. Die Explosion erlaubt WID_FLY oder exakt
+WID_TRANSPARENT_WALL (6) mit FQ_TRANSWALL. Dafür ist
+nicht die Transparenz eines einzelnen Pixels entscheidend:
+Ohne Sekundärtextur zählt das Transparenzflag der
+Primärbitmap, sonst das Super-Transparenzflag der
+Sekundärbitmap. Auch eine gerade öffnende Tür erhält
+WID=6. Das Ergebnis HIT_NONE genügt der Sichtfunktion;
+sie prüft keinen Zielsegmentindex. Die 100er-Besuchsliste
+und der Radius-null-Fallback haben Sonderfälle, die nicht
+durch bloße Erreichbarkeit ersetzt werden dürfen.
+
+**C89 und Belege.** Die gemeinsame Geometrie stellt nun
+alle drei Masken bereit. Die bisherigen Center-APIs nutzen
+r=0 und behalten ihre Semantik; keine zusätzliche Lese-
+oder Schreibfreigabe und keine komplette Raycast-Simulation.
+47 statische Instruktionsanker bestätigen Wrapper, Masken,
+Radius-Nullsetzung, Wandprüfung und Rekursionsgrenze im
+passenden DOS-Profil; Kollisionsmatrix, Ebenen- und
+Kantenschnitt wurden hier aus dem öffentlichen Quellcode
+hergeleitet, nicht separat als Laufzeitspur bestätigt.
+
+44 C89/UBSan-Punktprüfungen (13 neu), 332 Strukturprüfungen,
+31 integrierte Gruppen. 60.612 synthetische Seitenabfragen
+und 651.624 Segmentabfragen über 81.453 Segmente aus 177
+unterschiedlichen kompatiblen Levelkandidaten, keine
+Abweichung vom Python-Maskenmodell; 325.812 zusätzliche
+Vergleiche des bisherigen Center-API. In 9.246
+Referenzabfragen war mindestens ein Face-Bit gesetzt,
+das entsprechende Side-Bit dagegen nicht. 35 Abfragen
+zeigten die Side-/Center-Differenz bei nominal r=16.
+Sechs nicht unterstützte Level- und sechs nicht lesbare
+Container-Kandidaten separat gezählt. Nur anonymisierte
+Zahlen; Archiv unverändert, SVG gerendert und geprüft.
+Keine Aussage über tatsächliche Sichtbarkeit eines
+konkreten Spielobjekts und kein Originalspiel-Laufzeittest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Exakte Sichtgeometrie, weitere Parent-Konsumenten und
-   Rotationsarithmetik; direkte zukünftige Spieler-/Wand-
-   Ressourcen, gespeicherte Powerups und neue Roboter.
+1. Exakte Schnittpunkt-/Kantenarithmetik und rekursive
+   Portalprüfung auf Basis der neuen FVI-Masken; weitere
+   Parent-Konsumenten und Rotationsarithmetik; direkte
+   zukünftige Spieler-/Wand-Ressourcen, gespeicherte Powerups
+   und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).
