@@ -1521,3 +1521,298 @@ selection/link and alternate-list compatibility, polygon
 interpreter commands/operands, entire cache lifecycle or
 all other bitmap consumers. No original game run, local
 DOS/Win16/Windows build or complete private save matrix.
+
+## D1 polygon interpreter command streams (PR #145 (documentation follow-up))
+
+Research following #144; not yet a C89 acceptance rule. The
+POF file's IDTA chunk supplies the interpreter payload
+([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L418-L426)); in Registered
+PIG metadata the M packed 734-byte descriptors precede the M
+payloads, in descriptor order
+([BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L150-L157)).
+Descriptor m begins at 61754+734*m, contains signed int32
+submodel count at +0, payload byte count at +4, obsolete
+serialized memory pointer at +8, and ten signed int32
+submodel offsets at +12..51 (only declared entries consumed).
+Payload start = 61754+734*M+sum(previous payload lengths).
+Offsets and command-relative call displacements are relative
+to the individual payload, not the PIG file. The whole-model
+entry is byte zero; selected debris submodels and morph
+entry points use the descriptor offsets
+([POLYOBJ.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H#L142-L161),
+[draw](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L584-L613),
+[morph](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L499-L537)).
+The producer loads subobject offsets from SOBJ
+([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L322-L341)).
+Do not use the serialized memory pointer.
+
+### Opcode layout
+
+The DOS interpreter dispatches on a little-endian uint16
+opcode, zero through eight
+([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L106-L116),
+[dispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L161-L182)).
+All short operands below are unsigned where the assembly
+zero-extends them. Vectors occupy 12 bytes (three fixed-point
+components); UVL uses 12 bytes per vertex. Let n be the
+declared point/vertex count and q = (n & ~1) + 1 = 2*floor(n/2)+1.
+q is the number of 16-bit index words including the single pad
+word for an even vertex count.
+
+| Opcode | Command | Bytes | Fields relative to command start |
+|---:|---|---:|---|
+| 0 | EOF | 2 | End current list, return to caller |
+| 1 | DEFPOINTS | 4+12*n | count +2, vectors +4, destination indices 0..n-1 |
+| 2 | FLATPOLY | 30+2*q | n +2, point on plane +4, normal +16, color +28, n indices +30 |
+| 3 | TMAPPOLY | 30+2*q+12*n | same point/normal/indices as 2; local texture +28, UVL starts +30+2*q |
+| 4 | SORTNORM | 32 | unused short +2; normal +4, point +16, front relative offset +28, back +30 |
+| 5 | RODBM | 36 | local texture +2, top point +4, width field +16, bottom point +20, width field +32 |
+| 6 | SUBCALL | 20 | angle index +2, position +4, relative child offset +16, unused short +18 |
+| 7 | DEFP_START | 8+12*n | count +2, starting point index +4, pad +6, vectors +8 |
+| 8 | GLOW | 4 | glow index +2 |
+
+Evidence: [point definitions](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L214-L242),
+[flat](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L244-L297),
+[textured](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L309-L412),
+[sort](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L414-L453),
+[rod](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L455-L476),
+[subcall](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L479-L509),
+[glow](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L299-L306).
+The table labels rod fields by byte position: the DOS handler
+passes +16 as bottom width and +32 as top width; this study
+does not infer geometry or validate width values. The
+producer's initialization walk uses the same sizes and
+converts flat color indices before PIG serialization
+([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L524-L656));
+do not re-run color conversion or impose a POF color rule
+on these PIG bytes.
+
+For a triangle, q=3, flat size 36, textured size 72.
+For four vertices, q=5, flat size 40, textured size 88.
+The pad word is skipped, not a fourth/fifth point index.
+Normal polygon counts must be >=3 (producer checks) and
+<=25 (physical pointer list capacity); the debug draw
+assertion rejects n>=25, a stricter debug expectation.
+The downstream clipper's 100-point capacity is not the
+interpreter's 25
+([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L149-L153),
+[debug checks](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L260-L275),
+[producer checks](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L541-L586),
+[3D.INC](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/3D.INC#L115)).
+A zero-point definition enters a decrementing loop with
+no initial zero check, so require n>=1 and n<=1000-first,
+first<1000 (first=0 for opcode 1), using the physical
+robot_points[1000] allocated by the normal caller
+([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L138-L143)).
+Every polygon point number must be <1000 and defined
+before its potential read. Every opcode 3 or 5 texture
+index must be <n_textures, which #144 already bounds by
+50; it indexes the local texture list, not GameBitmaps
+directly. The producer checks highest textured polygon
+index+1 against the allocation count, but equality is
+an observed producer invariant, not the new consumer
+bound ([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L705-L724)).
+SUBCALL with supplied angles indexes anim_angles[10]
+([INFERNO.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/INFERNO.H#L43),
+[OBJECT.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.H#L394-L400)); model_count
+and animation compatibility are additional semantic checks.
+
+### Control flow and definition availability
+
+Each non-EOF advances to p+size. SORTNORM calls both
+p+front and p+back (back then front when facing, otherwise
+front then back) before resuming at p+32. SUBCALL pushes
+an instance transform, calls p+delta, pops it on return,
+then resumes at p+20. EOF returns from the current list.
+Relative operands are unsigned 16-bit. For the structural
+model, require delta>0, target has at least two bytes
+inside the same payload, and no overlap of independently
+decoded instruction spans. Normal forward edges strictly
+increase addresses; therefore the reachable instruction
+graph is acyclic. The conceptual return is maintained by
+the call stack, not a backward encoded jump.
+Acyclicity does not bound total repeated work: a shared
+child called twice can double the execution cost at each
+nesting level. The research analyzer resolves each
+address once, checks spans without requiring all bytes
+to be instructions, and computes costs/depths in reverse
+address order (execution count saturates at 2^63-1).
+No canonical alignment/padding contents or arbitrary
+reference-sized global limit is asserted. Forward checked
+subtraction before addition is needed in C89. Unknown
+opcodes and truncated commands are failures.
+
+![Synthetic command graph and byte positions](../research/figures/d1-polygon-command-stream.svg)
+
+The exact synthetic stream pictured is 186 bytes:
+offsets 0 DEFPOINTS n=3, 40 SORTNORM +34/+72,
+72 EOF, 74 FLATPOLY n=3, 110 EOF, 112 TMAPPOLY n=3
+texture 0, 184 EOF. Both children consume defined points.
+It executes seven commands, with nested call depth one.
+The EOF at 72 is the caller continuation, not the end
+of the model allocation.
+
+The point list is global scratch shared by nested calls;
+it is not saved/restored with the instance transform.
+For normal rendering define a bitset summary (R,D),
+where R are indices required upon entry and D are
+indices defined during execution. For sequential lists:
+
+```text
+R(A;B) = R(A) union (R(B) minus D(A))
+D(A;B) = D(A) union D(B)
+```
+
+SORTNORM merges both possible orders: union the required
+sets for A;B and B;A and union their definitions, then
+compose with the continuation. SUBCALL composes one child
+and continuation; EOF has empty R,D. Point definitions
+always execute; polygons may be culled, so include every
+potential point read. Each standalone entry should have
+empty R if started without any reliance on prior draws.
+This is a must-define model, not proof that a point's
+coordinates were computed in the correct transform or
+that clipping/geometry/normals are mathematically valid.
+Whole-object root zero and each declared root are
+inventoried independently. The authoring min/max reader
+and morph min/max reader expect opcode 1 or 7 at each
+declared root ([POLYOBJ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L638-L680),
+[MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L171-L203)); the
+whole-object entry need not begin with a point definition.
+
+There are two different stack resources. SORTNORM and
+SUBCALL consume interpreter call depth; only SUBCALL
+consumes one 3D instance-stack entry. The DOS physical
+instance stack has five entries
+([INSTANCE.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L65-L71),
+[save context](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L99-L125)).
+Whole-model draw already starts one instance; selected
+submodel draw starts one extra context. Thus the
+normal top-level budget is at most four nested SUBCALLs,
+or three from a separately drawn entry, assuming no
+additional caller contexts. Do not confuse that with
+the much deeper sort-call stack. Actual surrounding call
+contexts/stack budget require separate verification.
+
+GLOW sets a pending index only with a non-NULL glow
+pointer; a later facing textured polygon can read the
+index and reset it ([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L299-L306),
+[read/reset](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L330-L340)).
+The usual object renderer passes a single scalar address
+([OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L618-L673)); zero is the
+only valid consumed index for that caller. Do not invent
+a blanket shape/texture condition from GLOW; caller
+and conditional consumption analysis is distinct.
+The research tool inventories the operand, not full
+pending-glow-state validity.
+
+### Registered 1.5 inventory (fingerprint matched)
+
+| Opcode | Unique reachable instructions |
+|---|---:|
+| EOF | 1529 |
+| DEFPOINTS | 0 |
+| FLATPOLY | 525 |
+| TMAPPOLY | 3464 |
+| SORTNORM | 671 |
+| RODBM | 0 |
+| SUBCALL | 109 |
+| DEFP_START | 187 |
+| GLOW | 6 |
+| Total | 6491 |
+
+78 models, 187 declared submodel roots, no repeated root
+addresses and no commands exclusively reachable from
+separate roots. All 187 roots start with point definitions,
+all are reached from byte zero. At byte zero 55 models
+start with DEFP_START and 23 with SORTNORM (their
+descriptor root[0] differs from zero). Of 109 SUBCALLs,
+43 targets differ from the matching declared submodel
+root, all 43 start with SORTNORM and subsequently reach
+that root. The remaining 66 target the matching root
+directly. No angle index beyond declared submodels
+(reference observation, not a requirement that offsets
+be identical). Requiring equality would reject retail
+models. No duplicate sort targets or repeated command
+execution per modeled entry in this reference, but the
+synthetic test covers legitimate shared call targets.
+
+397170 decoded bytes out of 397544 allocated payload
+bytes, 374 skipped bytes in 187 two-byte runs (156 trailing
+bytes over all models); no overlapping spans, no odd
+command addresses. Do not require EOF at the last byte,
+or all bytes decoded, or even addressing solely from
+this inventory. No missing point definitions in the
+78 whole-model and 187 independent-entry summaries.
+
+| Quantity | Maximum observed |
+|---|---:|
+| Payload per model (bytes) | 31168 |
+| Unique instructions per model / executed per entry | 457 |
+| Submodels per model | 9 |
+| Nested interpreter calls | 32 |
+| Nested SUBCALL contexts from whole root / separately drawn roots | 4 / 0 |
+| Relative call displacement (bytes) | 20640 |
+| Points per definition / exclusive definition endpoint | 407 / 407 |
+| Referenced point index | 406 |
+| Vertices per polygon | 10 |
+| Texture-list index | 5 |
+| SUBCALL angle operand | 8 |
+| GLOW operand | 0 |
+
+### Morph is a separate consumer
+
+Morph has 200-element vector/delta/time arrays
+([MORPH.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.H#L65-L74)),
+reads the declared root definition's starting index
+and count ([MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L211-L243),
+[update](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L280-L319)), then passes
+an alternate vector pointer to a modified interpreter
+([MORPH.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L524-L537),
+[INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L710-L737),
+[alternate dispatch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L962-L989)).
+Eight declared root definitions exceed the morph
+array capacity, none end exactly at 200. This does not
+establish that those models are ever morphed. No global
+200-point restriction on the normal interpreter.
+
+The morph fan loop for a textured polygon with n>3 reads
+another U,V pair after drawing its last triangle:
+the final read is 8 bytes beyond that command's UVL
+array, not used for another draw
+([INTERP.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L866-L924)).
+Of 1808 such textured commands in the inventory, 18
+would have that hypothetical read extend beyond the
+model payload if this morph handler were invoked.
+Source/extent observation only: actual morph eligibility,
+memory allocation layout, extra index fetch, and
+runtime execution have not been tested. Do not reject
+the normal reference from this finding.
+
+### Reproduction and next increment
+
+76 source-derived synthetic checks passed, including
+all opcode sizes, 25/26, point/texture/angle bounds,
+EOF/truncation, overlapping spans, relative offset zero,
+two sort orders, different whole/submodel entries,
+SORTNORM wrapper SUBCALL, shared child and saturating
+call cost, and the exact diagram. Five identical
+reference PIG occurrences, archive SHA-256 unchanged.
+Only aggregate counts; no private bytes published.
+See [tools README](../../modern/tools/README.md) and
+[research journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md).
+
+Next C89 increment: implement bounded normal-command
+decoding/traversal (model-relative roots, operand spans,
+forward calls, continuation, local table bounds,
+nonoverlap; explicit bounded work/stack policy). Keep
+definition-flow, context/glow and transform semantics
+separable if needed for a small DOS/Win16 memory budget;
+test the reference before turning any conservative
+resource policy into a write gate. The measured maxima
+are not general format capacities. Do not recurse
+unboundedly on untrusted data or allocate by unchecked
+payload size. Separate morph eligibility/reads, LOD,
+network and overrides, geometric consistency and
+cache lifecycle. No C89 change, no platform build,
+original game runtime or complete private save matrix.
