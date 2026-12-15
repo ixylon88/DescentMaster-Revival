@@ -501,8 +501,9 @@ Ein kompatibles Referenzprofil; ausschließlich
 anonymisierte Ergebnisse, Referenzarchiv unverändert.
 Kein Originalspiel-Laufzeittest.
 
-### PR – Explosionen: Schadensabnahme, Impuls und Rotation
+### PR #172 – Explosionen: Schadensabnahme, Impuls und Rotation
 
+[PR #172](https://github.com/ixylon88/DescentMaster-Revival/pull/172) ·
 [Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#radial-explosion-damage-and-instantaneous-impulse).
 
 ![Lineare Schadens- und Impulsabnahme sowie inverse Massewirkung](figures/d1-explosion-damage-force.svg)
