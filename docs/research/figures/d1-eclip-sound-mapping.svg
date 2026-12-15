@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 590" font-family="Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Logische Sound-ID und PIG-Sounddatei</title>
+  <desc id="desc">Das historische Übersetzungsmodell benutzt im Normalmodus direkt Sounds und im Low-Memory-Modus vorher AltSounds. 255 im AltSounds-Feld beendet die Übersetzung ohne Geräusch. Physische Sound-IDs liegen im Bereich null bis 97 für die Referenz. Der PIG-Loader benötigt normal 98 Datensätze mit 1291749 Nutzbytes, im Low-Memory-Modus 35 mit 414467 Nutzbytes. Das Wandgeräusch entfällt, die Explosion bleibt zugeordnet.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#64748b"/></marker></defs>
+  <rect width="960" height="590" rx="16" fill="#f8fafc"/>
+  <g text-anchor="middle" fill="#172b43">
+    <text x="480" y="36" font-size="26" font-weight="bold">Zwei Tabellen statt einer festen Sounddatei</text>
+    <text x="480" y="61" font-size="15" fill="#526a80">Modell aus auskommentiertem DIGI.C und aktivem PIGGY.C</text>
+  </g>
+  <rect x="330" y="82" width="300" height="62" rx="10" fill="#eef2f7" stroke="#94a3b8"/>
+  <g text-anchor="middle" fill="#475569"><text x="480" y="106" font-size="18" font-weight="bold">Logische Sound-ID s</text><text x="480" y="129" font-size="15">Bei aktivem Zugriff: 0 ≤ s &lt; 250</text></g>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M330 113H180V198"/><path d="M630 113H735V157"/></g>
+  <g fill="#526a80" font-size="15" text-anchor="middle"><text x="180" y="158">Normalmodus</text><text x="735" y="104">Low-Memory</text></g>
+  <rect x="610" y="159" width="250" height="54" rx="9" fill="#e1eefb" stroke="#487eaf"/>
+  <g text-anchor="middle" fill="#234e77"><text x="735" y="181" font-size="18" font-weight="bold">a = AltSounds[s]</text><text x="735" y="201" font-size="14">250 Byte, Offset 22658</text></g>
+  <path d="M735 213V230" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M735 232L825 271L735 310L645 271Z" fill="#fff4d2" stroke="#b69236" stroke-width="1.5"/>
+  <text x="735" y="277" font-size="17" font-weight="bold" fill="#704c09" text-anchor="middle">a = 255?</text>
+  <path d="M645 271H570" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <text x="612" y="260" text-anchor="middle" font-size="14" fill="#526a80">Ja</text>
+  <rect x="330" y="245" width="238" height="52" rx="9" fill="#eef2f7" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text x="449" y="268" text-anchor="middle" font-size="17" font-weight="bold" fill="#475569">Kein Geräusch</text>
+  <text x="449" y="287" text-anchor="middle" font-size="13" fill="#475569">gewollte Auslassung</text>
+  <rect x="55" y="200" width="250" height="62" rx="9" fill="#e1eefb" stroke="#487eaf"/>
+  <g text-anchor="middle" fill="#234e77"><text x="180" y="223" font-size="18" font-weight="bold">p = Sounds[s]</text><text x="180" y="246" font-size="14">250 Byte, Offset 22408</text></g>
+  <path d="M735 310V332" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <text x="781" y="325" font-size="14" fill="#526a80">Nein</text>
+  <rect x="610" y="334" width="250" height="62" rx="9" fill="#e1eefb" stroke="#487eaf"/>
+  <g text-anchor="middle" fill="#234e77"><text x="735" y="358" font-size="18" font-weight="bold">p = Sounds[a]</text><text x="735" y="380" font-size="14">Voraussetzung: a &lt; 250</text></g>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M180 262V365H323"/><path d="M610 365H557"/></g>
+  <rect x="325" y="336" width="230" height="60" rx="9" fill="#e8f4ed" stroke="#29966d"/>
+  <g text-anchor="middle" fill="#216047"><text x="440" y="360" font-size="18" font-weight="bold">PIG-Sound p</text><text x="440" y="381" font-size="14">0 ≤ p &lt; 98 (Referenz)</text></g>
+  <text x="480" y="426" font-size="18" font-weight="bold" fill="#172b43" text-anchor="middle">Ausgewählte Sound-Nutzdaten in der originalen PIG</text>
+  <g font-size="15" fill="#172b43">
+    <text x="30" y="463" font-weight="bold">Normal · 98</text>
+    <text x="30" y="509" font-weight="bold">Low-Memory · 35</text>
+    <rect x="175" y="443" width="560" height="28" rx="6" fill="#487eaf"/>
+    <rect x="175" y="489" width="180" height="28" rx="6" fill="#29966d"/>
+    <text x="747" y="462">1.291.749 Byte</text>
+    <text x="367" y="508">414.467 Byte</text>
+  </g>
+  <rect x="30" y="538" width="900" height="35" rx="8" fill="#e8f4ed" stroke="#29966d"/>
+  <text x="480" y="561" text-anchor="middle" font-size="16" font-weight="bold" fill="#216047">67,9 % weniger gelesene Sounddaten · Wandgeräusch entfällt, Explosion bleibt zugeordnet</text>
+</svg>
