@@ -3449,3 +3449,79 @@ from pre-fix PR head 54778f2e7bbcbc1cbecc2e1bc62e2c96c84c11e1: all 94 unchanged
 local blob IDs matched that head exactly. The only changed
 executed source is modern/tools/verify_d1_streaming_positions.py,
 blob a3855eeb89b7b5f357074d25101a3c5262bf5520.
+
+
+## PR #153 – Normal model LOD and caller-owned lists
+
+Python 3.12.16, same archive reader/7z prerequisites and
+Registered reference hash as the polygon inventory above.
+Only numerical metadata and aggregate counts are printed.
+From repository root:
+
+```sh
+python3 modern/tools/inspect_d1_lod.py --self-test
+python3 modern/tools/inspect_d1_lod.py --archive /path/to/private-reference.7z
+# Or --pig /path/to/private/DESCENT.PIG
+python3 modern/tools/inspect_d1_object_bitmaps.py --self-test
+python3 modern/tools/inspect_d1_polygon_commands.py --self-test
+python3 modern/tools/inspect_d1_morph_models.py --self-test
+python3 modern/tools/inspect_d1_wall_bitmaps.py --self-test
+inkscape docs/research/figures/d1-lod-selection.svg --export-type=png --export-filename=/tmp/d1-lod-selection.png --export-width=1120
+```
+
+Expected: 34 self-test checks; 78 models, 24 edges,
+maximum chain three models, 14 target radii increase,
+24 payloads decrease, 13 root count changes, 8 texture
+counts decrease and none increase; no override outlier,
+maximum scale-50 threshold 22710100 raw, no signed
+domain violation. Four three-model chains with raw
+thresholds 931704, 1863232 at scale 8; ship chain 43→44
+both six, network start 156; 16 polygon weapons with
+eight inners, nonpolygon slot 7 contains 0/0/0.
+Five matching PIG occurrences and archive unchanged
+(SHA-256 of matching PIG
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe).
+Older 41 object bitmap, 76 polygon, 51 morph self-tests and
+wall bitmap self-test (65536 signed coordinates, four 4096
+rotations, six dimension/translation cases, eleven
+directory/candidate assertions, face/corner checks) passed.
+The selection oracle is mathematical, on the explicitly
+nonnegative representable threshold domain, not a runtime
+emulator. The weapon table inventory concerns declared
+polygon producers; its -1/-nonnegative reference check is
+not a saved-object acceptance predicate. Rendered SVG
+inspected. No local C89 or original game execution.
+
+Published source commit f6fb1c30a06725b403dfa7db4b251ecea1c3efc1,
+exact inspected source blob IDs:
+
+- MAIN/POLYOBJ.C: 9776ff78dd36a92e6e13c41cad607da45a70ada0
+- MAIN/POLYOBJ.H: 7bd62b7bb5126dea7f483be3a94c0147fcf10114
+- MAIN/BMREAD.C: f7273a9c56838545bba463ddcac219e1513ce3bb
+- MAIN/BM.C: 07f0c5dc309cbe5afad84d82c0836b707683d99e
+- 3D/POINTS.ASM: dae20fb492114fb88e3e71c2acba5bac20d91042
+- 3D/MATRIX.ASM: 1ad25187ee0ecd478dca67d06c2abc49d5f97032
+- MAIN/MENU.C: 5c2ebafe2c577f505324e5400514c130441f1e21
+- MAIN/OBJECT.C: abecf7abceb472073d56a69375a301185520a731
+- MAIN/MULTI.C: df5d76a818424d5e8f377f4fc12ae03522d64b95
+- MAIN/MULTI.H: 7c6773d80a860713dd7be9fc7f4e7eb6985563ff
+- MAIN/WEAPON.H: 17cb66bd1eab01b16361c766a3af4a3a4a505db7
+- MAIN/LASER.C: 4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647
+- MAIN/GAMESAVE.C: 60653fc8a80c4f41a5e799bbba13be31b3180f64
+- MAIN/STATE.C: 49acde87f394f336ab9167b3970d701ad7494204
+
+Exact local tested source/dependency blobs:
+
+- modern/tools/inspect_d1_lod.py: 44fa53afe2dc3698e4961364e790939f20a9c730
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- modern/tools/inspect_d1_morph_models.py: 725dd301c80fadcda08a98481c7af4ebc8085536
+- docs/research/figures/d1-lod-selection.svg: 9bf67d5c9c545cae832effbb73682e5b5563bcfe
+
+Existing inspected C89 reader blob (not changed or run):
+modern/core/dms_d1_pig.c: 5ea8928e118687dd7e8088372aefd76cfdfbcf06.
+CI tracked independently.
