@@ -982,3 +982,40 @@ consumers, including row-length table, end marker, tokens and
 decoded row width; establish actual reference inventory and
 synthetic counterexamples before expanding C89. Do not conflate
 bounded size words with valid compressed data or cache capacity.
+
+### PR #141 — D1 RLE row grammar research (2026-12-15)
+
+[PR #141](https://github.com/ixylon88/DescentMaster-Revival/pull/141)
+derives and verifies the exact DOS producer layout: signed LE32
+total z, h one-byte encoded row lengths L[i], rows concatenated,
+z=4+h+sum(L[i]); each nonempty encoded row has a final E0
+token, literals 00–DF, repetitions E1–FF followed by any value
+(including E0), counts 1–31. Each row produces exactly w pixels.
+Texture expansion uses independent input row offsets and
+unbounded marker-based decoding, hence #140 file-span bounds
+alone are insufficient. No canonical-compression or z<=raw
+decoder requirement. RLE structural model does not invent a
+new blanket positive dimension rule; no zero dimensions seen
+among reference RLE records. Max theoretical block extent 65284.
+
+Local Python audit: all 1472 RLE bitmaps and 85020 rows pass;
+924 64x64 RLE, 548 other dimensions, 696 normal/528 low-memory
+wall target RLE; 83 raw excluded. Compressed 2755893 vs 5858546
+raw-equivalent bytes (52.96% saving). Five identical PIG matches,
+archive unchanged. Synthetic grammar comparisons 77130, literal
+256, count/value 7936, generated rows 1024 with three comparisons
+each, 8 positive/15 negative blocks. Reusable diagnostic and
+rendered SVG, detailed source links in format notes and German
+research journal. No C89/writer change, retail game runtime or
+complete private save matrix.
+
+Next: implement the researched row consistency predicate in
+shared C89, after #140's bounded size word. Read h-byte length
+table then rows sequentially within z, checking each terminal
+marker and width without expanding pixels. Use fixed small
+scratch arrays (h and L <=255) and checked arithmetic; no
+retained metadata growth. Update synthetic fixtures that had
+placeholder RLE size words without encoded rows, add positive
+and negative C tests, compare old/new with independent Python
+model on temporary reference mutations. Cache lifecycle and
+unrelated consumers remain separate.
