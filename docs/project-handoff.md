@@ -893,3 +893,23 @@ authorization. Next clarify active sound references against
 the retail translation rather than impose unused table
 constraints, then UV/bitmap size/rotation access and remaining
 initial level context.
+
+PR #136 merged; both final CI workflows passed. Follow-up
+research statically corroborates the Registered DOS EXE sound
+translation and positional playback/stop paths. Normal and
+alternate are distinct 250-byte tables; only alternate 255
+omits playback. Positive translated values >=250 are outside
+the physical 250-slot array, N..249 are unregistered but in
+bounds (source NULL initialization, observed positional NULL
+guard). Stop translates and compares but does not index samples.
+Reference: ambient Eclip 3 s=121 -> p=42 / omitted; explosion
+Vclip 3 s=157 -> p=60 / p=1, shared by nine destruction sources,
+all source stop fields -1. 17 synthetic checks, 72 static
+anchors in nine ranges passed; one matching EXE and five matching
+PIG occurrences, archive unchanged. New script and rendered SVG
+checked locally, direct checkout unavailable. No original game
+execution, prior private matrices rerun, C89 change or new writer
+authorization. Next implement narrowly justified active
+logical/physical bounds (separate registered-record completeness),
+then UV/bitmap dimensions, rotation access and remaining level
+context. Keep actual mid-animation/sound restore game tests open.
