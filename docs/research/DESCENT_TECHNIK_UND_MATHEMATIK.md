@@ -3607,3 +3607,111 @@ Wiederherstellen eine Animation ohne Abschluss weiterläuft,
 stehen bleibt oder durch andere Vorgänge beendet wird, muss
 im Originalspiel untersucht werden. Keine neue C89-Regel,
 keine automatische Reparatur und keine neue Schreibfreigabe.
+
+## Spezialeffekte: Die Geräusche einer Wand ([PR #135](https://github.com/ixylon88/DescentMaster-Revival/pull/135))
+
+Bildanimation und Geräusch einer Wand sind verschiedene Ressourcen.
+Beim Levelstart untersucht [GAMESEQ.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C)
+alle Segmentseiten mit von null verschiedener kodierter Sekundärtextur.
+Über TmapInfo wird der Eclip bestimmt. Ist dessen sound_num
+(32 Bit, Offset +118) nicht -1, fordert die Engine ein dauerhaftes
+Positionsgeräusch am Mittelpunkt der Seite mit halber maximaler
+Lautstärke an. Eine Render- oder Wandprüfung findet hierbei nicht statt.
+
+Bei einem erfolgreichen Treffer liest
+[COLLIDE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C)
+dagegen den sound_num (16 Bit, Offset +16) des separaten
+Explosions-Vclips. Das kurze Geräusch wird am Trefferpunkt ohne
+Dauerschleife und mit voller angeforderter Lautstärke angefordert.
+Falls der Quell-Eclip ein Geräusch besitzt, wird das Ende dieses
+Geräuschs für die Segmentseite angefordert. Die mögliche
+Einmal-Animation der Wand verwendet eine andere Ressource.
+
+![Wandgeräusch beim Levelstart und separater Explosionssound beim Treffer](figures/d1-eclip-sound-consumers.svg)
+
+Zwischen logischer Sound-ID und physischer Sounddatei liegen zwei
+Tabellen mit je 250 Byte: Sounds und AltSounds.
+[BM.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C) lädt sie nacheinander.
+
+**Quellengrenze:** Laut [README.TXT](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/README.TXT)
+fehlt in der 1998 veröffentlichten Quelle fremder Low-Level-Soundcode.
+Die historische Übersetzungslogik und Positionsfunktionen in
+[DIGI.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/DIGI.C) sind auskommentiert beziehungsweise
+durch Stubs ersetzt. Das folgende Modell ist daher keine
+Bestätigung des Retail-Treibers.
+
+Seien $S$ und $A$ die beiden Tabellen und $s$ eine logische
+Sound-ID mit $0\le s<250$. Das historische Modell verwendet
+
+$$
+p_{\mathrm{normal}}(s)=S[s],\qquad
+p_{\mathrm{low}}(s)=
+\begin{cases}
+\varnothing & A[s]=255,\\
+S[A[s]] & 0\le A[s]<250.
+\end{cases}
+$$
+
+Die Werte 250 bis 254 sind keine gültigen Alternativindizes.
+Für eine registrierte Sounddatei gilt mit der Zahl $N$ der
+Sounddateien $0\le p<N$. Sounddatei null ist der erste
+Verzeichniseintrag (anders als bei den Bitmaps). Der explizite
+Auslassungswert 255 in A darf nicht pauschal mit einem fehlenden
+physischen Soundverweis in S gleichgesetzt werden.
+
+![Zweistufige Sound-ID-Zuordnung und Vergleich der gelesenen Nutzdaten](figures/d1-eclip-sound-mapping.svg)
+
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C) scannt im Low-Memory-Modus alle
+Alternativplätze, sodass unterschiedliche logische IDs denselben
+physischen Sound verwenden können. Für $R=\{0,\ldots,N-1\}$
+gilt die Menge ausgewählter Ressourcen:
+
+$$
+L=\{S[A[s]]\mid0\le s<250,\ A[s]<250\}\cap R.
+$$
+
+Sind $l_i$ die Nutzdatenlängen, so beträgt der Umfang der
+ausgewählten Daten normalerweise $\sum_{i\in R}l_i$, im
+Low-Memory-Modus $\sum_{i\in L}l_i$.
+
+| Aggregierter Referenzbefund | Normal | Low-Memory |
+|---|---:|---:|
+| Ausgewählte Sounddateien | 98 | 35 |
+| Ausgewählte Nutzdaten (Byte) | 1.291.749 | 414.467 |
+| Wandgeräusch des einen verknüpften Eclips | zugeordnet | ausgelassen |
+| Explosionsgeräusch des gemeinsamen Vclips | zugeordnet | zugeordnet |
+
+Das entspricht 67,9 % weniger gelesenen Sound-Nutzdaten. Die
+veröffentlichte Quelle reserviert den Puffer trotzdem anhand
+der Gesamtlänge aller Dateien (plus 16 Byte). Keine Messung
+der entsprechenden Arbeitsspeicherersparnis.
+
+Für den Editor ist außerdem die Begrenzung des Soundverzeichnisses
+wichtig. Mit Verzeichnisoffset $D$, Bitmapanzahl $B$, Soundanzahl
+$N$ und Dateigröße $F$ ist die Basis der Nutzdaten
+$P=D+8+17B+20N$. Für relativen Offset $o_i$ und Länge $l_i$
+prüfen wir ohne die möglicherweise überlaufende Addition:
+
+$$
+0\le o_i\le F-P,\qquad 0\le l_i\le F-P-o_i.
+$$
+
+Alle 98 Sound-Header der Referenz erfüllen diese Grenzen.
+Von 37 über deklarierte Texturen erreichbaren Eclips hat einer
+ein Wandgeräusch; neun mögliche Zerstörungsquellen verwenden
+denselben Explosions-Vclip. Keiner dieser neun Eclips besitzt
+ein eigenes zu stoppendes Geräusch. Die Rolle allein beweist
+keine konkrete Benutzung im Spiel. Beim Restore erfolgt die
+Sound-Initialisierung beim Levelstart vor dem Lesen der
+gespeicherten Seitentexturen; ein nach dem Restore fälschlich
+fortgesetztes Geräusch ist nicht im Spiel nachgewiesen.
+
+**Ausgeführte Prüfungen:** elf Übersetzungsfälle, elf gezielte
+Mutationen und sechs Inventar-/Grenzprüfungen bestanden.
+Referenzdatei unverändert, beide SVGs lokal gerendert und
+visuell geprüft. Siehe [Formatreferenz](../file-formats/D1_PIG_METADATA.md)
+und [Werkzeuganleitung](../../modern/tools/README.md).
+Keine Änderung des C89-Parsers oder Schreibpfads, kein
+Originalspieltest. Als Nächstes folgen die sichere Prüfung
+des Soundverzeichnisses und der Alternativindizes, danach
+UV-/Bitmap-Sicherheit und restlicher Level-Kontext.
