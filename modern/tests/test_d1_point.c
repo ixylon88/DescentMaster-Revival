@@ -88,6 +88,53 @@ static void test_lookup(void)
         found == DMS_D1_POINT_NO_SEGMENT, "maximum no-match scan");
 }
 
+static void test_visibility_masks(void)
+{
+    unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
+    long cube[24] = {0L,0L,U,U,0L,U,U,U,U,0L,U,U,
+                     0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    long face[12] = {0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    long q[3] = {U/2,U/2,U/2};
+    DmsD1PointMasks m;
+    check(dms_d1_point_masks(ids,cube,0U,q,16UL,&m) &&
+        !m.face && !m.side && !m.center, "radius 16 cube center");
+    q[0] = U+234L;
+    check(dms_d1_point_masks(ids,cube,0U,q,16UL,&m) &&
+        !m.face && !m.side && !m.center, "strict radius boundary -234");
+    q[0] = U+235L;
+    check(dms_d1_point_masks(ids,cube,0U,q,16UL,&m) &&
+        m.face == 64U && m.side == 8U && !m.center, "-235 sphere only");
+    q[0] = U+250L;
+    check(dms_d1_point_masks(ids,cube,0U,q,16UL,&m) &&
+        m.face == 64U && m.side == 8U && !m.center, "-250 center accepted");
+    q[0] = U+251L; q[1] = -235L;
+    check(dms_d1_point_masks(ids,cube,0U,q,16UL,&m) &&
+        m.face == 80U && m.side == 12U && m.center == 8U,
+        "face bits per side, sphere vs center");
+    check(dms_d1_point_masks(ids,cube,0U,q,0UL,&m) &&
+        m.face == 64U && m.side == m.center && m.center == 8U, "radius zero");
+    face[11] = U/2; q[0] = U/4; q[1] = 3L*U/4; q[2] = U/8;
+    check(dms_d1_side_masks(ids,face,1,q,16UL,&m) &&
+        (m.face == 1U || m.face == 2U) && m.side == 1U && m.center == 1U,
+        "fold either: one face enough");
+    face[11] = -U/2; q[2] = -U/8;
+    check(dms_d1_side_masks(ids,face,1,q,16UL,&m) &&
+        (m.face == 1U || m.face == 2U) && !m.side && !m.center,
+        "fold both: face bit set while center and side pass");
+    q[2] = -U;
+    check(dms_d1_side_masks(ids,face,1,q,16UL,&m) &&
+        m.face == 3U && m.side == 1U && m.center == 1U, "both faces fail");
+    check(!dms_d1_point_masks(ids,cube,0U,q,0x80000000UL,&m) &&
+        !m.face && !m.side && !m.center,"signed radius limit");
+    q[0] = U/2; q[1] = U/2; q[2] = -U;
+    face[11] = 0L;
+    check(!dms_d1_side_masks(ids,face,1,q,2147483647UL,&m) &&
+        !m.face && !m.side && !m.center, "radius subtraction underflow");
+    check(!dms_d1_point_masks(ids,cube,0U,q,16UL,NULL),"null mask");
+    check(!dms_d1_point_masks(ids,cube,64U,q,16UL,&m) &&
+        !m.face && !m.side && !m.center,"invalid topology mask");
+}
+
 int main(void)
 {
     unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
@@ -125,6 +172,7 @@ int main(void)
     ids[7] = 7U;
     q[0] = -2147483647L-1L;
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
+    test_visibility_masks();
     test_lookup();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
