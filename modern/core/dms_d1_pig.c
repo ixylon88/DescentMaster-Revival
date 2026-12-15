@@ -519,6 +519,158 @@ static int texture_translation(PigReader *r, unsigned char textures[BITMAP_SET_B
     return 1;
 }
 
+/* The pending frontier is a consumer validation policy, not a POF
+   format capacity. Keep its memory/work bounded on 16-bit targets;
+   the original runtime can expand shared calls repeatedly. */
+#define MODEL_PENDING 128U
+#define MODEL_COMMAND_LIMIT 65536UL
+#define MODEL_POINT_CAPACITY 1000U
+#define MODEL_POLYGON_CAPACITY 25U
+#define MODEL_ANGLE_CAPACITY 10U
+
+typedef struct ModelCommand {
+    unsigned int length, first_call, second_call;
+    int eof;
+} ModelCommand;
+
+/* Read only the header and consumed index operands. Point vectors,
+   normal/color values, pad words and UVLs are extent-checked, not
+   interpreted. All arithmetic below is bounded before multiplication. */
+static int model_command(PigReader *r, unsigned long start, unsigned long size,
+    unsigned long off, unsigned int textures, ModelCommand *cmd)
+{
+    unsigned char b[30U + 2U * MODEL_POLYGON_CAPACITY];
+    unsigned long remaining = size - off;
+    unsigned int op, n, first, header, i;
+    if (remaining < 2UL ||
+        (r->pos != start + off && !seek_to(r, start + off)) ||
+        !take(r, b, 2U)) return 0;
+    op = le16(b);
+    cmd->first_call = cmd->second_call = 0U;
+    cmd->eof = op == 0U;
+    switch (op) {
+    case 0U:
+        cmd->length = 2U;
+        break;
+    case 1U:
+    case 7U:
+        header = op == 1U ? 4U : 8U;
+        if (remaining < header || !take(r, b+2U, header-2U)) return 0;
+        n = le16(b+2U);
+        first = op == 1U ? 0U : le16(b+4U);
+        if (n == 0U || first >= MODEL_POINT_CAPACITY ||
+            n > MODEL_POINT_CAPACITY - first) return 0;
+        cmd->length = header + 12U*n;
+        break;
+    case 2U:
+    case 3U:
+        if (remaining < 4UL || !take(r, b+2U, 2U)) return 0;
+        n = le16(b+2U);
+        if (n < 3U || n > MODEL_POLYGON_CAPACITY) return 0;
+        cmd->length = 30U + 2U*((n & ~1U)+1U);
+        if (op == 3U) cmd->length += 12U*n;
+        if (remaining < cmd->length || !take(r, b+4U, 26U+2U*n)) return 0;
+        if (op == 3U && le16(b+28U) >= textures) return 0;
+        for (i = 0U; i < n; ++i)
+            if (le16(b+30U+2U*i) >= MODEL_POINT_CAPACITY) return 0;
+        break;
+    case 4U:
+        cmd->length = 32U;
+        if (remaining < cmd->length || !take(r, b+2U, 30U)) return 0;
+        cmd->first_call = le16(b+28U);
+        cmd->second_call = le16(b+30U);
+        if (!cmd->first_call || !cmd->second_call) return 0;
+        break;
+    case 5U:
+        cmd->length = 36U;
+        if (remaining < cmd->length || !take(r, b+2U, 2U) ||
+            le16(b+2U) >= textures) return 0;
+        break;
+    case 6U:
+        cmd->length = 20U;
+        if (remaining < cmd->length || !take(r, b+2U, 18U) ||
+            le16(b+2U) >= MODEL_ANGLE_CAPACITY) return 0;
+        cmd->first_call = le16(b+16U);
+        if (!cmd->first_call) return 0;
+        break;
+    case 8U:
+        cmd->length = 4U; /* Pending glow/caller semantics separate. */
+        break;
+    default:
+        return 0;
+    }
+    return remaining >= cmd->length;
+}
+
+/* Sorted descending, deduplicate identical entries (shared calls).
+   Pop the smallest. All edges advance, so earlier decoded starts
+   cannot reappear. The preceding end suffices to detect overlaps. */
+static int model_enqueue(unsigned long pending[MODEL_PENDING],
+    unsigned int *count, unsigned long off, unsigned long size)
+{
+    unsigned int i, j;
+    if (size < 2UL || off > size-2UL) return 0;
+    for (i = 0U; i < *count && pending[i] > off; ++i) {}
+    if (i < *count && pending[i] == off) return 1;
+    if (*count == MODEL_PENDING) return 0;
+    for (j = *count; j > i; --j) pending[j] = pending[j-1U];
+    pending[i] = off;
+    ++*count;
+    return 1;
+}
+
+static int model_stream(PigReader *r, unsigned long start, unsigned long size,
+    const unsigned char *roots, unsigned int n, unsigned int textures)
+{
+    unsigned long pending[MODEL_PENDING], off, end = 0UL, work = 0UL;
+    unsigned int count = 0U, i;
+    ModelCommand cmd;
+    if (!model_enqueue(pending, &count, 0UL, size)) return 0;
+    for (i = 0U; i < n; ++i)
+        if (!model_enqueue(pending, &count, le32(roots+4U*i), size)) return 0;
+    while (count) {
+        off = pending[--count];
+        if (off < end || work == MODEL_COMMAND_LIMIT ||
+            !model_command(r, start, size, off, textures, &cmd)) return 0;
+        ++work;
+        end = off + cmd.length;
+        if (cmd.eof) continue;
+        /* Both calls and the continuation are potential consumers.
+           Subtract first, so a hostile displacement cannot wrap. */
+        if (!model_enqueue(pending, &count, end, size)) return 0;
+        if (cmd.first_call &&
+            (cmd.first_call > size - off - 2UL ||
+             !model_enqueue(pending, &count, off+cmd.first_call, size))) return 0;
+        if (cmd.second_call &&
+            (cmd.second_call > size - off - 2UL ||
+             !model_enqueue(pending, &count, off+cmd.second_call, size))) return 0;
+    }
+    return 1;
+}
+
+/* Revisit each descriptor instead of retaining 85 root tables or
+   allocating a model-sized buffer. The first pass established the
+   complete descriptor/payload/tail boundary. */
+static int model_payloads(PigReader *r, const DmsD1PigMetadata *m,
+    unsigned long descriptors, unsigned long payload, unsigned long tail)
+{
+    unsigned char b[52], textures;
+    unsigned int i, n;
+    unsigned long desc, size;
+    for (i = 0U; i < m->models; ++i) {
+        desc = descriptors + 734UL*i;
+        if (!seek_to(r, desc) || !take(r, b, sizeof(b)) ||
+            !seek_to(r, desc+730UL) || !take(r, &textures, 1U)) return 0;
+        n = m->model_submodels[i];
+        size = le32(b+4U);
+        if (le32(b) != n || textures > MODEL_TEXTURE_CAPACITY ||
+            size > tail-payload ||
+            !model_stream(r, payload, size, b+12U, n, textures)) return 0;
+        payload += size;
+    }
+    return payload == tail && seek_to(r, tail);
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
@@ -526,7 +678,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned char b[22], indices[600], required[85], parents[10];
     unsigned char pointers[OBJECT_SET_BYTES], model_textures[3];
     EffectRange range;
-    unsigned long payload = 0UL, size, robot_start, joint_end;
+    unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
@@ -559,6 +711,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         !count(r, 85U, &m->models)) return 0;
     for (i = m->models; i < 85U; ++i)
         if (required[i] != 0U) return 0;
+    descriptors = r->pos;
     for (i = 0U; i < m->models; ++i) {
         /* Packed polymodel: parents 452..461, textures 730..732. */
         if (!take(r, b, 8U) || !skip(r, 444UL) ||
@@ -574,7 +727,10 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         payload += size;
     }
     /* Remaining fixed tables and bitmap translation in this DOS ABI. */
-    if (!skip(r, payload) || r->limit - r->pos != 6640UL) return 0;
+    if (r->limit - r->pos < 6640UL ||
+        payload != r->limit - r->pos - 6640UL) return 0;
+    tail = r->pos + payload;
+    if (!model_payloads(r, m, descriptors, r->pos, tail)) return 0;
     return object_textures(r, pointers, &range, texture_bitmaps) &&
         texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }
