@@ -885,3 +885,128 @@ allocation boundary 2/2, sparse file size boundary 2/2 also passed
 using the pre-#136 baseline. Earlier full private save/archive
 matrices and original game playback not rerun. No writer change
 or complete resource validation claim.
+
+## Wall bitmap dimensions, translation and compiled UVs (after PR #138)
+
+Scope: source-derived wall-rendering and texture-merge prerequisites,
+with a matched Registered PIG/HOG inventory. The pinned published
+[DOS source](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1)
+is the control-flow/arithmetic evidence, not a fresh retail EXE
+disassembly or in-game playback test.
+
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C)
+reads the 17-byte bitmap headers in directory order; bitmap ID i
+(1 <= i <= B) corresponds to header D+8+17(i−1). Bitmap zero is a
+built-in 64x64 placeholder, not a disk directory record. Header
+relative fields: dflags at +8, width byte +9, height byte +10,
+flags +11, average color +12, signed relative offset +13.
+Width/row stride is width_byte + 256 if dflags bit 7 is set,
+otherwise width_byte. Height is the byte at +10. Bit 6 of dflags
+denotes animated names, not width or RLE. The RLE bit is 8 in
+flags (+11), as in
+[GR.H](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/GR.H).
+With P=D+8+17B+20N and F=file length, the payload offset o must
+be nonnegative and <=F−P. Raw bitmap page-in reads width*height
+bytes. RLE page-in reads a signed 32-bit size z, then z−4 bytes;
+require room for the size word, 4<=z<=F−P−o. These are file-span
+conditions, not proof of valid compressed rows, cache arithmetic,
+or same-size payloads; the generic DOS RLE decoder has further
+conditions to investigate. No blanket dimension rule for all
+directory bitmaps.
+
+GameBitmapXlat consists of 1800 little-endian uint16 entries
+immediately before D. In low-memory page-in, a nonzero registered
+original bitmap is translated once, without another xlat lookup.
+Original zero bypasses disk paging/translation; zero as a translated
+target refers to the built-in placeholder. A positive translated
+slot beyond B lacks a registered record, while >=1800 is outside
+the physical array. Do not impose a blanket registered range on
+unused xlat entries. For positive original IDs, the source's
+pre-translation checks are not repeated after translation.
+The source copies the selected bitmap descriptor back to the
+original slot. Full paging/cache lifecycle and data validity remain
+separate from this static one-hop inventory.
+
+[RENDER.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C)
+render_face selects the primary bitmap or, for nonzero encoded
+secondary texture, merges both.
+[TEXMERGE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/TEXMERGE.C)
+allocates a 64x64 merge cache, masks the top texture ID with
+0x3fff and gets orientation from the upper two bits. Its explicit
+super-transparent merge loops read the top pixel by the following
+source coordinate for destination x,y in 0..63:
+
+| Orientation | Source x,y | Source linear index |
+|---|---|---|
+| 0 | x,y | 64y+x |
+| 1 | 63−y,x | 64x+63−y |
+| 2 | 63−x,63−y | 64(63−y)+63−x |
+| 3 | y,63−x | 64(63−x)+y |
+
+All four are bijections of the 64x64 raster; source index 0..4095.
+The normal merge dispatches to assembler entry points (the same
+formulas are in its commented historical loops); the super-transparent
+C loops are the directly examined rotation evidence. No new rule
+on the two-bit orientation values. A secondary texture with low
+14 bits zero and nonzero orientation is not the zero sentinel.
+The affine
+[TMAP_LIN.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/TMAP_LIN.ASM)
+extracts the wrapped six-bit x/y coordinates by shifts; examined
+perspective loop in
+[TMAP_PER.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/TMAP_PER.ASM)
+reduces signed division results to six-bit coordinates as well.
+[NTMAP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/NTMAP.C)
+scales 16.16 UVs by 64 instead of using bitmap width/height.
+[RLE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C)
+texture expansion uses a fixed 64-row table and 64x64 target,
+unlike generic sprite decoding. A 64x64 shape is therefore a
+well-supported conservative wall-texture layout prerequisite,
+not a necessary-and-sufficient proof of safe raster arithmetic
+or a universal bitmap restriction.
+
+[GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMEMINE.C)
+decodes the four stored RDL UVL vertices of an external/walled
+side as signed int16 u,v multiplied by 32 (16.16), unsigned
+uint16 l multiplied by 2. With signed raw UV q, normalized
+coordinate q/2048; the initial 64-times scaled fixed value is
+q*2048, representable in signed 32 bits for the entire stored
+domain. Affine texel coordinate floor(q/32) modulo 64 is 0..63.
+Do not require q to be 0..2048. The full perspective interpolation,
+lighting arithmetic and framebuffer address safety are not proved
+by this local identity. STATE.C restores side texture fields,
+not these original RDL UVL coordinates.
+
+Inventory: 1555 bitmap records, 998 of size 64x64, 557 other
+dimensions, 1472 RLE, 548 non-64 RLE, three width-extension records;
+no zero dimensions, invalid offsets or basic page-in spans.
+Source-derived candidates are distinct original bitmaps in the
+declared texture map, directly wall-changing Eclip frames, and
+critical substitutions of a noncritical wall-changing effect
+(current frame for a static target, all frames for an advancing
+target; see
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C)).
+These are conservative candidates, not a complete all-resource
+reachability proof.
+
+| Group | Normal distinct targets | Low-memory distinct targets |
+|---|---:|---:|
+| Declared texture map | 581 | 492 |
+| Wall Eclip frames | 221 | 137 |
+| Critical alternates | 29 | 19 |
+| Union | 765 | 592 |
+
+Every listed target was registered and exactly 64x64; no placeholder,
+bad input or bad translated index in these groups. Union 696
+normal RLE targets, 528 low-memory RLE targets. Five matched PIG
+roots with paired HOGs, two distinct HOG hashes and 30 distinct
+RDL hashes. 91998 side records, 58502 stored UVL faces (56932
+outside the normalized unit interval), 234008 UVL vertices,
+468016 UV components (124744 negative, 82095 above 1), raw
+extent −20610..23034. 8243 nonzero overlays, orientation counts
+4949/676/1722/896; no texture outlier or encoded texture-zero
+overlay in this particular corpus. Synthetic tests exercise the
+encoded-zero case. Archive unchanged. This does not establish
+actual visibility, runtime states, or all custom levels.
+No new C89 rule or writer authorization. Next implement narrowly
+scoped bitmap header/span and wall-candidate/one-hop translation
+prerequisites, separately derive bounded RLE row validation.
