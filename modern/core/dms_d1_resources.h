@@ -5,7 +5,9 @@
 
 /* Selected save references to independently read DOS Registered PIG metadata. */
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]);
-/* Draw prerequisites for scheduled explosion stages of a saved polygon target. */
+/* Physical Robot_info access in the scheduled secondary explosion. */
+int dms_d1_resource_explosion_spawn_index(const unsigned char p[264], int spawn);
+/* Model draw / Dead source and clip-union prerequisites of scheduled targets. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion);
 int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24]);

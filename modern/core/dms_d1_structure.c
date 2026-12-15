@@ -350,6 +350,11 @@ static int explosion_targets(Reader *r, unsigned long start,
         moved = 1;
         r->report->offset = offset;
         if (!take(r, record, sizeof(record))) return 0;
+        if (!dms_d1_resource_explosion_spawn_index(record, spawn[i / 8U] & mask)) {
+            r->report->section = "explosion spawn robot index";
+            r->status = DMS_D1_STRUCTURE_RESOURCE;
+            return 0;
+        }
         if (!dms_d1_resource_explosion_target(r->resources, record,
                 spawn[i / 8U] & mask, deletion[i / 8U] & mask)) {
             r->status = DMS_D1_STRUCTURE_RESOURCE;

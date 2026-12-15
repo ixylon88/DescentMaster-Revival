@@ -1,5 +1,7 @@
 # D1 registered DOS PIG: dying and dead model references
 
+**Historical scope:** the later [nonpolygon explosion union check](D1_EXPLOSION_TARGET_UNION.md) additionally classifies the physical Dead slots, including undeclared capacity. The earlier polygon requirements and reported historical measurements remain unchanged.
+
 Increment for [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54),
 [PR #157](https://github.com/ixylon88/DescentMaster-Revival/pull/157),
 after [inner weapon model validation](D1_INNER_WEAPON_VALIDATION.md).

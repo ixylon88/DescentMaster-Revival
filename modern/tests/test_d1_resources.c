@@ -131,13 +131,112 @@ static void explosion_models(void)
     check(dms_d1_resource_explosion_target(&m,o,1,0), "inner draw shares reset mask");
 }
 
+static void explosion_union(void)
+{
+    DmsD1PigMetadata m;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o));
+    m.models = 2U; m.vclip_frames[0] = 5U; m.vclip_frames[69] = 2U;
+    m.vclip_frames[65] = 3U; m.vclip_positive_time[65] = 1U;
+    m.vclip_positive_time[0] = 1U;
+    o[4] = 4U; o[12] = 0U;
+    put32(o+188U, 85UL);
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "nonpolygon physical source 85 rejected");
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "spawn can reach deletion on nonpolygon");
+    check(dms_d1_resource_explosion_target(&m,o,0,0), "inactive stages ignore stale union");
+    put32(o+188U, 0xffffffffUL);
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "negative source is not sentinel");
+    o[13] = 2U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "flagged target outside scope");
+    o[13] = 0U; o[4] = 255U;
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "unused target outside scope");
+    o[4] = 4U;
+    put32(o+188U, 84UL);
+    check(dms_d1_resource_explosion_target(&m,o,1,1), "physical source 84 not declared is valid");
+    m.model_dead[84] = 255U;
+    check(dms_d1_resource_explosion_target(&m,o,1,1), "unconsumed new union word out of scope");
+    o[12] = 4U;
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "visible clip cannot consume unknown dead value");
+    m.model_dead[84] = 70U;
+    o[196] = 1U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "new sparse clip 69 frame valid");
+    o[196] = 2U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "new clip frame exclusive bound");
+    m.model_dead[84] = 71U;
+    o[196] = 0U;
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "new clip 70 out of range");
+    m.model_dead[84] = 2U;
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "undefined clip slot");
+    m.model_dead[84] = 1U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "zero replacement is clip zero");
+    m.model_dead[84] = 0U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "absent link has no new clip consumer");
+    o[12] = 0U; o[10] = 13U;
+    m.model_dead[84] = 70U;
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "hidden clip must advance");
+    m.model_dead[84] = 66U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "hidden clip with positive duration");
+    put32(o+192U, 0x80000000UL);
+    check(!dms_d1_resource_explosion_target(&m,o,1,0), "hidden clip time bound reused");
+    put32(o+192U, 0UL);
+    o[12] = 5U; o[196] = 3U;
+    check(!dms_d1_resource_explosion_target(&m,o,0,1), "visible and control require both checks");
+    o[12] = 2U; o[10] = 0U;
+    m.model_dead[84] = 255U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "fireball draws via object ID");
+    o[12] = 7U;
+    check(dms_d1_resource_explosion_target(&m,o,0,1), "weapon draw uses weapon definition");
+    m.model_dying[1] = 255U; m.model_dead[1] = 1U;
+    put32(o+188U, 1UL);
+    check(dms_d1_resource_explosion_target(&m,o,1,0), "nonpolygon spawn bypasses dying");
+}
+
+static void explosion_spawn_indices(void)
+{
+    unsigned char o[264];
+    unsigned int i;
+    memset(o, 0, sizeof(o));
+    o[4] = 4U;
+    o[5] = 0U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "player id zero fits robot table");
+    o[5] = 29U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "last physical robot slot");
+    o[5] = 30U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "one past physical robot table");
+    check(dms_d1_resource_explosion_spawn_index(o, 0), "delete alone never reads robot sound");
+    o[5] = 255U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "unsigned high ID is not sentinel");
+    o[4] = 255U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "unused target outside snapshot scope");
+    o[4] = 2U; o[13] = 2U;
+    check(dms_d1_resource_explosion_spawn_index(o, 1), "flagged target outside snapshot scope");
+    o[13] = 0U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "robot also needs physical bound");
+    o[4] = 11U; o[12] = 1U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "polygon clutter shares sound lookup");
+    o[12] = 0U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 1), "hidden clutter shares sound lookup");
+    o[4] = 9U; o[5] = 29U;
+    check(dms_d1_resource_explosion_spawn_index(o, 128), "nonzero bitset flag activates check");
+    o[5] = 30U;
+    check(!dms_d1_resource_explosion_spawn_index(o, 128), "bitset flag rejects index 30");
+    o[4] = 1U;
+    for (i = 0U; i < 256U; ++i) {
+        o[5] = (unsigned char)i;
+        check(dms_d1_resource_explosion_spawn_index(o, 1) == (i < 30U),
+            "all unsigned object IDs");
+    }
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
+    explosion_spawn_indices();
     weapon_inner_models();
     explosion_models();
+    explosion_union();
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
     m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
     m.wall_frames[25] = 7U; m.homing[15] = 1U;

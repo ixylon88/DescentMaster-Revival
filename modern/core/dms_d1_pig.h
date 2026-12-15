@@ -17,8 +17,12 @@ typedef struct DmsD1PigMetadata {
     unsigned char wall_play_time[30][4]; /* raw little-endian signed play_time */
     unsigned char model_override_modes[85]; /* flags above; zero for undeclared models */
     unsigned char weapon_inner_model[30]; /* raw signed byte; zero for undeclared weapons */
-    /* 0 = absent/undeclared; otherwise target ID + 1 (1..85). */
-    unsigned char model_dying[85], model_dead[85];
+    /* 0 = absent/unused; 1..85 = target ID + 1. */
+    unsigned char model_dying[85];
+    /* For all physical Dead source slots: 0 = -1, 1..85 = raw
+       value + 1, 255 = another present value. Declared source
+       slots still require actual declared model targets. */
+    unsigned char model_dead[85];
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */

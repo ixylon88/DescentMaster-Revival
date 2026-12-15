@@ -1,5 +1,7 @@
 # D1 DGSS v7: scheduled polygon explosion model transitions
 
+**Historical scope:** the later [nonpolygon explosion union check](D1_EXPLOSION_TARGET_UNION.md) additionally classifies the physical Dead slots, including undeclared capacity. The earlier polygon requirements and reported historical measurements remain unchanged.
+
 Increment for [#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54),
 [PR #158](https://github.com/ixylon88/DescentMaster-Revival/pull/158)
 after [replacement table bounds](D1_MODEL_REPLACEMENT_VALIDATION.md).

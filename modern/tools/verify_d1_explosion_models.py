@@ -52,15 +52,21 @@ def metadata(old, new, pig):
     assert bytes(a)[:prefix] == bytes(b)[:prefix]
     for table, decoded in zip((b.model_dying,b.model_dead),info[2]):
         assert list(table[:len(decoded)]) == [x+1 for x in decoded]
-        assert not any(table[len(decoded):])
+    # Later consumer validation may classify unused physical Dead slots.
+    assert not any(b.model_dying[len(info[2][0]):])
     return a,b,info
 
 
 def expected(p, spawn, deletion, info):
     sizes, models, (dying,dead), inner, textures = info
-    if not (spawn or deletion) or p[4] == 255 or p[12] != 1 or p[13] & 2:
+    if not (spawn or deletion) or p[4] == 255 or p[13] & 2:
         return True
     m, = struct.unpack_from('<I',p,188)
+    # This historical matrix covers polygon draws. Its nonpolygon
+    # activation controls use a physical source and no union clip
+    # consumer, so are accepted by both #158 and subsequent readers.
+    if p[12] != 1:
+        return True
     bits,override = struct.unpack_from('<Ii',p,252)
     chosen = {i for i in range(32) if bits & (1 << i)}
 
@@ -195,8 +201,9 @@ def archives(old,new,path):
             inventory['scheduled targets'] += 1
             active = p[4] != 255 and not p[13] & 2 and p[12] == 1
             inventory['live polygon targets'] += active
-            ok = trial(old,new,data,p,spawn,deletion,actual)
-            inventory['live polygon targets accepted'] += active and ok
+            if active:
+                ok = trial(old,new,data,p,spawn,deletion,actual)
+                inventory['live polygon targets accepted'] += ok
         # A separate coverage matrix changes the part mask and requests
         # hypothetical stages on original normal polygon records.
         for p in records:

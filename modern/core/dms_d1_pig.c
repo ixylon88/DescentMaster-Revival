@@ -472,26 +472,31 @@ static int model_texture_slots(unsigned char used[OBJECT_SET_BYTES],
 }
 
 /* Two fixed signed 32-bit replacement tables follow the gauge IDs.
-   Only declared source models are covered here. -1 means no replacement;
-   every other value names a declared model, including zero. These are
-   single-step runtime lookups, not chains like the simpler-model links. */
+   Declared source links require -1 or a declared model. Unlike Dying,
+   Dead can be indexed through a nonpolygon render union; classify all
+   physical Dead slots without rejecting otherwise unused capacity. */
 static int model_replacements(PigReader *r, DmsD1PigMetadata *m)
 {
     unsigned char b[4];
-    unsigned int table, i;
+    unsigned int table, i, sources;
     unsigned char *links;
     unsigned long target;
     if (!skip(r, 160UL)) return 0;
     for (table = 0U; table < 2U; ++table) {
         links = table ? m->model_dead : m->model_dying;
-        for (i = 0U; i < m->models; ++i) {
+        sources = table ? 85U : m->models;
+        for (i = 0U; i < sources; ++i) {
             if (!take(r, b, sizeof(b))) return 0;
             target = le32(b);
             if (target == 0xffffffffUL) continue;
-            if (target >= m->models) return 0;
-            links[i] = (unsigned char)(target + 1UL);
+            if (i < m->models && target >= m->models) return 0;
+            /* The only other immediate consumer of the written
+               union field is a clip index (<70). Retain all values
+               that can be physical indices; larger/negative present
+               values are equivalent for these bounded consumers. */
+            links[i] = target < 85UL ? (unsigned char)(target + 1UL) : 255U;
         }
-        if (!skip(r, (85UL - m->models) * 4UL)) return 0;
+        if (!skip(r, (85UL - sources) * 4UL)) return 0;
     }
     return 1;
 }
