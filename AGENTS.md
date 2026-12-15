@@ -1,9 +1,9 @@
 # Für jede Arbeit an DescentMaster-Revival
 
-Lies bei einem neuen Chat oder Checkout zuerst die
-[Projektübergabe](docs/project-handoff.md), die relevanten Formatdokumente
-und das zugehörige Issue. Prüfe den aktuellen Stand von `dev` und offenen
-PRs; ältere Chat-Aussagen sind kein Ersatz für den tatsächlichen Stand.
+Lies bei einem neuen Chat oder Checkout zuerst den
+[Forschungsbericht mit Projektübergabe](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md),
+die relevanten Formatdokumente und das zugehörige Issue. Prüfe den
+aktuellen Stand von `dev` und offenen PRs; ältere Chat-Aussagen sind kein Ersatz für den tatsächlichen Stand.
 
 ## Reproduzierbare Arbeit
 
@@ -98,7 +98,9 @@ genügt ein Vermerk, falls kein neuer Forschungsbefund entsteht.
   unabhängigen Quelltextbestand übernehmen.
 
 Arbeite über PRs gegen `dev`, nicht direkt auf geschützten Branches.
-Aktualisiere die Projektübergabe bei relevanten Architektur-, Status- oder
-Werkzeugänderungen. Die vorstehenden Sicherheitsziele beschreiben auch
-noch offene Arbeiten; sie sind keine Aussage, dass der aktuelle Editor
+Aktualisiere die Projektübergabe im zentralen Forschungsbericht bei
+relevanten Architektur-, Status- oder Werkzeugänderungen.
+[Die bisherige Handoff-Datei](docs/project-handoff.md) ist nur ein
+Wegweiser; führe dort keine zweite Chronik oder Statusliste.
+Die vorstehenden Sicherheitsziele beschreiben auch noch offene Arbeiten; sie sind keine Aussage, dass der aktuelle Editor
 bereits alle Schreibpfade vollständig absichert.
