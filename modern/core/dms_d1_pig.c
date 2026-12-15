@@ -53,6 +53,7 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 #define PIG_FIXED_TAIL 6640UL
 #define PIG_FINAL_SOUND_MAP 1824UL
 #define PIG_PLAYER_EXP_VCLIP 1684UL
+#define PIG_ROBOT_RADIUS_ID 2430UL /* ObjId[2] in the fixed tail */
 #define PIG_VCLIP_START 22912UL
 #define PIG_BITMAP_XLAT_BYTES 3600UL
 #define SOUND_SET_BYTES ((250U + 7U) / 8U)
@@ -171,7 +172,8 @@ static void robot_explosion(DmsD1ExplosionMetadata *m, DmsD1ExplosionBitmapMetad
 static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     const unsigned char indices[600], unsigned char required[85],
     unsigned int gun_starts[85], DmsD1ExplosionMetadata *e,
-    DmsD1ExplosionBitmapMetadata *v, unsigned int id,
+    DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
+    unsigned char robot_models[30], unsigned int id,
     const unsigned char sound_slots[SOUND_SET_BYTES])
 {
     unsigned char b[486];
@@ -185,6 +187,10 @@ static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     *boss = b[298];
     model = le32(b);
     if (model >= 85UL) return 0;
+    if (c) {
+        memcpy(c->robot_contents[id], b + 122U, 4U);
+        robot_models[id] = (unsigned char)model;
+    }
     /* Every declared robot may be materialized, even without guns.
        The nonzero minimum also marks its model as a morph candidate. */
     if (required[model] == 0U) required[model] = 1U;
@@ -1180,13 +1186,15 @@ static int model_lod(unsigned int count, const unsigned char links[85],
 }
 
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetadata *e,
-    DmsD1ExplosionBitmapMetadata *v, unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
+    DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
+    unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
     unsigned char pointers[OBJECT_SET_BYTES], model_tail[8];
     unsigned char sound_slots[SOUND_SET_BYTES];
     unsigned char lod_links[85], lod_limits[85], lod_textures[85];
+    unsigned char robot_models[30];
     EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
@@ -1207,9 +1215,14 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
             if (!robot(r, &m->boss_flags[i], &m->robot_joint_min[i],
-                indices, required, gun_starts, e, v, i, sound_slots)) return 0;
+                indices, required, gun_starts, e, v, c, robot_models, i, sound_slots)) return 0;
         } else if (e) {
-            if (!skip(r, 116UL) || !take(r, b, 4U) || !skip(r, 366UL))
+            if (c) {
+                if (!take(r, b, 4U) || !skip(r, 112UL)) return 0;
+                size = le32(b);
+                robot_models[i] = size < 85UL ? (unsigned char)size : 255U;
+            } else if (!skip(r, 116UL)) return 0;
+            if (!take(r, b, 4U) || !skip(r, 366UL))
                 return 0;
             robot_explosion(e, v, i, b, sound_slots);
         } else if (!skip(r, 486UL)) return 0;
@@ -1223,8 +1236,15 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
             m->weapon_vclip[i] = b[15];
         }
     }
-    if (!count(r, 29U, &m->powerups) || !skip(r, 29UL * 16UL) ||
-        !count(r, 85U, &m->models)) return 0;
+    if (!count(r, 29U, &m->powerups)) return 0;
+    if (c) {
+        for (i = 0U; i < 29U; ++i) {
+            if (!take(r, b, 4U) || !skip(r, 12UL)) return 0;
+            size = le32(b);
+            c->powerup_vclip[i] = size < 70UL ? (unsigned char)size : 255U;
+        }
+    } else if (!skip(r, 29UL * 16UL)) return 0;
+    if (!count(r, 85U, &m->models)) return 0;
     for (i = m->models; i < 85U; ++i)
         if (required[i] != 0U) return 0;
     descriptors = r->pos;
@@ -1259,6 +1279,11 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
         if (!seek_to(r, tail + PIG_PLAYER_EXP_VCLIP) || !take(r, b, 4U) ||
             !seek_to(r, tail)) return 0;
         e->player_exp_vclip = explosion_clip(le32(b), 0x80000000UL);
+    }
+    if (c) {
+        if (!seek_to(r, tail + PIG_ROBOT_RADIUS_ID) || !take(r, b, 1U) ||
+            !seek_to(r, tail)) return 0;
+        c->radius_model = b[0] < 30U ? robot_models[b[0]] : 255U;
     }
     return model_replacements(r, m) &&
         object_textures(r, pointers, &range, texture_bitmaps) &&
@@ -1419,13 +1444,15 @@ static int sound_headers(PigReader *r, unsigned long sounds)
     return 1;
 }
 
-int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadata *out,
-    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info)
+int dms_d1_pig_metadata_with_contained(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info,
+    DmsD1ContainedMetadata *contained)
 {
     PigReader r;
     DmsD1PigMetadata m;
     DmsD1ExplosionMetadata e;
     DmsD1ExplosionBitmapMetadata v;
+    DmsD1ContainedMetadata c;
     unsigned char raw[8], textures[BITMAP_SET_BYTES];
     unsigned char positive[BITMAP_SET_BYTES], square[BITMAP_SET_BYTES];
     long length;
@@ -1434,6 +1461,7 @@ int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadat
     int ok = 0;
     if (explosion) memset(explosion, 0, sizeof(*explosion));
     if (bitmap_info) memset(bitmap_info, 0, sizeof(*bitmap_info));
+    if (contained) memset(contained, 0, sizeof(*contained));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1442,6 +1470,7 @@ int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadat
     memset(&m, 0, sizeof(m));
     memset(&e, 0, sizeof(e));
     memset(&v, 0, sizeof(v));
+    memset(&c, 0, sizeof(c));
     memset(positive, 0, sizeof(positive)); memset(square, 0, sizeof(square));
     set_bit(positive, 0U); set_bit(square, 0U);
     memset(textures, 0, sizeof(textures));
@@ -1451,8 +1480,8 @@ int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadat
     directory = r.limit = le32(raw);
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
-        !read_metadata(&r, &m, (explosion || bitmap_info) ? &e : NULL,
-            bitmap_info ? &v : NULL, &effect_bitmap_max, textures)) goto done;
+        !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
+            bitmap_info ? &v : NULL, contained ? &c : NULL, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1471,8 +1500,15 @@ done:
         *out = m;
         if (explosion) *explosion = e;
         if (bitmap_info) *bitmap_info = v;
+        if (contained) *contained = c;
     }
     return ok;
+}
+
+int dms_d1_pig_metadata_with_explosion_bitmaps(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmap_info)
+{
+    return dms_d1_pig_metadata_with_contained(path, out, explosion, bitmap_info, NULL);
 }
 
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
