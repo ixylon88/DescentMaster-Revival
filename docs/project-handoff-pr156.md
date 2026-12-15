@@ -36,3 +36,5 @@ when the starting model changes; independent producer
 weapon initialization. Network, numeric coordinate/lighting
 safety, cache lifecycle, full write gate and original-game
 tests remain open (#54).
+
+Continued in [PR #157 — dying/dead model table bounds](project-handoff-pr157.md).

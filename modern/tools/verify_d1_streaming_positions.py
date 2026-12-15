@@ -846,6 +846,30 @@ def door_reserve_self_test(exe, baseline=False):
     print('9 integrated door reserve/opposite cases; byte preservation passed (baseline=%s)' % baseline)
 
 
+def replacement_self_test(exe):
+    save, pig, rdl, _, _, _ = fixture()
+    directory, = struct.unpack_from('<I', pig)
+    n, = struct.unpack_from('<I', pig, 61750)
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/name for name in ('save.sg0', 'assets.pig', 'level.rdl'))
+        s.write_bytes(save)
+        l.write_bytes(rdl)
+        p.write_bytes(pig)
+        good = run(exe, s, p, l)
+        assert good[0] == 0
+        for table in range(2):
+            base = directory-6640+160+340*table
+            for source, value, accepted in ((0,-1,True), (0,0,True),
+                    (0,n,False), (0,-2,False), (0,85,False), (84,-2,True)):
+                changed = bytearray(pig)
+                struct.pack_into('<i', changed, base+4*source, value)
+                p.write_bytes(changed)
+                expected = good if accepted else (8, 'PIG metadata', 0, (0,)*8)
+                assert run(exe, s, p, l) == expected
+                assert (s.read_bytes(), p.read_bytes(), l.read_bytes()) == (save, changed, rdl)
+    print('12 integrated replacement table cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -865,6 +889,7 @@ def main():
         saved_model_self_test(exe)
         override_self_test(exe)
         inner_weapon_self_test(exe)
+        replacement_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

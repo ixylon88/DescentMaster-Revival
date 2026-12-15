@@ -83,3 +83,5 @@ Quellen: [OBJECT.C](https://github.com/videogamepreservation/descent/blob/f6fb1c
 dying/dead-Referenzen und ihr Masken-/Override-Kontext),
 getrennt vom normalen Waffenmodell-Aufbau. Netzwerk,
 numerische Geometrie und Cache-Lebensdauer bleiben offen.
+
+Fortsetzung: [PR #157 – Modellwechsel bei Explosion und Zerstörung](DESCENT_TECHNIK_UND_MATHEMATIK_PR157.md).
