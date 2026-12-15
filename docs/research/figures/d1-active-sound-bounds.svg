@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="650" viewBox="0 0 1080 650" role="img" aria-labelledby="title desc">
+  <title id="title">C89 active sound-reference bounds</title>
+  <desc id="desc">Build a safe logical-ID Boolean summary from two tables. Consume only texture-linked Eclip sounds and reachable explosion Vclip sounds; distinguish negative IDs and low-memory omission from invalid physical indices.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#52647b"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#17283c}
+      .heading{font-size:24px;font-weight:bold}
+      .label{font-size:17px;font-weight:bold}
+      .body{font-size:15px}
+      .small{font-size:13px}
+      .arrow{stroke:#52647b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .skip{stroke-dasharray:6 4}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1078" height="648" rx="16" fill="#f7f9fc" stroke="#c3cddd"/>
+  <text x="28" y="38" class="heading">Active Eclip / Vclip sound bounds</text>
+  <text x="28" y="64" class="body">One metadata pass · both memory modes · no audio payload reads</text>
+  <rect x="28" y="90" width="490" height="141" rx="10" fill="#e5edf8" stroke="#91a8c7"/>
+  <text x="48" y="119" class="label">Prepare shared logical summary (250 bytes)</text>
+  <text x="48" y="149" class="body">Check every A[s] ∈ 0–249 or A[s] = 255</text>
+  <text x="48" y="177" class="body">ok[s] = (S[s] &lt; 250) AND</text>
+  <text x="48" y="200" class="body">            (A[s] = 255 OR S[A[s]] &lt; 250)</text>
+  <rect x="562" y="90" width="490" height="141" rx="10" fill="#e4f3e8" stroke="#76a989"/>
+  <text x="582" y="119" class="label">Check a signed reference s</text>
+  <text x="582" y="149" class="body">s &lt; 0: skip translation (valid here)</text>
+  <text x="582" y="177" class="body">s ≥ 250: reject active logical index</text>
+  <text x="582" y="200" class="body">otherwise require ok[s]</text>
+  <path d="M518 160 H558" class="arrow"/>
+  <rect x="28" y="270" width="244" height="74" rx="8" fill="#e5edf8" stroke="#91a8c7"/>
+  <text x="45" y="297" class="label">Declared texture</text><text x="45" y="321" class="body">TmapInfo → Eclip</text>
+  <path d="M272 307 H308" class="arrow"/>
+  <path d="M402 250 L492 307 L402 364 L312 307 Z" fill="#fff1d5" stroke="#d9ac56"/>
+  <text x="402" y="303" text-anchor="middle" class="label">Linked?</text>
+  <text x="402" y="323" text-anchor="middle" class="small">including texture 0</text>
+  <path d="M492 307 H558" class="arrow"/>
+  <text x="515" y="295" class="small">yes</text>
+  <rect x="562" y="270" width="490" height="74" rx="8" fill="#e4f3e8" stroke="#76a989"/>
+  <text x="582" y="297" class="label">Check Eclip sound_num (+118, signed 32-bit)</text>
+  <text x="582" y="321" class="body">Ambient playback; same ID for destruction stop</text>
+  <path d="M402 364 V399 H150 V412" class="arrow skip"/>
+  <text x="409" y="390" class="small">no</text>
+  <rect x="28" y="416" width="244" height="68" rx="8" fill="#edf0f4" stroke="#aab6c7"/>
+  <text x="45" y="443" class="label">Ignore sound fields</text>
+  <text x="45" y="465" class="small">Unlinked or unused effect</text>
+  <path d="M807 344 V362" class="arrow"/>
+  <path d="M807 366 L910 423 L807 480 L704 423 Z" fill="#fff1d5" stroke="#d9ac56"/>
+  <text x="807" y="418" text-anchor="middle" class="label">Destructible?</text>
+  <text x="807" y="439" text-anchor="middle" class="small">dest_bm ≠ −1</text>
+  <path d="M704 423 H570 V504" class="arrow"/>
+  <text x="650" y="413" class="small">yes</text>
+  <rect x="28" y="508" width="574" height="75" rx="8" fill="#e4f3e8" stroke="#76a989"/>
+  <text x="48" y="535" class="label">Require the referenced Vclip sound summary</text>
+  <text x="48" y="560" class="body">Vclip sound_num (+16, signed 16-bit); 70 temporary bytes</text>
+  <path d="M910 423 H966 V504" class="arrow skip"/>
+  <text x="930" y="413" class="small">no</text>
+  <rect x="628" y="508" width="424" height="75" rx="8" fill="#edf0f4" stroke="#aab6c7"/>
+  <text x="648" y="535" class="label">Do not check explosion sound</text>
+  <text x="648" y="560" class="body">Paging alone is not a sound consumer</text>
+  <text x="28" y="618" class="body">Physical bound: 0–249 inclusive. Registered-record completeness (p &lt; N) is a separate question.</text>
+</svg>

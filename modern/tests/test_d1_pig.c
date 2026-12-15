@@ -483,6 +483,88 @@ static void sound_bounds(void)
     check(build(), "restore fixture after sound checks");
 }
 
+static void active_sound_references(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long a = 28656L, b = a + 130L, tex = 1608L + 22L;
+    const long normal = 22408L, alt = 22658L, v = 22912L + 82L*65L;
+    memset(&zero, 0, sizeof(zero));
+    mutate(a - 4L, 2UL, 4U);
+    mutate(a + 90L, 65535UL, 2U);
+    mutate(a + 92L, 65535UL, 2U);
+    mutate(b + 90L, 65535UL, 2U);
+    mutate(b + 92L, 65535UL, 2U);
+    mutate(a + 102L, 0xffffffffUL, 4U);
+    mutate(a + 118L, 249UL, 4U);
+    mutate(normal + 249L, 249UL, 1U);
+    mutate(alt + 249L, 255UL, 1U);
+    mutate(tex, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m),
+          "texture zero, last logical/physical slot, no registered samples, low-memory omission");
+    mutate(normal + 249L, 250UL, 1U);
+    memset(&m, 255, sizeof(m));
+    check(!dms_d1_pig_metadata(fixture, &m) && memcmp(&m, &zero, sizeof(m)) == 0,
+          "out-of-bounds normal result despite alternate omission, output cleared");
+    mutate(normal + 249L, 255UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "normal 255 is not an omission");
+    mutate(a + 118L, 250UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "first logical index out of bounds");
+    mutate(a + 118L, 255UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "logical 255 is not an omission");
+    mutate(a + 118L, 0x7fffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "largest positive Eclip sound");
+    mutate(a + 118L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "negative sentinel skips mapping");
+    mutate(a + 118L, 0xfffffffeUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "other negative sound skips translation");
+    mutate(a + 118L, 0x80000000UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "minimum signed 32-bit sound skips translation");
+    mutate(a + 118L, 0UL, 4U);
+    mutate(alt, 249UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "alternate resolves through normal table, not recursively through alt");
+    mutate(normal + 249L, 249UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "valid alternate physical boundary");
+    mutate(normal + 249L, 254UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "low-memory alone out of bounds");
+    mutate(alt, 255UL, 1U);
+    mutate(b + 118L, 250UL, 4U);
+    mutate(a + 16L, 250UL, 2U);
+    mutate(v + 16L, 250UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "unlinked effect, embedded and unused Vclip sounds ignored");
+    mutate(a + 118L, 250UL, 4U);
+    mutate(tex, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "unlinked initially invalid sound ignored");
+    mutate(a + 118L, 0xffffffffUL, 4U);
+    mutate(tex, 0UL, 4U);
+    mutate(a + 102L, 1UL, 4U);
+    mutate(a + 106L, 65UL, 4U);
+    mutate(a + 110L, 0xffffffffUL, 4U);
+    mutate(v, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "active explosion logical 250 rejected");
+    mutate(v + 16L, 0x7fffUL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "maximum signed 16-bit explosion sound rejected");
+    mutate(v + 16L, 0xffffUL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "explosion sentinel accepted");
+    mutate(v + 16L, 0xfffeUL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "other negative explosion sound accepted");
+    mutate(v + 16L, 0x8000UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "minimum signed 16-bit explosion sound accepted");
+    mutate(v + 16L, 249UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "active explosion normal result 254");
+    mutate(normal + 249L, 249UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "explosion physical boundary accepted with zero records");
+    /* Vclip 65 is intentionally outside the declared count, but defined.
+       Paging alone does not consume its sound ID. */
+    mutate(v + 16L, 250UL, 2U);
+    mutate(a + 102L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "nondestructible source does not play Vclip");
+    mutate(a + 90L, 1UL, 2U);
+    mutate(a + 4L, 1UL, 4U);
+    mutate(a + 8L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "paged explosion Vclip sound not consumed");
+    check(build(), "restore fixture after active sound checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -505,6 +587,7 @@ static int self_test(void)
     destruction_paging();
     monitor_hit();
     sound_bounds();
+    active_sound_references();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

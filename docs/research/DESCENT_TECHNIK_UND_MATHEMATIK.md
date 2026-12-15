@@ -3876,3 +3876,90 @@ Originalspiel-Ausführung und keine erneute private
 Spielstand-Mutationsmatrix. Nächster Schritt: aktive
 Sound-ID-Grenzen im C89-Kern, nicht pauschal alle ungenutzten
 normalen Tabellenwerte, anschließend UV-/Bitmap-Prüfung.
+
+## Spezialeffekte: aktive Sound-IDs in C89 ([PR #138](https://github.com/ixylon88/DescentMaster-Revival/pull/138))
+
+Jetzt übertragen wir die nachgewiesenen Grenzen in den gemeinsamen
+Metadaten-Reader. Nicht jeder Eintrag der normalen Soundtabelle
+muss auf eine gültige Ressource zeigen: entscheidend ist, ob
+der untersuchte Verbraucher ihn überhaupt erreichen kann.
+
+![Aktive Soundverweise und vorberechnete physische Grenzen](figures/d1-active-sound-bounds.svg)
+
+### Einmalige Berechnung, gezielte Anwendung
+
+Nach der bereits aus #136 bekannten Prüfung aller Alternativwerte
+berechnen wir für jedes logische $s\in\{0,\ldots,249\}$ genau
+einen Gültigkeitswert:
+
+$$
+G_s=(S[s]<250)\land\bigl(A[s]=255\;\lor\;S[A[s]]<250\bigr).
+$$
+
+Die zweite Tabellenabfrage wird nur ausgewertet, wenn der
+Alternativwert ein zulässiger Index ist (0 bis 249). Der Test
+des normalen Pfads bleibt erforderlich, auch wenn $A[s]=255$
+den Low-Memory-Sound absichtlich auslässt. Ein falsch gewordener
+Gültigkeitswert allein führt noch nicht zur Ablehnung der PIG.
+Für eine aktive vorzeichenbehaftete Sound-ID $s$ gilt:
+
+$$
+\mathrm{safe}(s)=
+\begin{cases}
+\mathrm{wahr},&s<0,\\
+G_s,&0\le s<250,\\
+\mathrm{falsch},&s\ge250.
+\end{cases}
+$$
+
+Negative Werte werden in der DOS-EXE vor dem Tabellenzugriff
+abgefangen. C89 prüft zur portablen Auswertung die
+Little-Endian-Bitmuster: ab 0x80000000 beim 32-Bit-Eclip-Sound
+bzw. ab 0x8000 beim 16-Bit-Vclip-Sound ist das Vorzeichen negativ.
+Der Vclip-Sound wird aus dem ohnehin eingelesenen Record bei +16
+entnommen und für alle 70 physischen Vclips zusammengefasst.
+Die eigentliche Ablehnung erfolgt erst, wenn ein
+TmapInfo-verknüpfter, zerstörbarer Eclip mit diesem Vclip
+eine mögliche Explosion auslöst. Der Sound des Eclips selbst
+(+118) wird für jede potenzielle texturverknüpfte Ambient-Quelle
+geprüft, also auch bei Textur null mit Rotations-/Orientierungsbits
+und ohne direkte Animation. Das eingebettete Vclip-Soundfeld
+eines Eclips, das reine Paging eines Vclips und ungenutzte
+Effekte begründen keine zusätzliche Sound-Prüfung.
+
+Die Grenze 250 betrifft die physische Laufzeittabelle;
+der registrierte Bereich $0\le p<N$ ist eine separat zu
+untersuchende Vollständigkeitsanforderung. Insbesondere wird
+ein noch nicht registrierter, aber physisch gültiger Index
+nicht fälschlich als Arrayüberlauf behandelt.
+
+### Tests und Ressourcenbedarf
+
+| Lokale Prüfung | Anzahl | Ergebnis |
+|---|---:|---:|
+| C89-Festtests mit UBSan (bisher 394) | 463 | 0 Fehler |
+| Synthetische Vergleichsmatrix | 4.356 | 3.752 akzeptiert / 604 abgelehnt |
+| Referenz-PIG-Vergleichsmatrix | 4.231 | 3.490 akzeptiert / 741 abgelehnt |
+| Früherer Eclip-Basistest (synthetisch) | 33 | 15 / 18 |
+| Früherer Sound-Verzeichnis-Test (synthetisch) | 1.289 | 775 / 514 |
+| Frühere Allokations- und Sparse-Dateigrößengrenzen | 4 | 2 / 2 |
+
+Alle Entscheidungen stimmen mit dem unabhängigen Modell
+und der jeweiligen Baseline überein; bei Akzeptanz ist die
+ausgegebene Metadaten-Zusammenfassung unverändert. Die fünf
+passenden PIG-Vorkommen wurden über denselben Fingerabdruck
+identifiziert, das Archiv ist unverändert. Lediglich 250
+zusätzliche Bytes werden aus der normalen Mapping-Tabelle
+gelesen; 320 Byte temporäre Zusammenfassungen, kein
+dauerhaft größerer Metadaten-Record, keine zusätzlichen Seeks
+und keine Audio-Nutzdaten gelesen. Die vorige 250-Byte-Hilfs-
+tabelle wird durch den 250-Byte-Puffer für die normale Tabelle
+ersetzt; reale Legacy-Stack-Nutzung wurde nicht gemessen.
+
+Quellen und EXE-Befunde in der [Formatreferenz](../file-formats/D1_PIG_METADATA.md)
+und im vorherigen Forschungsabschnitt. Reproduzierbare
+Aufrufe siehe [Werkzeuganleitung](../../modern/tools/README.md).
+Keine vollständige Prüfung sämtlicher Sound-Aufrufer,
+Privatspielstand-Mutationsmatrix oder Originalspiel-Wiedergabe
+in diesem Schritt. Keine neue Schreibfreigabe. Nächster
+Schritt: UV-/Bitmap-Dimensionen und Zugriff bei Rotation.

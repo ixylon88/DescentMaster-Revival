@@ -824,3 +824,64 @@ Next implement only the justified active logical/physical bounds
 with independent tests, keeping completeness and other sound
 consumers separate. See [research journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
 and [reproduction instructions](../../modern/tools/README.md).
+
+## Active sound-ID bounds (implementation after PR #137)
+
+The shared C89 reader now implements the physical bounds established
+in [PR #137](https://github.com/ixylon88/DescentMaster-Revival/pull/137)
+for the potential ambient and destruction playback paths. No
+new completeness rule or sound payload decoding is introduced.
+
+After the declared texture-to-Eclip lookup, read both 250-byte
+sound mappings in file order. For every alternate byte A[s], retain
+the #136 rule (0..249 or 255) even for unused logical slots. Produce
+a 250-byte temporary logical-validity array:
+
+```text
+ok[s] = (S[s] < 250) AND (A[s] == 255 OR S[A[s]] < 250)
+```
+
+Evaluate the second lookup only after checking the alternate range,
+and skip it for 255. Normal 255 is a positive physical index,
+not an omission. Do not reject a false ok[s] until a nonnegative
+sound ID actually references the logical slot. Signed negative IDs
+(including −1 and other negative encodings) are accepted by this
+specific check because the retail translator does not index either
+table for them. Decode the 32-bit Eclip and 16-bit Vclip fields as
+unsigned Little-Endian values and test their sign bits before the
+index comparison. Thus no implementation-dependent signed narrowing
+is needed on 16- or 32-bit C89 hosts.
+
+Summarize the result for the signed sound_num at +16 of each
+physical 82-byte Vclip (70 temporary bytes). The existing Vclip reads
+already include the field, so no extra per-clip read is needed.
+Reject an invalid signed sound_num at Eclip +118 only for a
+declared TmapInfo-linked Eclip, including a potential texture-zero
+selection with nonzero orientation bits. Even nonanimating linked
+effects may be ambient sources. On the already-validated
+destructible path (dest_bm != −1), require the referenced physical
+Vclip's sound result as well. The destruction stop consumes the same
+source Eclip ID; no separate sample-array restriction is imposed on
+the stop routine. Merely paging a Vclip is not a playback consumer.
+Embedded Eclip Vclip sound fields, unlinked Eclips and Vclips not
+reachable through a destruction source remain outside this rule.
+
+The physical result p is bounded independently of the number N of
+registered directory records. N <= p < 250 is accepted by this
+increment (even N=0 in synthetic tests); registered-record
+completeness, sound restoration and other playback consumers remain
+separate. The whole-loader alternate and directory bounds from #136
+are unchanged. No new retained metadata, 320 temporary summary
+bytes, 250-byte temporary normal map in a helper (replaces the old
+250-byte alternate buffer), 250 additional bytes read and no extra
+seeks or sound-payload reads. Output remains cleared on failure.
+
+Local strict GCC C89/UBSan: 463 checks, zero failures (previous 394).
+Independent oracle plus previous reader: 4356 synthetic trials
+(3752 accepted/604 rejected) and 4231 reference trials (3490/741),
+five fingerprint-matched occurrences, archive unchanged. Previous
+basic Eclip synthetic 33/33; #136 sound-directory synthetic 1289/1289,
+allocation boundary 2/2, sparse file size boundary 2/2 also passed
+using the pre-#136 baseline. Earlier full private save/archive
+matrices and original game playback not rerun. No writer change
+or complete resource validation claim.

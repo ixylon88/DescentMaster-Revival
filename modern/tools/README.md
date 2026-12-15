@@ -2472,3 +2472,68 @@ Tested Git blobs:
 
 Direct checkout unavailable; matching source blobs recovered via
 the GitHub connector.
+
+### Active Eclip/Vclip sound-ID bounds matrix (after PR #137, #54)
+
+Local GCC 14.2.0, Python 3.12.16, GNU libarchive helper, strict
+C89 and UBSan. The merge commit of #137
+(55577c3fba4bc78ec2f437d33b1c2b911a37f2c2) is the baseline.
+From the new checkout (worktree paths must be free):
+
+```sh
+git worktree add --detach /tmp/dms-active-old 55577c3fba4bc78ec2f437d33b1c2b911a37f2c2
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all /tmp/dms-active-old/modern/core/dms_d1_pig.c /tmp/dms-active-old/modern/tests/test_d1_pig.c -o /tmp/dms-active-old-reader
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/dms-active-new-reader
+/tmp/dms-active-old-reader
+/tmp/dms-active-new-reader
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/dms-active-new-reader --archive /private/variants.7z
+python modern/tools/verify_d1_eclip_basics.py /tmp/dms-active-new-reader
+```
+
+The previous #136 synthetic sound-directory/size regressions must
+use its documented pre-#136 baseline, not the #137 reader:
+
+```sh
+git worktree add --detach /tmp/dms-pre-directory dac804b5fc17fbd2ebcd7cfb619d68ec80981fb6
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all /tmp/dms-pre-directory/modern/core/dms_d1_pig.c /tmp/dms-pre-directory/modern/tests/test_d1_pig.c -o /tmp/dms-pre-directory-reader
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/dms-active-new-reader --large-sparse
+```
+
+Use --large-sparse only on cheap sparse filesystems and a host
+with 64-bit long. On reference input do not reuse the prior
+directory-only oracle to predict every new active-reference decision;
+the new matrix compares the previous reader with the independent
+active-consumer oracle. Each accepted metadata summary must match
+the previous reader. The script patches and restores a temporary
+copy, not the original PIG, and reuses the exact fingerprint gate.
+Original archive SHA-256 unchanged. Counts: baseline 394, new 463
+C89 checks, zero failures. Synthetic 4356 (3752/604), reference
+4231 (3490/741), five matching occurrences; existing basic
+Eclip 33 (15/18), directory synthetic 1289 (775/514), allocation
+2 (1/1), sparse file size 2 (1/1). Original-game playback and
+earlier private save/archive matrices not rerun.
+
+Local tested Git blobs:
+
+- baseline dms_d1_pig.c: 8782ff4b74aeda8e1c307e55489fd6dc9932f5f3
+- baseline test_d1_pig.c: 8bffa20bed40181db22577932310c5e97d6f4366
+- new dms_d1_pig.c: 4f62c3a86e47d93a1fb77d51754f3e15523f2433
+- new test_d1_pig.c: a1ff576aa0cf2f23622f4a953a6f7e9549cc230e
+- dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+- verify_d1_sound_directory.py: d0826aa453b3a8659b6e3b72efa086f918f8336b
+- verify_d1_eclip_basics.py: a4083103b1d83e595569fdf24b643cd07bcd2a5c
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+
+For the pre-#136 synthetic rerun the existing earlier locally
+compiled baseline executable was used (source blobs
+efc2431883195a1f66d9708b2f6eeae82d8cbd60 and
+135b206740f59f2f4d10388fa8614fda9594c769). Direct checkout
+unavailable; base source blobs matched GitHub. Diagram rendered
+and inspected using Inkscape 1.4:
+
+```sh
+inkscape docs/research/figures/d1-active-sound-bounds.svg --export-type=png --export-filename=/tmp/d1-active-sound-bounds.png
+```
+
+SVG blob f4d8c82aa0d9a038d813a38d7c5e23f42a106cc8. CI separate.
