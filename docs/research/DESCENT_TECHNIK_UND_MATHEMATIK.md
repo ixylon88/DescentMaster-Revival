@@ -4778,3 +4778,107 @@ Kein Originalspiel-Lauf, kein Plattform-Build und kein
 vollständiger privater Savegame-Durchlauf in diesem Schritt.
 [Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
 [Reproduktion](../../modern/tools/README.md).
+
+
+## [PR #148](https://github.com/ixylon88/DescentMaster-Revival/pull/148) — Ein gültiger Punktindex ist noch kein definierter Punkt (2026-12-15)
+
+Ein Polygon kann beispielsweise Punkt 0 lesen, obwohl dieser
+noch nie transformiert wurde. Die bisherige Strukturprüfung
+kannte nur die physische Grenze von 1000 Punkten. Jetzt prüfen
+wir auch die Reihenfolge der Definitionen und Verwendungen,
+unabhängig von alten Inhalten im gemeinsamen Punktepuffer.
+
+![Beide möglichen SORTNORM-Reihenfolgen mit einem fehlenden Punkt](figures/d1-sort-point-definitions.svg)
+
+Die Abbildung entspricht einem synthetischen C89-Fall: Vor
+SORTNORM sind die Punkte 1, 2, 3 definiert, A definiert 0, 1, 2,
+und B benötigt 0, 1, 2. Die Reihenfolge A → B gelingt, B → A
+nicht. Die Blickrichtung kann aber beide Reihenfolgen auslösen.
+Daher müssen alle Anforderungen beider Listen schon vor dem
+Paar erfüllt sein. Sind Punkt 0, 1, 2 stattdessen vorher
+definiert, bestehen beide Varianten.
+
+### Mengenrechnung mit genau 125 Bytes pro Menge
+
+Für jede Liste halten wir R (vorher benötigte Punkte) und D
+(garantiert während der Liste definierte Punkte) als Bitsets.
+Bei nacheinander ausgeführten Listen gilt wie in #145:
+
+```text
+R(A;B) = R(A) ∪ (R(B) ∖ D(A))
+D(A;B) = D(A) ∪ D(B)
+```
+
+Für SORTNORM gilt aufgrund beider Reihenfolgen vereinfacht:
+
+```text
+R(SORTNORM) = R(A) ∪ R(B)
+D(SORTNORM) = D(A) ∪ D(B)
+```
+
+Danach folgt die Fortsetzung im Aufrufer. Definiert eine
+Unterliste Punkte, stehen sie dort zur Verfügung. Eine
+spätere Definition macht einen früheren undefinierten
+Zugriff nicht ungeschehen. Ein vollständiger oder separat
+aufgerufener Modelleinstieg muss R = ∅ haben. Das ist
+eine konservative Annahme; keine Aussage darüber, ob die
+Koordinaten auch zur richtigen Transformation gehören.
+
+### Speicher statt rekursiver Ausführung
+
+Im ersten Durchlauf sammeln wir nur Einstiegs- und
+Aufrufzieladressen, nicht alle Polygonbefehle. Die
+Zusammenfassungen entstehen im zweiten Durchlauf in
+absteigender Reihenfolge dieser Adressen: Die Ziele
+liegen weiter hinten und sind schon berechnet.
+Innerhalb jedes Abschnitts lesen wir vorwärts.
+Wird ein weiterer Einstieg erreicht, übernehmen wir
+dessen Zusammenfassung für den Rest der Liste.
+
+Zu jedem Ziel zählen wir seine Verbraucher. Nach dem
+letzten Verbraucher kann sein Speicherplatz sofort
+wiederverwendet werden. Eine leere Zusammenfassung
+braucht keinen eigenen Platz. Selbst ein oft aufgerufenes
+Ziel wird so nicht rekursiv vervielfacht. Jeder erreichbare
+Befehl wird höchstens zweimal dekodiert.
+
+Die C89-Implementierung benutzt einen festen, wiederverwendeten
+Heap-Arbeitsbereich (etwa 11 KiB bei 32-Bit-long; genaue
+ABI-Abhängigkeit in der Formatdokumentation). Er hat Platz
+für 256 Einstiegsadressen und 32 gleichzeitig benötigte
+nichtleere Zusammenfassungen. Die 78 Originalmodelle brauchen
+höchstens 115 und 14. Beide Grenzen sind bewusst gewählte
+Validierungsrichtlinien, keine Originalformatgrenzen.
+
+### Ergebnisse
+
+| Prüfung | akzeptiert | abgelehnt | gesamt |
+|---|---:|---:|---:|
+| Synthetische Modellmutationen | 103 | 253 | 356 |
+| Erzeugte Graphen, geteilte Aufrufe und Kapazitätsgrenzen | 107 | 198 | 305 |
+| Registered 1.5 | 776 | 1737 | 2513 |
+
+974 C89/UBSan-Prüfungen bestanden, zuvor 871.
+Die 300 zufällig (mit festem Seed) erzeugten kleinen
+Graphen wurden zusätzlich direkt mit beiden möglichen
+SORT-Reihenfolgen ausgeführt und mit der Mengenrechnung
+verglichen. Eine getrennte Probe mit 64 Ebenen doppelt
+aufgerufener Teillisten testet, dass wir den exponentiellen
+Aufrufbaum nicht expandieren.
+36 zuvor strukturell akzeptierte Referenzmutationen
+werden jetzt abgelehnt. Alle Originalmodelle bestehen;
+fünf Archivvorkommen mit identischem Fingerprint,
+Archiv-SHA-256 unverändert. Frühere synthetische
+Regressionen ebenfalls bestanden. SVG gerendert und
+visuell mit dem C89-Fall verglichen.
+
+[Quelltext des ursprünglichen Interpreters](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L214-L509) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).
+
+Als Nächstes untersuchen wir die getrennten Ressourcen
+des tatsächlichen Interpreters: Aufrufkosten, Instanzstack
+und GLOW-Kontext. Morphing, LOD, alternative Texturlisten,
+Netzpfad, Geometrie und Cache-Lebensdauer bleiben offen.
+Kein Originalspiel-Lauf, kein Plattform-Build und kein
+vollständiger privater Savegame-Durchlauf in diesem Schritt.

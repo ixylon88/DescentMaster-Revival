@@ -77,7 +77,7 @@ def synthetic():
                   (sort(34,34)+EOF+EOF,(0,),0)])
 
 
-def matrix(old, new, original):
+def matrix(old, new, original, predicate=oracle):
     data = bytearray(original)
     models = list(payloads(data))
     stats = Counter()
@@ -86,7 +86,7 @@ def matrix(old, new, original):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/'copy.pig'
         path.write_bytes(data)
-        assert oracle(data) and run(old,path)[0]
+        assert predicate(data) and run(old,path)[0]
         check(old,new,path,True,'original',stats)
 
         def trial(label, *patches):
@@ -100,7 +100,7 @@ def matrix(old, new, original):
                     f.seek(o)
                     f.write(block)
             try:
-                check(old,new,path,oracle(bytes(data)),label,stats)
+                check(old,new,path,predicate(bytes(data)),label,stats)
             finally:
                 with path.open('r+b') as f:
                     for o,block in reversed(saved):

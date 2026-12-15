@@ -1029,7 +1029,7 @@ static void polygon_commands(void)
     mutate(p+146L, 1000UL, 2U);
     check(polygon_result(0), "point index outside physical table");
     mutate(p+146L, 999UL, 2U);
-    check(polygon_result(1), "point definition data flow is separate");
+    check(polygon_result(0), "in-range but undefined polygon point");
     mutate(p+146L, 2UL, 2U);
     mutate(p+2L, 0UL, 2U);
     check(polygon_result(0), "zero point definition rejected");
@@ -1037,7 +1037,9 @@ static void polygon_commands(void)
     check(polygon_result(0), "point definition count outside table");
     mutate(p+2L, 3UL, 2U);
     mutate(desc+12L, 74UL, 4U);
-    check(polygon_result(1), "separate root differs from byte zero");
+    check(polygon_result(0), "separate root must not borrow caller points");
+    mutate(desc+12L, 110UL, 4U);
+    check(polygon_result(1), "independent EOF entry differs from byte zero");
     mutate(desc+12L, 75UL, 4U);
     check(polygon_result(0), "declared root overlaps instruction");
     mutate(desc+12L, 185UL, 4U);
@@ -1068,18 +1070,22 @@ static void polygon_commands(void)
     mutate(p, 1UL, 2U);
     mutate(p+2L, 1000UL, 2U);
     check(polygon_result(1), "all 1000 physical points");
-    check(polygon_payload(90UL, 1U, 1U), "even textured polygon fixture");
-    mutate(p, 3UL, 2U);
-    mutate(p+2L, 4UL, 2U);
-    mutate(p+38L, 65535UL, 2U);
+    check(polygon_payload(106UL, 1U, 1U), "even textured polygon fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 3UL, 2U);
+    mutate(p+18L, 4UL, 2U);
+    mutate(p+54L, 65535UL, 2U);
     check(polygon_result(1), "four vertices with ignored index pad and UVLs");
-    mutate(p+2L, 2UL, 2U);
+    mutate(p+18L, 2UL, 2U);
     check(polygon_result(0), "fewer than three vertices");
-    check(polygon_payload(82UL, 1U, 0U), "25-flat-vertex fixture");
-    mutate(p, 2UL, 2U);
-    mutate(p+2L, 25UL, 2U);
+    check(polygon_payload(98UL, 1U, 0U), "25-flat-vertex fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 2UL, 2U);
+    mutate(p+18L, 25UL, 2U);
     check(polygon_result(1), "25 physical vertex pointers");
-    mutate(p+2L, 26UL, 2U);
+    mutate(p+18L, 26UL, 2U);
     check(polygon_result(0), "26 exceeds physical vertex pointers");
 
     /* SUBCALL wrapper, rod texture, GLOW extent, EOF/gap behavior. */
@@ -1129,6 +1135,160 @@ static void polygon_commands(void)
     check(build(), "restore fixture after polygon commands");
 }
 
+/* Distinct entries with a tiny live frontier and empty summaries.
+   This chain is not expanded recursively by the validator. */
+static int definition_chain(unsigned int entries)
+{
+    FILE *f;
+    unsigned int i;
+    int ok = polygon_payload(22UL*(entries-1U)+2UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    for (i = 0U; ok && i+1U < entries; ++i)
+        ok = put(f, 62488L+22L*i, 6UL, 2U) &&
+            put(f, 62488L+22L*i+16L, 22UL, 2U);
+    return fclose(f) == 0 && ok;
+}
+
+/* All nonempty children remain live until the lower-address caller
+   is summarized. Identical sets at distinct entries need not alias. */
+static int definition_live(unsigned int children)
+{
+    FILE *f;
+    unsigned int i;
+    long child, pc;
+    int ok = polygon_payload(38UL*children+2UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    for (i = 0U; ok && i < children; ++i) {
+        pc = 20L*i;
+        child = 20L*children+2L+18L*i;
+        ok = put(f, 62488L+pc, 6UL, 2U) &&
+            put(f, 62488L+pc+16L, (unsigned long)(child-pc), 2U) &&
+            put(f, 62488L+child, 1UL, 2U) &&
+            put(f, 62488L+child+2L, 1UL, 2U);
+    }
+    return fclose(f) == 0 && ok;
+}
+
+static void point_definitions(void)
+{
+    const long p = 62488L, desc = 61754L;
+    /* Two SORT children define disjoint sets; after both return,
+       their union satisfies the continuation. */
+    check(polygon_payload(122UL, 1U, 0U), "sort definition union fixture");
+    mutate(p, 4UL, 2U);
+    mutate(p+28L, 70UL, 2U);
+    mutate(p+30L, 88UL, 2U);
+    mutate(p+32L, 2UL, 2U);
+    mutate(p+34L, 3UL, 2U);
+    mutate(p+64L, 1UL, 2U);
+    mutate(p+66L, 2UL, 2U);
+    mutate(p+70L, 1UL, 2U);
+    mutate(p+72L, 1UL, 2U);
+    mutate(p+88L, 7UL, 2U);
+    mutate(p+90L, 2UL, 2U);
+    mutate(p+92L, 1UL, 2U);
+    check(polygon_result(1), "both SORT children define points for continuation");
+    mutate(p+92L, 2UL, 2U);
+    check(polygon_result(0), "hole in union is not defined");
+    mutate(p+92L, 1UL, 2U);
+    mutate(p+28L, 88UL, 2U);
+    mutate(p+30L, 70UL, 2U);
+    check(polygon_result(1), "swapped branches same union");
+    mutate(desc+12L, 32UL, 4U);
+    check(polygon_result(0), "declared continuation entry requires incoming points");
+    mutate(desc+12L, 70UL, 4U);
+    check(polygon_result(1), "independent defining child is valid");
+
+    /* Figure: one branch defines all three points; the other uses
+       them. Both orders require them before SORT. */
+    check(polygon_payload(158UL, 1U, 0U), "sort both orders fixture");
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 3UL, 2U);
+    mutate(p+44L, 4UL, 2U);
+    mutate(p+72L, 34UL, 2U);
+    mutate(p+74L, 76UL, 2U);
+    mutate(p+78L, 1UL, 2U);
+    mutate(p+80L, 3UL, 2U);
+    mutate(p+120L, 2UL, 2U);
+    mutate(p+122L, 3UL, 2U);
+    mutate(p+152L, 1UL, 2U);
+    mutate(p+154L, 2UL, 2U);
+    check(polygon_result(1), "prefix satisfies both sort orders");
+    mutate(p+4L, 1UL, 2U);
+    check(polygon_result(0), "definition in one branch cannot satisfy other in both orders");
+    mutate(p+72L, 76UL, 2U);
+    mutate(p+74L, 34UL, 2U);
+    check(polygon_result(0), "reversing encoded sort targets does not hide missing point");
+    mutate(p+4L, 0UL, 2U);
+    check(polygon_result(1), "restored prefix with reversed targets");
+
+    /* SUBCALL shares the transformed point table; child output
+       is available in the continuation. */
+    check(polygon_payload(100UL, 1U, 0U), "subcall definition fixture");
+    mutate(p, 6UL, 2U);
+    mutate(p+16L, 58UL, 2U);
+    mutate(p+20L, 2UL, 2U);
+    mutate(p+22L, 3UL, 2U);
+    mutate(p+52L, 1UL, 2U);
+    mutate(p+54L, 2UL, 2U);
+    mutate(p+58L, 1UL, 2U);
+    mutate(p+60L, 3UL, 2U);
+    check(polygon_result(1), "subcall definitions flow into continuation");
+    mutate(p+54L, 3UL, 2U);
+    check(polygon_result(0), "child does not define every continuation index");
+
+    /* Both calls target the continuation itself (three uses). */
+    check(polygon_payload(50UL, 1U, 0U), "shared continuation fixture");
+    mutate(p, 4UL, 2U);
+    mutate(p+28L, 32UL, 2U);
+    mutate(p+30L, 32UL, 2U);
+    mutate(p+32L, 1UL, 2U);
+    mutate(p+34L, 1UL, 2U);
+    check(polygon_result(1), "same entry used by two calls and continuation");
+
+    /* Last bit and cross-byte boundaries in both summary sets. */
+    check(polygon_payload(82UL, 1U, 0U), "point bit boundaries fixture");
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 3UL, 2U);
+    mutate(p+4L, 997UL, 2U);
+    mutate(p+44L, 2UL, 2U);
+    mutate(p+46L, 3UL, 2U);
+    mutate(p+74L, 997UL, 2U);
+    mutate(p+76L, 998UL, 2U);
+    mutate(p+78L, 999UL, 2U);
+    check(polygon_result(1), "high physical point bits defined");
+    mutate(p+74L, 996UL, 2U);
+    check(polygon_result(0), "neighboring high bit not defined");
+    mutate(p+4L, 7UL, 2U);
+    mutate(p+74L, 7UL, 2U);
+    mutate(p+76L, 8UL, 2U);
+    mutate(p+78L, 9UL, 2U);
+    check(polygon_result(1), "definition crosses bitset byte");
+    mutate(p+74L, 6UL, 2U);
+    check(polygon_result(0), "preceding bit remains unset");
+
+    check(polygon_payload(54UL, 1U, 0U), "use before definition fixture");
+    mutate(p, 2UL, 2U);
+    mutate(p+2L, 3UL, 2U);
+    mutate(p+36L, 1UL, 2U);
+    mutate(p+38L, 1UL, 2U);
+    check(polygon_result(0), "later definition cannot undo earlier missing read");
+
+    check(definition_chain(256U), "256-entry policy fixture");
+    check(polygon_result(1), "256 entries with empty summaries accepted");
+    check(definition_chain(257U), "257-entry policy fixture");
+    check(polygon_result(0), "entry table capacity fail closed");
+    check(definition_live(32U), "32-live summary fixture");
+    check(polygon_result(1), "32 nonempty live summaries accepted");
+    check(definition_live(33U), "33-live summary fixture");
+    check(polygon_result(0), "summary pool capacity fail closed");
+    check(build(), "restore fixture after definition flow");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1156,6 +1316,7 @@ static int self_test(void)
     rle_bounds();
     object_bitmap_bounds();
     polygon_commands();
+    point_definitions();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

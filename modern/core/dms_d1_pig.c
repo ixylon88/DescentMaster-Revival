@@ -1,5 +1,6 @@
 #include "dms_d1_pig.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static unsigned long le32(const unsigned char *p)
@@ -527,6 +528,30 @@ static int texture_translation(PigReader *r, unsigned char textures[BITMAP_SET_B
 #define MODEL_POINT_CAPACITY 1000U
 #define MODEL_POLYGON_CAPACITY 25U
 #define MODEL_ANGLE_CAPACITY 10U
+#define MODEL_POINT_BYTES (MODEL_POINT_CAPACITY / 8U)
+
+/* Validator policies, not original format or runtime stack limits.
+   Reference-counted slots hold only nonempty live summaries. */
+#define MODEL_ENTRY_LIMIT 256U
+#define MODEL_SUMMARY_LIMIT 32U
+#define MODEL_SUMMARY_EMPTY MODEL_SUMMARY_LIMIT
+#define MODEL_SUMMARY_NONE (MODEL_SUMMARY_LIMIT + 1U)
+
+typedef struct PointSummary {
+    unsigned char required[MODEL_POINT_BYTES], defined[MODEL_POINT_BYTES];
+} PointSummary;
+
+typedef struct ModelEntry {
+    unsigned long offset, uses;
+    unsigned char root, slot;
+} ModelEntry;
+
+typedef struct ModelFlow {
+    ModelEntry entries[MODEL_ENTRY_LIMIT];
+    PointSummary summaries[MODEL_SUMMARY_LIMIT];
+    unsigned char occupied[MODEL_SUMMARY_LIMIT];
+    unsigned int count;
+} ModelFlow;
 
 typedef struct ModelCommand {
     unsigned int length, first_call, second_call;
@@ -537,7 +562,7 @@ typedef struct ModelCommand {
    normal/color values, pad words and UVLs are extent-checked, not
    interpreted. All arithmetic below is bounded before multiplication. */
 static int model_command(PigReader *r, unsigned long start, unsigned long size,
-    unsigned long off, unsigned int textures, ModelCommand *cmd)
+    unsigned long off, unsigned int textures, ModelCommand *cmd, PointSummary *points)
 {
     unsigned char b[30U + 2U * MODEL_POLYGON_CAPACITY];
     unsigned long remaining = size - off;
@@ -561,6 +586,8 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
         if (n == 0U || first >= MODEL_POINT_CAPACITY ||
             n > MODEL_POINT_CAPACITY - first) return 0;
         cmd->length = header + 12U*n;
+        if (points)
+            for (i = first; i < first+n; ++i) set_bit(points->defined, i);
         break;
     case 2U:
     case 3U:
@@ -571,8 +598,12 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
         if (op == 3U) cmd->length += 12U*n;
         if (remaining < cmd->length || !take(r, b+4U, 26U+2U*n)) return 0;
         if (op == 3U && le16(b+28U) >= textures) return 0;
-        for (i = 0U; i < n; ++i)
-            if (le16(b+30U+2U*i) >= MODEL_POINT_CAPACITY) return 0;
+        for (i = 0U; i < n; ++i) {
+            first = le16(b+30U+2U*i);
+            if (first >= MODEL_POINT_CAPACITY) return 0;
+            if (points && !is_marked(points->defined, first))
+                set_bit(points->required, first);
+        }
         break;
     case 4U:
         cmd->length = 32U;
@@ -619,32 +650,194 @@ static int model_enqueue(unsigned long pending[MODEL_PENDING],
     return 1;
 }
 
+/* Entry table holds only declared roots and call targets, not every
+   command. A linear continuation into an entry is another consumer.
+   All references to an entry precede it in the structural sweep. */
+static unsigned int model_entry_index(const ModelFlow *flow, unsigned long off)
+{
+    unsigned int lo = 0U, hi = flow->count, mid;
+    while (lo < hi) {
+        mid = lo + (hi-lo)/2U;
+        if (flow->entries[mid].offset < off) lo = mid+1U;
+        else hi = mid;
+    }
+    return lo;
+}
+
+static int model_add_entry(ModelFlow *flow, unsigned long off, int root)
+{
+    unsigned int i = model_entry_index(flow, off), j;
+    ModelEntry *entry;
+    if (i == flow->count || flow->entries[i].offset != off) {
+        if (flow->count == MODEL_ENTRY_LIMIT) return 0;
+        for (j = flow->count; j > i; --j)
+            flow->entries[j] = flow->entries[j-1U];
+        ++flow->count;
+        entry = &flow->entries[i];
+        entry->offset = off;
+        entry->uses = 0UL;
+        entry->root = 0U;
+        entry->slot = MODEL_SUMMARY_NONE;
+    }
+    entry = &flow->entries[i];
+    if (root) entry->root = 1U;
+    else ++entry->uses; /* <= 3*MODEL_COMMAND_LIMIT */
+    return 1;
+}
+
 static int model_stream(PigReader *r, unsigned long start, unsigned long size,
-    const unsigned char *roots, unsigned int n, unsigned int textures)
+    const unsigned char *roots, unsigned int n, unsigned int textures, ModelFlow *flow)
 {
     unsigned long pending[MODEL_PENDING], off, end = 0UL, work = 0UL;
     unsigned int count = 0U, i;
+    int continued = 0;
     ModelCommand cmd;
-    if (!model_enqueue(pending, &count, 0UL, size)) return 0;
-    for (i = 0U; i < n; ++i)
-        if (!model_enqueue(pending, &count, le32(roots+4U*i), size)) return 0;
+    flow->count = 0U;
+    if (!model_enqueue(pending, &count, 0UL, size) ||
+        !model_add_entry(flow, 0UL, 1)) return 0;
+    for (i = 0U; i < n; ++i) {
+        off = le32(roots+4U*i);
+        if (!model_enqueue(pending, &count, off, size) ||
+            !model_add_entry(flow, off, 1)) return 0;
+    }
     while (count) {
         off = pending[--count];
         if (off < end || work == MODEL_COMMAND_LIMIT ||
-            !model_command(r, start, size, off, textures, &cmd)) return 0;
+            !model_command(r, start, size, off, textures, &cmd, NULL)) return 0;
         ++work;
+        if (continued && off == end) {
+            i = model_entry_index(flow, off);
+            if (i < flow->count && flow->entries[i].offset == off)
+                ++flow->entries[i].uses;
+        }
         end = off + cmd.length;
-        if (cmd.eof) continue;
+        continued = !cmd.eof;
+        if (!continued) continue;
         /* Both calls and the continuation are potential consumers.
            Subtract first, so a hostile displacement cannot wrap. */
         if (!model_enqueue(pending, &count, end, size)) return 0;
         if (cmd.first_call &&
             (cmd.first_call > size - off - 2UL ||
-             !model_enqueue(pending, &count, off+cmd.first_call, size))) return 0;
+             !model_enqueue(pending, &count, off+cmd.first_call, size) ||
+             !model_add_entry(flow, off+cmd.first_call, 0))) return 0;
         if (cmd.second_call &&
             (cmd.second_call > size - off - 2UL ||
-             !model_enqueue(pending, &count, off+cmd.second_call, size))) return 0;
+             !model_enqueue(pending, &count, off+cmd.second_call, size) ||
+             !model_add_entry(flow, off+cmd.second_call, 0))) return 0;
     }
+    return 1;
+}
+
+static const PointSummary *model_summary(const ModelFlow *flow, unsigned int i)
+{
+    static const PointSummary empty = {{0}, {0}};
+    unsigned int slot;
+    if (i >= flow->count || !flow->entries[i].uses) return NULL;
+    slot = flow->entries[i].slot;
+    if (slot == MODEL_SUMMARY_EMPTY) return &empty;
+    if (slot >= MODEL_SUMMARY_LIMIT || !flow->occupied[slot]) return NULL;
+    return &flow->summaries[slot];
+}
+
+static int model_release(ModelFlow *flow, unsigned int i)
+{
+    ModelEntry *entry = &flow->entries[i];
+    if (!entry->uses) return 0;
+    if (--entry->uses == 0UL) {
+        if (entry->slot < MODEL_SUMMARY_LIMIT)
+            flow->occupied[entry->slot] = 0U;
+        entry->slot = MODEL_SUMMARY_NONE;
+    }
+    return 1;
+}
+
+/* Sequential composition: R |= child.R & ~D; D |= child.D.
+   For SORTNORM either child may execute first, so the combined
+   R is precisely their union, as is D. Read both before releasing
+   either slot (including two calls to the same entry). */
+static int model_compose(ModelFlow *flow, PointSummary *sum,
+    unsigned long first, unsigned long second, int both)
+{
+    unsigned int a = model_entry_index(flow, first), b = a, i;
+    const PointSummary *x, *y;
+    if (a == flow->count || flow->entries[a].offset != first) return 0;
+    x = model_summary(flow, a);
+    if (!x) return 0;
+    y = x;
+    if (both) {
+        b = model_entry_index(flow, second);
+        if (b == flow->count || flow->entries[b].offset != second) return 0;
+        y = model_summary(flow, b);
+        if (!y) return 0;
+    }
+    for (i = 0U; i < MODEL_POINT_BYTES; ++i) {
+        sum->required[i] |= (unsigned char)((x->required[i] | y->required[i]) &
+            ~sum->defined[i]);
+        sum->defined[i] |= (unsigned char)(x->defined[i] | y->defined[i]);
+    }
+    return model_release(flow, a) && (!both || model_release(flow, b));
+}
+
+static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum)
+{
+    ModelEntry *entry = &flow->entries[i];
+    unsigned int j, any = 0U;
+    for (j = 0U; j < MODEL_POINT_BYTES; ++j) {
+        if (entry->root && sum->required[j]) return 0;
+        any |= (unsigned int)(sum->required[j] | sum->defined[j]);
+    }
+    if (!entry->uses) return 1;
+    if (!any) {
+        entry->slot = MODEL_SUMMARY_EMPTY;
+        return 1;
+    }
+    for (j = 0U; j < MODEL_SUMMARY_LIMIT && flow->occupied[j]; ++j) {}
+    if (j == MODEL_SUMMARY_LIMIT) return 0;
+    flow->occupied[j] = 1U;
+    flow->summaries[j] = *sum;
+    entry->slot = (unsigned char)j;
+    return 1;
+}
+
+/* Reverse entry order, forward within each straight-line segment.
+   At the next entry, compose its already-computed suffix and stop.
+   Each reachable instruction is decoded at most once in this pass;
+   a shared call does not cause expansion, even if executed often. */
+static int model_definitions(PigReader *r, unsigned long start, unsigned long size,
+    unsigned int textures, ModelFlow *flow)
+{
+    PointSummary sum;
+    ModelCommand cmd;
+    unsigned long off, next, work = 0UL;
+    unsigned int i = flow->count;
+    memset(flow->occupied, 0, sizeof(flow->occupied));
+    while (i) {
+        --i;
+        off = flow->entries[i].offset;
+        next = i+1U < flow->count ? flow->entries[i+1U].offset : size;
+        memset(&sum, 0, sizeof(sum));
+        for (;;) {
+            if (off >= next || off > size-2UL || work == MODEL_COMMAND_LIMIT ||
+                !model_command(r, start, size, off, textures, &cmd, &sum) ||
+                cmd.length > next-off) return 0;
+            ++work;
+            if (cmd.eof) break;
+            if (cmd.first_call &&
+                (cmd.first_call > size-off-2UL ||
+                 (cmd.second_call && cmd.second_call > size-off-2UL) ||
+                 !model_compose(flow, &sum, off+cmd.first_call,
+                     off+cmd.second_call, cmd.second_call != 0U))) return 0;
+            off += cmd.length;
+            if (off == next) {
+                if (i+1U == flow->count ||
+                    !model_compose(flow, &sum, off, 0UL, 0)) return 0;
+                break;
+            }
+        }
+        if (!model_keep(flow, i, &sum)) return 0;
+    }
+    for (i = 0U; i < flow->count; ++i)
+        if (flow->entries[i].uses) return 0;
     return 1;
 }
 
@@ -657,18 +850,31 @@ static int model_payloads(PigReader *r, const DmsD1PigMetadata *m,
     unsigned char b[52], textures;
     unsigned int i, n;
     unsigned long desc, size;
+    ModelFlow *flow;
+    int ok = 1;
+    if (!m->models) return payload == tail && seek_to(r, tail);
+    flow = (ModelFlow *)malloc(sizeof(*flow));
+    if (!flow) return 0;
     for (i = 0U; i < m->models; ++i) {
         desc = descriptors + 734UL*i;
         if (!seek_to(r, desc) || !take(r, b, sizeof(b)) ||
-            !seek_to(r, desc+730UL) || !take(r, &textures, 1U)) return 0;
+            !seek_to(r, desc+730UL) || !take(r, &textures, 1U)) {
+            ok = 0;
+            break;
+        }
         n = m->model_submodels[i];
         size = le32(b+4U);
         if (le32(b) != n || textures > MODEL_TEXTURE_CAPACITY ||
             size > tail-payload ||
-            !model_stream(r, payload, size, b+12U, n, textures)) return 0;
+            !model_stream(r, payload, size, b+12U, n, textures, flow) ||
+            !model_definitions(r, payload, size, textures, flow)) {
+            ok = 0;
+            break;
+        }
         payload += size;
     }
-    return payload == tail && seek_to(r, tail);
+    free(flow);
+    return ok && payload == tail && seek_to(r, tail);
 }
 
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
