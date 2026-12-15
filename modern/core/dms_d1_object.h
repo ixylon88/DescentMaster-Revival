@@ -2,6 +2,8 @@
 #define DMS_D1_OBJECT_H
 
 #define DMS_D1_OBJECT_LIMIT 350U
+#define DMS_D1_EXPLOSION_SPAWN 1U
+#define DMS_D1_EXPLOSION_DELETE 2U
 
 typedef struct DmsD1Attachment {
     unsigned short head, parent, prev, next;
@@ -10,6 +12,8 @@ typedef struct DmsD1Attachment {
 typedef struct DmsD1ObjectRefs {
     DmsD1Attachment links[DMS_D1_OBJECT_LIMIT];
 } DmsD1ObjectRefs;
+
+unsigned int dms_d1_explosion_actions(const unsigned char record[264]);
 
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     unsigned int index, const unsigned char record[264]);

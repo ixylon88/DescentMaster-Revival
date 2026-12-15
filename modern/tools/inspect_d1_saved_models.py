@@ -84,7 +84,7 @@ class PigMetadata(C.Structure):
             ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
             ('vclip_positive_time', 70), ('vclip_play_time', 280),
             ('weapon_vclip', 30), ('wall_play_time', 120), ('model_override_modes', 85),
-            ('weapon_inner_model', 30))]
+            ('weapon_inner_model', 30), ('model_dying', 85), ('model_dead', 85))]
 
 
 def load_resource_library(path):

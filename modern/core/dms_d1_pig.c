@@ -475,19 +475,23 @@ static int model_texture_slots(unsigned char used[OBJECT_SET_BYTES],
    Only declared source models are covered here. -1 means no replacement;
    every other value names a declared model, including zero. These are
    single-step runtime lookups, not chains like the simpler-model links. */
-static int model_replacements(PigReader *r, unsigned int models)
+static int model_replacements(PigReader *r, DmsD1PigMetadata *m)
 {
     unsigned char b[4];
     unsigned int table, i;
+    unsigned char *links;
     unsigned long target;
     if (!skip(r, 160UL)) return 0;
     for (table = 0U; table < 2U; ++table) {
-        for (i = 0U; i < models; ++i) {
+        links = table ? m->model_dead : m->model_dying;
+        for (i = 0U; i < m->models; ++i) {
             if (!take(r, b, sizeof(b))) return 0;
             target = le32(b);
-            if (target != 0xffffffffUL && target >= models) return 0;
+            if (target == 0xffffffffUL) continue;
+            if (target >= m->models) return 0;
+            links[i] = (unsigned char)(target + 1UL);
         }
-        if (!skip(r, (85UL - models) * 4UL)) return 0;
+        if (!skip(r, (85UL - m->models) * 4UL)) return 0;
     }
     return 1;
 }
@@ -1192,7 +1196,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         payload != r->limit - r->pos - 6640UL) return 0;
     tail = r->pos + payload;
     if (!model_payloads(r, m, descriptors, r->pos, tail, required)) return 0;
-    return model_replacements(r, m->models) &&
+    return model_replacements(r, m) &&
         object_textures(r, pointers, &range, texture_bitmaps) &&
         texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
 }

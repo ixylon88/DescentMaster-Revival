@@ -27,6 +27,66 @@ static int model_parts(const DmsD1PigMetadata *m, unsigned long model,
     return n >= 1U && n <= 10U && parts < (1UL << n);
 }
 
+/* Shared polygon draw prerequisites for current and replacement models.
+   The override value is checked before choosing the caller-owned list. */
+static int model_draw(const DmsD1PigMetadata *m, unsigned long model,
+    unsigned long parts, unsigned long override, unsigned int type, unsigned int id)
+{
+    unsigned int mode, inner;
+    if (!model_parts(m, model, parts)) return 0;
+    if (override != 0xffffffffUL) {
+        mode = parts ? DMS_D1_OVERRIDE_PARTS : DMS_D1_OVERRIDE_WHOLE;
+        return override < m->textures && (m->model_override_modes[model] & mode);
+    }
+    /* The actual saved OBJ_WEAPON selector permits the near inner draw,
+       regardless of nominal weapon render type. */
+    if (type == 5U) {
+        if (id >= m->weapons || id >= 30U) return 0;
+        inner = m->weapon_inner_model[id];
+        if (inner < 128U && !model_parts(m, inner, parts)) return 0;
+    }
+    return 1;
+}
+
+/* Dead[current] is one lookup, not a chain. A missing replacement
+   hides or removes the object, so no new polygon draw is required. */
+static int dead_draw(const DmsD1PigMetadata *m, unsigned long model,
+    unsigned long parts, unsigned long override, unsigned int type, unsigned int id)
+{
+    unsigned int link = m->model_dead[model];
+    return !link || model_draw(m, link - 1U, parts, override, type, id);
+}
+
+/* Check draw states of a currently live polygon target of a saved
+   explosion. Other unions and target lifetime/identity are separate. */
+int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
+    const unsigned char p[264], int spawn, int deletion)
+{
+    unsigned long model, parts, override, dying;
+    unsigned int type = p[4], id = p[5], link;
+    if ((!spawn && !deletion) || type == 255U || (p[13] & 2U) || p[12] != 1U)
+        return 1;
+    model = le32(p + 188U);
+    parts = le32(p + 252U);
+    override = le32(p + 256U);
+    if (!model_draw(m, model, parts, override, type, id)) return 0;
+    if (deletion && !dead_draw(m, model, parts, override, type, id)) return 0;
+    if (!spawn) return 1;
+    link = m->model_dying[model];
+    dying = link ? link - 1U : model;
+    if (dying >= m->models || dying >= 85UL) return 0;
+    if (m->model_submodels[dying] > 1U) {
+        /* Every debris bit and the parent bit fit the selected model.
+           They share the partial-model override list. The parent may
+           also draw its inner weapon model; debris are not weapons. */
+        parts = 1UL;
+    }
+    if (!model_draw(m, dying, parts, override, type, id)) return 0;
+    /* A successful secondary explosion can leave the target drawable
+       until deletion; allocation failure also calls Dead[dying]. */
+    return dead_draw(m, dying, parts, override, type, id);
+}
+
 /* VCLIP.C evaluates (nf-1)*timeleft before FIX.H fixdiv, whose
    signed x86 IDIV must produce a signed 32-bit quotient. Work with
    unsigned magnitudes and bound each operation before evaluating it. */
@@ -56,7 +116,6 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
 {
     unsigned int type = p[4], id = p[5], control = p[10], render = p[12];
     unsigned long v, model, parts;
-    unsigned int mode, inner;
     if (type == 255U) return 1;
     if ((type == 2U || control == 1U) && id >= m->robots) return 0;
     if (type == 5U || control == 9U || render == 7U || render == 3U) {
@@ -87,18 +146,7 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
            the structural object check separately. */
         if (render == 1U) {
             parts = le32(p + 252U);
-            if (!model_parts(m, model, parts)) return 0;
-            if (v != 0xffffffffUL) {
-                mode = parts ? DMS_D1_OVERRIDE_PARTS : DMS_D1_OVERRIDE_WHOLE;
-                if (!(m->model_override_modes[model] & mode)) return 0;
-            } else if (type == 5U) {
-                /* OBJECT.C uses the actual saved OBJ_WEAPON/RT_POLYOBJ
-                   selectors, not Weapon_info.render_type. A signed
-                   negative inner byte skips the conditional near draw.
-                   Restore resets alt_textures; this is the normal list. */
-                inner = m->weapon_inner_model[id];
-                if (inner < 128U && !model_parts(m, inner, parts)) return 0;
-            }
+            if (!model_draw(m, model, parts, v, type, id)) return 0;
         }
     }
     /* Fireballs use object.id; hostage/powerup rendering uses the union.

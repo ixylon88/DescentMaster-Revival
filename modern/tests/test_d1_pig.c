@@ -1843,8 +1843,12 @@ static void replacement_bounds(void)
         mutate(table, 0xffffffffUL, 4U);
         mutate(table + 4L, 2UL, 4U);
         check(dms_d1_pig_metadata(fixture, &m), "absent and last declared replacements");
+        check((i ? m.model_dead[0] : m.model_dying[0]) == 0U &&
+              (i ? m.model_dead[1] : m.model_dying[1]) == 3U,
+              "replacement encoding: zero absent, target+1 present");
         mutate(table, 0UL, 4U);
         check(dms_d1_pig_metadata(fixture, &m), "zero and self replacement");
+        check((i ? m.model_dead[0] : m.model_dying[0]) == 1U, "target zero encoded one");
         mutate(table + 8L, 1UL, 4U);
         check(dms_d1_pig_metadata(fixture, &m), "replacement cycle is not a traversal");
         mutate(table + 8L, 3UL, 4U);
@@ -1863,12 +1867,15 @@ static void replacement_bounds(void)
         mutate(table + 12L, 0xfffffffeUL, 4U);
         mutate(table + 336L, 85UL, 4U);
         check(dms_d1_pig_metadata(fixture, &m), "undeclared source slots ignored");
+        check((i ? m.model_dead[3] : m.model_dying[3]) == 0U &&
+              (i ? m.model_dead[84] : m.model_dying[84]) == 0U, "unused sources cleared");
     }
     check(lod_fixture(85U), "maximum replacement capacity");
     table = 61754L + 738L*85L + 160L;
     mutate(table + 336L, 84UL, 4U);
     mutate(table + 340L + 336L, 84UL, 4U);
-    check(dms_d1_pig_metadata(fixture, &m), "last physical source and target");
+    check(dms_d1_pig_metadata(fixture, &m) &&
+        m.model_dying[84] == 85U && m.model_dead[84] == 85U, "last physical source and target");
     mutate(table + 340L + 336L, 85UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m), "last dead source invalid target");
     check(lod_fixture(0U), "no declared replacement sources");

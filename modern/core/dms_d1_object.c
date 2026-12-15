@@ -25,6 +25,16 @@ static int known_control(unsigned int control)
     }
 }
 
+/* FIREBALL.C clamps lifeleft to zero, so only nonnegative stage
+   thresholds can trigger. The structural check also bounds flagged
+   records; the resource scan separately excludes already dead sources. */
+unsigned int dms_d1_explosion_actions(const unsigned char record[264])
+{
+    if (record[4] == 255U || record[10] != 2U) return 0U;
+    return (record[161] & 128U ? 0U : DMS_D1_EXPLOSION_SPAWN) |
+        (record[165] & 128U ? 0U : DMS_D1_EXPLOSION_DELETE);
+}
+
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     unsigned int index, const unsigned char record[264])
 {
@@ -52,7 +62,7 @@ int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
 
     /* Explosion timers below zero cannot trigger after lifeleft is clamped
        to zero. Unscheduled delete indices and inactive union fields are stale. */
-    if (record[10] == 2U && ((control[3] & 128U) == 0U || (control[7] & 128U) == 0U)) {
+    if (dms_d1_explosion_actions(record)) {
         unsigned int target = le16(control + 8U);
         if (target >= count || target == index) return 0;
     }

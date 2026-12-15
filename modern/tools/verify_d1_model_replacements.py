@@ -43,12 +43,14 @@ def matrix(old, new, original, exhaustive):
             expected = oracle(data)
             path.write_bytes(data)
             result = []
+            # This historical matrix compares the PR #157 metadata prefix.
+            prefix = PigMetadata.model_dying.offset
             for lib in (old, new):
                 m = PigMetadata()
                 C.memset(C.byref(m), 255, C.sizeof(m))
                 ok = bool(lib.dms_d1_pig_metadata(os.fsencode(path), C.byref(m)))
-                assert ok or not any(bytes(m))
-                result.append((ok, bytes(m)))
+                assert ok or not any(bytes(m)[:prefix])
+                result.append((ok, bytes(m)[:prefix]))
             assert path.read_bytes() == data
             (previous, before), (actual, after) = result
             assert previous, 'baseline rejected a replacement-only mutation'

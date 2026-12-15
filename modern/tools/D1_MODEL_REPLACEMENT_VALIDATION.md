@@ -1,7 +1,7 @@
 # Reproduce PR #157 — D1 replacement table bounds
 
 See [format notes](../../docs/file-formats/D1_MODEL_REPLACEMENT_VALIDATION.md)
-and [research](../../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_PR157.md).
+and [research](../../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md#pr-157).
 Run from the candidate checkout with a separate checkout of
 baseline `5930ec94acad301de384963a6a8ffbafd52a340d` (#156).
 Commands below use Linux Bash, GCC 14.2.0, Python 3.12.16,
