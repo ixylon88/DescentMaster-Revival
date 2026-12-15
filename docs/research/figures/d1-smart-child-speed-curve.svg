@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="530" viewBox="0 0 960 530" role="img" aria-labelledby="title desc">
+  <title id="title">Smart-Kinder – schematischer Geschwindigkeitsverlauf</title>
+  <desc id="desc">Bei Thrust gleich null beginnt das Kind mit einem Viertel der Sollgeschwindigkeit S. Die erste Phase lässt Abprallen von Wänden zu. Bei aktivem Homing wird der Bounce-Flag strikt nach einer halben Sekunde entfernt. Die Kurve zeigt illustrative Beschleunigung bei erfolgreicher Zielverfolgung, keine Messwerte oder berechnete Trajektorie.</desc>
+  <defs>
+    <marker id="axis-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#485970"/></marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="528" rx="20" fill="#f8fafc" stroke="#ccd7e5"/>
+  <g font-family="system-ui, sans-serif" fill="#172b43">
+    <text x="36" y="49" font-size="28" font-weight="700">Smart-Kinder · Geschwindigkeit und Homing</text>
+    <text x="36" y="79" font-size="17" fill="#485970">Schematischer Verlauf ohne Schubparameter (T = 0)</text>
+
+    <rect x="94" y="103" width="832" height="326" rx="12" fill="#edf1f6"/>
+    <rect x="94" y="103" width="364" height="326" rx="10" fill="#dceffc"/>
+    <path d="M458 104 V429" stroke="#b87516" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <path d="M94 155 H917" stroke="#7a8da3" stroke-width="1.7" stroke-dasharray="6 6"/>
+    <path d="M94 361 H458" stroke="#7a8da3" stroke-width="1.5" stroke-dasharray="4 5" opacity=".55"/>
+    <path d="M94 429 V105" stroke="#485970" stroke-width="2" fill="none" marker-end="url(#axis-arrow)"/>
+    <path d="M94 429 H924" stroke="#485970" stroke-width="2" fill="none" marker-end="url(#axis-arrow)"/>
+
+    <text x="76" y="161" font-size="17" text-anchor="end" font-weight="600">S</text>
+    <text x="76" y="367" font-size="17" text-anchor="end" font-weight="600">S/4</text>
+    <text x="76" y="435" font-size="16" text-anchor="end">0</text>
+    <text x="36" y="267" transform="rotate(-90 36 267)" font-size="15" text-anchor="middle" fill="#485970">Geschwindigkeit</text>
+
+    <path d="M100 361 H458 C534 361 572 283 635 227 S777 155 906 155" stroke="#087dbd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="100" cy="361" r="5" fill="#087dbd"/>
+    <text x="114" y="145" font-size="16" fill="#485970">Sollgeschwindigkeit S</text>
+
+    <text x="122" y="229" font-size="21" font-weight="700" fill="#086ca6">Bounce aktiv</text>
+    <text x="122" y="255" font-size="16">Geradliniger Start</text>
+    <text x="122" y="338" font-size="16" fill="#086ca6">Start: v₀ = S/4</text>
+
+    <rect x="481" y="370" width="414" height="43" rx="7" fill="#fff" stroke="#c6d4e2"/>
+    <text x="494" y="388" font-size="16" font-weight="700">Homing bei gültigem Ziel</text>
+    <text x="494" y="405" font-size="13" fill="#485970">Bounce deaktiviert · Beschleunigung möglich</text>
+
+    <text x="94" y="452" font-size="16">0 s</text>
+    <text x="458" y="452" font-size="16" fill="#9a5a09" font-weight="700" text-anchor="middle">0,5 s</text>
+    <text x="458" y="471" font-size="13" fill="#9a5a09" text-anchor="middle">Umschaltung strikt danach</text>
+    <text x="926" y="452" font-size="16" text-anchor="end">Zeit →</text>
+    <text x="36" y="497" font-size="15" fill="#485970">Illustration, keine gemessene oder berechnete Flugkurve; Drag, Kollisionen, Zielwahl und Bildintervall können</text>
+    <text x="36" y="516" font-size="15" fill="#485970">den tatsächlichen Verlauf verändern. Bei T ≠ 0 erfolgt eine weitere Halbierung der Startgeschwindigkeit.</text>
+  </g>
+</svg>
