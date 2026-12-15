@@ -1445,3 +1445,79 @@ unchanged. See [tool instructions](../../modern/tools/README.md)
 and [German research journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md).
 No C89 patch, runtime execution, platform build or complete
 private save matrix in this research increment.
+
+## C89 normal model texture validation (PR #144)
+
+Implements the normal model path derived in #143. The existing
+resource reader now reads descriptor bytes 730..732, records
+only consumed ObjBitmapPtrs slots (count zero ignores first),
+and requires count <= 50 and positive slices within 210 slots.
+After the model payload skip, require exactly 6640 bytes
+remaining before the directory, then resolve used pointer
+slots at T+1260 to used ObjBitmaps entries at T+840.
+The physical bound on the pointer value is 210; positive
+bitmap IDs require a directory record and physical bound
+1800, with bitmap zero retaining built-in placeholder semantics.
+
+Two 27-byte sets represent used pointer and object entries.
+A single 420-byte buffer is reused for the two serialized
+tables; no new permanent metadata. The first Eclip pass
+retains only its section position and declared count for
+the later pass. Revisit the declared Eclips after resolving
+object entries; mark initial IDs, every direct frame assigned
+to a used object slot, and critical-substitute IDs for
+non-critical source clips. An 8-byte set deduplicates critical
+target clips; reread only marked targets. A target with a
+direct wall or object destination has an advancing frame
+list; one with neither destination consumes only its
+physical current frame (not all declared frames). Direct
+frame/critical link/paging/sound predicates from earlier PRs
+remain unchanged, even when a destination is unused by
+models. No shape constraint is added for a paging-only
+reference without a texture consumer.
+
+The earlier wall set is now the texture candidate union.
+Run the unchanged one-hop translation against the original
+set, then union the targets, use the existing directory
+maximum and 64x64 shape checks, raw bounds, streamed RLE
+rows and sound directory checks. The model-only path does
+not use the optional network range. In a file with all empty
+texture lists, the reader skips the two tables and extra
+Eclip pass entirely. Additional logical reads when there
+are consumed model textures: 3*M + 840 + 130*(N+K) bytes
+(M models, N declared Eclips, K distinct selected critical
+targets); when none, only 3*M. At the deepest extra call
+the new arrays total 615 bytes (27+3 + 420+27 + 130+8)
+plus scalars/section range and compiler-dependent stack
+layout. The existing candidate set, RLE scratch and public
+metadata layout are unchanged. No heap/pixel expansion
+or writer change. Actual I/O depends on stdio buffering.
+
+The #143 diagram remains applicable:
+![Shared object bitmap slots and animation](../research/figures/d1-object-bitmap-indirection.svg)
+
+Local GCC 14.2.0 strict C89/UBSan: 735 checks, zero
+failures, base 603. The independent Python model from
+#143 supplies the added predicate; the merged #143 C89
+reader supplies earlier prerequisites. Results: 456
+synthetic (343/113 accepted/rejected), 1503 Registered
+1.5 reference (908/595); all 78 reference model descriptors
+mutated, representative used/unused pointer slots and
+object entries, bitmap IDs/dimensions, translation entries,
+object Eclip links and frames. Synthetic case includes
+shared slots, count 50/51, the 209/210 boundary, ignored
+first sentinel, static/advancing and forward/backward
+alternates, and one-hop translation including placeholder.
+All accepted diagnostic stdout unchanged; five fingerprint
+matches, archive SHA-256 unchanged. Earlier synthetic
+Eclip 33, RLE 426, bitmap+row 302, sound-directory 1289+2+2,
+active sound 4356 and #143 research 41 checks passed.
+
+See the [source-derived #143 section above](#polygon-model-texture-indirection-and-low-memory-inventory-pr-143),
+[German journal](../research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+and [reproducible commands](../../modern/tools/README.md).
+Not yet validated: optional network range, simpler-model
+selection/link and alternate-list compatibility, polygon
+interpreter commands/operands, entire cache lifecycle or
+all other bitmap consumers. No original game run, local
+DOS/Win16/Windows build or complete private save matrix.
