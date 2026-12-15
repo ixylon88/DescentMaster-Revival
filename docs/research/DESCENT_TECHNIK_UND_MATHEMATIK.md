@@ -3963,3 +3963,134 @@ Keine vollständige Prüfung sämtlicher Sound-Aufrufer,
 Privatspielstand-Mutationsmatrix oder Originalspiel-Wiedergabe
 in diesem Schritt. Keine neue Schreibfreigabe. Nächster
 Schritt: UV-/Bitmap-Dimensionen und Zugriff bei Rotation.
+
+## UV-Koordinaten, Bitmap-Größe und Texturrotation (nach PR #138)
+
+Im dreidimensionalen Raum definieren X, Y und Z die Position
+eines Punkts. Die zweidimensionalen Texturkoordinaten U und V
+bestimmen, welcher Teil der Textur an der Oberfläche erscheint.
+Descent ergänzt den Beleuchtungswert L (UVL).
+
+![UV-Koordinaten verbinden eine zweidimensionale Textur und eine geneigte 3D-Oberfläche](figures/d1-uv-coordinates.svg)
+
+### Warum UV nicht auf das Einheitsintervall beschränkt ist
+
+Im veröffentlichten DOS-Quelltext
+[GAMEMINE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMEMINE.C)
+werden die beiden vorzeichenbehafteten 16-Bit-Werte einer
+kompilierten RDL-Seite mit 32 multipliziert (16.16-Festkomma),
+der vorzeichenlose Beleuchtungswert mit 2. Der normierte UV-Wert
+ist somit $u=q/2048$ für den Rohwert $q$.
+[NTMAP.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/NTMAP.C)
+skaliert U,V mit 64. Die zwei Multiplikationen zusammen ergeben
+$q\cdot2048$, das für alle 65536 möglichen signierten Rohwerte
+im 32-Bit-Festkomma darstellbar bleibt. Der untersuchte affine
+Assemblerzugriff
+[TMAP_LIN.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/TMAP_LIN.ASM)
+extrahiert jeweils die sechs periodisch wiederkehrenden
+ganzzahligen Bits. Modell für Texel X:
+
+$$x=\left\lfloor64u\right\rfloor\bmod64
+  =\left\lfloor q/32\right\rfloor\bmod64.$$
+
+V analog. Das ist ein Modell der affinen Texel-Adressierung,
+kein Beweis, dass jede perspektivische Interpolation ohne
+Überläufe oder Division durch null abläuft. Im untersuchten
+perspektivischen Assemblerpfad
+[TMAP_PER.ASM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/TEXMAP/TMAP_PER.ASM)
+werden die ganzzahligen Quotienten ebenfalls auf sechs Bits
+reduziert (nicht dieselbe Rundungsregel wie im affinen Fall).
+Der Zugriff liegt damit im 64×64-Raster; negative oder mehrfach
+wiederholte UV-Werte sind beabsichtigt.
+
+![Periodische Texel-Koordinate und vier Orientierungen der zweiten Wandtextur](figures/d1-wall-texture-rotation.svg)
+
+Die obere Textur wird bei einer nichtnull kodierten Sekundär-ID
+mit der Grundtextur zusammengefügt. Die unteren 14 Bits bestimmen
+die Textur-ID, die oberen zwei die Orientierung r. Die Formeln
+aus den aktiven Super-Transparent-Schleifen in
+[TEXMERGE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/TEXMERGE.C)
+liefern für jeden Zielpunkt $(x,y)$ genau einen Quellpunkt der
+oberen Textur; für alle vier Orientierungen ist die Zuordnung
+bijektiv. Der normale Merge verweist auf Assembler-Funktionen,
+dessen historische auskommentierte Schleifen passen dazu.
+Der Index $64y+x$ liegt damit in $[0,4095]$. Eine kodierte
+Sekundär-ID mit Textur null, aber gesetzten Orientierungsbits,
+ist nicht das Auslassungssentinel null.
+
+### Bitmap-Größen und Low-Memory-Modus
+
+[PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C)
+liest die Breite und Höhe aus den 17-Byte-Headern; Breite und
+Zeilenbreite werden über das Large-Bit um 256 erweitert.
+Der Page-in verwendet bei reduziertem Speicher genau eine
+Bitmap-Übersetzung über GameBitmapXlat (außer beim eingebauten
+Bitmap null). Der übersetzte Bitmap-Descriptor wird zurückkopiert.
+Auch die spezielle Textur-RLE-Expansion in
+[RLE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C)
+erwartet 64 Zeilen und ein 64×64-Ziel. Die normale Bitmap-
+Verzeichnisprüfung muss jedoch andere Formate zulassen, etwa
+für andere Bildrollen. Eine Größe von 64×64 ist eine
+konservative Layoutvoraussetzung für Wandtexturen, nicht allein
+eine Garantie korrekter Nutzdaten oder sicheren Renderings.
+
+Bei einem Verzeichnisoffset D, B Bitmap- und N Sound-Headern
+beginnen die Daten bei $P=D+8+17B+20N$. Rohbitmaps erfordern
+$wh$ verfügbare Bytes; bei RLE wird die vorangestellte
+32-Bit-Länge $z$ und anschließend $z-4$ Byte geladen.
+Die 64×64-Abtastung sagt noch nichts über gültige Einzelzeilen,
+RLE-Terminierung oder Cache-Überläufe aus; dies bleibt ein
+eigener Validierungsschritt.
+
+### Referenzdaten und Tests
+
+| Bitmap-Gruppe | Anzahl |
+|---|---:|
+| Alle Verzeichnis-Records | 1.555 |
+| Davon 64×64 | 998 |
+| Andere Größen | 557 |
+| Eindeutige potenzielle Wand-Bitmaps, Normalmodus | 765 |
+| Eindeutige Ziele dieser Gruppe, Low-Memory | 592 |
+
+Alle 765 bzw. 592 Ziele sind registriert und 64×64. Grundlage
+sind deklarierte Texturen, Wand-Eclip-Frames und mögliche
+kritische Ersatzframes, nicht alle Verbraucher.
+Alle 1.555 Header-Offsets und einfachen Page-in-Spans waren
+in der Datei; die RLE-Daten wurden nicht dekodiert.
+1472 komprimierte Records, davon 548 mit anderen Dimensionen.
+Die Referenz-PIG wurde per Fingerabdruck identifiziert.
+
+In den fünf zugeordneten PIG/HOG-Installationsvorkommen
+(2 unterschiedliche HOG-Fingerabdrücke, 30 unterschiedliche
+kompilierte RDLs) fanden wir:
+
+| UV-/Rotationsinventar | Ergebnis |
+|---|---:|
+| Gespeicherte UVL-Flächen | 58.502 |
+| Flächen mit UV außerhalb [0,1] | 56.932 (97,32 %) |
+| Einzelne U-/V-Komponenten | 468.016 |
+| Davon negativ | 124.744 |
+| Davon größer als 1 | 82.095 |
+| Normalisiertes Minimum / Maximum | −10,0635 / 11,2471 |
+| Nichtnull-Sekundärtexturen | 8.243 |
+| Orientierung 0 / 1 / 2 / 3 | 4.949 / 676 / 1.722 / 896 |
+
+Ein Verbot von UV-Werten außerhalb des Einheitsintervalls
+würde also beinahe alle Flächen dieses Referenzmaterials
+fälschlich beanstanden. Die Daten stammen aus den Original-
+RDLs, nicht aus privaten Spielständen. Keine Bitmap-Pixel,
+Originallevels oder Rohdateien veröffentlicht, Archiv unverändert.
+
+**Ausgeführte Prüfungen:** alle 65.536 möglichen gespeicherten
+UV-Werte (affines Bitmodell und initiale Festkomma-Skalierung),
+vier Bijektionen mit je 4096 Koordinaten, sechs Dimensions-/
+Translationsfälle, elf Verzeichnis-/Kandidatengrenzprüfungen,
+kompilierte synthetische Flächen inkl. kodierter Textur null
+und Eckenzuordnung. Beide SVGs lokal gerendert und geprüft.
+[Detailreferenz](../file-formats/D1_PIG_METADATA.md) und
+[Werkzeuganleitung](../../modern/tools/README.md).
+Kein neuer C89- oder Schreibpfad, kein erneuter Originalspiel-
+oder EXE-Lauf, keine gesamte private Spielstand-Mutationsmatrix.
+Nächster Schritt: die eng begrenzten Bitmap-Verzeichnis-,
+Wandkandidaten- und Übersetzungsprüfungen in C89; RLE-Zeilen
+gesondert absichern.
