@@ -2681,3 +2681,71 @@ Exact local and GitHub source blobs used:
 No local full checkout available; reused helper files matched the
 actual merged base blobs. No new C89 code or Windows build, no
 full save/archive mutation matrix or original game runtime rerun.
+
+## D1 streamed RLE validation: C89 differential tests (PR #142)
+
+Build the reader and unit test from the repo root with GCC:
+
+```sh
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined \
+    -I modern/core modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c \
+    -o /tmp/pig-new
+/tmp/pig-new
+# Compile the same files from merged #141 (a1e92abe10137001934c327843c7a0c46698cd37)
+# as /tmp/pig-old.
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-new
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-new \
+    --archive /path/to/local-reference.7z
+# Compile merged #139 (d4744ee0062eb5feb3d7e72039bc6a8ed6143c00)
+# as /tmp/pig-pre140; reuse previous bitmap tests with stricter predicate.
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-new \
+    --rle --archive /path/to/local-reference.7z
+# The archived baseline without row validation continues to use the
+# former bitmap-only oracle (no --rle). Its synthetic RLE fixture is now
+# a real encoded block instead of a size-only placeholder.
+inkscape docs/research/figures/d1-rle-intuition.svg --export-type=png --export-filename=/tmp/d1-rle-intuition.png
+```
+
+The new differential script uses the source-derived independent
+Python row model from #141 (with bytes-and-dimensions keyed
+cache for unchanged blocks). The previous C89 reader supplies
+the existing prerequisite predicate; all accepted diagnostic
+stdout must be byte-identical. Reference input fingerprint
+gated, temporary copies restored after each mutation, archive
+SHA-256 verified. RLE cases cover width, height, large width
+flag, size, row length, token positions, row end, adjacent
+lengths with unchanged sum, zero dimensions, wide and maximum
+block size, and both illustrated encodings. For the reference
+choose representative wall/non-wall records and width, height,
+size extremes; this is not an exhaustive all-reference-byte
+mutation test.
+
+Observed Python 3.12.16 and strict GCC C89/UBSan:
+- Local C89 unit test 603 checks, zero failures; baseline 565.
+- Row matrix: 426 synthetic (124 accepted/302 rejected), 705
+  reference (178/527), nine synthetic and eight reference RLE
+  records selected for mutation.
+- Bitmap+row matrix: 302 synthetic (203/99), 730 reference
+  (338/392); five matching archive occurrences per run.
+- Synthetic Eclip 33/33; sound directory 1289/1289, aggregate
+  2/2 and sparse 2/2 using pre-#136 baseline; active sound
+  4356/4356 using pre-#138 baseline.
+
+Tested Git blobs (exact local source reconstructed from the
+merged base, not a full repository checkout):
+- modern/core/dms_d1_pig.c: 2279bd0e7c36b635fef1bd6b68c9f6a8643af554
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: d8aa4494d9b19c219ed7c122e76d2ede4109eea0
+- verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+- docs/research/figures/d1-rle-intuition.svg: 3ee66826f3797bb6b36b5daeaa5e2ee4fe794128 (rendered and inspected)
+
+No local Windows/DOS/Win16 builds, original game runtime or
+complete private save matrix rerun; no full paging/cache proof.
