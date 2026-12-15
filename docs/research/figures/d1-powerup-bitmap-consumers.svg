@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 650" width="960" height="650" role="img" aria-labelledby="title desc">
+  <title id="title">Power-up: Vorladung und spätere Blob-Darstellung</title>
+  <desc id="desc">Beim Wiederherstellen laden zwei Schleifen alle deklarierten nichtnegativen Powerup_info-Clip-Selektoren; gespeicherte RT_POWERUP-Objekte laden ihren eigenen Clip, außerdem wird Clip 62 vorab geladen. Ein neu erzeugtes Powerup verwendet den ausgewählten Clip mit Framezeit und startet bei Frame null. Beim Zeichnen benutzt es trotz Rod-Flag immer ein Blob mit positiver Breite und Höhe.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#486984"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;fill:#213e59;font-size:17px;text-anchor:middle}
+      .head{font-weight:700;font-size:23px}.label{font-weight:700;font-size:19px}.small{font-size:15px}
+      .edge{fill:none;stroke:#486984;stroke-width:2.4;marker-end:url(#arr)}
+      .data{fill:#e8edf2;stroke:#9caec1;stroke-width:2}.decision{fill:#fff0c5;stroke:#c69d42;stroke-width:2}
+      .result{fill:#e2edf9;stroke:#83a8ce;stroke-width:2}.check{fill:#dcf0e3;stroke:#75a78a;stroke-width:2}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="648" rx="18" fill="#fcfdff" stroke="#d7e0e9"/>
+  <text x="480" y="36" class="head">Power-up: Vorladung ist nicht gleich Darstellung</text>
+  <rect x="25" y="56" width="442" height="566" rx="14" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <rect x="493" y="56" width="442" height="566" rx="14" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="246" y="89" class="label">Beim Laden des Levels</text>
+  <text x="714" y="89" class="label">Nach der Erzeugung eines Power-ups</text>
+  <rect x="53" y="110" width="386" height="64" rx="10" class="data"/>
+  <text x="246" y="137">Zuerst: gespeichertes RT_POWERUP</text>
+  <text x="246" y="159" class="small">Eigener nichtnegativer Vclip-Selektor</text>
+  <path d="M246 174V188" class="edge"/>
+  <rect x="53" y="188" width="386" height="103" rx="10" class="result"/>
+  <rect x="75" y="201" width="342" height="24" rx="6" fill="#fff" stroke="#83a8ce"/>
+  <text x="246" y="218" class="small">Powerup_info: deklarierte Typen (1)</text>
+  <rect x="75" y="228" width="342" height="24" rx="6" fill="#e8edf2" stroke="#9caec1"/>
+  <text x="246" y="245" class="small">Waffen-Schleife</text>
+  <rect x="75" y="255" width="342" height="24" rx="6" fill="#fff" stroke="#83a8ce"/>
+  <text x="246" y="272" class="small">Powerup_info: identische Auswahl (2)</text>
+  <path d="M246 291V305" class="edge"/>
+  <rect x="53" y="305" width="386" height="81" rx="10" class="data"/>
+  <text x="246" y="331">Danach: fester Clip 62</text>
+  <text x="246" y="353" class="small">Verschwinde-Effekt</text>
+  <text x="246" y="373" class="small">Wird auch ohne Power-up vorgeladen</text>
+  <path d="M246 386V410" class="edge"/>
+  <rect x="53" y="410" width="386" height="80" rx="10" class="check"/>
+  <text x="246" y="436" font-weight="700">Alle aktiven Bitmap-IDs</text>
+  <text x="246" y="458" class="small">Original i und direkter Ersatz Xlat[i] gültig</text>
+  <text x="246" y="478" class="small">Keine Formvorgabe an die geladenen Bitmaps</text>
+  <path d="M246 490V509" class="edge"/>
+  <rect x="81" y="509" width="330" height="81" rx="10" class="result"/>
+  <rect x="101" y="527" width="42" height="42" fill="#b4c9dc" stroke="#486984"/>
+  <rect x="156" y="539" width="54" height="28" fill="#b4c9dc" stroke="#486984"/>
+  <text x="309" y="541" font-weight="700">Cache-Referenzen</text>
+  <text x="309" y="563" class="small">Form noch irrelevant</text>
+  <rect x="521" y="110" width="386" height="64" rx="10" class="data"/>
+  <text x="714" y="137">Ausgewählter Powerup_info-Vclip</text>
+  <text x="714" y="159" class="small">Initial: Frame 0, Restzeit Δ &gt; 0</text>
+  <path d="M714 174V195" class="edge"/>
+  <rect x="521" y="195" width="386" height="96" rx="10" class="result"/>
+  <text x="714" y="221" font-weight="700">Zeitgesteuerter Frame-Wechsel</text>
+  <g fill="#fff" stroke="#83a8ce" stroke-width="1.8">
+    <rect x="570" y="235" width="75" height="40" rx="7"/>
+    <rect x="676" y="235" width="75" height="40" rx="7"/>
+    <rect x="782" y="235" width="75" height="40" rx="7"/>
+  </g>
+  <text x="607" y="261">0</text><text x="713" y="261">1</text><text x="819" y="261">2</text>
+  <path d="M645 255H675M751 255H781" class="edge"/>
+  <path d="M714 291V314" class="edge"/>
+  <rect x="573" y="314" width="282" height="78" rx="12" class="decision"/>
+  <text x="714" y="349">VF_ROD wird ignoriert</text><text x="714" y="369" class="small">unabhängig vom gesetzten Bit</text>
+  <path d="M714 392V410" class="edge"/>
+  <rect x="521" y="410" width="386" height="80" rx="10" class="check"/>
+  <text x="714" y="436" font-weight="700">Alle möglichen Frames: Blob</text>
+  <text x="714" y="458" class="small">Original und Low-Memory-Ersatz</text>
+  <text x="714" y="478" class="small">w &gt; 0 und h &gt; 0, nicht zwingend quadratisch</text>
+  <path d="M714 490V509" class="edge"/>
+  <rect x="549" y="509" width="330" height="81" rx="10" class="result"/>
+  <rect x="575" y="529" width="98" height="45" rx="5" fill="#e8edf2" stroke="#486984" stroke-dasharray="5 4"/>
+  <ellipse cx="624" cy="551" rx="42" ry="16" fill="#fce7a2"/>
+  <ellipse cx="624" cy="551" rx="29" ry="11" fill="#f6b267"/>
+  <text x="773" y="541" font-weight="700">draw_object_blob()</text>
+  <text x="773" y="563" class="small">auch bei gesetztem Rod-Bit</text>
+</svg>

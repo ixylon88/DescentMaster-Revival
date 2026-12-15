@@ -800,3 +800,189 @@ behaviour were not tested. Next: child powerup bitmap consumers,
 then target lifetime/identity and ordered multiple explosion
 records (including allocation failure, reused slots and mutations
 of contains fields). No claim of full dynamic validation.
+
+## Powerup bitmap consumers after secondary explosions
+
+The distinction between paging and rendering is important here:
+a powerup may have a valid page-in request but an invalid draw
+shape. The newly spawned object's clip is selected from the
+actual candidate powerup type (including the replacements from
+the preceding section), not the explosion Vclip itself.
+
+### Independent consumers and their predicates
+
+- `PAGING.C::paging_touch_object` reads the signed 32-bit clip
+  selector of each occupied saved RT_POWERUP (render type 5,
+  record offset 188). Negative selectors are skipped.
+- `paging_touch_all` walks declared `Powerup_info` entries
+  twice, with the weapon paging loop between the two walks.
+  Every nonnegative selector participates, independently of
+  whether an object of that type exists, or could be spawned.
+  The two walks have the same selection predicate but not
+  necessarily identical cache histories. This is not classified
+  as a demonstrated engine bug.
+- Fixed Vclip 62 (VCLIP_POWERUP_DISAPPEARANCE) is also touched
+  unconditionally, including levels without any powerup.
+- `FIREBALL.C::object_create_egg` sets the child's clip,
+  frame time, and initial frame 0. `POWERUP.C::draw_powerup`
+  directly invokes `draw_object_blob`, not the generic
+  `draw_vclip_object`. The VF_ROD bit does not redirect this
+  rendering path, so rectangular positive-size bitmaps are
+  valid even when VF_ROD is set.
+
+Registered PIG layout: Vclip table starts at 22912, stride 82,
+signed frame count at +4, signed frame time at +8, flags at +12,
+30 unsigned 16-bit bitmap IDs at +18. The declared powerup
+count is at 61282, records begin at 61286, stride 16, signed
+Vclip selector at +0. The low-memory translation table lies in
+the final 3600 bytes preceding the bitmap/sound directory.
+Only declared powerup records, and only active Vclip frames,
+are examined for their respective consumers. A clip with count
+-1 has an empty paging loop; it is not a drawable fresh child.
+
+Let D denote the existing structurally valid bitmap directory,
+with resident bitmap 0 treated separately; the normal/low-memory
+pair for active bitmap i is (i, Xlat[i]), except for bitmap 0
+where it is (0, 0). The paging predicate P is that both IDs
+in every active pair are in D (with the existing Xlat index
+bound). The fresh-child draw predicate B requires a positive
+frame count and P plus positive width and height for both IDs
+of each pair. There is no 64-by-64 or square constraint.
+A cached bitmap's later aliases are not simulated. This is the
+same conservative original/direct-translation profile used by
+the preceding explosion-bitmap checks.
+
+The global table predicate is the conjunction of
+`v < 0 || (v < 70 && P[v])` across the declared signed
+selectors; the expiry paging predicate is P[62]. Saved direct
+powerup paging uses this same signed-selector rule, but reads
+the saved selector instead of the table. The fresh-child
+candidate predicate is the previous initial-content predicate
+intersected with B for each possible powerup clip, respecting
+the previous candidate suppression/substitution rules.
+
+### Frame recurrence (signed 16.16)
+
+For a freshly spawned child let n be its active frame count,
+Δ > 0 its frame time, k the current frame, t the remaining
+time (initially Δ), and F the elapsed normal engine FrameTime.
+POWERUP.C subtracts F then repeatedly advances and adds Δ
+while the remaining time is strictly negative. Thus
+
+    r = max(0, ceil((F - t) / Δ))
+    t' = t - F + r Δ
+    k' = (k + r) mod n
+
+when calculated in exact mathematical integers. In the pinned
+normal frame-time clamp (F1_0/150 through F1_0/5) F is 436
+through 13107 raw units. With 0 <= t <= Δ, signed subtraction
+and each addition are bounded, and there are at most 13107
+advancements in one such update. At t-F = 0 the loop does not
+advance. The animation uses frame_time, not total play_time;
+all active frames are potential draw inputs. This is a local
+resource/recurrence analysis, not a prediction of reachable
+life duration, actual frame sequence or exceptional frame times.
+
+### Implementation and scope
+
+A new optional 71-byte DmsD1PowerupBitmapMetadata output
+contains 70 blob predicates and a declared-table paging flag.
+The PIG reader marks nonnegative in-range selectors in a
+9-byte bitset during the existing table pass; it folds the
+page and shape checks into the existing bitmap summary pass.
+No added logical bytes read, seeks or full passes relative to
+the merged #165 validation path. Internal staging adds 71+9
+bytes and the structure caller adds a 71-byte result; existing
+metadata layouts and entry points remain unchanged. The old
+content candidate selection is shared, with the extra predicate
+applied only in the new resource-aware path.
+
+Per-record diagnostics: `saved powerup preload` and
+`explosion spawn powerup bitmap` follow the prior prerequisites.
+Global diagnostics `powerup table preload` and
+`powerup disappearance preload` are deferred until the save
+parse succeeds, at resource-level offset 0, so existing
+per-record diagnostics retain precedence. Both resource and
+geometry entry paths are covered. No write permission or save
+format change.
+
+### Public evidence
+
+Commit [f6fb1c30](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1).
+Public source blob IDs:
+
+```text
+ba125fb5902caacca95887dc24c567beffddd0b4 MAIN/PAGING.C (142–149, 261–286, 410–435)
+d28b300527063ab5170b2d694f3ea2f33791c67a MAIN/POWERUP.C (194–215, 241–255)
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (760–797)
+df1a468729f6179f07e87dc8578d070899e183e0 MAIN/VCLIP.H (144–152)
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (465–477, 885, 1918–1937)
+a8b96b8c0dab275761f8e181b8dd225f85a4e19d MAIN/GAME.C (1286–1289)
+5a360a4e069d426021efd2bb24d38490fc646410 MAIN/PIGGY.C
+```
+
+33 additional static executable anchors checked, including
+code-object-relative 0x560fc–0x56130 and 0x5614d–0x56180
+(the two powerup loops), 0x55dfa/0x55e22 (saved object paging),
+0x561c0/0x561c5 (fixed clip 62), 0x1f896–0x1f8e7
+(animation), 0x1f940–0x1f976 (direct blob draw at 0xbf00).
+These are static matches, not live execution.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same C89/UBSan commands as the preceding reproduction
+section, with OLD at the immutable merged #165 commit
+c47dc3e35dac1d9da852e0013005ef2aa5964d28 and
+B=out/powerup-bitmaps. After compiling the five tests and both
+shared readers as above:
+
+```bash
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_powerup_bitmaps.py "$B/baseline.so" "$B/reader.so"
+# Optional private input, supplied by caller:
+python3 modern/tools/verify_d1_powerup_bitmaps.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_powerup_bitmaps.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-powerup-bitmap-consumers.svg --export-type=png --export-filename="$B/powerup.png" --export-width=720
+```
+
+An independent raw Python oracle builds signed selector and
+direct translation pairs, compares both new predicates and all
+four previous reader summaries byte-for-byte, and verifies
+input preservation. Candidate comparisons combine the prior
+independent dispatch oracle with the raw bitmap predicate.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 338 | 234 | 572 |
+| PIG rejected by unchanged checks | 1 | 49 | 50 |
+| Clip comparisons (page and blob) | 23,590 | 12,950 | 36,540 |
+| Global table rejected | 113 | 52 | 165 |
+| Unconditional expiry page rejected | 25 | 15 | 40 |
+| Child candidate comparisons | 19,534 | 11,174 | 30,708 |
+| Child candidate rejected | 3,890 | 1,968 | 5,858 |
+| Saved direct preload comparisons | 12,392 | 6,920 | 19,312 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One distinct compatible PIG and one matching executable;
+anonymized counts only, reference archive unchanged. C89/UBSan:
+1402 PIG, 453 resource, 332 structure, 32 object and 26
+lifetime checks; 25 integrated synthetic groups including 52
+new cases, both source/target orderings. Two earlier boss
+suppression fixtures use a negative selector to isolate the
+candidate rule from the new global preload predicate. New tests
+separately cover invalid positive declared selectors despite
+boss suppression. Previous synthetic content (204 PIG,
+32766 candidates) and bitmap (1534 PIG, 107380 clips,
+151264 targets) matrices passed. CI separate.
+
+### Remaining work
+
+The expiry effect's sound, creation, draw and lifetime semantics,
+saved powerup draw shape, numeric size, velocity and spawned
+robot AI remain outside this increment. Next examine expiry
+effect consumers, followed by target lifetime/identity and
+ordered explosion stages, allocation failure and slot reuse.
+No runtime observation in the original game.
