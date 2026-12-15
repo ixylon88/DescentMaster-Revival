@@ -2027,3 +2027,151 @@ private save matrix. Still unresolved: actual instance-stack and
 runtime-call/work budgets, pending GLOW consumer context, morph,
 LOD/alternate texture lists and network/overrides, geometry
 and cache lifecycle. Not closure of #54.
+
+
+## Normal interpreter execution and instance budgets — [PR #149](https://github.com/ixylon88/DescentMaster-Revival/pull/149)
+
+The #148 segmented point-flow pass now also summarizes executed
+commands, nested interpreter calls and nested instance contexts.
+These are three different quantities, not the number of distinct
+decoded instructions in #147.
+
+### Source evidence
+
+Rechecked the pinned D1 source at
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+- [INTERP.ASM lines 161–183](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L161-L183):
+  normal continuation dispatch jumps; call dispatch calls. EOF
+  returns ([lines 193–215](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L193-L215)).
+- [SORTNORM](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L414-L453):
+  both target lists are called in either order. Each returns
+  before the next one starts. No new instance context.
+- [SUBCALL](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L479-L509):
+  starts an instance, calls one list, restores the caller
+  instance, then continues.
+- [INSTANCE.ASM, capacity](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L65-L71)
+  and [saving the context](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L99-L125):
+  five entries, each twelve 32-bit components (48 bytes);
+  the max-depth break is debug-only.
+- [POLYOBJ.C: draw_polygon_model](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L584-L613):
+  one outer instance for the entire draw; an extra instance
+  for each separately selected submodel, released after that
+  submodel returns. The permitted nested SUBCALL peak therefore
+  depends on the entry type.
+
+Source blob IDs (read via GitHub, not copied into this repository):
+INTERP.ASM c0728b4c99799c6ad8ec22fe91f557dae3b04c9d,
+INSTANCE.ASM 60d0c488663bc41bb9df7fd5bad22c24255a72cc,
+POLYOBJ.C 9776ff78dd36a92e6e13c41cad607da45a70ada0.
+
+### Three scalar summaries
+
+For a normal list denote C as the number of executed opcodes
+(including EOF), H as the peak number of nested interpreter calls
+(excluding the entry call), and I as the peak simultaneous SUBCALL
+instances introduced inside the list (excluding external caller
+contexts). For sequential segments, C adds, H and I take maxima.
+For EOF the summary is (1,0,0). For an ordinary instruction and
+continuation Q it is (1+C(Q), H(Q), I(Q)). For call instructions:
+
+```text
+SORTNORM(A,B); Q:
+    C = 1 + C(A) + C(B) + C(Q)
+    H = max(1+H(A), 1+H(B), H(Q))
+    I = max(I(A), I(B), I(Q))
+
+SUBCALL(A); Q:
+    C = 1 + C(A) + C(Q)
+    H = max(1+H(A), H(Q))
+    I = max(1+I(A), I(Q))
+```
+
+Both SORT orders produce identical cost and peak depths, because
+they both execute and return sequentially. Even identical call
+targets count twice in C, but peak depths never add merely
+because siblings run sequentially. A tail continuation into a
+recorded entry adds its C without adding a call or instance.
+No recursive trace expansion. For example, 14 identical-target
+SORT levels, each with its own EOF continuation, and the leaf
+GLOW/EOF give C(0)=2 and C(k)=2+2*C(k-1); C(14)=65534.
+Adding two GLOW instructions to the outer continuation gives 32
+distinct instructions yet 65536 executions. One more gives
+65537; the exact boundary is a C89 and Python differential test.
+[Diagram](../research/figures/d1-polygon-execution-budgets.svg).
+
+### Enforced limits and scope
+
+The instance stack has five physical entries. For the ordinary
+draw_polygon_model contexts above, the whole-model entry (byte
+zero) must satisfy I <= 4 and each declared independent submodel
+entry I <= 3. Mark full/separate roots independently; if byte
+zero also is a declared root, the separate bound applies.
+Separate entries are checked even when unreachable from byte zero.
+A caller using additional external instances would require a
+stricter budget; no proof for arbitrary call sites or morph.
+Each selected submodel is checked independently, not a claimed
+aggregate per-frame work bound.
+
+Independently reject more than 65536 executed opcodes per entry
+or more than 64 nested interpreter calls. These are conservative
+validator policies, not file-format limits or the measured
+physical CPU-stack size. The runtime's retained return address
+and saved EBP are 8 bytes per nested SORT/SUBCALL (32-bit DOS),
+but external frames, temporary registers, clipping and rasterizer
+calls consume additional stack. C counts opcodes, not point
+rotations, pixels or actual wall-clock render time. The previous
+distinct-command, pending-frontier, entry-table and live-point-set
+limits remain. Checked subtraction before adding C or depth
+prevents overflow; all quantities are monotone in included
+children, so excess in any reachable partial summary cannot be
+made safe by a surrounding list.
+
+Store C (unsigned long), H and I (unsigned char) per existing
+entry record, including entries whose R,D point summary is empty.
+The existing summary lookup already finds the entry, so no
+additional reads, recursion, allocations or lifetime tables.
+With 32-bit long and ordinary 4-byte alignment, the entry record
+is now 16 bytes (previously 12), the fixed ModelFlow workspace
+12132 bytes (previously 11108: +1024). With 16-bit int and
+2-byte alignment, estimated 12130 bytes (previously 10594).
+Small additional scalar accumulator; no retained metadata or
+writer change. ABI estimates, not measured platform builds.
+
+### Verification
+
+| Maximum observed | Whole-model entries | Separate entries |
+|---|---:|---:|
+| Executed commands | 457 | 457 |
+| Nested interpreter calls | 32 | 32 |
+| Nested SUBCALL instances | 4 | 0 |
+| Including normal external contexts | 5 | 2 |
+
+All 78 registered 1.5 models pass. Strict GCC C89/UBSan:
+1007 checks, zero failures (baseline 974).
+
+| Differential matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| Seven synthetic models and mutations | 138 | 323 | 461 |
+| 300 seeded DAGs + 16 execution cases | 119 | 197 | 316 |
+| Fingerprinted reference | 767 | 1746 | 2513 |
+
+All expected outcomes and accepted stdout match merged #148
+plus the independent #145 per-command summaries. All 300 small
+generated DAGs were additionally traced directly (both global
+SORT order choices) to check C,H,I without summary composition;
+both order choices have identical counts/peaks. The large shared
+graph is never expanded. Nine of the previously accepted 776
+reference mutation trials now fail these limits. The earlier
+256/257 entry-limit fixture was redesigned into four sibling
+groups so it isolates the entry limit without violating the new
+runtime stack budget. Tests include aliased/independent separate
+roots, sibling return, tail continuation, 64/65 nested SORTs,
+mixed SORT/SUBCALL, and exact 65536/65537 expanded counts.
+Five fingerprint-matched archive members; archive SHA-256
+unchanged. All earlier synthetic object/Eclip/RLE/bitmap/sound
+matrices passed. [Reproduction](../../modern/tools/README.md).
+
+Not a proof of all runtime stack contexts, render performance,
+GLOW, morph/LOD/network/override, geometry or cache lifetime.
+No local platform build, original game run or complete private
+save matrix. #54 remains open.

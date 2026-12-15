@@ -1135,19 +1135,29 @@ static void polygon_commands(void)
     check(build(), "restore fixture after polygon commands");
 }
 
-/* Distinct entries with a tiny live frontier and empty summaries.
-   This chain is not expanded recursively by the validator. */
-static int definition_chain(unsigned int entries)
+/* Four sibling groups keep the entry-table boundary isolated from
+   runtime depth, work and the pending frontier. Empty summaries. */
+static int definition_entries(unsigned int entries)
 {
     FILE *f;
-    unsigned int i;
-    int ok = polygon_payload(22UL*(entries-1U)+2UL, 1U, 0U);
+    unsigned int i, j, n, leaves = entries-5U;
+    long group = 82L, pc, child;
+    int ok = polygon_payload(90UL+22UL*leaves, 1U, 0U);
     if (!ok) return 0;
     f = fopen(fixture, "r+b");
     if (!f) return 0;
-    for (i = 0U; ok && i+1U < entries; ++i)
-        ok = put(f, 62488L+22L*i, 6UL, 2U) &&
-            put(f, 62488L+22L*i+16L, 22UL, 2U);
+    for (i = 0U; ok && i < 4U; ++i) {
+        n = leaves/4U + (i < leaves%4U ? 1U : 0U);
+        ok = put(f, 62488L+20L*i, 6UL, 2U) &&
+            put(f, 62488L+20L*i+16L, (unsigned long)(group-20L*i), 2U);
+        for (j = 0U; ok && j < n; ++j) {
+            pc = group+20L*j;
+            child = group+20L*n+2L+2L*j;
+            ok = put(f, 62488L+pc, 6UL, 2U) &&
+                put(f, 62488L+pc+16L, (unsigned long)(child-pc), 2U);
+        }
+        group += 22L*n+2L;
+    }
     return fclose(f) == 0 && ok;
 }
 
@@ -1278,15 +1288,123 @@ static void point_definitions(void)
     mutate(p+38L, 1UL, 2U);
     check(polygon_result(0), "later definition cannot undo earlier missing read");
 
-    check(definition_chain(256U), "256-entry policy fixture");
+    check(definition_entries(256U), "256-entry policy fixture");
     check(polygon_result(1), "256 entries with empty summaries accepted");
-    check(definition_chain(257U), "257-entry policy fixture");
+    check(definition_entries(257U), "257-entry policy fixture");
     check(polygon_result(0), "entry table capacity fail closed");
     check(definition_live(32U), "32-live summary fixture");
     check(polygon_result(1), "32 nonempty live summaries accepted");
     check(definition_live(33U), "33-live summary fixture");
     check(polygon_result(0), "summary pool capacity fail closed");
     check(build(), "restore fixture after definition flow");
+}
+
+/* A chain of instance-producing calls. With prefix=2 the byte-zero
+   entry returns immediately and only the descriptor reaches the chain. */
+static int runtime_subchain(unsigned int depth, unsigned int prefix,
+    unsigned int separate)
+{
+    FILE *f;
+    unsigned int i;
+    long at;
+    int ok = polygon_payload(prefix+22UL*depth+2UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    ok = put(f, 61754L+12L, separate, 4U);
+    for (i = 0U; ok && i < depth; ++i) {
+        at = 62488L+prefix+22L*i;
+        ok = put(f, at, 6UL, 2U) && put(f, at+16L, 22UL, 2U);
+    }
+    return fclose(f) == 0 && ok;
+}
+
+/* Each sort calls the next level and an independent EOF. Unlike a
+   doubled child, the execution cost is linear. A prefix optionally
+   tests tail composition into a separately declared entry. */
+static int runtime_sortchain(unsigned int depth, unsigned int prefix)
+{
+    FILE *f;
+    unsigned int i;
+    long at;
+    int ok = polygon_payload(prefix+36UL*depth+2UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    if (prefix)
+        ok = put(f, 62488L, 8UL, 2U) &&
+            put(f, 61754L+12L, prefix, 4U);
+    for (i = 0U; ok && i < depth; ++i) {
+        at = 62488L+prefix+36L*i;
+        ok = put(f, at, 4UL, 2U) &&
+            put(f, at+28L, 36UL, 2U) && put(f, at+30L, 34UL, 2U);
+    }
+    return fclose(f) == 0 && ok;
+}
+
+/* C(0)=2 (GLOW, EOF), C(k)=2+2*C(k-1).
+   Fourteen doubled calls give 65534 executed commands. Add
+   two or three GLOWs to the outer continuation for exact limits. */
+static int runtime_expanded(unsigned int pad)
+{
+    FILE *f;
+    unsigned int i, delta;
+    long at = 62488L;
+    int ok = polygon_payload(14UL*34UL+4UL*pad+6UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    for (i = 0U; ok && i < pad; ++i)
+        ok = put(f, at+32L+4L*i, 8UL, 2U);
+    for (i = 0U; ok && i < 14U; ++i) {
+        delta = 34U+(i == 0U ? 4U*pad : 0U);
+        ok = put(f, at, 4UL, 2U) &&
+            put(f, at+28L, delta, 2U) && put(f, at+30L, delta, 2U);
+        at += delta;
+    }
+    if (ok) ok = put(f, at, 8UL, 2U);
+    return fclose(f) == 0 && ok;
+}
+
+static void polygon_execution(void)
+{
+    const long p = 62488L, desc = 61754L;
+    check(runtime_subchain(3U, 0U, 0U), "three nested instance calls");
+    check(polygon_result(1), "same whole and separate root: two caller contexts plus three");
+    check(runtime_subchain(4U, 0U, 22U), "whole four / separate three fixture");
+    check(polygon_result(1), "whole and separate contexts exactly fill physical stack");
+    mutate(desc+12L, 0UL, 4U);
+    check(polygon_result(0), "separate root alias zero has stricter stack budget");
+    check(runtime_subchain(5U, 0U, 44U), "whole five / separate three fixture");
+    check(polygon_result(0), "whole root exceeds instance stack");
+    check(runtime_subchain(3U, 2U, 2U), "independent separate root three fixture");
+    check(polygon_result(1), "independent separate root exactly fills stack");
+    check(runtime_subchain(4U, 2U, 2U), "independent separate root four fixture");
+    check(polygon_result(0), "separate-only root exceeds instance stack");
+
+    /* Siblings release instances; only the peak is counted. */
+    check(polygon_payload(88UL, 1U, 0U), "returning sibling instances fixture");
+    mutate(p, 6UL, 2U);
+    mutate(p+16L, 42UL, 2U);
+    mutate(p+20L, 6UL, 2U);
+    mutate(p+36L, 22UL, 2U);
+    mutate(p+42L, 6UL, 2U);
+    mutate(p+58L, 22UL, 2U);
+    mutate(p+64L, 6UL, 2U);
+    mutate(p+80L, 22UL, 2U);
+    check(polygon_result(1), "sequential depth-three calls do not accumulate instances");
+
+    check(runtime_sortchain(64U, 0U), "64 nested SORT calls fixture");
+    check(polygon_result(1), "64 nested SORTs use no instance slots");
+    check(runtime_sortchain(65U, 0U), "65 nested SORT calls fixture");
+    check(polygon_result(0), "interpreter nesting policy fails closed");
+    check(runtime_sortchain(64U, 4U), "tail entry with 64 nested SORT calls");
+    check(polygon_result(1), "tail continuation adds no nested call");
+    check(runtime_expanded(2U), "65536 expanded commands fixture");
+    check(polygon_result(1), "65536 expanded commands with shared child accepted");
+    check(runtime_expanded(3U), "65537 expanded commands fixture");
+    check(polygon_result(0), "65537 expanded commands rejected despite small graph");
+    check(build(), "restore fixture after polygon execution");
 }
 
 static int self_test(void)
@@ -1317,6 +1435,7 @@ static int self_test(void)
     object_bitmap_bounds();
     polygon_commands();
     point_definitions();
+    polygon_execution();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

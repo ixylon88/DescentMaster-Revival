@@ -4882,3 +4882,108 @@ und GLOW-Kontext. Morphing, LOD, alternative Texturlisten,
 Netzpfad, Geometrie und Cache-Lebensdauer bleiben offen.
 Kein Originalspiel-Lauf, kein Plattform-Build und kein
 vollständiger privater Savegame-Durchlauf in diesem Schritt.
+
+
+## [PR #149](https://github.com/ixylon88/DescentMaster-Revival/pull/149) — Wie teuer ist ein Polygonprogramm? (2026-12-15)
+
+Ein Befehl in der Datei ist nicht dasselbe wie eine Ausführung
+dieses Befehls. Besonders bei SORTNORM können zwei Aufrufe
+auf dieselbe Teilliste zeigen. Der Validator muss sie nur einmal
+dekodieren; der Renderer führt sie trotzdem zweimal aus.
+
+![Ein kleiner Befehlsgraph mit vielen Ausführungen und der physische Instanzstack](figures/d1-polygon-execution-budgets.svg)
+
+Im oberen Teil ist die Blattliste GLOW, EOF zwei ausgeführte
+Befehle lang. Jede weitere SORTNORM-Ebene zählt ihren eigenen
+SORTNORM- und EOF-Befehl dazu und ruft die tiefere Liste zweimal.
+Damit gilt:
+
+```text
+C(0) = 2
+C(k) = 2 + 2 C(k-1) = 4 · 2^k - 2
+```
+
+14 Ebenen ergeben bereits 65534 Ausführungen. Zwei zusätzliche
+GLOW-Befehle in der äußeren Fortsetzung erhöhen diese Zahl auf
+65536, obwohl nur 32 verschiedene Befehlsadressen vorliegen.
+Drei zusätzliche GLOWs ergeben 65537 und überschreiten unsere
+bewusst gewählte Ausführungsgrenze. Beide Fälle wurden geprüft.
+Die Wahl vergrößert nicht die Anzahl der gleichzeitigen
+Instanzen: Hier gibt es keinen SUBCALL.
+
+### Aufrufstack und Instanzstack
+
+Der ursprüngliche Interpreter nutzt für die Fortsetzung einen
+Sprung, für SORTNORM und SUBCALL dagegen echte Aufrufe.
+Die Aufrufe zweier SORTNORM-Kinder erfolgen nacheinander und
+kehren jeweils zurück. Deshalb lautet die zweite Kennzahl
+H (maximale Verschachtelung), nicht die Summe aller Aufrufe.
+
+Nur SUBCALL reserviert zusätzlich eine neue Instanz, um die
+vorherige Ansichtstransformation zu sichern. Der DOS-Code hat
+fünf Plätze für Matrix plus Vektor, also 5 × 48 = 240 Bytes.
+Im normalen Gesamtmodell belegt der äußere Aufruf bereits
+einen davon. Beim separat aufgerufenen Untermodell sind es
+zwei. Somit bleiben vier bzw. drei interne SUBCALL-Kontexte.
+Das ist eine physische Grenze des untersuchten normalen
+Renderpfades. Zusätzliche äußere Kontexte müssten gesondert
+berücksichtigt werden. Der fünfte interne SUBCALL beim
+Gesamtmodell wäre ein sechster Eintrag in einem Fünferfeld.
+
+Wir benutzen die vorhandenen Einstiegs-Zusammenfassungen:
+Aufrufkosten werden addiert, beide Stapeltiefen dagegen
+mit einem Maximum kombiniert. Bei einem echten Aufruf wird
+die Interpreter-Tiefe um eins erhöht und nur bei SUBCALL
+auch die Instanztiefe. Bei einer Fortsetzung gibt es keinen
+zusätzlichen Stapelrahmen. Ein Ziel mit leerer Punktmenge hat
+trotzdem seine eigenen Aufrufkosten (selbst EOF kostet eins).
+
+| Messgröße | Gesamtmodell | Separater Einstieg |
+|---|---:|---:|
+| Maximal ausgeführte Befehle | 457 | 457 |
+| Maximal verschachtelte Interpreteraufrufe | 32 | 32 |
+| Maximal verschachtelte interne SUBCALL-Instanzen | 4 | 0 |
+| Instanzen inklusive normaler Aufrufer | 5 | 2 |
+
+Für die Interpreterverschachtelung setzen wir ein konservatives
+Budget von 64, für die ausgeführten Opcodes 65536 pro Einstieg.
+Beides sind Validatorrichtlinien, keine Originalformatgrenzen
+und keine Messung der Rechenzeit oder der CPU-Stackkapazität.
+Die fünf physischen Instanzplätze stammen dagegen direkt
+aus dem Originalquelltext. Da die Kennzahlen in denselben
+Zusammenfassungen wie die Punktmengen entstehen, benötigen
+wir keinen weiteren PIG-Lesedurchlauf. Bei gewöhnlichem
+32-Bit-long wächst der Heap-Arbeitsbereich um 1024 Bytes
+auf 12132 Bytes.
+
+### Prüfergebnisse
+
+| Prüfung | akzeptiert | abgelehnt | gesamt |
+|---|---:|---:|---:|
+| Synthetische Modellmutationen | 138 | 323 | 461 |
+| Erzeugte Graphen und Ausführungsgrenzen | 119 | 197 | 316 |
+| Registered 1.5 | 767 | 1746 | 2513 |
+
+1007 C89/UBSan-Prüfungen bestanden (vorher 974).
+300 kleine mit festem Seed erzeugte Graphen zusätzlich
+direkt für beide globalen SORT-Reihenfolgen ausgewertet.
+Alle 78 Originalmodelle bestehen. Neun zuvor akzeptierte
+Referenzmutationen werden jetzt abgelehnt. Fünf identische
+Archivvorkommen; Archiv-SHA-256 unverändert. Alle älteren
+synthetischen Regressionstests bestanden. Die Abbildung
+wurde gerendert und mit den Grenzfalltests verglichen.
+
+[Interpreter-Quelltext](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L414-L509) ·
+[Instanzstack](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L65-L125) ·
+[Aufrufkontexte](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L584-L613) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).
+
+Als Nächstes: GLOW. Der gespeicherte Wert ist ein Index mit
+einem besonderen Aufruferkontext und kann abhängig von
+Sichtbarkeit über mehrere Befehle ausstehen. Wir müssen
+prüfen, wann er tatsächlich gelesen wird, bevor wir daraus
+eine neue C89-Regel ableiten. Morphing, LOD, alternative
+Texturlisten, Netzpfad, Geometrie und Cache-Lebensdauer
+bleiben offen. Kein Originalspiel-Lauf, Plattform-Build
+oder vollständiger privater Savegame-Durchlauf.

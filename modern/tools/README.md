@@ -3079,3 +3079,95 @@ full private save matrix or original game run. CI tracked
 separately. Point definition flow is not transform correctness
 or runtime stack, GLOW, morph, LOD, network/override, geometry
 or cache lifecycle validation.
+
+
+## D1 normal polygon execution budgets (C89, [PR #149](https://github.com/ixylon88/DescentMaster-Revival/pull/149))
+
+From repo root with a free worktree path, GCC 14.2.0,
+Python 3.12.16, libarchive.so.13 for archive input.
+
+```sh
+git worktree add --detach /tmp/dms-pre-execution 9fe8b9891135d2b6b7611658be71604345568ef0
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    /tmp/dms-pre-execution/modern/core/dms_d1_pig.c /tmp/dms-pre-execution/modern/tests/test_d1_pig.c -o /tmp/pig-pre-execution
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/pig-execution
+/tmp/pig-pre-execution
+/tmp/pig-execution
+python modern/tools/inspect_d1_polygon_commands.py --self-test
+python modern/tools/inspect_d1_object_bitmaps.py --self-test
+python modern/tools/verify_d1_polygon_execution.py /tmp/pig-pre-execution /tmp/pig-execution \
+    --archive /path/to/local-reference.7z
+# Without --archive: synthetic / generated / boundary tests.
+# Historical baselines from preceding sections:
+python modern/tools/verify_d1_object_bitmaps.py /tmp/pig-pre-object /tmp/pig-execution
+python modern/tools/verify_d1_eclip_basics.py /tmp/pig-execution
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-execution
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-execution --rle
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/pig-execution --large-sparse
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/pig-execution
+inkscape docs/research/figures/d1-polygon-execution-budgets.svg --export-type=png --export-filename=/tmp/d1-polygon-execution-budgets.png
+```
+
+Use --large-sparse only on a cheap sparse filesystem with 64-bit
+long. New differential tool supplies an execution predicate to
+the prior mutation matrix and reuses #145's per-instruction
+summaries. The merged #148 reader contributes all earlier
+predicates. Older standalone point-flow tests deliberately accept
+unbounded instance / shared-call structures, so use the new
+differential for this increment. Seed 149, 300 generated
+six-block programs, a direct trace counter for small DAGs
+in both global SORT order choices, plus 16 targeted runtime
+cases. Includes mixed 64/65 SORT+SUBCALL depth, aliases,
+separate-only entries, multiple returning siblings, tail suffix,
+exponential doubled calls and exact expanded command counts.
+The earlier C89 entry limit test has a new shallow four-group
+fixture so 256/257 entries isolate that policy. Reference matrix
+has all 78 descriptors/declared roots and representative opcode
+and operand mutations. Aggregate output only; no assets exported.
+Five occurrences with reference SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe;
+archive hash unchanged.
+
+Results: baseline 974, new 1007 strict C89/UBSan checks, zero
+failures. Inspector self-tests 76 polygon / 41 object.
+461 synthetic (138 accepted/323 rejected), 316 DAG/limits
+(119/197), 2513 reference (767/1746), identical accepted stdout.
+Retail maxima C/H/I: whole 457/32/4, separate 457/32/0.
+Historical synthetic matrices: object 456 (343/113), Eclip
+33 (15/18), RLE 426 (124/302), bitmap+RLE 302 (203/99),
+sound 1289 (775/514) plus 2 aggregate / 2 sparse (1/1 each),
+active sounds 4356 (3752/604). All matched. SVG rendered and
+visually inspected.
+
+Exact tested Git blobs (local sources reconstructed from merged
+base 9fe8b9891135d2b6b7611658be71604345568ef0, not a full checkout):
+
+- modern/core/dms_d1_pig.c: e9342158e9f79ab251aead37df43340276ed48a2
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: eb268f52ecaa6cac2a5c34af0b59d345f370e91e
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+- modern/tools/verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- modern/tools/verify_d1_object_bitmaps.py: f1e3db3c83c15296d842fb7cc042a76489edccbd
+- modern/tools/verify_d1_point_definitions.py: be456b073fa74f6e7540e6b2cfbf25a9c92f5824
+- modern/tools/verify_d1_polygon_commands.py: 06cd28dd194d27613afaa6b0197061ea48496d71
+- modern/tools/verify_d1_polygon_execution.py: 29b53352cdecd1793c5bac4e8c6491d49a7852a1
+- modern/tools/verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- modern/tools/verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- docs/research/figures/d1-polygon-execution-budgets.svg: b2df02b25247c4e0794bc5625d0446cf2cd1d436
+
+Baseline source/test: 71d4c27ca28ae081779861e34339759d2bf2b507 /
+c65169fd27a08db10d501301521e5bef605ce5f3. Other historical
+baseline blobs documented above. Source reference commit and
+individual original source blob IDs in format notes.
+CI tracked separately. No local DOS/Win16/Windows builds,
+original game run or complete private save matrix. This is not
+a whole-runtime stack/performance proof or GLOW/morph/LOD/
+network/override, geometry or cache lifecycle validation.

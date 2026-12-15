@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="624" viewBox="0 0 1000 624" role="img" aria-labelledby="title desc">
+  <title id="title">Descent Polygoninterpreter: Aufrufkosten und Instanzstack</title>
+  <desc id="desc">Vierzehn SORTNORM-Ebenen rufen dieselbe nächste Liste je zweimal auf. Mit einer GLOW- und EOF-Blattliste und zwei zusätzlichen GLOW-Befehlen im äußeren Aufrufer ergeben 32 verschiedene Befehle genau 65536 Ausführungen. SORTNORM belegt keine zusätzlichen Instanzslots. Der gesamte Modellaufruf belegt einen der fünf Slots, der separate Untermodellaufruf zwei.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#42566d"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="624" rx="15" fill="#f7f9fc"/>
+  <g font-family="Arial, sans-serif" fill="#24364a" font-size="17">
+    <text x="30" y="37" font-size="24" font-weight="bold">Zwei Ressourcen, zwei verschiedene Grenzen</text>
+    <rect x="30" y="58" width="940" height="307" rx="12" fill="#fff" stroke="#b9c7d6"/>
+    <text x="52" y="88" font-size="20" font-weight="bold">1 · Ausgeführte Befehle bei mehrfach genutztem Sprungziel</text>
+    <text x="52" y="114" fill="#42566d">Synthetischer Test: 14 verschachtelte SORTNORM-Listen, jede ruft dieselbe nächste Liste zweimal auf.</text>
+
+    <rect x="62" y="137" width="250" height="56" rx="8" fill="#e6efff" stroke="#85a9db"/>
+    <text x="187" y="160" text-anchor="middle" font-weight="bold">Liste 14</text>
+    <text x="187" y="181" text-anchor="middle">SORTNORM · EOF</text>
+    <path d="M157 193L157 215" stroke="#42566d" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M217 193L217 215" stroke="#42566d" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="187" y="211" font-size="13" text-anchor="middle">2×</text>
+    <rect x="62" y="219" width="250" height="49" rx="8" fill="#e6efff" stroke="#85a9db"/>
+    <text x="187" y="239" text-anchor="middle" font-weight="bold">Liste 13 … Liste 1</text>
+    <text x="187" y="258" text-anchor="middle" font-size="15">je: SORTNORM · EOF</text>
+    <path d="M157 268L157 290" stroke="#42566d" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M217 268L217 290" stroke="#42566d" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="187" y="286" font-size="13" text-anchor="middle">2×</text>
+    <rect x="62" y="294" width="250" height="48" rx="8" fill="#e3f3e8" stroke="#78b491"/>
+    <text x="187" y="323" text-anchor="middle" font-weight="bold">Liste 0 · GLOW, EOF</text>
+
+    <text x="350" y="152" font-weight="bold">Kosten C je Listeneinstieg</text>
+    <text x="350" y="181">C(0) = 2</text>
+    <text x="350" y="209">C(k) = 2 + 2 · C(k−1)</text>
+    <text x="350" y="237">C(14) = 4 · 2¹⁴ − 2 = 65.534</text>
+    <text x="350" y="268">+ 2 GLOWs in der äußeren Fortsetzung</text>
+    <rect x="350" y="284" width="575" height="58" rx="8" fill="#e3f3e8" stroke="#78b491"/>
+    <text x="637" y="307" text-anchor="middle" font-weight="bold">32 verschiedene Befehle → 65.536 Ausführungen</text>
+    <text x="637" y="329" text-anchor="middle" font-size="15">14 verschachtelte Aufrufe · keine zusätzlichen Instanzen</text>
+
+    <rect x="30" y="382" width="940" height="213" rx="12" fill="#fff" stroke="#b9c7d6"/>
+    <text x="52" y="413" font-size="20" font-weight="bold">2 · Physischer Instanzstack: fünf Plätze (je Matrix + Vektor)</text>
+    <text x="52" y="438" fill="#42566d">Nur SUBCALL reserviert innen einen Kontext; nach Rückkehr wird er wieder freigegeben.</text>
+    <text x="52" y="475" font-weight="bold">Gesamtmodell</text>
+    <text x="52" y="533" font-weight="bold">Separates Untermodell</text>
+    <g text-anchor="middle" font-size="14" font-weight="bold">
+      <rect x="290" y="452" width="119" height="37" rx="5" fill="#dce4ed" stroke="#aab7c5"/>
+      <text x="349.5" y="475">Aufrufer 1</text>
+      <rect x="417" y="452" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="476.5" y="475">SUBCALL 1</text>
+      <rect x="544" y="452" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="603.5" y="475">SUBCALL 2</text>
+      <rect x="671" y="452" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="730.5" y="475">SUBCALL 3</text>
+      <rect x="798" y="452" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="857.5" y="475">SUBCALL 4</text>
+      <rect x="290" y="510" width="119" height="37" rx="5" fill="#dce4ed" stroke="#aab7c5"/>
+      <text x="349.5" y="533">Aufrufer 1</text>
+      <rect x="417" y="510" width="119" height="37" rx="5" fill="#dce4ed" stroke="#aab7c5"/>
+      <text x="476.5" y="533">Aufrufer 2</text>
+      <rect x="544" y="510" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="603.5" y="533">SUBCALL 1</text>
+      <rect x="671" y="510" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="730.5" y="533">SUBCALL 2</text>
+      <rect x="798" y="510" width="119" height="37" rx="5" fill="#e3f3e8" stroke="#78b491"/>
+      <text x="857.5" y="533">SUBCALL 3</text>
+    </g>
+    <text x="52" y="574" font-size="15" fill="#993b35" font-weight="bold">Ein weiterer gleichzeitiger SUBCALL würde den Stack überlaufen.</text>
+  </g>
+</svg>
