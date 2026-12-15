@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="280" viewBox="0 0 900 280">
+  <title>Idealisierte Glow-Helligkeit bei unterschiedlichem Schub</title>
+  <rect width="900" height="280" rx="18" fill="#f0f5fa"/>
+  <g font-family="sans-serif" text-anchor="middle" fill="#17263b">
+    <text x="450" y="32" font-size="21" font-weight="bold">G = 0,2 + 0,8 · r</text>
+    <g transform="translate(20 50)">
+      <rect width="275" height="175" rx="12" fill="#fff" stroke="#b6c9df"/>
+      <text x="137.5" y="29" font-size="17" font-weight="bold">0 % Schub</text>
+      <rect x="67.5" y="45" width="140" height="68" rx="10" fill="#18243a"/>
+      <rect x="101" y="61" width="73" height="36" rx="8" fill="#4a5e7f"/>
+      <text x="137.5" y="142" font-size="19" font-weight="bold">20 % Glow</text>
+      <text x="137.5" y="162" font-size="13">Grundhelligkeit</text>
+    </g>
+    <g transform="translate(312 50)">
+      <rect width="275" height="175" rx="12" fill="#fff" stroke="#b6c9df"/>
+      <text x="137.5" y="29" font-size="17" font-weight="bold">50 % Schub</text>
+      <rect x="67.5" y="45" width="140" height="68" rx="10" fill="#18243a"/>
+      <rect x="101" y="61" width="73" height="36" rx="8" fill="#8ebcff"/>
+      <text x="137.5" y="142" font-size="19" font-weight="bold">60 % Glow</text>
+      <text x="137.5" y="162" font-size="13">Helligkeitszuweisung</text>
+    </g>
+    <g transform="translate(604 50)">
+      <rect width="275" height="175" rx="12" fill="#fff" stroke="#b6c9df"/>
+      <text x="137.5" y="29" font-size="17" font-weight="bold">100 % Schub</text>
+      <rect x="67.5" y="45" width="140" height="68" rx="10" fill="#18243a"/>
+      <rect x="101" y="61" width="73" height="36" rx="8" fill="#e0f2ff"/>
+      <text x="137.5" y="142" font-size="19" font-weight="bold">100 % Glow</text>
+      <text x="137.5" y="162" font-size="13">Idealisierter Vollschub</text>
+    </g>
+    <text x="450" y="252" font-size="14">Schematische Flächenhelligkeit, keine gemessenen Pixelwerte; Festkommarundung, kein Clamp.</text>
+  </g>
+</svg>
