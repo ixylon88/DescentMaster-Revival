@@ -1465,3 +1465,15 @@ threshold/size/lifetime) and alternate texture-list callers
 (texture override, inner weapon and multiplayer contexts)
 before new gates. Keep demo/network, geometry/numeric
 bounds and cache lifecycle separate.
+
+
+CI follow-up in #152: the initial Linux integration fixture
+declared robots pointing at an EOF-only model. Updated
+verify_d1_streaming_positions.py to emit real synthetic
+point-root streams and actual descriptor lengths; saved-model
+test now exposes a fourth real root instead of aliases.
+Two negative integrated resource probes for EOF root and
+self-parent root. Entire failed GCC/C89 core workflow step
+replayed locally to last test, exit zero (95 exact reconstructed
+source/dependency files, only test script changed). No core
+rule weakened. See tools README for blob/test reproduction.
