@@ -550,9 +550,24 @@ typedef struct PointSummary {
     unsigned char required[MODEL_POINT_BYTES], defined[MODEL_POINT_BYTES];
 } PointSummary;
 
+/* Pending glow for a one-element, non-NULL caller array.
+   Each row is the possible exits for one incoming state, plus
+   an absorbing invalid-read flag. The wire operand is unsigned. */
+#define MODEL_GLOW_STATES 3U
+#define MODEL_GLOW_NONE 1U
+#define MODEL_GLOW_ZERO 2U
+#define MODEL_GLOW_OTHER 4U
+#define MODEL_GLOW_READ_ERROR 8U
+#define MODEL_GLOW_STATE_MASK (MODEL_GLOW_NONE | MODEL_GLOW_ZERO | MODEL_GLOW_OTHER)
+
+typedef struct ModelGlow {
+    unsigned char exits[MODEL_GLOW_STATES];
+} ModelGlow;
+
 typedef struct ModelEntry {
     unsigned long offset, uses, commands;
     unsigned char root, slot, calls, instances;
+    ModelGlow glow;
 } ModelEntry;
 
 typedef struct ModelCost {
@@ -572,11 +587,49 @@ typedef struct ModelCommand {
     int eof;
 } ModelCommand;
 
+/* Compose relations sequentially. An invalid read cannot be
+   repaired by a later overwrite; successful paths keep their
+   possible pending states. Three states, no execution expansion. */
+static void model_glow_then(ModelGlow *sum, const ModelGlow *next)
+{
+    ModelGlow result;
+    unsigned int i, j, mask;
+    for (i = 0U; i < MODEL_GLOW_STATES; ++i) {
+        mask = sum->exits[i] & MODEL_GLOW_READ_ERROR;
+        for (j = 0U; j < MODEL_GLOW_STATES; ++j)
+            if (sum->exits[i] & (1U << j)) mask |= next->exits[j];
+        result.exits[i] = (unsigned char)mask;
+    }
+    *sum = result;
+}
+
+static void model_glow_set(ModelGlow *sum, unsigned int operand)
+{
+    unsigned int i, state = operand ? MODEL_GLOW_OTHER : MODEL_GLOW_ZERO;
+    for (i = 0U; i < MODEL_GLOW_STATES; ++i)
+        if (sum->exits[i] & MODEL_GLOW_STATE_MASK)
+            sum->exits[i] = (unsigned char)((sum->exits[i] & MODEL_GLOW_READ_ERROR) | state);
+}
+
+/* Only a facing normal TMAPPOLY consumes the pending scalar.
+   Facing may depend on the view; conservatively include both
+   paths. FLATPOLY, RODBM and other opcodes do not consume it. */
+static void model_glow_texture(ModelGlow *sum)
+{
+    static const ModelGlow texture = {{
+        MODEL_GLOW_NONE,
+        MODEL_GLOW_ZERO | MODEL_GLOW_NONE,
+        MODEL_GLOW_OTHER | MODEL_GLOW_READ_ERROR
+    }};
+    model_glow_then(sum, &texture);
+}
+
 /* Read only the header and consumed index operands. Point vectors,
    normal/color values, pad words and UVLs are extent-checked, not
    interpreted. All arithmetic below is bounded before multiplication. */
 static int model_command(PigReader *r, unsigned long start, unsigned long size,
-    unsigned long off, unsigned int textures, ModelCommand *cmd, PointSummary *points)
+    unsigned long off, unsigned int textures, ModelCommand *cmd, PointSummary *points,
+    ModelGlow *glow)
 {
     unsigned char b[30U + 2U * MODEL_POLYGON_CAPACITY];
     unsigned long remaining = size - off;
@@ -618,6 +671,7 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
             if (points && !is_marked(points->defined, first))
                 set_bit(points->required, first);
         }
+        if (op == 3U && glow) model_glow_texture(glow);
         break;
     case 4U:
         cmd->length = 32U;
@@ -639,7 +693,11 @@ static int model_command(PigReader *r, unsigned long start, unsigned long size,
         if (!cmd->first_call) return 0;
         break;
     case 8U:
-        cmd->length = 4U; /* Pending glow/caller semantics separate. */
+        cmd->length = 4U;
+        if (glow) {
+            if (remaining < 4UL || !take(r, b+2U, 2U)) return 0;
+            model_glow_set(glow, le16(b+2U));
+        }
         break;
     default:
         return 0;
@@ -717,7 +775,7 @@ static int model_stream(PigReader *r, unsigned long start, unsigned long size,
     while (count) {
         off = pending[--count];
         if (off < end || work == MODEL_COMMAND_LIMIT ||
-            !model_command(r, start, size, off, textures, &cmd, NULL)) return 0;
+            !model_command(r, start, size, off, textures, &cmd, NULL, NULL)) return 0;
         ++work;
         if (continued && off == end) {
             i = model_entry_index(flow, off);
@@ -790,7 +848,7 @@ static int model_include_cost(ModelCost *sum, const ModelEntry *child,
    R is precisely their union, as is D. Read both before releasing
    either slot (including two calls to the same entry). */
 static int model_compose(ModelFlow *flow, PointSummary *sum, ModelCost *cost,
-    unsigned long first, unsigned long second, int both, unsigned int nested)
+    ModelGlow *glow, unsigned long first, unsigned long second, int both, unsigned int nested)
 {
     unsigned int a = model_entry_index(flow, first), b = a, i;
     const PointSummary *x, *y;
@@ -813,11 +871,20 @@ static int model_compose(ModelFlow *flow, PointSummary *sum, ModelCost *cost,
             ~sum->defined[i]);
         sum->defined[i] |= (unsigned char)(x->defined[i] | y->defined[i]);
     }
+    if (both) {
+        /* Pending glow is global and order-sensitive, unlike the
+           union of must-define sets. Compose both orders separately. */
+        ModelGlow ab = flow->entries[a].glow, ba = flow->entries[b].glow;
+        model_glow_then(&ab, &flow->entries[b].glow);
+        model_glow_then(&ba, &flow->entries[a].glow);
+        for (i = 0U; i < MODEL_GLOW_STATES; ++i) ab.exits[i] |= ba.exits[i];
+        model_glow_then(glow, &ab);
+    } else model_glow_then(glow, &flow->entries[a].glow);
     return model_release(flow, a) && (!both || model_release(flow, b));
 }
 
 static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum,
-    const ModelCost *cost)
+    const ModelCost *cost, const ModelGlow *glow)
 {
     ModelEntry *entry = &flow->entries[i];
     unsigned int j, any = 0U;
@@ -825,6 +892,11 @@ static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum,
        Separate drawing has the stricter two-context caller budget. */
     if ((entry->root & MODEL_ROOT_SEPARATE) &&
         cost->instances > MODEL_INSTANCE_CAPACITY - 2U) return 0;
+    /* Each normal external interpreter entry starts with no pending
+       glow. NULL callers ignore GLOW entirely. Enforce scalar safety
+       conservatively for every model, not just observed object uses. */
+    if (entry->root && (glow->exits[0] & MODEL_GLOW_READ_ERROR)) return 0;
+    entry->glow = *glow;
     entry->commands = cost->commands;
     entry->calls = (unsigned char)cost->calls;
     entry->instances = (unsigned char)cost->instances;
@@ -854,6 +926,7 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
 {
     PointSummary sum;
     ModelCost cost;
+    ModelGlow glow;
     ModelCommand cmd;
     unsigned long off, next, work = 0UL;
     unsigned int i = flow->count;
@@ -865,10 +938,13 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
         memset(&sum, 0, sizeof(sum));
         cost.commands = 0UL;
         cost.calls = cost.instances = 0U;
+        glow.exits[0] = MODEL_GLOW_NONE;
+        glow.exits[1] = MODEL_GLOW_ZERO;
+        glow.exits[2] = MODEL_GLOW_OTHER;
         for (;;) {
             if (off >= next || off > size-2UL || work == MODEL_COMMAND_LIMIT ||
                 cost.commands == MODEL_EXECUTION_LIMIT ||
-                !model_command(r, start, size, off, textures, &cmd, &sum) ||
+                !model_command(r, start, size, off, textures, &cmd, &sum, &glow) ||
                 cmd.length > next-off) return 0;
             ++work;
             ++cost.commands;
@@ -876,16 +952,16 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
             if (cmd.first_call &&
                 (cmd.first_call > size-off-2UL ||
                  (cmd.second_call && cmd.second_call > size-off-2UL) ||
-                 !model_compose(flow, &sum, &cost, off+cmd.first_call,
+                 !model_compose(flow, &sum, &cost, &glow, off+cmd.first_call,
                      off+cmd.second_call, cmd.second_call != 0U, 1U))) return 0;
             off += cmd.length;
             if (off == next) {
                 if (i+1U == flow->count ||
-                    !model_compose(flow, &sum, &cost, off, 0UL, 0, 0U)) return 0;
+                    !model_compose(flow, &sum, &cost, &glow, off, 0UL, 0, 0U)) return 0;
                 break;
             }
         }
-        if (!model_keep(flow, i, &sum, &cost)) return 0;
+        if (!model_keep(flow, i, &sum, &cost, &glow)) return 0;
     }
     for (i = 0U; i < flow->count; ++i)
         if (flow->entries[i].uses) return 0;
