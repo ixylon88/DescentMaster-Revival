@@ -1231,3 +1231,44 @@ requirements and explicit limits separately before gating.
 Keep GLOW consumption, instance/recursion runtime stack
 budget, morph eligibility, LOD/alternate texture lists,
 network, geometry and cache lifecycle independent.
+
+
+### [PR #148](https://github.com/ixylon88/DescentMaster-Revival/pull/148) — Normal point must-define flow (2026-12-15)
+
+Extends #147 before model texture tail checks. Reuses decoder,
+records byte zero/declared roots/call targets and incoming use
+counts in ascending structural sweep (including continuation
+into an entry). Summarize each entry descending; scan its own
+instructions forward, compose any higher-address child or suffix
+from cached summary. R,D 125-byte bitsets; sequential composition
+R |= child.R & ~D, D |= child.D. Both SORT orders reduce to union
+of child R and D before composition. Root requirements empty.
+Reference-count summary slots are released after last consumer;
+empty summary shared for free. No recursive trace expansion;
+each command decoded at most twice. No writer/public metadata
+change. Single bounded reused heap allocation (~11 KiB on
+32-bit-long ABI) with 256 entries / 32 nonempty live summaries,
+retail maxima 115/14. Validation policies, not format limits;
+allocation/capacity failure rejects. Previous 128/65536 limits
+unchanged. Independent entries may not rely on stale points;
+this is not transform or visibility correctness.
+
+974 C89/UBSan checks vs 871 baseline, zero failures.
+356 synthetic (103/253), 305 generated DAG/shared-call/policy
+cases (107/198), 2513 reference (776/1737), unchanged accepted
+stdout. All 300 generated cases additionally checked by direct
+both-order execution. Five fingerprint matches, unchanged
+archive. Earlier synthetic regression matrices passed. Figure
+of both SORT orders in German journal; reproduction/blob IDs
+in tools README. No local platform build, runtime original
+game or full private save matrix. #54 still open.
+
+Next: normal interpreter runtime cost and SUBCALL instance
+depth analysis (whole entry has one external context; separate
+draw has two). Reuse the segmented summary approach if suitable;
+distinguish unique commands from possibly exponential executed
+commands and interpreter recursion from the five-entry instance
+stack. Establish caller-specific GLOW consumption including
+pending state across visibility-dependent draws, not a blanket
+index restriction. After those, handle actual morph eligibility,
+LOD/overrides/network, geometric consistency and cache lifecycle.
