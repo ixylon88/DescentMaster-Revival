@@ -13,6 +13,18 @@ typedef struct DmsD1ObjectRefs {
     DmsD1Attachment links[DMS_D1_OBJECT_LIMIT];
 } DmsD1ObjectRefs;
 
+/* Compact snapshot of weapon ancestry: an edge, occupied terminal,
+   or potentially reusable slot. Raw invalid signed links never alias
+   either internal marker. Only queried Smart source chains are tested. */
+typedef struct DmsD1SmartRefs {
+    unsigned short edge[DMS_D1_OBJECT_LIMIT];
+} DmsD1SmartRefs;
+
+void dms_d1_smart_record(DmsD1SmartRefs *refs, unsigned int index,
+    const unsigned char record[264]);
+int dms_d1_smart_chain(const DmsD1SmartRefs *refs, unsigned int count,
+    unsigned int source);
+
 unsigned int dms_d1_explosion_actions(const unsigned char record[264]);
 
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,

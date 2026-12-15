@@ -39,6 +39,13 @@ int dms_d1_resource_saved_powerup_expiry(const DmsD1PigMetadata *m,
 int dms_d1_resource_life_death(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const unsigned char p[264], unsigned int difficulty);
+/* Fixed child row and direct impact prerequisite for potential saved
+   Smart sources (expiry or weapon collision); no child draw/physics yet. */
+unsigned int dms_d1_resource_smart_child_id(const DmsD1PigMetadata *m,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264]);
+int dms_d1_resource_smart_child(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const unsigned char p[264], unsigned int difficulty);
 int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d);
 int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,

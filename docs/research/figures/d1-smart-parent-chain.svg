@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" width="960" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">Smart-Kinder: Zielauswahl und Parent-Kette</title>
+  <desc id="desc">Bei Smart-ID 17 werden höchstens 30 geeignete Ziele in Slot-Reihenfolge gesammelt. Sechs Kindversuche wählen aus dieser Liste oder eine Zufallsrichtung, wenn sie leer ist. Signed parent_type wählt Zeile 19 bei Spieler, sonst 29. Bei tatsächlichem Waffentyp folgt die Erzeugung der Parent-Kette. Ein belegter Nichtwaffen-Slot terminiert; ein Zyklus, ungültiges Ziel oder wiederverwendbarer Slot ist aus Sicht der strikten Snapshot-Prüfung unsicher.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#486984"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;font-size:17px;fill:#213e59;text-anchor:middle}
+      .head{font-size:23px;font-weight:700}.label{font-size:19px;font-weight:700}.small{font-size:15px}
+      .data{fill:#e8edf2;stroke:#9caec1;stroke-width:2}.decision{fill:#fff0c5;stroke:#c69d42;stroke-width:2}
+      .check{fill:#dcf0e3;stroke:#75a78a;stroke-width:2}.result{fill:#e2edf9;stroke:#83a8ce;stroke-width:2}
+      .bad{fill:#f9e2df;stroke:#bd817b;stroke-width:2}.edge{fill:none;stroke:#486984;stroke-width:2.4;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="718" rx="18" fill="#fcfdff" stroke="#d7e0e9"/>
+  <text x="480" y="35" class="head">Smart-Kinder: Zielauswahl und Parent-Kette</text>
+  <rect x="28" y="54" width="904" height="281" rx="13" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="480" y="81" class="label">Smart-ID 17 · sechs Kindversuche</text>
+  <rect x="49" y="98" width="418" height="70" rx="10" class="data"/>
+  <text x="258" y="124" font-weight="700">Objekt-Slots in Reihenfolge</text>
+  <text x="258" y="149" class="small">Typ, Herkunft, Quick-Distance &lt; 150, Sichtbarkeit</text>
+  <path d="M258 168V184" class="edge"/>
+  <rect x="49" y="184" width="418" height="52" rx="9" class="result"/>
+  <text x="258" y="206" font-weight="700">N geeignete Ziele, 0 ≤ N ≤ 30</text>
+  <text x="258" y="226" class="small">Keine Sortierung nach Entfernung</text>
+  <path d="M258 236V245H153V258" class="edge"/>
+  <path d="M258 245H367V258" class="edge"/>
+  <rect x="49" y="258" width="208" height="60" rx="9" class="decision"/>
+  <text x="153" y="282" font-weight="700">N = 0</text>
+  <text x="153" y="305" class="small">Goal −1: Zufallsrichtung</text>
+  <rect x="266" y="258" width="201" height="60" rx="9" class="result"/>
+  <text x="367" y="282" font-weight="700">N &gt; 0</text>
+  <text x="367" y="305" class="small">j = ⌊u·N/32768⌋</text>
+  <rect x="493" y="98" width="418" height="70" rx="10" class="data"/>
+  <text x="702" y="124" font-weight="700">Gespeicherter parent_type</text>
+  <text x="702" y="149" class="small">signed 16 Bit bei Objekt-Offset 158</text>
+  <path d="M702 168V184" class="edge"/>
+  <rect x="493" y="184" width="418" height="52" rx="9" class="decision"/>
+  <text x="702" y="215" font-weight="700">Exakt OBJ_PLAYER (4)?</text>
+  <path d="M702 236V245H594V258" class="edge"/>
+  <path d="M702 245H810V258" class="edge"/>
+  <rect x="493" y="258" width="201" height="60" rx="9" class="check"/>
+  <text x="594" y="282" font-weight="700">Ja → Zeile 19</text>
+  <text x="594" y="305" class="small">Spieler-Kind</text>
+  <rect x="710" y="258" width="201" height="60" rx="9" class="check"/>
+  <text x="810" y="282" font-weight="700">Nein → Zeile 29</text>
+  <text x="810" y="305" class="small">Nichtspieler-Kind</text>
+  <rect x="28" y="350" width="904" height="350" rx="13" fill="#f2f6fa" stroke="#b2c1d0"/>
+  <text x="480" y="378" class="label">Parent-Kette bei tatsächlichem OBJ_WEAPON</text>
+  <text x="480" y="400" class="small">parent_num (signed 16 Bit, Offset 160) → aktueller Objekt-Slot</text>
+  <rect x="55" y="419" width="240" height="64" rx="9" class="result"/>
+  <text x="175" y="443" font-weight="700">Smart-Quelle</text>
+  <text x="175" y="467" class="small">Waffen-Slot A</text>
+  <rect x="360" y="419" width="240" height="64" rx="9" class="result"/>
+  <text x="480" y="443" font-weight="700">Waffen-Slot B</text>
+  <text x="480" y="467" class="small">Weiter zur Parent-Referenz</text>
+  <rect x="665" y="419" width="240" height="64" rx="9" class="check"/>
+  <text x="785" y="443" font-weight="700">Belegte Nichtwaffe</text>
+  <text x="785" y="467" class="small">Traversal terminiert</text>
+  <path d="M295 451H360" class="edge"/>
+  <path d="M600 451H665" class="edge"/>
+  <path d="M480 483V501H175V483" class="edge" stroke-dasharray="6 4"/>
+  <text x="327" y="521" class="small">Alternative B → A: Zyklus</text>
+  <path d="M785 483V536" class="edge"/>
+  <rect x="665" y="536" width="240" height="72" rx="9" class="check"/>
+  <text x="785" y="562" font-weight="700">Sicherer Endpunkt?</text>
+  <text x="785" y="585" class="small">Nur aktuelle Slot-Struktur</text>
+  <text x="785" y="601" class="small">keine Besitzer-Garantie</text>
+  <rect x="55" y="536" width="545" height="72" rx="9" class="bad"/>
+  <text x="327" y="559" font-weight="700">Unsicher: Zyklus / Index außerhalb der Tabelle</text>
+  <text x="327" y="583">Freier oder zur Entfernung markierter Slot</text>
+  <text x="327" y="601" class="small">Kann beim Anlegen des Kindes wiederverwendet werden</text>
+  <rect x="55" y="625" width="850" height="54" rx="9" class="check"/>
+  <text x="480" y="649" font-weight="700">Snapshot-Prüfung: höchstens n Slot-Inspektionen</text>
+  <text x="480" y="669" class="small">Keine Laufzeitsimulation, Signaturprüfung oder Allokationsvorhersage</text>
+</svg>

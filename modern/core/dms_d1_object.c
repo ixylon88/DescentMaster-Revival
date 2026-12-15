@@ -10,6 +10,38 @@ static unsigned int le16(const unsigned char *p)
     return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
 }
 
+/* No weapon ancestry is read at an occupied nonweapon terminal.
+   Free/pending slots could be reused by the new child before traversal. */
+void dms_d1_smart_record(DmsD1SmartRefs *refs, unsigned int index,
+    const unsigned char record[264])
+{
+    unsigned int edge;
+    if (record[4] == 255U || (record[13] & 2U)) edge = UNUSED_SLOT;
+    else if (record[4] != 5U) edge = NO_OBJECT;
+    else {
+        edge = le16(record + 160U);
+        if (edge >= DMS_D1_OBJECT_LIMIT) edge = DMS_D1_OBJECT_LIMIT;
+    }
+    refs->edge[index] = (unsigned short)edge;
+}
+
+int dms_d1_smart_chain(const DmsD1SmartRefs *refs, unsigned int count,
+    unsigned int source)
+{
+    unsigned int steps, edge;
+    if (!refs || count > DMS_D1_OBJECT_LIMIT) return 0;
+    /* A simple path through count slots must terminate within count
+       inspections. An otherwise valid longer path contains a cycle. */
+    for (steps = 0U; steps < count; ++steps) {
+        if (source >= count) return 0;
+        edge = refs->edge[source];
+        if (edge == NO_OBJECT) return 1;
+        if (edge == UNUSED_SLOT) return 0;
+        source = edge;
+    }
+    return 0;
+}
+
 static int optional_index(unsigned int value, unsigned int limit)
 {
     return value == NO_OBJECT || value < limit;

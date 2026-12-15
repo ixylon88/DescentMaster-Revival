@@ -80,12 +80,58 @@ done:
     return ok;
 }
 
+static void smart_expect(DmsD1SmartRefs *g, unsigned int count,
+    unsigned int source, int wanted, const char *label)
+{
+    ++checks;
+    if (dms_d1_smart_chain(g, count, source) != wanted) {
+        ++failures;
+        fprintf(stderr, "FAIL: %s\n", label);
+    }
+}
+
+static void smart_chains(void)
+{
+    DmsD1SmartRefs g;
+    unsigned char r[264];
+    unsigned int i;
+    memset(r, 0, sizeof(r));
+    r[4] = 5U;
+    for (i = 0U; i < 349U; ++i) {
+        put16(r + 160U, i + 1U);
+        dms_d1_smart_record(&g, i, r);
+    }
+    r[4] = 4U; put16(r + 160U, 65535U);
+    dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 1, "full 350-slot path");
+    smart_expect(&g, 349U, 0U, 0, "terminal beyond restored count");
+    smart_expect(&g, 350U, 350U, 0, "source beyond capacity");
+    smart_expect(&g, 351U, 0U, 0, "count beyond capacity");
+    r[4] = 5U; put16(r + 160U, 0U);
+    dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "full cycle");
+    put16(r + 160U, 349U); dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "self cycle");
+    put16(r + 160U, 65535U); dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "raw negative not terminal");
+    put16(r + 160U, 350U); dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "raw out of range");
+    r[4] = 255U; dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "vacant terminal may alias child");
+    r[4] = 2U; r[13] = 2U; dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 0, "pending terminal may be reclaimed");
+    r[13] = 0U; dms_d1_smart_record(&g, 349U, r);
+    smart_expect(&g, 350U, 0U, 1, "occupied nonweapon ignores raw parent");
+    smart_expect(&g, 350U, 349U, 1, "nonweapon path terminates immediately");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 1) {
         if (argc != 3 || strcmp(argv[1], "--check-objects") != 0) return 2;
         return check_file(argv[2]) ? 0 : 1;
     }
+    smart_chains();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||

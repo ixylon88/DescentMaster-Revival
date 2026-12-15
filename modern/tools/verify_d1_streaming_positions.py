@@ -1549,6 +1549,62 @@ def life_death_self_test(exe):
     print(f'{len(cases)+2*len(child_cases)} integrated life death payload cases; byte preservation passed')
 
 
+def smart_parent_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = bitmap_fixture()
+    slots = FIXED_END+4
+    # Active source, intermediate and terminal inserted in both orders.
+    # Other controls deliberately differ from type to expose raw overlays.
+    cases = (
+        (5,9,0,4,30,1,5,0,'terminal',None),
+        (5,9,0,2,30,1,5,0,'terminal',None),
+        (5,9,0,4,19,1,5,0,'terminal','smart child resource'),
+        (5,9,0,2,29,1,5,0,'terminal','smart child resource'),
+        (5,9,0,4,20,1,5,0,'terminal',None),
+        (5,9,0,4,30,1,5,0,'cycle','smart child parent chain'),
+        (5,9,0,4,30,1,5,0,'self','smart child parent chain'),
+        (5,9,0,4,30,1,5,0,'negative','smart child parent chain'),
+        (5,9,0,4,30,1,5,0,'outside','smart child parent chain'),
+        (5,9,0,4,30,1,255,0,'terminal','smart child parent chain'),
+        (5,9,0,4,30,1,4,2,'terminal','smart child parent chain'),
+        (5,9,0,4,30,0,5,0,'cycle',None),
+        (5,9,2,4,30,1,5,0,'cycle',None),
+        (11,0,0,4,30,1,5,0,'cycle',None),
+        (11,0,0,4,19,1,5,0,'cycle','smart child resource'),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False, True):
+            for typ,ctrl,flags,owner,n,radius,other,oflags,relation,error in cases:
+                changed=bytearray(save); pig=bytearray(base)
+                source,intermediate=(2,1) if reverse else (1,2)
+                pos=slots+264*source; mid=slots+264*intermediate
+                for offset,t,flag in ((pos,typ,flags),(mid,other,oflags)):
+                    changed[offset:offset+264]=bytes(264)
+                    changed[offset+4]=t; changed[offset+13]=flag
+                    struct.pack_into('<Hiii',changed,offset+16,65535,U//2,U//2,U//2)
+                    struct.pack_into('<I',changed,offset+90,0x3fffffff)
+                changed[pos+5]=17; changed[pos+10]=ctrl
+                if typ!=5: struct.pack_into('<i',changed,pos+90,0)
+                struct.pack_into('<hh',changed,pos+158,owner,intermediate)
+                if other==5:
+                    changed[mid+5]=1 # inactive unrelated weapon; controller deliberately inert
+                    parent={'terminal':0,'cycle':source,'self':intermediate,'negative':-1,'outside':350}[relation]
+                    struct.pack_into('<h',changed,mid+160,parent)
+                elif other==4:
+                    changed[mid+4]=11 # non-player occupied terminal
+                row=57832+115*17
+                struct.pack_into('<I',pig,57828,n)
+                pig[row+7]=69;struct.pack_into('<i',pig,row+109,radius)
+                s.write_bytes(changed);p.write_bytes(pig)
+                result=run(exe,s,p,l)
+                expected=(8,error,pos+264) if error else (0,'end of file',len(changed))
+                assert result[:3]==expected,(reverse,typ,owner,n,other,relation,result[:3],expected)
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{2*len(cases)} integrated Smart parent cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1578,6 +1634,7 @@ def main():
         powerup_bitmap_self_test(exe)
         powerup_expiry_self_test(exe)
         life_death_self_test(exe)
+        smart_parent_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

@@ -534,6 +534,47 @@ static void life_death_consumers(void)
     check(dms_d1_resource_explosion_content_death(&m,&c,&v,&d,o,1,0), "new child parent overlay zero");
 }
 
+static void smart_selectors(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1LifeDeathMetadata d;
+    unsigned char o[264];
+    memset(&m,0,sizeof(m)); memset(&v,0,sizeof(v)); memset(&d,0,sizeof(d)); memset(o,0,sizeof(o));
+    m.weapons=30U; m.vclip_frames[0]=1U; d.sound_ok=1U;
+    o[4]=5U; o[5]=17U; o[10]=9U; o[158]=4U;
+    put32(o+90U,0x3fffffffUL);
+    check(!dms_d1_resource_smart_child_id(&m,&d,o), "zero radius not a Smart producer");
+    d.impact[17]=1U;
+    check(dms_d1_resource_smart_child_id(&m,&d,o)==19U, "player child even for immortal collision");
+    check(dms_d1_resource_smart_child(&m,&v,&d,o,0), "declared player child");
+    m.weapons=19U;
+    check(!dms_d1_resource_smart_child(&m,&v,&d,o,0), "strict player child count boundary");
+    m.weapons=20U;
+    check(dms_d1_resource_smart_child(&m,&v,&d,o,0), "player child exact count");
+    o[159]=1U;
+    check(dms_d1_resource_smart_child_id(&m,&d,o)==29U, "signed word not low byte owner");
+    check(!dms_d1_resource_smart_child(&m,&v,&d,o,0), "undeclared nonplayer child");
+    m.weapons=30U;
+    check(dms_d1_resource_smart_child(&m,&v,&d,o,0), "declared nonplayer child");
+    o[160]=255U; o[161]=255U;
+    check(!dms_d1_resource_smart_child(&m,&v,&d,o,0), "immortal collision direct parent bound");
+    o[160]=o[161]=0U;
+    d.sound_ok=0U;
+    check(!dms_d1_resource_smart_child(&m,&v,&d,o,0), "immortal collision fixed sound prerequisite");
+    d.sound_ok=1U;
+    o[4]=11U; o[10]=0U;
+    check(!dms_d1_resource_smart_child_id(&m,&d,o), "immortal nonweapon no generic producer");
+    put32(o+90U,0UL);
+    check(dms_d1_resource_smart_child_id(&m,&d,o)==29U, "finite nonweapon overlays Smart ID");
+    o[10]=2U;
+    check(!dms_d1_resource_smart_child_id(&m,&d,o), "clamped nonweapon");
+    o[10]=0U; o[4]=5U; o[13]=2U;
+    check(!dms_d1_resource_smart_child_id(&m,&d,o), "pending weapon not producer");
+    o[13]=0U; o[4]=255U;
+    check(!dms_d1_resource_smart_child_id(&m,&d,o), "vacant not producer");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -546,6 +587,7 @@ int main(void)
     powerup_bitmap_consumers();
     powerup_expiry_consumers();
     life_death_consumers();
+    smart_selectors();
     weapon_inner_models();
     explosion_models();
     explosion_union();

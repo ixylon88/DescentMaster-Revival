@@ -240,6 +240,12 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 r->status = DMS_D1_STRUCTURE_RESOURCE;
                 return 0;
             }
+            if (r->life_death && !dms_d1_resource_smart_child(r->resources,
+                r->explosion_bitmaps, r->life_death, p, r->difficulty)) {
+                r->report->section = "smart child resource";
+                r->status = DMS_D1_STRUCTURE_RESOURCE;
+                return 0;
+            }
             /* Resource validation above bounds the CT_AI robot index.
                The AI switch selects normal boss (1) or super boss (2). */
             if (r->resources && p[10] == 1U) {
@@ -448,6 +454,8 @@ static int counted(Reader *r, const char *name, unsigned long min,
     unsigned char raw[4], record[264];
     unsigned long count, i, start;
     unsigned char spawn[EXPLOSION_SET_BYTES], deletion[EXPLOSION_SET_BYTES];
+    unsigned char smart[EXPLOSION_SET_BYTES];
+    DmsD1SmartRefs ancestry;
     r->report->section = name;
     if (!take(r, raw, sizeof(raw))) return 0;
     count = le32(raw);
@@ -474,13 +482,34 @@ static int counted(Reader *r, const char *name, unsigned long min,
     if (kind == OBJECT && r->resources) {
         memset(spawn, 0, sizeof(spawn));
         memset(deletion, 0, sizeof(deletion));
+        memset(smart, 0, sizeof(smart));
     }
     for (i = 0UL; i < count; ++i) {
         if (!take(r, record, (unsigned int)width) || !check_record(r, kind, record, i)) return 0;
-        if (kind == OBJECT && r->resources) mark_explosion_target(spawn, deletion, record);
+        if (kind == OBJECT && r->resources) {
+            mark_explosion_target(spawn, deletion, record);
+            if (r->life_death) {
+                dms_d1_smart_record(&ancestry, (unsigned int)i, record);
+                /* Only a weapon source enters Laser_create_new's parent walk. */
+                if (record[4] == 5U && dms_d1_resource_smart_child_id(
+                        r->resources, r->life_death, record))
+                    smart[i / 8U] |= (unsigned char)(1U << (i % 8U));
+            }
+        }
     }
     if (kind == OBJECT) {
         if (!dms_d1_object_links(&r->object_refs, r->objects)) return reference_error(r);
+        if (r->life_death) {
+            for (i = 0UL; i < count; ++i) {
+                if ((smart[i / 8U] & (1U << (i % 8U))) &&
+                    !dms_d1_smart_chain(&ancestry, r->objects, (unsigned int)i)) {
+                    r->report->section = "smart child parent chain";
+                    r->report->offset = start + 264UL * (i + 1UL);
+                    r->status = DMS_D1_STRUCTURE_RESOURCE;
+                    return 0;
+                }
+            }
+        }
         if (r->resources && !explosion_targets(r, start, spawn, deletion)) return 0;
     }
     if (kind == WALL) {
