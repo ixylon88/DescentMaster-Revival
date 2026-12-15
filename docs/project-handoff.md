@@ -955,3 +955,30 @@ span bounds and 64x64 wall-candidate/one-hop xlat prerequisites;
 separate bounded RLE row validation and other resource consumers.
 Do not infer full perspective/light arithmetic safety, all active
 levels or complete validation from the static inventory.
+
+### PR #140 — D1 bitmap bounds (2026-12-15)
+
+[PR #140](https://github.com/ixylon88/DescentMaster-Revival/pull/140)
+implements #139's wall dimension and basic bitmap-span prerequisites
+in shared C89. Every declared header: width from dflags bit 7, raw
+width*height or RLE size word bounded within shared file payload.
+Potential wall ID set from declared texture mappings, direct wall
+Eclip frames, runtime critical alternates (all advancing frames
+or static current frame). One-hop low-memory xlat for nonzero
+original IDs only; original and translated positive wall IDs must
+be registered and exactly 64x64. Bitmap zero is built-in. Paging-only
+and unrelated object/sprite bitmaps do not gain a wall shape rule.
+Temporary bitsets, no retained metadata growth, no writer/UV change,
+no compressed row read. Local C89/UBSan 565/565; differential
+302 synthetic + 730 reference, metadata output unchanged on accepted
+cases; five fingerprint matches, source archive unchanged. Previously
+established synthetic Eclip and sound tests rerun successfully.
+No Windows build, original game execution, or full private save
+matrix locally. Reusable oracle, tested blob hashes, and rendered SVG
+in tools/readme, format notes and German technical journal.
+
+Next: **RLE row-boundary analysis** in the pinned DOS RLE and paging
+consumers, including row-length table, end marker, tokens and
+decoded row width; establish actual reference inventory and
+synthetic counterexamples before expanding C89. Do not conflate
+bounded size words with valid compressed data or cache capacity.
