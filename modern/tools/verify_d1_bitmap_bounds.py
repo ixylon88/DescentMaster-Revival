@@ -115,12 +115,15 @@ def synthetic():
                                     (0,8,8,0,0),(128,255,255,0,0)]:
         data += struct.pack('<8s5Bi', b'', df, w, h, flags, 0, offset)
     data += struct.pack('<8siii', b'', 1, 1, 0)
-    data += bytes(130305) + struct.pack('<I', 4)
+    # A real synthetic 64x64 RLE block, not a size-word-only stub.
+    row = bytes((255, 7, 255, 224, 226, 0, 224))
+    block = struct.pack('<I', 4+64+64*len(row))+bytes([len(row)])*64+row*64
+    data += bytes(130305) + block
     assert oracle(data)
     return data
 
 
-def matrix(old, new, original):
+def matrix(old, new, original, predicate=oracle):
     data = bytearray(original)
     d, b, p = layout(data)
     available = len(data)-p
@@ -129,7 +132,7 @@ def matrix(old, new, original):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/'copy.pig'
         path.write_bytes(data)
-        assert oracle(data) and run(old, path)[0]
+        assert predicate(data) and run(old, path)[0]
         check(old, new, path, True, 'original', stats)
 
         def trial(label, o, fmt, v):
@@ -140,7 +143,7 @@ def matrix(old, new, original):
                 f.seek(o)
                 f.write(raw)
             try:
-                check(old, new, path, oracle(data), label, stats)
+                check(old, new, path, predicate(data), label, stats)
             finally:
                 data[o:o+len(raw)] = saved
                 with path.open('r+b') as f:
@@ -198,10 +201,16 @@ def main():
     parser.add_argument('baseline', type=Path)
     parser.add_argument('reader', type=Path)
     parser.add_argument('--archive', type=Path)
+    parser.add_argument('--rle', action='store_true',
+                        help='include RLE row consistency for readers after PR #141')
     args = parser.parse_args()
     old, new = args.baseline.resolve(), args.reader.resolve()
+    predicate = oracle
+    if args.rle:
+        from verify_d1_rle_rows import oracle as row_oracle
+        predicate = lambda data: oracle(data) and row_oracle(data)
     print('Synthetic PIG:', flush=True)
-    matrix(old, new, synthetic())
+    matrix(old, new, synthetic(), predicate)
     if args.archive:
         before = hashlib.sha256(args.archive.read_bytes()).digest()
         matches = 0
@@ -211,7 +220,7 @@ def main():
             matches += 1
             if matches == 1:
                 print('Fingerprint-matched PIG:', flush=True)
-                matrix(old, new, data)
+                matrix(old, new, data, predicate)
         if not matches or hashlib.sha256(args.archive.read_bytes()).digest() != before:
             raise AssertionError('reference missing or archive changed')
         print(f'{matches} matching occurrences; archive SHA-256 unchanged')
