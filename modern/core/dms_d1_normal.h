@@ -12,4 +12,30 @@ int dms_d1_normal(const long a[3], const long b[3], const long c[3], long out[3]
 int dms_d1_plane_distance(const long normal[3], const long origin[3],
     const long point[3], long *out);
 
+/* Plane diagnostic: NONE = original no-hit/overflow guard; UNSUPPORTED =
+   unrepresentable subtraction, division or position, or invalid API input.
+   The fraction is raw 16.16 k; position uses the exact rational separately.
+   Nonnegative radius is raw 16.16. NO lower bound on fraction here.
+   Outputs are cleared on failure and must not overlap inputs. */
+typedef enum DmsD1Intersection {
+    DMS_D1_INTERSECTION_UNSUPPORTED = -1,
+    DMS_D1_INTERSECTION_NONE = 0,
+    DMS_D1_INTERSECTION_POINT = 1
+} DmsD1Intersection;
+
+typedef struct DmsD1PlaneIntersection {
+    long point[3], fraction;
+} DmsD1PlaneIntersection;
+
+DmsD1Intersection dms_d1_plane_intersection(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], unsigned long radius,
+    DmsD1PlaneIntersection *out);
+
+/* Project a caller-selected triangle/quad in its original winding.
+   Bits identify negative projected edge tests; zero is inside by
+   these tests alone, not proof of a valid polygon or a ray hit.
+   Return 0 on unsupported arithmetic, clearing mask; no aliasing. */
+int dms_d1_projected_edges(const long vertices[], unsigned int count,
+    const long normal[3], const long point[3], unsigned int *mask);
+
 #endif

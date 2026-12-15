@@ -880,10 +880,113 @@ Zahlen; Archiv unverändert, SVG gerendert und geprüft.
 Keine Aussage über tatsächliche Sichtbarkeit eines
 konkreten Spielobjekts und kein Originalspiel-Laufzeittest.
 
+### PR #175 – IMUL/IDIV und die Präzision des Schnittpunktes
+
+[PR #175](https://github.com/ixylon88/DescentMaster-Revival/pull/175) ·
+[Formatdokument, Quellcodebelege und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#plane-and-projected-edge-arithmetic-diagnostics-pr-175).
+
+![Rationale Schnittpunktberechnung und projizierter Kantentest](figures/d1-fvi-intersection-rounding.svg)
+
+Die vorige Untersuchung zeigte, welche einzelnen Flächen
+FVI überhaupt prüft. Jetzt ist auch die dort beschriebene
+Ebenen- und Kantenarithmetik in einem unabhängig geprüften
+C89-Diagnosemodell vorhanden.
+
+Mit Q=65536, D=B−A, N=dot(n,A−q)−r und K=−dot(n,D)
+berechnet die Engine k=trunc(QN/K) für die
+Überlaufprüfungen. Die Schnittpunktkoordinate selbst wird
+**direkt mit dem ursprünglichen Zähler und Nenner** gebildet:
+
+$$
+P_i=A_i+operatorname{trunc}left(rac{D_iN}{K}
+ight).
+$$
+
+Der DOS-Code bei 0x670a9 bestätigt drei IMUL/IDIV-Paare.
+Für A=(0,0,1), B=(200000,0,−2) und die Ebene z=0
+sind N=1, K=3 und k=21845. Ein vorab gerundetes k
+mit Fixed-Multiplikation ergäbe x=66665; die Engine
+berechnet x=66666. Interessant: Bei vertauschten
+Endpunkten ergibt sich x=66667. IDIV rundet gegen null,
+also in Abhängigkeit vom Vorzeichen der Verschiebung.
+Der ideale Schnittpunkt ist x=66666⅔. Die Zahlen
+sind Rohkoordinaten, keine gemessenen Spielpositionen.
+
+Eine weitere elegant formulierte Originalprüfung verwendet
+nach der Betragsbildung IMUL, SAR EDX,15 und OR DX,DX:
+
+$$
+|D_i k|ge 2^{47}quadRightarrowquad
+	ext{kein Schnitt nach Engine-Guard}.
+$$
+
+Parallelität, N/K>1 und der konservative
+Betragsquotient floor(|N|/32768)≥|K| führen ebenfalls
+zur Ablehnung. Ein negatives k kann dagegen zulässig
+sein. Die Diagnose ist also kein Beweis eines Treffers
+auf dem vorwärts gerichteten Geradenstück. Außerhalb
+des unterstützten signed-32-Bit-Bereichs verweigert
+unser Modell eine Auswertung, anstatt Überläufe zu
+simulieren. Die schon vorhandene Dot-Sättigung bleibt
+erhalten.
+
+**Kantenprüfung:** Nach Auswahl zweier Achsen (Gleichstand
+der Normalkomponenten z > y > x) berechnet die Engine
+pro Kante den diskreten Test
+
+$$
+g=leftlfloorrac{u_i e_j}{Q}
+ight
+floor-
+  leftlfloorrac{u_j e_i}{Q}
+ight
+floor .
+$$
+
+Das sind zwei getrennte IMUL/SHRD16-Operationen im
+Originalassembler. Beispielsweise liefern e=(3,2) und
+u=(1,1) in Rohkoordinaten die unskalierte Differenz −1,
+aber beide Fixed-Produkte sind null. Das Edge-Bit bleibt
+daher ungesetzt. Bei g=0 wird die Grenze akzeptiert.
+Diese Diskretisierung und die Bitmaske dürfen nicht
+durch eine reelle Determinante ersetzt werden.
+
+Die neue gemeinsame C89-Arithmetik nutzt die vorhandenen
+32-Bit-Limbs, keine 64-Bit-C-Erweiterung und keine
+Gleitkommazahlen. Die Diagnose unterscheidet Treffer,
+originalen No-hit-Guard und nicht unterstützte
+Arithmetik. Eine Edge-Maske allein beweist keine
+gültige Polygonfläche. Keine neue Leseoperation,
+keine Schreibfreigabe, keine vollständige Raycast-Engine.
+
+57 zusätzliche statische DOS-Anker in einem passenden
+Profil bestätigen Guard-, Schnittpunkt-, Projektions-
+und Kantencode. Die genaue Quellenzuordnung und Adressen
+stehen im Formatdokument. 421.092 Ebenen-/Kantenabfragen
+(Synthetik und anonymisierte Levelgeometrie) stimmen mit
+dem unabhängigen Python-Arithmetikmodell überein;
+36 Normal-/Schnitt-/Kantentests (15 neu), 44 Punkt-,
+332 Strukturprüfungen und 31 integrierte Gruppen.
+60.612 frühere synthetische Maskenabfragen unverändert.
+
+Aus 177 kompatiblen Levelkandidaten wurden über 81.453
+Segmente 192.070 Ebenen- und 192.068 Kantenabfragen
+gebildet. 150.319 der erfolgreichen Ebenenabfragen
+weichen vom Vergleichswert mit vorab gerundetem k
+und Fixed-Multiplikation ab. Getestet wurden konstruierte
+Linien vom Segmentzentrum durch eine ausgewählte
+Fläche, nicht tatsächliche Spielverläufe; 205
+Kantenabfragen verweigerten die nicht unterstützte
+Arithmetik in beiden Modellen. Sechs nicht unterstützte
+Level- und sechs unlesbare Containerkandidaten separat
+gezählt. Archiv unverändert, SVG gerendert und geprüft.
+Keine Laufzeit- oder Sichtbarkeitsgarantie.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Exakte Schnittpunkt-/Kantenarithmetik und rekursive
-   Portalprüfung auf Basis der neuen FVI-Masken; weitere
+1. Rekursive Portalprüfung, Sonderfälle für die Endpunkt-/
+   Kantenkontakte und die Besuchsliste auf Basis der neuen
+   FVI-Masken und Schnittarithmetik; weitere
    Parent-Konsumenten und Rotationsarithmetik; direkte
    zukünftige Spieler-/Wand-Ressourcen, gespeicherte Powerups
    und neue Roboter.

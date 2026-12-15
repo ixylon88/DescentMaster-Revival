@@ -178,3 +178,133 @@ int dms_d1_plane_distance(const long normal[3], const long origin[3],
     *out = 0L;
     return 0;
 }
+
+/* Independent signed 32-bit arithmetic for intersection diagnostics.
+   Long division works on the existing unsigned limbs. The denominator
+   is at most 2^31; doubling the remainder fits an unsigned limb. */
+static int rational(long a, long b, long den, long *out)
+{
+    Wide p = multiply(magnitude(a), magnitude(b));
+    unsigned long d = magnitude(den), rem, q = 0UL;
+    unsigned int i;
+    int negative = ((a < 0L) != (b < 0L)) != (den < 0L);
+    if (!d || p.hi >= d) return 0;
+    rem = p.hi;
+    for (i = 0U; i < 32U; ++i) {
+        rem = rem * 2UL + ((p.lo >> (31U-i)) & 1UL);
+        q = (q << 1) & MASK32;
+        if (rem >= d) { rem -= d; ++q; }
+    }
+    if (q > (unsigned long)MAX32 + (unsigned long)negative) return 0;
+    *out = negative && q ? -1L - (long)(q-1UL) : (long)q;
+    return 1;
+}
+
+static int sum32(long a, long b, long *out)
+{
+    if ((b > 0L && a > MAX32-b) || (b < 0L && a < MIN32-b)) return 0;
+    *out = a+b;
+    return 1;
+}
+
+/* Unlike the saturating dot, SHRD fixed multiplication narrows to 32
+   bits. Refuse a product whose mathematical shifted value would wrap. */
+static int fixed_checked(long a, long b, long *out)
+{
+    Wide p = product(a,b);
+    unsigned long hi = p.hi >> 16;
+    unsigned long lo = ((p.hi & 65535UL) << 16) | (p.lo >> 16);
+    if (p.hi & 0x80000000UL) {
+        if (hi != 65535UL || lo < 0x80000000UL) return 0;
+        *out = -1L - (long)((~lo) & MASK32);
+    } else {
+        if (hi || lo > (unsigned long)MAX32) return 0;
+        *out = (long)lo;
+    }
+    return 1;
+}
+
+static int valid_normal(const long n[3])
+{
+    unsigned int j;
+    if (!n) return 0;
+    for (j=0U;j<3U;++j)
+        if (n[j] < -(long)UNIT || n[j] > (long)UNIT) return 0;
+    return n[0] || n[1] || n[2];
+}
+
+DmsD1Intersection dms_d1_plane_intersection(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], unsigned long radius,
+    DmsD1PlaneIntersection *out)
+{
+    long d[3], zero[3] = {0L,0L,0L}, num, dot, den, k, step;
+    unsigned int j;
+    DmsD1PlaneIntersection result;
+    if (!out) return DMS_D1_INTERSECTION_UNSUPPORTED;
+    out->fraction = 0L;
+    for (j=0U;j<3U;++j) out->point[j] = 0L;
+    if (!a || !b || !origin || !valid_normal(normal) || radius > (unsigned long)MAX32)
+        return DMS_D1_INTERSECTION_UNSUPPORTED;
+    for (j=0U;j<3U;++j)
+        if (!difference(b[j],a[j],&d[j])) return DMS_D1_INTERSECTION_UNSUPPORTED;
+    if (!dms_d1_plane_distance(normal,origin,a,&num) ||
+        !difference(num,(long)radius,&num) ||
+        !dms_d1_plane_distance(normal,zero,d,&dot) || dot == MIN32 || num == MIN32)
+        return DMS_D1_INTERSECTION_UNSUPPORTED;
+    den = -dot;
+    if (!den || (den > 0L && num > den) || (den < 0L && num < den))
+        return DMS_D1_INTERSECTION_NONE;
+    /* Both source guards reject |num| / 32768 >= |den| for the
+       applicable sign; the second subsumes the first. */
+    if (magnitude(num)/32768UL >= magnitude(den))
+        return DMS_D1_INTERSECTION_NONE;
+    if (!rational(num,(long)UNIT,den,&k) || k == MIN32)
+        return DMS_D1_INTERSECTION_UNSUPPORTED;
+    for (j=0U;j<3U;++j)
+        if (d[j] == MIN32) return DMS_D1_INTERSECTION_UNSUPPORTED;
+    for (j=0U;j<3U;++j) {
+        /* IMUL of magnitudes; SAR EDX,15; OR DX,DX.
+           On this domain the test is exactly product >= 2^47. */
+        if (multiply(magnitude(d[j]),magnitude(k)).hi >= 32768UL)
+            return DMS_D1_INTERSECTION_NONE;
+    }
+    for (j=0U;j<3U;++j) {
+        if (!rational(d[j],num,den,&step) || !sum32(a[j],step,&result.point[j]))
+            return DMS_D1_INTERSECTION_UNSUPPORTED;
+    }
+    result.fraction = k;
+    *out = result;
+    return DMS_D1_INTERSECTION_POINT;
+}
+
+int dms_d1_projected_edges(const long vertices[], unsigned int count,
+    const long normal[3], const long point[3], unsigned int *mask)
+{
+    static const unsigned int axes[3][2] = {{2U,1U},{0U,2U},{1U,0U}};
+    unsigned int dominant = 0U, i,j,t,e,f,result = 0U;
+    long u,v,x,y,p,q,det;
+    if (!mask) return 0;
+    *mask = 0U;
+    if (!vertices || !point || !valid_normal(normal) || (count != 3U && count != 4U))
+        return 0;
+    for (t=0U;t<3U;++t) {
+        if (point[t] < MIN32 || point[t] > MAX32) return 0;
+        if (magnitude(normal[t]) >= magnitude(normal[dominant])) dominant = t;
+    }
+    for (t=0U;t<3U*count;++t)
+        if (vertices[t] < MIN32 || vertices[t] > MAX32) return 0;
+    i = axes[dominant][normal[dominant] < 0L];
+    j = axes[dominant][normal[dominant] > 0L];
+    for (e=0U;e<count;++e) {
+        f = (e+1U)%count;
+        if (!difference(point[i],vertices[3U*e+i],&u) ||
+            !difference(point[j],vertices[3U*e+j],&v) ||
+            !difference(vertices[3U*f+i],vertices[3U*e+i],&x) ||
+            !difference(vertices[3U*f+j],vertices[3U*e+j],&y) ||
+            !fixed_checked(u,y,&p) || !fixed_checked(v,x,&q) ||
+            !difference(p,q,&det)) return 0;
+        if (det < 0L) result |= 1U << e;
+    }
+    *mask = result;
+    return 1;
+}
