@@ -501,10 +501,132 @@ Ein kompatibles Referenzprofil; ausschließlich
 anonymisierte Ergebnisse, Referenzarchiv unverändert.
 Kein Originalspiel-Laufzeittest.
 
+### PR #172 – Explosionen: Schadensabnahme, Impuls und Rotation
+
+[PR #172](https://github.com/ixylon88/DescentMaster-Revival/pull/172) ·
+[Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#radial-explosion-damage-and-instantaneous-impulse).
+
+![Lineare Schadens- und Impulsabnahme sowie inverse Massewirkung](figures/d1-explosion-damage-force.svg)
+
+Bei einer erfolgreich angelegten Schadensexplosion mit
+positivem Maximalschaden A werden Spieler, Kontrollzentren
+und Roboter betrachtet. Stammt die Explosion von einem
+Roboter, werden Roboter **derselben Roboter-ID** ausgeschlossen.
+Waffen sind keine Zielobjekte dieser Schleife. Die Engine
+prüft die Entfernung und anschließend Sichtbarkeit mit
+FQ_TRANSWALL. Undurchlässige Wände blockieren, durchfliegbare
+und entsprechend als transparent klassifizierte Seiten
+können durchlaufen werden. Keine pixelweise Transparenz-
+oder Objektabschirmung in diesem Aufruf. Die eigentliche
+FVI-Geometrie wird hier noch nicht simuliert.
+
+Die Distanz ist besonders interessant: Die Engine verwendet
+keine euklidische Wurzel, sondern die Quick-Distance. Sortiere
+die absoluten rohen 16.16-Komponenten des Abstandsvektors
+a ≥ b ≥ c ≥ 0. Mit ganzzahligen Shifts gilt exakt:
+
+    q = floor(b/4) + floor(c/8)
+    d = a + q + floor(q/2)
+
+Damit approximiert die Engine d ≈ a + 3b/8 + 3c/16.
+Die Wirkung ist nicht exakt kugelsymmetrisch. Die letzte
+Kommentarzeile der Assembler-Routine sagt irrtümlich 3b/4;
+die Befehlsfolge im passenden DOS-Programm bestätigt 3b/8.
+
+Für d < R und freie Sicht beträgt die ideale lineare
+Schadensabnahme D = A·(1−d/R) und der Impuls
+J = B·(1−d/R). Bei Waffenexplosionen gilt A = B =
+strength[Difficulty_level]. Die Engine berechnet die
+Rohwerte mit nur einer Multiplikation/Division:
+
+    D = A − trunc(d·A/R)
+    J = B − trunc(d·B/R)
+
+Bei d = R wird das Ziel bereits ausgeschlossen. Die
+Partikelgröße ist nicht der Schadensradius. Die Quick-
+Normierung des Abstandsvektors liefert die Richtung
+des Impulsvektors j; bei zusammenfallenden Zentren ist
+dieser Null, auch wenn der skalare Schaden maximal ist.
+
+Die Geschwindigkeit eines MT_PHYSICS-Objekts ändert sich
+unmittelbar um Δv = j/m. Es gibt keinen zusätzlichen
+FrameTime-Faktor. Mit Q = 65536 und m als roher Masse
+ergibt sich der Kehrwert k = trunc(Q²/m), dann
+v′ = v + fixmul(j,k). Die inverse Massenkurve illustriert
+den mathematischen Zusammenhang, keine Laufzeitmessung.
+
+Roboter erhalten den vollen linearen Impuls. Ihr Drehvektor
+ist entgegengesetzt und wird pro Komponente mit
+−2·(7−Schwierigkeit)/8 skaliert; ein Kontrollzentrum
+erhält nur Schaden. Beim Spieler wird der lineare Impuls
+ebenfalls nicht halbiert. Nur seine Drehwirkung wird
+verändert. Ein bemerkenswerter statischer Befund:
+Die unvollständige Klammerung im Originalcode ist auch
+im DOS-Binärprogramm vorhanden.
+
+| Parent bei Spielerrotation | x | y | z |
+| --- | ---: | ---: | ---: |
+| negativ | 1/2 | 1/2 | 1/2 |
+| ConsoleObject | 1/2 | 1/4 | 1/4 |
+| anderer gültiger Parent | 1/4 | 1/4 | 1/4 |
+
+Ob die Achsen-Asymmetrie beabsichtigt oder ein bemerkbarer
+Bug ist, bleibt offen. Die Rotation selbst ist kein
+mechanischer Drehmoment-Integrator: Ein aus Masse und
+Vektorbetrag abgeleiteter Drehzeitparameter steuert
+Pitch/Heading zur Zielrichtung und setzt Bank-Geschwindigkeit
+auf null. Die genaue Rotation bei Morph-Objekten,
+wiederholt wirkenden Impulsen und veränderten Zielslots
+ist noch nicht vollständig abgesichert.
+
+Die neue ressourcenabhängige Prüfung behält im bisherigen
+PIG-Pass 720 Byte Rohwerte (fünf Stärke-Werte und Radius
+je physischer Waffenzeile). Es kommen **keine zusätzlichen
+logischen Lesebytes, Seeks oder PIG-Pässe** hinzu. Sie
+sammelt im bereits vorhandenen Objektpass Koordinaten-
+Extrema und minimale Reserven für Größe, Massenkehrwert
+und Geschwindigkeit. Für positive Radius-/Schadenswerte
+gelten konservativ:
+
+- Die Quick-Distance der Bounding-Box-Spannen muss in
+  signed 32 Bit passen.
+- size + d muss auch für das im Original berechnete, aber
+  nicht weiter verwendete pos_hit darstellbar sein.
+- Physikmasse muss als Rohwert mindestens 3 sein.
+- Jede mögliche Geschwindigkeitskomponente muss die
+  maximale positive oder negative Impulsaddition vertragen.
+- Die Roboterdrehung darf nicht schon beim Produkt
+  2·(7−Schwierigkeit)·A überlaufen.
+
+Geprüft werden mögliche gespeicherte Quellen, ausgewählte
+Smart-Kinder sowie endliche Powerup-Nachfolger aus der
+vorherigen Erzeugungsprüfung. Das ist ein konservativer
+Snapshot-Rahmen, keine Vorhersage zukünftiger Geometrie.
+Einzelne spielbare Zustände können deshalb abgelehnt
+werden; keine neue Schreibfreigabe. Spieler-Todes- und
+Wandexplosionen haben eigene Konstanten und bleiben
+separat zu prüfen. Insbesondere der Wandproduzent
+übergibt im öffentlichen Code Parent −1, während der
+Robotertypfilter ungeprüft auf Objects[parent] zugreift;
+dieser mögliche Fehlerpfad benötigt weitere Untersuchung.
+
+Lokal: 374 PIG-, 11.160 Zeilen-, 3.720 Selektor-,
+3.197 Quick-Distance- und 39.200 Hüllgrenzen-Vergleiche.
+Zusätzlich 450 Snapshot-Zeilen und 1.769 gespeicherte
+Quellenvergleiche. Null Oracle-Abweichungen, 74 neue
+statische DOS-Anker, 15 neue C89-Prüfungen und 23
+integrierte Fälle in 30 Prüfgruppen. Die 15 kompatiblen
+Referenz-Speichertabellen enthalten keine ausgewählte
+positive Explosionsquelle; echte aktive Explosionsfälle
+fehlen, synthetische Fälle decken die Grenzwerte ab.
+Das private Referenzarchiv wurde nicht verändert.
+Kein Originalspiel-Laufzeittest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Schadens-/Kraftberechnung der Explosionen und Smart-Kinder,
-   Geometrie, gespeicherte Powerups und neue Roboter.
+1. Spieler-Todes-/Wandexplosionen und Parent-Grenzen, exakte
+   Sichtgeometrie und Rotationsarithmetik; gespeicherte
+   Powerups und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

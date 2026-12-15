@@ -1812,3 +1812,336 @@ and force computations, including fixed-point subtraction,
 distance/radius division, scaling, mass and geometry;
 then ordered target slot identity, saved powerup draw shape
 and newly spawned robot payloads.
+
+## Radial explosion damage and instantaneous impulse
+
+![Linear radial falloff and inverse mass response](../research/figures/d1-explosion-damage-force.svg)
+
+### Source dispatch and visibility
+
+FIREBALL.C's damaging fireball constructor first attempts an
+allocation. No allocation means no radial target loop, although
+the outer Smart producer can still attempt children. With
+maxdamage > 0 the target loop visits occupied physical slots in
+order up to Highest_object_index. Eligible types are player,
+control center and robot; when the parent is a robot, robots
+of the same **robot ID** are excluded. This is not a distance-
+sorted list and does not include other weapons. The loop does
+not filter negative shields or pending-removal flags before
+distance, visibility and impulse. A damaged robot already
+exploding can receive the impulse even if its damage routine
+returns without applying damage.
+
+Weapon explosions pass strength[difficulty] independently as
+maximum damage and maximum impulse, with the signed damage
+radius. This is not the collision multiplier applied to a
+direct weapon hit. Two other producers are distinct: player
+death uses damage 50, radius 40, impulse 150 in fixed-point
+units; some wall fireballs use damage 4, radius 20, impulse 50
+and parent −1. Those producers are documented here, not newly
+validated by the weapon-source envelope.
+
+The visibility helper calls find_vector_intersection with
+the two actual centers, start segment and small query radius
+0x10 (raw 16.16). FQ_TRANSWALL permits a side classified as
+transparent without the per-pixel transparency test that
+FQ_TRANSPOINT would request; flyable doorways also pass.
+HIT_WALL rejects, HIT_NONE accepts. No FQ_CHECK_OBJS flag
+is added, so other objects are not requested as blockers.
+This is not an ordinary Euclidean sphere or universal
+shielding by every visible surface.
+
+### Quick distance and fixed-point falloff
+
+Let Q = 65536 and signed raw 16.16 coordinates be x, y, z.
+For a displacement r from explosion center e to target p,
+sort |p−e| componentwise as a ≥ b ≥ c ≥ 0. The instruction
+sequence is (floor for these nonnegative raw operands):
+
+    t = floor(b/4) + floor(c/8)
+    d = a + t + floor(t/2)
+
+The real-valued approximation is a + 3b/8 + 3c/16.
+This is not sqrt(x²+y²+z²); even at the same Euclidean
+distance the result depends on direction. Exact shift order
+matters when values are not multiples of eight. The final
+assembly-line comment incorrectly says 3b/4; the matched
+instructions give 3b/8. The quick normalization uses this
+same distance magnitude and returns without dividing for
+the zero vector.
+
+For signed raw maximum damage A > 0, impulse B, radius R and
+checked nonnegative d, only d < R and passed visibility
+reach these operators. Thus R > 0 on that path. The weapon
+case has B=A. In real units the idealized law is:
+
+    D = A(1−d/R), J = B(1−d/R).
+
+The exact raw integer law uses signed fixmuldiv (64-bit
+signed product, IDIV truncation toward zero), not a
+fixmul then a fixdiv:
+
+    D_raw = A_raw − trunc(d_raw × A_raw / R_raw)
+    J_raw = B_raw − trunc(d_raw × B_raw / R_raw)
+
+For positive A and B and 0 ≤ d < R, the quotient is
+nonnegative and strictly smaller than its maximum;
+both subtraction and signed quotient fit 32-bit. At d=R
+the target is excluded; at d=0 both scalar maxima apply
+but coincident centers yield a zero direction vector.
+Nonpositive A skips the target loop altogether. Negative R
+cannot admit a nonnegative d, but the quick distance is
+still calculated before checking d < R.
+
+Let u be quick-normalized r (raw fixdiv(r_i,d), or zero
+for zero displacement). The outward impulse vector is
+j = fixmul(u,J). A further, unused impact vector is still
+computed in the binary:
+
+    p_hit = fixmul(e−p, fixdiv(target.size, target.size + d))
+
+This intermediate must be safe even for a nonphysics
+target and even though the result is not used afterwards.
+For positive size and 0 ≤ d < R, the sufficient bound is
+size ≤ INT32_MAX − (R−1).
+
+### Instantaneous velocity and target-specific consumers
+
+PHYSICS.C phys_apply_force returns immediately for
+movement_type != MT_PHYSICS. Otherwise it adds:
+
+    k = fixdiv(Q, m_raw) = trunc(Q²/m_raw)
+    v'_i = v_i + fixmul(j_i,k)
+
+The mathematical interpretation is Δv = j/m, without
+FrameTime or a further time integration. Here "force" is
+effectively an impulse in engine units, not an SI force.
+fixmul uses signed IMUL then SHRD by 16, so a negative
+fraction is rounded down, unlike signed IDIV.
+
+Robot receives the outward translational impulse and an
+opposite rotation vector, with saved movement type
+gating physical effects. The robot rotation expression
+uses signed integer intermediates, componentwise:
+
+    j_rot,i = trunc((-2 × j_i × (7 − difficulty))/8)
+
+The intermediate before division can overflow although
+the final mathematical result would fit. The factor is
+−(7−difficulty)/4, from −1.75 on difficulty 0 to −0.75
+on difficulty 4. Shields are reduced only if nonnegative;
+the damage routine also skips already-exploding robots.
+Reactor receives damage only (no force/rotation dispatch)
+and the damage routine requires a current player parent.
+Player always receives the full translational impulse if
+physics is active, plus a reduced rotation vector; the
+player damage function has death, invulnerability, endlevel
+and local-player guards. The authoritative player shields
+are in the player table, then mirrored into the object.
+
+An important static finding: the source's unbraced inner
+if applies to x only; y and z are independently halved
+within the parent-present block. All three are then halved
+again. The Registered DOS instructions match exactly:
+
+| Parent for player rotation | x | y | z |
+| --- | ---: | ---: | ---: |
+| Signed parent < 0 | 1/2 | 1/2 | 1/2 |
+| Parent is ConsoleObject | 1/2 | 1/4 | 1/4 |
+| Other nonnegative parent | 1/4 | 1/4 | 1/4 |
+
+Each halving truncates toward zero. This is a source and
+binary-confirmed axis asymmetry, potentially unintended;
+not a demonstrated gameplay bug. It does not halve the
+translational impulse.
+
+The rotation helper uses the Euclidean magnitude of the
+rotation vector (unlike radial quick distance). Let
+g = trunc(|j_rot|_2/8) in raw units. If g < Q/256 or
+g < floor(m_raw/16384), rate = 4Q; otherwise
+rate = fixdiv(m_raw,g), clamped to at least Q/4 for a
+robot (also sets SKIP_AI_COUNT=2) or Q/2 otherwise.
+The helper steers pitch/heading toward the vector, wraps
+the angle deltas across half a turn, divides by rate,
+boosts small deltas by four and damps a small reversal by
+four; bank velocity is set to zero. CT_MORPH doubles rate.
+This is a turn-toward-vector heuristic, not classical
+r × F torque or moment-of-inertia integration. Full
+angle/rotation-state and morph-rate arithmetic are not
+proved by this step.
+
+Also note the parent-type robot filter dereferences
+Objects[parent] before the distance test, without a
+parent-range guard in that dispatch in the matched binary.
+The wall source passes −1 in the public source. That is
+a separate potential invalid-index path to investigate
+with the wall producer; no original game fault has been
+demonstrated here.
+
+### Conservative snapshot envelope and diagnostics
+
+New optional DmsD1ExplosionForceMetadata retains the five
+signed strength words and damage radius of all 30 physical
+weapon rows (720 bytes). The previous death-payload reader
+already reads these bytes, including rows outside the
+declared count, so the full resource path adds **zero**
+logical PIG bytes, zero seeks and no second pass. Earlier
+eight summaries and old entry points preserve their
+outputs. The new reader also works with only this optional
+summary. The raw output and temporary parse copy are
+720 bytes each.
+
+The existing saved-object streaming pass accumulates
+a signed-order position bounding box for all occupied
+slots, including pending-removal target records. For every
+player/robot/control center, the minimum admissible radius
+is bounded by 0x80000000−size (positive size required).
+For physics players/robots, raw mass must be positive
+and at least 3, since floor(2^32/m_raw) otherwise overflows
+signed 32-bit. Each velocity component has headroom
+H_i = min(INT32_MAX−v_i, v_i−INT32_MIN).
+A normalized component is at most Q in magnitude when
+quick distance is representable; hence |j_i|≤A_raw.
+Allowing both signs of the impulse, the bound is
+
+    ceil(A_raw × k / Q) ≤ H_i
+    equivalently A_raw ≤ floor(H_i × Q / k).
+
+Find k by dividing UINT32_MAX by mass and adding one
+when the remainder is mass−1; the second formula uses
+bounded 16-step unsigned long division with saturation,
+not a host-dependent 64-bit type. Only the minimum
+admissible strength over these components is retained.
+For any robot candidate the intermediate rotation factor
+requires A_raw ≤ floor(INT32_MAX/(2(7−difficulty))).
+
+A bounding box may mix extrema from different objects:
+sort its three spans and check quick distance using
+bounded unsigned arithmetic. This bounds distances for
+**all currently stored positions** (not future ones).
+If any occupied robot/player/reactor exists, a selected
+nonzero-radius, positive-strength row must pass that
+distance bound. For negative radius the safe nonnegative
+distance is outside; for positive radius also check size,
+rotation intermediate, mass and velocity. A row with
+zero radius or nonpositive strength does not trigger
+this envelope.
+
+Potential rows: previous generic life-death candidates,
+actual saved weapons with nonzero radius even for immortal
+life (possible collision), fixed selected Smart child rows
+19/29, and finite powerup candidates from the existing
+scheduled-content and replacement policy. The four
+finite IDs are 1, 2, 10, 11. No new drop or target pass:
+a 30-bit producer mask and the compact extrema are
+accumulated once; compute the bad-row mask after the pass
+and reuse it in the existing selected-target revisit.
+Global diagnostics use offset zero (distance, size,
+rotation, mass or velocity); future finite powerup
+candidate failures use "explosion spawn powerup force"
+at the source target record end. Structural-only mode
+unchanged; no new write authorization.
+
+This policy deliberately allows false negatives of
+authorization (safe actual scenes may be rejected):
+the extrema and headroom admit any possible direction,
+target identity/visibility and individual distances are
+not simulated, and different positions can yield a
+looser box than an actual pair. The snapshot says nothing
+about future spawned object positions/masses, simultaneous
+or repeated impulses, collision-specific point offsets,
+full fixed-point FVI/geometry, parent identity/slot
+reuse, player shield-table arithmetic, rotation-rate
+overflow for morphs, or robot AI angle state. Wall and
+player death sources remain out of the new authorization
+predicate. The source-derived formulas are broader
+than the new safety envelope.
+
+### Public sources and binary evidence
+
+Public source tree f6fb1c30a06725b403dfa7db4b251ecea1c3efc1
+([videogamepreservation/descent](https://github.com/videogamepreservation/descent)):
+
+```text
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (147–259, 274–314, 1262–1272)
+4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (458–483)
+b80747581e13ce2c2af220b410a66d2cd896d925 MAIN/FVI.C (1154–1173)
+a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (1089–1124, 1233–1273, 1548–1595, 1597–1602)
+604b1fbc8448004ef84a8854af2d1d0951a66397 MAIN/PHYSICS.C (1163–1265)
+7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4 VECMAT/VECMAT.ASM (424–516, 631–657)
+3cca4c8960b76939d38432c3f37b9b36dadb03eb FIX/FIX.H (107–123)
+8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (242–249, 280)
+17cb66bd1eab01b16361c766a3af4a3a4a505db7 MAIN/WEAPON.H (weapon_info)
+```
+
+74 new code-object-relative DOS anchors checked in one
+matching executable: 0x16bca–0x16c79 (positive damage,
+target filter, strict distance and visibility); 0x16c89–
+0x16ced (both signed multiplication/divisions, normalization,
+size-plus-distance IDIV); 0x16d1a–0x16d86 (robot rotation
+intermediates), 0x16e34–0x16ebc (player axis-asymmetric
+halvings and full translational force); 0x67119–0x6715b
+(quick distance sorting and shifts); 0x117a0–0x117bd
+(movement guard and mass reciprocal velocity add);
+0x119b0–0x11a39 (rotation norm, divisors and rate bounds).
+No private executable bytes or fingerprints committed.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same five C89/UBSan executable commands as above with
+B=out/explosion-force. OLD is the immutable merged #171
+commit ec920ef6b04f48592fc0f2f747c8788a204f1080.
+
+```bash
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" "$OLD/modern/core/dms_d1_object.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_d1_object.c -o "$B/reader.so"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_explosion_force.py "$B/baseline.so" "$B/reader.so"
+# Optional private data; aggregate output only:
+python3 modern/tools/verify_d1_explosion_force.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_explosion_force.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-explosion-damage-force.svg --export-type=png --export-filename="$B/force.png" --export-width=1120
+```
+
+The inverse graph is illustrative J=1 with a uniform mass
+axis [0.5,4]; the SVG polyline points are obtained from
+`' '.join(f'{626+(m/8-0.5)*428/3.5:.2f},{404-102/(m/8):.2f}' for m in range(4,33))`.
+The normalized linear graph uses ideal real arithmetic,
+not a saved reference asset or a recorded trajectory.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 187 | 187 | 374 |
+| PIG rejected by both | 1 | 1 | 2 |
+| Physical force row comparisons | 5,580 | 5,580 | 11,160 |
+| Source-selector comparisons (mutations) | 1,860 | 1,860 | 3,720 |
+| Quick distance arithmetic comparisons | 3,197 | – | 3,197 |
+| Force envelope comparisons | 39,200 | – | 39,200 |
+| Snapshot row comparisons | – | 450 | 450 |
+| Saved source comparisons | – | 1,769 | 1,769 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+10,830 synthetic envelope rejections. All eight prior
+summary outputs byte-identical to baseline; matching parser
+accept/reject. One distinct compatible reference PIG,
+eight of 30 physical rows have nonzero radius and positive
+strength at some difficulty. 15 distinct compatible-layout
+save tables (not necessarily fully valid save/level pairs);
+zero potential selected force rows, so no positive active
+reference explosion snapshot. Synthetic cases cover the
+positive and negative branches. Archive and input copies
+unchanged. 1402 PIG, 548 resource, 332 structure, 44 object,
+26 lifetime C89/UBSan checks; 30 integrated groups including
+23 new force cases. Extreme distance cases intentionally
+use the resource-only entry because the point calculation
+can reject earlier. Previous synthetic Smart creation,
+Smart-parent and life-death oracle matrices were rerun.
+CI separate; no Originalspiel runtime, no forward simulation.
+
+### Next
+
+Resolve the distinct player-death/wall producers and the
+unguarded signed parent lookup; then exact geometric
+visibility and candidate target/slot history, full rotational
+arithmetic, saved powerup draw shape and newly spawned robots.

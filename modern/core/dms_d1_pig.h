@@ -81,6 +81,12 @@ typedef struct DmsD1SmartChildMetadata {
     DmsD1SmartChildRow row[2];
 } DmsD1SmartChildMetadata;
 
+/* Physical weapon force inputs already consumed by the death pass.
+   Keep all difficulties and raw signed little-endian values. */
+typedef struct DmsD1ExplosionForceMetadata {
+    unsigned char strength[30][5][4], radius[30][4];
+} DmsD1ExplosionForceMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -110,5 +116,11 @@ int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart);
+
+int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
+    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force);
 
 #endif

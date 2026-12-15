@@ -59,6 +59,23 @@ int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
     const DmsD1LifeDeathMetadata *d, const unsigned char p[264], int spawn,
     unsigned int difficulty);
+/* Conservative snapshot envelope, without storing or rereading objects.
+   Position extrema are signed-order transformed raw words. */
+typedef struct DmsD1ForceLimits {
+    unsigned long low[3], high[3], radius, strength;
+    unsigned int targets, robots, bad_mass;
+} DmsD1ForceLimits;
+void dms_d1_force_limits_init(DmsD1ForceLimits *limits);
+void dms_d1_force_limits_record(DmsD1ForceLimits *limits, const unsigned char p[264]);
+/* Checked quick distance of three nonnegative component magnitudes. */
+int dms_d1_force_quick(unsigned long x, unsigned long y, unsigned long z, unsigned long *out);
+unsigned long dms_d1_force_sources(const DmsD1PigMetadata *m,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264]);
+const char *dms_d1_force_row(const DmsD1ExplosionForceMetadata *f,
+    const DmsD1ForceLimits *limits, unsigned int id, unsigned int difficulty);
+int dms_d1_resource_explosion_content_force(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn,
+    unsigned long force_bad);
 /* Direct paging of a saved RT_POWERUP uses the saved render union,
    separately from the global declared Powerup_info loop. */
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,

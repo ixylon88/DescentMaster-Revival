@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="790" viewBox="0 0 1120 790" role="img" aria-labelledby="title desc">
+<title id="title">Explosion: Entfernung, Schaden und Impuls in Descent I</title>
+<desc id="desc">Zwei mathematische Modellgraphen: normierter Schaden und Impuls sinken linear mit der Quick-Distance; die Geschwindigkeitsänderung bei konstantem Impuls sinkt invers zur Masse. Unten steht die schnelle Distanznäherung sowie die Sichtbarkeitsbedingung. Keine Originalspielmessung.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#52667e"/></marker>
+</defs>
+<rect x="1" y="1" width="1118" height="788" rx="20" fill="#f5f8fc" stroke="#b7c7db"/>
+<g font-family="system-ui,sans-serif" fill="#172b43">
+<text x="34" y="49" font-size="29" font-weight="700">Explosion · Schaden und Impuls</text>
+<text x="34" y="78" font-size="17" fill="#52667e">Descent I · mathematisches Modell des Codes, keine gemessenen Flug- oder Schadenswerte</text>
+<rect x="34" y="99" width="510" height="428" rx="13" fill="#ffffff" stroke="#c5d1e1"/>
+<rect x="560" y="99" width="526" height="428" rx="13" fill="#ffffff" stroke="#c5d1e1"/>
+<text x="54" y="133" font-size="21" font-weight="700">Entfernung → Schaden und Impuls</text>
+<text x="54" y="159" font-size="16" fill="#52667e">Relative Größe D/Dₘₐₓ und J/Jₘₐₓ</text>
+<g stroke="#dee6f1" stroke-width="1">
+<path d="M103 200 H510 M103 251 H510 M103 302 H510 M103 353 H510 M103 404 H510"/>
+<path d="M103 200 V404 M188 200 V404 M273 200 V404 M358 200 V404 M443 200 V404"/>
+</g>
+<rect x="443" y="200" width="67" height="204" fill="#e5eaf0"/>
+<g stroke="#52667e" stroke-width="1.5" fill="none"><path d="M103 200 V404 H513" marker-end="url(#arrow)"/></g>
+<g fill="#52667e" font-size="14" text-anchor="end"><text x="94" y="205">100%</text><text x="94" y="256">75%</text><text x="94" y="307">50%</text><text x="94" y="358">25%</text><text x="94" y="409">0%</text></g>
+<g fill="#52667e" font-size="14" text-anchor="middle"><text x="103" y="428">0</text><text x="188" y="428">0,25</text><text x="273" y="428">0,5</text><text x="358" y="428">0,75</text><text x="443" y="428">1</text></g>
+<path d="M103 200 L443 404" stroke="#087dbd" stroke-width="4" fill="none"/>
+<path d="M443 404 H510" stroke="#64748b" stroke-dasharray="5 4" stroke-width="2" fill="none"/>
+<g fill="#087dbd"><circle cx="103" cy="200" r="4"/><circle cx="188" cy="251" r="4"/><circle cx="273" cy="302" r="4"/><circle cx="358" cy="353" r="4"/></g>
+<circle cx="443" cy="404" r="5" fill="#fff" stroke="#087dbd" stroke-width="2"/>
+<text x="475" y="246" font-size="14" text-anchor="middle" fill="#52667e">außer-</text><text x="475" y="263" font-size="14" text-anchor="middle" fill="#52667e">halb</text>
+<rect x="217" y="205" width="181" height="56" rx="9" fill="#dceffc" stroke="#b6ddf4"/>
+<text x="229" y="226" font-weight="700" font-size="16" fill="#086ca6">D = Dₘₐₓ(1 − d/R)</text>
+<text x="229" y="248" font-size="16" fill="#086ca6">J = Jₘₐₓ(1 − d/R)</text>
+<text x="305" y="455" text-anchor="middle" font-size="16" fill="#52667e">relative Quick-Distance d/R</text>
+<text x="54" y="487" font-size="15">Nur bei d &lt; R und freier Sicht.</text>
+<text x="54" y="508" font-size="14" fill="#52667e">Am Radius gilt der Zweig bereits als nicht getroffen.</text>
+
+<text x="580" y="133" font-size="21" font-weight="700">Masse → Geschwindigkeitsänderung</text>
+<text x="580" y="159" font-size="16" fill="#52667e">Beispiel bei konstantem Impuls J = 1</text>
+<g stroke="#dee6f1" stroke-width="1"><path d="M626 200 H1054 M626 251 H1054 M626 302 H1054 M626 353 H1054 M626 404 H1054"/><path d="M626 200 V404 M687.1 200 V404 M809.4 200 V404 M931.7 200 V404 M1054 200 V404"/></g>
+<path d="M626 200 V404 H1057" stroke="#52667e" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g font-size="14" fill="#52667e" text-anchor="end"><text x="616" y="205">2</text><text x="616" y="256">1,5</text><text x="616" y="307">1</text><text x="616" y="358">0,5</text><text x="616" y="409">0</text></g>
+<g font-size="14" fill="#52667e" text-anchor="middle"><text x="626" y="428">0,5</text><text x="687" y="428">1</text><text x="809" y="428">2</text><text x="932" y="428">3</text><text x="1054" y="428">4</text></g>
+<polyline points="626.00,200.00 641.29,240.80 656.57,268.00 671.86,287.43 687.14,302.00 702.43,313.33 717.71,322.40 733.00,329.82 748.29,336.00 763.57,341.23 778.86,345.71 794.14,349.60 809.43,353.00 824.71,356.00 840.00,358.67 855.29,361.05 870.57,363.20 885.86,365.14 901.14,366.91 916.43,368.52 931.71,370.00 947.00,371.36 962.29,372.62 977.57,373.78 992.86,374.86 1008.14,375.86 1023.43,376.80 1038.71,377.68 1054.00,378.50" stroke="#158779" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<g fill="#158779"><circle cx="626" cy="200" r="4"/><circle cx="687.1" cy="302" r="4"/><circle cx="809.4" cy="353" r="4"/><circle cx="1054" cy="378.5" r="4"/></g>
+<rect x="813" y="202" width="224" height="65" rx="9" fill="#e1f4ee" stroke="#aedccc"/>
+<text x="829" y="227" font-weight="700" font-size="20" fill="#126f64">Δv = J/m</text>
+<text x="829" y="249" font-size="15" fill="#126f64">Doppelte Masse → halbes Δv</text>
+<text x="840" y="455" text-anchor="middle" font-size="16" fill="#52667e">Masse m</text>
+<text x="580" y="487" font-size="15">Sofortiger Impuls ohne FrameTime-Faktor.</text>
+<text x="580" y="508" font-size="14" fill="#52667e">Nur MT_PHYSICS; tatsächlicher Vektor nutzt Quick-Normierung.</text>
+
+<rect x="34" y="546" width="1052" height="213" rx="13" fill="#e6edf6" stroke="#c5d1e1"/>
+<text x="54" y="580" font-size="20" font-weight="700">Quick-Distance statt euklidischer Länge</text>
+<text x="54" y="611" font-size="17">Sortiere die absoluten Komponenten des Abstandsvektors: a ≥ b ≥ c ≥ 0.</text>
+<text x="54" y="641" font-size="18" font-weight="700" fill="#086ca6">q = ⌊b/4⌋ + ⌊c/8⌋; d = a + q + ⌊q/2⌋</text>
+<text x="54" y="668" font-size="16">Näherung: d ≈ a + 3b/8 + 3c/16 · Die Wirkung ist daher nicht exakt kugelsymmetrisch.</text>
+<rect x="54" y="686" width="1012" height="54" rx="9" fill="#fff7e2" stroke="#e4c177"/>
+<text x="70" y="709" font-size="16" font-weight="700" fill="#855208">Sichtprüfung mit FQ_TRANSWALL</text>
+<text x="70" y="730" font-size="15">Undurchlässige Wand blockiert. Durchfliegbare und vom Code als transparent eingestufte Wände können passieren.</text>
+</g>
+</svg>
