@@ -46,6 +46,13 @@ unsigned int dms_d1_resource_smart_child_id(const DmsD1PigMetadata *m,
 int dms_d1_resource_smart_child(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const unsigned char p[264], unsigned int difficulty);
+/* NULL on success/inactive; otherwise a precise resource diagnostic.
+   Initial child prerequisites, not dynamic physics or collision proof. */
+const char *dms_d1_resource_smart_creation(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const DmsD1SmartChildMetadata *smart, const unsigned char p[264],
+    unsigned int difficulty);
+int dms_d1_resource_smart_preload(const DmsD1SmartChildMetadata *smart);
 int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d);
 int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,

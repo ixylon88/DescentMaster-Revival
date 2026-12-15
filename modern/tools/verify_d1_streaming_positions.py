@@ -1549,9 +1549,21 @@ def life_death_self_test(exe):
     print(f'{len(cases)+2*len(child_cases)} integrated life death payload cases; byte preservation passed')
 
 
+def smart_child_fixture():
+    data = bitmap_fixture()
+    for i in (19,29):
+        row = 57832+115*i
+        data[row] = 255 # invisible supported render mode
+        data[row+4] = data[row+10] = 255
+        struct.pack_into('<h',data,row+5,-1)
+        struct.pack_into('<i',data,row+85,U)
+        struct.pack_into('<i',data,row+105,U)
+    return data
+
+
 def smart_parent_self_test(exe):
     save, _, rdl, _, _, _ = fixture()
-    base = bitmap_fixture()
+    base = smart_child_fixture()
     slots = FIXED_END+4
     # Active source, intermediate and terminal inserted in both orders.
     # Other controls deliberately differ from type to expose raw overlays.
@@ -1605,6 +1617,91 @@ def smart_parent_self_test(exe):
     print(f'{2*len(cases)} integrated Smart parent cases; byte preservation passed')
 
 
+def smart_creation_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    base = smart_child_fixture()
+    slots = FIXED_END+4
+    # Field mutations are (row offset, format, value). Additional
+    # Vclip/model/sound cases modify the bounded synthetic PIG.
+    cases = (
+        (5,4,(),None,None),
+        (5,2,(),None,None),
+        (5,4,((0,'B',0),),None,'smart child render'),
+        (5,4,((0,'B',4),),None,'smart child render'),
+        (5,4,((0,'B',1),(31,'H',2),(33,'i',U)),None,None),
+        (5,4,((0,'B',1),(31,'H',3),(33,'i',U)),None,'smart child render'),
+        (5,4,((0,'B',1),(33,'i',0)),None,'smart child render'),
+        (5,4,((0,'B',2),(1,'B',0),(2,'B',255),(97,'i',U)), 'radius',None),
+        (5,4,((0,'B',2),(1,'B',0),(97,'i',0)), 'radius','smart child render'),
+        (5,4,((0,'B',2),(1,'B',0),(2,'B',84),(97,'i',U)), 'radius','smart child render'),
+        (5,4,((0,'B',3),(15,'B',69),(33,'i',U)),None,None),
+        (5,4,((0,'B',3),(15,'B',255),(33,'i',U)),None,'smart child render'),
+        (5,4,((0,'B',3),(15,'B',69),(33,'i',U)), 'zero play','smart child lifetime'),
+        (5,4,((0,'B',3),(15,'B',69),(33,'i',U),(19,'B',1)), 'short play','smart child lifetime'),
+        (5,4,((5,'h',250),),None,'smart child sound'),
+        (5,4,((5,'h',-32768),),None,None),
+        (5,4,((5,'h',10),), 'sound map','smart child sound'),
+        (5,4,((4,'B',69),), 'bad flash draw',None),
+        (11,4,((4,'B',69),(37,'i',U)), 'bad flash draw','smart child flash'),
+        (11,4,((4,'B',69),(37,'i',0)),None,'smart child flash'),
+        (11,4,((4,'B',69),(37,'i',U)),None,None),
+        (5,2,((105,'i',-2147483648),),None,'smart child lifetime'),
+        (5,2,((105,'i',-2147483648+13107),),None,None),
+        (5,4,((85,'i',0),),None,'smart child physics'),
+        (5,4,((85,'i',2),),None,'smart child physics'),
+        (5,4,((85,'i',3),),None,None),
+        (5,4,((89,'i',-1),),None,'smart child physics'),
+        (5,4,((89,'i',65537),),None,'smart child physics'),
+        (5,4,((3,'B',2),),None,'smart child physics'),
+        (5,4,((65,'i',7),(93,'i',1)),None,'smart child physics'),
+        (5,4,((65,'i',8),(93,'i',1)),None,None),
+        (5,4,((65,'i',8),(93,'i',32768)),None,'smart child physics'),
+        (5,4,((65,'i',8),(93,'i',-32768)),None,None),
+        (5,4,((65,'i',8),(93,'i',-32769)),None,'smart child physics'),
+        (5,4,((65,'i',8),(93,'i',0),(81,'i',-1)),None,None),
+        (5,4,((65,'i',8),(93,'i',0),(81,'i',-1)),'difficulty4','smart child physics'),
+        # Independent global paging despite no Smart source.
+        (255,4,((113,'H',4),),None,'smart child preload'),
+        (255,4,((4,'B',70),),None,'smart child preload'),
+        (255,4,((10,'B',70),),None,'smart child preload'),
+        (255,4,((0,'B',3),(15,'B',70)),None,'smart child preload'),
+        (255,4,((0,'B',1),(31,'H',4)),None,'smart child preload'),
+        (255,4,((0,'B',2),(1,'B',84)),None,'smart child preload'),
+        (255,4,((0,'B',0),(4,'B',255)),None,None),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for typ,owner,changes,extra,error in cases:
+            changed=bytearray(save); pig=bytearray(base)
+            pos=slots+264
+            changed[pos:pos+264]=bytes(264)
+            changed[pos+4]=typ; changed[pos+5]=17
+            struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+            struct.pack_into('<hh',changed,pos+158,owner,0)
+            if typ==5: changed[pos+10]=9
+            source=57832+115*17; pig[source+7]=2
+            struct.pack_into('<i',pig,source+109,1)
+            row=57832+115*(19 if owner==4 else 29)
+            for off,fmt,value in changes: struct.pack_into('<'+fmt,pig,row+off,value)
+            if extra=='radius': struct.pack_into('<i',pig,61754+726,U)
+            elif extra=='zero play': struct.pack_into('<i',pig,22912+82*69,0)
+            elif extra=='short play': struct.pack_into('<i',pig,22912+82*69,1)
+            elif extra=='sound map':
+                d,=struct.unpack_from('<I',pig)
+                pig[d-6640+1824+10]=250
+            elif extra=='bad flash draw':
+                struct.pack_into('<I',pig,22912+82*69+12,1)
+                struct.pack_into('<H',pig,22912+82*69+18,2)
+            elif extra=='difficulty4': struct.pack_into('<I',changed,0x13a8+139,4)
+            s.write_bytes(changed);p.write_bytes(pig)
+            actual=run(exe,s,p,l)
+            expected=(8,error,0 if error=='smart child preload' else pos+264) if error else (0,'end of file',len(changed))
+            assert actual[:3]==expected,(typ,owner,changes,extra,actual[:3],expected)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(changed,pig,rdl)
+    print(f'{len(cases)} integrated Smart creation cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -1635,6 +1732,7 @@ def main():
         powerup_expiry_self_test(exe)
         life_death_self_test(exe)
         smart_parent_self_test(exe)
+        smart_creation_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

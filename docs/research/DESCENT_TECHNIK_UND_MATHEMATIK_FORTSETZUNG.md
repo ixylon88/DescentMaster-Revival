@@ -422,11 +422,72 @@ Fälle bestanden. Vorige Negativ-Lebensdauer-Matrix
 bestanden. Ausschließlich anonymisierte Ergebnisse,
 Referenzarchiv unverändert. Kein Originalspiel-Laufzeittest.
 
+### PR #170 – Smart-Kinder: Darstellung, Sound, Lebensdauer und Physik
+
+[PR #170](https://github.com/ixylon88/DescentMaster-Revival/pull/170) ·
+[Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#smart-child-creation-render-sound-lifetime-and-physics).
+
+![Smart-Kind-Erzeugung und Flug](figures/d1-smart-child-creation.svg)
+
+Beide deklarierten Kindzeilen des Referenzprofils verwenden
+Vclip-Darstellung. Der Erzeugungspfad unterstützt außerdem
+keine Darstellung (−1), Blob (1) und Polygonmodell (2);
+der alte Render-Modus 0 wird nicht als neue Instanz
+autorisiert. Vclip-Draw wiederholt die Animation anhand
+der Restlebensdauer und verwendet VF_ROD unabhängig
+vom Waffen-Render-Modus. Für die positiven Rohwerte L
+und P ist der reduzierte Zeitwert 1 + ((L−1) mod P);
+exakte Vielfache bleiben P. Produkt und Fixdivision
+müssen jeweils in signed 32 Bit passen. Auch negative
+Reste bis zum nächsten Entfernen werden konservativ geprüft.
+
+Der erste Erzeugungsversuch hat das Sound-Flag gesetzt,
+selbst bei einer Waffenquelle; die weiteren fünf nicht.
+Eine Waffenquelle oder der Viewer unterdrückt hingegen
+den Mündungsblitz. Eine Nichtwaffenquelle kann den
+Blitzpfad erreichen. Sound-Map, Flash-Clip und Draw
+sind deshalb getrennte Ressourcenprüfungen.
+
+Die Startgeschwindigkeit ist besonders interessant:
+Mit S als Sollgeschwindigkeit der Schwierigkeit gilt
+v₀ = trunc(S/4), bei Thrust T ≠ 0 zusätzlich
+v₀ = trunc(v₀/2). Es gibt keine vererbte Parent-
+Geschwindigkeit wie bei der Proximity Mine. Frische
+Kinder beginnen mit PF_BOUNCE. Ist Homing aktiv, wird
+der Bounce-Flag erst strikt nach 0,5 Sekunden entfernt.
+Beim Verfolgen eines gültigen Ziels kann sich der Betrag
+der Geschwindigkeit bis S erhöhen; Kurven können bis
+zu 4·FrameTime zusätzlich an Lebensdauer kosten
+(Code und Kommentar unterscheiden sich hier).
+Eine gesetzte Thrust-Vektorgröße allein setzt bei der
+normalen Waffenerzeugung noch nicht PF_USES_THRUST.
+
+Die neue strikte Prüfung verlangt für den ausgewählten
+Schwierigkeitsgrad u. a. nichtnegative Geschwindigkeit,
+positive Masse mit darstellbarem Kehrwert, Drag zwischen
+0 und 1 und darstellbare Fixdivision T/v₀ bei T ≠ 0.
+Diese konservativen Grenzen sind keine Simulation.
+Das unabhängige Paging der beiden deklarierten Zeilen
+prüft Picture, Flash-, Wall- und Render-Ressourcen,
+auch wenn im Save kein Smart-Produzent existiert.
+Die bestehende Impact-Clip-Prüfung bleibt erhalten.
+
+34 Byte optionale Zusatzmetadaten; +138 logische Bytes
+und −6 Seeks im bestehenden PIG-Pass. Alte ABI und
+struktur-only Modus unverändert; keine Schreibfreigabe.
+
+Lokal: 480 PIG-, 944 Zeilen-, 14.160 Erzeugungs- und
+472 Paging-Vergleiche, null Oracle-Abweichungen.
+38 neue statische DOS-Anker; 13 neue C89-Prüfungen,
+43 integrierte Fälle in insgesamt 29 Prüfgruppen.
+Ein kompatibles Referenzprofil; ausschließlich
+anonymisierte Ergebnisse, Referenzarchiv unverändert.
+Kein Originalspiel-Laufzeittest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Render-, Flash-/Sound-, Lebensdauer- und Physik-Prüfungen
-   der ausgewählten Smart-Kindzeile; dann Schadens-/Kraft-
-   berechnung, Geometrie, gespeicherte Powerups und neue Roboter.
+1. Schadens-/Kraftberechnung der Explosionen und Smart-Kinder,
+   Geometrie, gespeicherte Powerups und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).
