@@ -788,6 +788,138 @@ static void rle_bounds(void)
     check(build(), "restore fixture after RLE validation");
 }
 
+static void object_bitmap_bounds(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long d = 69870L, h = d+8L, p = h+4L*17L, tail = d-6640L;
+    const long obj = tail+840L, ptr = tail+1260L, xlat = d-3600L;
+    const long a = 28656L, b = a+130L, c = b+130L;
+    const long model_a = 61754L+730L, model_b = 62488L+730L;
+    unsigned int i;
+    memset(&zero, 0, sizeof(zero));
+    /* Two models, both can consume O[5] through separate pointers.
+       Four raw bitmaps share a legal physical span; 4 is non-square. */
+    mutate(0L, (unsigned long)d, 4U);
+    mutate(61750L, 2UL, 4U);
+    mutate(62488L, 1UL, 4U);
+    mutate(62492L, 4UL, 4U);
+    mutate(d, 4UL, 4U);
+    mutate(p+4095L, 0UL, 1U);
+    for (i = 0U; i < 4U; ++i) {
+        mutate(h+17L*i+9L, i == 3U ? 8UL : 64UL, 1U);
+        mutate(h+17L*i+10L, 64UL, 1U);
+        mutate(xlat+2L*(i+1U), i+1U, 2U);
+    }
+    mutate(xlat, 65535UL, 2U);
+    mutate(model_a+1L, 65535UL, 2U);
+    mutate(ptr, 65535UL, 2U);
+    mutate(obj, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "zero model count ignores first and unused tables");
+    mutate(model_a, 1UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "positive count with first sentinel");
+    mutate(model_a+1L, 210UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "first pointer outside physical array");
+    mutate(model_a+1L, 209UL, 2U);
+    mutate(ptr+418L, 209UL, 2U);
+    mutate(obj+418L, 0UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "last pointer and object slot, built-in bitmap");
+    mutate(model_a, 2UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "slice crosses pointer end");
+    mutate(model_a+1L, 160UL, 2U);
+    mutate(model_a, 50UL, 1U);
+    /* The 49 other pointers point to slot zero. */
+    mutate(obj, 0UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "fifty textures ending at physical boundary");
+    mutate(model_a, 51UL, 1U);
+    mutate(model_a+1L, 0UL, 2U);
+    mutate(ptr, 5UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "fifty-one textures exceed temporary list");
+    mutate(model_a, 1UL, 1U);
+    mutate(ptr, 210UL, 2U);
+    memset(&m, 255, sizeof(m));
+    check(!dms_d1_pig_metadata(fixture, &m) && memcmp(&m, &zero, sizeof(m)) == 0,
+          "used pointer out of range and output cleared");
+    mutate(ptr, 5UL, 2U);
+    mutate(ptr+2L, 5UL, 2U);
+    mutate(ptr+4L, 65535UL, 2U);
+    mutate(obj+12L, 65535UL, 2U);
+    mutate(model_b, 1UL, 1U);
+    mutate(model_b+1L, 1UL, 2U);
+    mutate(obj+10L, 1UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "shared object entry and unused invalid pointer/bitmap");
+    mutate(obj+10L, 5UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "consumed object bitmap beyond directory");
+    mutate(obj+10L, 1800UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "consumed bitmap outside physical array");
+    mutate(obj+10L, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "initial object texture requires 64x64");
+    mutate(obj+10L, 1UL, 2U);
+    mutate(xlat+2L, 2UL, 2U);
+    mutate(xlat+4L, 4UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "model low-memory translation exactly one hop");
+    mutate(xlat+2L, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model low-memory non-square target");
+    mutate(xlat+2L, 5UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model low-memory target unregistered");
+    mutate(xlat+2L, 1800UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "model low-memory target out of physical range");
+    mutate(xlat+2L, 0UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "model low-memory placeholder does not follow xlat[0]");
+    mutate(xlat+2L, 1UL, 2U);
+    mutate(xlat+4L, 2UL, 2U);
+    /* Direct frames, static critical current, advancing alternate,
+       a critical source, and a destination used only by paging. */
+    mutate(a-4L, 3UL, 4U);
+    for (i = 0U; i < 3U; ++i) {
+        long e = a+130L*i;
+        mutate(e+4L, 2UL, 4U);
+        mutate(e+8L, 1UL, 4U);
+        mutate(e+90L, 65535UL, 2U);
+        mutate(e+92L, 65535UL, 2U);
+        mutate(e+98L, 0xffffffffUL, 4U);
+        mutate(e+18L, 2UL, 2U);
+        mutate(e+20L, 4UL, 2U);
+    }
+    mutate(a+92L, 6UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "unconsumed object effect frame needs no 64x64 shape");
+    mutate(a+92L, 5UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "all consumed direct frames require 64x64");
+    mutate(a+20L, 3UL, 2U);
+    mutate(xlat+6L, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "consumed effect frame translation shape");
+    mutate(xlat+6L, 3UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "all direct model frames valid");
+    mutate(a+98L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "static object alternate ignores other frames");
+    mutate(b+86L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "static alternate current frame shape");
+    mutate(a+94L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "critical source skips substitution");
+    mutate(a+94L, 0UL, 4U);
+    mutate(b+86L, 0UL, 4U);
+    mutate(b+92L, 6UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "advancing alternate writes unused slot but all frames substitute");
+    mutate(b+20L, 3UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "advancing alternate all frames valid");
+    mutate(a+98L, 0xffffffffUL, 4U);
+    mutate(b+92L, 5UL, 2U);
+    mutate(b+98L, 0UL, 4U);
+    mutate(a+92L, 6UL, 2U);
+    mutate(a+20L, 4UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "backward critical link all advancing frames checked");
+    mutate(b+98L, 2UL, 4U);
+    mutate(a+20L, 3UL, 2U);
+    mutate(c+86L, 0UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "different static alternate current valid");
+    mutate(c+86L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "different static alternate current invalid");
+    mutate(model_a, 0UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "second model still consumes shared effect");
+    mutate(model_b, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "no model consumes object effect texture");
+    check(build(), "restore fixture after object bitmap bounds");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -813,6 +945,7 @@ static int self_test(void)
     active_sound_references();
     bitmap_bounds();
     rle_bounds();
+    object_bitmap_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
