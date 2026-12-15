@@ -406,6 +406,64 @@ static void powerup_bitmap_consumers(void)
     check(dms_d1_resource_saved_powerup_preload(&v,o), "unused saved record ignored");
 }
 
+static void powerup_expiry_consumers(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ContainedMetadata c;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1PowerupExpiryMetadata x;
+    unsigned char o[264];
+    memset(&m,0,sizeof(m)); memset(&c,0,sizeof(c)); memset(&v,0,sizeof(v));
+    memset(&x,0,sizeof(x)); memset(o,0,sizeof(o));
+    m.powerups=28U; m.vclip_frames[0]=1U; m.vclip_positive_time[0]=1U;
+    o[4]=3U; o[10]=13U;
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "finite hostage controller uses expiry");
+    put32(o+90U,0x3fffffffUL);
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "immortal sentinel");
+    put32(o+90U,0x40000000UL);
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "larger value is not sentinel");
+    o[13]=2U;
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "pending removal skips tick");
+    o[13]=0U; o[10]=0U;
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "no powerup controller");
+    o[10]=13U; x.disappearance_sound_ok=1U; m.vclip_frames[62]=3U;
+    put32(m.vclip_play_time[62],100UL);
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "positive fireball needs its own draw");
+    v.vclip_draw_ok[62]=1U;
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "valid disappearance");
+    put32(o+90U,0x80000000UL+13106UL);
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "saved life decrement underflow");
+    put32(o+90U,0x80000000UL+13107UL);
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "saved life decrement boundary");
+    put32(m.vclip_play_time[62],0x7fffffffUL);
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "fireball multiply overflow");
+    put32(m.vclip_play_time[62],0UL); v.vclip_draw_ok[62]=0U;
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "zero fireball life not drawn");
+    x.disappearance_sound_ok=0U;
+    check(!dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "sound independent of visual life");
+    o[4]=255U;
+    check(dms_d1_resource_saved_powerup_expiry(&m,&v,&x,o), "unused slot ignores expiry");
+    o[4]=11U; o[86]=7U; o[88]=1U; o[87]=10U;
+    check(!dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "single missile finite");
+    o[87]=11U;
+    check(!dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "four missile finite");
+    o[87]=2U;
+    check(!dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "shield finite");
+    o[87]=13U;
+    check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "vulcan and ammo immortal");
+    o[87]=12U;
+    check(!dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "possible energy substitute finite");
+    o[89]=255U;
+    check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "boss suppresses energy");
+    o[87]=1U;
+    check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "boss suppresses direct energy");
+    o[89]=0U;
+    check(!dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "energy finite");
+    check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,0), "inactive spawn");
+    x.disappearance_sound_ok=1U;
+    check(dms_d1_resource_explosion_content_expiry(&m,&c,&v,&x,o,1), "safe finite child");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -416,6 +474,7 @@ int main(void)
     explosion_bitmap_consumers();
     explosion_contents();
     powerup_bitmap_consumers();
+    powerup_expiry_consumers();
     weapon_inner_models();
     explosion_models();
     explosion_union();

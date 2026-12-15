@@ -255,11 +255,63 @@ Inhaltsmatrizen bestanden ebenfalls. Ausschließlich anonymisierte
 Resultate, privates Archiv unverändert. Kein Originalspiel-
 Laufzeittest oder vollständige dynamische Cache-Simulation.
 
+### PR #167 – Powerups: Verschwinde-Effekt und Lebensdauer
+
+[PR #167](https://github.com/ixylon88/DescentMaster-Revival/pull/167) ·
+[Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#powerup-disappearance-effect-expiry-clip-and-sound).
+
+![Lebensdauer und Verschwinde-Effekt eines Powerups](figures/d1-powerup-expiry.svg)
+
+Nur vier durch den untersuchten Erzeuger abgelegte Powerup-Typen
+erhalten eine endliche Lebensdauer: Energie (1), Schild (2),
+einzelne Missile (10), vier Missiles (11). Für den Zufallswert
+s = 0..32767 gilt L₀ = 64·(3·65536+s), also L₀/65536 Sekunden:
+192 bis knapp 224 Sekunden; im Mehrspielermodus die Hälfte.
+Andere Kindtypen behalten den exakten IMMORTAL_TIME-Sentinel
+0x3FFFFFFF. Im gespeicherten Objekt entscheiden dagegen
+CT_POWERUP, Lebenswort und aktive Objektflags, nicht die ID.
+Auch ein Hostage-Controllerpfad kann dieses Verhalten auslösen.
+
+Bei L ≤ 0 entsteht ein kleiner Fireball an der bisherigen
+Objektposition (Radius 3,5, kein Schaden durch diesen Erzeuger).
+Vclip 62 liefert play_time als Lebensdauer und den signed
+sound_num. Der Sound ist bei einem negativen Wert stumm;
+sonst gelten die wirksamen zweiten Sounds/AltSounds-Mappings.
+Er wird an das alte Objekt gebunden, auch bei fehlgeschlagener
+Fireball-Allokation. Anders als beim Powerup selbst entscheidet
+beim kleinen Fireball VF_ROD wieder zwischen Rod und Blob.
+
+Eine interessante Grenzbedingung: Der allgemeine Objektpfad
+markiert erst bei L < 0 zur Entfernung. Trifft ein Update
+genau null und überlebt das Objekt dieses Update, kann beim
+nächsten Update ein zweiter Verschwinde-Effekt entstehen.
+Quelltext und DOS-Binary bestätigen die verschiedenen
+Vergleiche; kein Laufzeitnachweis einer konkreten Doppelung.
+
+Direkt danach steht ein weiterer überraschender Zugriff:
+Weapon_info[obj->id].damage_radius ohne Objekttyp-Prüfung
+(auch im DOS-Binary). Der separate mögliche Schadenspfad
+bleibt Gegenstand der nächsten Untersuchung.
+
+Die neue optionale Zusammenfassung umfasst nur **ein Byte**
+für den Sound-Referenzstatus des festen Vclips. Die bisherigen
+Fireball-Arithmetik-, Bitmap- und Kind-Auswahlprüfungen werden
+wiederverwendet. Kein zusätzliches Lesen, keine weiteren
+Seeks, keine neuen Schreibberechtigungen. Der globale Vclip-62-
+Vorladepfad bleibt unabhängig.
+
+Lokal: 246 PIG-, 242 Ablauf-Prädikat-, 26.136 gespeicherte
+und 17.048 Kind-Kandidaten-Vergleiche, null Oracle-Abweichungen;
+46 statische DOS-Anker. 23 neue C89-Ressourcenprüfungen und
+44 integrierte Fälle bestanden. Vorige Bitmap- und Inhalts-
+Matrizen bestanden. Ausschließlich anonymisierte Testergebnisse;
+privates Archiv unverändert. Kein Originalspiel-Laufzeittest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Den Verschwinde-Effekt der Powerups (Sound, Erzeugung,
-   Darstellung, Lebensdauer) sowie weitere Anforderungen an
-   gespeicherte Powerups und neu erzeugte Roboter untersuchen.
+1. Den allgemeinen Weapon_info-Zugriff bei negativem lifeleft
+   und den möglichen zusätzlichen Schadensexplosionspfad prüfen;
+   danach gespeicherte Powerup-Darstellung und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

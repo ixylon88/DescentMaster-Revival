@@ -26,6 +26,14 @@ int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
 int dms_d1_resource_explosion_content_bitmaps(const DmsD1PigMetadata *m,
     const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *v,
     const unsigned char p[264], int spawn);
+/* Fixed clip 62 sound/lifetime/draw safety of finite powerup candidates
+   and saved CT_POWERUP records. Paging remains an independent check. */
+int dms_d1_resource_explosion_content_expiry(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
+    const DmsD1PowerupExpiryMetadata *x, const unsigned char p[264], int spawn);
+int dms_d1_resource_saved_powerup_expiry(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1PowerupExpiryMetadata *x,
+    const unsigned char p[264]);
 /* Direct paging of a saved RT_POWERUP uses the saved render union,
    separately from the global declared Powerup_info loop. */
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,

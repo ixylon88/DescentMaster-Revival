@@ -986,3 +986,205 @@ robot AI remain outside this increment. Next examine expiry
 effect consumers, followed by target lifetime/identity and
 ordered explosion stages, allocation failure and slot reuse.
 No runtime observation in the original game.
+
+## Powerup disappearance effect: expiry, clip and sound
+
+### Lifetime producer and controller
+
+The finite-lifetime rule of FIREBALL.C's contained powerup
+producer is based on the **actual** child ID: 1 (energy), 2
+(shield boost), 10 (single missile), 11 (four missiles).
+For random value s in 0..32767, the stored signed 16.16 lifetime is
+
+    L0 = 64 * (3 * 65536 + s)
+    T0 = L0 / 65536 seconds
+
+so raw L0 ranges from 12582912 through 14680000 (192 through
+223.9990234375 seconds); multiplayer divides the raw value by
+two (96 through 111.99951171875 seconds). Other children keep
+obj_create's exact IMMORTAL_TIME sentinel, 0x3fffffff. This is
+not a general claim about all other producers or saved powerups.
+
+OBJECT.C's movement loop skips OBJ_NONE and OF_SHOULD_BE_DEAD.
+For an occupied record, the controller (CT_POWERUP=13 at
+offset 10), not the nominal object type or render type, selects
+do_powerup_frame; hostages can use this controller. The life
+word at offset 90 is decremented by FrameTime unless it equals
+the sentinel. Under the ordinary gameplay clamp F <= 13107,
+the first signed subtraction requires L >= INT32_MIN + 13107
+for a negative life value. A finite positive value larger than
+the sentinel is not itself immortal; possible expiry is checked
+conservatively without requiring a particular frame trace.
+
+After the animation update, POWERUP.C tests L <= 0. It calls
+object_create_explosion with the original object's position and
+segment, radius 3.5 (raw 0x38000), fixed Vclip 62. If signed
+Vclip[62].sound_num > -1 it links a non-looping full-volume
+sound to the *original* object slot, regardless of whether
+fireball creation succeeded. The generic OBJECT.C cleanup
+instead marks OF_SHOULD_BE_DEAD for L < 0. If a first update
+hits exactly zero and the object survives the rest of that
+update, another update can reach the expiry path again before
+marking it for deletion. This is a statically demonstrated
+boundary mismatch, not a claimed observed duplicate in-game.
+
+A second noteworthy path immediately after the negative-life
+test reads Weapon_info[obj->id].damage_radius without a type
+guard, confirmed in the DOS binary. This increment does **not**
+validate that separate consumer or the damage/secondary weapon
+path. Examine it next, including nonweapon IDs and physical
+versus declared weapon slots. Do not infer a concrete runtime
+bug or actual damage from the unguarded access alone.
+
+### Fixed effect payload
+
+FIREBALL.C's normal object_create_explosion supplies zero
+damage, distance and force, parent -1. Successful allocation
+creates OBJ_FIREBALL=1, CT_EXPLOSION=2, MT_NONE=0,
+RT_FIREBALL=2, with lifeleft=Vclip[62].play_time and spawn_time,
+delete_time and delete_objnum all -1. Allocation failure
+returns NULL; POWERUP.C does not gate its sound call on this
+result. The clip uses the **fireball** renderer, not the
+powerup's blob-only path, so VF_ROD again selects the rod
+predicate (64-by-64 under this project's direct-translation
+profile) or the positive-dimension blob predicate.
+
+The sound selector is a signed 16-bit field at
+22912+82*62+16. Use the effective second Sounds/AltSounds pair
+at directory-6640+1824 and +250 (see the earlier sound study).
+Negative selectors are silent. For nonnegative s require
+s < 250, Sounds[s] < 250, and either AltSounds[s]=255 or
+(AltSounds[s]<250 and Sounds[AltSounds[s]]<250). This is the
+established physical mapping bound in both supported memory
+profiles, not a proof of loaded samples or actual audio output.
+The published DIGI.C is a later port with a stubbed sound link;
+the retail DOS routine at 0x22c54 demonstrably calls the worker
+instead, so the port's stub must not be used as evidence of
+silence.
+
+The shared initial-fireball predicate (preceding stage-2
+analysis) requires a defined clip, and, for positive P=play_time,
+safe (n-1)*P and signed fixed-point division. For nonpositive P
+there is no draw, but initial subtraction before explosion
+control clamps the lifetime must fit signed 32 bits.
+Positive P requires vclip_draw_ok[62]; nonpositive P skips
+the draw predicate, not the independent sound predicate.
+Requiring a defined clip even for a nondrawn fireball is the
+existing conservative creation policy, not proof that every
+unused negative-count clip would crash at runtime. The fixed
+unconditional page predicate from #166 remains separate and is
+still checked even when no finite powerup exists.
+
+### Implementation
+
+The new optional DmsD1PowerupExpiryMetadata output is one byte:
+disappearance_sound_ok. It copies an already computed
+SoundReferences.vclip_ok[62] in the existing Vclip/sound pass.
+No additional logical PIG bytes, seeks or full passes, no
+previous metadata layout or entry point changes. The existing
+fireball arithmetic is factored into initial_fireball; the
+existing contained-object selection is shared with an extra
+expiry condition only for actual possible finite child IDs,
+including energy substitution and boss energy suppression.
+
+The saved path applies to active finite CT_POWERUP records,
+independently of renderer or nominal type; it also checks
+signed-life subtraction. The child path only applies when an
+active spawn can produce a finite child. Both paths report
+resource-level failure at the affected record end, as
+"saved powerup expiry" or "explosion spawn powerup expiry",
+after prior per-record clip/paging/candidate checks. Global
+unconditional paging still follows successful parse. No new
+write permissions. This is a conservative possible-consumer
+check, not lifetime/interaction simulation.
+
+### Public evidence
+
+Commit [f6fb1c30](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1).
+Public source blob IDs:
+
+```text
+d28b300527063ab5170b2d694f3ea2f33791c67a MAIN/POWERUP.C (194–215)
+86d41e7d54b304e0029cd4742e561eec2c62f8f4 MAIN/POWERUP.H (147–160)
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (147–171, 269–272, 376–383, 760–799, 1039–1046)
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1436, 1918–1937, 1988–1996, 2054–2060)
+8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (273, 318)
+df1a468729f6179f07e87dc8578d070899e183e0 MAIN/VCLIP.H (145)
+745a6a8e598ff47c359384b3a690ea209380f383 MAIN/VCLIP.C (79–102)
+a5b8b4bf0f35e09c888cc8d98607987d92863d0c MAIN/DIGI.C (1545–1569, 1607–1611; port caveat)
+a8b96b8c0dab275761f8e181b8dd225f85a4e19d MAIN/GAME.C (1286–1289)
+17cb66bd1eab01b16361c766a3af4a3a4a505db7 MAIN/WEAPON.H (180)
+```
+
+Independent static check: 46 additional code-object-relative
+anchors, including 0x17a4b–0x17a80 (finite child IDs and
+lifetime), 0xdb2a/0xdb39 (sentinel and subtraction), 0xdb60
+(controller dispatch), 0xdbdf–0xdbfc (strict negative branch,
+including unguarded weapon damage-radius access),
+0x1f8e7–0x1f933 (nonpositive expiry, fixed radius/clip, signed
+sound, original slot and volume), 0x16f0c–0x16f24 (wrapper zero
+damage/distance/force), 0x16b40–0x16bcf (allocation, life and
+unset timers), 0x22c54–0x22c5c (sound wrapper).
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same C89/UBSan compilation as the contained producer
+section, OLD at immutable merged #166 commit
+3df5650830bcc1f7968ac84d610e6014ada51e15
+and B=out/powerup-expiry. Build and run all five C89 test
+executables and both shared readers from their respective
+checkouts. Then run:
+
+```bash
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_powerup_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_contents.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_explosion_bitmaps.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_powerup_expiry.py "$B/baseline.so" "$B/reader.so"
+# Optional private input supplied by caller; no reference files committed.
+python3 modern/tools/verify_d1_powerup_expiry.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_powerup_expiry.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-powerup-expiry.svg --export-type=png --export-filename="$B/expiry.png" --export-width=720
+```
+
+The independent oracle compares all five original PIG summaries
+byte-for-byte, performs exact signed calculations, reads both
+effective sound mappings, reuses independent raw bitmap/clip
+oracles and constructs finite candidate sets independently.
+The private profile is printed locally only; no original asset
+data, private filenames or archive fingerprints are published.
+All input copies and the optional private archive were verified
+unchanged.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 123 | 123 | 246 |
+| PIG rejected by unchanged checks | 0 | 4 | 4 |
+| Expiry predicates | 123 | 119 | 242 |
+| Expiry predicates rejected | 66 | 53 | 119 |
+| Saved comparisons | 13,284 | 12,852 | 26,136 |
+| Saved rejected | 1,284 | 1,112 | 2,396 |
+| Child candidate comparisons | 8,648 | 8,400 | 17,048 |
+| Child candidate rejected | 1,798 | 1,688 | 3,486 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One distinct compatible reference PIG and one matching
+executable. C89/UBSan: 1402 PIG, 476 resource, 332
+structure, 32 object and 26 lifetime checks; 26 integrated
+groups including 44 new cases (20 saved, 24 child in both
+record orders). Prior animation/union fixtures explicitly
+use immortal life for CT_POWERUP; prior child/bitmap fixtures
+provide a valid fixed disappearance clip, isolating their
+earlier predicates. Previous synthetic powerup bitmap (338 PIG,
+19534 candidates), content (204 PIG, 32766 candidates), and
+explosion bitmap (1534 PIG, 151264 targets) matrices passed.
+CI separate. No original-game execution, sound playback,
+allocation or repeated-expiry runtime observation.
+
+### Next
+
+Resolve OBJECT.C's generic weapon damage-radius access after
+negative life and the potential extra damage-producing explosion;
+then saved powerup draw shape, spawned robot requirements and
+ordered explosion stages/target lifetime and slot identity.
