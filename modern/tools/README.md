@@ -2871,3 +2871,43 @@ Baseline source/test blobs:
 No local Windows/DOS/Win16 build, complete private save
 matrix, original game run, POF/LOD/network/override or cache
 lifecycle validation. CI tracked separately.
+
+## D1 polygon command inventory (PR #145 (documentation follow-up))
+
+Read-only source-derived decoder for the fingerprint-matched
+Registered 1.5 model payloads. Python 3.12.16,
+libarchive.so.13 for archive input. Run from repo root:
+
+```sh
+python modern/tools/inspect_d1_polygon_commands.py --self-test --archive /path/to/local-reference.7z
+# Alternative private PIG:
+python modern/tools/inspect_d1_polygon_commands.py --self-test --pig /path/to/DESCENT.PIG
+inkscape docs/research/figures/d1-polygon-command-stream.svg --export-type=png --export-filename=/tmp/d1-polygon-command-stream.png
+```
+
+76 synthetic opcode, boundary, graph and must-define
+tests passed. Model graph tested for both sort orders,
+wrapper entry, shared child (execution cost saturation),
+truncation, out-of-range offsets and overlapping decoded
+spans. Exact diagram stream: 186 bytes, seven commands.
+Reference 78 models, 187 declared roots, 6491 unique
+reachable commands, 397170 decoded of 397544 bytes,
+187 two-byte gaps. All whole/separate entry summaries
+have empty required-incoming set. Five members match
+SHA-256 093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe;
+archive SHA-256 unchanged. Output is aggregate counts.
+Not an arbitrary-file security validator or actual
+renderer; morph/stack/glow/geometry are limited as
+documented in format notes. No C89 changes or platform
+builds, game runtime or complete private save matrix.
+
+Exact locally tested Git blobs (source reconstructed
+from merged base 7ed4029594972933ddc48b032a08158d868e2491,
+not a full checkout):
+- inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- docs/research/figures/d1-polygon-command-stream.svg: 584a96d40681e6bc4cf95a945d450faa50fbc29b (rendered and inspected)

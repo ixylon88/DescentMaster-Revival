@@ -1140,3 +1140,54 @@ separate source-derived prerequisites. Do not infer runtime
 validity from model texture metadata alone. No local DOS/
 Win16/Windows build, original game run or full private
 save matrix; #54 remains open.
+
+### PR #145 (documentation follow-up) — D1 polygon command stream research (2026-12-15)
+
+[PR #145 (documentation follow-up)](https://github.com/ixylon88/DescentMaster-Revival/pull/145)
+documents the research merged in #145, following #144, with a read-only decoder and graph/definition
+inventory. Nine uint16 opcodes (0..8), all size formulas
+and operand offsets in the PIG format notes. Descriptor
++12 contains ten signed int32 payload-relative offsets
+(only declared n_models consumed); full root byte zero
+is independent. SORTNORM calls both forward relative
+targets, then continuation; SUBCALL calls a child with
+instance context then resumes; EOF returns. Positive
+offset/size -> acyclic graph, but repeated calls can
+multiply execution cost. Decode each reachable start
+once, check nonoverlap, allow unused gaps. Physical
+normal point array 1000, polygon pointers 25 (debug
+stricter), animation angles 10, local texture list
+already <=50. Check zero/out-of-range counts and
+use checked subtraction; don't infer limits from
+fingerprint sample alone. Must-define summary (R,D)
+composes both sort orders, distinguishes required
+incoming indices from those defined in list.
+
+Registered 1.5: 78 models, 187 separate roots, 6491
+unique commands, 397170/397544 decoded bytes, 187
+two-byte gaps. 23 root[0] !=0; 43/109 SUBCALL targets
+are SORTNORM wrappers, all reach matching separate root.
+All root summaries require no incoming definitions.
+Maximum 32 nested calls, 4 nested SUBCALL contexts at
+whole root, 0 at separate roots, 457 executed commands,
+31168 payload bytes, 407 point definition end, 10 polygon
+vertices. Instance stack five with outer caller already
+using one (two in separate draw). GLOW six, all zero;
+caller scalar and pending-index use still separate.
+Morph capacity 200, eight root definitions exceed it;
+18 hypothetical final extra UV reads for morph fans
+would cross payload end. Not evidence those models are
+morphed; no new global constraint. 76 synthetic checks,
+five reference fingerprint matches, archive unchanged;
+diagram tested/rendered. No C89 changes, original game
+execution, local platform builds or private save matrix.
+
+Next: bounded C89 normal command decoder and offset/graph
+walk, testing all opcode lengths, count/physical/local
+index bounds, root/relative/continuation ranges, overlapping
+spans, EOF, separate entries, both SORT branches.
+Resolve a bounded work/stack/memory policy without
+unbounded recursion or unchecked allocations. Keep
+must-define, glow/instance consumer context, morph,
+LOD/network/override, actual transforms and geometry
+separate where needed. Earlier #54 prerequisites remain.

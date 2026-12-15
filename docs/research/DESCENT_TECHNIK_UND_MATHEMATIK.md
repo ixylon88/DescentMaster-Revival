@@ -4556,3 +4556,159 @@ der gesamte Cache-Lebenszyklus. Kein Originalspiel-Lauf,
 Plattform-Build oder vollständiger privater Savegame-
 Mutationsdurchlauf in diesem Arbeitsschritt. Das ist
 kein Abschluss von #54.
+
+## PR #145 (documentation follow-up) — Polygonmodelle als kleine Programme (2026-12-15)
+
+Descent speichert die Modelldaten nicht als reine
+Dreiecksliste. Der DOS-Interpreter verarbeitet einen
+Befehlsstrom mit neun Opcodes. Die PIG enthält zuerst
+die Deskriptoren, dann die jeweiligen IDTA-Payloads.
+Die Adressen im Modell beziehen sich auf dessen
+eigenen Datenblock, nicht auf die gesamte PIG.
+
+![Synthetischer Polygonbefehlsstrom mit Aufrufen und Rückkehr](figures/d1-polygon-command-stream.svg)
+
+### Neun Befehle
+
+| Opcode | Name | Aufgabe | Bytes |
+|---:|---|---|---:|
+| 0 | EOF | Aktuelle Liste beenden | 2 |
+| 1 | DEFPOINTS | Punkte ab Index 0 definieren | 4+12n |
+| 2 | FLATPOLY | Einfarbige Polygonfläche zeichnen | 30+2q |
+| 3 | TMAPPOLY | Texturierte Polygonfläche zeichnen | 30+2q+12n |
+| 4 | SORTNORM | Zwei Teilbefehlslisten sortiert aufrufen | 32 |
+| 5 | RODBM | Stabförmige Bitmap zeichnen | 36 |
+| 6 | SUBCALL | Unterobjekt mit eigenem Transformationskontext aufrufen | 20 |
+| 7 | DEFP_START | Punkte ab vorgegebenem Index definieren | 8+12n |
+| 8 | GLOW | Beleuchtungswert für nächste passende Texturfläche auswählen | 4 |
+
+n ist die Anzahl der Punkte bzw. Polygon-Eckpunkte,
+q = 2 floor(n/2) + 1 die Anzahl der 16-Bit-Indexwörter
+einschließlich eines Füllwortes bei gerader Anzahl.
+Bei drei Punkten haben FLATPOLY und TMAPPOLY 36 bzw.
+72 Bytes; bei vier Punkten 40 bzw. 88 Bytes.
+
+Die PIG enthält 78 Modelle, die gemeinsam 6491
+verschiedene erreichbare Befehle enthalten:
+1529 EOF, 525 FLATPOLY, 3464 TMAPPOLY, 671 SORTNORM,
+109 SUBCALL, 187 DEFP_START, 6 GLOW; keine Opcode-1-
+oder RODBM-Befehle in dieser Referenz. Beide Befehle
+wurden synthetisch geprüft.
+
+### Ein SORTNORM ist kein exklusiver Sprung
+
+Beide Teillisten werden ausgeführt. Die Normale
+bestimmt nur ihre Reihenfolge relativ zur Blickrichtung.
+Im Bild liegt SORTNORM bei Byte 40. Die beiden
+relativen Aufrufe lauten +34 und +72, also zu Byte 74
+bzw. 112. Nach beiden Rückkehrbefehlen wird bei
+40+32 = 72 fortgesetzt. EOF beendet die aktuelle
+Liste, nicht notwendigerweise den gesamten Payload.
+Dieses genaue Beispiel wurde synthetisch getestet.
+
+Die relativen Aufruf-Offsets sind unsigned 16 Bit.
+Ein positiver Offset führt im Datenstrom nach vorne;
+auch die Fortsetzung liegt strikt weiter hinten.
+Der daraus entstehende gerichtete Graph kann keinen
+Zyklus enthalten. Der Rücksprung erfolgt über den
+Aufrufkontext, nicht durch einen gespeicherten
+negativen Sprung. Ein azyklischer Graph kann durch
+mehrfach aufgerufene Teilgraphen trotzdem exponentielle
+Ausführungskosten haben. Unsere Inventur dekodiert
+jede Adresse einmal und berechnet die Kosten von
+hinten nach vorne, ohne die Ausführung zu expandieren.
+
+### Zwei verschiedene Einstiegspunkte
+
+Alle 187 separat angegebenen Untermodell-Einstiege
+beginnen mit einer Punktdefinition und werden ebenfalls
+vom Gesamteinstieg erreicht. Aber bei 23 Modellen
+beginnt der Gesamteinstieg bei Byte 0 mit SORTNORM,
+nicht dem ersten separaten Untermodell. Von 109
+SUBCALLs zeigen 43 zunächst auf eine SORTNORM-
+Umschließung; alle 43 erreichen danach den jeweils
+passenden separaten Untermodell-Einstieg. Ein Vergleich
+der beiden Adressen auf Gleichheit würde daher
+gültige Originalmodelle verwerfen.
+
+397170 von 397544 Payloadbytes sind erreichbare
+Befehle. Die verbleibenden 374 Bytes liegen in 187
+Lücken von je zwei Bytes. Deshalb keine pauschale
+Annahme, dass jeder Datenbyte ein Befehlsbyte oder
+das letzte EOF das Ende der Allokation sein muss.
+
+### Punktdefinitionen und Speichergrenzen
+
+In einem gemeinsamen Punktepuffer müssen alle
+potenziell gelesenen Punktindizes vorher definiert
+sein. Für jede Liste berechnen wir zwei Mengen:
+R (bei Eintritt benötigte Punkte) und D (während
+der Liste definierte Punkte). Beim nacheinander
+Ausführen von A und B gilt:
+
+```text
+R(A;B) = R(A) ∪ (R(B) ∖ D(A))
+D(A;B) = D(A) ∪ D(B)
+```
+
+Bei SORTNORM vereinigen wir die erforderlichen Mengen
+für beide Reihenfolgen, denn nur die Blickrichtung
+entscheidet. Alle 78 Gesamt- und 187 separaten Einstiege
+in der Referenz benötigen nach diesem Modell keine
+vorher definierten Punkte. Das beweist keine korrekte
+geometrische Transformation.
+
+| Größe | Maximum in der Referenz |
+|---|---:|
+| Payload eines Modells | 31168 Bytes |
+| Ausgeführte Befehle je Einstieg | 457 |
+| Verschachtelte Interpreteraufrufe | 32 |
+| Verschachtelte SUBCALL-Kontexte | 4 |
+| Punkte je Definition | 407 |
+| Eckpunkte eines Polygons | 10 |
+| Lokaler Texturindex | 5 |
+
+Die physischen Grenzwerte sind davon zu unterscheiden:
+1000 normale transformierte Punkte, 25 Zeiger pro
+Polygon (Debug-Prüfung strenger), zehn Animationswinkel,
+maximal 50 lokale Texturstellen. SORTNORM verwendet
+den Interpreter-Aufrufstack, verändert aber nicht
+den 3D-Instanzstack. Dieser hat fünf Plätze, von denen
+der äußere normale Modellaufruf bereits einen nutzt.
+
+### Morphing: nicht alle Modelle haben dieselben Grenzen
+
+Der Morph-Renderer besitzt eigene Felder für 200
+Punkte. Acht separate Punktdefinitionen der Referenz
+überschreiten diese Grenze; wir wissen noch nicht,
+ob die betreffenden Modelle überhaupt morphbar sind.
+Die Dreiecksfächer-Variante des Texturmappers liest
+nach dem letzten Teil-Dreieck noch ein zusätzliches
+UV-Paar, das nicht für eine weitere Zeichnung verwendet
+wird. Von 1808 texturierten Nicht-Dreiecken würden
+18 bei diesem hypothetischen Morph-Pfad über das
+jeweilige Payloadende hinauslesen. Das ist ein
+Quelltext-/Dateigrenzenbefund, keine reproduzierte
+Spielstörung. Keine pauschale Ablehnung der
+normalen Modelle daraus ableiten.
+
+### Reproduktion und nächste Arbeit
+
+76 synthetische Prüfungen bestanden; fünf identische
+fingerprint-geprüfte PIG-Vorkommen und unveränderte
+Archiv-SHA-256. Die Abbildung wurde gerendert, visuell
+geprüft und ihre Beispieladressen im Test benutzt.
+Alle Offsets, Operanden, Quelllinks, weitere Messwerte
+sowie die Grenzen der Befunde:
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md),
+[Werkzeuganleitung](../../modern/tools/README.md).
+
+Als Nächstes übertragen wir die begrenzte normale
+Befehlsdekodierung und Aufrufverfolgung in C89, ohne
+die Referenzmaxima als universelle Formatgrenzen zu
+verwenden. Datenfluss, GLOW-/Instanzkontexte,
+Morph-Berechtigung, LOD/Overrides/Netzpfad, vollständige
+Geometrie- und Cachevalidierung bleiben gegebenenfalls
+eigene Schritte. Kein C89- oder Schreibpfad geändert,
+kein Originalspiel-Lauf, kein Plattform-Build und
+kein vollständiger privater Savegame-Durchlauf.
