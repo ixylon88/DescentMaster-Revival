@@ -5561,3 +5561,128 @@ Der größte Faktor 50 und die tatsächliche Stufennummer
 müssen bei der Prüfung gemeinsam berücksichtigt werden.
 Kein neuer C89-Gate, kein Spieltest oder Plattform-Build
 in diesem Forschungs-PR. #54 bleibt offen.
+
+
+## PR #154 – C89: LOD-Ketten und überlaufsichere Schwellen
+
+[PR #154](https://github.com/ixylon88/DescentMaster-Revival/pull/154) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md)
+
+Aus der Untersuchung in #153 machen wir jetzt eine
+kleine und unabhängige C89-Sicherheitsprüfung. Der
+Polygon-Datenstrom bleibt unverändert. Geprüft wird
+vor allem, ob die Engine beim Wechsel der Detailstufe
+innerhalb der deklarierten Modelle bleibt und ihre
+Schwelle überhaupt darstellen kann.
+
+### Das Problem liegt manchmal erst in der dritten Stufe
+
+Die größte mögliche Detailstufe hat Faktor 50. Bei
+einer angenommenen Kette A → B → C → D und dem Radius
+von C = 14316558 (16.16-Rohwert) hängt der Schwellwert
+davon ab, *wo wir anfangen*:
+
+| Startmodell | Stufe k bei C | k · 50 · 14316558 |
+|---|---:|---:|
+| C | 1 | 715827900 |
+| B | 2 | 1431655800 |
+| A | 3 | 2147483700 |
+
+Die letzte Zahl ist um 53 größer als das Maximum
+einer vorzeichenbehafteten 32-Bit-Ganzzahl (2147483647).
+Nur die Verweise einzeln zu prüfen genügt also nicht.
+
+![Dritte Stufe, sichere Division und begrenzte Ketten](figures/d1-lod-validation.svg)
+
+Wir berechnen nicht das potenziell überlaufende Produkt,
+sondern lösen die Ungleichung im nichtnegativen
+Radiusbereich nach k auf:
+
+$$
+k\cdot 50\cdot r\leq 2^{31}-1
+\quad\Longrightarrow\quad
+k\leq\left\lfloor\frac{2^{31}-1}{50r}\right\rfloor.
+$$
+
+Bei r > 0 werden zwei Ganzzahldivisionen durchgeführt.
+Da maximal 85 Modelle vorhanden sein können, genügt
+ein auf 84 begrenzter Stufenwert. Bei r = 0 ist jede
+mögliche Stufe zulässig; ein negativer aktiver Radius
+liegt außerhalb unseres bewusst gewählten Prüfbereichs.
+Ein terminales Modell (Link Null) verwendet seinen Radius
+nicht für LOD; dessen andere Verwendungen sind separat
+zu untersuchen.
+
+Somit reichen genau zwei temporäre Bytes je Modell:
+ein Link und eine maximal zulässige Stufennummer.
+Für jede mögliche Start-ID gehen wir die Kette ab. Immer
+wenn ein Verweis vorhanden ist, müssen Ziel und Stufe
+innerhalb ihrer Grenzen liegen. Existieren N Modelle,
+kann eine endende Kette höchstens N−1 Verweise enthalten.
+Ein weiterer Verweis erfordert eine Wiederholung – ein
+Zyklus. Das funktioniert auch bei Radius Null und ohne
+rekursiven Aufruf oder zusätzliche Besuchsliste.
+
+Beispiel-Grenzwerte aus den Tests:
+
+| Stufe k | Größter zulässiger positiver Radius (raw) |
+|---|---:|
+| 1 | 42949672 |
+| 2 | 21474836 |
+| 84 | 511305 |
+
+Jeweils genau ein Rohwert darüber muss scheitern.
+Größere Modellradien in späteren Stufen und linksläufige
+Modell-IDs sind **nicht** verboten, solange der jeweilige
+Grenzwert und die Kettenstruktur eingehalten werden.
+Auch wachsende normale Texturlisten bleiben erlaubt.
+Die speziellen Aufrufergrenzen des Overrides sind
+nicht Gegenstand dieses Gates.
+
+Die 170 Bytes für beide Tabellen leben nur während
+der Metadatenprüfung. Zusätzlich wächst der vorhandene
+Deskriptor-Puffer um fünf Bytes. Kein neuer Heap-Bedarf
+und kein zusätzlicher Deskriptor-Durchlauf. In der Referenz
+lesen wir 390 zusätzliche logische Bytes; das ist kein
+gemessener Festplatten-I/O-Wert.
+
+### Prüfergebnisse
+
+1265 strikte C89/UBSan-Prüfungen bestanden (1203 zuvor).
+Zum unabhängigen Vergleich ermittelt Python die längste
+Vorgängerkette eines Knotens in topologischer Reihenfolge
+und multipliziert beliebig große Ganzzahlen, statt die
+C89-Implementierung nachzubilden.
+
+| Matrix | Akzeptiert | Abgelehnt | Gesamt |
+|---|---:|---:|---:|
+| Synthetische LOD-Ketten | 195 | 288 | 483 |
+| Synthetische Polygonregression | 151 | 356 | 507 |
+| Gezielte Registered-LOD-Mutationen | 784 | 409 | 1193 |
+| Allgemeine Registered-Polygonmutationen | 496 | 2017 | 2513 |
+
+Alle 4696 Vergleiche stimmen mit dem Orakel überein;
+Ausgabe akzeptierter Fälle unverändert. Alle 78
+Originalmodelle bestehen, fünf identische Fingerprint-
+Vorkommen und unverändertes Referenzarchiv. Die allgemeine
+Polygonmatrix ist mit 496/2017 identisch zu #152.
+
+Auch die integrierte Ressourcendiagnose erhielt sechs
+neue Fälle: zwei gültig, vier als PIG-Metadatenfehler
+abgewiesen, ohne Eingabebytes zu verändern.
+Alle 15 Gruppen ihrer synthetischen Streaming-Tests liefen
+erfolgreich.
+
+Quellen: [Modell-Deskriptor](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.H#L142-L161) ·
+[LOD-Schleife](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/POLYOBJ.C#L537-L555) ·
+[Detailfaktor](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L423-L448) ·
+[Benutzerdefinierter Faktor](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L515-L528).
+Abbildung gerendert und visuell kontrolliert. Kein
+Spieltest, kein lokaler DOS/Windows-Plattformbuild, kein
+Writer-Eingriff. #54 bleibt offen.
+
+**Nächstes Forschungspaket:** Kontextabhängige
+Textur-Ersatzlisten beim gespeicherten Modell,
+danach die inneren Waffenmodelle und optionalen
+Netzwerkpfade.
