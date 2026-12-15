@@ -125,6 +125,97 @@ static void smart_chains(void)
     smart_expect(&g, 350U, 349U, 1, "nonweapon path terminates immediately");
 }
 
+static void identity_expect(int condition, const char *label)
+{
+    ++checks;
+    if (!condition) {
+        ++failures;
+        fprintf(stderr, "FAIL: %s\n", label);
+    }
+}
+
+static void put32(unsigned char *p, unsigned long value)
+{
+    put16(p, (unsigned int)(value & 65535UL));
+    put16(p + 2U, (unsigned int)(value >> 16));
+}
+
+static void identity_checks(void)
+{
+    unsigned char *source, *target;
+    unsigned long maximum;
+    reset();
+    source = records[1]; target = records[0];
+    source[4] = 5U; source[10] = 9U;
+    put16(source + 158U, 4U);
+    put16(source + 160U, 0U);
+    put32(source + 162U, 42UL); put32(target, 42UL);
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_MATCH, "same parent identity");
+    identity_expect(dms_d1_parent_identity(NULL, 4U, target) == DMS_D1_ID_INVALID, "null source");
+    identity_expect(dms_d1_parent_identity(source, 0U, NULL) == DMS_D1_ID_INVALID, "empty table");
+    identity_expect(dms_d1_parent_identity(source, 351U, target) == DMS_D1_ID_INVALID, "overlong table");
+    target[4] = 12U;
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_TYPE_CHANGED, "same signature, changed type");
+    target[4] = 4U; put32(target, 43UL);
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_SIGNATURE_MISMATCH, "reused slot");
+    target[4] = 255U;
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_FREE, "free parent slot");
+    target[4] = 4U; target[13] = 2U;
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_PENDING, "parent pending deletion");
+    target[13] = 0U;
+    put16(source + 160U, 349U);
+    identity_expect(dms_d1_parent_identity(source, 4U, NULL) == DMS_D1_ID_NOT_SAVED, "stale parent beyond prefix");
+    put16(source + 160U, 350U);
+    identity_expect(dms_d1_parent_identity(source, 4U, NULL) == DMS_D1_ID_INVALID, "capacity boundary");
+    put16(source + 160U, 65535U);
+    identity_expect(dms_d1_parent_identity(source, 4U, NULL) == DMS_D1_ID_INVALID, "negative signed parent");
+    put16(source + 160U, 0U);
+    identity_expect(dms_d1_parent_identity(source, 4U, NULL) == DMS_D1_ID_INVALID, "missing target record");
+    source[13] = 2U;
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_INACTIVE, "pending source");
+    source[13] = 0U; source[10] = 0U;
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_INACTIVE, "inactive parent union");
+
+    source[4] = 1U; source[10] = 2U;
+    memset(source + 158U, 255, 10U);
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, target) == DMS_D1_ID_INACTIVE, "inactive explosion");
+    put32(source + 158U, 0UL); put16(source + 166U, 0U);
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, target) == DMS_D1_ID_OCCUPIED_UNVERIFIED, "occupied target lacks historical signature");
+    identity_expect(dms_d1_explosion_identity(source, 4U, 4U, target) == DMS_D1_ID_INVALID, "source outside prefix");
+    put32(target, 99UL);
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, target) == DMS_D1_ID_OCCUPIED_UNVERIFIED, "replacement indistinguishable");
+    target[13] = 2U;
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, target) == DMS_D1_ID_PENDING, "pending target");
+    target[4] = 255U;
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, target) == DMS_D1_ID_FREE, "free target");
+    put16(source + 166U, 1U);
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, source) == DMS_D1_ID_INVALID, "self target");
+    put16(source + 166U, 4U);
+    identity_expect(dms_d1_explosion_identity(source, 4U, 1U, NULL) == DMS_D1_ID_INVALID, "target beyond prefix");
+
+    target[4] = 4U; put32(target, 41UL);
+    maximum = dms_d1_signature_max(0UL, target);
+    identity_expect(maximum == 41UL, "occupied even if pending");
+    put32(target, 0xffffffffUL);
+    identity_expect(dms_d1_signature_max(maximum, target) == maximum, "signed negative ignored");
+    target[4] = 255U; put32(target, 100UL);
+    identity_expect(dms_d1_signature_max(maximum, target) == maximum, "unused signature ignored");
+    identity_expect(dms_d1_signature_next(maximum) == 42UL, "counter reconstructed from live maximum");
+    identity_expect(dms_d1_signature_next(0UL) == 1UL, "zero start");
+    identity_expect(dms_d1_signature_next(0x7ffffffeUL) == 0x7fffffffUL, "largest representable next");
+    identity_expect(dms_d1_signature_next(0x7fffffffUL) == 0UL, "no signed overflow");
+
+    /* A stale historical parent could coincide with the next signature
+       after restore if the originally referenced slot is reused. */
+    source[4] = 5U; source[10] = 9U; source[13] = 0U;
+    put16(source + 158U, 4U); put16(source + 160U, 0U);
+    put32(source + 162U, 42UL);
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_FREE, "restore witness before allocation");
+    target[4] = 4U; target[13] = 0U;
+    put32(target, dms_d1_signature_next(maximum));
+    identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_MATCH, "same pair can recur after restore");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 1) {
@@ -132,6 +223,7 @@ int main(int argc, char **argv)
         return check_file(argv[2]) ? 0 : 1;
     }
     smart_chains();
+    identity_checks();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||

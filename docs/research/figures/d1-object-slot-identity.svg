@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 755" width="1120" height="755" role="img" aria-labelledby="title desc">
+  <title id="title">Descent I: Speicherplatz und Objektidentität</title>
+  <desc id="desc">Ein Speicherplatz wird nach dem Löschen wiederverwendet. Eine Waffenreferenz besitzt Index und Signatur, eine verzögerte Explosion nur den Index. Der nächste Signaturwert wird beim Laden aus belegten Datensätzen berechnet.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#a9bacd"/></marker>
+    <marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#6ee7b7"/></marker>
+    <marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#fbbf66"/></marker>
+  </defs>
+  <rect width="1120" height="755" rx="18" fill="#101b2b"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#e5edf7">
+    <text x="30" y="39" font-size="29" font-weight="bold">Objektidentität: gleicher Slot, anderes Objekt</text>
+    <text x="30" y="66" fill="#afc1d4" font-size="15">Descent I · statisches Modell, keine aufgezeichnete Spielsequenz</text>
+    <rect x="25" y="86" width="1070" height="246" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="116" font-size="21" font-weight="bold">1. Waffenreferenz speichert (Index, Signatur)</text>
+    <rect x="45" y="139" width="290" height="53" rx="9" fill="#233c56" stroke="#6db6ed"/>
+    <text x="190" y="160" text-anchor="middle" font-weight="bold">Waffe: Eltern-Referenz</text>
+    <text x="190" y="180" text-anchor="middle" fill="#aad7fa" font-size="14">(17, 42)</text>
+    <path d="M335 165 H388" stroke="#6ee7b7" stroke-width="2" marker-end="url(#green)"/>
+    <rect x="398" y="138" width="255" height="57" rx="9" fill="#19463d" stroke="#6ee7b7"/>
+    <text x="525" y="160" text-anchor="middle" font-weight="bold">Slot 17: Roboter A</text>
+    <text x="525" y="181" text-anchor="middle" font-size="14" fill="#a7f3d0">Signatur 42 · Paar stimmt</text>
+    <path d="M525 195 V219" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="398" y="225" width="255" height="39" rx="7" fill="#303d4d" stroke="#8796a8"/>
+    <text x="525" y="250" text-anchor="middle" fill="#d4dce6">OBJ_NONE · Signatur −1</text>
+    <path d="M653 245 H713" stroke="#a9bacd" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="724" y="219" width="340" height="53" rx="9" fill="#473c2b" stroke="#fbbf66"/>
+    <text x="894" y="241" text-anchor="middle" font-weight="bold">Slot 17: Roboter B</text>
+    <text x="894" y="260" text-anchor="middle" fill="#fbd69e" font-size="14">Signatur 43 · Paar weicht ab</text>
+    <path d="M335 180 C360 290 685 315 724 259" fill="none" stroke="#fbbf66" stroke-dasharray="7 6" stroke-width="2" marker-end="url(#orange)"/>
+    <text x="46" y="309" fill="#afc1d4" font-size="14">Löschen und Wiederverwenden: Der Index bleibt gleich, das Referenzpaar nicht.</text>
+    <rect x="25" y="344" width="1070" height="158" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="374" font-size="21" font-weight="bold">2. Verzögerte Explosion speichert nur den Zielindex</text>
+    <rect x="45" y="394" width="288" height="55" rx="9" fill="#233c56" stroke="#6db6ed"/>
+    <text x="189" y="416" text-anchor="middle" font-weight="bold">Feuerball: delete_objnum</text>
+    <text x="189" y="437" text-anchor="middle" fill="#aad7fa" font-size="14">17 · keine Zielsignatur</text>
+    <path d="M333 422 H388" stroke="#fbbf66" stroke-width="2" marker-end="url(#orange)"/>
+    <rect x="398" y="394" width="255" height="55" rx="9" fill="#473c2b" stroke="#fbbf66"/>
+    <text x="525" y="416" text-anchor="middle" font-weight="bold">Slot 17 ist belegt</text>
+    <text x="525" y="437" text-anchor="middle" fill="#fbd69e" font-size="14">A oder B? Nicht belegbar.</text>
+    <text x="685" y="412" fill="#e5edf7" font-size="15">Belegung ≠ historische Identität</text>
+    <text x="685" y="435" fill="#afc1d4" font-size="14">Keine pauschale neue Schreibsperre.</text>
+    <text x="46" y="480" fill="#afc1d4" font-size="14">Original: OF_EXPLODING und CT_NONE halten das Ziel normalerweise für die nächste Stufe vor.</text>
+    <rect x="25" y="514" width="1070" height="215" rx="14" fill="#19283b" stroke="#334a64"/>
+    <text x="45" y="544" font-size="21" font-weight="bold">3. Laden: Signaturzähler aus belegten Slots rekonstruieren</text>
+    <rect x="45" y="567" width="170" height="51" rx="8" fill="#233c56" stroke="#6db6ed"/>
+    <text x="130" y="588" text-anchor="middle">Slot 0 · σ=0</text><text x="130" y="606" text-anchor="middle" font-size="13" fill="#aad7fa">belegt</text>
+    <rect x="231" y="567" width="170" height="51" rx="8" fill="#303d4d" stroke="#8796a8"/>
+    <text x="316" y="588" text-anchor="middle">Slot 1 · σ=−1</text><text x="316" y="606" text-anchor="middle" font-size="13" fill="#c3cedb">frei, ignoriert</text>
+    <rect x="417" y="567" width="170" height="51" rx="8" fill="#233c56" stroke="#6db6ed"/>
+    <text x="502" y="588" text-anchor="middle">Slot 2 · σ=41</text><text x="502" y="606" text-anchor="middle" font-size="13" fill="#aad7fa">belegt, Maximum</text>
+    <path d="M587 592 H662" stroke="#6ee7b7" stroke-width="2" marker-end="url(#green)"/>
+    <rect x="674" y="563" width="390" height="60" rx="9" fill="#19463d" stroke="#6ee7b7"/>
+    <text x="869" y="586" text-anchor="middle" font-weight="bold">σₙₑᵤ = 1 + max(0, 0, 41) = 42</text>
+    <text x="869" y="608" text-anchor="middle" font-size="14" fill="#a7f3d0">Freiliste: niedrigster freier Index zuerst</text>
+    <text x="46" y="653" fill="#afc1d4" font-size="15">Normale Erzeugungsreihenfolge: σₑₗₜₑᵣₙ &lt; σWaffe &lt; σₙₑᵤ.</text>
+    <text x="46" y="679" fill="#fbd69e" font-size="15">Künstlich widersprüchlicher gespeicherter Elternwert 42 bei Waffenwert 41:</text>
+    <text x="46" y="700" fill="#afc1d4" font-size="14">Das Paar (1, 42) könnte erneut erscheinen. Kein nachgewiesener Spielablauf, keine neue Bugbehauptung.</text>
+  </g>
+</svg>
