@@ -357,11 +357,75 @@ C89-Ressourcenprüfungen und 44 integrierte Fälle bestanden;
 vorige vier synthetische Matrizen bestanden. Ausschließlich
 anonymisierte Ergebnisse, Referenzarchiv unverändert.
 
+### PR #PENDING – Smart-Kinder: Zielkandidaten und Parent-Kette
+
+[Technische Detailreferenz, Quellen, Formeln und Reproduktion](../file-formats/D1_EXPLOSION_TARGET_UNION.md#smart-child-selector-and-weapon-ancestry).
+
+![Smart-Kind-Auswahl und Parent-Kette](figures/d1-smart-parent-chain.svg)
+
+Bei Smart-ID 17 versucht die Engine sechs Kinder zu erzeugen,
+auch wenn der Fireball nicht allokiert werden konnte. Der
+gespeicherte signed parent_type (Offset 158) wählt bei
+OBJ_PLAYER (4) die Waffenzeile 19, sonst Zeile 29. Beide sind
+im Referenzprofil deklariert. Die Engine ersetzt eine nicht
+deklarierte Zeile durch 0; unsere strikte Validierung
+autorisiert diesen Ersatz nicht.
+
+Die Liste enthält höchstens 30 geeignete Ziele in
+Objekt-Slot-Reihenfolge, nicht die 30 nächstgelegenen.
+Spieler und nicht getarnte Roboter werden unter den
+Herkunfts-/Multiplayer-Filtern, Quick-Distance < 150 und
+FQ_TRANSWALL-Sichtbarkeitsprüfung aufgenommen. Bei N > 0
+und Rohzufallswert u = 0..32767 lautet der Index
+j = ⌊u·N/32768⌋, also 0 ≤ j < N. Die Auswahl kann dasselbe
+Ziel mehrfach treffen. N = 0 führt zu Goal −1, einer
+zufälligen Richtung. Das ist eine statische Beschreibung,
+keine Simulation der Zielwahl.
+
+Eine wichtige Referenzfalle: Laser_create_new verfolgt
+parent_num (Offset 160), solange der aktuelle Slot
+OBJ_WEAPON enthält – ohne Signaturprüfung und ohne
+Schleifenbegrenzung. Der neue Schuss erhält beim Traversieren
+Nummer, Typ und Signatur des erreichten Vorfahren. Auch
+ein nicht passender Controller in einer Waffe verhindert
+diesen Zugriff nicht. Bei Selbstreferenz oder Zyklus erreicht
+die Schleife keine Nichtwaffe. Zusätzlich kann der vor der
+Traversierung angelegte Schuss einen freien Parent-Slot
+wiederverwenden: Damit ist selbst ein ursprünglich
+terminierender Pfad nicht unbedingt sicher.
+
+Die strikte Snapshot-Prüfung folgt nur den möglichen
+Smart-Waffenquellen (Ablauf oder Kollision, auch bei
+immortal life). Nichtwaffen mit überlagerter Smart-ID
+können den Kind-Selektor erreichen, nicht jedoch die
+Waffen-Parent-Schleife. Außerhalb der gespeicherten Slots,
+bei Zyklen, freien und zur Entfernung markierten Slots
+melden wir konservativ eine unsichere Kette. Das ist kein
+Nachweis eines konkreten Laufzeitfehlers; diese Vorsicht
+kann spielbare Zustände zurückweisen. Ein Pfad durch n
+verschiedene Slots muss nach höchstens n Prüfungen
+terminieren. Keine Signatur- oder Besitzgarantie.
+
+Implementierung: 700 Byte Parent-Kanten und 44 Byte
+Quellen-Bitset beim bestehenden Objektpass, keine zusätzlichen
+PIG-Lesebytes, keine neuen Seeks, unveränderte Metadaten-ABI.
+Keine neue Schreibfreigabe.
+
+Lokal: 60 PIG-Mutationen, 138.240 Selektor-/Payload- und
+11.564 Parent-Graph-Vergleiche, null Oracle-Abweichungen.
+15 Referenz-Speichertabellen, vier gültige Waffenketten,
+keine potentielle echte Smart-Waffenquelle; deren
+Grenzfälle sind synthetisch abgedeckt. 44 statische
+DOS-Anker, 27 neue C89-Prüfungen und 30 neue integrierte
+Fälle bestanden. Vorige Negativ-Lebensdauer-Matrix
+bestanden. Ausschließlich anonymisierte Ergebnisse,
+Referenzarchiv unverändert. Kein Originalspiel-Laufzeittest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Smart-Kinder, Schadens-/Kraftberechnung und Geometrie des
-   Schadensexplosionspfads prüfen; danach gespeicherte Powerup-
-   Darstellung und neue Roboter.
+1. Render-, Flash-/Sound-, Lebensdauer- und Physik-Prüfungen
+   der ausgewählten Smart-Kindzeile; dann Schadens-/Kraft-
+   berechnung, Geometrie, gespeicherte Powerups und neue Roboter.
 2. Ziel-Lebensdauer, Zielidentität und Reihenfolge mehrfacher
    Explosionsstufen prüfen (insbesondere Slot-Wiederverwendung,
    geänderter Inhalt und fehlgeschlagene Allokation).

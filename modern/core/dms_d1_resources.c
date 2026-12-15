@@ -268,6 +268,14 @@ static int death_payload(const DmsD1PigMetadata *m,
     return 1;
 }
 
+/* A conservative potential generic branch, not a simulated frame. */
+static int potential_life_death(const DmsD1PigMetadata *m, const unsigned char p[264])
+{
+    if (p[4] == 255U || (p[13] & 2U) || p[10] == 2U) return 0;
+    return le32(p + 90U) != 0x3fffffffUL ||
+        (p[10] == 9U && p[5] < 30U && m->homing[p[5]]);
+}
+
 int dms_d1_resource_life_death(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const unsigned char p[264], unsigned int difficulty)
@@ -277,12 +285,31 @@ int dms_d1_resource_life_death(const DmsD1PigMetadata *m,
     life = le32(p + 90U);
     /* This subtraction precedes all controllers, including CT_EXPLOSION. */
     if (life >= 0x80000000UL && life < 0x80000000UL + 65536UL/5UL) return 0;
-    if (p[10] == 2U) return 1; /* The ordinary explosion controller clamps. */
-    /* Normal finite objects may reach the shared strictly-negative
-       branch; an immortal homing weapon may consume life while turning. */
-    if (life == 0x3fffffffUL && !(p[10] == 9U && p[5] < 30U && m->homing[p[5]]))
-        return 1;
+    if (!potential_life_death(m, p)) return 1;
     return death_payload(m, v, d, p[5], difficulty, le16(p + 160U));
+}
+
+/* The child selector uses the saved signed parent_type, not the
+   current type at parent_num. A real smart weapon may also collide
+   before expiry. Return zero when no studied producer is reachable. */
+unsigned int dms_d1_resource_smart_child_id(const DmsD1PigMetadata *m,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264])
+{
+    if (p[4] == 255U || (p[13] & 2U) || p[5] != 17U || !d->impact[17])
+        return 0U;
+    if (p[4] != 5U && !potential_life_death(m, p)) return 0U;
+    return le16(p + 158U) == 4U ? 19U : 29U;
+}
+
+int dms_d1_resource_smart_child(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const unsigned char p[264], unsigned int difficulty)
+{
+    unsigned int id = dms_d1_resource_smart_child_id(m, d, p);
+    if (!id) return 1;
+    /* Laser_create_new falls back to weapon zero when undeclared.
+       Strict validation does not authorize that substitution. */
+    return id < m->weapons && death_payload(m, v, d, 17U, difficulty, le16(p + 160U));
 }
 
 int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,

@@ -1391,3 +1391,201 @@ Investigate Smart child creation, the damage/force and
 geometry prerequisites, saved powerup draw shape, spawned
 robot requirements, and ordered explosions with target slot
 identity and lifetime changes.
+
+## Smart child selector and weapon ancestry
+
+![Smart candidate selection and bounded snapshot ancestry](../research/figures/d1-smart-parent-chain.svg)
+
+### Producer and candidate list
+
+FIREBALL.C calls create_smart_children after the damage explosion
+constructor whenever the source pointer is non-null, even if the
+fireball allocation failed. LASER.C tests source ID 17 (SMART_ID),
+not its object type. The ordinary physical weapon collision path
+in COLLIDE.C also reaches explode_badass_weapon when the damage
+radius is nonzero; negative remaining life is not necessary.
+
+The Smart producer reads the signed saved parent_type word at
+object offset 158, independently of the current object in the
+slot referenced by parent_num (signed word at 160). It attempts
+six child creations. Exact parent_type == OBJ_PLAYER (4)
+selects weapon row 19, otherwise row 29. The original
+Laser_create_new explicitly substitutes row zero when the
+requested row is outside N_weapon_types. This is an engine
+fallback, not proof that the requested resource is present:
+the strict snapshot validator requires the selected row to
+be declared instead of accepting the implicit substitution.
+
+The target scan visits objects in slot order up to the
+highest occupied index. Eligible candidates are uncloaked
+robots and players, excluding the saved parent number;
+robot-origin blobs exclude robots, and multiplayer cooperative
+and team conditions further filter players. The team calculation
+also reads the current parent slot's ID. The quick distance
+must be strictly below 150 * 65536 and the FQ_TRANSWALL
+visibility test must succeed. This is a quick distance, not
+exact Euclidean distance. At most 30 candidates are retained;
+the scan stops when that capacity is reached, rather than
+sorting the list by distance.
+
+If N = 0, all six attempts use goal -1 (random direction).
+For 1 <= N <= 30 and raw nonnegative DOS rand() value
+0 <= u <= 32767, the list index is
+
+    j = floor(u * N / 32768),  0 <= j < N.
+
+Sampling is with replacement, not a guarantee of six different
+targets. If all 32768 raw values were equally likely, each list
+index would have either floor(32768/N) or ceil(32768/N)
+preimages. This is an index bound, not a measured RNG
+distribution or a reproduction of the game simulation. The
+first attempt enables firing sound; subsequent attempts disable
+it even if the first allocation failed. No target-selection
+simulation, team-ID safety, visibility, direction normalization,
+RNG behavior, muzzle-flash/sound, or complete child resource
+validation is implemented in this increment.
+
+### Parent traversal and snapshot policy
+
+Laser_create_new initializes a new weapon's parent fields from
+the direct producer. If that producer is itself OBJ_WEAPON
+(type 5), the function repeatedly follows the current object's
+parent_num, updating the new child's parent number, type and
+signature from the reached slot. The loop does not check
+signature equality or bound the depth. The saved controller
+does not gate the loop: it inspects the actual object type.
+Consequently raw overlays in a weapon with a mismatched
+controller can also supply links. A cyclic or out-of-capacity
+chain is unsafe when this consumer is reached.
+
+A vacant slot (including a physical slot beyond the saved
+count) ordinarily has OBJ_NONE after restore (STATE.C resets
+the table, then OBJECT.C rebuilds the free list). However
+the new child is allocated before the parent walk. A reachable
+free slot may now contain that newly allocated weapon: its
+initial parent points back to the producer. That may turn
+a previously terminating path into a cycle. A pending-deletion
+slot is also potentially reusable. This is a conditional
+allocation-alias hazard, not a proven original-game hang.
+We conservatively reject such terminals for the studied Smart
+consumer rather than attempt to predict future slot allocation
+or accept a stale reference as an ownership guarantee.
+This can reject otherwise playable snapshots; a future precise
+allocation/identity policy may relax this conservative result.
+
+For a graph with n restored records, a path through distinct
+slots must reach a terminal in at most n inspections; otherwise
+it contains a repeated slot. The compact snapshot uses one
+unsigned short per physical slot: a physical link, occupied
+nonweapon terminal, or potentially reusable slot. Invalid raw
+weapon edges (including -1) normalize to out-of-capacity 350,
+never an internal terminal sentinel. Only potential actual
+weapon Smart sources are queried. Nonweapon Smart ID overlays
+can select a child by the saved parent_type, but they do not
+enter the ancestry walk because the direct source is not a
+weapon. The graph does not claim that an occupied terminal is
+the original owner or will remain occupied later.
+
+The resource path identifies occupied, non-pending ID-17
+objects with nonzero radius that can reach the preceding
+generic expiry branch or (actual OBJ_WEAPON) a collision
+explosion, including immortal-life weapons. It checks the
+declared child row plus the existing direct damage payload
+(including its physical parent bound); for actual weapon
+sources it checks the graph after the full object pass.
+This order is independent of save-record order. Both
+resource-dependent structure modes use this policy.
+Failure sections are smart child resource (record-end offset)
+and smart child parent chain (source-record-end offset).
+The structural-only mode retains its previous interpretation.
+No second object pass, additional PIG reads or metadata ABI
+change. On the tested 16-bit-short layout the ancestry array
+and source bitset total 700 + 44 = 744 bytes of bounded scratch
+in counted(). No new write permission.
+
+### Sources and binary cross-check
+
+Public DOS source tree f6fb1c30a06725b403dfa7db4b251ecea1c3efc1,
+[videogamepreservation/descent](https://github.com/videogamepreservation/descent).
+Public blob IDs:
+
+```text
+4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (194–243, 302–320, 327–345, 1224–1356)
+a45d375468243db7f18c52c2623d6f363fea4e14 MAIN/LASER.H (196, 198, 203)
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (274–301)
+a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (922, 1195, 1306, 1632, 1795, 1842)
+8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (244–245, 360–361)
+49acde87f394f336ab9167b3970d701ad7494204 MAIN/STATE.C (928–969)
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1052–1067, 1246–1257, 1406–1419, 2126–2143)
+```
+
+44 independently matched DOS code-object-relative anchors:
+0xe32b–0xe335 (undeclared row fallback), 0xe617–0xe665
+(actual weapon ancestor loop, physical stride 264,
+signed parent word and back edge), 0xfcea–0xfd6d
+(random-direction sentinel and creation call),
+0xfdb8–0xff25 (signed owner word, ID 17, filtering,
+distance, 30-entry capacity), 0xff32–0xffbb
+(sound flag, rows 19/29, six attempts and random index).
+Static findings do not establish runtime frequency.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same C89/UBSan executable build commands in the
+contained producer reproduction section with B=out/smart-parent.
+OLD is immutable merged #168 commit
+1a894cbf3b8d21ea76dc4c3f67a7ff00343c3b93.
+Build all five executables as before, run them, and include
+the object helper in the new shared reader:
+
+```bash
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_d1_object.c -o "$B/reader.so"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_life_death.py "$B/baseline.so" "$B/reader.so"
+python3 modern/tools/verify_d1_smart_parent.py "$B/reader.so"
+# Optional private archive; no reference files committed.
+python3 modern/tools/verify_d1_smart_parent.py "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_smart_parent.py "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-smart-parent-chain.svg --export-type=png --export-filename="$B/smart.png" --export-width=720
+```
+
+The independent graph oracle traverses raw records using a
+visited set rather than the C bounded walk. It checks all
+three-node combinations from ten node choices, deterministic
+random graphs of five sizes, and 350-slot path/cycle boundaries.
+The independent raw PIG mutation oracle composes the preceding
+impact predicate with the child selector and strict declared
+count. Reference save tables are deduplicated compatible-layout
+DGSS v7 non-between-level candidates, not fully validated
+save/level pairs; all weapon ancestries are inspected diagnostically
+whether or not a Smart producer is present.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG mutations accepted | 30 | 30 | 60 |
+| Selector/payload comparisons | 69,120 | 69,120 | 138,240 |
+| Selector/payload rejected | 4,736 | 4,736 | 9,472 |
+| Graph comparisons | 11,560 | 4 | 11,564 |
+| Graph rejected | 8,608 | 0 | 8,608 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One compatible distinct reference PIG, both fixed child rows
+declared; 15 distinct compatible-layout save tables, four
+weapon ancestry comparisons, zero potential actual weapon
+Smart sources in these tables. No positive reference Smart
+snapshot; synthetic cases supply that coverage. One matching
+executable. Reference archive and test copies unchanged.
+C89/UBSan: 1402 PIG, 520 resource, 332 structure, 44 object,
+26 lifetime checks; 28 integrated groups including 30 new
+cases in both record orders. Previous synthetic negative-life
+matrix (182 PIG, 5,460 rows, 362,648 saved, 10,285 child
+comparisons) passed. CI separate; no original-game execution.
+
+### Next
+
+Resolve the selected child row's actual render, flash/sound,
+initial lifetime and physics prerequisites. Then investigate
+damage/force and geometry, saved powerup draw shape, spawned
+robots and ordered target slot identity.
