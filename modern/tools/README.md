@@ -2911,3 +2911,83 @@ not a full checkout):
 - audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
 - verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
 - docs/research/figures/d1-polygon-command-stream.svg: 584a96d40681e6bc4cf95a945d450faa50fbc29b (rendered and inspected)
+
+
+## D1 normal polygon command structural validation (C89, following #145/#146)
+
+From repository root, GCC 14.2.0, Python 3.12.16, libarchive.so.13
+for private 7z archive input. Use a free temporary worktree path.
+
+```sh
+git worktree add --detach /tmp/dms-pre-polygon 52bcc4cd7ab2ce7c913218b445e36538ab48271b
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    /tmp/dms-pre-polygon/modern/core/dms_d1_pig.c /tmp/dms-pre-polygon/modern/tests/test_d1_pig.c -o /tmp/pig-pre-polygon
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/pig-polygon
+/tmp/pig-pre-polygon
+/tmp/pig-polygon
+python modern/tools/inspect_d1_polygon_commands.py --self-test
+python modern/tools/inspect_d1_object_bitmaps.py --self-test
+python modern/tools/verify_d1_polygon_commands.py /tmp/pig-pre-polygon /tmp/pig-polygon \
+    --archive /path/to/local-reference.7z
+# Omit --archive for synthetic matrices including exact policy boundaries.
+# Reuse historical baselines built as specified above:
+python modern/tools/verify_d1_object_bitmaps.py /tmp/pig-pre-object /tmp/pig-polygon
+python modern/tools/verify_d1_eclip_basics.py /tmp/pig-polygon
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-polygon
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-polygon --rle
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/pig-polygon --large-sparse
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/pig-polygon
+```
+
+Use --large-sparse only on a cheap sparse filesystem with 64-bit long.
+The new differential script combines the old C89 predicate with
+the independent #145 Python decoder plus a set-based frontier and
+distinct-command limit. Each trial compares both outcome and
+accepted stdout; all mutations are on restored temporary copies.
+Every declared root across all 78 fingerprinted models and
+representative opcode/operand/local boundary mutations, not an
+exhaustive byte matrix. Synthetic all nine opcode coverage, shared
+calls, separate roots and 128/129 pending plus 65536/65537 distinct
+command limits. Five matches of SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe;
+unchanged archive. Aggregate output only.
+
+Results: baseline 735, new 871 C89 checks, zero failures.
+Inventory self-tests 76 polygon and 41 object checks.
+257 synthetic (90/167), 4 policy cases (2/2), 2513
+reference (812/1701). Maximum retail frontier 17, distinct
+commands 457. Prior synthetic regressions: object 456 (343/113),
+Eclip 33 (15/18), RLE 426 (124/302), bitmap+RLE 302 (203/99),
+sound directory 1289 (775/514) plus 2 aggregate and 2 sparse
+(1/1 each), active sounds 4356 (3752/604). All matched.
+
+Exact locally tested Git blobs (sources reconstructed from merged
+base 52bcc4cd7ab2ce7c913218b445e36538ab48271b, not a full checkout):
+
+- modern/core/dms_d1_pig.c: 71a8c471ca41a9fcc1fd8a1b888ff9745134d015
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: 906ca44ea4752de1ba89b033abb4e9ec63347806
+- verify_d1_polygon_commands.py: 7865fcb7d2b786b8cd8b2a5a19883c892a8d79cc
+- inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- verify_d1_object_bitmaps.py: f1e3db3c83c15296d842fb7cc042a76489edccbd
+- inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+
+Baseline source/test: cac8f3226ccef2756b93dd2f9a0ccb347c9fa48d /
+1e6269e877a3e26a7014264d67bcbaeeaa7f8b93. Other baseline blobs
+unchanged from preceding #144 verification section.
+
+Structure only; no must-define enforcement, runtime cost,
+instance/GLOW, morph/LOD/network/override, geometry or cache
+lifecycle validation. No local DOS/Win16/Windows build,
+original game run or complete private save matrix.
+CI tracked separately.
