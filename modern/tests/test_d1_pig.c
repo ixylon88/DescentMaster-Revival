@@ -920,6 +920,215 @@ static void object_bitmap_bounds(void)
     check(build(), "restore fixture after object bitmap bounds");
 }
 
+/* Reuse the metadata fixture with one independent, zero-filled
+   model stream and a relocated fixed tail/directory. */
+static int polygon_payload(unsigned long size, unsigned int roots,
+    unsigned int textures)
+{
+    FILE *f;
+    long d = 62488L + (long)size + 6640L;
+    int ok;
+    if (!build()) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    ok = put(f, 0L, (unsigned long)d, 4U) &&
+        put(f, 61754L, roots, 4U) && put(f, 61758L, size, 4U) &&
+        put(f, 61754L+730L, textures, 1U) &&
+        put(f, d, 0UL, 4U) && put(f, d+4L, 0UL, 4U);
+    return fclose(f) == 0 && ok;
+}
+
+static int polygon_result(int expected)
+{
+    DmsD1PigMetadata m, zero;
+    memset(&m, 255, sizeof(m));
+    memset(&zero, 0, sizeof(zero));
+    if (dms_d1_pig_metadata(fixture, &m) != expected) return 0;
+    return expected || memcmp(&m, &zero, sizeof(m)) == 0;
+}
+
+/* 64 consecutive sorts: each adds two distinct later EOF targets,
+   except optionally the last one shares a target. The smallest
+   pending address is always the next sort/continuation. */
+static int polygon_frontier(int shared)
+{
+    FILE *f;
+    unsigned int i, child, pc;
+    int ok = polygon_payload(2306UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    for (i = 0U; ok && i < 64U; ++i) {
+        pc = 32U*i;
+        child = 2050U+4U*i-pc;
+        ok = put(f, 62488L+pc, 4UL, 2U) &&
+            put(f, 62488L+pc+28L, child, 2U) &&
+            put(f, 62488L+pc+30L, child+(shared && i==63U ? 0U : 2U), 2U);
+    }
+    return fclose(f) == 0 && ok;
+}
+
+static int polygon_work_budget(unsigned long count)
+{
+    FILE *f;
+    unsigned long i;
+    const unsigned char glow[4] = {8U,0U,0U,0U};
+    int ok = polygon_payload(4UL*count+2UL, 1U, 0U);
+    if (!ok) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    ok = fseek(f, 62488L, SEEK_SET) == 0;
+    for (i = 0UL; ok && i < count; ++i)
+        ok = fwrite(glow, 1U, sizeof(glow), f) == sizeof(glow);
+    return fclose(f) == 0 && ok;
+}
+
+static void polygon_commands(void)
+{
+    const long p = 62488L, desc = 61754L;
+    unsigned int i;
+    /* The synthetic SVG's exact 186-byte stream. */
+    check(polygon_payload(186UL, 1U, 1U), "polygon diagram fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 3UL, 2U);
+    mutate(p+40L, 4UL, 2U);
+    mutate(p+68L, 34UL, 2U);
+    mutate(p+70L, 72UL, 2U);
+    mutate(p+74L, 2UL, 2U);
+    mutate(p+76L, 3UL, 2U);
+    mutate(p+106L, 1UL, 2U);
+    mutate(p+108L, 2UL, 2U);
+    mutate(p+112L, 3UL, 2U);
+    mutate(p+114L, 3UL, 2U);
+    mutate(p+144L, 1UL, 2U);
+    mutate(p+146L, 2UL, 2U);
+    check(polygon_result(1), "exact synthetic SORTNORM diagram");
+    mutate(p+74L, 9UL, 2U);
+    check(polygon_result(0), "front branch invalid, no metadata returned");
+    mutate(p+74L, 2UL, 2U);
+    mutate(p+112L, 9UL, 2U);
+    check(polygon_result(0), "back branch invalid");
+    mutate(p+112L, 3UL, 2U);
+    mutate(p+72L, 9UL, 2U);
+    check(polygon_result(0), "continuation invalid");
+    mutate(p+72L, 0UL, 2U);
+    mutate(p+68L, 0UL, 2U);
+    check(polygon_result(0), "zero relative target");
+    mutate(p+68L, 2UL, 2U);
+    check(polygon_result(0), "call overlaps SORTNORM operands");
+    mutate(p+68L, 145UL, 2U);
+    check(polygon_result(0), "target at final byte");
+    mutate(p+68L, 65535UL, 2U);
+    check(polygon_result(0), "target well beyond payload");
+    mutate(p+68L, 72UL, 2U);
+    check(polygon_result(1), "shared call deduplicated, unreachable bytes ignored");
+    mutate(p+68L, 34UL, 2U);
+    mutate(p+140L, 1UL, 2U);
+    check(polygon_result(0), "local polygon texture index beyond list");
+    mutate(p+140L, 0UL, 2U);
+    mutate(p+146L, 1000UL, 2U);
+    check(polygon_result(0), "point index outside physical table");
+    mutate(p+146L, 999UL, 2U);
+    check(polygon_result(1), "point definition data flow is separate");
+    mutate(p+146L, 2UL, 2U);
+    mutate(p+2L, 0UL, 2U);
+    check(polygon_result(0), "zero point definition rejected");
+    mutate(p+2L, 1001UL, 2U);
+    check(polygon_result(0), "point definition count outside table");
+    mutate(p+2L, 3UL, 2U);
+    mutate(desc+12L, 74UL, 4U);
+    check(polygon_result(1), "separate root differs from byte zero");
+    mutate(desc+12L, 75UL, 4U);
+    check(polygon_result(0), "declared root overlaps instruction");
+    mutate(desc+12L, 185UL, 4U);
+    check(polygon_result(0), "declared root lacks opcode word");
+    mutate(desc+12L, 0xffffffffUL, 4U);
+    check(polygon_result(0), "negative declared root rejected");
+    mutate(desc+12L, 0UL, 4U);
+    mutate(desc+16L, 0xffffffffUL, 4U);
+    check(polygon_result(1), "unused descriptor root ignored");
+
+    /* DEFP_START and even/odd polygon index padding. */
+    check(polygon_payload(18UL, 1U, 0U), "truncated DEFP_START fixture");
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    check(polygon_result(0), "truncated point vector");
+    check(polygon_payload(22UL, 1U, 0U), "last point definition fixture");
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+4L, 999UL, 2U);
+    mutate(p+6L, 65535UL, 2U);
+    check(polygon_result(1), "last physical point and ignored definition pad");
+    mutate(p+4L, 1000UL, 2U);
+    check(polygon_result(0), "first point beyond capacity");
+    mutate(p+4L, 999UL, 2U);
+    mutate(p+2L, 2UL, 2U);
+    check(polygon_result(0), "point definition crosses capacity");
+    check(polygon_payload(12006UL, 1U, 0U), "maximum point definition fixture");
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 1000UL, 2U);
+    check(polygon_result(1), "all 1000 physical points");
+    check(polygon_payload(90UL, 1U, 1U), "even textured polygon fixture");
+    mutate(p, 3UL, 2U);
+    mutate(p+2L, 4UL, 2U);
+    mutate(p+38L, 65535UL, 2U);
+    check(polygon_result(1), "four vertices with ignored index pad and UVLs");
+    mutate(p+2L, 2UL, 2U);
+    check(polygon_result(0), "fewer than three vertices");
+    check(polygon_payload(82UL, 1U, 0U), "25-flat-vertex fixture");
+    mutate(p, 2UL, 2U);
+    mutate(p+2L, 25UL, 2U);
+    check(polygon_result(1), "25 physical vertex pointers");
+    mutate(p+2L, 26UL, 2U);
+    check(polygon_result(0), "26 exceeds physical vertex pointers");
+
+    /* SUBCALL wrapper, rod texture, GLOW extent, EOF/gap behavior. */
+    check(polygon_payload(58UL, 2U, 0U), "SUBCALL wrapper fixture");
+    mutate(p, 6UL, 2U);
+    mutate(p+2L, 9UL, 2U);
+    mutate(p+16L, 22UL, 2U);
+    mutate(p+22L, 4UL, 2U);
+    mutate(p+50L, 34UL, 2U);
+    mutate(p+52L, 34UL, 2U);
+    mutate(desc+16L, 56UL, 4U);
+    check(polygon_result(1), "wrapper before separate root, angle physical boundary");
+    mutate(p+2L, 10UL, 2U);
+    check(polygon_result(0), "SUBCALL angle outside array");
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+16L, 0UL, 2U);
+    check(polygon_result(0), "SUBCALL zero offset");
+    check(polygon_payload(38UL, 1U, 1U), "rod fixture");
+    mutate(p, 5UL, 2U);
+    check(polygon_result(1), "rod texture zero");
+    mutate(p+2L, 1UL, 2U);
+    check(polygon_result(0), "rod texture outside local list");
+    check(polygon_payload(6UL, 1U, 0U), "GLOW fixture");
+    mutate(p, 8UL, 2U);
+    mutate(p+2L, 65535UL, 2U);
+    check(polygon_result(1), "GLOW caller semantics separate");
+    check(polygon_payload(4UL, 1U, 0U), "GLOW missing continuation fixture");
+    mutate(p, 8UL, 2U);
+    check(polygon_result(0), "non-EOF missing continuation");
+    check(polygon_payload(1UL, 1U, 0U), "one-byte model fixture");
+    check(polygon_result(0), "truncated EOF opcode");
+    check(polygon_payload(6UL, 1U, 0U), "gapped stream fixture");
+    mutate(p+2L, 65535UL, 2U);
+    check(polygon_result(1), "unreachable gap ignored");
+    mutate(desc+12L, 3UL, 4U);
+    for (i = 0U; i < 3U; ++i) mutate(p+3L+i, 0UL, 1U);
+    check(polygon_result(1), "odd separate entry with nonoverlapping EOF");
+
+    check(polygon_frontier(1), "128-pending boundary fixture");
+    check(polygon_result(1), "pending capacity inclusive with dedup");
+    check(polygon_frontier(0), "129-pending boundary fixture");
+    check(polygon_result(0), "pending capacity fail closed");
+    check(polygon_work_budget(65535UL), "65536-command boundary fixture");
+    check(polygon_result(1), "65536 distinct commands accepted");
+    check(polygon_work_budget(65536UL), "65537-command boundary fixture");
+    check(polygon_result(0), "command budget fail closed");
+    check(build(), "restore fixture after polygon commands");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -946,6 +1155,7 @@ static int self_test(void)
     bitmap_bounds();
     rle_bounds();
     object_bitmap_bounds();
+    polygon_commands();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

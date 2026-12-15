@@ -1191,3 +1191,43 @@ unbounded recursion or unchecked allocations. Keep
 must-define, glow/instance consumer context, morph,
 LOD/network/override, actual transforms and geometry
 separate where needed. Earlier #54 prerequisites remain.
+
+
+### C89 normal polygon command structure (following #145/#146, 2026-12-15)
+
+Shared reader now checks the reachable command graph of each
+normal model payload, after exact descriptor/payload/tail
+boundary established. Revisit 53 descriptor bytes per model;
+initialize byte zero and declared root entries. Descending
+sorted deduplicated 128-offset worklist, pop smallest;
+all edges advance, so track last exclusive end to reject
+overlap without recursion or a model-sized allocation.
+All nine normal opcode lengths, physical point/count
+(1000), polygon (25), local texture and physical angle (10)
+bounds, forward call/continuation ranges and EOF checked.
+Unknown opcodes rejected; unreachable padding permitted.
+65536 distinct-command limit and 128 pending-offset limit
+are conservative validator policies, not original format
+capacities (retail maxima 457 / 17). 644 extra array bytes
+on 32-bit long, plus scalars; no retained metadata/writer change.
+
+871 C89/UBSan checks, zero failures. Differential vs #146:
+257 synthetic (90/167), 4 policy-boundary (2/2), 2513
+fingerprinted reference trials (812/1701), unchanged accepted
+stdout, five matching archive entries and unchanged SHA-256.
+All nine opcodes synthetically; all declared roots of all 78
+reference models plus representative operands/boundary changes.
+Earlier synthetic regression matrices passed. Reproducible
+commands and exact blobs in tools README; scope and algorithm
+in format notes and German journal.
+No platform build, original game run or full private save
+matrix; #54 remains open.
+
+Next: bounded normal must-define analysis using the earlier
+R,D bitset summaries and both SORT orders. Research memory
+and reread/work tradeoffs (125 bytes per point set), avoid
+recursively expanding shared calls; test standalone entry
+requirements and explicit limits separately before gating.
+Keep GLOW consumption, instance/recursion runtime stack
+budget, morph eligibility, LOD/alternate texture lists,
+network, geometry and cache lifecycle independent.

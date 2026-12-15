@@ -1816,3 +1816,90 @@ payload size. Separate morph eligibility/reads, LOD,
 network and overrides, geometric consistency and
 cache lifecycle. No C89 change, no platform build,
 original game runtime or complete private save matrix.
+
+
+## C89 normal polygon stream structure (following #145/#146)
+
+The shared reader now visits each model payload before consuming the
+fixed tail. The descriptor pass establishes the exact payload sum
+and 6640-byte tail; a second pass reads the first 52 descriptor bytes
+(count, size and ten entry offsets) and byte 730 (texture count).
+Each command read is confined to its own payload. No model-sized
+allocation, no new retained metadata, no writer change.
+
+The C89 decoder implements the nine normal-interpreter lengths above.
+Counts, physical point slots (1000), polygon pointer capacity (25),
+local texture indices (count <= 50), and physical angle slots (10)
+are checked. Both SORTNORM displacements and the SUBCALL displacement
+must be positive unsigned words and fit inside the payload, leaving
+space for an opcode. For every non-EOF instruction, its continuation
+must likewise leave space for an opcode. Coordinates, colors, UVLs,
+padding and the GLOW operand are not interpreted; their required
+extent is checked. These are structural checks, not a rendering test.
+
+### Bounded traversal
+
+Initialize a pending set with byte zero and every declared submodel
+entry. Maintain it as a descending sorted, deduplicated array of
+offsets; pop the smallest. Decode that instruction, add its
+continuation (except EOF) and both potential SORTNORM calls or the
+SUBCALL target. All edges advance strictly in byte address.
+Inductively, no processed start can be reinserted, and no later
+instruction can start before an earlier processed instruction.
+Track only the previous exclusive end; a popped address less than
+that end is an overlap (including entry into an operand).
+Unreachable gaps and duplicate pending entries are permitted.
+EOF terminates its list, not other pending lists. This checks the
+actual graph of potential instructions, not a recursively expanded
+execution trace.
+
+See the [186-byte synthetic example](../research/figures/d1-polygon-command-stream.svg):
+addresses 0, 40, 72, 74, 110, 112, 184 are decoded in that order;
+both branches and the caller's continuation are reached. The C89
+test uses exactly these offsets.
+
+To keep workspace and work predictable for 16-bit consumers,
+reject a model requiring more than 128 pending offsets or more
+than 65536 distinct decoded commands. These are conservative
+validator **policies**, not claims about POF format limits or
+original runtime stack limits. A structurally valid but larger
+graph may be rejected. The fingerprint-matched retail maxima
+are 17 pending offsets and 457 distinct commands. The additional
+explicit array workspace at the deepest new call path is
+128*sizeof(unsigned long)+52+80 bytes (644 on a 32-bit-long ABI,
+1156 on LP64), plus scalars and compiler stack layout. No recursion
+or allocation proportional to file size. Each model uses 53
+additional logical descriptor-read bytes, then only the necessary
+command header/index bytes (2/4/8 for EOF/DEFPOINTS/DEFP_START,
+30+2n for polygons, 32/4/20/2 for SORTNORM/RODBM/SUBCALL/GLOW).
+This is not a physical disk-I/O or platform stack measurement.
+
+### Verification
+
+Strict C89 + UBSan: 871 checks, zero failures (previously 735).
+Differential against merged #146 and the independent Python graph
+decoder, with set-based frontier tracking:
+
+| Matrix | Accepted | Rejected | Total |
+|---|---:|---:|---:|
+| Synthetic commands | 90 | 167 | 257 |
+| Frontier / command policy boundaries | 2 | 2 | 4 |
+| Fingerprinted Registered 1.5 | 812 | 1701 | 2513 |
+
+All expected results and accepted diagnostic stdout match. Every
+declared root of all 78 reference models is mutated; representative
+opcodes, counts, point/texture/angle operands, call offsets, adjacent
+payload boundaries and root-count fields as well. All nine opcodes
+covered synthetically, including those absent from the reference.
+Five matching reference occurrences, unchanged archive SHA-256.
+Earlier synthetic matrices also passed (see
+[tools README](../../modern/tools/README.md)).
+
+Still separate: must-define dataflow (e.g. an in-range point may
+never have been defined), correct transform/instance and GLOW
+consumer context, repeated-execution cost and runtime stacks,
+morph eligibility, LOD and alternate lists/overrides, network
+and cache lifecycle. No original game execution, platform
+build or full private save matrix in this increment; not closure
+of #54. Next step: design bounded C89 must-define summaries
+using bitsets; establish and test resource policy before enforcement.
