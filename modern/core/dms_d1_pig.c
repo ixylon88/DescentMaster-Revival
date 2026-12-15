@@ -48,9 +48,22 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
     return 1;
 }
 
+/* Temporary per-reference safety summaries; directory completeness is
+   intentionally distinct from the physical sound-array bound. */
+typedef struct SoundReferences {
+    unsigned char logical_ok[250], vclip_ok[70];
+} SoundReferences;
+
+static int sound_reference(const SoundReferences *sounds, unsigned long raw,
+    unsigned long negative)
+{
+    /* The retail translator returns -1 for any negative signed ID. */
+    return raw >= negative || (raw < 250UL && sounds->logical_ok[raw]);
+}
+
 static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     unsigned int width, unsigned int max, int short_count, unsigned char *positive_time,
-    unsigned char (*play_time)[4], unsigned int *page_max)
+    unsigned char (*play_time)[4], unsigned int *page_max, SoundReferences *sounds)
 {
     unsigned int i;
     unsigned long n;
@@ -71,6 +84,9 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
             positive_time[i] = out[i] != 0U && duration > 0UL && duration < 0x80000000UL;
             if (page_max != NULL) {
                 if (width != 82U || !take(r, images, sizeof(images))) return 0;
+                if (sounds != NULL)
+                    sounds->vclip_ok[i] = (unsigned char)sound_reference(sounds,
+                        (unsigned long)images[4] + 256UL * images[5], 0x8000UL);
                 page_max[i] = 0U;
                 for (j = 0U; j < out[i]; ++j) {
                     bitmap = (unsigned int)images[6U+2U*j] | ((unsigned int)images[7U+2U*j] << 8);
@@ -162,7 +178,7 @@ static int gun_parents(const unsigned char parents[10],
 static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
     const DmsD1PigMetadata *m, const unsigned char maps[1600],
     const unsigned int vpage[70], const unsigned char linked[60],
-    const unsigned int source_max[60])
+    const unsigned int source_max[60], const SoundReferences *sounds)
 {
     unsigned char b[130], needs[60], one_shot[60];
     unsigned int i, j, wall, obj, bitmap, current[60], page[60];
@@ -197,6 +213,11 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
             }
         }
         one_shot[i] = wall > 0U && wall < m->textures;
+        /* Every texture-linked effect is a potential ambient source.
+           Embedded Vclip sound fields and unlinked effects are not read
+           by this consumer. Check both memory modes independently. */
+        if (linked[i] && !sound_reference(sounds, le32(b + 118U), 0x80000000UL))
+            return 0;
         /* The collision consumer follows TmapInfo, even without a direct
            animation destination. Reset clears EF_ONE_SHOT. */
         destroyed = le32(b + 102U);
@@ -209,7 +230,8 @@ static int effects(PigReader *r, unsigned int n, unsigned int *bitmap_max,
             vclip = le32(b + 106U);
             if (vclip >= 70UL || m->vclip_frames[vclip] == 0U ||
                 le32(m->vclip_play_time[vclip]) == 0UL ||
-                le32(m->vclip_play_time[vclip]) >= 0x80000000UL) return 0;
+                le32(m->vclip_play_time[vclip]) >= 0x80000000UL ||
+                !sounds->vclip_ok[vclip]) return 0;
             if (vpage[vclip] > *bitmap_max) *bitmap_max = vpage[vclip];
             target = le32(b + 110U);
             if (target != 0xffffffffUL) {
@@ -283,19 +305,26 @@ static int texture_effects(PigReader *r, unsigned int textures,
         bitmap = (unsigned int)maps[2U*i] | ((unsigned int)maps[2U*i+1U] << 8);
         if (bitmap > source_max[e]) source_max[e] = bitmap;
     }
-    /* The ordinary sound mapping is not consumed by this bounds check. */
-    return skip(r, (800UL - textures) * 26UL + 250UL);
+    return skip(r, (800UL - textures) * 26UL);
 }
 
 /* The low-memory loader scans all alternate slots. 255 omits a sound;
-   250..254 would be used as out-of-range logical array indices. */
-static int sound_alternates(PigReader *r)
+   250..254 are out-of-range logical indices even if unused by effects.
+   Summarize mappings without rejecting unused normal-table entries. */
+static int sound_mappings(PigReader *r, SoundReferences *sounds)
 {
-    unsigned char b[250];
-    unsigned int i;
-    if (!take(r, b, sizeof(b))) return 0;
-    for (i = 0U; i < sizeof(b); ++i)
-        if (b[i] >= 250U && b[i] != 255U) return 0;
+    unsigned char normal[250];
+    unsigned int i, alternate;
+    if (!take(r, normal, sizeof(normal)) ||
+        !take(r, sounds->logical_ok, sizeof(sounds->logical_ok))) return 0;
+    for (i = 0U; i < sizeof(normal); ++i) {
+        alternate = sounds->logical_ok[i];
+        if (alternate >= 250U && alternate != 255U) return 0;
+        /* Only AltSounds==255 is an omission. Sounds==255 is a
+           positive physical index, as are 250..254. No N bound here. */
+        sounds->logical_ok[i] = normal[i] < 250U &&
+            (alternate == 255U || normal[alternate] < 250U);
+    }
     return 1;
 }
 
@@ -304,13 +333,14 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max)
 {
     unsigned char maps[1600], linked[60];
+    SoundReferences sounds;
     unsigned int n, vpage[70], source_max[60];
     return count(r, 800U, &m->textures) && take(r, maps, sizeof(maps)) &&
         texture_effects(r, m->textures, maps, linked, source_max) &&
-        sound_alternates(r) && count(r, 70U, &n) &&
+        sound_mappings(r, &sounds) && count(r, 70U, &n) &&
         frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
-               m->vclip_play_time, vpage) &&
-        count(r, 60U, &n) && effects(r, n, bitmap_max, m, maps, vpage, linked, source_max);
+               m->vclip_play_time, vpage, &sounds) &&
+        count(r, 60U, &n) && effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds);
 }
 
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
@@ -322,7 +352,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     if (!effect_resources(r, m, effect_bitmap_max) ||
-        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL) ||
+        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */
