@@ -530,6 +530,15 @@ static int texture_translation(PigReader *r, unsigned char textures[BITMAP_SET_B
 #define MODEL_ANGLE_CAPACITY 10U
 #define MODEL_POINT_BYTES (MODEL_POINT_CAPACITY / 8U)
 
+/* Independent budget for expanded execution and nested interpreter
+   calls (validator policies). The normal DOS instance stack has five
+   physical slots; the caller consumes one or two before interpreting. */
+#define MODEL_EXECUTION_LIMIT 65536UL
+#define MODEL_CALL_LIMIT 64U
+#define MODEL_INSTANCE_CAPACITY 5U
+#define MODEL_ROOT_FULL 1U
+#define MODEL_ROOT_SEPARATE 2U
+
 /* Validator policies, not original format or runtime stack limits.
    Reference-counted slots hold only nonempty live summaries. */
 #define MODEL_ENTRY_LIMIT 256U
@@ -542,9 +551,14 @@ typedef struct PointSummary {
 } PointSummary;
 
 typedef struct ModelEntry {
-    unsigned long offset, uses;
-    unsigned char root, slot;
+    unsigned long offset, uses, commands;
+    unsigned char root, slot, calls, instances;
 } ModelEntry;
+
+typedef struct ModelCost {
+    unsigned long commands;
+    unsigned int calls, instances;
+} ModelCost;
 
 typedef struct ModelFlow {
     ModelEntry entries[MODEL_ENTRY_LIMIT];
@@ -664,7 +678,7 @@ static unsigned int model_entry_index(const ModelFlow *flow, unsigned long off)
     return lo;
 }
 
-static int model_add_entry(ModelFlow *flow, unsigned long off, int root)
+static int model_add_entry(ModelFlow *flow, unsigned long off, unsigned int root)
 {
     unsigned int i = model_entry_index(flow, off), j;
     ModelEntry *entry;
@@ -680,7 +694,7 @@ static int model_add_entry(ModelFlow *flow, unsigned long off, int root)
         entry->slot = MODEL_SUMMARY_NONE;
     }
     entry = &flow->entries[i];
-    if (root) entry->root = 1U;
+    if (root) entry->root |= (unsigned char)root;
     else ++entry->uses; /* <= 3*MODEL_COMMAND_LIMIT */
     return 1;
 }
@@ -694,11 +708,11 @@ static int model_stream(PigReader *r, unsigned long start, unsigned long size,
     ModelCommand cmd;
     flow->count = 0U;
     if (!model_enqueue(pending, &count, 0UL, size) ||
-        !model_add_entry(flow, 0UL, 1)) return 0;
+        !model_add_entry(flow, 0UL, MODEL_ROOT_FULL)) return 0;
     for (i = 0U; i < n; ++i) {
         off = le32(roots+4U*i);
         if (!model_enqueue(pending, &count, off, size) ||
-            !model_add_entry(flow, off, 1)) return 0;
+            !model_add_entry(flow, off, MODEL_ROOT_SEPARATE)) return 0;
     }
     while (count) {
         off = pending[--count];
@@ -719,11 +733,11 @@ static int model_stream(PigReader *r, unsigned long start, unsigned long size,
         if (cmd.first_call &&
             (cmd.first_call > size - off - 2UL ||
              !model_enqueue(pending, &count, off+cmd.first_call, size) ||
-             !model_add_entry(flow, off+cmd.first_call, 0))) return 0;
+             !model_add_entry(flow, off+cmd.first_call, 0U))) return 0;
         if (cmd.second_call &&
             (cmd.second_call > size - off - 2UL ||
              !model_enqueue(pending, &count, off+cmd.second_call, size) ||
-             !model_add_entry(flow, off+cmd.second_call, 0))) return 0;
+             !model_add_entry(flow, off+cmd.second_call, 0U))) return 0;
     }
     return 1;
 }
@@ -751,12 +765,32 @@ static int model_release(ModelFlow *flow, unsigned int i)
     return 1;
 }
 
+/* A called list executes once per edge, even when shared. Its
+   nested depths increase on a call, not on a tail continuation.
+   Sibling calls return before the next starts: use maxima, not sums.
+   Reject before addition; no expanded trace or overflow. */
+static int model_include_cost(ModelCost *sum, const ModelEntry *child,
+    unsigned int nested, unsigned int instance)
+{
+    unsigned int depth;
+    if (child->commands > MODEL_EXECUTION_LIMIT - sum->commands ||
+        child->calls > MODEL_CALL_LIMIT - nested ||
+        child->instances > MODEL_INSTANCE_CAPACITY - 1U - instance)
+        return 0;
+    sum->commands += child->commands;
+    depth = (unsigned int)child->calls + nested;
+    if (depth > sum->calls) sum->calls = depth;
+    depth = (unsigned int)child->instances + instance;
+    if (depth > sum->instances) sum->instances = depth;
+    return 1;
+}
+
 /* Sequential composition: R |= child.R & ~D; D |= child.D.
    For SORTNORM either child may execute first, so the combined
    R is precisely their union, as is D. Read both before releasing
    either slot (including two calls to the same entry). */
-static int model_compose(ModelFlow *flow, PointSummary *sum,
-    unsigned long first, unsigned long second, int both)
+static int model_compose(ModelFlow *flow, PointSummary *sum, ModelCost *cost,
+    unsigned long first, unsigned long second, int both, unsigned int nested)
 {
     unsigned int a = model_entry_index(flow, first), b = a, i;
     const PointSummary *x, *y;
@@ -770,6 +804,10 @@ static int model_compose(ModelFlow *flow, PointSummary *sum,
         y = model_summary(flow, b);
         if (!y) return 0;
     }
+    if (!model_include_cost(cost, &flow->entries[a], nested,
+            both ? 0U : nested) ||
+        (both && !model_include_cost(cost, &flow->entries[b], nested, 0U)))
+        return 0;
     for (i = 0U; i < MODEL_POINT_BYTES; ++i) {
         sum->required[i] |= (unsigned char)((x->required[i] | y->required[i]) &
             ~sum->defined[i]);
@@ -778,10 +816,18 @@ static int model_compose(ModelFlow *flow, PointSummary *sum,
     return model_release(flow, a) && (!both || model_release(flow, b));
 }
 
-static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum)
+static int model_keep(ModelFlow *flow, unsigned int i, const PointSummary *sum,
+    const ModelCost *cost)
 {
     ModelEntry *entry = &flow->entries[i];
     unsigned int j, any = 0U;
+    /* Even when the point summary is empty, entry costs differ.
+       Separate drawing has the stricter two-context caller budget. */
+    if ((entry->root & MODEL_ROOT_SEPARATE) &&
+        cost->instances > MODEL_INSTANCE_CAPACITY - 2U) return 0;
+    entry->commands = cost->commands;
+    entry->calls = (unsigned char)cost->calls;
+    entry->instances = (unsigned char)cost->instances;
     for (j = 0U; j < MODEL_POINT_BYTES; ++j) {
         if (entry->root && sum->required[j]) return 0;
         any |= (unsigned int)(sum->required[j] | sum->defined[j]);
@@ -807,6 +853,7 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
     unsigned int textures, ModelFlow *flow)
 {
     PointSummary sum;
+    ModelCost cost;
     ModelCommand cmd;
     unsigned long off, next, work = 0UL;
     unsigned int i = flow->count;
@@ -816,25 +863,29 @@ static int model_definitions(PigReader *r, unsigned long start, unsigned long si
         off = flow->entries[i].offset;
         next = i+1U < flow->count ? flow->entries[i+1U].offset : size;
         memset(&sum, 0, sizeof(sum));
+        cost.commands = 0UL;
+        cost.calls = cost.instances = 0U;
         for (;;) {
             if (off >= next || off > size-2UL || work == MODEL_COMMAND_LIMIT ||
+                cost.commands == MODEL_EXECUTION_LIMIT ||
                 !model_command(r, start, size, off, textures, &cmd, &sum) ||
                 cmd.length > next-off) return 0;
             ++work;
+            ++cost.commands;
             if (cmd.eof) break;
             if (cmd.first_call &&
                 (cmd.first_call > size-off-2UL ||
                  (cmd.second_call && cmd.second_call > size-off-2UL) ||
-                 !model_compose(flow, &sum, off+cmd.first_call,
-                     off+cmd.second_call, cmd.second_call != 0U))) return 0;
+                 !model_compose(flow, &sum, &cost, off+cmd.first_call,
+                     off+cmd.second_call, cmd.second_call != 0U, 1U))) return 0;
             off += cmd.length;
             if (off == next) {
                 if (i+1U == flow->count ||
-                    !model_compose(flow, &sum, off, 0UL, 0)) return 0;
+                    !model_compose(flow, &sum, &cost, off, 0UL, 0, 0U)) return 0;
                 break;
             }
         }
-        if (!model_keep(flow, i, &sum)) return 0;
+        if (!model_keep(flow, i, &sum, &cost)) return 0;
     }
     for (i = 0U; i < flow->count; ++i)
         if (flow->entries[i].uses) return 0;
