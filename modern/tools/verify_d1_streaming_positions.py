@@ -171,9 +171,22 @@ def self_test(exe):
             p.write_bytes(damaged)
             assert run(exe, s, p, l) == (8, 'PIG metadata', 0, (0,)*8)
             assert (s.read_bytes(), p.read_bytes()) == (save, damaged)
+        # Exercise the LOD gate through the resource-aware save reader
+        # with two independent valid point-root models. The terminal
+        # radius is not used in a threshold; the linked source is.
+        for link, radius, accepted in (
+                (0, -1, True), (1, 0, False), (3, 0, False),
+                (2, 42949672, True), (2, 42949673, False), (2, -1, False)):
+            candidate = pig_fixture((1, 1))
+            struct.pack_into('<i', candidate, 61754+726, radius)
+            candidate[61754+733] = link
+            p.write_bytes(candidate)
+            expected = good if accepted else (8, 'PIG metadata', 0, (0,)*8)
+            assert run(exe, s, p, l) == expected, (link, radius)
+            assert (s.read_bytes(), p.read_bytes(), l.read_bytes()) == (save, candidate, rdl)
         p.write_bytes(pig)
         assert all(path.read_bytes() == data for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)))
-    print('9 integrated synthetic diagnostic cases (including 2 morph resource rejections) and byte preservation passed')
+    print('15 integrated synthetic diagnostic cases (including 2 morph and 4 LOD resource rejections) and byte preservation passed')
 
 
 def lookup_self_test(exe):
