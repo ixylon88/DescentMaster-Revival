@@ -483,6 +483,39 @@ def override_self_test(exe):
     print('12 integrated override and part-mask cases; byte preservation passed')
 
 
+def inner_weapon_self_test(exe):
+    save, _, rdl, _, _, _ = fixture(3)
+    obj = FIXED_END+4+264
+    pig = pig_fixture((4,1,3))
+    # Inner model 1 has a larger normal texture list in its LOD model 2.
+    # A nonzero mask never uses that successor.
+    pig[62488+730],pig[62488+733],pig[63222+730] = 1,3,11
+    good = (0,'end of file',len(save),(2,0,0,0,0,0,0,0)+(0,)*8)
+    cases = (
+        (1,0,-1,1,0,True), (1,1,-1,1,2,True),
+        (1,2,-1,1,2,False), (2,4,-1,1,0,True),
+        (2,8,-1,1,2,False), (3,0,-1,1,2,False),
+        (127,0,-1,1,0,False), (128,8,-1,1,2,True),
+        (254,8,-1,1,2,True), (255,8,-1,1,2,True),
+        (127,8,0,1,0,True), (127,0,0,1,2,True),
+        (127,0xffffffff,584,0,2,True), (0,8,-1,1,0,True),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for inner,mask,override,render,nominal,accepted in cases:
+            pig[57832],pig[57834] = nominal,inner
+            changed = bytearray(save)
+            changed[obj+4],changed[obj+10],changed[obj+12] = 5,0,render
+            struct.pack_into('<Ii',changed,obj+252,mask,override)
+            p.write_bytes(pig)
+            s.write_bytes(changed)
+            expected = good if accepted else (8,'objects',obj+264,(0,)*16)
+            assert run(exe,s,p,l,locate=True) == expected, (inner,mask,override,render,nominal)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print(f'{len(cases)} integrated inner weapon model cases; byte preservation passed')
+
+
 def morph_state_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     robot = FIXED_END+4+264
@@ -831,6 +864,7 @@ def main():
         ai_index_self_test(exe)
         saved_model_self_test(exe)
         override_self_test(exe)
+        inner_weapon_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

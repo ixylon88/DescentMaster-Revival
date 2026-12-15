@@ -16,6 +16,17 @@ static int clip(const DmsD1PigMetadata *m, unsigned long id)
     return id < 70UL && m->vclip_frames[id] > 0U;
 }
 
+/* POLYOBJ.C uses the same saved flags for each draw. Nonzero masks
+   bypass LOD; zero selects a whole model with its own checked chain. */
+static int model_parts(const DmsD1PigMetadata *m, unsigned long model,
+    unsigned long parts)
+{
+    unsigned int n;
+    if (model >= m->models || model >= 85UL) return 0;
+    n = m->model_submodels[model];
+    return n >= 1U && n <= 10U && parts < (1UL << n);
+}
+
 /* VCLIP.C evaluates (nf-1)*timeleft before FIX.H fixdiv, whose
    signed x86 IDIV must produce a signed 32-bit quotient. Work with
    unsigned magnitudes and bound each operation before evaluating it. */
@@ -45,7 +56,7 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
 {
     unsigned int type = p[4], id = p[5], control = p[10], render = p[12];
     unsigned long v, model, parts;
-    unsigned int submodels, mode;
+    unsigned int mode, inner;
     if (type == 255U) return 1;
     if ((type == 2U || control == 1U) && id >= m->robots) return 0;
     if (type == 5U || control == 9U || render == 7U || render == 3U) {
@@ -75,13 +86,18 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
            caller-owned override list. Transient morph saves fail
            the structural object check separately. */
         if (render == 1U) {
-            submodels = m->model_submodels[model];
             parts = le32(p + 252U);
-            if (submodels < 1U || submodels > 10U ||
-                parts >= (1UL << submodels)) return 0;
+            if (!model_parts(m, model, parts)) return 0;
             if (v != 0xffffffffUL) {
                 mode = parts ? DMS_D1_OVERRIDE_PARTS : DMS_D1_OVERRIDE_WHOLE;
                 if (!(m->model_override_modes[model] & mode)) return 0;
+            } else if (type == 5U) {
+                /* OBJECT.C uses the actual saved OBJ_WEAPON/RT_POLYOBJ
+                   selectors, not Weapon_info.render_type. A signed
+                   negative inner byte skips the conditional near draw.
+                   Restore resets alt_textures; this is the normal list. */
+                inner = m->weapon_inner_model[id];
+                if (inner < 128U && !model_parts(m, inner, parts)) return 0;
             }
         }
     }

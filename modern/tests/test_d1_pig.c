@@ -1801,6 +1801,35 @@ static void override_metadata(void)
     check(build(), "restore after override metadata checks");
 }
 
+static void inner_model_metadata(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long start = 57832L;
+    check(build(), "inner model metadata fixture");
+    mutate(57828L, 5UL, 4U);
+    mutate(start + 2L, 0UL, 1U);
+    mutate(start + 115L + 2L, 127UL, 1U);
+    mutate(start + 230L + 2L, 128UL, 1U);
+    mutate(start + 345L + 2L, 254UL, 1U);
+    mutate(start + 460L + 2L, 255UL, 1U);
+    mutate(start + 575L + 2L, 99UL, 1U);
+    mutate(start + 29L*115L + 2L, 127UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) && m.weapons == 5U &&
+          m.weapon_inner_model[0] == 0U && m.weapon_inner_model[1] == 127U &&
+          m.weapon_inner_model[2] == 128U && m.weapon_inner_model[3] == 254U &&
+          m.weapon_inner_model[4] == 255U && m.weapon_inner_model[5] == 0U &&
+          m.weapon_inner_model[29] == 0U,
+          "raw inner bytes retained; unused weapon slots ignored");
+    mutate(start + 1L*115L, 2UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) && m.weapon_inner_model[1] == 127U,
+          "actual saved draw gate, not nominal weapon render type");
+    mutate(57828L, 31UL, 4U);
+    memset(&m, 255, sizeof(m)); memset(&zero, 0, sizeof(zero));
+    check(!dms_d1_pig_metadata(fixture, &m) &&
+          memcmp(&m, &zero, sizeof(m)) == 0, "failed metadata clears inner bytes");
+    check(build(), "restore after inner model checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1834,6 +1863,7 @@ static int self_test(void)
     morph_candidate();
     lod_bounds();
     override_metadata();
+    inner_model_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
