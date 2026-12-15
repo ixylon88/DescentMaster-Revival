@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560">
+  <title>Descent I: doppelte Sound-Zuordnung im PIG</title>
+  <desc>Beide Tabellenpaare werden in dieselben zwei Arrays geladen. Nur das zweite Paar bleibt für spätere Soundzugriffe erhalten. Abweichende Kopien sind ein synthetisches Prüfbeispiel, kein Befund an Originaldateien.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#405c79"/></marker>
+  </defs>
+  <rect width="1120" height="560" rx="16" fill="#fff"/>
+  <g font-family="sans-serif" fill="#172b42">
+    <text x="32" y="43" font-size="25" font-weight="bold">Descent I · Zwei Sound-Zuordnungen, ein Speicherzustand</text>
+    <text x="32" y="72" font-size="16">PIG-Metadaten in Leserichtung · jedes Tabellenpaar umfasst 500 Bytes</text>
+    <text x="32" y="111" font-size="17" font-weight="bold">PIG-Datei</text>
+    <rect x="32" y="125" width="207" height="75" rx="8" fill="#e1edfb" stroke="#7091bc"/>
+    <text x="49" y="151" font-size="17" font-weight="bold">Erstes Paar</text>
+    <text x="49" y="175" font-size="15">Sounds + AltSounds</text>
+    <rect x="247" y="125" width="351" height="75" rx="8" fill="#f2f4f7" stroke="#92a0b2"/>
+    <text x="266" y="151" font-size="17" font-weight="bold">Variable Metadaten</text>
+    <text x="266" y="175" font-size="15">Clips, Roboter, Modelle, weitere Tabellen</text>
+    <rect x="606" y="125" width="245" height="75" rx="8" fill="#dfeee1" stroke="#5b9d71"/>
+    <text x="624" y="151" font-size="17" font-weight="bold">Zweites Paar</text>
+    <text x="624" y="175" font-size="15">Sounds + AltSounds</text>
+    <rect x="859" y="125" width="229" height="75" rx="8" fill="#f2f4f7" stroke="#92a0b2"/>
+    <text x="877" y="151" font-size="17" font-weight="bold">Rest + Verzeichnis</text>
+    <text x="877" y="175" font-size="15">Verzeichnisbeginn D</text>
+    <path d="M136 200V247" stroke="#405c79" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+    <path d="M729 200V247" stroke="#405c79" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+    <rect x="32" y="250" width="461" height="103" rx="9" fill="#e1edfb" stroke="#7091bc"/>
+    <text x="50" y="279" font-size="17" font-weight="bold">Speicher nach dem ersten Lesen</text>
+    <text x="50" y="307" font-size="16">Sounds[250] · AltSounds[250]</text>
+    <text x="50" y="329" font-size="14">Vorläufig; noch keine spätere Sound-Nutzung.</text>
+    <path d="M493 301H604" stroke="#405c79" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+    <text x="548" y="288" font-size="13" text-anchor="middle">überschreibt</text>
+    <rect x="606" y="250" width="482" height="103" rx="9" fill="#dfeee1" stroke="#5b9d71"/>
+    <text x="624" y="279" font-size="17" font-weight="bold">Speicher nach dem zweiten Lesen</text>
+    <text x="624" y="307" font-size="16">Dieselben Arrays, nun mit zweitem Paar</text>
+    <text x="624" y="329" font-size="14">Maßgeblich für die folgenden Sound-Zugriffe.</text>
+    <rect x="32" y="379" width="1056" height="145" rx="9" fill="#f6f8fa" stroke="#a2aec0"/>
+    <text x="50" y="407" font-size="17" font-weight="bold">Synthetischer Gegenbeweis · AltSounds[i]</text>
+    <text x="50" y="435" font-size="15">Erste Kopie = 250 (außerhalb) · zweite Kopie = 255 (Auslassen)</text>
+    <text x="1068" y="435" text-anchor="end" font-size="16" font-weight="bold" fill="#28643b">AKZEPTIEREN</text>
+    <text x="50" y="464" font-size="15">Erste Kopie = 255 (Auslassen) · zweite Kopie = 250 (außerhalb)</text>
+    <text x="1068" y="464" text-anchor="end" font-size="16" font-weight="bold" fill="#a23838">ABLEHNEN</text>
+    <text x="50" y="498" font-size="14" fill="#53647a">Zweites Sounds bei D − 6640 + 1824; AltSounds 250 Bytes später. Prüfung nur für diese Retail-DOS-PIG-Struktur.</text>
+  </g>
+</svg>
