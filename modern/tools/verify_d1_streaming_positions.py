@@ -14,6 +14,36 @@ from verify_d1_points import load
 U = 65536
 
 
+def pig_fixture(submodels=(1,)):
+    # All declared robots reference model zero, including zero-gun
+    # types. Supply actual disjoint point definitions and a rooted
+    # parent tree, not an EOF-only model that cannot materialize.
+    base = 61754
+    payload = base + 734*len(submodels)
+    directory = payload + 22*sum(submodels) + 6640
+    pig = bytearray(directory+8)
+    for off, val in ((0, directory), (4, 584), (38440, 24),
+                     (57828, 30), (61282, 28), (61750, len(submodels))):
+        struct.pack_into('<I', pig, off, val)
+    for i in range(800):
+        struct.pack_into('<i', pig, 1608+26*i+22, -1)
+    for i in range(70):
+        struct.pack_into('<I', pig, 22916+82*i, 0xffffffff)
+    for i in range(30):
+        struct.pack_into('<H', pig, 36464+66*i, 65535)
+    for i, count in enumerate(submodels):
+        desc = base+734*i
+        struct.pack_into('<II', pig, desc, count, 22*count)
+        pig[desc+452] = 255
+        for j in range(count):
+            struct.pack_into('<I', pig, desc+12+4*j, 22*j)
+            # DEFP_START, one point, first=j, pad, zero vector, EOF.
+            struct.pack_into('<4H', pig, payload+22*j, 7, 1, j, 0)
+        payload += 22*count
+    assert payload+6640 == directory
+    return pig
+
+
 def fixture(segments=1, reactor=False):
     # Packed v25 RDL: a chain of cubes sharing real global face IDs.
     cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
@@ -46,17 +76,7 @@ def fixture(segments=1, reactor=False):
     rdl = b'LVLP' + struct.pack('<IIII', 1, 20, game, game+119) + mine + header
     hog = b'DHF' + b'LEVEL01.RDL\0\0' + struct.pack('<I', len(rdl)) + rdl
 
-    # Same bounded synthetic PIG metadata layout as test_d1_pig.c.
-    pig = bytearray(69140)
-    for off, val in ((0, 69132), (4, 584), (38440, 24), (57828, 30),
-                     (61282, 28), (61750, 1), (61754, 1), (61758, 4)):
-        struct.pack_into('<I', pig, off, val)
-    for i in range(800):
-        struct.pack_into('<i', pig, 1608+26*i+22, -1)
-    for i in range(70):
-        struct.pack_into('<I', pig, 22916+82*i, 0xffffffff)
-    for i in range(30):
-        struct.pack_into('<H', pig, 36464+66*i, 65535)
+    pig = pig_fixture()
 
     prefix = bytearray(FIXED_END)
     prefix[:8] = b'DGSS\x07\0\0\0'
@@ -142,8 +162,18 @@ def self_test(exe):
         s.write_bytes(save)
         result = run(exe, s, p, h, 'missing.rdl')
         assert result[:2] == (9, 'RDL geometry') and result[3] == (0,)*8
+        # An ordinary EOF model and a self-parent root are invalid
+        # for a declared robot, even without guns. Verify the
+        # integrated resource diagnostic rather than relaxing it.
+        for off, width in ((62488, 2), (61754+452, 1)):
+            damaged = bytearray(pig)
+            damaged[off:off+width] = bytes(width)
+            p.write_bytes(damaged)
+            assert run(exe, s, p, l) == (8, 'PIG metadata', 0, (0,)*8)
+            assert (s.read_bytes(), p.read_bytes()) == (save, damaged)
+        p.write_bytes(pig)
         assert all(path.read_bytes() == data for path, data in ((s, save), (p, pig), (l, rdl), (h, hog)))
-    print('7 integrated synthetic diagnostic cases and byte preservation passed')
+    print('9 integrated synthetic diagnostic cases (including 2 morph resource rejections) and byte preservation passed')
 
 
 def lookup_self_test(exe):
@@ -385,11 +415,12 @@ def saved_model_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     robot = FIXED_END+4+264
     save[robot+12] = 1
-    pig = bytearray(pig)
-    pig.extend(bytes(738))
-    for off, value in ((0, 69870), (61750, 2), (61754, 4),
-                       (62488, 3), (62492, 4), (38448, 1)):
-        struct.pack_into('<I', pig, off, value)
+    # The second model has four real roots, only three initially
+    # declared. Increasing its declared count exposes the fourth
+    # valid root rather than relying on aliases to EOF commands.
+    pig = pig_fixture((4, 4))
+    struct.pack_into('<I', pig, 62488, 3)
+    struct.pack_into('<I', pig, 38448, 1)
     struct.pack_into('<HH', pig, 38444+302, 1, 0)
     struct.pack_into('<h', pig, 53028, 3)
     with tempfile.TemporaryDirectory() as folder:

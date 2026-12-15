@@ -5261,3 +5261,153 @@ Editor oder C89-Kern.
 [Boss-Tabelle](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L399-L401) ·
 [Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
 [Reproduktion](../../modern/tools/README.md).
+
+
+
+## [PR #152](https://github.com/ixylon88/DescentMaster-Revival/pull/152) — C89: Morph-Punktquelle und Instanzstack (2026-12-15)
+
+Der wichtigste Unterschied zum normalen Polygoninterpreter ist
+jetzt im Validator verankert: Nicht jedes Polygonmodell ist ein
+Morph-Modell. Alle **deklarierten Roboter** aus der Robotertabelle
+sind Kandidaten, auch solche ohne Geschütze oder solche, die in
+den 30 untersuchten Originalleveln nicht materialisiert werden.
+Ein eigenes Level kann sie über seine Fabrikmaske auswählen.
+Die PIG-Werte der normalen Modelle bleiben auf den bisherigen
+1000-Punkte-Rahmen geprüft, nicht auf 200 beschränkt.
+
+### Zwei verschiedene Punktebereiche
+
+![Initialisierter Morph-Quellbereich, spätere Definitionen und Zusammenrechnung des Instanzstacks](figures/d1-morph-validation.svg)
+
+Jeder Untermodell-Einstieg muss mit einer nichtleeren
+Punktdefinition beginnen. Sie reserviert in der Morph-Quelle
+einen Bereich [b, b+n). Die physische Kapazität ist 200,
+also b+n ≤ 200; das Original enthält eine strengere Debug-
+Assertion b+n < 200. Unsere Prüfung verwendet ausdrücklich
+die physische Grenze und akzeptiert den exklusiven Endwert
+200. Die Bereiche der Untermodelle dürfen sich nicht
+überschneiden, denn fertige Untermodelle bleiben beim
+Materialisieren der Kinder sichtbar.
+
+Die Besonderheit lautet: Alle Punktdefinitionen, die während
+eines Morph-Interpreter-Aufrufs erreicht werden, lesen ab
+dem **Startpunkt b des aufrufenden Untermodells**, nicht ab
+dem Zielindex der jeweiligen Definition. Sie dürfen andere
+transformierte Zielpunkte definieren, sogar solche nahe
+Index 999. Aber sie dürfen nicht mehr alternative Punkte
+lesen, als der Einstieg initialisiert hat. Im obigen
+schematischen Beispiel sind vier Quellpunkte initialisiert:
+Eine spätere Definition von drei Punkten ist möglich, eine
+von fünf nicht, obwohl ihr Zugriff physisch noch in der
+Tabelle läge. Fremde Teildaten können zu diesem Zeitpunkt
+noch uninitialisiert sein.
+
+Wir führen dafür eine weitere skalare Zusammenfassung M ein:
+
+```text
+M = max(Anzahl aller erreichbaren Punktdefinitionen)
+M ≤ n
+```
+
+Statt jeden Aufruf einzeln auszuführen, übernehmen wir die
+bereits vorhandene Tabellenstruktur. Bei aufgerufenen Listen
+und Fortsetzungen wird das jeweilige Maximum einbezogen,
+auch bei beiden SORT-Zweigen oder mehrfach benutzten
+Unterlisten. Werte über 200 werden auf 201 gesättigt, weil
+mehr als 200 Punkte niemals in eine erlaubte Morph-Quelle
+passen. Ein Byte je Eintrag genügt und passt auf den
+betrachteten ABIs in die bestehende Strukturauffüllung.
+Der geschätzte feste Heap-Bedarf bleibt bei 13156 Bytes auf
+der üblichen 32-Bit-long-Ausrichtung, ohne zusätzliche
+Heap-Allokation. Ein kleiner 25-Byte-Bitvektor prüft pro
+Modell die disjunkten Quellbereiche. Der Zusatz liest
+nur zehn Parent-Bytes pro Kandidat und die kurzen
+Einstiegsköpfe erneut; höchstens 1232 logische Bytes für
+die Referenz, kein dritter vollständiger Modelldurchlauf.
+
+### Instanzgrenze über zwei Hierarchien
+
+Die Morph-Zeichnung läuft rekursiv durch die sichtbare
+Parent-Hierarchie und kann danach im Polygoninterpreter
+weitere SUBCALLs ausführen. Die beiden Verschachtelungen
+greifen auf denselben fünf Plätze großen Instanzstack zu.
+Bei einer Tiefe d im Parent-Baum und maximal I verschachtelten
+SUBCALLs muss gelten:
+
+```text
+1 + d + I ≤ 5
+```
+
+Das erste 1 ist die Instanz des Objekts, jede Parent-Kante
+fügt eine weitere hinzu. Bei Objekt → Kind → Enkel plus
+zwei SUBCALLs sind genau fünf Kontexte belegt. Ein weiterer
+SUBCALL wäre nicht zulässig. Geschwister-Aufrufe geben
+vor der Rückkehr ihren Platz wieder frei. Ein SORT-Befehl
+legt selbst keinen Instanzkontext an. Der Parent-Baum muss
+bis zum Wurzelindex 0 führen; der Parent-Wert der Wurzel
+darf auf keinen der deklarierten Knoten zeigen. Ein Zyklus
+oder ein verwaister Knoten scheitert. Die frühere normale
+Zwei-Kontext-Prüfung für separate Polygonzeichnungen bleibt
+unverändert bestehen.
+
+### Prüfergebnisse
+
+| Matrix | akzeptiert | abgelehnt | gesamt |
+|---|---:|---:|---:|
+| Normale synthetische Polygonfälle | 151 | 356 | 507 |
+| Gezielte Morph-Grenzfälle | 31 | 30 | 61 |
+| Erzeugte Morph-Programme | 110 | 290 | 400 |
+| Gezielte Registered-Referenzmutationen | 419 | 1309 | 1728 |
+| Allgemeine Registered-Polygonmutationen | 496 | 2017 | 2513 |
+
+1203 strikte C89/UBSan-Prüfungen bestanden (vorher 1132).
+Die 400 erzeugten Programme vergleichen den C89-Validator
+mit einem unabhängigen Python-Orakel auf der Grundlage des
+vorherigen Validators. Alle 78 Originalmodelle bestehen
+weiterhin, fünf identische Fingerprint-Vorkommen und
+unverändertes Referenzarchiv. Die allgemeine Matrix weist
+267 zuvor akzeptierte, jetzt abgelehnte Mutationen auf.
+Auch die historischen synthetischen Regressionsmatrizen
+für Objektbitmap, Eclip, RLE, Bitmap- und Soundverzeichnisse
+und aktive Sounds stimmen unverändert. Die Abbildung ist
+gerendert und visuell geprüft.
+
+Die historischen UV-Nachlesefälle aus PR #151 bleiben
+ausdrücklich zulässig. Wir prüfen tatsächlich initialisierte
+Quellen und belegte Instanzplätze, nicht erfundene Padding-
+Bytes hinter dem letzten Fächer. Die alte synthetische
+Roboter-Vorlage mit leerem EOF-Modell wurde durch gültige
+kleine künstliche Untermodelle ersetzt; reine Normalmodell-
+Tests benötigen keine Roboterdefinition. Die früheren
+Annahmen für unbenutzte Zero-Gun-Modellreferenzen und
+nur von der Geschützlogik nicht erreichte Parent-Zyklen
+sind bewusst verschärft.
+
+[Morph-Quellbereiche](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L172-L274) ·
+[Alternative Punktdefinitionen](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INTERP.ASM#L710-L737) ·
+[Morph-Zeichnung der Hierarchie](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L455-L569) ·
+[Instanzstack](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/INSTANCE.ASM#L65-L125) ·
+[Formatreferenz](../file-formats/D1_PIG_METADATA.md) ·
+[Reproduktion](../../modern/tools/README.md).
+
+Kein Originalspiel-Test, kein Plattform-Build und keine
+Änderung am Writer. Nächster Abschnitt: LOD/Simpler-Model-
+Verweise und alternative Texturlisten im tatsächlichen
+Aufruferkontext; außerdem bleiben Demo-/Netzpfad, Geometrie
+und Cache-Lebensdauer offen. #54 bleibt geöffnet.
+
+
+**CI-Nachtrag zu PR #152:** Der erste Linux-Integrationstest
+scheiterte, da seine künstliche PIG 24 Roboter auf ein
+Modell mit bloßem EOF verwies. Genau das weist die neue
+Morph-Prüfung zu Recht ab. Die Testdaten enthalten nun
+gültige synthetische Punktdefinitionen, disjunkte Bereiche
+und einen Parent-Baum. Beim Test des gespeicherten
+Modellwechsels wird ein vierter tatsächlich vorhandener
+Untermodell-Einstieg freigegeben. Zwei zusätzliche
+Negativfälle verifizieren, dass eine ungültige Punktdefinition
+und eine auf sich selbst verweisende Wurzel als PIG-Ressourcenfehler
+zurückgewiesen werden, ohne die Eingaben zu ändern. Der zuvor
+rote vollständige GCC/C89-Core-Testschritt lief lokal anschließend
+mit Exitcode 0 durch. Die Validierungsregeln des Kerns blieben
+unverändert. [Reproduktion](../../modern/tools/README.md).

@@ -26,7 +26,7 @@ static int build(void)
     int ok;
     if (!f) return 0;
     ok = put(f, 0L, 69132UL, 4U) && put(f, 4L, 584UL, 4U) &&
-         put(f, 38440L, 24UL, 4U) && put(f, 57828L, 30UL, 4U) &&
+         put(f, 38440L, 0UL, 4U) && put(f, 57828L, 30UL, 4U) &&
          put(f, 61282L, 28UL, 4U) && put(f, 61750L, 1UL, 4U) &&
          put(f, 61754L, 10UL, 4U) && put(f, 61758L, 4UL, 4U) &&
          put(f, 69132L, 0UL, 4U) && put(f, 69136L, 0UL, 4U);
@@ -40,6 +40,39 @@ static int build(void)
         put(f, 38444L + 486L*17L + 298L, 1UL, 1U) &&
         put(f, 38444L + 486L*23L + 298L, 2UL, 1U) &&
         put(f, 38444L + 486L*29L + 298L, 255UL, 1U);
+    return fclose(f) == 0 && ok;
+}
+
+/* Robot tests need real, disjoint initial point ranges rather than
+   the old normal-render-only EOF fixture. Each root uses one point;
+   the descriptor tree is a star. Optional second model for sharing
+   and cross-model reference tests. No original geometry is used. */
+static int build_robot_models(unsigned int first, unsigned int second)
+{
+    FILE *f;
+    unsigned int i, j, n, models = second ? 2U : 1U;
+    long desc, payload = 61754L+734L*models, at, end;
+    int ok;
+    if (!build()) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    end = payload+22L*(first+second)+6640L;
+    ok = put(f, 0L, (unsigned long)end, 4U) &&
+        put(f, 38440L, 24UL, 4U) && put(f, 61750L, models, 4U) &&
+        put(f, end, 0UL, 4U) && put(f, end+4L, 0UL, 4U);
+    for (i = 0U; ok && i < models; ++i) {
+        desc = 61754L+734L*i;
+        n = i ? second : first;
+        ok = put(f, desc, n, 4U) && put(f, desc+4L, 22UL*n, 4U) &&
+            put(f, desc+452L, 255UL, 1U);
+        for (j = 0U; ok && j < n; ++j) {
+            at = payload+22L*j;
+            ok = put(f, desc+12L+4L*j, 22UL*j, 4U) &&
+                put(f, at, 7UL, 2U) && put(f, at+2L, 1UL, 2U) &&
+                put(f, at+4L, j, 2U);
+        }
+        payload += 22L*n;
+    }
     return fclose(f) == 0 && ok;
 }
 
@@ -88,7 +121,7 @@ static void robot_capacity(void)
     check(dms_d1_pig_metadata(fixture, &m), "zero-gun animation lists ignored");
     mutate(first + 486L*29L + 4L, 0xffffffffUL, 4U);
     check(dms_d1_pig_metadata(fixture, &m), "unused robot slot ignored");
-    check(build(), "restore fixture after robot capacity tests");
+    check(build_robot_models(10U, 0U), "restore fixture after robot capacity tests");
 }
 
 static void joint_indices(void)
@@ -123,7 +156,7 @@ static void joint_indices(void)
     mutate(first + 486L + 302L, 1UL, 2U);
     mutate(first + 486L + 304L, 7UL, 2U);
     check(!dms_d1_pig_metadata(fixture, &m), "second active robot marks same joint");
-    check(build(), "restore fixture after joint index tests");
+    check(build_robot_models(10U, 0U), "restore fixture after joint index tests");
 }
 
 static void model_bounds(void)
@@ -166,17 +199,8 @@ static void model_bounds(void)
     check(dms_d1_pig_metadata(fixture, &m), "shared model meets maximum requirement");
     mutate(first + 4L, 0UL, 4U);
     mutate(first, 0xffffffffUL, 4U);
-    check(dms_d1_pig_metadata(fixture, &m), "zero-gun model not consumed by this check");
-    check(build(), "restore fixture before cross-model tests");
-    /* Add a second 734-byte descriptor and four-byte payload. The old
-       directory lies in zero-filled metadata and remains harmless. */
-    mutate(0L, 69870UL, 4U);
-    mutate(61750L, 2UL, 4U);
-    mutate(61754L, 4UL, 4U);
-    mutate(62488L, 3UL, 4U);
-    mutate(62492L, 4UL, 4U);
-    mutate(69870L, 0UL, 4U);
-    mutate(69874L, 0UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "zero-gun model consumed by morph producer");
+    check(build_robot_models(4U, 3U), "two independent morph candidate models");
     mutate(first + 4L, 1UL, 4U);
     mutate(first + 302L, 1UL, 2U);
     mutate(joint, 3UL, 2U);
@@ -187,7 +211,7 @@ static void model_bounds(void)
     check(!dms_d1_pig_metadata(fixture, &m), "shared joint must fit both models");
     mutate(joint, 2UL, 2U);
     check(dms_d1_pig_metadata(fixture, &m), "shared joint fits both models");
-    check(build(), "restore fixture after model bounds tests");
+    check(build_robot_models(10U, 0U), "restore fixture after model bounds tests");
 }
 
 static void parent_chains(void)
@@ -212,7 +236,7 @@ static void parent_chains(void)
     mutate(parents + 1L, 3UL, 1U);
     check(!dms_d1_pig_metadata(fixture, &m), "three-node cycle");
     mutate(first + 104L, 0UL, 1U);
-    check(dms_d1_pig_metadata(fixture, &m), "unreachable cycle and root byte ignored");
+    check(!dms_d1_pig_metadata(fixture, &m), "morph consumes otherwise gun-unreachable cycle");
     mutate(first + 486L + 4L, 1UL, 4U);
     mutate(first + 486L + 104L, 2UL, 1U);
     check(!dms_d1_pig_metadata(fixture, &m), "second robot contributes gun chain");
@@ -220,12 +244,17 @@ static void parent_chains(void)
     check(dms_d1_pig_metadata(fixture, &m), "shared model valid again");
     mutate(first + 486L + 4L, 0UL, 4U);
     mutate(parents + 2L, 2UL, 1U);
-    check(dms_d1_pig_metadata(fixture, &m), "zero-gun robot does not contribute chain");
+    check(!dms_d1_pig_metadata(fixture, &m), "morph requires all parent chains even without gun");
     mutate(61754L, 10UL, 4U);
     mutate(first + 104L, 9UL, 1U);
     for (i = 1U; i < 10U; ++i)
         mutate(parents + (long)i, i - 1U, 1U);
-    check(dms_d1_pig_metadata(fixture, &m), "maximum nine-edge chain accepted");
+    check(!dms_d1_pig_metadata(fixture, &m), "nine-edge chain exceeds morph instance stack");
+    mutate(parents + 5L, 0UL, 1U);
+    mutate(parents + 9L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "four-edge chains fit five morph contexts");
+    mutate(parents + 5L, 4UL, 1U);
+    mutate(parents + 9L, 8UL, 1U);
     mutate(parents + 1L, 9UL, 1U);
     check(!dms_d1_pig_metadata(fixture, &m), "nine-node cycle rejected");
     check(build(), "restore fixture after parent chain tests");
@@ -1557,10 +1586,96 @@ static void polygon_glow(void)
     check(build(), "restore fixture after glow checks");
 }
 
+static void morph_candidate(void)
+{
+    const long p = 62488L, desc = 61754L, first = 38444L;
+    /* A robot may be selected even when the gun count is zero. */
+    check(polygon_payload(4UL, 1U, 0U), "normal EOF candidate boundary");
+    check(polygon_result(1), "normal EOF model is not subject to morph");
+    mutate(first, 1UL, 4U);
+    check(polygon_result(1), "unused robot record is ignored");
+    mutate(38440L, 1UL, 4U);
+    check(polygon_result(0), "zero-gun model beyond declared count");
+    mutate(first, 85UL, 4U);
+    check(polygon_result(0), "zero-gun model beyond physical count");
+    mutate(first, 0xffffffffUL, 4U);
+    check(polygon_result(0), "zero-gun negative model");
+    mutate(first, 0UL, 4U);
+    mutate(desc+452L, 255UL, 1U);
+    check(polygon_result(0), "morph root cannot begin at EOF");
+
+    check(polygon_payload(26UL, 1U, 0U), "one point source fixture");
+    mutate(38440L, 1UL, 4U);
+    mutate(desc+452L, 255UL, 1U);
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+4L, 199UL, 2U);
+    check(polygon_result(1), "physical exclusive end 200 is safe");
+    mutate(p+4L, 200UL, 2U);
+    check(polygon_result(0), "morph source begins beyond capacity");
+    mutate(38440L, 0UL, 4U);
+    check(polygon_result(1), "normal destination 200 is valid");
+    mutate(p+4L, 999UL, 2U);
+    check(polygon_result(1), "normal destination 999 is valid");
+
+    check(polygon_payload(44UL, 2U, 0U), "adjacent source slices");
+    mutate(38440L, 1UL, 4U);
+    mutate(desc+452L, 255UL, 1U);
+    mutate(desc+16L, 22UL, 4U);
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+22L, 7UL, 2U);
+    mutate(p+24L, 1UL, 2U);
+    mutate(p+26L, 1UL, 2U);
+    check(polygon_result(1), "adjacent root ranges and rooted tree");
+    mutate(p+26L, 0UL, 2U);
+    check(polygon_result(0), "two live roots overlap");
+    mutate(p+26L, 1UL, 2U);
+    mutate(desc+16L, 0UL, 4U);
+    check(polygon_result(0), "aliased root overlaps itself");
+    mutate(desc+16L, 22UL, 4U);
+    mutate(desc+452L, 1UL, 1U);
+    check(polygon_result(0), "root appears as child of another node");
+    mutate(desc+452L, 255UL, 1U);
+    mutate(desc+453L, 255UL, 1U);
+    check(polygon_result(0), "orphan child");
+    mutate(desc+453L, 0UL, 1U);
+    check(polygon_result(1), "restored root tree");
+
+    /* A later definition may write different rotated destination
+       slots but must read from the initialized entry prefix. */
+    check(polygon_payload(54UL, 1U, 0U), "later alternate definition fixture");
+    mutate(38440L, 1UL, 4U);
+    mutate(desc+452L, 255UL, 1U);
+    mutate(p, 7UL, 2U);
+    mutate(p+2L, 1UL, 2U);
+    mutate(p+4L, 199UL, 2U);
+    mutate(p+20L, 7UL, 2U);
+    mutate(p+22L, 1UL, 2U);
+    mutate(p+24L, 999UL, 2U);
+    check(polygon_result(1), "alternate source count fits despite high destination");
+    mutate(p+22L, 2UL, 2U);
+    mutate(p+24L, 998UL, 2U);
+    check(polygon_result(0), "later definition exceeds initialized source prefix");
+    mutate(p+4L, 10UL, 2U);
+    check(polygon_result(0), "uninitialized source even inside physical table");
+
+    /* Extra U/V fetch at fan end is not validated as stored data. */
+    check(polygon_payload(142UL, 1U, 1U), "textured morph fan fixture");
+    mutate(38440L, 1UL, 4U);
+    mutate(desc+452L, 255UL, 1U);
+    mutate(p, 1UL, 2U);
+    mutate(p+2L, 4UL, 2U);
+    mutate(p+52L, 3UL, 2U);
+    mutate(p+54L, 4UL, 2U);
+    check(polygon_result(1), "quad fan with only EOF after UVLs accepted");
+    check(build(), "restore normal fixture after morph checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
-    check(build(), "build fixture");
+    check(build_robot_models(10U, 0U), "build valid robot metadata fixture");
     check(dms_d1_pig_metadata(fixture, &m), "valid metadata");
     check(m.textures == 584U && m.robots == 24U && m.weapons == 30U &&
           m.powerups == 28U && m.models == 1U, "resource counts");
@@ -1587,6 +1702,7 @@ static int self_test(void)
     point_definitions();
     polygon_execution();
     polygon_glow();
+    morph_candidate();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

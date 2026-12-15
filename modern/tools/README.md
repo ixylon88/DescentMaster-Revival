@@ -3325,3 +3325,127 @@ Not a full validator, does not run the engine or enforce
 new C89 conditions. Custom levels, demo and network
 callers and arbitrary runtime conditions not exercised.
 No local platform builds or save matrix; CI separate.
+
+
+
+## D1 candidate-only morph validation (C89, [PR #152](https://github.com/ixylon88/DescentMaster-Revival/pull/152))
+
+From repository root with a free worktree path. GCC 14.2.0,
+Python 3.12.16, libarchive.so.13, Inkscape 1.4.
+
+```sh
+git worktree add --detach /tmp/dms-pre-morph 745e54b4cfa8fde49322954a97486c0768be11ac
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    /tmp/dms-pre-morph/modern/core/dms_d1_pig.c /tmp/dms-pre-morph/modern/tests/test_d1_pig.c -o /tmp/pig-pre-morph
+gcc -std=c89 -pedantic-errors -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O2 \
+    modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o /tmp/pig-morph
+/tmp/pig-pre-morph
+/tmp/pig-morph
+python modern/tools/inspect_d1_morph_models.py --self-test
+python modern/tools/verify_d1_morph_models.py /tmp/pig-pre-morph /tmp/pig-morph \
+    --archive /path/to/local-reference.7z
+# Without --archive: normal-only, focused and generated synthetic cases.
+# Earlier baseline executables from the corresponding sections:
+python modern/tools/verify_d1_object_bitmaps.py /tmp/pig-pre-object /tmp/pig-morph
+python modern/tools/verify_d1_eclip_basics.py /tmp/pig-morph
+python modern/tools/verify_d1_rle_rows.py /tmp/pig-old /tmp/pig-morph
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-pre140 /tmp/pig-morph --rle
+python modern/tools/verify_d1_sound_directory.py /tmp/dms-pre-directory-reader /tmp/pig-morph --large-sparse
+python modern/tools/verify_d1_active_sounds.py /tmp/dms-active-old-reader /tmp/pig-morph
+inkscape docs/research/figures/d1-morph-validation.svg --export-type=png --export-filename=/tmp/d1-morph-validation.png
+```
+
+Large-sparse test requires cheap sparse filesystem and 64-bit
+long. Baseline C89 1132, current 1203, no failures. The Python
+differential tool uses the merged normal-reader predicates and
+an independent set-based, per-command morph oracle. 507 normal
+polygon trials (151/356), 61 focused (31/30), 400 fixed-seed
+152 generated (110/290), 1728 targeted reference (419/1309),
+2513 general reference (496/2017). All 400 generated cases
+and the focused baseline probes accepted by old reader.
+Earlier accepted stdout unchanged. Targeted matrix mutates
+declared robot model index, candidate root parents and
+DEFP_START first values. Reference PIG SHA-256
+093f9cc029200e9d71d5e14f2f06e5e876a658dd64dc664d6911c5d24d7b64fe,
+five matches, archive unchanged. All 78 unmodified models pass.
+Existing morph inspector self-test 51 passed. Historical
+matrices: object 456 (343/113), Eclip 33 (15/18), RLE 426
+(124/302), bitmap+RLE 302 (203/99), sound 1289 (775/514)
+plus 2 aggregate and 2 sparse (1/1 each), active sounds 4356
+(3752/604). SVG rendered and inspected.
+
+Exact tested Git blobs (local sources reconstructed from merged
+base 745e54b4cfa8fde49322954a97486c0768be11ac, not full checkout):
+
+- modern/core/dms_d1_pig.c: 5ea8928e118687dd7e8088372aefd76cfdfbcf06
+- modern/core/dms_d1_pig.h: 430c43287fad0062955b27720b724215d7fd74dc
+- modern/tests/test_d1_pig.c: 88158b6edb0ee06978fb90763907030903f0205c
+- modern/tools/verify_d1_morph_models.py: 25de98c50d0b98a12334c47bbc4c5f70528fedcc
+- modern/tools/inspect_d1_morph_models.py: 725dd301c80fadcda08a98481c7af4ebc8085536
+- modern/tools/inspect_d1_polygon_commands.py: 243912762617dcc38fd8e0a63974ffdc30322e86
+- modern/tools/inspect_d1_object_bitmaps.py: e20d492e17897d31280ce268d37c67d123675c18
+- modern/tools/inspect_d1_wall_bitmaps.py: 7cc6f4b535b3a3fff7f4fd7e12618d70149fd06e
+- modern/tools/inspect_d1_side_textures.py: 996309eef2cd072e5eabaf08bf2cd538c39040c4
+- modern/tools/audit_d1_assets.py: 0c98205299c2cac98ac6680830ecf3ae5ba54776
+- modern/tools/verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- modern/tools/verify_d1_polygon_commands.py: 06cd28dd194d27613afaa6b0197061ea48496d71
+- modern/tools/verify_d1_polygon_glow.py: 44b516543cf7e9db895462d6006e26f6e2860324
+- modern/tools/verify_d1_polygon_execution.py: 29b53352cdecd1793c5bac4e8c6491d49a7852a1
+- modern/tools/verify_d1_object_bitmaps.py: f1e3db3c83c15296d842fb7cc042a76489edccbd
+- modern/tools/verify_d1_rle_rows.py: edd0cca771ba638c29c4e25806d16d24f0a31344
+- modern/tools/inspect_d1_rle_rows.py: 1d5f2207e27b834b7bfa85dc328421166273acd9
+- modern/tools/verify_d1_bitmap_bounds.py: f43b17dd21aa8a28520e4f66728dec1584b320c8
+- modern/tools/verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- modern/tools/verify_d1_active_sounds.py: 1e467824132840e81d198182795149129412a4cd
+- modern/tools/verify_d1_point_definitions.py: be456b073fa74f6e7540e6b2cfbf25a9c92f5824
+- docs/research/figures/d1-morph-validation.svg: 40c483cf4370e8493c29c81f4c5837b3334c1ab4
+
+Baseline core/test blobs from #150 8e3efb1b646121b27dfed969033a7eb0ddd0129a /
+ab09ed17091dd70b85a7bb5d90dee3691004e2b4.
+Earlier regression baseline sources/blobs as documented above.
+C89 normal model checks remain separate; no original-game run,
+local platform build or full save matrix. CI tracked separately.
+
+
+### PR #152 integrated fixture follow-up
+
+Initial GitHub C89 Conformance job
+[152336152212](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49484609430/job/152336152212)
+stopped in verify_d1_streaming_positions.py because its
+synthetic PIG declared 24 robots referencing an EOF-only model.
+The tightened validator correctly refused that fixture. The
+fixture now emits synthetic one-point DEFP_START records with
+disjoint slices, root parent 255 and valid computed model and
+directory lengths. The saved-model test uses two complete
+four-root payloads, initially declares only three roots for the
+second (non-robot) model and then exposes its fourth root. No
+expectation or validation rule weakened. Two integrated
+negative cases corrupt the candidate root opcode and root
+parent separately and require status 8, PIG metadata, offset
+zero, cleared counters and unchanged save data.
+
+Reproduce the integrated check with exactly the compile
+command in the C89 Conformance workflow:
+
+```sh
+cc -std=c89 -pedantic -Wall -Wextra -Werror \
+  modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c \
+  modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c \
+  modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
+  modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
+  modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_structure.c \
+  -o /tmp/dms-d1-structure-tests
+python3 modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+```
+
+GCC 14.2.0 / Python 3.12.16: full previously failed workflow
+step "Check C89 language rules and run core tests" replayed
+locally from first command to last, including 1203 PIG tests,
+all integrated position/resource tests (nine initial cases,
+two new negative cases) and later core/diagnostic tests,
+exit zero. Not a local execution of the remaining CI steps
+or Windows build. Reconstructed 95 source/dependency files
+from pre-fix PR head 54778f2e7bbcbc1cbecc2e1bc62e2c96c84c11e1: all 94 unchanged
+local blob IDs matched that head exactly. The only changed
+executed source is modern/tools/verify_d1_streaming_positions.py,
+blob a3855eeb89b7b5f357074d25101a3c5262bf5520.
