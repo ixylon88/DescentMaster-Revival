@@ -1672,6 +1672,99 @@ static void morph_candidate(void)
     check(build(), "restore normal fixture after morph checks");
 }
 
+/* Independent normal-only descriptors with EOF streams, no robots.
+   A chain with N nodes has N-1 nonzero links. */
+static int lod_fixture(unsigned int n)
+{
+    FILE *f;
+    unsigned int i;
+    long desc, d = 61754L + 738L*n + 6640L;
+    int ok;
+    if (!build()) return 0;
+    f = fopen(fixture, "r+b");
+    if (!f) return 0;
+    ok = put(f, 0L, (unsigned long)d, 4U) &&
+        put(f, 61750L, n, 4U) &&
+        put(f, d, 0UL, 4U) && put(f, d+4L, 0UL, 4U);
+    for (i = 0U; ok && i < n; ++i) {
+        desc = 61754L + 734L*i;
+        ok = put(f, desc, 1UL, 4U) && put(f, desc+4L, 4UL, 4U) &&
+            put(f, desc+726L, 65536UL, 4U) &&
+            put(f, desc+733L, i+1U < n ? i+2U : 0U, 1U);
+    }
+    return fclose(f) == 0 && ok;
+}
+
+static void lod_bounds(void)
+{
+    const long r0 = 61754L+726L, r1 = r0+734L, r2 = r1+734L;
+    const long l0 = r0+7L, l1 = r1+7L, l2 = r2+7L;
+    const long r83 = r0+83L*734L, l84 = l0+84L*734L;
+    check(lod_fixture(1U), "one terminal model");
+    mutate(r0, 0xffffffffUL, 4U);
+    check(polygon_result(1), "unconsumed terminal radius ignored");
+    mutate(l0, 1UL, 1U);
+    check(polygon_result(0), "one-based self cycle");
+    mutate(l0, 2UL, 1U);
+    check(polygon_result(0), "link beyond declared count");
+    mutate(l0, 255UL, 1U);
+    check(polygon_result(0), "link beyond physical capacity");
+    check(lod_fixture(3U), "three-model LOD chain");
+    check(polygon_result(1), "ordinary finite chain");
+    mutate(r0, 42949672UL, 4U);
+    mutate(r1, 21474836UL, 4U);
+    check(polygon_result(1), "stage one and two exact floor boundaries");
+    mutate(r0, 42949673UL, 4U);
+    check(polygon_result(0), "stage one threshold overflow");
+    mutate(r0, 1UL, 4U);
+    mutate(r1, 21474837UL, 4U);
+    check(polygon_result(0), "stage two overflow despite valid stage one");
+    mutate(l0, 0UL, 1U);
+    check(polygon_result(1), "direct start at second model resets stage");
+    mutate(l0, 2UL, 1U);
+    mutate(r1, 0x80000000UL, 4U);
+    check(polygon_result(0), "negative linked radius");
+    mutate(r1, 0xffffffffUL, 4U);
+    check(polygon_result(0), "minus one linked radius");
+    mutate(r1, 0UL, 4U);
+    check(polygon_result(1), "zero threshold still has bounded chain");
+    mutate(r2, 0x80000000UL, 4U);
+    check(polygon_result(1), "negative unconsumed target radius");
+    mutate(l1, 1UL, 1U);
+    check(polygon_result(0), "two-model loop");
+    mutate(l1, 3UL, 1U);
+    mutate(l2, 1UL, 1U);
+    mutate(r2, 0UL, 4U);
+    check(polygon_result(0), "three-model loop even with zero radius");
+    mutate(l0, 0UL, 1U);
+    mutate(l1, 1UL, 1U);
+    mutate(l2, 2UL, 1U);
+    check(polygon_result(1), "backward IDs form a valid acyclic chain");
+    mutate(r1, 21474837UL, 4U);
+    check(polygon_result(0), "backward chain stage two overflow");
+    mutate(r1, 1UL, 4U);
+    mutate(l2, 1UL, 1U);
+    check(polygon_result(1), "two starts share terminal target");
+    mutate(l0, 2UL, 1U);
+    check(polygon_result(0), "cycle reached from another start");
+    mutate(l0, 0UL, 1U);
+    mutate(r0+4L, 50UL, 1U);
+    check(polygon_result(1), "normal target may use more textures than source");
+
+    check(lod_fixture(85U), "maximum number of declared models");
+    mutate(r83, 511305UL, 4U);
+    check(polygon_result(1), "stage 84 floor boundary and target ID 84");
+    mutate(r83, 511306UL, 4U);
+    check(polygon_result(0), "stage 84 threshold overflow");
+    mutate(r83, 0UL, 4U);
+    check(polygon_result(1), "stage 84 zero radius");
+    mutate(l84, 1UL, 1U);
+    check(polygon_result(0), "85-model cycle");
+    mutate(l84, 86UL, 1U);
+    check(polygon_result(0), "target ID 85 beyond physical limit");
+    check(build(), "restore fixture after LOD tests");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1703,6 +1796,7 @@ static int self_test(void)
     polygon_execution();
     polygon_glow();
     morph_candidate();
+    lod_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
