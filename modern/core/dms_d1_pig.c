@@ -52,6 +52,8 @@ static int count(PigReader *r, unsigned int max, unsigned int *out)
 /* Fixed layout after the variable model payloads, before the directory. */
 #define PIG_FIXED_TAIL 6640UL
 #define PIG_FINAL_SOUND_MAP 1824UL
+#define PIG_PLAYER_EXP_VCLIP 1684UL
+#define SOUND_SET_BYTES ((250U + 7U) / 8U)
 
 /* Bitmap zero is the built-in placeholder, not a directory record.
    Track potential wall and model textures; other consumers differ. */
@@ -142,18 +144,37 @@ static int frames(PigReader *r, unsigned char *out, unsigned int slots,
     return 1;
 }
 
+/* The selector returns the small-explosion clip for any signed
+   negative value. Do not truncate an out-of-range positive ID. */
+static unsigned char explosion_clip(unsigned long raw, unsigned long negative)
+{
+    if (raw >= negative) return 2U;
+    return raw < 70UL ? (unsigned char)raw : 255U;
+}
+
+static void robot_explosion(DmsD1ExplosionMetadata *m, unsigned int id,
+    const unsigned char b[4], const unsigned char sound_slots[SOUND_SET_BYTES])
+{
+    unsigned int sound = le16(b + 2U);
+    m->robot_exp2_vclip[id] = explosion_clip(le16(b), 0x8000UL);
+    m->robot_exp2_sound_ok[id] = sound >= 0x8000U ||
+        (sound < 250U && is_marked(sound_slots, sound));
+}
+
 /* Record the minimum number of submodels required by active gun and
    joint references. Zero-gun animation lists are not consumed by the
    normal AI animation routine. */
 static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     const unsigned char indices[600], unsigned char required[85],
-    unsigned int gun_starts[85])
+    unsigned int gun_starts[85], DmsD1ExplosionMetadata *e, unsigned int id,
+    const unsigned char sound_slots[SOUND_SET_BYTES])
 {
     unsigned char b[486];
     unsigned long guns, model;
     unsigned int i, n, offset, j, index, need = 1U;
     unsigned int joint_need = 0U;
     if (!take(r, b, sizeof(b))) return 0;
+    if (e) robot_explosion(e, id, b + 116U, sound_slots);
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
     *boss = b[298];
@@ -412,10 +433,11 @@ typedef struct EffectRange {
     unsigned int count;
 } EffectRange;
 
-/* Keep lookup summaries local to the effect section, not the robot walk. */
+/* Keep full lookup summaries local to the effect section. The robot
+   walk only needs one bit per logical sound slot. */
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES],
-    EffectRange *range)
+    EffectRange *range, unsigned char sound_slots[SOUND_SET_BYTES])
 {
     unsigned char maps[1600], linked[60];
     SoundReferences sounds;
@@ -426,6 +448,12 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
         frames(r, m->vclip_frames, 70U, 82U, 30U, 0, m->vclip_positive_time,
                m->vclip_play_time, vpage, &sounds) &&
         count(r, 60U, &n))) return 0;
+    if (sound_slots) {
+        unsigned int i;
+        memset(sound_slots, 0, SOUND_SET_BYTES);
+        for (i = 0U; i < 250U; ++i)
+            if (sounds.logical_ok[i]) set_bit(sound_slots, i);
+    }
     range->start = r->pos;
     range->count = n;
     return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps);
@@ -1146,19 +1174,20 @@ static int model_lod(unsigned int count, const unsigned char links[85],
     return 1;
 }
 
-static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
+static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetadata *e,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
     unsigned char pointers[OBJECT_SET_BYTES], model_tail[8];
+    unsigned char sound_slots[SOUND_SET_BYTES];
     unsigned char lod_links[85], lod_limits[85], lod_textures[85];
     EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, e ? sound_slots : NULL) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -1168,11 +1197,16 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         !joints(r, indices)) return 0;
     joint_end = r->pos;
     if (!seek_to(r, robot_start)) return 0;
-    /* Do not interpret unused capacity or enforce canonical boss flags. */
+    /* For undeclared robots read only the two fields that a scheduled
+       explosion can address. Do not validate dormant metadata here. */
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
             if (!robot(r, &m->boss_flags[i], &m->robot_joint_min[i],
-                indices, required, gun_starts)) return 0;
+                indices, required, gun_starts, e, i, sound_slots)) return 0;
+        } else if (e) {
+            if (!skip(r, 116UL) || !take(r, b, 4U) || !skip(r, 366UL))
+                return 0;
+            robot_explosion(e, i, b, sound_slots);
         } else if (!skip(r, 486UL)) return 0;
     }
     if (!seek_to(r, joint_end) || !count(r, 30U, &m->weapons)) return 0;
@@ -1214,6 +1248,13 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         payload != r->limit - r->pos - PIG_FIXED_TAIL) return 0;
     tail = r->pos + payload;
     if (!model_payloads(r, m, descriptors, r->pos, tail, required)) return 0;
+    /* The fixed tail has now been proved independently. Read the
+       signed player_ship selector and restore the existing tail walk. */
+    if (e) {
+        if (!seek_to(r, tail + PIG_PLAYER_EXP_VCLIP) || !take(r, b, 4U) ||
+            !seek_to(r, tail)) return 0;
+        e->player_exp_vclip = explosion_clip(le32(b), 0x80000000UL);
+    }
     return model_replacements(r, m) &&
         object_textures(r, pointers, &range, texture_bitmaps) &&
         texture_translation(r, texture_bitmaps, effect_bitmap_max) && r->pos == r->limit;
@@ -1324,21 +1365,25 @@ static int sound_headers(PigReader *r, unsigned long sounds)
     return 1;
 }
 
-int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
+int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion)
 {
     PigReader r;
     DmsD1PigMetadata m;
+    DmsD1ExplosionMetadata e;
     unsigned char raw[8], textures[BITMAP_SET_BYTES];
     long length;
     unsigned long bitmaps, sounds;
     unsigned int effect_bitmap_max = 0U;
     int ok = 0;
+    if (explosion) memset(explosion, 0, sizeof(*explosion));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
     r.file = fopen(path, "rb");
     if (r.file == NULL) return 0;
     memset(&m, 0, sizeof(m));
+    memset(&e, 0, sizeof(e));
     memset(textures, 0, sizeof(textures));
     if (fseek(r.file, 0L, SEEK_END) != 0 || (length = ftell(r.file)) < 12L ||
         (unsigned long)length > 0x7fffffffUL ||
@@ -1346,7 +1391,7 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     r.limit = le32(raw);
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
-        !read_metadata(&r, &m, &effect_bitmap_max, textures)) goto done;
+        !read_metadata(&r, &m, explosion ? &e : NULL, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1359,6 +1404,14 @@ int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
     ok = 1;
 done:
     if (fclose(r.file) != 0) ok = 0;
-    if (ok) *out = m;
+    if (ok) {
+        *out = m;
+        if (explosion) *explosion = e;
+    }
     return ok;
+}
+
+int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out)
+{
+    return dms_d1_pig_metadata_with_explosion(path, out, NULL);
 }

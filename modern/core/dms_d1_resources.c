@@ -77,10 +77,22 @@ static int dead_draw(const DmsD1PigMetadata *m, unsigned long model,
 /* The scheduled secondary explosion reads Robot_info[id].exp2_sound_num
    without a target type test. Only an active spawn reaches that lookup.
    The loader reads all 30 physical entries, not just declared robots. */
+static int active_spawn(const unsigned char p[264], int spawn)
+{
+    return spawn && p[4] != 255U && !(p[13] & 2U);
+}
+
 int dms_d1_resource_explosion_spawn_index(const unsigned char p[264], int spawn)
 {
-    if (!spawn || p[4] == 255U || (p[13] & 2U)) return 1;
+    if (!active_spawn(p, spawn)) return 1;
     return p[5] < 30U;
+}
+
+int dms_d1_resource_explosion_spawn_sound(const DmsD1ExplosionMetadata *e,
+    const unsigned char p[264], int spawn)
+{
+    if (!active_spawn(p, spawn)) return 1;
+    return p[5] < 30U && e->robot_exp2_sound_ok[p[5]];
 }
 
 /* An explosion can reach maybe_delete_object even for a nonpolygon
@@ -146,6 +158,29 @@ static int lifetime_arithmetic(const DmsD1PigMetadata *m, unsigned long id,
     /* At the negative quotient limit, the truncated fractional part
        must be zero. Avoid multiplying the remainder by 65536. */
     return whole == 32768UL && magnitude % play <= (play - 1UL) / 65536UL;
+}
+
+/* FIREBALL.C selects by target type, independently of the unguarded
+   sound lookup. Creating the fireball copies the selected play_time
+   to lifeleft. At positive initial time the multiplication is maximal;
+   the ordinary draw arithmetic is safe for decreasing positive times.
+   Nonpositive time is not drawn, but the initial FrameTime subtraction
+   must not underflow before the explosion controller clamps it. */
+int dms_d1_resource_explosion_spawn_vclip(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionMetadata *e, const unsigned char p[264], int spawn)
+{
+    unsigned int id = 2U;
+    unsigned long play;
+    if (!active_spawn(p, spawn)) return 1;
+    if (p[4] == 2U) {
+        if (p[5] >= 30U) return 0;
+        id = e->robot_exp2_vclip[p[5]];
+    } else if (p[4] == 4U) id = e->player_exp_vclip;
+    if (!clip(m, id)) return 0;
+    play = le32(m->vclip_play_time[id]);
+    if (play > 0UL && play < 0x80000000UL)
+        return lifetime_arithmetic(m, id, play, 0);
+    return play < 0x80000000UL || play >= 0x80000000UL + 65536UL/5UL;
 }
 
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])

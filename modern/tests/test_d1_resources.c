@@ -228,12 +228,67 @@ static void explosion_spawn_indices(void)
     }
 }
 
+static void explosion_spawn_payloads(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionMetadata e;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(&e, 0, sizeof(e));
+    memset(o, 0, sizeof(o));
+    m.vclip_frames[0] = 1U; m.vclip_frames[2] = 3U; m.vclip_frames[69] = 2U;
+    put32(m.vclip_play_time[0], 0x7fffffffUL);
+    put32(m.vclip_play_time[2], 0x3fffffffUL);
+    put32(m.vclip_play_time[69], 1UL);
+    e.robot_exp2_vclip[29] = 69U;
+    e.player_exp_vclip = 0U;
+    e.robot_exp2_sound_ok[29] = 1U;
+    o[4] = 2U; o[5] = 29U;
+    check(dms_d1_resource_explosion_spawn_sound(&e,o,1), "physical last robot sound");
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "robot uses secondary clip");
+    o[4] = 4U;
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "player uses own single-frame clip");
+    o[4] = 11U;
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "other target uses clip 2");
+    put32(m.vclip_play_time[2], 0x40000000UL);
+    check(!dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "initial fireball multiply overflow");
+    put32(m.vclip_play_time[2], 0UL);
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "zero initial lifetime not drawn");
+    put32(m.vclip_play_time[2], 0x80000000UL + 65536UL/5UL);
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "minimum safe initial subtraction");
+    put32(m.vclip_play_time[2], 0x80000000UL + 65536UL/5UL - 1UL);
+    check(!dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "initial subtraction underflows");
+    put32(m.vclip_play_time[2], 1UL);
+    e.robot_exp2_vclip[29] = 255U;
+    check(dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "nonrobot ignores robot clip");
+    o[4] = 2U;
+    check(!dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "robot rejects invalid resolved clip");
+    e.robot_exp2_vclip[29] = 68U;
+    check(!dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "undefined selected physical clip");
+    e.robot_exp2_vclip[29] = 69U;
+    e.player_exp_vclip = 255U; o[4] = 4U;
+    check(!dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "invalid ship clip");
+    e.robot_exp2_sound_ok[29] = 0U;
+    check(!dms_d1_resource_explosion_spawn_sound(&e,o,1), "player still consumes robot sound");
+    check(dms_d1_resource_explosion_spawn_sound(&e,o,0) &&
+          dms_d1_resource_explosion_spawn_vclip(&m,&e,o,0), "delete alone ignores both fields");
+    o[13] = 2U;
+    check(dms_d1_resource_explosion_spawn_sound(&e,o,1) &&
+          dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "flagged target ignores both");
+    o[13] = 0U; o[4] = 255U; o[5] = 255U;
+    check(dms_d1_resource_explosion_spawn_sound(&e,o,1) &&
+          dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "unused target ignores both");
+    o[4] = 2U; o[5] = 30U;
+    check(!dms_d1_resource_explosion_spawn_sound(&e,o,1) &&
+          !dms_d1_resource_explosion_spawn_vclip(&m,&e,o,1), "bounded independent helper calls");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     explosion_spawn_indices();
+    explosion_spawn_payloads();
     weapon_inner_models();
     explosion_models();
     explosion_union();

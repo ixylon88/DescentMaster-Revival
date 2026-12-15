@@ -154,3 +154,200 @@ positive original scheduled-stage examples.
 · [German research continuation in PR #159](https://github.com/ixylon88/DescentMaster-Revival/pull/159).
 Canonical journal integration is pending; the full existing document
 transfer was blocked.
+
+## Secondary explosion: sound mapping and Vclip selection
+
+The follow-on to PR #161 adds two independent checks at the same
+target reread, after the physical robot-index check, before the
+earlier model/union checks. They run only for a scheduled active
+spawn and an occupied target not flagged for deletion.
+
+![Sekundäre Explosion: Sound und Vclip](../research/figures/d1-secondary-explosion-references.svg)
+
+### Auswahl der Ressourcen
+
+Die Sound-Auswahl ist **typunabhängig**, die Vclip-Auswahl
+dagegen **typabhängig**. Die Felder sind vorzeichenbehaftet:
+kein Abschneiden auf ein Byte vor der Prüfung.
+
+| Zugriff | Rohwert (little-endian) | Auswahl |
+| --- | --- | --- |
+| Sound, jedes Ziel | signed 16 Bit, PIG 38444 + 486·i + 118 | negativ: stumm; sonst logische Sound-ID |
+| Vclip, Roboter (Typ 2) | signed 16 Bit, PIG 38444 + 486·i + 116 | negativ: Vclip 2; sonst Rohwert |
+| Vclip, Spieler (Typ 4) | signed 32 Bit, PIG D − 6640 + 1684 | negativ: Vclip 2; sonst Rohwert |
+| Vclip, andere Typen | kein Tabellenfeld | Vclip 2 |
+
+i bezeichnet die unsigned Objekt-ID, D den aus dem PIG-Header
+gelesenen Verzeichnisoffset. Die Spielerreferenz stammt aus
+der geladenen einzigen Schiffsdefinition. Auch ein Nicht-Roboter
+kann einen Sound aus dem physisch vorhandenen Roboterslot
+auslösen, verwendet aber nicht dessen Vclip-Feld.
+
+Für eine nichtnegative Sound-ID s gilt 0 ≤ s < 250.
+Mit S = zweite Sounds-Kopie und A = zweite AltSounds-Kopie
+(siehe [Sound-Tabellen](D1_SOUND_MAP_COPIES.md)):
+
+- Normalmodus: S[s] < 250.
+- Low-Memory-Modus: A[s] = 255 überspringt den Sound;
+  andernfalls A[s] < 250 und S[A[s]] < 250.
+- Beide Modi müssen für denselben gespeicherten Zustand
+  sicher sein. Die globale AltSounds-Prüfung bleibt unverändert.
+  Kein neues Limit auf die deklarierte Sample-Verzeichnisanzahl.
+
+Der Vclip muss physisch adressierbar sein (0 ≤ v < 70)
+und 1 bis 30 Frames besitzen. Beim Anlegen des Fireballs
+wird lifeleft aus Vclip[v].play_time gesetzt. FIREBALL.C
+zeichnet nur bei positivem lifeleft. Für positiven
+Ausgangswert p und Anzahl n wird die bereits vorhandene
+32-Bit-Prüfung der Frame-Arithmetik benutzt: (n−1)·p
+muss als signed 32 Bit darstellbar sein; der anschließende
+Fixdiv-Quotient floor(((n−1)·p·65536)/p) ebenfalls.
+Der größte positive Startwert der Lebensdauer ergibt die
+obere Schranke des Produkts. Nichtpositive Dauer braucht
+keine Draw-Division. Die erste FrameTime-Subtraktion
+(oberste FrameTime = floor(65536/5)) darf jedoch auch dann
+nicht unter INT32_MIN fallen. Null wird daher nicht pauschal
+abgelehnt. Die Prüfung ist keine Lebensdauer-/Liveness-Garantie.
+Das Soundfeld des Vclips selbst wird von diesem Spawn-Pfad
+nicht abgespielt.
+
+Quellbezug (öffentlicher Commit
+[f6fb1c30](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1)):
+
+- [FIREBALL.C:902–915](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L902-L915):
+  Vclip-Selector; 147–169 Initialisierung; 376–381 Draw;
+  1045–1087 Spawn und unbedingtes Soundfeld.
+- [BM.C:91–167](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/BM.C#L91-L167):
+  Player_ship und physische Tabellen.
+- [VCLIP.C:79–99](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/VCLIP.C#L79-L99):
+  Frame-Index-Arithmetik.
+- [OBJECT.C:1918–1919](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1918-L1919)
+  und [GAME.C:1289](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1289):
+  Lebensdauer-Subtraktion und FrameTime-Obergrenze.
+
+Öffentliche Git-Blob-IDs:
+
+```text
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C
+348df42c7122178906a5cd9ca2f56ad3f080a4d8 MAIN/ROBOT.H
+a5c8dd4d9a9d9036637b49c754f66189bec873dd MAIN/PLAYER.H
+df1a468729f6179f07e87dc8578d070899e183e0 MAIN/VCLIP.H
+745a6a8e598ff47c359384b3a690ea209380f383 MAIN/VCLIP.C
+07f0c5dc309cbe5afad84d82c0836b707683d99e MAIN/BM.C
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C
+a8b96b8c0dab275761f8e181b8dd225f85a4e19d MAIN/GAME.C
+```
+
+Statischer Abgleich mit der passenden Retail-Executable:
+29 Anker übereinstimmend, darunter Selector (0x17cf0–0x17d59),
+Stufe 1 als Argument für die sekundäre Explosion (0x17fb3–0x17fba),
+Erzeugung (0x17fe8), vorzeichenbehafteter Sound nach
+Objekt-ID × 486 (0x1807d–0x180a7), positionaler Soundaufruf,
+Vclip-Lebensdauer mit 82-Byte-Stride (0x16ba3, 0x16bc7)
+und Laden der 132-Byte-Schiffsdefinition (0x11d0b–0x11d1c).
+Dies belegt die untersuchten Zugriffe, nicht das gesamte
+Retail-Verhalten. Die in PR #161 offene Frage nach der
+Sound-Aufrufstelle wird damit zusammen mit der bereits
+untersuchten effektiven Sound-Zuordnung eingegrenzt.
+
+### Implementierung und Ressourcenbedarf
+
+`DmsD1ExplosionMetadata` ist eine optionale 61-Byte-Zusammenfassung:
+30 aufgelöste Robot-Vclips (255 = ungültig, negative Rohwerte
+bereits als 2 aufgelöst), ein Spieler-Vclip und 30 Sound-Prädikate.
+Die bestehende `DmsD1PigMetadata`-Struktur und ihr öffentlicher
+Aufruf bleiben kompatibel. Der bisherige Aufruf liest keine
+zusätzlichen Bytes. Die neue Variante liest bei deklarierten
+Robotern aus dem vorhandenen Record, bei unbenutzter physischer
+Kapazität vier Bytes pro Slot. Vier weitere Bytes kommen aus
+der bereits positionsgeprüften Schiffsdefinition.
+Zusätzlicher Leseumfang 4·(30−N)+4 Bytes, bei N=24 also
+28 Bytes. Je unbenutztem Slot ein zusätzlicher Seek sowie
+zwei für das Schiffs-Feld. Keine zusätzliche vollständige
+Datei- oder Objektpassage, kein Heap und kein Schreiben
+an Originaldaten. Neben den 61 Byte für den Aufrufer
+werden 61 Byte lokale Staging-Daten und ein temporärer
+32-Byte-Sound-Bitset verwendet.
+
+`explosion spawn sound` und `explosion spawn vclip` sind
+unabhängige Diagnosen im bisherigen Resource-Status 8.
+Inaktive/negative Spawn-Marker und direktes Delete bleiben
+von diesen neuen Prädikaten unberührt. Keine neue
+Schreibfreigabe.
+
+### Reproduzierbare Prüfung (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Baseline: dev nach PR #161, Commit
+`754c3216244aa9f788f8d172c514987877e185ec`.
+Bash aus dem Repository-Wurzelverzeichnis; OLD verweist
+auf einen unveränderten Checkout dieser Baseline.
+
+```bash
+OLD=/path/to/pr161
+B=out/explosion-payload
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c -o "$B/resources"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_lifetime_clips.c -o "$B/lifetime"
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+for test in pig resources lifetime object structure; do "$B/$test"; done
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/reader.so"
+python3 modern/tools/inspect_d1_saved_models.py --self-test
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_explosion_payload.py "$B/baseline.so" "$B/reader.so"
+# Optional eigene, passende Referenzdateien; nur aggregierte Ausgabe.
+python3 modern/tools/verify_d1_explosion_payload.py "$B/baseline.so" "$B/reader.so" --pig "$PIG" --exe "$EXE"
+inkscape docs/research/figures/d1-secondary-explosion-references.svg --export-type=png --export-filename="$B/payload.png" --export-width=1120
+```
+
+Das neue Skript bildet das unabhängige Oracle direkt aus
+Little-Endian-Rohwerten; es vergleicht auch die bisherige
+PIG-Zusammenfassung byteweise und die bisherigen Parser-
+Entscheidungen mit der Baseline. Referenzvarianten sind
+hypothetische Mutationen in temporären Puffern, keine
+originalen aktiven Spielstand-Explosionen.
+
+| Fälle | Synthetisch | Referenzvarianten | Summe |
+| --- | ---: | ---: | ---: |
+| PIG-Mutationen | 1234 | 90 | 1324 |
+| davon globale PIG-Ablehnung | 60 | 0 | 60 |
+| Zielobjekt-Vergleiche (je zwei Prädikate) | 50952 | 37944 | 88896 |
+| Vclip-Prädikat negativ | 1037 | 929 | 1966 |
+| Sound-Prädikat negativ | 14190 | 14064 | 28254 |
+| Abweichung vom Oracle | 0 | 0 | 0 |
+
+Die unveränderte Referenz ergab 24 deklarierte Roboterslots
+mit 24 sicheren Vclip-Auswahlen, 24 von 30 physisch sicheren
+Sound-Slots und zwei sichere Spieler-/Standardclip-Optionen.
+Referenz-PIG und Executable unverändert. Keine privaten
+Dateinamen, Pfade oder Fingerprints veröffentlicht.
+
+C89/UBSan: 1402 PIG-, 411 Ressourcen-, 332 Struktur-,
+32 Objekt- und 26 Lifetime-Checks; 14 Python-Selbsttests;
+22 Streaming-Gruppen einschließlich 46 neuer integrierter
+Sound-/Vclip-Fälle in beiden Record-Reihenfolgen bzw. für
+die Spielerdefinition. Frühere synthetische Spawn-Index-,
+Union- und Sound-Map-Vergleiche erneut bestanden
+(1032192, 242970 bzw. 5108 Fälle). Alle lokalen Prüfungen
+ohne Fehler. CI und Windows-/Legacy-Laufzeit separat;
+kein Originalspiel-Laufzeittest.
+
+### Grenzen und nächster Schritt
+
+Jetzt sind Auswahl und lokaler konsumierter Wertebereich
+für beide Referenzen abgedeckt. Offen bleiben die
+tatsächlich verwendeten Vclip-Frame-Bitmaps und deren
+Paging, der enthaltene Objekte erzeugende Pfad, die
+Ziel-Lebensdauer, Identität und Reihenfolge mehrfacher
+Stufen sowie vollständige zeitliche Simulation. Insbesondere
+beweist die akzeptierte nichtpositive Dauer keine
+ordnungsgemäße spätere Zielentfernung.
+
+Die Forschung wird hier im vorhandenen Formatdokument
+fortgeführt; das zentrale Forschungsjournal und Handoff
+bleiben wegen der zuvor blockierten Gesamtübertragung
+unverändert. Kein neues separates Markdown-Journal.

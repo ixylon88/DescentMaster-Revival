@@ -1,9 +1,10 @@
 # Für jede Arbeit an DescentMaster-Revival
 
-Lies bei einem neuen Chat oder Checkout zuerst den
-[Forschungsbericht mit Projektübergabe](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md),
-die relevanten Formatdokumente und das zugehörige Issue. Prüfe den
-aktuellen Stand von `dev` und offenen PRs; ältere Chat-Aussagen sind kein Ersatz für den tatsächlichen Stand.
+Lies bei einem neuen Chat oder Checkout zuerst die
+[Fortsetzung des Forschungsberichts mit aktuellem Projektstatus](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md),
+die relevanten Formatdokumente und das zugehörige Issue. Die bisherige
+[Projektübergabe](docs/project-handoff.md) bleibt als historischer Stand erhalten.
+Prüfe den aktuellen Stand von `dev` und offenen PRs; ältere Chat-Aussagen sind kein Ersatz für den tatsächlichen Stand.
 
 ## Reproduzierbare Arbeit
 
@@ -34,9 +35,11 @@ privaten Referenzdaten soll denselben Ablauf ermöglichen.
 
 ## Fortlaufender bebilderter Forschungsbericht
 
-Pflege [Descent – Technik und Mathematik der Engine](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
-als fortlaufenden deutschsprachigen Bericht. Bei **jedem technischen
-PR**, in dem neue technische Erkenntnisse, Mathematik, Architektur,
+Bewahre [Band 1 – Descent – Technik und Mathematik der Engine](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+bis PR #158 vollständig und unverändert. Pflege ausschließlich die
+[Fortsetzung ab PR #159](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md)
+als fortlaufenden deutschsprachigen Bericht mit Projektstatus.
+Bei **jedem technischen PR**, in dem neue technische Erkenntnisse, Mathematik, Architektur,
 Messungen, Testergebnisse oder erklärende Abbildungen an den Nutzer
 berichtet werden, ergänze den Bericht **im selben PR vor der Übergabe**.
 Das gilt auch für nachträgliche Erkenntnisse in einem bereits offenen PR.
@@ -98,9 +101,8 @@ genügt ein Vermerk, falls kein neuer Forschungsbefund entsteht.
   unabhängigen Quelltextbestand übernehmen.
 
 Arbeite über PRs gegen `dev`, nicht direkt auf geschützten Branches.
-Aktualisiere die Projektübergabe im zentralen Forschungsbericht bei
-relevanten Architektur-, Status- oder Werkzeugänderungen.
-[Die bisherige Handoff-Datei](docs/project-handoff.md) ist nur ein
-Wegweiser; führe dort keine zweite Chronik oder Statusliste.
-Die vorstehenden Sicherheitsziele beschreiben auch noch offene Arbeiten; sie sind keine Aussage, dass der aktuelle Editor
+Aktualisiere den Projektstatus in der Fortsetzung bei relevanten
+Architektur-, Status- oder Werkzeugänderungen; keine zweite Chronik in
+der historischen Projektübergabe. Die vorstehenden Sicherheitsziele
+beschreiben auch noch offene Arbeiten; sie sind keine Aussage, dass der aktuelle Editor
 bereits alle Schreibpfade vollständig absichert.
