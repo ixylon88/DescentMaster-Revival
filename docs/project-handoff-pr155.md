@@ -37,3 +37,5 @@ nonnegative inner ID), including nonzero mask compatibility
 and its own LOD. Distinguish nominal producer from saved
 consumer, later model transitions/dying/dead references,
 optional network, numeric geometry/depth, cache lifecycle.
+
+Next increment: [PR #156 — saved polygon weapon inner model](project-handoff-pr156.md).

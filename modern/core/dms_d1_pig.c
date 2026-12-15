@@ -1136,6 +1136,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     for (i = 0U; i < 30U; ++i) {
         if (!take(r, b, 22U) || !skip(r, 115UL - 22UL)) return 0;
         if (i < m->weapons) {
+            m->weapon_inner_model[i] = b[2];
             m->homing[i] = b[19] != 0U;
             m->weapon_vclip[i] = b[15];
         }

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660">
+  <title>Inneres Waffenmodell: dieselbe Maske in zwei verschiedenen Modellkontexten</title>
+  <desc>Synthetischer Fall: das gespeicherte äußere Modell besitzt vier Wurzeln, das innere zwei. Maske Bit 2 passt nur außen. Das Innenmodell wird nur bei normalem Waffen-Rendering ohne Textur-Override und nichtnegativer innerer ID gegebenenfalls gezeichnet. Jede Ganzmodellzeichnung wählt ihre eigene LOD-Kette.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#38566d"/></marker>
+  </defs>
+  <rect width="1120" height="660" rx="16" fill="#f5f9fc"/>
+  <g font-family="sans-serif" fill="#17334d">
+    <text x="36" y="45" font-size="27" font-weight="bold">Ein Waffenobjekt, zwei unabhängige Modellkontexte</text>
+    <text x="36" y="76" font-size="16">DGSS v7 · synthetischer Fall · gespeicherte Teilmodellmaske gilt für beide Zeichnungen</text>
+    <rect x="36" y="105" width="1048" height="66" rx="10" fill="#e3eef7" stroke="#88a2b6"/>
+    <text x="56" y="132" font-size="17" font-weight="bold">Lebendes OBJ_WEAPON / RT_POLYOBJ · tmap_override = −1</text>
+    <text x="56" y="155" font-size="16">Gespeichertes model_num = A · Weapon_info[id].model_num_inner = B</text>
+    <g stroke="#38566d" stroke-width="2.2" fill="none" marker-end="url(#arrow)">
+      <path d="M290 171 V207"/><path d="M831 171 V207"/>
+    </g>
+    <rect x="36" y="211" width="505" height="149" rx="12" fill="#e5f2e8" stroke="#80ad8c"/>
+    <rect x="579" y="211" width="505" height="149" rx="12" fill="#f9e6e2" stroke="#c28d84"/>
+    <g font-size="18" font-weight="bold">
+      <text x="56" y="239">Äußeres Modell A · 4 Teilmodelle</text>
+      <text x="599" y="239">Inneres Modell B · 2 Teilmodelle</text>
+    </g>
+    <text x="56" y="265" font-size="16">Maske 0b0100: Wurzel 2 vorhanden</text>
+    <text x="599" y="265" font-size="16">Dieselbe Maske fordert Wurzel 2, die fehlt.</text>
+    <g stroke="#7897aa" stroke-width="1.5" text-anchor="middle" font-size="17">
+      <rect x="56" y="280" width="76" height="43" rx="7" fill="#f4f8fc"/><text x="94" y="307" stroke="none">0</text>
+      <rect x="141" y="280" width="76" height="43" rx="7" fill="#f4f8fc"/><text x="179" y="307" stroke="none">1</text>
+      <rect x="226" y="280" width="76" height="43" rx="7" fill="#bde4c6" stroke="#579568"/><text x="264" y="307" stroke="none" font-weight="bold">2 ✓</text>
+      <rect x="311" y="280" width="76" height="43" rx="7" fill="#f4f8fc"/><text x="349" y="307" stroke="none">3</text>
+      <rect x="599" y="280" width="76" height="43" rx="7" fill="#f4f8fc"/><text x="637" y="307" stroke="none">0</text>
+      <rect x="684" y="280" width="76" height="43" rx="7" fill="#f4f8fc"/><text x="722" y="307" stroke="none">1</text>
+      <rect x="769" y="280" width="76" height="43" rx="7" fill="#f9e6e2" stroke="#b36458" stroke-dasharray="6 4"/><text x="807" y="307" stroke="none" fill="#923b32" font-weight="bold">2 ✗</text>
+    </g>
+    <text x="56" y="345" font-size="16" font-weight="bold" fill="#275c3b">Außen gültig: 4 &lt; 16</text>
+    <text x="599" y="345" font-size="16" font-weight="bold" fill="#923b32">Innen ungültig: 4 ist nicht kleiner als 4</text>
+    <g stroke="#38566d" stroke-width="2.2" fill="none" marker-end="url(#arrow)">
+      <path d="M288 361 V388 H552 V406"/><path d="M831 361 V388 H568 V406"/>
+    </g>
+    <rect x="36" y="410" width="1048" height="62" rx="10" fill="#fff0d7" stroke="#c7aa63"/>
+    <text x="56" y="435" font-size="17" font-weight="bold">Gemeinsame Prüfung: Bei möglichem Innen-Draw muss die Maske in beiden Modellen passen.</text>
+    <text x="56" y="458" font-size="15">Die tatsächliche Sichtdistanz entscheidet erst zur Laufzeit; die Validierung nimmt eine mögliche Nahsicht an.</text>
+    <rect x="36" y="493" width="505" height="127" rx="10" fill="#e3edf7" stroke="#88a2b6"/>
+    <rect x="579" y="493" width="505" height="127" rx="10" fill="#eef1f4" stroke="#a7b4bd"/>
+    <text x="56" y="523" font-size="18" font-weight="bold">Maske = 0: Ganzmodelle</text>
+    <text x="56" y="550" font-size="16">A → A1 → A2   ·   B → B1</text>
+    <text x="56" y="575" font-size="15">Jeder Draw wählt seine eigene bereits geprüfte LOD-Kette.</text>
+    <text x="56" y="600" font-size="15">Bei Maske ≠ 0 wird LOD umgangen.</text>
+    <text x="599" y="523" font-size="18" font-weight="bold">Kein Innen-Draw</text>
+    <text x="599" y="550" font-size="16">Aktiver Override (auch Textur 0) oder negative innere ID.</text>
+    <text x="599" y="575" font-size="15">Unbenutzter Slot / anderer Typ oder Renderer: kein neuer Zugriff.</text>
+    <text x="599" y="600" font-size="15">Nominaler Weapon_info.render_type ist nicht der Aufrufer.</text>
+    <text x="36" y="645" font-size="13" fill="#46627a">Statisches Sicherheitsmodell; kein Nachweis von Kamera-, Netzwerk- oder Cache-Verhalten.</text>
+  </g>
+</svg>

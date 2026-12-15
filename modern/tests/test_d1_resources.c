@@ -13,11 +13,76 @@ static void put32(unsigned char *p, unsigned long v)
     unsigned int i;
     for (i = 0U; i < 4U; ++i) p[i] = (unsigned char)(v >> (8U*i));
 }
+
+static void weapon_inner_models(void)
+{
+    DmsD1PigMetadata m;
+    unsigned char o[264];
+    memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o));
+    m.weapons = 2U; m.models = 3U; m.textures = 584U; m.robots = 2U;
+    m.model_submodels[0] = 4U; m.model_submodels[1] = 2U;
+    m.model_submodels[2] = 1U;
+    m.model_override_modes[0] = DMS_D1_OVERRIDE_PARTS | DMS_D1_OVERRIDE_WHOLE;
+    o[4] = 5U; o[5] = 1U; o[12] = 1U;
+    put32(o + 256U, 0xffffffffUL);
+    m.weapon_inner_model[1] = 1U;
+    check(dms_d1_resource_object(&m,o), "inner whole draw with independent normal list");
+    put32(o + 252U, 3UL);
+    check(dms_d1_resource_object(&m,o), "part mask fits both models");
+    put32(o + 252U, 4UL);
+    check(!dms_d1_resource_object(&m,o), "part fits outer but not inner");
+    m.weapon_inner_model[1] = 0U;
+    check(dms_d1_resource_object(&m,o), "model zero is a valid inner reference");
+    m.weapon_inner_model[1] = 2U;
+    put32(o + 252U, 1UL);
+    check(dms_d1_resource_object(&m,o), "last declared inner ID and first root");
+    put32(o + 252U, 2UL);
+    check(!dms_d1_resource_object(&m,o), "inner exclusive part-mask limit");
+    m.weapon_inner_model[1] = 3U;
+    put32(o + 252U, 0UL);
+    check(!dms_d1_resource_object(&m,o), "one past declared inner model");
+    m.weapon_inner_model[1] = 127U;
+    check(!dms_d1_resource_object(&m,o), "maximum positive signed byte invalid");
+    m.models = 100U; m.weapon_inner_model[1] = 85U;
+    check(!dms_d1_resource_object(&m,o), "physical inner model bound");
+    m.models = 3U;
+    m.weapon_inner_model[1] = 255U;
+    put32(o + 252U, 15UL);
+    check(dms_d1_resource_object(&m,o), "minus one skips inner draw");
+    m.weapon_inner_model[1] = 254U;
+    check(dms_d1_resource_object(&m,o), "minus two also skips inner draw");
+    m.weapon_inner_model[1] = 128U;
+    check(dms_d1_resource_object(&m,o), "signed byte minimum skips inner draw");
+    m.weapon_inner_model[1] = 127U;
+    put32(o + 256U, 0UL);
+    check(dms_d1_resource_object(&m,o), "active override skips invalid inner");
+    put32(o + 252U, 0UL);
+    check(dms_d1_resource_object(&m,o), "whole override skips invalid inner");
+    put32(o + 256U, 0xffffffffUL);
+    o[12] = 0U;
+    check(dms_d1_resource_object(&m,o), "inactive polygon render skips inner");
+    o[12] = 1U; o[4] = 2U; o[10] = 9U;
+    check(dms_d1_resource_object(&m,o), "weapon control alone does not draw inner");
+    o[4] = 255U;
+    check(dms_d1_resource_object(&m,o), "unused slot skips inner");
+    o[4] = 5U; o[10] = 0U; o[5] = 2U;
+    check(!dms_d1_resource_object(&m,o), "weapon ID bounded before inner lookup");
+    o[5] = 1U; m.weapon_inner_model[1] = 1U;
+    m.model_submodels[1] = 0U;
+    check(!dms_d1_resource_object(&m,o), "inner requires a declared root");
+    m.model_submodels[1] = 11U;
+    check(!dms_d1_resource_object(&m,o), "inner physical root capacity");
+    m.model_submodels[1] = 2U;
+    put32(o + 252U, 0x80000000UL);
+    check(!dms_d1_resource_object(&m,o), "high bit still rejected on outer mask");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
+    weapon_inner_models();
     m.robots = 24U; m.weapons = 30U; m.powerups = 28U; m.models = 78U; m.textures = 584U;
     m.vclip_frames[65] = 10U; m.vclip_positive_time[65] = 1U;
     m.wall_frames[25] = 7U; m.homing[15] = 1U;

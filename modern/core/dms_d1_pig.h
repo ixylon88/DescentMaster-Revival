@@ -16,6 +16,7 @@ typedef struct DmsD1PigMetadata {
     unsigned char weapon_vclip[30]; /* raw signed-byte encodings for declared weapons */
     unsigned char wall_play_time[30][4]; /* raw little-endian signed play_time */
     unsigned char model_override_modes[85]; /* flags above; zero for undeclared models */
+    unsigned char weapon_inner_model[30]; /* raw signed byte; zero for undeclared weapons */
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */

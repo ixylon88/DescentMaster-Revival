@@ -93,3 +93,5 @@ Nächster Schritt: innere Waffenmodelle, insbesondere der
 tatsächlich gespeicherte Typ und Renderer sowie ihr eigener
 LOD-/Teilmodell-Kontext. Modellwechsel, Netzwerk, numerische
 Geometrie und Cache-Lebensdauer bleiben separat. #54 offen.
+
+Fortsetzung: [PR #156 – Inneres Waffenmodell](DESCENT_TECHNIK_UND_MATHEMATIK_PR156.md).
