@@ -71,6 +71,16 @@ typedef struct DmsD1LifeDeathMetadata {
     unsigned char impact[30], positive_strength[30], sound_ok;
 } DmsD1LifeDeathMetadata;
 
+/* Optional summary of only the two fixed Smart child rows (19,29).
+   No old metadata ABI changes. All raw multibyte fields are LE. */
+typedef struct DmsD1SmartChildRow {
+    unsigned char render, model, flash, wall, bitmap[2], picture[2], life[4];
+    unsigned char sound_ok, flash_size_ok, shape_ok, physics_ok, paging_ok;
+} DmsD1SmartChildRow;
+typedef struct DmsD1SmartChildMetadata {
+    DmsD1SmartChildRow row[2];
+} DmsD1SmartChildMetadata;
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,
@@ -94,5 +104,11 @@ int dms_d1_pig_metadata_with_life_death(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death);
+
+int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionMetadata *explosion, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
+    DmsD1SmartChildMetadata *smart);
 
 #endif

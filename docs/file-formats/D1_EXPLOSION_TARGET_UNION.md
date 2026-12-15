@@ -1589,3 +1589,226 @@ Resolve the selected child row's actual render, flash/sound,
 initial lifetime and physics prerequisites. Then investigate
 damage/force and geometry, saved powerup draw shape, spawned
 robots and ordered target slot identity.
+
+## Smart child creation: render, sound, lifetime and physics
+
+![Smart child creation and flight](../research/figures/d1-smart-child-creation.svg)
+
+Both fixed child rows (19 and 29) are declared in the bounded
+reference profile; both use WEAPON_RENDER_VCLIP. The validation
+nevertheless covers every supported creation mode. This is the
+selected **new** object, not the render union of the saved
+producer. The object constructor clears the new record.
+
+### Consumers of a newly selected row
+
+Weapon rows are 115 bytes at 57832 + 115 × ID. Offsets below
+are relative to the row; multi-byte fields are little endian.
+
+| Offset | Field | Consumer |
+| ---: | --- | --- |
+| 0–3 | signed render mode, model, inner model, persistence | constructor, polygon draw, physics flags |
+| 4, 5 | signed flash Vclip byte, signed flash sound word | flash and first sound attempt |
+| 7, 10, 15 | robot-hit, wall-hit, weapon Vclip signed bytes | impact paging, wall paging, weapon draw |
+| 18, 19 | bounce, homing | initial flags, later tracking |
+| 31, 33, 37 | bitmap word, blob size, flash size | sprite and fireball |
+| 45, 65 | five strength and five speed fix values | difficulty-dependent shields and speed |
+| 85, 89, 93, 97 | mass, drag, thrust, polygon length/width ratio | initial and later physics, polygon size |
+| 105, 109, 113 | lifetime, damage radius, picture word | controller, impact, paging |
+
+* Mode −1 (raw 255): RT_NONE; no active image payload.
+* Mode 1: RT_LASER dispatches to bitmap/blob drawing, not
+  the unsupported legacy mode 0. Require positive blob size
+  and valid normal and direct low-memory bitmap dimensions.
+* Mode 2: RT_POLYOBJ; the radius is fixdiv(model.rad, ratio)
+  and length is 2 × model.rad. Require positive radius and
+  ratio, representable positive size and length, and the
+  already checked outer and optional near inner polygon
+  model with the fresh zero mask and no texture override.
+* Mode 3: RT_WEAPON_VCLIP uses the selected physical Vclip,
+  positive blob size and positive frame count. VF_ROD picks
+  the textured rod path, otherwise blob; reuse the preceding
+  bitmap draw prerequisites. Mode 0 and other render values
+  are not authorized for fresh children.
+
+The first of the six attempts receives make_sound=1;
+subsequent attempts receive zero, even if the first allocation
+fails. Signed negative sound skips the lookup; otherwise both
+normal and effective low-memory map entries must be safe.
+Actual OBJ_WEAPON source or Viewer source suppresses the
+muzzle flash, independently of the sound. A nonweapon source
+might not be Viewer, so check the possible flash clip,
+its constructor time arithmetic and positive-size draw path.
+No guarantee that a sound is actually audible or a flash
+successfully allocated.
+
+### Lifetime arithmetic
+
+The constructor copies the selected lifetime into lifeleft.
+The Vclip renderer repeatedly subtracts positive play_time P
+while lifeleft > P. For positive raw L the equivalent wrapped
+time is t = 1 + ((L−1) mod P); for nonpositive L it is L.
+At positive multiples of P, t=P, not zero. P must be positive.
+For n frames, the renderer computes the raw product (n−1)t
+before fixdiv; signed 32-bit bounds apply separately to that
+product and the truncation-toward-zero division result
+((n−1)t × 65536)/P. The frame selector subtracts its
+integer part from n−1, clamping the upper end.
+
+Use the established maximum raw FrameTime F=65536/5 rounded
+down. Initial negative life must permit the subtraction of F
+even for non-Vclip modes. A fresh Vclip can draw immediately.
+The positive interval up to min(L,P), and the possible
+negative pending-removal remainder, are checked with endpoint
+arithmetic. For nonnegative initial life the lower bound is
+−F without homing, −4F with homing (controller starts from
+a nonnegative post-countdown value). A nonhoming immortal
+sentinel does not count down. For negative initial life the
+lower bound is L−F. This is a conservative bound, not a proof
+of actual draw timing or scheduling cost: the original wrap
+loop itself can be slow for very small positive P.
+
+### Initial physics and subsequent tracking
+
+Let S be the selected difficulty speed, T the raw thrust,
+and d the unit launch direction. Neither Smart child is the
+proximity weapon, so inherited parent speed is zero. In raw
+signed 16.16 arithmetic, division by a positive integer
+truncates toward zero:
+
+- v0 = trunc(S/4); if T ≠ 0, v0 = trunc(v0/2).
+- velocity = d × v0; initial thrust starts zero, then for
+  T ≠ 0 it becomes velocity × fixdiv(T,v0).
+- mass, drag, strength[difficulty] and lifetime are copied
+  from the selected row. Persistence sets a bit through
+  persistent × PF_PERSISTENT. Ordinary weapon construction
+  does not set PF_USES_THRUST merely because T is nonzero.
+
+Both Smart-child IDs initially set PF_BOUNCE even if the
+row's own bounce field is zero. If homing_flag is nonzero
+and GameTime is **strictly later** than creation_time + 0.5 s,
+the homing controller clears that bit before tracking.
+If an eligible target is tracked and speed + 1 < S,
+speed increases by fixmul(S,FrameTime/2), capped at S.
+The direction adds the target unit vector once for polygon
+mode and twice otherwise, then normalizes. Turning consumes
+additional life when |1−dot| > 1/8:
+fixmul(16 × min(|1−dot|,1/4),FrameTime), up to 4 FrameTimes
+(the source comment's two-second description differs from
+its arithmetic). When T is nonzero, later velocity is capped
+by the selected S. Negative life triggers the existing
+expiry path; periodic very slow weapon deletion is separate.
+
+Strict validator policy: ordinary persistence 0/1, positive
+mass with representable reciprocal (raw mass ≥ 3),
+drag in [0,65536], nonnegative selected speed, and where
+T ≠ 0 a positive v0 with a signed 32-bit representable
+fixdiv(T,v0). Negative T is not by itself rejected.
+These are conservative prerequisites, not exhaustive
+constraints on a valid original engine state. Vector
+normalization, actual forces, impact strength/geometry,
+position shifts, dynamic target/slot identity, clock wrap,
+and full flight/collision evolution remain out of scope.
+
+### Independent paging and implementation
+
+The declared weapon paging pass touches nonzero picture,
+nonnegative flash and wall clips, robot-hit clip when
+damage radius is nonzero (previous step), and the render
+specific resource (weapon Vclip, model or bitmap).
+Paging requirements differ from active draw: a negative
+signed Vclip selector skips preload but is not a valid
+active Vclip. Check both declared fixed child rows even
+without a Smart source. Existing model texture and page
+checks are reused.
+
+The optional 34-byte DmsD1SmartChildMetadata summary extends
+neither predecessor ABI nor saved record. Each of the two
+17-byte rows includes only selected fields and compact
+predicates. The two 93-byte contiguous reads replace
+24 logical bytes and three seeks per row relative to the
+previous full death pass: +138 logical bytes, −6 seeks,
+one existing PIG pass. Struct-only mode and write
+authorization are unchanged. Active diagnostics are
+smart child render/flash/sound/lifetime/physics (source
+record-end offset); independent smart child preload
+(global offset zero).
+
+### Sources and static binary checks
+
+Same public source tree as above (f6fb1c30a06725b403dfa7db4b251ecea1c3efc1):
+
+```text
+4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (68–99, 194–243, 278–399, 915–1024, 1235–1265, 1327–1354)
+17cb66bd1eab01b16361c766a3af4a3a4a505db7 MAIN/WEAPON.H (196–200)
+abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (465–505, 856–887, 1419–1474, 1918–1919, 1988–1995, 2045–2058)
+8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (physics flags)
+604b1fbc8448004ef84a8854af2d1d0951a66397 MAIN/PHYSICS.C (641–679, 1163–1170)
+745a6a8e598ff47c359384b3a690ea209380f383 MAIN/VCLIP.C (79–116)
+8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (264–267)
+ba125fb5902caacca95887dc24c567beffddd0b4 MAIN/PAGING.C (198–230, 419)
+5a360a4e069d426021efd2bb24d38490fc646410 MAIN/PIGGY.C (bitmap paging)
+9776ff78dd36a92e6e13c41cad607da45a70ada0 MAIN/POLYOBJ.C (model draw)
+```
+
+38 new matched code-object-relative DOS anchors:
+0xe500–0xe573 (both initial bounce IDs, model radius,
+signed fixed divide and doubled radius), 0xe577–0xe5e5
+(mass, drag, difficulty strength and lifetime copies),
+0xe6a2–0xe76a (Viewer/weapon flash guards, signed
+sound and make_sound, two sound dispatches), and
+0xe84c–0xe8d8 (zero parent speed, difficulty speed,
+divisions by four and two, signed thrust IDIV).
+One distinct matching executable, not a runtime test.
+
+### Reproduction (2026-12-15)
+
+GCC 14.2.0, Python 3.12.16, GNU objdump 2.44, Inkscape 1.4.
+Use the same five C89/UBSan executable commands as in the
+preceding sections, with B=out/smart-creation and OLD set to
+the merged #169 commit 190db669a242993f5c16a221eed6d8407f0157d3.
+
+```bash
+cc $flags -shared -fPIC "$OLD/modern/core/dms_d1_pig.c" "$OLD/modern/core/dms_d1_resources.c" "$OLD/modern/core/dms_d1_object.c" -o "$B/baseline.so"
+cc $flags -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_d1_object.c -o "$B/reader.so"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+python3 modern/tools/verify_d1_smart_creation.py "$B/baseline.so" "$B/reader.so"
+# Optional private archive, aggregate outputs only:
+python3 modern/tools/verify_d1_smart_creation.py "$B/baseline.so" "$B/reader.so" --archive "$A"
+python3 modern/tools/verify_d1_smart_creation.py "$B/baseline.so" "$B/reader.so" --archive "$A" --static-only
+inkscape docs/research/figures/d1-smart-child-creation.svg --export-type=png --export-filename="$B/creation.png" --export-width=1100
+```
+
+Independent raw Python arithmetic uses unbounded integers and
+signed quotient checks instead of the C unsigned-magnitude
+implementation. All seven predecessor summaries and parser
+accept/reject decisions agree byte-for-byte with the baseline;
+the optional child-only output agrees on unchanged inputs.
+The test composes raw bitmap and sound-map consumers and
+verifies the creation result at both IDs, five difficulties
+and three source types. No private input is committed.
+
+| Check | Synthetic | Reference | Total |
+| --- | ---: | ---: | ---: |
+| PIG comparisons | 240 | 240 | 480 |
+| PIG rejected by both | 1 | 7 | 8 |
+| Child row comparisons | 478 | 466 | 944 |
+| Creation comparisons | 7,170 | 6,990 | 14,160 |
+| Creation rejected | 652 | 702 | 1,354 |
+| Independent paging comparisons | 239 | 233 | 472 |
+| Oracle disagreements | 0 | 0 | 0 |
+
+One unique matching reference PIG, two declared Vclip-mode
+rows; reference mutations are hypothetical, not saved active
+Smart snapshots. Archive and test copies unchanged. All five
+C89/UBSan executables passed: 1402 PIG, 533 resources,
+332 structure, 44 object and 26 lifetime checks. 29 integrated
+groups, including 43 new Smart creation cases. CI separate.
+
+### Next
+
+Investigate the selected child's and source's impact damage
+and force computations, including fixed-point subtraction,
+distance/radius division, scaling, mass and geometry;
+then ordered target slot identity, saved powerup draw shape
+and newly spawned robot payloads.

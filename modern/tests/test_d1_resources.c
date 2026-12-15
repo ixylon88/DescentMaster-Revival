@@ -575,6 +575,53 @@ static void smart_selectors(void)
     check(!dms_d1_resource_smart_child_id(&m,&d,o), "vacant not producer");
 }
 
+static void smart_creation(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1LifeDeathMetadata d;
+    DmsD1SmartChildMetadata s;
+    DmsD1SmartChildRow *r = &s.row[0];
+    unsigned char o[264];
+    const char *error;
+    memset(&m,0,sizeof(m)); memset(&v,0,sizeof(v));
+    memset(&d,0,sizeof(d)); memset(&s,0,sizeof(s)); memset(o,0,sizeof(o));
+    m.weapons=30U; d.impact[17]=1U; o[4]=5U; o[5]=17U; o[158]=4U;
+    r->render=255U; r->shape_ok=1U; r->sound_ok=1U; r->flash=255U;
+    r->physics_ok=31U; r->paging_ok=1U; s.row[1].paging_ok=1U;
+    put32(r->life,65536UL);
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "invisible child");
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,4), "difficulty four");
+    error=dms_d1_resource_smart_creation(&m,&v,&d,&s,o,5);
+    check(error && !strcmp(error,"smart child physics"), "difficulty bound");
+    r->sound_ok=0U;
+    error=dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0);
+    check(error && !strcmp(error,"smart child sound"), "weapon source still consumes sound");
+    r->sound_ok=1U; r->flash=70U;
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "weapon flash skipped");
+    o[4]=11U;
+    error=dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0);
+    check(error && !strcmp(error,"smart child flash"), "nonweapon flash consumed");
+    o[4]=5U; r->flash=255U; r->render=3U; m.weapon_vclip[19]=2U;
+    v.vclip_draw_ok[2]=1U; m.vclip_frames[2]=2U;
+    put32(m.vclip_play_time[2],65536UL);
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "wrapped Vclip life");
+    put32(m.vclip_play_time[2],0UL);
+    error=dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0);
+    check(error && !strcmp(error,"smart child lifetime"), "zero clip play time");
+    put32(m.vclip_play_time[2],1UL);
+    put32(r->life,0x3fffffffUL);
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "nonhoming immortal no residual");
+    m.homing[19]=1U;
+    error=dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0);
+    check(error && !strcmp(error,"smart child lifetime"), "homing residual quotient");
+    check(dms_d1_resource_smart_preload(&s), "both rows page safe");
+    s.row[1].paging_ok=0U;
+    check(!dms_d1_resource_smart_preload(&s), "independent other row preloading");
+    o[4]=255U;
+    check(!dms_d1_resource_smart_creation(&m,&v,&d,&s,o,0), "free source has no child");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -588,6 +635,7 @@ int main(void)
     powerup_expiry_consumers();
     life_death_consumers();
     smart_selectors();
+    smart_creation();
     weapon_inner_models();
     explosion_models();
     explosion_union();

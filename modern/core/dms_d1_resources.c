@@ -312,6 +312,72 @@ int dms_d1_resource_smart_child(const DmsD1PigMetadata *m,
     return id < m->weapons && death_payload(m, v, d, 17U, difficulty, le16(p + 160U));
 }
 
+/* A newly spawned Vclip may be drawn before any tick, and a
+   pending-removal weapon may still exist until the next object pass.
+   Cover the nonnegative interval and the bounded negative remainder. */
+static int smart_vclip_time(const DmsD1PigMetadata *m, unsigned int id,
+    unsigned long life, int homing)
+{
+    unsigned long play = le32(m->vclip_play_time[id]), low, high;
+    if (!play || play >= 0x80000000UL) return 0;
+    if (life >= 0x80000000UL)
+        return lifetime_arithmetic(m, id, life - 65536UL/5UL, 0);
+    high = life < play ? life : play;
+    if (!lifetime_arithmetic(m, id, high, 0)) return 0;
+    if (life == 0x3fffffffUL && !homing) return 1;
+    /* Homing subtracts at most four FrameTimes from a nonnegative
+       post-countdown value. Nonhoming expiry subtracts at most one. */
+    low = 0xffffffffUL - (homing ? 4UL : 1UL)*(65536UL/5UL) + 1UL;
+    return lifetime_arithmetic(m, id, low, 0);
+}
+
+const char *dms_d1_resource_smart_creation(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const DmsD1SmartChildMetadata *smart, const unsigned char p[264],
+    unsigned int difficulty)
+{
+    unsigned int id = dms_d1_resource_smart_child_id(m, d, p), clip_id;
+    unsigned long life, play;
+    const DmsD1SmartChildRow *child;
+    if (!id) return NULL;
+    if (id >= m->weapons) return "smart child resource";
+    child = &smart->row[id == 19U ? 0U : 1U];
+    if (!child->shape_ok) return "smart child render";
+    if (child->render == 2U) {
+        if (!model_draw(m, child->model, 0UL, 0xffffffffUL, 5U, id))
+            return "smart child render";
+    } else if (child->render == 3U) {
+        clip_id = m->weapon_vclip[id];
+        if (!clip(m, clip_id) || !v->vclip_draw_ok[clip_id])
+            return "smart child render";
+    } else if (child->render != 1U && child->render != 255U) return "smart child render";
+    /* Actual weapon sources suppress the muzzle flash, not the first
+       child's firing sound. For nonweapons Viewer identity is dynamic,
+       so conservatively cover a possible visible flash. */
+    if (p[4] != 5U && child->flash < 128U) {
+        clip_id = child->flash;
+        if (!initial_fireball(m, clip_id)) return "smart child flash";
+        play = le32(m->vclip_play_time[clip_id]);
+        if (play && play < 0x80000000UL &&
+            (!child->flash_size_ok || !v->vclip_draw_ok[clip_id])) return "smart child flash";
+    }
+    if (!child->sound_ok) return "smart child sound";
+    life = le32(child->life);
+    if (life >= 0x80000000UL && life < 0x80000000UL + 65536UL/5UL)
+        return "smart child lifetime";
+    if (child->render == 3U &&
+        !smart_vclip_time(m, m->weapon_vclip[id], life, m->homing[id]))
+        return "smart child lifetime";
+    if (difficulty >= 5U || !(child->physics_ok & (1U << difficulty)))
+        return "smart child physics";
+    return NULL;
+}
+
+int dms_d1_resource_smart_preload(const DmsD1SmartChildMetadata *smart)
+{
+    return smart->row[0].paging_ok && smart->row[1].paging_ok;
+}
+
 int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d)
 {
