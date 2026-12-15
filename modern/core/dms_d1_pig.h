@@ -1,6 +1,10 @@
 #ifndef DMS_D1_PIG_H
 #define DMS_D1_PIG_H
 
+/* Caller-specific capacity proofs for the polygon texture override. */
+#define DMS_D1_OVERRIDE_PARTS 1U
+#define DMS_D1_OVERRIDE_WHOLE 2U
+
 /* DOS Registered PIG metadata only, not a complete resource validator. */
 typedef struct DmsD1PigMetadata {
     unsigned int textures, robots, weapons, powerups, models;
@@ -11,6 +15,7 @@ typedef struct DmsD1PigMetadata {
     unsigned char vclip_play_time[70][4]; /* raw little-endian signed play_time */
     unsigned char weapon_vclip[30]; /* raw signed-byte encodings for declared weapons */
     unsigned char wall_play_time[30][4]; /* raw little-endian signed play_time */
+    unsigned char model_override_modes[85]; /* flags above; zero for undeclared models */
 } DmsD1PigMetadata;
 
 /* Return nonzero on a bounded metadata read; no writes. */

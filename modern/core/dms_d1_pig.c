@@ -1080,16 +1080,24 @@ static unsigned char lod_stage_limit(unsigned long radius)
    exceeding this bound proves a cycle without a visited allocation.
    Do not impose forward ID order or decreasing texture/radius values. */
 static int model_lod(unsigned int count, const unsigned char links[85],
-    const unsigned char limits[85])
+    const unsigned char limits[85], const unsigned char textures[85],
+    unsigned char override_modes[85])
 {
     unsigned int i, j, stage, link;
     for (i = 0U; i < count; ++i) {
+        /* The override caller fills only the starting texture count
+           in ten slots; a part draw bypasses LOD. A whole draw may
+           consume any later descriptor's count from that same list. */
+        override_modes[i] = textures[i] <= 10U ?
+            DMS_D1_OVERRIDE_PARTS | DMS_D1_OVERRIDE_WHOLE : 0U;
         j = i;
         for (stage = 1U; links[j]; ++stage) {
             link = links[j];
             if (link > count || stage >= count || stage > limits[j])
                 return 0;
             j = link - 1U;
+            if (textures[j] > textures[i])
+                override_modes[i] &= DMS_D1_OVERRIDE_PARTS;
         }
     }
     return 1;
@@ -1101,7 +1109,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
     unsigned char pointers[OBJECT_SET_BYTES], model_tail[8];
-    unsigned char lod_links[85], lod_limits[85];
+    unsigned char lod_links[85], lod_limits[85], lod_textures[85];
     EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
@@ -1147,6 +1155,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
             return 0;
         lod_links[i] = model_tail[7];
         lod_limits[i] = lod_links[i] ? lod_stage_limit(le32(model_tail)) : 0U;
+        lod_textures[i] = model_tail[4];
         if (le32(b) < 1UL || le32(b) > 10UL || le32(b) < required[i]) return 0;
         if (!gun_parents(parents, (unsigned int)le32(b), gun_starts[i])) return 0;
         m->model_submodels[i] = (unsigned char)le32(b);
@@ -1154,7 +1163,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m,
         if (size == 0UL || size > r->limit - payload) return 0;
         payload += size;
     }
-    if (!model_lod(m->models, lod_links, lod_limits)) return 0;
+    if (!model_lod(m->models, lod_links, lod_limits, lod_textures,
+        m->model_override_modes)) return 0;
     /* Remaining fixed tables and bitmap translation in this DOS ABI. */
     if (r->limit - r->pos < 6640UL ||
         payload != r->limit - r->pos - 6640UL) return 0;

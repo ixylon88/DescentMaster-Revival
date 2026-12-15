@@ -1765,6 +1765,42 @@ static void lod_bounds(void)
     check(build(), "restore fixture after LOD tests");
 }
 
+static void override_metadata(void)
+{
+    DmsD1PigMetadata m;
+    const long t0 = 61754L+730L, t1 = t0+734L, t2 = t1+734L;
+    const unsigned int both = DMS_D1_OVERRIDE_PARTS | DMS_D1_OVERRIDE_WHOLE;
+    check(lod_fixture(3U), "three-model override summary fixture");
+    check(dms_d1_pig_metadata(fixture, &m) &&
+          m.model_override_modes[0] == both && m.model_override_modes[1] == both &&
+          m.model_override_modes[2] == both && m.model_override_modes[3] == 0U &&
+          m.model_override_modes[84] == 0U, "empty lists and unused summary slots");
+    mutate(t2, 1UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) &&
+          m.model_override_modes[0] == DMS_D1_OVERRIDE_PARTS &&
+          m.model_override_modes[1] == DMS_D1_OVERRIDE_PARTS &&
+          m.model_override_modes[2] == both, "transitive growth not global resource error");
+    mutate(t0, 10UL, 1U); mutate(t1, 10UL, 1U); mutate(t2, 9UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) &&
+          m.model_override_modes[0] == both && m.model_override_modes[1] == both &&
+          m.model_override_modes[2] == both, "exact capacity and decreasing list");
+    mutate(t1, 11UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) &&
+          m.model_override_modes[0] == DMS_D1_OVERRIDE_PARTS &&
+          m.model_override_modes[1] == 0U && m.model_override_modes[2] == both,
+          "eleven invalid for override only");
+    mutate(t0+3L, 0UL, 1U); mutate(t1+3L, 1UL, 1U); mutate(t2+3L, 2UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m) &&
+          m.model_override_modes[0] == both && m.model_override_modes[1] == 0U &&
+          m.model_override_modes[2] == DMS_D1_OVERRIDE_PARTS,
+          "backward chain uses original starting count");
+    mutate(t0+3L, 3UL, 1U);
+    memset(&m, 255, sizeof(m));
+    check(!dms_d1_pig_metadata(fixture, &m) && m.model_override_modes[0] == 0U &&
+          m.model_override_modes[84] == 0U, "cyclic chain clears derived summary");
+    check(build(), "restore after override metadata checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1797,6 +1833,7 @@ static int self_test(void)
     polygon_glow();
     morph_candidate();
     lod_bounds();
+    override_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

@@ -44,7 +44,8 @@ static int lifetime_arithmetic(const DmsD1PigMetadata *m, unsigned long id,
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])
 {
     unsigned int type = p[4], id = p[5], control = p[10], render = p[12];
-    unsigned long v;
+    unsigned long v, model, parts;
+    unsigned int submodels, mode;
     if (type == 255U) return 1;
     if ((type == 2U || control == 1U) && id >= m->robots) return 0;
     if (type == 5U || control == 9U || render == 7U || render == 3U) {
@@ -61,16 +62,28 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         if (p[86] == 7U && p[87] >= m->powerups) return 0;
     }
     if (render == 1U || render == 6U) {
-        v = le32(p + 188U);
-        if (v >= m->models) return 0;
+        model = le32(p + 188U);
+        if (model >= m->models || model >= 85UL) return 0;
         /* Normal AI animation compares joints against the saved model.
            Model equality is not required; other render/control states
            and the weapon-point consumer are separate checks. */
         if (type == 2U && control == 1U && render == 1U &&
-            (id >= 30U || v >= 85UL ||
-             m->model_submodels[v] < m->robot_joint_min[id])) return 0;
+            (id >= 30U || m->model_submodels[model] < m->robot_joint_min[id])) return 0;
         v = le32(p + 256U);
         if (v != 0xffffffffUL && v >= m->textures) return 0;
+        /* Only the normal polygon dispatcher uses this mask and
+           caller-owned override list. Transient morph saves fail
+           the structural object check separately. */
+        if (render == 1U) {
+            submodels = m->model_submodels[model];
+            parts = le32(p + 252U);
+            if (submodels < 1U || submodels > 10U ||
+                parts >= (1UL << submodels)) return 0;
+            if (v != 0xffffffffUL) {
+                mode = parts ? DMS_D1_OVERRIDE_PARTS : DMS_D1_OVERRIDE_WHOLE;
+                if (!(m->model_override_modes[model] & mode)) return 0;
+            }
+        }
     }
     /* Fireballs use object.id; hostage/powerup rendering uses the union.
        Weapon vclips use Weapon_info, not the saved vclip union. */

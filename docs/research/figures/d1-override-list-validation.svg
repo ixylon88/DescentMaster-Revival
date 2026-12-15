@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="610" viewBox="0 0 1120 610">
+  <title>Kapazität und Initialisierung bei einer Texturersetzung</title>
+  <desc>Synthetischer Fall: ein Startmodell mit drei Texturen, ein vereinfachtes Modell mit fünf. Der Aufrufer initialisiert drei von zehn Listenplätzen. Ganzmodell-LOD ist für die Ersatzliste ungültig, eine gültige Teilmodellmaske verwendet nur das Startmodell. Der normale Pfad nutzt eine eigene Texturliste.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#405c72"/></marker></defs>
+  <rect width="1120" height="610" rx="16" fill="#f8fbfd"/>
+  <g fill="#17334d" font-family="sans-serif">
+    <text x="36" y="44" font-size="26" font-weight="bold">Ersatztextur: Zehn Plätze sind nicht zehn gültige Einträge</text>
+    <text x="36" y="74" font-size="16">Synthetisches Beispiel · tmap_override = 0 ist gültig; nur −1 schaltet auf die normale Liste um.</text>
+    <rect x="36" y="111" width="292" height="112" rx="12" fill="#e0eef9" stroke="#819bb0" stroke-width="1.5"/>
+    <text x="55" y="142" font-size="19" font-weight="bold">Startmodell A</text>
+    <text x="55" y="169" font-size="16">n_textures = 3</text>
+    <text x="55" y="195" font-size="16">Ein Bitmap-ID-Wert, dreimal kopiert</text>
+    <path d="M330 167 H382" stroke="#405c72" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <text x="396" y="120" font-size="18" font-weight="bold">Lokale Liste des Aufrufers (10)</text>
+    <g stroke="#829bac" stroke-width="1.5" text-anchor="middle" font-size="16">
+      <rect x="396" y="135" width="62" height="64" rx="5" fill="#dcefe1"/>
+      <rect x="463" y="135" width="62" height="64" rx="5" fill="#dcefe1"/>
+      <rect x="530" y="135" width="62" height="64" rx="5" fill="#dcefe1"/>
+      <rect x="597" y="135" width="62" height="64" rx="5" fill="#fae3df" stroke="#bd746b" stroke-dasharray="5 3"/>
+      <rect x="664" y="135" width="62" height="64" rx="5" fill="#fae3df" stroke="#bd746b" stroke-dasharray="5 3"/>
+      <rect x="731" y="135" width="62" height="64" rx="5" fill="#edf0f3" stroke-dasharray="5 3"/>
+      <rect x="798" y="135" width="62" height="64" rx="5" fill="#edf0f3" stroke-dasharray="5 3"/>
+      <rect x="865" y="135" width="62" height="64" rx="5" fill="#edf0f3" stroke-dasharray="5 3"/>
+      <rect x="932" y="135" width="62" height="64" rx="5" fill="#edf0f3" stroke-dasharray="5 3"/>
+      <rect x="999" y="135" width="62" height="64" rx="5" fill="#edf0f3" stroke-dasharray="5 3"/>
+    </g>
+    <g text-anchor="middle" font-size="16">
+      <text x="427" y="154">0</text><text x="494" y="154">1</text><text x="561" y="154">2</text><text x="628" y="154">3</text><text x="695" y="154">4</text><text x="762" y="154">5</text><text x="829" y="154">6</text><text x="896" y="154">7</text><text x="963" y="154">8</text><text x="1030" y="154">9</text>
+      <text x="427" y="181" font-weight="bold">ID</text><text x="494" y="181" font-weight="bold">ID</text><text x="561" y="181" font-weight="bold">ID</text><text x="628" y="181" fill="#942d25">?</text><text x="695" y="181" fill="#942d25">?</text><text x="762" y="181">–</text><text x="829" y="181">–</text><text x="896" y="181">–</text><text x="963" y="181">–</text><text x="1030" y="181">–</text>
+      <text x="494" y="220" font-size="14">initialisiert</text><text x="829" y="220" font-size="14">physisch vorhanden, nicht initialisiert</text>
+    </g>
+    <text x="36" y="270" font-size="19" font-weight="bold">Drei unterschiedliche Aufruferfälle</text>
+    <g stroke-width="1.5">
+      <rect x="36" y="289" width="332" height="162" rx="12" fill="#fce9e5" stroke="#bf8079"/>
+      <rect x="394" y="289" width="332" height="162" rx="12" fill="#e0f0e5" stroke="#74a786"/>
+      <rect x="752" y="289" width="332" height="162" rx="12" fill="#e0eef9" stroke="#819bb0"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="55" y="320">Ganzmodell mit Override</text>
+      <text x="413" y="320">Teilmodell mit Override</text>
+      <text x="771" y="320">Ohne Override</text>
+    </g>
+    <g font-size="16">
+      <text x="55" y="350">Maske = 0: LOD kann B wählen.</text><text x="55" y="378">B benötigt 5 Einträge: 3 und 4 fehlen.</text><text x="55" y="419" font-weight="bold" fill="#8b2924">Ablehnen (5 &gt; 3)</text>
+      <text x="413" y="350">Gültige Maske ≠ 0: kein LOD.</text><text x="413" y="378">A benötigt nur seine 3 Einträge.</text><text x="413" y="419" font-weight="bold" fill="#205f38">Akzeptieren (3 ≤ 10)</text>
+      <text x="771" y="350">tmap_override = −1</text><text x="771" y="378">B nutzt seine eigene Liste mit 5.</text><text x="771" y="419" font-weight="bold">Keine Override-Grenze</text>
+    </g>
+    <rect x="36" y="476" width="1048" height="99" rx="10" fill="#eef2f6" stroke="#9eb0be"/>
+    <text x="54" y="506" font-size="18" font-weight="bold">Sicherheitsprüfung im gespeicherten Normalmodell-Kontext</text>
+    <text x="54" y="531" font-size="16">Maske innerhalb 2ⁿ (n = deklarierte Teilmodelle); bei Override: Startzahl ≤ 10, für Ganzmodell zusätzlich max. LOD-Zahl ≤ Startzahl.</text>
+    <text x="54" y="554" font-size="16">Ein Byte je Modell: Teilmodell sicher (Bit 0), Ganzmodell sicher (Bit 1). Keine globale Einschränkung normaler LOD-Listen.</text>
+    <text x="36" y="595" font-size="13" fill="#536b80">Bitmap-IDs stammen aus bereits geprüften wall- und Eclip-Kandidaten; Cache-Lebensdauer und spätere Modellwechsel bleiben getrennt.</text>
+  </g>
+</svg>

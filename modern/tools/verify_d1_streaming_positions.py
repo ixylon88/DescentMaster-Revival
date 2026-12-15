@@ -453,6 +453,36 @@ def saved_model_self_test(exe):
     print('3 integrated saved-model cases; byte preservation passed')
 
 
+def override_self_test(exe):
+    save, _, rdl, _, _, _ = fixture(3)
+    robot = FIXED_END+4+264
+    pig = pig_fixture((2, 2))
+    pig[61754+733] = 2
+    # Both streams are valid; the selected LOD may have more
+    # Textures than the starting override list has initialized.
+    good = (0,'end of file',len(save),(2,0,2,0,0,0,0,0)+(0,)*8)
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for first, later, mask, override, render, accepted in (
+                (1,2,0,-1,1,True), (1,2,0,0,1,False),
+                (1,2,1,0,1,True), (1,2,2,0,1,True),
+                (1,2,4,0,1,False), (1,2,0x80000000,0,1,False),
+                (1,2,4,-1,1,False), (11,2,1,0,1,False),
+                (11,2,1,-1,1,True), (10,10,0,0,1,True),
+                (10,10,0,584,1,False), (1,2,0xffffffff,584,0,True)):
+            pig[61754+730],pig[62488+730] = first,later
+            changed = bytearray(save)
+            changed[robot+12] = render
+            struct.pack_into('<Ii',changed,robot+252,mask,override)
+            p.write_bytes(pig)
+            s.write_bytes(changed)
+            expected = good if accepted else (8,'objects',robot+264,(0,)*16)
+            assert run(exe,s,p,l,locate=True) == expected, (first,later,mask,override,render)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print('12 integrated override and part-mask cases; byte preservation passed')
+
+
 def morph_state_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     robot = FIXED_END+4+264
@@ -800,6 +830,7 @@ def main():
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)
+        override_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

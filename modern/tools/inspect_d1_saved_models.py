@@ -14,6 +14,7 @@ from inspect_d1_robot_joints import ROBOTS, JOINTS, MODELS, REFERENCE_SHA256
 from verify_d1_archive_positions import key, resolve, scan, sha, hog_entry
 from verify_d1_reactor_state import locate
 from inspect_d1_side_textures import mine_sides
+from inspect_d1_object_bitmaps import read_layout, lod_chain
 
 
 def inventory(data, count, objects, pig):
@@ -82,7 +83,7 @@ class PigMetadata(C.Structure):
             ('vclip_frames', 70), ('wall_frames', 30), ('homing', 30),
             ('boss_flags', 30), ('robot_joint_min', 30), ('model_submodels', 85),
             ('vclip_positive_time', 70), ('vclip_play_time', 280),
-            ('weapon_vclip', 30), ('wall_play_time', 120))]
+            ('weapon_vclip', 30), ('wall_play_time', 120), ('model_override_modes', 85))]
 
 
 def load_resource_library(path):
@@ -98,6 +99,14 @@ def load_resource_library(path):
     return lib
 
 
+def model_override_modes(pig):
+    """Independent caller-specific count bounds for each finite LOD chain."""
+    models, _, _, _, _, _ = read_layout(pig)
+    return [int(n <= 10) + 2*int(n <= 10 and
+                                 all(models[j][0] <= n for j in lod_chain(models,i)))
+            for i,(n,_,_) in enumerate(models)]
+
+
 def verify_models(data, count, objects, pig, lib):
     if sha(pig) != REFERENCE_SHA256:
         raise ValueError('unsupported reference PIG fingerprint')
@@ -105,6 +114,7 @@ def verify_models(data, count, objects, pig, lib):
     nm, = struct.unpack_from('<i', pig, MODELS)
     minimum = [joint_minimum(pig, rid) for rid in range(nr)]
     sizes = [struct.unpack_from('<i', pig, MODELS+4+734*i)[0] for i in range(nm)]
+    overrides = model_override_modes(pig)
     m = PigMetadata()
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'reference.pig'
@@ -113,7 +123,8 @@ def verify_models(data, count, objects, pig, lib):
             raise ValueError('C89 PIG metadata rejected or changed')
     if (m.robots != nr or m.models != nm or list(m.robot_joint_min[:nr]) != minimum or
             list(m.model_submodels[:nm]) != sizes or any(m.robot_joint_min[nr:]) or
-            any(m.model_submodels[nm:])):
+            any(m.model_submodels[nm:]) or list(m.model_override_modes[:nm]) != overrides or
+            any(m.model_override_modes[nm:])):
         raise ValueError('C89 metadata differs from independent reference')
     totals = Counter()
     for i in range(count):
@@ -130,7 +141,9 @@ def verify_models(data, count, objects, pig, lib):
             changed = bytearray(original)
             struct.pack_into('<i', changed, 188, model)
             record = (C.c_ubyte*264).from_buffer_copy(changed)
-            expected = size >= minimum[rid]
+            mask, override = struct.unpack_from('<Ii', changed, 252)
+            expected = (size >= minimum[rid] and mask < 1 << size and
+                        (override == -1 or bool(overrides[model] & (1 if mask else 2))))
             actual = lib.dms_d1_resource_object(C.byref(m), record)
             if bool(actual) != expected or bytes(record) != changed:
                 raise ValueError('saved model compatibility differs from Python oracle')
