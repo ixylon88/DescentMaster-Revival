@@ -4094,3 +4094,59 @@ oder EXE-Lauf, keine gesamte private Spielstand-Mutationsmatrix.
 Nächster Schritt: die eng begrenzten Bitmap-Verzeichnis-,
 Wandkandidaten- und Übersetzungsprüfungen in C89; RLE-Zeilen
 gesondert absichern.
+
+## C89: Bitmap-Verzeichnis, Dateigrenzen und Wandtexturen (PR #140)
+
+[PR #140](https://github.com/ixylon88/DescentMaster-Revival/pull/140)
+überträgt die eng begrenzten Voraussetzungen aus PR #139 in den
+gemeinsamen C89-PIG-Leser. Die Analyse stützt sich weiterhin auf
+den gepinnten veröffentlichten DOS-Quellstand
+([PIGGY.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PIGGY.C),
+[EFFECTS.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/EFFECTS.C),
+[TEXMERGE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/TEXMERGE.C),
+[RLE.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/2D/RLE.C)).
+Keine neue EXE-Disassemblierung.
+
+![Zwei getrennte Bitmap-Prüfpfade](figures/d1-bitmap-bounds.svg)
+
+**1. Dateigrenzen:** P = D + 8 + 17B + 20N ist der gemeinsame
+Nutzdatenanfang für B Bitmap- und N Sound-Einträge. Mit Dateigröße
+F und relativem Offset o muss 0 <= o <= F−P gelten. Unkomprimiert
+muss Breite × Höhe <= F−P−o sein. Bei RLE ist zunächst Platz für
+das vier Byte lange Größenwort z nötig; es gilt
+4 <= z <= F−P−o. Das Größenwort alleine beweist nicht, dass die
+komprimierten Zeilen gültig sind.
+
+**2. Wandtexturen:** Sei S die Menge aller potenziellen Wand-
+Bitmap-IDs: Texturzuordnungen, direkt wandgebundene Eclip-Frames,
+bei nichtkritischen Wandquellen auch der Laufzeit-Ersatz des
+kritischen Effekts. Beim Ersatz mit eigenem Animationsziel sind
+alle Frames möglich, anderweitig nur der aktuelle. Eine bloße
+Paging-Referenz ist kein Wandtextur-Verbraucher. Für den
+Low-Memory-Modus ist L = {xlat[i] | i in S, i != 0}.
+Für jede positive ID in S vereinigt mit L verlangen wir eine
+registrierte Bitmap mit Breite = Höhe = 64. Bitmap null ist der
+eingebaute Platzhalter, keine Verzeichniszeile. Es gibt keine
+rekursive Übersetzung und keinen Dimensionszwang für andere
+Bitmaps. Das lässt insbesondere die 557 anders dimensionierten
+Bitmaps der bekannten Referenzdatei zu.
+
+**Speicher:** Zwei temporäre 1800-Bit-Mengen (je 225 Byte) und
+kleine Leseblöcke; keine zusätzliche dauerhaft gespeicherte
+Metadatenstruktur. Der Leser liest keine Pixel oder komprimierten
+Zeilendaten. Kein Schreibpfad und keine UV-Beschränkung geändert.
+
+**Prüfungen:** 565 C89/UBSan-Prüfungen ohne Fehler (vorher 463),
+302 synthetische Differenztests (205 akzeptiert, 97 abgelehnt),
+730 auf einer temporären Kopie der bekannten Registered-PIG
+(394 akzeptiert, 336 abgelehnt). Akzeptierte Metadatenausgaben
+sind gegenüber dem vorherigen Leser identisch. Fünf Vorkommen
+mit identischem Fingerprint, Archiv unverändert. Frühere
+synthetische Eclip-, Sound-Verzeichnis- und Sound-ID-Tests
+erneut bestanden. SVG gerendert und visuell geprüft, keine
+Spielgrafiken, Rohdateien oder private Spielstände im PR.
+[Detailreferenz](../file-formats/D1_PIG_METADATA.md),
+[Reproduktion](../../modern/tools/README.md).
+Nicht getestet: vollständige private Save-Matrix, Originalspiel-
+Lauf oder Windows-Build lokal. Nächster Schritt: RLE-Zeilentabelle,
+Token und exakt dekodierte Zeilenlänge quellengestützt untersuchen.

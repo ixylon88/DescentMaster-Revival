@@ -2580,3 +2580,56 @@ Tested Git blobs:
 
 No C89 code or runtime game test in this step; earlier complete
 save/archive matrices not rerun.
+
+## D1 bitmap bounds: differential C89 verification (PR #140)
+
+Run from the repo root on a host with Python 3, GCC and (for an
+optional private reference archive) the archive helper's dependencies:
+
+```sh
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined \
+    -I modern/core modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c \
+    -o /tmp/pig-new
+/tmp/pig-new
+
+# Compile the same two sources from the exact merged #139 checkout
+# (d4744ee0062eb5feb3d7e72039bc6a8ed6143c00) as /tmp/pig-old.
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-old /tmp/pig-new
+# Optional locally held archive; no private input is checked in.
+python modern/tools/verify_d1_bitmap_bounds.py /tmp/pig-old /tmp/pig-new \
+    --archive /path/to/local-reference.7z
+```
+
+The independent Python predicate combines the previous reader's
+acceptance with the candidate-set and span rules. Accepted stdout
+must be identical. The script creates and restores temporary copies;
+the reference is fingerprint-gated and the archive SHA-256 checked
+before/after. No original payload is emitted. Coverage includes
+raw and RLE, wall and non-wall shapes, wide dimensions, offset and
+size-word edges, placeholder, one-hop translation, unused entries,
+frame and critical-link mutations. C89 unit tests additionally
+exercise multi-header blocks, static/advancing critical substitutes,
+paging-only and backwards links, and shared sound-directory positioning.
+
+Observed local results (strict C89 + UBSan): 565 C checks, zero
+failures; 302 synthetic mutations (205 accepted, 97 rejected);
+730 reference mutations (394 accepted, 336 rejected); 5 matching
+PIG occurrences, archive unchanged. Earlier synthetic Eclip
+33/33, sound directory 1289/1289 plus aggregate and sparse-boundary
+2/2 each (using the pre-#136 baseline), active sound 4356/4356
+(using pre-#138 baseline). Earlier fixture helpers now optionally
+supply valid synthetic 64x64 raw bitmaps and keep sound headers
+before the shared payload. No historical reference-only or full
+private save matrices rerun.
+
+Tested Git blobs:
+- modern/core/dms_d1_pig.c: 6969f68ba248f49590d5df25f538f35ca3d8782a
+- modern/tests/test_d1_pig.c: 9a3de3bf633176394525c4798e2a5a672537bb3c
+- verify_d1_bitmap_bounds.py: e83e6b7c14e2ae3644d3370da6737aa3a06cec0b
+- verify_d1_eclip_basics.py: 042df604a5e6e029c85951cf30950a764df729f8
+- verify_d1_sound_directory.py: 98f92aa61a54583715c01f840a00aae101124a50
+- docs/research/figures/d1-bitmap-bounds.svg: 2ecfcb1bce258649edc3d9c22262e03a6770504b (rendered and inspected)
+
+Local source files reconstructed from exact base blobs, not a
+full Git checkout. RLE row decoding and cache arithmetic are
+outside this increment. See [format notes](../../docs/file-formats/D1_PIG_METADATA.md).

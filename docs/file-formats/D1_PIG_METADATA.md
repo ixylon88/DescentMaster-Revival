@@ -1010,3 +1010,55 @@ actual visibility, runtime states, or all custom levels.
 No new C89 rule or writer authorization. Next implement narrowly
 scoped bitmap header/span and wall-candidate/one-hop translation
 prerequisites, separately derive bounded RLE row validation.
+
+## Bitmap directory validation in C89 (PR #140)
+
+Implements the preceding source-derived prerequisites for the exact
+Registered metadata layout. All B disk headers are streamed in
+blocks of at most 16. For each record, check o <= F-P, then
+width*height <= F-P-o for raw, or read the four-byte RLE size word
+after first bounding that read and require 4 <= z <= F-P-o.
+Because F <= INT32_MAX, negative signed offsets and sizes cannot
+pass the unsigned comparisons. Sound headers follow at the correct
+directory position; their previous checks are unchanged. Raw
+zero-size non-wall entries and overlapping bounded spans are not
+rejected merely by this increment.
+
+The normal candidate set S comprises every declared texture map
+(including index zero), every declared direct wall Eclip frame,
+and the runtime critical alternate of a noncritical wall Eclip:
+all frames if the alternate advances (wall or object destination),
+otherwise its current frame only. This is the static union, not a
+trace of active runtime states. Paging-only links do not create
+wall shape obligations. Other bitmap consumers retain their
+previous reference checks. For positive i in S, read xlat[i]
+once from the fixed 1800-entry table before D. Do not translate
+i=0 or recursively translate a target. Require every positive
+ID of S union xlat(S minus {0}) to be a registered 64x64 bitmap;
+zero is the built-in placeholder. An unused translation entry may
+hold a value outside the registered range.
+
+![Bitmap header and wall shape prerequisites](../research/figures/d1-bitmap-bounds.svg)
+
+No retained metadata growth: 225 bytes for S and a temporary
+225-byte low-memory set, 120-byte translation blocks, 272-byte
+header buffer and four-byte length buffer. The extra logical
+reads are 3600 + 17B + 4R bytes (R is the number of RLE records)
+plus 130 bytes per advancing object-only critical alternate that
+needs rereading. Restore the header position once per RLE-containing
+block, not once per record; actual filesystem I/O may differ
+due to stdio buffering. No whole payload or bitmap decoded.
+
+Source basis: pinned PIGGY.C, TEXMERGE.C, EFFECTS.C and RLE.C in
+the preceding sections. [PR #140](https://github.com/ixylon88/DescentMaster-Revival/pull/140).
+565 strict C89/UBSan checks, 0 failures. Differential Python
+oracle vs base #139: 302 synthetic trials (205 accepted, 97
+rejected) and 730 reference trials (394 accepted, 336 rejected);
+accepted metadata output byte-identical to the baseline. Five
+matching reference occurrences, archive SHA-256 unchanged.
+Earlier synthetic Eclip 33, sound directory 1289 + 2 aggregate
++ 2 sparse, active sound 4356 passed. No full private save matrix,
+Windows build or original game runtime tested locally. RLE size
+bounds are not row decoding, cache arithmetic or complete resource
+validity. Next research and verify bounded RLE row tables, tokens
+and decoded row lengths before adding another C89 constraint.

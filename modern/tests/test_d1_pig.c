@@ -565,6 +565,122 @@ static void active_sound_references(void)
     check(build(), "restore fixture after active sound checks");
 }
 
+static void bitmap_bounds(void)
+{
+    DmsD1PigMetadata m, zero;
+    const long d = 69132L, h = d+8L, p = h+3L*17L;
+    const long xlat = d-3600L, a = 28656L, b = a+130L;
+    memset(&zero, 0, sizeof(zero));
+    mutate(d, 3UL, 4U);
+    mutate(p+4095L, 0UL, 1U);
+    mutate(h+9L, 64UL, 1U);
+    mutate(h+10L, 64UL, 1U);
+    mutate(h+17L+9L, 8UL, 1U);
+    mutate(h+17L+10L, 8UL, 1U);
+    mutate(h+34L+9L, 64UL, 1U);
+    mutate(h+34L+10L, 64UL, 1U);
+    mutate(8L, 1UL, 2U);
+    mutate(xlat+2L, 3UL, 2U);
+    mutate(xlat+6L, 2UL, 2U);
+    mutate(xlat, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "wall primary and low target, one hop only, placeholder bypass");
+    mutate(xlat+2L, 0UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "bitmap zero low-memory placeholder accepted");
+    mutate(xlat+2L, 4UL, 2U);
+    memset(&m, 255, sizeof(m));
+    check(!dms_d1_pig_metadata(fixture, &m) && memcmp(&m, &zero, sizeof(m)) == 0,
+          "unregistered low-memory target rejected, output cleared");
+    mutate(xlat+2L, 1800UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "out-of-bounds low-memory target rejected");
+    mutate(xlat+2L, 2UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "non-wall shape cannot substitute for wall");
+    mutate(xlat+2L, 3UL, 2U);
+    mutate(h+10L, 63UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "normal wall height must be 64");
+    mutate(h+10L, 64UL, 1U);
+    mutate(h+8L, 128UL, 1U);
+    check(!dms_d1_pig_metadata(fixture, &m), "large-width flag changes wall dimensions");
+    mutate(h+8L, 64UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "animated-name flag does not change dimensions");
+    mutate(h+13L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "raw wall span crosses EOF");
+    mutate(h+13L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative bitmap offset");
+    mutate(h+13L, 0UL, 4U);
+    mutate(h+17L+13L, 4096UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "unused raw bitmap still has bounded span");
+    mutate(h+17L+9L, 0UL, 1U);
+    check(dms_d1_pig_metadata(fixture, &m), "unused zero-width raw span at EOF is bounded");
+    mutate(h+17L+13L, 4097UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "empty raw span beyond EOF");
+    mutate(h+17L+13L, 4092UL, 4U);
+    mutate(h+17L+11L, 8UL, 1U);
+    mutate(p+4092L, 4UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "RLE length word at EOF, row decoding separate");
+    mutate(p+4092L, 3UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "RLE size less than own word");
+    mutate(p+4092L, 5UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "RLE span crosses EOF");
+    mutate(p+4092L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "negative RLE size");
+    mutate(h+17L+13L, 4093UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "truncated RLE length word");
+    mutate(h+17L+13L, 4092UL, 4U);
+    mutate(p+4092L, 4UL, 4U);
+    /* A shape-invalid bitmap can remain object-only or paging-only. */
+    mutate(a-4L, 2UL, 4U);
+    mutate(a+4L, 1UL, 4U);
+    mutate(a+8L, 1UL, 4U);
+    mutate(a+90L, 65535UL, 2U);
+    mutate(a+92L, 0UL, 2U);
+    mutate(a+98L, 0xffffffffUL, 4U);
+    mutate(a+18L, 2UL, 2U);
+    mutate(b+90L, 65535UL, 2U);
+    mutate(b+92L, 65535UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "object-only effect may use non-wall bitmap");
+    mutate(a+90L, 0UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "direct wall frame must be 64x64");
+    mutate(a+18L, 1UL, 2U);
+    mutate(a+98L, 1UL, 4U);
+    mutate(b+4L, 2UL, 4U);
+    mutate(b+18L, 1UL, 2U);
+    mutate(b+20L, 2UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "static alternate only current frame is wall candidate");
+    mutate(b+86L, 1UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "static alternate current frame shape checked");
+    mutate(a+94L, 1UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "critical source only pages alternate, does not substitute");
+    mutate(a+94L, 0UL, 4U);
+    mutate(b+86L, 0UL, 4U);
+    mutate(b+92L, 1UL, 2U);
+    mutate(b+8L, 1UL, 4U);
+    mutate(b+98L, 0xffffffffUL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "advancing object target all frames checked when wall substitution possible");
+    mutate(b+20L, 1UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "advancing object target valid after targeted reread");
+    mutate(a+90L, 65535UL, 2U);
+    mutate(b+90L, 1UL, 2U);
+    mutate(b+98L, 0UL, 4U);
+    mutate(a+18L, 2UL, 2U);
+    check(!dms_d1_pig_metadata(fixture, &m), "backward wall substitution checks advancing object target");
+    mutate(a+18L, 1UL, 2U);
+    check(dms_d1_pig_metadata(fixture, &m), "backward advancing object target valid");
+    check(build(), "restore fixture after bitmap bounds");
+
+    /* More than one header block; the sound directory must still be
+       read from exactly the right position after RLE length seeks. */
+    mutate(d, 17UL, 4U);
+    mutate(d+4L, 1UL, 4U);
+    mutate(h+17L*17L+20L+3L, 0UL, 1U);
+    mutate(h+11L, 8UL, 1U);
+    mutate(h+16L*17L+11L, 8UL, 1U);
+    mutate(h+17L*17L+20L, 4UL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m), "RLE in both blocks, sound header restored");
+    mutate(h+17L*17L+8L, 5UL, 4U);
+    check(!dms_d1_pig_metadata(fixture, &m), "sound span still checked after final bitmap block");
+    check(build(), "restore fixture after directory block checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -588,6 +704,7 @@ static int self_test(void)
     monitor_hit();
     sound_bounds();
     active_sound_references();
+    bitmap_bounds();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);
