@@ -1866,9 +1866,10 @@ static void replacement_bounds(void)
         mutate(table + 8L, 0xffffffffUL, 4U);
         mutate(table + 12L, 0xfffffffeUL, 4U);
         mutate(table + 336L, 85UL, 4U);
-        check(dms_d1_pig_metadata(fixture, &m), "undeclared source slots ignored");
-        check((i ? m.model_dead[3] : m.model_dying[3]) == 0U &&
-              (i ? m.model_dead[84] : m.model_dying[84]) == 0U, "unused sources cleared");
+        check(dms_d1_pig_metadata(fixture, &m), "undeclared source values do not reject metadata");
+        check((i ? m.model_dead[3] : m.model_dying[3]) == (i ? 255U : 0U) &&
+              (i ? m.model_dead[84] : m.model_dying[84]) == (i ? 255U : 0U),
+              "unused dying skipped, unused dead classified");
     }
     check(lod_fixture(85U), "maximum replacement capacity");
     table = 61754L + 738L*85L + 160L;
@@ -1882,7 +1883,22 @@ static void replacement_bounds(void)
     table = 61754L + 160L;
     mutate(table, 0xfffffffeUL, 4U);
     mutate(table + 340L, 85UL, 4U);
-    check(dms_d1_pig_metadata(fixture, &m), "zero-model fixture ignores tables");
+    check(dms_d1_pig_metadata(fixture, &m) &&
+        m.model_dying[0] == 0U && m.model_dead[0] == 255U,
+        "zero-model fixture still classifies physical Dead, ignores Dying");
+    table += 340L;
+    mutate(table, 0UL, 4U);
+    mutate(table + 4L, 69UL, 4U);
+    mutate(table + 8L, 70UL, 4U);
+    mutate(table + 12L, 0xfffffffeUL, 4U);
+    mutate(table + 16L, 0x7fffffffUL, 4U);
+    mutate(table + 332L, 84UL, 4U);
+    mutate(table + 336L, 0xffffffffUL, 4U);
+    check(dms_d1_pig_metadata(fixture, &m) &&
+        m.model_dead[0] == 1U && m.model_dead[1] == 70U &&
+        m.model_dead[2] == 71U && m.model_dead[3] == 255U &&
+        m.model_dead[4] == 255U && m.model_dead[83] == 85U &&
+        m.model_dead[84] == 0U, "classify all physical Dead slots without polygon sources");
     check(build(), "restore after model replacement checks");
 }
 

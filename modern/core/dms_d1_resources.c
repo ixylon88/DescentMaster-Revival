@@ -16,6 +16,23 @@ static int clip(const DmsD1PigMetadata *m, unsigned long id)
     return id < 70UL && m->vclip_frames[id] > 0U;
 }
 
+/* Consumers of the first render-union word as a vclip ID.
+   The control path also reads it when the renderer is inactive. */
+static int union_clip(const DmsD1PigMetadata *m, const unsigned char p[264],
+    unsigned long v)
+{
+    if (p[10] == 13U) {
+        unsigned long time = le32(p + 192U);
+        if (!clip(m, v) || !m->vclip_positive_time[v]) return 0;
+        /* GAME.C clamps ordinary gameplay FrameTime to F1_0/5. */
+        if (time >= 0x80000000UL && time < 0x80000000UL + 65536UL/5UL) return 0;
+    }
+    if (p[12] == 4U || p[12] == 5U) {
+        if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;
+    }
+    return 1;
+}
+
 /* POLYOBJ.C uses the same saved flags for each draw. Nonzero masks
    bypass LOD; zero selects a whole model with its own checked chain. */
 static int model_parts(const DmsD1PigMetadata *m, unsigned long model,
@@ -57,16 +74,26 @@ static int dead_draw(const DmsD1PigMetadata *m, unsigned long model,
     return !link || model_draw(m, link - 1U, parts, override, type, id);
 }
 
-/* Check draw states of a currently live polygon target of a saved
-   explosion. Other unions and target lifetime/identity are separate. */
+/* An explosion can reach maybe_delete_object even for a nonpolygon
+   target. Dead indexes the first render-union word unconditionally.
+   No Dying lookup occurs in that renderer case. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion)
 {
     unsigned long model, parts, override, dying;
     unsigned int type = p[4], id = p[5], link;
-    if ((!spawn && !deletion) || type == 255U || (p[13] & 2U) || p[12] != 1U)
-        return 1;
+    if ((!spawn && !deletion) || type == 255U || (p[13] & 2U)) return 1;
     model = le32(p + 188U);
+    if (p[12] != 1U) {
+        /* The source need only fit the physical table, not the number
+           of declared polygon models. No replacement means no write.
+           A replacement preserves the current renderer/controller, so
+           validate only the active clip-union consumers. 255 encodes
+           other present values (all invalid as clip IDs). */
+        if (model >= 85UL) return 0;
+        link = m->model_dead[model];
+        return !link || union_clip(m, p, (unsigned long)link - 1UL);
+    }
     parts = le32(p + 252U);
     override = le32(p + 256U);
     if (!model_draw(m, model, parts, override, type, id)) return 0;
@@ -163,24 +190,7 @@ int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]
         v = m->weapon_vclip[id];
         if (!clip(m, v) || !lifetime_arithmetic(m, v, le32(p + 90U), 1)) return 0;
     }
-    /* POWERUP.C reads vclip_num through the control dispatcher, even
-       if rendering is disabled. Hostages also use CT_POWERUP. */
-    if (control == 13U) {
-        v = le32(p + 188U);
-        /* A negative remaining time must advance toward zero. The
-           resource duration is a signed 16.16 increment. */
-        if (!clip(m, v) || !m->vclip_positive_time[v]) return 0;
-        /* GAME.C clamps ordinary gameplay FrameTime to F1_0/5.
-           Reject a possible signed 32-bit underflow in the first
-           POWERUP.C subtraction, without performing that subtraction. */
-        v = le32(p + 192U);
-        if (v >= 0x80000000UL && v < 0x80000000UL + 65536UL/5UL) return 0;
-    }
-    if (render == 4U || render == 5U) {
-        v = le32(p + 188U);
-        if (!clip(m, v) || p[196] >= m->vclip_frames[v]) return 0;
-    }
-    return 1;
+    return union_clip(m, p, le32(p + 188U));
 }
 
 int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24])

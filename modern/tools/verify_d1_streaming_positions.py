@@ -924,6 +924,67 @@ def explosion_target_self_test(exe):
     print(f'{2*len(cases)} integrated scheduled explosion model cases; byte preservation passed')
 
 
+def explosion_union_self_test(exe):
+    save, _, rdl, _, _, _ = fixture()
+    pig = pig_fixture()
+    tail = struct.unpack_from('<I', pig)[0]-6640
+    struct.pack_into('<170i', pig, tail+160, *([-1]*170))
+    # Sparse clips 0, 65 and 69; 69 has no positive frame duration.
+    for clip,frames,duration in ((0,5,1),(65,3,1),(69,2,0)):
+        struct.pack_into('<ii', pig, 22916+82*clip, frames, duration)
+    slots = FIXED_END+4
+    # raw source, replacement, renderer, control, frame, spawn, delete,
+    # source flags, target flags, accepted. The current clip is always
+    # valid when it is interpreted by the ordinary resource pass.
+    cases = (
+        (84,-1,0,0,0,0,-1,0,0,True),
+        (85,-1,0,0,0,-1,0,0,0,False),
+        (-1,-1,0,0,0,0,-1,0,0,False),
+        (0x7fffffff,-1,0,0,0,-1,0,0,0,False),
+        (85,-1,0,0,0,-1,-1,0,0,True),
+        (85,-1,0,0,0,0,-1,2,0,True),
+        (85,-1,0,0,0,0,-1,0,2,True),
+        (84,-2,0,0,0,0,0,0,0,True),
+        (65,69,4,0,1,-1,0,0,0,True),
+        (65,69,4,0,2,0,-1,0,0,False),
+        (65,70,4,0,0,-1,0,0,0,False),
+        (65,-2,5,0,0,0,-1,0,0,False),
+        (65,64,5,0,0,-1,0,0,0,False),
+        (65,0,5,0,2,0,0,0,0,True),
+        (65,-1,5,0,2,0,-1,0,0,True),
+        (65,69,0,13,0,0,-1,0,0,False),
+        (65,0,0,13,0,-1,0,0,0,True),
+        (65,69,5,13,0,-1,0,0,0,False),
+        (65,0,5,13,2,-1,0,0,0,True),
+        (65,0,2,0,0,-1,0,0,0,True),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        l.write_bytes(rdl)
+        for reverse in (False,True):
+            for raw,link,render,control,frame,spawn,delete,sflags,tflags,accepted in cases:
+                changed = bytearray(save)
+                target,source = ((slots+528,slots+264) if reverse else (slots+264,slots+528))
+                for pos,typ in ((target,3),(source,1)):
+                    changed[pos:pos+264] = bytes(264)
+                    changed[pos+4] = typ
+                    struct.pack_into('<Hiii',changed,pos+16,65535,U//2,U//2,U//2)
+                changed[target+10],changed[target+12],changed[target+13] = control,render,tflags
+                changed[target+196] = frame
+                struct.pack_into('<i',changed,target+188,raw)
+                changed[source+10],changed[source+13] = 2,sflags
+                struct.pack_into('<iiH',changed,source+158,spawn,delete,(target-slots)//264)
+                struct.pack_into('<85i',pig,tail+500,*([-1]*85))
+                if 0 <= raw < 85:
+                    struct.pack_into('<i',pig,tail+500+4*raw,link)
+                s.write_bytes(changed); p.write_bytes(pig)
+                result = run(exe,s,p,l)
+                expected = (0,'end of file',len(changed)) if accepted else (8,'explosion target model',target+264)
+                assert result[:3] == expected, (reverse,raw,link,render,control,frame,result[:3])
+                assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,rdl)
+    print(f'{2*len(cases)} integrated nonpolygon explosion union cases; byte preservation passed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
@@ -945,6 +1006,7 @@ def main():
         inner_weapon_self_test(exe)
         replacement_self_test(exe)
         explosion_target_self_test(exe)
+        explosion_union_self_test(exe)
         morph_state_self_test(exe)
         powerup_control_self_test(exe)
         lifetime_clip_self_test(exe)

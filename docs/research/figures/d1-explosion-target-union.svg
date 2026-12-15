@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="570" viewBox="0 0 1120 570">
+  <title>Die erste Zahl der Render-Union als physischer Dead-Index</title>
+  <desc>Synthetisches Beispiel eines nichtpolygonen Ziels. Ein Index oberhalb der deklarierten Modelle kann innerhalb der physischen Dead-Tabelle liegen. Ein Ersatzwert überschreibt die Clip-ID, die der Renderer und die Steuerung separat prüfen.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#47587a"/></marker></defs>
+  <rect width="1120" height="570" rx="16" fill="#fff"/>
+  <g font-family="sans-serif" fill="#18283e">
+    <text x="34" y="40" font-size="24" font-weight="bold">Ein Union-Wert, verschiedene Bedeutungen</text>
+    <text x="34" y="66" font-size="15">Synthetisches Beispiel: nichtpolygonales Ziel, N = 60 deklarierte Modelle</text>
+    <rect x="34" y="90" width="1052" height="100" rx="10" fill="#f2f5f8" stroke="#8296af"/>
+    <text x="54" y="116" font-size="17" font-weight="bold">Objekt-Record: Render-Union</text>
+    <rect x="54" y="129" width="305" height="44" rx="6" fill="#c9def9" stroke="#5982b0"/>
+    <text x="67" y="156" font-size="16">188: gemeinsamer Rohwert u = 65</text>
+    <rect x="370" y="129" width="280" height="44" rx="6" fill="#fff" stroke="#a0aec0"/>
+    <text x="383" y="156" font-size="16">192: Frame-Timer</text>
+    <rect x="661" y="129" width="404" height="44" rx="6" fill="#fff" stroke="#a0aec0"/>
+    <text x="674" y="156" font-size="16">196: Frame-Index (bleibt erhalten)</text>
+    <path d="M206 190V220" stroke="#47587a" stroke-width="2" marker-end="url(#a)"/>
+    <text x="34" y="247" font-size="17" font-weight="bold">Dead-Tabelle: 85 physische Plätze</text>
+    <rect x="34" y="259" width="811" height="60" rx="7" fill="#e5eef8" stroke="#7393b8"/>
+    <rect x="845" y="259" width="241" height="60" rx="7" fill="#fff1d6" stroke="#c59a56"/>
+    <text x="53" y="284" font-size="16">0 … 59</text>
+    <text x="53" y="305" font-size="14">deklarierte Modellquellen</text>
+    <text x="863" y="284" font-size="16">60 … 84</text>
+    <text x="863" y="305" font-size="14">physische Restplätze</text>
+    <path d="M969 319V344H838V362" fill="none" stroke="#47587a" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M969 344H282V362" fill="none" stroke="#47587a" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="34" y="365" width="496" height="72" rx="9" fill="#f2f5f8" stroke="#8296af"/>
+    <text x="52" y="391" font-size="16" font-weight="bold">E[65] = −1: kein Überschreiben</text>
+    <text x="52" y="415" font-size="15">Objekt ausblenden oder zum Löschen markieren.</text>
+    <rect x="558" y="365" width="528" height="72" rx="9" fill="#dcefdf" stroke="#5d9b70"/>
+    <text x="576" y="391" font-size="16" font-weight="bold">E[65] = 66: u' = 66</text>
+    <text x="576" y="415" font-size="15">Renderer, Steuertyp und Frame bleiben gleich.</text>
+    <path d="M822 437V455" stroke="#47587a" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="34" y="460" width="1052" height="86" rx="10" fill="#eef5ee" stroke="#5d9b70"/>
+    <text x="52" y="485" font-size="16" font-weight="bold">Nur tatsächlich aktive Union-Clip-Verbraucher prüfen</text>
+    <text x="52" y="511" font-size="15">Clip-Renderer: gültiger Clip 66 und gültiger erhaltener Frame. CT_POWERUP: zusätzlich Dauer und Timer.</text>
+    <text x="52" y="531" font-size="15">Ohne Clip-Verbraucher keine zusätzliche Clip-Grenze; wiederholte spätere Zugriffe bleiben offen.</text>
+  </g>
+</svg>
