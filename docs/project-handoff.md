@@ -913,3 +913,23 @@ authorization. Next implement narrowly justified active
 logical/physical bounds (separate registered-record completeness),
 then UV/bitmap dimensions, rotation access and remaining level
 context. Keep actual mid-animation/sound restore game tests open.
+
+PR #137 merged; both final CI workflows passed. Follow-up C89
+implementation validates physical logical/translated sound bounds
+for declared TmapInfo-linked Eclip ambient IDs and destructible
+sources' Vclip IDs, both normal and low-memory. Negative signed
+IDs translate to no sound; 255 omits only in the alternate table.
+Unused normal mappings, unlinked/paging-only clip sound fields
+and in-bounds unregistered physical slots are not rejected.
+Retains #136 whole-loader checks. One extra 250-byte read, 320
+temporary summary bytes, no retained growth or extra seeks.
+Local strict C89/UBSan 463 checks (394 baseline), zero failures.
+Independent old-reader plus oracle comparison: 4356 synthetic
+(3752/604), 4231 reference (3490/741), five matching PIG occurrences,
+archive unchanged. Existing synthetic Eclip 33/33 and #136
+directory 1289/1289, allocation 2/2, sparse 2/2 with pre-#136
+baseline passed. Diagram rendered; no earlier private save/archive
+matrix rerun, no original-game playback or writer change.
+Next UV/bitmap size and rotation access, remaining initial level
+context. Keep actual mid-animation/sound restore testing and
+other sound-consumer/completeness questions open.
