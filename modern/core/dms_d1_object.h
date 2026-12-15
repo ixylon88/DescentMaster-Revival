@@ -55,6 +55,51 @@ int dms_d1_smart_chain(const DmsD1SmartRefs *refs, unsigned int count,
 
 unsigned int dms_d1_explosion_actions(const unsigned char record[264]);
 
+/* One ordinary object-move visit, with the secondary allocation outcome
+   supplied by the caller. Events are control-flow intentions, not
+   resource validation, actual allocations or target dereferences. */
+typedef enum DmsD1ExplosionScheduleStatus {
+    DMS_D1_SCHEDULE_INVALID = 0,
+    DMS_D1_SCHEDULE_INACTIVE,
+    DMS_D1_SCHEDULE_UNDERFLOW,
+    DMS_D1_SCHEDULE_UNRESOLVED,
+    DMS_D1_SCHEDULE_COMPLETE
+} DmsD1ExplosionScheduleStatus;
+
+typedef enum DmsD1ExplosionAllocation {
+    DMS_D1_ALLOCATION_UNKNOWN = 0,
+    DMS_D1_ALLOCATION_SUCCESS,
+    DMS_D1_ALLOCATION_FAILURE
+} DmsD1ExplosionAllocation;
+
+typedef enum DmsD1ExplosionEvent {
+    DMS_D1_EVENT_EXPIRE = 1,
+    DMS_D1_EVENT_SPAWN_RANGE_RETURN,
+    DMS_D1_EVENT_SPAWN_ALIAS_UNKNOWN,
+    DMS_D1_EVENT_SPAWN_ATTEMPT,
+    DMS_D1_EVENT_SECONDARY_TIMER,
+    DMS_D1_EVENT_IMMEDIATE_TARGET,
+    DMS_D1_EVENT_DELETE_ATTEMPT
+} DmsD1ExplosionEvent;
+
+typedef struct DmsD1ExplosionSchedule {
+    unsigned long remaining; /* nonnegative raw 16.16 after clamp */
+    unsigned int due, target, event_count;
+    unsigned char events[4];
+} DmsD1ExplosionSchedule;
+
+/* count is the current high-water index plus one, not occupancy.
+   Frame time is nonnegative signed-32-bit raw units. On invalid,
+   inactive or arithmetic underflow the report is zeroed. For a
+   complete post-spawn trace, the supplied outcome assumes ordinary
+   return from resource callbacks without changing the source timers
+   or target index, apart from the normal spawn-time reset.
+   The delete attempt has no original index guard; never dereference. */
+DmsD1ExplosionScheduleStatus dms_d1_explosion_schedule(
+    const unsigned char record[264], unsigned long frame_time,
+    unsigned int count, unsigned int source_index,
+    DmsD1ExplosionAllocation allocation, DmsD1ExplosionSchedule *out);
+
 int dms_d1_object_record(DmsD1ObjectRefs *refs, unsigned int count,
     unsigned int index, const unsigned char record[264]);
 /* Requires a completed successful record scan of the specified count. */

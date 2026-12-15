@@ -216,6 +216,100 @@ static void identity_checks(void)
     identity_expect(dms_d1_parent_identity(source, 4U, target) == DMS_D1_ID_MATCH, "same pair can recur after restore");
 }
 
+static void schedule_check(const unsigned char *record, unsigned long frame,
+    unsigned int count, unsigned int index, DmsD1ExplosionAllocation allocation,
+    DmsD1ExplosionScheduleStatus status, unsigned long remaining,
+    unsigned int due, unsigned int target, const char *events,
+    const char *label)
+{
+    DmsD1ExplosionSchedule report;
+    unsigned char before[264];
+    size_t length = strlen(events);
+    memcpy(before, record, sizeof(before));
+    memset(&report, 255, sizeof(report));
+    identity_expect(dms_d1_explosion_schedule(record, frame, count, index,
+        allocation, &report) == status &&
+        report.remaining == remaining && report.due == due &&
+        report.target == target && report.event_count == length &&
+        memcmp(report.events, events, length) == 0 &&
+        memcmp(record, before, sizeof(before)) == 0, label);
+}
+
+static void schedule_checks(void)
+{
+    unsigned char r[264];
+    memset(r, 0, sizeof(r));
+    r[4] = 1U; r[10] = 2U;
+    put32(r + 90U, 10UL); put32(r + 158U, 4UL); put32(r + 162U, 2UL);
+    put16(r + 166U, 0U);
+    schedule_check(r, 5UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 5UL, 0U, 0U, "", "before thresholds");
+    schedule_check(r, 6UL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_COMPLETE, 4UL, 1U, 0U, "\004\005", "spawn equality");
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 3U, 0U, "\004\005\007", "both due spawn first");
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_FAILURE,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 3U, 0U, "\004\006\007", "failed secondary still tests old deletion");
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_UNRESOLVED, 2UL, 3U, 0U, "\004", "unknown allocation stops trace");
+    schedule_check(r, 10UL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_COMPLETE, 0UL, 3U, 0U, "\001\004\005\007", "expiry still executes both");
+    schedule_check(r, 11UL, 2U, 1U, DMS_D1_ALLOCATION_FAILURE,
+        DMS_D1_SCHEDULE_COMPLETE, 0UL, 3U, 0U, "\001\004\006\007", "overshoot clamps before both");
+    put32(r + 158U, 2UL); put32(r + 162U, 4UL);
+    schedule_check(r, 6UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 4UL, 2U, 0U, "\007", "delete threshold crossed first in separate visit");
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 3U, 0U, "\004\005\007", "both due despite earlier delete threshold");
+    put32(r + 158U, 4UL); put32(r + 162U, 2UL);
+    put16(r + 166U, 65535U);
+    schedule_check(r, 10UL, 2U, 1U, DMS_D1_ALLOCATION_FAILURE,
+        DMS_D1_SCHEDULE_COMPLETE, 0UL, 3U, 65535U, "\001\002", "invalid spawn skips deletion");
+    put16(r + 166U, 2U);
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_FAILURE,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 3U, 2U, "\002", "spawn beyond current high-water");
+    put16(r + 166U, 1U);
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_UNRESOLVED, 2UL, 3U, 1U, "\003", "alias not simulated");
+    put32(r + 158U, 0xffffffffUL); put16(r + 166U, 65535U);
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 2U, 65535U, "\007", "delete-only path has no index guard");
+    put16(r + 166U, 349U);
+    schedule_check(r, 8UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 2UL, 2U, 349U, "\007", "delete beyond prefix but within array");
+    put32(r + 162U, 0x80000000UL);
+    schedule_check(r, 11UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 0UL, 0U, 0U, "\001", "negative timers inactive after clamp");
+    put32(r + 90U, 0x80000000UL);
+    schedule_check(r, 1UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_UNDERFLOW, 0UL, 0U, 0U, "", "signed subtraction underflow");
+    schedule_check(r, 0UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_COMPLETE, 0UL, 0U, 0U, "\001", "INT32_MIN with zero frame");
+    put32(r + 90U, 0x3fffffffUL); put32(r + 158U, 0x3fffffffUL);
+    put16(r + 166U, 0U);
+    schedule_check(r, 0x7fffffffUL, 2U, 1U, DMS_D1_ALLOCATION_SUCCESS,
+        DMS_D1_SCHEDULE_COMPLETE, 0x3fffffffUL, 1U, 0U, "\004\005", "immortal sentinel not decremented");
+    schedule_check(r, 0x80000000UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INVALID, 0UL, 0U, 0U, "", "negative raw frame not accepted");
+    schedule_check(r, 0UL, 351U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INVALID, 0UL, 0U, 0U, "", "count invalid");
+    schedule_check(r, 0UL, 2U, 2U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INVALID, 0UL, 0U, 0U, "", "source outside prefix");
+    schedule_check(r, 0UL, 2U, 1U, (DmsD1ExplosionAllocation)3,
+        DMS_D1_SCHEDULE_INVALID, 0UL, 0U, 0U, "", "unknown enum rejected");
+    r[13] = 2U;
+    schedule_check(r, 0UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INACTIVE, 0UL, 0U, 0U, "", "already pending before visit");
+    r[13] = 0U; r[4] = 255U;
+    schedule_check(r, 0UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INACTIVE, 0UL, 0U, 0U, "", "unused union");
+    r[4] = 1U; r[10] = 0U;
+    schedule_check(r, 0UL, 2U, 1U, DMS_D1_ALLOCATION_UNKNOWN,
+        DMS_D1_SCHEDULE_INACTIVE, 0UL, 0U, 0U, "", "nonexplosion control");
+    identity_expect(dms_d1_explosion_schedule(r, 0UL, 2U, 1U,
+        DMS_D1_ALLOCATION_UNKNOWN, NULL) == DMS_D1_SCHEDULE_INVALID, "null report");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 1) {
@@ -224,6 +318,7 @@ int main(int argc, char **argv)
     }
     smart_chains();
     identity_checks();
+    schedule_checks();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||
