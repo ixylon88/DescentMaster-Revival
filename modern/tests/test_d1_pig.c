@@ -2015,6 +2015,45 @@ static void projectile_metadata(void)
     check(build(), "restore fixture after projectile summary");
 }
 
+static void wall_metadata(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1WallMetadata w, zero;
+    const long row = 36460L + 25L*66L;
+    memset(&zero, 0, sizeof(zero));
+    check(build(), "wall metadata fixture");
+    mutate(row + 50L, 4UL, 2U);
+    check(dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w), "wall metadata read");
+    check(m.wall_frames[25] == 7U && w.row[25].paging_ok &&
+        w.row[25].frame_write_ok && w.row[25].open_sound_ok &&
+        w.row[25].close_sound_ok && !w.row[25].explodes, "primary texture zero allowed");
+    check(w.row[0].paging_ok && !w.row[0].frame_write_ok,
+        "sparse unused clip has empty paging loop");
+    mutate(row + 50L, 1UL, 2U);
+    check(dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w) &&
+        w.row[25].paging_ok && !w.row[25].frame_write_ok && w.row[25].explodes,
+        "zero is pageable but not an overlay frame");
+    mutate(row + 50L, 4UL, 2U);
+    mutate(row + 18L, 584UL, 2U);
+    check(dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w) &&
+        !w.row[25].paging_ok && !w.row[25].frame_write_ok, "last frame texture range");
+    mutate(row + 18L, 583UL, 2U);
+    mutate(row + 20L, 65535UL, 2U);
+    mutate(row + 46L, 250UL, 2U);
+    mutate(row + 48L, 32768UL, 2U);
+    check(dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w) &&
+        w.row[25].paging_ok && w.row[25].frame_write_ok &&
+        !w.row[25].open_sound_ok && w.row[25].close_sound_ok,
+        "unused frame and signed sound sentinels");
+    mutate(69132L - 6640L + 1824L + 31L, 250UL, 1U);
+    check(dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w) &&
+        !w.explosion_sound_ok && w.badass_sound_ok, "fixed wall explosion sound");
+    mutate(row + 4L, 21UL, 2U);
+    check(!dms_d1_pig_metadata_with_walls(fixture, &m, NULL, &w) &&
+        !memcmp(&w, &zero, sizeof(w)), "failed metadata clears partial wall summary");
+    check(build(), "restore fixture after wall summary");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -2053,6 +2092,7 @@ static int self_test(void)
     explosion_payload();
     player_weapon_metadata();
     projectile_metadata();
+    wall_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

@@ -124,6 +124,23 @@ int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
 /* Model draw / Dead source and clip-union prerequisites of scheduled targets. */
 int dms_d1_resource_explosion_target(const DmsD1PigMetadata *m,
     const unsigned char p[264], int spawn, int deletion);
+/* Paging consumes any nonnegative signed wall clip selector, even
+   on a nonanimated wall. Separate from future wall actions. */
+int dms_d1_resource_wall_paging(const DmsD1WallMetadata *walls,
+    const unsigned char wall[24]);
+
+#define DMS_D1_WALL_OPEN  0U
+#define DMS_D1_WALL_CLOSE 1U
+#define DMS_D1_WALL_BLAST 2U
+/* Diagnose a potential action (not whether the action will occur).
+   Check an animated wall's defined clip, frame references, destination
+   and only the sound of the selected action. Exploding blastable walls
+   also require the fixed explosion resources. No geometry or state
+   simulation; this is not write authorization. */
+const char *dms_d1_resource_wall_action(const DmsD1PigMetadata *m,
+    const DmsD1WallMetadata *walls, const DmsD1ExplosionBitmapMetadata *bitmaps,
+    const unsigned char wall[24], unsigned int action);
+
 int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24]);
 /* Active door clock prerequisite; elapsed is the raw unsigned encoding. */
 int dms_d1_door_time(unsigned long elapsed, unsigned int parts, unsigned int state);
