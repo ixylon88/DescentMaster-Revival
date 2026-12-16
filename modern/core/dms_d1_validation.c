@@ -1,4 +1,4 @@
-#include "dms_d1_validation.h"
+#include "dms_d1_review_internal.h"
 #include <string.h>
 
 static int nonempty(const char *path)
@@ -61,8 +61,8 @@ DmsD1CandidateStatus dms_d1_validate_integrated_candidate(const char *path,
     return validate_candidate(path, resources, r, 1);
 }
 
-static DmsD1ReviewStatus review(const char *source, const char *staged,
-    int with_output, const DmsD1ResourcePaths *resources,
+DmsD1ReviewStatus dms_d1_review_common(const char *source, const char *staged,
+    int with_output, DmsD1ReviewCheck check, const void *context,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
     unsigned int count, DmsD1ReviewReport *r)
 {
@@ -70,10 +70,10 @@ static DmsD1ReviewStatus review(const char *source, const char *staged,
     DmsD1ReviewStatus result = DMS_D1_REVIEW_INCOMPLETE;
     if (!r) return DMS_D1_REVIEW_ARGUMENT;
     memset(r, 0, sizeof(*r));
-    if (!nonempty(source) || !resources || !intent || (count && !bytes) ||
+    if (!nonempty(source) || !check || !context || !intent || (count && !bytes) ||
         (with_output && (!nonempty(staged) || strcmp(source, staged) == 0)))
         return DMS_D1_REVIEW_ARGUMENT;
-    if (dms_d1_validate_candidate(source, resources, &r->source) !=
+    if (check(source, context, 0, &r->source) !=
         DMS_D1_CANDIDATE_INCOMPLETE) return DMS_D1_REVIEW_SOURCE;
     r->plan_checked = 1;
     input = fopen(source, "rb");
@@ -99,21 +99,31 @@ static DmsD1ReviewStatus review(const char *source, const char *staged,
         result = DMS_D1_REVIEW_PLAN;
     }
     if (result == DMS_D1_REVIEW_INCOMPLETE && with_output &&
-        dms_d1_validate_candidate(staged, resources, &r->staged) !=
+        check(staged, context, 1, &r->staged) !=
         DMS_D1_CANDIDATE_INCOMPLETE) return DMS_D1_REVIEW_STAGED;
     return result;
+}
+
+static DmsD1CandidateStatus explicit_candidate(const char *path,
+    const void *context, int staged, DmsD1ValidationReport *report)
+{
+    (void)staged;
+    return dms_d1_validate_candidate(path,
+        (const DmsD1ResourcePaths *)context, report);
 }
 
 DmsD1ReviewStatus dms_d1_review_plan(const char *source,
     const DmsD1ResourcePaths *resources, const DmsD1EditIntent *intent,
     const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
 {
-    return review(source, NULL, 0, resources, intent, bytes, count, report);
+    return dms_d1_review_common(source, NULL, 0, explicit_candidate, resources,
+        intent, bytes, count, report);
 }
 
 DmsD1ReviewStatus dms_d1_review_staged(const char *source, const char *staged,
     const DmsD1ResourcePaths *resources, const DmsD1EditIntent *intent,
     const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
 {
-    return review(source, staged, 1, resources, intent, bytes, count, report);
+    return dms_d1_review_common(source, staged, 1, explicit_candidate, resources,
+        intent, bytes, count, report);
 }

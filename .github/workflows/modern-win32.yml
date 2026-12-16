@@ -60,9 +60,10 @@ jobs:
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_installation.py /tmp/dms-d1-structure-tests
+          python3 modern/tools/verify_d1_installation_review.py /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_validation.c modern/core/dms_d1_position_policy.c \
-            modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_effect_timing.c modern/tests/test_d1_validation.c \
+            modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_effect_timing.c modern/core/dms_d1_installation.c modern/tests/test_d1_validation.c \
             -o /tmp/dms-d1-validation-tests
           /tmp/dms-d1-validation-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \

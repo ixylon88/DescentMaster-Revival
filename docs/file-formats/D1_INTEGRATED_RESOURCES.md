@@ -131,7 +131,7 @@ Reproduction from the `modern` directory (GCC, Linux):
 gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined \
   -fno-sanitize-recover=undefined core/dms_d1_validation.c \
   core/dms_d1_position_policy.c core/dms_d1_edit_integrity.c \
-  core/dms_d1_effect_timing.c tests/test_d1_validation.c \
+  core/dms_d1_effect_timing.c core/dms_d1_installation.c tests/test_d1_validation.c \
   -o /tmp/dms-d1-validation-tests
 (cd /tmp && ./dms-d1-validation-tests)
 ```

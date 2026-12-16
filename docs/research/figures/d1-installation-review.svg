@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">D1 – installationsgebundene Prüfung einer Spielstandkopie</title>
+  <desc id="desc">Vier lesende Prüfphasen mit Abbruch bei Fehlern. Ein korrekt geplanter Laserlevel 255 scheitert erst an der Ressourcenprüfung der bearbeiteten Kopie. Auch eine bestandene Prüfung erteilt keine Schreibfreigabe.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>
+  <rect width="1120" height="660" rx="18" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#14243a">
+    <text x="36" y="44" font-size="26" font-weight="bold">D1 · Vom Änderungswunsch zur geprüften Kopie</text>
+    <text x="36" y="72" font-size="15" fill="#53657b">Reines Lesen · dieselbe gewählte Installation · keine Editor-Schreibfreigabe</text>
+    <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M284 205 H310"/><path d="M548 205 H574"/><path d="M812 205 H838"/>
+      <path d="M958 304 V352"/><path d="M154 304 V352"/><path d="M418 304 V352"/><path d="M682 304 V352"/><path d="M900 304 V327 H770 V352"/>
+    </g>
+    <g stroke-width="1.5">
+      <rect x="36" y="112" width="248" height="192" rx="12" fill="#eaf4ff" stroke="#89b7eb"/>
+      <rect x="310" y="112" width="238" height="192" rx="12" fill="#eaf4ff" stroke="#89b7eb"/>
+      <rect x="574" y="112" width="238" height="192" rx="12" fill="#eaf4ff" stroke="#89b7eb"/>
+      <rect x="838" y="112" width="246" height="192" rx="12" fill="#eaf4ff" stroke="#89b7eb"/>
+    </g>
+    <g font-size="16" font-weight="bold">
+      <text x="54" y="143">1 · Quelle S</text>
+      <text x="328" y="143">2 · Plan P</text>
+      <text x="592" y="143">3 · Ist-Kopie T</text>
+      <text x="856" y="143">4 · Kandidat T</text>
+    </g>
+    <g font-size="14">
+      <text x="54" y="178">Mission, RDL/HOG, PIG</text><text x="54" y="201">auflösen und prüfen</text>
+      <text x="54" y="238">Struktur, Räume,</text><text x="54" y="261">Ressourcen, Zeitfelder</text>
+      <text x="328" y="178">Unabhängiger Sollplan E</text><text x="328" y="201">aus Roh-Änderungswunsch</text>
+      <text x="328" y="238">P = E (inkl. alter Werte)</text><text x="328" y="261">keine fremden Offsets</text>
+      <text x="592" y="178">Länge unverändert</text><text x="592" y="201">Δ(S,T) = E</text>
+      <text x="592" y="238">alle Bytes vergleichen,</text><text x="592" y="261">nicht nur Patchstellen</text>
+      <text x="856" y="178">Mission und Assets</text><text x="856" y="201">erneut auflösen</text>
+      <text x="856" y="238">Kontext K unverändert?</text><text x="856" y="261">integrierte Prüfung T</text>
+    </g>
+    <rect x="36" y="352" width="776" height="56" rx="10" fill="#fff0ef" stroke="#e4a09a"/>
+    <text x="54" y="375" font-size="16" font-weight="bold" fill="#9c2525">Halt bei Fehler in einer beliebigen Phase</text>
+    <text x="54" y="395" font-size="13" fill="#9c2525">Die späteren Prüfphasen werden nicht mehr ausgeführt.</text>
+    <rect x="838" y="352" width="246" height="56" rx="10" fill="#fff4d4" stroke="#d4a841"/>
+    <text x="856" y="375" font-size="14" font-weight="bold" fill="#805b09">INCOMPLETE · pending=3</text>
+    <text x="856" y="395" font-size="13" fill="#805b09">auch wenn alles besteht</text>
+    <rect x="36" y="436" width="1048" height="188" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="54" y="466" font-size="17" font-weight="bold">Gegenbeispiel · exakt beabsichtigte, aber ungültige Änderung</text>
+    <text x="54" y="492" font-size="14" fill="#53657b">Laserlevel-Rohbyte 0x13E7 → 255; alle anderen Bytes wie ausdrücklich angefordert.</text>
+    <g font-size="14" font-weight="bold">
+      <rect x="54" y="512" width="242" height="48" rx="8" fill="#e4f5e9"/><text x="70" y="541" fill="#21653b">Quelle: bestanden</text>
+      <rect x="310" y="512" width="242" height="48" rx="8" fill="#e4f5e9"/><text x="326" y="541" fill="#21653b">Plan: bestanden</text>
+      <rect x="566" y="512" width="242" height="48" rx="8" fill="#e4f5e9"/><text x="582" y="541" fill="#21653b">Ist-Bytes: bestanden</text>
+      <rect x="822" y="512" width="244" height="48" rx="8" fill="#fff0ef"/><text x="838" y="541" fill="#9c2525">Ressourcen: HALT</text>
+    </g>
+    <text x="54" y="594" font-size="15" font-weight="bold">Bytekorrektheit ≠ semantische Gültigkeit ≠ historische Ressourcenidentität</text>
+  </g>
+</svg>
