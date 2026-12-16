@@ -407,37 +407,56 @@ static int smart_vclip_time(const DmsD1PigMetadata *m, unsigned int id,
     return lifetime_arithmetic(m, id, low, 0);
 }
 
+/* Shared direct renderer/flash/first-sound prerequisites.
+   The caller decides whether flash creation is reachable. */
+typedef enum WeaponVisualIssue {
+    WEAPON_VISUAL_OK = 0, WEAPON_VISUAL_RENDER,
+    WEAPON_VISUAL_FLASH, WEAPON_VISUAL_SOUND
+} WeaponVisualIssue;
+
+static WeaponVisualIssue weapon_visual_issue(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1SmartChildRow *row,
+    unsigned int id, int may_flash)
+{
+    unsigned int clip_id;
+    unsigned long play;
+    if (!row->shape_ok) return WEAPON_VISUAL_RENDER;
+    if (row->render == 2U) {
+        if (!model_draw(m, row->model, 0UL, 0xffffffffUL, 5U, id))
+            return WEAPON_VISUAL_RENDER;
+    } else if (row->render == 3U) {
+        clip_id = m->weapon_vclip[id];
+        if (!clip(m, clip_id) || !v->vclip_draw_ok[clip_id])
+            return WEAPON_VISUAL_RENDER;
+    } else if (row->render != 1U && row->render != 255U) return WEAPON_VISUAL_RENDER;
+    if (may_flash && row->flash < 128U) {
+        clip_id = row->flash;
+        if (!initial_fireball(m, clip_id)) return WEAPON_VISUAL_FLASH;
+        play = le32(m->vclip_play_time[clip_id]);
+        if (play && play < 0x80000000UL &&
+            (!row->flash_size_ok || !v->vclip_draw_ok[clip_id])) return WEAPON_VISUAL_FLASH;
+    }
+    if (!row->sound_ok) return WEAPON_VISUAL_SOUND;
+    return WEAPON_VISUAL_OK;
+}
+
 const char *dms_d1_resource_smart_creation(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const DmsD1SmartChildMetadata *smart, const unsigned char p[264],
     unsigned int difficulty)
 {
-    unsigned int id = dms_d1_resource_smart_child_id(m, d, p), clip_id;
-    unsigned long life, play;
+    unsigned int id = dms_d1_resource_smart_child_id(m, d, p);
+    unsigned long life;
+    WeaponVisualIssue issue;
     const DmsD1SmartChildRow *child;
     if (!id) return NULL;
     if (id >= m->weapons) return "smart child resource";
     child = &smart->row[id == 19U ? 0U : 1U];
-    if (!child->shape_ok) return "smart child render";
-    if (child->render == 2U) {
-        if (!model_draw(m, child->model, 0UL, 0xffffffffUL, 5U, id))
-            return "smart child render";
-    } else if (child->render == 3U) {
-        clip_id = m->weapon_vclip[id];
-        if (!clip(m, clip_id) || !v->vclip_draw_ok[clip_id])
-            return "smart child render";
-    } else if (child->render != 1U && child->render != 255U) return "smart child render";
-    /* Actual weapon sources suppress the muzzle flash, not the first
-       child's firing sound. For nonweapons Viewer identity is dynamic,
-       so conservatively cover a possible visible flash. */
-    if (p[4] != 5U && child->flash < 128U) {
-        clip_id = child->flash;
-        if (!initial_fireball(m, clip_id)) return "smart child flash";
-        play = le32(m->vclip_play_time[clip_id]);
-        if (play && play < 0x80000000UL &&
-            (!child->flash_size_ok || !v->vclip_draw_ok[clip_id])) return "smart child flash";
-    }
-    if (!child->sound_ok) return "smart child sound";
+    /* Actual weapon sources suppress muzzle flashes, but not sound. */
+    issue = weapon_visual_issue(m, v, child, id, p[4] != 5U);
+    if (issue == WEAPON_VISUAL_RENDER) return "smart child render";
+    if (issue == WEAPON_VISUAL_FLASH) return "smart child flash";
+    if (issue == WEAPON_VISUAL_SOUND) return "smart child sound";
     life = le32(child->life);
     if (life >= 0x80000000UL && life < 0x80000000UL + 65536UL/5UL)
         return "smart child lifetime";
@@ -464,6 +483,54 @@ int dms_d1_resource_death_preload(const DmsD1PigMetadata *m,
         if (link > 70U || !v->vclip_pages_ok[link - 1U]) return 0;
     }
     return 1;
+}
+
+/* Resource route for a potential explicit player action. The previous
+   availability/first branch bits are evidence, not an activation gate:
+   the caller may ask about an unavailable action without simulating
+   future inventory or camera state. */
+const char *dms_d1_resource_player_projectile(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1PlayerWeaponMetadata *equipment,
+    const DmsD1ProjectileMetadata *projectiles, const unsigned char player[116],
+    unsigned int action, unsigned int difficulty, int may_flash)
+{
+    DmsD1PlayerWeaponEvidence route;
+    WeaponVisualIssue issue;
+    const DmsD1SmartChildRow *row;
+    unsigned int id;
+    if (!v || !projectiles || (may_flash != 0 && may_flash != 1) ||
+        !dms_d1_player_weapon_evidence(m, equipment, player, action, difficulty, &route))
+        return "player weapon input";
+    if (!(route.flags & DMS_D1_PLAYER_BILL_DECLARED)) return "player weapon billing row";
+    if (!(route.flags & DMS_D1_PLAYER_SHOT_PHYSICAL)) return "player weapon physical row";
+    if (!(route.flags & DMS_D1_PLAYER_SHOT_DECLARED)) return "player weapon undeclared row";
+    if (action < 10U && !projectiles->picture_ok[route.bill])
+        return "player weapon picture";
+    id = route.requested;
+    row = &projectiles->row[id];
+    issue = weapon_visual_issue(m, v, row, id, may_flash);
+    if (issue == WEAPON_VISUAL_RENDER) return "player weapon render";
+    if (issue == WEAPON_VISUAL_FLASH) return "player weapon flash";
+    if (issue == WEAPON_VISUAL_SOUND) return "player weapon sound";
+    /* The renderer wraps lifeleft by play_time and divides by it.
+       This is only a resource-constant prerequisite; runtime signed
+       lifetime bounds (including flare jitter) are not simulated. */
+    if (row->render == 3U) {
+        unsigned long play = le32(m->vclip_play_time[m->weapon_vclip[id]]);
+        if (!play || play >= 0x80000000UL) return "player weapon vclip time";
+    }
+    return NULL;
+}
+
+int dms_d1_resource_projectile_preload(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const DmsD1ProjectileMetadata *projectiles)
+{
+    unsigned int id;
+    if (!m || !v || !d || !projectiles || m->weapons > 30U) return 0;
+    for (id = 0U; id < m->weapons; ++id)
+        if (!projectiles->row[id].paging_ok) return 0;
+    return dms_d1_resource_death_preload(m, v, d);
 }
 
 /* Only these four child IDs override obj_create's immortal lifetime. */

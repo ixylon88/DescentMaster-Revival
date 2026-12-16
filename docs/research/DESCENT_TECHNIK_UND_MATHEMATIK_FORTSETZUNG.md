@@ -1577,12 +1577,84 @@ Assembleranker und frühere Force-Regressionsprüfungen
 bestanden. Archiv unverändert. SVG gerendert und visuell
 geprüft; CI separat.
 
+### PR #182 – Spielerprojektile: Darstellungsressourcen und globales Paging
+
+Die [direkten Ressourcenpfade](../file-formats/D1_PLAYER_WEAPON_RESOURCES.md#player-projectile-visual-resources-and-global-paging-pr-182)
+(siehe [PR #182](https://github.com/ixylon88/DescentMaster-Revival/pull/182))
+verbinden die in PR #181 ermittelten Zeilen mit den bereits
+untersuchten Bitmap-, Vclip-, Polygonmodell- und Sound-Prüfungen.
+Die Kostenzeile b liefert das Cockpitbild, während die
+angeforderte Projektilzeile r das tatsächliche Modell, den
+Bitmap-/Vclip-Index und den Schussklang liefert. Spreadfire
+ist das anschauliche Beispiel b=12, r=20.
+
+![Ressourcenpfade der Spielerprojektile](figures/d1-player-projectile-resources.svg)
+
+Bei N deklarierten Waffenzeilen erfordern die direkten
+Referenzen 0 ≤ b,r < N ≤ 30. Die Ersatzzeile 0 des
+Konstruktors legitimiert eine ungültige angeforderte Zeile
+nicht, insbesondere wegen des nachfolgenden Homing-Zugriffs
+mit der ursprünglichen ID. Das Cockpitbild wird nur für die
+gewöhnlichen zehn Kandidatenaktionen geprüft. Für
+Mündungsfeuer werden die beiden möglichen Fälle mit/ohne
+Flash getrennt betrachtet; Schussgeräusch ist nicht von
+dieser Entscheidung abhängig.
+
+Für Polygonprojektile mit Modellradius R und signed
+16.16-Größenverhältnis q gelten die bereits hergeleiteten
+Bedingungen:
+
+    R_Projektil = trunc(R · 65536 / q)
+    0 < R ≤ floor((2³¹−1)/2), q > 0
+    0 < R_Projektil ≤ 2³¹−1.
+
+Bei Vclip-Projektilen muss zusätzlich die signed
+Animationsdauer T > 0 sein. Die Entwicklung von lifeleft,
+die konkrete Frame-Auswahl und Flugphysik sind nicht Bestandteil
+dieser neuen Diagnose. Die bisherige Smart-Kind-Prüfung
+behält ihre spezifischen Physik- und Lebensdauerbedingungen.
+
+Davon unabhängig lädt das Spiel alle deklarierten
+Waffenzeilen vor. Sei P_x die jeweilige unmittelbare
+Paging-Bedingung, dann
+
+    P_gesamt = ∧_(0≤i<N) (P_Bild(i) ∧ P_Flash(i) ∧ P_Wand(i)
+                          ∧ P_Darstellung(i) ∧ P_Treffer(i)),
+
+wobei P_Treffer(i) für damage_radius=0 wahr ist, und
+negative Animationsselektoren beim Paging übersprungen
+werden. Das ist keine vollständige Draw-Prüfung.
+Die deklarierten Zeilen werden einmal beim Lesen in einen
+optionalen 540-Byte-Block zusammengefasst, ohne zusätzliche
+PIG-Dateiöffnung. Keine Erweiterung des Schreib-Gates.
+
+**Assembler:** 17 statisch geprüfte Anker (5 bereits bekannt,
+12 neu). Das Cockpitbild wird mit Stride 115 und Offset 113
+an 0x94f0–0x9521 gelesen; 0x55b81–0x55c4f belegt den
+Paging-Pfad einschließlich der damage_radius-Bedingung
+für den Robotertreffer. Details und öffentliche Blob-IDs
+stehen in der obigen Detailreferenz.
+
+**Prüfbefund:** 87.450 synthetische und 360 private
+Kandidatenvergleiche, zusammen 87.810 ohne Abweichung.
+7.944 deklarierte Zeilenvergleiche; 269 synthetische
+PIG-Kandidaten (2 verworfen) und 14 private PIG-Kandidaten
+(1 kompatibel); 268 globale Paging-Vergleiche, darunter
+44 erwartete synthetische Ablehnungen.
+Alle 360 Referenzkombinationen wurden akzeptiert
+(15 exakte Layoutkandidaten × 12 Aktionen × 2 Flash-Fälle).
+Es handelt sich um Queranwendung derselben kompatiblen
+Tabelle, nicht um 360 gespielte Schüsse. 587 Ressourcen-,
+1.432 PIG- und 332 Strukturprüfungen sowie 31 integrierte
+Testgruppen bestanden; bisherige Smart- und Kostenrouten
+ebenfalls regressionsgeprüft. Archiv unverändert;
+SVG gerendert und visuell geprüft; CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Die ermittelten Spieler-Projektilzeilen mit vorhandenen generischen
-   Ressourcenprüfungen verbinden, soweit dabei noch direkte Verbraucher
-   fehlen. Danach unmittelbar benötigte Wand-Ressourcen, gespeicherte
-   Powerups und neue Roboter. Exakte Sonderkontakte, lebende Wandzustände
+1. Unmittelbar benötigte Wand-Ressourcen, danach gespeicherte
+   Powerups und neue Roboter mit den vorhandenen Ressourcenprüfungen
+   verbinden. Exakte Sonderkontakte, lebende Wandzustände
    und FVI-Fallbacks bleiben separate Geometrieforschung; keine dynamische
    Spielsimulation als Voraussetzung der Schreibfreigabe.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-

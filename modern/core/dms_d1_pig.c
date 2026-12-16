@@ -1205,9 +1205,9 @@ static int smart_division(unsigned long raw, unsigned long denominator)
 
 /* tail starts at row offset 22. Store consumer-specific predicates,
    not every weapon row. A fresh child has no inherited parent speed. */
-static void smart_row(DmsD1SmartChildRow *s, unsigned long *ratio,
+static void weapon_row(DmsD1SmartChildRow *s, unsigned long *ratio,
     const unsigned char b[22], const unsigned char tail[93],
-    const unsigned char sound_slots[SOUND_SET_BYTES])
+    const unsigned char sound_slots[SOUND_SET_BYTES], int smart_physics)
 {
     unsigned long mass = le32(tail + 63U), drag = le32(tail + 67U);
     unsigned long thrust = le32(tail + 71U), speed, size;
@@ -1226,7 +1226,7 @@ static void smart_row(DmsD1SmartChildRow *s, unsigned long *ratio,
     /* Conservative nonnegative dissipative drag, ordinary boolean
        persistence, positive mass with a representable reciprocal.
        The latter is needed if a subsequent force consumer is reached. */
-    if (b[3] > 1U || mass < 3UL || mass >= 0x80000000UL || drag > 65536UL) return;
+    if (!smart_physics || b[3] > 1U || mass < 3UL || mass >= 0x80000000UL || drag > 65536UL) return;
     for (i = 0U; i < 5U; ++i) {
         speed = le32(tail + 43U + 4U*i);
         if (speed >= 0x80000000UL) continue;
@@ -1235,11 +1235,19 @@ static void smart_row(DmsD1SmartChildRow *s, unsigned long *ratio,
     }
 }
 
+static void weapon_model_shape(DmsD1SmartChildRow *row, unsigned long ratio,
+    unsigned int model, unsigned long radius)
+{
+    if (row->render == 2U && row->model == model)
+        row->shape_ok = radius && radius <= 0x7fffffffUL/2UL &&
+            smart_division(radius, ratio) && radius > (ratio - 1UL)/65536UL;
+}
+
 static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetadata *e,
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     DmsD1PowerupBitmapMetadata *p, unsigned char powerup_pages[CLIP_SET_BYTES],
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
-    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
+    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles, unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
@@ -1247,13 +1255,13 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     unsigned char sound_slots[SOUND_SET_BYTES];
     unsigned char lod_links[85], lod_limits[85], lod_textures[85];
     unsigned char robot_models[30], smart_tail[93];
-    unsigned long smart_ratio[2];
+    unsigned long smart_ratio[2], projectile_ratio[30];
     EffectRange range;
     unsigned long payload = 0UL, size, robot_start, joint_end, descriptors, tail;
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart) ? sound_slots : NULL, expiry, death) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart || projectiles) ? sound_slots : NULL, expiry, death) ||
         !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
@@ -1290,7 +1298,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
             m->homing[i] = b[19] != 0U;
             m->weapon_vclip[i] = b[15];
         }
-        if (equipment || (smart && (i == 19U || i == 29U))) {
+        if (equipment || (projectiles && i < m->weapons) || (smart && (i == 19U || i == 29U))) {
             if (!take(r, smart_tail, sizeof(smart_tail))) return 0;
             if (equipment) {
                 DmsD1PlayerWeaponRow *w = &equipment->row[i];
@@ -1300,8 +1308,10 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
             }
             if (smart && (i == 19U || i == 29U)) {
                 unsigned int slot = i == 19U ? 0U : 1U;
-                smart_row(&smart->row[slot], &smart_ratio[slot], b, smart_tail, sound_slots);
+                weapon_row(&smart->row[slot], &smart_ratio[slot], b, smart_tail, sound_slots, 1);
             }
+            if (projectiles && i < m->weapons)
+                weapon_row(&projectiles->row[i], &projectile_ratio[i], b, smart_tail, sound_slots, 0);
             if (force) {
                 memcpy(force->strength[i], smart_tail + 23U, 20U);
                 memcpy(force->radius[i], smart_tail + 87U, 4U);
@@ -1359,15 +1369,12 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
             !take(r, model_tail, sizeof(model_tail)) ||
             !model_texture_slots(pointers, model_tail[4], le16(model_tail + 5U)))
             return 0;
-        if (smart) {
+        if (smart || projectiles) {
             unsigned int j;
-            for (j = 0U; j < 2U; ++j) {
-                unsigned long radius = le32(model_tail), ratio = smart_ratio[j];
-                DmsD1SmartChildRow *child = &smart->row[j];
-                if (child->render == 2U && child->model == i)
-                    child->shape_ok = radius && radius <= 0x7fffffffUL/2UL &&
-                        smart_division(radius, ratio) && radius > (ratio - 1UL)/65536UL;
-            }
+            if (smart) for (j = 0U; j < 2U; ++j)
+                weapon_model_shape(&smart->row[j], smart_ratio[j], i, le32(model_tail));
+            if (projectiles) for (j = 0U; j < m->weapons; ++j)
+                weapon_model_shape(&projectiles->row[j], projectile_ratio[j], i, le32(model_tail));
         }
         lod_links[i] = model_tail[7];
         lod_limits[i] = lod_links[i] ? lod_stage_limit(le32(model_tail)) : 0U;
@@ -1490,13 +1497,35 @@ static int bitmap_headers(PigReader *r, unsigned long bitmaps, unsigned long sou
     return 1;
 }
 
+static unsigned char weapon_pages(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, DmsD1SmartChildRow *row,
+    unsigned int weapon, unsigned int count, const unsigned char page[BITMAP_SET_BYTES],
+    const unsigned char blob[BITMAP_SET_BYTES])
+{
+    unsigned int picture = le16(row->picture), bitmap = le16(row->bitmap);
+    unsigned int frame = m->weapon_vclip[weapon];
+    int picture_ok = picture <= count && is_marked(page, picture);
+    int ok = picture_ok;
+    if (row->flash < 128U && (row->flash >= 70U || !v->vclip_pages_ok[row->flash])) ok = 0;
+    if (row->wall < 128U && (row->wall >= 70U || !v->vclip_pages_ok[row->wall])) ok = 0;
+    if (row->render == 1U) {
+        if (bitmap > count || !is_marked(page, bitmap)) ok = 0;
+        if (bitmap > count || !is_marked(blob, bitmap)) row->shape_ok = 0U;
+    } else if (row->render == 2U) {
+        if (row->model >= m->models) ok = 0;
+    } else if (row->render == 3U && frame < 128U &&
+        (frame >= 70U || !v->vclip_pages_ok[frame])) ok = 0;
+    row->paging_ok = weapon >= m->weapons || ok;
+    return (unsigned char)picture_ok;
+}
+
 /* Only one translation hop; bitmap zero is resident and never translated.
    The directory and payload checks have already proved every registered
    bitmap's raw/RLE span and row grammar. Keep shape requirements local
    to each clip consumer, not the global wall/model texture set. */
 static int explosion_bitmap_summary(PigReader *r, const DmsD1PigMetadata *m,
     DmsD1ExplosionBitmapMetadata *v, DmsD1PowerupBitmapMetadata *p,
-    DmsD1SmartChildMetadata *smart, const unsigned char powerup_pages[CLIP_SET_BYTES], unsigned long directory, unsigned int count,
+    DmsD1SmartChildMetadata *smart, DmsD1ProjectileMetadata *projectiles, const unsigned char powerup_pages[CLIP_SET_BYTES], unsigned long directory, unsigned int count,
     const unsigned char positive[BITMAP_SET_BYTES],
     const unsigned char square[BITMAP_SET_BYTES])
 {
@@ -1538,25 +1567,11 @@ static int explosion_bitmap_summary(PigReader *r, const DmsD1PigMetadata *m,
         if (p && is_marked(powerup_pages, clip) && !v->vclip_pages_ok[clip])
             p->declared_pages_ok = 0U;
     }
-    if (smart) {
-        for (i = 0U; i < 2U; ++i) {
-            DmsD1SmartChildRow *child = &smart->row[i];
-            unsigned int weapon = i ? 29U : 19U, picture = le16(child->picture);
-            unsigned int bitmap = le16(child->bitmap), frame = m->weapon_vclip[weapon];
-            int ok = picture <= count && is_marked(page, picture);
-            if (child->flash < 128U && (child->flash >= 70U || !v->vclip_pages_ok[child->flash])) ok = 0;
-            if (child->wall < 128U && (child->wall >= 70U || !v->vclip_pages_ok[child->wall])) ok = 0;
-            if (child->render == 1U) {
-                if (bitmap > count || !is_marked(page, bitmap)) ok = 0;
-                if (bitmap > count || !is_marked(blob, bitmap)) child->shape_ok = 0U;
-            } else if (child->render == 2U) {
-                if (child->model >= m->models) ok = 0;
-            } else if (child->render == 3U && frame < 128U &&
-                (frame >= 70U || !v->vclip_pages_ok[frame])) ok = 0;
-            /* The global loop visits only declared rows. */
-            child->paging_ok = weapon >= m->weapons || ok;
-        }
-    }
+    if (smart) for (i = 0U; i < 2U; ++i)
+        weapon_pages(m, v, &smart->row[i], i ? 29U : 19U, count, page, blob);
+    if (projectiles) for (i = 0U; i < m->weapons; ++i)
+        projectiles->picture_ok[i] = weapon_pages(m, v, &projectiles->row[i],
+            i, count, page, blob);
     return 1;
 }
 
@@ -1586,7 +1601,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force,
-    DmsD1PlayerWeaponMetadata *equipment)
+    DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1615,6 +1630,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     if (smart) memset(smart, 0, sizeof(*smart));
     if (force) memset(force, 0, sizeof(*force));
     if (equipment) memset(equipment, 0, sizeof(*equipment));
+    if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1642,8 +1658,8 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
         !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
-            (bitmap_info || smart) ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
-            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, &effect_bitmap_max, textures)) goto done;
+            (bitmap_info || smart || projectiles) ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
+            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, projectiles, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1651,10 +1667,10 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     sounds = le32(raw + 4U);
     if (bitmaps >= 1800UL || sounds > 250UL || effect_bitmap_max > bitmaps ||
         bitmaps * 17UL + sounds * 20UL > r.limit - r.pos ||
-        !bitmap_headers(&r, bitmaps, sounds, textures, (bitmap_info || powerups || smart) ? positive : NULL,
-            (bitmap_info || powerups || smart) ? square : NULL) || !sound_headers(&r, sounds)) goto done;
-    if ((bitmap_info || powerups || smart) && !explosion_bitmap_summary(&r, &m, &v,
-        powerups ? &p : NULL, smart ? &z : NULL, powerup_pages, directory,
+        !bitmap_headers(&r, bitmaps, sounds, textures, (bitmap_info || powerups || smart || projectiles) ? positive : NULL,
+            (bitmap_info || powerups || smart || projectiles) ? square : NULL) || !sound_headers(&r, sounds)) goto done;
+    if ((bitmap_info || powerups || smart || projectiles) && !explosion_bitmap_summary(&r, &m, &v,
+        powerups ? &p : NULL, smart ? &z : NULL, projectiles, powerup_pages, directory,
         (unsigned int)bitmaps, positive, square)) goto done;
     ok = 1;
 done:
@@ -1670,7 +1686,7 @@ done:
         if (smart) *smart = z;
         if (force) *force = f;
         if (equipment) *equipment = w;
-    }
+    } else if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
     return ok;
 }
 
@@ -1681,14 +1697,23 @@ int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata 
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force)
 {
     return metadata_extended(path, out, explosion, bitmap_info, contained,
-        powerups, expiry, death, smart, force, NULL);
+        powerups, expiry, death, smart, force, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_player_weapons(const char *path,
     DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons)
 {
     return metadata_extended(path, out, NULL, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, weapons);
+        NULL, NULL, NULL, NULL, weapons, NULL);
+}
+
+int dms_d1_pig_metadata_with_projectiles(const char *path,
+    DmsD1PigMetadata *out, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1LifeDeathMetadata *death, DmsD1PlayerWeaponMetadata *equipment,
+    DmsD1ProjectileMetadata *projectiles)
+{
+    return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
+        NULL, death, NULL, NULL, equipment, projectiles);
 }
 
 int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *out,

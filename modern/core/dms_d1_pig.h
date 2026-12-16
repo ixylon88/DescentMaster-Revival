@@ -73,6 +73,7 @@ typedef struct DmsD1LifeDeathMetadata {
 
 /* Optional summary of only the two fixed Smart child rows (19,29).
    No old metadata ABI changes. All raw multibyte fields are LE. */
+/* Shared visual row layout; physics_ok is reserved for Smart children. */
 typedef struct DmsD1SmartChildRow {
     unsigned char render, model, flash, wall, bitmap[2], picture[2], life[4];
     unsigned char sound_ok, flash_size_ok, shape_ok, physics_ok, paging_ok;
@@ -80,6 +81,14 @@ typedef struct DmsD1SmartChildRow {
 typedef struct DmsD1SmartChildMetadata {
     DmsD1SmartChildRow row[2];
 } DmsD1SmartChildMetadata;
+
+/* All declared weapon row summaries (unused rows remain zero).
+   Reuse the Smart visual layout; the physics mask is zero here.
+   Picture paging is also tracked separately for the cockpit. */
+typedef struct DmsD1ProjectileMetadata {
+    DmsD1SmartChildRow row[30];
+    unsigned char picture_ok[30];
+} DmsD1ProjectileMetadata;
 
 /* Physical weapon force inputs already consumed by the death pass.
    Keep all difficulties and raw signed little-endian values. */
@@ -98,6 +107,11 @@ typedef struct DmsD1PlayerWeaponMetadata {
 } DmsD1PlayerWeaponMetadata;
 int dms_d1_pig_metadata_with_player_weapons(const char *path,
     DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons);
+
+int dms_d1_pig_metadata_with_projectiles(const char *path,
+    DmsD1PigMetadata *out, DmsD1ExplosionBitmapMetadata *bitmaps,
+    DmsD1LifeDeathMetadata *death, DmsD1PlayerWeaponMetadata *equipment,
+    DmsD1ProjectileMetadata *projectiles);
 
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
