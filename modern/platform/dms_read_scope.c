@@ -4,6 +4,7 @@
 #include "dms_read_scope.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -242,20 +243,13 @@ DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
     return s ? &s->access : NULL;
 }
 
-DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *out)
+DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 {
     unsigned int i;
     FileInfo live, named;
     ScopeEntry *e;
-    DmsReadScopeStatus status;
-    if (!s) {
-        if (out) {
-            memset(out, 0, sizeof(*out));
-            out->status = DMS_SCOPE_ARGUMENT;
-        }
-        return DMS_SCOPE_ARGUMENT;
-    }
-    /* Check every path before releasing any file handle. */
+    if (!s) return DMS_SCOPE_ARGUMENT;
+    /* Check every path while all file handles remain held. */
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         if (e->borrowed) hold(s, DMS_SCOPE_BUSY);
@@ -265,6 +259,24 @@ DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *ou
                 hold(s, DMS_SCOPE_CHANGED);
         } else if (path_info(e->path, &named) != 0) hold(s, DMS_SCOPE_CHANGED);
     }
+    if (!s->report.opened) hold(s, DMS_SCOPE_ARGUMENT);
+    if (s->report.status != DMS_SCOPE_UNCHECKED) return s->report.status;
+    return DMS_SCOPE_STABLE_OBSERVED;
+}
+
+DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *out)
+{
+    unsigned int i;
+    ScopeEntry *e;
+    DmsReadScopeStatus status;
+    if (!s) {
+        if (out) {
+            memset(out, 0, sizeof(*out));
+            out->status = DMS_SCOPE_ARGUMENT;
+        }
+        return DMS_SCOPE_ARGUMENT;
+    }
+    (void)dms_read_scope_check(s);
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         if (e->stream && fclose(e->stream) != 0) hold(s, DMS_SCOPE_IO);
@@ -305,4 +317,128 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
         out->review_status = dms_d1_review_installation_access(source, staged,
             with_output, game_dir, intent, bytes, count, &out->review, &s->access);
     return dms_read_scope_finish(s, &out->scope);
+}
+
+/* Never truncate an existing destination or follow an existing alias.
+   The created flag surviving an I/O failure identifies quarantine only. */
+static FILE *create_stage(const char *path, int *created)
+{
+    int fd;
+    FILE *f;
+#ifdef _WIN32
+    FileInfo initial;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0,
+        NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (!info_native(h, &initial)) { CloseHandle(h); return NULL; }
+    *created = 1;
+    fd = _open_osfhandle((intptr_t)h, _O_WRONLY | _O_BINARY);
+    if (fd < 0) { CloseHandle(h); return NULL; }
+    f = _fdopen(fd, "wb");
+    if (!f) _close(fd);
+#else
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) return NULL;
+    *created = 1;
+    f = fdopen(fd, "wb");
+    if (!f) close(fd);
+#endif
+    return f;
+}
+
+static int flush_stage(FILE *f, FileInfo *identity)
+{
+    if (fflush(f) != 0) return 0;
+#ifdef _WIN32
+    if (_commit(_fileno(f)) != 0) return 0;
+#else
+    if (fsync(fileno(f)) != 0) return 0;
+#endif
+    return current_info(f, identity);
+}
+
+/* Plan was independently verified. Still check the old byte and every
+   patch consumed; never use a second source open to create the copy. */
+static int copy_plan(FILE *source, FILE *stage,
+    const DmsBytePatch *patches, unsigned int count)
+{
+    unsigned char buffer[4096];
+    size_t got, j;
+    unsigned int p = 0U;
+    long offset = 0L;
+    while ((got = fread(buffer, 1U, sizeof(buffer), source)) != 0U) {
+        if ((unsigned long)got > (unsigned long)(LONG_MAX - offset)) return 0;
+        for (j = 0U; j < got; ++j, ++offset) {
+            if (p < count && patches[p].file_offset == offset) {
+                if (buffer[j] != patches[p].original_value) return 0;
+                buffer[j] = patches[p++].new_value;
+            }
+        }
+        if (fwrite(buffer, 1U, got, stage) != got) return 0;
+    }
+    return !ferror(source) && p == count;
+}
+
+DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
+    const char *stage, const char *game_dir, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count, DmsD1PrepareReport *out)
+{
+    DmsReadScope *s;
+    FILE *src, *dst;
+    FileInfo created, reopened;
+    size_t n;
+    int ok;
+    if (!out) return DMS_D1_PREPARE_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    if (!source || !*source || !stage || !game_dir || !*game_dir ||
+        !intent || (count && !bytes) || !strcmp(source, stage))
+        return out->status;
+    /* This tool cannot publish a playable slot or resource by name. */
+    n = strlen(stage);
+    if (n < 5U || strcmp(stage+n-4U, ".tmp")) return out->status;
+#ifdef _WIN32
+    /* Reject alternate data streams (CREATE_NEW could otherwise create
+       a new stream on an existing file, including the source). */
+    if (strchr(stage + (stage[1] == ':' ? 2 : 0), ':')) return out->status;
+    if (stage[0] == '\\' && stage[1] == '\\' &&
+        (stage[2] == '.' || stage[2] == '?') && stage[3] == '\\')
+        return out->status;
+#endif
+    s = dms_read_scope_create();
+    if (!s) return out->status = DMS_D1_PREPARE_SCOPE_HELD;
+    out->status = DMS_D1_PREPARE_PLAN_HELD;
+    if (!acquire_required(s, source)) goto done;
+    out->plan_status = dms_d1_review_installation_access(source, NULL, 0,
+        game_dir, intent, bytes, count, &out->plan, &s->access);
+    if (out->plan_status != DMS_D1_REVIEW_INCOMPLETE) goto done;
+    if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) goto done;
+
+    out->status = DMS_D1_PREPARE_STAGE_IO;
+    src = borrow(s, source);
+    if (!src) goto done;
+    dst = create_stage(stage, &out->stage_created);
+    if (!dst) { (void)release(s, src); goto done; }
+    ok = copy_plan(src, dst, bytes, count) && flush_stage(dst, &created);
+    if (fclose(dst) != 0) ok = 0;
+    if (release(s, src) != 0) ok = 0;
+    if (!ok) goto done;
+
+    /* Close/reopen is a namespace gap; verify the created object's
+       native identity and then independently compare the full bytes.
+       The newly acquired read stream stays pinned like all dependencies. */
+    dst = borrow(s, stage);
+    if (!dst) goto done;
+    ok = current_info(dst, &reopened) && same_file(&created, &reopened);
+    if (release(s, dst) != 0) ok = 0;
+    if (!ok) { hold(s, DMS_SCOPE_CHANGED); goto done; }
+    out->status = DMS_D1_PREPARE_STAGE_HELD;
+    if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) goto done;
+    out->staged_status = dms_d1_review_installation_access(source, stage, 1,
+        game_dir, intent, bytes, count, &out->staged, &s->access);
+    if (out->staged_status == DMS_D1_REVIEW_INCOMPLETE)
+        out->status = DMS_D1_PREPARE_INCOMPLETE;
+done:
+    if (dms_read_scope_finish(s, &out->scope) != DMS_SCOPE_STABLE_OBSERVED)
+        out->status = DMS_D1_PREPARE_SCOPE_HELD;
+    return out->status;
 }

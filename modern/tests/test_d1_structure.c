@@ -404,6 +404,18 @@ static int review_installation_cli(int argc, char **argv, int with_output)
         bytes[i].new_value = (unsigned char)after;
     }
 #ifdef DMS_NATIVE_READ_SCOPE
+    if (!strcmp(argv[1], "--prepare-guarded-stage")) {
+        DmsD1PrepareReport prepared;
+        DmsD1PrepareStatus status = dms_d1_prepare_guarded_stage(argv[2], argv[3],
+            argv[4], &intent, bytes, count, &prepared);
+        printf("prepare=%u scope=%u opened=%u missing=%u reused=%u created=%d plan_review=%u staged_review=%u source_pending=%u staged_pending=%u\n",
+            (unsigned int)status, (unsigned int)prepared.scope.status,
+            prepared.scope.opened, prepared.scope.missing, prepared.scope.reused,
+            prepared.stage_created, (unsigned int)prepared.plan_status,
+            (unsigned int)prepared.staged_status, prepared.plan.review.source.pending,
+            prepared.staged.review.staged.pending);
+        return status == DMS_D1_PREPARE_INCOMPLETE ? 3 : 1;
+    }
     if (!strncmp(argv[1], "--guarded-", 10U)) {
         DmsD1GuardedReviewReport guarded;
         DmsReadScopeStatus scope = dms_d1_guarded_review(argv[2], with_output ? argv[3] : NULL,
@@ -453,6 +465,8 @@ int main(int argc, char **argv)
 #ifdef DMS_NATIVE_READ_SCOPE
         if (strcmp(argv[1], "--scope-self-test") == 0)
             return dms_test_read_scope();
+        if (strcmp(argv[1], "--prepare-guarded-stage") == 0)
+            return review_installation_cli(argc, argv, 1);
         if (strcmp(argv[1], "--guarded-review-installation") == 0)
             return review_installation_cli(argc, argv, 1);
         if (strcmp(argv[1], "--guarded-review-installation-plan") == 0)

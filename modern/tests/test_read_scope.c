@@ -77,6 +77,8 @@ int dms_test_read_scope(void)
     f = get(s, one);
     check(f && fgetc(f) == 'A' && fgetc(f) == EOF && put(s, f) == 0,
         "first read and release");
+    check(dms_read_scope_check(s) == DMS_SCOPE_STABLE_OBSERVED,
+        "checkpoint retains scope");
     g = get(s, one);
     check(g && g == f && fgetc(g) == 'A' && !feof(g) && put(s, g) == 0,
         "same stream rewound, EOF cleared");
@@ -116,8 +118,10 @@ int dms_test_read_scope(void)
     check(get(s, three) == NULL && errno == ENOENT, "record absent path");
     check(create(three, 'C'), "create higher priority path");
     check(get(s, three) == NULL && errno == ENOENT, "do not silently change selection");
-    finish(s, DMS_SCOPE_CHANGED, 0U, 1U, 0U);
+    check(dms_read_scope_check(s) == DMS_SCOPE_CHANGED, "checkpoint detects new path");
     check(remove(three) == 0, "remove higher priority fixture");
+    check(dms_read_scope_check(s) == DMS_SCOPE_CHANGED, "checkpoint failure is sticky");
+    finish(s, DMS_SCOPE_CHANGED, 0U, 1U, 0U);
 
     s = dms_read_scope_create();
     f = get(s, one);

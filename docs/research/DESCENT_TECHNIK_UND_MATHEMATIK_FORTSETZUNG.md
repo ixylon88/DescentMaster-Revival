@@ -2418,6 +2418,69 @@ eine vollständige Simulation oder Schreibfreigabe.
 [Originalspiel-Testprotokoll mit öffentlichen Quellcode-Blob-IDs](../file-formats/D1_ORIGINAL_GAME_LOAD_TESTS.md),
 [Paketvorbereitung](../../modern/tools/prepare_d1_load_tests.py).
 
+## Eine gemeinsame Lesesitzung bis zur geprüften temporären Kopie (PR #192)
+
+Bisher endete die native Lesesitzung nach jeder einzelnen Prüfung.
+Zwei einzeln stabile Prüfungen beweisen nicht, dass zwischen ihnen
+dieselben Dateien gebunden waren. Der neue Diagnosepfad verbindet
+Planprüfung, (noch nicht aktivierte) Kopie und vollständige Prüfung
+der tatsächlich erzeugten Ausgabe in **einem** Lesekontext.
+
+![Ein Lesekontext von Eingabe über Plan und temporäre Kopie bis zur unabhängigen Ausgabeprüfung](figures/d1-guarded-stage-preparation.svg)
+
+Aus dem gehaltenen Quellstream entsteht die temporäre Datei
+blockweise mit höchstens 4096 Bytes Puffer. Für den unabhängig
+geprüften Plan \(\Delta\) gelten beim Kopieren:
+
+\[
+B_i = \begin{cases}
+b_i & i\notin\Delta,\\
+n_i & (i,b_i,n_i)\in\Delta.
+\end{cases}
+\]
+
+Jede erwartete Altbyte-Belegung und der vollständige Verbrauch
+aller Änderungen werden kontrolliert. Die Ausgabe wird exklusiv
+als neue .tmp-Datei erzeugt, gespült und auf dieselbe native Identität
+nach der Wiederöffnung geprüft. Das ist ein beobachteter Identitäts-
+und Inhaltsnachweis, kein atomarer Namenswechsel. Quelldatei und
+Ressourcen bleiben während des Ablaufs über denselben nativen
+Lesekontext gehalten; eine fehlgeschlagene Zwischenprüfung wirkt
+dauerhaft sperrend. Danach folgen die unabhängige Prüfung aller
+Bytes und nochmals die integrierte semantische Ressourcenprüfung.
+
+Ein besonders wichtiges Gegenbeispiel aus der Testreihe: Der
+Rohwert 255 für den Laserlevel kann exakt geschrieben werden,
+scheitert aber anschließend an der physischen Waffenreferenz.
+Die temporäre Datei bleibt zur Diagnose unter Quarantäne; sie
+wird nicht aktiviert. Auch eine ansonsten erfolgreiche Vorbereitung
+bleibt INCOMPLETE mit beiden ausstehenden Prüfbits.
+
+**Ausgeführt:** 50 native und 332 Strukturprüfungen, 33 bisherige
+Differenzprüfungen (32 stabile Beobachtungen). Acht erwartungsgemäße
+temporäre Kopien (eine unverändert), vier ungültige Pläne und zwei
+ungültige Quell-/Kontextfälle vor Erstellung gehalten. Vorhandener
+Zielpfad und Hardlink geschützt; Slotname verweigert. Eine bytegenau
+erzeugte, semantisch ungültige Kopie blieb in Quarantäne.
+Quelle und Ressourcen unverändert. Keine neue Spielausführung.
+
+Der Nutzer bestätigte separat zwei erfolgreiche Ladevorgänge
+vorhandener Spielstände und übereinstimmende gelesene Werte im
+Vergleich zum historischen Editor ([Issue #54, Testbericht](https://github.com/ixylon88/DescentMaster-Revival/issues/54#issuecomment-7787419723)).
+Dies ersetzt nicht die fünf kontrollierten Tests aus PR #190.
+
+**Nächster Integrationsschritt:** Der Win32-Aktivierungspfad benötigt
+eine eigene Identitäts- und Recovery-Abgrenzung, denn seine
+Umbenennungs-/ReplaceFile-Operationen sind mit den momentan
+gehaltenen, nur zum Lesen freigegebenen Handles nicht vereinbar.
+Historische Herkunft, temporäre Namensänderungen und nicht
+ausgeschlossene POSIX-Schreibzugriffe bleiben begrenzend.
+Die Editor-Schreibsperre wurde nicht verändert.
+
+**Reproduktion:** [PR #192](https://github.com/ixylon88/DescentMaster-Revival/pull/192),
+[Staging-Protokoll](../file-formats/D1_GUARDED_STAGE_PREPARATION.md),
+[synthetischer Prüftreiber](../../modern/tools/verify_d1_stage_preparation.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2428,8 +2491,8 @@ eine vollständige Simulation oder Schreibfreigabe.
 2. Den jetzt vorhandenen nativen Lesekontext für die spätere
    Aktivierung abgrenzen: auf Linux nur beobachtete Stabilität,
    auf Win32 gewöhnliche konkurrierende Schreib-/Löschzugriffe
-   bis zum Schließen ausgeschlossen. Eine spätere Aktivierung
-   braucht einen gesonderten Vertrag ohne zwischenzeitliche
+   bis zum Schließen ausgeschlossen. Plan und temporäre Kopie teilen jetzt einen Lesekontext;
+   die spätere Aktivierung braucht einen gesonderten Vertrag ohne zwischenzeitliche
    Substitution; keine voreilige Editor-Schreibfreigabe.
 3. Vorbereitete Runde 1 in der isolierten Registered-v1.5-VM
    ausführen, Beobachtungen und optionale Rückspeicherungen auswerten.
