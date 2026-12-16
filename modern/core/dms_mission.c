@@ -303,3 +303,29 @@ DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
     return read_asset(game_dir, "DESCENT.HOG", target->level_file,
                       DMS_LEVEL_SOURCE_BASE_HOG, result);
 }
+
+DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *out)
+{
+    if (!out) return DMS_D1_RESOLUTION_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    out->status = DMS_D1_RESOLUTION_ARGUMENT;
+    /* Unattempted underlying stages must not be mistaken for success. */
+    out->mission_status = DMS_MISSION_INVALID_ARGUMENT;
+    out->level_status = DMS_LEVEL_INVALID_ARGUMENT;
+    if (!save_path || !*save_path || !game_dir || !*game_dir) return out->status;
+    out->mission_status = dms_read_d1_mission_target(save_path, game_dir, &out->target);
+    if (out->mission_status != DMS_MISSION_OK)
+        return out->status = DMS_D1_RESOLUTION_MISSION;
+    if (out->target.between_levels)
+        return out->status = DMS_D1_RESOLUTION_BETWEEN_LEVELS;
+    out->level_status = dms_resolve_d1_level(game_dir, &out->target, &out->level);
+    if (out->level_status != DMS_LEVEL_OK)
+        return out->status = DMS_D1_RESOLUTION_LEVEL;
+    if (!join(out->pig_path, sizeof(out->pig_path), game_dir, "DESCENT.PIG") ||
+        !join(out->level_path, sizeof(out->level_path), game_dir, out->level.asset_file)) {
+        out->pig_path[0] = out->level_path[0] = '\0';
+        return out->status;
+    }
+    return out->status = DMS_D1_RESOLUTION_SELECTED;
+}

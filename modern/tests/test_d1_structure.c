@@ -1,6 +1,7 @@
 #include "../core/dms_d1_structure.h"
 #include "../core/dms_d1_position_policy.h"
 #include "../core/dms_d1_validation.h"
+#include "../core/dms_d1_installation.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -358,6 +359,17 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if (argc == 4 && strcmp(argv[1], "--validate-installation") == 0) {
+            DmsD1InstallationReport v;
+            DmsD1CandidateStatus result = dms_d1_validate_installation_candidate(argv[2], argv[3], &v);
+            printf("resolution=%u mission=%u level=%u source=%u checked=%d candidate=%u pending=%u structure=%u spatial=%u section=%s\n",
+                (unsigned int)v.resources.status, (unsigned int)v.resources.mission_status,
+                (unsigned int)v.resources.level_status, (unsigned int)v.resources.level.source,
+                v.candidate_checked, (unsigned int)result, v.candidate.pending,
+                (unsigned int)v.candidate.structure_status, (unsigned int)v.candidate.spatial,
+                v.candidate.structure.section ? v.candidate.structure.section : "not checked");
+            return result == DMS_D1_CANDIDATE_INCOMPLETE ? 3 : 1;
+        }
         if ((argc == 7 || argc == 8) && strcmp(argv[1], "--review-lives") == 0)
             return review_lives_cli(argc, argv);
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--validate-candidate") == 0 ||

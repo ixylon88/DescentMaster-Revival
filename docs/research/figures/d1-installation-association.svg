@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690">
+  <title>D1: Ressourcenauflösung und historische Identität</title>
+  <desc>Ein ausgewähltes Verzeichnis begrenzt die Suche. Unterschiedliche RDL-Dateien können dieselbe Snapshot-Prüfung bestehen; die Historie bleibt offen.</desc>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#47637c"/></marker></defs>
+  <rect width="1120" height="690" rx="20" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#172c3e">
+    <text x="32" y="43" font-size="25" font-weight="bold">D1 · Verzeichnisbindung ≠ historische Identität</text>
+    <text x="32" y="71" font-size="15" fill="#526b80">Missionsname und Levelnummer stammen aus DGSS v7; kein gespeicherter Ressourcen-Hash.</text>
+    <g stroke="#8ba3b7" fill="#e1eaf2" stroke-width="1.4">
+      <rect x="32" y="100" width="286" height="77" rx="12"/>
+      <rect x="362" y="100" width="726" height="77" rx="12"/>
+    </g>
+    <text x="51" y="131" font-size="19" font-weight="bold">Snapshot S</text>
+    <text x="51" y="154" font-size="15">Mission · Level · Zustand</text>
+    <text x="382" y="131" font-size="19" font-weight="bold">Explizit ausgewähltes Spielverzeichnis D</text>
+    <text x="382" y="154" font-size="15">Keine Suche in anderen Installationen</text>
+    <rect x="32" y="213" width="1056" height="192" rx="15" fill="#eaf1f6" stroke="#8ba3b7"/>
+    <text x="52" y="240" font-size="17" font-weight="bold">RDL-Suchreihenfolge innerhalb D</text>
+    <g stroke="#6c9bb9" fill="#d9edf9" stroke-width="1.4">
+      <rect x="52" y="262" width="271" height="58" rx="10"/>
+      <rect x="424" y="262" width="271" height="58" rx="10"/>
+      <rect x="796" y="262" width="271" height="58" rx="10"/>
+    </g>
+    <g font-size="16" font-weight="bold">
+      <text x="72" y="298">Lose RDL-Datei</text>
+      <text x="444" y="298">Missions-HOG</text>
+      <text x="816" y="298">DESCENT.HOG</text>
+    </g>
+    <g stroke="#47637c" stroke-width="2" fill="none" marker-end="url(#a)">
+      <path d="M318 138H362"/><path d="M724 177V213"/>
+      <path d="M323 291H424" stroke-dasharray="5 4"/><path d="M695 291H796" stroke-dasharray="5 4"/>
+      <path d="M560 405V447"/>
+    </g>
+    <g font-size="12" text-anchor="middle" fill="#526b80">
+      <text x="373" y="281">fehlt</text><text x="745" y="281">fehlt</text>
+    </g>
+    <rect x="52" y="338" width="1015" height="48" rx="9" fill="#fbe6de" stroke="#c48c80"/>
+    <text x="72" y="368" font-size="15" font-weight="bold" fill="#873d2c">Defekt / unzugänglich / mehrdeutig → Halt, kein Fallback. PIG: konventionell aus D.</text>
+    <rect x="32" y="447" width="1056" height="205" rx="14" fill="#fff" stroke="#8ba3b7"/>
+    <text x="52" y="475" font-size="17" font-weight="bold">Gegenbeispiel: verschiedene RDL-Bytes, gleicher Snapshot</text>
+    <g fill="#e1f4e8" stroke="#4a9470">
+      <rect x="55" y="495" width="218" height="90" rx="10"/>
+      <rect x="400" y="495" width="218" height="90" rx="10"/>
+    </g>
+    <g stroke="#437e65" stroke-width="2" fill="none">
+      <rect x="74" y="512" width="42" height="42"/><rect x="425" y="512" width="42" height="42"/>
+    </g>
+    <circle cx="97" cy="533" r="5" fill="#23566a"/><circle cx="441" cy="533" r="5" fill="#23566a"/>
+    <g font-size="14">
+      <text x="128" y="529">RDL A</text><text x="128" y="550">Objekt innen</text>
+      <text x="476" y="529">RDL B</text><text x="476" y="550">Objekt innen</text>
+      <text x="76" y="574" font-size="12" fill="#3f7660">Prüfung bestanden</text>
+      <text x="421" y="574" font-size="12" fill="#3f7660">Prüfung bestanden</text>
+      <text x="293" y="541" font-size="17" font-weight="bold">A ≠ B</text>
+    </g>
+    <path d="M618 540H691" stroke="#47637c" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <rect x="691" y="495" width="376" height="90" rx="10" fill="#fff0cd" stroke="#bd9950"/>
+    <text x="711" y="526" font-size="17" font-weight="bold">pending = 3</text>
+    <text x="711" y="550" font-size="15">Identität + übrige Semantik offen</text>
+    <text x="711" y="571" font-size="13">Keine Schreibfreigabe</text>
+    <text x="52" y="626" font-size="14" fill="#526b80">Die Lage kann plausibel sein, ohne dass die ursprünglich verwendete Leveldatei bekannt ist.</text>
+  </g>
+</svg>

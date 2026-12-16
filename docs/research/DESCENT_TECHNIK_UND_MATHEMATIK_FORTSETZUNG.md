@@ -1876,35 +1876,35 @@ Ressourcenprüfungen wiederverwendet.
 
 ![Gemeinsamer Ressourcenprüfer](figures/d1-integrated-resource-flow.svg)
 
-**Materializer und Boss-Gate:** Eine 32-Bit-Maske (m) der
+**Materializer und Boss-Gate:** Eine 32-Bit-Maske \(m\) der
 gespeicherten Factory definiert die Robotermenge
 
-[
-F(m)={rin{0,ldots,31}mid ((mgg r)mathbin{&}1)=1}.
-]
+\[
+F(m)=\{r\in\{0,\ldots,31\}\mid ((m\gg r)\mathbin{\&}1)=1\}.
+\]
 
 PAGING.C berücksichtigt beim Superboss die Menge
 
-[
-G={0,1,8,9,10,11,12,15,16,18,19,20,22}.
-]
+\[
+G=\{0,1,8,9,10,11,12,15,16,18,19,20,22\}.
+\]
 
 Die 21 gewichteten Einträge der Erzeugungsliste in AI.C ergeben
 dieselben 13 IDs. Für die Ressourcenunion sind ihre
 Wahrscheinlichkeiten unerheblich:
 
-[
-R=egin{cases}
-F(m)cup G & exists rin F(m):mathrm{boss}(r)=2,\
-F(m)&	ext{sonst}.
-end{cases}
-]
+\[
+R=\begin{cases}
+F(m)\cup G & \exists r\in F(m):\mathrm{boss}(r)=2,\\
+F(m)&\text{sonst}.
+\end{cases}
+\]
 
 Auch ein gespeicherter oder durch einen Drop ausgewählter
 Superboss kann dieselbe Gate-Menge auslösen. Alle Kandidaten
 müssen in den deklarierten Roboterslots liegen. Enthielte
-(G) selbst einen Roboter mit Bossflag 2, würde der originale
-rekursive Paging-Pfad erneut (G) aufrufen. Der Prüfer hält
+\(G\) selbst einen Roboter mit Bossflag 2, würde der originale
+rekursive Paging-Pfad erneut \(G\) aufrufen. Der Prüfer hält
 diesen bedingten Zyklus an; kein nachgewiesener Originalspielabsturz.
 Der gemeinsame Morph-Clip 10 (VCLIP.H) benötigt gültige Zeit-,
 Bitmap-, Paging- und Soundressourcen, sogar bei einer leeren
@@ -1913,11 +1913,10 @@ Factory-Maske im Paging-Pfad.
 Für einen stabilen Ressourcenstand genügt die Prüfung der
 noch nicht erfolgreich geprüften IDs
 
-[
-R_{
-m neu}=Rsetminus C,qquad
-C_{k+1}=C_kcup{r_k}quad	ext{nur nach erfolgreicher Prüfung}.
-]
+\[
+R_{\rm neu}=R\setminus C,\qquad
+C_{k+1}=C_k\cup\{r_k\}\quad\text{nur nach erfolgreicher Prüfung}.
+\]
 
 Das ist ein begrenzter Mengenalgorithmus ohne Spielsimulation
 und ohne rekursive Kandidatenerzeugung. Neu einbezogen werden
@@ -1970,17 +1969,121 @@ Produktivcode und die Schreibfreigabe bleiben unverändert.
 [Erster CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49769426089)
 und neuer CI-Lauf sind getrennt zu bewerten; kein Originalspieltest.
 
+Hinweis zur Darstellung: In PR #186 wurden die beschädigten
+LaTeX-Escapes im Abschnitt #185 wiederhergestellt; die mathematische
+Aussage und Befunde bleiben unverändert.
+
+### PR #186 – Verzeichnisbindung und Grenzen der Ressourcenidentität
+
+[PR #186](https://github.com/ixylon88/DescentMaster-Revival/pull/186) ·
+[Detailreferenz, Quellen und Reproduktion](../file-formats/D1_INSTALLATION_ASSOCIATION.md)
+
+STATE.C speichert ab Offset 5028 den Between-Level-Flag,
+bei 5032 den 9-Byte-Missionsbezeichner, bei 5041 und 5045
+die beiden Levelnummern. Der Restore-Pfad ruft
+load_mission_by_name auf und startet das entsprechende Level,
+bevor die Snapshot-Daten darübergelegt werden. Eine
+HOG-, RDL- oder PIG-Prüfsumme wird nicht mitgespeichert.
+
+Auch `state_game_id` ist keine Ressourcenidentität:
+MULTI.C erzeugt die Multiplayer-ID aus einem Timerwert
+\(t\), der Spieleranzahl \(n\) und den ersten vier
+Callsign-Bytes \(c_i\) als unsigned 32-Bit-Werte:
+
+\[
+g=t\oplus(n\ll4)\oplus\bigoplus_{i=0}^{n-1}c_i,
+\qquad \mathrm{id}=\begin{cases}1&g=0\\g&g\ne0.\end{cases}
+\]
+
+Das ist ein Sitzungsbezeichner ohne Bezug zum Byteinhalt
+der Level- oder PIG-Datei. Die veröffentlichten C-Quellen
+sind in der Detailreferenz mit Blob-ID und Zeilen verknüpft;
+keine zusätzlichen DOS-Assembleranker behauptet.
+
+**Neue Kandidatenroute:** Aus Snapshot \(S\) und einem
+explizit ausgewählten Spielverzeichnis \(D\) bestimmen wir
+Missionsname und Level. Der bestehende Resolver sucht die
+lose RDL-Datei, dann den Eintrag im Missions-HOG und zuletzt
+in DESCENT.HOG. Nur Abwesenheit einer Datei/eines Eintrags
+erlaubt den nächsten Schritt. Defekte und mehrdeutige
+prioritäre Assets führen zum Halt. Der integrierte Prüfer
+benutzt das konventionelle lose DESCENT.PIG desselben
+Verzeichnisses; kein automatischer Wechsel zu externen
+Missionssammlungen oder einer anderen PIG. Ausgewählte
+Dateipfade müssen während aller Lesephasen stabil bleiben.
+Spezielle PIG-Overrides und zwischen Leveln gespeicherte
+Zustände sind hier nicht unterstützt.
+
+![Verzeichnisbindung und Gegenbeispiel zur historischen Identität](figures/d1-installation-association.svg)
+
+Die Unterscheidung ist wesentlich: Eine akzeptierte räumliche
+und ressourcenbezogene Zuordnung beweist nicht, dass die
+ursprüngliche Installation dieselben Bytes besaß. Im
+synthetischen Würfel bewegen wir alle RDL-Vertices um einen
+festen Betrag:
+
+\[
+v'_i=v_i+(\delta,0,0),\qquad \delta=\tfrac18\cdot 65536.
+\]
+
+Die Objekt- und AI-Positionen bleiben unverändert und
+weiterhin innerhalb des Würfels. Für die vorhandene
+Akzeptanzrelation \(A(S,R)\) ergibt sich das Gegenbeispiel
+
+\[
+R_1\ne R_2,\qquad A(S,R_1)=A(S,R_2)=1.
+\]
+
+Bei einer Verschiebung um \(10\cdot65536\) dagegen wird
+die räumliche Zuordnung angehalten. Es wäre daher falsch,
+aus dem ersten erfolgreichen Durchlauf die historische
+Dateiidentität abzuleiten.
+
+**Prüfbefund lokal:** 152 Missions-/Auflösungsprüfungen,
+332 Struktur- und 50 Orchestrierungsprüfungen (C89/UBSan).
+31 vorherige integrierte Gruppen sowie der synthetische
+Ressourcen-Differenzialtest aus #185 (696 Metadaten-, 25
+Snapshot- und 3 Geometrie-/Policyvergleiche) bestanden.
+20 neue Installationsszenarien: 7 unvollständig akzeptiert,
+13 erwartete Holds. Alle 7 expliziten Gegenvergleiche
+stimmen überein, Eingabebytes blieben unverändert.
+
+**Anonymisierte Referenz:** 13 Verzeichnisse mit
+konventioneller PIG, 15 exakte in-level Layoutkandidaten,
+195 Kombinationen. Jeweils nur Ressourcen aus demselben
+Verzeichnis verwendet. 56 Kombinationen akzeptiert,
+139 gehalten (59 Mission, 61 Level, 19 Ressourcen).
+13 eindeutige Spielstände sind in jeweils mehr als einem
+Verzeichnis akzeptiert; dabei können identische Ressourcen
+mehrfach vorhanden sein. Bei den übrigen zwei liegt die
+MSN-Definition zwar im Archiv, aber in keinem PIG-Verzeichnis.
+Das ist kein Widerspruch zu den 15/15 aus #185: Dort waren
+explizit zusätzliche Missionsdefinitionen in getrennten
+Verzeichnissen als Forschungs-Quervergleich zugelassen.
+Die neue Route zieht sie nicht stillschweigend hinzu.
+Referenzdaten, private Namen und Prüfsummen bleiben privat.
+
+Die Installationsbindung verbessert die Diagnose, entfernt
+aber weder den Identitäts- noch den Semantikvorbehalt
+(`pending=3`). Aufbau und CLI in beiden Windows-Bauskripten
+berücksichtigt; CI separat. Originalspieltests und
+Editor-Schreibfreigabe unverändert offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Die integrierte Kandidatenprüfung mit der Ressourcenauflösung,
-   Identitätsprüfung und den verbleibenden Semantikvorbehalten
-   abgleichen. Erst danach schrittweise an den gemeinsamen
-   Staging-/Edit-Review anschließen; keine voreilige Schreibfreigabe.
-2. Einen reproduzierbaren Testplan für unveränderte und gezielt
-   bearbeitete Spielstandkopien vorbereiten. Originalspiel-Tests
-   bleiben notwendig. Zeitliche Simulation, exakte Sonderkontakte,
-   FVI-Fallbacks, weitere Vorlade-/Draw-Konsumenten und Cache-Historien
-   separat abgrenzen.
+1. Den verbleibenden Identitätsvorbehalt präzisieren:
+   gegenwärtige Verzeichnisbindung und stabile Dateiidentität
+   während einer Bearbeitung getrennt von der nicht rückwirkend
+   rekonstruierbaren historischen Herkunft behandeln. Keine
+   automatische Akzeptanz auf Basis einer plausiblen Geometrie.
+2. Die gemeinsame Ressourcen-/Kandidatenroute in einem
+   separaten Staging-Review erproben; vollständige Quell-,
+   geplante Byte-, Ist-Ausgabe- und erneute Kandidatenprüfung.
+   Keine voreilige Editor-Schreibfreigabe.
+3. Reproduzierbaren Testplan für unveränderte und bearbeitete
+   Spielstandkopien vorbereiten; im Originalspiel testen.
+   Zeitliche Simulation, FVI-Fallbacks und Cache-Historien
+   getrennt abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten
