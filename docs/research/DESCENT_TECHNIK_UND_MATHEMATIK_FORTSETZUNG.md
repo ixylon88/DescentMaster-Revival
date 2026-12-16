@@ -1755,13 +1755,120 @@ Vorladeprüfung betrifft die gespeicherten Selektoren als
 Diagnose; beim Original-Resume werden die Leveldaten
 bereits vor den gespeicherten Wanddatensätzen geladen.
 
+### Gespeicherte Sprites und neu erzeugte Roboter – direkte Ressourcenwege
+
+Die bereits nachgewiesene Render-Union unterscheidet jetzt die
+Verbraucher der Bitmap-Form: POWERUP.C ruft immer den Blob-Renderer,
+HOSTAGE.C hingegen immer den beleuchteten texturierten Rod auf.
+Beide beziehen die Frame-ID aus dem gespeicherten Vclip, nicht
+aus der Powerup-Standardzeile. Das Flag VF_ROD ist für diese beiden
+festen Renderer ohne Bedeutung.
+
+![Direkte Sprite- und Roboterressourcen](figures/d1-actor-resource-routes.svg)
+
+Sei \(v\) der gespeicherte Vclip-Selektor, \(n_v\) seine Framezahl
+und \(f\) ein möglicher Frame der Animation. Für beide Bitmappfade
+wird derselbe bereits geprüfte Tabellenzugriff verwendet:
+
+\[
+0\le f<n_v,\qquad b_f=Vclip[v].frames[f],\qquad
+b'_f=T(b_f),\quad T(0)=0.
+\]
+
+\[
+\begin{aligned}
+\mathrm{Blob}(v)&=\bigwedge_{f=0}^{n_v-1}
+ \bigwedge_{b\in\{b_f,b'_f\}} (w_b>0\land h_b>0),\\
+\mathrm{Rod}(v)&=\bigwedge_{f=0}^{n_v-1}
+ \bigwedge_{b\in\{b_f,b'_f\}} (w_b=h_b=64).
+\end{aligned}
+\]
+
+Dabei muss \(n_v>0\) sein; Paging alleine erlaubt auch einen
+undefinierten Clip mit leerer Schleife. Beim Powerup wird
+ein negativer gespeicherter Selektor im Paging übersprungen,
+bei einer Geisel nicht. Der Aufnahmesound ist darüber hinaus
+ein unabhängiger Zugriff auf die Powerup-Zeile über die
+Objekt-ID (signed 32-Bit-Sound bei +4). Die Schlüssel besitzen
+einen direkten Soundpfad, zusätzlich zum gemeinsamen
+Erfolgszweig; ein negativer Sound bleibt im DOS-Translator
+dennoch stumm. Keine Simulation des Inventars.
+
+**Roboter:** Der 486-Byte-Standarddatensatz liefert bei +0 das
+Modell, +112/+116 die beiden Explosionsclips, +114/+118 die
+Hit-/Death-Sounds sowie bei +120 die signed 16-Bit-Waffen-ID.
+Die zuvor untersuchte historische Radiuswahl aus FIREBALL.C
+bleibt unabhängig vom sichtbaren Kindermodell:
+
+\[
+r_{\rm egg}=Polygon\_models[Robot\_info[ObjId[2]].model].rad,
+\qquad M_{\rm draw}=Robot\_info[id_{\rm child}].model.
+\]
+
+Die möglichen direkten Folgeaktionen verwenden die bestehenden
+Gelenk-, Modell-, Clipzeit-, Sound- und Projektilbeweise. Bei
+jedem der beiden Explosionsclips gilt für den rohen signed
+Selektor \(s\):
+
+\[
+C(s)=\begin{cases}2&s<0\\s&s\ge0\end{cases},
+\qquad
+\mathrm{Paging}(s)=
+\begin{cases}\mathrm{true}&s<0\\P(s)&s\ge0.\end{cases}
+\]
+
+Die negative Wahl bedeutet also nicht, dass die Explosion
+unsichtbar ist. Der Hit-Sound entstammt einem möglichen
+Waffenkontakt, der Death-Sound dem sekundären Explosionspfad.
+Die direkte AI-Waffenindizierung wird vor dem Fallback des
+Projektilkonstruktors als deklarierte Ressourcenzeile geprüft.
+Materializer und Boss-Gate können denselben direkten
+Roboter-ID-Prüfer nutzen; die Auswahl ihrer Kandidaten und
+der Morph-Pfad sind getrennt von diesem Beweis.
+
+**Assemblerabgleich:** 47 Instruktionsanker in einem passenden
+DOS-Codeobjekt bestätigen unter anderem die beiden
+Sprite-Aufrufe (0x1f550, 0x1f96f), den unterschiedlichen
+Paging-Guard (0x55e03), den 16-Byte-Powerup-Soundzugriff
+(0x20086, 0x2050e), die Robotertabelle mit Stride 486
+(0x55cd0–0x55d46) und die anschließende AI-Waffenindizierung
+mit Stride 115 (0x1b9cc–0x1b9de).
+Quellcode-Provenienz, genaue Grenzen und reproduzierbare
+Tests: [D1_ACTOR_RESOURCES.md](../file-formats/D1_ACTOR_RESOURCES.md).
+
+**Prüfbefund:** 138 synthetische PIG-Kandidaten (1 vom
+bisherigen Reader abgelehnt), 16.851 Actor-Feld-/Zeilen-,
+4.247 direkte Roboter-, 9.723 Sprite-/Pickup- und
+6.482 Drop-Vergleiche ohne Oracle-Abweichung. Von 14
+privaten PIG-Kandidaten war derselbe eine kompatibel;
+alle 24 deklarierten Roboter bestanden. 15 exakte
+Spielstand-Layoutkandidaten wurden mit diesem Profil
+querverglichen: 1.769 Objektdatensätze, darunter 596
+Sprite-, 554 Powerup- und 631 Roboter-Beobachtungen
+(überlappende Kategorien). Alle 5.307 Sprite-/Pickup- und
+3.538 Drop-Routenvergleiche sowie die 631 direkten
+Roboter-ID-Prüfungen bestanden. Keine Aussage über
+tatsächlich gespielte Aktionen oder identische Installationen.
+629 Ressourcen-, 1.470 PIG-, 332 Struktur- und 15
+Wandanimationsprüfungen sowie 31 integrierte Gruppen und
+die vorherigen Wand-, Projektil- und Drop-Oracles bestanden.
+Nur anonymisierte Ergebnisse; das Referenzarchiv blieb
+unverändert. CI ist separat.
+
+Die neue optionale 309-Byte-Zusammenfassung entsteht im
+bestehenden PIG-Durchlauf. Der bisherige Strukturreader und
+die Schreibfreigabe bleiben bis zur nächsten Arbeit unverändert.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Gespeicherte Powerups und neue Roboter mit den vorhandenen
-   Ressourcenprüfungen verbinden, danach die separat erprobten
-   Diagnosepfade zusammenführen. Exakte Sonderkontakte, lebende Wandzustände
-   und FVI-Fallbacks bleiben separate Geometrieforschung; keine dynamische
-   Spielsimulation als Voraussetzung der Schreibfreigabe.
+1. Die separat erprobten Spieler-, Projektil-, Wand- und Actor-
+   Diagnosepfade in einen gemeinsamen ressourcenabhängigen Durchlauf
+   überführen. Gemeinsam genutzte Tabellen und Kandidatenselektion
+   nur einmal lesen; Diagnose und Schreibfreigabe gezielt abgrenzen.
+   Direkte Roboterprüfungen auch für belegte Factory-/Gate-Kandidaten
+   betrachten, ohne rekursive Spielsimulation. Exakte Sonderkontakte,
+   lebende Wandzustände und FVI-Fallbacks bleiben separate
+   Geometrieforschung.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

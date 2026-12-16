@@ -175,7 +175,7 @@ static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     unsigned int gun_starts[85], DmsD1ExplosionMetadata *e,
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     unsigned char robot_models[30], unsigned int id,
-    const unsigned char sound_slots[SOUND_SET_BYTES])
+    const unsigned char sound_slots[SOUND_SET_BYTES], DmsD1ActorMetadata *actors)
 {
     unsigned char b[486];
     unsigned long guns, model;
@@ -183,6 +183,17 @@ static int robot(PigReader *r, unsigned char *boss, unsigned char *joint_min,
     unsigned int joint_need = 0U;
     if (!take(r, b, sizeof(b))) return 0;
     if (e) robot_explosion(e, v, id, b + 116U, sound_slots);
+    if (actors) {
+        DmsD1RobotResourceRow *row = &actors->robot[id];
+        unsigned int first = le16(b + 112U), second = le16(b + 116U);
+        unsigned int hit = le16(b + 114U), death = le16(b + 118U);
+        row->model = le32(b) < 85UL ? (unsigned char)le32(b) : 255U;
+        row->exp1 = first < 70U ? (unsigned char)first : (first >= 32768U ? 254U : 255U);
+        row->exp2 = second < 70U ? (unsigned char)second : (second >= 32768U ? 254U : 255U);
+        row->hit_sound_ok = hit >= 32768U || (hit < 250U && is_marked(sound_slots, hit));
+        row->death_sound_ok = death >= 32768U || (death < 250U && is_marked(sound_slots, death));
+        memcpy(row->weapon, b + 120U, 2U);
+    }
     guns = le32(b + 4U);
     if (guns > 8UL) return 0;
     *boss = b[298];
@@ -1289,7 +1300,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     DmsD1PowerupBitmapMetadata *p, unsigned char powerup_pages[CLIP_SET_BYTES],
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
-    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles, DmsD1WallMetadata *walls,
+    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles, DmsD1WallMetadata *walls, DmsD1ActorMetadata *actors,
     unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
@@ -1304,7 +1315,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart || projectiles) ? sound_slots : NULL, expiry, death, walls) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart || projectiles || actors) ? sound_slots : NULL, expiry, death, walls) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */
@@ -1318,7 +1329,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     for (i = 0U; i < 30U; ++i) {
         if (i < m->robots) {
             if (!robot(r, &m->boss_flags[i], &m->robot_joint_min[i],
-                indices, required, gun_starts, e, v, c, robot_models, i, sound_slots)) return 0;
+                indices, required, gun_starts, e, v, c, robot_models, i, sound_slots, actors)) return 0;
         } else if (e) {
             if (c) {
                 if (!take(r, b, 4U) || !skip(r, 112UL)) return 0;
@@ -1386,10 +1397,15 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
         } else if (!skip(r, 115UL - 22UL)) return 0;
     }
     if (!count(r, 29U, &m->powerups)) return 0;
-    if (c || p) {
+    if (c || p || actors) {
         for (i = 0U; i < 29U; ++i) {
-            if (!take(r, b, 4U) || !skip(r, 12UL)) return 0;
+            if (!take(r, b, 8U) || !skip(r, 8UL)) return 0;
             size = le32(b);
+            if (actors) {
+                unsigned long sound = le32(b + 4U);
+                actors->pickup_sound_ok[i] = sound >= 0x80000000UL ||
+                    (sound < 250UL && is_marked(sound_slots, (unsigned int)sound));
+            }
             if (c) c->powerup_vclip[i] = size < 70UL ? (unsigned char)size : 255U;
             /* The level paging loop visits declared slots only and
                skips every negative signed selector, not just -1. */
@@ -1569,7 +1585,7 @@ static int explosion_bitmap_summary(PigReader *r, const DmsD1PigMetadata *m,
     DmsD1ExplosionBitmapMetadata *v, DmsD1PowerupBitmapMetadata *p,
     DmsD1SmartChildMetadata *smart, DmsD1ProjectileMetadata *projectiles, const unsigned char powerup_pages[CLIP_SET_BYTES], unsigned long directory, unsigned int count,
     const unsigned char positive[BITMAP_SET_BYTES],
-    const unsigned char square[BITMAP_SET_BYTES])
+    const unsigned char square[BITMAP_SET_BYTES], DmsD1ActorMetadata *actors)
 {
     unsigned char page[BITMAP_SET_BYTES], blob[BITMAP_SET_BYTES], rod[BITMAP_SET_BYTES], b[120];
     unsigned int i, j, id, target, clip;
@@ -1600,11 +1616,13 @@ static int explosion_bitmap_summary(PigReader *r, const DmsD1PigMetadata *m,
         v->vclip_pages_ok[clip] = 1U;
         v->vclip_draw_ok[clip] = m->vclip_frames[clip] != 0U;
         if (p) p->vclip_blob_ok[clip] = m->vclip_frames[clip] != 0U;
+        if (actors) actors->vclip_rod_ok[clip] = m->vclip_frames[clip] != 0U;
         for (j = 0U; j < m->vclip_frames[clip]; ++j) {
             id = le16(b + 18U + 2U*j);
             if (id > count || !is_marked(page, id)) v->vclip_pages_ok[clip] = 0U;
             if (id > count || !is_marked(draw, id)) v->vclip_draw_ok[clip] = 0U;
             if (p && (id > count || !is_marked(blob, id))) p->vclip_blob_ok[clip] = 0U;
+            if (actors && (id > count || !is_marked(rod, id))) actors->vclip_rod_ok[clip] = 0U;
         }
         if (p && is_marked(powerup_pages, clip) && !v->vclip_pages_ok[clip])
             p->declared_pages_ok = 0U;
@@ -1644,7 +1662,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force,
     DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles,
-    DmsD1WallMetadata *walls)
+    DmsD1WallMetadata *walls, DmsD1ActorMetadata *actors)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1675,6 +1693,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     if (equipment) memset(equipment, 0, sizeof(*equipment));
     if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
     if (walls) memset(walls, 0, sizeof(*walls));
+    if (actors) memset(actors, 0, sizeof(*actors));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1702,8 +1721,8 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     r.pos = 4UL;
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
         !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
-            (bitmap_info || smart || projectiles) ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
-            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, projectiles, walls, &effect_bitmap_max, textures)) goto done;
+            (bitmap_info || smart || projectiles || actors) ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
+            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, projectiles, walls, actors, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1711,11 +1730,11 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     sounds = le32(raw + 4U);
     if (bitmaps >= 1800UL || sounds > 250UL || effect_bitmap_max > bitmaps ||
         bitmaps * 17UL + sounds * 20UL > r.limit - r.pos ||
-        !bitmap_headers(&r, bitmaps, sounds, textures, (bitmap_info || powerups || smart || projectiles) ? positive : NULL,
-            (bitmap_info || powerups || smart || projectiles) ? square : NULL) || !sound_headers(&r, sounds)) goto done;
-    if ((bitmap_info || powerups || smart || projectiles) && !explosion_bitmap_summary(&r, &m, &v,
+        !bitmap_headers(&r, bitmaps, sounds, textures, (bitmap_info || powerups || smart || projectiles || actors) ? positive : NULL,
+            (bitmap_info || powerups || smart || projectiles || actors) ? square : NULL) || !sound_headers(&r, sounds)) goto done;
+    if ((bitmap_info || powerups || smart || projectiles || actors) && !explosion_bitmap_summary(&r, &m, &v,
         powerups ? &p : NULL, smart ? &z : NULL, projectiles, powerup_pages, directory,
-        (unsigned int)bitmaps, positive, square)) goto done;
+        (unsigned int)bitmaps, positive, square, actors)) goto done;
     ok = 1;
 done:
     if (fclose(r.file) != 0) ok = 0;
@@ -1733,6 +1752,7 @@ done:
     } else {
         if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
         if (walls) memset(walls, 0, sizeof(*walls));
+        if (actors) memset(actors, 0, sizeof(*actors));
     }
     return ok;
 }
@@ -1744,14 +1764,14 @@ int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata 
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force)
 {
     return metadata_extended(path, out, explosion, bitmap_info, contained,
-        powerups, expiry, death, smart, force, NULL, NULL, NULL);
+        powerups, expiry, death, smart, force, NULL, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_player_weapons(const char *path,
     DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons)
 {
     return metadata_extended(path, out, NULL, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, weapons, NULL, NULL);
+        NULL, NULL, NULL, NULL, weapons, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_projectiles(const char *path,
@@ -1760,14 +1780,23 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
     DmsD1ProjectileMetadata *projectiles)
 {
     return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
-        NULL, death, NULL, NULL, equipment, projectiles, NULL);
+        NULL, death, NULL, NULL, equipment, projectiles, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_walls(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1WallMetadata *walls)
 {
     return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
-        NULL, NULL, NULL, NULL, NULL, NULL, walls);
+        NULL, NULL, NULL, NULL, NULL, NULL, walls, NULL);
+}
+
+int dms_d1_pig_metadata_with_actors(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1ContainedMetadata *contained,
+    DmsD1PowerupBitmapMetadata *powerups, DmsD1LifeDeathMetadata *death,
+    DmsD1ProjectileMetadata *projectiles, DmsD1ActorMetadata *actors)
+{
+    return metadata_extended(path, out, NULL, bitmaps, contained, powerups,
+        NULL, death, NULL, NULL, NULL, projectiles, NULL, actors);
 }
 
 int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *out,

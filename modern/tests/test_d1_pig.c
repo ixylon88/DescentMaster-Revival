@@ -2054,6 +2054,40 @@ static void wall_metadata(void)
     check(build(), "restore fixture after wall summary");
 }
 
+static void actor_metadata(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ActorMetadata a;
+    DmsD1PowerupBitmapMetadata p;
+    check(build_robot_models(1U,1U), "build actor reference fixture");
+    mutate(38444L,1UL,4U);
+    mutate(38444L+112L,65535UL,2U);
+    mutate(38444L+114L,250UL,2U);
+    mutate(38444L+116L,70UL,2U);
+    mutate(38444L+118L,65534UL,2U);
+    mutate(38444L+120L,0x8000UL,2U);
+    mutate(61286L+4L,250UL,4U);
+    mutate(61286L+16L+4L,0xffffffffUL,4U);
+    check(dms_d1_pig_metadata_with_actors(fixture,&m,NULL,NULL,&p,NULL,NULL,&a),
+        "actor metadata with independent optional outputs");
+    check(a.robot[0].model==1U && a.robot[0].exp1==254U &&
+        a.robot[0].exp2==255U, "actor model and signed clip categories");
+    check(!a.robot[0].hit_sound_ok && a.robot[0].death_sound_ok &&
+        a.robot[0].weapon[0]==0U && a.robot[0].weapon[1]==128U,
+        "actor sound and signed weapon fields");
+    check(!a.pickup_sound_ok[0] && a.pickup_sound_ok[1],
+        "physical pickup logical sound predicates");
+    check(a.vclip_rod_ok[65] && p.vclip_blob_ok[65] && !a.vclip_rod_ok[64],
+        "rod shape independent of flag, undefined clip not drawable");
+    check(!a.robot[24].model && !a.robot[24].hit_sound_ok,
+        "undeclared robot summary zero");
+    mutate(4L,801UL,4U);
+    check(!dms_d1_pig_metadata_with_actors(fixture,&m,NULL,NULL,&p,NULL,NULL,&a) &&
+        !a.vclip_rod_ok[65] && !a.pickup_sound_ok[1] && !a.robot[0].model,
+        "actor summary cleared on rejected input");
+    check(build(), "restore ordinary fixture after actor checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -2093,6 +2127,7 @@ static int self_test(void)
     player_weapon_metadata();
     projectile_metadata();
     wall_metadata();
+    actor_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

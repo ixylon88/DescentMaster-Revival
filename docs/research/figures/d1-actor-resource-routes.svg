@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="682" viewBox="0 0 1000 682" role="img" aria-labelledby="title desc">
+  <title id="title">D1 – Ressourcenauswahl für Sprites und erzeugte Roboter</title>
+  <desc id="desc">Der gespeicherte Vclip führt abhängig vom Render-Typ zu Blob oder Rod. Der Powerup-Sound verwendet unabhängig davon die Objekt-ID. Ein neuer Roboter verwendet seine eigene Modell- und Waffenzeile; beim Explosionsinhalt bleibt der ursprüngliche getrennte Radiusweg bestehen.</desc>
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#52738c"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#172d42}.head{font-size:25px;font-weight:bold}.sub{font-size:14px;fill:#4c6176}.label{font-size:16px;font-weight:bold}.body{font-size:14px}.note{font-size:12px;fill:#4c6176}.box{stroke:#9bb2c3;stroke-width:1.4}.arrow{stroke:#52738c;stroke-width:2;fill:none;marker-end:url(#arr)}
+    </style>
+  </defs>
+  <rect width="1000" height="682" rx="16" fill="#f5f8fc"/>
+  <text x="28" y="40" class="head">Direkte Ressourcen – gespeicherte Sprites und neue Roboter</text>
+  <text x="28" y="64" class="sub">Abhängigkeiten prüfen, ohne den Spielzustand fortzuschreiben.</text>
+  <rect class="box" x="28" y="88" width="464" height="54" rx="9" fill="#dbeafe"/>
+  <text x="44" y="110" class="label">Gespeichertes Objekt (264 Byte)</text>
+  <text x="44" y="129" class="note">render_type +12 · vclip_num +188 · frame +196 · id +5</text>
+  <rect class="box" x="508" y="88" width="464" height="54" rx="9" fill="#dbeafe"/>
+  <text x="524" y="110" class="label">Möglicher Roboter (ID r)</text>
+  <text x="524" y="129" class="note">Explosionsinhalt, Materializer oder Boss-Gate</text>
+  <path class="arrow" d="M260 142V162"/>
+  <path class="arrow" d="M740 142V162"/>
+  <rect class="box" x="28" y="163" width="464" height="100" rx="9" fill="#fff2d8"/>
+  <text x="44" y="187" class="label">Vclip[vclip_num] → frames[f]</text>
+  <text x="44" y="209" class="body">0 ≤ f &lt; n; für jeden Frame beide Bitmap-IDs prüfen</text>
+  <text x="44" y="232" class="body">b = frames[f], b′ = Xlat[b] (ein Sprung)</text>
+  <text x="44" y="250" class="note">Bitmap 0 bleibt 0 · keine Verwendung von VF_ROD</text>
+  <rect class="box" x="508" y="163" width="464" height="100" rx="9" fill="#fff2d8"/>
+  <text x="524" y="187" class="label">Robot_info[r] (486 Byte)</text>
+  <text x="524" y="210" class="body">model_num +0 → eigenes sichtbares Modell</text>
+  <text x="524" y="232" class="body">exp1/2 Vclip +112/+116; Sounds +114/+118</text>
+  <text x="524" y="250" class="note">weapon_type +120 · signed 16 Bit</text>
+  <path class="arrow" d="M144 263V284"/>
+  <path class="arrow" d="M376 263V284"/>
+  <rect class="box" x="28" y="285" width="224" height="120" rx="9" fill="#dcfce7"/>
+  <text x="44" y="309" class="label">RT_POWERUP (5)</text>
+  <rect x="48" y="323" width="48" height="28" rx="5" fill="#91cfaa" stroke="#408460"/>
+  <text x="108" y="337" class="body">Blob</text>
+  <text x="44" y="374" class="body">w &gt; 0 und h &gt; 0</text>
+  <text x="44" y="391" class="note">w, h für b und b′</text>
+  <rect class="box" x="268" y="285" width="224" height="120" rx="9" fill="#e0e7ff"/>
+  <text x="284" y="309" class="label">RT_HOSTAGE (4)</text>
+  <rect x="288" y="323" width="32" height="32" fill="#a5b4ec" stroke="#626bb3"/>
+  <text x="332" y="337" class="body">Rod</text>
+  <text x="284" y="374" class="body">w = h = 64</text>
+  <text x="284" y="391" class="note">w, h für b und b′</text>
+  <path class="arrow" d="M740 263V284"/>
+  <rect class="box" x="508" y="285" width="464" height="120" rx="9" fill="#dcfce7"/>
+  <text x="524" y="309" class="label">Mögliche direkte Folgeaktionen</text>
+  <text x="524" y="332" class="body">• Modell und Gelenke; Gegnerwaffe samt Paging</text>
+  <text x="524" y="354" class="body">• Explosion 1 und 2: negative Clip-ID → 2</text>
+  <text x="524" y="376" class="body">• Negative Sound-ID → stumm</text>
+  <text x="524" y="394" class="note">Kein Zwang, eine Aktion tatsächlich auszuführen.</text>
+  <path class="arrow" d="M144 405V420"/>
+  <path class="arrow" d="M376 405V420"/>
+  <rect class="box" x="28" y="421" width="464" height="81" rx="9" fill="#e9eef5"/>
+  <text x="44" y="444" class="label">Paging ist ein eigener Pfad</text>
+  <text x="44" y="466" class="body">Powerup: negativer Selektor → überspringen</text>
+  <text x="44" y="487" class="body">Geisel: kein solcher Guard</text>
+  <path class="arrow" d="M740 405V420"/>
+  <rect class="box" x="508" y="421" width="464" height="81" rx="9" fill="#fee2e2"/>
+  <text x="524" y="444" class="label">Separater Radiusweg beim Drop</text>
+  <text x="524" y="466" class="body">radius = Polygon_models[Robot_info[ObjId[2]].model].rad</text>
+  <text x="524" y="487" class="note">Nicht gleichbedeutend mit Robot_info[r].model.</text>
+  <rect class="box" x="28" y="523" width="464" height="74" rx="9" fill="#fff2d8"/>
+  <text x="44" y="547" class="label">Aufnahme-Sound: unabhängige Objekt-ID</text>
+  <text x="44" y="569" class="body">Powerup_info[id].hit_sound (signed 32 Bit)</text>
+  <text x="44" y="587" class="note">Nur für mögliche erfolgreiche Aufnahme; Schlüssel separat.</text>
+  <rect class="box" x="508" y="523" width="464" height="74" rx="9" fill="#e9eef5"/>
+  <text x="524" y="547" class="label">Gemeinsame Beweise wiederverwenden</text>
+  <text x="524" y="569" class="body">Zwei Sound-Mappings · Clip-Zeit · Modell-LOD</text>
+  <text x="524" y="587" class="note">Kein neuer Bitmap-Decoder oder eigener Physikkern.</text>
+  <rect x="28" y="618" width="944" height="39" rx="9" fill="#dbeafe"/>
+  <text x="500" y="643" class="label" text-anchor="middle">Momentaufnahme + mögliche direkte Konsumenten ≠ Spielsimulation</text>
+</svg>
