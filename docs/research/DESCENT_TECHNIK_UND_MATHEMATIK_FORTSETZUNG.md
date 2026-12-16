@@ -2352,6 +2352,72 @@ Laufzeitmessung. [PR #189](https://github.com/ixylon88/DescentMaster-Revival/pul
 ändert nur Bericht und SVG; keine Editor-Aktivierung,
 kein neuer Originalspieltest und keine Änderungen an FileScope.
 
+## Originalspiel-Ladetests: Runde 1 (PR #190, Issue #54)
+
+Jetzt folgt die empirische Prüfung im ursprünglichen DOS-Spiel, zunächst
+Registered v1.5 (EXE-Banner 5. Januar 1996). Wir verwenden eine separate
+VM-Installation mit einem neuen Testpiloten. Der Banner und die geprüften
+Ressourcen beschreiben die gewählte Testumgebung, belegen jedoch nicht
+rückwirkend die historische Herkunft eines Spielstands.
+
+![Kontrollkopie, vier unabhängige Varianten und Ladetests im isolierten Originalspiel](figures/d1-original-load-tests.svg)
+
+Sei \(S_0\) die unveränderte Eingangskopie. Jede Variante entsteht separat
+durch eine Menge gezielter Byteersetzungen \(\Delta_i\):
+
+\[
+S_i = S_0 \oplus \Delta_i, \qquad \Delta_0 = \varnothing.
+\]
+
+Das Symbol \(\oplus\) bezeichnet hier die Anwendung der Byteersetzungen,
+kein bitweises XOR. Der native Diagnoseadapter prüft für jede Variante
+zuerst den Plan, anschließend die tatsächlich erzeugten Bytes unter
+gehaltenem Lesekontext. Die Prüfung bleibt INCOMPLETE (drei ausstehende
+Punkte); die Editor-Schreibsperre bleibt bestehen.
+
+| Slot | Unabhängige Variante | Beobachtung im Originalspiel |
+|---:|---|---|
+| 1 | Unveränderte Kontrollkopie | Laden, HUD, Bewegung |
+| 2 | Leben | HUD-Leben = Rohwert − 1 |
+| 3 | Energie und Schild | Gerundete 16.16-Werte |
+| 4 | Waffenbesitz, Laser, Munition | Laserlevel, Vulkan und Raketen auswählen und prüfen |
+| 5 | Cloak und Invulnerability | Beide Effekte aktiv; Ablauf in Spielzeit beobachten |
+
+Der öffentliche Quellcode liefert dafür konkrete Erwartungswerte:
+Bei üblichen nichtnegativen Rohwerten ist
+\(H(E)=\lfloor(E+32768)/65536\rfloor\) die HUD-Rundung für Energie
+und Schild; der Laserlevel ist der Rohwert plus eins. Vulkan-Munition
+wird mit \(\lfloor m\cdot(\mathtt{0x198300}/2)/65536\rfloor\)
+angezeigt. Die beiden Zeiteffekte werden durch ihre Flags und die auf
+die gespeicherte GameTime gesetzten Startzeiten erneuert; der Quellcode
+sieht jeweils eine maximale Dauer von 30 Spielsekunden vor.
+
+Erst der Lauf im Originalspiel beobachtet den Übergang vom Snapshot
+zum lebenden Engine-Zustand \(X_i=L(S_i)\). Ein anschließendes
+Speichern in einen separaten Slot liefert \(S'_i=W(X_i,t)\).
+Dabei ist Bytegleichheit mit \(S_i\) **keine** sinnvolle Forderung:
+Spielzeit, Position, KI und weitere Zustände können sich ändern.
+Erst wenn die Kontrollkopie lädt, werden die vier bearbeiteten Kopien
+getestet. Gleiche Slotbeschreibung und Vorschaubild sind beabsichtigt;
+sie liegen außerhalb der gezielten Spieleränderungen.
+
+**Ausgeführt (16.12.2026):** 47 native Lesekontextprüfungen und 332
+Strukturprüfungen bestanden. Der synthetische Pakettest bestand.
+In den privaten Referenzdaten wurden anonymisiert zwei geeignete
+Kandidaten zur Prüfung herangezogen, einer zurückgestellt; fünf
+Kopien (eine Kontrolle, vier Änderungen) bestanden die Plan- und
+Staging-Prüfungen im Zustand INCOMPLETE. ZIP-Inhalt, CRC und
+enthaltene Bytes geprüft; Eingabearchiv unverändert. Die privaten
+Kopien und Prüfsummen bleiben außerhalb des Repositorys.
+
+**Offen:** sämtliche fünf Laufzeittests in der originalen v1.5-VM,
+optionale Re-Save-/Reload-Belege und Auswertung. Kein Schluss auf
+eine vollständige Simulation oder Schreibfreigabe.
+
+**Quellen und Reproduktion:** [PR #190](https://github.com/ixylon88/DescentMaster-Revival/pull/190),
+[Originalspiel-Testprotokoll mit öffentlichen Quellcode-Blob-IDs](../file-formats/D1_ORIGINAL_GAME_LOAD_TESTS.md),
+[Paketvorbereitung](../../modern/tools/prepare_d1_load_tests.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2365,8 +2431,8 @@ kein neuer Originalspieltest und keine Änderungen an FileScope.
    bis zum Schließen ausgeschlossen. Eine spätere Aktivierung
    braucht einen gesonderten Vertrag ohne zwischenzeitliche
    Substitution; keine voreilige Editor-Schreibfreigabe.
-3. Reproduzierbaren Testplan für unveränderte und bearbeitete
-   Spielstandkopien vorbereiten; im Originalspiel testen.
+3. Vorbereitete Runde 1 in der isolierten Registered-v1.5-VM
+   ausführen, Beobachtungen und optionale Rückspeicherungen auswerten.
    Zeitliche Simulation, FVI-Fallbacks und Cache-Historien
    getrennt abgrenzen.
 

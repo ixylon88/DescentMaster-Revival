@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="770" viewBox="0 0 1100 770" role="img" aria-labelledby="title desc">
+  <title id="title">D1 Registered v1.5 – Originalspiel-Ladetests</title>
+  <desc id="desc">Fünf unabhängig von demselben Snapshot erzeugte und vorgeprüfte Kopien. Erst Kontrollkopie in isolierter VM laden; bei Erfolg vier Varianten prüfen, optional separat speichern und erneut laden. Die Schreibsperre bleibt bestehen.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#475569"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#182b40;font-size:16px} .heading{font-size:28px;font-weight:700}.label{font-weight:700;font-size:17px}.small{font-size:14px}.edge{fill:none;stroke:#475569;stroke-width:2;marker-end:url(#arrow)}.line{fill:none;stroke:#475569;stroke-width:2}.box{stroke:#7b91a6;stroke-width:1.5}.green{fill:#e4f4e7;stroke:#5b9a6b}.blue{fill:#e3effc;stroke:#6c94bd}.gray{fill:#eff2f5;stroke:#95a3ae}.yellow{fill:#fef2cd;stroke:#c4a249}.red{fill:#fbe6e6;stroke:#c78383}
+    </style>
+  </defs>
+  <rect width="1100" height="770" rx="16" fill="#fafbfd"/>
+  <text x="550" y="38" class="heading" text-anchor="middle">Vom Snapshot zum originalen Spielzustand</text>
+  <rect x="405" y="60" width="290" height="64" rx="12" class="box gray"/>
+  <text x="550" y="85" class="label" text-anchor="middle">Eingangssnapshot S₀</text>
+  <text x="550" y="108" class="small" text-anchor="middle">Eine gemeinsame private Quelle</text>
+  <path d="M550 124 V143 H120 V164 M550 143 H980 V164 M335 143 V164 M550 143 V164 M765 143 V164" class="line"/>
+  <g text-anchor="middle">
+    <rect x="25" y="164" width="190" height="80" rx="10" class="box gray"/><text x="120" y="191" class="label">1 · Kontrolle</text><text x="120" y="215" class="small">Keine Byteänderung</text><text x="120" y="234" class="small">Δ₀ = ∅</text>
+    <rect x="240" y="164" width="190" height="80" rx="10" class="box blue"/><text x="335" y="191" class="label">2 · Leben</text><text x="335" y="217" class="small">HUD-Zählweise</text>
+    <rect x="455" y="164" width="190" height="80" rx="10" class="box blue"/><text x="550" y="191" class="label">3 · Energie / Schild</text><text x="550" y="217" class="small">16.16-Festkomma</text>
+    <rect x="670" y="164" width="190" height="80" rx="10" class="box blue"/><text x="765" y="191" class="label">4 · Waffen</text><text x="765" y="217" class="small">Besitz, Laser, Munition</text>
+    <rect x="885" y="164" width="190" height="80" rx="10" class="box blue"/><text x="980" y="191" class="label">5 · Zeiteffekte</text><text x="980" y="217" class="small">Cloak / Invulnerability</text>
+  </g>
+  <path d="M120 244 V264 H980 V244 M335 244 V264 M550 244 V285 M765 244 V264" class="line"/>
+  <path d="M550 264 V285" class="edge"/>
+  <rect x="300" y="286" width="500" height="66" rx="12" class="box green"/>
+  <text x="550" y="312" class="label" text-anchor="middle">Offline: Plan prüfen → Kopie prüfen</text>
+  <text x="550" y="337" class="small" text-anchor="middle">5 vorgeprüfte Kopien · INCOMPLETE · keine Schreibfreigabe</text>
+  <path d="M550 352 V379" class="edge"/>
+  <rect x="25" y="380" width="1050" height="350" rx="14" fill="#f2f7fb" stroke="#7eabc9" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="47" y="406" class="label">Isolierte DOS-VM · Registered v1.5 · neuer Testpilot</text>
+  <rect x="375" y="420" width="350" height="52" rx="10" class="box blue"/>
+  <text x="550" y="452" class="label" text-anchor="middle">Zuerst Slot 1 laden (Kontrolle)</text>
+  <path d="M550 472 V485" class="edge"/>
+  <path d="M550 486 L665 535 L550 584 L435 535 Z" class="box yellow"/>
+  <text x="550" y="531" class="label" text-anchor="middle">Kontrolle</text><text x="550" y="551" class="small" text-anchor="middle">lädt?</text>
+  <path d="M435 535 H240" class="edge"/>
+  <text x="330" y="524" class="small" text-anchor="middle">Nein</text>
+  <rect x="55" y="506" width="185" height="58" rx="10" class="box red"/>
+  <text x="147" y="530" text-anchor="middle" class="label">Stopp</text><text x="147" y="550" text-anchor="middle" class="small">Fehler dokumentieren</text>
+  <path d="M665 535 H745" class="edge"/><text x="705" y="524" class="small" text-anchor="middle">Ja</text>
+  <rect x="745" y="501" width="300" height="68" rx="10" class="box green"/>
+  <text x="895" y="527" class="label" text-anchor="middle">Slots 2–5 getrennt laden</text><text x="895" y="551" class="small" text-anchor="middle">HUD · Bewegung · Effekte</text>
+  <path d="M895 569 V600 H550 V615" class="edge"/>
+  <rect x="320" y="615" width="460" height="62" rx="10" class="box blue"/>
+  <text x="550" y="642" class="label" text-anchor="middle">Optional: Slot 10 speichern und wieder laden</text>
+  <text x="550" y="663" class="small" text-anchor="middle">Spielzeit und Zustand dürfen sich ändern; keine Bytegleichheit</text>
+  <text x="550" y="710" text-anchor="middle" class="small">Laufzeitergebnisse noch offen – Originalinstallation und Editor-Schreibsperre bleiben unverändert.</text>
+  <text x="550" y="754" text-anchor="middle" class="small">Runde 1 · unabhängige Varianten · keine Aktivierung durch den Prüfhelfer</text>
+</svg>
