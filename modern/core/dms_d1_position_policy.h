@@ -4,7 +4,8 @@
 #include "dms_d1_structure.h"
 
 /* Conservative spatial prerequisite only; never authorizes a write.
-   An alternative or unmatched center requires review, not repair. */
+   An unmatched center or alternative without a complete exact AI portal
+   witness requires review, not repair. Raw alternative counts remain. */
 typedef enum DmsD1PositionDecision {
     DMS_D1_POSITION_UNAVAILABLE = 0,
     DMS_D1_POSITION_ACCEPTED,

@@ -114,7 +114,7 @@ def run(exe, kit, archive, returns):
                 stats['incomplete candidates'] += r['candidate'] == '1'
                 stats['spatial holds'] += r['candidate'] == '3'
                 if pos:
-                    for k in ('object_alternative', 'object_unmatched', 'ai_alternative', 'ai_unmatched'):
+                    for k in ('object_alternative', 'object_unmatched', 'ai_alternative', 'ai_unmatched', 'ai_portal_witness'):
                         stats[k] += int(pos[k])
                     delta = [b-a for a,b in zip(counts(original), counts(after))]
                     stats['one fewer active door record; length minus 16'] += (

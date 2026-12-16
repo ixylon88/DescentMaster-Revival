@@ -26,4 +26,28 @@ int dms_d1_ai_point_required(const DmsD1AiReferences *refs, unsigned int index);
 /* True only when a referenced path spans the preceding point and index. */
 int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index);
 
+/* Optional streaming constructor proof. Store only owner spans and
+   bitsets, never a copy of the 40,000-byte point pool. Zero-initialize. */
+typedef struct DmsD1AiPathProof {
+    unsigned short starts[DMS_D1_AI_OBJECTS], lengths[DMS_D1_AI_OBJECTS];
+    unsigned char centers[(DMS_D1_AI_POINTS + 7U) / 8U];
+    unsigned char portals[(DMS_D1_AI_POINTS + 7U) / 8U];
+    unsigned char exceptions[(DMS_D1_AI_POINTS + 7U) / 8U];
+} DmsD1AiPathProof;
+
+/* Called after the existing object reference validation. */
+void dms_d1_ai_proof_owner(DmsD1AiPathProof *proof, unsigned int index,
+    const unsigned char record[264]);
+void dms_d1_ai_proof_center(DmsD1AiPathProof *proof, unsigned int index);
+void dms_d1_ai_proof_portal(DmsD1AiPathProof *proof, unsigned int index,
+    int exception);
+/* Destructively remove candidates without an exact, full expanded
+   span in EVERY owner, including owners that use a different parity. */
+unsigned int dms_d1_ai_proof_count(DmsD1AiPathProof *proof);
+
+/* Exact bounded signed 16.16 constructor arithmetic. Unsupported
+   intermediate overflow returns zero, never a new acceptance. */
+int dms_d1_ai_center(const long points[], unsigned int count, long out[3]);
+int dms_d1_ai_portal_point(const long previous[3], const long center[3], long out[3]);
+
 #endif

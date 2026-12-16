@@ -241,6 +241,7 @@ jobs:
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
           python modern/tools/verify_d1_original_roundtrip.py --self-test
           python modern/tools/verify_d1_ai_path_geometry.py --self-test
+          python modern/tools/verify_d1_streaming_positions.py modern/out/dms-d1-structure-tests.exe --portal-self-test
       - name: Publish x86 executable
         uses: actions/upload-artifact@v4
         with:

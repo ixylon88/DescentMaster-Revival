@@ -19,6 +19,49 @@ static void put16(unsigned char *p, unsigned int n)
     p[1] = (unsigned char)(n >> 8);
 }
 
+static void proof_tests(void)
+{
+    DmsD1AiPathProof proof;
+    unsigned char obj[264] = {0};
+    long points[24] = {0}, a[3] = {17L,-17L,31L}, c[3] = {0}, result[3];
+    unsigned int j;
+    points[0] = -1L; points[1] = 7L;
+    check(dms_d1_ai_center(points, 4U, result) &&
+        result[0] == -1L && result[1] == 1L, "center floors negative raw values");
+    check(dms_d1_ai_center(points, 8U, result) &&
+        result[0] == -1L && result[1] == 0L, "eight-point center");
+    points[0] = 2147483647L; points[3] = 1L;
+    check(!dms_d1_ai_center(points, 4U, result), "positive intermediate overflow");
+    points[0] = -2147483647L-1L; points[3] = -1L;
+    check(!dms_d1_ai_center(points, 4U, result), "negative intermediate overflow");
+    check(!dms_d1_ai_center(points, 3U, result), "invalid center size");
+    check(dms_d1_ai_portal_point(a,c,result) && result[0] == -1L &&
+        result[1] == 1L && result[2] == -1L, "portal truncates toward zero");
+    a[0] = -2147483647L-1L;
+    check(dms_d1_ai_portal_point(a,c,result) && result[0] == 134217728L, "minimum difference");
+    c[0] = 1L;
+    check(!dms_d1_ai_portal_point(a,c,result), "difference overflow");
+    a[0] = 0L; c[0] = 2147483647L;
+    check(!dms_d1_ai_portal_point(a,c,result), "result overflow");
+    obj[4] = 2U; obj[10] = 1U;
+    for (j = 0U; j < 7U; ++j) {
+        memset(&proof, 0, sizeof(proof));
+        put16(obj+172U, 2497U); put16(obj+174U, j == 2U ? 2U : 3U);
+        dms_d1_ai_proof_owner(&proof, 0U, obj);
+        dms_d1_ai_proof_center(&proof, 2497U);
+        if (j != 3U) dms_d1_ai_proof_center(&proof, 2499U);
+        dms_d1_ai_proof_portal(&proof, 2498U, j != 4U);
+        if (j == 1U) dms_d1_ai_proof_owner(&proof, 1U, obj);
+        if (j == 5U) {
+            put16(obj+172U, 2498U); put16(obj+174U, 1U);
+            dms_d1_ai_proof_owner(&proof, 1U, obj);
+        }
+        if (j == 6U) dms_d1_ai_proof_portal(&proof, 100U, 1);
+        check(dms_d1_ai_proof_count(&proof) == (j == 0U || j == 1U || j == 6U ? 1U : 0U),
+            "all-owner proof and unique counting");
+    }
+}
+
 int main(void)
 {
     DmsD1AiReferences refs;
@@ -115,6 +158,7 @@ int main(void)
     put16(obj + 172U, 20U); put16(obj + 174U, 1U);
     check(dms_d1_ai_object(&refs, 8U, obj), "single point path");
     check(!dms_d1_ai_step_required(&refs, 20U), "single point has no edge");
+    proof_tests();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

@@ -32,6 +32,17 @@ int main(void)
     p.objects_outside = l.objects_alternative = 0U;
     p.ai_outside = l.ai_alternative = 1U;
     check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_HOLD_ALTERNATIVE, "AI alternative");
+    l.ai_portal_witness = 1U;
+    check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_ACCEPTED, "exact AI portal");
+    p.ai_outside = l.ai_alternative = 2U;
+    check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_HOLD_ALTERNATIVE, "partial witness coverage");
+    p.ai_outside = l.ai_alternative = 1U;
+    l.objects_alternative = p.objects_outside = 1U;
+    check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_HOLD_ALTERNATIVE, "object alternative with exact AI portal");
+    l.objects_alternative = p.objects_outside = 0U;
+    l.ai_portal_witness = 2U;
+    check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_UNAVAILABLE, "witness exceeds raw alternatives");
+    l.ai_portal_witness = 0U;
     l.ai_alternative = 0U; l.ai_unmatched = 1U;
     check(dms_d1_position_decision(DMS_D1_STRUCTURE_OK, &s, &p, &l) == DMS_D1_POSITION_HOLD_UNMATCHED, "AI unmatched");
     p.ai_outside = l.ai_unmatched = 0U;

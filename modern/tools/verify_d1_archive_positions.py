@@ -21,7 +21,7 @@ PILOT = re.compile(r'\.plr$', re.I)
 LEVEL = re.compile(r'[a-z0-9_-]{1,8}\.rdl', re.I)
 RESULT = re.compile(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?')
 
-LOCATION = re.compile(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+)\n?')
+LOCATION = re.compile(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+) ai_portal_witness=(\d+)\n?')
 
 
 def sha(data):
@@ -167,12 +167,12 @@ def run(exe, save, pig, level, entry=None, locate=False, assess=False):
     if not m or result.returncode != (1 if int(m[1]) else 0):
         raise ValueError('unexpected diagnostic output/exit status')
     report = tuple(int(x) for x in m.groups()[3:]) + extra
-    if locate and (report[1] != report[8]+report[9] or report[3] != report[10]+report[11]):
+    if locate and (report[1] != report[8]+report[9] or report[3] != report[10]+report[11] or report[16] > report[10]):
         raise ValueError('outside counts do not partition into location states')
     if assess:
         if not locate:
             raise ValueError('assessment requires location lookup')
-        decision = 0 if int(m[1]) else 3 if report[9] or report[11] else 2 if report[8] or report[10] else 1
+        decision = 0 if int(m[1]) else 3 if report[9] or report[11] else 2 if report[8] or report[10] != report[16] else 1
         command[1] = '--assess-positions'
         q = subprocess.run(command, capture_output=True, text=True, check=False)
         expected_exit = 0 if decision == 1 else 1 if decision == 0 else 3
@@ -255,7 +255,8 @@ def check_saves(exe, assets, cases, fallback, locate=False, assess=False):
                     for k, v in zip(('objects alternative', 'objects unmatched', 'AI alternative', 'AI unmatched'), report[8:12]):
                         totals[k] += v
                 if assess:
-                    totals['policy held' if report[1] or report[3] else 'policy accepted'] += 1
+                    totals['policy held' if report[1] or report[3] != report[16] else 'policy accepted'] += 1
+                    totals['AI portal witnesses'] += report[16]
                 totals.update(check_positions(exe, s, p, l, entry, data, level, report, locate, assess))
                 if (s.read_bytes(), p.read_bytes(), l.read_bytes()) != (data, pig, level):
                     raise ValueError('private working copy modified by mutation tests')
