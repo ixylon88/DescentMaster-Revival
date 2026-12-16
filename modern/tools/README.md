@@ -3651,3 +3651,13 @@ on the two command-line scripts):
 
 The independent reader's public metadata structure and
 writer remain unchanged. CI checked separately.
+
+### Original-game load-test preparation (D1 Registered v1.5)
+
+Use `prepare_d1_load_tests.py` with the native read-scope diagnostic.
+Unlike the read-only probes, it generates disposable save copies in a
+new, private ZIP; it never activates a copy. See the
+[round-one test protocol](../../docs/file-formats/D1_ORIGINAL_GAME_LOAD_TESTS.md)
+for commands, prerequisites, source references and manual observations.
+CI runs its synthetic self-test on Linux and Win32; private reference
+inputs and original-game observations are deliberately outside CI.
