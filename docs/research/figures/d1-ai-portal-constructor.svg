@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="710" viewBox="0 0 1100 710" role="img" aria-labelledby="title desc">
+<title id="title">D1 – KI-Pfadpunkt außerhalb seines Zielsegments</title>
+<desc id="desc">Schematische Schnittansicht: Mittelpunkt P im Startsegment A, gemittelter Seitenpunkt C, um ein Sechzehntel versetzter Punkt R und Zielmittelpunkt Q. R ist B zugeordnet, liegt bei einer gefalteten Eintrittsseite aber noch in A. Zwei von zwei Originalspiel-Ausnahmen stimmen exakt mit dem Konstruktor überein.</desc>
+<defs>
+ <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#475569"/></marker>
+ <style>text{font-family:DejaVu Sans,Arial,sans-serif;font-size:18px;fill:#18334d}.head{font-size:27px;font-weight:bold}.b{font-size:20px;font-weight:bold}.s{font-size:15px}.small{font-size:14px}.blue{fill:#e3effb;stroke:#7a9cbe;stroke-width:2}.yellow{fill:#fff3ce;stroke:#c6a44e;stroke-width:2}.green{fill:#e4f4e7;stroke:#7aa888;stroke-width:2}.line{stroke:#475569;stroke-width:2;fill:none}.arrow{stroke:#475569;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+</defs>
+<rect width="1100" height="710" rx="16" fill="#fafbfd"/>
+<text x="550" y="42" class="head" text-anchor="middle">Warum liegt ein KI-Pfadpunkt im Nachbarsegment?</text>
+<text x="550" y="72" class="s" text-anchor="middle">Prinzipdarstellung einer gefalteten Portalfläche · keine Original-Levelgeometrie · Versatz überzeichnet</text>
+
+<!-- Schematic section of a folded side. R still to the left of the entry surface. -->
+<path d="M95 125 H570 L655 278 L570 435 H95 Z" class="blue"/>
+<path d="M570 125 H1005 V435 H570 L655 278 Z" class="yellow"/>
+<path d="M570 125 L655 278 L570 435" fill="none" stroke="#976a26" stroke-width="4"/>
+<text x="300" y="157" class="b" text-anchor="middle">Startsegment A</text>
+<text x="835" y="157" class="b" text-anchor="middle">Zielsegment B</text>
+<text x="820" y="195" class="s" text-anchor="middle">triangulierte Eintrittsseite</text>
+<path d="M810 205 L644 251" class="arrow"/>
+<path d="M240 278 H824" stroke="#475569" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<circle cx="240" cy="278" r="8" fill="#285a90"/>
+<circle cx="545" cy="278" r="8" fill="#ffffff" stroke="#285a90" stroke-width="3"/>
+<circle cx="594" cy="278" r="10" fill="#bd821e" stroke="#80530a" stroke-width="2"/>
+<circle cx="845" cy="278" r="8" fill="#285a90"/>
+<path d="M545 258 V241 H594 V258" class="line"/>
+<text x="569" y="232" class="s" text-anchor="middle">1/16 · (C−P)</text>
+<text x="240" y="308" class="b" text-anchor="middle">P</text>
+<text x="240" y="332" class="s" text-anchor="middle">Zentrum A</text>
+<path d="M545 289 L505 322" class="line"/>
+<text x="495" y="340" class="b" text-anchor="middle">C</text>
+<text x="495" y="362" class="s" text-anchor="middle">Mittel der 4 Ecken</text>
+<path d="M594 288 L700 322" class="line"/>
+<text x="700" y="340" class="b" text-anchor="middle">R</text>
+<text x="700" y="362" class="s" text-anchor="middle">liegt noch in A</text>
+<text x="845" y="308" class="b" text-anchor="middle">Q</text>
+<text x="845" y="332" class="s" text-anchor="middle">Zentrum B</text>
+<rect x="260" y="393" width="580" height="31" rx="8" fill="#fafbfd" stroke="#95a4b3"/>
+<text x="550" y="414" class="s" text-anchor="middle">R = C + (C − P)/16 (reell); gespeichert: C − trunc₀((P − C)/16)</text>
+
+<rect x="95" y="460" width="910" height="81" rx="12" fill="#eef2f5" stroke="#95a4b3" stroke-width="2"/>
+<text x="550" y="484" class="s" text-anchor="middle">Datensätze im KI-Pfad (Segment-ID, Position)</text>
+<rect x="220" y="497" width="172" height="29" rx="7" class="blue"/><text x="306" y="518" text-anchor="middle">(A, P)</text>
+<path d="M392 512 H460" class="arrow"/>
+<rect x="460" y="497" width="172" height="29" rx="7" class="yellow"/><text x="546" y="518" text-anchor="middle">(B, R)</text>
+<path d="M632 512 H700" class="arrow"/>
+<rect x="700" y="497" width="172" height="29" rx="7" class="yellow"/><text x="786" y="518" text-anchor="middle">(B, Q)</text>
+
+<rect x="95" y="563" width="910" height="80" rx="12" class="green"/>
+<text x="550" y="593" class="b" text-anchor="middle">2/2 reale Ausnahmen: Konstruktion exakt nachgerechnet</text>
+<text x="550" y="619" class="s" text-anchor="middle">Vorgänger akzeptiert R · nur Eintrittsseite verletzt · 1 Rohwertschritt zerstört den Nachweis</text>
+<text x="550" y="681" class="s" text-anchor="middle">Keine Korrektur der Segment-ID und keine Schreibfreigabe. Der bisherige Positions-Hold bleibt.</text>
+</svg>
