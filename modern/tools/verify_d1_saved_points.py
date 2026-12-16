@@ -56,7 +56,7 @@ class Inputs:
         return all(hashlib.sha256(p.read_bytes()).digest() == h for p, h in self.hashes.items())
 
 
-def inspect(lib, save, level):
+def geometry(level):
     ids = []
     sides = mine_sides(level, segment_vertices=ids)
     mine = u32(level, 8)
@@ -74,20 +74,30 @@ def inspect(lib, save, level):
                               bool(internal & (1 << side))) for side, face in enumerate(FACE)]
         geometries.append((corners, points, children, internal, planes))
 
+    return geometries
+
+
+def point_mask(lib, geometries, seg, point):
+    corners, points, _, internal, planes = geometries[seg]
+    expected = sum(1 << i for i, face in enumerate(planes) if outside(face, point))
+    compare(lib.dms_d1_point_mask, corners, points, internal, point, expected)
+    return expected
+
+
+def inspect(lib, save, level):
+    geometries = geometry(level)
+
     def mask(seg, point):
-        corners, points, _, internal, planes = geometries[seg]
-        expected = sum(1 << i for i, face in enumerate(planes) if outside(face, point))
-        compare(lib.dms_d1_point_mask, corners, points, internal, point, expected)
-        return expected
+        return point_mask(lib, geometries, seg, point)
 
     stats = Counter()
     mutations = set()
-    for kind, index, objtype, seg, point, offset in records(save, len(ids)):
+    for kind, index, objtype, seg, point, offset in records(save, len(geometries)):
         stats[kind] += 1
         m = mask(seg, point)
         if m:
             stats[kind + ' outside'] += 1
-            accepted = [i for i in range(len(ids)) if i != seg and not mask(i, point)]
+            accepted = [i for i in range(len(geometries)) if i != seg and not mask(i, point)]
             nearby = any(i in geometries[seg][2] for i in accepted)
             category = 'neighbor' if nearby else 'other' if accepted else 'none'
             stats[kind + ' ' + category] += 1
@@ -97,7 +107,7 @@ def inspect(lib, save, level):
             p = (max(v[0] for v in points)+UNIT, point[1], point[2])
             damaged = bytearray(save)
             struct.pack_into('<iii', damaged, offset, *p)
-            changed = [r for r in records(damaged, len(ids)) if r[:2] == (kind, index)]
+            changed = [r for r in records(damaged, len(geometries)) if r[:2] == (kind, index)]
             if (changed != [(kind, index, objtype, seg, p, offset)] or
                     damaged[:offset] != save[:offset] or damaged[offset+12:] != save[offset+12:] or
                     not mask(seg, changed[0][4])):

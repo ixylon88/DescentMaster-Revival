@@ -2548,6 +2548,94 @@ Punktestände, vier unvollständige Kandidaten und ein räumlicher
 Hold; sämtliche privaten Eingaben unverändert. CI enthält nur den
 synthetischen Vergleichstest, keine Originalspieldaten.
 
+## Exakte KI-Übergangspunkte zwischen Segmenten (PR #195)
+
+Die beiden in PR #193 gefundenen Ausnahmen lassen sich **bitgenau**
+mit dem ursprünglichen Pfadgenerator erklären. Die gespeicherte
+Segment-ID eines KI-Übergangspunkts bezeichnet das Zielsegment
+und nicht zwingend das Segment, das seine Koordinate geometrisch
+enthält. Dies ist zunächst ein belegter Konstruktionsbefund,
+keine pauschale Aussage über alle KI-Pfade und keine automatische
+Schreibfreigabe.
+
+![Gefaltete Eintrittsseite, gemittelte Ecke C und versetzter KI-Pfadpunkt R](figures/d1-ai-portal-constructor.svg)
+
+Die Engine bildet die Zentren zweier Segmente A und B aus
+je acht Eckpunkten, den Mittelpunkt C der verbindenden Seite
+aus deren vier Eckpunkten:
+
+\[
+ P=\left\lfloor\frac{1}{8}\sum_{i=0}^7 a_i\right\rfloor,\qquad
+ C=\left\lfloor\frac{1}{4}\sum_{i=0}^3 v_i\right\rfloor,\qquad
+ Q=\left\lfloor\frac{1}{8}\sum_{i=0}^7 b_i\right\rfloor.
+\]
+
+Alles geschieht komponentenweise in vorzeichenbehafteten 16.16-
+Rohwerten im geprüften überlauffreien Bereich. Bei aktiviertem
+safety_flag fügt der Generator den Punkt
+
+\[
+ R=C-\operatorname{trunc}_0\!\left(\frac{P-C}{16}\right)
+     \quad\approx\quad C+\frac{C-P}{16}
+\]
+
+ein. Bei der Mittelwertbildung rundet die vorzeichenbehaftete
+Festpunktmultiplikation nach unten; die anschließende C-Division
+durch 16 rundet gegen null. Die Unterscheidung ist bei negativen
+Koordinaten wesentlich. Der gespeicherte Pfad wird
+
+\[
+ \big((A,P),(B,R),(B,Q)\big).
+\]
+
+Aus \(n\) ursprünglichen Mittelpunkten werden \(2n-1\) Punkte.
+find_connect_side(B,A) gibt die Seite **in A** zurück; kein
+vertauschter Seitenindex. Der Versatz R liegt in Richtung
+des Übergangs, enthält aber keinen Nachweis der geometrischen
+Zugehörigkeit zu B. Bei einer gefalteten, triangulierten Seite
+kann bereits C außerhalb von B liegen und der kleine Versatz
+zu kurz sein. Die Skizze illustriert genau dieses Prinzip,
+nicht die privaten Originalkoordinaten.
+
+| Prüfung | Fünf Eingangskopien | Fünf Rückspeicherungen |
+|---|---:|---:|
+| Aktive KI-Pfadspannen | 35 | 10 |
+| Exakte reine Mittelpunktpfade | 20 | 6 |
+| Exakte erweiterte Pfade | 15 | 4 |
+| Aktive Poolpunkte (je Datei eindeutig gezählt) | 165 | 76 |
+| Punkte außerhalb des zugeordneten Segments | 0 | 2 |
+| Exakte Übergangspunkte in allen referenzierenden Pfaden, Vorgänger akzeptiert | 0 | 2 |
+| Nur die Eintrittsseite verletzt; Seite trianguliert; C außerhalb des Ziels | 0 | 2 |
+
+Eine entscheidende Gegenprobe: Bei beiden auffälligen Punkten
+bleibt nach einer Änderung um nur einen 16.16-Rohwert in x
+(1/65536 Welteinheit) die Zielsegmentmaske unverändert.
+Der exakte algebraische Pfadnachweis ist dagegen verloren.
+Eine großzügigere Toleranz oder die bloße Existenz eines
+Nachbarsegments wäre daher keine ausreichende Regel.
+
+Die Originalroutine zum Bewegen eines Objekts auf einen
+Pfadpunkt bestimmt die tatsächliche Segmentzugehörigkeit
+erneut und behandelt Abweichungen von der Ziel-ID ausdrücklich.
+Die KI-Pooldaten werden vollständig gespeichert und restauriert.
+Weder der daraus abgeleitete Konstruktionsnachweis noch der
+erfolgreiche Reload beweisen alle zukünftigen Bewegungen oder
+die Herkunft beliebiger Pfadpunkte. Eine Änderung des C89-
+Prädikats gehört deshalb in den nächsten getrennten Schritt:
+nur vollständig rekonstruierbare KI-Übergänge mit passendem
+beidseitigem Portal und akzeptierendem Vorgänger erwägen;
+Objektzentren, unauffindbare Punkte und unbewiesene Alternativen
+bleiben davon unberührt. Die Rohbefunde sollen sichtbar bleiben.
+
+**Reproduktion:** [PR #195](https://github.com/ixylon88/DescentMaster-Revival/pull/195),
+[Quellcode-Blob-IDs, genaue Arithmetik und Aufrufe](../file-formats/D1_AI_PATH_GEOMETRY.md),
+[unabhängiger Forschungsprüfer](../../modern/tools/verify_d1_ai_path_geometry.py).
+10 synthetische Konstruktorprüfungen, 7 bestehende Layoutprüfungen
+und zehn private Paare lokal geprüft; Python- und C89-Punktmasken
+stimmen überein, Eingaben unverändert. CI enthält nur die
+synthetischen Prüfungen. Kein neuer Testlauf im Originalspiel;
+der HOLD_ALTERNATIVE aus PR #193 bleibt vorerst bestehen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2563,8 +2651,11 @@ synthetischen Vergleichstest, keine Originalspieldaten.
    Substitution; keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
-   untersuchen; Reload aller fünf vom Nutzer bestätigt. Zeitliche Simulation,
-   FVI-Fallbacks und Cache-Historien getrennt abgrenzen.
+   erklärt: beide Übergangspunkte bitgenau rekonstruiert (PR #195).
+   Ein enges, ressourcengebundenes C89-Prädikat mit Negativtests und
+   getrenntem Rohbefund entwerfen. Reload aller fünf vom Nutzer
+   bestätigt; zeitliche Simulation, FVI-Fallbacks und Cache-Historien
+   getrennt abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten

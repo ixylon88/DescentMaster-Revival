@@ -195,3 +195,15 @@ compares two spatial diagnostics for each eligible resave. Only
 aggregate results are emitted, and files are read-only. The analysis
 ran locally using the merged PR #192 C89 diagnostic with GCC/UBSan;
 no game execution or reload is inferred by the tool.
+
+### Follow-up (PR #195)
+
+The two alternative AI points have now been reconstructed exactly
+from the published original path constructor, including their entire
+referencing expanded paths. Both geometrically belong to their path
+predecessor; both violate only the destination's triangulated entry
+side, and the averaged portal center itself also lies outside the
+destination. The original user reload report remains unchanged.
+See [source pins, mathematical witness and negative mutation](D1_AI_PATH_GEOMETRY.md).
+The C89 positional HOLD is still unchanged pending the separate
+narrow-policy implementation and regression tests.
