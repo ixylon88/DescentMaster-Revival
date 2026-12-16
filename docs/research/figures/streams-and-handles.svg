@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 670" role="img" aria-labelledby="title desc">
+  <title id="title">DescentMaster und FileScope: Stream und Handle im Vergleich</title>
+  <desc id="desc">Beide Programme nutzen einen Stream über einem nativen Windows-Dateihandle. DescentMaster öffnet zuerst den Handle und kapselt ihn in einem C-Dateistream. FileScope erzeugt einen .NET-FileStream und leiht dessen SafeFileHandle an Windows-Prüfer aus. Beide Wege verbinden einen höheren Zugriff mit demselben zugrunde liegenden Dateiobjekt innerhalb der jeweiligen Operation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L7 4 L0 8 Z" fill="#516b85"/></marker>
+    <marker id="greenarrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L7 4 L0 8 Z" fill="#36815a"/></marker>
+  </defs>
+  <rect width="1120" height="670" rx="16" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#14243a">
+    <text x="36" y="42" font-size="26" font-weight="bold">Stream oder Handle? Beides.</text>
+    <text x="36" y="68" font-size="15" fill="#53657b">Dieselbe Grundidee · unterschiedliche Abstraktionsebenen beim Dateizugriff unter Windows</text>
+
+    <rect x="36" y="88" width="512" height="427" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <rect x="572" y="88" width="512" height="427" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text x="55" y="118" font-size="20" font-weight="bold">DescentMaster-Revival</text>
+    <text x="55" y="141" font-size="14" fill="#53657b">ANSI-C89-Kern · nativer Win32-Lesekontext</text>
+    <text x="591" y="118" font-size="20" font-weight="bold">FileScope</text>
+    <text x="591" y="141" font-size="14" fill="#53657b">.NET · Windows-Dateianalyse</text>
+
+    <g font-size="14">
+      <rect x="55" y="158" width="474" height="65" rx="8" fill="#e8f0fb" stroke="#93b7e8"/>
+      <text x="70" y="180" font-weight="bold">FILE* · ANSI-C89-Stream</text>
+      <text x="70" y="200">fread · fseek · ftell · Parser / Bytevergleich</text>
+      <rect x="591" y="158" width="474" height="65" rx="8" fill="#e8f0fb" stroke="#93b7e8"/>
+      <text x="606" y="180" font-weight="bold">FileStream · .NET-Stream</text>
+      <text x="606" y="200">ReadAsync · Position · Hashes / PE-Header</text>
+
+      <rect x="55" y="250" width="474" height="62" rx="8" fill="#fff4d7" stroke="#d4b567"/>
+      <text x="70" y="272" font-weight="bold">C-Laufzeitbibliothek · Dateideskriptor (int)</text>
+      <text x="70" y="292">_open_osfhandle → _fdopen (Handle übernehmen)</text>
+      <rect x="591" y="250" width="474" height="62" rx="8" fill="#fff4d7" stroke="#d4b567"/>
+      <text x="606" y="272" font-weight="bold">SafeFileHandle · verwaltete Handle-Kapsel</text>
+      <text x="606" y="292">stream.SafeFileHandle an native Prüfer ausleihen</text>
+
+      <rect x="55" y="339" width="474" height="62" rx="8" fill="#e4f5e9" stroke="#8ebfa0"/>
+      <text x="70" y="361" font-weight="bold">Windows HANDLE · CreateFileA</text>
+      <text x="70" y="381">GENERIC_READ · FILE_SHARE_READ</text>
+      <rect x="591" y="339" width="474" height="62" rx="8" fill="#e4f5e9" stroke="#8ebfa0"/>
+      <text x="606" y="361" font-weight="bold">Windows HANDLE · von FileStream geöffnet</text>
+      <text x="606" y="381">FileAccess.Read · FileShare.Read</text>
+
+      <rect x="55" y="428" width="474" height="65" rx="8" fill="#e9edf2" stroke="#aeb9c7"/>
+      <text x="70" y="452" font-weight="bold">Dateiobjekt im Betriebssystem</text>
+      <text x="70" y="472">ein gehaltener Lesestream je gebundenem Pfad</text>
+      <rect x="591" y="428" width="474" height="65" rx="8" fill="#e9edf2" stroke="#aeb9c7"/>
+      <text x="606" y="452" font-weight="bold">Dateiobjekt im Betriebssystem</text>
+      <text x="606" y="472">ein gehaltener FileStream je Dateianalyse</text>
+    </g>
+    <g stroke="#516b85" stroke-width="1.7" fill="none" marker-end="url(#arrow)">
+      <path d="M292 223 V250"/><path d="M292 312 V339"/><path d="M292 401 V428"/>
+      <path d="M828 223 V250"/><path d="M828 312 V339"/><path d="M828 401 V428"/>
+    </g>
+    <g font-size="12" fill="#53657b">
+      <text x="304" y="241">liest über</text>
+      <text x="304" y="330">kapselt</text>
+      <text x="304" y="419">bindet</text>
+      <text x="840" y="241">besitzt / exponiert</text>
+      <text x="840" y="330">kapselt</text>
+      <text x="840" y="419">bindet</text>
+    </g>
+
+    <rect x="36" y="533" width="1048" height="109" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text x="55" y="559" font-size="15" font-weight="bold">Native Metadaten und Dateizugriff bleiben getrennte Aufgaben</text>
+    <rect x="55" y="572" width="474" height="52" rx="8" fill="#e4f5e9"/>
+    <text x="70" y="593" font-size="14" font-weight="bold">DescentMaster: GetFileInformationByHandle</text>
+    <text x="70" y="611" font-size="12">Identität · Stabilität · zusätzlicher Namensvergleich am Ende</text>
+    <rect x="591" y="572" width="474" height="52" rx="8" fill="#e4f5e9"/>
+    <text x="606" y="593" font-size="14" font-weight="bold">FileScope: native Metadaten · WinVerifyTrust</text>
+    <text x="606" y="611" font-size="12">geliehener Handle · native Prüfungen können weitere Daten lesen</text>
+    <text x="36" y="660" font-size="12" fill="#53657b">Pfeile zeigen Zugriff und Besitz, nicht die Reihenfolge der Handle-Erzeugung. Jede Anwendung hat ihre eigenen Handles.</text>
+  </g>
+</svg>
