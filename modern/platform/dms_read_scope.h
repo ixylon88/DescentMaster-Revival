@@ -51,7 +51,9 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
 /* Diagnostic-only preparation. A new .tmp file is created exclusively
    after the plan and a scope checkpoint pass. It is never activated.
    On failure an already created stage is quarantined in place; callers
-   must not use it as a save. No permission persists after scope finish. */
+   must not use it as a save. The stage writer is retained through
+   review, and reused for read-only parsing after sealing. No permission
+   persists after scope finish. */
 typedef enum DmsD1PrepareStatus {
     DMS_D1_PREPARE_ARGUMENT = 0,
     DMS_D1_PREPARE_PLAN_HELD,
@@ -67,6 +69,7 @@ typedef struct DmsD1PrepareReport {
     DmsD1ReviewStatus plan_status, staged_status;
     DmsD1InstallationReviewReport plan, staged;
     int stage_created;
+    int stage_retained; /* flushed/sealed on the original open stream */
 } DmsD1PrepareReport;
 
 DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,

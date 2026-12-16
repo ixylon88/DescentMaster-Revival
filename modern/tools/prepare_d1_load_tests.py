@@ -18,6 +18,7 @@ from audit_d1_assets import archive_entries
 from inspect_descent_exe_versions import banner_fragments
 from verify_d1_archive_edits import BASE, Intent, Patch
 from verify_d1_installation_review import review
+from verify_d1_stage_preparation import prepare as prepare_stage
 
 BANNER = "Registered v1.5 Jan 5, 1996"
 U = 65536
@@ -169,6 +170,18 @@ def checked_cases(diagnostic, resources, data):
             actual = review(diagnostic, src, dst, game, intent, patches, guarded=True)
             require(passed(actual, True), f"{name}: guarded staged review held")
             require(src.read_bytes() == data and dst.read_bytes() == output, "review modified input")
+            # Exercise creation and verification through the continuously
+            # held stage stream as well as independent guarded review.
+            stage = root / "stage.tmp"
+            native = prepare_stage(diagnostic, src, stage, game, intent, patches)
+            require(all(native.get(k) == v for k, v in {
+                "prepare": 5, "scope": 1, "created": 1, "retained": 1,
+                "plan_review": 1, "staged_review": 1,
+                "source_pending": 3, "staged_pending": 3,
+            }.items()), f"{name}: retained stage held")
+            require(stage.read_bytes() == output and src.read_bytes() == data,
+                    "retained stage differs from independent expected bytes")
+            stage.unlink()
             cases.append(({
                 "slot": slot + 1, "file": f"{PILOT}.SG{slot}", "case": name,
                 "sha256": digest(output), "changed_bytes": len(patches),
@@ -348,7 +361,7 @@ def self_test(diagnostic):
             raise AssertionError("existing package overwritten")
         except FileExistsError:
             require(path.read_bytes()==original, "existing package changed")
-    print("Synthetic load-test preparation: 5 guarded cases, invalid source held, ZIP and overwrite refusal passed")
+    print("Synthetic load-test preparation: 5 guarded and retained-stage cases, invalid source held, ZIP and overwrite refusal passed")
 
 
 def main():

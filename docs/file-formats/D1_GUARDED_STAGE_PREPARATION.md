@@ -97,3 +97,79 @@ and quarantined, not accepted. Source and resources remained unchanged.
 Win32-specific ADS refusal and MSVC testing are covered separately by CI.
 No private reference run or in-game execution was performed for this
 increment.
+
+## Retaining the original stage stream (PR #197)
+
+The close/reopen phase described above is historical. Preparation now
+registers the new stage in the scope at creation and keeps the original
+native handle and C update stream alive through both independent reviews.
+The internal stage API has only three states: ordinary read entry,
+unsealed writer, sealed stage. An unsealed writer cannot be borrowed
+or released by the parser; such misuse gives a sticky BUSY hold.
+A path already recorded as missing cannot become a stage.
+
+On Win32, CREATE_NEW requests GENERIC_READ | GENERIC_WRITE with
+share mode zero; on POSIX, O_RDWR | O_CREAT | O_EXCL with mode 0600.
+The stream is `w+b` (wrapping the already-created handle, not reopening
+the path). Seal performs fflush, _commit/fsync, native identity comparison
+and fseek to offset zero. This is the C update-stream transition from
+writing to reading; the scope then accepts normal read borrows of the
+same FILE pointer. Trusted internal borrowers must not write after seal.
+Only the new stage's metadata baseline is refreshed. The independent
+byte comparison and semantic parser still inspect actual on-disk file
+contents through that handle, not the copy buffer or planned bytes.
+`retained=1` means this transition succeeded, not that review passed.
+
+Windows path checks now request FILE_READ_ATTRIBUTES, with all sharing
+flags, not a competing data open. This does not relax the held handle's
+sharing mode. On the sealed Win32 stage only, compare volume/file ID,
+size, creation time and link count; last-write publication may be
+deferred until the writer closes, so it is not a stability predicate
+for this exclusive stage. Ordinary read entries retain the previous
+metadata comparison. See Microsoft documentation for
+[CreateFileA](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilea),
+[GetFileInformationByHandle](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle)
+and [file times](https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times).
+On POSIX, the original full metadata predicate still applies:
+in-place modification and pathname substitution are possible but the
+tests detect persistent changes and retain the original object for reads.
+
+![Retained stage stream](../research/figures/d1-stage-retained-handle.svg)
+
+There is no stage close/reopen gap within this operation. The data
+acquisition count includes one creation for the stage; metadata-only
+path verification is not counted as a data-stream acquisition.
+The scope still closes all handles at finish; no lease, historical
+origin proof, race-free namespace guarantee, activation, directory
+durability guarantee or editor write authorization follows. The
+same holds for an incomplete reviewed stage. Failed created stages
+remain quarantined; no automatic deletion by path.
+
+### Regression and private test preparation
+
+GCC 14.2.0, C89 strict warnings, UBSan, Python 3.12.16:
+86 native scope checks, 332 structure checks, 33 guarded-review
+differential cases, eight valid synthetic stages and one quarantined
+semantic hold passed. Native tests cover same-pointer borrowing,
+unsealed borrow/release refusal, sticky failure, cached absence
+and (POSIX) substitution and in-place mutation. Win32 tests also
+check that competing data read/write, delete and rename are denied;
+their actual execution is a separate CI result.
+
+The original load-test generator additionally runs the native retained
+stage preparation and independently compares the result to each
+expected output. Its synthetic self-test and a private archive run
+passed (five incomplete cases, one control and four edits, two source
+trials including one hold). The source, resources and archive remained
+unchanged. This was a preparation test, not another in-game load test.
+No private file names, contents or hashes are published here.
+
+```sh
+python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --self-test
+python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --archive PRIVATE.7z --out NEW.zip
+python3 modern/tools/verify_d1_original_roundtrip.py --self-test --diagnostic /tmp/dms-d1-structure-tests
+python3 modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+```
+
+Native Windows coverage runs the same synthetic tools without private
+inputs. Pending identity and semantic bits remain 3.
