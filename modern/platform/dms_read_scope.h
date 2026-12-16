@@ -31,6 +31,8 @@ typedef struct DmsReadScope DmsReadScope;
    extending past finish. POSIX does not exclude other writers. */
 DmsReadScope *dms_read_scope_create(void);
 DmsReadAccess *dms_read_scope_access(DmsReadScope *scope);
+/* Recheck without closing; a failed checkpoint is sticky. */
+DmsReadScopeStatus dms_read_scope_check(DmsReadScope *scope);
 DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *scope, DmsReadScopeReport *report);
 
 typedef struct DmsD1GuardedReviewReport {
@@ -45,5 +47,30 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
     const char *staged, int with_output, const char *game_dir,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
     unsigned int count, DmsD1GuardedReviewReport *report);
+
+/* Diagnostic-only preparation. A new .tmp file is created exclusively
+   after the plan and a scope checkpoint pass. It is never activated.
+   On failure an already created stage is quarantined in place; callers
+   must not use it as a save. No permission persists after scope finish. */
+typedef enum DmsD1PrepareStatus {
+    DMS_D1_PREPARE_ARGUMENT = 0,
+    DMS_D1_PREPARE_PLAN_HELD,
+    DMS_D1_PREPARE_STAGE_IO,
+    DMS_D1_PREPARE_STAGE_HELD,
+    DMS_D1_PREPARE_SCOPE_HELD,
+    DMS_D1_PREPARE_INCOMPLETE
+} DmsD1PrepareStatus;
+
+typedef struct DmsD1PrepareReport {
+    DmsD1PrepareStatus status;
+    DmsReadScopeReport scope;
+    DmsD1ReviewStatus plan_status, staged_status;
+    DmsD1InstallationReviewReport plan, staged;
+    int stage_created;
+} DmsD1PrepareReport;
+
+DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
+    const char *stage, const char *game_dir, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count, DmsD1PrepareReport *report);
 
 #endif
