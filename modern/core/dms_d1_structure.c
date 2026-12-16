@@ -5,6 +5,7 @@
 #include "dms_level.h"
 #include "dms_d1_vertices.h"
 #include "dms_d1_point.h"
+#include "dms_d1_side.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,7 @@ typedef struct PositionContext {
     DmsD1Vertices vertices;
     DmsD1PositionReport *report;
     DmsD1LocationReport *locations;
+    DmsD1AiPathProof proof;
 } PositionContext;
 
 typedef struct Reader {
@@ -120,26 +122,34 @@ static long signed32(const unsigned char *p)
 }
 
 /* Reconstruct a single segment on demand from the retained index/cache. */
-static int position_mask(void *context, unsigned int segment,
-    const long point[3], unsigned int *mask)
+static int position_vertices(Reader *r, unsigned int segment,
+    unsigned int ids[8], long points[24])
 {
-    Reader *r = (Reader *)context;
     PositionContext *ctx = r->positions;
-    unsigned int i, j, ids[8], internal;
+    unsigned int i, j;
     unsigned char b[12];
-    long points[24];
     for (i = 0U; i < 8U; ++i) {
         ids[i] = ctx->index->segments[segment].vertices[i];
         if (!dms_d1_vertices_read(&ctx->vertices, ids[i], b)) return 0;
         for (j = 0U; j < 3U; ++j) points[3U*i+j] = signed32(b+4U*j);
     }
+    return 1;
+}
+
+static int position_mask(void *context, unsigned int segment,
+    const long point[3], unsigned int *mask)
+{
+    Reader *r = (Reader *)context;
+    unsigned int ids[8], internal;
+    long points[24];
+    if (!position_vertices(r, segment, ids, points)) return 0;
     internal = 63U & ~(r->geometry->boundary[segment] | r->geometry->external[segment]);
     return dms_d1_point_mask(ids, points, internal, point, mask);
 }
 
 /* Called only after the record's active segment index is checked. */
 static int position(Reader *r, unsigned int segment, const unsigned char *raw,
-    unsigned long offset, int ai)
+    unsigned long offset, int ai, unsigned int *observed_mask)
 {
     PositionContext *ctx = r->positions;
     DmsD1PositionReport *p;
@@ -174,6 +184,7 @@ static int position(Reader *r, unsigned int segment, const unsigned char *raw,
             else ++l->objects_unmatched;
         }
     } else if (!position_mask(r, segment, point, &mask)) goto failed;
+    if (observed_mask) *observed_mask = mask;
     if (ai) {
         ++p->ai_points;
         if (mask) {
@@ -237,6 +248,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 return reference_error(r);
             if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
+            if (r->positions && r->positions->locations)
+                dms_d1_ai_proof_owner(&r->positions->proof, (unsigned int)index, p);
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {
                 r->status = DMS_D1_STRUCTURE_RESOURCE;
                 return 0;
@@ -303,7 +316,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 if (boss) r->boss_ai = 1;
             }
             if (!position(r, le16(p + 14U), p + 18U,
-                r->report->offset - 264UL + 18UL, 0)) return 0;
+                r->report->offset - 264UL + 18UL, 0, NULL)) return 0;
             break;
         case WALL:
             if (r->resources && !dms_d1_resource_wall(r->resources, p)) {
@@ -811,12 +824,97 @@ static int boss_state(Reader *r)
     return 1;
 }
 
+/* One streamed triple (previous center, inserted portal, next center).
+   Separate an algebraic match from a narrowly eligible geometric exception. */
+typedef struct AiPathPoint {
+    unsigned int segment, mask;
+    long point[3];
+} AiPathPoint;
+
+static int same_point(const long a[3], const long b[3])
+{
+    return a[0] == b[0] && a[1] == b[1] && a[2] == b[2];
+}
+
+static int ai_proof_center(Reader *r, unsigned int i, const AiPathPoint *p)
+{
+    unsigned int ids[8];
+    long vertices[24], center[3];
+    if (!position_vertices(r, p->segment, ids, vertices)) return 0;
+    if (dms_d1_ai_center(vertices, 8U, center) && same_point(center, p->point))
+        dms_d1_ai_proof_center(&r->positions->proof, i);
+    return 1;
+}
+
+static int unique_side(const unsigned short children[6], unsigned int destination,
+    unsigned int *side)
+{
+    unsigned int i, count = 0U;
+    for (i = 0U; i < 6U; ++i) if (children[i] == destination) {
+        *side = i;
+        ++count;
+    }
+    return count == 1U;
+}
+
+static int ai_proof_portal(Reader *r, unsigned int i, const AiPathPoint *a,
+    const AiPathPoint *b, const AiPathPoint *c)
+{
+    static const unsigned int face[6][4] = {
+        {7U,6U,2U,3U}, {0U,4U,7U,3U}, {0U,1U,5U,4U},
+        {2U,6U,5U,1U}, {4U,5U,6U,7U}, {3U,2U,1U,0U}
+    };
+    unsigned int from, back, j, k, ids[8], dest_ids[4], mask, local_ids[4];
+    const DmsD1SegmentVertices *index = r->positions->index->segments;
+    long vertices[24], portal[12], center[3], expected[3];
+    DmsD1Side side;
+    int exception = 0;
+
+    if (a->segment == b->segment || b->segment != c->segment ||
+        !unique_side(r->geometry->children[a->segment], b->segment, &from) ||
+        !unique_side(r->geometry->children[b->segment], a->segment, &back))
+        return 1;
+    for (j = 0U; j < 4U; ++j) {
+        local_ids[j] = index[a->segment].vertices[face[from][j]];
+        dest_ids[j] = index[b->segment].vertices[face[back][j]];
+    }
+    for (j = 0U; j < 4U; ++j) {
+        for (k = 0U; k < 4U && local_ids[j] != dest_ids[k]; ++k) {}
+        if (k == 4U) return 1;
+    }
+    if (!position_vertices(r, a->segment, ids, vertices)) return 0;
+    for (j = 0U; j < 4U; ++j)
+        for (k = 0U; k < 3U; ++k) portal[3U*j+k] = vertices[3U*face[from][j]+k];
+    if (!dms_d1_ai_center(portal, 4U, center) ||
+        !dms_d1_ai_portal_point(a->point, center, expected) ||
+        !same_point(expected, b->point)) return 1;
+    if (b->mask == (1U << back)) {
+        /* Only the original observed class: a triangulated entry face,
+           its average already outside B, and predecessor accepts R. */
+        if (!position_vertices(r, b->segment, ids, vertices)) return 0;
+        for (j = 0U; j < 4U; ++j)
+            for (k = 0U; k < 3U; ++k) portal[3U*j+k] = vertices[3U*face[back][j]+k];
+        if (!dms_d1_side(dest_ids, portal, 1, &side)) return 0;
+        if (side.type != DMS_D1_SIDE_QUAD) {
+            if (!position_mask(r, b->segment, center, &mask)) return 0;
+            if (mask == (1U << back)) {
+                if (!position_mask(r, a->segment, b->point, &mask)) return 0;
+                exception = !mask;
+            }
+        }
+    }
+    dms_d1_ai_proof_portal(&r->positions->proof, i, exception);
+    return 1;
+}
+
 /* Stream the same AI block while interpreting only live references.
    Unused capacity is still consumed, but never treated as active data. */
 static int ai_state(Reader *r)
 {
     unsigned char record[DMS_D1_AI_LOCAL_BYTES];
-    unsigned int i, previous = 0U, current;
+    unsigned int i, j, previous = 0U, current, mask = 0U;
+    AiPathPoint ring[3], *p;
+    int proof = r->positions && r->positions->locations;
     if (!r->references) return section(r, "AI state", AI_BYTES);
     if (!section(r, "AI state", 8UL)) return 0;
     r->report->section = "AI local state";
@@ -837,10 +935,27 @@ static int ai_state(Reader *r)
             r->report->section = "AI path adjacency";
             return reference_error(r);
         }
-        if (r->positions && dms_d1_ai_point_required(&r->ai, i) &&
-            !position(r, current, record + 4U, r->report->offset - 12UL, 1)) return 0;
+        if (r->positions && dms_d1_ai_point_required(&r->ai, i)) {
+            if (!position(r, current, record + 4U, r->report->offset - 12UL, 1, &mask)) return 0;
+            if (proof) {
+                p = &ring[i%3U];
+                p->segment = current;
+                p->mask = mask;
+                for (j = 0U; j < 3U; ++j) p->point[j] = signed32(record+4U+4U*j);
+                if (!ai_proof_center(r, i, p) ||
+                    (i >= 2U && dms_d1_ai_step_required(&r->ai, i-1U) &&
+                     dms_d1_ai_step_required(&r->ai, i) &&
+                     !ai_proof_portal(r, i-1U, &ring[(i-2U)%3U], &ring[(i-1U)%3U], p))) {
+                    r->report->section = "AI path constructor calculation";
+                    r->status = DMS_D1_STRUCTURE_POSITION;
+                    return 0;
+                }
+            }
+        }
         previous = current;
     }
+    if (proof) r->positions->locations->ai_portal_witness =
+        dms_d1_ai_proof_count(&r->positions->proof);
     return boss_state(r);
 }
 
@@ -1102,6 +1217,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
             ctx->index = index;
             ctx->report = positions;
             ctx->locations = locations;
+            memset(&ctx->proof, 0, sizeof(ctx->proof));
         }
         status = check(path, metadata.segments, report, 1, set, integrated, geometry, ctx, access);
     }

@@ -75,3 +75,101 @@ int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index)
 {
     return index > 0U && index < DMS_D1_AI_POINTS && marked(refs->steps, index);
 }
+
+#define MIN32 (-2147483647L - 1L)
+#define MAX32 2147483647L
+
+static int add32(long a, long b, long *out)
+{
+    if (a < MIN32 || a > MAX32 || b < MIN32 || b > MAX32 ||
+        (b > 0L && a > MAX32-b) || (b < 0L && a < MIN32-b)) return 0;
+    *out = a+b;
+    return 1;
+}
+
+static int sub32(long a, long b, long *out)
+{
+    if (a < MIN32 || a > MAX32 || b < MIN32 || b > MAX32 ||
+        (b > 0L && a < MIN32+b) || (b < 0L && a > MAX32+b)) return 0;
+    *out = a-b;
+    return 1;
+}
+
+int dms_d1_ai_center(const long points[], unsigned int count, long out[3])
+{
+    unsigned int i, j;
+    long sum, divisor;
+    if (count != 4U && count != 8U) return 0;
+    divisor = (long)count;
+    for (j = 0U; j < 3U; ++j) {
+        sum = 0L;
+        for (i = 0U; i < count; ++i)
+            if (!add32(sum, points[3U*i+j], &sum)) return 0;
+        /* floor, without a signed shift or negating LONG_MIN. */
+        out[j] = sum < 0L ? -1L-(-(sum+1L)/divisor) : sum/divisor;
+    }
+    return 1;
+}
+
+int dms_d1_ai_portal_point(const long previous[3], const long center[3], long out[3])
+{
+    unsigned int j;
+    long d, q;
+    for (j = 0U; j < 3U; ++j) {
+        if (!sub32(previous[j], center[j], &d)) return 0;
+        /* C89 negative division is implementation-defined; use magnitude. */
+        q = d < 0L ? -(long)(((unsigned long)(-(d+1L))+1UL)/16UL) : d/16L;
+        if (!sub32(center[j], q, &out[j])) return 0;
+    }
+    return 1;
+}
+
+void dms_d1_ai_proof_owner(DmsD1AiPathProof *proof, unsigned int index,
+    const unsigned char record[264])
+{
+    unsigned int start, length;
+    if (index >= DMS_D1_AI_OBJECTS || record[4] == 255U || record[10] != 1U) return;
+    start = le16(record+172U);
+    length = le16(record+174U);
+    if (start < DMS_D1_AI_POINTS && length && length <= DMS_D1_AI_POINTS-start) {
+        proof->starts[index] = (unsigned short)start;
+        proof->lengths[index] = (unsigned short)length;
+    }
+}
+
+void dms_d1_ai_proof_center(DmsD1AiPathProof *proof, unsigned int index)
+{
+    if (index < DMS_D1_AI_POINTS) mark(proof->centers, index);
+}
+
+void dms_d1_ai_proof_portal(DmsD1AiPathProof *proof, unsigned int index, int exception)
+{
+    if (index >= DMS_D1_AI_POINTS) return;
+    mark(proof->portals, index);
+    if (exception) mark(proof->exceptions, index);
+}
+
+unsigned int dms_d1_ai_proof_count(DmsD1AiPathProof *proof)
+{
+    unsigned int owner, start, length, j, i, count = 0U;
+    int valid;
+    unsigned char covered[(DMS_D1_AI_POINTS+7U)/8U] = {0};
+    for (owner = 0U; owner < DMS_D1_AI_OBJECTS; ++owner) {
+        start = proof->starts[owner];
+        length = proof->lengths[owner];
+        if (!length) continue;
+        if (start >= DMS_D1_AI_POINTS || length > DMS_D1_AI_POINTS-start) return 0U;
+        valid = length >= 3U && (length & 1U);
+        for (j = 0U; valid && j < length; ++j)
+            valid = marked(j & 1U ? proof->portals : proof->centers, start+j);
+        for (j = 0U; j < length; ++j) {
+            i = start+j;
+            mark(covered, i);
+            if (!valid || !(j & 1U))
+                proof->exceptions[i/8U] &= (unsigned char)~(1U << (i%8U));
+        }
+    }
+    for (i = 0U; i < DMS_D1_AI_POINTS; ++i)
+        if (marked(covered, i) && marked(proof->exceptions, i)) ++count;
+    return count;
+}

@@ -5,6 +5,8 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 import struct
+import subprocess
+import tempfile
 
 from inspect_d1_layout import Cursor, FIXED_END, position_records
 from inspect_d1_normals import FACE, checked_i32, trunc_div
@@ -76,10 +78,12 @@ def classify_path(geo, path):
     return 'inserted', witnesses
 
 
-def inspect(lib, save, level):
+def inspect(lib, save, level, eligible_offsets=None):
     geo = geometry(level)
-    points = {i: (seg, point) for kind, i, _, seg, point, _
-              in position_records(save, len(geo)) if kind == 'ai'}
+    records = [(i, seg, point, offset) for kind, i, _, seg, point, offset
+               in position_records(save, len(geo)) if kind == 'ai']
+    points = {i: (seg, point) for i, seg, point, _ in records}
+    offsets = {i: offset for i, _, _, offset in records}
     stats = Counter()
     owners = defaultdict(list)
     owner_spans = defaultdict(list)
@@ -114,6 +118,11 @@ def inspect(lib, save, level):
                     stats['alternative only entry side violated'] += 1
                     if len(geo[seg][4][next(iter(back))][1]) == 2:
                         stats['alternative triangulated entry side'] += 1
+                        if all(point_mask(lib, geo, seg, connecting_side(geo, p, seg)) ==
+                               1 << next(iter(back)) for p in owners[i]):
+                            stats['native-policy witnesses'] += 1
+                            if eligible_offsets is not None:
+                                eligible_offsets.append(offsets[i])
                 if all(point_mask(lib, geo, seg, connecting_side(geo, p, seg))
                        for p in owners[i]):
                     stats['alternative averaged portal center outside destination'] += 1
@@ -193,15 +202,65 @@ def roundtrip_pairs(inputs, kit, game, returned):
     return originals, returns
 
 
+def native_check(exe, lib, save, level, pig):
+    """Compare the full native policy with the independent algebraic model;
+    mutate disposable copies only, maintaining all geometric raw counts."""
+    offsets = []
+    expected = inspect(lib, save, level, offsets)
+    with tempfile.TemporaryDirectory() as folder:
+        s, p, l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(level)
+
+        def assess(data):
+            s.write_bytes(data)
+            r = subprocess.run([str(exe), '--assess-positions', str(s), str(p), str(l)],
+                               capture_output=True, text=True)
+            lines = r.stdout.splitlines()
+            require(not r.stderr and len(lines) == 4 and lines[0].startswith('0: end of file'),
+                    'native portal assessment unavailable')
+            values = dict(part.split('=', 1) for part in lines[2].split())
+            decision = int(lines[3].split('=', 1)[1])
+            require(r.returncode == (0 if decision == 1 else 3), 'native decision/exit mismatch')
+            require((s.read_bytes(),p.read_bytes(),l.read_bytes()) == (data,pig,level),
+                    'native check changed private working input')
+            return {k:int(v) for k,v in values.items()}, decision
+
+        baseline, policy = assess(save)
+        require(baseline['ai_alternative'] == expected['alternative'] and
+                baseline['ai_unmatched'] == expected['unmatched'] and
+                baseline['ai_portal_witness'] == expected['native-policy witnesses'],
+                'native and independent proof counts disagree')
+        require(not (baseline['object_alternative'] or baseline['object_unmatched']) and
+                policy == 1 and baseline['ai_alternative'] == baseline['ai_portal_witness'],
+                'round-one baseline is not spatially accepted')
+        for offset in offsets:
+            changed = bytearray(save)
+            x, = struct.unpack_from('<i', changed, offset)
+            struct.pack_into('<i', changed, offset, checked_i32(x+1))
+            mutant, decision = assess(changed)
+            measured = inspect(lib, changed, level)
+            require(mutant['ai_alternative'] == baseline['ai_alternative'] and
+                    mutant['ai_unmatched'] == baseline['ai_unmatched'] and
+                    mutant['object_alternative'] == baseline['object_alternative'] and
+                    mutant['object_unmatched'] == baseline['object_unmatched'] and
+                    mutant['ai_portal_witness'] == measured['native-policy witnesses'] and
+                    mutant['ai_portal_witness'] < baseline['ai_portal_witness'] and decision == 2,
+                    'one-raw-unit native mutation not held')
+    return len(offsets)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--library', type=Path)
+    p.add_argument('--diagnostic', type=Path, help='compare native policy and mutate disposable copies (round-one kit mode)')
     p.add_argument('--self-test', action='store_true')
     p.add_argument('--pair', nargs=2, action='append', default=[], metavar=('SAVE','RDL'))
     p.add_argument('--kit', type=Path)
     p.add_argument('--game', type=Path)
     p.add_argument('--returns', nargs=5, type=Path)
     args = p.parse_args()
+    if args.diagnostic and not args.kit:
+        p.error('--diagnostic requires round-one kit mode')
     if args.self_test:
         self_test()
     if any((args.kit, args.game, args.returns)):
@@ -209,11 +268,17 @@ def main():
             p.error('--kit, --game, --returns and --library required together, without --pair')
         inputs, lib = Inputs(), load(args.library)
         groups = roundtrip_pairs(inputs, args.kit, args.game, args.returns)
+        pig = inputs.read(str(args.game/'DESCENT.PIG')) if args.diagnostic else None
         for label, pairs in zip(('initial', 'returned'), groups):
             total = Counter()
+            mutations = 0
             for save, level in pairs:
                 total.update(inspect(lib, save, level))
+                if args.diagnostic:
+                    mutations += native_check(args.diagnostic.resolve(), lib, save, level, pig)
             print(f'{label}: {len(pairs)} pairs: {dict(total)}')
+            if args.diagnostic:
+                print(f'{label}: {len(pairs)} native/independent matches, {mutations} held mutations')
         require(inputs.unchanged(), 'reference input changed')
         print('Reference inputs unchanged')
     elif args.pair:

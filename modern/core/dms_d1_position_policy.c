@@ -17,6 +17,7 @@ DmsD1PositionDecision dms_d1_position_decision(DmsD1StructureStatus status,
         structure->between_levels || !structure->section ||
         strcmp(structure->section, "end of file") != 0 ||
         !positions->objects || positions->objects > 350U || positions->ai_points > 2500U ||
+        locations->ai_portal_witness > locations->ai_alternative ||
         !partition(positions->objects, positions->objects_outside,
             locations->objects_alternative, locations->objects_unmatched) ||
         !partition(positions->ai_points, positions->ai_outside,
@@ -24,7 +25,7 @@ DmsD1PositionDecision dms_d1_position_decision(DmsD1StructureStatus status,
         return DMS_D1_POSITION_UNAVAILABLE;
     if (locations->objects_unmatched || locations->ai_unmatched)
         return DMS_D1_POSITION_HOLD_UNMATCHED;
-    if (locations->objects_alternative || locations->ai_alternative)
+    if (locations->objects_alternative || locations->ai_alternative != locations->ai_portal_witness)
         return DMS_D1_POSITION_HOLD_ALTERNATIVE;
     return DMS_D1_POSITION_ACCEPTED;
 }

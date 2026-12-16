@@ -122,7 +122,7 @@ def fixture(segments=1, reactor=False):
     return save, bytes(pig), rdl, hog, FIXED_END+4+18, ai_offset
 
 
-def run(exe, save, pig, level, entry=None, locate=False, assessment=None):
+def run(exe, save, pig, level, entry=None, locate=False, assessment=None, witness=None):
     command = [str(exe), '--locate-positions' if locate else '--check-positions',
                str(save), str(pig), str(level)]
     if entry is not None:
@@ -131,9 +131,11 @@ def run(exe, save, pig, level, entry=None, locate=False, assessment=None):
     lines = p.stdout.splitlines(keepends=True)
     location = ()
     if locate and len(lines) == 3:
-        extra = re.fullmatch(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+)\n?', lines.pop())
+        extra = re.fullmatch(r'object_alternative=(\d+) object_unmatched=(\d+) ai_alternative=(\d+) ai_unmatched=(\d+) object_alternative_offset=(\d+) object_alternative_segment=(\d+) ai_alternative_offset=(\d+) ai_alternative_segment=(\d+) ai_portal_witness=(\d+)\n?', lines.pop())
         if extra:
-            location = tuple(int(x) for x in extra.groups())
+            location = tuple(int(x) for x in extra.groups()[:-1])
+            if witness is not None and int(extra.groups()[-1]) != witness:
+                raise ValueError("unexpected exact AI portal count")
     if locate and not location:
         raise ValueError(f'missing location report: {p.stdout!r}')
     m = re.fullmatch(r'(\d+): ([^\n]+) at (\d+)\nobjects=(\d+) outside=(\d+) ai=(\d+) outside=(\d+) object_offset=(\d+) object_mask=(\d+) ai_offset=(\d+) ai_mask=(\d+)\n?', ''.join(lines))
@@ -153,7 +155,64 @@ def run(exe, save, pig, level, entry=None, locate=False, assessment=None):
     return status, section, end, tuple(int(x) for x in m.groups()[3:]) + location
 
 
+def portal_self_test(exe):
+    # Synthetic pair of cuboids, with one of the four shared vertices
+    # offset by U/8. No coordinates or geometry from reference saves.
+    save, pig, rdl, _, obj, ai = fixture(2)
+    level = bytearray(rdl)
+    for vertex, delta in zip((1, 2, 5, 6), (-4, -4, -4, -3)):
+        struct.pack_into('<i', level, 25+12*vertex, U+delta*U//8)
+    data = bytearray(save)
+    slots = FIXED_END+4
+    robot, spare = slots+264, slots+528
+    struct.pack_into('<HHH', data, robot+172, 5, 3, 0)
+    # P, C and Q computed independently as vertex averages; R from
+    # C - trunc_zero((P-C)/16). Exact raw integers.
+    for off, seg, x in ((ai, 0, 17408), (ai+16, 1, 35904), (ai+32, 1, 82944)):
+        struct.pack_into('<iiii', data, off-4, seg, x, U//2, U//2)
+    cases = []
+    cases.append(('exact', bytearray(data), 1, 1))
+    changed = bytearray(data)
+    struct.pack_into('<i', changed, ai+16, 35905)
+    cases.append(('one raw unit', changed, 0, 2))
+    changed = bytearray(data)
+    struct.pack_into('<i', changed, ai+32, 82945)
+    cases.append(('non-exact following center', changed, 0, 2))
+    changed = bytearray(data)
+    struct.pack_into('<i', changed, ai, 17409)
+    cases.append(('non-exact preceding center', changed, 0, 2))
+    changed = bytearray(data)
+    struct.pack_into('<H', changed, robot+174, 2)
+    cases.append(('missing endpoint', changed, 0, 2))
+    changed = bytearray(data)
+    changed[spare:spare+264] = changed[robot:robot+264]
+    cases.append(('two identical owners', bytearray(changed), 1, 1))
+    struct.pack_into('<HHH', changed, spare+172, 6, 1, 0)
+    cases.append(('overlapping single-point owner', changed, 0, 2))
+    changed = bytearray(data)
+    struct.pack_into('<i', changed, obj, 82944)
+    cases.append(('object alternative', changed, 1, 2))
+    changed = bytearray(data)
+    struct.pack_into('<i', changed, obj, 3*U)
+    cases.append(('object unmatched', changed, 1, 3))
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/name for name in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(level)
+        for label, changed, witness, decision in cases:
+            s.write_bytes(changed)
+            result = run(exe,s,p,l,locate=True,assessment=decision,witness=witness)
+            assert result[:3] == (0,'end of file',len(changed)), (label,result)
+            assert result[3][3] == result[3][10] == 1, (label,result)
+            assert result[3][7] == 2, (label,result)
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes()) == (changed,pig,level)
+        s.write_bytes(data[:-1])
+        result = run(exe,s,p,l,locate=True,assessment=0,witness=0)
+        assert result[3] == (0,)*16
+    print('10 synthetic AI portal policy cases; byte preservation passed')
+
+
 def self_test(exe):
+    portal_self_test(exe)
     save, pig, rdl, hog, obj_offset, ai_offset = fixture()
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -1832,11 +1891,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=Path)
     parser.add_argument('--self-test', action='store_true')
+    parser.add_argument('--portal-self-test', action='store_true')
     parser.add_argument('--model-library', type=Path)
     parser.add_argument('--pig', help='matching private PIG, optionally archive::member')
     parser.add_argument('--pair', nargs=2, action='append', default=[], metavar=('SAVE', 'RDL'))
     args = parser.parse_args()
     exe = args.executable.resolve()
+    if args.portal_self_test and not args.self_test:
+        portal_self_test(exe)
     if args.self_test:
         self_test(exe)
         lookup_self_test(exe)
@@ -1893,8 +1955,8 @@ def main():
                 print(f'pair {i}: {expected}; matching counts and exact EOF')
         if not inputs.unchanged():
             raise ValueError('reference input changed')
-    elif not args.self_test:
-        parser.error('provide --self-test or --pair')
+    elif not (args.self_test or args.portal_self_test):
+        parser.error('provide --self-test, --portal-self-test or --pair')
     return 0
 
 

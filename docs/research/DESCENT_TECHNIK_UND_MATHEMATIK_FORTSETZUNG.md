@@ -1,7 +1,7 @@
 # Descent – Technik und Mathematik der Engine: Fortsetzung
 
 Fortlaufender, bebilderter Forschungsbericht und Projektübergabe
-für DescentMaster-Revival. Stand: 16. Dezember 2026.
+für DescentMaster-Revival. Stand: 17. Dezember 2026.
 
 ## Leseweg
 
@@ -2636,6 +2636,91 @@ stimmen überein, Eingaben unverändert. CI enthält nur die
 synthetischen Prüfungen. Kein neuer Testlauf im Originalspiel;
 der HOLD_ALTERNATIVE aus PR #193 bleibt vorerst bestehen.
 
+## Der KI-Konstruktionsnachweis im C89-Validator (PR #196)
+
+Die in PR #195 hergeleitete Ausnahme ist nun im gemeinsamen
+C89-Kern implementiert. Der geometrische Rohbefund bleibt
+vollständig erhalten; die nachgewiesenen Übergänge werden
+**zusätzlich** als Teilmenge der KI-Alternativen gezählt.
+Es werden keine Spielstandkoordinaten oder Segment-IDs verändert.
+
+![Einmaliger KI-Pool-Lesedurchlauf und getrennter mathematischer Nachweis](figures/d1-ai-portal-validator.svg)
+
+Aus den validierten Objekten werden die aktiven Pfadspannen
+(Start und Länge) aufgenommen. Ein Ring mit drei Punkten
+\((P,R,Q)\) genügt, um beim ohnehin notwendigen Pool-Lesedurchlauf
+die Konstruktion zu prüfen:
+
+\[
+R=C-\operatorname{trunc}_0\!\left((P-C)/16\right).
+\]
+
+Der Nachweis erfordert eindeutige gegenseitige Segmentverbindungen,
+vier identische globale Eckpunkt-IDs der Portalseite und exakt
+rekonstruierte Mittelpunkte sowie Übergänge. Bei einem Punkt
+außerhalb des Zielsegments wird zusätzlich verlangt, dass nur
+die triangulierte Eintrittsseite verletzt wird, dass ihr gemittelter
+Mittelpunkt dieselbe Verletzung zeigt und dass der Vorgänger
+die Koordinate akzeptiert. Das ist bewusst enger als eine
+beliebige geometrische Nachbarschaft. Jeder referenzierende
+Besitzer muss den **gesamten** erweiterten Pfad in seiner
+relativen Phase belegen; ein nicht passender Besitzer entfernt
+den Nachweis auch bei überlappenden Spannen. Ein Rohwert
+Differenz genügt bereits für einen nicht exakten Pfad.
+
+Drei Bitfelder mit je \(\lceil2500/8\rceil=313\) Byte, maximal
+350 Start-/Längenpaare (1.400 Byte bei 16-Bit-short), ein
+kleiner Drei-Punkte-Ring und ein temporäres Abdeckungsbitfeld
+ersetzen eine Kopie des 40.000 Byte großen KI-Pools. Der
+Pfadpool bleibt ein einziger Lesedurchlauf ohne zusätzliche
+Spielstand-Seeks. Die bereits vorhandene RDL-Vertices-Struktur
+liefert die Koordinaten. Rechnungen außerhalb des belegten
+vorzeichenbehafteten 32-Bit-Bereichs ergeben keinen Nachweis.
+
+Für vollständige und konsistente Struktur- und Ressourcenbefunde
+seien \(A_O\) die alternativen Objektzentren, \(A_K\) die
+alternativen KI-Punkte, \(U\) alle nicht lokalisierbaren Punkte
+und \(W\) die exakten KI-Nachweise. Es gilt \(0\leq W\leq A_K\).
+Nur die Bedingung für die räumliche Voraussetzung ändert sich:
+
+\[
+\text{ACCEPTED}\quad\Longleftrightarrow\quad
+U=0\ \land\ A_O=0\ \land\ A_K-W=0 .
+\]
+
+Fehlende oder inkonsistente Nachweise haben Vorrang als
+UNAVAILABLE; unauffindbare Punkte als HOLD_UNMATCHED;
+übrige Alternativen als HOLD_ALTERNATIVE. Für die fünf
+Rückspeicherungen erhalten wir jetzt:
+
+| Befund | Vor PR #196 | Mit PR #196 |
+|---|---:|---:|
+| Geometrische KI-Alternativen | 2 | 2 |
+| Belegte KI-Übergänge im C89-Kern | 0 | 2 |
+| Räumlich akzeptierte Rückspeicherungen | 4/5 | 5/5 |
+| Installationskandidaten INCOMPLETE | 4/5 | 5/5 |
+| Freigegebene Schreibvorgänge | 0 | 0 |
+
+Die unabhängige Python-Rechnung stimmt für alle zehn privaten
+Paare (fünf Eingangskopien und fünf Rückspeicherungen) mit
+der nativen C89-Prüfung überein. Beide um je einen Rohwert
+veränderten privaten Arbeitskopien behalten ihre geometrischen
+Alternativzähler, werden aber wieder als HOLD_ALTERNATIVE
+zurückgestellt. Die Originaldateien und Referenzressourcen
+blieben unverändert. Kein neuer Spieltest wurde ausgeführt.
+
+**Reproduktion:** [PR #196](https://github.com/ixylon88/DescentMaster-Revival/pull/196),
+[technisches Detail, Quellpins und reproduzierbare Aufrufe](../file-formats/D1_AI_PATH_GEOMETRY.md#native-c89-proof-and-positional-policy-pr-196),
+[synthetische Portaltests](../../modern/tools/verify_d1_streaming_positions.py)
+und [privater Native/Python-Vergleich](../../modern/tools/verify_d1_ai_path_geometry.py).
+66 KI-, 37 Policy-, 332 Struktur-, 109 Orchestrierungs- (mit Stubs)
+und 50 Lesekontextprüfungen
+lokal ohne Fehler, zehn gezielte synthetische Portal-Fälle,
+zehn native/private Vergleiche und zwei zurückgestellte
+private Mutationen. Die übrigen lokal ausgeführten
+Streaming-, Installations- und Guarded-Stage-Regressionen
+bestanden ebenfalls. CI verwendet keine privaten Daten.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2652,10 +2737,11 @@ der HOLD_ALTERNATIVE aus PR #193 bleibt vorerst bestehen.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
    erklärt: beide Übergangspunkte bitgenau rekonstruiert (PR #195).
-   Ein enges, ressourcengebundenes C89-Prädikat mit Negativtests und
-   getrenntem Rohbefund entwerfen. Reload aller fünf vom Nutzer
-   bestätigt; zeitliche Simulation, FVI-Fallbacks und Cache-Historien
-   getrennt abgrenzen.
+   Das enge C89-Prädikat ist umgesetzt (PR #196); alle fünf
+   Rückspeicherungen passieren nun die räumliche Voraussetzung, die
+   Rohbefunde bleiben erhalten. Identität und Edit-Integrität bleiben
+   separat offen. Reload aller fünf vom Nutzer bestätigt; zeitliche
+   Simulation, FVI-Fallbacks und Cache-Historien getrennt abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten

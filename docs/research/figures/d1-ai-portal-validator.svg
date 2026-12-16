@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720" role="img" aria-labelledby="title desc">
+<title id="title">KI-Pfadnachweis im C89-Validator</title>
+<desc id="desc">Objekt-Pfadspannen und ein Strom von Poolpunkten bilden einen Drei-Punkte-Ring. Treffer werden durch alle Besitzer bestätigt. Der geometrische Rohbefund bleibt erhalten; nur exakt belegte KI-Alternativen werden von der Hold-Bedingung ausgenommen.</desc>
+<defs><style>text{font-family:DejaVu Sans,Arial,sans-serif;font-size:17px;fill:#18334d}.h{font-size:27px;font-weight:bold}.b{font-size:19px;font-weight:bold}.s{font-size:14px}.blue{fill:#e3effb;stroke:#7a9cbe;stroke-width:1.6}.green{fill:#e4f4e7;stroke:#7aa888;stroke-width:1.6}.yellow{fill:#fff3ce;stroke:#c6a44e;stroke-width:1.6}.grey{fill:#eef2f5;stroke:#95a4b3;stroke-width:1.6}.edge{stroke:#475569;stroke-width:2;fill:none;marker-end:url(#a)}</style><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#475569"/></marker></defs>
+<rect width="1080" height="720" rx="15" fill="#fafbfd"/>
+<text x="540" y="39" class="h" text-anchor="middle">Vom geometrischen Rohbefund zum exakten Nachweis</text>
+<rect x="50" y="65" width="420" height="94" rx="12" class="blue"/>
+<text x="260" y="94" class="b" text-anchor="middle">Objekte und Pfadspannen</text>
+<text x="260" y="119" class="s" text-anchor="middle">Bis zu 350 Besitzer: Start und Länge</text>
+<text x="260" y="140" class="s" text-anchor="middle">1.400 Byte · keine inaktiven Union-Daten</text>
+<rect x="610" y="65" width="420" height="94" rx="12" class="blue"/>
+<text x="820" y="94" class="b" text-anchor="middle">KI-Pool: 2.500 Einträge, einmal lesen</text>
+<g class="s" text-anchor="middle"><rect x="710" y="110" width="66" height="29" rx="5" class="grey"/><rect x="786" y="110" width="66" height="29" rx="5" class="yellow"/><rect x="862" y="110" width="66" height="29" rx="5" class="grey"/><text x="743" y="130">P</text><text x="819" y="130">R</text><text x="895" y="130">Q</text></g>
+<path d="M260 159 V182 H540 M820 159 V182 H540 V207" class="edge"/>
+<rect x="200" y="209" width="680" height="81" rx="12" class="green"/>
+<text x="540" y="238" class="b" text-anchor="middle">Rohmasken · exakte Zentren und Übergänge</text>
+<text x="540" y="263" class="s" text-anchor="middle">3 × 313 Byte Bitfelder · eindeutiges Portal · exakte 16.16-Arithmetik</text>
+<path d="M540 290 V314" class="edge"/>
+<rect x="180" y="316" width="720" height="85" rx="12" class="yellow"/>
+<text x="540" y="345" class="b" text-anchor="middle">Jeder Besitzer muss den gesamten Pfad belegen</text>
+<text x="540" y="369" class="s" text-anchor="middle">P–R–Q · gültige Phase · vollständiger, ungerader Pfad · Vorgänger akzeptiert R</text>
+<path d="M200 249 H80 V435 H260 V451" class="edge"/>
+<path d="M540 401 V426 H820 V451" class="edge"/>
+<rect x="50" y="453" width="420" height="91" rx="12" class="grey"/>
+<text x="260" y="482" class="b" text-anchor="middle">Geometrischer Rohbefund bleibt</text>
+<text x="260" y="511" text-anchor="middle">A = 2 AI-Alternativen</text>
+<rect x="610" y="453" width="420" height="91" rx="12" class="green"/>
+<text x="820" y="482" class="b" text-anchor="middle">Separater Konstruktionsnachweis</text>
+<text x="820" y="511" text-anchor="middle">W = 2 exakte Übergänge</text>
+<path d="M260 544 V565 H540 M820 544 V565 H540 V589" class="edge"/>
+<rect x="200" y="591" width="680" height="73" rx="12" class="green"/>
+<text x="540" y="621" class="b" text-anchor="middle">A − W = 0 · 5/5 räumlich akzeptiert</text>
+<text x="540" y="645" class="s" text-anchor="middle">Objektalternativen und unauffindbare Punkte bleiben Holds.</text>
+<text x="540" y="695" class="s" text-anchor="middle">Alle fünf Installationskandidaten bleiben INCOMPLETE · keine Schreibfreigabe</text>
+</svg>

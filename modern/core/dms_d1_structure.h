@@ -72,6 +72,8 @@ DmsD1StructureStatus dms_check_d1_positions(const char *path,
 typedef struct DmsD1LocationReport {
     unsigned int objects_alternative, objects_unmatched;
     unsigned int ai_alternative, ai_unmatched;
+    /* Subset of ai_alternative, never a replacement for the raw count. */
+    unsigned int ai_portal_witness;
     unsigned long first_object_alternative_offset, first_ai_alternative_offset;
     unsigned int first_object_alternative_segment, first_ai_alternative_segment;
 } DmsD1LocationReport;

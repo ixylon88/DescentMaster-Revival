@@ -529,11 +529,12 @@ int main(int argc, char **argv)
                 p.objects, p.objects_outside, p.ai_points, p.ai_outside,
                 p.first_object_offset, p.first_object_mask, p.first_ai_offset, p.first_ai_mask);
             if (locate)
-                printf("object_alternative=%u object_unmatched=%u ai_alternative=%u ai_unmatched=%u object_alternative_offset=%lu object_alternative_segment=%u ai_alternative_offset=%lu ai_alternative_segment=%u\n",
+                printf("object_alternative=%u object_unmatched=%u ai_alternative=%u ai_unmatched=%u object_alternative_offset=%lu object_alternative_segment=%u ai_alternative_offset=%lu ai_alternative_segment=%u ai_portal_witness=%u\n",
                     locations.objects_alternative, locations.objects_unmatched,
                     locations.ai_alternative, locations.ai_unmatched,
                     locations.first_object_alternative_offset, locations.first_object_alternative_segment,
-                    locations.first_ai_alternative_offset, locations.first_ai_alternative_segment);
+                    locations.first_ai_alternative_offset, locations.first_ai_alternative_segment,
+                    locations.ai_portal_witness);
             if (assess) {
                 DmsD1PositionDecision decision = dms_d1_position_decision(status, &report, &p, &locations);
                 printf("position_decision=%u\n", (unsigned int)decision);
