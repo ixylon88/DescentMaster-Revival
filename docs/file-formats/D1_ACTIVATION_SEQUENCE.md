@@ -141,6 +141,17 @@ not linked into any application. CI runs the portable model and
 separate modern native probe. Local execution was Linux; the native
 result is a separate CI result.
 
+**Observed follow-up CI (windows-2022, MSVC x86):** the portable
+model passed 715/715 checks and the native probe passed 36/36 checks.
+RootDirectory-relative refusal was reproduced (87); the independent
+absolute-target rotation, restore and rollback cases passed.
+Four occupied-target moves reported ERROR_ALREADY_EXISTS (183).
+Both the original and stage bytes remained accessible through the
+held handles; all test data were synthetic. See
+[follow-up CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49936236085).
+This establishes the absolute-target capability on that runner, not
+a relative-target or production namespace guarantee.
+
 No guarantees yet for parent paths/reparse races in a real installation,
 mapped writes, alternate filesystems, legacy Win9x/NT4/2000/XP, unexpected
 termination between moves, metadata/ACL semantics, power-loss/directory

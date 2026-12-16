@@ -2876,6 +2876,16 @@ Lesekontext und der persistente Recovery-Vertrag stehen noch aus,
 die historische Identität und semantische Schreibfreigabe sind
 weiterhin offen. Keine Änderung an bisherigen Schreibpfaden.
 
+**Ausgeführte native Nachprüfung:** Im
+[zweiten Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49936236085)
+bestanden 715/715 Modellprüfungen und 36/36 native Prüfungen.
+Die relative Form scheiterte reproduzierbar mit Fehler 87; die separat
+untersuchte handle-gebundene Rotation mit absolutem Ziel, Backup,
+Restore und Rollback bestanden. Vier Versuche mit belegtem Zielnamen
+lieferten ERROR_ALREADY_EXISTS (183). Dies belegt die Fähigkeit auf
+diesem CI-System, nicht die sichere Auflösung beliebiger
+Produktionsverzeichnisse.
+
 **Reproduktion:** [PR #198](https://github.com/ixylon88/DescentMaster-Revival/pull/198),
 [technische Spezifikation und Microsoft-Quellen](../file-formats/D1_ACTIVATION_SEQUENCE.md),
 [C89-Ablaufsteuerung](../../modern/platform/dms_activation_sequence.c),
