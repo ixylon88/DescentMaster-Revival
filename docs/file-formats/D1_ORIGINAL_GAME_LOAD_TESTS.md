@@ -134,6 +134,7 @@ unchanged throughout the analysis.
 | Returned saves with all compared player/weapon/effect fields matching | 5/5 |
 | Unchanged scores | 5/5 |
 | Advancing game time | 5/5 |
+| Original-game reload and verification (maintainer report) | 5/5 |
 | Complete resource-aware structure check to EOF | 5/5 |
 | Incomplete installation candidates (both pending bits remain) | 4/5 |
 | Spatial policy holds | 1/5 |
@@ -148,9 +149,10 @@ byte equality. All five resaves retain the expected raw values and
 score while GameTime advances by 0.86–2.02 game seconds (rounded).
 Both timed effects are still active in the corresponding returned
 snapshot, not proof of their full duration. Original-game save
-serialization is evidenced by the supplied resaves; whether the
-returned files were subsequently loaded again has not yet been
-reported.
+serialization is evidenced by the supplied resaves. The maintainer
+subsequently confirmed (2026-12-16) that all five returned saves
+were loaded and verified in the original game (5/5). This is a
+manual tester report, not an automated game execution by the tool.
 
 Every returned file is 16 bytes shorter than its corresponding input.
 The counted records show exactly one fewer active door (16-byte
@@ -167,9 +169,9 @@ input was accepted by the prior position prerequisite. This is new
 evidence from a serializer-generated snapshot, not a confirmed
 original-engine defect or proof that changing lives caused the
 position mismatch. Do not silently relabel the points, bypass the
-hold, or open the write gate. Determine the original AI path
-creation/traversal and persistence contract and whether the
-returned snapshot also reloads successfully. The conservative
+hold, or open the write gate. The held snapshot is among the five successfully reloaded and
+verified saves. Determine the original AI path creation/traversal
+and persistence contract before changing the policy. The conservative
 policy may need refinement, not blanket suppression.
 
 ### Reproducible private comparison

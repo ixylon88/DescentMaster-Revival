@@ -2496,6 +2496,7 @@ wertete die vollständigen zurückgespeicherten Strukturen aus.
 | Verglichene Spieler-, Waffen- und Effektfelder wie erwartet | 5/5 |
 | Punktestand unverändert | 5/5 |
 | GameTime fortgeschritten | 5/5 |
+| Erneut im Originalspiel geladen und verifiziert (Nutzerbericht) | 5/5 |
 | Struktur und Ressourcen bis EOF konsistent | 5/5 |
 | Räumliche Voraussetzung akzeptiert | 4/5 |
 | Räumlich zurückgestellte Rückspeicherung | 1/5 |
@@ -2513,8 +2514,11 @@ Das bekannte Format erklärt damit die Längendifferenz:
 
 Dies ist ein realer Beleg dafür, warum für
 \(S'_i=W(L(S_i),t)\) keine Bytegleichheit mit \(S_i\) gefordert
-werden kann. Die Dauer der Zeiteffekte über ihren gesamten Ablauf und
-ein erneutes Laden der Rückspeicherungen sind noch nicht belegt.
+werden kann. Die Dauer der Zeiteffekte über ihren gesamten Ablauf ist noch
+nicht belegt. Der Nutzer bestätigte anschließend am selben Tag,
+dass er alle fünf Rückspeicherungen erneut im Originalspiel
+geladen und verifiziert hat. Das ist ein manueller Testbericht,
+keine automatisierte Spielausführung durch den Prüfhelfer.
 
 **Wichtiger neuer Gegenbefund:** Zwei aktive KI-Pfadpunkte in einer
 Rückspeicherung liegen außerhalb ihrer gespeicherten Segmentzuordnung,
@@ -2523,7 +2527,8 @@ lokalisieren. Kein Objektzentrum und kein aktiver KI-Pfadpunkt
 blieb unauffindbar. Sowohl die integrierte als auch die getrennte
 Positionsdiagnose bestätigen den Fall. Der Validator hält die Datei
 konservativ zurück (HOLD_ALTERNATIVE), während vier Kandidaten
-weiterhin INCOMPLETE sind. Das ist weder ein nachgewiesener Defekt
+weiterhin INCOMPLETE sind. Auch der zurückgestellte Spielstand
+wurde laut Nutzer erfolgreich erneut geladen und verifiziert. Das ist weder ein nachgewiesener Defekt
 des Originalspiels noch eine nachgewiesene Ursache durch unsere
 Spieleränderung. Eine von der Engine erzeugte Momentaufnahme kann
 sich bezüglich des KI-Pfadlayouts von der vorherigen unterscheiden.
@@ -2558,7 +2563,7 @@ synthetischen Vergleichstest, keine Originalspieldaten.
    Substitution; keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
-   untersuchen und Reload-Belege ergänzen. Zeitliche Simulation,
+   untersuchen; Reload aller fünf vom Nutzer bestätigt. Zeitliche Simulation,
    FVI-Fallbacks und Cache-Historien getrennt abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
