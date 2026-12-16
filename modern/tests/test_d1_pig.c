@@ -1986,6 +1986,35 @@ static void player_weapon_metadata(void)
     check(build(), "restore fixture after player metadata");
 }
 
+static void projectile_metadata(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ProjectileMetadata q, zero;
+    const long row = 57832L + 20L*115L;
+    memset(&zero,0,sizeof(zero));
+    check(build(), "projectile rows fixture");
+    mutate(57828L,21UL,4U);
+    mutate(row,255UL,1U);
+    mutate(row+4L,255UL,1U);
+    mutate(row+5L,65535UL,2U);
+    mutate(row+10L,255UL,1U);
+    check(dms_d1_pig_metadata_with_projectiles(fixture,&m,NULL,NULL,NULL,&q),
+        "optional projectile rows");
+    check(m.weapons==21U && q.row[20].render==255U && q.row[20].shape_ok &&
+        q.row[20].sound_ok && q.row[20].paging_ok && q.picture_ok[20],
+        "invisible row and resident bitmap");
+    check(q.row[20].physics_ok==0U && !memcmp(&q.row[21],&zero.row[21],sizeof(q.row[21])),
+        "no generic physics or undeclared data");
+    mutate(row+113L,65535UL,2U);
+    check(dms_d1_pig_metadata_with_projectiles(fixture,&m,NULL,NULL,NULL,&q) &&
+        !q.picture_ok[20] && !q.row[20].paging_ok && q.row[20].shape_ok,
+        "picture defect distinct from render");
+    mutate(0L,0xffffffffUL,4U);
+    check(!dms_d1_pig_metadata_with_projectiles(fixture,&m,NULL,NULL,NULL,&q) &&
+        !memcmp(&q,&zero,sizeof(q)), "failed read clears projectile output");
+    check(build(), "restore fixture after projectile summary");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -2023,6 +2052,7 @@ static int self_test(void)
     replacement_bounds();
     explosion_payload();
     player_weapon_metadata();
+    projectile_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

@@ -217,3 +217,119 @@ Next: reuse existing generic resource predicates for the identified
 projectile rows where still necessary, then directly reachable
 wall resources; leave game-state evolution and dynamic selection
 simulation out of the validator.
+
+## Player projectile visual resources and global paging (PR #182)
+
+The new optional `DmsD1ProjectileMetadata` is 540 bytes:
+30 existing 17-byte visual row summaries and 30 separate picture
+page predicates. Only declared rows are filled; undeclared rows
+remain zero. The generic row's physics byte is deliberately zero.
+`dms_d1_pig_metadata_with_projectiles` produces ordinary PIG,
+explosion bitmap, life/death, player cost and projectile summaries
+in one read, with the projectile output cleared on failure.
+Existing entry points and the two Smart rows' predicates remain
+unchanged. The additional bulk summary is caller-provided.
+
+For explicit action a, use the route evidence of PR #181:
+billing b and requested projectile r must both be declared,
+with r physically in 0..29 before indexing. Constructor fallback
+to 0 is not accepted as validation of the original reference.
+Ordinary actions 0..9 require the billing row's cockpit picture
+page; dedicated flare and bomb actions need no additional
+cockpit picture check. The requested row's draw resources are
+independent of this billing row. Return the first diagnostic in
+the order input, billing, physical row, declaration, picture,
+render, flash, sound, positive Vclip play time. Possession,
+selection, difficulty-specific costs and actual firing are
+not activation gates for this candidate inspection.
+
+- Render -1: no geometry. Render 0 is unsupported by the
+  constructor. Render 1: positive blob size and bitmap shape,
+  with valid one-hop paging translation. Render 2: valid outer
+  and optional inner model draw resources, model radius R,
+  and signed 16.16 ratio q. For the constructor's radius use
+  trunc(R*65536/q); require a representable positive result
+  and 0 < R <= INT32_MAX/2 for the separate 2R calculation.
+  Render 3: positive blob size, valid Vclip draw resources,
+  and strictly positive signed Vclip play time. This does not
+  bound the runtime lifeleft/frame calculation.
+- The caller supplies may_flash = 0 or 1 for the non-viewer
+  non-weapon-parent case, not inferred from the saved camera.
+  If the signed flash Vclip is nonnegative, use the existing
+  initial fireball check; positive play time additionally
+  requires positive flash size and valid draw data.
+- The signed first-shot sound selector is independent of
+  flash suppression. Reuse the two sound-routing predicates
+  (normal and alternate mode); a negative selector is silent.
+- Separately, for each declared row, require direct paging of
+  nonzero picture, nonnegative flash and wall Vclips,
+  the render-specific bitmap/model/Vclip selector and,
+  when damage_radius != 0, the nonnegative robot-hit Vclip.
+  Zero bitmap is resident and not translated. Paging is not
+  a complete draw/shape check; e.g. a negative Vclip
+  selector is skipped when paging but invalid as a Vclip draw
+  reference. Model texture pools have their earlier
+  independent checks. The source's helper accepts index N
+  at its guard, but this audit is only the global loop i<N.
+  It does not assert safety of all robot-specific callers.
+
+Source commit f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (68–90, 194–243, 283–288, 327–345)
+    745a6a8e598ff47c359384b3a690ea209380f383 MAIN/VCLIP.C (80–116)
+    ba125fb5902caacca95887dc24c567beffddd0b4 MAIN/PAGING.C (198–229, 419–420)
+    5774cc26686d6fd18f9719e20b3ff9336fcbb138 MAIN/GAUGES.C (1473–1486, 1525–1545)
+    abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (881–887)
+    8dcc41ebacbeb04e8ae41509917326d725779b84 MAIN/FIREBALL.C (264–266)
+
+Static DOS executable: 17 checked instruction anchors (5 reused,
+12 new): 0x94f0–0x9521 verifies the 115-byte stride, picture offset
+113, paged-out bitmap flag and paging call; 0x55b81–0x55c4f
+verifies the paging bound, picture gate, signed flash and wall
+selectors, damage radius gate, robot-hit selector and render
+dispatch. The rest of the paths are source-based, not claimed
+as a complete assembly equivalence or an actual play test.
+
+![Direct player resources and global paging](../research/figures/d1-player-projectile-resources.svg)
+
+Reproduce using the preceding C89 build flags and the base
+checkout of PR #181 for the previous library:
+
+```bash
+B=out/player-projectiles
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags -shared -fPIC "$PREV"/modern/core/{dms_d1_pig,dms_d1_resources}.c -o "$B/previous.so"
+cc $flags -shared -fPIC modern/core/{dms_d1_pig,dms_d1_resources}.c -o "$B/projectiles.so"
+cc $flags modern/core/dms_d1_resources.c modern/tests/test_d1_resources.c -o "$B/resources"
+"$B/resources"
+cc $flags modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig"
+"$B/pig"
+python3 modern/tools/verify_d1_player_projectiles.py "$B/previous.so" "$B/projectiles.so"
+# Optional local reference archive; no private inputs are published.
+python3 modern/tools/verify_d1_player_projectiles.py "$B/previous.so" "$B/projectiles.so" --archive "$A"
+python3 modern/tools/verify_d1_smart_creation.py "$B/previous.so" "$B/projectiles.so"
+python3 modern/tools/verify_d1_player_weapons.py "$B/projectiles.so"
+# Structure and integrated tests as above.
+inkscape docs/research/figures/d1-player-projectile-resources.svg --export-width=1000 --export-filename="$B/projectiles.png"
+```
+
+87,450 synthetic route comparisons (60,250 accepted), 269
+synthetic PIG comparisons (2 rejected), 7,914 declared row
+comparisons, 267 global paging comparisons (44 rejected).
+Private reference: 14 unique PIG candidates, one compatible,
+30 declared rows, one global paging check passed; 15 exact
+candidate layouts cross-applied to the compatible table,
+12 actions and two flash scenarios each: 360/360 route
+comparisons accepted, including 60 selected-slot scenario
+observations. These are neither 360 actual shots nor a claim
+of matched installation compatibility. Archive unchanged.
+Total 87,810 route and 7,944 declared-row comparisons,
+zero oracle discrepancies. 587 C89 resource checks,
+1,432 PIG checks, 332 structure checks, 31 integrated groups;
+7,170 previous Smart creation comparisons, 100,295 previous
+cost-route comparisons passed. SVG rendered and visually
+checked; CI separate.
+
+Next: connect immediately needed wall resources, then saved
+powerups / robots. No game simulation or writer gate added here.

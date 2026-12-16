@@ -723,12 +723,78 @@ static void player_weapon_routes(void)
     check(!dms_d1_player_weapon_evidence(&m,&w,p,0U,0U,&e), "invalid declaration");
 }
 
+static void player_projectile_resources(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1LifeDeathMetadata d;
+    DmsD1PlayerWeaponMetadata w;
+    DmsD1ProjectileMetadata q;
+    DmsD1SmartChildRow *r = &q.row[20];
+    unsigned char p[116];
+    unsigned int i;
+    const char *problem;
+    memset(&m,0,sizeof(m)); memset(&v,0,sizeof(v)); memset(&d,0,sizeof(d));
+    memset(&w,0,sizeof(w)); memset(&q,0,sizeof(q)); memset(p,0,sizeof(p));
+    m.weapons = 30U;
+    for (i=0U;i<30U;++i) {
+        q.row[i].render = q.row[i].flash = 255U;
+        q.row[i].shape_ok = q.row[i].sound_ok = q.row[i].paging_ok = q.picture_ok[i] = 1U;
+        m.weapon_inner_model[i] = 255U;
+    }
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1), "spreadfire route");
+    q.picture_ok[12]=0U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1);
+    check(problem && !strcmp(problem,"player weapon picture"), "spreadfire billing picture");
+    q.picture_ok[12]=1U; q.picture_ok[20]=0U;
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1), "projectile picture not cockpit picture");
+    r->shape_ok=0U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1);
+    check(problem && !strcmp(problem,"player weapon render"), "spreadfire projectile renderer");
+    r->shape_ok=1U; r->flash=70U;
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,0), "viewer suppresses flash");
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1);
+    check(problem && !strcmp(problem,"player weapon flash"), "possible flash checked");
+    r->flash=255U; r->sound_ok=0U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,0);
+    check(problem && !strcmp(problem,"player weapon sound"), "viewer still uses sound");
+    r->sound_ok=1U; r->render=3U; m.weapon_vclip[20]=2U;
+    m.vclip_frames[2]=1U; v.vclip_draw_ok[2]=1U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1);
+    check(problem && !strcmp(problem,"player weapon vclip time"), "zero vclip time");
+    put32(m.vclip_play_time[2],1UL);
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,2U,0U,1), "positive clip time");
+    p[42]=30U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,0U,0U,0);
+    check(problem && !strcmp(problem,"player weapon physical row"), "physical raw level");
+    p[42]=29U; m.weapons=29U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,0U,0U,0);
+    check(problem && !strcmp(problem,"player weapon undeclared row"), "undeclared raw level");
+    m.weapons=11U;
+    problem=dms_d1_resource_player_projectile(&m,&v,&w,&q,p,1U,0U,0);
+    check(problem && !strcmp(problem,"player weapon billing row"), "undeclared billing row");
+    m.weapons=30U; q.picture_ok[9]=q.picture_ok[16]=0U;
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,10U,0U,0), "flare has no new cockpit picture");
+    check(!dms_d1_resource_player_projectile(&m,&v,&w,&q,p,11U,0U,0), "bomb key has no new cockpit picture");
+    check(dms_d1_resource_projectile_preload(&m,&v,&d,&q), "all declared pages");
+    q.row[29].paging_ok=0U;
+    check(!dms_d1_resource_projectile_preload(&m,&v,&d,&q), "all declared rows independent of action");
+    m.weapons=29U;
+    check(dms_d1_resource_projectile_preload(&m,&v,&d,&q), "undeclared paging ignored");
+    d.impact[20]=3U;
+    check(!dms_d1_resource_projectile_preload(&m,&v,&d,&q), "impact paging separate");
+    v.vclip_pages_ok[2]=1U;
+    check(dms_d1_resource_projectile_preload(&m,&v,&d,&q), "impact page fixed");
+    check(dms_d1_resource_player_projectile(&m,&v,&w,&q,p,12U,0U,0)!=NULL, "bad action");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     player_weapon_routes();
+    player_projectile_resources();
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();

@@ -29,6 +29,21 @@ int dms_d1_player_weapon_evidence(const DmsD1PigMetadata *m,
     const DmsD1PlayerWeaponMetadata *w, const unsigned char player[116],
     unsigned int action, unsigned int difficulty, DmsD1PlayerWeaponEvidence *out);
 
+/* Direct picture, renderer, possible flash, first sound and positive
+   Vclip play_time for a potential player action; no time/geometry,
+   inventory simulation or actual firing decision. Undeclared
+   requests are diagnostic failures, even when physical fallback
+   is possible; action 10/11 do not draw a new cockpit picture. */
+const char *dms_d1_resource_player_projectile(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1PlayerWeaponMetadata *equipment,
+    const DmsD1ProjectileMetadata *projectiles, const unsigned char player[116],
+    unsigned int action, unsigned int difficulty, int may_flash);
+/* Separate direct global declared-row paging loop (including separately
+   calculated nonzero-radius impact pages). */
+int dms_d1_resource_projectile_preload(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
+    const DmsD1ProjectileMetadata *projectiles);
+
 /* Selected save references to independently read DOS Registered PIG metadata. */
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]);
 /* Physical Robot_info access in the scheduled secondary explosion. */
