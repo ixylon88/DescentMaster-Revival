@@ -1650,11 +1650,116 @@ Testgruppen bestanden; bisherige Smart- und Kostenrouten
 ebenfalls regressionsgeprüft. Archiv unverändert;
 SVG gerendert und visuell geprüft; CI separat.
 
+### PR #183 – Wandressourcen: Wclip, Textur-Paging und Sounds
+
+Die [Detailreferenz zu physischen Wclips](../file-formats/D1_WALL_RESOURCES.md)
+(siehe [PR #183](https://github.com/ixylon88/DescentMaster-Revival/pull/183))
+verbindet die vorhandenen Textur-, Bitmap-, Sound- und
+Animationsprüfungen mit den 24-Byte-Wanddatensätzen der Spielstände.
+Ein Wclip belegt 66 Byte, hat maximal 20 Animationsframes und
+liefert **Textur-IDs**, nicht Bitmap-IDs. Die Zuordnung erfolgt
+über die bereits vollständig nach ihren bisherigen Kriterien
+geprüfte Texturtabelle.
+
+![Wandressourcen und getrennte Verbraucher](figures/d1-wall-resource-routes.svg)
+
+Sei c der signed Clip-Selektor einer Wand, n_c die Zahl
+ihrer aktiven Frames, N_T die Zahl deklarierter Texturen
+und t_(c,j) der signed Texturwert des j-ten Frames.
+Für die direkte Vorladeprüfung gilt:
+
+    P(c) = wahr, wenn c < 0;
+    P(c) = falsch, wenn c ≥ 30;
+    P(c) = ∧_(0≤j<n_c) [0 ≤ t_(c,j) < N_T], sonst.
+
+Ist n_c = −1, hat die Konjunktion keine Elemente, das
+Paging also keine Iteration. Eine solche Wclip-Zeile kann
+aber keine Tür animieren. Die 30 physischen Plätze sind
+weiterhin unabhängig von der lückenhaften Deklarationszahl.
+
+Eine mögliche Öffnungs- oder Schließaktion erfordert zudem
+1 ≤ n_c ≤ 20 und die aus PR #121 bekannte Bedingung
+für den signed Rohwert T_c der gesamten Animationsdauer:
+
+    Δ = floor(T_c/n_c) ≥ 1  ⇔  T_c ≥ n_c.
+
+Bei gültiger, nichtnegativer verstrichener Zeit τ
+errechnet der Originalcode den Frame bei Öffnung bzw.
+Schließung (vor den jeweiligen Endzustandsbedingungen) als
+
+    j_auf = floor(τ/Δ)
+    j_zu  = n_c − floor(τ/Δ) − 1.
+
+Bei Beschädigung/Explosion einer zerstörbaren Wand wird
+n_c, aber nicht die Türdauer T_c verwendet.
+Für WCF_TMAP1 (Bit 2) wird die Primärtextur auf beiden
+Segmentseiten ersetzt, ansonsten die Sekundärtextur. Der
+Quellcode erwartet im zweiten Fall einen nichtnulligen
+Frame-Texturwert und eine bereits vorhandene Sekundärtextur.
+Die erste Voraussetzung wird jetzt als lokale semantische
+Bedingung geprüft, die zweite braucht die konkreten
+gespeicherten Seiten. Im untersuchten Retail-Assembler
+sind beide Zuweisungen ohne diese Quellcode-Assertion
+sichtbar; ein tatsächlicher Fehler ist damit nicht belegt.
+
+Öffnen und Schließen wählen je einen eigenen signed
+Sound-Selektor. Dabei gilt: Jeder negative Wert bedeutet
+keine Wiedergabe. Nichtnegative Werte benötigen die
+bereits geprüften normalen und alternativen Sound-Zuordnungen.
+Beim Schließen wird im Original nur für den ersten Teil
+einer verbundenen Tür am Anfang der Aktion ein Sound
+abgerufen. Wir diagnostizieren einzelne mögliche Aktionen,
+nicht eine erzwungene Wiedergabesequenz.
+
+Bei WCF_EXPLODES (Bit 0) benötigt der Zerstörungspfad
+zusätzlich die festen Sound-IDs 31 und 11 und den kleinen
+Explosionsclip 2, einschließlich seiner vorhandenen
+Lebensdauer-/Darstellungsprüfung. Die Textur wird nach
+t > 0,75 s durch den letzten Frame ersetzt. Diese Zeit
+gehört zur festen Wandexplosion, nicht zur Türdauer.
+Die Explosionsdynamik wurde nicht nochmals implementiert.
+
+**Assembler:** 44 statisch geprüfte neue Anker: u. a.
+0x56024–0x56085 bestätigt die signed Clip- und Frame-
+Selektoren, den Wclip-Stride von 66 Byte und die
+Textur-zu-Bitmap-Zuordnung. 0x28219–0x28259 bestätigt den
+Bit-2-Test und die beiden seitenspezifischen 16-Bit-Stores
+für Primär- bzw. Sekundärtextur. Weitere Anker belegen die
+signed Türsounds, den Explosionszweig und die lange
+Explosions-Sound-ID. Die vollständige Liste öffentlicher
+Quellcode-Blob-IDs und Tests steht in der Detailreferenz.
+
+**Prüfbefund:** 837 synthetische und 14 private PIG-Kandidaten
+(16 bzw. 13 vom bestehenden Reader abgelehnt), 24.660
+physische Wclip-Zeilenvergleiche, 6.310 Paging- und 18.746
+Aktionsvergleiche ohne Oracle-Abweichung.
+15 exakte private Spielstand-Layoutkandidaten wurden mit
+der kompatiblen PIG-Tabelle querverglichen:
+1.008 Wanddatensätze (870 nichtnegative Clip-Selektoren),
+502 Türwand- und 44 zerstörbare Wanddatensätze. Alle 1.008
+Paging-Prüfungen und 1.048 möglichen Aktionen bestanden;
+alle 44 zerstörbaren Wanddatensätze sind dem Explosionspfad
+zugeordnet. Die Zahlen beschreiben Datensätze bzw.
+Kandidatenaktionen, nicht verschiedene physische Türen,
+passende Installationen oder tatsächlich gespielte Szenen.
+607 Ressourcen-, 1.452 PIG-, 15 Wandanimations- und
+332 Strukturprüfungen, 31 integrierte Gruppen und 87.450
+vorherige synthetische Projektil-Aktionsvergleiche bestanden.
+Das Archiv blieb unverändert. SVG gerendert und visuell
+geprüft; CI separat.
+
+Der optionale 152-Byte-Wclip-Metadatenblock nutzt den
+vorhandenen PIG-Durchlauf; bisherige ABI, Strukturdiagnose
+und Schreibfreigabe bleiben unverändert. Die
+Vorladeprüfung betrifft die gespeicherten Selektoren als
+Diagnose; beim Original-Resume werden die Leveldaten
+bereits vor den gespeicherten Wanddatensätzen geladen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Unmittelbar benötigte Wand-Ressourcen, danach gespeicherte
-   Powerups und neue Roboter mit den vorhandenen Ressourcenprüfungen
-   verbinden. Exakte Sonderkontakte, lebende Wandzustände
+1. Gespeicherte Powerups und neue Roboter mit den vorhandenen
+   Ressourcenprüfungen verbinden, danach die separat erprobten
+   Diagnosepfade zusammenführen. Exakte Sonderkontakte, lebende Wandzustände
    und FVI-Fallbacks bleiben separate Geometrieforschung; keine dynamische
    Spielsimulation als Voraussetzung der Schreibfreigabe.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-

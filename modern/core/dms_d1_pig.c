@@ -440,6 +440,46 @@ static int sound_mappings(PigReader *r, SoundReferences *sounds)
     return 1;
 }
 
+/* Wclip frames contain signed texture indices, not bitmap IDs.
+   The texture/effect pass and directory validation cover every
+   declared texture and its possible translated bitmap destinations.
+   Sparse Wclip slots are allowed independently of Num_wall_anims. */
+static int wall_clips(PigReader *r, DmsD1PigMetadata *m,
+    const SoundReferences *sounds, DmsD1WallMetadata *walls)
+{
+    unsigned char b[66];
+    unsigned int i, j, n, frames_count, flags, texture;
+    if (!count(r, 30U, &n)) return 0;
+    if (walls) {
+        walls->explosion_sound_ok = sounds->logical_ok[31];
+        walls->badass_sound_ok = sounds->logical_ok[11];
+    }
+    for (i = 0U; i < 30U; ++i) {
+        DmsD1WallClipRow *row = walls ? &walls->row[i] : NULL;
+        if (!take(r, b, sizeof(b))) return 0;
+        memcpy(m->wall_play_time[i], b, 4U);
+        frames_count = le16(b + 4U);
+        if (frames_count == 65535U) {
+            if (row) row->paging_ok = 1U; /* zero loop iterations */
+            continue;
+        }
+        if (frames_count < 1U || frames_count > 20U) return 0;
+        m->wall_frames[i] = (unsigned char)frames_count;
+        if (!row) continue;
+        flags = le16(b + 50U);
+        row->paging_ok = row->frame_write_ok = 1U;
+        row->explodes = (flags & 1U) != 0U;
+        row->open_sound_ok = (unsigned char)sound_reference(sounds, le16(b + 46U), 32768UL);
+        row->close_sound_ok = (unsigned char)sound_reference(sounds, le16(b + 48U), 32768UL);
+        for (j = 0U; j < frames_count; ++j) {
+            texture = le16(b + 6U + 2U*j);
+            if (texture >= m->textures) row->paging_ok = row->frame_write_ok = 0U;
+            if (!(flags & 4U) && texture == 0U) row->frame_write_ok = 0U;
+        }
+    }
+    return 1;
+}
+
 typedef struct EffectRange {
     unsigned long start;
     unsigned int count;
@@ -450,7 +490,8 @@ typedef struct EffectRange {
 static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     unsigned int *bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES],
     EffectRange *range, unsigned char sound_slots[SOUND_SET_BYTES],
-    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death)
+    DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
+    DmsD1WallMetadata *walls)
 {
     unsigned char maps[1600], linked[60];
     SoundReferences sounds;
@@ -471,7 +512,8 @@ static int effect_resources(PigReader *r, DmsD1PigMetadata *m,
     if (death) death->sound_ok = sounds.logical_ok[11];
     range->start = r->pos;
     range->count = n;
-    return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps);
+    return effects(r, n, bitmap_max, m, maps, vpage, linked, source_max, &sounds, texture_bitmaps) &&
+        wall_clips(r, m, &sounds, walls);
 }
 
 /* The earlier effects pass has already checked direct frame counts,
@@ -1247,7 +1289,8 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     DmsD1ExplosionBitmapMetadata *v, DmsD1ContainedMetadata *c,
     DmsD1PowerupBitmapMetadata *p, unsigned char powerup_pages[CLIP_SET_BYTES],
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
-    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles, unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
+    DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force, DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles, DmsD1WallMetadata *walls,
+    unsigned int *effect_bitmap_max, unsigned char texture_bitmaps[BITMAP_SET_BYTES])
 {
     unsigned int n, i, gun_starts[85];
     unsigned char b[22], indices[600], required[85], parents[10];
@@ -1261,8 +1304,7 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
     memset(required, 0, sizeof(required));
     memset(gun_starts, 0, sizeof(gun_starts));
     memset(pointers, 0, sizeof(pointers));
-    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart || projectiles) ? sound_slots : NULL, expiry, death) ||
-        !count(r, 30U, &n) || !frames(r, m->wall_frames, 30U, 66U, 20U, 1, NULL, m->wall_play_time, NULL, NULL) ||
+    if (!effect_resources(r, m, effect_bitmap_max, texture_bitmaps, &range, (e || smart || projectiles) ? sound_slots : NULL, expiry, death, walls) ||
         !count(r, 30U, &m->robots)) return 0;
     /* Read the joint table first so each robot can contribute its model
        requirement without retaining full lists or rereading records. */
@@ -1601,7 +1643,8 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force,
-    DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles)
+    DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles,
+    DmsD1WallMetadata *walls)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1631,6 +1674,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     if (force) memset(force, 0, sizeof(*force));
     if (equipment) memset(equipment, 0, sizeof(*equipment));
     if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
+    if (walls) memset(walls, 0, sizeof(*walls));
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
@@ -1659,7 +1703,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     if (r.limit < 4UL || r.limit > (unsigned long)length - 8UL ||
         !read_metadata(&r, &m, (explosion || bitmap_info || contained) ? &e : NULL,
             (bitmap_info || smart || projectiles) ? &v : NULL, contained ? &c : NULL, powerups ? &p : NULL,
-            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, projectiles, &effect_bitmap_max, textures)) goto done;
+            powerup_pages, expiry ? &x : NULL, death ? &y : NULL, smart ? &z : NULL, force ? &f : NULL, equipment ? &w : NULL, projectiles, walls, &effect_bitmap_max, textures)) goto done;
     /* The original CFILE size and raw position are signed 32-bit. */
     r.limit = (unsigned long)length;
     if (!take(&r, raw, sizeof(raw))) goto done;
@@ -1686,7 +1730,10 @@ done:
         if (smart) *smart = z;
         if (force) *force = f;
         if (equipment) *equipment = w;
-    } else if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
+    } else {
+        if (projectiles) memset(projectiles, 0, sizeof(*projectiles));
+        if (walls) memset(walls, 0, sizeof(*walls));
+    }
     return ok;
 }
 
@@ -1697,14 +1744,14 @@ int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata 
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force)
 {
     return metadata_extended(path, out, explosion, bitmap_info, contained,
-        powerups, expiry, death, smart, force, NULL, NULL);
+        powerups, expiry, death, smart, force, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_player_weapons(const char *path,
     DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons)
 {
     return metadata_extended(path, out, NULL, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, weapons, NULL);
+        NULL, NULL, NULL, NULL, weapons, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_projectiles(const char *path,
@@ -1713,7 +1760,14 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
     DmsD1ProjectileMetadata *projectiles)
 {
     return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
-        NULL, death, NULL, NULL, equipment, projectiles);
+        NULL, death, NULL, NULL, equipment, projectiles, NULL);
+}
+
+int dms_d1_pig_metadata_with_walls(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1WallMetadata *walls)
+{
+    return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
+        NULL, NULL, NULL, NULL, NULL, NULL, walls);
 }
 
 int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *out,

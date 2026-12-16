@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="666" viewBox="0 0 1000 666" role="img" aria-labelledby="title desc">
+  <title id="title">D1 – Wandressourcen: Paging und Aktionspfade</title>
+  <desc id="desc">Das Vorladen einer Wand folgt der gespeicherten Clip-ID unabhängig vom Wandtyp. Textur- und Bitmap-Indizes werden getrennt geprüft. Öffnen, Schließen und Zerstören verwenden unterschiedliche Sound- und Animationsressourcen.</desc>
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#52738c"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#172d42}.head{font-size:25px;font-weight:bold}.sub{font-size:14px;fill:#4c6176}.label{font-size:16px;font-weight:bold}.body{font-size:14px}.note{font-size:12px;fill:#4c6176}.box{stroke:#9bb2c3;stroke-width:1.4}.arrow{stroke:#52738c;stroke-width:2;fill:none;marker-end:url(#arr)}.skip{stroke-dasharray:6 4}
+    </style>
+  </defs>
+  <rect width="1000" height="666" rx="16" fill="#f5f8fc"/>
+  <text x="28" y="41" class="head">Wandressourcen – zwei getrennte Verbraucher</text>
+  <text x="28" y="64" class="sub">Eine Wandseite enthält eine Clip-ID; Vorder- und Rückseite erhalten beim Animieren denselben Texturwert.</text>
+  <rect class="box" x="337" y="83" width="326" height="48" rx="9" fill="#e9eef5"/>
+  <text x="500" y="112" class="label" text-anchor="middle">Wall[24 Byte] · clip_num (signed)</text>
+  <path class="arrow" d="M410 131V143H260V159"/>
+  <path class="arrow" d="M590 131V143H740V159"/>
+  <rect class="box" x="28" y="160" width="464" height="54" rx="9" fill="#dbeafe"/>
+  <text x="44" y="182" class="label">Paging (unabhängig vom Wandtyp)</text>
+  <text x="44" y="201" class="note">PAGING.C: signed clip_num &gt; −1</text>
+  <rect class="box" x="508" y="160" width="464" height="54" rx="9" fill="#dbeafe"/>
+  <text x="524" y="182" class="label">Mögliche Wandaktion</text>
+  <text x="524" y="201" class="note">WALL.C: Tür oder zerstörbare Wand</text>
+  <path class="arrow" d="M260 214V227"/>
+  <path class="arrow" d="M740 214V227"/>
+  <rect class="box" x="28" y="228" width="464" height="111" rx="9" fill="#fff2d8"/>
+  <text x="44" y="251" class="label">WallAnims[clip_num] · 66 Byte</text>
+  <text x="44" y="272" class="body">Negativer Selektor: überspringen</text>
+  <text x="44" y="293" class="body">num_frames = −1: keine Iteration</text>
+  <text x="44" y="318" class="body">Sonst: alle Frame-Textur-IDs im Bereich</text>
+  <rect class="box" x="508" y="228" width="464" height="111" rx="9" fill="#fff2d8"/>
+  <text x="524" y="251" class="label">Definierter Clip und Frame-Ziele</text>
+  <text x="524" y="272" class="body">1 ≤ n ≤ 20, T ≥ n bei Türanimationen</text>
+  <text x="524" y="293" class="body">WCF_TMAP1: Primärziel, Textur 0 erlaubt</text>
+  <text x="524" y="318" class="body">Sonst Sekundärziel: Textur-ID ≠ 0</text>
+  <path class="arrow" d="M260 339V354"/>
+  <rect class="box" x="28" y="355" width="464" height="106" rx="9" fill="#dff4ec"/>
+  <text x="44" y="378" class="label">Gemeinsame Textur-/Bitmap-Prüfung</text>
+  <text x="44" y="400" class="body">0 ≤ frame[i] &lt; Anzahl Texturen</text>
+  <text x="44" y="421" class="body">Textures[frame[i]] → GameBitmaps[ID]</text>
+  <text x="44" y="443" class="note">64×64, RLE/Raw, ein Low-Memory-Übersetzungsschritt</text>
+  <path class="arrow" d="M740 339V354"/>
+  <rect class="box" x="508" y="355" width="464" height="106" rx="9" fill="#e8e6f8"/>
+  <text x="524" y="378" class="label">Aktionsabhängiger Sound</text>
+  <text x="524" y="400" class="body">Öffnen → open_sound; Schließen → close_sound</text>
+  <text x="524" y="421" class="body">Negativer Selektor: kein Geräusch</text>
+  <text x="524" y="443" class="note">Nichtnegative IDs: beide vorhandenen Sound-Zuordnungen</text>
+  <path class="arrow" d="M740 461V477"/>
+  <rect class="box" x="508" y="478" width="464" height="120" rx="9" fill="#ffe9d7"/>
+  <text x="524" y="503" class="label">Zerstörbare Wand mit WCF_EXPLODES</text>
+  <text x="524" y="525" class="body">Feste Sounds 31 und 11; Small Explosion (Vclip 2)</text>
+  <text x="524" y="547" class="body">Letzter Texturframe nach t &gt; 0,75 s</text>
+  <text x="524" y="570" class="note">Direkte Clip-/Bitmap-Voraussetzungen; keine</text>
+  <text x="524" y="587" class="note">Simulation von Schaden, Position oder Explosionstakt.</text>
+  <rect class="box" x="28" y="478" width="464" height="120" rx="9" fill="#e9eef5"/>
+  <text x="44" y="503" class="label">Unterschied: Paging ≠ Animieren</text>
+  <text x="44" y="525" class="body">Frame-Textur 0 kann vorgeladen werden.</text>
+  <text x="44" y="547" class="body">Als Sekundärziel widerspricht sie der</text>
+  <text x="44" y="569" class="body">Quellcode-Annahme von wall_set_tmap_num.</text>
+  <text x="44" y="587" class="note">Kein Nachweis eines Absturzes im Retail-Spiel.</text>
+  <text x="28" y="632" class="sub">Die gespeicherten Wandressourcen werden nur diagnostiziert; keine neue Schreibfreigabe.</text>
+</svg>

@@ -90,6 +90,22 @@ typedef struct DmsD1ProjectileMetadata {
     unsigned char picture_ok[30];
 } DmsD1ProjectileMetadata;
 
+/* Optional physical Wclip summaries. The count is sparse; a -1 frame
+   count has no paging iterations, but cannot animate a door or wall.
+   All declared texture destinations already pass the shared bitmap
+   validation, so these predicates need only check the texture IDs.
+   Frame writes additionally exclude zero for secondary textures. */
+typedef struct DmsD1WallClipRow {
+    unsigned char paging_ok, frame_write_ok, open_sound_ok, close_sound_ok, explodes;
+} DmsD1WallClipRow;
+typedef struct DmsD1WallMetadata {
+    DmsD1WallClipRow row[30];
+    unsigned char explosion_sound_ok, badass_sound_ok;
+} DmsD1WallMetadata;
+
+int dms_d1_pig_metadata_with_walls(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1WallMetadata *walls);
+
 /* Physical weapon force inputs already consumed by the death pass.
    Keep all difficulties and raw signed little-endian values. */
 typedef struct DmsD1ExplosionForceMetadata {

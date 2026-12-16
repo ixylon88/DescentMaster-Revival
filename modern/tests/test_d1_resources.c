@@ -788,6 +788,68 @@ static void player_projectile_resources(void)
     check(dms_d1_resource_player_projectile(&m,&v,&w,&q,p,12U,0U,0)!=NULL, "bad action");
 }
 
+static void wall_resource_actions(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1WallMetadata w;
+    DmsD1ExplosionBitmapMetadata v;
+    unsigned char p[24];
+    const char *error;
+    DmsD1WallClipRow *r = &w.row[29];
+    memset(&m, 0, sizeof(m)); memset(&w, 0, sizeof(w));
+    memset(&v, 0, sizeof(v)); memset(p, 0, sizeof(p));
+    p[20] = 128U;
+    check(dms_d1_resource_wall_paging(&w, p), "negative paging selector ignored");
+    p[20] = 30U;
+    check(!dms_d1_resource_wall_paging(&w, p), "nonanimated paging physical bound");
+    p[20] = 29U; r->paging_ok = 1U;
+    check(dms_d1_resource_wall_paging(&w, p), "nonanimated wall paging");
+    p[16] = 2U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_OPEN);
+    check(error && !strcmp(error, "wall animation"), "undefined sparse clip cannot animate");
+    m.wall_frames[29] = 2U; put32(m.wall_play_time[29], 1UL);
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_OPEN);
+    check(error && !strcmp(error, "wall animation"), "zero door frame divisor");
+    put32(m.wall_play_time[29], 2UL); r->paging_ok = 0U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_OPEN);
+    check(error && !strcmp(error, "wall frame texture"), "frame texture reference");
+    r->paging_ok = 1U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_OPEN);
+    check(error && !strcmp(error, "wall secondary texture"), "zero overlay write");
+    r->frame_write_ok = r->open_sound_ok = 1U;
+    check(!dms_d1_resource_wall_action(&m, &w, NULL, p, DMS_D1_WALL_OPEN),
+        "opening independent of close sound and explosion data");
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_CLOSE);
+    check(error && !strcmp(error, "wall close sound"), "closing sound separately checked");
+    r->close_sound_ok = 1U; r->open_sound_ok = 0U;
+    check(!dms_d1_resource_wall_action(&m, &w, NULL, p, DMS_D1_WALL_CLOSE),
+        "closing independent of open sound");
+    check(dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST)!=NULL,
+        "action type mismatch");
+    p[16] = 1U; put32(m.wall_play_time[29], 0UL);
+    check(!dms_d1_resource_wall_action(&m, &w, NULL, p, DMS_D1_WALL_BLAST),
+        "ordinary blast uses frames not door duration or sound");
+    r->explodes = 1U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST);
+    check(error && !strcmp(error, "wall explosion sound"), "exploding wall long sound");
+    w.explosion_sound_ok = 1U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST);
+    check(error && !strcmp(error, "wall explosion sound"), "damaging explosion sound");
+    w.badass_sound_ok = 1U;
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST);
+    check(error && !strcmp(error, "wall explosion clip"), "fixed small explosion clip");
+    m.vclip_frames[2] = 2U; put32(m.vclip_play_time[2],65536UL);
+    error = dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST);
+    check(error && !strcmp(error, "wall explosion bitmap"), "fixed clip renderer");
+    v.vclip_draw_ok[2] = 1U;
+    check(!dms_d1_resource_wall_action(&m, &w, &v, p, DMS_D1_WALL_BLAST),
+        "exploding wall resources");
+    check(dms_d1_resource_wall_action(&m, &w, NULL, p, DMS_D1_WALL_BLAST)!=NULL,
+        "required explosion metadata absent");
+    check(!dms_d1_resource_wall_paging(NULL, p), "null paging input");
+    check(dms_d1_resource_wall_action(&m, &w, &v, NULL, 3U)!=NULL, "null action input");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -795,6 +857,7 @@ int main(void)
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
     player_weapon_routes();
     player_projectile_resources();
+    wall_resource_actions();
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();

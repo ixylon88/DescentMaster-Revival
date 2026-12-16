@@ -832,6 +832,41 @@ int dms_d1_resource_wall(const DmsD1PigMetadata *m, const unsigned char p[24])
     return play < 0x80000000UL && play >= m->wall_frames[id];
 }
 
+int dms_d1_resource_wall_paging(const DmsD1WallMetadata *walls,
+    const unsigned char wall[24])
+{
+    unsigned int id;
+    if (!walls || !wall) return 0;
+    id = wall[20];
+    /* PAGING.C compares signed clip_num against -1. */
+    return id >= 128U || (id < 30U && walls->row[id].paging_ok);
+}
+
+const char *dms_d1_resource_wall_action(const DmsD1PigMetadata *m,
+    const DmsD1WallMetadata *walls, const DmsD1ExplosionBitmapMetadata *bitmaps,
+    const unsigned char wall[24], unsigned int action)
+{
+    const DmsD1WallClipRow *row;
+    unsigned long play;
+    if (!m || !walls || !wall || action > DMS_D1_WALL_BLAST ||
+        wall[16] != (action == DMS_D1_WALL_BLAST ? 1U : 2U))
+        return "wall action input";
+    if (!dms_d1_resource_wall(m, wall)) return "wall animation";
+    row = &walls->row[wall[20]];
+    if (!row->paging_ok) return "wall frame texture";
+    if (!row->frame_write_ok) return "wall secondary texture";
+    if (action == DMS_D1_WALL_OPEN && !row->open_sound_ok) return "wall open sound";
+    if (action == DMS_D1_WALL_CLOSE && !row->close_sound_ok) return "wall close sound";
+    if (action == DMS_D1_WALL_BLAST && row->explodes) {
+        if (!walls->explosion_sound_ok || !walls->badass_sound_ok) return "wall explosion sound";
+        if (!bitmaps || !initial_fireball(m, 2U)) return "wall explosion clip";
+        play = le32(m->vclip_play_time[2]);
+        if (play && play < 0x80000000UL && !bitmaps->vclip_draw_ok[2])
+            return "wall explosion bitmap";
+    }
+    return NULL;
+}
+
 int dms_d1_door_time(unsigned long elapsed, unsigned int parts,
     unsigned int state)
 {
