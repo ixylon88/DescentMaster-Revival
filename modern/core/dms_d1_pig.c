@@ -1663,7 +1663,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force,
     DmsD1PlayerWeaponMetadata *equipment, DmsD1ProjectileMetadata *projectiles,
-    DmsD1WallMetadata *walls, DmsD1ActorMetadata *actors, unsigned char *morph_sound_ok)
+    DmsD1WallMetadata *walls, DmsD1ActorMetadata *actors, unsigned char *morph_sound_ok, DmsReadAccess *access)
 {
     PigReader r;
     DmsD1PigMetadata m;
@@ -1699,7 +1699,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
     if (out == NULL) return 0;
     memset(out, 0, sizeof(*out));
     if (path == NULL || !*path) return 0;
-    r.file = fopen(path, "rb");
+    r.file = DMS_READ_OPEN(access, path);
     if (r.file == NULL) return 0;
     memset(&m, 0, sizeof(m));
     memset(&e, 0, sizeof(e));
@@ -1739,7 +1739,7 @@ static int metadata_extended(const char *path, DmsD1PigMetadata *out,
         (unsigned int)bitmaps, positive, square, actors)) goto done;
     ok = 1;
 done:
-    if (fclose(r.file) != 0) ok = 0;
+    if (DMS_READ_CLOSE(access, r.file) != 0) ok = 0;
     if (ok) {
         *out = m;
         if (explosion) *explosion = e;
@@ -1760,7 +1760,7 @@ done:
     return ok;
 }
 
-int dms_d1_pig_resource_set(const char *path, DmsD1ResourceSet *set)
+int dms_d1_pig_resource_set_access(const char *path, DmsD1ResourceSet *set, DmsReadAccess *access)
 {
     int ok;
     if (!set) return 0;
@@ -1768,9 +1768,14 @@ int dms_d1_pig_resource_set(const char *path, DmsD1ResourceSet *set)
     ok = metadata_extended(path, &set->basic, &set->explosion, &set->bitmaps,
         &set->contained, &set->powerups, &set->expiry, &set->death, &set->smart,
         &set->force, &set->equipment, &set->projectiles, &set->walls,
-        &set->actors, &set->morph_sound_ok);
+        &set->actors, &set->morph_sound_ok, access);
     if (!ok) memset(set, 0, sizeof(*set));
     return ok;
+}
+
+int dms_d1_pig_resource_set(const char *path, DmsD1ResourceSet *set)
+{
+    return dms_d1_pig_resource_set_access(path, set, NULL);
 }
 
 int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata *out,
@@ -1780,14 +1785,14 @@ int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata 
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force)
 {
     return metadata_extended(path, out, explosion, bitmap_info, contained,
-        powerups, expiry, death, smart, force, NULL, NULL, NULL, NULL, NULL);
+        powerups, expiry, death, smart, force, NULL, NULL, NULL, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_player_weapons(const char *path,
     DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons)
 {
     return metadata_extended(path, out, NULL, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, weapons, NULL, NULL, NULL, NULL);
+        NULL, NULL, NULL, NULL, weapons, NULL, NULL, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_projectiles(const char *path,
@@ -1796,14 +1801,14 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
     DmsD1ProjectileMetadata *projectiles)
 {
     return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
-        NULL, death, NULL, NULL, equipment, projectiles, NULL, NULL, NULL);
+        NULL, death, NULL, NULL, equipment, projectiles, NULL, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_walls(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1WallMetadata *walls)
 {
     return metadata_extended(path, out, NULL, bitmaps, NULL, NULL,
-        NULL, NULL, NULL, NULL, NULL, NULL, walls, NULL, NULL);
+        NULL, NULL, NULL, NULL, NULL, NULL, walls, NULL, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_actors(const char *path, DmsD1PigMetadata *out,
@@ -1812,7 +1817,7 @@ int dms_d1_pig_metadata_with_actors(const char *path, DmsD1PigMetadata *out,
     DmsD1ProjectileMetadata *projectiles, DmsD1ActorMetadata *actors)
 {
     return metadata_extended(path, out, NULL, bitmaps, contained, powerups,
-        NULL, death, NULL, NULL, NULL, projectiles, NULL, actors, NULL);
+        NULL, death, NULL, NULL, NULL, projectiles, NULL, actors, NULL, NULL);
 }
 
 int dms_d1_pig_metadata_with_smart_children(const char *path, DmsD1PigMetadata *out,

@@ -17,7 +17,7 @@ MODES = ((0, True), (0, False), (1, False), (3, False), (7, False),
          (15, False), (23, False), (31, False))
 
 
-def review(exe, source, staged, game, intent, patches):
+def review(exe, source, staged, game, intent, patches, guarded=False):
     values = (intent.groups, intent.lives, intent.energy, intent.shields,
               intent.primary, intent.secondary, intent.inventory, intent.vulcan,
               *intent.secondary_ammo, intent.cloak, intent.invulnerable, intent.laser)
@@ -25,15 +25,18 @@ def review(exe, source, staged, game, intent, patches):
     args = ([str(exe), '--review-installation', str(source), str(staged), str(game)]
             if staged is not None else
             [str(exe), '--review-installation-plan', str(source), str(game)])
+    if guarded:
+        args[1] = '--guarded-' + args[1][2:]
     p = subprocess.run(args+list(map(str, (*values,*triples))), capture_output=True, text=True)
     lines = p.stdout.splitlines()
-    assert len(lines)==3 and not p.stderr, 'invalid review diagnostic'
+    assert len(lines)==(4 if guarded else 3) and not p.stderr, 'invalid review diagnostic'
+    scope = dict(item.split('=',1) for item in lines.pop(0).split()) if guarded else {}
     result = dict(item.split('=',1) for item in lines[0].split())
     result.update(line.split('=',1) for line in lines[1:])
     assert p.returncode == (3 if result['review']=='1' else 1)
     for phase in ('source','staged'):
         assert result[phase+'_pending'] == ('0' if result[phase]=='0' else '3')
-    return result
+    return {**result, **scope}
 
 
 def expect(result, status, plan, output, checked, context, staged_status='0'):
@@ -44,13 +47,13 @@ def expect(result, status, plan, output, checked, context, staged_status='0'):
         assert result['source']=='1'
 
 
-def compare_modes(exe, src, dst, game, data, stats, strict=True):
+def compare_modes(exe, src, dst, game, data, stats, strict=True, reviewer=review):
     for groups,noop in MODES:
         intent,modified,patches=edit(data,groups,noop)
         dst.write_bytes(modified)
-        plan=review(exe,src,None,game,intent,patches)
+        plan=reviewer(exe,src,None,game,intent,patches)
         expect(plan,'1','1/0','0/0','1/0','0')
-        actual=review(exe,src,dst,game,intent,patches)
+        actual=reviewer(exe,src,dst,game,intent,patches)
         if actual['review']=='1':
             expect(actual,'1','1/0','1/0','1/1','1','1')
             stats['incomplete reviewed copies']+=1
@@ -65,25 +68,25 @@ def compare_modes(exe, src, dst, game, data, stats, strict=True):
         assert src.read_bytes()==data and dst.read_bytes()==modified
 
 
-def negative_cases(exe,src,dst,game,data,stats):
+def negative_cases(exe,src,dst,game,data,stats,reviewer=review):
     intent,modified,patches=edit(data,31)
     dst.write_bytes(modified)
     for bad_plan in (patches[:-1], [patches[0],*patches], list(reversed(patches)),
                      [Patch(patches[0].file_offset,patches[0].original_value^1,patches[0].new_value),*patches[1:]]):
-        r=review(exe,src,dst,game,intent,bad_plan)
+        r=reviewer(exe,src,dst,game,intent,bad_plan)
         expect(r,'4','1/5','0/0','1/0','0')
         stats['bad plans rejected']+=1
         assert dst.read_bytes()==modified
     for at in (len(modified)-1,0,5032,BASE+40):
         bad=bytearray(modified);bad[at]^=1
         dst.write_bytes(bad)
-        r=review(exe,src,dst,game,intent,patches)
+        r=reviewer(exe,src,dst,game,intent,patches)
         expect(r,'5','1/0','1/6','1/0','0')
         assert dst.read_bytes()==bad
         stats['bad outputs rejected']+=1
     for bad in (modified[:-1],modified+b'\0'):
         dst.write_bytes(bad)
-        r=review(exe,src,dst,game,intent,patches)
+        r=reviewer(exe,src,dst,game,intent,patches)
         expect(r,'5','1/0','1/6','1/0','0')
         assert dst.read_bytes()==bad
         stats['bad outputs rejected']+=1
@@ -95,9 +98,9 @@ def negative_cases(exe,src,dst,game,data,stats):
     bad=bytearray(modified);bad[BASE+42]=255
     plan=[Patch(i,a,b) for i,(a,b) in enumerate(zip(data,bad)) if a!=b]
     dst.write_bytes(bad)
-    r=review(exe,src,None,game,intent,plan)
+    r=reviewer(exe,src,None,game,intent,plan)
     expect(r,'1','1/0','0/0','1/0','0')
-    r=review(exe,src,dst,game,intent,plan)
+    r=reviewer(exe,src,dst,game,intent,plan)
     expect(r,'6','1/0','1/0','1/1','1','2')
     assert r['staged_section']=='player weapon physical row',r
     stats['byte-perfect but resource-invalid copies held']+=1
@@ -105,17 +108,17 @@ def negative_cases(exe,src,dst,game,data,stats):
     # The public research APIs cannot prove physical distinctness;
     # at least reject the identical path string, even for a no-op.
     intent,_,patches=edit(data,0,True)
-    r=review(exe,src,src,game,intent,patches)
+    r=reviewer(exe,src,src,game,intent,patches)
     expect(r,'2','0/0','0/0','0/0','0')
     stats['same path rejected']+=1
 
     # Requested but unavailable source / context.
-    r=review(exe,src,dst,game/'missing',intent,patches)
+    r=reviewer(exe,src,dst,game/'missing',intent,patches)
     expect(r,'3','0/0','0/0','0/0','0')
     stats['source context holds']+=1
 
 
-def synthetic(exe):
+def synthetic(exe,reviewer=review):
     stats=Counter()
     data,_,rdl,_,_,_=fixture()
     data=bytes(header(data))
@@ -126,8 +129,8 @@ def synthetic(exe):
         (game/'DESCENT.PIG').write_bytes(valid_pig())
         (game/'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',rdl))
         initial=contents(game)
-        compare_modes(exe,src,dst,game,data,stats)
-        negative_cases(exe,src,dst,game,data,stats)
+        compare_modes(exe,src,dst,game,data,stats,reviewer=reviewer)
+        negative_cases(exe,src,dst,game,data,stats,reviewer=reviewer)
         assert contents(game)==initial and src.read_bytes()==data
     print('Synthetic installation review:',dict(stats))
 
@@ -140,7 +143,7 @@ def file_digest(path):
     return h.digest()
 
 
-def reference(exe,archive):
+def reference(exe,archive,reviewer=review):
     initial=file_digest(archive)
     groups,saves=archive_groups(archive)
     stats=Counter()
@@ -162,8 +165,8 @@ def reference(exe,archive):
                         continue
                     stats['accepted source combinations']+=1
                     accepted.add(digest)
-                    compare_modes(exe,src,dst,game,data,stats,strict=False)
-                    negative_cases(exe,src,dst,game,data,stats)
+                    compare_modes(exe,src,dst,game,data,stats,strict=False,reviewer=reviewer)
+                    negative_cases(exe,src,dst,game,data,stats,reviewer=reviewer)
                 check_group(game,group)
     stats['unique source saves']=len(saves)
     stats['unique saves with reviewed combinations']=len(accepted)

@@ -47,4 +47,10 @@ DmsD1ReviewStatus dms_d1_review_installation_staged(const char *source,
     const DmsBytePatch *bytes, unsigned int count,
     DmsD1InstallationReviewReport *report);
 
+/* Adapter entry: the reader owns identity/stability guarantees. */
+DmsD1ReviewStatus dms_d1_review_installation_access(const char *source,
+    const char *staged, int with_output, const char *game_dir,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
+    unsigned int count, DmsD1InstallationReviewReport *out, DmsReadAccess *access);
+
 #endif

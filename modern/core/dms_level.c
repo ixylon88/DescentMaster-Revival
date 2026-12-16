@@ -207,7 +207,7 @@ static DmsLevelStatus read_hog(FILE *input, long size, const char *entry,
 
 static DmsLevelStatus read_level(const char *path, const char *entry,
     DmsLevelMetadata *result, DmsD1Geometry *geometry,
-    DmsD1LevelIndex *index, FILE **stream)
+    DmsD1LevelIndex *index, FILE **stream, DmsReadAccess *access)
 {
     FILE *input;
     long size;
@@ -223,7 +223,7 @@ static DmsLevelStatus read_level(const char *path, const char *entry,
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
     errno = 0;
-    input = fopen(path, "rb");
+    input = DMS_READ_OPEN(access, path);
     if (input == NULL) {
 #ifdef ENOENT
         if (errno == ENOENT) {
@@ -243,7 +243,7 @@ static DmsLevelStatus read_level(const char *path, const char *entry,
         *stream = input;
         return status;
     }
-    if (fclose(input) != 0 && status == DMS_LEVEL_OK) {
+    if (DMS_READ_CLOSE(access, input) != 0 && status == DMS_LEVEL_OK) {
         status = DMS_LEVEL_IO_ERROR;
     }
     if (status != DMS_LEVEL_OK) {
@@ -256,7 +256,7 @@ static DmsLevelStatus read_level(const char *path, const char *entry,
 DmsLevelStatus dms_read_d1_level_metadata(const char *path, const char *entry,
     DmsLevelMetadata *result)
 {
-    return read_level(path, entry, result, NULL, NULL, NULL);
+    return dms_read_d1_level_metadata_access(path, entry, result, NULL);
 }
 
 DmsLevelStatus dms_read_d1_level_geometry(const char *path, const char *entry,
@@ -266,12 +266,19 @@ DmsLevelStatus dms_read_d1_level_geometry(const char *path, const char *entry,
         if (result) memset(result, 0, sizeof(*result));
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
-    return read_level(path, entry, result, geometry, NULL, NULL);
+    return read_level(path, entry, result, geometry, NULL, NULL, NULL);
 }
 
 DmsLevelStatus dms_open_d1_level_index(const char *path, const char *entry,
     DmsLevelMetadata *result, DmsD1Geometry *geometry,
     DmsD1LevelIndex *index, FILE **stream)
+{
+    return dms_open_d1_level_index_access(path, entry, result, geometry, index, stream, NULL);
+}
+
+DmsLevelStatus dms_open_d1_level_index_access(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsD1Geometry *geometry, DmsD1LevelIndex *index,
+    FILE **stream, DmsReadAccess *access)
 {
     if (stream) *stream = NULL;
     if (!geometry || !index || !stream) {
@@ -279,7 +286,13 @@ DmsLevelStatus dms_open_d1_level_index(const char *path, const char *entry,
         if (geometry) memset(geometry, 0, sizeof(*geometry));
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
-    return read_level(path, entry, result, geometry, index, stream);
+    return read_level(path, entry, result, geometry, index, stream, access);
+}
+
+DmsLevelStatus dms_read_d1_level_metadata_access(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsReadAccess *access)
+{
+    return read_level(path, entry, result, NULL, NULL, NULL, access);
 }
 
 const char *dms_level_status_text(DmsLevelStatus status)

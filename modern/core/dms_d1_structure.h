@@ -1,6 +1,8 @@
 #ifndef DMS_D1_STRUCTURE_H
 #define DMS_D1_STRUCTURE_H
 
+#include "dms_read_access.h"
+
 /* Structural check only; success is never permission to write. */
 typedef enum DmsD1StructureStatus {
     DMS_D1_STRUCTURE_OK = 0,
@@ -83,5 +85,10 @@ DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report, DmsD1PositionReport *positions,
     DmsD1LocationReport *locations);
+
+DmsD1StructureStatus dms_locate_d1_integrated_positions_access(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions,
+    DmsD1LocationReport *locations, DmsReadAccess *access);
 
 #endif

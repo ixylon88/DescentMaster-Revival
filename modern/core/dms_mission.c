@@ -170,7 +170,7 @@ static DmsMissionStatus parse_msn(FILE *f, DmsMissionTarget *out)
     return out->level_file[0] ? DMS_MISSION_OK : DMS_MISSION_LEVEL_NOT_FOUND;
 }
 
-static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissionTarget *out)
+static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissionTarget *out, DmsReadAccess *access)
 {
     unsigned char header[8], data[21];
     const unsigned char *end;
@@ -179,12 +179,12 @@ static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissio
     char name[13], path[260];
     DmsMissionStatus status;
     int ok;
-    f = fopen(save, "rb");
+    f = DMS_READ_OPEN(access, save);
     if (f == NULL) return DMS_MISSION_SAVE_ERROR;
     ok = fread(header, 1U, sizeof(header), f) == sizeof(header) &&
          fseek(f, 0x13A4L, SEEK_SET) == 0 &&
          fread(data, 1U, sizeof(data), f) == sizeof(data);
-    if (fclose(f) != 0 || !ok) return DMS_MISSION_SAVE_ERROR;
+    if (DMS_READ_CLOSE(access, f) != 0 || !ok) return DMS_MISSION_SAVE_ERROR;
     if (memcmp(header, "DGSS", 4U) || le32(header + 4U) != 7UL) return DMS_MISSION_UNSUPPORTED;
     between = le32(data);
     if (between > 1UL) return DMS_MISSION_UNSUPPORTED;
@@ -215,7 +215,7 @@ static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissio
     strcpy(out->alternate_hog, out->mission);
     strcat(out->alternate_hog, ".HOG");
     errno = 0;
-    f = fopen(path, "rb");
+    f = DMS_READ_OPEN(access, path);
     if (f == NULL) {
 #ifdef ENOENT
         if (errno == ENOENT) return DMS_MISSION_DESCRIPTOR_MISSING;
@@ -223,20 +223,26 @@ static DmsMissionStatus read_target(const char *save, const char *dir, DmsMissio
         return DMS_MISSION_IO_ERROR;
     }
     status = parse_msn(f, out);
-    if (fclose(f) != 0 && status == DMS_MISSION_OK) status = DMS_MISSION_IO_ERROR;
+    if (DMS_READ_CLOSE(access, f) != 0 && status == DMS_MISSION_OK) status = DMS_MISSION_IO_ERROR;
+    return status;
+}
+
+static DmsMissionStatus read_mission_access(const char *save_path,
+    const char *game_dir, DmsMissionTarget *result, DmsReadAccess *access)
+{
+    DmsMissionStatus status;
+    if (result == NULL) return DMS_MISSION_INVALID_ARGUMENT;
+    memset(result, 0, sizeof(*result));
+    if (save_path == NULL || !*save_path || game_dir == NULL || !*game_dir) return DMS_MISSION_INVALID_ARGUMENT;
+    status = read_target(save_path, game_dir, result, access);
+    if (status != DMS_MISSION_OK) memset(result, 0, sizeof(*result));
     return status;
 }
 
 DmsMissionStatus dms_read_d1_mission_target(const char *save_path,
     const char *game_dir, DmsMissionTarget *result)
 {
-    DmsMissionStatus status;
-    if (result == NULL) return DMS_MISSION_INVALID_ARGUMENT;
-    memset(result, 0, sizeof(*result));
-    if (save_path == NULL || !*save_path || game_dir == NULL || !*game_dir) return DMS_MISSION_INVALID_ARGUMENT;
-    status = read_target(save_path, game_dir, result);
-    if (status != DMS_MISSION_OK) memset(result, 0, sizeof(*result));
-    return status;
+    return read_mission_access(save_path, game_dir, result, NULL);
 }
 
 const char *dms_mission_status_text(DmsMissionStatus status)
@@ -255,7 +261,7 @@ const char *dms_mission_status_text(DmsMissionStatus status)
 }
 
 static DmsLevelStatus read_asset(const char *dir, const char *asset,
-    const char *entry, DmsLevelSource source, DmsResolvedLevel *out)
+    const char *entry, DmsLevelSource source, DmsResolvedLevel *out, DmsReadAccess *access)
 {
     char path[260];
     DmsLevelStatus status;
@@ -264,15 +270,15 @@ static DmsLevelStatus read_asset(const char *dir, const char *asset,
     if (!join(path, sizeof(path), dir, asset)) {
         return DMS_LEVEL_INVALID_ARGUMENT;
     }
-    status = dms_read_d1_level_metadata(path, entry, &out->metadata);
+    status = dms_read_d1_level_metadata_access(path, entry, &out->metadata, access);
     if (status == DMS_LEVEL_OK) {
         out->source = source;
     }
     return status;
 }
 
-DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
-    const DmsMissionTarget *target, DmsResolvedLevel *result)
+static DmsLevelStatus resolve_level_access(const char *game_dir,
+    const DmsMissionTarget *target, DmsResolvedLevel *result, DmsReadAccess *access)
 {
     DmsLevelStatus status;
 
@@ -289,23 +295,29 @@ DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
     }
 
     status = read_asset(game_dir, target->level_file, NULL,
-                        DMS_LEVEL_SOURCE_LOOSE, result);
+                        DMS_LEVEL_SOURCE_LOOSE, result, access);
     if (status != DMS_LEVEL_FILE_MISSING) {
         return status;
     }
     if (target->alternate_hog[0]) {
         status = read_asset(game_dir, target->alternate_hog, target->level_file,
-                            DMS_LEVEL_SOURCE_MISSION_HOG, result);
+                            DMS_LEVEL_SOURCE_MISSION_HOG, result, access);
         if (status != DMS_LEVEL_FILE_MISSING && status != DMS_LEVEL_NOT_FOUND) {
             return status;
         }
     }
     return read_asset(game_dir, "DESCENT.HOG", target->level_file,
-                      DMS_LEVEL_SOURCE_BASE_HOG, result);
+                      DMS_LEVEL_SOURCE_BASE_HOG, result, access);
 }
 
-DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
-    const char *game_dir, DmsD1ResolvedResources *out)
+DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
+    const DmsMissionTarget *target, DmsResolvedLevel *result)
+{
+    return resolve_level_access(game_dir, target, result, NULL);
+}
+
+DmsD1ResolutionStatus dms_resolve_d1_installation_access(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *out, DmsReadAccess *access)
 {
     if (!out) return DMS_D1_RESOLUTION_ARGUMENT;
     memset(out, 0, sizeof(*out));
@@ -314,12 +326,12 @@ DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
     out->mission_status = DMS_MISSION_INVALID_ARGUMENT;
     out->level_status = DMS_LEVEL_INVALID_ARGUMENT;
     if (!save_path || !*save_path || !game_dir || !*game_dir) return out->status;
-    out->mission_status = dms_read_d1_mission_target(save_path, game_dir, &out->target);
+    out->mission_status = read_mission_access(save_path, game_dir, &out->target, access);
     if (out->mission_status != DMS_MISSION_OK)
         return out->status = DMS_D1_RESOLUTION_MISSION;
     if (out->target.between_levels)
         return out->status = DMS_D1_RESOLUTION_BETWEEN_LEVELS;
-    out->level_status = dms_resolve_d1_level(game_dir, &out->target, &out->level);
+    out->level_status = resolve_level_access(game_dir, &out->target, &out->level, access);
     if (out->level_status != DMS_LEVEL_OK)
         return out->status = DMS_D1_RESOLUTION_LEVEL;
     if (!join(out->pig_path, sizeof(out->pig_path), game_dir, "DESCENT.PIG") ||
@@ -328,4 +340,10 @@ DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
         return out->status;
     }
     return out->status = DMS_D1_RESOLUTION_SELECTED;
+}
+
+DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *out)
+{
+    return dms_resolve_d1_installation_access(save_path, game_dir, out, NULL);
 }

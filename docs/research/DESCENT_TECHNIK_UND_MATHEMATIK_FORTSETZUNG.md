@@ -2149,6 +2149,128 @@ im Originalspiel. Einzelheiten und Reproduktion:
 [D1_INSTALLATION_REVIEW.md](../file-formats/D1_INSTALLATION_REVIEW.md).
 Windows-CI separat.
 
+## Dateibindung über einen gemeinsamen Lesekontext (PR #188, Issue #54)
+
+Ein gleicher Pfad ist noch keine gleiche Datei. Vorher hat der
+installationsgebundene Review zwar bei erneuter Auflösung
+gleiche Pfadzeichenketten und Metadaten verlangt, die Parser
+aber jeweils separat per Pfad öffnen lassen. Ein Name kann
+zwischen zwei Öffnungen auf ein anderes Objekt zeigen oder
+zwei unterschiedliche Namen können dasselbe Objekt bezeichnen
+(z. B. Hardlinks).
+
+![Pfadsubstitution, gehaltenes Dateiobjekt und native Stabilitätsprüfung](figures/d1-read-scope.svg)
+
+Für einen Pfad \(p\) und einen Zeitpunkt \(t\) bezeichnen
+wir die native Identität des aufgelösten Dateiobjekts mit
+\(J_t(p)\). Identische Pfadzeichenketten garantieren nicht
+\(J_{t_0}(p)=J_{t_1}(p)\). Umgekehrt gilt für einen Hardlink
+mit zwei verschiedenen Namen auch
+
+\[
+p\ne q,\qquad J_{t_0}(p)=J_{t_0}(q).
+\]
+
+Der neue optionale DmsReadAccess bindet alle Lesephasen
+an einen gemeinsamen, nicht globalen Kontext. Der native
+Adapter öffnet Quelle und Kopie vorab, hält die tatsächlich
+benutzten MSN-, RDL-, HOG- und PIG-Streams und verwendet
+denselben FILE-Zeiger nach Rückgabe und Rewind wieder.
+Auch Versuche mit fehlender höherprioritärer Ressource
+werden im Kontext gespeichert. Nur ENOENT erlaubt den
+bisherigen Fallback; andere Öffnungsfehler halten an.
+Acht Einträge genügen für die maximal sieben erwarteten
+Pfade plus Reserve; keine stille Verdrängung.
+
+Seien \(H_p\) das bei der ersten erfolgreichen Öffnung
+gehaltene Dateiobjekt und \(M_t\) seine beobachteten
+Metadaten. Der Abschluss verlangt für jeden geöffneten
+Pfad
+
+\[
+J(H_p)=J_{t_1}(p),\qquad
+M_{t_0}(H_p)=M_{t_1}(H_p)=M_{t_1}(p).
+\]
+
+Für jeden ursprünglich fehlenden Pfad wird erneut
+Abwesenheit verlangt. Unterschiedlich benannte Objekte
+mit gleicher nativer Identität werden konservativ
+abgewiesen; insbesondere muss die Kopie physisch von
+der Quelle getrennt sein. Die erfolgreiche Beobachtung
+heißt STABLE_OBSERVED und ist unabhängig von INCOMPLETE
+und pending=3 des semantischen Reviews.
+
+**Native Adapter:** Linux (POSIX.1-2008) vergleicht Device,
+Inode, Größe, mtime/ctime mit Nanosekunden und Linkzahl;
+gehaltene Deskriptoren bleiben auch bei einer Pfadsubstitution
+auf dem alten Objekt. Andere Prozesse können dennoch
+in-place schreiben. Unter Win32 öffnet CreateFileA mit
+GENERIC_READ und FILE_SHARE_READ, also ohne Freigabe für
+gewöhnliche Schreib-/Löschzugriffe; Volumeseriennummer,
+File Index, Größe, Zeitfelder und Linkzahl werden geprüft.
+Der abschließende Win32-Namensvergleich verwendet zusätzliche
+Handle-Öffnungen nur für Metadaten. Die portable ANSI-C89-
+Formatlogik besitzt keine Abhängigkeit von OS-APIs; der
+historische Watcom-Build erhält weiterhin den bisherigen
+Pfadzugriff und keinen impliziten Stabilitätsnachweis.
+
+Es handelt sich **nicht** um einen kryptographischen
+Nachweis identischer Bytes, eine atomare Momentaufnahme
+aller Dateien oder eine Sperre bis zur späteren Aktivierung.
+Aliasprüfung und erneute Metadatenbeobachtung ersetzen
+keine historische Ressourcenidentität. Die Editor-
+Schreibfreigabe bleibt unverändert.
+
+**Lokaler Prüfbefund:** GCC 14.2.0/C89/UBSan: 47 native
+Scope-, 332 Struktur-, 109 Orchestrierungs- und 152 Missionsprüfungen
+bestanden. Unter Linux wurden Dot-/Hardlink-/Symlink-Aliase,
+gleichzeitiges Ausleihen desselben Streams, das Erscheinen
+eines zuvor fehlenden Pfads, Namenssubstitution sowie
+In-place-Größenänderung und gleichlange Überschreibung
+gezielt geprüft. Beim Namensaustausch liest der gehaltene
+Stream weiterhin das ursprüngliche Objekt; die abschließende
+Identitätsprüfung hält an. Die Win32-spezifischen Sperrtests
+sind separat in CI enthalten. Frühere 20 Installations-
+szenarien, 31 integrierte Gruppen, 696 PIG-Metadaten-,
+25 Snapshot- und 3 Geometrie-/Policy-Vergleiche bestanden.
+
+Synthetischer Differenzialtest: 33 gleiche Prüfberichte/
+Entscheidungen, 32 STABLE_OBSERVED, 121 Datenstream-
+Öffnungen, 32 festgehaltene fehlende Pfade und 249
+Wiederverwendungen. Zwei physische Quell-/Kopienaliase
+werden zusätzlich vor dem Kandidatencheck gehalten. Drei
+Missionsrouten prüfen die Anzahl der tatsächlich gebundenen
+Abhängigkeiten (Basis-HOG, alternativer HOG, lose RDL).
+
+**Anonymisierte Referenz:** Die 195 Kombinationen und
+56 passenden Quellen aus PR #187 erneut verarbeitet.
+Alle 448 Pläne und 448 Ist-Kopien blieben INCOMPLETE
+(56 No-op, 392 bearbeitet); dieselben erwarteten Holds
+(224 Plan, 336 Ausgabe, 56 Semantik, 56 identischer Pfad,
+56 fehlender Kontext). Insgesamt 1.680 übereinstimmende
+Entscheidungen/Berichte, davon 1.624 STABLE_OBSERVED.
+6.048 Datenstreams wurden geöffnet, 1.674 fehlende Pfade
+festgehalten und 11.758 Streams erfolgreich wiederverwendet.
+Für die Datenstream-Zugriffe ergibt sich
+
+\[
+\frac{11758}{6048+11758}\approx 66{,}0\%.
+\]
+
+Das ist der Anteil der Wiederverwendungen unter erfolgreichen
+Datenstream-Entleihungen, keine Laufzeitmessung und keine
+Anzahl insgesamt vermiedener OS-Handles. Quelle, Kopien und
+Ressourcen blieben während der Prüfungen unverändert;
+private Archivdaten und Prüfsummen bleiben privat.
+
+Quellen: [C89-Zugriffsvertrag](../../modern/core/dms_read_access.h),
+[nativer Lesekontext](../../modern/platform/dms_read_scope.c),
+[Scope-Tests](../../modern/tests/test_read_scope.c),
+[Differenzialtreiber](../../modern/tools/verify_d1_guarded_review.py),
+[technische Details und Reproduktion](../file-formats/D1_READ_SCOPE.md).
+[PR #188](https://github.com/ixylon88/DescentMaster-Revival/pull/188).
+CI separat; keine Originalspieltests und keine Editor-Aktivierung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2156,10 +2278,12 @@ Windows-CI separat.
    während einer Bearbeitung getrennt von der nicht rückwirkend
    rekonstruierbaren historischen Herkunft behandeln. Keine
    automatische Akzeptanz auf Basis einer plausiblen Geometrie.
-2. Die jetzt vorhandene gemeinsame Staging-Prüfung um einen
-   expliziten Vertrag zur stabilen, physisch getrennten
-   Dateiverwendung ergänzen; mögliche Dateisubstitutionen
-   und Aliase abgrenzen. Keine voreilige Editor-Schreibfreigabe.
+2. Den jetzt vorhandenen nativen Lesekontext für die spätere
+   Aktivierung abgrenzen: auf Linux nur beobachtete Stabilität,
+   auf Win32 gewöhnliche konkurrierende Schreib-/Löschzugriffe
+   bis zum Schließen ausgeschlossen. Eine spätere Aktivierung
+   braucht einen gesonderten Vertrag ohne zwischenzeitliche
+   Substitution; keine voreilige Editor-Schreibfreigabe.
 3. Reproduzierbaren Testplan für unveränderte und bearbeitete
    Spielstandkopien vorbereiten; im Originalspiel testen.
    Zeitliche Simulation, FVI-Fallbacks und Cache-Historien

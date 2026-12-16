@@ -42,17 +42,19 @@ DmsD1StructureStatus dms_locate_d1_positions(const char *path,
     return locate_stub(path, pig, level, entry, s, p, l);
 }
 
-DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
+DmsD1StructureStatus dms_locate_d1_integrated_positions_access(const char *path,
     const char *pig, const char *level, const char *entry,
-    DmsD1StructureReport *s, DmsD1PositionReport *p, DmsD1LocationReport *l)
+    DmsD1StructureReport *s, DmsD1PositionReport *p, DmsD1LocationReport *l, DmsReadAccess *access)
 {
+    (void)access;
     ++integrated_calls;
     return locate_stub(path, pig, level, entry, s, p, l);
 }
 
-DmsD1ResolutionStatus dms_resolve_d1_installation(const char *path,
-    const char *dir, DmsD1ResolvedResources *r)
+DmsD1ResolutionStatus dms_resolve_d1_installation_access(const char *path,
+    const char *dir, DmsD1ResolvedResources *r, DmsReadAccess *access)
 {
+    (void)access;
     ++resolutions;
     check(!strcmp(path, resolutions == 1U ? original : staged) &&
         !strcmp(dir, "synthetic"), "installation path and directory");

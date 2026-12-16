@@ -1,0 +1,172 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include "../platform/dms_read_scope.h"
+#include <errno.h>
+#include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#endif
+
+static const char one[] = "dms-read-scope-one.tmp";
+static const char two[] = "dms-read-scope-two.tmp";
+static const char three[] = "dms-read-scope-three.tmp";
+static int checks, fails;
+
+static void check(int ok, const char *label)
+{
+    ++checks;
+    if (!ok) { ++fails; fprintf(stderr, "FAIL: %s\n", label); }
+}
+static int create(const char *path, int value)
+{
+    FILE *f = fopen(path, "wb");
+    int ok;
+    if (!f) return 0;
+    ok = fputc(value, f) == value;
+    return fclose(f) == 0 && ok;
+}
+static int linked(const char *path, const char *target)
+{
+#ifdef _WIN32
+    return CreateHardLinkA(path, target, NULL) != 0;
+#else
+    return link(target, path) == 0;
+#endif
+}
+static FILE *get(DmsReadScope *s, const char *path)
+{
+    DmsReadAccess *a = dms_read_scope_access(s);
+    return a->open(a->context, path);
+}
+static int put(DmsReadScope *s, FILE *f)
+{
+    DmsReadAccess *a = dms_read_scope_access(s);
+    return a->close(a->context, f);
+}
+static void finish(DmsReadScope *s, DmsReadScopeStatus expected,
+    unsigned int opened, unsigned int missing, unsigned int reused)
+{
+    DmsReadScopeReport r;
+    check(dms_read_scope_finish(s, &r) == expected && r.status == expected,
+        "scope final status");
+    check(r.opened == opened && r.missing == missing && r.reused == reused,
+        "exact scope acquisition counters");
+}
+
+/* Called by the native structure diagnostic; fixtures never use user paths. */
+int dms_test_read_scope(void)
+{
+    DmsReadScope *s;
+    FILE *f, *g;
+    int rc;
+#ifndef _WIN32
+    struct timespec stamp[2];
+#endif
+#ifdef _WIN32
+    HANDLE writer;
+#endif
+    remove(one); remove(two); remove(three);
+    check(create(one, 'A') && create(two, 'B'), "create distinct files");
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && fgetc(f) == 'A' && fgetc(f) == EOF && put(s, f) == 0,
+        "first read and release");
+    g = get(s, one);
+    check(g && g == f && fgetc(g) == 'A' && !feof(g) && put(s, g) == 0,
+        "same stream rewound, EOF cleared");
+    g = get(s, two);
+    check(g && g != f && fgetc(g) == 'B' && put(s, g) == 0,
+        "distinct file object");
+    finish(s, DMS_SCOPE_STABLE_OBSERVED, 2U, 0U, 1U);
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin first alias");
+    check(get(s, "./dms-read-scope-one.tmp") == NULL && errno != ENOENT,
+        "dot alias does not become a resource miss");
+    finish(s, DMS_SCOPE_ALIAS, 2U, 0U, 0U);
+
+    check(linked(three, one), "create hardlink");
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0 && get(s, three) == NULL, "hardlink held");
+    finish(s, DMS_SCOPE_ALIAS, 2U, 0U, 0U);
+    check(remove(three) == 0, "remove hardlink");
+#ifndef _WIN32
+    check(symlink(one, three) == 0, "create symlink");
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0 && get(s, three) == NULL, "symlink held");
+    finish(s, DMS_SCOPE_ALIAS, 2U, 0U, 0U);
+    check(remove(three) == 0, "remove symlink");
+#endif
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && get(s, one) == NULL && put(s, f) == 0, "overlapping borrow held");
+    finish(s, DMS_SCOPE_BUSY, 1U, 0U, 0U);
+
+    s = dms_read_scope_create();
+    check(get(s, three) == NULL && errno == ENOENT, "record absent path");
+    check(create(three, 'C'), "create higher priority path");
+    check(get(s, three) == NULL && errno == ENOENT, "do not silently change selection");
+    finish(s, DMS_SCOPE_CHANGED, 0U, 1U, 0U);
+    check(remove(three) == 0, "remove higher priority fixture");
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin before replacement");
+    rc = rename(one, three);
+#ifdef _WIN32
+    check(rc != 0, "rename denied with read-only share");
+    writer = CreateFileA(one, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    check(writer == INVALID_HANDLE_VALUE, "ordinary writer denied");
+    if (writer != INVALID_HANDLE_VALUE) CloseHandle(writer);
+    check(!DeleteFileA(one), "delete denied");
+    g = get(s, one);
+    check(g && g == f && fgetc(g) == 'A' && put(s, g) == 0, "read retained bytes");
+    finish(s, DMS_SCOPE_STABLE_OBSERVED, 1U, 0U, 1U);
+    writer = CreateFileA(one, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    check(writer != INVALID_HANDLE_VALUE, "writer can open after release");
+    s = dms_read_scope_create();
+    check(get(s, one) == NULL && errno != ENOENT, "preexisting writer prevents scope acquisition");
+    finish(s, DMS_SCOPE_IO, 0U, 0U, 0U);
+    if (writer != INVALID_HANDLE_VALUE) CloseHandle(writer);
+#else
+    check(rc == 0 && rename(two, one) == 0, "substitute bound pathname");
+    g = get(s, one);
+    check(g && g == f && fgetc(g) == 'A' && put(s, g) == 0, "read pinned original, not replacement");
+    finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 1U);
+    check(rename(one, two) == 0 && rename(three, one) == 0, "restore fixture names");
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin before in-place change");
+    check(create(one, 'Z'), "POSIX permits concurrent write");
+    /* Force a size change as well: works even on a coarse-timestamp filesystem. */
+    g = fopen(one, "ab");
+    check(g && fputc('Z', g) == 'Z' && fclose(g) == 0, "change size");
+    finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
+
+    check(create(one, 'A'), "reset same-length mutation fixture");
+    stamp[0].tv_sec = stamp[1].tv_sec = 1000000000L;
+    stamp[0].tv_nsec = stamp[1].tv_nsec = 0L;
+    check(utimensat(AT_FDCWD, one, stamp, 0) == 0, "set known old timestamp");
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin before same-length overwrite");
+    check(create(one, 'Z'), "same-length overwrite");
+    finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
+#endif
+    check(remove(one) == 0 && remove(two) == 0, "release allows cleanup");
+    printf("Native read scope: %d checks, %d failures\n", checks, fails);
+    return fails != 0;
+}

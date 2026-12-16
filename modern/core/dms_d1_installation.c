@@ -22,7 +22,7 @@ static int same_context(const DmsD1ResolvedResources *a,
 static DmsD1CandidateStatus resolve_candidate(const char *save_path,
     const char *game_dir, DmsD1ResolvedResources *resources,
     int *checked, DmsD1ValidationReport *candidate,
-    const DmsD1ResolvedResources *required, DmsD1ReviewContextMatch *match)
+    const DmsD1ResolvedResources *required, DmsD1ReviewContextMatch *match, DmsReadAccess *access)
 {
     DmsD1ResourcePaths paths;
     memset(candidate, 0, sizeof(*candidate));
@@ -30,7 +30,7 @@ static DmsD1CandidateStatus resolve_candidate(const char *save_path,
     candidate->status = DMS_D1_CANDIDATE_FAILED;
     candidate->structure_status = DMS_D1_STRUCTURE_ARGUMENT;
     *checked = 0;
-    if (dms_resolve_d1_installation(save_path, game_dir, resources) !=
+    if (dms_resolve_d1_installation_access(save_path, game_dir, resources, access) !=
         DMS_D1_RESOLUTION_SELECTED) return candidate->status;
 
     if (required) {
@@ -45,7 +45,7 @@ static DmsD1CandidateStatus resolve_candidate(const char *save_path,
     paths.level_entry = resources->level.source == DMS_LEVEL_SOURCE_LOOSE ?
         NULL : resources->target.level_file;
     *checked = 1;
-    return dms_d1_validate_integrated_candidate(save_path, &paths, candidate);
+    return dms_d1_validate_integrated_candidate_access(save_path, &paths, candidate, access);
 }
 
 DmsD1CandidateStatus dms_d1_validate_installation_candidate(const char *save_path,
@@ -54,12 +54,13 @@ DmsD1CandidateStatus dms_d1_validate_installation_candidate(const char *save_pat
     if (!out) return DMS_D1_CANDIDATE_FAILED;
     memset(out, 0, sizeof(*out));
     return resolve_candidate(save_path, game_dir, &out->resources,
-        &out->candidate_checked, &out->candidate, NULL, NULL);
+        &out->candidate_checked, &out->candidate, NULL, NULL, NULL);
 }
 
 typedef struct InstallationContext {
     const char *game_dir;
     DmsD1InstallationReviewReport *out;
+    DmsReadAccess *access;
 } InstallationContext;
 
 static DmsD1CandidateStatus installation_candidate(const char *path,
@@ -70,22 +71,24 @@ static DmsD1CandidateStatus installation_candidate(const char *path,
     return resolve_candidate(path, ctx->game_dir,
         staged ? &out->staged_resources : &out->source_resources,
         staged ? &out->staged_candidate_checked : &out->source_candidate_checked,
-        candidate, staged ? &out->source_resources : NULL, &out->context_match);
+        candidate, staged ? &out->source_resources : NULL, &out->context_match, ctx->access);
 }
 
 static DmsD1ReviewStatus review_installation(const char *source,
     const char *staged, int with_output, const char *game_dir,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
-    unsigned int count, DmsD1InstallationReviewReport *out)
+    unsigned int count, DmsD1InstallationReviewReport *out, DmsReadAccess *access)
 {
     InstallationContext context;
     if (!out) return DMS_D1_REVIEW_ARGUMENT;
     memset(out, 0, sizeof(*out));
-    if (!game_dir || !*game_dir) return DMS_D1_REVIEW_ARGUMENT;
+    if (!game_dir || !*game_dir || (access && (!access->open || !access->close)))
+        return DMS_D1_REVIEW_ARGUMENT;
     context.game_dir = game_dir;
     context.out = out;
+    context.access = access;
     return dms_d1_review_common(source, staged, with_output,
-        installation_candidate, &context, intent, bytes, count, &out->review);
+        installation_candidate, &context, intent, bytes, count, &out->review, access);
 }
 
 DmsD1ReviewStatus dms_d1_review_installation_plan(const char *source,
@@ -93,7 +96,7 @@ DmsD1ReviewStatus dms_d1_review_installation_plan(const char *source,
     const DmsBytePatch *bytes, unsigned int count,
     DmsD1InstallationReviewReport *out)
 {
-    return review_installation(source, NULL, 0, game_dir, intent, bytes, count, out);
+    return review_installation(source, NULL, 0, game_dir, intent, bytes, count, out, NULL);
 }
 
 DmsD1ReviewStatus dms_d1_review_installation_staged(const char *source,
@@ -101,5 +104,13 @@ DmsD1ReviewStatus dms_d1_review_installation_staged(const char *source,
     const DmsBytePatch *bytes, unsigned int count,
     DmsD1InstallationReviewReport *out)
 {
-    return review_installation(source, staged, 1, game_dir, intent, bytes, count, out);
+    return review_installation(source, staged, 1, game_dir, intent, bytes, count, out, NULL);
+}
+
+DmsD1ReviewStatus dms_d1_review_installation_access(const char *source,
+    const char *staged, int with_output, const char *game_dir,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
+    unsigned int count, DmsD1InstallationReviewReport *out, DmsReadAccess *access)
+{
+    return review_installation(source, staged, with_output, game_dir, intent, bytes, count, out, access);
 }

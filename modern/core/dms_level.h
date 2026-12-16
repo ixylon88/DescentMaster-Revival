@@ -2,6 +2,7 @@
 #define DMS_LEVEL_H
 
 #include "dms_d1_geometry.h"
+#include "dms_read_access.h"
 
 /* Read-only D1 Registered compiled RDL metadata, not a full level validator. */
 typedef enum DmsLevelStatus {
@@ -40,6 +41,13 @@ typedef struct DmsD1LevelIndex {
 DmsLevelStatus dms_open_d1_level_index(const char *path, const char *entry,
     DmsLevelMetadata *result, DmsD1Geometry *geometry,
     DmsD1LevelIndex *index, FILE **stream);
+
+/* Borrowed index stream must be released through the same access. */
+DmsLevelStatus dms_read_d1_level_metadata_access(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsReadAccess *access);
+DmsLevelStatus dms_open_d1_level_index_access(const char *path, const char *entry,
+    DmsLevelMetadata *result, DmsD1Geometry *geometry, DmsD1LevelIndex *index,
+    FILE **stream, DmsReadAccess *access);
 
 const char *dms_level_status_text(DmsLevelStatus status);
 

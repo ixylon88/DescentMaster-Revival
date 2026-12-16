@@ -73,4 +73,7 @@ typedef struct DmsD1ResolvedResources {
 DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
     const char *game_dir, DmsD1ResolvedResources *result);
 
+DmsD1ResolutionStatus dms_resolve_d1_installation_access(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *result, DmsReadAccess *access);
+
 #endif
