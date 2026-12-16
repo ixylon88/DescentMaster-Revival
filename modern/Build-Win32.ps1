@@ -68,6 +68,7 @@ try {
     $d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
     $d1EditIntegrityTests = Join-Path $root 'tests\test_d1_edit_integrity.c'
     $d1Validation = Join-Path $root 'core\dms_d1_validation.c'
+    $d1Installation = Join-Path $root 'core\dms_d1_installation.c'
     $d1ValidationTests = Join-Path $root 'tests\test_d1_validation.c'
     $d1EffectTiming = Join-Path $root 'core\dms_d1_effect_timing.c'
     $d1EffectTimingTests = Join-Path $root 'tests\test_d1_effect_timing.c'
@@ -208,7 +209,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 validation orchestration tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1Vertices $d1Normal $d1Side $d1Point $d1PositionPolicy $d1EditIntegrity $d1Validation $d1EffectTiming $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1Vertices $d1Normal $d1Side $d1Point $d1PositionPolicy $d1EditIntegrity $d1Validation $d1EffectTiming $mission $d1Installation $d1StructureTests /Fe:dms-d1-structure-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-structure-tests.exe

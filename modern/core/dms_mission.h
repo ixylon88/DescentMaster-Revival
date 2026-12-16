@@ -46,4 +46,31 @@ typedef struct DmsResolvedLevel {
 DmsLevelStatus dms_resolve_d1_level(const char *game_dir,
     const DmsMissionTarget *target, DmsResolvedLevel *result);
 
+/* Path selection, not provenance: the selected directory is the only
+   installation context. PIG compatibility is checked by the resource
+   walker; resolving paths does not assert that the PIG exists. */
+typedef enum DmsD1ResolutionStatus {
+    DMS_D1_RESOLUTION_UNCHECKED = 0,
+    DMS_D1_RESOLUTION_ARGUMENT,
+    DMS_D1_RESOLUTION_MISSION,
+    DMS_D1_RESOLUTION_BETWEEN_LEVELS,
+    DMS_D1_RESOLUTION_LEVEL,
+    DMS_D1_RESOLUTION_SELECTED
+} DmsD1ResolutionStatus;
+
+typedef struct DmsD1ResolvedResources {
+    DmsD1ResolutionStatus status;
+    DmsMissionStatus mission_status;
+    DmsLevelStatus level_status;
+    DmsMissionTarget target;
+    DmsResolvedLevel level;
+    char pig_path[260], level_path[260];
+} DmsD1ResolvedResources;
+
+/* Bind an in-level save to a named RDL and conventional loose
+   DESCENT.PIG in one directory, without inferring a level from length
+   or searching other installations. Paths are empty on failure. */
+DmsD1ResolutionStatus dms_resolve_d1_installation(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *result);
+
 #endif

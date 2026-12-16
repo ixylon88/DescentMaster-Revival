@@ -114,6 +114,24 @@ static void expect_resolution(const DmsMissionTarget *t, DmsLevelStatus expected
     check(strcmp(r.asset_file, asset) == 0, "asset diagnostic name");
 }
 
+static void expect_installation(DmsD1ResolutionStatus expected,
+    DmsLevelSource source, const char *level_path)
+{
+    DmsD1ResolvedResources r;
+    memset(&r, 0xA5, sizeof(r));
+    check(dms_resolve_d1_installation(save, ".", &r) == expected &&
+        r.status == expected, "installation resolution stage");
+    check(r.level.source == source, "installation level source");
+    if (expected == DMS_D1_RESOLUTION_SELECTED) {
+        check(r.mission_status == DMS_MISSION_OK && r.level_status == DMS_LEVEL_OK,
+            "installation mission and level selected");
+        check(strcmp(r.pig_path, "./DESCENT.PIG") == 0 &&
+            strcmp(r.level_path, level_path) == 0, "paths bound to same directory");
+    } else {
+        check(!r.pig_path[0] && !r.level_path[0], "failed resolution paths cleared");
+    }
+}
+
 static void test_resolution(void)
 {
     DmsMissionTarget t;
@@ -128,18 +146,28 @@ static void test_resolution(void)
     make_asset(alternate, loose, 2U);
     make_asset(loose, NULL, 3U);
     expect_resolution(&t, DMS_LEVEL_OK, DMS_LEVEL_SOURCE_LOOSE, 3U, loose);
+    expect_installation(DMS_D1_RESOLUTION_SELECTED, DMS_LEVEL_SOURCE_LOOSE, "./DMSRTEST.RDL");
     check(write_file(loose, "bad", 3U), "malform loose file");
     expect_resolution(&t, DMS_LEVEL_MALFORMED, DMS_LEVEL_SOURCE_NONE, 0U, loose);
+    expect_installation(DMS_D1_RESOLUTION_LEVEL, DMS_LEVEL_SOURCE_NONE, NULL);
     check(remove(loose) == 0, "remove loose fixture");
     expect_resolution(&t, DMS_LEVEL_OK, DMS_LEVEL_SOURCE_MISSION_HOG, 2U, alternate);
+    expect_installation(DMS_D1_RESOLUTION_SELECTED, DMS_LEVEL_SOURCE_MISSION_HOG, "./DMSRTEST.HOG");
     check(write_file(alternate, "bad", 3U), "malform alternate HOG");
     expect_resolution(&t, DMS_LEVEL_UNSUPPORTED, DMS_LEVEL_SOURCE_NONE, 0U, alternate);
     make_asset(alternate, "OTHER.RDL", 2U);
     expect_resolution(&t, DMS_LEVEL_OK, DMS_LEVEL_SOURCE_BASE_HOG, 1U, base_hog);
+    expect_installation(DMS_D1_RESOLUTION_SELECTED, DMS_LEVEL_SOURCE_BASE_HOG, "./DESCENT.HOG");
     check(remove(alternate) == 0, "remove alternate fixture");
     expect_resolution(&t, DMS_LEVEL_OK, DMS_LEVEL_SOURCE_BASE_HOG, 1U, base_hog);
     check(remove(base_hog) == 0, "remove base fixture");
     expect_resolution(&t, DMS_LEVEL_FILE_MISSING, DMS_LEVEL_SOURCE_NONE, 0U, base_hog);
+    expect_installation(DMS_D1_RESOLUTION_LEVEL, DMS_LEVEL_SOURCE_NONE, NULL);
+    fixture("DMSMTEST", 1L, 1L, 1UL);
+    expect_installation(DMS_D1_RESOLUTION_BETWEEN_LEVELS, DMS_LEVEL_SOURCE_NONE, NULL);
+    fixture("MISSING", 1L, 0L, 0UL);
+    expect_installation(DMS_D1_RESOLUTION_MISSION, DMS_LEVEL_SOURCE_NONE, NULL);
+    check(dms_resolve_d1_installation(save, ".", NULL) == DMS_D1_RESOLUTION_ARGUMENT, "missing resolution report");
     strcpy(t.level_file, "NUL.RDL");
     expect_resolution(&t, DMS_LEVEL_INVALID_ARGUMENT, DMS_LEVEL_SOURCE_NONE, 0U, "");
     memset(t.level_file, 'A', sizeof(t.level_file));

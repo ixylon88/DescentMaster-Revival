@@ -134,7 +134,7 @@ python3 modern/tools/verify_d1_wall_resources.py "$B/previous.so" "$B/walls.so"
 python3 modern/tools/verify_d1_wall_resources.py "$B/previous.so" "$B/walls.so" --archive "$A"
 # --inspect with --archive prints local-only disassembly for anchor review.
 python3 modern/tools/verify_d1_player_projectiles.py "$B/previous.so" "$B/walls.so"
-cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing,dms_mission,dms_d1_installation}.c modern/tests/test_d1_structure.c -o "$B/structure"
 "$B/structure"
 python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
 inkscape docs/research/figures/d1-wall-resource-routes.svg --export-width=1000 --export-filename="$B/walls.png"

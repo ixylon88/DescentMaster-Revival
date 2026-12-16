@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Check installation-bound integrated D1 diagnostics; optional private cross-check."""
+import argparse
+from collections import Counter
+import hashlib
+from pathlib import Path, PurePosixPath
+import re
+import struct
+import subprocess
+import tempfile
+
+from audit_d1_assets import archive_entries
+from inspect_d1_layout import probe
+from verify_d1_archive_positions import key
+from verify_d1_integrated_resources import valid_pig
+from verify_d1_streaming_positions import fixture, U
+
+REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
+                    r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
+                    r'spatial=(\d+) section=([^\n]+)\n')
+DIRECT = re.compile(r'candidate=(\d+) pending=(\d+) structure=(\d+) spatial=(\d+)\n')
+
+
+def run(exe, save, root):
+    p = subprocess.run([str(exe), '--validate-installation', str(save), str(root)],
+                       capture_output=True, text=True)
+    m = REPORT.fullmatch(p.stdout)
+    assert m and not p.stderr, 'invalid installation diagnostic'
+    vals = tuple(map(int, m.groups()[:-1])) + (m.group(10),)
+    assert vals[6] == 3 and p.returncode == (3 if vals[5] == 1 else 1)
+    assert bool(vals[4]) == (vals[0] == 5)
+    return vals
+
+
+def direct(exe, save, pig, level, entry=None):
+    args = [str(exe), '--validate-integrated-candidate', str(save), str(pig), str(level)]
+    if entry:
+        args.append(entry)
+    p = subprocess.run(args, capture_output=True, text=True)
+    m = DIRECT.fullmatch(p.stdout)
+    assert m and not p.stderr
+    return tuple(map(int, m.groups()))
+
+
+def header(data, level=1, mission=b'', between=0):
+    out = bytearray(data)
+    struct.pack_into('<I9sii', out, 5028, between, mission, level, level+1)
+    out[0x13e6] = level & 255
+    return out
+
+
+def hog(entry, rdl):
+    return b'DHF'+entry.encode().ljust(13, b'\0')+struct.pack('<I', len(rdl))+rdl
+
+
+def translated(rdl, dx):
+    out = bytearray(rdl)
+    mine, = struct.unpack_from('<I', rdl, 8)
+    n, = struct.unpack_from('<H', rdl, mine+1)
+    for i in range(n):
+        at = mine+5+12*i
+        x, = struct.unpack_from('<i', out, at)
+        struct.pack_into('<i', out, at, x+dx)
+    return out
+
+
+def contents(root):
+    return {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
+
+
+def synthetic(exe):
+    save, _, rdl, _, _, _ = fixture()
+    data = header(save)
+    pig = valid_pig()
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        game, other = root/'selected', root/'other'
+        game.mkdir(); other.mkdir()
+        s = root/'save.sg0'; s.write_bytes(data)
+        p = game/'DESCENT.PIG'
+        base = game/'DESCENT.HOG'
+        l = game/'LEVEL01.RDL'
+        p.write_bytes(pig); base.write_bytes(hog('LEVEL01.RDL', rdl))
+        stats = Counter()
+
+        def trial(resolution, source, candidate, structure=1, spatial=0, section='not checked', mission=0, level=0):
+            before = (s.read_bytes(), contents(game), contents(other))
+            r = run(exe, s, game)
+            assert r == (resolution, mission, level, source, int(resolution==5), candidate,
+                         3, structure, spatial, section), r
+            assert (s.read_bytes(), contents(game), contents(other)) == before
+            stats['trials'] += 1
+            stats['accepted incomplete' if candidate == 1 else 'held'] += 1
+
+        def accepted(source, level, entry=None):
+            trial(5, source, 1, 0, 1, 'end of file')
+            assert direct(exe,s,p,level,entry) == (1,3,0,1)
+            stats['direct comparisons'] += 1
+
+        accepted(3, base, 'LEVEL01.RDL')
+        l.write_bytes(rdl)
+        accepted(1, l)
+        l.write_bytes(translated(rdl, U//8))
+        # Same mission, counts and plausible geometry, different level bytes.
+        assert l.read_bytes()!=rdl
+        accepted(1, l)
+        stats['nonidentical but plausible level accepted incomplete'] += 1
+        l.write_bytes(translated(rdl, 10*U))
+        trial(5, 1, 3, 0, 3, 'end of file')
+        l.write_bytes(b'bad')
+        trial(4, 0, 2, level=4)
+        l.unlink()
+        p.unlink()
+        (other/'DESCENT.PIG').write_bytes(pig)
+        (other/'DESCENT.HOG').write_bytes(base.read_bytes())
+        trial(5, 3, 2, 8, 0, 'PIG metadata')
+        p.write_bytes(b'bad')
+        trial(5, 3, 2, 8, 0, 'PIG metadata')
+        p.write_bytes(pig)
+        s.write_bytes(header(save,2))
+        trial(4, 0, 2, level=6)
+        base.unlink()
+        s.write_bytes(data)
+        trial(4, 0, 2, level=8)
+        base.write_bytes(hog('LEVELS1.RDL',rdl))
+        s.write_bytes(header(save,-1))
+        accepted(3, base, 'LEVELS1.RDL')
+        s.write_bytes(header(save,1,b'CUSTOM'))
+        trial(2, 0, 2, mission=4, level=1)
+        msn = game/'CUSTOM.MSN'
+        msn.write_text('name = Fixture\ntype = normal\nnum_levels = 1\nROOM.RDL\nhog = ALT.HOG\n', encoding='ascii')
+        alt = game/'ALT.HOG'
+        alt.write_bytes(hog('ROOM.RDL',rdl))
+        base.write_bytes(hog('ROOM.RDL',translated(rdl,10*U)))
+        accepted(2, alt, 'ROOM.RDL')
+        room = game/'ROOM.RDL'
+        room.write_bytes(rdl)
+        accepted(1, room)
+        room.unlink()
+        alt.write_bytes(b'bad')
+        trial(4, 0, 2, level=5)
+        alt.write_bytes(hog('OTHER.RDL',rdl))
+        trial(5, 3, 3, 0, 3, 'end of file')
+        base.write_bytes(hog('ROOM.RDL',rdl))
+        accepted(3, base, 'ROOM.RDL')
+        alt.write_bytes(hog('ROOM.RDL',rdl)+hog('ROOM.RDL',rdl)[3:])
+        trial(4, 0, 2, level=7)
+        s.write_bytes(header(save,1,between=1))
+        trial(3,0,2,level=1)
+        s.write_bytes(header(save,1,b'../BAD'))
+        trial(2,0,2,mission=3,level=1)
+        s.write_bytes(b'DGSS')
+        trial(2,0,2,mission=2,level=1)
+        print('Synthetic installation diagnostics:', dict(stats))
+
+
+def reference(exe, archive):
+    # Test each actual directory containing conventional assets separately.
+    # Never union resources across roots or infer installation from a pass.
+    # Case aliases in disposable folders emulate native DOS file names.
+    groups, saves = {}, {}
+    for name, data in archive_entries(archive, lambda n: bool(re.search(r'\.(pig|hog|rdl|msn|sg[0-9])$',n,re.I))):
+        if re.search(r'\.sg[0-9]$',name,re.I):
+            matches = probe(data)
+            if len(matches)==1 and matches[0] is not None:
+                saves[hashlib.sha256(data).digest()] = data
+            continue
+        k = PurePosixPath(key(name))
+        group = groups.setdefault(str(k.parent), {})
+        if k.name in group and group[k.name][1]!=data:
+            raise ValueError('case-insensitive resource collision')
+        group[k.name] = (PurePosixPath(name.replace('\\','/')).name, data)
+    stats = Counter()
+    accepted = Counter()
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        s = root/'save.sg0'
+        for group in groups.values():
+            if 'descent.pig' not in group:
+                continue
+            stats['directories with conventional PIG']+=1
+            with tempfile.TemporaryDirectory(dir=root) as folder:
+                game = Path(folder)
+                for name, data in group.values():
+                    for alias in {name,name.upper(),name.lower()}:
+                        (game/alias).write_bytes(data)
+                for digest,data in saves.items():
+                    s.write_bytes(data)
+                    result=run(exe,s,game)
+                    stats['directory/save comparisons']+=1
+                    stats['accepted incomplete' if result[5]==1 else 'held']+=1
+                    if result[5]==1:
+                        accepted[digest] += 1
+                    else:
+                        stats['hold resolution/candidate/structure '+str((result[0], result[5], result[7]))]+=1
+                    assert s.read_bytes()==data
+                for name,data in group.values():
+                    assert (game/name).read_bytes()==data
+        stats['unique exact layout saves']=len(saves)
+        stats['unique saves with at least one accepted directory']=len(accepted)
+        stats['unique saves with more than one accepted directory']=sum(n>1 for n in accepted.values())
+        for digest,data in saves.items():
+            if digest in accepted:
+                continue
+            name=data[5032:5041].split(b'\0')[0].decode('ascii',errors='replace').casefold()
+            descriptor=name+'.msn'
+            if name and not any(descriptor in g for g in groups.values() if 'descent.pig' in g):
+                stats['unaccepted named saves with no descriptor in a PIG directory']+=1
+                if any(descriptor in g for g in groups.values()):
+                    stats['of these with descriptor elsewhere in archive']+=1
+        print('Private same-directory cross-check (not installation provenance):',dict(stats))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('exe',type=Path)
+    parser.add_argument('--archive',type=Path)
+    args=parser.parse_args()
+    synthetic(args.exe.resolve())
+    if args.archive:
+        reference(args.exe.resolve(),args.archive)

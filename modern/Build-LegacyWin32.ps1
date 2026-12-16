@@ -128,6 +128,7 @@ $d1Resources = Join-Path $root 'core\dms_d1_resources.c'
 $fields = Join-Path $root 'core\dms_fields.c'
 $d1EditIntegrity = Join-Path $root 'core\dms_d1_edit_integrity.c'
 $d1Validation = Join-Path $root 'core\dms_d1_validation.c'
+$d1Installation = Join-Path $root 'core\dms_d1_installation.c'
 $d1EffectTiming = Join-Path $root 'core\dms_d1_effect_timing.c'
 $fixed = Join-Path $root 'core\dms_fixed16.c'
 $laser = Join-Path $root 'core\dms_laser_labels.c'
@@ -190,7 +191,7 @@ try {
             $sources = @($mission, $level, $d1Geometry, $test.Source)
         }
         if ($test.Name -eq 'd1-structure') {
-            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $d1PositionPolicy, $d1EditIntegrity, $d1Validation, $d1EffectTiming, $test.Source)
+            $sources = @($d1Structure, $d1Ai, $d1Object, $d1Pig, $d1Resources, $level, $d1Geometry, $d1Vertices, $d1Normal, $d1Side, $d1Point, $d1PositionPolicy, $d1EditIntegrity, $d1Validation, $d1EffectTiming, $mission, $d1Installation, $test.Source)
         }
         if ($test.Name -eq 'd1-ai') {
             $sources = @($d1Ai, $test.Source)
