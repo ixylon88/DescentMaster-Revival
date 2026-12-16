@@ -120,6 +120,27 @@ comparisons (16 expected rejections), and 3 geometry/candidate
 comparisons, plus byte preservation. Previous actor, wall, projectile
 and drop oracles were rerun without discrepancies.
 
+CI follow-up: the first Open Watcom build failed to link the isolated
+validation orchestration test (E2028, missing integrated location
+stub). Reproduced using GCC before correction. The shared test stub
+now exposes both entry points and counts the integrated path separately.
+The real policy, edit-integrity and effect-timing modules remain linked.
+Reproduction from the `modern` directory (GCC, Linux):
+
+```sh
+gcc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined \
+  -fno-sanitize-recover=undefined core/dms_d1_validation.c \
+  core/dms_d1_position_policy.c core/dms_d1_edit_integrity.c \
+  core/dms_d1_effect_timing.c tests/test_d1_validation.c \
+  -o /tmp/dms-d1-validation-tests
+(cd /tmp && ./dms-d1-validation-tests)
+```
+
+50 orchestration checks passed, including legacy route isolation,
+integrated success (still incomplete), structure/spatial/timing holds,
+missing arguments, and byte preservation. The 2,469 core checks passed
+again locally. Windows CI results are separate.
+
 Anonymized optional reference run: 14 unique PIG candidates, 13
 rejected by the existing profile reader, 336 summary comparisons.
 With 15 exact layout candidates and the compatible PIG, both walkers

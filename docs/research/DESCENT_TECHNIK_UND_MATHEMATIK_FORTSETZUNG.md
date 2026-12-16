@@ -1953,6 +1953,23 @@ Editor-Schreibpfad und die Prüfung der Staging-Dateien bleiben
 unverändert. Identitäts- und restliche Semantikprüfung sind
 noch nicht abgeschlossen.
 
+**CI-Nachtrag zu PR #185:** Der erste Legacy-Win32-Lauf
+brach beim Linken des isolierten Validierungs-Orchestrierungstests
+mit E2028 (fehlendes `dms_locate_d1_integrated_positions`) ab.
+Die Produktivimplementierung war vorhanden, aber der isolierte
+Test ersetzte nur den älteren Geometrie-Einstiegspunkt.
+Denselben Fehler reproduzierte der lokale C89-Link. Beide
+Test-Einstiegspunkte verwenden nun eine gemeinsame Stub-Logik;
+der integrierte wird separat gezählt. Tests sichern die
+unveränderte Legacy-Routenwahl und die neue integrierte
+Kandidatenbewertung einschließlich Struktur-, Raum- und
+Timing-Holds sowie fehlender Argumente. Lokal 50
+Orchestrierungsprüfungen ohne Fehler (C89/UBSan), die zuvor
+berichteten 2.469 Kernprüfungen erneut bestanden. Der
+Produktivcode und die Schreibfreigabe bleiben unverändert.
+[Erster CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49769426089)
+und neuer CI-Lauf sind getrennt zu bewerten; kein Originalspieltest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die integrierte Kandidatenprüfung mit der Ressourcenauflösung,
