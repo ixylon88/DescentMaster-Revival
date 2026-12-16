@@ -3,6 +3,32 @@
 
 #include "dms_d1_pig.h"
 
+/* One potential player firing route, not a simulation or write gate.
+   Actions 0..4 primary slots, 5..9 secondary slots, 10 flare, 11
+   dedicated proximity key. The caller supplies the 116-byte player
+   record and difficulty. Availability is player_has_weapon's bit
+   evidence (only for normal slots); FIRST_TEST is the separate
+   firing branch condition, before timing/death/geometry. */
+#define DMS_D1_PLAYER_OWNED       1U
+#define DMS_D1_PLAYER_ENERGY      2U
+#define DMS_D1_PLAYER_AMMO        4U
+#define DMS_D1_PLAYER_BILL_DECLARED  1U
+#define DMS_D1_PLAYER_SHOT_DECLARED  2U
+#define DMS_D1_PLAYER_SHOT_PHYSICAL  4U
+#define DMS_D1_PLAYER_COUNT_POSITIVE 8U
+#define DMS_D1_PLAYER_WAIT_POSITIVE 16U
+#define DMS_D1_PLAYER_FIRST_TEST    32U
+#define DMS_D1_PLAYER_SELECTABLE    64U
+typedef struct DmsD1PlayerWeaponEvidence {
+    unsigned char bill, requested, constructor_row, availability, flags;
+} DmsD1PlayerWeaponEvidence;
+/* constructor_row is the selected index or original fallback zero
+   (even if no row is declared). The fallback does NOT normalize the caller's later
+   Weapon_info[laser_type].homing_flag access. */
+int dms_d1_player_weapon_evidence(const DmsD1PigMetadata *m,
+    const DmsD1PlayerWeaponMetadata *w, const unsigned char player[116],
+    unsigned int action, unsigned int difficulty, DmsD1PlayerWeaponEvidence *out);
+
 /* Selected save references to independently read DOS Registered PIG metadata. */
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264]);
 /* Physical Robot_info access in the scheduled secondary explosion. */

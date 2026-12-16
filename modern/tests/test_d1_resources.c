@@ -671,11 +671,64 @@ static void explosion_force(void)
     check(!dms_d1_force_row(&f,&l,17U,0U), "zero damage skips target loop");
 }
 
+static void player_weapon_routes(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1PlayerWeaponMetadata w;
+    DmsD1PlayerWeaponEvidence e;
+    unsigned char p[116];
+    memset(&m, 0, sizeof(m)); memset(&w, 0, sizeof(w));
+    memset(p, 0, sizeof(p));
+    m.weapons = 28U;
+    w.row[0].count = 1U; put32(w.row[0].energy, 65536UL);
+    put32(w.row[0].wait, 8192UL);
+    p[42] = 3U; p[46] = 1U; put32(p+32U, 32768UL);
+    check(dms_d1_player_weapon_evidence(&m,&w,p,0U,0U,&e), "player route decoded");
+    check(e.bill == 0U && e.requested == 3U && e.constructor_row == 3U, "laser bill and raw level differ");
+    check(e.availability == 5U && (e.flags & DMS_D1_PLAYER_FIRST_TEST), "half energy at easiest difficulty permits first branch");
+    check(e.flags & DMS_D1_PLAYER_SELECTABLE, "manual primary selection ignores energy");
+    dms_d1_player_weapon_evidence(&m,&w,p,0U,2U,&e);
+    check(!(e.flags & DMS_D1_PLAYER_FIRST_TEST), "normal difficulty energy test");
+    p[42] = 29U; dms_d1_player_weapon_evidence(&m,&w,p,0U,0U,&e);
+    check(e.constructor_row == 0U && (e.flags & DMS_D1_PLAYER_SHOT_PHYSICAL)
+        && !(e.flags & DMS_D1_PLAYER_SHOT_DECLARED), "undeclared physical laser type");
+    p[42] = 30U; dms_d1_player_weapon_evidence(&m,&w,p,0U,0U,&e);
+    check(e.constructor_row == 0U && !(e.flags & DMS_D1_PLAYER_SHOT_PHYSICAL), "fallback does not fix original type");
+    p[42] = 255U; dms_d1_player_weapon_evidence(&m,&w,p,1U,2U,&e);
+    check(e.requested == 11U && (e.flags & DMS_D1_PLAYER_SHOT_DECLARED), "nonlaser ignores laser level");
+    w.row[11].ammo = 2U;
+    check(e.bill == 11U, "vulcan bill");
+    dms_d1_player_weapon_evidence(&m,&w,p,1U,2U,&e);
+    check((e.flags & DMS_D1_PLAYER_FIRST_TEST) && !(e.availability & DMS_D1_PLAYER_AMMO)
+        && !(e.flags & DMS_D1_PLAYER_SELECTABLE), "primary OR differs from selection");
+    put32(p+32U,0xffffffffUL); p[50] = 2U;
+    dms_d1_player_weapon_evidence(&m,&w,p,1U,2U,&e);
+    check((e.flags & DMS_D1_PLAYER_FIRST_TEST) && e.availability == 6U, "negative energy and vulcan ammo");
+    dms_d1_player_weapon_evidence(&m,&w,p,2U,2U,&e);
+    check(e.bill == 12U && e.requested == 20U, "spreadfire separate billing and projectile");
+    w.row[16].ammo = 2U; p[62] = 1U;
+    dms_d1_player_weapon_evidence(&m,&w,p,7U,2U,&e);
+    check((e.flags & DMS_D1_PLAYER_FIRST_TEST) && !(e.flags & DMS_D1_PLAYER_SELECTABLE), "secondary test ignores mask and declared cost");
+    dms_d1_player_weapon_evidence(&m,&w,p,11U,2U,&e);
+    check(e.bill == 16U && e.requested == 16U && e.availability == 0U &&
+        (e.flags & DMS_D1_PLAYER_FIRST_TEST), "direct bomb key");
+    dms_d1_player_weapon_evidence(&m,&w,p,10U,2U,&e);
+    check(e.bill == 9U && !(e.flags & DMS_D1_PLAYER_FIRST_TEST), "flare needs positive energy");
+    put32(p+32U,1UL); dms_d1_player_weapon_evidence(&m,&w,p,10U,2U,&e);
+    check(e.flags & DMS_D1_PLAYER_FIRST_TEST, "flare positive energy branch");
+    check(!dms_d1_player_weapon_evidence(&m,&w,p,12U,0U,&e) && e.bill == 255U,
+        "invalid action clears evidence");
+    check(!dms_d1_player_weapon_evidence(&m,&w,p,0U,5U,&e), "invalid difficulty");
+    m.weapons = 31U;
+    check(!dms_d1_player_weapon_evidence(&m,&w,p,0U,0U,&e), "invalid declaration");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
     unsigned char o[264], w[24];
     memset(&m, 0, sizeof(m)); memset(o, 0, sizeof(o)); memset(w, 0, sizeof(w));
+    player_weapon_routes();
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();

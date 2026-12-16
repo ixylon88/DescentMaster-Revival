@@ -1483,12 +1483,108 @@ und statisch geprüft, nicht im laufenden Originalspiel.
 Keine Schätzung einer Fehlerhäufigkeit. Alle drei SVGs
 wurden gerendert und visuell geprüft.
 
+### PR #181 – Spielerwaffen: Auswahl, Verbrauch und Projektil-ID
+
+[PR #181](https://github.com/ixylon88/DescentMaster-Revival/pull/181) ·
+[Detailreferenz mit Quelltext- und Assemblerankern](../file-formats/D1_PLAYER_WEAPON_RESOURCES.md)
+
+![Waffenauswahl, getrennte Verbrauchs- und Projektilzeilen, Fallback und Schussbedingungen](figures/d1-player-weapon-routes.svg)
+
+Die jeweils fünf gespeicherten Primär- und Sekundärwaffenplätze
+sind keine direkten Indizes der Waffentabelle. Ihre Kostenzeilen
+sind P = (0, 11, 12, 13, 14) und S = (8, 15, 16, 17, 18).
+Für die Erzeugung verwendet Laser die rohe laser_level-Angabe ℓ
+(normal 0 bis 3), Spreadfire hingegen die feste Zeile 20.
+Bei Quad-Laser werden zwei zusätzliche Gun-Punkte mit derselben
+ID benutzt. Spreadfire feuert drei Richtungen von Gun 6.
+Alle übrigen normalen Slots verwenden ihre jeweilige Kosten-ID
+auch als angeforderte Projektil-ID. Dazu kommen Flare (9) und
+die eigene Bombentaste (16, temporär Sekundärslot 2).
+
+Der Konstruktor ersetzt eine außerhalb der deklarierten Zahl
+liegende ID durch 0. Nach erfolgreicher Erzeugung liest jedoch
+der Aufrufer Laser_player_fire_spread_delay weiterhin
+Weapon_info[laser_type].homing_flag mit dem **ursprünglichen**
+Index. Für ℓ ≥ 30 liegt dieser außerhalb der physischen
+30er-Tabelle, wenn der Pfad erreicht wird. ℓ=4 bis 29 dagegen
+ist zwar ungewöhnlich, aber physisch adressierbar. Sie darf
+nicht mit einem Index außerhalb des Arrays verwechselt werden.
+Das ist ein konkreter Kandidat für die spätere Schreibfreigabe-
+prüfung, kein gemessener Absturz im Originalspiel.
+
+Seien O der Besitzbitwert (0/1), A die rohe Munition (u16),
+E die signed 16.16-Energie, a die signed Byte-Munitionskosten
+und e die signed 16.16-Energiekosten aus der Kostenzeile:
+
+    H = O + 2·[max(E,0) ≥ e] + 4·[A ≥ a].
+
+Manuelle Primärwahl erfordert (H & 5) = 5; Sekundärwahl H = 7.
+Die ursprüngliche Funktion setzt dabei negative Energie im
+Spielerzustand auf null; unser Diagnosekern verändert nichts.
+
+Die spätere Primärschussbedingung im engeren Sinne ist eine
+andere Aussage. Bei Schwierigkeit d=0/1 werden die Kosten
+e_d = floor(e·(d+2)/4), sonst e_d=e, verwendet:
+
+    B_P = (E ≥ e_d) ODER (Vulcan-Slot UND A ≥ a)
+    B_S = A > 0
+    B_Flare = E > 0.
+
+Die erste Aussage enthält ausdrücklich ein ODER; Besitz und
+Munition sind nicht durchgängig Bestandteil dieses unmittelbaren
+Tests. Der separate Fusion-Ladepfad benötigt u.a. beim Start
+zwei Energieeinheiten; die automatische Auswahl prüft H=7 und
+überspringt Fusion. Die Reihenfolge dieser Überspringprüfung
+lässt für einen hypothetischen nicht verfügbaren aktuellen
+Fusion-Slot ohne Alternativen einen nicht terminierenden
+Schleifenpfad zu; die Erreichbarkeit eines solchen Zustands
+im normalen Originalspiel ist nicht nachgewiesen. Sekundär
+wird unabhängig von a genau eine Munition abgezogen; die
+Bombentaste benutzt diesen Pfad für Slot 2. Flare prüft positive
+Energie vor dem Abzug der Kosten. Feuerrate, Dead/Timing,
+Ladezustand, FVI, Allokation und tatsächliche Schussentstehung
+sind getrennte Voraussetzungen. Ein erfüllter Teilausdruck
+ersetzt niemals eine vollständige Ressourcenvalidierung.
+
+Der neue optionale PIG-Metadatenblock gibt die vier rohen
+Kosten-/Taktfelder aller 30 physischen Zeilen zurück (300 Byte).
+Der C89-Diagnosekern liefert je Kandidatenaktion fünf Byte
+an Routen- und Prüfinformationen. Die bisherigen ABI- und
+Schreibfreigaberegeln bleiben unverändert. Keine neue dynamische
+Waffen-, Energie- oder Schussphysik; die Modell-, Bitmap-,
+Animations- und Soundvoraussetzungen der identifizierten
+Zeilen bleiben als separate Ressourcenprüfungen zu übernehmen.
+
+**Prüfbefund:** 100.295 synthetische Routenvergleiche und
+180 Referenzvergleiche aus 15 exakten privaten Layoutkandidaten
+(12 mögliche Aktionen je Layout); zusammen 100.475 ohne
+Abweichung. Dazu 8 synthetische und 14 unterschiedliche
+private PIG-Kandidaten, von denen eine private Tabelle
+kompatibel ist; 210 physische Zeilenvergleiche. Alle 30
+tatsächlich gespeicherten Auswahlen sind im gültigen Bereich,
+besessen, manuell auswählbar und erfüllen ihre erste
+Schussbedingung. Bei vier Layouts ist Laser ausgewählt und
+der rohe Laserlevel außerhalb des gewöhnlichen Bereichs 0–3;
+keine der angeforderten Zeilen liegt außerhalb des physischen
+oder deklarierten Bereichs der kompatiblen Tabelle.
+Die elementaren Auswahl- und Schussbedingungen unterscheiden
+sich bei 45 normalen Kandidatenaktionen. Keine Fehlerquote
+und keine tatsächliche Spielmessung, die Tabelle wurde
+querverglichen und nicht laufzeitbezogen einzeln zugeordnet.
+567 C89-Ressourcenprüfungen (19 neu), 1.418 PIG-Prüfungen (16 neu) und 332
+Strukturprüfungen, 31 integrierte Gruppen, 69 neue statische
+Assembleranker und frühere Force-Regressionsprüfungen
+bestanden. Archiv unverändert. SVG gerendert und visuell
+geprüft; CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Direkte zukünftige Spieler-/Wand-Ressourcen: gespeicherte
-   Spielerausrüstung als Eingang der Waffenauswahl und Schusserzeugung.
-   Danach gespeicherte Powerups und neue Roboter. Exakte Sonderkontakte,
-   lebende Wandzustände und FVI-Fallbacks bleiben separate Geometrieforschung.
+1. Die ermittelten Spieler-Projektilzeilen mit vorhandenen generischen
+   Ressourcenprüfungen verbinden, soweit dabei noch direkte Verbraucher
+   fehlen. Danach unmittelbar benötigte Wand-Ressourcen, gespeicherte
+   Powerups und neue Roboter. Exakte Sonderkontakte, lebende Wandzustände
+   und FVI-Fallbacks bleiben separate Geometrieforschung; keine dynamische
+   Spielsimulation als Voraussetzung der Schreibfreigabe.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

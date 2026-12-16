@@ -12,6 +12,82 @@ static unsigned int le16(const unsigned char *p)
     return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
 }
 
+/* Compare signed raw 32-bit values without requiring a wider signed
+   type on DOS/Win16. The difficulty factor is 2/4 or 3/4; fixmul
+   floors negative products (arithmetic right shift). */
+static unsigned long scaled_energy(unsigned long raw, unsigned int difficulty)
+{
+    unsigned long magnitude, result, factor;
+    int negative = raw >= 0x80000000UL;
+    if (difficulty >= 2U) return raw;
+    factor = difficulty + 2U;
+    magnitude = negative ? 0xffffffffUL - raw + 1UL : raw;
+    result = magnitude / 4UL * factor;
+    result += ((magnitude % 4UL) * factor + (negative ? 3UL : 0UL)) / 4UL;
+    return negative && result ? 0xffffffffUL - result + 1UL : result;
+}
+
+static int signed_ge(unsigned long a, unsigned long b)
+{
+    return (a ^ 0x80000000UL) >= (b ^ 0x80000000UL);
+}
+
+int dms_d1_player_weapon_evidence(const DmsD1PigMetadata *m,
+    const DmsD1PlayerWeaponMetadata *w, const unsigned char player[116],
+    unsigned int action, unsigned int difficulty, DmsD1PlayerWeaponEvidence *out)
+{
+    static const unsigned char bill_ids[12] = {0,11,12,13,14,8,15,16,17,18,9,16};
+    const DmsD1PlayerWeaponRow *row;
+    unsigned int bill, shot, slot, ammo, mask, availability = 0U, flags = 0U;
+    unsigned long energy, cost;
+    int ammo_ok, energy_ok, first = 0;
+    if (out == NULL) return 0;
+    out->bill = out->requested = out->constructor_row = 255U;
+    out->availability = out->flags = 0U;
+    if (!m || !w || !player || m->weapons > 30U || action >= 12U || difficulty >= 5U)
+        return 0;
+    bill = bill_ids[action];
+    shot = action == 0U ? player[42] : (action == 2U ? 20U : bill);
+    row = &w->row[bill];
+    energy = le32(player + 32U);
+    cost = le32(row->energy);
+    if (bill < m->weapons) flags |= DMS_D1_PLAYER_BILL_DECLARED;
+    if (shot < 30U) flags |= DMS_D1_PLAYER_SHOT_PHYSICAL;
+    if (shot < m->weapons) flags |= DMS_D1_PLAYER_SHOT_DECLARED;
+    if (action < 10U && row->count > 0U && row->count < 128U)
+        flags |= DMS_D1_PLAYER_COUNT_POSITIVE;
+    if (action != 10U && le32(row->wait) > 0UL && le32(row->wait) < 0x80000000UL)
+        flags |= DMS_D1_PLAYER_WAIT_POSITIVE;
+    if (action == 10U) {
+        first = energy > 0UL && energy < 0x80000000UL;
+    } else {
+        slot = action < 5U ? action : (action == 11U ? 2U : action - 5U);
+        ammo = le16(player + (action < 5U ? 48U : 58U) + 2U*slot);
+        mask = player[action < 5U ? 46U : 47U];
+        ammo_ok = row->ammo >= 128U || ammo >= row->ammo;
+        energy_ok = signed_ge(energy >= 0x80000000UL ? 0UL : energy, cost);
+        if (action < 10U) {
+            if (mask & (1U << slot)) availability |= DMS_D1_PLAYER_OWNED;
+            if (energy_ok) availability |= DMS_D1_PLAYER_ENERGY;
+            if (ammo_ok) availability |= DMS_D1_PLAYER_AMMO;
+            if (action < 5U ? (availability & 5U) == 5U : availability == 7U)
+                flags |= DMS_D1_PLAYER_SELECTABLE;
+        }
+        if (action < 5U)
+            first = signed_ge(energy, scaled_energy(cost, difficulty)) ||
+                (action == 1U && ammo_ok);
+        else
+            first = ammo > 0U;
+    }
+    if (first) flags |= DMS_D1_PLAYER_FIRST_TEST;
+    out->bill = (unsigned char)bill;
+    out->requested = (unsigned char)shot;
+    out->constructor_row = (unsigned char)(shot < m->weapons ? shot : 0U);
+    out->availability = (unsigned char)availability;
+    out->flags = (unsigned char)flags;
+    return 1;
+}
+
 static int clip(const DmsD1PigMetadata *m, unsigned long id)
 {
     return id < 70UL && m->vclip_frames[id] > 0U;
