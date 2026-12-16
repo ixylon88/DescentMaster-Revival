@@ -113,6 +113,77 @@ unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
     return mask;
 }
 
+/* The original contact handlers read the raw physics-union flag.
+   Movement/record consistency is a separate structural prerequisite. */
+static int persistent_weapon(const unsigned char record[264])
+{
+    return (record[156] & 32U) != 0U;
+}
+
+DmsD1Identity dms_d1_weapon_reference(const unsigned char source[264],
+    unsigned int count, int homing, DmsD1WeaponReference which,
+    const unsigned char target[264])
+{
+    unsigned int index;
+    if (!source || !count || count > DMS_D1_OBJECT_LIMIT ||
+        (homing != 0 && homing != 1) ||
+        (which != DMS_D1_REFERENCE_GOAL &&
+         which != DMS_D1_REFERENCE_LAST_HIT)) return DMS_D1_ID_INVALID;
+    if (!active_weapon(source)) return DMS_D1_ID_INACTIVE;
+    if (which == DMS_D1_REFERENCE_GOAL) {
+        if (!homing) return DMS_D1_ID_INACTIVE;
+        index = le16(source + 172U);
+    } else {
+        if (!persistent_weapon(source)) return DMS_D1_ID_INACTIVE;
+        index = le16(source + 170U);
+    }
+    if (index == NO_OBJECT) return DMS_D1_ID_NO_REFERENCE;
+    return slot_identity(index, count, target);
+}
+
+DmsD1TrackingPhase dms_d1_tracking_phase(const unsigned char source[264],
+    unsigned int source_index, unsigned int count, int homing,
+    unsigned long game_time, unsigned long frame_count, int cooperative,
+    DmsD1Trackability trackable)
+{
+    unsigned long creation;
+    unsigned int goal;
+    if (!source || count > DMS_D1_OBJECT_LIMIT || source_index >= count ||
+        (homing != 0 && homing != 1) ||
+        (cooperative != 0 && cooperative != 1) ||
+        game_time > 0xffffffffUL || frame_count > 0xffffffffUL ||
+        (trackable != DMS_D1_TRACK_UNKNOWN && trackable != DMS_D1_TRACK_FALSE &&
+         trackable != DMS_D1_TRACK_TRUE)) return DMS_D1_TRACK_INVALID;
+    if (!active_weapon(source) || !homing) return DMS_D1_TRACK_INACTIVE;
+    /* Bias signed time into unsigned ordering before adding 1/8 s.
+       Do not assign wraparound semantics to signed overflow. */
+    creation = identity_le32(source + 166U) ^ 0x80000000UL;
+    if (creation > 0xffffffffUL - 8192UL) return DMS_D1_TRACK_TIME_OVERFLOW;
+    if (creation + 8192UL >= (game_time ^ 0x80000000UL))
+        return DMS_D1_TRACK_STRAIGHT;
+    goal = le16(source + 172U);
+    if (goal != NO_OBJECT && goal >= DMS_D1_OBJECT_LIMIT)
+        return DMS_D1_TRACK_INVALID;
+    if (goal == NO_OBJECT || cooperative) trackable = DMS_D1_TRACK_FALSE;
+    if (trackable == DMS_D1_TRACK_UNKNOWN) return DMS_D1_TRACK_UNRESOLVED;
+    if (trackable == DMS_D1_TRACK_TRUE) return DMS_D1_TRACK_RETAIN;
+    return ((frame_count ^ source_index) & 3UL) == 0UL ?
+        DMS_D1_TRACK_SEARCH : DMS_D1_TRACK_COAST;
+}
+
+DmsD1PersistentContact dms_d1_persistent_contact(
+    const unsigned char source[264], unsigned int count,
+    unsigned int contact_index, unsigned int contact_type)
+{
+    if (!source || count > DMS_D1_OBJECT_LIMIT || contact_index >= count ||
+        contact_type > 255U) return DMS_D1_CONTACT_INVALID;
+    if (!active_weapon(source) || !persistent_weapon(source) ||
+        (contact_type != 2U && contact_type != 4U))
+        return DMS_D1_CONTACT_INACTIVE;
+    return le16(source + 170U) == contact_index ?
+        DMS_D1_CONTACT_REPEAT : DMS_D1_CONTACT_NEW_SLOT;
+}
+
 unsigned long dms_d1_signature_max(unsigned long maximum,
     const unsigned char record[264])
 {

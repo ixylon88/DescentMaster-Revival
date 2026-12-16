@@ -454,7 +454,9 @@ v₀ = trunc(S/4), bei Thrust T ≠ 0 zusätzlich
 v₀ = trunc(v₀/2). Es gibt keine vererbte Parent-
 Geschwindigkeit wie bei der Proximity Mine. Frische
 Kinder beginnen mit PF_BOUNCE. Ist Homing aktiv, wird
-der Bounce-Flag erst strikt nach 0,5 Sekunden entfernt.
+der Bounce-Flag erst strikt nach 0,125 Sekunden entfernt.
+(Korrektur in PR #180: LASER.H und der DOS-Maschinencode
+bestätigen F1_0/8; der Kommentar in LASER.C nennt 0,5 s.)
 Beim Verfolgen eines gültigen Ziels kann sich der Betrag
 der Geschwindigkeit bis S erhöhen; Kurven können bis
 zu 4·FrameTime zusätzlich an Lebensdauer kosten
@@ -472,7 +474,8 @@ Sie ist keine gemessene oder berechnete Flugkurve; tatsächliches
 Tempo hängt unter anderem von Drag, Kollisionen, Zielwahl und
 FrameTime ab. Bei T ≠ 0 startet das Kind stattdessen bei S/8
 (jeweils mit trunc in Rohwerten). Die Zeitachse nach dem
-0,5-s-Übergang ist nicht quantitativ skaliert.
+0,125-s-Übergang ist nicht quantitativ skaliert (Zeitgrenze
+in PR #180 korrigiert).
 Das SVG wurde mit Inkscape 1.4 gerendert und visuell geprüft:
 
 ```bash
@@ -1386,13 +1389,106 @@ Aussage zur statistischen Fehlerhäufigkeit. Die
 Referenzdaten blieben unverändert, keine Originalspiel-
 Laufzeitmessung. Das SVG wurde gerendert und geprüft.
 
+### PR #180 – Zielreferenzen und persistente Treffer: zwei Indexfelder ohne Signatur
+
+[PR #180](https://github.com/ixylon88/DescentMaster-Revival/pull/180) ·
+[Detailreferenz mit Quelltext- und Assemblerankern](../file-formats/D1_EXPLOSION_TARGET_UNION.md#weapon-target-and-last-hit-references)
+
+![Homing-Zeitgrenze, periodische Zielsuche und persistente Treffer](figures/d1-weapon-target-references.svg)
+
+Im 264-Byte-Objekt stehen last_hitobj (Offset 170) und
+track_goal (Offset 172) als vorzeichenbehaftete 16-Bit-Indizes,
+ohne die zugehörige historische Objektsignatur. Im Gegensatz
+zur Elternreferenz kann ein inzwischen wiederbelegter Slot
+dadurch nicht anhand dieser Felder als anderer Gegenstand
+erkannt werden. −1 kennzeichnet die fehlende Referenz.
+last_hitobj wird explizit auf −1 initialisiert; track_goal
+ist nach der allgemeinen Nullinitialisierung zunächst 0.
+Homing-Start und Smart-Kinder schreiben ihre Zielwahl
+anschließend in track_goal. Das ist kein Nachweis, dass
+jedes mögliche Erzeugungsszenario dieselbe Initialisierung
+durchläuft; inaktives Homing liest das Feld nicht für diesen
+Controller.
+
+**Zeitgrenze:** Sei C die Erzeugungszeit und G die Spielzeit,
+beide rohe signed 16.16-Werte. HOMING_MISSILE_STRAIGHT_TIME
+ist F1_0/8, also 8192. Der Homing-Zweig ist erst bei
+
+    G > C + 8192
+
+erreichbar (sofern die davorliegenden Abbruchbedingungen
+nicht greifen). Das entspricht 0,125 s; der Kommentar
+in LASER.C nennt irrtümlich eine halbe Sekunde. Die frühere
+Zeitangabe und beide Smart-Kind-SVGs sind in diesem PR
+transparent korrigiert. Der ausführbare Code addiert 0x2000
+und überspringt den Zweig bei größerer oder gleicher Summe.
+Die Diagnose bewertet einen Überlauf der signed Addition
+separat, nicht als Simulation eines Überlaufs der Engine.
+
+**Zeitliche Zielsuche:** Ein noch verfolgbares altes Ziel wird
+in jedem Frame übernommen. Bei nicht verfolgbarem Ziel findet
+eine neue Suche nur statt, wenn für Waffenindex w und Frame F
+
+    (F XOR w) mod 4 = 0  <=>  F mod 4 = w mod 4.
+
+Dazwischen liefert die Funktion −1. Bei erneuter Suche werden
+die aktuellen Typen von Eltern- und altem Zielslot benutzt,
+nicht deren historische Identitäten. Die Trackability-Prüfung
+behandelt −1 und Coop vor der Dereferenzierung; sie testet
+unter anderem Tarnung, Richtungsprodukt und Sichtbarkeit.
+Sie ist nicht die vollständige Kandidatenauswahl.
+
+Besonders bemerkenswert: Das Suchresultat wird in
+Laser_do_weapon_sequence nur einer **lokalen** Variablen
+zugewiesen; kein Rückschreiben in den gespeicherten track_goal.
+Hypothetisches Beispiel: Waffenindex 2, gespeichertes Ziel 12
+bleibt unverfolgbar. Frame 2 findet Ziel 24; Frames 3, 4, 5
+liefern −1, Frame 6 darf wieder suchen. Wird die gespeicherte
+12 dagegen erneut verfolgbar, kann sie in jedem Frame
+übernommen werden. Weder die konkrete neue Zielwahl noch
+eine sichtbare Auswirkung sind durch den Snapshot bewiesen.
+
+**Persistenz:** Die Robotertreffer- und Spielertrefferpfade
+vergleichen bei PF_PERSISTENT den aktuellen Kontaktindex j
+mit dem letzten Index L. Erreichen sie diese Prüfung, gilt:
+
+    j = L:  abbrechen
+    j != L: L := j; weitere Kollisionsbedingungen prüfen.
+
+Die Speicherfolge für A=7, B=9 ist bei anfänglichem L=−1
+also A, A, B, A → weiter, abbrechen, weiter, weiter.
+Es ist ein Eintrag, keine Historie aller Treffer. Selbst
+bei anderer Signatur unter demselben Index kann die Prüfung
+abbrechen. Das ist eine bedingte Schlussfolgerung aus
+der Indexgleichheit, kein beobachteter Slot-Reuse-Fehler.
+Davon getrennt ist die temporäre Ignore-Liste einer
+Physikbewegung; sie wird nicht in last_hitobj gespeichert.
+
+Der C89-Diagnosekern unterscheidet inaktiv, keine Referenz,
+physisch ungültig, nicht gespeichert, frei, vorgemerkt und
+belegt bei ungeprüfter historischer Identität. Er untersucht
+nur den übergebenen Slot, führt keine Originalsichtbarkeits-
+oder Kollisionssimulation aus und ändert keine Schreibfreigabe.
+
+**Prüfbefund:** 159 Objektprüfungen (38 neu), 332
+Strukturprüfungen, 31 integrierte Gruppen, 74 statische
+Assembleranker. 43.408 synthetische Vergleiche und 10.614
+Vergleiche aus 15 exakten privaten Layoutkandidaten, zusammen
+54.022 ohne Abweichung. Das Archiv blieb unverändert.
+Wichtig: Die vier aktiven Waffen in diesen Layouts sind bei
+der kompatiblen Ressourcentabelle weder homing noch persistent.
+Die Referenzprüfungen liefern hier daher ausschließlich
+inaktive Fälle; der aktive Kontrollfluss ist synthetisch
+und statisch geprüft, nicht im laufenden Originalspiel.
+Keine Schätzung einer Fehlerhäufigkeit. Alle drei SVGs
+wurden gerendert und visuell geprüft.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Ziel- und letzte Trefferreferenzen der Waffen-Union (track_goal,
-   last_hitobj): aktive Konsumenten, Slot-Reuse und persistente Treffer.
-   Danach direkte zukünftige Spieler-/Wand-Ressourcen, gespeicherte
-   Powerups und neue Roboter. Exakte Sonderkontakte, lebende Wandzustände
-   und FVI-Fallbacks bleiben separate Geometrieforschung.
+1. Direkte zukünftige Spieler-/Wand-Ressourcen: gespeicherte
+   Spielerausrüstung als Eingang der Waffenauswahl und Schusserzeugung.
+   Danach gespeicherte Powerups und neue Roboter. Exakte Sonderkontakte,
+   lebende Wandzustände und FVI-Fallbacks bleiben separate Geometrieforschung.
 2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
    Konsumenten und Cache-Alias-Historien dokumentieren.
 

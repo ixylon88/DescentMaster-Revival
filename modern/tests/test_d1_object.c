@@ -309,6 +309,98 @@ static void consumer_checks(void)
     identity_expect(!dms_d1_weapon_pair_evidence(NULL, other), "null pair");
 }
 
+static void target_checks(void)
+{
+    unsigned char w[264], t[264], before[264];
+    unsigned int i;
+    memset(w, 0, sizeof(w)); memset(t, 0, sizeof(t));
+    w[4] = 5U; w[10] = 9U; w[11] = 1U;
+    w[156] = 32U;
+    put16(w + 170U, 65535U); put16(w + 172U, 65535U);
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_GOAL,
+        NULL) == DMS_D1_ID_NO_REFERENCE, "no homing goal");
+    identity_expect(dms_d1_weapon_reference(w, 4U, 0, DMS_D1_REFERENCE_LAST_HIT,
+        NULL) == DMS_D1_ID_NO_REFERENCE, "no previous contact");
+    put16(w + 172U, 1U); put16(w + 170U, 1U);
+    t[4] = 2U;
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_GOAL,
+        t) == DMS_D1_ID_OCCUPIED_UNVERIFIED, "goal identity absent");
+    identity_expect(dms_d1_weapon_reference(w, 4U, 0, DMS_D1_REFERENCE_GOAL,
+        t) == DMS_D1_ID_INACTIVE, "nonhoming ignores stale goal");
+    identity_expect(dms_d1_weapon_reference(w, 4U, 0, DMS_D1_REFERENCE_LAST_HIT,
+        t) == DMS_D1_ID_OCCUPIED_UNVERIFIED, "last-hit identity absent");
+    t[4] = 255U;
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_GOAL,
+        t) == DMS_D1_ID_FREE, "goal free");
+    t[4] = 4U; t[13] = 2U;
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_LAST_HIT,
+        t) == DMS_D1_ID_PENDING, "last hit pending");
+    put16(w + 170U, 349U);
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_LAST_HIT,
+        NULL) == DMS_D1_ID_NOT_SAVED, "past saved prefix");
+    put16(w + 172U, 350U);
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_GOAL,
+        NULL) == DMS_D1_ID_INVALID, "out of capacity goal");
+    put16(w + 170U, 0xfffeU);
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_LAST_HIT,
+        NULL) == DMS_D1_ID_INVALID, "invalid raw last hit not dereferenced");
+    w[156] = 0U;
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_LAST_HIT,
+        NULL) == DMS_D1_ID_INACTIVE, "inactive raw last hit");
+    w[156] = 32U; w[13] = 2U;
+    identity_expect(dms_d1_weapon_reference(w, 4U, 1, DMS_D1_REFERENCE_GOAL,
+        NULL) == DMS_D1_ID_INACTIVE, "pending source");
+    w[13] = 0U; put16(w + 172U, 1U);
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8191UL, 2UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_STRAIGHT, "before one eighth second");
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8192UL, 2UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_STRAIGHT, "strict time boundary");
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 3UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_RETAIN, "retain even off search frame");
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 2UL, 0,
+        DMS_D1_TRACK_UNKNOWN) == DMS_D1_TRACK_UNRESOLVED, "trackability unknown");
+    memcpy(before, w, sizeof(w));
+    for (i = 0U; i < 8U; ++i)
+        identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, i, 0,
+            DMS_D1_TRACK_FALSE) ==
+            (i % 4U == 2U ? DMS_D1_TRACK_SEARCH : DMS_D1_TRACK_COAST),
+            "per-slot search phase");
+    identity_expect(!memcmp(w, before, sizeof(w)), "stored goal unchanged by diagnosis");
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 2UL, 1,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_SEARCH, "coop forces not trackable");
+    put16(w + 172U, 65535U);
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 3UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_COAST, "missing goal forces coast");
+    put16(w + 172U, 350U);
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 2UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_INVALID, "invalid goal diagnostic");
+    put32(w + 166U, 0x7fffffffUL);
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 8193UL, 2UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_TIME_OVERFLOW, "signed time overflow");
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 0, 8193UL, 2UL, 0,
+        DMS_D1_TRACK_TRUE) == DMS_D1_TRACK_INACTIVE, "nonhoming ignores clock");
+    put32(w + 166U, 0xfffff000UL); put16(w + 172U, 1U);
+    identity_expect(dms_d1_tracking_phase(w, 2U, 4U, 1, 4097UL, 2UL, 0,
+        DMS_D1_TRACK_FALSE) == DMS_D1_TRACK_SEARCH, "signed clock crosses zero");
+    put16(w + 170U, 1U);
+    identity_expect(dms_d1_persistent_contact(w, 4U, 1U, 2U) ==
+        DMS_D1_CONTACT_REPEAT, "same robot slot suppresses");
+    identity_expect(dms_d1_persistent_contact(w, 4U, 1U, 4U) ==
+        DMS_D1_CONTACT_REPEAT, "same reused slot player also suppresses");
+    identity_expect(dms_d1_persistent_contact(w, 4U, 2U, 2U) ==
+        DMS_D1_CONTACT_NEW_SLOT, "different robot slot records");
+    put16(w + 170U, 2U);
+    identity_expect(dms_d1_persistent_contact(w, 4U, 1U, 2U) ==
+        DMS_D1_CONTACT_NEW_SLOT, "A B A permits A again");
+    identity_expect(dms_d1_persistent_contact(w, 4U, 1U, 9U) ==
+        DMS_D1_CONTACT_INACTIVE, "not robot or player consumer");
+    identity_expect(dms_d1_persistent_contact(w, 4U, 4U, 2U) ==
+        DMS_D1_CONTACT_INVALID, "contact outside prefix");
+    w[156] = 0U;
+    identity_expect(dms_d1_persistent_contact(w, 4U, 1U, 2U) ==
+        DMS_D1_CONTACT_INACTIVE, "nonpersistent weapon");
+}
+
 static void schedule_checks(void)
 {
     unsigned char r[264];
@@ -394,6 +486,7 @@ int main(int argc, char **argv)
     identity_checks();
     schedule_checks();
     consumer_checks();
+    target_checks();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||
