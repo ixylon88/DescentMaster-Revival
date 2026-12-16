@@ -1,22 +1,105 @@
 #include "dms_d1_installation.h"
+#include "dms_d1_review_internal.h"
 #include <string.h>
+
+static int same_context(const DmsD1ResolvedResources *a,
+    const DmsD1ResolvedResources *b)
+{
+    return a->status == DMS_D1_RESOLUTION_SELECTED &&
+        b->status == DMS_D1_RESOLUTION_SELECTED &&
+        a->target.level == b->target.level &&
+        a->target.between_levels == b->target.between_levels &&
+        !strcmp(a->target.mission, b->target.mission) &&
+        !strcmp(a->target.level_file, b->target.level_file) &&
+        !strcmp(a->target.alternate_hog, b->target.alternate_hog) &&
+        a->level.source == b->level.source &&
+        a->level.metadata.vertices == b->level.metadata.vertices &&
+        a->level.metadata.segments == b->level.metadata.segments &&
+        !strcmp(a->level.asset_file, b->level.asset_file) &&
+        !strcmp(a->pig_path, b->pig_path) && !strcmp(a->level_path, b->level_path);
+}
+
+static DmsD1CandidateStatus resolve_candidate(const char *save_path,
+    const char *game_dir, DmsD1ResolvedResources *resources,
+    int *checked, DmsD1ValidationReport *candidate,
+    const DmsD1ResolvedResources *required, DmsD1ReviewContextMatch *match)
+{
+    DmsD1ResourcePaths paths;
+    memset(candidate, 0, sizeof(*candidate));
+    candidate->pending = DMS_D1_PENDING_ALL;
+    candidate->status = DMS_D1_CANDIDATE_FAILED;
+    candidate->structure_status = DMS_D1_STRUCTURE_ARGUMENT;
+    *checked = 0;
+    if (dms_resolve_d1_installation(save_path, game_dir, resources) !=
+        DMS_D1_RESOLUTION_SELECTED) return candidate->status;
+
+    if (required) {
+        if (!same_context(required, resources)) {
+            *match = DMS_D1_REVIEW_CONTEXT_MISMATCH;
+            return candidate->status;
+        }
+        *match = DMS_D1_REVIEW_CONTEXT_MATCH;
+    }
+    paths.pig_path = resources->pig_path;
+    paths.level_path = resources->level_path;
+    paths.level_entry = resources->level.source == DMS_LEVEL_SOURCE_LOOSE ?
+        NULL : resources->target.level_file;
+    *checked = 1;
+    return dms_d1_validate_integrated_candidate(save_path, &paths, candidate);
+}
 
 DmsD1CandidateStatus dms_d1_validate_installation_candidate(const char *save_path,
     const char *game_dir, DmsD1InstallationReport *out)
 {
-    DmsD1ResourcePaths paths;
     if (!out) return DMS_D1_CANDIDATE_FAILED;
     memset(out, 0, sizeof(*out));
-    out->candidate.pending = DMS_D1_PENDING_ALL;
-    out->candidate.status = DMS_D1_CANDIDATE_FAILED;
-    out->candidate.structure_status = DMS_D1_STRUCTURE_ARGUMENT;
-    if (dms_resolve_d1_installation(save_path, game_dir, &out->resources) !=
-        DMS_D1_RESOLUTION_SELECTED) return out->candidate.status;
+    return resolve_candidate(save_path, game_dir, &out->resources,
+        &out->candidate_checked, &out->candidate, NULL, NULL);
+}
 
-    paths.pig_path = out->resources.pig_path;
-    paths.level_path = out->resources.level_path;
-    paths.level_entry = out->resources.level.source == DMS_LEVEL_SOURCE_LOOSE ?
-        NULL : out->resources.target.level_file;
-    out->candidate_checked = 1;
-    return dms_d1_validate_integrated_candidate(save_path, &paths, &out->candidate);
+typedef struct InstallationContext {
+    const char *game_dir;
+    DmsD1InstallationReviewReport *out;
+} InstallationContext;
+
+static DmsD1CandidateStatus installation_candidate(const char *path,
+    const void *context, int staged, DmsD1ValidationReport *candidate)
+{
+    const InstallationContext *ctx = (const InstallationContext *)context;
+    DmsD1InstallationReviewReport *out = ctx->out;
+    return resolve_candidate(path, ctx->game_dir,
+        staged ? &out->staged_resources : &out->source_resources,
+        staged ? &out->staged_candidate_checked : &out->source_candidate_checked,
+        candidate, staged ? &out->source_resources : NULL, &out->context_match);
+}
+
+static DmsD1ReviewStatus review_installation(const char *source,
+    const char *staged, int with_output, const char *game_dir,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
+    unsigned int count, DmsD1InstallationReviewReport *out)
+{
+    InstallationContext context;
+    if (!out) return DMS_D1_REVIEW_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    if (!game_dir || !*game_dir) return DMS_D1_REVIEW_ARGUMENT;
+    context.game_dir = game_dir;
+    context.out = out;
+    return dms_d1_review_common(source, staged, with_output,
+        installation_candidate, &context, intent, bytes, count, &out->review);
+}
+
+DmsD1ReviewStatus dms_d1_review_installation_plan(const char *source,
+    const char *game_dir, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count,
+    DmsD1InstallationReviewReport *out)
+{
+    return review_installation(source, NULL, 0, game_dir, intent, bytes, count, out);
+}
+
+DmsD1ReviewStatus dms_d1_review_installation_staged(const char *source,
+    const char *staged, const char *game_dir, const DmsD1EditIntent *intent,
+    const DmsBytePatch *bytes, unsigned int count,
+    DmsD1InstallationReviewReport *out)
+{
+    return review_installation(source, staged, 1, game_dir, intent, bytes, count, out);
 }

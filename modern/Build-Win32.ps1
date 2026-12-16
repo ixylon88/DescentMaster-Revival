@@ -202,7 +202,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'D1 effect timing tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Validation $d1EditIntegrity $d1PositionPolicy $d1EffectTiming $d1ValidationTests /Fe:dms-d1-validation-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Validation $d1EditIntegrity $d1PositionPolicy $d1EffectTiming $d1Installation $d1ValidationTests /Fe:dms-d1-validation-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 validation orchestration test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-validation-tests.exe

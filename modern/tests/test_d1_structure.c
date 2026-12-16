@@ -3,6 +3,8 @@
 #include "../core/dms_d1_validation.h"
 #include "../core/dms_d1_installation.h"
 #include <stdio.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -343,6 +345,79 @@ static int review_lives_cli(int argc, char **argv)
     return result == DMS_D1_REVIEW_INCOMPLETE ? 3 : 1;
 }
 
+/* Explicit test-only intent and patch triples. The independent byte
+   verifier reconstructs its own expected output, not from these triples. */
+static int unsigned_arg(const char *s, unsigned long max, unsigned long *v)
+{
+    char *end;
+    if (*s < '0' || *s > '9') return 0;
+    errno = 0;
+    *v = strtoul(s, &end, 10);
+    return end != s && !*end && errno != ERANGE && *v <= max;
+}
+
+static int signed_arg(const char *s, long *v)
+{
+    char *end;
+    errno = 0;
+    *v = strtol(s, &end, 10);
+    return end != s && !*end && errno != ERANGE &&
+        *v >= (-2147483647L - 1L) && *v <= 2147483647L;
+}
+
+static int review_installation_cli(int argc, char **argv, int with_output)
+{
+    DmsD1EditIntent intent;
+    DmsBytePatch bytes[64];
+    DmsD1InstallationReviewReport r;
+    DmsD1ReviewStatus result;
+    unsigned long fields[16], offset, before, after, limit;
+    unsigned int i, count;
+    int start = with_output ? 5 : 4, at;
+    if (argc < start+16 || (argc-start-16)%3 || (argc-start-16)/3 > 64) return 2;
+    memset(&intent, 0, sizeof(intent));
+    for (i = 0U; i < 16U; ++i) {
+        if (i == 2U || i == 3U) continue;
+        limit = i >= 6U && i <= 12U ? 0xffffffffUL : (unsigned long)UINT_MAX;
+        if (!unsigned_arg(argv[start+(int)i], limit, &fields[i])) return 2;
+    }
+    if (!signed_arg(argv[start+2], &intent.energy) ||
+        !signed_arg(argv[start+3], &intent.shields)) return 2;
+    intent.groups = (unsigned int)fields[0]; intent.lives = (unsigned int)fields[1];
+    intent.primary = (unsigned int)fields[4]; intent.secondary = (unsigned int)fields[5];
+    intent.inventory = fields[6]; intent.vulcan = fields[7];
+    for (i = 0U; i < 5U; ++i) intent.secondary_ammo[i] = fields[8U+i];
+    intent.cloak = (unsigned int)fields[13]; intent.invulnerable = (unsigned int)fields[14];
+    intent.laser = (unsigned int)fields[15];
+    count = (unsigned int)((argc-start-16)/3);
+    for (i = 0U; i < count; ++i) {
+        at = start+16+3*(int)i;
+        if (!unsigned_arg(argv[at], 2147483647UL, &offset) ||
+            !unsigned_arg(argv[at+1], 255UL, &before) ||
+            !unsigned_arg(argv[at+2], 255UL, &after)) return 2;
+        bytes[i].file_offset = (long)offset;
+        bytes[i].original_value = (unsigned char)before;
+        bytes[i].new_value = (unsigned char)after;
+    }
+    if (with_output)
+        result = dms_d1_review_installation_staged(argv[2], argv[3], argv[4], &intent, bytes, count, &r);
+    else
+        result = dms_d1_review_installation_plan(argv[2], argv[3], &intent, bytes, count, &r);
+    printf("review=%u source=%u staged=%u source_pending=%u staged_pending=%u plan=%d/%u output=%d/%u resolutions=%u/%u checked=%d/%d context=%u structure=%u/%u spatial=%u/%u\n",
+        (unsigned int)result, (unsigned int)r.review.source.status, (unsigned int)r.review.staged.status,
+        r.review.source.pending, r.review.staged.pending,
+        r.review.plan_checked, (unsigned int)r.review.plan_status,
+        r.review.output_checked, (unsigned int)r.review.output_status,
+        (unsigned int)r.source_resources.status, (unsigned int)r.staged_resources.status,
+        r.source_candidate_checked, r.staged_candidate_checked, (unsigned int)r.context_match,
+        (unsigned int)r.review.source.structure_status, (unsigned int)r.review.staged.structure_status,
+        (unsigned int)r.review.source.spatial, (unsigned int)r.review.staged.spatial);
+    printf("source_section=%s\nstaged_section=%s\n",
+        r.review.source.structure.section ? r.review.source.structure.section : "not checked",
+        r.review.staged.structure.section ? r.review.staged.structure.section : "not checked");
+    return result == DMS_D1_REVIEW_INCOMPLETE ? 3 : 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -359,6 +434,10 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+        if (strcmp(argv[1], "--review-installation") == 0)
+            return review_installation_cli(argc, argv, 1);
+        if (strcmp(argv[1], "--review-installation-plan") == 0)
+            return review_installation_cli(argc, argv, 0);
         if (argc == 4 && strcmp(argv[1], "--validate-installation") == 0) {
             DmsD1InstallationReport v;
             DmsD1CandidateStatus result = dms_d1_validate_installation_candidate(argv[2], argv[3], &v);

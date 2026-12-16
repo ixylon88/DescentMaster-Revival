@@ -154,7 +154,7 @@ def synthetic(exe):
         print('Synthetic installation diagnostics:', dict(stats))
 
 
-def reference(exe, archive):
+def archive_groups(archive):
     # Test each actual directory containing conventional assets separately.
     # Never union resources across roots or infer installation from a pass.
     # Case aliases in disposable folders emulate native DOS file names.
@@ -170,6 +170,23 @@ def reference(exe, archive):
         if k.name in group and group[k.name][1]!=data:
             raise ValueError('case-insensitive resource collision')
         group[k.name] = (PurePosixPath(name.replace('\\','/')).name, data)
+    return groups, saves
+
+
+def materialize_group(game, group):
+    for name, data in group.values():
+        for alias in {name,name.upper(),name.lower()}:
+            (game/alias).write_bytes(data)
+
+
+def check_group(game, group):
+    for name, data in group.values():
+        for alias in {name,name.upper(),name.lower()}:
+            assert (game/alias).read_bytes()==data
+
+
+def reference(exe, archive):
+    groups, saves = archive_groups(archive)
     stats = Counter()
     accepted = Counter()
     with tempfile.TemporaryDirectory() as temp:
@@ -181,9 +198,7 @@ def reference(exe, archive):
             stats['directories with conventional PIG']+=1
             with tempfile.TemporaryDirectory(dir=root) as folder:
                 game = Path(folder)
-                for name, data in group.values():
-                    for alias in {name,name.upper(),name.lower()}:
-                        (game/alias).write_bytes(data)
+                materialize_group(game, group)
                 for digest,data in saves.items():
                     s.write_bytes(data)
                     result=run(exe,s,game)
@@ -194,8 +209,7 @@ def reference(exe, archive):
                     else:
                         stats['hold resolution/candidate/structure '+str((result[0], result[5], result[7]))]+=1
                     assert s.read_bytes()==data
-                for name,data in group.values():
-                    assert (game/name).read_bytes()==data
+                check_group(game, group)
         stats['unique exact layout saves']=len(saves)
         stats['unique saves with at least one accepted directory']=len(accepted)
         stats['unique saves with more than one accepted directory']=sum(n>1 for n in accepted.values())

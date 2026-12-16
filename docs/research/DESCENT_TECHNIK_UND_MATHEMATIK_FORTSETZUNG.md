@@ -2069,6 +2069,86 @@ aber weder den Identitäts- noch den Semantikvorbehalt
 berücksichtigt; CI separat. Originalspieltests und
 Editor-Schreibfreigabe unverändert offen.
 
+## Installationsgebundener Staging-Review (Issue #54)
+
+Die integrierte Kandidatenprüfung wird mit der unabhängigen
+Byteprüfung verknüpft. Der bisherige explizite Pfad und der
+neue Installationspfad verwenden dieselbe Abfolge im C89-Kern
+(dms_d1_review_common). Der Kandidaten-Callback bestimmt, wie
+die Ressourcen ausgewählt werden. Der Editor bleibt unverändert.
+
+![Vier Prüfphasen für eine bearbeitete Spielstandkopie](figures/d1-installation-review.svg)
+
+Seien \(S\) die Quelle, \(T\) die tatsächlich vorliegende
+Kopie, \(P\) der vorgeschlagene Patchplan und \(E(S,I)\) die
+unabhängig aus dem Roh-Änderungswunsch \(I\) abgeleitete
+Menge geänderter Bytes. Die Ist-Differenz ist
+
+\[
+\Delta(S,T)=\{(i,S_i,T_i)\mid S_i\ne T_i\}, \quad |S|=|T|.
+\]
+
+Notwendig sind ein integrierter Quellkandidat, die exakte
+Übereinstimmung des Plans (einschließlich Reihenfolge und
+alter Werte), die exakte Ist-Differenz, ein erneut
+ausgewählter gleicher Ressourcenkontext und die integrierte
+Prüfung der tatsächlichen Kopie:
+
+\[
+A(S,R_S)\land(P=E(S,I))\land
+(\Delta(S,T)=E(S,I))\land(K_S=K_T)\land A(T,R_T).
+\]
+
+\(K\) enthält Missions-/Levelziel, alternativen HOG,
+Quelldisposition und Eintrag, Segment-/Vertexanzahl sowie
+die gewählten PIG- und Levelpfade. Die Gleichheit
+\(K_S=K_T\) ist nur Gleichheit der Auflösungsmerkmale:
+Sie beweist weder \(R_S=R_T\) auf Byte-Ebene noch eine
+historische Zuordnung zur ursprünglichen Installation.
+Stabile Dateiinhalte und physisch getrennte Kopien müssen
+weiterhin vom Aufrufer gewährleistet werden. Nur identische
+Pfadzeichenketten werden ausdrücklich abgewiesen.
+
+**Gegenbeispiel:** Der Rohwert des Laserlevels liegt beim
+D1-Registered-Layout an Offset \(0x13E7\). Ist der gewünschte
+Wert 255, bestehen der unabhängige Plan- und Ist-Vergleich
+trotzdem, sofern genau diese Änderung beabsichtigt war.
+Erst der integrierte Ressourcenprüfer hält den Kandidaten
+bei "player weapon physical row". Bytekorrektheit ist
+also keine hinreichende semantische Bedingung.
+
+**Prüfbefund lokal:** 109 Orchestrierungs-, 332 Struktur-
+und 152 Missionsprüfungen (C89/UBSan). 20 vorherige
+Installationsszenarien, 31 integrierte Gruppen und
+696 Metadaten-, 25 Snapshot- und 3 Geometrie-/Policy-
+Differenzialvergleiche bestanden erneut. Neuer synthetischer
+Treiber: 8 Pläne und 8 tatsächlich geprüfte Kopien
+(1 No-op, 7 Änderungen), 4 ungültige Pläne, 6 ungültige
+Ausgaben, 1 bytekorrekte, aber ressourcenwidrige Kopie,
+1 identischer Pfad und 1 fehlender Quellkontext. Fünf
+künstliche Kontextabweichungen und fehlschlagende erneute
+Auflösung sind zusätzlich im Orchestrierungstest abgedeckt.
+
+**Anonymisierte Referenz:** 195 Kombinationen aus 13
+Verzeichnissen und 15 unterschiedlichen Spielständen.
+Die gleichen 139 Quell-Holds und 56 akzeptierten
+Quellkombinationen wie zuvor; letztere betreffen 13
+unterschiedliche Spielstände. Alle 448 Plan-Reviews und
+448 Ist-Kopien (56 No-op, 392 bearbeitet) blieben
+INCOMPLETE. Erwartete Holds: 224 ungültige Pläne,
+336 ungültige Ausgaben, 56 bytekorrekte aber
+ressourcenwidrige Kopien, 56 identische Pfade und
+56 fehlende Quellkontexte. Eingabe-/Ressourcenbytes
+und privates Archiv blieben unverändert. Keine
+Privatnamen oder Prüfsummen veröffentlicht.
+
+Auch bei Erfolg bleibt der bisherige Vorbehalt
+(pending=3). Der Test beweist weder historische
+Dateiidentität noch das Laden oder die Simulation
+im Originalspiel. Einzelheiten und Reproduktion:
+[D1_INSTALLATION_REVIEW.md](../file-formats/D1_INSTALLATION_REVIEW.md).
+Windows-CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2076,10 +2156,10 @@ Editor-Schreibfreigabe unverändert offen.
    während einer Bearbeitung getrennt von der nicht rückwirkend
    rekonstruierbaren historischen Herkunft behandeln. Keine
    automatische Akzeptanz auf Basis einer plausiblen Geometrie.
-2. Die gemeinsame Ressourcen-/Kandidatenroute in einem
-   separaten Staging-Review erproben; vollständige Quell-,
-   geplante Byte-, Ist-Ausgabe- und erneute Kandidatenprüfung.
-   Keine voreilige Editor-Schreibfreigabe.
+2. Die jetzt vorhandene gemeinsame Staging-Prüfung um einen
+   expliziten Vertrag zur stabilen, physisch getrennten
+   Dateiverwendung ergänzen; mögliche Dateisubstitutionen
+   und Aliase abgrenzen. Keine voreilige Editor-Schreibfreigabe.
 3. Reproduzierbaren Testplan für unveränderte und bearbeitete
    Spielstandkopien vorbereiten; im Originalspiel testen.
    Zeitliche Simulation, FVI-Fallbacks und Cache-Historien

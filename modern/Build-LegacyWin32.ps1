@@ -176,7 +176,7 @@ try {
             $sources = @($d1EffectTiming, $test.Source)
         }
         if ($test.Name -eq 'd1-validation') {
-            $sources = @($d1Validation, $d1PositionPolicy, $d1EditIntegrity, $d1EffectTiming, $test.Source)
+            $sources = @($d1Validation, $d1PositionPolicy, $d1EditIntegrity, $d1EffectTiming, $d1Installation, $test.Source)
         }
         if ($test.Name -eq 'd1-edit-integrity') {
             $sources = @($d1EditIntegrity, $test.Source)
