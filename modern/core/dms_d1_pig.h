@@ -106,6 +106,22 @@ typedef struct DmsD1WallMetadata {
 int dms_d1_pig_metadata_with_walls(const char *path, DmsD1PigMetadata *out,
     DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1WallMetadata *walls);
 
+/* Direct actor consumers, independently of the saved render union.
+   Robot clip selectors: 0..69, 254 = negative (default 2 on death,
+   no paging), 255 = invalid positive. Weapon selector stays signed LE. */
+typedef struct DmsD1RobotResourceRow {
+    unsigned char model, exp1, exp2, hit_sound_ok, death_sound_ok, weapon[2];
+} DmsD1RobotResourceRow;
+typedef struct DmsD1ActorMetadata {
+    unsigned char vclip_rod_ok[70], pickup_sound_ok[29];
+    DmsD1RobotResourceRow robot[30];
+} DmsD1ActorMetadata;
+
+int dms_d1_pig_metadata_with_actors(const char *path, DmsD1PigMetadata *out,
+    DmsD1ExplosionBitmapMetadata *bitmaps, DmsD1ContainedMetadata *contained,
+    DmsD1PowerupBitmapMetadata *powerups, DmsD1LifeDeathMetadata *death,
+    DmsD1ProjectileMetadata *projectiles, DmsD1ActorMetadata *actors);
+
 /* Physical weapon force inputs already consumed by the death pass.
    Keep all difficulties and raw signed little-endian values. */
 typedef struct DmsD1ExplosionForceMetadata {

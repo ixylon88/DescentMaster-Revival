@@ -850,6 +850,85 @@ static void wall_resource_actions(void)
     check(dms_d1_resource_wall_action(&m, &w, &v, NULL, 3U)!=NULL, "null action input");
 }
 
+static void actor_resources(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1ExplosionBitmapMetadata v;
+    DmsD1PowerupBitmapMetadata b;
+    DmsD1ActorMetadata a;
+    DmsD1ContainedMetadata c;
+    DmsD1LifeDeathMetadata d;
+    DmsD1ProjectileMetadata w;
+    unsigned char o[264];
+    const char *error;
+    memset(&m,0,sizeof(m)); memset(&v,0,sizeof(v)); memset(&b,0,sizeof(b));
+    memset(&a,0,sizeof(a)); memset(&c,0,sizeof(c)); memset(&d,0,sizeof(d));
+    memset(&w,0,sizeof(w)); memset(o,0,sizeof(o));
+    m.robots=2U; m.models=2U; m.weapons=2U; m.powerups=28U;
+    m.vclip_frames[0]=m.vclip_frames[2]=1U;
+    m.vclip_positive_time[0]=m.vclip_positive_time[2]=1U;
+    v.vclip_pages_ok[0]=v.vclip_draw_ok[0]=1U;
+    b.vclip_blob_ok[0]=1U;
+    o[4]=7U; o[12]=5U;
+    check(dms_d1_resource_saved_sprite(&m,&b,&a,o), "saved blob ignores rod flag");
+    o[12]=4U;
+    check(!dms_d1_resource_saved_sprite(&m,&b,&a,o), "hostage requires rod not blob");
+    a.vclip_rod_ok[0]=1U;
+    check(dms_d1_resource_saved_sprite(&m,&b,&a,o), "saved hostage rod");
+    o[196]=1U;
+    check(!dms_d1_resource_saved_sprite(&m,&b,&a,o), "saved frame invalid");
+    put32(o+188U,0xffffffffUL);
+    check(!dms_d1_resource_saved_sprite_paging(&v,o), "hostage negative paging unsafe");
+    o[12]=5U;
+    check(dms_d1_resource_saved_sprite_paging(&v,o), "powerup negative paging skipped");
+    check(!dms_d1_resource_saved_sprite(&m,&b,&a,o), "powerup negative draw unsafe");
+    o[5]=4U;
+    check(!dms_d1_resource_saved_pickup_sound(&m,&a,o), "key uses row sound");
+    a.pickup_sound_ok[4]=1U;
+    check(dms_d1_resource_saved_pickup_sound(&m,&a,o), "key sound safe");
+    o[5]=7U;
+    check(dms_d1_resource_saved_pickup_sound(&m,&a,o), "unimplemented pickup no row sound");
+    o[5]=25U;
+    check(!dms_d1_resource_saved_pickup_sound(&m,&a,o), "invulnerability pickup sound");
+    o[13]=2U;
+    check(dms_d1_resource_saved_pickup_sound(&m,&a,o), "pending removal no pickup");
+    m.model_submodels[0]=m.model_submodels[1]=1U;
+    a.robot[1].model=1U; a.robot[1].exp1=254U; a.robot[1].exp2=0U;
+    a.robot[1].hit_sound_ok=a.robot[1].death_sound_ok=1U;
+    a.robot[1].weapon[0]=1U;
+    w.row[1].render=255U; w.row[1].flash=255U; w.row[1].shape_ok=1U;
+    w.row[1].sound_ok=w.row[1].paging_ok=1U;
+    check(!dms_d1_resource_robot_direct(&m,&v,&d,&w,&a,1U), "robot default clip no raw preload");
+    a.robot[1].exp1=2U;
+    error=dms_d1_resource_robot_direct(&m,&v,&d,&w,&a,1U);
+    check(error && !strcmp(error,"robot stage 1 clip"), "robot explicit clip requires paging");
+    a.robot[1].exp1=254U;
+    a.robot[1].weapon[1]=255U;
+    error=dms_d1_resource_robot_direct(&m,&v,&d,&w,&a,1U);
+    check(error && !strcmp(error,"robot weapon id"), "negative signed weapon id");
+    a.robot[1].weapon[1]=0U;
+    a.robot[1].death_sound_ok=0U;
+    error=dms_d1_resource_robot_direct(&m,&v,&d,&w,&a,1U);
+    check(error && !strcmp(error,"robot death sound"), "robot death sound independent");
+    a.robot[1].death_sound_ok=1U;
+    d.impact[1]=3U;
+    error=dms_d1_resource_robot_direct(&m,&v,&d,&w,&a,1U);
+    check(error && !strcmp(error,"robot weapon impact paging"), "weapon radius uses impact clip paging");
+    d.impact[1]=0U;
+    memset(o,0,sizeof(o)); o[4]=2U; o[86]=2U; o[87]=1U; o[88]=1U;
+    check(!dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,1), "drop model and radius may differ");
+    c.radius_model=2U;
+    error=dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,1);
+    check(error && !strcmp(error,"robot drop radius model"), "drop separate original radius");
+    check(!dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,0), "no scheduled drop");
+    o[88]=0U; c.robot_contents[0][0]=1U; c.robot_contents[0][1]=255U;
+    c.robot_contents[0][2]=1U; c.robot_contents[0][3]=2U;
+    error=dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,1);
+    check(error && !strcmp(error,"robot drop radius model"), "signed negative template count can spawn");
+    c.robot_contents[0][2]=255U;
+    check(!dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,1), "negative template probability skips");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -858,6 +937,7 @@ int main(void)
     player_weapon_routes();
     player_projectile_resources();
     wall_resource_actions();
+    actor_resources();
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();

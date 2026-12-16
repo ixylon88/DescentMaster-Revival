@@ -119,6 +119,23 @@ int dms_d1_resource_explosion_content_force(const DmsD1PigMetadata *m,
     unsigned long force_bad);
 /* Direct paging of a saved RT_POWERUP uses the saved render union,
    separately from the global declared Powerup_info loop. */
+/* Standalone direct actor diagnostics; not yet wired into write permission. */
+int dms_d1_resource_saved_sprite(const DmsD1PigMetadata *m,
+    const DmsD1PowerupBitmapMetadata *powerups, const DmsD1ActorMetadata *actors,
+    const unsigned char p[264]);
+int dms_d1_resource_saved_sprite_paging(const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264]);
+int dms_d1_resource_saved_pickup_sound(const DmsD1PigMetadata *m,
+    const DmsD1ActorMetadata *actors, const unsigned char p[264]);
+const char *dms_d1_resource_robot_direct(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *death,
+    const DmsD1ProjectileMetadata *projectiles, const DmsD1ActorMetadata *actors,
+    unsigned int id);
+const char *dms_d1_resource_robot_drop(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1ContainedMetadata *c,
+    const DmsD1LifeDeathMetadata *death, const DmsD1ProjectileMetadata *projectiles,
+    const DmsD1ActorMetadata *actors, const unsigned char p[264], int spawn);
+
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
     const unsigned char p[264]);
 /* Model draw / Dead source and clip-union prerequisites of scheduled targets. */

@@ -552,27 +552,38 @@ static int contained_powerup(const DmsD1PigMetadata *m,
     return clip(m, v) && m->vclip_positive_time[v] && (!b || b->vclip_blob_ok[v]);
 }
 
-static int explosion_contents(const DmsD1PigMetadata *m,
-    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    const unsigned char p[264], int spawn, int expiry_ok, unsigned long death_bad)
+/* One candidate selection shared by all contained-resource consumers.
+   0 = no candidate, -1 = invalid parent, 1 = possible child. */
+static int contained_candidate(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const unsigned char p[264], int spawn,
+    unsigned int *type, unsigned int *id)
 {
-    unsigned int type, id, robot, model;
-    int boss;
-    if (!active_spawn(p, spawn)) return 1;
+    unsigned int robot;
+    if (!active_spawn(p, spawn)) return 0;
     if (p[88] > 0U && p[88] < 128U) {
-        type = p[86]; id = p[87];
+        *type = p[86]; *id = p[87];
     } else {
-        if (p[4] != 2U) return 1;
+        if (p[4] != 2U) return 0;
         robot = p[5];
-        if (robot >= m->robots || robot >= 30U) return 0;
+        if (robot >= m->robots || robot >= 30U) return -1;
         /* Both fields are signed bytes. Any nonzero count can produce
            one item at a zero count draw, even a negative count. A
            positive probability permits at least one probability bucket. */
         if (!c->robot_contents[robot][1] || !c->robot_contents[robot][2] ||
-            c->robot_contents[robot][2] >= 128U) return 1;
-        id = c->robot_contents[robot][0];
-        type = c->robot_contents[robot][3];
+            c->robot_contents[robot][2] >= 128U) return 0;
+        *id = c->robot_contents[robot][0];
+        *type = c->robot_contents[robot][3];
     }
+    return 1;
+}
+
+static int explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
+    const unsigned char p[264], int spawn, int expiry_ok, unsigned long death_bad)
+{
+    unsigned int type, id, model;
+    int boss, candidate = contained_candidate(m, c, p, spawn, &type, &id);
+    if (candidate <= 0) return candidate == 0;
     if (type == 2U) {
         /* The original radius selector is independent of the child ID.
            The declared child model is already proved by the PIG reader. */
@@ -762,6 +773,101 @@ int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
     if (p[4] == 255U || p[12] != 5U) return 1;
     id = le32(p + 188U);
     return id >= 0x80000000UL || (id < 70UL && v->vclip_pages_ok[id]);
+}
+
+/* Sprite rendering fixes the algorithm by RT, not by VF_ROD.
+   Check every frame which the saved animation can select. */
+int dms_d1_resource_saved_sprite(const DmsD1PigMetadata *m,
+    const DmsD1PowerupBitmapMetadata *powerups, const DmsD1ActorMetadata *actors,
+    const unsigned char p[264])
+{
+    unsigned long id;
+    if (p[4] == 255U || (p[12] != 4U && p[12] != 5U)) return 1;
+    id = le32(p + 188U);
+    if (!union_clip(m, p, id)) return 0;
+    return p[12] == 5U ? powerups->vclip_blob_ok[id] : actors->vclip_rod_ok[id];
+}
+
+int dms_d1_resource_saved_sprite_paging(const DmsD1ExplosionBitmapMetadata *v,
+    const unsigned char p[264])
+{
+    unsigned long id;
+    if (p[4] == 255U || p[12] != 4U)
+        return dms_d1_resource_saved_powerup_preload(v, p);
+    /* Hostage paging lacks the signed-negative guard. */
+    id = le32(p + 188U);
+    return id < 70UL && v->vclip_pages_ok[id];
+}
+
+int dms_d1_resource_saved_pickup_sound(const DmsD1PigMetadata *m,
+    const DmsD1ActorMetadata *actors, const unsigned char p[264])
+{
+    unsigned int id = p[5];
+    if (p[4] != 7U || (p[13] & 2U)) return 1;
+    if (id >= m->powerups || id >= 29U) return 0;
+    /* Registered release do_powerup has no successful pickup case
+       for these IDs. Negative logical sounds are silent, including keys. */
+    if ((id >= 7U && id <= 9U) || id == 24U || id >= 26U) return 1;
+    return actors->pickup_sound_ok[id];
+}
+
+static int robot_clip(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, unsigned int raw)
+{
+    unsigned int id = raw == 254U ? 2U : raw;
+    unsigned long play;
+    if (!initial_fireball(m, id)) return 0;
+    play = le32(m->vclip_play_time[id]);
+    return (raw == 254U || v->vclip_pages_ok[id]) &&
+        (!play || play >= 0x80000000UL || v->vclip_draw_ok[id]);
+}
+
+/* A potential materialized robot: all independent direct resource
+   routes, not actual firing/death/contact or recursive boss paging. */
+const char *dms_d1_resource_robot_direct(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *death,
+    const DmsD1ProjectileMetadata *projectiles, const DmsD1ActorMetadata *actors,
+    unsigned int id)
+{
+    const DmsD1RobotResourceRow *row;
+    unsigned int weapon, link;
+    if (id >= m->robots || id >= 30U) return "robot id";
+    row = &actors->robot[id];
+    if (!model_draw(m, row->model, 0UL, 0xffffffffUL, 2U, id) ||
+        m->model_submodels[row->model] < m->robot_joint_min[id])
+        return "robot default model";
+    if (!robot_clip(m, v, row->exp1)) return "robot stage 1 clip";
+    if (!robot_clip(m, v, row->exp2)) return "robot stage 2 clip";
+    if (!row->hit_sound_ok) return "robot hit sound";
+    if (!row->death_sound_ok) return "robot death sound";
+    weapon = le16(row->weapon);
+    /* AI directly indexes this signed selector, before the projectile
+       constructor's fallback. Require a declared row for the proof. */
+    if (weapon >= m->weapons || weapon >= 30U) return "robot weapon id";
+    if (!projectiles->row[weapon].paging_ok) return "robot weapon paging";
+    link = death->impact[weapon];
+    if (link > 71U || (link && link != 71U && !v->vclip_pages_ok[link-1U]))
+        return "robot weapon impact paging";
+    if (weapon_visual_issue(m, v, &projectiles->row[weapon], weapon, 1) != WEAPON_VISUAL_OK)
+        return "robot weapon visual or sound";
+    if (projectiles->row[weapon].render == 3U) {
+        unsigned long play = le32(m->vclip_play_time[m->weapon_vclip[weapon]]);
+        if (!play || play >= 0x80000000UL) return "robot weapon vclip time";
+    }
+    return NULL;
+}
+
+const char *dms_d1_resource_robot_drop(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1ContainedMetadata *c,
+    const DmsD1LifeDeathMetadata *death, const DmsD1ProjectileMetadata *projectiles,
+    const DmsD1ActorMetadata *actors, const unsigned char p[264], int spawn)
+{
+    unsigned int type, id;
+    int candidate = contained_candidate(m, c, p, spawn, &type, &id);
+    if (candidate < 0) return "robot drop parent";
+    if (!candidate || type != 2U) return NULL;
+    if (!model_parts(m, c->radius_model, 0UL)) return "robot drop radius model";
+    return dms_d1_resource_robot_direct(m, v, death, projectiles, actors, id);
 }
 
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])
