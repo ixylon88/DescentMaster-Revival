@@ -931,14 +931,14 @@ static void parse(Reader *r)
 static DmsD1StructureStatus check(const char *path,
     unsigned int segments, DmsD1StructureReport *report, int references,
     const DmsD1ResourceSet *set, int integrated, const DmsD1Geometry *geometry,
-    PositionContext *positions)
+    PositionContext *positions, DmsReadAccess *access)
 {
     Reader r;
     if (report == NULL) return DMS_D1_STRUCTURE_ARGUMENT;
     memset(report, 0, sizeof(*report));
     if (path == NULL || !*path || segments < 1U || segments > 900U)
         return DMS_D1_STRUCTURE_ARGUMENT;
-    r.file = fopen(path, "rb");
+    r.file = DMS_READ_OPEN(access, path);
     if (r.file == NULL) return DMS_D1_STRUCTURE_IO;
     r.references = references;
     r.resources = set ? &set->basic : NULL;
@@ -988,7 +988,7 @@ static DmsD1StructureStatus check(const char *path,
         }
         if (r.status != DMS_D1_STRUCTURE_OK) report->offset = 0UL;
     }
-    if (fclose(r.file) != 0 && r.status == DMS_D1_STRUCTURE_OK)
+    if (DMS_READ_CLOSE(access, r.file) != 0 && r.status == DMS_D1_STRUCTURE_OK)
         r.status = DMS_D1_STRUCTURE_IO;
     return r.status;
 }
@@ -996,25 +996,25 @@ static DmsD1StructureStatus check(const char *path,
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 0, NULL, 0, NULL, NULL);
+    return check(path, segments, report, 0, NULL, 0, NULL, NULL, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report)
 {
-    return check(path, segments, report, 1, NULL, 0, NULL, NULL);
+    return check(path, segments, report, 1, NULL, 0, NULL, NULL, NULL);
 }
 
-static int load_resources(const char *path, DmsD1ResourceSet *set, int integrated)
+static int load_resources(const char *path, DmsD1ResourceSet *set, int integrated, DmsReadAccess *access)
 {
-    if (integrated) return dms_d1_pig_resource_set(path, set);
+    if (integrated) return dms_d1_pig_resource_set_access(path, set, access);
     return dms_d1_pig_metadata_with_explosion_force(path, &set->basic, &set->explosion,
         &set->bitmaps, &set->contained, &set->powerups, &set->expiry, &set->death,
         &set->smart, &set->force);
 }
 
 static DmsD1StructureStatus check_resources(const char *path, unsigned int segments,
-    const char *pig_path, DmsD1StructureReport *report, int integrated)
+    const char *pig_path, DmsD1StructureReport *report, int integrated, DmsReadAccess *access)
 {
     DmsD1ResourceSet *set;
     DmsD1StructureStatus status;
@@ -1027,10 +1027,10 @@ static DmsD1StructureStatus check_resources(const char *path, unsigned int segme
         report->section = "PIG metadata allocation";
         return DMS_D1_STRUCTURE_MEMORY;
     }
-    if (!load_resources(pig_path, set, integrated)) {
+    if (!load_resources(pig_path, set, integrated, access)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
-    } else status = check(path, segments, report, 1, set, integrated, NULL, NULL);
+    } else status = check(path, segments, report, 1, set, integrated, NULL, NULL, access);
     free(set);
     return status;
 }
@@ -1038,19 +1038,19 @@ static DmsD1StructureStatus check_resources(const char *path, unsigned int segme
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
     unsigned int segments, const char *pig_path, DmsD1StructureReport *report)
 {
-    return check_resources(path, segments, pig_path, report, 0);
+    return check_resources(path, segments, pig_path, report, 0, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_integrated_resources(const char *path,
     unsigned int segments, const char *pig_path, DmsD1StructureReport *report)
 {
-    return check_resources(path, segments, pig_path, report, 1);
+    return check_resources(path, segments, pig_path, report, 1, NULL);
 }
 
 static DmsD1StructureStatus check_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report, DmsD1PositionReport *positions,
-    DmsD1LocationReport *locations, int integrated)
+    DmsD1LocationReport *locations, int integrated, DmsReadAccess *access)
 {
     DmsD1ResourceSet *set = NULL;
     DmsLevelMetadata metadata;
@@ -1081,8 +1081,8 @@ static DmsD1StructureStatus check_geometry(const char *path,
             report->section = "RDL position index allocation";
             return DMS_D1_STRUCTURE_MEMORY;
         }
-        level_status = dms_open_d1_level_index(level_path, level_entry,
-            &metadata, geometry, index, &stream);
+        level_status = dms_open_d1_level_index_access(level_path, level_entry,
+            &metadata, geometry, index, &stream, access);
     } else level_status = dms_read_d1_level_geometry(level_path, level_entry, &metadata, geometry);
     if (level_status != DMS_LEVEL_OK) {
         report->section = "RDL geometry";
@@ -1090,7 +1090,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     } else if (!(set = (DmsD1ResourceSet *)malloc(sizeof(*set)))) {
         report->section = "PIG metadata allocation";
         status = DMS_D1_STRUCTURE_MEMORY;
-    } else if (!load_resources(pig_path, set, integrated)) {
+    } else if (!load_resources(pig_path, set, integrated, access)) {
         report->section = "PIG metadata";
         status = DMS_D1_STRUCTURE_RESOURCE;
     } else if (positions && !dms_d1_vertices_init(&ctx->vertices, stream,
@@ -1103,9 +1103,9 @@ static DmsD1StructureStatus check_geometry(const char *path,
             ctx->report = positions;
             ctx->locations = locations;
         }
-        status = check(path, metadata.segments, report, 1, set, integrated, geometry, ctx);
+        status = check(path, metadata.segments, report, 1, set, integrated, geometry, ctx, access);
     }
-    if (stream && fclose(stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
+    if (stream && DMS_READ_CLOSE(access, stream) != 0 && status == DMS_D1_STRUCTURE_OK) {
         report->section = "RDL close";
         status = DMS_D1_STRUCTURE_IO;
     }
@@ -1124,7 +1124,7 @@ DmsD1StructureStatus dms_check_d1_geometry(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report)
 {
-    return check_geometry(path, pig_path, level_path, level_entry, report, NULL, NULL, 0);
+    return check_geometry(path, pig_path, level_path, level_entry, report, NULL, NULL, 0, NULL);
 }
 
 DmsD1StructureStatus dms_check_d1_positions(const char *path,
@@ -1135,13 +1135,13 @@ DmsD1StructureStatus dms_check_d1_positions(const char *path,
         if (report) memset(report, 0, sizeof(*report));
         return DMS_D1_STRUCTURE_ARGUMENT;
     }
-    return check_geometry(path, pig_path, level_path, level_entry, report, positions, NULL, 0);
+    return check_geometry(path, pig_path, level_path, level_entry, report, positions, NULL, 0, NULL);
 }
 
 static DmsD1StructureStatus locate_positions(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report, DmsD1PositionReport *positions,
-    DmsD1LocationReport *locations, int integrated)
+    DmsD1LocationReport *locations, int integrated, DmsReadAccess *access)
 {
     if (!positions || !locations) {
         if (report) memset(report, 0, sizeof(*report));
@@ -1150,7 +1150,7 @@ static DmsD1StructureStatus locate_positions(const char *path,
         return DMS_D1_STRUCTURE_ARGUMENT;
     }
     return check_geometry(path, pig_path, level_path, level_entry, report,
-        positions, locations, integrated);
+        positions, locations, integrated, access);
 }
 
 DmsD1StructureStatus dms_locate_d1_positions(const char *path,
@@ -1159,7 +1159,7 @@ DmsD1StructureStatus dms_locate_d1_positions(const char *path,
     DmsD1LocationReport *locations)
 {
     return locate_positions(path, pig_path, level_path, level_entry, report,
-        positions, locations, 0);
+        positions, locations, 0, NULL);
 }
 
 DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
@@ -1168,5 +1168,14 @@ DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
     DmsD1LocationReport *locations)
 {
     return locate_positions(path, pig_path, level_path, level_entry, report,
-        positions, locations, 1);
+        positions, locations, 1, NULL);
+}
+
+DmsD1StructureStatus dms_locate_d1_integrated_positions_access(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions,
+    DmsD1LocationReport *locations, DmsReadAccess *access)
+{
+    return locate_positions(path, pig_path, level_path, level_entry, report,
+        positions, locations, 1, access);
 }

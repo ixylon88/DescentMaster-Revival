@@ -11,6 +11,9 @@ typedef DmsD1CandidateStatus (*DmsD1ReviewCheck)(const char *path,
 DmsD1ReviewStatus dms_d1_review_common(const char *source, const char *staged,
     int with_output, DmsD1ReviewCheck check, const void *context,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
-    unsigned int count, DmsD1ReviewReport *report);
+    unsigned int count, DmsD1ReviewReport *report, DmsReadAccess *access);
+
+DmsD1CandidateStatus dms_d1_validate_integrated_candidate_access(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *report, DmsReadAccess *access);
 
 #endif

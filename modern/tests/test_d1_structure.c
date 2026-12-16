@@ -2,6 +2,10 @@
 #include "../core/dms_d1_position_policy.h"
 #include "../core/dms_d1_validation.h"
 #include "../core/dms_d1_installation.h"
+#ifdef DMS_NATIVE_READ_SCOPE
+#include "../platform/dms_read_scope.h"
+int dms_test_read_scope(void);
+#endif
 #include <stdio.h>
 #include <errno.h>
 #include <limits.h>
@@ -399,6 +403,18 @@ static int review_installation_cli(int argc, char **argv, int with_output)
         bytes[i].original_value = (unsigned char)before;
         bytes[i].new_value = (unsigned char)after;
     }
+#ifdef DMS_NATIVE_READ_SCOPE
+    if (!strncmp(argv[1], "--guarded-", 10U)) {
+        DmsD1GuardedReviewReport guarded;
+        DmsReadScopeStatus scope = dms_d1_guarded_review(argv[2], with_output ? argv[3] : NULL,
+            with_output, argv[with_output ? 4 : 3], &intent, bytes, count, &guarded);
+        r = guarded.review;
+        result = guarded.review_status;
+        printf("scope=%u opened=%u missing=%u reused=%u\n", (unsigned int)scope,
+            guarded.scope.opened, guarded.scope.missing, guarded.scope.reused);
+        if (scope != DMS_SCOPE_STABLE_OBSERVED) result = DMS_D1_REVIEW_UNCHECKED;
+    } else
+#endif
     if (with_output)
         result = dms_d1_review_installation_staged(argv[2], argv[3], argv[4], &intent, bytes, count, &r);
     else
@@ -434,6 +450,14 @@ int main(int argc, char **argv)
         unsigned long segments;
         char *end;
         DmsD1StructureStatus status;
+#ifdef DMS_NATIVE_READ_SCOPE
+        if (strcmp(argv[1], "--scope-self-test") == 0)
+            return dms_test_read_scope();
+        if (strcmp(argv[1], "--guarded-review-installation") == 0)
+            return review_installation_cli(argc, argv, 1);
+        if (strcmp(argv[1], "--guarded-review-installation-plan") == 0)
+            return review_installation_cli(argc, argv, 0);
+#endif
         if (strcmp(argv[1], "--review-installation") == 0)
             return review_installation_cli(argc, argv, 1);
         if (strcmp(argv[1], "--review-installation-plan") == 0)

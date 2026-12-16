@@ -1,6 +1,8 @@
 #ifndef DMS_D1_PIG_H
 #define DMS_D1_PIG_H
 
+#include "dms_read_access.h"
+
 /* Caller-specific capacity proofs for the polygon texture override. */
 #define DMS_D1_OVERRIDE_PARTS 1U
 #define DMS_D1_OVERRIDE_WHOLE 2U
@@ -202,5 +204,7 @@ int dms_d1_pig_metadata_with_explosion_force(const char *path, DmsD1PigMetadata 
     DmsD1ContainedMetadata *contained, DmsD1PowerupBitmapMetadata *powerups,
     DmsD1PowerupExpiryMetadata *expiry, DmsD1LifeDeathMetadata *death,
     DmsD1SmartChildMetadata *smart, DmsD1ExplosionForceMetadata *force);
+
+int dms_d1_pig_resource_set_access(const char *path, DmsD1ResourceSet *set, DmsReadAccess *access);
 
 #endif

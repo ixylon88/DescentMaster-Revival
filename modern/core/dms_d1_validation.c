@@ -7,7 +7,7 @@ static int nonempty(const char *path)
 }
 
 static DmsD1CandidateStatus validate_candidate(const char *path,
-    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r, int integrated)
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r, int integrated, DmsReadAccess *access)
 {
     FILE *input;
     int timing_ok;
@@ -19,9 +19,9 @@ static DmsD1CandidateStatus validate_candidate(const char *path,
     if (!nonempty(path) || !resources || !nonempty(resources->pig_path) ||
         !nonempty(resources->level_path)) return r->status;
     if (integrated)
-        r->structure_status = dms_locate_d1_integrated_positions(path, resources->pig_path,
+        r->structure_status = dms_locate_d1_integrated_positions_access(path, resources->pig_path,
             resources->level_path, resources->level_entry, &r->structure,
-            &r->positions, &r->locations);
+            &r->positions, &r->locations, access);
     else
         r->structure_status = dms_locate_d1_positions(path, resources->pig_path,
             resources->level_path, resources->level_entry, &r->structure,
@@ -31,10 +31,10 @@ static DmsD1CandidateStatus validate_candidate(const char *path,
     if (r->spatial == DMS_D1_POSITION_ACCEPTED) {
         /* A separate bounded prefix read reuses the standalone timing
            diagnostic. Stable path identity is still a caller obligation. */
-        input = fopen(path, "rb");
+        input = DMS_READ_OPEN(access, path);
         if (!input) return r->status;
         timing_ok = dms_d1_read_effect_timing(input, &r->timing);
-        if (fclose(input) != 0) timing_ok = 0;
+        if (DMS_READ_CLOSE(access, input) != 0) timing_ok = 0;
         if (!timing_ok) {
             memset(&r->timing, 0, sizeof(r->timing));
             return r->status;
@@ -52,19 +52,25 @@ static DmsD1CandidateStatus validate_candidate(const char *path,
 DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
     const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
 {
-    return validate_candidate(path, resources, r, 0);
+    return validate_candidate(path, resources, r, 0, NULL);
 }
 
 DmsD1CandidateStatus dms_d1_validate_integrated_candidate(const char *path,
     const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
 {
-    return validate_candidate(path, resources, r, 1);
+    return validate_candidate(path, resources, r, 1, NULL);
+}
+
+DmsD1CandidateStatus dms_d1_validate_integrated_candidate_access(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r, DmsReadAccess *access)
+{
+    return validate_candidate(path, resources, r, 1, access);
 }
 
 DmsD1ReviewStatus dms_d1_review_common(const char *source, const char *staged,
     int with_output, DmsD1ReviewCheck check, const void *context,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
-    unsigned int count, DmsD1ReviewReport *r)
+    unsigned int count, DmsD1ReviewReport *r, DmsReadAccess *access)
 {
     FILE *input, *output;
     DmsD1ReviewStatus result = DMS_D1_REVIEW_INCOMPLETE;
@@ -76,7 +82,7 @@ DmsD1ReviewStatus dms_d1_review_common(const char *source, const char *staged,
     if (check(source, context, 0, &r->source) !=
         DMS_D1_CANDIDATE_INCOMPLETE) return DMS_D1_REVIEW_SOURCE;
     r->plan_checked = 1;
-    input = fopen(source, "rb");
+    input = DMS_READ_OPEN(access, source);
     if (!input) {
         r->plan_status = DMS_D1_INTEGRITY_IO;
         return DMS_D1_REVIEW_PLAN;
@@ -85,16 +91,16 @@ DmsD1ReviewStatus dms_d1_review_common(const char *source, const char *staged,
     if (r->plan_status != DMS_D1_INTEGRITY_OK) result = DMS_D1_REVIEW_PLAN;
     else if (with_output) {
         r->output_checked = 1;
-        output = fopen(staged, "rb");
+        output = DMS_READ_OPEN(access, staged);
         if (!output) r->output_status = DMS_D1_INTEGRITY_IO;
         else {
             r->output_status = dms_d1_verify_edit_output(input, output, intent);
-            if (fclose(output) != 0 && r->output_status == DMS_D1_INTEGRITY_OK)
+            if (DMS_READ_CLOSE(access, output) != 0 && r->output_status == DMS_D1_INTEGRITY_OK)
                 r->output_status = DMS_D1_INTEGRITY_IO;
         }
         if (r->output_status != DMS_D1_INTEGRITY_OK) result = DMS_D1_REVIEW_OUTPUT;
     }
-    if (fclose(input) != 0 && result == DMS_D1_REVIEW_INCOMPLETE) {
+    if (DMS_READ_CLOSE(access, input) != 0 && result == DMS_D1_REVIEW_INCOMPLETE) {
         r->plan_status = DMS_D1_INTEGRITY_IO;
         result = DMS_D1_REVIEW_PLAN;
     }
@@ -117,7 +123,7 @@ DmsD1ReviewStatus dms_d1_review_plan(const char *source,
     const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
 {
     return dms_d1_review_common(source, NULL, 0, explicit_candidate, resources,
-        intent, bytes, count, report);
+        intent, bytes, count, report, NULL);
 }
 
 DmsD1ReviewStatus dms_d1_review_staged(const char *source, const char *staged,
@@ -125,5 +131,5 @@ DmsD1ReviewStatus dms_d1_review_staged(const char *source, const char *staged,
     const DmsBytePatch *bytes, unsigned int count, DmsD1ReviewReport *report)
 {
     return dms_d1_review_common(source, staged, 1, explicit_candidate, resources,
-        intent, bytes, count, report);
+        intent, bytes, count, report, NULL);
 }

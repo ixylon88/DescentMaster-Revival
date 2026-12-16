@@ -45,6 +45,8 @@ try {
     $missionTests = Join-Path $root 'tests\test_mission.c'
     $d1Structure = Join-Path $root 'core\dms_d1_structure.c'
     $d1StructureTests = Join-Path $root 'tests\test_d1_structure.c'
+    $readScope = Join-Path $root 'platform\dms_read_scope.c'
+    $readScopeTests = Join-Path $root 'tests\test_read_scope.c'
     $d1Ai = Join-Path $root 'core\dms_d1_ai.c'
     $d1AiTests = Join-Path $root 'tests\test_d1_ai.c'
     $d1Object = Join-Path $root 'core\dms_d1_object.c'
@@ -209,11 +211,13 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 validation orchestration tests failed.' }
     }
 
-    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1Vertices $d1Normal $d1Side $d1Point $d1PositionPolicy $d1EditIntegrity $d1Validation $d1EffectTiming $mission $d1Installation $d1StructureTests /Fe:dms-d1-structure-tests.exe
+    & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1Structure $d1Ai $d1Object $d1Pig $d1Resources $level $d1Geometry $d1Vertices $d1Normal $d1Side $d1Point $d1PositionPolicy $d1EditIntegrity $d1Validation $d1EffectTiming $mission $d1Installation $readScope $readScopeTests $d1StructureTests /DDMS_NATIVE_READ_SCOPE /Fe:dms-d1-structure-tests.exe
     if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure test build failed.' }
     if (-not $SkipTests) {
         & .\dms-d1-structure-tests.exe
         if ($LASTEXITCODE -ne 0) { throw 'C89 D1 structure tests failed.' }
+        & .\dms-d1-structure-tests.exe --scope-self-test
+        if ($LASTEXITCODE -ne 0) { throw 'Native read scope tests failed.' }
     }
 
     & cl.exe /nologo /W4 /TC /MT /D_CRT_SECURE_NO_WARNINGS $d1EditIntegrity $d1EditIntegrityTests /Fe:dms-d1-edit-integrity-tests.exe

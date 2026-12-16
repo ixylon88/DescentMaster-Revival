@@ -56,9 +56,12 @@ jobs:
             modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
             modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c \
             modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c \
-            modern/core/dms_d1_installation.c modern/tests/test_d1_structure.c \
+            modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/tests/test_read_scope.c \
+            -DDMS_NATIVE_READ_SCOPE modern/tests/test_d1_structure.c \
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
+          /tmp/dms-d1-structure-tests --scope-self-test
+          python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_installation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_installation_review.py /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
@@ -227,6 +230,8 @@ jobs:
           if errorlevel 1 exit /b 1
           powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-Win32.ps1
           if errorlevel 1 exit /b 1
+      - name: Compare native guarded installation reviews
+        run: python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe
       - name: Publish x86 executable
         uses: actions/upload-artifact@v4
         with:

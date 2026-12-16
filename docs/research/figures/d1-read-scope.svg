@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 658" role="img" aria-labelledby="title desc">
+  <title id="title">D1 – Dateiobjekt statt Pfad als Grundlage der Prüfung</title>
+  <desc id="desc">Ein Pfad kann während einer Prüfung auf ein anderes Dateiobjekt zeigen. Der Lesekontext hält die geöffnete Datei fest, erkennt Aliase und prüft am Ende Identität, Metadaten und zuvor fehlende Pfade. Linux erkennt beobachtete Änderungen; Win32 verweigert gewöhnliche Schreib- und Löschzugriffe. Keine Schreibfreigabe.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#60758c"/></marker>
+    <marker id="red" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#b53c3c"/></marker>
+  </defs>
+  <rect width="1120" height="658" rx="16" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#14243a">
+    <text x="36" y="42" font-size="25" font-weight="bold">D1 · Ein Pfad ist kein Dateiobjekt</text>
+    <text x="36" y="68" font-size="14" fill="#53657b">Beispiel: Pfadwechsel unter Linux · gehaltenes FILE* bleibt am ursprünglichen Objekt</text>
+    <rect x="36" y="89" width="1048" height="242" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text x="55" y="117" font-size="16" font-weight="bold">Zeitpunkt t₀</text>
+    <text x="55" y="222" font-size="16" font-weight="bold">Zeitpunkt t₁</text>
+    <g font-size="14">
+      <rect x="55" y="133" width="229" height="54" rx="8" fill="#e8f0fb" stroke="#93b7e8"/>
+      <text x="70" y="155" font-weight="bold">Pfad: SOURCE.SG0</text><text x="70" y="174">Namensauflösung</text>
+      <rect x="388" y="133" width="260" height="54" rx="8" fill="#e4f5e9" stroke="#8ebfa0"/>
+      <text x="402" y="155" font-weight="bold">Dateiobjekt A · ID α</text><text x="402" y="174">Originalbytes</text>
+      <rect x="765" y="133" width="300" height="54" rx="8" fill="#e8f0fb" stroke="#93b7e8"/>
+      <text x="779" y="155" font-weight="bold">Geöffneter Lesestream</text><text x="779" y="174">FILE* → A (bis zum Abschluss)</text>
+      <rect x="55" y="239" width="229" height="54" rx="8" fill="#e8f0fb" stroke="#93b7e8"/>
+      <text x="70" y="261" font-weight="bold">Pfad: SOURCE.SG0</text><text x="70" y="280">gleicher Name</text>
+      <rect x="388" y="239" width="260" height="54" rx="8" fill="#fff0ee" stroke="#e7a29c"/>
+      <text x="402" y="261" font-weight="bold" fill="#992c2c">Dateiobjekt B · ID β</text><text x="402" y="280">andere Bytes / anderer Inode</text>
+      <rect x="765" y="239" width="300" height="54" rx="8" fill="#e4f5e9" stroke="#8ebfa0"/>
+      <text x="779" y="261" font-weight="bold">Wiederverwendetes FILE*</text><text x="779" y="280">liest weiterhin A, nicht B</text>
+    </g>
+    <g fill="none" stroke="#60758c" stroke-width="1.7" marker-end="url(#arrow)">
+      <path d="M284 160 H388"/><path d="M765 160 H648"/><path d="M915 187 V239"/>
+      <path d="M765 266 H706 V204 H518 V187"/>
+    </g>
+    <path d="M284 266 H388" fill="none" stroke="#b53c3c" stroke-width="2" marker-end="url(#red)"/>
+    <text x="308" y="253" font-size="12" fill="#992c2c">ersetzt</text>
+    <text x="55" y="315" font-size="13" fill="#992c2c" font-weight="bold">Abschluss: ID des Namens ≠ ID des gehaltenen Objekts → HALT (CHANGED)</text>
+    <rect x="36" y="349" width="1048" height="143" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text x="55" y="377" font-size="16" font-weight="bold">Ein Lesekontext bindet alle tatsächlich verwendeten Abhängigkeiten</text>
+    <g font-size="14">
+      <rect x="55" y="393" width="220" height="62" rx="8" fill="#e8f0fb"/><text x="69" y="418" font-weight="bold">Quelle und Kopie</text><text x="69" y="440">physisch verschieden</text>
+      <rect x="291" y="393" width="220" height="62" rx="8" fill="#e8f0fb"/><text x="305" y="418" font-weight="bold">MSN · RDL · HOG</text><text x="305" y="440">inkl. Fallback-Versuche</text>
+      <rect x="527" y="393" width="220" height="62" rx="8" fill="#e8f0fb"/><text x="541" y="418" font-weight="bold">PIG</text><text x="541" y="440">ein Lesestream</text>
+      <rect x="763" y="393" width="302" height="62" rx="8" fill="#fff4d7"/><text x="777" y="418" font-weight="bold">Fehlende Pfade</text><text x="777" y="440">Abwesenheit merken und erneut prüfen</text>
+    </g>
+    <text x="55" y="477" font-size="13" fill="#53657b">Kein stiller Wechsel der Ressourcenauswahl · kein Laden kompletter HOG-/PIG-Dateien in den Speicher</text>
+    <rect x="36" y="510" width="509" height="115" rx="12" fill="#e4f5e9" stroke="#8ebfa0"/>
+    <rect x="561" y="510" width="523" height="115" rx="12" fill="#fff4d7" stroke="#d4b567"/>
+    <text x="55" y="538" font-size="16" font-weight="bold">Win32 · FILE_SHARE_READ</text>
+    <text x="55" y="562" font-size="14">Gewöhnliche Schreib-/Löschzugriffe werden gesperrt.</text>
+    <text x="55" y="584" font-size="14">Volume + File Index · Größe · Zeit · Linkzahl</text>
+    <text x="55" y="607" font-size="13">Keine Garantie über die Lebensdauer des Handles hinaus.</text>
+    <text x="580" y="538" font-size="16" font-weight="bold">Linux · gehaltenes Dateiobjekt</text>
+    <text x="580" y="562" font-size="14">Andere Prozesse können weiterhin schreiben.</text>
+    <text x="580" y="584" font-size="14">Device + Inode · Größe · mtime/ctime · Linkzahl</text>
+    <text x="580" y="607" font-size="13">Nur beobachtete Stabilität, keine atomare Transaktion.</text>
+    <text x="36" y="646" font-size="13" font-weight="bold" fill="#53657b">STABLE_OBSERVED + INCOMPLETE ≠ historische Identität oder Editor-Schreibfreigabe</text>
+  </g>
+</svg>
