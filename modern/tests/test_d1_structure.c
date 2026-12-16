@@ -408,10 +408,10 @@ static int review_installation_cli(int argc, char **argv, int with_output)
         DmsD1PrepareReport prepared;
         DmsD1PrepareStatus status = dms_d1_prepare_guarded_stage(argv[2], argv[3],
             argv[4], &intent, bytes, count, &prepared);
-        printf("prepare=%u scope=%u opened=%u missing=%u reused=%u created=%d plan_review=%u staged_review=%u source_pending=%u staged_pending=%u\n",
+        printf("prepare=%u scope=%u opened=%u missing=%u reused=%u created=%d retained=%d plan_review=%u staged_review=%u source_pending=%u staged_pending=%u\n",
             (unsigned int)status, (unsigned int)prepared.scope.status,
             prepared.scope.opened, prepared.scope.missing, prepared.scope.reused,
-            prepared.stage_created, (unsigned int)prepared.plan_status,
+            prepared.stage_created, prepared.stage_retained, (unsigned int)prepared.plan_status,
             (unsigned int)prepared.staged_status, prepared.plan.review.source.pending,
             prepared.staged.review.staged.pending);
         return status == DMS_D1_PREPARE_INCOMPLETE ? 3 : 1;

@@ -24,6 +24,7 @@ def prepare(exe, source, stage, game, intent, patches):
     assert not p.stderr and len(p.stdout.splitlines()) == 1, p
     r = {k: int(v) for k,v in (piece.split('=') for piece in p.stdout.split())}
     assert p.returncode == (3 if r['prepare'] == 5 else 1), r
+    assert r['retained'] <= r['created'], r
     return r
 
 
@@ -43,7 +44,7 @@ def run(exe):
             intent, expected, patches = edit(data, groups, noop)
             r = prepare(exe, source, stage, game, intent, patches)
             assert r == dict(prepare=5, scope=1, opened=4, missing=1,
-                             reused=r['reused'], created=1, plan_review=1,
+                             reused=r['reused'], created=1, retained=1, plan_review=1,
                              staged_review=1, source_pending=3, staged_pending=3), r
             assert r['reused'] > 0 and stage.read_bytes() == expected
             assert source.read_bytes() == data and contents(game) == initial
@@ -88,7 +89,7 @@ def run(exe):
         bad[BASE+42] = 255
         plan = [Patch(i,a,b) for i,(a,b) in enumerate(zip(data,bad)) if a != b]
         r = prepare(exe, source, stage, game, intent, plan)
-        assert r['prepare'] == 3 and r['scope'] == 1 and r['created'] == 1
+        assert r['prepare'] == 3 and r['scope'] == 1 and r['created'] == r['retained'] == 1
         assert r['plan_review'] == 1 and r['staged_review'] == 6 and stage.read_bytes() == bad, r
         assert source.read_bytes() == data and contents(game) == initial
     print('Guarded stage: 8 incomplete stages, 4 invalid plans, 2 source/context holds, '

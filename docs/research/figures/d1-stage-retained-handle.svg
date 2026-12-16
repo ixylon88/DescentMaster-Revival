@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="670" viewBox="0 0 1120 670" role="img" aria-labelledby="title desc">
+  <title id="title">Temporäre Kopie: dieselbe Datei vom Erzeugen bis zur Prüfung</title>
+  <desc id="desc">Vorher schließt die Erstellung den Handle und die Prüfung öffnet den Pfad erneut. Jetzt hält ein gemeinsamer Kontext denselben Handle von CREATE_NEW über Seal und Byte- und Semantikprüfung bis Finish. Die Aktivierung ist weiterhin geschlossen.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#526580"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#192b45;font-size:17px}
+      .head{font-weight:700;font-size:28px}.sub{font-size:16px;fill:#496079}.title{font-size:20px;font-weight:700}.small{font-size:15px}.node{stroke-width:1.6}.arrow{stroke:#526580;stroke-width:2;fill:none;marker-end:url(#arrow)}.muted{fill:#596c80}.danger{fill:#9f3529}.green{fill:#17694d}
+    </style>
+  </defs>
+  <rect width="1120" height="670" rx="18" fill="#f7faff"/>
+  <text x="42" y="54" class="head">Ein Handle für die vorbereitete Kopie</text>
+  <text x="42" y="82" class="sub">Issue #54 · Dateibindung während der Operation, keine Aktivierung</text>
+  <rect x="32" y="110" width="1056" height="205" rx="16" fill="#fff" stroke="#d4deeb"/>
+  <text x="54" y="144" class="title">Bisher: zwei Datenöffnungen der temporären Datei</text>
+  <g text-anchor="middle">
+    <rect x="55" y="170" width="210" height="66" rx="12" fill="#e9f2ff" stroke="#6d99d4" class="node"/>
+    <text x="160" y="196">Erzeugen + schreiben</text><text x="160" y="218" class="small">Handle A</text>
+    <path d="M266 203H315" class="arrow"/>
+    <rect x="318" y="170" width="143" height="66" rx="12" fill="#f1f4f8" stroke="#a5b3c4" class="node"/>
+    <text x="389" y="196">Schließen</text><text x="389" y="218" class="small">A endet</text>
+    <path d="M462 203H565" stroke="#b74f41" stroke-width="3" stroke-dasharray="7 6"/>
+    <text x="513" y="260" class="danger small">Pfadwechsel möglich</text>
+    <path d="M567 203H594" class="arrow"/>
+    <rect x="597" y="170" width="211" height="66" rx="12" fill="#fff3da" stroke="#c9a154" class="node"/>
+    <text x="702" y="196">Pfad erneut öffnen</text><text x="702" y="218" class="small">Handle B · ID-Vergleich</text>
+    <path d="M809 203H846" class="arrow"/>
+    <rect x="849" y="170" width="211" height="66" rx="12" fill="#e8f6ee" stroke="#77b493" class="node"/>
+    <text x="954" y="196">Unabhängig prüfen</text><text x="954" y="218" class="small">Bytes + Semantik</text>
+    <text x="560" y="293" class="danger small">Identitätsvergleich beobachtet die Bindung, hält sie aber nicht durchgehend fest.</text>
+  </g>
+  <rect x="32" y="330" width="1056" height="303" rx="16" fill="#fff" stroke="#d4deeb"/>
+  <text x="54" y="365" class="title">Jetzt: ein durchgehend gehaltener Datenhandle</text>
+  <rect x="55" y="386" width="1005" height="150" rx="13" fill="#effaf4" stroke="#6cab89" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text x="557" y="414" class="green small" font-weight="700">Gemeinsamer Lesekontext · Handle A bleibt geöffnet</text>
+    <rect x="70" y="429" width="211" height="64" rx="11" fill="#e9f2ff" stroke="#6d99d4" class="node"/>
+    <text x="175" y="453">Exklusiv erzeugen</text><text x="175" y="475" class="small">Schreiben · w+b</text>
+    <path d="M282 461H310" class="arrow"/>
+    <rect x="313" y="429" width="220" height="64" rx="11" fill="#fff3da" stroke="#c9a154" class="node"/>
+    <text x="423" y="453">Seal</text><text x="423" y="475" class="small">flush · commit · seek(0)</text>
+    <path d="M534 461H562" class="arrow"/>
+    <rect x="565" y="429" width="270" height="64" rx="11" fill="#e8f6ee" stroke="#77b493" class="node"/>
+    <text x="700" y="453">Tatsächliche Datei prüfen</text><text x="700" y="475" class="small">Bytevergleich + Semantik</text>
+    <path d="M836 461H864" class="arrow"/>
+    <rect x="867" y="429" width="177" height="64" rx="11" fill="#e8f6ee" stroke="#77b493" class="node"/>
+    <text x="955" y="453">Finish</text><text x="955" y="475" class="small">Prüfen + schließen</text>
+    <path d="M83 511H1030" stroke="#278260" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="83" cy="511" r="6" fill="#278260"/><circle cx="1030" cy="511" r="6" fill="#278260"/>
+    <text x="557" y="561" class="small">Win32: keine gewöhnlichen konkurrierenden Datenöffnungen während der Stage.</text>
+    <text x="557" y="583" class="small">POSIX: gehaltene Datei, beobachtete Metadatenstabilität; kein exklusiver Zugriff.</text>
+    <rect x="282" y="594" width="552" height="29" rx="14" fill="#fff1dc" stroke="#d4a550"/>
+    <text x="558" y="614" font-size="15" font-weight="700">Keine Aktivierung · INCOMPLETE · pending = 3</text>
+  </g>
+</svg>

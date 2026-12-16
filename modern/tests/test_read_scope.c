@@ -1,7 +1,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "../platform/dms_read_scope.h"
+#include "../platform/dms_read_scope_stage_internal.h"
 #include <errno.h>
 #include <string.h>
 #ifdef _WIN32
@@ -56,6 +56,108 @@ static void finish(DmsReadScope *s, DmsReadScopeStatus expected,
         "scope final status");
     check(r.opened == opened && r.missing == missing && r.reused == reused,
         "exact scope acquisition counters");
+}
+
+static int byte_is(const char *path, int value)
+{
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fgetc(f) == value && fgetc(f) == EOF;
+    return fclose(f) == 0 && ok;
+}
+
+static void stage_checks(void)
+{
+    DmsReadScope *s;
+    FILE *f, *writer, *reader;
+    int created;
+#ifdef _WIN32
+    HANDLE other;
+    static const char four[] = "dms-read-scope-other.tmp";
+    remove(four);
+#endif
+    remove(three);
+    check(create(one, 'A'), "reset source for retained-stage tests");
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin source before stage");
+    writer = dms_read_scope_stage_begin(s, three, &created);
+    check(writer && created, "create and retain exclusive stage");
+    check(writer && fputc('C', writer) == 'C' &&
+        dms_read_scope_stage_seal(s, writer), "write and seal same stream");
+    check(dms_read_scope_check(s) == DMS_SCOPE_STABLE_OBSERVED,
+        "checkpoint after seal while original writer is held");
+#ifdef _WIN32
+    other = CreateFileA(three, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE |
+        FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    check(other == INVALID_HANDLE_VALUE, "exclusive stage denies ordinary reader");
+    if (other != INVALID_HANDLE_VALUE) CloseHandle(other);
+    other = CreateFileA(three, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE |
+        FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    check(other == INVALID_HANDLE_VALUE, "exclusive stage denies ordinary writer");
+    if (other != INVALID_HANDLE_VALUE) CloseHandle(other);
+    check(!DeleteFileA(three), "exclusive stage denies delete");
+    check(rename(three, four) != 0, "exclusive stage denies rename");
+    remove(four);
+    reader = get(s, three);
+    check(reader && reader == writer && fgetc(reader) == 'C' && put(s, reader) == 0,
+        "read sealed bytes from original stream");
+    finish(s, DMS_SCOPE_STABLE_OBSERVED, 2U, 0U, 1U);
+    check(byte_is(three, 'C') && byte_is(one, 'A'), "stage and source unchanged");
+#else
+    check(rename(three, two) == 0 && create(three, 'N'), "substitute sealed stage path");
+    reader = get(s, three);
+    check(reader && reader == writer && fgetc(reader) == 'C' && put(s, reader) == 0,
+        "read original stage even after substitution");
+    check(dms_read_scope_check(s) == DMS_SCOPE_CHANGED, "detect stage substitution");
+    finish(s, DMS_SCOPE_CHANGED, 2U, 0U, 1U);
+    check(byte_is(two, 'C') && byte_is(three, 'N') && byte_is(one, 'A'),
+        "quarantine and replacement untouched");
+    check(create(two, 'B'), "restore second fixture");
+#endif
+    check(remove(three) == 0, "release stage permits cleanup");
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin source for unsealed stage");
+    writer = dms_read_scope_stage_begin(s, three, &created);
+    check(writer && created && fputc('U', writer) == 'U', "create unsealed stage");
+    check(get(s, three) == NULL && errno != ENOENT,
+        "unsealed writer unavailable to parser");
+    check(put(s, writer) != 0, "parser cannot release unsealed writer");
+    check(!dms_read_scope_stage_seal(s, writer), "sticky failure cannot be sealed");
+    finish(s, DMS_SCOPE_BUSY, 2U, 0U, 0U);
+    check(byte_is(three, 'U') && remove(three) == 0,
+        "failed stage kept in quarantine");
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin source for missing-binding refusal");
+    check(get(s, three) == NULL && errno == ENOENT, "record missing path");
+    check(dms_read_scope_stage_begin(s, three, &created) == NULL && !created,
+        "cannot turn cached missing binding into a stage");
+    finish(s, DMS_SCOPE_STABLE_OBSERVED, 1U, 1U, 0U);
+
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin source for invalid seal");
+    check(!dms_read_scope_stage_seal(s, f), "ordinary reader cannot become stage");
+    finish(s, DMS_SCOPE_ARGUMENT, 1U, 0U, 0U);
+
+#ifndef _WIN32
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "pin source for sealed in-place mutation");
+    writer = dms_read_scope_stage_begin(s, three, &created);
+    check(writer && created && fputc('C', writer) == 'C' &&
+        dms_read_scope_stage_seal(s, writer), "seal before POSIX mutation");
+    reader = fopen(three, "ab");
+    check(reader && fputc('X', reader) == 'X' && fclose(reader) == 0,
+        "POSIX permits in-place modification of held stage");
+    finish(s, DMS_SCOPE_CHANGED, 2U, 0U, 0U);
+    check(remove(three) == 0, "changed stage kept until cleanup");
+#endif
 }
 
 /* Called by the native structure diagnostic; fixtures never use user paths. */
@@ -170,6 +272,7 @@ int dms_test_read_scope(void)
     check(create(one, 'Z'), "same-length overwrite");
     finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
 #endif
+    stage_checks();
     check(remove(one) == 0 && remove(two) == 0, "release allows cleanup");
     printf("Native read scope: %d checks, %d failures\n", checks, fails);
     return fails != 0;

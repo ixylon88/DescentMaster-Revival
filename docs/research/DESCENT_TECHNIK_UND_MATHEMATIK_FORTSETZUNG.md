@@ -2721,6 +2721,70 @@ private Mutationen. Die übrigen lokal ausgeführten
 Streaming-, Installations- und Guarded-Stage-Regressionen
 bestanden ebenfalls. CI verwendet keine privaten Daten.
 
+## PR #197 – Die temporäre Datei durchgehend gebunden halten
+
+Die räumliche Voraussetzung ist nun für sämtliche fünf Rückspeicherungen
+erfüllt. Für den nächsten Schritt zur sicheren Bearbeitung beseitigen
+wir eine konkrete Unterbrechung in der bisherigen Vorbereitung:
+Die neu erzeugte temporäre Datei wurde nach dem Schreiben geschlossen,
+dann unter demselben Namen erneut geöffnet und ihre Identität verglichen.
+Der Vergleich konnte eine dazwischenliegende Namensraumänderung nur
+beobachten, nicht ausschließen.
+
+![Durchgehender Handle statt Schließen und erneutem Öffnen](figures/d1-stage-retained-handle.svg)
+
+Der native Kontext besitzt jetzt vom exklusiven Erzeugen bis zum
+abschließenden Prüfen dieselbe Datei. Ein eigener interner Zustand
+unterscheidet den noch nicht abgeschlossenen Schreiber von der
+versiegelten, zur Prüfung ausleihbaren Stage. Der Wechsel im C-Update-Stream
+erfolgt über `fflush`, `_commit` bzw. `fsync` und `fseek(..., 0, SEEK_SET)`.
+Die unabhängige Byte- und Semantikprüfung liest anschließend die
+tatsächlich geschriebene Datei über denselben FILE-Zeiger, nicht die
+geplanten Änderungen oder den Kopierpuffer. Erst Finish schließt ihn.
+Eine versuchte Parserausleihe vor Seal führt zur dauerhaften Sperre
+des Vorgangs. Ein erfolgreiches Seal allein ist kein Prüferfolg.
+
+Windows: CREATE_NEW mit GENERIC_READ | GENERIC_WRITE und Sharing 0
+verhindert währenddessen gewöhnliche konkurrierende Datenöffnungen.
+Eine kurzlebige reine Metadatenabfrage mit FILE_READ_ATTRIBUTES prüft
+weiter die Namensbindung; sie lockert den exklusiven Datenhandle nicht.
+Die Windows-Metadatenregel für die noch offene Stage berücksichtigt
+die möglicherweise verzögerte Veröffentlichung des letzten
+Schreibzeitpunkts; Datei-ID, Volume, Größe, Erstellungszeit und
+Linkzahl werden weiterhin verglichen. Auf POSIX bleibt die vollständige
+Metadatenprüfung erhalten, aber ein anderer Prozess kann die Datei
+ändern oder ihren Pfad ersetzen. Die Diagnose hält den ursprünglichen
+Dateiobjekt zur Prüfung; beobachtete Änderungen führen zur Sperre.
+Keine Aussage über rückwirkende Herkunft oder spätere Aktivierung.
+
+| Lokale Prüfungen (GCC 14.2, C89, UBSan) | Ergebnis |
+|---|---:|
+| Nativer Lesekontext | 86/86 |
+| Struktur | 332/332 |
+| Unabhängige Guarded-Review-Vergleiche | 33/33 |
+| Synthetische vorbereitete, weiterhin unvollständige Stages | 8/8 |
+| Bytekorrekte, semantisch zurückgehaltene Stage | 1/1 |
+| Private Ladetest-Vorbereitung (eine Kontrolle, vier Änderungen) | 5/5 |
+| Freigegebene Schreibvorgänge | 0 |
+
+Der Ladetest-Generator prüft zusätzlich die vom nativen Kontext
+erstellten temporären Dateien gegen seine unabhängig erwarteten
+Bytes. Die private Wiederholung war eine Vorbereitung, kein neuer
+Spieltest. Zwei Quellkandidaten wurden geprüft; einer wurde
+zurückgestellt. Das Archiv und die Eingaben blieben unverändert.
+Die synthetischen Streaming-, Installations-, Portal- und
+Roundtrip-Regressionen bestanden ebenfalls. Windows-spezifische
+Tests (konkurrierendes Lesen, Schreiben, Löschen, Umbenennen)
+sind im CI-Testkorsett enthalten; die lokale Ausführung war POSIX.
+
+**Reproduktion:** [PR #197](https://github.com/ixylon88/DescentMaster-Revival/pull/197),
+[Technik und Aufrufe](../file-formats/D1_GUARDED_STAGE_PREPARATION.md#retaining-the-original-stage-stream-pr-197),
+[nativer Kontext](../../modern/platform/dms_read_scope.c),
+[interne Stage-Schnittstelle](../../modern/platform/dms_read_scope_stage_internal.h),
+[Handle-Tests](../../modern/tests/test_read_scope.c),
+[synthetische Vorbereitung](../../modern/tools/verify_d1_stage_preparation.py)
+und [Ladetest-Generator](../../modern/tools/prepare_d1_load_tests.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2731,9 +2795,11 @@ bestanden ebenfalls. CI verwendet keine privaten Daten.
 2. Den jetzt vorhandenen nativen Lesekontext für die spätere
    Aktivierung abgrenzen: auf Linux nur beobachtete Stabilität,
    auf Win32 gewöhnliche konkurrierende Schreib-/Löschzugriffe
-   bis zum Schließen ausgeschlossen. Plan und temporäre Kopie teilen jetzt einen Lesekontext;
-   die spätere Aktivierung braucht einen gesonderten Vertrag ohne zwischenzeitliche
-   Substitution; keine voreilige Editor-Schreibfreigabe.
+   bis zum Schließen ausgeschlossen. Plan und temporäre Kopie teilen einen Lesekontext; seit PR #197
+   bleibt sogar der ursprüngliche Stage-Datenhandle bis Finish
+   geöffnet. Die spätere Aktivierung braucht weiterhin einen
+   gesonderten Vertrag ohne zwischenzeitliche Substitution;
+   keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
    erklärt: beide Übergangspunkte bitgenau rekonstruiert (PR #195).

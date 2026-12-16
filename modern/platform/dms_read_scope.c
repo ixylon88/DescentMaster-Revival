@@ -1,7 +1,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "dms_read_scope.h"
+#include "dms_read_scope_stage_internal.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -69,7 +69,12 @@ static int current_info(FILE *f, FileInfo *info)
 /* A metadata-only verification open, never used for parser reads. */
 static int path_info(const char *path, FileInfo *info)
 {
-    HANDLE h = open_native(path);
+    /* Request only attributes, not data access. Fully share this short
+       metadata handle so a continuously held exclusive stage writer
+       remains compatible; its own sharing restrictions stay in force. */
+    HANDLE h = CreateFileA(path, FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     int ok;
     if (h == INVALID_HANDLE_VALUE)
         return missing_error(GetLastError()) ? 0 : -1;
@@ -90,6 +95,17 @@ static int same_info(const FileInfo *a, const FileInfo *b)
     return same_file(a, b) && a->nFileSizeHigh == b->nFileSizeHigh &&
         a->nFileSizeLow == b->nFileSizeLow &&
         CompareFileTime(&a->ftLastWriteTime, &b->ftLastWriteTime) == 0 &&
+        CompareFileTime(&a->ftCreationTime, &b->ftCreationTime) == 0 &&
+        a->nNumberOfLinks == b->nNumberOfLinks;
+}
+/* Windows may defer publication of last-write timestamps until the
+   writing handle closes. Only for the exclusively created, still held
+   stage do we omit that field; identity, length, creation and link
+   count are still compared. Ordinary writers/deleters remain denied. */
+static int same_stage_info(const FileInfo *a, const FileInfo *b)
+{
+    return same_file(a, b) && a->nFileSizeHigh == b->nFileSizeHigh &&
+        a->nFileSizeLow == b->nFileSizeLow &&
         CompareFileTime(&a->ftCreationTime, &b->ftCreationTime) == 0 &&
         a->nNumberOfLinks == b->nNumberOfLinks;
 }
@@ -136,6 +152,10 @@ static int same_info(const FileInfo *a, const FileInfo *b)
         a->st_ctim.tv_sec == b->st_ctim.tv_sec && a->st_ctim.tv_nsec == b->st_ctim.tv_nsec &&
         a->st_nlink == b->st_nlink;
 }
+static int same_stage_info(const FileInfo *a, const FileInfo *b)
+{
+    return same_info(a, b);
+}
 #endif
 
 /* At most two saves, MSN, loose RDL, mission HOG, base HOG, PIG.
@@ -147,6 +167,7 @@ typedef struct ScopeEntry {
     FILE *stream; /* NULL denotes a recorded ENOENT */
     FileInfo initial;
     int borrowed;
+    int stage; /* 0 ordinary reader, 1 unsealed writer, 2 sealed stage */
 } ScopeEntry;
 
 struct DmsReadScope {
@@ -177,7 +198,7 @@ static FILE *borrow(void *context, const char *path)
             errno = ENOENT;
             return NULL;
         }
-        if (e->borrowed) return hold(s, DMS_SCOPE_BUSY);
+        if (e->borrowed || e->stage == 1) return hold(s, DMS_SCOPE_BUSY);
         clearerr(e->stream);
         if (fseek(e->stream, 0L, SEEK_SET) != 0) return hold(s, DMS_SCOPE_IO);
         ++s->report.reused;
@@ -214,7 +235,8 @@ static int release(void *context, FILE *stream)
     DmsReadScope *s = (DmsReadScope *)context;
     unsigned int i;
     for (i = 0U; i < s->count; ++i) {
-        if (s->entries[i].stream == stream && stream && s->entries[i].borrowed) {
+        if (s->entries[i].stream == stream && stream && s->entries[i].borrowed &&
+            s->entries[i].stage != 1) {
             s->entries[i].borrowed = 0;
             if (ferror(stream)) {
                 hold(s, DMS_SCOPE_IO);
@@ -252,10 +274,15 @@ DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
     /* Check every path while all file handles remain held. */
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
-        if (e->borrowed) hold(s, DMS_SCOPE_BUSY);
+        if (e->borrowed || e->stage == 1) hold(s, DMS_SCOPE_BUSY);
+        /* No stable content baseline until the writer is sealed. */
+        if (e->stage == 1) continue;
         if (e->stream) {
             if (!current_info(e->stream, &live) || path_info(e->path, &named) != 1 ||
-                !same_info(&e->initial, &live) || !same_info(&e->initial, &named))
+                !(e->stage == 2 ? same_stage_info(&e->initial, &live) :
+                    same_info(&e->initial, &live)) ||
+                !(e->stage == 2 ? same_stage_info(&e->initial, &named) :
+                    same_info(&e->initial, &named)))
                 hold(s, DMS_SCOPE_CHANGED);
         } else if (path_info(e->path, &named) != 0) hold(s, DMS_SCOPE_CHANGED);
     }
@@ -319,6 +346,25 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
     return dms_read_scope_finish(s, &out->scope);
 }
 
+/* The diagnostic must not be used to publish a playable slot. */
+static int temporary_name(const char *stage)
+{
+    size_t n;
+    if (!stage) return 0;
+    /* This tool cannot publish a playable slot or resource by name. */
+    n = strlen(stage);
+    if (n < 5U || strcmp(stage+n-4U, ".tmp")) return 0;
+#ifdef _WIN32
+    /* Reject alternate data streams (CREATE_NEW could otherwise create
+       a new stream on an existing file, including the source). */
+    if (strchr(stage + (stage[1] == ':' ? 2 : 0), ':')) return 0;
+    if (stage[0] == '\\' && stage[1] == '\\' &&
+        (stage[2] == '.' || stage[2] == '?') && stage[3] == '\\')
+        return 0;
+#endif
+    return 1;
+}
+
 /* Never truncate an existing destination or follow an existing alias.
    The created flag surviving an I/O failure identifies quarantine only. */
 static FILE *create_stage(const char *path, int *created)
@@ -326,21 +372,19 @@ static FILE *create_stage(const char *path, int *created)
     int fd;
     FILE *f;
 #ifdef _WIN32
-    FileInfo initial;
-    HANDLE h = CreateFileA(path, GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0,
+    HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0,
         NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) return NULL;
-    if (!info_native(h, &initial)) { CloseHandle(h); return NULL; }
     *created = 1;
-    fd = _open_osfhandle((intptr_t)h, _O_WRONLY | _O_BINARY);
+    fd = _open_osfhandle((intptr_t)h, _O_RDWR | _O_BINARY);
     if (fd < 0) { CloseHandle(h); return NULL; }
-    f = _fdopen(fd, "wb");
+    f = _fdopen(fd, "w+b");
     if (!f) _close(fd);
 #else
-    fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return NULL;
     *created = 1;
-    f = fdopen(fd, "wb");
+    f = fdopen(fd, "w+b");
     if (!f) close(fd);
 #endif
     return f;
@@ -355,6 +399,67 @@ static int flush_stage(FILE *f, FileInfo *identity)
     if (fsync(fileno(f)) != 0) return 0;
 #endif
     return current_info(f, identity);
+}
+
+FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
+    int *created)
+{
+    ScopeEntry *e;
+    unsigned int i;
+    if (!created) return NULL;
+    *created = 0;
+    if (!s || s->report.status != DMS_SCOPE_UNCHECKED || !temporary_name(path))
+        return NULL;
+    if (s->count == SCOPE_CAPACITY) return hold(s, DMS_SCOPE_CAPACITY);
+    /* Never promote a cached missing/resource binding into a stage. */
+    for (i = 0U; i < s->count; ++i)
+        if (!strcmp(s->entries[i].path, path)) return NULL;
+    e = &s->entries[s->count];
+    e->path = (char *)malloc(strlen(path)+1U);
+    if (!e->path) return hold(s, DMS_SCOPE_IO);
+    strcpy(e->path, path);
+    e->stream = create_stage(path, created);
+    if (!e->stream) {
+        free(e->path);
+        return NULL;
+    }
+    ++s->count;
+    ++s->report.opened;
+    e->stage = 1;
+    e->borrowed = 1;
+    if (!current_info(e->stream, &e->initial)) return hold(s, DMS_SCOPE_IO);
+    for (i = 0U; i + 1U < s->count; ++i)
+        if (s->entries[i].stream && same_file(&e->initial, &s->entries[i].initial))
+            return hold(s, DMS_SCOPE_ALIAS);
+    return e->stream;
+}
+
+int dms_read_scope_stage_seal(DmsReadScope *s, FILE *writer)
+{
+    ScopeEntry *e;
+    FileInfo sealed;
+    unsigned int i;
+    if (!s || !writer || s->report.status != DMS_SCOPE_UNCHECKED) return 0;
+    for (i = 0U; i < s->count; ++i) {
+        e = &s->entries[i];
+        if (e->stream != writer || e->stage != 1 || !e->borrowed) continue;
+        if (!flush_stage(writer, &sealed) || fseek(writer, 0L, SEEK_SET) != 0) {
+            (void)hold(s, DMS_SCOPE_IO);
+            return 0;
+        }
+        if (!same_file(&e->initial, &sealed)) {
+            (void)hold(s, DMS_SCOPE_CHANGED);
+            return 0;
+        }
+        /* The positioning operation also makes switching from writes
+           to reads legal for the C update stream. Never reopen by name. */
+        e->initial = sealed;
+        e->borrowed = 0;
+        e->stage = 2;
+        return 1;
+    }
+    (void)hold(s, DMS_SCOPE_ARGUMENT);
+    return 0;
 }
 
 /* Plan was independently verified. Still check the old byte and every
@@ -385,25 +490,13 @@ DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
 {
     DmsReadScope *s;
     FILE *src, *dst;
-    FileInfo created, reopened;
-    size_t n;
     int ok;
     if (!out) return DMS_D1_PREPARE_ARGUMENT;
     memset(out, 0, sizeof(*out));
     if (!source || !*source || !stage || !game_dir || !*game_dir ||
         !intent || (count && !bytes) || !strcmp(source, stage))
         return out->status;
-    /* This tool cannot publish a playable slot or resource by name. */
-    n = strlen(stage);
-    if (n < 5U || strcmp(stage+n-4U, ".tmp")) return out->status;
-#ifdef _WIN32
-    /* Reject alternate data streams (CREATE_NEW could otherwise create
-       a new stream on an existing file, including the source). */
-    if (strchr(stage + (stage[1] == ':' ? 2 : 0), ':')) return out->status;
-    if (stage[0] == '\\' && stage[1] == '\\' &&
-        (stage[2] == '.' || stage[2] == '?') && stage[3] == '\\')
-        return out->status;
-#endif
+    if (!temporary_name(stage)) return out->status;
     s = dms_read_scope_create();
     if (!s) return out->status = DMS_D1_PREPARE_SCOPE_HELD;
     out->status = DMS_D1_PREPARE_PLAN_HELD;
@@ -416,21 +509,15 @@ DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
     out->status = DMS_D1_PREPARE_STAGE_IO;
     src = borrow(s, source);
     if (!src) goto done;
-    dst = create_stage(stage, &out->stage_created);
+    dst = dms_read_scope_stage_begin(s, stage, &out->stage_created);
     if (!dst) { (void)release(s, src); goto done; }
-    ok = copy_plan(src, dst, bytes, count) && flush_stage(dst, &created);
-    if (fclose(dst) != 0) ok = 0;
+    ok = copy_plan(src, dst, bytes, count);
     if (release(s, src) != 0) ok = 0;
-    if (!ok) goto done;
+    if (!ok || !dms_read_scope_stage_seal(s, dst)) goto done;
+    out->stage_retained = 1;
 
-    /* Close/reopen is a namespace gap; verify the created object's
-       native identity and then independently compare the full bytes.
-       The newly acquired read stream stays pinned like all dependencies. */
-    dst = borrow(s, stage);
-    if (!dst) goto done;
-    ok = current_info(dst, &reopened) && same_file(&created, &reopened);
-    if (release(s, dst) != 0) ok = 0;
-    if (!ok) { hold(s, DMS_SCOPE_CHANGED); goto done; }
+    /* Source and stage remain pinned throughout the actual byte and
+       semantic review. Closing either handle would end the proof. */
     out->status = DMS_D1_PREPARE_STAGE_HELD;
     if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) goto done;
     out->staged_status = dms_d1_review_installation_access(source, stage, 1,
