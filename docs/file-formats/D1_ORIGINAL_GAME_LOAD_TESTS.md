@@ -117,3 +117,79 @@ and packaged bytes were verified. Input archive remained unchanged.
 No game execution has yet taken place; all five original-game results
 are pending. These preparations cannot close #54 or enable editor
 writing.
+
+## Round-one returned-save observations (2026-12-16; PR #193)
+
+The maintainer supplied five original-game resaves corresponding in
+order to the five prepared variants. Local analysis verified the
+private kit manifest, reference archive executable and resource
+fingerprints, control bytes, and each kit member's CRC/hash/decoded
+values. These checks bind the analysis reference context, not the
+identity of the actual VM executable at the time of observation.
+The five returned files and private archive/kit hashes remained
+unchanged throughout the analysis.
+
+| Observation | Result |
+|---|---:|
+| Returned saves with all compared player/weapon/effect fields matching | 5/5 |
+| Unchanged scores | 5/5 |
+| Advancing game time | 5/5 |
+| Complete resource-aware structure check to EOF | 5/5 |
+| Incomplete installation candidates (both pending bits remain) | 4/5 |
+| Spatial policy holds | 1/5 |
+| Active AI points outside declared segment but in another segment | 2 |
+| Unmatched object or AI points | 0 |
+
+The compared fields are saved level, lives, energy, shields, weapon
+ownership, inventory, Vulcan and secondary ammunition, laser level,
+cloak/invulnerability timestamps and selected weapons; GameTime is
+compared separately. This is not a claim of full player-record
+byte equality. All five resaves retain the expected raw values and
+score while GameTime advances by 0.86–2.02 game seconds (rounded).
+Both timed effects are still active in the corresponding returned
+snapshot, not proof of their full duration. Original-game save
+serialization is evidenced by the supplied resaves; whether the
+returned files were subsequently loaded again has not yet been
+reported.
+
+Every returned file is 16 bytes shorter than its corresponding input.
+The counted records show exactly one fewer active door (16-byte
+record), with unchanged object, wall and trigger **counts**. This
+explains the size difference without requiring a byte-equal replay.
+It does not imply unchanged world state or locate the individual door.
+
+**Important:** one resave is held specifically by
+DMS_D1_POSITION_HOLD_ALTERNATIVE with two active AI points outside
+their declared segments, each locatable in another segment. The
+integrated and separate location diagnostics agree; no active
+object center or AI point is unmatched. The corresponding prepared
+input was accepted by the prior position prerequisite. This is new
+evidence from a serializer-generated snapshot, not a confirmed
+original-engine defect or proof that changing lives caused the
+position mismatch. Do not silently relabel the points, bypass the
+hold, or open the write gate. Determine the original AI path
+creation/traversal and persistence contract and whether the
+returned snapshot also reloads successfully. The conservative
+policy may need refinement, not blanket suppression.
+
+### Reproducible private comparison
+
+Use the same native diagnostic from D1_READ_SCOPE.md, Python 3.12.16,
+and libarchive. With separately supplied private kit, original
+reference archive and five ordered return files (replace paths):
+
+```sh
+python3 modern/tools/verify_d1_original_roundtrip.py --self-test
+python3 modern/tools/verify_d1_original_roundtrip.py \
+    --diagnostic /tmp/dms-d1-structure-tests \
+    --kit PRIVATE_KIT.zip --archive PRIVATE_REFERENCE.7z \
+    --returns PRIVATE_1 PRIVATE_2 PRIVATE_3 PRIVATE_4 PRIVATE_5
+```
+
+The synthetic comparator checks five elapsed-time changes, five
+changed lives and five changed scores. CI runs that asset-free test.
+The private driver also checks the full installation candidate and
+compares two spatial diagnostics for each eligible resave. Only
+aggregate results are emitted, and files are read-only. The analysis
+ran locally using the merged PR #192 C89 diagnostic with GCC/UBSan;
+no game execution or reload is inferred by the tool.
