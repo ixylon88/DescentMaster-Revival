@@ -1,4 +1,4 @@
-/* Orchestration tests: only the existing location parser is stubbed.
+/* Orchestration tests: only the two location parser entry points are stubbed.
    The actual spatial policy and independent byte verifier are linked. */
 #include "../core/dms_d1_validation.h"
 #include <stdio.h>
@@ -8,7 +8,7 @@ static const char original[] = "dms-validation-source.tmp";
 static const char staged[] = "dms-validation-staged.tmp";
 static const DmsD1ResourcePaths resources = { "private.pig", "private.hog", "level01.rdl" };
 static unsigned char data[5184], changed[5184];
-static unsigned int calls, fail_call, hold_call;
+static unsigned int calls, fail_call, hold_call, integrated_calls;
 static int checks, failures;
 
 static void check(int ok, const char *label)
@@ -17,7 +17,7 @@ static void check(int ok, const char *label)
     if (!ok) { ++failures; fprintf(stderr, "FAIL: %s\n", label); }
 }
 
-DmsD1StructureStatus dms_locate_d1_positions(const char *path,
+static DmsD1StructureStatus locate_stub(const char *path,
     const char *pig, const char *level, const char *entry,
     DmsD1StructureReport *s, DmsD1PositionReport *p, DmsD1LocationReport *l)
 {
@@ -32,6 +32,21 @@ DmsD1StructureStatus dms_locate_d1_positions(const char *path,
     p->objects = 1U;
     if (calls == hold_call) { p->objects_outside = l->objects_unmatched = 1U; }
     return DMS_D1_STRUCTURE_OK;
+}
+
+DmsD1StructureStatus dms_locate_d1_positions(const char *path,
+    const char *pig, const char *level, const char *entry,
+    DmsD1StructureReport *s, DmsD1PositionReport *p, DmsD1LocationReport *l)
+{
+    return locate_stub(path, pig, level, entry, s, p, l);
+}
+
+DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
+    const char *pig, const char *level, const char *entry,
+    DmsD1StructureReport *s, DmsD1PositionReport *p, DmsD1LocationReport *l)
+{
+    ++integrated_calls;
+    return locate_stub(path, pig, level, entry, s, p, l);
 }
 
 static int fixture(const char *path, const unsigned char *bytes, size_t count)
@@ -123,6 +138,11 @@ int main(void)
     check(dms_d1_review_plan(original, &resources, &intent, &patch, 1U, &r) == DMS_D1_REVIEW_SOURCE &&
         r.source.status == DMS_D1_CANDIDATE_TIMING_HOLD && r.source.timing_checked &&
         r.source.timing.invulnerable.risks && !r.plan_checked, "timing hold before plan");
+    check(!integrated_calls, "legacy candidate and review use only legacy geometry");
+    calls = 0U;
+    check(dms_d1_validate_integrated_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_TIMING_HOLD &&
+        calls == 1U && integrated_calls == 1U && v.pending == DMS_D1_PENDING_ALL &&
+        v.timing_checked && v.timing.invulnerable.risks, "integrated candidate applies same timing hold");
     data[0x13d9U] = 0U;
     check(fixture(original, data, sizeof(data)), "inactive timestamp fixture");
     calls = 0U;
@@ -131,6 +151,23 @@ int main(void)
         !v.timing.invulnerable.risks, "inactive timestamp ignored");
     memset(data+0x1415U, 0, 4U);
     check(fixture(original, data, sizeof(data)), "restore fixture");
+    calls = integrated_calls = 0U;
+    check(dms_d1_validate_integrated_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_INCOMPLETE &&
+        calls == 1U && integrated_calls == 1U && v.pending == DMS_D1_PENDING_ALL &&
+        v.spatial == DMS_D1_POSITION_ACCEPTED && v.timing_checked, "integrated candidate explicitly incomplete");
+    calls = integrated_calls = 0U; fail_call = 1U;
+    check(dms_d1_validate_integrated_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_FAILED &&
+        calls == 1U && integrated_calls == 1U && v.pending == DMS_D1_PENDING_ALL &&
+        v.structure_status == DMS_D1_STRUCTURE_REFERENCE && !v.timing_checked, "integrated structure failure");
+    calls = integrated_calls = fail_call = 0U; hold_call = 1U;
+    check(dms_d1_validate_integrated_candidate(original, &resources, &v) == DMS_D1_CANDIDATE_SPATIAL_HOLD &&
+        calls == 1U && integrated_calls == 1U && v.pending == DMS_D1_PENDING_ALL &&
+        !v.timing_checked, "integrated spatial hold");
+    calls = integrated_calls = hold_call = 0U;
+    check(dms_d1_validate_integrated_candidate(original, NULL, &v) == DMS_D1_CANDIDATE_FAILED &&
+        !calls && !integrated_calls && v.pending == DMS_D1_PENDING_ALL, "integrated missing resources");
+    check(dms_d1_validate_integrated_candidate(original, &resources, NULL) == DMS_D1_CANDIDATE_FAILED &&
+        !calls && !integrated_calls, "integrated missing report");
     check(unchanged(original, data) && unchanged(staged, changed), "original and staged unchanged");
     check(remove(original) == 0 && remove(staged) == 0, "remove fixtures");
     printf("%d orchestration checks, %d failures (location parser stubbed)\n", checks, failures);

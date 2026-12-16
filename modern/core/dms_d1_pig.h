@@ -145,6 +145,28 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
     DmsD1LifeDeathMetadata *death, DmsD1PlayerWeaponMetadata *equipment,
     DmsD1ProjectileMetadata *projectiles);
 
+/* All already established resource summaries, plus the fixed
+   morphing Vclip sound. One PIG open/read, no duplicate table loads.
+   Keep the old public metadata layouts and entry points intact. */
+typedef struct DmsD1ResourceSet {
+    DmsD1PigMetadata basic;
+    DmsD1ExplosionMetadata explosion;
+    DmsD1ExplosionBitmapMetadata bitmaps;
+    DmsD1ContainedMetadata contained;
+    DmsD1PowerupBitmapMetadata powerups;
+    DmsD1PowerupExpiryMetadata expiry;
+    DmsD1LifeDeathMetadata death;
+    DmsD1SmartChildMetadata smart;
+    DmsD1ExplosionForceMetadata force;
+    DmsD1PlayerWeaponMetadata equipment;
+    DmsD1ProjectileMetadata projectiles;
+    DmsD1WallMetadata walls;
+    DmsD1ActorMetadata actors;
+    unsigned char morph_sound_ok;
+} DmsD1ResourceSet;
+
+int dms_d1_pig_resource_set(const char *path, DmsD1ResourceSet *set);
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,

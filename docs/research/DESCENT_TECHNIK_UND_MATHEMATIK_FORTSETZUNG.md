@@ -1,7 +1,7 @@
 # Descent – Technik und Mathematik der Engine: Fortsetzung
 
 Fortlaufender, bebilderter Forschungsbericht und Projektübergabe
-für DescentMaster-Revival. Stand: 15. Dezember 2026.
+für DescentMaster-Revival. Stand: 16. Dezember 2026.
 
 ## Leseweg
 
@@ -1859,18 +1859,128 @@ Die neue optionale 309-Byte-Zusammenfassung entsteht im
 bestehenden PIG-Durchlauf. Der bisherige Strukturreader und
 die Schreibfreigabe bleiben bis zur nächsten Arbeit unverändert.
 
+### PR #185 – Gemeinsamer Ressourcenprüfer für den Snapshot
+
+[PR #185](https://github.com/ixylon88/DescentMaster-Revival/pull/185) ·
+[Detailreferenz und reproduzierbare Prüfungen](../file-formats/D1_INTEGRATED_RESOURCES.md)
+
+Die bisher getrennt erprobten Spieler-, Projektil-, Wand- und
+Actor-Routen nutzen jetzt einen gemeinsamen optionalen Durchlauf.
+13 Teilzusammenfassungen sowie das Morph-Sound-Prädikat entstehen
+in demselben PIG-Metadatenlauf. Die erforderlichen gezielten
+Dateizugriffe bleiben erhalten; das ist keine Aussage über
+physische Leseoperationen. Der Strukturwalker liest die belegten
+Snapshot-Felder und verwendet die bereits bewiesenen Teilprüfer.
+Ein einmalig bestimmter Drop-Kandidat wird für die unterschiedlichen
+Ressourcenprüfungen wiederverwendet.
+
+![Gemeinsamer Ressourcenprüfer](figures/d1-integrated-resource-flow.svg)
+
+**Materializer und Boss-Gate:** Eine 32-Bit-Maske (m) der
+gespeicherten Factory definiert die Robotermenge
+
+[
+F(m)={rin{0,ldots,31}mid ((mgg r)mathbin{&}1)=1}.
+]
+
+PAGING.C berücksichtigt beim Superboss die Menge
+
+[
+G={0,1,8,9,10,11,12,15,16,18,19,20,22}.
+]
+
+Die 21 gewichteten Einträge der Erzeugungsliste in AI.C ergeben
+dieselben 13 IDs. Für die Ressourcenunion sind ihre
+Wahrscheinlichkeiten unerheblich:
+
+[
+R=egin{cases}
+F(m)cup G & exists rin F(m):mathrm{boss}(r)=2,\
+F(m)&	ext{sonst}.
+end{cases}
+]
+
+Auch ein gespeicherter oder durch einen Drop ausgewählter
+Superboss kann dieselbe Gate-Menge auslösen. Alle Kandidaten
+müssen in den deklarierten Roboterslots liegen. Enthielte
+(G) selbst einen Roboter mit Bossflag 2, würde der originale
+rekursive Paging-Pfad erneut (G) aufrufen. Der Prüfer hält
+diesen bedingten Zyklus an; kein nachgewiesener Originalspielabsturz.
+Der gemeinsame Morph-Clip 10 (VCLIP.H) benötigt gültige Zeit-,
+Bitmap-, Paging- und Soundressourcen, sogar bei einer leeren
+Factory-Maske im Paging-Pfad.
+
+Für einen stabilen Ressourcenstand genügt die Prüfung der
+noch nicht erfolgreich geprüften IDs
+
+[
+R_{
+m neu}=Rsetminus C,qquad
+C_{k+1}=C_kcup{r_k}quad	ext{nur nach erfolgreicher Prüfung}.
+]
+
+Das ist ein begrenzter Mengenalgorithmus ohne Spielsimulation
+und ohne rekursive Kandidatenerzeugung. Neu einbezogen werden
+auch alle zwölf möglichen Spieleraktionen und mögliche
+Öffnungs-/Schließ-/Sprengaktionen der Wände, unabhängig davon,
+ob diese im aktuellen Augenblick oder überhaupt im Spiel
+ausgelöst werden. Damit bleibt die Diagnose bewusst konservativ.
+
+**Prüfbefund, lokal C89/UBSan:** 642 Ressourcen-, 1.480 PIG-,
+332 Struktur- und 15 Wandanimationsprüfungen; 31 vorhandene
+integrierte Prüfgruppen bestanden. 696 synthetische
+Metadatenvergleiche bei 29 PIG-Versuchen (4 erwartete
+Reader-Ablehnungen), 25 Snapshot-Vergleiche (16 erwartete
+Beanstandungen) und 3 Geometrie-/Kandidatenvergleiche.
+Die bisherigen Actor-, Wand-, Projektil- und Drop-Oracles
+zeigten keine Abweichung. Quellenbasis für Factory/Gate:
+öffentliches C; keine zusätzlichen DOS-Assembleranker behauptet.
+
+Anonymisierter Vergleich: 336 Metadatenvergleiche bei 14
+PIG-Kandidaten, davon 13 vom bestehenden Profilreader abgelehnt.
+Von 15 exakten Layoutkandidaten bestehen bei bloßer Segmentzahl
+13 beide Prüfer; zwei stoppen bereits bisher bei fuel centers.
+Mit unabhängig über Missionsdefinitionen aufgelöster
+RDL-Geometrie bestehen alle 15 beide Durchläufe. Alle 15
+Positionsberichte sind identisch. Auch die Kandidatenpolicy
+stimmt exakt überein: 15-mal räumlich akzeptiert und weiterhin
+unvollständig (`candidate=1 pending=3 structure=0 spatial=1`).
+Das ist keine bewiesene Identität der Originalinstallation.
+CI separat; kein Spieltest, keine privaten Eingabedaten veröffentlicht.
+
+Die neuen APIs sind explizit optional. Der bisherige
+Editor-Schreibpfad und die Prüfung der Staging-Dateien bleiben
+unverändert. Identitäts- und restliche Semantikprüfung sind
+noch nicht abgeschlossen.
+
+**CI-Nachtrag zu PR #185:** Der erste Legacy-Win32-Lauf
+brach beim Linken des isolierten Validierungs-Orchestrierungstests
+mit E2028 (fehlendes `dms_locate_d1_integrated_positions`) ab.
+Die Produktivimplementierung war vorhanden, aber der isolierte
+Test ersetzte nur den älteren Geometrie-Einstiegspunkt.
+Denselben Fehler reproduzierte der lokale C89-Link. Beide
+Test-Einstiegspunkte verwenden nun eine gemeinsame Stub-Logik;
+der integrierte wird separat gezählt. Tests sichern die
+unveränderte Legacy-Routenwahl und die neue integrierte
+Kandidatenbewertung einschließlich Struktur-, Raum- und
+Timing-Holds sowie fehlender Argumente. Lokal 50
+Orchestrierungsprüfungen ohne Fehler (C89/UBSan), die zuvor
+berichteten 2.469 Kernprüfungen erneut bestanden. Der
+Produktivcode und die Schreibfreigabe bleiben unverändert.
+[Erster CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49769426089)
+und neuer CI-Lauf sind getrennt zu bewerten; kein Originalspieltest.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Die separat erprobten Spieler-, Projektil-, Wand- und Actor-
-   Diagnosepfade in einen gemeinsamen ressourcenabhängigen Durchlauf
-   überführen. Gemeinsam genutzte Tabellen und Kandidatenselektion
-   nur einmal lesen; Diagnose und Schreibfreigabe gezielt abgrenzen.
-   Direkte Roboterprüfungen auch für belegte Factory-/Gate-Kandidaten
-   betrachten, ohne rekursive Spielsimulation. Exakte Sonderkontakte,
-   lebende Wandzustände und FVI-Fallbacks bleiben separate
-   Geometrieforschung.
-2. Abgrenzung zu zeitlicher Simulation, weiteren Vorlade-/Draw-
-   Konsumenten und Cache-Alias-Historien dokumentieren.
+1. Die integrierte Kandidatenprüfung mit der Ressourcenauflösung,
+   Identitätsprüfung und den verbleibenden Semantikvorbehalten
+   abgleichen. Erst danach schrittweise an den gemeinsamen
+   Staging-/Edit-Review anschließen; keine voreilige Schreibfreigabe.
+2. Einen reproduzierbaren Testplan für unveränderte und gezielt
+   bearbeitete Spielstandkopien vorbereiten. Originalspiel-Tests
+   bleiben notwendig. Zeitliche Simulation, exakte Sonderkontakte,
+   FVI-Fallbacks, weitere Vorlade-/Draw-Konsumenten und Cache-Historien
+   separat abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten

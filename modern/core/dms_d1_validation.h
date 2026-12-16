@@ -42,6 +42,13 @@ typedef struct DmsD1ValidationReport {
 DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
     const DmsD1ResourcePaths *resources, DmsD1ValidationReport *report);
 
+/* Opt-in research candidate with the combined resource pass and the
+   same spatial/timing holds. Both pending identity/semantics bits
+   remain set; existing edit review continues to use the prior pass
+   until the stronger candidate has been validated in the game. */
+DmsD1CandidateStatus dms_d1_validate_integrated_candidate(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *report);
+
 typedef enum DmsD1ReviewStatus {
     DMS_D1_REVIEW_UNCHECKED = 0,
     DMS_D1_REVIEW_INCOMPLETE,

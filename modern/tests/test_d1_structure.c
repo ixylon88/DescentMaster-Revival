@@ -360,14 +360,17 @@ int main(int argc, char **argv)
         DmsD1StructureStatus status;
         if ((argc == 7 || argc == 8) && strcmp(argv[1], "--review-lives") == 0)
             return review_lives_cli(argc, argv);
-        if ((argc == 5 || argc == 6) && strcmp(argv[1], "--validate-candidate") == 0) {
+        if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--validate-candidate") == 0 ||
+            strcmp(argv[1], "--validate-integrated-candidate") == 0)) {
             DmsD1ResourcePaths resources;
             DmsD1ValidationReport v;
             DmsD1CandidateStatus result;
             resources.pig_path = argv[3];
             resources.level_path = argv[4];
             resources.level_entry = argc == 6 ? argv[5] : NULL;
-            result = dms_d1_validate_candidate(argv[2], &resources, &v);
+            if (strcmp(argv[1], "--validate-integrated-candidate") == 0)
+                result = dms_d1_validate_integrated_candidate(argv[2], &resources, &v);
+            else result = dms_d1_validate_candidate(argv[2], &resources, &v);
             printf("candidate=%u pending=%u structure=%u spatial=%u\n",
                 (unsigned int)result, v.pending, (unsigned int)v.structure_status,
                 (unsigned int)v.spatial);
@@ -375,12 +378,17 @@ int main(int argc, char **argv)
         }
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||
             strcmp(argv[1], "--locate-positions") == 0 ||
+            strcmp(argv[1], "--locate-integrated-positions") == 0 ||
             strcmp(argv[1], "--assess-positions") == 0)) {
             DmsD1PositionReport p;
             DmsD1LocationReport locations;
             int assess = strcmp(argv[1], "--assess-positions") == 0;
-            int locate = assess || strcmp(argv[1], "--locate-positions") == 0;
-            if (locate)
+            int integrated = strcmp(argv[1], "--locate-integrated-positions") == 0;
+            int locate = assess || integrated || strcmp(argv[1], "--locate-positions") == 0;
+            if (integrated)
+                status = dms_locate_d1_integrated_positions(argv[2], argv[3], argv[4],
+                    argc == 6 ? argv[5] : NULL, &report, &p, &locations);
+            else if (locate)
                 status = dms_locate_d1_positions(argv[2], argv[3], argv[4],
                     argc == 6 ? argv[5] : NULL, &report, &p, &locations);
             else
@@ -413,13 +421,16 @@ int main(int argc, char **argv)
             return status == DMS_D1_STRUCTURE_OK ? 0 : 1;
         }
         if (!((argc == 4 && strcmp(argv[1], "--check") == 0) ||
-              (argc == 5 && strcmp(argv[1], "--check-resources") == 0))) {
-            fprintf(stderr, "usage: %s --check SAVE SEGMENTS or --check-resources SAVE SEGMENTS PIG\n", argv[0]);
+              (argc == 5 && (strcmp(argv[1], "--check-resources") == 0 ||
+                  strcmp(argv[1], "--check-integrated-resources") == 0)))) {
+            fprintf(stderr, "usage: %s --check SAVE SEGMENTS or --check-resources or --check-integrated-resources SAVE SEGMENTS PIG\n", argv[0]);
             return 2;
         }
         segments = strtoul(argv[3], &end, 10);
         if (end == argv[3] || *end || segments < 1UL || segments > 900UL) return 2;
-        if (argc == 5)
+        if (argc == 5 && strcmp(argv[1], "--check-integrated-resources") == 0)
+            status = dms_check_d1_integrated_resources(argv[2], (unsigned int)segments, argv[4], &report);
+        else if (argc == 5)
             status = dms_check_d1_resources(argv[2], (unsigned int)segments, argv[4], &report);
         else
             status = dms_check_d1_references(argv[2], (unsigned int)segments, &report);

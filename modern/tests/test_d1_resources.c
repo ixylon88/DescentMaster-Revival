@@ -929,6 +929,68 @@ static void actor_resources(void)
     check(!dms_d1_resource_robot_drop(&m,&v,&c,&d,&w,&a,o,1), "negative template probability skips");
 }
 
+static void integrated_resources(void)
+{
+    static DmsD1ResourceSet s;
+    DmsD1IntegratedChecks checks;
+    const char *error;
+    unsigned int i;
+    unsigned char p[264], player[116];
+    memset(&s,0,sizeof(s)); memset(p,0,sizeof(p)); memset(player,0,sizeof(player));
+    s.basic.robots=24U; s.basic.models=1U; s.basic.weapons=30U; s.basic.powerups=28U;
+    s.basic.model_submodels[0]=1U;
+    s.basic.vclip_frames[0]=s.basic.vclip_frames[2]=s.basic.vclip_frames[10]=1U;
+    s.basic.vclip_positive_time[0]=1U;
+    s.bitmaps.vclip_pages_ok[10]=1U;
+    s.powerups.vclip_blob_ok[0]=1U; s.morph_sound_ok=1U;
+    for (i=0U; i<30U; ++i) {
+        s.projectiles.row[i].render=s.projectiles.row[i].flash=255U;
+        s.projectiles.row[i].shape_ok=s.projectiles.row[i].sound_ok=1U;
+        s.projectiles.row[i].paging_ok=s.projectiles.picture_ok[i]=1U;
+        if (i<24U) {
+            s.actors.robot[i].exp1=s.actors.robot[i].exp2=254U;
+            s.actors.robot[i].hit_sound_ok=s.actors.robot[i].death_sound_ok=1U;
+        }
+    }
+    check(!dms_d1_resource_integrated_player(&s,player,0U), "all explicit player routes");
+    s.projectiles.row[20].sound_ok=0U;
+    error=dms_d1_resource_integrated_player(&s,player,0U);
+    check(error && !strcmp(error,"player weapon sound"), "player spreadfire requested row");
+    s.projectiles.row[20].sound_ok=1U;
+    dms_d1_integrated_checks_init(&s,0U,&checks);
+    check(!dms_d1_resource_robot_set(&s,&checks,1UL,0) && checks.robots==1UL &&
+        !checks.morph, "single candidate without morph");
+    check(!dms_d1_resource_robot_set(&s,&checks,1UL,0) && checks.robots==1UL,
+        "same robot set idempotent");
+    check(!dms_d1_resource_robot_set(&s,&checks,0UL,1) && checks.morph, "empty factory still morph");
+    error=dms_d1_resource_robot_set(&s,&checks,1UL<<31U,0);
+    check(error && !strcmp(error,"robot candidate id"), "factory bit 31 bounds");
+    s.basic.boss_flags[23]=2U;
+    dms_d1_integrated_checks_init(&s,0U,&checks);
+    check(!dms_d1_resource_robot_set(&s,&checks,1UL<<23U,0) &&
+        checks.robots==0x00dd9f03UL && checks.morph, "unique gate closure and morph");
+    s.basic.boss_flags[8]=2U;
+    dms_d1_integrated_checks_init(&s,0U,&checks);
+    error=dms_d1_resource_robot_set(&s,&checks,1UL<<23U,0);
+    check(error && !strcmp(error,"robot gate paging cycle"), "gate recursive dependency");
+    s.basic.boss_flags[8]=0U;
+    s.morph_sound_ok=0U;
+    dms_d1_integrated_checks_init(&s,0U,&checks);
+    error=dms_d1_resource_robot_set(&s,&checks,0UL,1);
+    check(error && !strcmp(error,"robot morph sound"), "empty factory morph sound");
+    s.morph_sound_ok=1U;
+    p[4]=2U; p[86]=2U; p[87]=5U; p[88]=1U;
+    check(!dms_d1_resource_integrated_contents(&s,&checks,p,1,0UL) &&
+        checks.robots==(1UL<<5U), "contained robot shares checked mask");
+    p[86]=7U; p[87]=13U;
+    s.actors.pickup_sound_ok[13]=1U;
+    error=dms_d1_resource_integrated_contents(&s,&checks,p,1,0UL);
+    check(error && !strcmp(error,"explosion spawn pickup sound"), "substitute pickup sound");
+    s.actors.pickup_sound_ok[22]=1U;
+    check(!dms_d1_resource_integrated_contents(&s,&checks,p,1,0UL), "substitute pickup passed");
+    check(!dms_d1_resource_integrated_contents(&s,&checks,p,0,0xffffffffUL), "inactive drop ignores force");
+}
+
 int main(void)
 {
     DmsD1PigMetadata m;
@@ -938,6 +1000,7 @@ int main(void)
     player_projectile_resources();
     wall_resource_actions();
     actor_resources();
+    integrated_resources();
     explosion_spawn_indices();
     explosion_spawn_payloads();
     explosion_bitmap_consumers();
