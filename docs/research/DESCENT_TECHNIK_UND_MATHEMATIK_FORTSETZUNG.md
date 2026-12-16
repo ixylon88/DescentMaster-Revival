@@ -2813,7 +2813,16 @@ erneut eine Unterbrechung des Identitätsnachweises.
 
 Das Experiment untersucht deshalb ab Windows Vista die Umbenennung
 des bereits gehaltenen Dateiobjekts mit SetFileInformationByHandle,
-FileRenameInfo, gehaltenem Zielverzeichnis und ReplaceIfExists=FALSE.
+FileRenameInfo und ReplaceIfExists=FALSE. Der erste
+[Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49935814331)
+ergab einen wichtigen negativen Befund: Der dokumentierte relative
+Zielname mit RootDirectory wurde mit ERROR_INVALID_PARAMETER (87)
+abgewiesen. Wir prüfen diese Fähigkeit nun isoliert und verwenden
+für die übrigen nativen Versuche separat einen absoluten Zielpfad,
+RootDirectory=NULL, unter einem gehaltenen und beobachteten
+Zielverzeichnis. Das ist keine gleichwertige kernelseitige Bindung
+des Zielpfads; insbesondere bleibt die sichere Behandlung seiner
+Vorfahren offen. Kein automatischer Rückfall in demselben Vorgang.
 Die benötigte DELETE-Berechtigung muss schon beim Erzeugen/Öffnen
 vor der Validierung erworben werden. Sie ist nicht mit einer
 DELETE-Freigabe für andere Prozesse gleichzusetzen. Wir verschieben
@@ -2857,7 +2866,7 @@ bleibt unverändert.
 
 Der separate moderne Win32-Fähigkeitstest arbeitet ausschließlich
 mit synthetischen Ein-Byte-Dateien und prüft die tatsächlichen
-kernelseitigen, handle-relativen Umbenennungen einschließlich
+kernelseitigen, handle-gebundenen Umbenennungen einschließlich
 Kollisionen, Restore und Rollback. Die lokale Ausführung war Linux;
 die native Ausführung erfolgt separat in CI. Keine Zusage für
 alte Betriebssysteme, andere Dateisysteme, Stromausfall,

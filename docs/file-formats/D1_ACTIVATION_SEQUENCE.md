@@ -31,16 +31,25 @@ Dropping the exclusive scope from PR #197 before reopening the stage
 as a renamable object would likewise create a new identity gap.
 Neither path is a conditional replace-if-file-ID-matches operation.
 
-On Vista+ the experiment uses
+On Vista+ the experiment investigates
 [SetFileInformationByHandle](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle)
 with [FILE_RENAME_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info),
 FileRenameInfo and ReplaceIfExists=FALSE. Request DELETE access at
-acquisition, not after completing validation; use a held directory
+acquisition, not after completing validation; the initial capability probe tested a held directory
 handle as RootDirectory and a relative single-component destination.
 See also the documented
 [rename rules](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
-The native test directly exercises this capability, not a claim that
-all Windows filesystems or versions implement it equivalently.
+**Observed CI result:** on windows-2022/MSVC x86, the initial
+RootDirectory-relative call failed with ERROR_INVALID_PARAMETER (87).
+The probe did not rotate the original. The revised test isolates that
+capability in its own fixture, then separately tests handle-based source
+rename with an absolute destination and RootDirectory=NULL in fresh
+fixtures. The directory handle is retained and identity checked at the
+path; this is not equivalent to a kernel-relative target binding or
+proof of race-free ancestor resolution. No fallback within a failed
+operation is permitted. See the [initial CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49935814331).
+The native test exercises observed capabilities, not assurances about
+all Windows filesystems or versions.
 
 ## Sequence and invariants
 
@@ -123,8 +132,8 @@ dms-activation-win32-tests.exe
 ```
 
 The native probe creates unique, disposable directories with fixed
-synthetic filenames; it accepts no file arguments. It tests actual
-relative handle moves, read-back of both held objects, rejection of
+synthetic filenames; it accepts no file arguments. It separately measures relative target support and tests absolute-target
+handle moves, read-back of both held objects, rejection of
 a competing writer and delete, save and restore, occupied backup,
 new slot during activation or rollback, and injected reported failure
 after an actual rename. The new Vista+ API import is confined to the test executable; it is

@@ -14,6 +14,8 @@ typedef struct Fixture {
     HANDLE object[2];
     const char *leaf[3];
     int moves, refuse_move, insert_move, ambiguous_move, directory_verified;
+    int relative;
+    DWORD move_error;
 } Fixture;
 
 static int checks, failures;
@@ -81,12 +83,37 @@ static int same_id(HANDLE a, HANDLE b)
         !(x.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
 }
 
+/* An absolute destination is a different capability from RootDirectory.
+   Observe the pinned synthetic directory at its path, without claiming
+   a race-free binding of the entire real-world directory ancestry. */
+static int directory_matches(const Fixture *f)
+{
+    BY_HANDLE_FILE_INFORMATION a, b;
+    HANDLE h = CreateFileA(f->dir, FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        NULL, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    int ok;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    ok = GetFileInformationByHandle(f->directory, &a) &&
+        GetFileInformationByHandle(h, &b) &&
+        (a.nFileIndexHigh || a.nFileIndexLow) &&
+        a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
+        a.nFileIndexHigh == b.nFileIndexHigh &&
+        a.nFileIndexLow == b.nFileIndexLow &&
+        (b.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        !(b.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    CloseHandle(h);
+    return ok;
+}
+
 static int matches(void *ctx, DmsActivationObject object, DmsActivationName name)
 {
     Fixture *f = (Fixture *)ctx;
     char full[MAX_PATH];
     HANDLE named;
     int ok;
+    if (!directory_matches(f)) return 0;
     path(f, f->leaf[name], full);
     named = CreateFileA(full, FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -112,8 +139,12 @@ static int move_no_replace(void *ctx, DmsActivationObject object,
     FILE_RENAME_INFO *info;
     HANDLE other;
     DWORD size;
+    char full[MAX_PATH];
+    const char *destination;
     int count, ok;
     ++f->moves;
+    f->move_error = ERROR_SUCCESS;
+    if (!directory_matches(f)) return 0;
     if (f->moves == f->insert_move) {
         other = create_byte(f, f->leaf[dest], 'X');
         check(other != INVALID_HANDLE_VALUE, "interloper creates previously absent name");
@@ -121,21 +152,24 @@ static int move_no_replace(void *ctx, DmsActivationObject object,
         CloseHandle(other);
     }
     if (f->moves == f->refuse_move) return 0;
-    count = MultiByteToWideChar(CP_ACP, 0, f->leaf[dest], -1, NULL, 0);
+    path(f, f->leaf[dest], full);
+    destination = f->relative ? f->leaf[dest] : full;
+    count = MultiByteToWideChar(CP_ACP, 0, destination, -1, NULL, 0);
     if (count <= 0 || count > MAX_PATH) return 0;
     size = (DWORD)(sizeof(*info) + (size_t)count * sizeof(WCHAR));
     info = (FILE_RENAME_INFO *)calloc(1, size);
     if (!info) return 0;
     info->ReplaceIfExists = FALSE;
-    info->RootDirectory = f->directory;
+    info->RootDirectory = f->relative ? f->directory : NULL;
     info->FileNameLength = (DWORD)((count - 1) * sizeof(WCHAR));
-    ok = MultiByteToWideChar(CP_ACP, 0, f->leaf[dest], -1,
+    ok = MultiByteToWideChar(CP_ACP, 0, destination, -1,
                             info->FileName, count) == count &&
         SetFileInformationByHandle(f->object[object], FileRenameInfo,
                                    info, size);
     if (!ok) {
+        f->move_error = GetLastError();
         fprintf(stdout, "No-replace native move held (Win32 error %lu)\n",
-                (unsigned long)GetLastError());
+                (unsigned long)f->move_error);
     }
     free(info);
     return ok && f->moves != f->ambiguous_move;
@@ -245,7 +279,8 @@ static void test_case(int mode)
     if (mode == 0) {
         check(r == DMS_ACT_COMPLETE && matches(&f, DMS_ACT_OLD, DMS_ACT_BACKUP) &&
               matches(&f, DMS_ACT_STAGE, DMS_ACT_SLOT) && absent(&f, f.leaf[2]),
-              "handle-relative no-replace rotation");
+              "handle-bound absolute-target no-replace rotation");
+        if (r != DMS_ACT_COMPLETE) { cleanup(&f); return; }
         /* Restore the historical data via a NEW stage. Retain the
            current slot as a separate backup, never move the selection. */
         close_objects(&f);
@@ -289,9 +324,39 @@ static void test_case(int mode)
     cleanup(&f);
 }
 
+/* Separate fixture and one attempt: an unsupported relative call
+   is a measured capability boundary, not a reason to retry the
+   operation using an absolute path or less protective API. */
+static void test_relative(void)
+{
+    Fixture f;
+    int ready = initialize(&f, 6);
+    int ok;
+    check(ready, "initialize separate relative-rename capability fixture");
+    if (!ready) { cleanup(&f); return; }
+    f.relative = 1;
+    ok = move_no_replace(&f, DMS_ACT_OLD, DMS_ACT_BACKUP);
+    if (ok) {
+        check(matches(&f, DMS_ACT_OLD, DMS_ACT_BACKUP) &&
+            absent(&f, f.leaf[0]), "relative destination supported");
+        printf("RootDirectory-relative capability: supported\n");
+    } else {
+        check(f.move_error == ERROR_INVALID_PARAMETER &&
+            matches(&f, DMS_ACT_OLD, DMS_ACT_SLOT) &&
+            absent(&f, f.leaf[1]), "relative destination refused without change");
+        printf("RootDirectory-relative capability: refused (%lu)\n",
+            (unsigned long)f.move_error);
+    }
+    check(matches(&f, DMS_ACT_STAGE, DMS_ACT_TEMP) &&
+          byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S'),
+          "relative capability probe preserves both objects");
+    cleanup(&f);
+}
+
 int main(void)
 {
     int mode;
+    test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     printf("Win32 handle activation capability: %d checks, %d failures\n",
            checks, failures);
