@@ -1958,6 +1958,34 @@ static void replacement_bounds(void)
     check(build(), "restore after model replacement checks");
 }
 
+static void player_weapon_metadata(void)
+{
+    DmsD1PigMetadata m;
+    DmsD1PlayerWeaponMetadata w, zero;
+    const long row0 = 57832L, row29 = 57832L + 29L*115L;
+    memset(&zero, 0, sizeof(zero));
+    check(build(), "player cost table fixture");
+    mutate(57828L, 21UL, 4U);
+    mutate(row0+13L, 0xfeUL, 1U);
+    mutate(row0+14L, 0xffUL, 1U);
+    mutate(row0+23L, 0x80000001UL, 4U);
+    mutate(row0+27L, 0x12345678UL, 4U);
+    mutate(row29+13L, 127UL, 1U);
+    mutate(row29+14L, 128UL, 1U);
+    mutate(row29+23L, 0x7fffffffUL, 4U);
+    check(dms_d1_pig_metadata_with_player_weapons(fixture,&m,&w), "bounded optional player cost table");
+    check(m.weapons == 21U && w.row[0].count == 254U && w.row[0].ammo == 255U, "raw signed byte costs");
+    check(w.row[0].energy[0] == 1U && w.row[0].energy[3] == 128U &&
+        w.row[0].wait[0] == 0x78U && w.row[0].wait[3] == 0x12U, "raw little endian cost and wait");
+    check(w.row[29].count == 127U && w.row[29].ammo == 128U &&
+        w.row[29].energy[0] == 255U && w.row[29].energy[3] == 127U,
+        "undeclared physical cost row is captured");
+    mutate(57828L, 31UL, 4U);
+    check(!dms_d1_pig_metadata_with_player_weapons(fixture,&m,&w) &&
+        m.weapons == 0U && memcmp(&w,&zero,sizeof(w)) == 0, "invalid count resets optional output");
+    check(build(), "restore fixture after player metadata");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -1994,6 +2022,7 @@ static int self_test(void)
     inner_model_metadata();
     replacement_bounds();
     explosion_payload();
+    player_weapon_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

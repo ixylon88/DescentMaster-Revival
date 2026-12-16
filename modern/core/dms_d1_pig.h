@@ -87,6 +87,18 @@ typedef struct DmsD1ExplosionForceMetadata {
     unsigned char strength[30][5][4], radius[30][4];
 } DmsD1ExplosionForceMetadata;
 
+/* Physical weapon rows used by player selection and firing. Signed
+   byte cost/count encodings and raw little-endian signed 16.16 fields.
+   Kept separate from the earlier resource metadata ABI. */
+typedef struct DmsD1PlayerWeaponRow {
+    unsigned char count, ammo, energy[4], wait[4];
+} DmsD1PlayerWeaponRow;
+typedef struct DmsD1PlayerWeaponMetadata {
+    DmsD1PlayerWeaponRow row[30];
+} DmsD1PlayerWeaponMetadata;
+int dms_d1_pig_metadata_with_player_weapons(const char *path,
+    DmsD1PigMetadata *out, DmsD1PlayerWeaponMetadata *weapons);
+
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);
 int dms_d1_pig_metadata_with_explosion(const char *path, DmsD1PigMetadata *out,

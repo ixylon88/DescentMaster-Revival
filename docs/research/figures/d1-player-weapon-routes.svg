@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" role="img" aria-labelledby="title desc">
+  <title id="title">Spielerwaffen: Auswahl, Verbrauch und Projektil</title>
+  <desc id="desc">Laser und Spreadfire haben getrennte Verbrauchs- und Projektilreferenzen. Der Konstruktor kann auf Null ausweichen, während der Aufrufer die ursprüngliche ID weiter benutzt. Verschiedene Regeln für Waffenwahl und Schuss.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7Z" fill="#57738c"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#193149;font-size:17px}
+      .title{font-size:28px;font-weight:bold}.sub{font-size:14px;fill:#53677a}
+      .section{font-size:20px;font-weight:bold}.head{font-weight:bold}
+      .body{font-size:16px}.small{font-size:14px}.note{font-size:13px;fill:#53677a}
+      .box{stroke:#b8c8d6;stroke-width:1.2}
+      .line{stroke:#57738c;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="700" rx="18" fill="#f4f7fa" stroke="#c5d0da"/>
+  <text x="30" y="43" class="title">Spielerwaffen · Auswahl, Verbrauch und Projektil</text>
+  <text x="30" y="67" class="sub">Descent I Registered · gespeicherter Zustand, keine Schusssimulation</text>
+  <rect x="25" y="85" width="1070" height="214" fill="#fff" rx="9" class="box"/>
+  <text x="45" y="111" class="section">1. Derselbe Waffenplatz kann zwei Ressourcenzeilen verwenden</text>
+  <text x="48" y="138" class="sub">Spielerauswahl</text><text x="385" y="138" class="sub">Verbrauch / Takt</text><text x="758" y="138" class="sub">Angeforderte Projektil-ID</text>
+  <rect x="45" y="149" width="240" height="59" fill="#e8edf2" rx="9" class="box"/>
+  <text x="62" y="175" class="head">P0 · Laser</text><text x="62" y="195" class="small">raw laser_level = ℓ</text>
+  <path d="M285 178H370" class="line"/>
+  <rect x="380" y="149" width="240" height="59" fill="#fff2ce" rx="9" class="box"/>
+  <text x="397" y="174" class="head">Zeile 0</text><text x="397" y="195" class="small">Energie, fire_wait, fire_count</text>
+  <path d="M620 178H745" class="line"/>
+  <rect x="755" y="149" width="315" height="59" fill="#dceefd" rx="9" class="box"/>
+  <text x="772" y="174" class="head">Zeile ℓ · gewöhnlich 0–3</text><text x="772" y="195" class="small">2 oder 4 Gun-Punkte, gleiche ID</text>
+  <rect x="45" y="220" width="240" height="59" fill="#e8edf2" rx="9" class="box"/><text x="62" y="245" class="head">P2 · Spreadfire</text><text x="62" y="266" class="small">Ein Inventarplatz</text>
+  <path d="M285 249H370" class="line"/>
+  <rect x="380" y="220" width="240" height="59" fill="#fff2ce" rx="9" class="box"/><text x="397" y="245" class="head">Zeile 12</text><text x="397" y="266" class="small">Verbrauch und Schusstakt</text>
+  <path d="M620 249H745" class="line"/>
+  <rect x="755" y="220" width="315" height="59" fill="#dceefd" rx="9" class="box"/><text x="772" y="245" class="head">Zeile 20</text><text x="772" y="266" class="small">3 Richtungen aus Gun 6</text>
+  <rect x="25" y="313" width="1070" height="171" fill="#fff" rx="9" class="box"/>
+  <text x="45" y="340" class="section">2. Der Fallback des Konstruktors schützt nicht jeden späteren Zugriff</text>
+  <rect x="45" y="358" width="255" height="69" fill="#e8edf2" rx="9" class="box"/><text x="62" y="383" class="head">Anforderung r</text><text x="62" y="406" class="small">30 physische Zeilen, n deklariert</text>
+  <path d="M300 392H355" class="line"/>
+  <rect x="365" y="358" width="300" height="69" fill="#e4f5e8" rx="9" class="box"/><text x="382" y="383" class="head">Laser_create_new</text><text x="382" y="406" class="body">r &lt; n → r   sonst → 0</text>
+  <path d="M665 392H723" class="line"/>
+  <rect x="733" y="358" width="337" height="69" fill="#ffead9" rx="9" class="box"/><text x="750" y="383" class="head">Aufrufer nach Erzeugung</text><text x="750" y="406" class="body">liest weiterhin homing_flag[r]</text>
+  <path d="M170 427V448H901V428" stroke="#c67b33" stroke-width="1.8" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)"/>
+  <text x="302" y="469" class="small">r ≥ 30: physisch außerhalb des Arrays — 4…29: ungewöhnlich, aber physisch adressierbar</text>
+  <rect x="25" y="498" width="1070" height="176" fill="#fff" rx="9" class="box"/>
+  <text x="45" y="524" class="section">3. Auswahlprüfung ≠ erste Schussbedingung</text>
+  <rect x="45" y="540" width="502" height="113" fill="#e4f5e8" rx="9" class="box"/>
+  <text x="62" y="565" class="head">player_has_weapon / manuelle Auswahl</text>
+  <text x="62" y="590" class="body">H = Besitz + 2·[max(E,0) ≥ e] + 4·[A ≥ a]</text>
+  <text x="62" y="614" class="small">Primär: (H &amp; 5) = 5  ·  Sekundär: H = 7</text>
+  <text x="62" y="637" class="note">Energie der Primärwahl ist kein Auswahlhindernis.</text>
+  <rect x="563" y="540" width="507" height="113" fill="#dceefd" rx="9" class="box"/>
+  <text x="580" y="565" class="head">Erster Ressourcen-Test beim Schießen</text>
+  <text x="580" y="590" class="body">Primär: E ≥ e_d ODER (Vulcan UND A ≥ a)</text>
+  <text x="580" y="614" class="small">Sekundär / Bombentaste: A &gt; 0  ·  Flare: E &gt; 0</text>
+  <text x="580" y="637" class="note">e_d: ½ bzw. ¾ e bei Schwierigkeit 0/1, sonst e.</text>
+  <text x="30" y="691" class="note">Bedingte Codepfade; keine Aussage über einen tatsächlichen Treffer, Laufzeitfehler oder allgemeine Schreibfreigabe.</text>
+</svg>
