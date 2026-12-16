@@ -8,7 +8,7 @@
 <rect width="1100" height="775" rx="20" fill="url(#bg)"/>
 <g font-family="system-ui, sans-serif" fill="#e9f1fb">
   <text x="38" y="49" font-size="29" font-weight="700">Smart-Kinder · vom Waffenprofil zum Flug</text>
-  <text x="38" y="78" font-size="16" fill="#adbed2">Descent I · sechs Erzeugungsversuche aus Smart-ID 17 · statischer Kontrollfluss</text>
+  <text x="38" y="78" font-size="16" fill="#adbed2">Descent I · sechs Erzeugungsversuche aus Smart-ID 17 · Zeitgrenze korrigiert in PR #180</text>
   <rect x="38" y="102" width="1024" height="76" rx="12" fill="#20344a" stroke="#3c6280"/>
   <text x="58" y="133" font-size="19" font-weight="700" fill="#a6e2ff">Waffenzeile auswählen</text>
   <text x="58" y="157" font-size="16">Parent-Typ 4 → ID 19; sonst ID 29</text>
@@ -26,11 +26,11 @@
   <text x="86" y="273" font-size="16" font-weight="700" fill="#a6e2ff">Anfangsphase · Bounce aktiv</text>
   <text x="86" y="297" font-size="16">v₀ = S/4 bei T = 0</text>
   <text x="86" y="321" font-size="16">v₀ = S/8 bei T ≠ 0 · fixdiv(T, v₀)</text>
-  <text x="550" y="273" font-size="16" font-weight="700" fill="#e7bc7e">Bei Homing und t &gt; 0,5 s</text>
+  <text x="550" y="273" font-size="16" font-weight="700" fill="#e7bc7e">Bei Homing und t &gt; 0,125 s</text>
   <text x="550" y="297" font-size="16">Bounce aus · Ziel verfolgen · Tempo bis S</text>
   <text x="550" y="321" font-size="16">Kurven kosten zusätzlich bis zu 4·Δt Lebenszeit</text>
   <text x="86" y="384" font-size="15" fill="#adbed2">t = 0</text>
-  <text x="526" y="384" font-size="15" text-anchor="middle" fill="#e7bc7e">0,5 s (strikt danach)</text>
+  <text x="526" y="384" font-size="15" text-anchor="middle" fill="#e7bc7e">0,125 s (strikt danach)</text>
   <text x="1025" y="384" font-size="15" text-anchor="end" fill="#adbed2">t →</text>
   <text x="58" y="413" font-size="15" fill="#adbed2">S = Sollgeschwindigkeit je Schwierigkeit · T = Thrust · Δt = FrameTime · rohe signed 16.16 Werte</text>
 

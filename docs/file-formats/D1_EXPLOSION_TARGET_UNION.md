@@ -1686,8 +1686,10 @@ truncates toward zero:
 
 Both Smart-child IDs initially set PF_BOUNCE even if the
 row's own bounce field is zero. If homing_flag is nonzero
-and GameTime is **strictly later** than creation_time + 0.5 s,
-the homing controller clears that bit before tracking.
+and GameTime is **strictly later** than creation_time + 0.125 s,
+the homing controller clears that bit before tracking. Correction in
+PR #180: the LASER.C half-second comment disagrees with LASER.H
+(F1_0/8) and the executable addition of raw 0x2000.
 If an eligible target is tracked and speed + 1 < S,
 speed increases by fixmul(S,FrameTime/2), capped at S.
 The direction adds the target unit vector once for polygon
@@ -3585,3 +3587,183 @@ Next: track_goal and last_hitobj — the target and previous
 hit references carried by the weapon union — examine
 eligibility, slot reuse, persistent-hit suppression and
 their distinction from parent identity.
+
+## Weapon target and last-hit references
+
+### Representation and consumers
+
+The 264-byte saved object has two signed 16-bit indices
+without historical signatures: last_hitobj at byte 170 and
+track_goal at byte 172. creation_time is a signed 32-bit
+16.16 time at byte 166; PF_PERSISTENT is bit 0x20 of the
+physics flags at byte 156. Compare the parent fields with
+their separate signature, not with these raw indices.
+obj_create clears the whole record, explicitly sets
+last_hitobj to -1, copies persistence and creation time;
+the resulting track_goal is initially zero. The homing
+launch and Smart-child launch paths assign their chosen
+goal, including -1. This is not an enumeration of every
+producer or a claim that the initial zero is itself a bug.
+
+object_is_trackable rejects -1 and cooperative mode before
+accessing a target. Other checks include cloak (local
+player or robot), dot >= Min_trackable_dot and visibility.
+It is not the complete acquisition scan. The check does
+not independently verify historical identity, bounds,
+occupancy, pending deletion, self-exclusion or a generic
+target-type whitelist. These omissions are source facts;
+they do not establish reachability of invalid inputs.
+
+Let C and G be signed raw creation and game times. LASER.H
+defines HOMING_MISSILE_STRAIGHT_TIME as F1_0/8 = 8192.
+The controller is eligible only after G > C + 8192,
+subject to the preceding weapon expiry/deletion branches.
+For Smart children IDs 19 and 29, PF_BOUNCE is cleared
+in that branch before tracking. The LASER.C comment at
+line 944 says half a second; the expression, header and
+matching executable (add eax,0x2000; jge skip) establish
+0.125 s, strictly exceeded. This corrects the prior
+Smart-child timing, including both explanatory SVGs.
+The diagnostic rejects signed addition overflow instead
+of extrapolating original compiler behavior.
+
+track_track_goal retains a trackable old goal. Otherwise
+it searches only when ((FrameCount XOR weapon_slot) % 4)
+equals zero; equivalently the two low two-bit residues
+are equal. On other frames it returns -1. In a scheduled
+reacquisition the current parent's type and old goal's
+current type (or the -1 case) guide the choice. For a
+non-player parent and available old goal it uses that
+current old type, not an additional player/robot filter
+on that type selection. Acquisition conditions still
+apply separately. The return is assigned to the local
+track_goal of Laser_do_weapon_sequence, used for player
+warning/direction, but is not written back into the saved
+weapon union. Example: w=2, g=12 remains untrackable,
+frame 2 search hypothetically returns 24; frames 3,4,5
+return -1, frame 6 may search. If g=12 becomes trackable
+instead it can be retained on any frame. The example is
+not evidence of actual target availability or a gameplay
+defect.
+
+For persistent robot/player contacts reaching their
+respective last-hit checks, equality of the current
+contact index with last_hitobj returns early; otherwise
+the new contact index is stored before further checks.
+In the robot handler the parent signature test follows
+this guard (some boss/cheat processing precedes it).
+In the player handler audio and damage follow it.
+Thus A,A,B,A at indexes 7,7,9,7 with initial -1 yields
+new,repeat,new,new; "new" does not guarantee damage or
+survival. A replaced object in the same slot still
+compares equal if the guard is reached, without a target
+signature comparison. No timing/reachability of that
+scenario is established. Other contact handlers are not
+modeled as consumers. maybe_kill_weapon generally retains
+persistent weapons (other destruction branches separate).
+The physics movement's transient ignore list and retry
+after collision (persistent surviving weapon or unchanged
+velocity) are distinct from this serialized last-hit
+value; the ignore list is not decoded from it.
+
+### Diagnostic boundary
+
+dms_d1_weapon_reference is active for a non-pending
+OBJ_WEAPON/CT_WEAPON with caller-supplied homing 0/1 for
+goal, or PF_PERSISTENT for last hit. It distinguishes -1,
+physical invalidity (outside 0..349), missing saved
+prefix, free, pending and occupied/unverified historical
+identity. The caller supplies the record at a saved
+index, if available; no lookup from untrusted bytes is
+performed. The existing identity enum is extended at
+the end, retaining earlier numeric values.
+
+dms_d1_tracking_phase models a conditional controller
+visit with signed game-time bits and raw frame bits,
+known/unknown current trackability, and game mode from
+its caller. It distinguishes inactive, invalid, overflow,
+straight, unresolved, retain, coast (not a search frame)
+and scheduled search. The -1 or coop case forces false.
+Physical invalidity is conservative, not a claim of a
+safe original-engine branch. No target selection,
+steering, bounce mutation, movement or visibility test
+is performed. dms_d1_persistent_contact evaluates only
+the equality guard for a supplied in-prefix robot or
+player contact; it does not write the last-hit slot or
+establish that the handler reaches the guard. The
+functions do not change existing validation/write gates.
+
+### Reproduction
+
+Pinned original source commit f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+
+    8eba158be8a009a3813251c8ef04caabeb542788 MAIN/OBJECT.H (359–366)
+    abecf7abceb472073d56a69375a301185520a731 MAIN/OBJECT.C (1417–1419, 1469–1475)
+    4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647 MAIN/LASER.C (491–528, 681–734, 824–837, 939–1009, 1235–1265)
+    a45d375468243db7f18c52c2623d6f363fea4e14 MAIN/LASER.H (219–224)
+    a1f69c859ffda308c8f0b5a688f857d7c70c600c MAIN/COLLIDE.C (1168–1183, 1286–1303, 1597–1608)
+    604b1fbc8448004ef84a8854af2d1d0951a66397 MAIN/PHYSICS.C (961–1016)
+
+74 static instruction anchors in a matching DOS executable:
+0xd09d–0xd0de, 0xea67–0xeaf4, 0xee9f–0xeed8,
+0xef2e–0xef92, 0xf1e0–0xf1f3, 0xf40f–0xf456,
+0xf461–0xf500, 0xfd66–0xfd7b, 0x2aaa9–0x2aae6,
+0x2b33d–0x2b36b. Especially 0xf428 (add 0x2000),
+0xf42f (signed jge), 0xf44b (clear bounce), 0xf435
+(load old goal), 0xf456 (call), 0xf461/0xf463 (local
+register results), 0xf4de and 0xf500 (use of result).
+Physics ignore-list observation is source evidence only.
+
+```bash
+B=out/weapon-references
+mkdir -p "$B"
+flags='-std=c89 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=undefined -fno-sanitize-recover=all'
+cc $flags modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object"
+"$B/object"
+cc $flags -shared -fPIC modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/object.so"
+python3 modern/tools/verify_d1_weapon_references.py "$B/object.so"
+# Optional private archive; only aggregate results are published.
+python3 modern/tools/verify_d1_weapon_references.py "$B/object.so" --archive "$A"
+python3 modern/tools/verify_d1_slot_identity.py "$B/object.so"
+python3 modern/tools/verify_d1_explosion_schedule.py "$B/object.so"
+python3 modern/tools/verify_d1_parent_consumers.py "$B/object.so"
+cc $flags modern/core/{dms_d1_structure,dms_d1_ai,dms_d1_object,dms_d1_pig,dms_d1_resources,dms_level,dms_d1_geometry,dms_d1_vertices,dms_d1_normal,dms_d1_side,dms_d1_point,dms_d1_position_policy,dms_d1_edit_integrity,dms_d1_validation,dms_d1_effect_timing}.c modern/tests/test_d1_structure.c -o "$B/structure"
+"$B/structure"
+python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+for x in d1-weapon-target-references d1-smart-child-creation d1-smart-child-speed-curve; do
+  inkscape "docs/research/figures/$x.svg" --export-width=900 --export-filename="$B/$x.png"
+done
+```
+
+GCC 14.2.0, Python 3.12.16, objdump 2.44, Inkscape 1.4.
+Independent oracle: 9,320 reference, 23,900 phase,
+10,188 contact synthetic comparisons (43,408 total).
+Synthetic phase results include 378 searches, 1,522 coast
+and 272 retain; contact results include 108 new and
+18 repeat. These are not occurrence rates.
+
+15 exact version-7 DGSS candidate layouts, 1,769 saved
+slots: 3,538 reference and 7,076 phase comparisons
+(hypothetical frame residues), 10,614 in total. One
+distinct compatible homing/persistence resource table
+was used for the comparisons, not a runtime association
+of each save with its particular resources. Four active
+weapon records, none homing or persistent; all reference
+and phase cases were inactive. Active-case verification
+rests on synthetic input and source/static instructions,
+not live original gameplay. Total 54,022 comparisons,
+zero mismatches. 74 static anchors; one distinct
+matching executable; archive unchanged. 159 object
+checks (38 new), 332 structure checks, 31 integrated
+groups passed with C89/UBSan. Earlier 60,094 identity,
+95,552 + six schedule and 70,088 parent synthetic
+comparisons also passed. No statistical estimation of
+defect frequency. New [diagram](../research/figures/d1-weapon-target-references.svg)
+and corrected [creation](../research/figures/d1-smart-child-creation.svg)
+and [speed](../research/figures/d1-smart-child-speed-curve.svg)
+figures rendered and visually checked. CI separate.
+
+Next: direct future player/wall resource consumers,
+beginning with saved player equipment and weapon
+selection/fire resource reachability, then saved powerups
+and newly generated robots.

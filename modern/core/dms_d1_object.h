@@ -32,7 +32,8 @@ typedef enum DmsD1Identity {
     DMS_D1_ID_OCCUPIED_UNVERIFIED,
     DMS_D1_ID_SIGNATURE_MISMATCH,
     DMS_D1_ID_TYPE_CHANGED,
-    DMS_D1_ID_MATCH
+    DMS_D1_ID_MATCH,
+    DMS_D1_ID_NO_REFERENCE
 } DmsD1Identity;
 
 DmsD1Identity dms_d1_parent_identity(const unsigned char source[264],
@@ -70,6 +71,63 @@ unsigned int dms_d1_parent_consumer_evidence(const unsigned char source[264],
 #define DMS_D1_PAIR_PARENT_SIGNATURE 8U
 unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
     const unsigned char second[264]);
+
+/* The weapon union has no signature for either of these two indices.
+   "homing" is the caller-supplied resource flag (0 or 1).
+   For active references the caller passes the record at that index,
+   if it is saved. Free, pending and unsaved are not proof of invalid
+   gameplay; even occupied slots have unverified historical identity. */
+typedef enum DmsD1WeaponReference {
+    DMS_D1_REFERENCE_GOAL = 0,
+    DMS_D1_REFERENCE_LAST_HIT
+} DmsD1WeaponReference;
+
+DmsD1Identity dms_d1_weapon_reference(const unsigned char source[264],
+    unsigned int count, int homing, DmsD1WeaponReference which,
+    const unsigned char target[264]);
+
+/* Phase of one conditional homing-controller visit. The caller
+   supplies current trackability after geometry/cloak checks, not
+   a prediction of the search result. None and coop force false.
+   Does not change the stored goal, calculate a direction, or call
+   original collision/visibility code. Time inputs are raw signed
+   32-bit representations in unsigned long; frame_count is raw bits. */
+typedef enum DmsD1Trackability {
+    DMS_D1_TRACK_UNKNOWN = 0,
+    DMS_D1_TRACK_FALSE,
+    DMS_D1_TRACK_TRUE
+} DmsD1Trackability;
+
+typedef enum DmsD1TrackingPhase {
+    DMS_D1_TRACK_INVALID = 0,
+    DMS_D1_TRACK_INACTIVE,
+    DMS_D1_TRACK_TIME_OVERFLOW,
+    DMS_D1_TRACK_STRAIGHT,
+    DMS_D1_TRACK_UNRESOLVED,
+    DMS_D1_TRACK_RETAIN,
+    DMS_D1_TRACK_COAST,
+    DMS_D1_TRACK_SEARCH
+} DmsD1TrackingPhase;
+
+DmsD1TrackingPhase dms_d1_tracking_phase(const unsigned char source[264],
+    unsigned int source_index, unsigned int count, int homing,
+    unsigned long game_time, unsigned long frame_count, int cooperative,
+    DmsD1Trackability trackable);
+
+/* Equality at the persistent-hit guard of the robot/player contact
+   handlers, conditional on arrival at that guard. The actual target
+   type/index are supplied by the caller. A new-slot result means the
+   guard would record it before further checks, not that damage occurs. */
+typedef enum DmsD1PersistentContact {
+    DMS_D1_CONTACT_INVALID = 0,
+    DMS_D1_CONTACT_INACTIVE,
+    DMS_D1_CONTACT_REPEAT,
+    DMS_D1_CONTACT_NEW_SLOT
+} DmsD1PersistentContact;
+
+DmsD1PersistentContact dms_d1_persistent_contact(
+    const unsigned char source[264], unsigned int count,
+    unsigned int contact_index, unsigned int contact_type);
 
 /* Start maximum at zero; ignore unused records and signed negative values.
    Pending-deletion occupied records still participate in STATE.C's scan.

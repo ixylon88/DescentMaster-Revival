@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="695" viewBox="0 0 1120 695" font-family="DejaVu Sans, sans-serif">
+ <defs>
+  <marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#9ab0c4"/></marker>
+  <style>
+   .panel{fill:#172638;stroke:#354b60;stroke-width:1.2}.blue{fill:#203d59;stroke:#5d9aca;stroke-width:1.2}.green{fill:#163e38;stroke:#5fbf9b;stroke-width:1.2}.gold{fill:#4b3e29;stroke:#d6a756;stroke-width:1.2}.gray{fill:#283749;stroke:#708498;stroke-width:1.2}
+   .head{fill:#e6edf7;font-size:20px;font-weight:bold}.body{fill:#e0e9f5;font-size:15px}.small{fill:#b5c5d8;font-size:13px}.label{fill:#e6edf7;font-size:15px;font-weight:bold}.arrow{stroke:#9ab0c4;stroke-width:1.7;fill:none;marker-end:url(#a)}
+  </style>
+ </defs>
+ <rect width="1120" height="695" rx="22" fill="#101a28"/>
+ <text x="28" y="42" fill="#edf4ff" font-size="28" font-weight="bold">Waffen-Union: gespeichertes Ziel und letzter Treffer</text>
+ <text x="28" y="66" class="small">Descent I · bedingte Kontrollflussbeispiele, keine Spielmessung</text>
+
+ <rect x="25" y="84" width="1070" height="146" rx="13" class="panel"/>
+ <text x="45" y="113" class="head">1. Geradeausphase: der Code ist schneller als sein Kommentar</text>
+ <path d="M66 184 H1049" class="arrow"/>
+ <rect x="72" y="158" width="266" height="18" rx="5" class="blue"/>
+ <path d="M338 142 V192" stroke="#e8b576" stroke-width="2" stroke-dasharray="4 4"/>
+ <text x="72" y="150" class="body">Homing-Zweig wartet</text>
+ <text x="351" y="150" class="body">Tracking möglich; Smart-Kind-Bounce wird gelöscht</text>
+ <text x="72" y="207" class="small">Erzeugung</text>
+ <text x="338" y="207" class="label" text-anchor="middle">0,125 s = 8192 Rohwerte</text>
+ <text x="1049" y="207" class="small" text-anchor="end">erst strikt nach der Grenze</text>
+
+ <rect x="25" y="244" width="1070" height="238" rx="13" class="panel"/>
+ <text x="45" y="272" class="head">2. track_goal bleibt gespeichert; das Suchresultat gilt nur für diesen Frame</text>
+ <text x="45" y="295" class="small">Bedingtes Beispiel: Waffen-Slot 2, altes Ziel 12 bleibt nicht trackbar; Suche liefert hypothetisch Slot 24.</text>
+ <rect x="45" y="310" width="1028" height="42" rx="7" class="blue"/>
+ <text x="559" y="336" class="label" text-anchor="middle">Gespeicherter track_goal = 12 in allen fünf Aufrufen (kein Rückschreiben der Suchrückgabe)</text>
+ <g text-anchor="middle">
+  <rect x="45" y="369" width="193" height="64" rx="8" class="green"/>
+  <text x="141" y="391" class="label">Frame 2 · Suche</text><text x="141" y="414" class="body">effektives Ziel 24</text>
+  <rect x="253" y="369" width="193" height="64" rx="8" class="gray"/>
+  <text x="349" y="391" class="label">Frame 3 · keine Suche</text><text x="349" y="414" class="body">effektives Ziel −1</text>
+  <rect x="461" y="369" width="193" height="64" rx="8" class="gray"/>
+  <text x="557" y="391" class="label">Frame 4 · keine Suche</text><text x="557" y="414" class="body">effektives Ziel −1</text>
+  <rect x="669" y="369" width="193" height="64" rx="8" class="gray"/>
+  <text x="765" y="391" class="label">Frame 5 · keine Suche</text><text x="765" y="414" class="body">effektives Ziel −1</text>
+  <rect x="877" y="369" width="196" height="64" rx="8" class="green"/>
+  <text x="975" y="391" class="label">Frame 6 · Suche</text><text x="975" y="414" class="body">Resultat erneut offen</text>
+ </g>
+ <text x="45" y="458" class="small">Suche nur, wenn (FrameCount XOR Slot) mod 4 = 0; vorhandenes trackbares Ziel kann in jedem Frame beibehalten werden.</text>
+
+ <rect x="25" y="496" width="1070" height="155" rx="13" class="panel"/>
+ <text x="45" y="525" class="head">3. last_hitobj: ein einziger Slot, keine Trefferhistorie</text>
+ <text x="45" y="547" class="small">PF_PERSISTENT aktiv, hypothetische Robotertreffer bei erreichter Kontaktprüfung</text>
+ <g text-anchor="middle">
+  <rect x="45" y="559" width="239" height="70" rx="8" class="green"/>
+  <text x="164" y="581" class="label">A (Slot 7)</text><text x="164" y="604" class="body">−1 → 7 · weiter</text>
+  <rect x="308" y="559" width="239" height="70" rx="8" class="gold"/>
+  <text x="427" y="581" class="label">A (Slot 7)</text><text x="427" y="604" class="body">7 = 7 · Abbruch</text>
+  <rect x="571" y="559" width="239" height="70" rx="8" class="green"/>
+  <text x="690" y="581" class="label">B (Slot 9)</text><text x="690" y="604" class="body">7 → 9 · weiter</text>
+  <rect x="834" y="559" width="239" height="70" rx="8" class="green"/>
+  <text x="953" y="581" class="label">A (Slot 7)</text><text x="953" y="604" class="body">9 → 7 · weiter</text>
+ </g>
+ <text x="28" y="677" class="small">Kein Vergleich historischer Signaturen. „Weiter“ bedeutet nur: die Kontaktprüfung blockiert nicht – kein garantierter Schaden.</text>
+</svg>

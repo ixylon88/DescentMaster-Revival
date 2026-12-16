@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="530" viewBox="0 0 960 530" role="img" aria-labelledby="title desc">
   <title id="title">Smart-Kinder – schematischer Geschwindigkeitsverlauf</title>
-  <desc id="desc">Bei Thrust gleich null beginnt das Kind mit einem Viertel der Sollgeschwindigkeit S. Die erste Phase lässt Abprallen von Wänden zu. Bei aktivem Homing wird der Bounce-Flag strikt nach einer halben Sekunde entfernt. Die Kurve zeigt illustrative Beschleunigung bei erfolgreicher Zielverfolgung, keine Messwerte oder berechnete Trajektorie.</desc>
+  <desc id="desc">Bei Thrust gleich null beginnt das Kind mit einem Viertel der Sollgeschwindigkeit S. Die erste Phase lässt Abprallen von Wänden zu. Bei aktivem Homing wird der Bounce-Flag strikt nach einer Achtelsekunde entfernt. Die Kurve zeigt illustrative Beschleunigung bei erfolgreicher Zielverfolgung, keine Messwerte oder berechnete Trajektorie.</desc>
   <defs>
     <marker id="axis-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#485970"/></marker>
   </defs>
   <rect x="1" y="1" width="958" height="528" rx="20" fill="#f8fafc" stroke="#ccd7e5"/>
   <g font-family="system-ui, sans-serif" fill="#172b43">
     <text x="36" y="49" font-size="28" font-weight="700">Smart-Kinder · Geschwindigkeit und Homing</text>
-    <text x="36" y="79" font-size="17" fill="#485970">Schematischer Verlauf ohne Schubparameter (T = 0)</text>
+    <text x="36" y="79" font-size="17" fill="#485970">Schematischer Verlauf ohne Schubparameter (T = 0) · Zeitgrenze korrigiert in PR #180</text>
 
     <rect x="94" y="103" width="832" height="326" rx="12" fill="#edf1f6"/>
     <rect x="94" y="103" width="364" height="326" rx="10" fill="#dceffc"/>
@@ -35,7 +35,7 @@
     <text x="494" y="405" font-size="13" fill="#485970">Bounce deaktiviert · Beschleunigung möglich</text>
 
     <text x="94" y="452" font-size="16">0 s</text>
-    <text x="458" y="452" font-size="16" fill="#9a5a09" font-weight="700" text-anchor="middle">0,5 s</text>
+    <text x="458" y="452" font-size="16" fill="#9a5a09" font-weight="700" text-anchor="middle">0,125 s</text>
     <text x="458" y="471" font-size="13" fill="#9a5a09" text-anchor="middle">Umschaltung strikt danach</text>
     <text x="926" y="452" font-size="16" text-anchor="end">Zeit →</text>
     <text x="36" y="497" font-size="15" fill="#485970">Illustration, keine gemessene oder berechnete Flugkurve; Drag, Kollisionen, Zielwahl und Bildintervall können</text>
