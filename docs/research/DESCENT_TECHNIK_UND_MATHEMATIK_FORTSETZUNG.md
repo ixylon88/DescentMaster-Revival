@@ -2271,6 +2271,87 @@ Quellen: [C89-Zugriffsvertrag](../../modern/core/dms_read_access.h),
 [PR #188](https://github.com/ixylon88/DescentMaster-Revival/pull/188).
 CI separat; keine Originalspieltests und keine Editor-Aktivierung.
 
+## Exkurs: Handle und Stream – DescentMaster und FileScope (PR #189)
+
+Warum benutzt der neue DescentMaster-Lesekontext Streams,
+während wir bei FileScope von der Ein-Handle-Strategie sprechen?
+Beides sind keine Gegensätze: Sie bezeichnen unterschiedliche
+Ebenen desselben Dateizugriffs. Ein nativer Handle ist eine
+Betriebssystemreferenz auf ein geöffnetes Dateiobjekt (kein
+Dateiname). Ein Stream stellt darauf eine Lese-/Schreib- und
+Positionierungsschnittstelle bereit und kann puffern.
+
+![Gegenüberstellung des ANSI-C89-Streams und des .NET-FileStream mit ihren nativen Windows-Handles](figures/streams-and-handles.svg)
+
+Im neuen Win32-Diagnoseadapter öffnet DescentMaster den
+Handle zunächst mit CreateFileA (GENERIC_READ und FILE_SHARE_READ).
+Danach übergibt _open_osfhandle dessen Besitz an einen
+C-Laufzeit-Dateideskriptor; _fdopen erzeugt daraus einen
+binären FILE-Stream. Das ist eine Übernahme desselben
+geöffneten Handles, keine weitere Dateiöffnung. Die Parser
+benutzen fread, fseek und ftell des portablen ANSI-C89-Kerns,
+ohne Windows-spezifische Aufrufe kennen zu müssen. Für
+die native Identitätsprüfung lässt sich der zugrunde liegende
+Handle über _fileno und _get_osfhandle wieder ermitteln.
+fclose schließt am Ende die besitzende Kapsel. Unter Linux
+entsteht der Stream entsprechend mit open und fdopen;
+Dateideskriptor, FILE-Stream und Inode sind auch dort
+unterschiedliche Ebenen. Der portable historische Pfad
+bleibt wie zuvor auf fopen/fclose und ohne nativen Guard.
+
+**Präzisierung anhand des tatsächlichen FileScope-Quellcodes:**
+Auch dort ist nicht der nackte Windows-HANDLE die allgemeine
+Leseschnittstelle. FileAnalysisService besitzt einen FileStream
+pro Dateianalyse, geöffnet mit FileAccess.Read und FileShare.Read.
+Hash-, Eigenschafts-, PE- und Signaturstrategien bekommen
+denselben Stream bzw. seinen geliehenen SafeFileHandle.
+Native Dateiinformationen sowie WinVerifyTrust können auf
+dem gehaltenen Handle arbeiten. FileScope verwendet einen
+128-KiB-Stream-Puffer und einen gemeinsamen Inhaltsdurchlauf
+für die gewählten Prüfsummen. Die Analysephasen laufen
+nacheinander, damit der verwaltete und der native Dateizeiger
+nicht konkurrieren; vor PE-, Signatur- und Katalogprüfung
+wird der Stream auf Position null zurückgesetzt. Native
+Inspektoren können zusätzliche Daten lesen. Ein Handle bedeutet
+also weder einen einzigen Read-Aufruf noch einen einzigen
+Inhaltsdurchlauf für sämtliche Analysefunktionen.
+
+| Aufgabe | Stream-Schnittstelle | Nativer Handle |
+|---|---|---|
+| Bytes lesen, Hash berechnen | Ja | Ja (mit nativer Lese-API) |
+| Positionieren, Header parsen | Ja | Ja (mit nativer Seek-API) |
+| Portable C89-Formatlogik | FILE* direkt geeignet | Betriebssystemabhängig |
+| Native Dateiidentität (Volume/File Index) | Nicht durch ANSI-C89 definiert | GetFileInformationByHandle |
+| Freigabemodus gegen gewöhnliche Schreib-/Löschzugriffe | Nicht durch ANSI-C89 definiert; FileStreamOptions bietet FileShare | CreateFileA/WinAPI |
+| Windows-spezifische Signaturprüfung | FileStream kann den Handle liefern | Native Trust-API kann ihn ausleihen |
+
+Beide Architekturentscheidungen folgen damit demselben
+Prinzip: **Datei einmal für die tatsächlichen Datenleser
+öffnen, die Bindung halten und geeignete Zugriffsebenen
+ausleihen.** Bei DescentMaster ist der Lesekontext pro
+Review zugleich eine Sammlung mehrerer abhängiger Dateien
+(Quelle, Kopie, MSN, RDL, HOG, PIG). Der abschließende
+native Namensvergleich unter Windows verwendet zusätzliche
+reine Metadaten-Handle-Öffnungen; daraus darf keine pauschale
+Ein-Handle-Garantie für alle Betriebssystemoperationen
+abgeleitet werden. FileScope besitzt pro laufender
+Dateianalyse den primären Datenstream; native Anbieter und
+weitere Ressourcen sind von dieser Aussage nicht erfasst.
+
+**Quellenstand:** [DescentMaster-Lesekontext](../../modern/platform/dms_read_scope.c)
+(Blob e84952c69b12de8d4befefa10768db72458ba026),
+[D1_READ_SCOPE.md](../file-formats/D1_READ_SCOPE.md);
+öffentliches FileScope-Repository, Commit
+[91620e7c](https://github.com/ixylon88/FileScope/commit/91620e7cad9599ae14521a09d48a51e7317bcd45):
+[FileAnalysisService.cs](https://github.com/ixylon88/FileScope/blob/91620e7cad9599ae14521a09d48a51e7317bcd45/src/FileScope.Core/Services/FileAnalysisService.cs),
+[StreamChecksumService.cs](https://github.com/ixylon88/FileScope/blob/91620e7cad9599ae14521a09d48a51e7317bcd45/src/FileScope.Core/Checksums/StreamChecksumService.cs),
+[AnalysisContracts.cs](https://github.com/ixylon88/FileScope/blob/91620e7cad9599ae14521a09d48a51e7317bcd45/src/FileScope.Core/Abstractions/AnalysisContracts.cs),
+[WindowsAuthenticodeInspector.cs](https://github.com/ixylon88/FileScope/blob/91620e7cad9599ae14521a09d48a51e7317bcd45/src/FileScope.Core/Signatures/WindowsAuthenticodeInspector.cs).
+Die Gegenüberstellung ist ein Quellcodebefund, keine neue
+Laufzeitmessung. [PR #189](https://github.com/ixylon88/DescentMaster-Revival/pull/189)
+ändert nur Bericht und SVG; keine Editor-Aktivierung,
+kein neuer Originalspieltest und keine Änderungen an FileScope.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
