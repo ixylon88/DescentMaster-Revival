@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660">
+  <title>Gemeinsamer ressourcenabhängiger D1-Prüfdurchlauf</title>
+  <desc>Ein PIG-Metadatendurchlauf speist die Diagnose des Spielstands; Morph- und Roboterkandidaten werden als Mengen geprüft. Identität und übrige Semantik bleiben offen.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#58738b"/></marker></defs>
+  <rect width="1080" height="660" rx="22" fill="#101d2a"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#e7eff7">
+    <text x="40" y="47" font-weight="bold" font-size="26">D1 · Gemeinsamer Ressourcenprüfer</text>
+    <text x="40" y="74" font-size="15" fill="#9eb3c6">Stabile PIG-Metadaten, ein Snapshot, keine Spielsimulation</text>
+    <g fill="#192e40" stroke="#52718c" stroke-width="1.5">
+      <rect x="40" y="104" width="250" height="85" rx="12"/>
+      <rect x="40" y="225" width="250" height="117" rx="12"/>
+      <rect x="345" y="104" width="690" height="85" rx="12"/>
+      <rect x="345" y="225" width="330" height="117" rx="12"/>
+      <rect x="705" y="225" width="330" height="117" rx="12"/>
+      <rect x="345" y="382" width="690" height="111" rx="12"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="60" y="136">PIG-Datei</text>
+      <text x="60" y="257">DGSS-v7 + RDL</text>
+      <text x="365" y="136">DmsD1ResourceSet</text>
+      <text x="365" y="257">Spieler · Projektile · Wände</text>
+      <text x="725" y="257">Sprites · Roboter · Drops</text>
+      <text x="365" y="414">Robotermengen · Factory / Gate</text>
+    </g>
+    <g font-size="15" fill="#bdd0e0">
+      <text x="60" y="162">1 Metadatendurchlauf</text>
+      <text x="60" y="282">Objekte, Wandzustände,</text>
+      <text x="60" y="305">Factory-Masken, Geometrie</text>
+      <text x="365" y="162">13 Teilzusammenfassungen + Morph-Sound-Prädikat</text>
+      <text x="365" y="284">Clip, Bitmap, Paging, Sound</text>
+      <text x="365" y="307">12 mögliche Spieleraktionen</text>
+      <text x="725" y="284">Renderdaten, Folgeressourcen</text>
+      <text x="725" y="307">Einmalige Drop-Selektion</text>
+      <text x="365" y="442">F = gesetzte Factory-Bits; G = 13 eindeutige Gate-IDs</text>
+      <text x="365" y="466">R = F ∪ G bei Gate; prüfe R \ C und ergänze Erfolgscache C</text>
+    </g>
+    <g stroke="#58738b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M290 146H345"/>
+      <path d="M510 189V225"/>
+      <path d="M870 189V225"/>
+      <path d="M290 270H345"/>
+      <path d="M290 323H318V437H345"/>
+      <path d="M870 342V382"/>
+      <path d="M690 493V540"/>
+    </g>
+    <rect x="345" y="540" width="690" height="82" rx="12" fill="#3b3023" stroke="#e0a85e" stroke-width="1.5"/>
+    <text x="365" y="571" font-size="18" font-weight="bold" fill="#ffd699">Gemeinsamer Kandidatenbericht · pending = 3</text>
+    <text x="365" y="597" font-size="15" fill="#f2d8b6">Identität + verbleibende Semantik offen · keine Schreibfreigabe</text>
+    <text x="40" y="601" font-size="14" fill="#9eb3c6">Issue #54</text>
+  </g>
+</svg>

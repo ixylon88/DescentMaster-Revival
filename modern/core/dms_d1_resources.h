@@ -40,6 +40,8 @@ const char *dms_d1_resource_player_projectile(const DmsD1PigMetadata *m,
     unsigned int action, unsigned int difficulty, int may_flash);
 /* Separate direct global declared-row paging loop (including separately
    calculated nonzero-radius impact pages). */
+int dms_d1_resource_projectile_rows_preload(const DmsD1PigMetadata *m,
+    const DmsD1ProjectileMetadata *projectiles);
 int dms_d1_resource_projectile_preload(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const DmsD1ProjectileMetadata *projectiles);
@@ -135,6 +137,22 @@ const char *dms_d1_resource_robot_drop(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1ContainedMetadata *c,
     const DmsD1LifeDeathMetadata *death, const DmsD1ProjectileMetadata *projectiles,
     const DmsD1ActorMetadata *actors, const unsigned char p[264], int spawn);
+
+/* Per-snapshot cache: initialized from one stable resource set and
+   difficulty. A successfully checked robot row is not revisited. */
+typedef struct DmsD1IntegratedChecks {
+    unsigned long robots, death_bad;
+    int morph, expiry_ok;
+} DmsD1IntegratedChecks;
+void dms_d1_integrated_checks_init(const DmsD1ResourceSet *s,
+    unsigned int difficulty, DmsD1IntegratedChecks *checks);
+const char *dms_d1_resource_robot_set(const DmsD1ResourceSet *s,
+    DmsD1IntegratedChecks *checks, unsigned long mask, int morph);
+const char *dms_d1_resource_integrated_contents(const DmsD1ResourceSet *s,
+    DmsD1IntegratedChecks *checks, const unsigned char p[264], int spawn,
+    unsigned long force_bad);
+const char *dms_d1_resource_integrated_player(const DmsD1ResourceSet *s,
+    const unsigned char player[116], unsigned int difficulty);
 
 int dms_d1_resource_saved_powerup_preload(const DmsD1ExplosionBitmapMetadata *v,
     const unsigned char p[264]);

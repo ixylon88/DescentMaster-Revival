@@ -6,8 +6,8 @@ static int nonempty(const char *path)
     return path && *path;
 }
 
-DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
-    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
+static DmsD1CandidateStatus validate_candidate(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r, int integrated)
 {
     FILE *input;
     int timing_ok;
@@ -18,9 +18,14 @@ DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
     r->structure_status = DMS_D1_STRUCTURE_ARGUMENT;
     if (!nonempty(path) || !resources || !nonempty(resources->pig_path) ||
         !nonempty(resources->level_path)) return r->status;
-    r->structure_status = dms_locate_d1_positions(path, resources->pig_path,
-        resources->level_path, resources->level_entry, &r->structure,
-        &r->positions, &r->locations);
+    if (integrated)
+        r->structure_status = dms_locate_d1_integrated_positions(path, resources->pig_path,
+            resources->level_path, resources->level_entry, &r->structure,
+            &r->positions, &r->locations);
+    else
+        r->structure_status = dms_locate_d1_positions(path, resources->pig_path,
+            resources->level_path, resources->level_entry, &r->structure,
+            &r->positions, &r->locations);
     r->spatial = dms_d1_position_decision(r->structure_status, &r->structure,
         &r->positions, &r->locations);
     if (r->spatial == DMS_D1_POSITION_ACCEPTED) {
@@ -42,6 +47,18 @@ DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
              r->spatial == DMS_D1_POSITION_HOLD_UNMATCHED)
         r->status = DMS_D1_CANDIDATE_SPATIAL_HOLD;
     return r->status;
+}
+
+DmsD1CandidateStatus dms_d1_validate_candidate(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
+{
+    return validate_candidate(path, resources, r, 0);
+}
+
+DmsD1CandidateStatus dms_d1_validate_integrated_candidate(const char *path,
+    const DmsD1ResourcePaths *resources, DmsD1ValidationReport *r)
+{
+    return validate_candidate(path, resources, r, 1);
 }
 
 static DmsD1ReviewStatus review(const char *source, const char *staged,

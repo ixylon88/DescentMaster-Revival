@@ -2088,6 +2088,38 @@ static void actor_metadata(void)
     check(build(), "restore ordinary fixture after actor checks");
 }
 
+static void integrated_metadata(void)
+{
+    static DmsD1ResourceSet set;
+    DmsD1PigMetadata m;
+    DmsD1ExplosionMetadata e;
+    DmsD1ExplosionBitmapMetadata b;
+    DmsD1ContainedMetadata c;
+    DmsD1PowerupBitmapMetadata p;
+    DmsD1PowerupExpiryMetadata x;
+    DmsD1LifeDeathMetadata d;
+    DmsD1SmartChildMetadata z;
+    DmsD1ExplosionForceMetadata f;
+    check(build_robot_models(1U,1U), "build combined PIG fixture");
+    mutate(22912L+82L*10L+16L,250UL,2U);
+    check(dms_d1_pig_resource_set(fixture,&set) &&
+        dms_d1_pig_metadata_with_explosion_force(fixture,&m,&e,&b,&c,&p,&x,&d,&z,&f),
+        "combined and prior PIG summaries");
+    check(!memcmp(&set.basic,&m,sizeof(m)) && !memcmp(&set.explosion,&e,sizeof(e)) &&
+        !memcmp(&set.bitmaps,&b,sizeof(b)) && !memcmp(&set.contained,&c,sizeof(c)) &&
+        !memcmp(&set.powerups,&p,sizeof(p)) && !memcmp(&set.expiry,&x,sizeof(x)) &&
+        !memcmp(&set.death,&d,sizeof(d)) && !memcmp(&set.smart,&z,sizeof(z)) &&
+        !memcmp(&set.force,&f,sizeof(f)), "combined preserves all earlier fields");
+    check(!set.morph_sound_ok, "combined morph sound independent of clip definition");
+    mutate(22912L+82L*10L+16L,65535UL,2U);
+    check(dms_d1_pig_resource_set(fixture,&set) && set.morph_sound_ok,
+        "combined negative morph sound silent");
+    check(!dms_d1_pig_resource_set(NULL,&set) && !set.basic.models &&
+        !set.morph_sound_ok && !set.bitmaps.vclip_pages_ok[0], "combined failure clears output");
+    check(!dms_d1_pig_resource_set(fixture,NULL), "combined null output");
+    check(build(), "restore ordinary fixture after combined checks");
+}
+
 static int self_test(void)
 {
     DmsD1PigMetadata m;
@@ -2128,6 +2160,7 @@ static int self_test(void)
     projectile_metadata();
     wall_metadata();
     actor_metadata();
+    integrated_metadata();
     mutate(4L, 801UL, 4U);
     check(!dms_d1_pig_metadata(fixture, &m) && m.textures == 0U, "count bound and cleared output");
     mutate(4L, 584UL, 4U);

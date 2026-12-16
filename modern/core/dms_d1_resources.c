@@ -522,15 +522,22 @@ const char *dms_d1_resource_player_projectile(const DmsD1PigMetadata *m,
     return NULL;
 }
 
+int dms_d1_resource_projectile_rows_preload(const DmsD1PigMetadata *m,
+    const DmsD1ProjectileMetadata *projectiles)
+{
+    unsigned int id;
+    if (!m || !projectiles || m->weapons > 30U) return 0;
+    for (id = 0U; id < m->weapons; ++id)
+        if (!projectiles->row[id].paging_ok) return 0;
+    return 1;
+}
+
 int dms_d1_resource_projectile_preload(const DmsD1PigMetadata *m,
     const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     const DmsD1ProjectileMetadata *projectiles)
 {
-    unsigned int id;
-    if (!m || !v || !d || !projectiles || m->weapons > 30U) return 0;
-    for (id = 0U; id < m->weapons; ++id)
-        if (!projectiles->row[id].paging_ok) return 0;
-    return dms_d1_resource_death_preload(m, v, d);
+    return v && d && dms_d1_resource_projectile_rows_preload(m, projectiles) &&
+        dms_d1_resource_death_preload(m, v, d);
 }
 
 /* Only these four child IDs override obj_create's immortal lifetime. */
@@ -577,13 +584,18 @@ static int contained_candidate(const DmsD1PigMetadata *m,
     return 1;
 }
 
-static int explosion_contents(const DmsD1PigMetadata *m,
-    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
-    const unsigned char p[264], int spawn, int expiry_ok, unsigned long death_bad)
+static unsigned int contained_alternative(unsigned int id)
 {
-    unsigned int type, id, model;
-    int boss, candidate = contained_candidate(m, c, p, spawn, &type, &id);
-    if (candidate <= 0) return candidate == 0;
+    if (id == 13U) return 22U;
+    if (id == 12U || (id >= 14U && id <= 16U)) return 1U;
+    return 255U;
+}
+
+static int contents_selected(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
+    unsigned int type, unsigned int id, int boss, int expiry_ok, unsigned long death_bad)
+{
+    unsigned int model, alternative;
     if (type == 2U) {
         /* The original radius selector is independent of the child ID.
            The declared child model is already proved by the PIG reader. */
@@ -592,15 +604,22 @@ static int explosion_contents(const DmsD1PigMetadata *m,
             model < 85U && m->model_submodels[model] > 0U;
     }
     if (type != 7U) return 0;
-    boss = p[89] == 255U;
     if (!contained_powerup(m, c, b, id, boss, expiry_ok, death_bad)) return 0;
     /* Over all inventory/proximity/RNG outcomes, an extra candidate can
        replace a weapon or quad laser. A suppressed candidate needs no
        resource; do not require loot to exist or allocate any slots. */
-    if (id == 13U) return contained_powerup(m, c, b, 22U, boss, expiry_ok, death_bad);
-    if (id == 12U || (id >= 14U && id <= 16U))
-        return contained_powerup(m, c, b, 1U, boss, expiry_ok, death_bad);
-    return 1;
+    alternative = contained_alternative(id);
+    return alternative == 255U || contained_powerup(m, c, b, alternative, boss, expiry_ok, death_bad);
+}
+
+static int explosion_contents(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1PowerupBitmapMetadata *b,
+    const unsigned char p[264], int spawn, int expiry_ok, unsigned long death_bad)
+{
+    unsigned int type, id;
+    int candidate = contained_candidate(m, c, p, spawn, &type, &id);
+    if (candidate <= 0) return candidate == 0;
+    return contents_selected(m, c, b, type, id, p[89] == 255U, expiry_ok, death_bad);
 }
 
 int dms_d1_resource_explosion_contents(const DmsD1PigMetadata *m,
@@ -623,9 +642,8 @@ int dms_d1_resource_explosion_content_expiry(const DmsD1PigMetadata *m,
     return explosion_contents(m, c, NULL, p, spawn, disappearance(m, v, x), 0UL);
 }
 
-int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
-    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
-    const DmsD1LifeDeathMetadata *d, const unsigned char p[264], int spawn,
+static unsigned long finite_death_bad(const DmsD1PigMetadata *m,
+    const DmsD1ExplosionBitmapMetadata *v, const DmsD1LifeDeathMetadata *d,
     unsigned int difficulty)
 {
     unsigned int i;
@@ -635,7 +653,16 @@ int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
     for (i = 1U; i <= 11U; ++i)
         if (finite_powerup(i) && !death_payload(m, v, d, i, difficulty, 0U))
             bad |= 1UL << i;
-    return explosion_contents(m, c, NULL, p, spawn, 1, bad);
+    return bad;
+}
+
+int dms_d1_resource_explosion_content_death(const DmsD1PigMetadata *m,
+    const DmsD1ContainedMetadata *c, const DmsD1ExplosionBitmapMetadata *v,
+    const DmsD1LifeDeathMetadata *d, const unsigned char p[264], int spawn,
+    unsigned int difficulty)
+{
+    return explosion_contents(m, c, NULL, p, spawn, 1,
+        finite_death_bad(m, v, d, difficulty));
 }
 
 /* Raw quick magnitude in the published VECMAT assembly: sort, shift,
@@ -799,16 +826,20 @@ int dms_d1_resource_saved_sprite_paging(const DmsD1ExplosionBitmapMetadata *v,
     return id < 70UL && v->vclip_pages_ok[id];
 }
 
-int dms_d1_resource_saved_pickup_sound(const DmsD1PigMetadata *m,
-    const DmsD1ActorMetadata *actors, const unsigned char p[264])
+static int pickup_sound(const DmsD1PigMetadata *m,
+    const DmsD1ActorMetadata *actors, unsigned int id)
 {
-    unsigned int id = p[5];
-    if (p[4] != 7U || (p[13] & 2U)) return 1;
     if (id >= m->powerups || id >= 29U) return 0;
     /* Registered release do_powerup has no successful pickup case
        for these IDs. Negative logical sounds are silent, including keys. */
     if ((id >= 7U && id <= 9U) || id == 24U || id >= 26U) return 1;
     return actors->pickup_sound_ok[id];
+}
+
+int dms_d1_resource_saved_pickup_sound(const DmsD1PigMetadata *m,
+    const DmsD1ActorMetadata *actors, const unsigned char p[264])
+{
+    return p[4] != 7U || (p[13] & 2U) || pickup_sound(m, actors, p[5]);
 }
 
 static int robot_clip(const DmsD1PigMetadata *m,
@@ -868,6 +899,106 @@ const char *dms_d1_resource_robot_drop(const DmsD1PigMetadata *m,
     if (!candidate || type != 2U) return NULL;
     if (!model_parts(m, c->radius_model, 0UL)) return "robot drop radius model";
     return dms_d1_resource_robot_direct(m, v, death, projectiles, actors, id);
+}
+
+void dms_d1_integrated_checks_init(const DmsD1ResourceSet *s,
+    unsigned int difficulty, DmsD1IntegratedChecks *checks)
+{
+    checks->robots = 0UL;
+    checks->morph = 0;
+    checks->expiry_ok = disappearance(&s->basic, &s->bitmaps, &s->expiry);
+    checks->death_bad = finite_death_bad(&s->basic, &s->bitmaps, &s->death, difficulty);
+}
+
+/* The gate selection has 21 weighted entries, but the unique set
+   equals the 13 IDs in paging_touch_robot. No RNG or recursive
+   creation is needed. A super boss in that very set would re-enter
+   the same paging list, so reject the reachable recursive cycle. */
+const char *dms_d1_resource_robot_set(const DmsD1ResourceSet *s,
+    DmsD1IntegratedChecks *checks, unsigned long mask, int morph)
+{
+    static const unsigned char gates[13] = {0,1,8,9,10,11,12,15,16,18,19,20,22};
+    unsigned int id, i;
+    int gate = 0;
+    const char *error;
+    if (!(mask & ~checks->robots) && (!morph || checks->morph)) return NULL;
+    for (id = 0U; id < 32U; ++id) {
+        if (!(mask & (1UL << id))) continue;
+        if (id >= s->basic.robots || id >= 30U) return "robot candidate id";
+        if (s->basic.boss_flags[id] == 2U) gate = 1;
+    }
+    if (gate) {
+        morph = 1;
+        for (i = 0U; i < 13U; ++i) {
+            id = gates[i];
+            if (id >= s->basic.robots) return "robot gate candidate id";
+            if (s->basic.boss_flags[id] == 2U) return "robot gate paging cycle";
+            mask |= 1UL << id;
+        }
+    }
+    if (morph && !checks->morph) {
+        if (!robot_clip(&s->basic, &s->bitmaps, 10U)) return "robot morph clip";
+        if (!s->morph_sound_ok) return "robot morph sound";
+        checks->morph = 1;
+    }
+    for (id = 0U; id < 30U; ++id) {
+        if (!(mask & (1UL << id)) || (checks->robots & (1UL << id))) continue;
+        if (s->basic.boss_flags[id] > 2U) return "robot candidate boss flag";
+        error = dms_d1_resource_robot_direct(&s->basic, &s->bitmaps, &s->death,
+            &s->projectiles, &s->actors, id);
+        if (error) return error;
+        checks->robots |= 1UL << id;
+    }
+    return NULL;
+}
+
+const char *dms_d1_resource_integrated_contents(const DmsD1ResourceSet *s,
+    DmsD1IntegratedChecks *checks, const unsigned char p[264], int spawn,
+    unsigned long force_bad)
+{
+    unsigned int type, id, alternative;
+    int boss = p[89] == 255U;
+    int candidate = contained_candidate(&s->basic, &s->contained, p, spawn, &type, &id);
+    if (candidate < 0) return "explosion spawn contents";
+    if (!candidate) return NULL;
+    /* Preserve the legacy passes' diagnostic priority across all
+       alternatives, but select the target and drop row only once. */
+    if (!contents_selected(&s->basic, &s->contained, NULL, type, id, boss, 1, 0UL))
+        return "explosion spawn contents";
+    if (type == 2U)
+        return dms_d1_resource_robot_set(s, checks, 1UL << id, 0);
+    if (!contents_selected(&s->basic, &s->contained, &s->powerups, type, id, boss, 1, 0UL))
+        return "explosion spawn powerup bitmap";
+    if (!contents_selected(&s->basic, &s->contained, NULL, type, id, boss, checks->expiry_ok, 0UL))
+        return "explosion spawn powerup expiry";
+    if (!contents_selected(&s->basic, &s->contained, NULL, type, id, boss, 1, checks->death_bad))
+        return "explosion spawn powerup death";
+    if (!contents_selected(&s->basic, &s->contained, NULL, type, id, boss, 1, force_bad))
+        return "explosion spawn powerup force";
+    /* Same possible substitute set as the creation checks. Pickup is
+       a separate possible action after materialization. */
+    if (!(boss && id == 1U) && !pickup_sound(&s->basic, &s->actors, id))
+        return "explosion spawn pickup sound";
+    alternative = contained_alternative(id);
+    if (alternative != 255U && !(boss && alternative == 1U) &&
+        !pickup_sound(&s->basic, &s->actors, alternative))
+        return "explosion spawn pickup sound";
+    return NULL;
+}
+
+const char *dms_d1_resource_integrated_player(const DmsD1ResourceSet *s,
+    const unsigned char player[116], unsigned int difficulty)
+{
+    const char *error;
+    unsigned int action;
+    /* Check all explicit possible actions, including later ownership
+       changes. This does not say any action is currently selectable. */
+    for (action = 0U; action < 12U; ++action) {
+        error = dms_d1_resource_player_projectile(&s->basic, &s->bitmaps, &s->equipment,
+            &s->projectiles, player, action, difficulty, 1);
+        if (error) return error;
+    }
+    return NULL;
 }
 
 int dms_d1_resource_object(const DmsD1PigMetadata *m, const unsigned char p[264])

@@ -39,6 +39,11 @@ DmsD1StructureStatus dms_check_d1_references(const char *path,
 DmsD1StructureStatus dms_check_d1_resources(const char *path,
     unsigned int segments, const char *pig_path, DmsD1StructureReport *report);
 
+/* Opt-in read-only unified resource diagnostics; the same structural
+   walker, one combined PIG summary, no change to write authorization. */
+DmsD1StructureStatus dms_check_d1_integrated_resources(const char *path,
+    unsigned int segments, const char *pig_path, DmsD1StructureReport *report);
+
 /* Additionally check texture references using independently resolved RDL
    geometry. Caller must establish the correct level and PIG identity.
    level_entry is NULL for a loose RDL, otherwise the explicit HOG entry. */
@@ -70,6 +75,11 @@ typedef struct DmsD1LocationReport {
 } DmsD1LocationReport;
 
 DmsD1StructureStatus dms_locate_d1_positions(const char *path,
+    const char *pig_path, const char *level_path, const char *level_entry,
+    DmsD1StructureReport *report, DmsD1PositionReport *positions,
+    DmsD1LocationReport *locations);
+
+DmsD1StructureStatus dms_locate_d1_integrated_positions(const char *path,
     const char *pig_path, const char *level_path, const char *level_entry,
     DmsD1StructureReport *report, DmsD1PositionReport *positions,
     DmsD1LocationReport *locations);
