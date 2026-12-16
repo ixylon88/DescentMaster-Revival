@@ -64,6 +64,7 @@ jobs:
           python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_stage_preparation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --self-test
+          python3 modern/tools/verify_d1_original_roundtrip.py --self-test
           python3 modern/tools/verify_d1_installation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_installation_review.py /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
@@ -237,6 +238,7 @@ jobs:
           python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_stage_preparation.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
+          python modern/tools/verify_d1_original_roundtrip.py --self-test
       - name: Publish x86 executable
         uses: actions/upload-artifact@v4
         with:

@@ -2481,6 +2481,68 @@ Die Editor-Schreibsperre wurde nicht verändert.
 [Staging-Protokoll](../file-formats/D1_GUARDED_STAGE_PREPARATION.md),
 [synthetischer Prüftreiber](../../modern/tools/verify_d1_stage_preparation.py).
 
+## Rückspeicherungen aus dem Originalspiel: fünf bestätigte Spielerzustände (PR #193)
+
+Der Nutzer lieferte fünf im Originalspiel erneut gespeicherte
+Testzustände. Der private Prüfhelfer verifizierte die Zuordnung zum
+Testpaket, die Referenzressourcen und die darin dokumentierten
+Prüfsummen. Anschließend verglich er die Spielerfelder und
+wertete die vollständigen zurückgespeicherten Strukturen aus.
+
+![Fünf Rückspeicherungen mit korrekten Spielerwerten, ein räumlicher KI-Pfad-Hold](figures/d1-original-roundtrip-results.svg)
+
+| Prüfung | Beobachtung |
+|---|---:|
+| Verglichene Spieler-, Waffen- und Effektfelder wie erwartet | 5/5 |
+| Punktestand unverändert | 5/5 |
+| GameTime fortgeschritten | 5/5 |
+| Struktur und Ressourcen bis EOF konsistent | 5/5 |
+| Räumliche Voraussetzung akzeptiert | 4/5 |
+| Räumlich zurückgestellte Rückspeicherung | 1/5 |
+
+Die GameTime stieg um 0,86 bis 2,02 Spielsekunden (gerundet).
+Alle fünf Dateien sind gegenüber ihrer jeweiligen Eingangskopie
+16 Bytes kürzer. Die Zähler für Objekte, Wände und Trigger blieben
+gleich, während die Anzahl aktiver Türdatensätze um eins sank.
+Das bekannte Format erklärt damit die Längendifferenz:
+
+\[
+\Delta L = 16\,\mathrm{Byte}\cdot\Delta n_{\mathrm{aktive\ T\ddot uren}}
+          = 16\cdot(-1)\,\mathrm{Byte}=-16\,\mathrm{Byte}.
+\]
+
+Dies ist ein realer Beleg dafür, warum für
+\(S'_i=W(L(S_i),t)\) keine Bytegleichheit mit \(S_i\) gefordert
+werden kann. Die Dauer der Zeiteffekte über ihren gesamten Ablauf und
+ein erneutes Laden der Rückspeicherungen sind noch nicht belegt.
+
+**Wichtiger neuer Gegenbefund:** Zwei aktive KI-Pfadpunkte in einer
+Rückspeicherung liegen außerhalb ihrer gespeicherten Segmentzuordnung,
+lassen sich aber geometrisch jeweils in einem anderen Segment
+lokalisieren. Kein Objektzentrum und kein aktiver KI-Pfadpunkt
+blieb unauffindbar. Sowohl die integrierte als auch die getrennte
+Positionsdiagnose bestätigen den Fall. Der Validator hält die Datei
+konservativ zurück (HOLD_ALTERNATIVE), während vier Kandidaten
+weiterhin INCOMPLETE sind. Das ist weder ein nachgewiesener Defekt
+des Originalspiels noch eine nachgewiesene Ursache durch unsere
+Spieleränderung. Eine von der Engine erzeugte Momentaufnahme kann
+sich bezüglich des KI-Pfadlayouts von der vorherigen unterscheiden.
+
+Die nächste Untersuchung muss deshalb den Vertrag der ursprünglichen
+KI-Pfaderzeugung und ihrer Segmentzuordnung genauer abgrenzen.
+Erst danach ist zu entscheiden, ob und unter welchen Bedingungen
+der Positions-Hold verfeinert werden darf. Kein automatisches
+Umschreiben der Segment-IDs, kein pauschales Akzeptieren und
+keine Editor-Schreibfreigabe.
+
+**Reproduktion:** [PR #193](https://github.com/ixylon88/DescentMaster-Revival/pull/193),
+[Originalspiel-Protokoll](../file-formats/D1_ORIGINAL_GAME_LOAD_TESTS.md),
+[privater Vergleichstreiber](../../modern/tools/verify_d1_original_roundtrip.py).
+Fünf Rückspeicherungen, fünf Zeitfortschritte, fünf unveränderte
+Punktestände, vier unvollständige Kandidaten und ein räumlicher
+Hold; sämtliche privaten Eingaben unverändert. CI enthält nur den
+synthetischen Vergleichstest, keine Originalspieldaten.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2494,10 +2556,10 @@ Die Editor-Schreibsperre wurde nicht verändert.
    bis zum Schließen ausgeschlossen. Plan und temporäre Kopie teilen jetzt einen Lesekontext;
    die spätere Aktivierung braucht einen gesonderten Vertrag ohne zwischenzeitliche
    Substitution; keine voreilige Editor-Schreibfreigabe.
-3. Vorbereitete Runde 1 in der isolierten Registered-v1.5-VM
-   ausführen, Beobachtungen und optionale Rückspeicherungen auswerten.
-   Zeitliche Simulation, FVI-Fallbacks und Cache-Historien
-   getrennt abgrenzen.
+3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
+   HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
+   untersuchen und Reload-Belege ergänzen. Zeitliche Simulation,
+   FVI-Fallbacks und Cache-Historien getrennt abgrenzen.
 
 Die Untersuchung ist eine ressourcenabhängige Snapshot-Validierung,
 keine vollständige Engine-Simulation. Verwendete Originalspieldaten
