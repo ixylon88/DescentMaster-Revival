@@ -2785,6 +2785,94 @@ sind im CI-Testkorsett enthalten; die lokale Ausführung war POSIX.
 [synthetische Vorbereitung](../../modern/tools/verify_d1_stage_preparation.py)
 und [Ladetest-Generator](../../modern/tools/prepare_d1_load_tests.py).
 
+## PR #198 – Aktivierung, Backup und Restore ohne Überschreiben fremder Dateien
+
+Bei laufendem Originalspiel müssen wir drei verschiedene Situationen
+auseinanderhalten. Ein geöffnetes Programm, das gerade keinen
+Dateizugriff ausführt, hält womöglich keinen Handle auf den Spielstand.
+Ein gleichzeitiger Schreib-, Lese- oder Löschzugriff kann dagegen
+mit unserem exklusiven Zugriff kollidieren. Eine dritte, grundsätzlich
+andere Situation ist der früher geladene Zustand im Arbeitsspeicher
+des Spiels: Ein späterer Speichervorgang kann selbst nach einer korrekt
+abgeschlossenen Editoränderung unsere Daten wieder überschreiben.
+Ein Dateihandle kann diese beiden separaten Zustände nicht
+synchronisieren. Empfehlung: Spiel vor der Bearbeitung schließen.
+Bei einem Zugriffskonflikt niemals einen Schreibzugriff erzwingen;
+bei beobachteten Änderungen des Originals oder seiner Abhängigkeiten
+seit der Validierung den Vorgang abbrechen.
+
+![Laufendes Spiel, Backup und Aktivierung ohne Überschreiben](figures/d1-activation-no-clobber.svg)
+
+**Weshalb nicht einfach ReplaceFileA?** Die bisherige Win32-Rotation
+benutzt den Dateinamen; die NTFS-Variante schützt zwar durch ein
+unabhängig kopiertes Backup, benötigt aber die Freigabe für Löschzugriffe.
+Ein Pfad kann zwischen Vergleich und systemseitiger Ersetzung wechseln.
+Das bisherige exklusive Stage-Handle aus PR #197 zu schließen und
+anschließend einen zur Umbenennung geeigneten Handle zu öffnen wäre
+erneut eine Unterbrechung des Identitätsnachweises.
+
+Das Experiment untersucht deshalb ab Windows Vista die Umbenennung
+des bereits gehaltenen Dateiobjekts mit SetFileInformationByHandle,
+FileRenameInfo, gehaltenem Zielverzeichnis und ReplaceIfExists=FALSE.
+Die benötigte DELETE-Berechtigung muss schon beim Erzeugen/Öffnen
+vor der Validierung erworben werden. Sie ist nicht mit einer
+DELETE-Freigabe für andere Prozesse gleichzusetzen. Wir verschieben
+zunächst das Original (O) zum freien Backup-Namen, danach die
+geprüfte Stage (S) zum inzwischen freien Spielstandnamen. Beide
+Datenhandles bleiben gehalten. Die neue C89-Ablaufsteuerung ist
+getrennt von der Formatvalidierung und noch nicht in den Editor
+eingebunden.
+
+Dieses Verfahren hat eine wichtige Eigenschaft und einen ebenso
+wichtigen Nachteil. Im Modell ist die Zahl der Bindungen (N)
+der einzelnen Objekte invariant:
+
+\[
+N(O)=N(S)=1.
+\]
+
+Das Original wird umbenannt, nicht unabhängig dupliziert. Die zwei
+Operationen sind zusammen **nicht atomar**: Dazwischen ist der
+Spielstandname frei. Legt das Spiel dort eine neue Datei (X) an,
+darf weder Aktivierung noch Rollback diese Datei überschreiben.
+Wir behalten dann (X) am Slot, (O) im Backup und (S) in
+Quarantäne. Nur wenn die beobachteten Bindungen von Original und Stage
+noch stimmen, darf bei fehlgeschlagener Aktivierung ein Rollback
+über den Originalhandle versucht werden – wiederum ausschließlich
+ohne Überschreiben. Bei widersprüchlichen Befunden keine automatischen
+Wiederholungen oder Löschungen. Ein Wiederherstellungsvorgang benutzt
+denselben Ablauf: aus dem historischen Backup wird eine neue
+validierte Stage, während der bisherige aktuelle Spielstand in
+ein frisches Backup übergeht. Das gewählte historische Backup
+bleibt unverändert.
+
+| Lokale Modell- und Regressionstests | Ergebnis |
+|---|---:|
+| Gezielte Zustandsübergänge und 704 Fehlerkombinationen | 715/715 |
+| Native Lesekontextprüfungen (POSIX) | 86/86 |
+| Strukturprüfungen | 332/332 |
+| Unabhängige Guarded-Review-Vergleiche | 33/33 |
+| Synthetische vollständige Stage-Vorbereitungen (weiter INCOMPLETE) | 8/8 |
+| Reale Spielstände aktiviert | 0 |
+
+Der separate moderne Win32-Fähigkeitstest arbeitet ausschließlich
+mit synthetischen Ein-Byte-Dateien und prüft die tatsächlichen
+kernelseitigen, handle-relativen Umbenennungen einschließlich
+Kollisionen, Restore und Rollback. Die lokale Ausführung war Linux;
+die native Ausführung erfolgt separat in CI. Keine Zusage für
+alte Betriebssysteme, andere Dateisysteme, Stromausfall,
+Verzeichnissubstitution oder eine vollständige dauerhafte
+Wiederherstellung nach Prozessabbruch. Die Integration in den
+Lesekontext und der persistente Recovery-Vertrag stehen noch aus,
+die historische Identität und semantische Schreibfreigabe sind
+weiterhin offen. Keine Änderung an bisherigen Schreibpfaden.
+
+**Reproduktion:** [PR #198](https://github.com/ixylon88/DescentMaster-Revival/pull/198),
+[technische Spezifikation und Microsoft-Quellen](../file-formats/D1_ACTIVATION_SEQUENCE.md),
+[C89-Ablaufsteuerung](../../modern/platform/dms_activation_sequence.c),
+[Modellprüfung](../../modern/tests/test_activation_sequence.c) und
+[Win32-Fähigkeitstest](../../modern/tests/test_activation_win32.c).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2797,8 +2885,10 @@ und [Ladetest-Generator](../../modern/tools/prepare_d1_load_tests.py).
    auf Win32 gewöhnliche konkurrierende Schreib-/Löschzugriffe
    bis zum Schließen ausgeschlossen. Plan und temporäre Kopie teilen einen Lesekontext; seit PR #197
    bleibt sogar der ursprüngliche Stage-Datenhandle bis Finish
-   geöffnet. Die spätere Aktivierung braucht weiterhin einen
-   gesonderten Vertrag ohne zwischenzeitliche Substitution;
+   geöffnet. PR #198 untersucht dazu eine handle-gebundene
+   No-Clobber-Rotation mit modellierter Rückabwicklung und separatem
+   modernem Win32-Fähigkeitstest. Integration der Halte- und
+   Recovery-Verträge sowie Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags
