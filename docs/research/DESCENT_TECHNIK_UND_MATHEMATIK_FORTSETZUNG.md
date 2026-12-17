@@ -4172,6 +4172,85 @@ Matrizen 84/84 Receipt-Vorbereitung, 74/74 kontinuierliche Vorbereitung,
 grün (ohne native Aktivierungsausführung). Keine privaten
 Referenzdaten oder neuen Originalspiel-Ladetests.
 
+## Reale Prozessunterbrechung im vollständigen Schema-2-Pfad (PR #221)
+
+PR #200 hatte den abrupten Prozessabbruch bereits mit Ein-Byte-
+Objekten untersucht. Jetzt wird der tatsächliche DGSS-Aktivierungspfad
+aus PR #220 ausgeführt: integrierte Vorprüfung, exklusiver neuer
+Stage-Stream, unabhängige Paar-/Absichtsprüfung, kanonischer Receipt
+und gehaltene no-replace-Rotation. Ausschließlich der native
+Test-Build enthält per Compile-Definition aktivierbare Prüfpunkte;
+im regulären Build sind sie No-Ops. Der explizite Testpräfix wählt
+einen von sieben Punkten. Dort beendet sich der Testprozess per
+TerminateProcess mit einem eindeutigen Exit-Code, ohne fclose,
+Scope-Finish, Aufräumen oder automatische Rückführung.
+
+![Sieben tatsächliche Abbruchpunkte und die erwarteten Dateilayouts](figures/d1-activation-interrupt-v2.svg)
+
+Vier synthetische Fälle (Save mit Änderungen, identischer No-op-Save,
+Restore aus einem anderen Level, Restore mit identischen Bytes)
+durchlaufen je sieben separate Prozessabbrüche. Bis einschließlich
+der exklusiven Erzeugung eines leeren Receipts bleibt das Original
+im Slot; ein fehlender oder ungültiger Receipt liefert kein Angebot.
+Nach dem vollständig verifizierten Receipt gibt es drei gebundene
+Layouts: Original im Slot, Lücke, Stage im Slot. Die Rollen sind
+durch Datei-IDs und vollständige Fingerprints bestimmt, selbst wenn
+die Bytes identisch sind. Ein unabhängiges Python-Orakel vergleicht
+die tatsächlichen Bytes und IDs aller Pfade und den vollständigen
+384-Byte-Receipt. Ein neuer Prozess prüft die damalige Absicht und
+beobachtet den aktuellen Zustand lesend. Erneute Aktivierungsversuche
+mit liegengebliebenen Artefakten müssen gehalten werden.
+
+Nur das frisch bestätigte Lückenangebot darf O in den Slot
+zurückführen; die Stage und der Receipt bleiben erhalten. Nur die
+frisch bestätigten terminalen Angebote dürfen den Receipt an das
+explizit gewählte freie Archivziel verschieben. Alle übrigen
+Angebote bleiben unverfügbar. Die Tests vergleichen die Dateibäume
+vor und nach jedem einzelnen Aufruf; eine explizite Recovery-Aktion
+darf genau einen Leaf umbenennen. Keine automatische Disposition.
+
+Der Prozessabbruch ist kein Stromausfall: Das Betriebssystem und
+dessen Caches laufen weiter. Die definierten Punkte liegen zwischen
+den Dateioperationen, nicht innerhalb eines Kopier-, Write-, Flush-
+oder Rename-Aufrufs. Keine Zusage für zerrissene Writes, Gerätefehler,
+Stromausfallpersistenz oder Legacy-Dateisysteme; keine Freigabe im
+Editor (Pending 3/3 bleibt).
+
+**Reproduktion:** [PR #221](https://github.com/ixylon88/DescentMaster-Revival/pull/221),
+[Vertrag](../file-formats/D1_ACTIVATION_INTERRUPT_V2.md),
+[Prüfpunkte](../../modern/platform/dms_activation_test_checkpoint.h),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[Python-Treiber](../../modern/tools/verify_d1_activation_interrupt_v2.py).
+28 echte Prozessabbrüche und 117 weitere Beobachtungen bzw.
+CLI-Prüfungen. Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
+113/113 Linux-Scope, 1673/1673 Rotationsmodell, 2842/2842 Review und
+22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
+Differenzen und 27 Paarbeobachtungen bestanden. Normale Linux-
+Diagnose enthält kein Prüfpunktsymbol (`nm`); Python-Syntax und
+SVG-XML geprüft; die vier Profilgeneratoren lokal importiert und
+die Gleich-/Ungleichheit der Bytes geprüft.
+**CI (Code-Commit `ad1202980add508c5a218e98cc3d1e89ec62fe6c`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542798)
+GCC/Linux und MSVC/x86 grün. **145/145 neue Beobachtungen**:
+28 echte abrupte Prozessabbrüche (je sieben pro Profil), 16 Holds
+wegen fehlendem/ungültigem Receipt, 12 gebundene INCOMPLETE-
+Beobachtungen, 24 erneute Aktivierungs-Holds, 24 unverfügbare
+Rückführungen, 20 unverfügbare Archivierungen, 4 explizit
+bestätigte Lücken-Rückführungen, 4 lesende Beobachtungen danach,
+8 explizit bestätigte terminale Archivierungen und 5 CLI-Holds.
+Alle Byte-/Datei-ID-/Receipt-Orakel bestanden. 735/735 native
+Handle-Fähigkeitsprüfungen, 111/111 Windows-Scope; beide
+Plattformen 1673/1673 Rotationsmodell, 2842/2842 Review und
+22122/22122 Archivmodell. Bisherige native Matrizen erneut grün:
+84/84 Receipt-Vorbereitung, 74/74 kontinuierliche Vorbereitung,
+78/78 Aktivierung, 89/89 Recovery, 49/49 Gap-Bestätigung,
+66/66 Archivbestätigung, 70/70 Archiv-Ausführung, 53/53
+Rückführung.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542867)
+grün (ohne Ausführung der nativen Abbruchdiagnostik).
+Keine privaten Referenzdaten oder Originalspiel-Ladetests.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4217,7 +4296,8 @@ Referenzdaten oder neuen Originalspiel-Ladetests.
    PR #219 verbindet die Stage-Erzeugung und Schema-2-Receipt-Ablage
    in einem strikt gehaltenen Scope (Save und Restore).
    PR #220 ergänzt die experimentelle gehaltene Vorwärtsrotation
-   ohne automatische Rückführung.
+   ohne automatische Rückführung. PR #221 ergänzt definierte reale
+   Prozessabbrüche auf diesem vollständigen experimentellen Pfad.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

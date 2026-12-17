@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="376" viewBox="0 0 1056 376" role="img" aria-labelledby="title desc">
+  <title id="title">Seven process interruption checkpoints</title>
+  <desc id="desc">At each of seven boundaries the actual activation process is terminated. The first four layouts are held without a complete receipt. Later layouts permit receipt-bound incomplete observation and a separately confirmed archive or original return.</desc>
+  <rect width="1056" height="376" rx="14" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#172334">
+    <text x="24" y="30" font-size="19" font-weight="bold">Abrupt process termination at seven checkpoints</text>
+    <text x="24" y="51" font-size="13" fill="#475569">Each column is a new disposable fixture; the next process reopens and verifies the actual files.</text>
+    <g font-size="12" font-weight="bold" text-anchor="middle">
+      <text x="199" y="78">1 · Before create</text>
+      <text x="322" y="78">2 · New Stage</text>
+      <text x="445" y="78">3 · Sealed Stage</text>
+      <text x="568" y="78">4 · New receipt</text>
+      <text x="691" y="78">5 · Verified receipt</text>
+      <text x="814" y="78">6 · First move</text>
+      <text x="937" y="78">7 · Second move</text>
+    </g>
+    <g font-size="14" font-weight="bold">
+      <text x="30" y="117">Slot</text>
+      <text x="30" y="158">Backup</text>
+      <text x="30" y="199">Stage leaf</text>
+      <text x="30" y="240">Receipt</text>
+    </g>
+    <g stroke="#9babc0" stroke-width="1">
+      <!-- Columns 1–7; O blue, S green, empty yellow, absent dashed -->
+      <g fill="#dbeafe">
+        <rect x="143" y="94" width="112" height="34" rx="5"/><rect x="266" y="94" width="112" height="34" rx="5"/>
+        <rect x="389" y="94" width="112" height="34" rx="5"/><rect x="512" y="94" width="112" height="34" rx="5"/>
+        <rect x="635" y="94" width="112" height="34" rx="5"/><rect x="758" y="135" width="112" height="34" rx="5"/>
+        <rect x="881" y="135" width="112" height="34" rx="5"/>
+      </g>
+      <g fill="#d1fae5">
+        <rect x="389" y="176" width="112" height="34" rx="5"/><rect x="512" y="176" width="112" height="34" rx="5"/>
+        <rect x="635" y="176" width="112" height="34" rx="5"/><rect x="758" y="176" width="112" height="34" rx="5"/>
+        <rect x="881" y="94" width="112" height="34" rx="5"/>
+      </g>
+      <g fill="#fef3c7"><rect x="266" y="176" width="112" height="34" rx="5"/><rect x="512" y="217" width="112" height="34" rx="5"/></g>
+      <g fill="#dbeafe"><rect x="635" y="217" width="112" height="34" rx="5"/><rect x="758" y="217" width="112" height="34" rx="5"/><rect x="881" y="217" width="112" height="34" rx="5"/></g>
+      <g fill="white" stroke-dasharray="4 3">
+        <rect x="143" y="135" width="112" height="34" rx="5"/><rect x="266" y="135" width="112" height="34" rx="5"/>
+        <rect x="389" y="135" width="112" height="34" rx="5"/><rect x="512" y="135" width="112" height="34" rx="5"/>
+        <rect x="635" y="135" width="112" height="34" rx="5"/><rect x="758" y="94" width="112" height="34" rx="5"/>
+        <rect x="143" y="176" width="112" height="34" rx="5"/><rect x="881" y="176" width="112" height="34" rx="5"/>
+        <rect x="143" y="217" width="112" height="34" rx="5"/><rect x="266" y="217" width="112" height="34" rx="5"/>
+        <rect x="389" y="217" width="112" height="34" rx="5"/>
+      </g>
+    </g>
+    <g font-size="13" text-anchor="middle">
+      <text x="199" y="116">O</text><text x="322" y="116">O</text><text x="445" y="116">O</text><text x="568" y="116">O</text><text x="691" y="116">O</text><text x="814" y="116">absent</text><text x="937" y="116">S</text>
+      <text x="199" y="157">absent</text><text x="322" y="157">absent</text><text x="445" y="157">absent</text><text x="568" y="157">absent</text><text x="691" y="157">absent</text><text x="814" y="157">O</text><text x="937" y="157">O</text>
+      <text x="199" y="198">absent</text><text x="322" y="198">empty</text><text x="445" y="198">S</text><text x="568" y="198">S</text><text x="691" y="198">S</text><text x="814" y="198">S</text><text x="937" y="198">absent</text>
+      <text x="199" y="239">absent</text><text x="322" y="239">absent</text><text x="445" y="239">absent</text><text x="568" y="239">empty</text><text x="691" y="239">384 B</text><text x="814" y="239">384 B</text><text x="937" y="239">384 B</text>
+    </g>
+    <g font-size="12" text-anchor="middle">
+      <rect x="143" y="268" width="481" height="47" rx="6" fill="#fef3c7" stroke="#d6a944"/>
+      <text x="383" y="286" font-weight="bold">HOLD · missing or invalid receipt</text>
+      <text x="383" y="303">No return or archive offer</text>
+      <g fill="#d1fae5" stroke="#66a78a"><rect x="635" y="268" width="112" height="47" rx="6"/><rect x="758" y="268" width="112" height="47" rx="6"/><rect x="881" y="268" width="112" height="47" rx="6"/></g>
+      <text x="691" y="286" font-weight="bold">Initial (2)</text><text x="691" y="303">Archive receipt*</text>
+      <text x="814" y="286" font-weight="bold">Gap (3)</text><text x="814" y="303">Return O*</text>
+      <text x="937" y="286" font-weight="bold">Terminal (4)</text><text x="937" y="303">Archive receipt*</text>
+    </g>
+    <text x="24" y="340" font-size="13">O = original object; S = separate Stage object. Equal bytes do not imply equal identity.</text>
+    <text x="24" y="361" font-size="13" fill="#475569">* Only with fresh validation and explicit confirmation. Process termination is not power loss.</text>
+  </g>
+</svg>

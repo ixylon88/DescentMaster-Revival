@@ -10,6 +10,7 @@
 #include "dms_read_scope_stage_internal.h"
 #include "dms_fingerprint_win32.h"
 #include "dms_rename_win32.h"
+#include "dms_activation_test_checkpoint.h"
 
 static int local_path(const char *input, char path[MAX_PATH])
 {
@@ -946,6 +947,8 @@ static int activation_move(void *context, DmsActivationObject object,
         return 0;
     }
     ++x->out->moves_succeeded;
+    DMS_ACT_TEST_POINT(object == DMS_ACT_OLD ?
+        DMS_ACT_TEST_AFTER_BACKUP : DMS_ACT_TEST_AFTER_ACTIVATE);
     x->state = next;
     return 1;
 }
@@ -1073,8 +1076,12 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
             namespace_lookup(names[2]) != DMS_LOOKUP_ABSENT) goto done;
 
         out->status = DMS_RECEIPT_PREPARE_STAGE_HELD;
+        if (mode == PREPARE_ACTIVATE)
+            DMS_ACT_TEST_POINT(DMS_ACT_TEST_BEFORE_STAGE);
         if (!dms_read_scope_copy_stage(scope, restore ? source : names[0],
             names[2], frozen, count, &out->stage_created, &out->stage_retained)) goto done;
+        if (mode == PREPARE_ACTIVATE)
+            DMS_ACT_TEST_POINT(DMS_ACT_TEST_SEALED_STAGE);
         observe_candidate(access, names[2], &before[2]);
         if (before[2].lookup != DMS_LOOKUP_OBJECT ||
             dms_receipt_id_equal(&before[2].object.id, &r.pair.original.id) ||
@@ -1111,11 +1118,14 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
         NULL, CREATE_NEW, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (receipt_handle == INVALID_HANDLE_VALUE) goto done;
     out->receipt_created = 1;
+    if (mode == PREPARE_ACTIVATE)
+        DMS_ACT_TEST_POINT(DMS_ACT_TEST_EMPTY_RECEIPT);
     if (!write_receipt_v2(receipt_handle, wire)) goto done;
     out->receipt_readback = 1;
     if (!receipt_named(receipt_handle, receipt, &r)) goto done;
     out->status = DMS_RECEIPT_PREPARE_INCOMPLETE;
     if (mode == PREPARE_ACTIVATE) {
+        DMS_ACT_TEST_POINT(DMS_ACT_TEST_VERIFIED_RECEIPT);
         out->status = DMS_RECEIPT_ACTIVATION_HELD;
         if (!unchanged_directory(save_handle, saves, &r.pair.directory) ||
             !unchanged_directory(game_handle, game, &game_id) ||

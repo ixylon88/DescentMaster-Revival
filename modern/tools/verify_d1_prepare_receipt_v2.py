@@ -41,11 +41,10 @@ def run(cmd):
     return result(subprocess.run(cmd, text=True, capture_output=True))
 
 
-def oracle(k, saves, intent=None, source=None, rotated=False):
+def oracle(k, saves, intent=None, source=None, object_leaves=(LEAVES[0], LEAVES[2])):
     """Canonical wire independent of native serializer and hash implementation."""
-    objects = (LEAVES[1], LEAVES[0]) if rotated else (LEAVES[0], LEAVES[2])
     prefix = bytearray(receipt_bytes(k, saves, 1 if intent is not None else 2,
-                                     object_leaves=objects)[:316])
+                                     object_leaves=object_leaves)[:316])
     prefix[4] = 2
     if intent is not None:
         words = list(intent_values(intent))
@@ -335,7 +334,8 @@ def continuous(exe, activate=False):
                 if r['status'] == success:
                     assert r['stage'] == '1/1' and r['preflight'] == ('0/1' if restore else '1/0'), r
                     assert (slot if activate else stage).read_bytes() == output, r
-                    assert receipt.read_bytes() == oracle(k, saves, request, source, rotated=activate), r
+                    objects = (LEAVES[1], LEAVES[0]) if activate else (LEAVES[0], LEAVES[2])
+                    assert receipt.read_bytes() == oracle(k, saves, request, source, object_leaves=objects), r
                     complete = after.copy()
                     if activate:
                         assert not stage.exists()

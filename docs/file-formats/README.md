@@ -14,6 +14,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native schema-2 receipt preparation](D1_ACTIVATION_PREPARE_V2.md)
 - [D1 continuous schema-2 Stage and receipt preparation](D1_CONTINUOUS_PREPARE_V2.md)
 - [D1 continuous schema-2 forward activation](D1_ACTIVATION_ROTATE_V2.md)
+- [D1 schema-2 activation process interruption](D1_ACTIVATION_INTERRUPT_V2.md)
 - [D1 native schema-2 receipt-bound recovery](D1_RECOVERY_RECEIPT_V2.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)
