@@ -1,4 +1,4 @@
-# DescentMaster X - A save-game editor for Descent I and II
+# DescentMaster X - A save-game editor for Descent I & II
 
 **A research-driven save-game editor for Descent I and II — and an in-depth study of their original game engines.**
 
