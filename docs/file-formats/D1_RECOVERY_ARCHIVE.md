@@ -28,6 +28,9 @@ keinen Beweis und keine Capability. Sie wird nach dem Dialog
 erneut ermittelt. Die native Probe validiert lediglich ihre
 eigens erzeugten Ein-Byte-Objekte; eine vollständige Recovery-
 Validierung mit DGSS/HOG/PIG ist noch nicht integriert.
+Der [anschließende separate Paar-Diagnostikschritt](D1_RECOVERY_VALIDATION.md)
+prüft echte DGSS-Kandidaten und Ressourcen; er erzeugt noch keinen
+DMS_ARCHIVE_VALIDATED-Befund und ändert die Archivierungsprobe nicht.
 
 ## Archivname und ein einziges Move-Objekt
 

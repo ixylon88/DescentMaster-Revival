@@ -57,6 +57,35 @@ DmsD1CandidateStatus dms_d1_validate_installation_candidate(const char *save_pat
         &out->candidate_checked, &out->candidate, NULL, NULL, NULL);
 }
 
+DmsD1PairStatus dms_d1_validate_installation_pair_access(const char *original,
+    const char *staged, const char *game_dir, DmsD1PairOperation operation,
+    DmsD1InstallationPairReport *out, DmsReadAccess *access)
+{
+    DmsD1CandidateStatus a, b;
+    if (!out) return DMS_D1_PAIR_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    if (!original || !*original || !staged || !*staged || !strcmp(original, staged) ||
+        !game_dir || !*game_dir || !access || !access->open || !access->close ||
+        (operation != DMS_D1_PAIR_SAVE && operation != DMS_D1_PAIR_RESTORE))
+        return DMS_D1_PAIR_ARGUMENT;
+
+    a = resolve_candidate(original, game_dir, &out->original.resources,
+        &out->original.candidate_checked, &out->original.candidate, NULL, NULL, access);
+    b = resolve_candidate(staged, game_dir, &out->staged.resources,
+        &out->staged.candidate_checked, &out->staged.candidate, NULL, NULL, access);
+
+    if (out->original.resources.status == DMS_D1_RESOLUTION_SELECTED &&
+        out->staged.resources.status == DMS_D1_RESOLUTION_SELECTED)
+        out->context_match = same_context(&out->original.resources, &out->staged.resources)
+            ? DMS_D1_REVIEW_CONTEXT_MATCH : DMS_D1_REVIEW_CONTEXT_MISMATCH;
+
+    if (a != DMS_D1_CANDIDATE_INCOMPLETE || b != DMS_D1_CANDIDATE_INCOMPLETE)
+        return DMS_D1_PAIR_CANDIDATE_HELD;
+    if (operation == DMS_D1_PAIR_SAVE && out->context_match != DMS_D1_REVIEW_CONTEXT_MATCH)
+        return DMS_D1_PAIR_CONTEXT_HELD;
+    return DMS_D1_PAIR_INCOMPLETE;
+}
+
 typedef struct InstallationContext {
     const char *game_dir;
     DmsD1InstallationReviewReport *out;

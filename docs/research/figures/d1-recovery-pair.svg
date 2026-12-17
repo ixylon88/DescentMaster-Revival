@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="735" viewBox="0 0 1120 735" role="img" aria-labelledby="title desc">
+<title id="title">DGSS-Recovery: zwei Kandidaten, ein Lesekontext, keine Schreibfreigabe</title>
+<desc id="desc">Original und Stage werden vor der Prüfung separat gehalten, ihre Mission und Ressourcen unabhängig aufgelöst und die vorhandenen DGSS-Prüfungen durchgeführt. Save verlangt denselben Kontext; Restore erlaubt verschiedene Kontexte. Abschließende stabile Beobachtung ergibt höchstens INCOMPLETE. Receipt-Bindung und vollständige Semantik fehlen noch.</desc>
+<defs>
+<marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#1e293b}.title{font-size:27px;font-weight:bold}.head{font-size:19px;font-weight:bold}.body{font-size:16px}.small{font-size:14px}.line{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.dash{stroke:#52647a;stroke-width:2;stroke-dasharray:6 5;fill:none;marker-end:url(#arr)}.old{fill:#dbeafe;stroke:#4879ba}.stage{fill:#dcfce7;stroke:#38955d}.neutral{fill:#f1f5f9;stroke:#a3afbd}</style>
+</defs>
+<rect width="1120" height="735" rx="20" fill="#f8fafc"/>
+<text x="32" y="43" class="title">DGSS-Recovery: zwei Kandidaten, ein Lesekontext</text>
+<text x="32" y="70" class="body">Die Namenszuordnung allein beweist nicht, dass ein Spielstand fachlich gültig ist.</text>
+
+<rect x="32" y="94" width="1056" height="371" rx="14" fill="white" stroke="#a5b6cb" stroke-width="1.5"/>
+<text x="52" y="120" class="head">Gemeinsam gehaltene Datenstreams · keine Datei wird geändert</text>
+<rect x="52" y="137" width="476" height="64" rx="9" class="old"/>
+<text x="290" y="163" text-anchor="middle" class="head">O – ursprünglicher Spielstand</text>
+<text x="290" y="186" text-anchor="middle" class="body">Datei A · eigener physischer Datenstream</text>
+<rect x="592" y="137" width="476" height="64" rx="9" class="stage"/>
+<text x="830" y="163" text-anchor="middle" class="head">S – vorbereitete Kopie</text>
+<text x="830" y="186" text-anchor="middle" class="body">Datei B · eigener physischer Datenstream</text>
+<path class="line" d="M290 201 V220"/><path class="line" d="M830 201 V220"/>
+
+<rect x="52" y="222" width="476" height="83" rx="9" fill="#e0f2fe" stroke="#5296bd"/>
+<text x="290" y="246" text-anchor="middle" class="head">Mission und Level von O auflösen</text>
+<text x="290" y="270" text-anchor="middle" class="body">MSN / RDL / HOG in gewähltem Spielordner</text>
+<text x="290" y="289" text-anchor="middle" class="small">Kein stiller Fallback bei beschädigter Ressource</text>
+<rect x="592" y="222" width="476" height="83" rx="9" fill="#e0f2fe" stroke="#5296bd"/>
+<text x="830" y="246" text-anchor="middle" class="head">Mission und Level von S auflösen</text>
+<text x="830" y="270" text-anchor="middle" class="body">MSN / RDL / HOG in demselben Spielordner</text>
+<text x="830" y="289" text-anchor="middle" class="small">Eigenständige Auswahl, keine Übernahme von O</text>
+<path class="line" d="M290 305 V326"/><path class="line" d="M830 305 V326"/>
+
+<rect x="52" y="328" width="476" height="72" rx="9" fill="#ecfdf5" stroke="#5da685"/>
+<rect x="592" y="328" width="476" height="72" rx="9" fill="#ecfdf5" stroke="#5da685"/>
+<text x="290" y="354" text-anchor="middle" class="head">DGSS v7 + Ressourcen prüfen</text>
+<text x="290" y="378" text-anchor="middle" class="body">Struktur, Raumlage, PIG, Zeitwerte</text>
+<text x="830" y="354" text-anchor="middle" class="head">DGSS v7 + Ressourcen prüfen</text>
+<text x="830" y="378" text-anchor="middle" class="body">Struktur, Raumlage, PIG, Zeitwerte</text>
+<path class="line" d="M290 400 V415"/><path class="line" d="M830 400 V415"/>
+<rect x="52" y="416" width="1016" height="34" rx="6" class="neutral"/>
+<text x="560" y="438" text-anchor="middle" class="body">Gemeinsame PIG/HOG-Streams und gemerkte Absenzen wiederverwenden · bis zu 10 Bindungen</text>
+<path stroke="#52647a" stroke-width="2" fill="none" d="M290 450 V479 H830 V450"/><path class="line" d="M560 479 V492"/>
+
+<polygon points="560,492 792,549 560,606 328,549" fill="#fef3c7" stroke="#c39127" stroke-width="1.5"/>
+<text x="560" y="535" text-anchor="middle" class="head">Beide Prüfungen bestanden?</text>
+<text x="560" y="555" text-anchor="middle" class="small">Save: gleicher Kontext · Restore: ggf. verschieden</text>
+<text x="560" y="575" text-anchor="middle" class="small">Gemeinsamer Scope: stabil beobachtet?</text>
+<rect x="32" y="508" width="250" height="82" rx="10" fill="#fee2e2" stroke="#cb7777"/>
+<text x="52" y="536" class="head">HOLD</text>
+<text x="52" y="558" class="small">Defekt, Alias, Kontextkonflikt</text>
+<text x="52" y="577" class="small">oder instabile Beobachtung</text>
+<path class="line" d="M328 549 H284"/><text x="305" y="536" class="small" text-anchor="middle">Nein</text>
+<path class="line" d="M560 606 V624"/><text x="580" y="619" class="small">Ja</text>
+<rect x="286" y="626" width="548" height="82" rx="10" fill="#e0f2fe" stroke="#5296bd"/>
+<text x="560" y="654" text-anchor="middle" class="head">INCOMPLETE · pending = 3 / 3</text>
+<text x="560" y="677" text-anchor="middle" class="body">Streams schließen · nur Diagnose, niemals Move</text>
+<text x="560" y="696" text-anchor="middle" class="small">Identität und restliche Semantik nicht nachgewiesen</text>
+<rect x="858" y="626" width="230" height="82" rx="10" class="neutral" stroke-dasharray="5 4"/>
+<text x="973" y="655" text-anchor="middle" class="head">Receipt / Rename</text>
+<text x="973" y="679" text-anchor="middle" class="small">Noch nicht verbunden</text>
+<path class="dash" d="M834 667 H855"/>
+</svg>
