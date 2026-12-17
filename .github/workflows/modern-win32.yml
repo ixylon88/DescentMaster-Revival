@@ -74,6 +74,11 @@ jobs:
             modern/platform/dms_recovery_review.c modern/tests/test_recovery_review.c \
             -o /tmp/dms-recovery-review-tests
           /tmp/dms-recovery-review-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c \
+            modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c \
+            modern/tests/test_recovery_archive.c -o /tmp/dms-recovery-archive-tests
+          /tmp/dms-recovery-archive-tests
           python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_stage_preparation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --self-test
@@ -263,7 +268,11 @@ jobs:
           if errorlevel 1 exit /b 1
           modern\out\dms-recovery-review-tests.exe
           if errorlevel 1 exit /b 1
-          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe /link bcrypt.lib
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c modern/tests/test_recovery_archive.c /Fe:modern/out/dms-recovery-archive-tests.exe
+          if errorlevel 1 exit /b 1
+          modern\out\dms-recovery-archive-tests.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe /link bcrypt.lib
           if errorlevel 1 exit /b 1
           modern\out\dms-activation-win32-tests.exe
           if errorlevel 1 exit /b 1

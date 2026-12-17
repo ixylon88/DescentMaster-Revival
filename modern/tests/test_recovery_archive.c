@@ -1,0 +1,174 @@
+#include <stdio.h>
+#include <string.h>
+#include "../platform/dms_recovery_archive.h"
+
+static int checks, failures;
+static void check(int ok, const char *label)
+{
+    ++checks;
+    if (!ok) { ++failures; fprintf(stderr, "FAIL: %s\n", label); }
+}
+
+static void fixture(DmsArchiveProbe *p, DmsActivationReceipt *r)
+{
+    memset(p, 0, sizeof(*p));
+    memset(r, 0, sizeof(*r));
+    p->recovery.directory_verified = 1;
+    p->recovery.directory.volume = p->recovery.receipt_id.volume = 7;
+    p->recovery.directory.low = 1; p->recovery.receipt_id.low = 2;
+    p->recovery.receipt_lookup = DMS_LOOKUP_OBJECT;
+    p->recovery.receipt_size = DMS_RECEIPT_SIZE;
+    p->destination = DMS_LOOKUP_ABSENT;
+    p->validation = DMS_ARCHIVE_VALIDATED;
+    r->operation = 1;
+    strcpy(r->leaf[0], "slot.sg0");
+    strcpy(r->leaf[1], "slot.bak");
+    strcpy(r->leaf[2], "slot.tmp");
+    r->directory = p->recovery.directory;
+    r->original.id.volume = r->stage.id.volume = 7;
+    r->original.id.low = 3; r->stage.id.low = 4;
+    r->original.size_low = r->stage.size_low = 1;
+    memset(r->original.sha256, 0xa3, DMS_RECEIPT_DIGEST);
+    memset(r->stage.sha256, 0xa4, DMS_RECEIPT_DIGEST);
+    check(dms_receipt_encode(r, p->recovery.receipt_wire, DMS_RECEIPT_SIZE), "encode fixture");
+}
+
+static void candidate(DmsRecoveryCandidate *c, const DmsActivationReceipt *r, int obs)
+{
+    memset(c, 0, sizeof(*c));
+    if (obs == DMS_REC_ABSENT) c->lookup = DMS_LOOKUP_ABSENT;
+    else if (obs == DMS_REC_UNKNOWN) c->lookup = DMS_LOOKUP_UNKNOWN;
+    else {
+        c->lookup = DMS_LOOKUP_OBJECT;
+        c->object = obs == DMS_REC_STAGE ? r->stage : r->original;
+        if (obs == DMS_REC_OTHER) c->object.id.low = 5;
+    }
+}
+
+static void names(DmsArchiveProbe *p, const DmsActivationReceipt *r, int a, int b, int c)
+{
+    candidate(&p->recovery.name[0], r, a);
+    candidate(&p->recovery.name[1], r, b);
+    candidate(&p->recovery.name[2], r, c);
+}
+
+int main(void)
+{
+    DmsArchiveProbe p, fresh, shown;
+    DmsArchiveAfter after;
+    DmsActivationReceipt r, changed;
+    DmsArchiveOffer expect;
+    DmsArchiveChoice choice;
+    int a, b, c, validation, destination, op;
+    unsigned int n;
+    char leaf[DMS_ARCHIVE_LEAF_SIZE], expected[DMS_ARCHIVE_LEAF_SIZE];
+    fixture(&p, &r);
+    for (n = 0; n < DMS_ARCHIVE_COUNT; ++n) {
+        sprintf(expected, "DMSR%04u.RCV", n);
+        check(dms_recovery_archive_leaf(n, leaf) && !strcmp(leaf, expected),
+              "canonical 8.3 archive leaf");
+    }
+    strcpy(leaf, "UNCHANGED");
+    check(!dms_recovery_archive_leaf(DMS_ARCHIVE_COUNT, leaf) &&
+          !strcmp(leaf, "UNCHANGED"), "exhausted namespace leaves output unchanged");
+    check(!dms_recovery_archive_leaf(0, NULL), "null output");
+    for (op = 1; op <= 2; ++op) {
+        r.operation = (unsigned int)op;
+        check(dms_receipt_encode(&r, p.recovery.receipt_wire, DMS_RECEIPT_SIZE), "operation");
+        for (a = DMS_REC_ABSENT; a <= DMS_REC_UNKNOWN; ++a)
+            for (b = DMS_REC_ABSENT; b <= DMS_REC_UNKNOWN; ++b)
+                for (c = DMS_REC_ABSENT; c <= DMS_REC_UNKNOWN; ++c)
+                    for (validation = 0; validation <= 1; ++validation)
+                        for (destination = DMS_LOOKUP_UNKNOWN; destination <= DMS_LOOKUP_OBJECT; ++destination) {
+                            names(&p, &r, a, b, c);
+                            p.validation = (DmsArchiveValidation)validation;
+                            p.destination = (DmsRecoveryLookup)destination;
+                            expect = DMS_ARCHIVE_NONE;
+                            if (validation == 1 && destination == DMS_LOOKUP_ABSENT) {
+                                if (a == DMS_REC_ORIGINAL && b == DMS_REC_ABSENT && c == DMS_REC_STAGE)
+                                    expect = DMS_ARCHIVE_KEEP_ORIGINAL;
+                                if (a == DMS_REC_STAGE && b == DMS_REC_ORIGINAL && c == DMS_REC_ABSENT)
+                                    expect = DMS_ARCHIVE_KEEP_STAGE;
+                            }
+                            check(dms_recovery_archive_offer(&p) == expect, "archive offer truth table");
+                            fresh = p;
+                            for (choice = DMS_ARCHIVE_ACCEPT_ORIGINAL; choice <= DMS_ARCHIVE_ACCEPT_STAGE;
+                                 choice = (DmsArchiveChoice)(choice + 1))
+                                check(dms_recovery_archive_confirm(&p, &fresh, choice) ==
+                                      ((int)choice == (int)expect ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_UNAVAILABLE),
+                                      "explicit choice must match terminal offer");
+                            check(dms_recovery_archive_confirm(&p, &fresh, DMS_ARCHIVE_CANCEL) ==
+                                  DMS_CONFIRM_CANCELLED, "cancel all states");
+                        }
+    }
+    p.destination = DMS_LOOKUP_ABSENT; p.validation = DMS_ARCHIVE_VALIDATED;
+    names(&p, &r, DMS_REC_ORIGINAL, DMS_REC_ABSENT, DMS_REC_STAGE);
+    shown = p;
+    fresh = shown; fresh.number++;
+    check(dms_recovery_archive_offer(&fresh) == DMS_ARCHIVE_KEEP_ORIGINAL &&
+          dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "destination selection cannot silently change");
+    fresh = shown; fresh.destination = DMS_LOOKUP_OBJECT;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "new archive collision");
+    fresh = shown; fresh.destination = DMS_LOOKUP_UNKNOWN;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "unknown archive destination");
+    fresh = shown; fresh.validation = DMS_ARCHIVE_NOT_VALIDATED;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "validation not repeated");
+    fresh = shown; fresh.recovery.receipt_id.low += 10;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "receipt ID changed with same bytes");
+    fresh = shown; fresh.recovery.name[2].object.sha256[0] ^= 1;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "stage changed");
+    fresh = shown; names(&fresh, &r, DMS_REC_STAGE, DMS_REC_ORIGINAL, DMS_REC_ABSENT);
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "terminal disposition changed");
+    fresh = shown; fresh.recovery.receipt_lookup = DMS_LOOKUP_ABSENT;
+    check(dms_recovery_archive_confirm(&shown, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "active receipt disappeared");
+    check(dms_recovery_archive_confirm(&shown, &shown, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "same snapshot pointer refused");
+    check(dms_recovery_archive_confirm(&shown, NULL, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_STALE,
+          "no fresh evidence");
+    check(dms_recovery_archive_confirm(NULL, &shown, DMS_ARCHIVE_ACCEPT_ORIGINAL) == DMS_CONFIRM_UNAVAILABLE,
+          "no displayed offer");
+    check(dms_recovery_archive_confirm(&shown, &shown, (DmsArchiveChoice)99) == DMS_CONFIRM_UNAVAILABLE,
+          "invalid choice");
+    for (a = 0; a < 3; ++a) {
+        changed = r; memset(changed.leaf[a], 0, DMS_RECEIPT_LEAF);
+        strcpy(changed.leaf[a], "dmsr0000.rcv");
+        fresh = shown;
+        check(dms_receipt_encode(&changed, fresh.recovery.receipt_wire, DMS_RECEIPT_SIZE),
+              "conflicting leaf encodes");
+        check(dms_recovery_archive_offer(&fresh) == DMS_ARCHIVE_NONE,
+              "archive destination aliases recorded leaf");
+    }
+    fresh = shown; fresh.number = DMS_ARCHIVE_COUNT;
+    check(dms_recovery_archive_offer(&fresh) == DMS_ARCHIVE_NONE, "exhausted numbering");
+    fresh = shown; fresh.validation = (DmsArchiveValidation)99;
+    check(dms_recovery_archive_offer(&fresh) == DMS_ARCHIVE_NONE, "invalid validation flag");
+    memset(&after, 0, sizeof(after));
+    after.archived = shown.recovery; after.number = shown.number; after.active = DMS_LOOKUP_ABSENT;
+    check(dms_recovery_archive_completed(&shown, &after), "same receipt and terminal files at selected archive");
+    after.active = DMS_LOOKUP_OBJECT;
+    check(!dms_recovery_archive_completed(&shown, &after), "new active intent holds completion");
+    after.active = DMS_LOOKUP_UNKNOWN;
+    check(!dms_recovery_archive_completed(&shown, &after), "unknown active intent");
+    after.active = DMS_LOOKUP_ABSENT; after.number++;
+    check(!dms_recovery_archive_completed(&shown, &after), "wrong archive name");
+    after.number = shown.number; after.archived.receipt_id.low++;
+    check(!dms_recovery_archive_completed(&shown, &after), "same archival bytes different object");
+    after.archived = shown.recovery; after.archived.name[0].object.sha256[0] ^= 1;
+    check(!dms_recovery_archive_completed(&shown, &after), "terminal slot changed");
+    after.archived = shown.recovery; after.archived.receipt_wire[20] ^= 1;
+    check(!dms_recovery_archive_completed(&shown, &after), "archived receipt damaged");
+    after.archived = shown.recovery; after.archived.receipt_lookup = DMS_LOOKUP_ABSENT;
+    check(!dms_recovery_archive_completed(&shown, &after), "archive missing");
+    check(!dms_recovery_archive_completed(NULL, &after) &&
+          !dms_recovery_archive_completed(&shown, NULL), "missing evidence");
+    printf("Recovery archive: %d checks, %d failures\n", checks, failures);
+    return failures ? 1 : 0;
+}

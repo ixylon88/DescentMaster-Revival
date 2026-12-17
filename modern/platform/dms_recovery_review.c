@@ -74,29 +74,36 @@ static int same_object(const DmsReceiptObject *a, const DmsReceiptObject *b)
         !memcmp(a->sha256, b->sha256, DMS_RECEIPT_DIGEST);
 }
 
-DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,
-    const DmsRecoveryProbe *fresh, DmsRecoveryChoice choice)
+int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
+                               const DmsRecoveryProbe *fresh)
 {
     DmsRecoveryReview a, b;
     int i;
+    if (!shown || !fresh || shown == fresh) return 0;
+    a = dms_recovery_review(shown);
+    b = dms_recovery_review(fresh);
+    if (a.discovery != DMS_DISC_OBSERVED || b.discovery != DMS_DISC_OBSERVED ||
+        !dms_receipt_id_equal(&shown->directory, &fresh->directory) ||
+        !dms_receipt_id_equal(&shown->receipt_id, &fresh->receipt_id) ||
+        memcmp(shown->receipt_wire, fresh->receipt_wire, DMS_RECEIPT_SIZE)) return 0;
+    for (i = 0; i < 3; ++i) {
+        if (a.observed[i] == DMS_REC_UNKNOWN ||
+            b.observed[i] == DMS_REC_UNKNOWN ||
+            shown->name[i].lookup != fresh->name[i].lookup ||
+            (shown->name[i].lookup == DMS_LOOKUP_OBJECT &&
+             !same_object(&shown->name[i].object, &fresh->name[i].object))) return 0;
+    }
+    return 1;
+}
+
+DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,
+    const DmsRecoveryProbe *fresh, DmsRecoveryChoice choice)
+{
+    DmsRecoveryReview a;
     if (choice == DMS_CHOICE_CANCEL) return DMS_CONFIRM_CANCELLED;
     if (choice != DMS_CHOICE_RETURN_ORIGINAL) return DMS_CONFIRM_UNAVAILABLE;
     a = dms_recovery_review(shown);
     if (a.offer != DMS_OFFER_RETURN_ORIGINAL) return DMS_CONFIRM_UNAVAILABLE;
-    /* Catch accidental reuse of the UI snapshot in place of a new probe.
-       Distinct addresses are not by themselves proof of fresh I/O. */
-    if (shown == fresh) return DMS_CONFIRM_STALE;
-    b = dms_recovery_review(fresh);
-    if (b.offer != a.offer ||
-        !dms_receipt_id_equal(&shown->directory, &fresh->directory) ||
-        !dms_receipt_id_equal(&shown->receipt_id, &fresh->receipt_id) ||
-        memcmp(shown->receipt_wire, fresh->receipt_wire, DMS_RECEIPT_SIZE))
-        return DMS_CONFIRM_STALE;
-    for (i = 0; i < 3; ++i) {
-        if (shown->name[i].lookup != fresh->name[i].lookup ||
-            (shown->name[i].lookup == DMS_LOOKUP_OBJECT &&
-             !same_object(&shown->name[i].object, &fresh->name[i].object)))
-            return DMS_CONFIRM_STALE;
-    }
-    return DMS_CONFIRM_MATCHED;
+    return dms_recovery_same_evidence(shown, fresh) ?
+        DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE;
 }
