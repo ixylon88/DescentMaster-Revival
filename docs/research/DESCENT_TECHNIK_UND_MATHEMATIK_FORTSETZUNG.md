@@ -4666,12 +4666,32 @@ der gesamte synthetische Dateibaum einschließlich Bytes und IDs.
 [Formatvertrag](../file-formats/D1_ACTIVATION_INTERRUPT_V3.md),
 [Testtreiber mit --schema3](../../modern/tools/verify_d1_activation_interrupt_v2.py),
 [native Diagnose](../../modern/tests/test_activation_win32.c),
-[CI](../../.github/workflows/modern-win32.yml). Geplante Matrix:
-383 Beobachtungen; native Testergebnisse werden separat belegt.
+[CI](../../.github/workflows/modern-win32.yml). Matrix:
+383 Beobachtungen; die native CI hat alle bestanden.
 Kein OS-Absturz, Stromausfall oder Schreibabbruch innerhalb eines
 synchronen Aufrufs simuliert. Noch keine V3-Bestätigung bzw.
 Rückführung/Archivierung, keine Editor-Schreibfreigabe, keine
 Legacy-Laufzeit- oder Originalspielkompatibilitätszusage.
+
+**Gemessene Ergebnisse** (Code-Commit
+`4051e327001b03f5c147e0c94b420e5fc52959c4`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497950)
+GCC/Linux und MSVC/x86 grün. Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497950/job/154639497220)
+383/383 Schema-3-Beobachtungen: 42 echte Prozessabbrüche,
+24 Holds ohne verifiziertes Receipt, 18 exakt zugeordnete
+INCOMPLETE-Zustände, je 36 Wiederholungssperren für V3/V2,
+84 Sperren älterer Leser, 84 nicht verfügbare ältere Dispositionen,
+18 Holds bei gleichen Metadaten und geänderten Ressourcenbytes,
+18 Holds bei neu vorhandener höher priorisierter Datei, 18 erfolgreiche erneute
+Manifestprüfungen nach Rücknahme der Mutationen, 5 CLI-Ablehnungen.
+Alle Byte-/ID-/Wire-Vergleiche bestanden. V2-Abbruchmatrix
+unverändert 145/145; Windows-Scope 111/111 und native Handle-Fähigkeit
+789/789. Beide Hosts: 1673/1673 Sequenz, 3624/3624 Review,
+22122/22122 Archiv. Lokale Modelle ebenso mit GCC 14.2.0 und UBSan
+bestanden; Python 3.12.16 Syntax und SVG (XML, Inkscape-Render)
+geprüft. V3-Vorbereitung 130, Aktivierung 155, Recovery 185 weiterhin
+grün. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497862)
+grün, ohne native V3-Ausführung.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

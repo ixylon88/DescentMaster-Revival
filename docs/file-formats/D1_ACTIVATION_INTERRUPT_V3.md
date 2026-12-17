@@ -68,7 +68,7 @@ Windows with Python 3:
     python modern/tools/verify_d1_activation_interrupt_v2.py modern/out/dms-activation-win32-tests.exe --schema3
 
 Without the new flag, the original V2 matrix remains unchanged.
-The planned V3 matrix has 42 actual terminations, 42 fresh observations,
+The V3 matrix has 42 actual terminations, 42 fresh observations,
 36 V3 and 36 V2 repeat refusals, 84 older reader holds, 84 unavailable
 V2 disposition choices, 18 same-metadata resource mismatches, 18
 new-priority-probe mismatches, 18 restored resource matches, and five
@@ -87,3 +87,28 @@ commands as the Linux CI job, with
 1673/1673 activation sequence, 3624/3624 recovery review and
 22122/22122 archive. Python 3.12.16 syntax and SVG XML checked;
 native Windows execution requires CI.
+
+The SVG was rendered with Inkscape 1.4 (`inkscape
+docs/research/figures/d1-activation-interrupt-v3.svg
+--export-filename=/tmp/dms-v3-interrupt.png` on one line) and visually
+compared with the state table.
+
+**CI (code commit `4051e327001b03f5c147e0c94b420e5fc52959c4`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497950)
+passed GCC/Linux and MSVC/x86. [Native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497950/job/154639497220):
+**383/383 V3 observations**. All 42 actual terminations matched their
+checkpoint exit codes, full predicted layouts, file IDs, and independent
+receipt oracles. All 24 unverified receipts held; 18 complete receipts
+recovered as exact INCOMPLETE layouts. All 36 V3 and 36 V2 reactivations
+held; 84 older reader observations and 84 older disposition choices
+held/unavailable. Each of 18 same-metadata resource edits and 18 new
+priority probes caused resource mismatch and no mutation. All 18 restored
+manifests matched anew. Five malformed prefixes rejected. Scope 111/111,
+Win32 handle capability 789/789; both hosts 1673/1673 sequence,
+3624/3624 review, 22122/22122 archive.
+Existing V2 interruption suite 145/145; V2 preparation 84,
+continuous preparation 74, activation 78, recovery 89, gap confirmation
+57, archive confirmation 82, archive execution 86 and return 61.
+V3 preparation 130, rotation 155, read-only recovery 185 also passed.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497862)
+passed without executing the native V3 diagnostic.
