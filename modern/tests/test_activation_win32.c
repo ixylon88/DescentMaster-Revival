@@ -31,10 +31,17 @@ typedef struct Fixture {
 } Fixture;
 
 #ifdef DMS_ACTIVATION_TEST_CHECKPOINTS
-static int interrupt_point = -1;
+static int interrupt_point = -1, pause_point = -1;
 
 void dms_activation_test_checkpoint(DmsActivationTestPoint point)
 {
+    if ((int)point == pause_point) {
+        /* Synthetic driver can change an absent namespace leaf while
+           handles stay held. No hook in production builds. */
+        printf("checkpoint=%d\n", (int)point);
+        fflush(stdout);
+        if (getchar() != 'c') ExitProcess(0xfeU);
+    }
     if ((int)point != interrupt_point) return;
     /* Actual abrupt termination of the full adapter. Do not close or
        flush any stream here; not even a normal return from the test. */
@@ -625,6 +632,7 @@ static void test_strict_activation_scope(int mode)
     DmsReadScope *scope;
     DmsReadAccess *access;
     DmsReadScopeReport report;
+    DmsRecoveryScopeEvidence before, evidence;
     DmsReadScopeStatus expected = DMS_SCOPE_STABLE_OBSERVED;
     DmsRecoveryState state = DMS_REC_ORIGINAL_IN_SLOT;
     FILE *reader, *writer, *old_stream = NULL, *stage_stream = NULL;
@@ -654,6 +662,14 @@ static void test_strict_activation_scope(int mode)
     ready = writer && created && fputc('S', writer) == 'S' &&
         dms_read_scope_stage_seal(scope, writer);
     check(ready, "strict Stage creation and seal");
+    check(!dms_read_scope_preparation_evidence(scope, &evidence) && !evidence.count,
+          "activation cannot export ordinary preparation evidence");
+    check(!dms_read_scope_recovery_evidence(scope, &evidence) && !evidence.count,
+          "activation cannot export recovery offer evidence");
+    check(!dms_read_scope_activation_evidence(scope, DMS_REC_ORIGINAL_IN_BACKUP, &evidence),
+          "pre-handoff evidence requires original layout");
+    check(dms_read_scope_activation_evidence(scope, state, &before) && before.count == 4,
+          "export strict original layout cache keys");
     if (mode == 1) {
         h = create_byte(&f, f.leaf[1], 'X');
         check(h != INVALID_HANDLE_VALUE, "backup occupied before handoff");
@@ -673,12 +689,18 @@ static void test_strict_activation_scope(int mode)
     stage_handle = (HANDLE)_get_osfhandle(_fileno(stage_stream));
     check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
           "strict original layout stable");
+    check(dms_read_scope_activation_evidence(scope, state, &evidence) &&
+          dms_read_scope_same_recovery_evidence(&before, &evidence),
+          "mapped layout retains original cache metadata keys");
     ready = move_handle_no_replace(&f, old_handle, f.leaf[1]);
     check(ready, "move original to empty backup");
     if (ready) {
         state = DMS_REC_ORIGINAL_IN_BACKUP;
         check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
               "strict gap layout stable; slot now missing");
+        check(dms_read_scope_activation_evidence(scope, state, &evidence) &&
+              dms_read_scope_same_recovery_evidence(&before, &evidence),
+              "mapped layout retains original cache metadata keys");
         reader = access->open(access->context, slot);
         ready = reader == old_stream && fgetc(reader) == 'O';
         if (reader) ready = access->close(access->context, reader) == 0 && ready;
@@ -709,6 +731,9 @@ static void test_strict_activation_scope(int mode)
                 state = DMS_REC_STAGE_IN_SLOT;
                 check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
                       "strict terminal layout stable; temporary now missing");
+                check(dms_read_scope_activation_evidence(scope, state, &evidence) &&
+                      dms_read_scope_same_recovery_evidence(&before, &evidence),
+                      "mapped layout retains original cache metadata keys");
                 if (mode == 5) {
                     h = create_byte(&f, f.leaf[2], 'N');
                     check(h != INVALID_HANDLE_VALUE, "new vacated temporary name");
@@ -1549,7 +1574,14 @@ static int prepare_cli(char **argv, const DmsD1EditIntent *intent, int create,
     const DmsBytePatch *bytes, unsigned int count)
 {
     DmsReceiptPrepareReport r;
-    if (create == 2) {
+    if (create == 4) {
+        if (intent)
+            dms_d1_activate_save_v3(argv[0], argv[1], argv[2], argv[3],
+                argv[4], intent, bytes, count, &r);
+        else
+            dms_d1_activate_restore_v3(argv[0], argv[1], argv[2], argv[3],
+                argv[4], argv[5], &r);
+    } else if (create == 2) {
         if (intent)
             dms_d1_activate_save_v2(argv[0], argv[1], argv[2], argv[3],
                 argv[4], intent, bytes, count, &r);
@@ -1587,7 +1619,9 @@ static int prepare_cli(char **argv, const DmsD1EditIntent *intent, int create,
         (int)r.preflight_save, (int)r.preflight_restore);
     if (create == 3) printf(" resources=%u handoff=%d moves=%u/%u",
         r.resources_bound, r.activation_handoff, r.moves_attempted, r.moves_succeeded);
-    if (create == 2) printf(" handoff=%d rotation=%d moves=%u/%u error=%lu final_state=%d",
+    if (create == 4) printf(" resources=%u resource_rechecks=%u",
+        r.resources_bound, r.resource_rechecks);
+    if (create == 2 || create == 4) printf(" handoff=%d rotation=%d moves=%u/%u error=%lu final_state=%d",
         r.activation_handoff, (int)r.rotation, r.moves_attempted, r.moves_succeeded,
         r.win32_error, (int)r.final_state);
     printf("\n");
@@ -1606,6 +1640,15 @@ int main(int argc, char **argv)
     DmsBoundArchiveMoveReport move;
 #ifdef DMS_ACTIVATION_TEST_CHECKPOINTS
     /* Explicit diagnostic-only prefix, never accepted by an editor. */
+    if (argc > 1 && !strcmp(argv[1], "--pause-at")) {
+        if (argc < 4 || strlen(argv[2]) != 1 ||
+            argv[2][0] < '5' || argv[2][0] > '7' ||
+            (strcmp(argv[3], "--activate-v3-save") &&
+             strcmp(argv[3], "--activate-v3-restore"))) return 2;
+        pause_point = argv[2][0] - '0';
+        argc -= 2;
+        argv += 2;
+    }
     if (argc > 1 && !strcmp(argv[1], "--interrupt-at")) {
         if (argc < 4 || strlen(argv[2]) != 1 ||
             argv[2][0] < '1' || argv[2][0] > '7' ||
@@ -1655,14 +1698,18 @@ int main(int argc, char **argv)
         return prepare_cli(argv + 2, NULL, 1, NULL, 0U);
     if (argc == 8 && !strcmp(argv[1], "--activate-v2-restore"))
         return prepare_cli(argv + 2, NULL, 2, NULL, 0U);
-    if (argc >= 23 && !strcmp(argv[1], "--create-v3-save")) {
+    if (argc >= 23 && (!strcmp(argv[1], "--create-v3-save") ||
+        !strcmp(argv[1], "--activate-v3-save"))) {
         if (!intent_args(argv + 7, &intent) ||
             !patch_args(argc-23, argv+23, bytes, DMS_RECEIPT_PREPARE_MAX_PATCHES, &count))
             return 2;
-        return prepare_cli(argv + 2, &intent, 3, bytes, count);
+        return prepare_cli(argv + 2, &intent,
+            !strcmp(argv[1], "--activate-v3-save") ? 4 : 3, bytes, count);
     }
     if (argc == 8 && !strcmp(argv[1], "--create-v3-restore"))
         return prepare_cli(argv + 2, NULL, 3, NULL, 0U);
+    if (argc == 8 && !strcmp(argv[1], "--activate-v3-restore"))
+        return prepare_cli(argv + 2, NULL, 4, NULL, 0U);
     if (argc != 1) return 2;
     check(dms_d1_prepare_save_receipt_v2("unused", "unused", "slot", "backup",
           "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&

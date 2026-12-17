@@ -446,26 +446,37 @@ DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 
 #ifdef _WIN32
 static int scope_evidence(DmsReadScope *s,
-    DmsRecoveryScopeEvidence *out, int preparation)
+    DmsRecoveryScopeEvidence *out, int preparation, DmsRecoveryState state)
 {
-    unsigned int i, sealed = 0U;
+    unsigned int i, sealed = 0U, rotating = 0U;
+    int activation = state != DMS_REC_UNVERIFIED;
     const ScopeEntry *e;
     const FileInfo *info;
     DmsRecoveryScopeEntry *dest;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!s || !s->recovery || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
-        (preparation ? (!s->preparation_stage || s->rotation_original) :
-                       s->preparation_stage != NULL) ||
-        dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
+    if (!s || !s->recovery || s->count > DMS_RECOVERY_SCOPE_MAX ||
+        (preparation ? !s->preparation_stage : s->preparation_stage != NULL))
+        return 0;
+    if (activation) {
+        if (!preparation || !s->rotation_original ||
+            (s->frozen != 0 && s->frozen != 3) ||
+            (!s->frozen && state != DMS_REC_ORIGINAL_IN_SLOT))
+            return 0;
+    } else if (s->frozen || (preparation && s->rotation_original)) return 0;
+    if ((activation && s->frozen ? dms_read_scope_activation_check(s, state) :
+            dms_read_scope_check(s)) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         dest = &out->entry[i];
         if (strlen(e->path) >= sizeof(dest->path) ||
-            (e->rotation && (!s->rotation_original || strcmp(e->path, s->rotation_original))))
+            (e->rotation && !e->stage &&
+                (!s->rotation_original || strcmp(e->path, s->rotation_original))))
             return 0;
+        if (e->rotation && !e->stage && e->stream) ++rotating;
         if (e->stage) {
-            if (!preparation || e->stage != 2 || !e->stream || e->rotation ||
+            if (!preparation || e->stage != 2 || !e->stream ||
+                e->rotation != activation ||
                 strcmp(e->path, s->preparation_stage)) return 0;
             ++sealed;
         }
@@ -485,7 +496,7 @@ static int scope_evidence(DmsReadScope *s,
         dest->metadata[9] = info->nNumberOfLinks;
         dest->metadata[10] = info->dwFileAttributes;
     }
-    if (preparation && sealed != 1U) return 0;
+    if ((preparation && sealed != 1U) || (activation && rotating != 1U)) return 0;
     out->count = s->count;
     return out->count != 0U;
 }
@@ -493,13 +504,26 @@ static int scope_evidence(DmsReadScope *s,
 int dms_read_scope_recovery_evidence(DmsReadScope *s,
     DmsRecoveryScopeEvidence *out)
 {
-    return scope_evidence(s, out, 0);
+    return scope_evidence(s, out, 0, DMS_REC_UNVERIFIED);
 }
 
 int dms_read_scope_preparation_evidence(DmsReadScope *s,
     DmsRecoveryScopeEvidence *out)
 {
-    return scope_evidence(s, out, 1);
+    return scope_evidence(s, out, 1, DMS_REC_UNVERIFIED);
+}
+
+/* Metadata retains the ORIGINAL cache keys and presence bits even
+   after the checked mapping changes. The caller must exclude the
+   three rotation roles, not reinterpret them as resource leaves. */
+int dms_read_scope_activation_evidence(DmsReadScope *s, DmsRecoveryState state,
+    DmsRecoveryScopeEvidence *out)
+{
+    if (state == DMS_REC_UNVERIFIED) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return scope_evidence(s, out, 1, state);
 }
 
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
