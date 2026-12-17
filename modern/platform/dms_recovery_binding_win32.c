@@ -280,7 +280,7 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     char source[MAX_PATH], source_dir[MAX_PATH];
     char archive_leaf[DMS_ARCHIVE_LEAF_SIZE], archive_path[MAX_PATH] = {0};
     DmsReadScope *scope = NULL;
-    DmsReadAccess *access;
+    DmsReadAccess *access = NULL;
     HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
     HANDLE source_handle = INVALID_HANDLE_VALUE;
     DmsReceiptId save_id, game_id, source_id;
