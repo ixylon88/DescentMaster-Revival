@@ -44,6 +44,25 @@ with original at backup and stage at temporary is compatible with
 RECOVERY_REQUIRED and never means a published save. A caller using the
 ordinary finish after moves still receives a changed-binding hold.
 
+The second native CI run reached the actual scoped rotation; 120/121
+native checks passed, with a terminal metadata check held. A known
+Windows behavior is file-name tunneling after name reuse: see
+[Microsoft FltGetTunneledName](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/fltkernel/nf-fltkernel-fltgettunneledname)
+and the [MS-FSA rename semantics](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fsa/87f86c9b-6c2a-4803-84b7-131a74a434fa).
+The next probe deliberately gives the original a distinct creation
+timestamp and measures both objects through their held handles before
+and after rotation. Only at terminal observation of a *moved* object
+may the creation timestamp differ from its initial value: the live
+and named creation timestamps must agree, and original file ID,
+volume, size, link count and original last-write checks still apply
+(the prior sealed-stage last-write exception remains unchanged).
+A bitmask reports observed creation-time changes, rather than
+silently rebasing the cache. Unmoved objects, ordinary resources
+and all pre-handoff checks keep the strict earlier predicate.
+This does not authorize a move or prove complete filesystem
+metadata preservation. The result remains part of the separate
+native CI observation.
+
 The modern Win32 capability probe now includes separate isolated
 one-byte fixtures using this actual scope, retained resources and
 cached absence. It obtains the native move operands from the exact

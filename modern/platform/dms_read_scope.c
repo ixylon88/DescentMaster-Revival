@@ -112,6 +112,21 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
         CompareFileTime(&a->ftCreationTime, &b->ftCreationTime) == 0 &&
         a->nNumberOfLinks == b->nNumberOfLinks;
 }
+/* Controlled rename into a recently vacated name can inherit its
+   creation time (Windows filesystem tunneling). Only terminal moved
+   objects may differ from the original creation timestamp. The live
+   and named observations must agree, and identity, size, link count
+   and original last-write (stage exception as before) still match. */
+static int same_rotated_info(const FileInfo *initial, const FileInfo *live,
+    const FileInfo *named, int stage, int *creation_changed)
+{
+    FileInfo adjusted = *initial;
+    *creation_changed = CompareFileTime(&initial->ftCreationTime,
+        &live->ftCreationTime) != 0;
+    adjusted.ftCreationTime = live->ftCreationTime;
+    return (stage ? same_stage_info(&adjusted, live) : same_info(&adjusted, live)) &&
+        (stage ? same_stage_info(&adjusted, named) : same_info(&adjusted, named));
+}
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -302,6 +317,9 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
     FileInfo live, named;
     ScopeEntry *e;
     const char *name;
+#ifdef _WIN32
+    int creation_changed;
+#endif
     if (!s) return DMS_SCOPE_ARGUMENT;
     /* Check every path while all file handles remain held. */
     for (i = 0U; i < s->count; ++i) {
@@ -313,8 +331,24 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
         if (e->stream) {
-            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation) != 1 ||
-                !(e->stage == 2 ? same_stage_info(&e->initial, &live) :
+            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation) != 1) {
+                hold(s, DMS_SCOPE_CHANGED);
+                continue;
+            }
+#ifdef _WIN32
+            /* The name overrides exist only for terminal handoff finish.
+               Never relax pre-handoff checks or ordinary dependencies. */
+            if (e->rotation && strcmp(name, e->path) &&
+                ((original_name && i == s->rotation_old_index) ||
+                 (stage_name && i == s->rotation_stage_index))) {
+                if (!same_rotated_info(&e->initial, &live, &named, e->stage == 2,
+                        &creation_changed)) hold(s, DMS_SCOPE_CHANGED);
+                else if (creation_changed)
+                    s->report.rotation_creation_changed |= e->stage == 2 ? 2U : 1U;
+                continue;
+            }
+#endif
+            if (!(e->stage == 2 ? same_stage_info(&e->initial, &live) :
                     same_info(&e->initial, &live)) ||
                 !(e->stage == 2 ? same_stage_info(&e->initial, &named) :
                     same_info(&e->initial, &named)))

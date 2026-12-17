@@ -370,9 +370,20 @@ static void test_scope_rotation(int mode)
     char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
     char dependency[MAX_PATH], missing[MAX_PATH];
     int created, ready;
+    BY_HANDLE_FILE_INFORMATION before[2], after[2];
+    unsigned int expected_mask = 0;
+    SYSTEMTIME old_date;
+    FILETIME old_time;
     ready = initialize(&f, 10 + mode);
     check(ready, "initialize scoped rotation fixture");
     if (!ready) { cleanup(&f); return; }
+    /* Make the original creation timestamp visibly different. This
+       can expose file tunneling when the stage inherits the slot name. */
+    memset(&old_date, 0, sizeof(old_date));
+    old_date.wYear = 2000; old_date.wMonth = 1; old_date.wDay = 1;
+    check(SystemTimeToFileTime(&old_date, &old_time) &&
+          SetFileTime(f.object[0], &old_time, NULL, NULL),
+          "set distinct original creation timestamp");
     close_objects(&f);
     path(&f, f.leaf[0], slot);
     path(&f, f.leaf[1], backup);
@@ -437,16 +448,32 @@ static void test_scope_rotation(int mode)
     } else {
         if (mode == 1) f.insert_move = 2;
         if (mode == 2) f.refuse_move = 2;
+        ready = GetFileInformationByHandle(f.object[0], &before[0]) &&
+            GetFileInformationByHandle(f.object[1], &before[1]);
+        check(ready, "capture pre-rotation metadata");
         result = rotate(&f);
         check(result == (mode == 0 ? DMS_ACT_COMPLETE :
               mode == 1 ? DMS_ACT_RECOVERY_REQUIRED : DMS_ACT_ROLLED_BACK),
               "scope-backed rotation reports exact namespace outcome");
         check(byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S'),
               "both original validated handles retain their bytes");
+        ready = ready && GetFileInformationByHandle(f.object[0], &after[0]) &&
+            GetFileInformationByHandle(f.object[1], &after[1]);
+        check(ready, "capture post-rotation metadata");
+        if (ready) {
+            if (mode != 2 && CompareFileTime(&before[0].ftCreationTime,
+                &after[0].ftCreationTime) != 0) expected_mask |= 1U;
+            if (mode == 0 && CompareFileTime(&before[1].ftCreationTime,
+                &after[1].ftCreationTime) != 0) expected_mask |= 2U;
+        }
         status = dms_read_scope_rotation_finish(scope,
             mode == 2 ? slot : backup, mode == 0 ? slot : stage, &report);
+        printf("Scope rotation mode %d: result=%d status=%d metadata mask=%u expected=%u opens=%u missing=%u reused=%u\n",
+            mode, (int)result, (int)status, report.rotation_creation_changed,
+            expected_mask, report.opened, report.missing, report.reused);
         check(status == DMS_SCOPE_STABLE_OBSERVED && report.opened == 3 &&
-              report.missing == 1 && report.reused == 1,
+              report.missing == 1 && report.reused == 1 &&
+              report.rotation_creation_changed == expected_mask,
               "finish checks final observed bindings and every dependency");
     }
     f.object[0] = f.object[1] = INVALID_HANDLE_VALUE;

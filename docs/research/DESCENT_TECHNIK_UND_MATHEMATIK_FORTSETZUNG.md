@@ -2968,6 +2968,24 @@ MSVC-Build stoppte aufgrund der bereits vorhandenen C4018-Warnung im
 Vertex-Leser, die durch /WX zum Fehler wurde. Die nachgezogene explizite
 long-Typumwandlung verändert das Produkt (maximal 43.200 Byte) nicht;
 26/26 gezielte Vertex-Prüfungen bestanden.
+
+Der darauf folgende native Lauf erreichte die Rotation; 120/121
+Prüfungen bestanden. Eine terminale Metadatenprüfung wurde
+zurückgestellt. Windows-Dateisysteme können beim erneuten Verwenden
+eines Namens dessen frühere Erstellungszeit übernehmen (File
+Tunneling; siehe Microsoft-Quellen im technischen Detaildokument).
+Der nachgeschärfte Versuch misst nun vor und nach der Rotation
+die Erstellungszeit beider gehaltenen Dateiobjekte und setzt
+den Originalzeitpunkt gezielt auf einen deutlich anderen Wert.
+Nur für tatsächlich unter einem anderen Namen beobachtete
+Rotationsobjekte darf beim terminalen Finish die Erstellungszeit
+vom ursprünglichen Wert abweichen, solange die beiden aktuellen
+Beobachtungen übereinstimmen und Datei-ID, Volume, Größe, Linkzahl
+und die bisherigen Schreibzeitregeln weiterhin erfüllt sind.
+Ein eigenes Bitfeld weist eine solche Änderung aus. Keine Lockerung
+vor Handoff oder für Ressourcen; der native Befund ist separat
+zu verifizieren.
+
 Die tatsächliche
 Schreibfreigabe und die Absicherung beliebiger Verzeichnisvorfahren
 bleiben offen; kein neuer Spieltest.

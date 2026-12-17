@@ -19,6 +19,9 @@ typedef enum DmsReadScopeStatus {
 typedef struct DmsReadScopeReport {
     DmsReadScopeStatus status;
     unsigned int opened, missing, reused;
+    /* Experimental terminal rotation: bit 0 original, bit 1 stage.
+       Creation-time change observed only on a verified moved object. */
+    unsigned int rotation_creation_changed;
 } DmsReadScopeReport;
 
 typedef struct DmsReadScope DmsReadScope;
