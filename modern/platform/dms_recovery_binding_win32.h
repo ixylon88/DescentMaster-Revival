@@ -14,7 +14,8 @@ typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_EVIDENCE_HELD,
     DMS_BOUND_PAIR_HELD,
     DMS_BOUND_INCOMPLETE,
-    DMS_BOUND_EDIT_HELD
+    DMS_BOUND_EDIT_HELD,
+    DMS_BOUND_RESTORE_HELD
 } DmsBoundRecoveryStatus;
 
 typedef struct DmsBoundRecoveryReport {
@@ -28,6 +29,8 @@ typedef struct DmsBoundRecoveryReport {
     int evidence_matched; /* exact reobservation during the same scope */
     int edit_required, edit_checked;
     DmsD1IntegrityStatus edit_status; /* raw result; only final status is authoritative */
+    int restore_required, restore_checked, restore_reobserved;
+    DmsD1IntegrityStatus restore_status;
 } DmsBoundRecoveryReport;
 
 /* Explicit local save and game directories. Derive operation and roles
@@ -46,6 +49,15 @@ DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
    a different source-copy contract and is held by this entry point. */
 DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
     const char *game_dir, const DmsD1EditIntent *intent,
+    DmsBoundRecoveryReport *report);
+
+/* Restore-only stronger observation. Source must be a separately selected
+   ordinary single-link object, distinct from O/S and active receipt.
+   Compare full bytes with held Stage, reobserve source fingerprint and
+   parent directory binding before release. No historical selection proof,
+   UI confirmation, write gate, or new receipt format. */
+DmsBoundRecoveryStatus dms_d1_bound_restore_recovery(const char *save_dir,
+    const char *game_dir, const char *backup_source,
     DmsBoundRecoveryReport *report);
 
 #endif

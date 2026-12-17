@@ -54,6 +54,55 @@ static int output_is(const DmsD1EditIntent *r, const unsigned char *out,
     return ok;
 }
 
+static int restore_is(const unsigned char *a, unsigned int na,
+    const unsigned char *b, unsigned int nb, DmsD1IntegrityStatus expected)
+{
+    FILE *source = stream(a, na);
+    FILE *stage = stream(b, nb);
+    int ok = 0;
+    /* The fixtures are initially positioned at EOF. Verify rewind, then
+       repeat from an already exhausted stream. No candidate validity. */
+    if (source && stage) {
+        ok = dms_d1_verify_restore_copy(source, stage) == expected &&
+             dms_d1_verify_restore_copy(source, stage) == expected;
+    }
+    if (stage && fclose(stage)) ok = 0;
+    if (source && fclose(source)) ok = 0;
+    return ok;
+}
+
+static void restore_copy_tests(void)
+{
+    static const unsigned int lengths[] = {0U, 1U, 255U, 256U, 257U, SIZE};
+    static const unsigned int differences[] = {0U, 255U, 256U, SIZE-1U};
+    unsigned int i, at;
+    FILE *f;
+    for (i = 0U; i < SIZE; ++i) original[i] = (unsigned char)(i % 251U);
+    memcpy(wanted, original, SIZE);
+    for (i = 0U; i < sizeof(lengths)/sizeof(lengths[0]); ++i)
+        check(restore_is(original, lengths[i], wanted, lengths[i],
+              DMS_D1_INTEGRITY_OK), "exact Restore copy, block boundary");
+    for (i = 0U; i < sizeof(differences)/sizeof(differences[0]); ++i) {
+        at = differences[i];
+        wanted[at] ^= 1U;
+        check(restore_is(original, SIZE, wanted, SIZE, DMS_D1_INTEGRITY_OUTPUT),
+            "single changed Restore byte");
+        wanted[at] ^= 1U;
+    }
+    check(restore_is(original, SIZE, wanted, SIZE-1U,
+          DMS_D1_INTEGRITY_OUTPUT), "Restore Stage truncated");
+    check(restore_is(original, SIZE-1U, wanted, SIZE,
+          DMS_D1_INTEGRITY_OUTPUT), "Restore Stage extended");
+    check(restore_is(original, 0U, wanted, 1U,
+          DMS_D1_INTEGRITY_OUTPUT), "empty source mismatch");
+    check(dms_d1_verify_restore_copy(NULL, NULL) == DMS_D1_INTEGRITY_ARGUMENT,
+          "missing Restore streams");
+    f = stream(original, SIZE);
+    check(f && dms_d1_verify_restore_copy(f, f) == DMS_D1_INTEGRITY_ARGUMENT,
+          "identical Restore stream");
+    if (f) fclose(f);
+}
+
 int main(void)
 {
     DmsD1EditIntent r, bad;
@@ -160,6 +209,7 @@ int main(void)
     check(plan_is(&r, n, DMS_D1_INTEGRITY_FORMAT), "D2 excluded");
     check(dms_d1_verify_edit_plan(NULL, &r, plan, n) == DMS_D1_INTEGRITY_ARGUMENT, "null stream");
     check(dms_d1_verify_edit_output(NULL, NULL, &r) == DMS_D1_INTEGRITY_ARGUMENT, "null streams");
+    restore_copy_tests();
     printf("%u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

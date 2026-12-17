@@ -28,6 +28,8 @@ typedef struct DmsActivationReceipt {
 } DmsActivationReceipt;
 
 int dms_receipt_id_equal(const DmsReceiptId *a, const DmsReceiptId *b);
+/* Equality of two already verified object snapshots, not validity. */
+int dms_receipt_object_equal(const DmsReceiptObject *a, const DmsReceiptObject *b);
 int dms_receipt_encode(const DmsActivationReceipt *r,
                        unsigned char *out, size_t size);
 int dms_receipt_decode(const unsigned char *data, size_t size,

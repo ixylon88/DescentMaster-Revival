@@ -7,7 +7,7 @@
 #include "dms_read_scope_stage_internal.h"
 #include "dms_fingerprint_win32.h"
 
-static int local_directory(const char *input, char path[MAX_PATH])
+static int local_path(const char *input, char path[MAX_PATH])
 {
     DWORD n;
     if (!input || !*input) return 0;
@@ -16,7 +16,33 @@ static int local_directory(const char *input, char path[MAX_PATH])
         !((path[0] >= 'A' && path[0] <= 'Z') ||
           (path[0] >= 'a' && path[0] <= 'z')) ||
         path[1] != ':' || path[2] != '\\' || strchr(path + 2, ':')) return 0;
-    while (n > 3 && (path[n-1] == '\\' || path[n-1] == '/')) path[--n] = '\0';
+    return 1;
+}
+
+static int local_directory(const char *input, char path[MAX_PATH])
+{
+    size_t n;
+    if (!local_path(input, path)) return 0;
+    n = strlen(path);
+    while (n > 3U && (path[n-1] == '\\' || path[n-1] == '/')) path[--n] = '\0';
+    return 1;
+}
+
+/* The source is an explicitly selected local file, not a receipt-derived
+   leaf. Pin its parent separately, including when it lies outside saves. */
+static int local_source(const char *input, char path[MAX_PATH], char parent[MAX_PATH])
+{
+    char *leaf;
+    size_t n, len;
+    if (!local_path(input, path)) return 0;
+    leaf = strrchr(path, '\\');
+    if (!leaf || !leaf[1]) return 0;
+    len = strlen(leaf + 1);
+    if (leaf[len] == '.' || leaf[len] == ' ') return 0;
+    n = (size_t)(leaf - path);
+    if (n == 2U) ++n; /* root directory includes the backslash */
+    memcpy(parent, path, n);
+    parent[n] = '\0';
     return 1;
 }
 
@@ -151,23 +177,61 @@ static void check_edit(DmsReadAccess *access, const char *original,
     if (a && DMS_READ_CLOSE(access, a) != 0) out->edit_status = DMS_D1_INTEGRITY_IO;
 }
 
+static void check_restore(DmsReadAccess *access, const char *source,
+    const char *staged, DmsBoundRecoveryReport *out)
+{
+    FILE *a = DMS_READ_OPEN(access, source);
+    FILE *b = a ? DMS_READ_OPEN(access, staged) : NULL;
+    out->restore_status = DMS_D1_INTEGRITY_IO;
+    if (a && b) {
+        out->restore_checked = 1;
+        out->restore_status = dms_d1_verify_restore_copy(a, b);
+    }
+    if (b && DMS_READ_CLOSE(access, b) != 0) out->restore_status = DMS_D1_INTEGRITY_IO;
+    if (a && DMS_READ_CLOSE(access, a) != 0) out->restore_status = DMS_D1_INTEGRITY_IO;
+}
+
+static int distinct_source(const DmsRecoveryProbe *p, const DmsReceiptObject *source)
+{
+    int i;
+    if (dms_receipt_id_equal(&p->receipt_id, &source->id)) return 0;
+    for (i = 0; i < 3; ++i)
+        if (p->name[i].lookup == DMS_LOOKUP_OBJECT &&
+            dms_receipt_id_equal(&p->name[i].object.id, &source->id)) return 0;
+    return 1;
+}
+
+typedef enum RecoveryMode {
+    RECOVERY_PAIR, RECOVERY_SAVE, RECOVERY_RESTORE
+} RecoveryMode;
+
 static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
-    const char *game_dir, int require_edit, const DmsD1EditIntent *intent,
-    DmsBoundRecoveryReport *out)
+    const char *game_dir, RecoveryMode mode, const DmsD1EditIntent *intent,
+    const char *backup_source, DmsBoundRecoveryReport *out)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
+    char source[MAX_PATH], source_dir[MAX_PATH];
     DmsReadScope *scope = NULL;
     DmsReadAccess *access;
     HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
-    DmsReceiptId save_id, game_id, after;
+    HANDLE source_handle = INVALID_HANDLE_VALUE;
+    DmsReceiptId save_id, game_id, source_id, after;
+    DmsRecoveryCandidate source_before, source_after;
+    int source_bound = 0;
     DmsRecoveryProbe initial, final;
     DmsRecoveryReview review;
     DmsD1PairOperation operation;
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
-    out->edit_required = require_edit;
-    if (require_edit && !intent) {
+    memset(&source_before, 0, sizeof(source_before));
+    out->edit_required = mode == RECOVERY_SAVE;
+    out->restore_required = mode == RECOVERY_RESTORE;
+    if (out->edit_required && !intent) {
         out->edit_status = DMS_D1_INTEGRITY_ARGUMENT;
+        return out->status;
+    }
+    if (out->restore_required && !local_source(backup_source, source, source_dir)) {
+        out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
         return out->status;
     }
     if (!local_directory(save_dir, saves) || !local_directory(game_dir, game) ||
@@ -178,7 +242,7 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     if (!directory_matches(save_handle, saves, &save_id) ||
         !directory_matches(game_handle, game, &game_id)) goto done;
 
-    scope = dms_read_scope_create_recovery();
+    scope = dms_read_scope_create_recovery(out->restore_required);
     if (!scope) goto done;
     access = dms_read_scope_access(scope);
     capture(access, save_handle, saves, receipt, &initial, names, NULL);
@@ -203,11 +267,29 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
 
     /* A supplied Save intent is independent of the receipt and of both
        byte arrays. Do not infer a Restore proof from a Save comparison. */
-    if (require_edit && out->pair_status == DMS_D1_PAIR_INCOMPLETE) {
+    if (out->edit_required && out->pair_status == DMS_D1_PAIR_INCOMPLETE) {
         if (operation == DMS_D1_PAIR_SAVE)
             check_edit(access, names[out->selection.original],
                 names[out->selection.staged], intent, out);
         else out->edit_status = DMS_D1_INTEGRITY_ARGUMENT;
+    }
+
+    if (out->restore_required && out->pair_status == DMS_D1_PAIR_INCOMPLETE) {
+        if (operation != DMS_D1_PAIR_RESTORE) {
+            out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
+        } else {
+            source_handle = pin_directory(source_dir);
+            if (!directory_matches(source_handle, source_dir, &source_id)) goto done;
+            source_bound = 1;
+            observe_candidate(access, source, &source_before);
+            out->restore_status = DMS_D1_INTEGRITY_IO;
+            if (source_before.lookup == DMS_LOOKUP_OBJECT) {
+                if (!distinct_source(&initial, &source_before.object))
+                    out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
+                else if (dms_read_scope_check(scope) == DMS_SCOPE_STABLE_OBSERVED)
+                    check_restore(access, source, names[out->selection.staged], out);
+            }
+        }
     }
 
     /* Re-read receipt and re-hash actual held files, not the original
@@ -218,11 +300,25 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         goto done;
     }
     out->evidence_matched = 1;
+    if (source_before.lookup == DMS_LOOKUP_OBJECT &&
+        distinct_source(&initial, &source_before.object)) {
+        memset(&source_after, 0, sizeof(source_after));
+        observe_candidate(access, source, &source_after);
+        if (source_after.lookup != DMS_LOOKUP_OBJECT ||
+            !dms_receipt_object_equal(&source_before.object, &source_after.object)) {
+            out->status = DMS_BOUND_EVIDENCE_HELD;
+            goto done;
+        }
+        out->restore_reobserved = 1;
+    }
     if (out->pair_status != DMS_D1_PAIR_INCOMPLETE)
         out->status = DMS_BOUND_PAIR_HELD;
-    else if (require_edit && (!out->edit_checked ||
+    else if (out->edit_required && (!out->edit_checked ||
         out->edit_status != DMS_D1_INTEGRITY_OK))
         out->status = DMS_BOUND_EDIT_HELD;
+    else if (out->restore_required && (!out->restore_checked ||
+        !out->restore_reobserved || out->restore_status != DMS_D1_INTEGRITY_OK))
+        out->status = DMS_BOUND_RESTORE_HELD;
     else out->status = DMS_BOUND_INCOMPLETE;
 done:
     if (scope) {
@@ -230,6 +326,8 @@ done:
             !dms_receipt_id_equal(&save_id, &after) ||
             !directory_matches(game_handle, game, &after) ||
             !dms_receipt_id_equal(&game_id, &after) ||
+            (source_bound && (!directory_matches(source_handle, source_dir, &after) ||
+                !dms_receipt_id_equal(&source_id, &after))) ||
             dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED)
             out->status = DMS_BOUND_SCOPE_HELD;
         if (dms_read_scope_finish(scope, &out->scope) != DMS_SCOPE_STABLE_OBSERVED)
@@ -239,21 +337,32 @@ done:
         out->status = DMS_BOUND_SCOPE_HELD;
     if (game_handle != INVALID_HANDLE_VALUE && !CloseHandle(game_handle))
         out->status = DMS_BOUND_SCOPE_HELD;
-    if (out->status == DMS_BOUND_SCOPE_HELD) out->evidence_matched = 0;
+    if (source_handle != INVALID_HANDLE_VALUE && !CloseHandle(source_handle))
+        out->status = DMS_BOUND_SCOPE_HELD;
+    if (out->status == DMS_BOUND_SCOPE_HELD) {
+        out->evidence_matched = 0;
+        out->restore_reobserved = 0;
+    }
     return out->status;
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
     const char *game_dir, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, 0, NULL, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_PAIR, NULL, NULL, out);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
     const char *game_dir, const DmsD1EditIntent *intent, DmsBoundRecoveryReport *out)
 {
     DmsD1EditIntent requested;
-    if (!intent) return bound_recovery(save_dir, game_dir, 1, NULL, out);
+    if (!intent) return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, NULL, NULL, out);
     requested = *intent;
-    return bound_recovery(save_dir, game_dir, 1, &requested, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, &requested, NULL, out);
+}
+
+DmsBoundRecoveryStatus dms_d1_bound_restore_recovery(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out);
 }

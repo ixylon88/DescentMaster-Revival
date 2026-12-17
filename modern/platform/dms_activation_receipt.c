@@ -15,6 +15,13 @@ int dms_receipt_id_equal(const DmsReceiptId *a, const DmsReceiptId *b)
         a->high == b->high && a->low == b->low;
 }
 
+int dms_receipt_object_equal(const DmsReceiptObject *a, const DmsReceiptObject *b)
+{
+    return a && b && dms_receipt_id_equal(&a->id, &b->id) &&
+        a->size_high == b->size_high && a->size_low == b->size_low &&
+        !memcmp(a->sha256, b->sha256, DMS_RECEIPT_DIGEST);
+}
+
 static int alnum_ascii(unsigned char c)
 {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
@@ -175,8 +182,6 @@ DmsRecoveryObservation dms_receipt_observe(const DmsActivationReceipt *r,
     } else if (dms_receipt_id_equal(&actual->id, &r->stage.id)) {
         expected = &r->stage; result = DMS_REC_STAGE;
     } else return DMS_REC_OTHER;
-    return actual->size_high == expected->size_high &&
-        actual->size_low == expected->size_low &&
-        !memcmp(actual->sha256, expected->sha256, DMS_RECEIPT_DIGEST) ?
+    return dms_receipt_object_equal(actual, expected) ?
         result : DMS_REC_UNKNOWN;
 }

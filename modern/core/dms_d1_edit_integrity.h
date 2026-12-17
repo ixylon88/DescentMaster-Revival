@@ -47,4 +47,10 @@ DmsD1IntegrityStatus dms_d1_verify_edit_plan(FILE *source,
 DmsD1IntegrityStatus dms_d1_verify_edit_output(FILE *source, FILE *staged,
     const DmsD1EditIntent *intent);
 
+/* Restore copy contract only, with independently selected backup source.
+   Compare all bytes and exact EOF after rewinding both streams. Caller
+   establishes physical distinctness, stable identities and full candidate
+   validation; even a matching empty/non-DGSS copy implies no validity. */
+DmsD1IntegrityStatus dms_d1_verify_restore_copy(FILE *backup, FILE *staged);
+
 #endif

@@ -3497,6 +3497,84 @@ war grün, ohne die neue moderne Windows-Diagnose auszuführen.
 [Reproduktionswerkzeug](../../modern/tools/verify_d1_bound_recovery.py)
 und [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #206 – Unabhängige Restore-Quelle: vollständiger Kopiernachweis
+
+Beim Restore unterscheiden wir drei physisch verschiedene Objekte:
+Original O (Slot vor der Transaktion, gegebenenfalls im Rotationsbackup),
+Stage S und die unabhängig ausgewählte historische Backup-Quelle B.
+Das Rotationsbackup von O ist **nicht** die gewählte Restore-Quelle.
+Auch zwei fachlich plausible, genau zum Receipt passende Spielstände
+beweisen noch keine Kopierbeziehung. Dazu gilt
+
+\[
+\mathrm{copy}(B,S)\iff |B|=|S|\land
+\forall i\in[0,|B|):\,B_i=S_i.
+\]
+
+Ein neuer portabler C89-Verifizierer vergleicht die beiden vollständigen
+binären Streams blockweise zu 256 Bytes, einschließlich des
+gleichzeitigen Dateiendebefunds. Er verwendet keine Dateigröße als
+Ersatz für Inhaltsgleichheit und keine Hashgleichheit als Ersatz für
+Bytegleichheit. Beliebige gleiche Bytearrays können isoliert bestehen;
+der native Aufrufer verlangt separat die DGSS-/Ressourcenprüfung von
+O und S. Bei exakter Kopie gilt deren Inhaltsbefund für S auch für B
+in derselben gewählten Spielinstallation; keine dritte redundante
+DGSS-Analyse.
+
+![Restore-Quelle, exakte Stage-Kopie und wiederholte Beobachtung aller Objekte](figures/d1-recovery-restore-source.svg)
+
+Der ausschließlich lesende Win32-Adapter verlangt den expliziten
+Quellpfad B, hält zusätzlich dessen Elternverzeichnisleaf und
+prüft den vollständigen Fingerabdruck (Datei-ID, 64-Bit-Länge und
+SHA-256). Danach verifiziert er auf den bereits gehaltenen
+Streams die Kopie und wiederholt die Receipt-, O-, S- und
+B-Beobachtungen, einschließlich Namens-/Scope- und
+Verzeichnisbefund vor Schließen. B muss von den Receipt-Objekten
+und dem Receipt selbst physisch verschieden sein. Eine
+zusätzliche Datenakquisition und drei Stream-Borrows; das
+Restore-Limit steigt von 12 auf 13 Bindungen, die bisherigen
+Diagnostik- und Rotationsgrenzen bleiben unverändert.
+
+Ein unpassender oder nicht verfügbarer B-Kopiernachweis bei
+ansonsten passender Paarbeobachtung ergibt RESTORE_HELD (8).
+Frühere Sperren bleiben vorrangig. Restore ist kein Save;
+die falsche Receipt-Operation darf die neue API nicht passieren.
+Der beste Befund bleibt INCOMPLETE mit pending=3/3. Eine aktuell
+identische Quelle beweist nicht, dass genau dieses Objekt ursprünglich
+zur Wiederherstellung ausgewählt wurde. Persistente unabhängige
+Absichts-/Quellbindung, produktive Bestätigung und Recovery-Ausführung,
+historische Ressourcenidentität, vollständige Semantik und
+Verankerung aller Vorfahrenpfade bleiben offen. Keine Schreibfreigabe,
+kein Move, keine Archivierung.
+
+**Lokale Tests:** 53/53 Edit-/Kopierprüfungen (15 neu),
+2922/2922 Receipt-Codec-, 1558/1558 Recovery-Modell- und
+16034/16034 Archivmodellprüfungen (GCC 14.2, C89/UBSan).
+332/332 Struktur- und 106/106 Scope-Prüfungen,
+27/27 Paarbeobachtungen, 46/46 Komponentenvergleiche.
+Guarded Review und Stage Preparation bestanden.
+Python-Syntax geprüft.
+
+**CI (Code-Commit `70632f0ecac03e0728e2751affdbab2d8fc82757`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823145)
+GCC/Linux und MSVC/x86 grün: beide 53/53 Edit-/Kopier-,
+332/332 Struktur-, 1558/1558 Recovery- und 16034/16034
+Archivmodellprüfungen. Linux zusätzlich 2922/2922 Receipt-Codec-
+und 106/106 Scope-Prüfungen, Windows 89/89 Scope- und
+403/403 native Aktivierungs-Fähigkeitstests. Die native Matrix:
+40/40 Receipt-Paarfälle, 43/43 Save-Intent-Fälle und **34/34
+Restore-Quellfälle** (8 INCOMPLETE, 23 HOLD, 2 Argument-Sperren,
+1 CLI-Argumentablehnung).
+[Experimenteller Open-Watcom/x86-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823010)
+grün. Keine neue private Referenzmatrix oder Originalspielausführung.
+
+**Reproduktion:** [PR #206](https://github.com/ixylon88/DescentMaster-Revival/pull/206),
+[technische Spezifikation](../file-formats/D1_RECOVERY_RESTORE_SOURCE.md),
+[Kopierprüfung](../../modern/core/dms_d1_edit_integrity.c),
+[Binding-Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[Reproduktionswerkzeug](../../modern/tools/verify_d1_bound_recovery.py)
+und [CI](../../.github/workflows/modern-win32.yml).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3525,8 +3603,9 @@ und [CI](../../.github/workflows/modern-win32.yml).
    bindet die Rollen, vollständigen Spielstand-Hashes und die DGSS-Prüfung
    an dieselben gehaltenen Streams und beobachtete lokale Verzeichnisleaves.
    PR #205 prüft zusätzlich eine unabhängig übergebene Save-Änderungsabsicht
-   auf denselben Streams; Restore-Quellnachweis und persistente historische
-   Intent-Bindung fehlen weiterhin. Produktions-UI, vollständige
+   auf denselben Streams; PR #206 ergänzt den unabhängigen Restore-Quellpfad,
+   vollständigen Kopiervergleich und erneute Quellbeobachtung. Persistente
+   historische Intent-/Quellbindung bleibt weiterhin offen. Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

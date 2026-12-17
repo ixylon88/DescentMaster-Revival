@@ -132,3 +132,8 @@ DGSS reference or original-game execution was performed in this increment.
 [The independent Save-intent extension](D1_RECOVERY_SAVE_INTENT.md)
 adds a mandatory externally supplied intent for its separate API;
 it does not alter the original pair-only contract or enable writes.
+
+[The independent Restore-source extension](D1_RECOVERY_RESTORE_SOURCE.md)
+adds one separately selected, physically distinct source stream (13 bindings
+for Restore only), exact byte comparison and independent source reobservation.
+It does not infer historical selection or authorize any move.

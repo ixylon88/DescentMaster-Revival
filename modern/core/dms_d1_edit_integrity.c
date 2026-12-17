@@ -158,3 +158,21 @@ DmsD1IntegrityStatus dms_d1_verify_edit_output(FILE *source, FILE *staged,
         offset += (unsigned long)n;
     }
 }
+
+DmsD1IntegrityStatus dms_d1_verify_restore_copy(FILE *backup, FILE *staged)
+{
+    unsigned char a[256], b[256];
+    size_t n, m;
+    if (!backup || !staged || backup == staged) return DMS_D1_INTEGRITY_ARGUMENT;
+    if (ferror(backup) || ferror(staged) ||
+        fseek(backup, 0L, SEEK_SET) || fseek(staged, 0L, SEEK_SET))
+        return DMS_D1_INTEGRITY_IO;
+    for (;;) {
+        n = fread(a, 1U, sizeof(a), backup);
+        m = fread(b, 1U, sizeof(b), staged);
+        if (ferror(backup) || ferror(staged)) return DMS_D1_INTEGRITY_IO;
+        if (n != m || memcmp(a, b, n)) return DMS_D1_INTEGRITY_OUTPUT;
+        if (!n) return feof(backup) && feof(staged) ?
+            DMS_D1_INTEGRITY_OK : DMS_D1_INTEGRITY_IO;
+    }
+}

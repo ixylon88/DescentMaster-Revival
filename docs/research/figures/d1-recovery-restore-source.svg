@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="640" viewBox="0 0 1120 640" role="img" aria-labelledby="title desc">
+<title id="title">Restore-Recovery: unabhängige Backup-Quelle und exakte Kopie</title>
+<desc id="desc">Receipt weist Original O und Stage S nach. Separat gewähltes historisches Backup B ist physisch verschieden von diesen Objekten. B und S werden über gehaltene Streams byteweise verglichen. Die Hashes und Verzeichnisbeobachtungen werden wiederholt. Höchstens INCOMPLETE, kein historischer Nachweis und kein Schreibrecht.</desc>
+<defs>
+<marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#24344a}.heading{font-size:24px;font-weight:bold}.head{font-size:18px;font-weight:bold}.body{font-size:15px}.small{font-size:13px}.arr{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.node{fill:#e0f2fe;stroke:#5296bd;stroke-width:1.5}.check{fill:#ecfdf5;stroke:#5da685;stroke-width:1.5}.decision{fill:#fef3c7;stroke:#c39127;stroke-width:1.5}.hold{fill:#fee2e2;stroke:#cb7777;stroke-width:1.5}.neutral{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5}</style>
+</defs>
+<rect width="1120" height="640" rx="18" fill="#f8fafc"/>
+<text x="28" y="38" class="heading">Restore-Recovery: Stage muss die ausgewählte Backup-Kopie sein</text>
+<text x="28" y="63" class="body">Das Rotationsbackup von O ist nicht die Quelle des Restore-Vorgangs.</text>
+<rect x="28" y="82" width="1040" height="442" rx="14" fill="white" stroke="#a5b6cb" stroke-width="1.5"/>
+<text x="48" y="111" class="head">Ein gemeinsamer Lesekontext · bis zu 13 Bindungen · keine Dateiänderung</text>
+<rect x="48" y="129" width="635" height="98" rx="10" class="neutral"/>
+<text x="365" y="151" text-anchor="middle" class="small">Receipt: Identität, Größe, SHA-256 und Rollen geprüft</text>
+<rect x="62" y="164" width="292" height="49" rx="7" class="node"/>
+<text x="208" y="184" text-anchor="middle" class="head">Original O</text>
+<text x="208" y="202" text-anchor="middle" class="small">Slot / Rotationsbackup</text>
+<rect x="375" y="164" width="292" height="49" rx="7" class="node"/>
+<text x="521" y="184" text-anchor="middle" class="head">Stage S</text>
+<text x="521" y="202" text-anchor="middle" class="small">Temp / Slot</text>
+<rect x="706" y="129" width="342" height="98" rx="10" class="decision"/>
+<text x="877" y="155" text-anchor="middle" class="head">Restore-Quelle B</text>
+<text x="877" y="178" text-anchor="middle" class="body">Unabhängig ausgewähltes Backup</text>
+<text x="877" y="200" text-anchor="middle" class="small">Eigene ID, eigener Stream und Elternordner</text>
+<path class="arr" d="M365 227 V247"/>
+<rect x="48" y="249" width="635" height="60" rx="8" class="check"/>
+<text x="365" y="273" text-anchor="middle" class="head">O + S: DGSS / Ressourcen prüfen</text>
+<text x="365" y="295" text-anchor="middle" class="small">Restore darf eine andere Mission oder ein anderes Level haben</text>
+<path class="arr" d="M877 227 V247"/>
+<rect x="706" y="249" width="342" height="60" rx="8" class="check"/>
+<text x="877" y="273" text-anchor="middle" class="head">B unabhängig beobachten</text>
+<text x="877" y="295" text-anchor="middle" class="small">Datei-ID · Länge · voller SHA-256</text>
+<path class="arr" d="M521 309 V332"/><path class="arr" d="M877 309 V332"/>
+<rect x="48" y="334" width="1000" height="76" rx="8" class="check"/>
+<text x="548" y="361" text-anchor="middle" class="head">B und S: gleiche Länge, jedes Byte gleich, gleichzeitiges Dateiende</text>
+<text x="548" y="386" text-anchor="middle" class="body">Keine dritte DGSS-Analyse nötig: bei exakter Kopie ist der Inhalt von B identisch mit geprüftem S.</text>
+<path class="arr" d="M548 410 V429"/>
+<rect x="48" y="431" width="1000" height="72" rx="8" class="check"/>
+<text x="548" y="457" text-anchor="middle" class="head">Receipt / O / S / B erneut beobachten und alle Bindungen prüfen</text>
+<text x="548" y="480" text-anchor="middle" class="body">Vollständige Hashes, Verzeichnisleaves, Absenzen und Metadaten · Handles schließen</text>
+<path class="arr" d="M548 503 V535"/>
+<polygon points="548,536 676,577 548,618 420,577" class="decision"/>
+<text x="548" y="574" text-anchor="middle" class="head">Alles erfüllt?</text>
+<text x="548" y="594" text-anchor="middle" class="small">Kopie + Evidenz</text>
+<rect x="48" y="543" width="345" height="73" rx="9" class="hold"/>
+<text x="220" y="569" text-anchor="middle" class="head">HOLD</text>
+<text x="220" y="592" text-anchor="middle" class="small">Falsche Quelle, Byteabweichung, Alias oder I/O</text>
+<path class="arr" d="M420 577 H395"/><text x="407" y="565" text-anchor="middle" class="small">Nein</text>
+<rect x="703" y="543" width="345" height="73" rx="9" class="node"/>
+<text x="875" y="569" text-anchor="middle" class="head">INCOMPLETE · pending 3/3</text>
+<text x="875" y="592" text-anchor="middle" class="small">Kein historischer Nachweis, kein Schreibrecht</text>
+<path class="arr" d="M676 577 H701"/><text x="689" y="565" text-anchor="middle" class="small">Ja</text>
+</svg>

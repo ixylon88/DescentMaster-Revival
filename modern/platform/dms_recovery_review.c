@@ -96,13 +96,6 @@ int dms_recovery_select_pair(const DmsRecoveryProbe *p,
     return 1;
 }
 
-static int same_object(const DmsReceiptObject *a, const DmsReceiptObject *b)
-{
-    return dms_receipt_id_equal(&a->id, &b->id) &&
-        a->size_high == b->size_high && a->size_low == b->size_low &&
-        !memcmp(a->sha256, b->sha256, DMS_RECEIPT_DIGEST);
-}
-
 int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
                                const DmsRecoveryProbe *fresh)
 {
@@ -120,7 +113,7 @@ int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
             b.observed[i] == DMS_REC_UNKNOWN ||
             shown->name[i].lookup != fresh->name[i].lookup ||
             (shown->name[i].lookup == DMS_LOOKUP_OBJECT &&
-             !same_object(&shown->name[i].object, &fresh->name[i].object))) return 0;
+             !dms_receipt_object_equal(&shown->name[i].object, &fresh->name[i].object))) return 0;
     }
     return 1;
 }
