@@ -18,6 +18,7 @@
 #include "../platform/dms_rename_win32.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 #include "test_d1_intent_args.h"
+#include "../platform/dms_activation_test_checkpoint.h"
 
 typedef struct Fixture {
     char dir[MAX_PATH];
@@ -28,6 +29,19 @@ typedef struct Fixture {
     int relative;
     DWORD move_error;
 } Fixture;
+
+#ifdef DMS_ACTIVATION_TEST_CHECKPOINTS
+static int interrupt_point = -1;
+
+void dms_activation_test_checkpoint(DmsActivationTestPoint point)
+{
+    if ((int)point != interrupt_point) return;
+    /* Actual abrupt termination of the full adapter. Do not close or
+       flush any stream here; not even a normal return from the test. */
+    TerminateProcess(GetCurrentProcess(), 0xe0U + (UINT)point);
+    ExitProcess(0xffU); /* termination did not occur; distinct failure */
+}
+#endif
 
 static int checks, failures;
 static void check(int ok, const char *label)
@@ -1576,6 +1590,18 @@ int main(int argc, char **argv)
     DmsBoundRecoveryReport report;
     DmsReceiptPrepareReport prepare;
     DmsBoundArchiveMoveReport move;
+#ifdef DMS_ACTIVATION_TEST_CHECKPOINTS
+    /* Explicit diagnostic-only prefix, never accepted by an editor. */
+    if (argc > 1 && !strcmp(argv[1], "--interrupt-at")) {
+        if (argc < 4 || strlen(argv[2]) != 1 ||
+            argv[2][0] < '1' || argv[2][0] > '7' ||
+            (strcmp(argv[3], "--activate-v2-save") &&
+             strcmp(argv[3], "--activate-v2-restore"))) return 2;
+        interrupt_point = argv[2][0] - '0';
+        argc -= 2;
+        argv += 2;
+    }
+#endif
     if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
         return receipt_child(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--bound-recovery"))

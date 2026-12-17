@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "dms_read_scope_stage_internal.h"
+#include "dms_activation_test_checkpoint.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -906,6 +907,8 @@ int dms_read_scope_copy_stage(DmsReadScope *s, const char *source, const char *s
     if (!src) return 0;
     dst = dms_read_scope_stage_begin(s, stage, created);
     if (!dst) { (void)release(s, src); return 0; }
+    if (s->rotation_original && s->preparation_stage)
+        DMS_ACT_TEST_POINT(DMS_ACT_TEST_EMPTY_STAGE);
     ok = copy_plan(src, dst, bytes, count);
     if (release(s, src) != 0) ok = 0;
     if (!ok || !dms_read_scope_stage_seal(s, dst)) return 0;

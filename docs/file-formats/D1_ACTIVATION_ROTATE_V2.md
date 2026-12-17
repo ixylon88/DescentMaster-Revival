@@ -122,3 +122,5 @@ archive confirmation 66/66, archive execution 70/70 and return 53/53.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50122997621)
 passed (without executing the new native activation path).
 No private game data or new game-load tests.
+
+**Continuation:** [actual process interruption on the full adapter](D1_ACTIVATION_INTERRUPT_V2.md).
