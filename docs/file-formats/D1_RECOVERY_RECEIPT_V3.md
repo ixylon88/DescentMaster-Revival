@@ -79,6 +79,29 @@ probes, changed resources including same-metadata mutations, wrong
 IDs/CRC-valid manifests, source changes and old reader isolation
 are covered. No original-game assets or private saves are included.
 
-Local GCC strict C89 + UBSan: 3624/3624 review and 22122/22122
-archive model checks. Python syntax and SVG XML checked. Native
-verification is separate in Windows CI.
+Local GCC 14.2 strict C89 + UBSan: 2922/2922 V1 codec,
+7059/7059 V2 codec, 17757/17757 V3 codec, 3624/3624 review
+and 22122/22122 archive model checks. Python syntax and SVG XML checked.
+
+**CI (code commit `09a183de013f8bdce9cd0a967b85129ea02cdd49`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50142084049)
+GCC/Linux and MSVC/x86 passed. **185/185 new native observations**:
+46 V3 INCOMPLETE (24 Save, 6 Restore across levels, 3 maximum
+eight-dependency Restore, 3 shared-directory, 3 absent alternate
+HOG, 3 unconsulted file changes, 3 restored bytes, 1 renamed
+source); 47 V3 holds (including 18 same-metadata resource changes,
+3 byte-identical replacements, 9 changed priority/absence probes,
+1 different installation directory, 2 CRC-valid wrong manifests
+and 14 other holds); 92 V1/V2 reader holds. The driver verifies
+each 948-byte preparation independently and compares the full
+fixture tree's bytes and object/directory IDs before and after
+every observation; successful V3 reads also verify the exact
+resource count and data-open/missing counts. No mutation by recovery.
+Both modern hosts: 3624/3624 review and 22122/22122 archive model.
+V3 codec 17757/17757 Linux, 17754/17754 MSVC; Windows scope 111/111.
+The earlier V2 suites remained green (84 preparation, 74 continuous
+preparation, 78 activation, 145 interruption, 89 recovery, 57
+confirmation, 82 archive confirmation, 86 archive execution,
+61 return execution observations).
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50142084006)
+also passed, without V3 runtime support.

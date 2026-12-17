@@ -4519,6 +4519,28 @@ Aktivierung, Rückführung oder UI-Schreibfreigabe. Pending 3/3.
 Stromausfall, vollständige Verzeichnisverankerung und Legacy-
 Dateisysteme bleiben separat offen.
 
+**CI (Code-Commit `09a183de013f8bdce9cd0a967b85129ea02cdd49`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50142084049)
+GCC/Linux und MSVC/x86 grün. **185/185 neue native Beobachtungen**:
+46 V3-INCOMPLETE-Befunde, 47 V3-Holds, 92 Holds alter V1/V2-Reader.
+Darunter 18 Änderungen vollständiger Ressourcenbytes bei unveränderter
+ID, Länge und rohen FILETIME-Werten; 3 bytegleiche Ersatzobjekte;
+9 geänderte Präsenz-/Prioritätsprobes; 2 CRC-konsistente abweichende
+Manifeste; 3 Fälle geänderter unbenutzter Dateien und 3 Fälle
+wiederhergestellter Bytes, beide letzteren erwartungsgemäß passend.
+Alle 93 V3-Fälle mit realer Vorbereitung und unabhängig bytegenau
+geprüftem Receipt; Dateibaum und Objekt-/Verzeichnis-IDs bleiben
+beim lesenden Recovery unverändert. Bei INCOMPLETE exakte
+Ressourcenzahl, Daten-Open- und Missing-Zahlen bestätigt.
+Beide Hosts 3624/3624 Review und 22122/22122 Archivmodell;
+V3-Codec 17757/17757 Linux, 17754/17754 MSVC, Windows-Scope
+111/111. Die bisherigen V2-Matrizen erneut grün:
+84 Vorbereitung, 74 kontinuierliche Vorbereitung, 78 Aktivierung,
+145 Prozessabbrüche, 89 Recovery, 57 Bestätigung,
+82 Archivbestätigung, 86 Archiv-Ausführung, 61 Rückführung.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50142084006)
+grün, ohne V3-Ausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
