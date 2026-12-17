@@ -4598,6 +4598,35 @@ Legacy-Dateisysteme, Verzeichnisvorfahren, Stromausfall und
 nicht gewöhnliche konkurrierende Schreiber. Keine retrospektive
 historische Herkunftsgarantie.
 
+**CI (Code-Commit `991eb1b3f5805cd0949b174d9477009d50ecdb34`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215455)
+GCC/Linux und MSVC/x86 grün. **155/155 native V3-Aktivierungs-
+Beobachtungen**: 13 Save- und 6 Restore-Rotationen, 19 frische
+V3-Terminal-Recovery-Befunde, 19 Wiederholungs-Holds, 38 Holds
+alter Reader, 19 Holds alter V2-Aktivierung, 1 Konkurrent gehalten,
+36 Holds vor Erzeugung, 2 quarantänisierte Stages ohne Receipt,
+2 CLI-Holds. Alle 19 erfolgreichen Rotationen: unabhängiger
+948-Byte-Oracle, vollständige Stage-/Backup-Bytes und IDs, Dateibaum,
+exakte Daten-Open-/Missing-Zahlen und drei Manifest-Rechecks.
+**18/18 synchronisierte native Checkpoint-Fälle**: bei Save und
+Restore jeweils vor der Rotation, im Gap und nach beiden Moves.
+6 neu vorhandene höhere Prioritätsprobes und 6 belegte
+Rotationsblätter führen zu Hold, 6 unbenutzte Dateien zu
+beobachteter Rotation. Kein fremdes Objekt überschrieben, alle
+Receipts stimmen mit dem Vorbereitungs-Oracle überein; nach
+Schließen korrespondierende frische V3-Recovery. Bei allen 18
+Versuchen wurde der gewöhnliche PIG-Schreibzugriff abgelehnt.
+Native Handle-Fähigkeit 789/789 (42 zusätzliche Prüfungen),
+Windows-Scope 111/111. Beide Hosts 1673/1673 Sequenz,
+3624/3624 Review, 22122/22122 Archivmodell; V3-Codec Linux
+17757/17757, MSVC 17754/17754. Vorherige native V2-Matrizen
+unverändert grün: 84 Vorbereitung, 74 kontinuierliche Vorbereitung,
+78 Aktivierung, 145 Prozessabbrüche, 89 Recovery, 57 Bestätigung,
+82 Archivbestätigung, 86 Archiv-Ausführung, 61 Rückführung;
+V3-Vorbereitung 130 und V3-Recovery 185.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215322)
+grün, ohne native V3-Ausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:

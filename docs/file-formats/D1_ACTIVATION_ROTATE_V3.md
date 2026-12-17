@@ -98,3 +98,31 @@ editor integration, Legacy runtime guarantee, complete ancestry
 binding, malicious/mapped-writer or power-loss guarantee.
 No private data or game-load compatibility claim. The receipt
 binds the preparation-time resource set, not historical origin.
+
+
+**CI (code commit `991eb1b3f5805cd0949b174d9477009d50ecdb34`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215455)
+GCC/Linux and MSVC/x86 passed. **155/155 native V3 activation
+observations**: 13 Save and 6 Restore observed completions, 19 fresh
+V3 terminal recovery observations, 19 repeat holds, 38 V1/V2 reader
+holds, 19 V2 activation holds, one concurrent caller held, 36 holds
+before creation, two quarantined Stages without receipt and two CLI
+rejects. All 19 successful activations independently matched the
+948-byte receipt, complete output, backup bytes/IDs, full fixture
+tree, resource/open/missing counts, and three successful manifest
+rechecks. **18/18 synchronized late checkpoint cases** (six new
+higher-priority level probes held, six namespace collisions held,
+six unconsulted-file additions allowed, each across Save/Restore
+and the three checkpoints). No foreign object clobbered; all
+created receipts matched the preparation oracle; fresh V3 recovery
+observed the corresponding hold or terminal INCOMPLETE. Ordinary
+PIG writers refused in all 18 cases. Native handle capability
+789/789 (42 additional checks), Windows scope 111/111.
+Both hosts: 1673/1673 sequence, 3624/3624 review, 22122/22122
+archive; V3 codec 17757/17757 Linux, 17754/17754 MSVC.
+Regression matrices remain green: V2 receipt preparation 84,
+continuous preparation 74, activation 78, interruption 145,
+recovery 89, confirmation 57, archive confirmation 82, archive
+execution 86, return execution 61, V3 preparation 130 and V3
+read-only recovery 185. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215322)
+passed without V3 native activation runtime.
