@@ -3012,6 +3012,79 @@ Recovery-Beleg oder reale Spielstände.
 [Modellprüfung](../../modern/tests/test_activation_sequence.c) und
 [Win32-Fähigkeitstest](../../modern/tests/test_activation_win32.c).
 
+### PR #200 – Persistenter Intent und Wiederanlauf nach Prozessabbruch
+
+Ein abrupt beendeter Prozess verliert alle Handles und In-Memory-
+Zustände. Der neue experimentelle Recovery-Beleg enthält deshalb
+vor der ersten Umbenennung die drei vorgesehenen Dateinamen,
+Verzeichnis-ID, ursprüngliche Datei-ID und Stage-ID, Dateigrößen
+und die unabhängig vom Namen ermittelten SHA-256-Fingerabdrücke.
+Das kanonische Schema benötigt genau
+
+\[
+8 + 3\cdot64 + 12 + 2\cdot(12+8+32) + 4 = 320\;\text{Byte}.
+\]
+
+Die letzte CRC-32 prüft zufällige Beschädigungen des Belegs, nicht
+seine Authentizität. Der Beleg bleibt bei den Renames unverändert:
+kein weiteres Statusflag, das selbst zwischen zwei Schreibvorgängen
+inkonsistent werden könnte. Vor dem ersten Rename sind exklusives
+Anlegen, vollständiges Schreiben, Flush und identisches Readback
+erforderlich. Ein vorhandener Beleg wird nicht überschrieben.
+
+![Persistenter Beleg und Namenszustände nach Prozessabbruch](figures/d1-activation-receipt.svg)
+
+Für die Zuordnung eines Objekts zu Original oder Stage gilt
+
+\[
+F(h)=(V,I,L,\operatorname{SHA256}(\text{Bytes}(h))).
+\]
+
+Nur bei Gleichheit des ganzen Tupels darf ein frisch beobachtetes
+Objekt als dasselbe belegte Objekt klassifiziert werden.
+Gleiche Bytes mit anderer ID gelten als fremd; gleiche ID mit
+abweichenden Bytes bleibt unbekannt. Der Recovery-Klassifikator
+ist ausschließlich lesend, kein automatischer Rollback.
+
+**Ausgeführt lokal:** strenges ANSI C89, GCC 14.2.0 mit UBSan:
+2922/2922 Codec-Prüfungen und 966/966 Modellprüfungen.
+Darunter sämtliche 2560 Einzelbitmutationen des 320-Byte-Belegs
+und alle 320 Verkürzungen. Im separaten Win32-Fähigkeitstest
+sind echte Kindprozessabbrüche vor/zwischen/nach Renames,
+Namenskollisionen, fremde identische Bytes, beschädigte und
+fehlende Belege, falsche Verzeichnis-ID, geänderte Inhalte
+und ein Wiederholungsversuch mit vorhandenem Beleg vorgesehen.
+Der Elternprozess öffnet nach dem Abbruch neue Handles und
+interpretiert den Befund.
+
+**Ausgeführte native Nachprüfung:** Im
+[zweiten CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444671)
+bestanden 2921/2921 Codec- (ein LP64-Sondertest entfällt),
+966/966 Modell-, 74/74 Lesekontext- und 201/201 native
+Aktivierungsprüfungen. Die 68 neuen nativen Prüfungen ergänzen
+die bisherigen 133; alle zehn Prozessversuchsmodi lieferten den
+vorgesehenen Zustand. Bei fremdem X **und** fremdem O mit
+denselben Bytes wie das ursprüngliche Original blieb der Slot
+unberührt (FOREIGN_SLOT). Ein blockiertes Backup ergab
+UNRESOLVED. Fehlender, falscher oder beschädigter Beleg ergab
+UNVERIFIED. Die Linux-CI wiederholte die lokalen Codec- und
+Modellprüfungen erfolgreich; der
+[Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444654)
+war ebenfalls grün, ohne Ausführung der modernen Prozessprobe.
+Im ersten CI-Lauf war lediglich die Linkeroption für bcrypt.lib
+falsch gesetzt; die korrigierte Version wurde vollständig geprüft.
+
+Ein Prozessabbruch ist kein Stromausfall; dauerhafte Reihenfolge
+der Verzeichnis-Metadaten, Produktions-Verzeichnisbindung,
+Beleglebenszyklus und Legacy-Dateisysteme bleiben offen.
+
+**Reproduktion:** [PR #200](https://github.com/ixylon88/DescentMaster-Revival/pull/200),
+[technischer Vertrag](../file-formats/D1_ACTIVATION_RECEIPT.md),
+[Codec](../../modern/platform/dms_activation_receipt.c),
+[Codec-Tests](../../modern/tests/test_activation_receipt.c),
+[Win32-Prozessversuch](../../modern/tests/test_activation_win32.c).
+Keine privaten Spielstände, keine zusätzliche Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3028,8 +3101,10 @@ Recovery-Beleg oder reale Spielstände.
    No-Clobber-Rotation mit modellierter Rückabwicklung und separatem
    modernem Win32-Fähigkeitstest. PR #199 verbindet die gehaltenen
    Streams in einem separaten experimentellen Kontext und führt
-   einen ausschließlich lesenden Recovery-Klassifikator ein. Persistenter
-   Beleg, Prozessabbruchtests, Produktions-Verzeichnisbindung und
+   einen ausschließlich lesenden Recovery-Klassifikator ein. PR #200
+   führt einen experimentellen, persistenten Intent und native
+   Prozessabbruchtests ein. Produktions-Verzeichnisbindung, allgemeine
+   Inhaltsfingerabdrücke, Beleglebenszyklus, Stromausfall und
    Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
