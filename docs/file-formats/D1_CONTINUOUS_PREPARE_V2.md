@@ -101,4 +101,18 @@ The original guarded-stage synthetic matrix (8 prepared, four invalid
 plans, two source/context holds, existing destination/alias, active
 slot refused, one quarantined semantic hold), 33 review differentials
 and 27 pair observations passed. Python syntax checked.
-Native Windows continuous preparation awaits CI.
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737266)
+for code commit `057435eb0de71200653a60e4f4ea0cb97ffe6c93`:
+GCC/Linux and MSVC/x86 passed. **74/74 native continuous-preparation
+observations**: 9 Save and 4 Restore prepared, 13 repeat holds, 13
+fresh V2 recovery observations, 1 competing-process hold, 31 before
+creation holds, 1 quarantined Stage without receipt and 2 CLI argument
+rejects. All 13 actual Stage/receipt pairs matched the independent byte
+oracle and preserved preexisting path/identity snapshots. Native Win32
+scope 111/111 (18 more than #214), handle capability 615/615, review
+2842/2842 and archive 22122/22122. Previous V2 preparation 84/84,
+recovery 89/89, gap confirmation 49/49, read-only archive 66/66,
+archive execution 70/70 and return execution 53/53 passed again.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737255)
+passed (without native V2 diagnostic execution). No private samples or
+original-game execution.

@@ -4089,8 +4089,23 @@ mit `--create`. Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
 112/112 Linux-Scope, 2842/2842 Review und 22122/22122 Archivmodell.
 Bisherige Stage-Matrix, 33 Review-Differenzen und 27 Paarbeobachtungen
 bestanden. Python-Syntax und SVG-XML geprüft.
-Native Windows-CI ausstehend; keine privaten Referenzdaten oder
-Originalspielausführung.
+**CI (Code-Commit `057435eb0de71200653a60e4f4ea0cb97ffe6c93`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737266)
+GCC/Linux und MSVC/x86 grün. **74/74 native Beobachtungen**:
+9 Save- und 4 Restore-Vorbereitungen, 13 Wiederholungs-Holds,
+13 frische V2-Recovery-Beobachtungen, 1 konkurrierender Prozess
+gehalten, 31 Holds vor Dateierzeugung, 1 quarantänisierte Stage
+ohne Receipt, 2 CLI-Argument-Holds. Alle 13 tatsächlich erzeugten
+Stage-/Receipt-Paare stimmen mit dem unabhängigen Byte-Orakel
+überein; Vorbestands-, Pfad- und Datei-ID-Vergleiche bestanden.
+111/111 MSVC-Scope-Prüfungen (18 zusätzlich zu #214), 615/615
+native Handle-Fähigkeitsprüfungen, 2842/2842 Review und 22122/22122
+Archivmodell. Frühere V2-Vorbereitung 84/84, Recovery 89/89,
+Gap-Bestätigung 49/49, Archivbestätigung 66/66, Archiv-Ausführung
+70/70 und Rückführung 53/53 erneut bestanden.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737255)
+grün (ohne native V2-Ausführung). Keine privaten Referenzdaten
+oder Originalspielausführung.
 
 ## Nächste Forschungsarbeit zu Issue #54
 
