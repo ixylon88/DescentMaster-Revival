@@ -930,8 +930,7 @@ static void test_recovery_lifecycle(int mode)
     capture_probe(&f, &fresh, &held, 1);
     confirmation = dms_recovery_confirm(&shown, &fresh,
         mode == 0 ? DMS_CHOICE_CANCEL : DMS_CHOICE_RETURN_ORIGINAL);
-    printf("Recovery lifecycle mode %d: confirmation=%d
-", mode, (int)confirmation);
+    printf("Recovery lifecycle mode %d: confirmation=%d\n", mode, (int)confirmation);
     check(confirmation == (mode == 0 ? DMS_CONFIRM_CANCELLED :
         mode == 1 || mode == 5 ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE),
         "confirmation outcome");
