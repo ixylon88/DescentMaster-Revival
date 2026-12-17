@@ -113,3 +113,5 @@ passed without executing this modern Win32 diagnostic. The first
 MSVC /WX build flagged possible uninitialized game-directory evidence;
 explicit initialization fixed the warning before the successful run.
 No private save files or original-game execution in this increment.
+
+**Later increment (PR #222):** [Complete held resource-content evidence](D1_RECOVERY_RESOURCE_EVIDENCE.md) closes the metadata-only gap between offer and fresh confirmation/execution; historical identity and persistent resource evidence remain separate.

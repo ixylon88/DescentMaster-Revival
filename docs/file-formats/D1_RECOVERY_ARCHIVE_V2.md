@@ -100,3 +100,5 @@ passed. Native activation capability 409/409, prior V2 gap confirmation
 passed 22122/22122 archive and 2332/2332 review checks.
 [Experimental legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276455)
 passed without executing the native V2 archive diagnostic.
+
+**Later increment (PR #222):** [Complete held resource-content evidence](D1_RECOVERY_RESOURCE_EVIDENCE.md) closes the metadata-only gap between offer and fresh confirmation/execution; historical identity and persistent resource evidence remain separate.

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="332" viewBox="0 0 1000 332" role="img" aria-labelledby="title desc">
+  <title id="title">Resource content evidence across an explicit recovery choice</title>
+  <desc id="desc">The offer and fresh review retain their own scopes with identical metadata, but an unparsed changed resource payload differs in SHA-256. The old metadata comparison would match; complete fingerprints cause a stale hold, without mutation.</desc>
+  <rect width="1000" height="332" rx="14" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#172334">
+    <text x="24" y="31" font-size="19" font-weight="bold">Same metadata does not establish same bytes</text>
+    <rect x="24" y="53" width="310" height="173" rx="9" fill="#e0f2fe" stroke="#7da9c5"/>
+    <rect x="666" y="53" width="310" height="173" rx="9" fill="#e0f2fe" stroke="#7da9c5"/>
+    <g font-size="15" font-weight="bold" text-anchor="middle">
+      <text x="179" y="77">Offer · first held scope</text>
+      <text x="821" y="77">Choice · fresh held scope</text>
+    </g>
+    <g font-size="13">
+      <text x="42" y="100">Exact resource file + ID + length + times</text>
+      <text x="684" y="100">Exact resource file + ID + length + times</text>
+    </g>
+    <g fill="#d1fae5" stroke="#79b099">
+      <rect x="42" y="114" width="202" height="39" rx="4"/>
+      <rect x="684" y="114" width="202" height="39" rx="4"/>
+    </g>
+    <rect x="244" y="114" width="72" height="39" rx="4" fill="#e2e8f0" stroke="#9babc0"/>
+    <rect x="886" y="114" width="72" height="39" rx="4" fill="#fef3c7" stroke="#d6a944"/>
+    <g font-size="12" text-anchor="middle">
+      <text x="143" y="130">Parsed region</text><text x="143" y="144">unchanged</text>
+      <text x="785" y="130">Parsed region</text><text x="785" y="144">unchanged</text>
+      <text x="280" y="130">other</text><text x="280" y="144">bytes x</text>
+      <text x="922" y="130">other</text><text x="922" y="144">bytes y</text>
+    </g>
+    <rect x="42" y="169" width="274" height="40" rx="5" fill="#d1fae5" stroke="#79b099"/>
+    <rect x="684" y="169" width="274" height="40" rx="5" fill="#fef3c7" stroke="#d6a944"/>
+    <g font-size="14" font-weight="bold" text-anchor="middle">
+      <text x="179" y="193">SHA-256 (whole stream) = h₁</text>
+      <text x="821" y="193">SHA-256 (whole stream) = h₂</text>
+    </g>
+    <rect x="362" y="87" width="276" height="97" rx="8" fill="#fff7ed" stroke="#d6a944" stroke-dasharray="5 4"/>
+    <g font-size="13" text-anchor="middle">
+      <text x="500" y="111" font-weight="bold">Handles closed · decision interval</text>
+      <text x="500" y="132">In-place byte rewrite</text>
+      <text x="500" y="152">Last-write time restored</text>
+      <text x="500" y="172">Same ID, size, parsed result</text>
+    </g>
+    <g stroke="#475569" stroke-width="1.8" fill="none">
+      <path d="M334 136 H362 m-7 -5 l7 5 -7 5"/>
+      <path d="M638 136 H666 m-7 -5 l7 5 -7 5"/>
+      <path d="M179 226 V240 H493 m-8 -5 l8 5 -8 5"/>
+      <path d="M821 226 V240 H507 m8 -5 l-8 5 8 5"/>
+    </g>
+    <rect x="305" y="251" width="390" height="50" rx="7" fill="#fee2e2" stroke="#d48888"/>
+    <text x="500" y="271" font-size="15" font-weight="bold" text-anchor="middle">h₁ ≠ h₂ → STALE / HOLD</text>
+    <text x="500" y="289" font-size="13" text-anchor="middle">No return or archive rename attempted</text>
+    <text x="24" y="319" font-size="12" fill="#475569">Hashes bind current observed files, not the historical installation that originally wrote the save.</text>
+  </g>
+</svg>

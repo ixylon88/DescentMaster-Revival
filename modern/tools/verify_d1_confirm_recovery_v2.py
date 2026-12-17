@@ -10,12 +10,12 @@ import subprocess
 import tempfile
 
 from verify_d1_archive_edits import edit
-from verify_d1_bound_recovery import LEAVES, RECEIPT, api, identity, open_handle, receipt_bytes
+from verify_d1_bound_recovery import LEAVES, RECEIPT, api, file_info, identity, open_handle, receipt_bytes
 from verify_d1_installation import header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_prepare_receipt_v2 import commands, oracle, run
-from verify_d1_bound_recovery_v2 import sealed_change
+from verify_d1_bound_recovery_v2 import review, sealed_change
 from verify_d1_streaming_positions import fixture
 
 
@@ -36,7 +36,7 @@ def synthetic(exe, archive=False, execute=False):
         def trial(result, *, offer=None, state=None, intent=default_intent, staged=default_stage,
                   restore=False, source_given=True, before_offer=None, between=None,
                   choice=None, category=None, lock=None, expect=None, two_missions=False, number=0,
-                  lock_share=0):
+                  lock_share=0, verify_current=False):
             if state is None:
                 state = 0 if archive else 1
             if offer is None:
@@ -56,15 +56,16 @@ def synthetic(exe, archive=False, execute=False):
                 stage.write_bytes(staged)
                 (game / 'DESCENT.PIG').write_bytes(valid_pig())
                 (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) +
-                                                  hog('LEVEL02.RDL', rdl)[3:])
+                                                  hog('LEVEL02.RDL', rdl)[3:] + hog('UNUSED.BIN', b'fixture')[3:])
                 if two_missions:
                     assert restore
                     for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
                         (game / (mission + '.MSN')).write_text(
-                            f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                            f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n; marker A\n',
                             encoding='ascii')
                         (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
-                    (game / 'DESCENT.HOG').write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
+                    (game / 'DESCENT.HOG').write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:] +
+                                                      hog('UNUSED.BIN', b'fixture')[3:])
                     slot.write_bytes(bytes(header(raw, 1, b'FIRST')))
                     staged = bytes(header(raw, 1, b'SECOND'))
                     stage.write_bytes(staged)
@@ -106,6 +107,12 @@ def synthetic(exe, archive=False, execute=False):
                     if between:
                         between(saves, game, history)
                     before_confirm = snapshot()
+                    if verify_current:
+                        # An independent fresh review still accepts its
+                        # current resources; only the shown content differs.
+                        current = review(exe, saves, game, locator)
+                        assert current['status'] == '6' and current['state'] == expected_state, current
+                        assert before_confirm == snapshot(), current
                     if lock:
                         h = open_handle(k, lock(saves, game, history), 0x80000000, lock_share)
                     stdout, stderr = child.communicate(choice + '\n', timeout=30)
@@ -147,9 +154,62 @@ def synthetic(exe, archive=False, execute=False):
             path.rename(old)
             shutil.copy2(old, path)
 
+        def metadata(path):
+            info = file_info(k, path)
+            # Exactly the native scope metadata, excluding last access.
+            return (info.volume, info.index_high, info.index_low,
+                    info.size_high, info.size_low,
+                    info.creation.dwHighDateTime, info.creation.dwLowDateTime,
+                    info.write.dwHighDateTime, info.write.dwLowDateTime,
+                    info.links, info.attributes)
+
+        def rewrite(path, *, marker=None, revert=False):
+            before = metadata(path)
+            times = path.stat()
+            data = path.read_bytes()
+            offset = (data.index(marker) + len(marker) - 1) if marker else len(data) - 1
+            assert offset >= 0
+            changed = bytes([data[offset] ^ 1])
+            # Preserve the same physical object, length, creation and
+            # last-write times; check raw FILETIME values independently.
+            with path.open('r+b') as stream:
+                stream.seek(offset)
+                stream.write(changed)
+                stream.flush()
+                if revert:
+                    stream.seek(offset)
+                    stream.write(data[offset:offset+1])
+            os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+            assert metadata(path) == before, path
+            assert path.read_bytes() == (data if revert else
+                   data[:offset] + changed + data[offset+1:]), path
+
+        def content_trials(state):
+            for leaf in ('DESCENT.PIG', 'DESCENT.HOG'):
+                trial(2, state=state, verify_current=True,
+                      between=lambda s,g,h: rewrite(g / leaf),
+                      expect={'status': 4}, category='same-metadata resource stale')
+            # Both mission descriptors and both consulted (fallback)
+            # HOGs must bind even when their payload is not selected.
+            for leaf in ('FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG'):
+                marker = b'marker A' if leaf.endswith('.MSN') else None
+                trial(2, state=state, restore=True, two_missions=True, verify_current=True,
+                      between=lambda s,g,h: rewrite(g / leaf, marker=marker),
+                      expect={'status': 4}, category='same-metadata dependency stale')
+            # It is a snapshot of observed dependencies, not a directory
+            # scan or a history log. Unconsulted and restored bytes match.
+            trial(3, state=state, verify_current=True,
+                  before_offer=lambda s,g,h: (g / 'IGNORED.BIN').write_bytes(b'unused'),
+                  between=lambda s,g,h: rewrite(g / 'IGNORED.BIN'),
+                  category='unconsulted file matched')
+            trial(3, state=state, verify_current=True,
+                  between=lambda s,g,h: rewrite(g / 'DESCENT.PIG', revert=True),
+                  category='restored bytes matched')
+
         if archive:
             leaf = 'DMSR0000.RCV'
             for state in (0, 2):
+                content_trials(state)
                 for groups, noop in MODES:
                     request, output, _ = edit(original, groups, noop)
                     trial(3, state=state, intent=request, staged=output, category='Save matched')
@@ -199,6 +259,7 @@ def synthetic(exe, archive=False, execute=False):
                   dict(stats), 'total:', sum(stats.values()))
             return
 
+        content_trials(1)
         for groups, noop in MODES:
             request, output, _ = edit(original, groups, noop)
             trial(3, intent=request, staged=output, category='Save matched')

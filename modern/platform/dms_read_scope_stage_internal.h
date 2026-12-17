@@ -8,7 +8,8 @@
 /* Bounded metadata evidence for a second, separate read-only recovery
    observation. No FILE or native handle escapes the scope. Exact path,
    observed absence or held identity/size/timestamps/link count/attributes.
-   Resource bytes are independently parsed again, not fully hashed. */
+   This scope exports metadata only; the native offer adapter may
+   separately fingerprint the exact cached resource streams. */
 #define DMS_RECOVERY_SCOPE_MAX 13U
 #define DMS_RECOVERY_SCOPE_PATH 260U
 typedef struct DmsRecoveryScopeEntry {
