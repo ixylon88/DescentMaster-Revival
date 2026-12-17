@@ -4839,6 +4839,57 @@ SVG mit Inkscape 1.4 gerendert und visuell verglichen.
 grün, ohne native V3-Ausführung. Keine Produktions-Editor-Integration,
 keine historische Echtheitszusage oder Stromausfallgarantie.
 
+
+## Schema-3-Recovery: rein lesende Bestätigung der terminalen Archivangebote
+
+Issue #54. Nach der expliziten Original-Rückführung (PR #229) kann der
+Benutzer nun für zwei terminale Zustände ein getrenntes V3-Archivangebot
+einholen. `(O, ∅, S)` erlaubt KEEP_ORIGINAL, `(S, O, ∅)` KEEP_STAGE
+in der Reihenfolge Slot / Backup / Stage. Der Gap `(∅, O, S)`
+erlaubt kein Archivangebot. O und S stehen jeweils für exakt gebundene
+Objektidentität, Größe und vollständigen SHA-256-Fingerprint.
+
+![Zwei terminale Zustände und eine erneut überprüfte Entscheidung](figures/d1-recovery-archive-v3.svg)
+
+Wie im V2-Modell wählt der Benutzer genau eine Nummer 0 bis 9999
+(`DMSR0000.RCV` bis `DMSR9999.RCV`), deren Leaf weder belegtes
+Ziel noch Alias einer aufgezeichneten Rolle sein darf. Nur ein
+tatsächlich fehlender Leaf im gehaltenen Save-Verzeichnis ist
+zulässig; keine Reservierung, kein neuer Archiv-Datenhandle und kein
+Ersatzname. Das Scope bleibt auf maximal 13 Keys begrenzt.
+Die beiden lesenden Beobachtungen prüfen jeweils das DGSS-Paar,
+die Save-Absicht bzw. ausgewählte Restore-Quelle und das gesamte
+persistente V3-Ressourcenmanifest. Die exakten 948 Receipt-Bytes,
+Identitäten, Scope-Metadaten, Rollen und gewählte Archivnummer müssen
+übereinstimmen. V2 vergleicht weiter zusätzlich seine volatilen
+Ressourcendigests. Auch ein kohärent neu geschriebenes Manifest oder
+eine reine Metadatenänderung zwischen Anzeige und Entscheidung erzeugt
+STALE. Während der Benutzer entscheidet, sind alle Handles geschlossen.
+Cancel oder inkompatible Wahl verbrauchen das Angebot ohne neue I/O.
+
+MATCHED ist eine erneute rein lesende Bestätigung, keine Erlaubnis,
+aus altem Scope direkt einen Rename auszuführen. Original, Stage,
+Backup und Receipt bleiben exakt unverändert. Die aktuelle
+Validierung bleibt INCOMPLETE (3/3 pending). Erst der getrennte
+V3-Archiv-Move darf künftig ein neues gehaltenes Scope für genau
+einen no-replace Rename aufbauen.
+
+[Detailvertrag](../file-formats/D1_RECOVERY_ARCHIVE_V3.md),
+[gemeinsamer Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py),
+[C89-Modell](../../modern/platform/dms_recovery_archive.c),
+[nativer Adapter](../../modern/platform/dms_recovery_binding_win32.c).
+Die synthetische Matrix erweitert die V2-Archivbestätigung um den
+persistenten V3-Vergleich, echte terminale Prozessabbrüche (5/7) und
+aus einem echten Gap (6) explizit zurückgeführte Originale. Beide
+Zustände werden für Save und Restore getestet; maximale Ressourcenliste,
+verspätete Prioritätsprobes, kohärente Manifeständerung, inkompatible
+Schemata und freigegebene Leserschaft sind abgedeckt. Vollständige Byte-
+und ID-Vergleiche vor/nach Angebot und Bestätigung.
+Lokal GCC 14.2 strikt C89/UBSan: Archiv 28230/28230, Review 4140/4140,
+Sequenz 1673/1673, V3-Codec 17757/17757; Python 3.12.16 Syntax geprüft.
+Native CI steht noch aus. Keine Produktions-Editor-Integration,
+vollständige historische Authentifizierung oder Stromausfallgarantie.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4896,7 +4947,8 @@ keine historische Echtheitszusage oder Stromausfallgarantie.
    Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
    Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
-   V3-Rückführung mit erneuter Manifestprüfung. V3-Archivbestätigung/-ausführung,
+   V3-Rückführung mit erneuter Manifestprüfung. Darauf folgt die rein
+   lesende V3-Archivbestätigung. V3-Archiv-Ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

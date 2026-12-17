@@ -131,6 +131,18 @@ DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer *
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *report);
 
+/* Separate schema-3 terminal offer. Both observations must independently
+   match the persistent resource manifest and the exact selected archive
+   destination; all handles are released. Still no V3 archive move API. */
+typedef struct DmsBoundV3ArchiveOffer DmsBoundV3ArchiveOffer;
+DmsBoundV3ArchiveOffer *dms_d1_bound_v3_archive_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, unsigned int number,
+    DmsArchiveOffer *kind, DmsBoundRecoveryReport *report);
+void dms_d1_bound_v3_archive_discard(DmsBoundV3ArchiveOffer *offer);
+DmsRecoveryConfirmation dms_d1_bound_v3_archive_confirm(DmsBoundV3ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *report);
+
 /* Distinguish a declined/obsolete proposal from an attempted mutation
    and an observed completion. UNVERIFIED means do not retry or roll
    back: the observed namespace no longer establishes the outcome. */

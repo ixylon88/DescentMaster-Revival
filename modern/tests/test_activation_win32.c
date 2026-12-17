@@ -1553,24 +1553,31 @@ static int confirm_gap_cli(const char *saves, const char *game, const char *sour
 
 /* Same real UI gap as the recovery confirmation, but a distinct
    terminal disposition and explicitly selected archive number. */
-static int archive_v2_cli(const char *saves, const char *game, const char *number,
-    const char *source, int execute)
+static int archive_cli(const char *saves, const char *game, const char *number,
+    const char *source, int execute, int schema3)
 {
     DmsBoundRecoveryReport r, repeated;
     DmsBoundArchiveMoveReport move, repeat_move;
-    DmsBoundV2ArchiveOffer *shown;
+    DmsBoundV2ArchiveOffer *shown = NULL;
+    DmsBoundV3ArchiveOffer *shown3 = NULL;
     DmsArchiveOffer kind;
     DmsArchiveChoice choice;
     int result, repeat;
     char line[32], *end;
     unsigned long n = strtoul(number, &end, 10);
     if (end == number || *end || n > DMS_ARCHIVE_COUNT) return 2;
-    shown = dms_d1_bound_v2_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
-    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u\n",
+    if (schema3 && execute) return 2;
+    if (schema3) shown3 = dms_d1_bound_v3_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
+    else shown = dms_d1_bound_v2_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
+    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u",
            (int)kind, (int)r.status, (int)r.state, (int)r.scope.status,
            r.pair.original.candidate.pending, r.pair.staged.candidate.pending);
+    if (schema3) printf(" resources=%d/%d count=%u",
+        r.resources_checked, r.resources_matched, r.resource_count);
+    printf("\n");
     if (fflush(stdout) != 0 || !fgets(line, sizeof(line), stdin)) {
-        dms_d1_bound_v2_archive_discard(shown);
+        if (schema3) dms_d1_bound_v3_archive_discard(shown3);
+        else dms_d1_bound_v2_archive_discard(shown);
         return 2;
     }
     if (!strcmp(line, "original\n")) choice = DMS_ARCHIVE_ACCEPT_ORIGINAL;
@@ -1583,6 +1590,10 @@ static int archive_v2_cli(const char *saves, const char *game, const char *numbe
         repeat = (int)dms_d1_bound_v2_archive_execute(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
             saves, game, source, &repeat_move);
         r = move.recovery; repeated = repeat_move.recovery;
+    } else if (schema3) {
+        result = (int)dms_d1_bound_v3_archive_confirm(&shown3, choice, saves, game, source, &r);
+        repeat = (int)dms_d1_bound_v3_archive_confirm(&shown3, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+            saves, game, source, &repeated);
     } else {
         result = (int)dms_d1_bound_v2_archive_confirm(&shown, choice, saves, game, source, &r);
         repeat = (int)dms_d1_bound_v2_archive_confirm(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
@@ -1593,7 +1604,9 @@ static int archive_v2_cli(const char *saves, const char *game, const char *numbe
            (int)result, (int)r.status, (int)r.state, (int)r.scope.status,
            r.scope.opened, r.evidence_matched, r.pair.original.candidate.pending,
            r.pair.staged.candidate.pending, (int)repeat, repeated.scope.opened,
-           shown == NULL);
+           schema3 ? shown3 == NULL : shown == NULL);
+    if (schema3) printf(" resources=%d/%d count=%u",
+        r.resources_checked, r.resources_matched, r.resource_count);
     if (execute) printf(" attempted=%d renamed=%d error=%lu",
         move.attempted, move.renamed, move.win32_error);
     printf("\n");
@@ -1722,9 +1735,11 @@ int main(int argc, char **argv)
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--execute-v3-return"))
         return confirm_gap_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 1, 1);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v2-archive"))
-        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0);
+        return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0, 0);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--execute-v2-archive"))
-        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1);
+        return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1, 0);
+    if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v3-archive"))
+        return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_cli(argv + 2, &intent, 0, NULL, 0U);
@@ -1784,6 +1799,12 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v3_confirm(NULL, DMS_CHOICE_RETURN_ORIGINAL,
           "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
           "V3 return requires a previously offered snapshot");
+    check(dms_d1_bound_v3_archive_confirm(NULL, DMS_ARCHIVE_CANCEL,
+          NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened &&
+          !report.resources_checked, "V3 archive cancel has no I/O");
+    check(dms_d1_bound_v3_archive_confirm(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
+          "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened &&
+          !report.resources_checked, "V3 archive requires offer");
     check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_CANCEL,
           NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened,
           "V2 archive cancel never acquires files");
