@@ -160,6 +160,53 @@ static void stage_checks(void)
 #endif
 }
 
+#ifdef _WIN32
+static void preparation_checks(void)
+{
+    DmsReadScope *s;
+    DmsRecoveryScopeEvidence evidence;
+    FILE *f, *writer, *reader;
+    HANDLE h;
+    int created;
+    remove(three);
+    s = dms_read_scope_create_recovery(0);
+    f = get(s, one);
+    check(f && put(s, f) == 0, "strict read-only source");
+    check(!dms_read_scope_stage_begin(s, three, &created) && !created,
+        "ordinary recovery cannot create stage");
+    finish(s, DMS_SCOPE_ARGUMENT, 1U, 0U, 0U);
+
+    s = dms_read_scope_create_preparation(three, 0);
+    f = get(s, one);
+    check(f && put(s, f) == 0, "strict preparation source");
+    check(!dms_read_scope_recovery_evidence(s, &evidence),
+        "preparation cannot export confirmation evidence");
+    check(!dms_read_scope_stage_begin(s, two, &created) && !created,
+        "strict preparation refuses undesignated stage");
+    finish(s, DMS_SCOPE_ARGUMENT, 1U, 0U, 0U);
+
+    s = dms_read_scope_create_preparation(three, 1);
+    f = get(s, one);
+    check(f && put(s, f) == 0, "strict preflight source");
+    writer = dms_read_scope_stage_begin(s, three, &created);
+    check(writer && created && fputc('Q', writer) == 'Q' &&
+        dms_read_scope_stage_seal(s, writer), "strict stage created and sealed");
+    check(dms_read_scope_check(s) == DMS_SCOPE_STABLE_OBSERVED,
+        "strict stage binding stable");
+    h = CreateFileA(three, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE |
+        FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    check(h == INVALID_HANDLE_VALUE, "strict stage denies competing reader");
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    check(!DeleteFileA(three), "strict stage denies competing deletion");
+    reader = get(s, three);
+    check(reader && reader == writer && fgetc(reader) == 'Q' && put(s, reader) == 0,
+        "strict parser reuses same writer");
+    finish(s, DMS_SCOPE_STABLE_OBSERVED, 2U, 0U, 1U);
+    check(byte_is(three, 'Q') && byte_is(one, 'A') && remove(three) == 0,
+        "strict stage and source preserved after release");
+}
+#endif
+
 static void capacity_checks(void)
 {
     DmsReadScope *s = dms_read_scope_create();
@@ -298,10 +345,15 @@ int dms_test_read_scope(void)
     finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
 #endif
     stage_checks();
+#ifdef _WIN32
+    preparation_checks();
+#endif
     capacity_checks();
 #ifndef _WIN32
     check(dms_read_scope_create_rotation(one) == NULL,
           "POSIX does not claim exclusive rotation capability");
+    check(dms_read_scope_create_preparation(three, 1) == NULL,
+          "POSIX does not claim strict preparation capability");
     check(dms_read_scope_create_recovery_move(one, 1) == NULL,
           "POSIX does not claim exclusive receipt archive capability");
 #endif

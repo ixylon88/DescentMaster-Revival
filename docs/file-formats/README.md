@@ -12,6 +12,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 receipt-bound independent Restore source](D1_RECOVERY_RESTORE_SOURCE.md)
 - [D1 activation receipt schema 2: independent intent](D1_ACTIVATION_RECEIPT_V2.md)
 - [D1 native schema-2 receipt preparation](D1_ACTIVATION_PREPARE_V2.md)
+- [D1 continuous schema-2 Stage and receipt preparation](D1_CONTINUOUS_PREPARE_V2.md)
 - [D1 native schema-2 receipt-bound recovery](D1_RECOVERY_RECEIPT_V2.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

@@ -36,6 +36,17 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *scope, const char *path,
     int *created);
 int dms_read_scope_stage_seal(DmsReadScope *scope, FILE *writer);
 
+/* Copy a previously independently reviewed plan, or a validated Restore
+   source with count=0, using the original held source and sealed writer.
+   The caller must checkpoint and validate BEFORE calling this helper. */
+int dms_read_scope_copy_stage(DmsReadScope *scope, const char *source, const char *stage,
+    const DmsBytePatch *bytes, unsigned int count, int *created, int *retained);
+
+/* Strict Win32 preparation scope: same recovery capacity and ordinary
+   read acquisition rules, plus one explicitly designated .tmp creation.
+   No DELETE, rotation, recovery handoff or exported offer evidence. */
+DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source);
+
 /* Experimental Win32 rotation acquisition only; never used by the DGSS
    diagnostic or editor. POSIX returns NULL: it cannot enforce the
    equivalent sharing contract. The designated original and the sole

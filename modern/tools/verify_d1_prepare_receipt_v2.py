@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import zlib
 
-from verify_d1_archive_edits import BASE, edit
+from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
 from verify_d1_installation import contents, header, hog
 from verify_d1_installation_review import MODES, intent_values
@@ -243,10 +243,178 @@ def synthetic(exe):
           'total:', sum(wanted.values()))
 
 
+def continuous(exe):
+    """No existing Stage. Check both newly created objects and every old binding."""
+    k = api()
+    raw, _, rdl, _, _, _ = fixture()
+    data, other = bytes(header(raw)), bytes(header(raw, 2))
+    default_intent, default_output, default_plan = edit(data, 31)
+    stats = Counter()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        def trial(status, *, left=data, intent=default_intent, output=default_output,
+                  patches=default_plan, restore=False, source_data=default_output,
+                  source_same_dir=False, setup=None, select=None, lock=None,
+                  leaves=LEAVES, expected=None, quarantine=False, race=False,
+                  two_missions=False):
+            with tempfile.TemporaryDirectory(dir=root) as case_name:
+                case = Path(case_name)
+                saves, game, history = (case / n for n in ('saves', 'game', 'history'))
+                for folder in (saves, game, history):
+                    folder.mkdir()
+                slot, backup, stage = (saves / leaf for leaf in LEAVES)
+                receipt = saves / RECEIPT
+                slot.write_bytes(left)
+                (game / 'DESCENT.PIG').write_bytes(valid_pig())
+                (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) +
+                                                  hog('LEVEL02.RDL', rdl)[3:])
+                historical = (saves if source_same_dir else history) / 'selected.bak'
+                if two_missions:
+                    assert restore
+                    for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
+                        (game / (mission + '.MSN')).write_text(
+                            f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                            encoding='ascii')
+                        (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
+                    (game / 'DESCENT.HOG').write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
+                    slot.write_bytes(bytes(header(raw, 1, b'FIRST')))
+                    source_data = output = bytes(header(raw, 1, b'SECOND'))
+                if restore and source_data is not None:
+                    historical.write_bytes(source_data)
+                if setup:
+                    setup(saves, game, historical)
+                source = (select(saves, game, historical) if select else historical) if restore else None
+                request = None if restore else intent
+                cmd = commands(exe, saves, game, request, source, leaves)
+                cmd[1] = '--create-v2-restore' if restore else '--create-v2-save'
+                if not restore:
+                    cmd += [str(v) for p in patches for v in
+                            (p.file_offset, p.original_value, p.new_value)]
+
+                def snapshot():
+                    return {str(p.relative_to(case)): (p.read_bytes(), identity(k, p))
+                            if p.is_file() else ('directory', identity(k, p))
+                            for p in case.rglob('*')}
+
+                before = snapshot()
+                h = open_handle(k, lock(saves, game, historical), 0x80000000, 0) if lock else None
+                try:
+                    if race:
+                        children = [subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE,
+                                                     stderr=subprocess.PIPE) for _ in range(2)]
+                        results = []
+                        for child in children:
+                            stdout, stderr = child.communicate(timeout=30)
+                            results.append(result(subprocess.CompletedProcess(cmd, child.returncode,
+                                                                              stdout, stderr)))
+                        assert sum(r['status'] == '7' for r in results) == 1, results
+                        loser = next(r for r in results if r['status'] != '7')
+                        assert loser['stage'] == loser['receipt'] == '0/0', results
+                        r = next(r for r in results if r['status'] == '7')
+                        stats['concurrent loser held'] += 1
+                    else:
+                        r = run(cmd)
+                finally:
+                    if h is not None:
+                        assert k.CloseHandle(h)
+                assert r['status'] in tuple(map(str, status if isinstance(status, tuple) else (status,))), r
+                if expected:
+                    assert all(r[key] == str(value) for key, value in expected.items()), (r, expected)
+                after = snapshot()
+                if r['status'] == '7':
+                    assert r['stage'] == '1/1' and r['preflight'] == ('0/1' if restore else '1/0'), r
+                    assert stage.read_bytes() == output, r
+                    assert receipt.read_bytes() == oracle(k, saves, request, source), r
+                    assert not backup.exists()
+                    complete = after.copy()
+                    after.pop(str(stage.relative_to(case)))
+                    after.pop(str(receipt.relative_to(case)))
+                    assert after == before, r
+                    repeat = run(cmd)
+                    assert repeat['status'] == '2' and repeat['stage'] == repeat['receipt'] == '0/0', repeat
+                    args = [str(exe), '--bound-v2-recovery', str(saves), str(game)]
+                    if restore:
+                        args.append(str(source))
+                    recovered = subprocess.run(args, capture_output=True, text=True)
+                    fields = dict(item.split('=', 1) for item in recovered.stdout.split())
+                    assert recovered.returncode == 3 and not recovered.stderr, recovered
+                    assert fields['status'] == '6' and fields['state'] == '2' and fields['scope'] == '1', fields
+                    assert complete == snapshot(), fields
+                    stats['Restore prepared' if restore else 'Save prepared'] += 1
+                    stats['repeat held'] += 1
+                    stats['fresh V2 recovery observed'] += 1
+                elif quarantine:
+                    assert r['stage'] == '1/1' and r['receipt'] == '0/0', r
+                    assert stage.read_bytes() == output
+                    after.pop(str(stage.relative_to(case)))
+                    assert after == before
+                    stats['quarantined Stage'] += 1
+                else:
+                    assert r['stage'] == r['receipt'] == '0/0' and after == before, r
+                    stats['held before creation'] += 1
+
+        for groups, noop in MODES:
+            intent, output, patches = edit(data, groups, noop)
+            trial(7, intent=intent, output=output, patches=patches,
+                  expected={'opened': 4, 'missing': 2})
+        trial(7, race=True)
+        for bad in (default_plan[:-1], [default_plan[0], *default_plan],
+                    list(reversed(default_plan)), [Patch(default_plan[0].file_offset,
+                    default_plan[0].original_value ^ 1, default_plan[0].new_value), *default_plan[1:]]):
+            trial(8, patches=bad, expected={'preflight': '4/0'})
+        invalid, _, plan = edit(data, 0)
+        invalid.lives = 256
+        trial(8, intent=invalid, patches=plan, expected={'preflight': '4/0'})
+        invalid, edited, _ = edit(data, 31)
+        invalid.laser = 255
+        bad = bytearray(edited)
+        bad[BASE+42] = 255
+        patches = [Patch(i, a, b) for i, (a, b) in enumerate(zip(data, bad)) if a != b]
+        trial(3, intent=invalid, output=bytes(bad), patches=patches, quarantine=True,
+              expected={'preflight': '1/0', 'pair': 3})
+        trial(8, left=b'DGSS', expected={'preflight': '3/0'})
+        trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
+        trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
+        trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))
+        trial(2, setup=lambda s,g,h: (s / LEAVES[2]).write_bytes(b'occupied'))
+        trial(2, setup=lambda s,g,h: (s / LEAVES[2]).mkdir())
+        trial(2, setup=lambda s,g,h: os.link(s / LEAVES[0], s / LEAVES[2]))
+        trial(2, setup=lambda s,g,h: (s / RECEIPT).write_bytes(b'active'))
+        trial(2, setup=lambda s,g,h: (s / RECEIPT).mkdir())
+        trial(2, setup=lambda s,g,h: (s / LEAVES[0]).unlink())
+        trial(1, lock=lambda s,g,h: s / LEAVES[0])
+        trial(1, setup=lambda s,g,h: os.link(s / LEAVES[0], s / 'alias.sav'))
+        for leaves in ((LEAVES[0], LEAVES[1], 'active.sg1'), (LEAVES[0], LEAVES[1], RECEIPT),
+                       (LEAVES[0], 'SLOT.SG0', LEAVES[2]), (LEAVES[0], LEAVES[1], 'bad:stage.tmp')):
+            trial(0, leaves=leaves)
+
+        trial(7, restore=True, expected={'opened': 5, 'missing': 2})
+        trial(7, restore=True, source_data=other, output=other, expected={'context': 2})
+        trial(7, restore=True, source_data=data, output=data, source_same_dir=True)
+        trial(7, restore=True, two_missions=True, expected={'opened': 9, 'missing': 3, 'context': 2})
+        for malformed in (b'', b'DGSS', default_output[:-1], default_output + b'\0'):
+            trial(8, restore=True, source_data=malformed, expected={'preflight': '0/3'})
+        trial(4, restore=True, source_data=None)
+        trial(4, restore=True, select=lambda s,g,h: s / LEAVES[0])
+        trial(4, restore=True, select=lambda s,g,h: s / LEAVES[2])
+        trial(1, restore=True, lock=lambda s,g,h: h)
+        trial(1, restore=True, setup=lambda s,g,h: os.link(h, h.with_name('alias.bak')))
+        trial(0, restore=True, select=lambda s,g,h: str(h) + ':stream')
+
+        for args in (['--create-v2-save', str(root), str(root), *LEAVES],
+                     ['--create-v2-restore', str(root), str(root), *LEAVES]):
+            p = subprocess.run([str(exe), *args], capture_output=True, text=True)
+            assert p.returncode == 2 and not p.stdout and not p.stderr, p
+            stats['CLI argument rejects'] += 1
+    print('Synthetic native schema-2 continuous preparation:', dict(stats), 'total:', sum(stats.values()))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
+    parser.add_argument('--create', action='store_true', help='create Stage and receipt continuously')
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve())
+    (continuous if args.create else synthetic)(args.exe.resolve())

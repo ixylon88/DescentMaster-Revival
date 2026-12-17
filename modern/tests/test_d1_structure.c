@@ -358,21 +358,10 @@ static int review_installation_cli(int argc, char **argv, int with_output)
     DmsBytePatch bytes[64];
     DmsD1InstallationReviewReport r;
     DmsD1ReviewStatus result;
-    unsigned long offset, before, after;
-    unsigned int i, count;
-    int start = with_output ? 5 : 4, at;
-    if (argc < start+16 || (argc-start-16)%3 || (argc-start-16)/3 > 64) return 2;
-    if (!intent_args(argv + start, &intent)) return 2;
-    count = (unsigned int)((argc-start-16)/3);
-    for (i = 0U; i < count; ++i) {
-        at = start+16+3*(int)i;
-        if (!unsigned_arg(argv[at], 2147483647UL, &offset) ||
-            !unsigned_arg(argv[at+1], 255UL, &before) ||
-            !unsigned_arg(argv[at+2], 255UL, &after)) return 2;
-        bytes[i].file_offset = (long)offset;
-        bytes[i].original_value = (unsigned char)before;
-        bytes[i].new_value = (unsigned char)after;
-    }
+    unsigned int count;
+    int start = with_output ? 5 : 4;
+    if (argc < start+16 || !intent_args(argv + start, &intent) ||
+        !patch_args(argc-start-16, argv+start+16, bytes, 64U, &count)) return 2;
 #ifdef DMS_NATIVE_READ_SCOPE
     if (!strcmp(argv[1], "--prepare-guarded-stage")) {
         DmsD1PrepareReport prepared;
