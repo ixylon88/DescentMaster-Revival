@@ -4453,6 +4453,72 @@ oder Legacy-Dateisystemen. Keine privaten Originalspieldaten,
 keine Ladetests, keine neue Produktions-Schreibfreigabe
 (Pending 3/3).
 
+**CI (Code-Commit `c3feb22c0fb54e69adf89fafa1ee94f480b29573`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50138869310)
+GCC/Linux und MSVC/x86 grün. **130/130 neue native Beobachtungen**:
+18 bytegenau verifizierte Receipts (13 Save, 5 Restore), 18
+Wiederholungs-Holds, 36 Holds alter Reader, 18 Holds alter V2-
+Aktivierung, 1 konkurrierender Prozess gehalten, 35 Holds vor
+Erzeugung, 2 quarantänisierte Stages ohne Receipt, 2 CLI-Holds.
+Alle erwarteten Ressourcen-/Open-/Missing-Zahlen und Dateibaum-
+Orakel bestanden, kein Move. 747/747 native Handle-Fähigkeits-
+prüfungen und 111/111 Windows-Scope. V3-Codec Linux 17757/17757,
+MSVC 17754/17754. Vorherige native V2-Matrizen erneut grün:
+84/84 Receipt-Vorbereitung, 74/74 kontinuierliche Vorbereitung,
+78/78 Aktivierung, 145/145 Prozessabbrüche, 89/89 Recovery,
+57/57 Bestätigung, 61/61 Rückführung, 82/82 Archivbestätigung,
+86/86 Archiv-Ausführung. Beide Hosts 2842/2842 Review und
+22122/22122 Archivmodell.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50138869325)
+grün, ohne native Schema-3-Ausführung.
+
+## Persistentes Ressourcenmanifest: lesende Schema-3-Recovery (PR #225)
+
+Ein neuer Prozess darf nach einem Abbruch nicht aus einer noch
+plausiblen Levelgeometrie auf dieselben Ressourcen schließen. Das
+Schema-3-Receipt aus PR #224 speichert den damals tatsächlich
+konsultierten Satz einschließlich höher priorisierter fehlender
+Dateien. Bei Recovery wird der Satz **unabhängig neu ermittelt**.
+
+![Vergleich des vorbereiteten und frisch beobachteten Ressourcenmanifests](figures/d1-recovery-receipt-v3.svg)
+
+Für die drei geordneten Namenszustände (O, ∅, S), (∅, O, S)
+und (S, O, ∅) prüfen wir zunächst die tatsächlichen Objekte,
+die vollständigen DGSS-Paare und die persistierte Save-Absicht bzw.
+die separat ausgewählte Restore-Quelle. Die Spielverzeichnis-ID muss
+übereinstimmen. Danach bestimmen wir aus dem gehaltenen Cache den
+frischen kanonischen Satz M' statt anhand der Namen im Receipt zu
+öffnen. Für jedes tatsächlich konsultierte Blatt enthält M'
+Präsenz, Datei-ID, Länge und SHA-256 (bei Abwesenheit Nullevidenz).
+Wir kodieren mit M' und der aktuellen Spielverzeichnis-ID die bereits
+unabhängig geprüfte Paar-/Intent-Evidenz erneut. Nur die bytegenaue
+Gleichheit der 948 Bytes, einschließlich der CRC, mit dem erneut
+gelesenen Receipt und eine stabile Scope-Endprüfung ergeben
+INCOMPLETE. Andernfalls Hold, auch wenn beide DGSS weiterhin
+plausibel sind. Pro konsultierter vorhandener Ressource bleibt es
+bei einem geöffneten Datenhandle; fehlende Pfade werden mitgeführt.
+
+**Reproduktion:** [PR #225](https://github.com/ixylon88/DescentMaster-Revival/pull/225),
+[Formatvertrag](../file-formats/D1_RECOVERY_RECEIPT_V3.md),
+[Recovery-Modell](../../modern/platform/dms_recovery_review.c),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[nativer Fixture-Treiber](../../modern/tools/verify_d1_bound_recovery_v3.py).
+Lokal GCC 14.2 C89/UBSan: 3624/3624 Review (inklusive 125
+Namensbeobachtungen je V3-Operation), 22122/22122 Archivmodell.
+Python-Syntax und SVG-XML geprüft. Native Windows-Prüfungen
+werden separat durch CI ausgeführt: echte V3-Vorbereitung mit
+unabhängigem 948-Byte-Oracle, neuer Prozess, alle Layouts,
+Save-/Restore-Kontexte, Änderungen bei gleicher ID/Länge/FILETIME,
+fehlende oder neu vorhandene Ressourcen, bytegleicher Ersatz,
+unbenutzte und wiederhergestellte Daten sowie CRC-korrekte
+abweichende Ressourcenlisten. Kein privater Spielstand.
+
+Das ist Bindung an die *Vorbereitung*, nicht an den historischen
+Zeitpunkt des Spielstands. Keine V3-Bestätigung, Archivierung,
+Aktivierung, Rückführung oder UI-Schreibfreigabe. Pending 3/3.
+Stromausfall, vollständige Verzeichnisverankerung und Legacy-
+Dateisysteme bleiben separat offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4504,8 +4570,9 @@ keine Ladetests, keine neue Produktions-Schreibfreigabe
    die Bestätigung bzw. explizite Ausführung von Recovery-Angeboten.
    PR #223 definiert und prüft den Schema-3-Codec für persistente
    Ressourcenidentität. PR #224 ergänzt die native durchgehende
-   Erfassung/Ablage vor jeder Rotation. Frischer Ressourcenvergleich,
-   Schema-3-Recovery und Aktivierung, Produktions-UI, vollständige
+   Erfassung/Ablage vor jeder Rotation. PR #225 ergänzt die lesende
+   Schema-3-Recovery mit frischem persistentem Ressourcenvergleich.
+   Schema-3-Aktivierung, Bestätigung und Ausführung, Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

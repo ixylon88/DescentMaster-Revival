@@ -118,3 +118,23 @@ V3, 2842/2842 review and 22122/22122 archive. Existing guarded review
 33 report comparisons, 27 pair observations and Stage matrix passed;
 Python syntax and SVG XML checked. Native V3 behavior must be
 verified on MSVC/x86 CI, not inferred from Linux.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50138869310)
+for code commit `c3feb22c0fb54e69adf89fafa1ee94f480b29573`
+passed GCC/Linux and MSVC/x86. **130/130 new native observations**:
+18 exact oracle-matched preparations (13 Save, 5 Restore), 18 repeated
+preparation holds, 36 V1/V2 discovery holds, 18 old V2 activation holds,
+1 competing process held, 35 holds before creation, 2 quarantined
+Stages without receipt and 2 invalid CLI requests. All expected
+resource counts / native data open and missing counts matched; no
+move. Native handle capability 747/747 (12 additional checks), read
+scope 111/111. V3 codec 17757/17757 Linux and 17754/17754 MSVC.
+Existing V2 native observations unchanged: preparation 84/84,
+continuous preparation 74/74, activation 78/78, interruption 145/145,
+recovery 89/89, confirmation 57/57, return execution 61/61, archive
+confirmation 82/82 and archive execution 86/86. Both hosts passed
+2842/2842 review and 22122/22122 archive model checks.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50138869325)
+passed; it does not execute native V3 preparation.
+
+**Continuation (PR #225):** [Native read-only schema-3 recovery](D1_RECOVERY_RECEIPT_V3.md).

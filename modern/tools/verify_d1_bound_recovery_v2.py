@@ -18,8 +18,9 @@ from verify_d1_prepare_receipt_v2 import commands, oracle, run
 from verify_d1_streaming_positions import fixture
 
 
-def review(exe, saves, game, source=None):
-    cmd = [str(exe), '--bound-v2-recovery', str(saves), str(game)]
+def review(exe, saves, game, source=None, *, schema3=False):
+    cmd = [str(exe), '--bound-v3-recovery' if schema3 else '--bound-v2-recovery',
+           str(saves), str(game)]
     if source is not None:
         cmd.append(str(source))
     p = subprocess.run(cmd, capture_output=True, text=True)

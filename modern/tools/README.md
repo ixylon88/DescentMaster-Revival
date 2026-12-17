@@ -3684,3 +3684,17 @@ Python 3 on native Windows (MSVC/x86 diagnostic build from CI).
 It simulates rotation states using disposable files, then verifies that
 recovery changes neither file contents nor IDs. See the
 [format contract, commands, tests and limitations](../../docs/file-formats/D1_RECOVERY_RECEIPT_V2.md).
+
+
+### D1 read-only schema-3 receipt recovery
+
+`python modern/tools/verify_d1_bound_recovery_v3.py modern/out/dms-activation-win32-tests.exe`
+requires native Windows, Python 3 and the same MSVC/x86 diagnostic as schema 2.
+The driver prepares a real V3 receipt (independent 948-byte oracle),
+closes that process, arranges synthetic rotation layouts, and compares
+bytes and IDs before and after recovery. It additionally proves holds
+for resource changes that preserve identity, length and raw FILETIME
+metadata. The shared native fixture module now supplies the existing
+replacement and metadata-preserving mutation helpers for both the
+V2 confirmation and V3 recovery drivers. No private files or assets
+are needed. See [the V3 contract](../../docs/file-formats/D1_RECOVERY_RECEIPT_V3.md).

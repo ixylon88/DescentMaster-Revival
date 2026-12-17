@@ -17,7 +17,8 @@ typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_INCOMPLETE,
     DMS_BOUND_EDIT_HELD,
     DMS_BOUND_RESTORE_HELD,
-    DMS_BOUND_ARCHIVE_HELD /* eligible pair but no terminal archive offer */
+    DMS_BOUND_ARCHIVE_HELD, /* eligible pair but no terminal archive offer */
+    DMS_BOUND_RESOURCE_HELD /* V3 persistent resource evidence did not match */
 } DmsBoundRecoveryStatus;
 
 typedef struct DmsBoundRecoveryReport {
@@ -33,7 +34,9 @@ typedef struct DmsBoundRecoveryReport {
     DmsD1IntegrityStatus edit_status; /* raw result; only final status is authoritative */
     int restore_required, restore_checked, restore_reobserved;
     DmsD1IntegrityStatus restore_status;
-    int restore_record_matched; /* schema 2 only: parent and full source fingerprint */
+    int restore_record_matched; /* schema 2/3: parent and full source fingerprint */
+    int resources_checked, resources_matched; /* V3 current manifest comparison */
+    unsigned int resource_count; /* fresh canonical set, including absent probes */
 } DmsBoundRecoveryReport;
 
 /* Explicit local save and game directories. Derive operation and roles
@@ -72,6 +75,13 @@ DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source,
     DmsBoundRecoveryReport *report);
 
+
+/* Explicit schema 3 read-only recovery, including fresh independent
+   resource resolution and full persistent manifest comparison. No offer,
+   no move and no fallback. INCOMPLETE still has both pending bits. */
+DmsBoundRecoveryStatus dms_d1_bound_v3_recovery(const char *save_dir,
+    const char *game_dir, const char *backup_source,
+    DmsBoundRecoveryReport *report);
 
 /* Opaque ephemeral evidence, not a capability. Only an independently
    validated V2 gap (O in backup, empty slot, S at stage) yields an offer.

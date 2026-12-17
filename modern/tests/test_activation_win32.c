@@ -1425,7 +1425,8 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
     const char *restore_source, int v2)
 {
     DmsBoundRecoveryReport r;
-    if (v2) dms_d1_bound_v2_recovery(saves, game, restore_source, &r);
+    if (v2 == 2) dms_d1_bound_v3_recovery(saves, game, restore_source, &r);
+    else if (v2) dms_d1_bound_v2_recovery(saves, game, restore_source, &r);
     else if (restore_source) dms_d1_bound_restore_recovery(saves, game, restore_source, &r);
     else if (intent) dms_d1_bound_save_recovery(saves, game, intent, &r);
     else dms_d1_bound_recovery(saves, game, &r);
@@ -1441,6 +1442,8 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
            r.edit_required, r.edit_checked, (int)r.edit_status,
            r.restore_required, r.restore_checked, (int)r.restore_status, r.restore_reobserved);
     if (v2) printf(" record=%d", r.restore_record_matched);
+    if (v2 == 2) printf(" resources=%d/%d count=%u",
+        r.resources_checked, r.resources_matched, r.resource_count);
     printf("\n");
     return r.status == DMS_BOUND_INCOMPLETE ? 3 : 1;
 }
@@ -1625,6 +1628,8 @@ int main(int argc, char **argv)
         return bound_cli(argv[2], argv[3], NULL, argv[4], 0);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--bound-v2-recovery"))
         return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 1);
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--bound-v3-recovery"))
+        return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 2);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v2-recovery"))
         return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 0);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--execute-v2-return"))
