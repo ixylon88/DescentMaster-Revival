@@ -4627,6 +4627,52 @@ V3-Vorbereitung 130 und V3-Recovery 185.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215322)
 grün, ohne native V3-Ausführung.
 
+## Schema-3-Aktivierung: echte Prozessabbrüche und persistente Recovery (PR #227)
+
+Die sieben tatsächlichen Win32-Abbruchgrenzen aus PR #221 werden nun
+auch auf den vollständigen Schema-3-Pfad angewandt.
+Nur die mit `DMS_ACTIVATION_TEST_CHECKPOINTS` gebaute Testdiagnose
+kann nach expliziter CLI-Auswahl mitten in der Aktivierung den Prozess
+ohne normalen Abschluss beenden. Es gibt keine neue Produktionsfunktion.
+
+![Sieben Abbruchgrenzen und frische Prüfung des Ressourcenmanifests](figures/d1-activation-interrupt-v3.svg)
+
+Sechs synthetische Profile (veränderter und unveränderter Save,
+Restore mit anderem Level bzw. identischen Bytes, Custom-Mission
+mit fehlendem alternativem HOG sowie Restore über zwei Missionen
+mit acht Manifest-Einträgen) ergeben 42 tatsächliche Prozessabbrüche.
+O und S sind auch bei Bytegleichheit verschiedene physische Objekte.
+Vor der vollständigen Receipt-Ablage (Punkte 1–4) fehlt eine
+verifizierbare Bindung; danach (5–7) muss ein neuer Prozess das
+948-Byte-Receipt, die jeweilige Rollenverteilung, unabhängige
+Änderungsabsicht und das persistente Ressourcenmanifest prüfen.
+Der unabhängige Python-Oracle verwendet die erwarteten Objektleaves
+und explizit aus dem Fixture abgeleitete Ressourcen, nicht die
+vom Receipt vorgegebenen Namen.
+
+Für jeden der 18 Fälle mit vollständigem Receipt wird nach dem
+Prozessende ein Ressourcenbyte unter unveränderten Identitäts-,
+Längen- und Zeitmetadaten geändert und separat eine zuvor fehlende
+höher priorisierte Leveldatei hinzugefügt. Beide Fälle müssen
+Ressourcen-Hold (Status 10) ergeben, obwohl das Spielstandpaar und
+seine Rollen weiterhin verifiziert sind. Nach Rücknahme der
+Testmutation muss der Manifestvergleich wieder passen. Alle
+Beobachtungen sind lesend. V1/V2-Recovery und V2-Rückführung bzw.
+Archivierung dürfen niemals ein Schema-3-Receipt als Erlaubnis
+interpretieren; V3- und V2-Aktivierungswiederholungen halten vor
+jeder neuen Anlage ab Punkt 2. Verglichen wird nach jeder Aktion
+der gesamte synthetische Dateibaum einschließlich Bytes und IDs.
+
+[Formatvertrag](../file-formats/D1_ACTIVATION_INTERRUPT_V3.md),
+[Testtreiber mit --schema3](../../modern/tools/verify_d1_activation_interrupt_v2.py),
+[native Diagnose](../../modern/tests/test_activation_win32.c),
+[CI](../../.github/workflows/modern-win32.yml). Geplante Matrix:
+383 Beobachtungen; native Testergebnisse werden separat belegt.
+Kein OS-Absturz, Stromausfall oder Schreibabbruch innerhalb eines
+synchronen Aufrufs simuliert. Noch keine V3-Bestätigung bzw.
+Rückführung/Archivierung, keine Editor-Schreibfreigabe, keine
+Legacy-Laufzeit- oder Originalspielkompatibilitätszusage.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4681,7 +4727,8 @@ grün, ohne native V3-Ausführung.
    Erfassung/Ablage vor jeder Rotation. PR #225 ergänzt die lesende
    Schema-3-Recovery mit frischem persistentem Ressourcenvergleich.
    PR #226 ergänzt die durchgehende Vorwärtsrotation mit wiederholter
-   Manifestprüfung. Schema-3-Prozessabbruchmatrix, Bestätigung und Ausführung,
+   Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
+   und frische lesende Manifestprüfung. Schema-3-Bestätigung und Ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

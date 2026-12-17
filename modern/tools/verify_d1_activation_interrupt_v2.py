@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Terminate the actual schema-2 activation adapter at seven native boundaries."""
+"""Terminate the actual schema-2 or schema-3 activation adapter at seven native boundaries."""
 import argparse
 from collections import Counter
 import os
@@ -8,11 +8,11 @@ import subprocess
 import tempfile
 
 from verify_d1_archive_edits import edit
-from verify_d1_bound_recovery import LEAVES, RECEIPT, api, identity
+from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, rewrite
 from verify_d1_bound_recovery_v2 import review
 from verify_d1_installation import header, hog
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_prepare_receipt_v2 import commands, oracle, run
+from verify_d1_prepare_receipt_v2 import commands, oracle, oracle_v3, run
 from verify_d1_streaming_positions import fixture
 
 
@@ -46,24 +46,63 @@ def disposition(exe, saves, game, source, *, archive, offer, state=0):
         assert fresh['final_state'] == ('2' if offer else '0'), fresh
 
 
-def synthetic(exe):
-    k = api()
-    raw, _, rdl, _, _, _ = fixture()
+def profiles(raw, schema3):
     original = bytes(header(raw))
     changed_intent, changed, changed_plan = edit(original, 31)
     same_intent, same, same_plan = edit(original, 0, True)
     assert changed != original and same == original and not same_plan
-    profiles = (
-        ('Save edited', changed_intent, changed, changed_plan),
-        ('Save unchanged', same_intent, same, same_plan),
-        ('Restore different level', None, bytes(header(raw, 2)), ()),
-        ('Restore identical bytes', None, original, ()),
-    )
+    cases = [
+        ('Save edited', original, changed_intent, changed, changed_plan, 'base'),
+        ('Save unchanged', original, same_intent, same, same_plan, 'base'),
+        ('Restore different level', original, None, bytes(header(raw, 2)), (), 'base'),
+        ('Restore identical bytes', original, None, original, (), 'base'),
+    ]
+    if schema3:
+        custom = bytes(header(raw, 1, b'CUSTOM'))
+        intent, changed_custom, plan = edit(custom, 31)
+        cases.extend([
+            ('Save missing alternate HOG', custom, intent, changed_custom, plan, 'custom'),
+            ('Restore eight dependencies', bytes(header(raw, 1, b'FIRST')), None,
+             bytes(header(raw, 1, b'SECOND')), (), 'two-missions'),
+        ])
+    return cases
+
+
+def setup_game(game, rdl, layout, output, raw):
+    """Explicit oracle set from each synthetic fixture, never from receipt."""
+    (game / 'DESCENT.PIG').write_bytes(valid_pig())
+    if layout == 'two-missions':
+        for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
+            (game / (mission + '.MSN')).write_text(
+                f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                encoding='ascii')
+            (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
+        (game / 'DESCENT.HOG').write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
+        return ['FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG',
+                'ROOMA.RDL', 'ROOMB.RDL', 'DESCENT.HOG', 'DESCENT.PIG'], 'ROOMA.RDL'
+    if layout == 'custom':
+        (game / 'CUSTOM.MSN').write_text(
+            'name = Fixture\ntype = normal\nnum_levels = 1\nROOM.RDL\nhog = ALT.HOG\n',
+            encoding='ascii')
+        (game / 'DESCENT.HOG').write_bytes(hog('ROOM.RDL', rdl))
+        return ['CUSTOM.MSN', 'ROOM.RDL', 'ALT.HOG', 'DESCENT.PIG', 'DESCENT.HOG'], 'ROOM.RDL'
+    assert layout == 'base'
+    (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) + hog('LEVEL02.RDL', rdl)[3:])
+    probes = ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL']
+    if output == bytes(header(raw, 2)):
+        probes.append('LEVEL02.RDL')
+    return probes, 'LEVEL01.RDL'
+
+
+def synthetic(exe, schema3=False):
+    k = api()
+    raw, _, rdl, _, _, _ = fixture()
+    version = 3 if schema3 else 2
     stats = Counter()
-    with tempfile.TemporaryDirectory(prefix='dms-v2-interrupt-') as tmp:
+    with tempfile.TemporaryDirectory(prefix=f'dms-v{version}-interrupt-') as tmp:
         root = Path(tmp)
 
-        def trial(profile, request, output, patches, point):
+        def trial(profile, original, request, output, patches, layout, point):
             with tempfile.TemporaryDirectory(dir=root) as name:
                 case = Path(name)
                 saves, game, history = (case / n for n in ('saves', 'game', 'history'))
@@ -73,14 +112,13 @@ def synthetic(exe):
                 receipt = saves / RECEIPT
                 archived = saves / 'DMSR0000.RCV'
                 slot.write_bytes(original)
-                (game / 'DESCENT.PIG').write_bytes(valid_pig())
-                (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) +
-                                                  hog('LEVEL02.RDL', rdl)[3:])
+                probes, loose_leaf = setup_game(game, rdl, layout, output, raw)
+                present = sum((game / probe).is_file() for probe in probes)
                 source = None if request is not None else history / 'selected.bak'
                 if source is not None:
                     source.write_bytes(output)
                 cmd = commands(exe, saves, game, request, source)
-                cmd[1] = '--activate-v2-save' if request is not None else '--activate-v2-restore'
+                cmd[1] = f'--activate-v{version}-' + ('save' if request is not None else 'restore')
                 cmd += [str(v) for p in patches for v in
                         (p.file_offset, p.original_value, p.new_value)]
 
@@ -116,22 +154,38 @@ def synthetic(exe):
                     objects = ((LEAVES[1], LEAVES[0]) if point == 7 else
                                (LEAVES[1], LEAVES[2]) if point == 6 else
                                (LEAVES[0], LEAVES[2]))
-                    wire = b'' if point == 4 else oracle(k, saves, request, source,
-                                                         object_leaves=objects)
+                    if point == 4:
+                        wire = b''
+                    elif schema3:
+                        wire = oracle_v3(k, saves, game, probes, request, source, object_leaves=objects)
+                    else:
+                        wire = oracle(k, saves, request, source, object_leaves=objects)
                     receipt_id = identity(k, receipt)
                     assert receipt_id not in (old_id, stage_id)
                     expected[receipt_key] = (wire, receipt_id)
                 assert expected == snapshot(), (profile, point, 'unexpected persisted layout')
 
-                recovered = review(exe, saves, game, source)
+                def fresh():
+                    return review(exe, saves, game, source, schema3=schema3)
+
+                def check_complete(r):
+                    assert r['status'] == '6' and r['state'] == str(point - 3), r
+                    assert r['original_index'] == ('0' if point == 5 else '1'), r
+                    assert r['staged_index'] == ('0' if point == 7 else '2'), r
+                    if schema3:
+                        assert r['resources'] == '1/1' and int(r['count']) == len(probes), r
+                        assert int(r['opened']) == 3 + int(source is not None) + present, r
+                        assert int(r['missing']) == 1 + len(probes) - present, r
+
+                recovered = fresh()
                 if point <= 4:
                     assert recovered['status'] == '1' and recovered['state'] == '0', recovered
                     assert recovered['discovery'] == ('3' if point == 4 else '1'), recovered
+                    if schema3:
+                        assert recovered['resources'] == '0/0' and recovered['count'] == '0', recovered
                     stats['unverifiable receipt held'] += 1
                 else:
-                    assert recovered['status'] == '6' and recovered['state'] == str(point - 3), recovered
-                    assert recovered['original_index'] == ('0' if point == 5 else '1'), recovered
-                    assert recovered['staged_index'] == ('0' if point == 7 else '2'), recovered
+                    check_complete(recovered)
                     stats['receipt-bound incomplete observed'] += 1
                 assert expected == snapshot(), recovered
 
@@ -141,6 +195,68 @@ def synthetic(exe):
                     assert repeated['handoff'] == '0' and repeated['moves'] == '0/0', repeated
                     assert expected == snapshot(), repeated
                     stats['repeat activation held'] += 1
+                    if schema3:
+                        assert repeated['resources'] == repeated['resource_rechecks'] == '0', repeated
+                        old_cmd = cmd.copy()
+                        old_cmd[1] = old_cmd[1].replace('-v3-', '-v2-')
+                        older_retry = run(old_cmd)
+                        assert older_retry['status'] == '2', older_retry
+                        assert older_retry['stage'] == older_retry['receipt'] == '0/0', older_retry
+                        assert older_retry['handoff'] == '0' and older_retry['moves'] == '0/0', older_retry
+                        assert expected == snapshot(), older_retry
+                        stats['older activation held'] += 1
+
+                if schema3:
+                    # No schema-3 mutation adapter exists yet. V1/V2 readers
+                    # and both explicit V2 mutation paths must refuse every
+                    # interrupted layout, including a fully verified gap.
+                    for older in (lambda: bound(exe, saves, game),
+                                  lambda: review(exe, saves, game, source)):
+                        observed = older()
+                        assert observed['status'] == '1', observed
+                        assert observed['discovery'] == ('1' if point < 4 else '3'), observed
+                        assert expected == snapshot(), observed
+                        stats['older reader held'] += 1
+                    for archive in (False, True):
+                        disposition(exe, saves, game, source, archive=archive, offer=0)
+                        assert expected == snapshot()
+                        stats['older disposition unavailable'] += 1
+                    if point >= 5:
+                        # Deliberately alter only disposable test data AFTER
+                        # the child has terminated; prove that the persisted
+                        # manifest, not a surviving lease, guards recovery.
+                        pig = game / 'DESCENT.PIG'
+                        rewrite(k, pig)
+                        changed = expected.copy()
+                        changed[pig.relative_to(case)] = (pig.read_bytes(), identity(k, pig))
+                        assert changed != expected and changed == snapshot()
+                        stale = fresh()
+                        assert stale['status'] == '10' and stale['resources'] == '1/0', stale
+                        assert stale['pair'] == '1' and stale['evidence'] == '1' and stale['scope'] == '1', stale
+                        assert stale['pending'] == '3/3' and stale['state'] == str(point - 3), stale
+                        assert changed == snapshot(), stale
+                        stats['post-exit same-metadata resource held'] += 1
+                        rewrite(k, pig)
+                        assert expected == snapshot()
+
+                        loose = game / loose_leaf
+                        with loose.open('xb') as f:
+                            f.write(rdl)
+                        changed = expected.copy()
+                        changed[loose.relative_to(case)] = (rdl, identity(k, loose))
+                        assert changed == snapshot()
+                        stale = fresh()
+                        assert stale['status'] == '10' and stale['resources'] == '1/0', stale
+                        assert stale['pair'] == '1' and stale['evidence'] == '1' and stale['scope'] == '1', stale
+                        assert stale['pending'] == '3/3' and stale['state'] == str(point - 3), stale
+                        assert changed == snapshot(), stale
+                        stats['post-exit new priority probe held'] += 1
+                        loose.unlink()
+                        assert expected == snapshot()
+                        check_complete(fresh())
+                        assert expected == snapshot()
+                        stats['restored resources matched'] += 1
+                    return
 
                 # Offer availability follows the freshly verified layout.
                 # In the gap the receipt must not be archived; return the
@@ -172,26 +288,27 @@ def synthetic(exe):
                         stats['archive unavailable'] += 1
                     assert expected == snapshot()
 
-        for profile in profiles:
+        for profile in profiles(raw, schema3):
             for point in range(1, 8):
                 trial(*profile, point)
 
         # Syntax errors must never enter the activation path.
-        for args in (['--interrupt-at'], ['--interrupt-at', '0', '--activate-v2-save'],
-                     ['--interrupt-at', '8', '--activate-v2-restore'],
-                     ['--interrupt-at', '1', '--bound-v2-recovery'],
-                     ['--interrupt-at', '1', '--activate-v2-save']):
+        for args in (['--interrupt-at'], ['--interrupt-at', '0', f'--activate-v{version}-save'],
+                     ['--interrupt-at', '8', f'--activate-v{version}-restore'],
+                     ['--interrupt-at', '1', f'--bound-v{version}-recovery'],
+                     ['--interrupt-at', '1', f'--activate-v{version}-save']):
             p = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=30)
             assert p.returncode == 2 and not p.stdout and not p.stderr, p
             stats['CLI rejects'] += 1
         assert not list(root.iterdir()), 'disposable case directories must be removed'
-    print('Synthetic native schema-2 process interruption:', dict(stats), 'total:', sum(stats.values()))
+    print(f'Synthetic native schema-{version} process interruption:', dict(stats), 'total:', sum(stats.values()))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
+    parser.add_argument('--schema3', action='store_true', help='exercise schema-3 activation and read-only recovery')
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve())
+    synthetic(args.exe.resolve(), schema3=args.schema3)
