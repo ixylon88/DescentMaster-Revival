@@ -59,7 +59,7 @@ does not account for unobserved ancestor changes, malicious/mapped
 writers, transient changes that are exactly restored, OS crash or
 torn writes/power loss.
 
-## Reproduction and intended matrix
+## Reproduction and test matrix
 
 Build the modern MSVC/x86 diagnostic using
 [modern-win32.yml](../../.github/workflows/modern-win32.yml).
@@ -91,7 +91,7 @@ Restore, then confirm the resulting gap without any fixture rename.
 Also cover missing alternate HOG, restored resources,
 unconsulted file, metadata-only stale while a fresh V3 read still
 matches, and read-only sharing. No original game assets or private
-save files. Expected 75 V3 observations; V2 confirmation remains 57,
+save files. Observed 75 V3 observations; V2 confirmation remains 57,
 archive confirmation 82, archive execution 86 and return execution 61.
 
 Local GCC 14.2.0 strict C89/UBSan: same Linux CI compile commands for
@@ -105,3 +105,22 @@ SVG XML checked; rendered with Inkscape 1.4 via:
     inkscape docs/research/figures/d1-recovery-confirm-v3.svg --export-filename=/tmp/dms-confirm-v3.png
 
 The rendered diagram was visually compared with the read-only contract.
+
+**CI (code commit `4b6b0e47d35b7331157eeafd2788079905019fef`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160727)
+GCC/Linux and MSVC/x86 passed. [Native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160727/job/154659460923)
+**75/75 V3 observations**: 20 MATCHED (8 Save, 3 Restore, 1 maximum-scope
+Restore, 1 unconsulted file, 1 restored bytes, 1 missing alternate HOG,
+2 actual point-6 interruptions, 3 shared readers), 35 STALE (25 inherited
+stale cases, 6 same-metadata resource/dependency edits, 2 new priority
+probes, 1 coherently rewritten manifest, 1 schema change), 14 UNAVAILABLE
+(including 2 pre-offer manifest holds and 2 schema-isolation cases),
+2 CANCELLED and 4 CLI rejects. All full-tree byte/ID and receipt oracle
+checks passed. The native handle capability suite passed 791/791
+(two new no-I/O cases), read scope 111/111. Both modern hosts
+1673/1673 sequence, 3624/3624 review, 22122/22122 archive; V3 codec
+17757/17757 Linux, 17754/17754 MSVC. V2 confirmation 57/57,
+archive confirmation 82/82, archive execution 86/86 and return 61/61
+remain green; previous V2/V3 interruption 145/383 and V3 recovery 185
+also passed. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160819)
+passed without native V3 runtime execution.

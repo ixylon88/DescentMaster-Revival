@@ -3723,3 +3723,19 @@ Expected 383 observations. Without the flag the existing V2 matrix
 still has 145. Generated fixtures only; no production fault injection,
 real game data, or power-loss guarantee.
 See the [format contract](../../docs/file-formats/D1_ACTIVATION_INTERRUPT_V3.md).
+
+### Schema-3 read-only gap confirmation (Win32)
+
+Use the same modern MSVC/x86 diagnostic from `modern-win32.yml`
+and Python 3 on native Windows:
+
+    python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3
+
+Extends the V2 stdin decision-gap matrix with V3 preparation, independent
+manifest oracles, fresh persistent/volatile evidence checks and
+schema isolation. Observed 75/75 V3 observations in modern CI. The V2 variants without
+this flag retain their respective 57/82/86/61 observations. The flag is
+mutually exclusive with archive and execution modes.
+The [format contract](../../docs/file-formats/D1_RECOVERY_CONFIRM_V3.md)
+defines the consuming offer and read-only confirmation. Synthetic data
+only; no V3 return/archive execution or production write release.
