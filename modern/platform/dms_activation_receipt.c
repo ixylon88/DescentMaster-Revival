@@ -1,5 +1,6 @@
 #include "dms_activation_receipt.h"
 #include <string.h>
+#include "../core/dms_d1_edit_intent_internal.h"
 
 #define U32_MAX_VALUE 0xffffffffUL
 
@@ -136,17 +137,39 @@ static void get_object(const unsigned char *p, DmsReceiptObject *o)
     memcpy(o->sha256, p + 20, DMS_RECEIPT_DIGEST);
 }
 
+/* Shared body: offset 4 identifies the schema; CRC covers the entire
+   selected layout. V1 remains independently readable, never promoted. */
+static void put_body(const DmsActivationReceipt *r, unsigned char *out,
+                     unsigned char version)
+{
+    memcpy(out, "DMSR", 4);
+    out[4] = version; out[5] = (unsigned char)r->operation;
+    memcpy(out + 8, r->leaf, 3 * DMS_RECEIPT_LEAF);
+    put_id(out + 200, &r->directory);
+    put_object(out + 212, &r->original);
+    put_object(out + 264, &r->stage);
+}
+
+static int get_body(const unsigned char *data, unsigned char version,
+                    DmsActivationReceipt *decoded)
+{
+    if (memcmp(data, "DMSR", 4) || data[4] != version || data[6] || data[7])
+        return 0;
+    memset(decoded, 0, sizeof(*decoded));
+    decoded->operation = data[5];
+    memcpy(decoded->leaf, data + 8, 3 * DMS_RECEIPT_LEAF);
+    get_id(data + 200, &decoded->directory);
+    get_object(data + 212, &decoded->original);
+    get_object(data + 264, &decoded->stage);
+    return valid(decoded);
+}
+
 int dms_receipt_encode(const DmsActivationReceipt *r,
                        unsigned char *out, size_t size)
 {
     if (!out || size != DMS_RECEIPT_SIZE || !valid(r)) return 0;
     memset(out, 0, size);
-    memcpy(out, "DMSR", 4);
-    out[4] = 1; out[5] = (unsigned char)r->operation;
-    memcpy(out + 8, r->leaf, 3 * DMS_RECEIPT_LEAF);
-    put_id(out + 200, &r->directory);
-    put_object(out + 212, &r->original);
-    put_object(out + 264, &r->stage);
+    put_body(r, out, 1);
     put32(out + 316, crc32(out, 316));
     return 1;
 }
@@ -156,15 +179,124 @@ int dms_receipt_decode(const unsigned char *data, size_t size,
 {
     DmsActivationReceipt decoded;
     if (!data || !r || size != DMS_RECEIPT_SIZE ||
-        memcmp(data, "DMSR", 4) || data[4] != 1 ||
-        data[6] || data[7] || get32(data + 316) != crc32(data, 316)) return 0;
+        get32(data + 316) != crc32(data, 316) ||
+        !get_body(data, 1, &decoded)) return 0;
+    *r = decoded;
+    return 1;
+}
+
+static int same_size(const DmsReceiptObject *a, const DmsReceiptObject *b)
+{
+    return a->size_high == b->size_high && a->size_low == b->size_low;
+}
+
+static int valid_v2(const DmsActivationReceiptV2 *r)
+{
+    const DmsActivationReceipt *p;
+    const DmsRestoreIntent *b;
+    if (!r || !valid(&r->pair)) return 0;
+    p = &r->pair;
+    if (p->operation == 1U)
+        return same_size(&p->original, &p->stage) &&
+            dms_d1_edit_intent_in_range(&r->intent.save);
+    b = &r->intent.restore;
+    return valid_id(&b->parent) && valid_object(&b->source) &&
+        b->parent.volume == b->source.id.volume &&
+        !dms_receipt_id_equal(&b->source.id, &b->parent) &&
+        !dms_receipt_id_equal(&b->source.id, &p->directory) &&
+        !dms_receipt_id_equal(&b->source.id, &p->original.id) &&
+        !dms_receipt_id_equal(&b->source.id, &p->stage.id) &&
+        !dms_receipt_id_equal(&b->parent, &p->original.id) &&
+        !dms_receipt_id_equal(&b->parent, &p->stage.id) &&
+        same_size(&b->source, &p->stage) &&
+        !memcmp(b->source.sha256, p->stage.sha256, DMS_RECEIPT_DIGEST);
+}
+
+/* Sixteen little-endian words. Unrequested members are deliberately
+   absent (canonical zero), not sampled from the Stage. */
+static void put_save(unsigned char *p, const DmsD1EditIntent *r)
+{
+    unsigned int g = r->groups, i;
+    put32(p, g);
+    put32(p + 4, r->lives);
+    if (g & DMS_D1_EDIT_STATS) {
+        put32(p + 8, (unsigned long)r->energy);
+        put32(p + 12, (unsigned long)r->shields);
+    }
+    if (g & DMS_D1_EDIT_PRIMARY) put32(p + 16, r->primary);
+    if (g & DMS_D1_EDIT_AMMO) {
+        put32(p + 20, r->secondary);
+        put32(p + 24, r->inventory);
+        put32(p + 28, r->vulcan);
+        for (i = 0U; i < 5U; ++i) put32(p + 32 + 4U*i, r->secondary_ammo[i]);
+    }
+    if (g & DMS_D1_EDIT_EFFECTS) {
+        put32(p + 52, r->cloak);
+        put32(p + 56, r->invulnerable);
+    }
+    if (g & DMS_D1_EDIT_LASER) put32(p + 60, r->laser);
+}
+
+static long signed32(unsigned long v)
+{
+    /* Avoid implementation-defined conversion of large unsigned values
+       on ILP32 and preserve sign on LP64. */
+    return v <= 0x7fffffffUL ? (long)v : -1L - (long)(U32_MAX_VALUE - v);
+}
+
+static int get_save(const unsigned char *p, DmsD1EditIntent *r)
+{
+    unsigned long w[16];
+    unsigned int i;
+    unsigned char canonical[64];
+    for (i = 0U; i < 16U; ++i) w[i] = get32(p + 4U*i);
+    /* Check before narrowing even on a 16-bit unsigned int host. */
+    if (w[0] > 31UL || w[1] > 255UL || w[4] > 255UL ||
+        w[5] > 255UL || w[13] > 2UL || w[14] > 2UL || w[15] > 255UL) return 0;
+    r->groups = (unsigned int)w[0]; r->lives = (unsigned int)w[1];
+    r->energy = signed32(w[2]); r->shields = signed32(w[3]);
+    r->primary = (unsigned int)w[4]; r->secondary = (unsigned int)w[5];
+    r->inventory = w[6]; r->vulcan = w[7];
+    for (i = 0U; i < 5U; ++i) r->secondary_ammo[i] = w[8+i];
+    r->cloak = (unsigned int)w[13]; r->invulnerable = (unsigned int)w[14];
+    r->laser = (unsigned int)w[15];
+    if (!dms_d1_edit_intent_in_range(r)) return 0;
+    memset(canonical, 0, sizeof(canonical));
+    put_save(canonical, r);
+    /* Nonzero unrequested members are never accepted from the wire. */
+    return !memcmp(canonical, p, sizeof(canonical));
+}
+
+int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
+                          unsigned char *out, size_t size)
+{
+    if (!out || size != DMS_RECEIPT_V2_SIZE || !valid_v2(r)) return 0;
+    memset(out, 0, size);
+    put_body(&r->pair, out, 2);
+    if (r->pair.operation == 1U) put_save(out + 316, &r->intent.save);
+    else {
+        put_id(out + 316, &r->intent.restore.parent);
+        put_object(out + 328, &r->intent.restore.source);
+    }
+    put32(out + 380, crc32(out, 380));
+    return 1;
+}
+
+int dms_receipt_v2_decode(const unsigned char *data, size_t size,
+                          DmsActivationReceiptV2 *r)
+{
+    DmsActivationReceiptV2 decoded;
+    if (!data || !r || size != DMS_RECEIPT_V2_SIZE ||
+        get32(data + 380) != crc32(data, 380)) return 0;
     memset(&decoded, 0, sizeof(decoded));
-    decoded.operation = data[5];
-    memcpy(decoded.leaf, data + 8, 3 * DMS_RECEIPT_LEAF);
-    get_id(data + 200, &decoded.directory);
-    get_object(data + 212, &decoded.original);
-    get_object(data + 264, &decoded.stage);
-    if (!valid(&decoded)) return 0;
+    if (!get_body(data, 2, &decoded.pair)) return 0;
+    if (decoded.pair.operation == 1U) {
+        if (!get_save(data + 316, &decoded.intent.save)) return 0;
+    } else {
+        get_id(data + 316, &decoded.intent.restore.parent);
+        get_object(data + 328, &decoded.intent.restore.source);
+    }
+    if (!valid_v2(&decoded)) return 0;
     *r = decoded;
     return 1;
 }

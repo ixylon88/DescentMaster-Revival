@@ -161,3 +161,8 @@ nicht aus. Keine privaten Daten benötigt.
 Microsoft-Referenzen: [FlushFileBuffers](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-flushfilebuffers),
 [TerminateProcess](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess),
 [CNG Hashing](https://learn.microsoft.com/en-us/windows/win32/seccng/creating-a-hash-with-cng).
+
+**Fortsetzung:** [Schema 2](D1_ACTIVATION_RECEIPT_V2.md) ergänzt die
+kanonische unabhängige Save-Absicht bzw. Restore-Quellbindung. Der
+vorliegende Schema-1-Codec bleibt unverändert interpretierbar; keine
+automatische Hochstufung bestehender Belege.

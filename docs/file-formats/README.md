@@ -10,3 +10,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 receipt-bound recovery validation (Win32 research)](D1_RECOVERY_BINDING.md)
 - [D1 receipt-bound independent Save intent](D1_RECOVERY_SAVE_INTENT.md)
 - [D1 receipt-bound independent Restore source](D1_RECOVERY_RESTORE_SOURCE.md)
+- [D1 activation receipt schema 2: independent intent](D1_ACTIVATION_RECEIPT_V2.md)

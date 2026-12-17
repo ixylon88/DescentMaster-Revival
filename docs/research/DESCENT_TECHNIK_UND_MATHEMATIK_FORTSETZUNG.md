@@ -3575,6 +3575,73 @@ grün. Keine neue private Referenzmatrix oder Originalspielausführung.
 [Reproduktionswerkzeug](../../modern/tools/verify_d1_bound_recovery.py)
 und [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #207 – Receipt-Schema 2: persistierbare unabhängige Absicht
+
+Die Ergebnisse aus #205 und #206 gelten für die gegenwärtig beobachteten
+Streams und eine separat übergebene Nutzerauswahl. Nach einem Abbruch
+lässt sich die ursprüngliche Auswahl nicht aus der Stage rückrechnen.
+Wir ergänzen deshalb den experimentellen Receipt um eine unabhängige
+operationsspezifische Absicht. Zunächst implementieren wir nur den
+portablen Codec; der native Erzeugungs- und Recoverypfad folgt separat.
+
+![Schema 2: gemeinsamer Receipt-Kopf, Save- oder Restore-Absicht und CRC](figures/d1-activation-receipt-v2.svg)
+
+Das Wire-Format umfasst **384 Byte**: 316 Byte gemeinsamer Kopf
+(DMSR, Versionsbyte 2, Operation, drei Leaves, Verzeichnis-ID,
+O/S-Fingerabdrücke), 64 Byte genau einer Absicht und 4 Byte CRC-32 über
+alle ersten 380 Byte. Die bisherigen 320-Byte-Belege behalten ihren
+eigenen Codec; beide Decoder verweigern die jeweils andere Version.
+Keine Rekonstruktion eines fehlenden Schema-2-Intents aus Schema 1.
+
+Bei Save werden sechzehn Little-Endian-Wörter gespeichert: Gruppenmaske,
+Leben, Energie, Schilde, Primär-/Sekundärbesitz, Inventar, Vulcan- und
+fünf Sekundärmengen, Cloak-/Invulnerability-Modus und Laserlevel.
+Nicht angeforderte Wörter sind auf Platte exakt null. Gruppenmasken
+und Wertebereiche sind mit der unabhängigen Edit-Prüfung gemeinsam
+genutzt; signed-32-Bit-Werte werden ohne hostabhängigen Signed-Cast
+dekodiert. O und S müssen gleich lang sein. Die Form ist noch keine
+inhaltliche Freigabe: aktive Waffen, unveränderte Bits und Effektzeit
+müssen weiterhin am Original geprüft werden, ebenso alle tatsächlich
+veränderten und unveränderten Bytes und Ressourcen.
+
+Bei Restore speichert die Absicht die 12-Byte-Elternverzeichnis-ID und
+52 Byte des tatsächlich ausgewählten Quellen-Fingerabdrucks
+(Volume/Index, 64-Bit-Länge, SHA-256). Quelle und Elternverzeichnis
+liegen auf demselben Volume, das vom O/S-Volume abweichen darf.
+Die Quelle muss physisch von O/S und beiden Verzeichnissen verschieden
+sein; Größe und Hash müssen mit S übereinstimmen. Ein anderes Objekt
+mit gleichen Bytes ergibt damit einen anderen Beleg. Kein Pfad wird
+gespeichert; bei späterer Auswahl eines Locators muss die native
+Recovery die belegte Quellen- und Eltern-ID am gehaltenen Handle
+bestätigen. Hashgleichheit ist kein Ersatz für den exakten Streamvergleich.
+
+**Lokale Tests:** 7059/7059 neue Schema-2-Codec-/Intent-Prüfungen
+(GCC 14.2, C89/UBSan), einschließlich aller 768 Verkürzungen und
+6144 Einzelbitfehler beider Varianten, unabhängiger CRC-Nibbel-Tabelle
+mit bekanntem Prüfvorgabewert, 32 Gruppenmasken, korrekt neu versiegelter
+ungültiger Felder, Alias-, Bereichs- und Kanonizitätsfälle sowie Prüfung
+des dekodierten Intents an synthetischen Streams. 2922/2922 bisherige
+Receipt-, 53/53 Edit-/Kopier-, 1558/1558 Recovery- und 16034/16034
+Archivmodellprüfungen grün. Neue native CI noch ausstehend.
+Keine privaten Referenztests oder Originalspielausführung.
+
+Der Codec allein belegt keine historische Authentizität und keine
+Objektstabilität. Erst ein nativer Vorbereitungsadapter kann die
+unabhängige Nutzerauswahl vor dem Plan/Kopieren übernehmen, den
+vollständig geprüften Schema-2-Beleg exklusiv ablegen und auf demselben
+Handle flushen/zurücklesen, vor dem ersten Rename. Die bisherige
+Discovery, Bestätigung und Archivierung erkennen Schema 2 nicht als
+gültigen Schema-1-Beleg. Stromausfall, manipulierte Belege, vollständige
+Verzeichnisverankerung, historische Ressourcenidentität,
+Produktionsintegration und Schreibfreigabe bleiben offen.
+
+**Reproduktion:** [PR #207](https://github.com/ixylon88/DescentMaster-Revival/pull/207),
+[Wire-Spezifikation](../file-formats/D1_ACTIVATION_RECEIPT_V2.md),
+[Codec](../../modern/platform/dms_activation_receipt.c),
+[gemeinsame Bereichsprüfung](../../modern/core/dms_d1_edit_intent_internal.h),
+[Tests](../../modern/tests/test_activation_receipt_v2.c),
+[CI](../../.github/workflows/modern-win32.yml).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3604,8 +3671,10 @@ und [CI](../../.github/workflows/modern-win32.yml).
    an dieselben gehaltenen Streams und beobachtete lokale Verzeichnisleaves.
    PR #205 prüft zusätzlich eine unabhängig übergebene Save-Änderungsabsicht
    auf denselben Streams; PR #206 ergänzt den unabhängigen Restore-Quellpfad,
-   vollständigen Kopiervergleich und erneute Quellbeobachtung. Persistente
-   historische Intent-/Quellbindung bleibt weiterhin offen. Produktions-UI, vollständige
+   vollständigen Kopiervergleich und erneute Quellbeobachtung. PR #207
+   ergänzt den kanonischen Schema-2-Codec mit unabhängiger Absicht;
+   native Aufnahme, Persistenz und Recovery-Auswertung fehlen noch.
+   Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500">
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#50647b"/></marker>
+  </defs>
+  <rect width="960" height="500" rx="20" fill="#f6f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#24364b">
+    <text x="24" y="34" font-size="24" font-weight="bold">Receipt Schema 2 – Absicht und beobachtete Dateien</text>
+    <text x="24" y="57" font-size="14">384 Byte, kanonische Little-Endian-Kodierung; noch keine native Transaktion</text>
+    <g stroke="#9aabbd" fill="#edf2f7" stroke-width="1.5">
+      <rect x="24" y="76" width="445" height="110" rx="10"/>
+      <rect x="24" y="210" width="445" height="113" rx="10"/>
+    </g>
+    <g font-size="17" font-weight="bold">
+      <text x="44" y="102">Gemeinsamer Kopf · 316 Byte</text>
+      <text x="44" y="236">Beleg für Original O und Stage S</text>
+      <text x="44" y="130" font-size="14" font-weight="normal">DMSR · Version 2 · Save / Restore</text>
+      <text x="44" y="153" font-size="14" font-weight="normal">Drei Dateinamen · Verzeichnis-ID</text>
+      <text x="44" y="259" font-size="14" font-weight="normal">ID, 64-Bit-Länge, SHA-256 pro Datei</text>
+      <text x="44" y="280" font-size="14" font-weight="normal">Bestandteil des gemeinsamen Kopfes</text>
+    </g>
+    <rect x="491" y="76" width="445" height="247" rx="10" fill="#fff2cc" stroke="#c99b31" stroke-width="1.5"/>
+    <text x="511" y="102" font-size="17" font-weight="bold">Unabhängige Absicht · 64 Byte</text>
+    <rect x="507" y="118" width="413" height="87" rx="7" fill="#e0f5e9" stroke="#5da889"/>
+    <text x="522" y="139" font-size="16" font-weight="bold">Save · 16 Wörter</text>
+    <text x="522" y="160" font-size="14">Gruppen, Leben, Energie, Schilde, Waffen,</text>
+    <text x="522" y="180" font-size="14">Munition, Inventar, Effekte, Laserlevel</text>
+    <text x="714" y="220" text-anchor="middle" font-size="13" font-weight="bold">ODER</text>
+    <rect x="507" y="229" width="413" height="78" rx="7" fill="#e0f5e9" stroke="#5da889"/>
+    <text x="522" y="250" font-size="16" font-weight="bold">Restore · ausgewählte Quelle B</text>
+    <text x="522" y="271" font-size="14">Elternverzeichnis-ID und Datei-ID,</text>
+    <text x="522" y="291" font-size="14">64-Bit-Länge und SHA-256 (kein Pfad)</text>
+    <g stroke="#50647b" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+      <path d="M246 186V209"/>
+      <path d="M246 323V344H480V354"/>
+      <path d="M714 323V344H480V354"/>
+    </g>
+    <rect x="24" y="355" width="912" height="58" rx="9" fill="#dbecf9" stroke="#5b9dcc" stroke-width="1.5"/>
+    <text x="480" y="379" font-size="17" font-weight="bold" text-anchor="middle">CRC-32 · 4 Byte über die ersten 380 Byte</text>
+    <text x="480" y="398" font-size="14" text-anchor="middle">Fehlererkennung, kein Schutz gegen absichtliche Neuerstellung</text>
+    <text x="480" y="441" font-size="16" font-weight="bold" text-anchor="middle">316 + 64 + 4 = 384 Byte</text>
+    <text x="480" y="464" font-size="14" text-anchor="middle">Erst Codec – Aufnahme bei Vorbereitung, native Recovery und Schreibfreigabe noch offen.</text>
+  </g>
+</svg>

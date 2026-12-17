@@ -3,10 +3,12 @@
 
 #include <stddef.h>
 #include "dms_activation_sequence.h"
+#include "../core/dms_d1_edit_integrity.h"
 
 /* Experimental fixed-width receipt; not an activation authorization.
    The caller obtains identities and SHA-256 from pinned handles. */
 #define DMS_RECEIPT_SIZE 320
+#define DMS_RECEIPT_V2_SIZE 384
 #define DMS_RECEIPT_LEAF 64
 #define DMS_RECEIPT_DIGEST 32
 
@@ -26,6 +28,28 @@ typedef struct DmsActivationReceipt {
     DmsReceiptId directory;
     DmsReceiptObject original, stage;
 } DmsActivationReceipt;
+
+/* Schema 2: independent intent assembled before activation, not
+   reconstructed from the Stage or the receipt's object hashes. */
+typedef struct DmsRestoreIntent {
+    DmsReceiptId parent;
+    DmsReceiptObject source;
+} DmsRestoreIntent;
+
+typedef struct DmsActivationReceiptV2 {
+    DmsActivationReceipt pair;
+    union {
+        DmsD1EditIntent save;
+        DmsRestoreIntent restore;
+    } intent;
+} DmsActivationReceiptV2;
+
+/* Only wire/shape consistency, not independent stream or intent provenance
+   verification. Schema 1 and 2 decoders deliberately reject one another. */
+int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
+                          unsigned char *out, size_t size);
+int dms_receipt_v2_decode(const unsigned char *data, size_t size,
+                          DmsActivationReceiptV2 *r);
 
 int dms_receipt_id_equal(const DmsReceiptId *a, const DmsReceiptId *b);
 /* Equality of two already verified object snapshots, not validity. */
