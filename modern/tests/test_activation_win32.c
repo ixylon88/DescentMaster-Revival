@@ -413,9 +413,9 @@ static void test_single_move_scope(int mode, int returning)
     check(!access->open(access->context, dependency), "cache another missing dependency");
     check(dms_read_scope_recovery_evidence(scope, &evidence) && evidence.count == 5,
           "strict move scope exports ordinary comparable evidence");
-    if (returning && mode == 0)
-        check(!dms_read_scope_recovery_return_evidence(scope, target, &after) && !after.count,
-              "mapped return evidence is unavailable before handoff");
+    if (mode == 0)
+        check(!dms_read_scope_recovery_move_evidence(scope, target, returning, &after) && !after.count,
+              "mapped single-move evidence unavailable before handoff");
     check(!dms_read_scope_preparation_evidence(scope, &after) && !after.count,
           "single-move recovery scope cannot export preparation evidence");
     check(!DeleteFileA(receipt) && !DeleteFileA(original_path) && !DeleteFileA(stage),
@@ -448,13 +448,13 @@ static void test_single_move_scope(int mode, int returning)
             check(!access->open(access->context, dependency), "new path forbidden after handoff");
         }
     }
-    if (returning && moved && mode == 0)
-        check(dms_read_scope_recovery_return_evidence(scope, target, &after) &&
+    if (moved && mode == 0)
+        check(dms_read_scope_recovery_move_evidence(scope, target, returning, &after) &&
               dms_read_scope_same_recovery_evidence(&evidence, &after),
-              "mapped return keeps original cache keys and metadata");
-    if (returning && moved && (mode == 2 || mode == 3))
-        check(!dms_read_scope_recovery_return_evidence(scope, target, &after),
-              "mapped return rejects foreign vacated or dependency leaf");
+              "mapped move keeps original cache keys and metadata");
+    if (moved && (mode == 2 || mode == 3))
+        check(!dms_read_scope_recovery_move_evidence(scope, target, returning, &after),
+              "mapped move rejects foreign vacated or dependency leaf");
     status = moved ? dms_read_scope_recovery_move_finish(scope, target, returning, &report) :
         dms_read_scope_finish(scope, &report);
     check(status == (mode == 2 || mode == 3 || (returning && mode == 1) ? DMS_SCOPE_CHANGED :
@@ -1566,7 +1566,6 @@ static int archive_cli(const char *saves, const char *game, const char *number,
     char line[32], *end;
     unsigned long n = strtoul(number, &end, 10);
     if (end == number || *end || n > DMS_ARCHIVE_COUNT) return 2;
-    if (schema3 && execute) return 2;
     if (schema3) shown3 = dms_d1_bound_v3_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
     else shown = dms_d1_bound_v2_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
     printf("offer=%d status=%d state=%d scope=%d pending=%u/%u",
@@ -1586,9 +1585,15 @@ static int archive_cli(const char *saves, const char *game, const char *number,
     else choice = (DmsArchiveChoice)99;
     memset(&move, 0, sizeof(move));
     if (execute) {
-        result = (int)dms_d1_bound_v2_archive_execute(&shown, choice, saves, game, source, &move);
-        repeat = (int)dms_d1_bound_v2_archive_execute(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
-            saves, game, source, &repeat_move);
+        if (schema3) {
+            result = (int)dms_d1_bound_v3_archive_execute(&shown3, choice, saves, game, source, &move);
+            repeat = (int)dms_d1_bound_v3_archive_execute(&shown3, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+                saves, game, source, &repeat_move);
+        } else {
+            result = (int)dms_d1_bound_v2_archive_execute(&shown, choice, saves, game, source, &move);
+            repeat = (int)dms_d1_bound_v2_archive_execute(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+                saves, game, source, &repeat_move);
+        }
         r = move.recovery; repeated = repeat_move.recovery;
     } else if (schema3) {
         result = (int)dms_d1_bound_v3_archive_confirm(&shown3, choice, saves, game, source, &r);
@@ -1609,6 +1614,9 @@ static int archive_cli(const char *saves, const char *game, const char *number,
         r.resources_checked, r.resources_matched, r.resource_count);
     if (execute) printf(" attempted=%d renamed=%d error=%lu",
         move.attempted, move.renamed, move.win32_error);
+    if (schema3 && execute) printf(" final_state=%d after_resources=%d/%d after_count=%u",
+        (int)move.final_state, move.resources_after_checked, move.resources_after_matched,
+        move.resources_after_count);
     printf("\n");
     return result == DMS_CONFIRM_MATCHED ? 3 :
            result == DMS_CONFIRM_CANCELLED ? 0 : 1;
@@ -1684,6 +1692,13 @@ int main(int argc, char **argv)
     DmsBoundArchiveMoveReport move;
 #ifdef DMS_ACTIVATION_TEST_CHECKPOINTS
     /* Explicit diagnostic-only prefix, never accepted by an editor. */
+    if (argc > 1 && !strcmp(argv[1], "--pause-archive-at")) {
+        if ((argc != 7 && argc != 8) || strcmp(argv[3], "--execute-v3-archive") ||
+            (strcmp(argv[2], "11") && strcmp(argv[2], "12") && strcmp(argv[2], "13"))) return 2;
+        pause_point = atoi(argv[2]);
+        argc -= 2;
+        argv += 2;
+    }
     if (argc > 1 && !strcmp(argv[1], "--pause-return-at")) {
         if ((argc != 6 && argc != 7) || strcmp(argv[3], "--execute-v3-return") ||
             (strcmp(argv[2], "8") && strcmp(argv[2], "9") && strcmp(argv[2], "10"))) return 2;
@@ -1740,6 +1755,8 @@ int main(int argc, char **argv)
         return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1, 0);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v3-archive"))
         return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0, 1);
+    if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--execute-v3-archive"))
+        return archive_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_cli(argv + 2, &intent, 0, NULL, 0U);
@@ -1811,6 +1828,14 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
           "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
           "V2 archive requires a previously offered snapshot");
+    check(dms_d1_bound_v3_archive_execute(NULL, DMS_ARCHIVE_CANCEL,
+          NULL, NULL, NULL, &move) == DMS_BOUND_MOVE_CANCELLED &&
+          !move.attempted && !move.recovery.scope.opened && !move.resources_after_checked,
+          "V3 archive execute cancel has no I/O");
+    check(dms_d1_bound_v3_archive_execute(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
+          "unused", "unused", NULL, &move) == DMS_BOUND_MOVE_UNAVAILABLE &&
+          !move.attempted && !move.recovery.scope.opened && !move.resources_after_checked,
+          "V3 archive execute requires offer");
     check(dms_d1_bound_v2_archive_execute(NULL, DMS_ARCHIVE_CANCEL,
           NULL, NULL, NULL, &move) == DMS_ARCHIVE_MOVE_CANCELLED &&
           !move.attempted && !move.recovery.scope.opened, "archive execute cancel has no I/O");

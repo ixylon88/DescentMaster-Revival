@@ -165,6 +165,7 @@ static void schema3(void)
 {
     DmsArchiveProbe p, shown, fresh, older;
     DmsActivationReceipt r;
+    DmsArchiveAfter after;
     DmsActivationReceiptV3 v3, changed;
     DmsArchiveOffer expected;
     DmsArchiveChoice choice;
@@ -214,6 +215,13 @@ static void schema3(void)
                             }
                             check(dms_recovery_archive_offer_v3(&p) == expected,
                                   "V3 terminal truth table");
+                            memset(&after, 0, sizeof(after));
+                            after.archived = p.recovery;
+                            after.number = p.number;
+                            after.active = DMS_LOOKUP_ABSENT;
+                            check(dms_recovery_archive_completed_v3(&p, &after) ==
+                                  (expected != DMS_ARCHIVE_NONE),
+                                  "V3 completion requires terminal validated pre-state");
                             fresh = p;
                             for (choice = DMS_ARCHIVE_ACCEPT_ORIGINAL; choice <= DMS_ARCHIVE_ACCEPT_STAGE;
                                  choice = (DmsArchiveChoice)(choice + 1))
@@ -297,6 +305,52 @@ static void schema3(void)
                   "V3 no fresh / no shown");
             check(dms_recovery_archive_confirm_v3(&shown, &fresh, (DmsArchiveChoice)99) ==
                   DMS_CONFIRM_UNAVAILABLE, "V3 unknown choice");
+            memset(&after, 0, sizeof(after));
+            after.archived = shown.recovery;
+            after.active = DMS_LOOKUP_ABSENT;
+            after.number = shown.number;
+            check(dms_recovery_archive_completed_v3(&shown, &after),
+                  "V3 identical receipt at selected archive");
+            check(!dms_recovery_archive_completed(&shown, &after) &&
+                  !dms_recovery_archive_completed_v2(&shown, &after),
+                  "older completion models reject V3");
+            check(!dms_recovery_archive_completed_v3(&older, &after), "V3 rejects V2 before");
+            after.archived = older.recovery;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 rejects V2 after");
+            after.archived = shown.recovery;
+            after.active = DMS_LOOKUP_UNKNOWN;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 active unknown");
+            after.active = DMS_LOOKUP_OBJECT;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 active occupied");
+            after.active = DMS_LOOKUP_ABSENT; ++after.number;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 wrong archive leaf");
+            after.number = shown.number; ++after.archived.receipt_id.low;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 wrong archived identity");
+            after.archived = shown.recovery; after.archived.directory.low++;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 changed directory");
+            after.archived = shown.recovery; after.archived.receipt_wire[800] ^= 1;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 corrupted archived receipt");
+            after.archived = shown.recovery; changed = v3;
+            changed.resource[0].object.sha256[0] ^= 1;
+            check(dms_receipt_v3_encode(&changed, after.archived.receipt_wire, after.archived.receipt_size),
+                  "V3 valid rewritten archived manifest encodes");
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 changed manifest");
+            after.archived = shown.recovery;
+            after.archived.receipt_lookup = DMS_LOOKUP_ABSENT;
+            check(!dms_recovery_archive_completed_v3(&shown, &after), "V3 archive absent");
+            check(!dms_recovery_archive_completed_v3(&shown, NULL), "V3 no post evidence");
+            for (a = DMS_REC_ABSENT; a <= DMS_REC_UNKNOWN; ++a)
+                for (b = DMS_REC_ABSENT; b <= DMS_REC_UNKNOWN; ++b)
+                    for (c = DMS_REC_ABSENT; c <= DMS_REC_UNKNOWN; ++c) {
+                        fresh = shown;
+                        names(&fresh, &r, a, b, c);
+                        after.archived = fresh.recovery;
+                        check(dms_recovery_archive_completed_v3(&shown, &after) ==
+                            (terminal == 1 ?
+                              a == DMS_REC_ORIGINAL && b == DMS_REC_ABSENT && c == DMS_REC_STAGE :
+                              a == DMS_REC_STAGE && b == DMS_REC_ORIGINAL && c == DMS_REC_ABSENT),
+                            "V3 all terminal role changes rejected");
+                    }
         }
     }
 }

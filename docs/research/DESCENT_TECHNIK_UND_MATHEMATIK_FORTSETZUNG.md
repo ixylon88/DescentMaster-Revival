@@ -4913,6 +4913,62 @@ und visuell geprüft.
 grün, ohne native V3-Ausführung. Keine Produktions-Editor-Integration,
 vollständige historische Authentifizierung oder Stromausfallgarantie.
 
+
+## Schema-3-Recovery: tatsächliche Archivierung des Receipts
+
+Issue #54. Auf die lesende Bestätigung (PR #230) folgt nun der
+experimentelle terminale Archiv-Move. Beide terminalen Zustände
+`(O, ∅, S)` und `(S, O, ∅)` bleiben exakt erhalten. Die
+ausdrückliche, zum Angebot passende Benutzerentscheidung wird
+verbraucht und eine neue gehaltene Beobachtung aufgebaut.
+Das gesamte persistente Ressourcenmanifest, die unabhängige
+Save-Absicht bzw. Restore-Quelle, die vollständigen 948 Receipt-Bytes
+und Identitäten und exakt die ausgewählte freie Archivnummer
+müssen passen. Nur das aktive Receipt bekommt DELETE und exklusive
+Freigabe; Spielstände, Quelle und Ressourcen werden lesend gehalten.
+
+![Receipt-only Rename mit erneuter Manifestprüfung](figures/d1-recovery-archive-move-v3.svg)
+
+Der einzige erlaubte Move ist
+`DMSRCV.BIN → DMSRnnnn.RCV`, ohne Ersetzen. Anders als bei der
+Gap-Rückführung ist das Ziel ein nicht im Daten-Cache enthaltener
+Leaf. Der generalisierte Single-Move-Scope prüft beide Varianten
+mit derselben Logik: Zielname an den verschobenen Handle gebunden,
+alter Name fehlt, sämtliche anderen Bindungen unverändert.
+Die ursprünglichen Cache-Keys einschließlich des alten Receipt-Namens
+bleiben für die gehaltenen Streams erhalten. Die Manifestberechnung
+liest die Ressourcen erneut vollständig aus genau diesen Streams
+und überprüft die tatsächlichen Bindungen davor und danach.
+Ein nativer Erfolg alleine etabliert keinen Abschluss.
+Bei späterem Widerspruch UNVERIFIED, auch wenn das Receipt bereits
+verschoben wurde. Bei nativer Verweigerung prüft V3 zusätzlich auch
+das ursprüngliche Archivziel auf Abwesenheit. Keine Wiederholung,
+kein automatischer Ersatzname, keine Rückabwicklung oder Löschung.
+
+Die synthetische Matrix erweitert die V3-Archivbestätigung um
+tatsächliche Receipt-Moves, exklusive Receipt-Handles sowie eine
+frische unabhängige Feststellung des fehlenden aktiven Receipts.
+Sie enthält erneut tatsächliche Prozessabbrüche in beiden terminalen
+Zuständen und tatsächliche Gap-Rückführungen. An drei synchronisierten
+Testgrenzen (11: vor letzter Prüfung, 12: unmittelbar vor Rename,
+13: nach nativem Erfolg) werden für beide Zustände und Save/Restore
+mit maximalem Scope neue Prioritätsprobes, fremde Ziel-/Aktivblätter
+und unbeteiligte Dateien eingefügt. Gehaltene gewöhnliche
+Schreibzugriffe auf Slot/PIG und konkurrierende Lesezugriffe auf das
+exklusive Receipt müssen ausgeschlossen sein. Alle Byte-/ID-Befunde
+einschließlich fremder Dateien werden verglichen. Keine Freigabe
+für den Produktionseditor, keine abgeschlossene Validierung (3/3
+pending), keine historische Echtheits- oder Stromausfallgarantie.
+
+[Detailvertrag](../file-formats/D1_RECOVERY_ARCHIVE_MOVE_V3.md),
+[gemeinsamer Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py),
+[portables Modell](../../modern/platform/dms_recovery_archive.c),
+[nativer Adapter](../../modern/platform/dms_recovery_binding_win32.c).
+Lokal GCC 14.2 strikt C89/UBSan: Archiv 30286/30286, Review 4140/4140,
+Sequenz 1673/1673, V3-Codec 17757/17757, Struktur 332/332,
+Linux-Scope 113/113; Python 3.12.16 Syntax geprüft.
+Native CI steht noch aus.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4971,7 +5027,8 @@ vollständige historische Authentifizierung oder Stromausfallgarantie.
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
    Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
    V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
-   lesende V3-Archivbestätigung. V3-Archiv-Ausführung,
+   lesende V3-Archivbestätigung. Darauf folgt die experimentelle
+   tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

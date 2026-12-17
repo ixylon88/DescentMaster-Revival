@@ -33,11 +33,12 @@ int dms_read_scope_preparation_evidence(DmsReadScope *scope,
    the original cache bindings, not current names. No handle exported. */
 int dms_read_scope_activation_evidence(DmsReadScope *scope, DmsRecoveryState state,
     DmsRecoveryScopeEvidence *evidence);
-/* Frozen single-operand gap return, after native rename only. Check
-   the occupied destination and vacated backup, retaining original
-   cache keys and presence for resource enumeration. No new opens. */
-int dms_read_scope_recovery_return_evidence(DmsReadScope *scope,
-    const char *returned_slot, DmsRecoveryScopeEvidence *evidence);
+/* Frozen single-operand return/archive after native rename only.
+   Check actual occupied destination and vacated source; retain original
+   cache keys and presence for resource enumeration. Same destination
+   mode as move_check (1 cached absence, 0 uncached archive). No new opens. */
+int dms_read_scope_recovery_move_evidence(DmsReadScope *scope,
+    const char *moved_to, int into_cached_missing, DmsRecoveryScopeEvidence *evidence);
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
     const DmsRecoveryScopeEvidence *b);
 #endif
