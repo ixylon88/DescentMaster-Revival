@@ -2990,6 +2990,20 @@ Die tatsächliche
 Schreibfreigabe und die Absicherung beliebiger Verzeichnisvorfahren
 bleiben offen; kein neuer Spieltest.
 
+**Ausgeführte native Nachprüfung:** Der
+[dritte Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49939548273)
+bestand 74/74 native Kontext-, 966/966 Modell- und 133/133 native
+Aktivierungsprüfungen. Beim erfolgreichen Umbenennen wurde tatsächlich
+eine Änderung der Erstellungszeit der Stage beobachtet (Maske 2);
+bei Kollision und Rollback blieb die Maske 0. Ursprüngliche
+Dateiidentitäten, Größe, Linkzahl und Inhalte der gehaltenen
+Ein-Byte-Objekte blieben erhalten. Das stimmt mit dem möglichen
+File-Tunneling-Verhalten überein. Die drei getrennten Abschlussbefunde
+waren stabil (je drei Datenöffnungen, eine gemerkte Absenz und eine
+Stage-Wiederverwendung); die Kollision blieb trotzdem
+RECOVERY_REQUIRED. Keine Schlussfolgerung über den dauerhaften
+Recovery-Beleg oder reale Spielstände.
+
 **Reproduktion:** [PR #199](https://github.com/ixylon88/DescentMaster-Revival/pull/199),
 [technische Spezifikation](../file-formats/D1_ACTIVATION_HANDOFF.md),
 [Lesekontext](../../modern/platform/dms_read_scope.c),

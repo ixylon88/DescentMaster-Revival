@@ -149,6 +149,20 @@ change or overflow is introduced. The dedicated vertex reader passed 26/26
 local checks and the scope and structure checks passed again. The subsequent CI run tests the
 actual probe.
 
+**Observed third CI run:** MSVC x86 passed 74/74 native scope checks,
+966/966 sequence/recovery model checks and 133/133 native activation
+capability checks. The measured terminal masks for success, foreign-slot
+collision and rollback were respectively 2, 0 and 0; all three final
+binding observations were stable, with three data acquisitions, one
+cached absence and one stage reuse each. The successful rename
+therefore recorded a changed stage creation time while the original
+object identity, size and links and the held one-byte contents were
+preserved. This is consistent with the documented tunneling behavior;
+the timestamp change is directly observed, not a claim about every
+filesystem. The collision result still required recovery despite its
+stable scope observation.
+[CI execution](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49939548273).
+
 The next increment must establish persistent receipt creation and
 fresh-handle read-back, including process termination between moves.
 Production path/ancestor binding, legacy capability restrictions,
