@@ -126,3 +126,5 @@ recovery 89, confirmation 57, archive confirmation 82, archive
 execution 86, return execution 61, V3 preparation 130 and V3
 read-only recovery 185. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50145215322)
 passed without V3 native activation runtime.
+
+Continuation: [actual schema-3 interruption and fresh recovery](D1_ACTIVATION_INTERRUPT_V3.md).

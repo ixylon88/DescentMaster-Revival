@@ -1653,7 +1653,9 @@ int main(int argc, char **argv)
         if (argc < 4 || strlen(argv[2]) != 1 ||
             argv[2][0] < '1' || argv[2][0] > '7' ||
             (strcmp(argv[3], "--activate-v2-save") &&
-             strcmp(argv[3], "--activate-v2-restore"))) return 2;
+             strcmp(argv[3], "--activate-v2-restore") &&
+             strcmp(argv[3], "--activate-v3-save") &&
+             strcmp(argv[3], "--activate-v3-restore"))) return 2;
         interrupt_point = argv[2][0] - '0';
         argc -= 2;
         argv += 2;

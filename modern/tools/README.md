@@ -3707,3 +3707,19 @@ Uses the existing shared preparation/rotation matrix and V3 wire oracle,
 plus synchronized synthetic late namespace changes in the actual adapter.
 No interruption/power-loss or real-game tests here.
 See the [format contract](../../docs/file-formats/D1_ACTIVATION_ROTATE_V3.md).
+
+### Schema-3 actual activation process interruption (Win32)
+
+Reuse the existing checkpoint-enabled MSVC/x86 diagnostic from
+`modern-win32.yml` and the V2 process interruption driver with Python 3
+on native Windows:
+
+    python modern/tools/verify_d1_activation_interrupt_v2.py modern/out/dms-activation-win32-tests.exe --schema3
+
+The flag adds six V3 profiles × seven actual process terminations,
+fresh independent manifest and layout checks, reactivation and older
+adapter holds, and post-exit resource mismatch/recovery checks.
+Expected 383 observations. Without the flag the existing V2 matrix
+still has 145. Generated fixtures only; no production fault injection,
+real game data, or power-loss guarantee.
+See the [format contract](../../docs/file-formats/D1_ACTIVATION_INTERRUPT_V3.md).
