@@ -61,6 +61,10 @@ jobs:
             -o /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests
           /tmp/dms-d1-structure-tests --scope-self-test
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/platform/dms_activation_sequence.c modern/tests/test_activation_sequence.c \
+            -o /tmp/dms-activation-tests
+          /tmp/dms-activation-tests
           python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_stage_preparation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --self-test
@@ -233,6 +237,18 @@ jobs:
           where cl.exe
           if errorlevel 1 exit /b 1
           powershell -NoProfile -ExecutionPolicy Bypass -File modern\Build-Win32.ps1
+          if errorlevel 1 exit /b 1
+      - name: Probe handle-bound no-clobber rotation (synthetic only)
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x86 -host_arch=x64
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_sequence.c modern/tests/test_activation_sequence.c /Fe:modern/out/dms-activation-tests.exe
+          if errorlevel 1 exit /b 1
+          modern\out\dms-activation-tests.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_sequence.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe
+          if errorlevel 1 exit /b 1
+          modern\out\dms-activation-win32-tests.exe
           if errorlevel 1 exit /b 1
       - name: Compare native guarded installation reviews
         run: |

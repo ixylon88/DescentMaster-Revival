@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="790" viewBox="0 0 1100 790" role="img" aria-labelledby="title desc">
+  <title id="title">Handle-gebundene Aktivierung ohne Überschreiben</title>
+  <desc id="desc">Das Spiel kann alte Daten im RAM halten. Editor verschiebt O zum neuen Backup, dann S zum leeren Slot. Falls ein Konkurrent X anlegt, bleiben X, O und S erhalten. Restore benutzt eine Kopie des historischen Backups.</desc>
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#536982"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;font-size:17px;fill:#20344d}.h{font-size:27px;font-weight:700}.t{font-size:20px;font-weight:700}.s{font-size:15px}.sm{font-size:14px}.arr{fill:none;stroke:#536982;stroke-width:2;marker-end:url(#a)}.old{fill:#e5edfc;stroke:#7192c7}.stage{fill:#e5f6ed;stroke:#62a581}.foreign{fill:#fae5e0;stroke:#b86153}.empty{fill:#f2f4f7;stroke:#abb7c8;stroke-dasharray:5 4}.b{stroke-width:1.6}
+    </style>
+  </defs>
+  <rect width="1100" height="790" rx="18" fill="#f7faff"/>
+  <text x="35" y="49" class="h">Spielstand sicher umbenennen – ohne Überschreiben</text>
+  <text x="35" y="77" class="s">Issue #54 · experimentelle Aktivierung mit gehaltenen Handles</text>
+  <rect x="30" y="99" width="1040" height="165" rx="15" fill="white" stroke="#d1dcea"/>
+  <text x="49" y="128" class="t">1  Dateisperre ≠ Synchronisierung des laufenden Spiels</text>
+  <rect x="53" y="147" width="300" height="67" rx="11" fill="#e5edfc" stroke="#7192c7"/>
+  <text x="203" y="171" text-anchor="middle" font-weight="700">Spiel: alter Zustand im RAM</text>
+  <text x="203" y="194" class="s" text-anchor="middle">Dateihandle womöglich geschlossen</text>
+  <path d="M354 180H415" class="arr" stroke-dasharray="6 5"/>
+  <rect x="418" y="147" width="278" height="67" rx="11" fill="#e5f6ed" stroke="#62a581"/>
+  <text x="557" y="171" text-anchor="middle" font-weight="700">Editor: neuer Spielstand</text>
+  <text x="557" y="194" class="s" text-anchor="middle">exklusive Handles bei Prüfung</text>
+  <path d="M697 180H755" class="arr"/>
+  <rect x="758" y="147" width="289" height="67" rx="11" fill="#fff1db" stroke="#cfaa64"/>
+  <text x="902" y="171" text-anchor="middle" font-weight="700">Späteres Speichern im Spiel</text>
+  <text x="902" y="194" class="s" text-anchor="middle">kann Editorwerte überschreiben</text>
+  <text x="550" y="243" text-anchor="middle" class="s">Empfehlung: Spiel schließen. Bei konkurrierenden Zugriffen niemals erzwingen.</text>
+  <rect x="30" y="278" width="1040" height="391" rx="15" fill="white" stroke="#d1dcea"/>
+  <text x="49" y="310" class="t">2  Zwei Umbenennungen über die ursprünglichen Dateiobjekte</text>
+  <g text-anchor="middle">
+    <text x="331" y="349" font-weight="700">Aktiver Slot</text>
+    <text x="606" y="349" font-weight="700">Neues Backup</text>
+    <text x="888" y="349" font-weight="700">Temporäre Datei</text>
+    <text x="116" y="391" class="s">Vorher</text>
+    <rect x="211" y="366" width="240" height="46" rx="9" class="b old"/><text x="331" y="394">O · Original</text>
+    <rect x="486" y="366" width="240" height="46" rx="9" class="b empty"/><text x="606" y="394">frei</text>
+    <rect x="768" y="366" width="240" height="46" rx="9" class="b stage"/><text x="888" y="394">S · geprüfte Stage</text>
+
+    <text x="116" y="470" class="s">Backup</text>
+    <path d="M331 413V430H606V443" class="arr"/>
+    <rect x="211" y="444" width="240" height="46" rx="9" class="b empty"/><text x="331" y="472">frei (Zeitfenster)</text>
+    <rect x="486" y="444" width="240" height="46" rx="9" class="b old"/><text x="606" y="472">O · bleibt gehalten</text>
+    <rect x="768" y="444" width="240" height="46" rx="9" class="b stage"/><text x="888" y="472">S · bleibt gehalten</text>
+
+    <path d="M888 491V505H331V521" class="arr"/>
+    <text x="116" y="546" class="s">Erfolg</text>
+    <rect x="211" y="522" width="240" height="46" rx="9" class="b stage"/><text x="331" y="550">S · neuer Slot</text>
+    <rect x="486" y="522" width="240" height="46" rx="9" class="b old"/><text x="606" y="550">O · Backup</text>
+    <rect x="768" y="522" width="240" height="46" rx="9" class="b empty"/><text x="888" y="550">frei</text>
+
+    <text x="116" y="606" class="s" fill="#a24539">Kollision</text>
+    <rect x="211" y="582" width="240" height="46" rx="9" class="b foreign"/><text x="331" y="610">X · neuer fremder Slot</text>
+    <rect x="486" y="582" width="240" height="46" rx="9" class="b old"/><text x="606" y="610">O · sicher im Backup</text>
+    <rect x="768" y="582" width="240" height="46" rx="9" class="b stage"/><text x="888" y="610">S · bleibt liegen</text>
+    <text x="550" y="653" class="s" fill="#a24539">Kein Überschreiben: Aktivierung UND Rollback verweigern einen belegten Zielnamen.</text>
+  </g>
+  <rect x="30" y="685" width="1040" height="83" rx="14" fill="#eaf1fb" stroke="#b1c4df"/>
+  <text x="53" y="715" class="t">3  Restore verwendet dieselbe Rotation</text>
+  <text x="53" y="743" class="s">Historisches Backup → validierte Kopie S; aktuelles O → frisches Backup. Die historische Auswahl bleibt unverändert.</text>
+</svg>
