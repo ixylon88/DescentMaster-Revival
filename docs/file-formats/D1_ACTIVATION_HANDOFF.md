@@ -121,7 +121,14 @@ The Win32 capability probe is built and run by
 [modern-win32.yml](../../.github/workflows/modern-win32.yml) with the
 same native scope and core dependencies as the structure diagnostic.
 It imports the Vista+ native API only in the separate test binary.
-Native Windows execution is a separate CI result.
+Native Windows execution is a separate CI result. The first full-core
+probe build on MSVC x86 stopped on an existing signed/unsigned warning
+(C4018) in dms_d1_vertices_init, now promoted by /WX. With count already
+bounded by 3600 and end >= start, both factors in the size check are
+explicitly signed long; the product is at most 43200, so no semantic
+change or overflow is introduced. The dedicated vertex reader passed 26/26
+local checks and the scope and structure checks passed again. The subsequent CI run tests the
+actual probe.
 
 The next increment must establish persistent receipt creation and
 fresh-handle read-back, including process termination between moves.

@@ -2963,7 +2963,12 @@ No-Clobber-Rotation mit absolutem Ziel in isolierten Ein-Byte-Fixtures,
 nun zusätzlich mit Original- und Stage-Streams aus dem Lesekontext.
 Sie prüfen die drei Rotationsausgänge und terminale Parser-/Seal-/
 Abhängigkeits-Sperren. Der lokale Lauf fand unter Linux statt;
-der Windows-Befund wird separat über CI erfasst. Die tatsächliche
+der Windows-Befund wird separat über CI erfasst. Der erste gemeinsame
+MSVC-Build stoppte aufgrund der bereits vorhandenen C4018-Warnung im
+Vertex-Leser, die durch /WX zum Fehler wurde. Die nachgezogene explizite
+long-Typumwandlung verändert das Produkt (maximal 43.200 Byte) nicht;
+26/26 gezielte Vertex-Prüfungen bestanden.
+Die tatsächliche
 Schreibfreigabe und die Absicherung beliebiger Verzeichnisvorfahren
 bleiben offen; kein neuer Spieltest.
 

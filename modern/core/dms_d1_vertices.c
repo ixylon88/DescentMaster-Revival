@@ -10,7 +10,7 @@ int dms_d1_vertices_init(DmsD1Vertices *v, FILE *file, long start,
     if (!v) return 0;
     memset(v, 0, sizeof(*v));
     if (!file || start < 0L || end < start || count < 1U || count > 3600U ||
-        (long)count * DMS_D1_VERTEX_BYTES > end - start) return 0;
+        (long)count * (long)DMS_D1_VERTEX_BYTES > end - start) return 0;
     v->file = file;
     v->start = start;
     v->count = count;
