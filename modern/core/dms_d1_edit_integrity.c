@@ -1,4 +1,4 @@
-#include "dms_d1_edit_integrity.h"
+#include "dms_d1_edit_intent_internal.h"
 #include <string.h>
 
 /* Independently checked against the packed v7 layout documentation.
@@ -19,11 +19,6 @@ static void put(unsigned char *p, unsigned long value, unsigned int width)
 {
     unsigned int i;
     for (i = 0U; i < width; ++i) p[i] = (unsigned char)(value >> (8U*i));
-}
-
-static int i32(long v)
-{
-    return v >= (-2147483647L - 1L) && v <= 2147483647L;
 }
 
 static int ownership(unsigned int old, unsigned int wanted,
@@ -60,17 +55,12 @@ static DmsD1IntegrityStatus expected(FILE *source, const DmsD1EditIntent *r,
         return DMS_D1_INTEGRITY_IO;
     if (read32(before)) return DMS_D1_INTEGRITY_FORMAT;
     g = r->groups;
-    if (g > 31U || r->lives > 255U ||
-        ((g & DMS_D1_EDIT_PRIMARY) && !(g & DMS_D1_EDIT_STATS)) ||
-        ((g & DMS_D1_EDIT_AMMO) && !(g & DMS_D1_EDIT_PRIMARY)) ||
-        ((g & (DMS_D1_EDIT_EFFECTS | DMS_D1_EDIT_LASER)) && !(g & DMS_D1_EDIT_AMMO)))
-        return DMS_D1_INTEGRITY_INTENT;
+    if (!dms_d1_edit_intent_in_range(r)) return DMS_D1_INTEGRITY_INTENT;
     memcpy(after, before, WINDOW_SIZE);
     p = after + PLAYER;
     old = before + PLAYER;
     p[40] = (unsigned char)r->lives;
     if (g & DMS_D1_EDIT_STATS) {
-        if (!i32(r->energy) || !i32(r->shields)) return DMS_D1_INTEGRITY_INTENT;
         put(p+32, (unsigned long)r->energy, 4U);
         put(p+36, (unsigned long)r->shields, 4U);
     }
@@ -82,30 +72,23 @@ static DmsD1IntegrityStatus expected(FILE *source, const DmsD1EditIntent *r,
         /* Only the five D1 ownership bits and documented stable inventory
            bits may change. Preserve unknown and timed bits independently. */
         if (!ownership(old[47], r->secondary, old[117], 31U) ||
-            r->inventory > 0xffffffffUL ||
-            ((r->inventory ^ read32(old+28)) & ~0x44eUL) || r->vulcan > 65535UL)
+            ((r->inventory ^ read32(old+28)) & ~0x44eUL))
             return DMS_D1_INTEGRITY_INTENT;
         p[47] = (unsigned char)r->secondary;
         flags = r->inventory;
         put(p+50, r->vulcan, 2U);
-        for (i = 0U; i < 5U; ++i) {
-            if (r->secondary_ammo[i] > 65535UL) return DMS_D1_INTEGRITY_INTENT;
+        for (i = 0U; i < 5U; ++i)
             put(p+58U+2U*i, r->secondary_ammo[i], 2U);
-        }
         if (g & DMS_D1_EDIT_EFFECTS) {
             time = read32(before+GAME_TIME);
-            if (r->cloak > 2U || r->invulnerable > 2U ||
-                ((r->cloak == 2U || r->invulnerable == 2U) && time > 32136UL*65536UL))
+            if ((r->cloak == 2U || r->invulnerable == 2U) && time > 32136UL*65536UL)
                 return DMS_D1_INTEGRITY_INTENT;
             effect(p+84, before+GAME_TIME, &flags, 2048UL, r->cloak);
             effect(p+88, before+GAME_TIME, &flags, 1UL, r->invulnerable);
         }
         put(p+28, flags, 4U);
     }
-    if (g & DMS_D1_EDIT_LASER) {
-        if (r->laser > 255U) return DMS_D1_INTEGRITY_INTENT;
-        p[42] = (unsigned char)r->laser;
-    }
+    if (g & DMS_D1_EDIT_LASER) p[42] = (unsigned char)r->laser;
     return DMS_D1_INTEGRITY_OK;
 }
 
