@@ -38,6 +38,7 @@ static DmsArchiveOffer archive_offer(const DmsArchiveProbe *p, int schema)
         p->destination != DMS_LOOKUP_ABSENT ||
         !dms_recovery_archive_leaf(p->number, leaf)) return DMS_ARCHIVE_NONE;
     memset(&stored, 0, sizeof(stored));
+    memset(&stored3, 0, sizeof(stored3));
     if (schema == 3) review = dms_recovery_review_v3(&p->recovery, &stored3);
     else if (schema == 2) review = dms_recovery_review_v2(&p->recovery, &stored);
     else review = dms_recovery_review(&p->recovery);
