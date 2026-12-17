@@ -127,7 +127,16 @@ sources, signed edges, noncanonical absent words, and decoded intent
 passed to the independent stream checker (including source-dependent
 ownership rejection). Three LP64-specific wide-word cases are omitted
 on ILP32. No new private original-save data or in-game execution.
-MSVC and Linux CI use the same source tests; CI results pending.
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50070043098)
+for code commit `868b1ead32ae80d6f264349c1afb556f99899885` passed on
+GCC/Linux (7059/7059 V2, 2922/2922 V1) and MSVC/x86 (7056/7056 V2,
+2921/2921 V1; the wider-host-word cases deliberately do not apply).
+Both passed 53/53 edit/copy, 332/332 structure, 1558/1558 review and
+16034/16034 archive checks. Read scope: Linux 106/106, Windows 89/89.
+Windows also passed 403/403 activation capability checks and the
+unchanged schema-1 native integration matrix (40/40 receipt-bound pair,
+43/43 Save, 34/34 Restore cases). The [experimental Open Watcom/x86 build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50070043064)
+passed; it is not a schema-2 native persistence test.
 
 This only defines a serializable representation. A future native
 preparer must capture the actual independent request; write the complete

@@ -3617,12 +3617,24 @@ bestätigen. Hashgleichheit ist kein Ersatz für den exakten Streamvergleich.
 
 **Lokale Tests:** 7059/7059 neue Schema-2-Codec-/Intent-Prüfungen
 (GCC 14.2, C89/UBSan), einschließlich aller 768 Verkürzungen und
-6144 Einzelbitfehler beider Varianten, unabhängiger CRC-Nibbel-Tabelle
+6144 Einzelbitfehler beider Varianten, unabhängiger CRC-Nibble-Tabelle
 mit bekanntem Prüfvorgabewert, 32 Gruppenmasken, korrekt neu versiegelter
 ungültiger Felder, Alias-, Bereichs- und Kanonizitätsfälle sowie Prüfung
 des dekodierten Intents an synthetischen Streams. 2922/2922 bisherige
 Receipt-, 53/53 Edit-/Kopier-, 1558/1558 Recovery- und 16034/16034
-Archivmodellprüfungen grün. Neue native CI noch ausstehend.
+Archivmodellprüfungen grün.
+
+**CI (Code-Commit `868b1ead32ae80d6f264349c1afb556f99899885`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50070043098)
+GCC/Linux 7059/7059 Schema-2- und 2922/2922 Schema-1-Codecprüfungen;
+MSVC/x86 7056/7056 bzw. 2921/2921 (LP64-spezifische
+Hostwortgrenzen entfallen). Beide 53/53 Edit-/Kopier-, 332/332
+Struktur-, 1558/1558 Recovery- und 16034/16034 Archivprüfungen.
+Linux 106/106 und Windows 89/89 Lesekontextprüfungen. Windows
+403/403 Aktivierungs-Fähigkeitstests und die bestehende native
+Schema-1-Matrix 40/40 Paar-, 43/43 Save-, 34/34 Restore-Fälle.
+[Experimenteller Open-Watcom/x86-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50070043064)
+grün; kein nativer Schema-2-Persistenztest.
 Keine privaten Referenztests oder Originalspielausführung.
 
 Der Codec allein belegt keine historische Authentizität und keine
