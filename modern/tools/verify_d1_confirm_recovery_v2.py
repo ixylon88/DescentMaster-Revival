@@ -147,15 +147,15 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 if not interrupted and state == 2:
                     stage.rename(slot)
                 cli_v3 = schema3 and not confirm_v2
-                cmd = [str(exe), ('--execute-v2-archive' if archive else
+                cmd = [str(exe), (('--execute-v3-archive' if cli_v3 else '--execute-v2-archive') if archive else
                        '--execute-v3-return' if cli_v3 else '--execute-v2-return') if execute else
                        ('--confirm-v3-archive' if cli_v3 else '--confirm-v2-archive') if archive else
                        '--confirm-v3-recovery' if cli_v3 else
                        '--confirm-v2-recovery', str(saves), str(game)]
                 if late:
-                    assert cli_v3 and execute and not archive and state == 1 and not lock
+                    assert cli_v3 and execute and not lock and (state in (0, 2) if archive else state == 1)
                     point, kind = late
-                    cmd[1:1] = ['--pause-return-at', str(point)]
+                    cmd[1:1] = ['--pause-archive-at' if archive else '--pause-return-at', str(point)]
                 if archive:
                     cmd.append(str(number))
                 if restore and source_given:
@@ -203,11 +203,24 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                                         raise AssertionError('held PIG unexpectedly writable')
                                 except PermissionError:
                                     pass
+                                if archive:
+                                    # Only the held receipt is exclusive; a held
+                                    # terminal slot and resources deny writes.
+                                    operand = (saves / f'DMSR{number:04d}.RCV') if point == 13 else receipt
+                                    for guarded, mode in ((operand, 'rb'), (slot, 'r+b')):
+                                        try:
+                                            with guarded.open(mode):
+                                                raise AssertionError(f'held {guarded.name} unexpectedly accessible')
+                                        except PermissionError:
+                                            pass
                                 if kind == 'priority':
                                     foreign = game / ('ROOMA.RDL' if two_missions else 'LEVEL01.RDL')
                                     payload = rdl
                                 elif kind == 'collision':
-                                    foreign = backup if point == 10 else slot
+                                    if archive:
+                                        foreign = receipt if point == 13 else saves / f'DMSR{number:04d}.RCV'
+                                    else:
+                                        foreign = backup if point == 10 else slot
                                     payload = b'foreign'
                                 else:
                                     foreign, payload = game / 'IGNORED.BIN', b'not consulted'
@@ -250,12 +263,13 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                     attempted = moved
                     if late and result == 5:
                         attempted = True
-                        moved = not (point == 9 and kind == 'collision')
+                        moved = not (point in (9, 12) and kind == 'collision')
                     assert fresh['attempted'] == str(int(attempted)), fresh
                     assert fresh['renamed'] == str(int(moved)), fresh
                     assert (int(fresh['error']) != 0) == (attempted and not moved), fresh
-                    if not archive:
-                        assert fresh['final_state'] == ('2' if result == 3 else '0'), fresh
+                    if not archive or cli_v3:
+                        end_state = expected_state if archive else '2'
+                        assert fresh['final_state'] == (end_state if result == 3 else '0'), fresh
                     if cli_v3:
                         if result == 3:
                             assert fresh['after_resources'] == '1/1' and int(fresh['after_count']) == len(probes), fresh
@@ -275,10 +289,15 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 assert before_confirm == snapshot(), fresh
                 if execute and cli_v3 and result == 3:
                     observed = review(exe, saves, game, locator, schema3=True)
-                    assert observed['state'] == '2' and observed['status'] == '6', observed
-                    assert observed['resources'] == '1/1' and int(observed['count']) == len(probes), observed
+                    if archive:
+                        assert observed['status'] == '1' and observed['discovery'] == '1', observed
+                        assert observed['opened'] == '0' and observed['resources'] == '0/0', observed
+                        stats['fresh no active receipt observed'] += 1
+                    else:
+                        assert observed['state'] == '2' and observed['status'] == '6', observed
+                        assert observed['resources'] == '1/1' and int(observed['count']) == len(probes), observed
+                        stats['fresh returned original observed'] += 1
                     assert before_confirm == snapshot(), observed
-                    stats['fresh returned original observed'] += 1
                 stats[category or ('cancelled', 'unavailable', 'stale', 'matched')[result]] += 1
 
         def content_trials(state):
@@ -383,8 +402,9 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                         k, s, default_intent, object_leaves=(LEAVES[0], LEAVES[2]) if state == 0 else (LEAVES[1], LEAVES[0]))),
                           expect={'opened': 1, 'resources': '0/0'}, category='schema changed after offer')
                     for held_leaf in (RECEIPT, LEAVES[0], LEAVES[2] if state == 0 else LEAVES[1]):
-                        trial(3, state=state, lock=lambda s,g,h: s / held_leaf, lock_share=1,
-                              category='compatible read-only sharing')
+                        held_receipt = execute and held_leaf == RECEIPT
+                        trial(2 if held_receipt else 3, state=state, lock=lambda s,g,h: s / held_leaf, lock_share=1,
+                              category='exclusive receipt held' if held_receipt else 'compatible read-only sharing')
                     trial(3, state=state, interrupted=True, category='actual interrupted terminal matched')
                     trial(3, state=state, restore=True, two_missions=True, interrupted=True,
                           category='actual interrupted terminal matched')
@@ -394,7 +414,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 for args in (['--confirm-v3-archive'],
                              ['--confirm-v3-archive', 'unused', 'unused', '10001'],
                              ['--confirm-v3-archive', 'unused', 'unused', 'invalid'],
-                             ['--execute-v3-archive', 'unused', 'unused', '0']):
+                             ['--execute-v3-archive']):
                     rejected = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=30)
                     assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
                     stats['CLI rejects'] += 1
@@ -402,8 +422,28 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 # A shared reader is compatible with read-only confirmation,
                 # but not with a newly obtained exclusive DELETE handle.
                 for state in (0, 2):
-                    trial(2, state=state, lock=lambda s,g,h: s / RECEIPT, lock_share=1)
+                    if not schema3:
+                        trial(2, state=state, lock=lambda s,g,h: s / RECEIPT, lock_share=1)
                     trial(2, state=state, lock=lambda s,g,h: s / RECEIPT)
+                if schema3:
+                    for state in (0, 2):
+                        for restore in (False, True):
+                            for point in (11, 12, 13):
+                                for kind in ('priority', 'collision', 'unconsulted'):
+                                    result = 3 if kind == 'unconsulted' else 2 if point == 11 else 5
+                                    trial(result, state=state, restore=restore, two_missions=restore,
+                                          late=(point, kind),
+                                          category=('late unconsulted matched' if result == 3 else
+                                                    'late pre-check held' if result == 2 else
+                                                    'late native refused, unverified' if point == 12 and kind == 'collision'
+                                                    else 'late native success, unverified'))
+                    for point, operation in (('10', '--execute-v3-archive'), ('14', '--execute-v3-archive'),
+                                             ('11', '--execute-v2-archive'), ('11', '--confirm-v3-archive')):
+                        rejected = subprocess.run([str(exe), '--pause-archive-at', point, operation,
+                                                   'unused', 'unused', '0'], capture_output=True,
+                                                  text=True, timeout=30)
+                        assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
+                        stats['CLI rejects'] += 1
             print('Synthetic native schema-' + ('3' if schema3 else '2') + ' archive ' + ('execution:' if execute else 'confirmation:'),
                   dict(stats), 'total:', sum(stats.values()))
             return
@@ -531,7 +571,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
             for args in (['--confirm-v3-recovery'],
                          ['--execute-v3-return'],
                          ['--confirm-v3-archive'],
-                         ['--execute-v3-archive', 'unused', 'unused', '0']):
+                         ['--execute-v3-archive']):
                 rejected = subprocess.run([str(exe), *args], capture_output=True,
                                           text=True, timeout=30)
                 assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
@@ -556,8 +596,6 @@ if __name__ == '__main__':
     parser.add_argument('--execute-return', action='store_true', help='exercise the actual backup-to-slot move')
     parser.add_argument('--schema3', action='store_true', help='V3 gap confirmation or explicit return')
     args = parser.parse_args()
-    if args.schema3 and args.execute_archive:
-        parser.error('schema 3 archive execution is not implemented')
     if args.execute_return and (args.archive or args.execute_archive):
         parser.error('select either return or archive')
     if os.name != 'nt':

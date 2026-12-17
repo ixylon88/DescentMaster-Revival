@@ -114,3 +114,5 @@ confirmation/execution 82/86, V2/V3 return 61/123, V2/V3 interruption
 145/383 and V3 read-only recovery 185 remained green.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163092931)
 passed without native V3 execution.
+
+**Continuation:** [Explicit V3 receipt-only archive execution](D1_RECOVERY_ARCHIVE_MOVE_V3.md) adds a separate consuming move API. The confirmation itself remains read-only.

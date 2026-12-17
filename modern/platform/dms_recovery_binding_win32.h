@@ -133,7 +133,7 @@ DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer *
 
 /* Separate schema-3 terminal offer. Both observations must independently
    match the persistent resource manifest and the exact selected archive
-   destination; all handles are released. Still no V3 archive move API. */
+   destination; all handles are released. No rename or lease. */
 typedef struct DmsBoundV3ArchiveOffer DmsBoundV3ArchiveOffer;
 DmsBoundV3ArchiveOffer *dms_d1_bound_v3_archive_offer(const char *save_dir,
     const char *game_dir, const char *backup_source, unsigned int number,
@@ -161,7 +161,7 @@ typedef struct DmsBoundMoveReport {
     int attempted, renamed; /* native API called / reported success */
     unsigned long win32_error;
     DmsRecoveryState final_state; /* established only on COMPLETED */
-    int resources_after_checked, resources_after_matched; /* V3 return only */
+    int resources_after_checked, resources_after_matched; /* V3 single moves */
     unsigned int resources_after_count;
 } DmsBoundMoveReport;
 
@@ -183,6 +183,13 @@ typedef DmsBoundMoveReport DmsBoundArchiveMoveReport;
    COMPLETED is an observed archive, not a fully validated save or a
    lease/durability guarantee. */
 DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundArchiveMoveReport *report);
+
+/* V3-only archive move: the active receipt is the sole DELETE operand.
+   Same explicit no-replace move with full persistent manifest checks
+   before and after native success. All save roles remain untouched. */
+DmsBoundArchiveMoveStatus dms_d1_bound_v3_archive_execute(DmsBoundV3ArchiveOffer **shown,
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundArchiveMoveReport *report);
 

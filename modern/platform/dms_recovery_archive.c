@@ -79,7 +79,8 @@ static int archive_completed(const DmsArchiveProbe *before,
     if (archive_offer(before, schema) == DMS_ARCHIVE_NONE ||
         !after || after->active != DMS_LOOKUP_ABSENT ||
         before->number != after->number) return 0;
-    return schema == 2 ? dms_recovery_same_evidence_v2(&before->recovery, &after->archived) :
+    return schema == 3 ? dms_recovery_same_evidence_v3(&before->recovery, &after->archived) :
+        schema == 2 ? dms_recovery_same_evidence_v2(&before->recovery, &after->archived) :
         dms_recovery_same_evidence(&before->recovery, &after->archived);
 }
 
@@ -126,4 +127,10 @@ DmsRecoveryConfirmation dms_recovery_archive_confirm_v3(const DmsArchiveProbe *s
     const DmsArchiveProbe *fresh, DmsArchiveChoice choice)
 {
     return archive_confirm(shown, fresh, choice, 3);
+}
+
+int dms_recovery_archive_completed_v3(const DmsArchiveProbe *before,
+    const DmsArchiveAfter *after)
+{
+    return archive_completed(before, after, 3);
 }
