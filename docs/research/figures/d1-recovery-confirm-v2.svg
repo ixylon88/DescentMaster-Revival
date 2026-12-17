@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" role="img" aria-labelledby="title desc">
+  <title id="title">Recovery-Bestätigung: zwei getrennte Prüfungen</title>
+  <desc id="desc">Erste Prüfung der Lücke mit Original im Backup, dann Handles schließen. Abbruch verwirft das Angebot ohne erneutes Lesen. Zustimmung erfordert eine neue Prüfung und Vergleich der beobachteten Belege. Auch bei Übereinstimmung bleibt die Aktion unvollständig.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#465b70"/></marker></defs>
+  <rect width="960" height="620" rx="18" fill="#f8fafc"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#19334a">
+    <text x="480" y="35" font-size="24" font-weight="bold">Recovery-Bestätigung: zwei getrennte Prüfungen</text>
+    <g stroke="#718191" stroke-width="1.5">
+      <rect x="270" y="56" width="420" height="72" rx="12" fill="#dff2e3"/>
+      <rect x="270" y="155" width="420" height="67" rx="12" fill="#e8edf1"/>
+      <path d="M480 249L580 285L480 321L380 285Z" fill="#fff0c2"/>
+      <rect x="34" y="252" width="230" height="66" rx="12" fill="#e8edf1"/>
+      <rect x="270" y="348" width="420" height="80" rx="12" fill="#dff2e3"/>
+      <path d="M480 455L583 489L480 523L377 489Z" fill="#fff0c2"/>
+      <rect x="695" y="460" width="230" height="60" rx="12" fill="#fce4dd"/>
+      <rect x="270" y="553" width="420" height="48" rx="12" fill="#d9ebff"/>
+    </g>
+    <g fill="none" stroke="#465b70" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M480 128V155"/><path d="M480 222V249"/>
+      <path d="M380 285H264"/><path d="M480 321V348"/>
+      <path d="M480 428V455"/><path d="M583 489H695"/>
+      <path d="M480 523V553"/>
+    </g>
+    <g font-size="17">
+      <text x="480" y="82" font-weight="bold">1. Lücke und gespeicherte Absicht prüfen</text>
+      <text x="480" y="106">Slot leer · Original im Backup · Stage vorhanden</text>
+      <text x="480" y="180" font-weight="bold">Belege als Snapshot merken</text>
+      <text x="480" y="204">Handles schließen — keine Sperre während der Wahl</text>
+      <text x="480" y="281" font-weight="bold">Original</text><text x="480" y="301" font-weight="bold">zurückführen?</text>
+      <text x="322" y="274" font-size="15">Nein</text>
+      <text x="149" y="280" font-weight="bold">CANCELLED</text>
+      <text x="149" y="302">Verwerfen, kein neuer I/O</text>
+      <text x="509" y="339" font-size="15" text-anchor="start">Ja</text>
+      <text x="480" y="373" font-weight="bold">2. Neu öffnen und vollständig erneut prüfen</text>
+      <text x="480" y="395">Receipt, Rollen, Absicht, Quelle, Ressourcen</text>
+      <text x="480" y="416" font-size="15">Auch beobachtete Pfade, Datei-IDs und Metadaten</text>
+      <text x="480" y="485" font-weight="bold">Belege</text><text x="480" y="504" font-weight="bold">identisch?</text>
+      <text x="638" y="478" font-size="15">Nein</text>
+      <text x="810" y="485" font-weight="bold">STALE</text>
+      <text x="810" y="507">Neu prüfen, kein Move</text>
+      <text x="509" y="544" font-size="15" text-anchor="start">Ja</text>
+      <text x="480" y="575" font-weight="bold">MATCHED · weiterhin INCOMPLETE (3/3)</text>
+      <text x="480" y="594" font-size="14">Keine Schreibfreigabe, keine Rotation</text>
+    </g>
+    <text x="25" y="606" text-anchor="start" fill="#536476" font-size="13">Angebot stets verbraucht.</text>
+  </g>
+</svg>

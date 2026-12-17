@@ -102,3 +102,5 @@ passed without running the modern native diagnostic. The initial
 MSVC /WX run rejected a potentially uninitialized local struct;
 explicit initialization fixed it before the successful code commit.
 No private save data or original-game execution.
+
+**Continuation:** [Explicit schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md).

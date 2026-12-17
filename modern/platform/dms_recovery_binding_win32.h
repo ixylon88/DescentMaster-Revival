@@ -70,4 +70,21 @@ DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source,
     DmsBoundRecoveryReport *report);
 
+
+/* Opaque ephemeral evidence, not a capability. Only an independently
+   validated V2 gap (O in backup, empty slot, S at stage) yields an offer.
+   No file handle remains held after return. The caller owns the snapshot. */
+typedef struct DmsBoundV2Offer DmsBoundV2Offer;
+DmsBoundV2Offer *dms_d1_bound_v2_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *report);
+void dms_d1_bound_v2_discard(DmsBoundV2Offer *offer);
+
+/* Consumes *shown and clears it, even on Cancel, invalid choice or hold.
+   Cancel / unavailable never acquire files. A Return Original choice
+   triggers independent fresh acquisition and validation against shown
+   evidence. MATCHED remains INCOMPLETE; no move, lease, or write gate. */
+DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *report);
+
 #endif

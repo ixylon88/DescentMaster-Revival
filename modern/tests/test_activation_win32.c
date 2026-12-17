@@ -1211,6 +1211,40 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
     return r.status == DMS_BOUND_INCOMPLETE ? 3 : 1;
 }
 
+/* Synthetic UI boundary: print the released observation, then wait for
+   an explicit decision on stdin. The test driver may change the namespace
+   between the two observations. No file mutations are performed here. */
+static int confirm_v2_cli(const char *saves, const char *game, const char *source)
+{
+    DmsBoundRecoveryReport r, repeated;
+    DmsBoundV2Offer *shown;
+    DmsRecoveryChoice choice;
+    DmsRecoveryConfirmation result, repeat;
+    char line[32];
+    shown = dms_d1_bound_v2_offer(saves, game, source, &r);
+    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u\n",
+           shown != NULL, (int)r.status, (int)r.state, (int)r.scope.status,
+           r.pair.original.candidate.pending, r.pair.staged.candidate.pending);
+    if (fflush(stdout) != 0 || !fgets(line, sizeof(line), stdin)) {
+        dms_d1_bound_v2_discard(shown);
+        return 2;
+    }
+    if (!strcmp(line, "return\n")) choice = DMS_CHOICE_RETURN_ORIGINAL;
+    else if (!strcmp(line, "cancel\n")) choice = DMS_CHOICE_CANCEL;
+    else choice = (DmsRecoveryChoice)99;
+    result = dms_d1_bound_v2_confirm(&shown, choice, saves, game, source, &r);
+    repeat = dms_d1_bound_v2_confirm(&shown, DMS_CHOICE_RETURN_ORIGINAL,
+        saves, game, source, &repeated);
+    printf("confirmation=%d status=%d state=%d scope=%d opened=%u "
+           "evidence=%d pending=%u/%u repeat=%d repeat_opened=%u consumed=%d\n",
+           (int)result, (int)r.status, (int)r.state, (int)r.scope.status,
+           r.scope.opened, r.evidence_matched, r.pair.original.candidate.pending,
+           r.pair.staged.candidate.pending, (int)repeat, repeated.scope.opened,
+           shown == NULL);
+    return result == DMS_CONFIRM_MATCHED ? 3 :
+           result == DMS_CONFIRM_CANCELLED ? 0 : 1;
+}
+
 static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent)
 {
     DmsReceiptPrepareReport r;
@@ -1248,6 +1282,8 @@ int main(int argc, char **argv)
         return bound_cli(argv[2], argv[3], NULL, argv[4], 0);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--bound-v2-recovery"))
         return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 1);
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v2-recovery"))
+        return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_v2_cli(argv + 2, &intent);
@@ -1272,6 +1308,12 @@ int main(int argc, char **argv)
           report.restore_status == DMS_D1_INTEGRITY_ARGUMENT &&
           !report.restore_reobserved && !report.scope.opened,
           "Restore recovery requires independent source before any acquisition");
+    check(dms_d1_bound_v2_confirm(NULL, DMS_CHOICE_CANCEL,
+          NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened,
+          "V2 cancel never acquires files");
+    check(dms_d1_bound_v2_confirm(NULL, DMS_CHOICE_RETURN_ORIGINAL,
+          "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
+          "V2 return requires a previously offered snapshot");
     test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);

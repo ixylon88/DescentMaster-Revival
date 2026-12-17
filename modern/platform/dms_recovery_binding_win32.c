@@ -2,6 +2,7 @@
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include "dms_recovery_binding_win32.h"
 #include "dms_activation_prepare_win32.h"
@@ -210,13 +211,20 @@ static int distinct_source(const DmsRecoveryProbe *p, const DmsReceiptObject *so
     return 1;
 }
 
+struct DmsBoundV2Offer {
+    DmsRecoveryProbe probe;
+    DmsReceiptId game_directory;
+    DmsRecoveryScopeEvidence scope;
+};
+
 typedef enum RecoveryMode {
     RECOVERY_PAIR, RECOVERY_SAVE, RECOVERY_RESTORE, RECOVERY_V2
 } RecoveryMode;
 
 static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     const char *game_dir, RecoveryMode mode, const DmsD1EditIntent *intent,
-    const char *backup_source, DmsBoundRecoveryReport *out)
+    const char *backup_source, DmsBoundRecoveryReport *out,
+    DmsBoundV2Offer *snapshot, const DmsBoundV2Offer *shown)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
     char source[MAX_PATH], source_dir[MAX_PATH];
@@ -235,6 +243,8 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     memset(out, 0, sizeof(*out));
     memset(&source_before, 0, sizeof(source_before));
     memset(&stored, 0, sizeof(stored));
+    memset(&final, 0, sizeof(final));
+    memset(&game_id, 0, sizeof(game_id));
     out->edit_required = mode == RECOVERY_SAVE;
     out->restore_required = mode == RECOVERY_RESTORE;
     if (out->edit_required && !intent) {
@@ -253,15 +263,24 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     if (!directory_matches(save_handle, saves, &save_id) ||
         !directory_matches(game_handle, game, &game_id)) goto done;
 
+    if (shown && !dms_receipt_id_equal(&game_id, &shown->game_directory)) {
+        out->status = DMS_BOUND_EVIDENCE_HELD;
+        goto done;
+    }
     scope = dms_read_scope_create_recovery(out->restore_required || (v2 && backup_source));
     if (!scope) goto done;
     access = dms_read_scope_access(scope);
-    capture(access, save_handle, saves, receipt, &initial, names, NULL, v2);
+    capture(access, save_handle, saves, receipt, &initial, names,
+            shown ? &shown->probe : NULL, v2);
     review = v2 ? dms_recovery_review_v2(&initial, &stored) : dms_recovery_review(&initial);
     out->discovery = review.discovery;
     out->state = review.state;
     if (review.discovery != DMS_DISC_OBSERVED) {
         out->status = DMS_BOUND_DISCOVERY_HELD;
+        goto done;
+    }
+    if (shown && !dms_recovery_same_evidence_v2(&shown->probe, &initial)) {
+        out->status = DMS_BOUND_EVIDENCE_HELD;
         goto done;
     }
     if (v2 ? !dms_recovery_select_pair_v2(&initial, &out->selection) :
@@ -365,6 +384,15 @@ done:
                 !dms_receipt_id_equal(&source_id, &after))) ||
             dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED)
             out->status = DMS_BOUND_SCOPE_HELD;
+        if (snapshot && out->status == DMS_BOUND_INCOMPLETE &&
+            out->state == DMS_REC_ORIGINAL_IN_BACKUP) {
+            if (!dms_read_scope_recovery_evidence(scope, &snapshot->scope))
+                out->status = DMS_BOUND_SCOPE_HELD;
+            else {
+                snapshot->probe = final;
+                snapshot->game_directory = game_id;
+            }
+        }
         if (dms_read_scope_finish(scope, &out->scope) != DMS_SCOPE_STABLE_OBSERVED)
             out->status = DMS_BOUND_SCOPE_HELD;
     }
@@ -385,28 +413,86 @@ done:
 DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
     const char *game_dir, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_PAIR, NULL, NULL, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_PAIR, NULL, NULL, out, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
     const char *game_dir, const DmsD1EditIntent *intent, DmsBoundRecoveryReport *out)
 {
     DmsD1EditIntent requested;
-    if (!intent) return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, NULL, NULL, out);
+    if (!intent) return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, NULL, NULL, out, NULL, NULL);
     requested = *intent;
-    return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, &requested, NULL, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, &requested, NULL, out, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_restore_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out);
+    return bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out, NULL, NULL);
+}
+
+static DmsBoundV2Offer *capture_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out,
+    const DmsBoundV2Offer *shown)
+{
+    DmsBoundV2Offer *offer;
+    if (!out) return NULL;
+    offer = (DmsBoundV2Offer *)calloc(1U, sizeof(*offer));
+    if (!offer) {
+        memset(out, 0, sizeof(*out));
+        out->status = DMS_BOUND_SCOPE_HELD;
+        return NULL;
+    }
+    bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source,
+        out, offer, shown);
+    if (out->status != DMS_BOUND_INCOMPLETE ||
+        out->state != DMS_REC_ORIGINAL_IN_BACKUP || !offer->scope.count) {
+        free(offer);
+        return NULL;
+    }
+    return offer;
+}
+
+DmsBoundV2Offer *dms_d1_bound_v2_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    return capture_offer(save_dir, game_dir, backup_source, out, NULL);
+}
+
+void dms_d1_bound_v2_discard(DmsBoundV2Offer *offer)
+{
+    free(offer);
+}
+
+DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV2Offer *old = shown ? *shown : NULL;
+    DmsBoundV2Offer *fresh = NULL;
+    DmsRecoveryConfirmation result = DMS_CONFIRM_UNAVAILABLE;
+    if (shown) *shown = NULL;
+    if (out) memset(out, 0, sizeof(*out));
+    if (choice == DMS_CHOICE_CANCEL) result = DMS_CONFIRM_CANCELLED;
+    else if (choice == DMS_CHOICE_RETURN_ORIGINAL && old && out) {
+        result = DMS_CONFIRM_STALE;
+        fresh = capture_offer(save_dir, game_dir, backup_source, out, old);
+        if (fresh && dms_recovery_same_evidence_v2(&old->probe, &fresh->probe) &&
+            dms_receipt_id_equal(&old->game_directory, &fresh->game_directory) &&
+            dms_read_scope_same_recovery_evidence(&old->scope, &fresh->scope))
+            result = DMS_CONFIRM_MATCHED;
+        else if (fresh)
+            out->status = DMS_BOUND_EVIDENCE_HELD;
+    }
+    free(fresh);
+    free(old);
+    return result;
 }
 
 /* The pre-transaction namespace has two held objects and an observed
