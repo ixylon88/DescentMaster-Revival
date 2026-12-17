@@ -3327,6 +3327,18 @@ im Originalspiel neu geladen. Die Quelltexte, Treiber und
 öffentlichen Prüfergebnisse befinden sich im selben PR;
 keine Dateinamen, Inhalte oder privaten Prüfsummen veröffentlicht.
 
+**Ausgeführte CI-Nachprüfung:** Der
+[Linux-/Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213507)
+für Code-Commit c4338c9885d5606889fb3dfcc3cfc35fd1e20ea6
+bestand auf beiden Plattformen 332/332 Strukturprüfungen,
+27/27 synthetische Paarbeobachtungen und 46/46 Komponentenvergleiche.
+Die nativen Scope-Prüfungen bestanden mit 106/106 unter Linux
+bzw. 89/89 unter Windows (plattformabhängige Fälle, je 15 neu).
+Die 401/401 bisherigen Windows-Aktivierungsprüfungen sowie
+16034/16034 Archivmodellprüfungen blieben erfolgreich.
+Auch der [Legacy-Build mit Open Watcom](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213511)
+war grün; er führt die neue moderne Paardiagnose nicht aus.
+
 **Reproduktion:** [PR #203](https://github.com/ixylon88/DescentMaster-Revival/pull/203),
 [technischer Vertrag und Befehle](../file-formats/D1_RECOVERY_VALIDATION.md),
 [gemeinsame Kandidatenprüfung](../../modern/core/dms_d1_installation.c),

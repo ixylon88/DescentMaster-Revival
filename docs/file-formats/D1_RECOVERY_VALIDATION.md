@@ -178,6 +178,18 @@ INCOMPLETE as Restore. No historical installation provenance is
 inferred. No original-game runtime test, full receipt-to-DGSS
 binding, or active recovery move was performed.
 
+Executed CI for code commit `c4338c9885d5606889fb3dfcc3cfc35fd1e20ea6`:
+[GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213507)
+both passed 332/332 structure checks, the 27 synthetic pair
+observations and 46 component comparisons, and all prior guarded
+reviews and stage-preparation cases. Native scope checks:
+Linux 106/106, Windows 89/89 (platform-specific cases differ,
+both added the 15 capacity checks). Win32 activation capability
+remained 401/401, archive model 16034/16034.
+The [Open Watcom legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213511)
+also passed; it does not run the modern pair probe. No private
+data was used in CI.
+
 Sources: [installation pair implementation](../../modern/core/dms_d1_installation.c),
 [native scope](../../modern/platform/dms_read_scope.c),
 [scope regression tests](../../modern/tests/test_read_scope.c),
