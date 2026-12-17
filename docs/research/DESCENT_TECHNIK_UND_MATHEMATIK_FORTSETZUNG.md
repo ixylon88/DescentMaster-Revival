@@ -3738,6 +3738,60 @@ historischen Identität. Die Produktions-UI bleibt unverändert.
 [Testtreiber](../../modern/tools/verify_d1_prepare_receipt_v2.py)
 und [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #209 – Lesende Recovery mit gespeicherter Schema-2-Absicht
+
+![Schema-2-Recovery: erneute Prüfung der gespeicherten Absicht](figures/d1-recovery-receipt-v2.svg)
+
+Das O/S-Paar war in PR #204 bereits an seine tatsächlichen
+Datei-IDs, Längen und Hashes gebunden; Schema 2 enthält zusätzlich
+die unabhängige Absicht. Nun liest ein expliziter Schema-2-Reader
+den vollständigen 384-Byte-Beleg. In allen drei bekannten
+Namenszuständen (O im Slot, O im Backup bei leerem Slot, S im Slot)
+werden dieselben physischen Objekte und Spielressourcen geprüft.
+
+Bei Save wird die gespeicherte Änderungsabsicht erneut auf dem
+Original ausgewertet und der gesamte Stage byteweise verglichen.
+Bei Restore muss eine explizit ausgewählte Quelle dem gespeicherten
+Parent- und Objektfingerabdruck entsprechen: Verzeichnis-ID,
+Datei-ID, 64-Bit-Länge und SHA-256. Eine byteidentische Kopie mit
+neuer Datei-ID wird abgelehnt; ein umbenannter Leaf desselben
+Objekts im selben Parent ist möglich. Erst danach folgt der
+unabhängige vollständige Kopiervergleich. Die Prüfung wiederholt
+Receipt, Rollen, Objektfingerabdrücke und beobachtete Bindungen
+innerhalb desselben Lesekontexts.
+
+Kein Fallback auf V1, keine V2-Bestätigung oder Archivierung.
+Ein CRC-korrekt neu geschriebener Beleg ist kein kryptographischer
+Herkunftsnachweis. Auch bei Erfolg bleibt INCOMPLETE (pending 3/3):
+keine Schreibfreigabe oder Rotation, kein neuer Produktions-UI-Pfad.
+
+**Lokal:** GCC, striktes C89 mit UBSan, 2332/2332 Review- und
+16038/16038 Archivprüfungen, V1/V2-Codecs 2922/7059 ohne Fehler;
+Python-Syntax geprüft.
+
+**CI (Code-Commit `1adfa4652d49d9cc5707e4e0663e590972c68d74`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079128930)
+GCC/Linux und MSVC/x86 grün. Native Schema-2-Recovery **89/89
+Beobachtungen**: 24 Save INCOMPLETE, 6 Restore INCOMPLETE, 1
+Restore INCOMPLETE mit umbenannter Quelle im identischen Parent,
+31 Legacy-Reader-Sperren, 27 direkte Sperren. Beide Hosts
+2332/2332 Review-, 16038/16038 Archiv-, 53/53 Edit-/Kopier- und
+332/332 Strukturprüfungen. V1/V2 Codec Linux 2922/7059, Windows
+2921/7056 (Wide-Host-Grenzfälle entfallen); Scope Linux 106/106,
+Windows 89/89. Win32 405/405 Aktivierungs-Fähigkeitstests,
+40/40 bisherige Paar-, 43/43 Save-, 34/34 Restore- und 84/84
+Schema-2-Vorbereitungsbeobachtungen.
+[Experimenteller Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079129088)
+grün, ohne neue native Diagnose. Erste MSVC-/WX-Prüfung beanstandete
+eine möglicherweise uninitialisierte lokale Struktur; explizite
+Initialisierung vor Wiederholung behob die Warnung.
+Keine privaten Spielstände und kein Originalspieltest in diesem Schritt.
+
+**Reproduktion:** [PR #209](https://github.com/ixylon88/DescentMaster-Revival/pull/209),
+[Formatvertrag](../file-formats/D1_RECOVERY_RECEIPT_V2.md),
+[Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[Testtreiber](../../modern/tools/verify_d1_bound_recovery_v2.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3771,7 +3825,8 @@ und [CI](../../.github/workflows/modern-win32.yml).
    ergänzt den kanonischen Schema-2-Codec mit unabhängiger Absicht;
    PR #208 ergänzt die exklusive native Receipt-Ablage nach gemeinsamer
    Paar-, Absichts- und Evidenzprüfung eines bereits vorhandenen Stages.
-   Durchgehende Stage-Erzeugung, Schema-2-Recovery-Auswertung und
+   PR #209 prüft die persistierte Schema-2-Absicht lesend erneut.
+   Durchgehende Stage-Erzeugung, Schema-2-Bestätigung/Archivierung und
    aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente

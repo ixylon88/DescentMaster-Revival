@@ -1188,15 +1188,16 @@ static void test_recovery_archive(int mode)
 }
 
 static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent *intent,
-    const char *restore_source)
+    const char *restore_source, int v2)
 {
     DmsBoundRecoveryReport r;
-    if (restore_source) dms_d1_bound_restore_recovery(saves, game, restore_source, &r);
+    if (v2) dms_d1_bound_v2_recovery(saves, game, restore_source, &r);
+    else if (restore_source) dms_d1_bound_restore_recovery(saves, game, restore_source, &r);
     else if (intent) dms_d1_bound_save_recovery(saves, game, intent, &r);
     else dms_d1_bound_recovery(saves, game, &r);
     printf("status=%d discovery=%d state=%d operation=%u original_index=%d "
            "staged_index=%d pair=%d evidence=%d scope=%d opened=%u missing=%u reused=%u "
-           "candidates=%d/%d pending=%u/%u context=%d edit=%d/%d/%d restore=%d/%d/%d/%d\n",
+           "candidates=%d/%d pending=%u/%u context=%d edit=%d/%d/%d restore=%d/%d/%d/%d",
            (int)r.status, (int)r.discovery, (int)r.state, r.selection.operation,
            (int)r.selection.original, (int)r.selection.staged, (int)r.pair_status,
            r.evidence_matched, (int)r.scope.status, r.scope.opened, r.scope.missing,
@@ -1205,6 +1206,8 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
            r.pair.staged.candidate.pending, (int)r.pair.context_match,
            r.edit_required, r.edit_checked, (int)r.edit_status,
            r.restore_required, r.restore_checked, (int)r.restore_status, r.restore_reobserved);
+    if (v2) printf(" record=%d", r.restore_record_matched);
+    printf("\n");
     return r.status == DMS_BOUND_INCOMPLETE ? 3 : 1;
 }
 
@@ -1236,13 +1239,15 @@ int main(int argc, char **argv)
     if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
         return receipt_child(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--bound-recovery"))
-        return bound_cli(argv[2], argv[3], NULL, NULL);
+        return bound_cli(argv[2], argv[3], NULL, NULL, 0);
     if (argc == 20 && !strcmp(argv[1], "--bound-save-recovery")) {
         if (!intent_args(argv + 4, &intent)) return 2;
-        return bound_cli(argv[2], argv[3], &intent, NULL);
+        return bound_cli(argv[2], argv[3], &intent, NULL, 0);
     }
     if (argc == 5 && !strcmp(argv[1], "--bound-restore-recovery"))
-        return bound_cli(argv[2], argv[3], NULL, argv[4]);
+        return bound_cli(argv[2], argv[3], NULL, argv[4], 0);
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--bound-v2-recovery"))
+        return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_v2_cli(argv + 2, &intent);
