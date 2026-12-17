@@ -120,8 +120,7 @@ cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-r
 /tmp/dms-receipt-v3-tests
 ```
 
-Local **17757/17757** new codec checks (17754 on a 32-bit-long host
-expected; three LP64-specific oversized word cases). Independent
+Local **17757/17757** new codec checks (17754 on a 32-bit-long host; three LP64-specific oversized word cases). Independent
 nibble-table CRC check vector, exact wire layout oracle for Save and
 maximum Restore, both full round trips, 1896 length truncations,
 15168 single-bit changes, correct-CRC wrong versions, reserved bytes,
@@ -133,3 +132,12 @@ regressions: V1 2922/2922, V2 7059/7059, review 2842/2842,
 archive 22122/22122. The modern CI workflow now also runs the V3
 codec on GCC/Linux and MSVC/x86; existing native experiments
 and legacy build remain unchanged. No private input or in-game test.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170767)
+for code commit `580a54622f24f033b3a68f9f6648fbf583cc36a0`
+passed both jobs: GCC/Linux 17757/17757 V3, 2922/2922 V1,
+7059/7059 V2; MSVC/x86 17754/17754 V3, 2921/2921 V1,
+7056/7056 V2. Both passed 2842/2842 review and 22122/22122
+archive model checks. Existing native experiments also passed.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170800)
+passed (not a native schema-3 test).

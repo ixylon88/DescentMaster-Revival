@@ -4379,6 +4379,16 @@ portabler Codec: noch keine native Schema-3-Ablage oder Recovery,
 keine Aussage zur historischen Ressourcenidentität, keine neue
 Produktions-Schreibfreigabe (Pending 3/3).
 
+**CI (Code-Commit `580a54622f24f033b3a68f9f6648fbf583cc36a0`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170767)
+beide Jobs grün. GCC/Linux 17757/17757 V3, 2922/2922 V1,
+7059/7059 V2; MSVC/x86 17754/17754 V3, 2921/2921 V1,
+7056/7056 V2 (jeweils ohne LP64-spezifische Prüfungen).
+Beide Hosts 2842/2842 Review, 22122/22122 Archivmodell;
+bisherige native Experimente grün.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170800)
+grün; noch keine native Schema-3-Ausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
