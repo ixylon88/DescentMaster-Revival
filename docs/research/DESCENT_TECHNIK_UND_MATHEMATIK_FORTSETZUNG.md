@@ -3826,9 +3826,27 @@ vollständige Verzeichnisverankerung und Stromausfall bleiben offen.
 
 **Lokal:** GCC 14.2/C89/UBSan: 332/332 Struktur-, 106/106 Scope-,
 2332/2332 Recovery-Review- und 16038/16038 Archivprüfungen.
-Python-Syntax geprüft. Neue native Bestätigungsmatrix in CI
-eingebunden, Ergebnisse ausstehend. Keine privaten Originaldaten
-oder Spielausführung.
+Python-Syntax geprüft.
+
+**CI (Code-Commit `c856fac96cec55c9365bcc3fab0a2a9f97118cd1`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50083542566)
+GCC/Linux und MSVC/x86 grün. Native Bestätigung **49/49
+Beobachtungen**: 8 Save MATCHED, 3 Restore MATCHED, 1 Restore MATCHED
+mit maximalem Scope (13 Bindungen), 2 CANCELLED, 10 UNAVAILABLE,
+25 STALE. Bei jedem Versuch bestanden auch die Prüfungen auf
+unveränderte Bytes/Datei-IDs und auf Verbrauch des Angebots.
+407/407 native Aktivierungs-Fähigkeitstests (2 neue No-I/O-Fälle),
+89/89 V2-Recovery und 84/84 V2-Vorbereitung sowie 40/40 bisherige
+Paar-, 43/43 Save- und 34/34 Restore-Beobachtungen. Beide Hosts:
+332/332 Struktur, 53/53 Edit/Kopie, 2332/2332 Review,
+16038/16038 Archiv. Scope Linux 106/106, Windows 89/89;
+V1/V2 Codec Linux 2922/7059, Windows 2921/7056 (Wide-Host-Fälle
+entfallen). [Experimenteller Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50083542489)
+grün, ohne Ausführung der neuen modernen Diagnose.
+Die erste MSVC-/WX-Prüfung beanstandete eine möglicherweise
+uninitialisierte Spielverzeichnis-ID, behoben durch explizite
+Initialisierung vor erfolgreicher Wiederholung.
+Keine privaten Originaldaten oder Spielausführung.
 
 **Reproduktion:** [PR #210](https://github.com/ixylon88/DescentMaster-Revival/pull/210),
 [Formatvertrag](../file-formats/D1_RECOVERY_CONFIRM_V2.md),
