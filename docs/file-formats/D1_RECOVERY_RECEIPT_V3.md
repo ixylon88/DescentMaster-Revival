@@ -105,3 +105,5 @@ confirmation, 82 archive confirmation, 86 archive execution,
 61 return execution observations).
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50142084006)
 also passed, without V3 runtime support.
+
+**Continuation (PR #226):** [Continuous schema-3 forward activation](D1_ACTIVATION_ROTATE_V3.md).

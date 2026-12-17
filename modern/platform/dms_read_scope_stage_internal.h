@@ -27,6 +27,12 @@ int dms_read_scope_recovery_evidence(DmsReadScope *scope,
    after exactly one designated Stage is sealed. No offer/handoff. */
 int dms_read_scope_preparation_evidence(DmsReadScope *scope,
     DmsRecoveryScopeEvidence *evidence);
+/* Strict activation only: one retained DELETE original and one sealed
+   DELETE Stage. Before handoff only ORIGINAL_IN_SLOT is allowed; after
+   handoff verify the actual mapped layout. Metadata keys/presence remain
+   the original cache bindings, not current names. No handle exported. */
+int dms_read_scope_activation_evidence(DmsReadScope *scope, DmsRecoveryState state,
+    DmsRecoveryScopeEvidence *evidence);
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
     const DmsRecoveryScopeEvidence *b);
 #endif

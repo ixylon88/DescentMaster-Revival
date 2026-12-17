@@ -3698,3 +3698,12 @@ metadata. The shared native fixture module now supplies the existing
 replacement and metadata-preserving mutation helpers for both the
 V2 confirmation and V3 recovery drivers. No private files or assets
 are needed. See [the V3 contract](../../docs/file-formats/D1_RECOVERY_RECEIPT_V3.md).
+
+### D1 continuous schema-3 forward activation
+
+`python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --activate`
+requires native Windows and the same MSVC/x86 diagnostic build.
+Uses the existing shared preparation/rotation matrix and V3 wire oracle,
+plus synchronized synthetic late namespace changes in the actual adapter.
+No interruption/power-loss or real-game tests here.
+See the [format contract](../../docs/file-formats/D1_ACTIVATION_ROTATE_V3.md).

@@ -31,6 +31,7 @@ typedef struct DmsReceiptPrepareReport {
     DmsD1PairStatus preflight_restore;
     int stage_created, stage_retained;
     unsigned int resources_bound; /* V3 canonical set encoded, not authorization */
+    unsigned int resource_rechecks; /* matching full V3 manifest passes during rotation */
     /* Experimental rotation diagnostics; OBSERVED is not a write gate. */
     int activation_handoff;
     DmsActivationResult rotation;
@@ -93,6 +94,17 @@ DmsReceiptPrepareStatus dms_d1_activate_save_v2(const char *save_dir,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
     DmsReceiptPrepareReport *report);
 DmsReceiptPrepareStatus dms_d1_activate_restore_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *backup_source, DmsReceiptPrepareReport *report);
+
+/* V3 explicit forward rotation: same held operands, plus exclusive
+   persistent V3 receipt and full manifest compare before each rename
+   and at the end. No V2 fallback, no adoption of existing receipts. */
+DmsReceiptPrepareStatus dms_d1_activate_save_v3(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
+    DmsReceiptPrepareReport *report);
+DmsReceiptPrepareStatus dms_d1_activate_restore_v3(const char *save_dir,
     const char *game_dir, const char *slot, const char *backup, const char *stage,
     const char *backup_source, DmsReceiptPrepareReport *report);
 

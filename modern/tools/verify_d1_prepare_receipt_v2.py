@@ -2,6 +2,7 @@
 """Synthetic Windows-only exclusive v2 receipt preparation, independent byte oracle."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
@@ -244,16 +245,17 @@ def synthetic(exe):
           'total:', sum(wanted.values()))
 
 
-def oracle_v3(k, saves, game, probes, intent=None, source=None):
+def oracle_v3(k, saves, game, probes, intent=None, source=None,
+              object_leaves=(LEAVES[0], LEAVES[2]), absent=()):
     """Independent full V3 wire. Probes are specified by each fixture,
     not inferred from the receipt or a directory scan."""
-    wire = bytearray(oracle(k, saves, intent, source)[:380])
+    wire = bytearray(oracle(k, saves, intent, source, object_leaves=object_leaves)[:380])
     wire[4] = 3
     wire += identity(k, game) + struct.pack('<II', len(probes), 0)
     assert len(probes) == len(set(name.upper() for name in probes)) <= 8
     for name in sorted(probes, key=str.upper):
         path = game / name
-        exists = path.is_file()
+        exists = name not in absent and path.is_file()
         wire += name.upper().encode('ascii').ljust(13, b'\0')
         wire += bytes((int(exists), 0, 0))
         if exists:
@@ -261,7 +263,7 @@ def oracle_v3(k, saves, game, probes, intent=None, source=None):
             wire += identity(k, path) + struct.pack('<II', len(data) >> 32, len(data) & 0xffffffff)
             wire += hashlib.sha256(data).digest()
         else:
-            assert not path.exists(), path
+            assert name in absent or not path.exists(), path
             wire += bytes(52)
     wire += bytes((8 - len(probes)) * 68)
     assert len(wire) == 944
@@ -270,8 +272,7 @@ def oracle_v3(k, saves, game, probes, intent=None, source=None):
 
 def continuous(exe, activate=False, schema3=False):
     """No existing Stage. Check both created objects and every old binding/rotation."""
-    assert not (activate and schema3)
-    prefix = '--activate-v2-' if activate else '--create-v3-' if schema3 else '--create-v2-'
+    prefix = ('--activate-v' if activate else '--create-v') + ('3-' if schema3 else '2-')
     success = '11' if activate else '7'
     k = api()
     raw, _, rdl, _, _, _ = fixture()
@@ -394,7 +395,10 @@ def continuous(exe, activate=False, schema3=False):
                     else:
                         assert r['handoff'] == '0' and r['moves'] == '0/0' and r['final_state'] == '0', r
                 if schema3:
-                    assert r['handoff'] == '0' and r['moves'] == '0/0', r
+                    if not activate:
+                        assert r['handoff'] == '0' and r['moves'] == '0/0', r
+                    else:
+                        assert r['resource_rechecks'] == ('3' if r['status'] == success else '0'), r
                     if r['status'] == success:
                         assert r['resources'] == str(len(probes)), r
                         present = sum((game / name).is_file() for name in probes)
@@ -409,7 +413,7 @@ def continuous(exe, activate=False, schema3=False):
                     assert r['stage'] == '1/1' and r['preflight'] == ('0/1' if restore else '1/0'), r
                     assert (slot if activate else stage).read_bytes() == output, r
                     objects = (LEAVES[1], LEAVES[0]) if activate else (LEAVES[0], LEAVES[2])
-                    expected_wire = (oracle_v3(k, saves, game, probes, request, source) if schema3 else
+                    expected_wire = (oracle_v3(k, saves, game, probes, request, source, object_leaves=objects) if schema3 else
                                      oracle(k, saves, request, source, object_leaves=objects))
                     assert receipt.read_bytes() == expected_wire, r
                     complete = after.copy()
@@ -448,6 +452,16 @@ def continuous(exe, activate=False, schema3=False):
                         assert blocked['moves'] == '0/0' and blocked['handoff'] == '0', blocked
                         stats['old readers held'] += 2
                         stats['old activation held'] += 1
+                        if activate:
+                            fresh = args.copy()
+                            fresh[1] = '--bound-v3-recovery'
+                            observed = subprocess.run(fresh, capture_output=True, text=True)
+                            current = dict(item.split('=', 1) for item in observed.stdout.split())
+                            assert observed.returncode == 3 and not observed.stderr, observed
+                            assert current['status'] == '6' and current['state'] == '4' and current['scope'] == '1', current
+                            assert current['resources'] == '1/1' and current['count'] == str(len(probes)), current
+                            assert current['pending'] == '3/3', current
+                            stats['fresh V3 recovery observed'] += 1
                     else:
                         assert recovered.returncode == 3 and not recovered.stderr, recovered
                         assert fields['status'] == '6' and fields['state'] == ('4' if activate else '2') and fields['scope'] == '1', fields
@@ -537,18 +551,117 @@ def continuous(exe, activate=False, schema3=False):
     print('Synthetic native schema-' + ('3 ' if schema3 else '2 ') + ('activation:' if activate else 'continuous preparation:'), dict(stats), 'total:', sum(stats.values()))
 
 
+def late_activation(exe):
+    """Synchronize with the *actual* held V3 adapter, not a post-hoc layout."""
+    k = api()
+    raw, _, rdl, _, _, _ = fixture()
+    data = bytes(header(raw))
+    intent, output, patches = edit(data, 31)
+    stats = Counter()
+    with tempfile.TemporaryDirectory() as tmp:
+        for restore in (False, True):
+            for point in (5, 6, 7):
+                for kind in ('resource', 'collision', 'unconsulted'):
+                    with tempfile.TemporaryDirectory(dir=tmp) as case:
+                        saves, game, history = (Path(case) / x for x in ('saves', 'game', 'history'))
+                        for folder in (saves, game, history):
+                            folder.mkdir()
+                        slot, backup, stage = (saves / name for name in LEAVES)
+                        receipt = saves / RECEIPT
+                        slot.write_bytes(data)
+                        old_id = identity(k, slot)
+                        pig = game / 'DESCENT.PIG'
+                        hog_path = game / 'DESCENT.HOG'
+                        pig.write_bytes(valid_pig())
+                        hog_path.write_bytes(hog('LEVEL01.RDL', rdl))
+                        source = history / 'source.bak' if restore else None
+                        if source:
+                            source.write_bytes(output)
+                        request = None if restore else intent
+                        cmd = commands(exe, saves, game, request, source)
+                        cmd[1] = '--activate-v3-restore' if restore else '--activate-v3-save'
+                        if not restore:
+                            cmd += [str(v) for patch in patches for v in
+                                    (patch.file_offset, patch.original_value, patch.new_value)]
+                        cmd[1:1] = ['--pause-at', str(point)]
+                        if kind == 'resource':
+                            foreign, foreign_bytes = game / 'LEVEL01.RDL', rdl
+                        elif kind == 'collision':
+                            foreign, foreign_bytes = (backup, slot, stage)[point-5], b'foreign'
+                        else:
+                            foreign, foreign_bytes = game / 'IGNORED.BIN', b'unconsulted'
+                        before = {p: (p.read_bytes(), identity(k, p))
+                                  for p in (pig, hog_path, source) if p is not None}
+                        with subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+                            with ThreadPoolExecutor(max_workers=1) as pool:
+                                try:
+                                    line = pool.submit(child.stdout.readline).result(timeout=30)
+                                    assert line.strip() == f'checkpoint={point}', line
+                                    # The dependency remains a read-only held object.
+                                    try:
+                                        with pig.open('r+b'):
+                                            raise AssertionError('held PIG unexpectedly writable')
+                                    except PermissionError:
+                                        pass
+                                    with foreign.open('xb') as f:
+                                        f.write(foreign_bytes)
+                                    foreign_id = identity(k, foreign)
+                                    stdout, stderr = child.communicate('c\n', timeout=30)
+                                except BaseException:
+                                    child.kill()
+                                    child.wait()
+                                    raise
+                        r = result(subprocess.CompletedProcess(cmd, child.returncode, stdout, stderr))
+                        benign = kind == 'unconsulted'
+                        assert r['status'] == ('11' if benign else '1'), r
+                        assert r['resources'] == '3' and r['receipt'] == r['stage'] == '1/1', r
+                        assert r['handoff'] == ('1' if benign or point > 5 else '0'), r
+                        moves = 2 if benign else point-5
+                        assert r['moves'] == f'{moves}/{moves}', r
+                        assert int(r['resource_rechecks']) == (3 if benign else moves), r
+                        assert r['final_state'] == ('4' if benign else '0'), r
+                        original_path = backup if moves else slot
+                        staged_path = slot if moves == 2 else stage
+                        assert original_path.read_bytes() == data and identity(k, original_path) == old_id
+                        assert staged_path.read_bytes() == output and identity(k, staged_path) != old_id
+                        assert foreign.read_bytes() == foreign_bytes and identity(k, foreign) == foreign_id
+                        assert {p: (p.read_bytes(), identity(k, p)) for p in before} == before
+                        assert set(saves.iterdir()) == {original_path, staged_path, receipt} | (
+                            {foreign} if kind == 'collision' else set())
+                        expected = oracle_v3(k, saves, game,
+                            ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'], request, source,
+                            object_leaves=(original_path.name, staged_path.name),
+                            absent=('LEVEL01.RDL',) if kind == 'resource' else ())
+                        assert receipt.read_bytes() == expected, r
+                        # Fresh recovery observes the actual outcome without moving.
+                        args = [str(exe), '--bound-v3-recovery', str(saves), str(game)]
+                        if source:
+                            args.append(str(source))
+                        recovered = subprocess.run(args, text=True, capture_output=True)
+                        fields = dict(item.split('=', 1) for item in recovered.stdout.split())
+                        assert not recovered.stderr and recovered.returncode == (3 if benign else 1), recovered
+                        assert fields['status'] == {'resource': '10', 'collision': '2', 'unconsulted': '6'}[kind], fields
+                        assert original_path.read_bytes() == data and staged_path.read_bytes() == output
+                        assert foreign.read_bytes() == foreign_bytes and receipt.read_bytes() == expected
+                        stats[kind + (' Restore' if restore else ' Save')] += 1
+    print('Synthetic V3 activation late checkpoints:', dict(stats), 'total:', sum(stats.values()))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
     parser.add_argument('--create', action='store_true', help='create Stage and receipt continuously')
-    parser.add_argument('--schema3', action='store_true', help='continuous schema-3 preparation, no activation')
+    parser.add_argument('--schema3', action='store_true', help='use schema 3 for preparation or explicit activation')
     parser.add_argument('--activate', action='store_true', help='exercise forward activation; disposable inputs only')
     args = parser.parse_args()
-    if (args.create and args.activate) or (args.schema3 and (args.create or args.activate)):
-        parser.error('choose exactly one preparation or activation mode')
+    if args.create and (args.activate or args.schema3):
+        parser.error('choose --create or --schema3, optionally --activate with --schema3')
     if os.name != 'nt':
         parser.error('requires native Windows')
     if args.create or args.activate or args.schema3:
         continuous(args.exe.resolve(), activate=args.activate, schema3=args.schema3)
+        if args.activate and args.schema3:
+            late_activation(args.exe.resolve())
     else:
         synthetic(args.exe.resolve())
