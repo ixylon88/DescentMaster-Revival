@@ -406,6 +406,8 @@ static void test_single_move_scope(int mode, int returning)
     check(!access->open(access->context, dependency), "cache another missing dependency");
     check(dms_read_scope_recovery_evidence(scope, &evidence) && evidence.count == 5,
           "strict move scope exports ordinary comparable evidence");
+    check(!dms_read_scope_preparation_evidence(scope, &evidence) && !evidence.count,
+          "single-move recovery scope cannot export preparation evidence");
     check(!DeleteFileA(receipt) && !DeleteFileA(original_path) && !DeleteFileA(stage),
           "held receipt and game objects deny ordinary deletion");
     ready = dms_read_scope_recovery_move_handoff(scope, &operand_stream);
@@ -1540,7 +1542,7 @@ static int archive_v2_cli(const char *saves, const char *game, const char *numbe
            result == DMS_CONFIRM_CANCELLED ? 0 : 1;
 }
 
-static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create,
+static int prepare_cli(char **argv, const DmsD1EditIntent *intent, int create,
     const DmsBytePatch *bytes, unsigned int count)
 {
     DmsReceiptPrepareReport r;
@@ -1550,6 +1552,13 @@ static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create
                 argv[4], intent, bytes, count, &r);
         else
             dms_d1_activate_restore_v2(argv[0], argv[1], argv[2], argv[3],
+                argv[4], argv[5], &r);
+    } else if (create == 3) {
+        if (intent)
+            dms_d1_create_save_stage_receipt_v3(argv[0], argv[1], argv[2], argv[3],
+                argv[4], intent, bytes, count, &r);
+        else
+            dms_d1_create_restore_stage_receipt_v3(argv[0], argv[1], argv[2], argv[3],
                 argv[4], argv[5], &r);
     } else if (create) {
         if (intent)
@@ -1573,6 +1582,8 @@ static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create
            r.pair.staged.candidate.pending, (int)r.pair.context_match);
     if (create) printf(" stage=%d/%d preflight=%d/%d", r.stage_created, r.stage_retained,
         (int)r.preflight_save, (int)r.preflight_restore);
+    if (create == 3) printf(" resources=%u handoff=%d moves=%u/%u",
+        r.resources_bound, r.activation_handoff, r.moves_attempted, r.moves_succeeded);
     if (create == 2) printf(" handoff=%d rotation=%d moves=%u/%u error=%lu final_state=%d",
         r.activation_handoff, (int)r.rotation, r.moves_attempted, r.moves_succeeded,
         r.win32_error, (int)r.final_state);
@@ -1624,21 +1635,29 @@ int main(int argc, char **argv)
         return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
-        return prepare_v2_cli(argv + 2, &intent, 0, NULL, 0U);
+        return prepare_cli(argv + 2, &intent, 0, NULL, 0U);
     }
     if (argc == 8 && !strcmp(argv[1], "--prepare-v2-restore"))
-        return prepare_v2_cli(argv + 2, NULL, 0, NULL, 0U);
+        return prepare_cli(argv + 2, NULL, 0, NULL, 0U);
     if (argc >= 23 && (!strcmp(argv[1], "--create-v2-save") ||
         !strcmp(argv[1], "--activate-v2-save"))) {
         if (!intent_args(argv + 7, &intent) ||
             !patch_args(argc-23, argv+23, bytes, DMS_RECEIPT_PREPARE_MAX_PATCHES, &count))
             return 2;
-        return prepare_v2_cli(argv + 2, &intent, !strcmp(argv[1], "--activate-v2-save") ? 2 : 1, bytes, count);
+        return prepare_cli(argv + 2, &intent, !strcmp(argv[1], "--activate-v2-save") ? 2 : 1, bytes, count);
     }
     if (argc == 8 && !strcmp(argv[1], "--create-v2-restore"))
-        return prepare_v2_cli(argv + 2, NULL, 1, NULL, 0U);
+        return prepare_cli(argv + 2, NULL, 1, NULL, 0U);
     if (argc == 8 && !strcmp(argv[1], "--activate-v2-restore"))
-        return prepare_v2_cli(argv + 2, NULL, 2, NULL, 0U);
+        return prepare_cli(argv + 2, NULL, 2, NULL, 0U);
+    if (argc >= 23 && !strcmp(argv[1], "--create-v3-save")) {
+        if (!intent_args(argv + 7, &intent) ||
+            !patch_args(argc-23, argv+23, bytes, DMS_RECEIPT_PREPARE_MAX_PATCHES, &count))
+            return 2;
+        return prepare_cli(argv + 2, &intent, 3, bytes, count);
+    }
+    if (argc == 8 && !strcmp(argv[1], "--create-v3-restore"))
+        return prepare_cli(argv + 2, NULL, 3, NULL, 0U);
     if (argc != 1) return 2;
     check(dms_d1_prepare_save_receipt_v2("unused", "unused", "slot", "backup",
           "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
@@ -1689,6 +1708,14 @@ int main(int argc, char **argv)
           "stage.tmp", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
           !prepare.stage_created && !prepare.receipt_created && !prepare.scope.opened,
           "continuous Restore requires independent source");
+    check(dms_d1_create_save_stage_receipt_v3("unused", "unused", "slot", "backup",
+          "stage.tmp", NULL, NULL, 0U, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.stage_created && !prepare.receipt_created && !prepare.scope.opened &&
+          !prepare.resources_bound, "V3 continuous Save requires independent intent");
+    check(dms_d1_create_restore_stage_receipt_v3("unused", "unused", "slot", "backup",
+          "stage.tmp", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.stage_created && !prepare.receipt_created && !prepare.scope.opened &&
+          !prepare.resources_bound, "V3 continuous Restore requires independent source");
     test_relative();
     for (mode = 0; mode < 5; ++mode) test_single_move_scope(mode, 0);
     for (mode = 0; mode < 5; ++mode) test_single_move_scope(mode, 1);

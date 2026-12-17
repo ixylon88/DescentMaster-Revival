@@ -4389,6 +4389,70 @@ bisherige native Experimente grün.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170800)
 grün; noch keine native Schema-3-Ausführung.
 
+## Durchgehende native Schema-3-Vorbereitung (PR #224)
+
+Das neue 948-Byte-Receipt aus PR #223 wird nun tatsächlich erzeugt:
+unabhängiger Save-Plan bzw. Restore-Quelle, Vorprüfung, exklusive
+Stage-Erzeugung, Flush und Seal, unabhängige erneute Paar- und
+Absichtsprüfung sowie vollständige Fingerprints bleiben im selben
+nativen Vorbereitungskontext. Der dafür gesondert freigegebene
+Metadatenexport akzeptiert nur einen strikten, nicht rotationsfähigen
+Scope mit genau einem versiegelten Stage-Stream. Der Recovery-Export
+behält seine bisherigen Einschränkungen; kein neuer nativer Datenhandle
+für den Hash.
+
+![Durchgehende Stage-Prüfung und Ressourcenerfassung bis zum Schema-3-Receipt](figures/d1-activation-prepare-v3.svg)
+
+Aus dem gehaltenen Satz werden ausschließlich die vier getrennt
+gebundenen Rollen (Original, fehlender Rotationsbackup, Stage,
+bei Restore die tatsächlich ausgewählte Quelle) ausgeschlossen.
+Wenn das Spielverzeichnis zugleich das Save- oder Quellverzeichnis
+ist, darf keines der betreffenden Save-/Quell-Leaves die Endung
+MSN, RDL, HOG oder PIG tragen. Damit kann ein fehlender
+Rotationsbackup nicht versehentlich mit der fehlenden höher
+priorisierten RDL-Suche zusammenfallen. Diese konservative
+Namespace-Regel gilt auch für derzeit nicht konsultierte
+Ressourcennamen im selben Verzeichnis.
+
+Die übrigen Schlüssel müssen exakt aus Spielverzeichnis und einem
+direkten Leaf rekonstruierbar sein. ASCII-Großschreibung und
+aufsteigende Sortierung bilden den kanonischen Satz. Zwei
+verschiedene Cache-Schlüssel mit gleichem kanonischem Namen werden
+gehalten, nie still zusammengelegt. Für jede vorhandene Ressource
+wird auf dem gehaltenen Stream der vollständige Hash berechnet,
+Datei-ID und Länge mit der Metadatenevidenz abgeglichen. Fehlende
+Prioritätspfade bleiben mit Null-Objekt erhalten. Nach Scope-
+und Verzeichnischeck wird der neue Receipt exklusiv angelegt,
+exakt geschrieben, geflusht, zurückgelesen, dekodiert und wieder
+kanonisch enkodiert; abschließend werden die gehaltenen Bindungen
+erneut geprüft. Kein Rename, keine automatische Löschung oder
+Schema-2-Ersatzinterpretation. Ein bereits erzeugtes Artefakt bleibt
+bei einem späten Fehler zur expliziten Disposition erhalten.
+
+**Reproduktion:** [PR #224](https://github.com/ixylon88/DescentMaster-Revival/pull/224),
+[Formatvertrag](../file-formats/D1_ACTIVATION_PREPARE_V3.md),
+[Native Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[synthetischer Python-Treiber](../../modern/tools/verify_d1_prepare_receipt_v2.py)
+mit `--schema3`. Unabhängiger 948-Byte-Oracle aus den erwarteten
+Fixture-Ressourcen, echten Datei-IDs, SHA-256 und CRC, Dateibaum-/
+ID-Vergleich und alte Reader/Aktivierung müssen halten. Positive
+Prioritätsfälle, zwei Missionskontexte, gleiche Verzeichnisse,
+Rollenüberschneidung und zweifach kanonisierte fehlende Pfade.
+Lokal GCC 14.2 C89/UBSan: 332/332 Struktur, 113/113 Linux-Scope,
+1673/1673 Rotationsmodell, V1 2922/2922, V2 7059/7059,
+V3 17757/17757, Review 2842/2842, Archivmodell 22122/22122;
+33 Review-Differenzen, 27 Paarbeobachtungen und Stage-Matrix
+bestanden. Python-Syntax und SVG-XML geprüft. Native Prüfung
+erfolgt erst in Windows-CI.
+
+Noch keine Schema-3-Recovery, Aktivierung oder Archivierung.
+Kein Nachweis der Ressourcenidentität zum historischen
+Spielstand-Zeitpunkt, kein Schutzversprechen bei Stromausfall
+oder Legacy-Dateisystemen. Keine privaten Originalspieldaten,
+keine Ladetests, keine neue Produktions-Schreibfreigabe
+(Pending 3/3).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4439,8 +4503,9 @@ grün; noch keine native Schema-3-Ausführung.
    PR #222 ergänzt vollständige volatile Ressourcenfingerprints für
    die Bestätigung bzw. explizite Ausführung von Recovery-Angeboten.
    PR #223 definiert und prüft den Schema-3-Codec für persistente
-   Ressourcenidentität. Native Erfassung/Ablage und frischer
-   Ressourcenvergleich, Produktions-UI, vollständige
+   Ressourcenidentität. PR #224 ergänzt die native durchgehende
+   Erfassung/Ablage vor jeder Rotation. Frischer Ressourcenvergleich,
+   Schema-3-Recovery und Aktivierung, Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

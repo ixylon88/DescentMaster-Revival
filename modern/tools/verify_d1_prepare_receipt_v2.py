@@ -244,8 +244,34 @@ def synthetic(exe):
           'total:', sum(wanted.values()))
 
 
-def continuous(exe, activate=False):
+def oracle_v3(k, saves, game, probes, intent=None, source=None):
+    """Independent full V3 wire. Probes are specified by each fixture,
+    not inferred from the receipt or a directory scan."""
+    wire = bytearray(oracle(k, saves, intent, source)[:380])
+    wire[4] = 3
+    wire += identity(k, game) + struct.pack('<II', len(probes), 0)
+    assert len(probes) == len(set(name.upper() for name in probes)) <= 8
+    for name in sorted(probes, key=str.upper):
+        path = game / name
+        exists = path.is_file()
+        wire += name.upper().encode('ascii').ljust(13, b'\0')
+        wire += bytes((int(exists), 0, 0))
+        if exists:
+            data = path.read_bytes()
+            wire += identity(k, path) + struct.pack('<II', len(data) >> 32, len(data) & 0xffffffff)
+            wire += hashlib.sha256(data).digest()
+        else:
+            assert not path.exists(), path
+            wire += bytes(52)
+    wire += bytes((8 - len(probes)) * 68)
+    assert len(wire) == 944
+    return wire + struct.pack('<I', zlib.crc32(wire))
+
+
+def continuous(exe, activate=False, schema3=False):
     """No existing Stage. Check both created objects and every old binding/rotation."""
+    assert not (activate and schema3)
+    prefix = '--activate-v2-' if activate else '--create-v3-' if schema3 else '--create-v2-'
     success = '11' if activate else '7'
     k = api()
     raw, _, rdl, _, _, _ = fixture()
@@ -259,19 +285,25 @@ def continuous(exe, activate=False):
                   patches=default_plan, restore=False, source_data=default_output,
                   source_same_dir=False, setup=None, select=None, lock=None,
                   leaves=LEAVES, expected=None, quarantine=False, race=False,
-                  two_missions=False, lock_share=0):
+                  two_missions=False, lock_share=0, profile=None, game_same_dir=False,
+                  source_game_dir=False, source_name='selected.bak'):
             with tempfile.TemporaryDirectory(dir=root) as case_name:
                 case = Path(case_name)
                 saves, game, history = (case / n for n in ('saves', 'game', 'history'))
+                if game_same_dir:
+                    game = saves
                 for folder in (saves, game, history):
-                    folder.mkdir()
+                    folder.mkdir(exist_ok=True)
                 slot, backup, stage = (saves / leaf for leaf in LEAVES)
                 receipt = saves / RECEIPT
                 slot.write_bytes(left)
                 (game / 'DESCENT.PIG').write_bytes(valid_pig())
                 (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) +
                                                   hog('LEVEL02.RDL', rdl)[3:])
-                historical = (saves if source_same_dir else history) / 'selected.bak'
+                historical = (game if source_game_dir else saves if source_same_dir else history) / source_name
+                probes = ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL']
+                if restore and source_data == other:
+                    probes.append('LEVEL02.RDL')
                 if two_missions:
                     assert restore
                     for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
@@ -282,6 +314,39 @@ def continuous(exe, activate=False):
                     (game / 'DESCENT.HOG').write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
                     slot.write_bytes(bytes(header(raw, 1, b'FIRST')))
                     source_data = output = bytes(header(raw, 1, b'SECOND'))
+                    probes = ['FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG',
+                              'ROOMA.RDL', 'ROOMB.RDL', 'DESCENT.HOG', 'DESCENT.PIG']
+                if profile in ('loose', 'alternate', 'missing-alternate'):
+                    assert not restore
+                    # Mixed-case names exercise canonicalization. The
+                    # otherwise valid base HOG is unconsulted in the first
+                    # two profiles, and the loose level bypasses the HOG.
+                    (game / 'custom.msn').write_text(
+                        'name = Fixture\ntype = normal\nnum_levels = 1\nroom.RdL\nhog = alT.HoG\n',
+                        encoding='ascii')
+                    (game / 'DESCENT.HOG').write_bytes(hog('ROOM.RDL', rdl))
+                    if profile != 'missing-alternate':
+                        (game / 'alT.HoG').write_bytes(hog('ROOM.RDL', rdl))
+                    if profile == 'loose':
+                        (game / 'room.RdL').write_bytes(rdl)
+                    (game / 'unused.RDL').write_bytes(rdl)
+                    slot.write_bytes(bytes(header(raw, 1, b'custom')))
+                    output = bytes(header(output, 1, b'custom'))
+                    probes = ['custom.msn', 'room.RdL', 'DESCENT.PIG']
+                    if profile != 'loose':
+                        probes.append('alT.HoG')
+                    if profile == 'missing-alternate':
+                        probes.append('DESCENT.HOG')
+                if profile == 'duplicate-missing':
+                    assert restore
+                    for mission, level in (('FIRST', 'ROOM.RDL'), ('SECOND', 'room.rdl')):
+                        (game / (mission + '.MSN')).write_text(
+                            f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                            encoding='ascii')
+                        (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
+                    (game / 'DESCENT.HOG').write_bytes(hog('ROOM.RDL', rdl))
+                    slot.write_bytes(bytes(header(raw, 1, b'FIRST')))
+                    source_data = output = bytes(header(raw, 1, b'SECOND'))
                 if restore and source_data is not None:
                     historical.write_bytes(source_data)
                 if setup:
@@ -289,7 +354,7 @@ def continuous(exe, activate=False):
                 source = (select(saves, game, historical) if select else historical) if restore else None
                 request = None if restore else intent
                 cmd = commands(exe, saves, game, request, source, leaves)
-                cmd[1] = ('--activate-v2-' if activate else '--create-v2-') + ('restore' if restore else 'save')
+                cmd[1] = prefix + ('restore' if restore else 'save')
                 if not restore:
                     cmd += [str(v) for p in patches for v in
                             (p.file_offset, p.original_value, p.new_value)]
@@ -328,6 +393,15 @@ def continuous(exe, activate=False):
                         assert r['final_state'] == '4' and r['error'] == '0', r
                     else:
                         assert r['handoff'] == '0' and r['moves'] == '0/0' and r['final_state'] == '0', r
+                if schema3:
+                    assert r['handoff'] == '0' and r['moves'] == '0/0', r
+                    if r['status'] == success:
+                        assert r['resources'] == str(len(probes)), r
+                        present = sum((game / name).is_file() for name in probes)
+                        assert int(r['opened']) == 2 + int(restore) + present, r
+                        assert int(r['missing']) == 1 + len(probes) - present, r
+                    else:
+                        assert r['resources'] == '0', r
                 if expected:
                     assert all(r[key] == str(value) for key, value in expected.items()), (r, expected)
                 after = snapshot()
@@ -335,7 +409,9 @@ def continuous(exe, activate=False):
                     assert r['stage'] == '1/1' and r['preflight'] == ('0/1' if restore else '1/0'), r
                     assert (slot if activate else stage).read_bytes() == output, r
                     objects = (LEAVES[1], LEAVES[0]) if activate else (LEAVES[0], LEAVES[2])
-                    assert receipt.read_bytes() == oracle(k, saves, request, source, object_leaves=objects), r
+                    expected_wire = (oracle_v3(k, saves, game, probes, request, source) if schema3 else
+                                     oracle(k, saves, request, source, object_leaves=objects))
+                    assert receipt.read_bytes() == expected_wire, r
                     complete = after.copy()
                     if activate:
                         assert not stage.exists()
@@ -355,12 +431,30 @@ def continuous(exe, activate=False):
                         args.append(str(source))
                     recovered = subprocess.run(args, capture_output=True, text=True)
                     fields = dict(item.split('=', 1) for item in recovered.stdout.split())
-                    assert recovered.returncode == 3 and not recovered.stderr, recovered
-                    assert fields['status'] == '6' and fields['state'] == ('4' if activate else '2') and fields['scope'] == '1', fields
+                    if schema3:
+                        assert recovered.returncode == 1 and not recovered.stderr, recovered
+                        assert fields['status'] == '1' and fields['discovery'] == '3' and fields['opened'] == '1', fields
+                        legacy = subprocess.run([str(exe), '--bound-recovery', str(saves), str(game)],
+                                                capture_output=True, text=True)
+                        fields = dict(item.split('=', 1) for item in legacy.stdout.split())
+                        assert legacy.returncode == 1 and not legacy.stderr, legacy
+                        assert fields['status'] == '1' and fields['discovery'] == '3' and fields['opened'] == '1', fields
+                        # Existing V2 activation cannot overwrite or
+                        # interpret the outstanding V3 receipt either.
+                        old_cmd = cmd.copy()
+                        old_cmd[1] = '--activate-v2-' + ('restore' if restore else 'save')
+                        blocked = run(old_cmd)
+                        assert blocked['status'] == '2' and blocked['receipt'] == blocked['stage'] == '0/0', blocked
+                        assert blocked['moves'] == '0/0' and blocked['handoff'] == '0', blocked
+                        stats['old readers held'] += 2
+                        stats['old activation held'] += 1
+                    else:
+                        assert recovered.returncode == 3 and not recovered.stderr, recovered
+                        assert fields['status'] == '6' and fields['state'] == ('4' if activate else '2') and fields['scope'] == '1', fields
+                        stats['fresh V2 recovery observed'] += 1
                     assert complete == snapshot(), fields
                     stats[('Restore' if restore else 'Save') + (' activated' if activate else ' prepared')] += 1
                     stats['repeat held'] += 1
-                    stats['fresh V2 recovery observed'] += 1
                 elif quarantine:
                     assert r['stage'] == '1/1' and r['receipt'] == '0/0', r
                     assert stage.read_bytes() == output
@@ -423,26 +517,38 @@ def continuous(exe, activate=False):
         trial(1, restore=True, setup=lambda s,g,h: os.link(h, h.with_name('alias.bak')))
         trial(0, restore=True, select=lambda s,g,h: str(h) + ':stream')
 
-        mode = '--activate-v2-' if activate else '--create-v2-'
-        for args in ([mode + 'save', str(root), str(root), *LEAVES],
-                     [mode + 'restore', str(root), str(root), *LEAVES]):
+        if schema3:
+            for profile in ('loose', 'alternate', 'missing-alternate'):
+                trial(7, profile=profile)
+            trial(7, game_same_dir=True)
+            trial(7, restore=True, game_same_dir=True, source_game_dir=True)
+            trial(2, game_same_dir=True, leaves=(LEAVES[0], 'level01.rdl', LEAVES[2]))
+            trial(2, restore=True, source_game_dir=True, source_name='unused.RDL')
+            trial(5, restore=True, profile='duplicate-missing', quarantine=True)
+            trial(1, lock=lambda s,g,h: g / 'DESCENT.PIG')
+            # A genuine missing higher-priority probe must not be confused
+            # with an occupied directory or an inaccessible resource.
+            trial(1, setup=lambda s,g,h: (g / 'LEVEL01.RDL').mkdir())
+        for args in ([prefix + 'save', str(root), str(root), *LEAVES],
+                     [prefix + 'restore', str(root), str(root), *LEAVES]):
             p = subprocess.run([str(exe), *args], capture_output=True, text=True)
             assert p.returncode == 2 and not p.stdout and not p.stderr, p
             stats['CLI argument rejects'] += 1
-    print('Synthetic native schema-2 ' + ('activation:' if activate else 'continuous preparation:'), dict(stats), 'total:', sum(stats.values()))
+    print('Synthetic native schema-' + ('3 ' if schema3 else '2 ') + ('activation:' if activate else 'continuous preparation:'), dict(stats), 'total:', sum(stats.values()))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
     parser.add_argument('--create', action='store_true', help='create Stage and receipt continuously')
+    parser.add_argument('--schema3', action='store_true', help='continuous schema-3 preparation, no activation')
     parser.add_argument('--activate', action='store_true', help='exercise forward activation; disposable inputs only')
     args = parser.parse_args()
-    if args.create and args.activate:
-        parser.error('choose preparation or activation')
+    if (args.create and args.activate) or (args.schema3 and (args.create or args.activate)):
+        parser.error('choose exactly one preparation or activation mode')
     if os.name != 'nt':
         parser.error('requires native Windows')
-    if args.create or args.activate:
-        continuous(args.exe.resolve(), activate=args.activate)
+    if args.create or args.activate or args.schema3:
+        continuous(args.exe.resolve(), activate=args.activate, schema3=args.schema3)
     else:
         synthetic(args.exe.resolve())

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 514" role="img" aria-labelledby="title desc">
+  <title id="title">Schema 3: same held preparation scope, persistent resource set</title>
+  <desc id="desc">Input and plan validation, exclusive sealed Stage, independent pair check, export actual consulted path metadata, hash present resources and preserve missing probes, encode and exclusively persist schema 3 before closing. No rename.</desc>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#475569"/></marker></defs>
+  <rect width="1020" height="514" rx="16" fill="#f8fafc"/>
+  <g font-family="Arial, sans-serif" fill="#172554">
+    <text x="30" y="38" font-size="24" font-weight="bold">Schema 3 · continuous Win32 preparation</text>
+    <rect x="30" y="59" width="960" height="376" rx="14" fill="#fff" stroke="#60a5fa" stroke-width="2"/>
+    <text x="48" y="84" font-size="16" font-weight="bold">One held scope — original, source, Stage, resource paths and misses</text>
+    <g text-anchor="middle" font-size="15">
+      <rect x="48" y="105" width="284" height="64" rx="9" fill="#dbeafe" stroke="#60a5fa"/>
+      <text x="190" y="130" font-weight="bold">Freeze intent and plan</text><text x="190" y="153">Validate actual input and source</text>
+      <rect x="368" y="105" width="284" height="64" rx="9" fill="#dbeafe" stroke="#60a5fa"/>
+      <text x="510" y="130" font-weight="bold">Create exclusive Stage</text><text x="510" y="153">Flush · seal · re-read same stream</text>
+      <rect x="688" y="105" width="284" height="64" rx="9" fill="#dcfce7" stroke="#22c55e"/>
+      <text x="830" y="130" font-weight="bold">Independent pair / byte check</text><text x="830" y="153">Reobserve original, Stage, source</text>
+      <path d="M332 137H362M652 137H682M830 169V192H510V207" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+      <rect x="282" y="211" width="456" height="66" rx="9" fill="#fef3c7" stroke="#eab308"/>
+      <text x="510" y="237" font-weight="bold">Export exact consulted keys; separate save roles</text>
+      <text x="510" y="260">Canonical leaf · no duplicate normalization · no scan</text>
+      <rect x="48" y="298" width="284" height="68" rx="9" fill="#dcfce7" stroke="#22c55e"/>
+      <text x="190" y="325" font-weight="bold">Present resource</text><text x="190" y="348">Held ID · length · full SHA-256</text>
+      <rect x="368" y="298" width="284" height="68" rx="9" fill="#fef3c7" stroke="#eab308"/>
+      <text x="510" y="325" font-weight="bold">Absent resource probe</text><text x="510" y="348">Retain name and zero object bytes</text>
+      <rect x="688" y="298" width="284" height="68" rx="9" fill="#dbeafe" stroke="#60a5fa"/>
+      <text x="830" y="325" font-weight="bold">Encode 948-byte V3 receipt</text><text x="830" y="348">CREATE_NEW · flush · verify bytes</text>
+      <path d="M510 277V288H190V292M510 277V292M332 332H348V383H830V372M652 332H682" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+      <text x="510" y="414" fill="#475569">Checkpoint held paths and directories; close while receipt is held.</text>
+    </g>
+    <rect x="30" y="451" width="960" height="44" rx="10" fill="#e2e8f0" stroke="#94a3b8"/>
+    <text x="510" y="478" text-anchor="middle" font-size="17" font-weight="bold">INCOMPLETE · no rename · no automatic cleanup · no production write gate</text>
+  </g>
+</svg>

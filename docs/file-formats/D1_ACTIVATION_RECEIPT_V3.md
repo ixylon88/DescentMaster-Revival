@@ -141,3 +141,8 @@ passed both jobs: GCC/Linux 17757/17757 V3, 2922/2922 V1,
 archive model checks. Existing native experiments also passed.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170800)
 passed (not a native schema-3 test).
+
+
+**Continuation:** [Native continuous schema-3 preparation](D1_ACTIVATION_PREPARE_V3.md)
+captures the consulted resource set and exclusively persists the new receipt.
+Native schema-3 recovery and activation remain separate work.

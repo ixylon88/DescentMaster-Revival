@@ -30,6 +30,7 @@ typedef struct DmsReceiptPrepareReport {
     DmsD1ReviewStatus preflight_save;
     DmsD1PairStatus preflight_restore;
     int stage_created, stage_retained;
+    unsigned int resources_bound; /* V3 canonical set encoded, not authorization */
     /* Experimental rotation diagnostics; OBSERVED is not a write gate. */
     int activation_handoff;
     DmsActivationResult rotation;
@@ -68,6 +69,17 @@ DmsReceiptPrepareStatus dms_d1_create_save_stage_receipt_v2(const char *save_dir
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
     DmsReceiptPrepareReport *report);
 DmsReceiptPrepareStatus dms_d1_create_restore_stage_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *backup_source, DmsReceiptPrepareReport *report);
+
+/* Schema 3 continuous preparation only. Capture the exact consulted
+   resources (including absence) from the same sealed preparation scope,
+   canonicalize and persist their complete fingerprints. No rotation. */
+DmsReceiptPrepareStatus dms_d1_create_save_stage_receipt_v3(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
+    DmsReceiptPrepareReport *report);
+DmsReceiptPrepareStatus dms_d1_create_restore_stage_receipt_v3(const char *save_dir,
     const char *game_dir, const char *slot, const char *backup, const char *stage,
     const char *backup_source, DmsReceiptPrepareReport *report);
 
