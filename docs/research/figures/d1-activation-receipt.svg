@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="725" viewBox="0 0 1120 725" role="img" aria-labelledby="title desc">
+<title id="title">Wiederanlauf nach Prozessabbruch mit persistentem Intent</title>
+<desc id="desc">Vor der Rotation wird ein Beleg angelegt. Drei Zeitpunkte zeigen Original, Stage und Backup; eine fremde Datei blockiert die Rotation. Der Wiederanlauf klassifiziert anhand von Identität und Inhalt, ohne Dateien zu verändern.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#45566c"/></marker>
+  <style>text{font-family:Arial,sans-serif;fill:#1e293b} .title{font-size:28px;font-weight:bold} .head{font-size:19px;font-weight:bold} .body{font-size:16px} .small{font-size:14px} .line{stroke:#45566c;stroke-width:2;fill:none;marker-end:url(#arrow)} .dash{stroke:#64748b;stroke-width:2;stroke-dasharray:7 5;fill:none;marker-end:url(#arrow)} .o{fill:#dbeafe;stroke:#4879ba} .s{fill:#dcfce7;stroke:#38955d} .x{fill:#fee2e2;stroke:#c95c5c} .empty{fill:#f1f5f9;stroke:#a3afbd} .card{fill:#fff;stroke:#b5c3d4;stroke-width:1.5}</style>
+</defs>
+<rect width="1120" height="725" rx="20" fill="#f8fafc"/>
+<text x="32" y="42" class="title">Recovery: Der Beleg überlebt den Editorprozess</text>
+<text x="32" y="70" class="body">Ein unveränderter Intent reicht zur beobachteten Zuordnung – kein Statusbit nach jedem Rename.</text>
+<rect x="32" y="95" width="1056" height="92" rx="12" fill="#e0f2fe" stroke="#5296bd" stroke-width="1.5"/>
+<text x="52" y="121" class="head">receipt.bin · 320 Byte · CREATE_NEW → schreiben → Flush → Rücklesen</text>
+<rect x="52" y="139" width="110" height="32" rx="5" fill="#fff"/><text x="107" y="160" text-anchor="middle" class="small">Header · 8</text>
+<rect x="171" y="139" width="317" height="32" rx="5" fill="#fff"/><text x="329" y="160" text-anchor="middle" class="small">3 Namen · 192</text>
+<rect x="497" y="139" width="131" height="32" rx="5" fill="#fff"/><text x="562" y="160" text-anchor="middle" class="small">Ordner-ID · 12</text>
+<rect x="637" y="139" width="172" height="32" rx="5" class="o"/><text x="723" y="160" text-anchor="middle" class="small">Original · 52</text>
+<rect x="818" y="139" width="162" height="32" rx="5" class="s"/><text x="899" y="160" text-anchor="middle" class="small">Stage · 52</text>
+<rect x="989" y="139" width="79" height="32" rx="5" fill="#fff"/><text x="1028" y="160" text-anchor="middle" class="small">CRC · 4</text>
+<path class="line" d="M187 187 V228"/>
+<g transform="translate(32 228)">
+<rect width="310" height="198" rx="12" class="card"/><text x="18" y="27" class="head">A · vor Rename 1</text>
+<text x="18" y="52" class="small">Abbruch nach Beleg</text>
+<text x="63" y="84" text-anchor="middle" class="small">Slot</text><text x="155" y="84" text-anchor="middle" class="small">Backup</text><text x="247" y="84" text-anchor="middle" class="small">Temp</text>
+<rect x="20" y="94" width="86" height="43" rx="7" class="o"/><text x="63" y="121" text-anchor="middle" class="head">O</text>
+<rect x="112" y="94" width="86" height="43" rx="7" class="empty"/><text x="155" y="121" text-anchor="middle" class="head">–</text>
+<rect x="204" y="94" width="86" height="43" rx="7" class="s"/><text x="247" y="121" text-anchor="middle" class="head">S</text>
+<text x="18" y="168" class="body">ORIGINAL_IN_SLOT</text>
+</g>
+<path class="line" d="M342 326 H402"/><text x="372" y="310" text-anchor="middle" class="small">O → B</text>
+<g transform="translate(405 228)">
+<rect width="310" height="198" rx="12" class="card"/><text x="18" y="27" class="head">B · zwischen Renames</text>
+<text x="18" y="52" class="small">Abbruch nach Rename 1</text>
+<text x="63" y="84" text-anchor="middle" class="small">Slot</text><text x="155" y="84" text-anchor="middle" class="small">Backup</text><text x="247" y="84" text-anchor="middle" class="small">Temp</text>
+<rect x="20" y="94" width="86" height="43" rx="7" class="empty"/><text x="63" y="121" text-anchor="middle" class="head">–</text>
+<rect x="112" y="94" width="86" height="43" rx="7" class="o"/><text x="155" y="121" text-anchor="middle" class="head">O</text>
+<rect x="204" y="94" width="86" height="43" rx="7" class="s"/><text x="247" y="121" text-anchor="middle" class="head">S</text>
+<text x="18" y="168" class="body">ORIGINAL_IN_BACKUP</text>
+</g>
+<path class="line" d="M715 326 H775"/><text x="745" y="310" text-anchor="middle" class="small">S → Slot</text>
+<g transform="translate(778 228)">
+<rect width="310" height="198" rx="12" class="card"/><text x="18" y="27" class="head">C · nach Rename 2</text>
+<text x="18" y="52" class="small">Abbruch nach Aktivierungsschritt</text>
+<text x="63" y="84" text-anchor="middle" class="small">Slot</text><text x="155" y="84" text-anchor="middle" class="small">Backup</text><text x="247" y="84" text-anchor="middle" class="small">Temp</text>
+<rect x="20" y="94" width="86" height="43" rx="7" class="s"/><text x="63" y="121" text-anchor="middle" class="head">S</text>
+<rect x="112" y="94" width="86" height="43" rx="7" class="o"/><text x="155" y="121" text-anchor="middle" class="head">O</text>
+<rect x="204" y="94" width="86" height="43" rx="7" class="empty"/><text x="247" y="121" text-anchor="middle" class="head">–</text>
+<text x="18" y="168" class="body">STAGE_IN_SLOT</text>
+</g>
+<path class="dash" d="M560 426 V454"/>
+<rect x="405" y="458" width="310" height="106" rx="12" fill="#fff5f5" stroke="#d68c8c"/>
+<text x="423" y="482" class="head">D · fremder Slot</text>
+<rect x="425" y="492" width="86" height="32" rx="6" class="x"/><text x="468" y="514" text-anchor="middle" class="body">X</text>
+<rect x="517" y="492" width="86" height="32" rx="6" class="o"/><text x="560" y="514" text-anchor="middle" class="body">O</text>
+<rect x="609" y="492" width="86" height="32" rx="6" class="s"/><text x="652" y="514" text-anchor="middle" class="body">S</text>
+<text x="423" y="547" class="body">FOREIGN_SLOT · kein Überschreiben</text>
+<rect x="32" y="586" width="1056" height="113" rx="12" fill="#ecfdf5" stroke="#5da685" stroke-width="1.5"/>
+<text x="52" y="614" class="head">Neuer Beobachter · nur lesen, keine automatische Wiederherstellung</text>
+<text x="52" y="642" class="body">Ordner-ID prüfen → frische Handles → Volume + Datei-ID + Länge + SHA-256 vergleichen</text>
+<text x="52" y="669" class="body">O = Original · S = Stage · X = fremdes Objekt · – = beobachtet abwesend</text>
+<text x="52" y="690" class="small">Fehlender/falscher Beleg: UNVERIFIED · nicht lesbar oder gleiche ID mit anderen Bytes: UNRESOLVED</text>
+</svg>

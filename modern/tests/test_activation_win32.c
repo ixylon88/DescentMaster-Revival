@@ -1,13 +1,15 @@
 /* Synthetic capability probe only, never linked into the editor.
-   Vista+ API; no real save paths or user arguments accepted. */
+   Vista+ API; the internal subprocess accepts only synthetic fixture tokens. */
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
+#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <io.h>
 #include "../platform/dms_activation_sequence.h"
+#include "../platform/dms_activation_receipt.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 
 typedef struct Fixture {
@@ -232,7 +234,7 @@ static int initialize(Fixture *f, int index)
 static void cleanup(Fixture *f)
 {
     static const char *const leaves[] = {
-        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin"
+        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin", "receipt.bin"
     };
     char full[MAX_PATH];
     unsigned int i;
@@ -480,12 +482,324 @@ static void test_scope_rotation(int mode)
     cleanup(&f);
 }
 
-int main(void)
+/* Subprocess test only. Fixed synthetic leaf names, never a game path. */
+static void receipt_id(const BY_HANDLE_FILE_INFORMATION *info, DmsReceiptId *id)
+{
+    id->volume = info->dwVolumeSerialNumber;
+    id->high = info->nFileIndexHigh;
+    id->low = info->nFileIndexLow;
+}
+
+static int ordinary(HANDLE h, BY_HANDLE_FILE_INFORMATION *info)
+{
+    return h != INVALID_HANDLE_VALUE && GetFileType(h) == FILE_TYPE_DISK &&
+        GetFileInformationByHandle(h, info) && info->nNumberOfLinks == 1 &&
+        !(info->dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+}
+
+static int directory_id(const Fixture *f, DmsReceiptId *id)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    if (!directory_matches(f) ||
+        !GetFileInformationByHandle(f->directory, &info)) return 0;
+    receipt_id(&info, id);
+    return 1;
+}
+
+static HANDLE receipt_open(const Fixture *f, const char *leaf, DWORD access,
+                           DWORD disposition)
+{
+    char full[MAX_PATH];
+    path(f, leaf, full);
+    return CreateFileA(full, access, 0, NULL, disposition,
+                       FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+}
+
+/* The fixture deliberately supports exactly one byte; no general
+   game-file hashing or provider dependency is introduced into the editor. */
+static int receipt_object(HANDLE h, DmsReceiptObject *o)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    BCRYPT_ALG_HANDLE alg = NULL;
+    BCRYPT_HASH_HANDLE hash = NULL;
+    unsigned char bytes[2], *storage = NULL;
+    DWORD n = 0, length = 0, got = 0;
+    int ok = 0;
+    if (!ordinary(h, &info) || info.nFileSizeHigh || info.nFileSizeLow != 1 ||
+        SetFilePointer(h, 0, NULL, FILE_BEGIN) != 0 ||
+        !ReadFile(h, bytes, sizeof(bytes), &n, NULL) || n != 1) return 0;
+    receipt_id(&info, &o->id);
+    o->size_high = info.nFileSizeHigh; o->size_low = info.nFileSizeLow;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0 ||
+        BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&length,
+                          sizeof(length), &got, 0) < 0 ||
+        got != sizeof(length) || !length) goto done;
+    storage = (unsigned char *)malloc(length);
+    if (!storage) goto done;
+    if (BCryptCreateHash(alg, &hash, storage, length, NULL, 0, 0) < 0 ||
+        BCryptHashData(hash, bytes, n, 0) < 0 ||
+        BCryptFinishHash(hash, o->sha256, DMS_RECEIPT_DIGEST, 0) < 0) goto done;
+    ok = 1;
+done:
+    if (hash) BCryptDestroyHash(hash);
+    free(storage);
+    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
+    return ok;
+}
+
+static int read_receipt(HANDLE h, DmsActivationReceipt *r)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    unsigned char wire[DMS_RECEIPT_SIZE + 1];
+    DWORD n = 0;
+    return ordinary(h, &info) && !info.nFileSizeHigh &&
+        info.nFileSizeLow == DMS_RECEIPT_SIZE &&
+        SetFilePointer(h, 0, NULL, FILE_BEGIN) == 0 &&
+        ReadFile(h, wire, sizeof(wire), &n, NULL) &&
+        n == DMS_RECEIPT_SIZE && dms_receipt_decode(wire, n, r);
+}
+
+static int fixture_names(const Fixture *f, const DmsActivationReceipt *r)
+{
+    return !strcmp(f->leaf[0], r->leaf[0]) &&
+        !strcmp(f->leaf[1], r->leaf[1]) && !strcmp(f->leaf[2], r->leaf[2]);
+}
+
+/* CREATE_NEW, full write, flush, readback from the same held handle.
+   Failure never permits a rename; any partial receipt is left in place. */
+static HANDLE persist_receipt(Fixture *f, const DmsActivationReceipt *r)
+{
+    DmsActivationReceipt back;
+    unsigned char wire[DMS_RECEIPT_SIZE], encoded[DMS_RECEIPT_SIZE];
+    DWORD n = 0;
+    HANDLE h;
+    if (!dms_receipt_encode(r, wire, sizeof(wire))) return INVALID_HANDLE_VALUE;
+    h = receipt_open(f, "receipt.bin", GENERIC_READ | GENERIC_WRITE, CREATE_NEW);
+    if (h == INVALID_HANDLE_VALUE) return h;
+    if (!WriteFile(h, wire, sizeof(wire), &n, NULL) || n != sizeof(wire) ||
+        !FlushFileBuffers(h) || !read_receipt(h, &back) ||
+        !dms_receipt_encode(&back, encoded, sizeof(encoded)) ||
+        memcmp(wire, encoded, sizeof(wire))) {
+        CloseHandle(h);
+        return INVALID_HANDLE_VALUE;
+    }
+    return h;
+}
+
+static HANDLE pin_receipt_directory(const char *dir)
+{
+    return CreateFileA(dir, FILE_LIST_DIRECTORY | FILE_ADD_FILE | FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+}
+
+/* Only exact canonical dms-activation-<pid>-<tick>-<index> tokens.
+   Do not accept paths, and never replace an existing name. */
+static int receipt_child(const char *token, const char *phase_text)
+{
+    Fixture f;
+    static const unsigned char digest_o[DMS_RECEIPT_DIGEST] = {
+        0xc4,0x69,0x4f,0x2e,0x93,0xd5,0xc4,0xe7,0xd5,0x1f,0x9c,0x5d,0xeb,0x75,0xe6,0xcc,
+        0x8b,0xe5,0xe1,0x11,0x41,0x78,0xc6,0xa4,0x5b,0x6f,0xc2,0xc5,0x66,0xa0,0xaa,0x8c
+    };
+    DmsActivationReceipt r;
+    HANDLE receipt, foreign;
+    char canonical[80], temp[MAX_PATH];
+    unsigned long pid, tick;
+    int index, phase;
+    DWORD n;
+    if (strlen(token) >= sizeof(canonical) || strlen(phase_text) != 1 ||
+        phase_text[0] < '0' || phase_text[0] > '4') return 2;
+    phase = phase_text[0] - '0';
+    if (sscanf(token, "dms-activation-%lu-%lu-%d", &pid, &tick, &index) != 3 ||
+        index < 20 || index > 30) return 2;
+    sprintf(canonical, "dms-activation-%lu-%lu-%d", pid, tick, index);
+    if (strcmp(token, canonical)) return 2;
+    memset(&f, 0, sizeof(f));
+    f.leaf[0] = "slot.bin"; f.leaf[1] = "backup.bin"; f.leaf[2] = "stage.tmp";
+    n = GetTempPathA(sizeof(temp), temp);
+    if (!n || n >= sizeof(temp) - 80) return 2;
+    sprintf(f.dir, "%s%s", temp, canonical);
+    memset(&r, 0, sizeof(r));
+    r.operation = (index % 2) ? 2U : 1U;
+    strcpy(r.leaf[0], f.leaf[0]); strcpy(r.leaf[1], f.leaf[1]);
+    strcpy(r.leaf[2], f.leaf[2]);
+    f.directory = pin_receipt_directory(f.dir);
+    if (f.directory == INVALID_HANDLE_VALUE || !directory_id(&f, &r.directory)) return 3;
+    f.object[0] = receipt_open(&f, f.leaf[0], GENERIC_READ | DELETE, OPEN_EXISTING);
+    f.object[1] = receipt_open(&f, f.leaf[2], GENERIC_READ | DELETE, OPEN_EXISTING);
+    if (!byte_is(f.object[0], 'O') || !byte_is(f.object[1], 'S') ||
+        !receipt_object(f.object[0], &r.original) || !receipt_object(f.object[1], &r.stage) ||
+        memcmp(r.original.sha256, digest_o, sizeof(digest_o)) ||
+        !absent(&f, f.leaf[1]) || !matches(&f, DMS_ACT_OLD, DMS_ACT_SLOT) ||
+        !matches(&f, DMS_ACT_STAGE, DMS_ACT_TEMP)) return 4;
+    receipt = persist_receipt(&f, &r);
+    if (receipt == INVALID_HANDLE_VALUE) return 5;
+    if (phase >= 1 && (!move_no_replace(&f, DMS_ACT_OLD, DMS_ACT_BACKUP) ||
+        !matches(&f, DMS_ACT_OLD, DMS_ACT_BACKUP))) return 6;
+    if (phase == 2 && (!move_no_replace(&f, DMS_ACT_STAGE, DMS_ACT_SLOT) ||
+        !matches(&f, DMS_ACT_STAGE, DMS_ACT_SLOT))) return 7;
+    if (phase >= 3) {
+        foreign = create_byte(&f, f.leaf[0], phase == 3 ? 'X' : 'O');
+        if (foreign == INVALID_HANDLE_VALUE) return 8;
+        CloseHandle(foreign);
+        if (move_no_replace(&f, DMS_ACT_STAGE, DMS_ACT_SLOT) ||
+            !matches(&f, DMS_ACT_OLD, DMS_ACT_BACKUP) ||
+            !matches(&f, DMS_ACT_STAGE, DMS_ACT_TEMP)) return 9;
+    }
+    /* Actual abrupt self-termination: no fclose, CloseHandle, cleanup
+       callbacks or normal C exit after the selected namespace boundary. */
+    if (!TerminateProcess(GetCurrentProcess(), 0xd5U)) return 10;
+    return 11; /* normal return can never masquerade as the crash */
+}
+
+static int launch_receipt_child(const Fixture *f, int phase, DWORD expected)
+{
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    char exe[MAX_PATH], command[160];
+    const char *token = strrchr(f->dir, '\\');
+    DWORD n, code = 0;
+    int ok;
+    n = GetModuleFileNameA(NULL, exe, sizeof(exe));
+    if (!token || !n || n >= sizeof(exe)) return 0;
+    sprintf(command, "dms-probe --receipt-child %s %d", token + 1, phase);
+    memset(&si, 0, sizeof(si)); si.cb = sizeof(si);
+    memset(&pi, 0, sizeof(pi));
+    if (!CreateProcessA(exe, command, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) return 0;
+    ok = WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(pi.hProcess, &code) && code == expected;
+    if (!ok) {
+        fprintf(stderr, "Receipt child exit code %lu (expected %lu)\n",
+            (unsigned long)code, (unsigned long)expected);
+        TerminateProcess(pi.hProcess, 0xd6U);
+        WaitForSingleObject(pi.hProcess, 5000);
+    }
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    return ok;
+}
+
+/* Different process, newly opened directory and data handles. No
+   mutation is authorized by any classification. Retain all candidate
+   handles until the observations have been interpreted. */
+static DmsRecoveryState inspect_receipt(const Fixture *f)
+{
+    DmsActivationReceipt r;
+    DmsReceiptId id;
+    DmsReceiptObject o;
+    DmsRecoveryObservation observed[3];
+    HANDLE candidate[3], record;
+    DmsRecoveryState state;
+    int i, verified;
+    record = receipt_open(f, "receipt.bin", GENERIC_READ, OPEN_EXISTING);
+    verified = read_receipt(record, &r) && fixture_names(f, &r) &&
+        directory_id(f, &id) && dms_receipt_id_equal(&id, &r.directory);
+    if (!verified) {
+        if (record != INVALID_HANDLE_VALUE) CloseHandle(record);
+        return DMS_REC_UNVERIFIED;
+    }
+    for (i = 0; i < 3; ++i) {
+        candidate[i] = receipt_open(f, f->leaf[i], GENERIC_READ, OPEN_EXISTING);
+        if (candidate[i] == INVALID_HANDLE_VALUE)
+            observed[i] = GetLastError() == ERROR_FILE_NOT_FOUND ?
+                DMS_REC_ABSENT : DMS_REC_UNKNOWN;
+        else observed[i] = receipt_object(candidate[i], &o) ?
+                dms_receipt_observe(&r, &o) : DMS_REC_UNKNOWN;
+    }
+    if (!directory_id(f, &id) || !dms_receipt_id_equal(&id, &r.directory))
+        verified = 0;
+    state = dms_activation_recovery_classify(verified, observed[0], observed[1], observed[2]);
+    for (i = 0; i < 3; ++i)
+        if (candidate[i] != INVALID_HANDLE_VALUE) CloseHandle(candidate[i]);
+    CloseHandle(record);
+    return state;
+}
+
+static int mutate_receipt(const Fixture *f, int mode)
+{
+    HANDLE h;
+    DWORD n;
+    unsigned char wire[DMS_RECEIPT_SIZE];
+    DmsActivationReceipt r;
+    int ok = 0;
+    if (mode == 7) {
+        char full[MAX_PATH];
+        path(f, "receipt.bin", full);
+        return DeleteFileA(full) != 0; /* only the synthetic fault fixture */
+    }
+    if (mode == 5) {
+        h = receipt_open(f, f->leaf[1], GENERIC_WRITE, OPEN_EXISTING);
+        if (h == INVALID_HANDLE_VALUE) return 0;
+        ok = WriteFile(h, "X", 1, &n, NULL) && n == 1 && FlushFileBuffers(h);
+    } else {
+        h = receipt_open(f, "receipt.bin", GENERIC_READ | GENERIC_WRITE, OPEN_EXISTING);
+        if (h == INVALID_HANDLE_VALUE) return 0;
+        if (read_receipt(h, &r)) {
+            if (mode == 8) r.directory.low ^= 0x80000000UL;
+            if (dms_receipt_encode(&r, wire, sizeof(wire))) {
+                if (mode == 4) wire[20] ^= 1;
+                ok = SetFilePointer(h, 0, NULL, FILE_BEGIN) == 0 &&
+                    WriteFile(h, wire, sizeof(wire), &n, NULL) &&
+                    n == sizeof(wire) && FlushFileBuffers(h);
+            }
+        }
+    }
+    CloseHandle(h);
+    return ok;
+}
+
+static void test_receipt_crash(int mode)
+{
+    static const DmsRecoveryState expected[] = {
+        DMS_REC_ORIGINAL_IN_SLOT, DMS_REC_ORIGINAL_IN_BACKUP,
+        DMS_REC_STAGE_IN_SLOT, DMS_REC_FOREIGN_SLOT,
+        DMS_REC_UNVERIFIED, DMS_REC_UNRESOLVED,
+        DMS_REC_FOREIGN_SLOT, DMS_REC_UNVERIFIED, DMS_REC_UNVERIFIED,
+        DMS_REC_ORIGINAL_IN_SLOT
+    };
+    Fixture f;
+    DmsRecoveryState state;
+    int phase = mode <= 3 ? mode : mode == 6 ? 4 : mode == 9 ? 0 : 1;
+    int ready = initialize(&f, 20 + mode);
+    check(ready, "create synthetic subprocess fixture");
+    if (!ready) { cleanup(&f); return; }
+    close_objects(&f);
+    CloseHandle(f.directory); f.directory = INVALID_HANDLE_VALUE;
+    ready = launch_receipt_child(&f, phase, 0xd5U);
+    check(ready, "child really terminated at chosen boundary");
+    if (!ready) { cleanup(&f); return; }
+    if (mode == 9) check(launch_receipt_child(&f, 0, 5), "existing receipt prevents second intent");
+    f.directory = pin_receipt_directory(f.dir);
+    check(f.directory != INVALID_HANDLE_VALUE && directory_matches(&f), "fresh directory pin after crash");
+    if (mode == 4 || mode == 5 || mode == 7 || mode == 8)
+        check(mutate_receipt(&f, mode), "inject synthetic post-crash fault");
+    state = inspect_receipt(&f);
+    printf("Receipt restart mode %d: state=%d expected=%d\n", mode, (int)state, (int)expected[mode]);
+    check(state == expected[mode], "read-only restart classification");
+    check(inspect_receipt(&f) == state, "repeat inspection has same result");
+    if (mode == 1) {
+        f.object[0] = receipt_open(&f, f.leaf[1], GENERIC_READ, OPEN_EXISTING);
+        check(f.object[0] != INVALID_HANDLE_VALUE &&
+            inspect_receipt(&f) == DMS_REC_UNRESOLVED, "inaccessible object is not absent");
+        close_objects(&f);
+    }
+    if (mode == 3 || mode == 6) {
+        f.object[0] = receipt_open(&f, f.leaf[0], GENERIC_READ, OPEN_EXISTING);
+        check(byte_is(f.object[0], mode == 3 ? 'X' : 'O'), "foreign slot preserved");
+    }
+    cleanup(&f);
+}
+
+int main(int argc, char **argv)
 {
     int mode;
+    if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
+        return receipt_child(argv[2], argv[3]);
+    if (argc != 1) return 2;
     test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
+    for (mode = 0; mode < 10; ++mode) test_receipt_crash(mode);
     printf("Win32 handle activation capability: %d checks, %d failures\n",
            checks, failures);
     return failures ? 1 : 0;
