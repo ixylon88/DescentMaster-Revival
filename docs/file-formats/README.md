@@ -21,6 +21,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 schema-2 activation process interruption](D1_ACTIVATION_INTERRUPT_V2.md)
 - [D1 native schema-2 receipt-bound recovery](D1_RECOVERY_RECEIPT_V2.md)
 - [D1 native schema-3 receipt-bound read-only recovery](D1_RECOVERY_RECEIPT_V3.md)
+- [D1 native schema-3 recovery confirmation](D1_RECOVERY_CONFIRM_V3.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

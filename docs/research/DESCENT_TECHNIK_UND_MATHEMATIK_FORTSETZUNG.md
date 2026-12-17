@@ -4693,6 +4693,80 @@ geprüft. V3-Vorbereitung 130, Aktivierung 155, Recovery 185 weiterhin
 grün. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497862)
 grün, ohne native V3-Ausführung.
 
+## Schema-3-Recovery: getrenntes Angebot und explizite Gap-Bestätigung (PR #228)
+
+Aus PR #227 kennen wir die einmalige lesende Beobachtung nach
+Prozessabbruch. Jetzt wird die Benutzerentscheidung selbst
+abgesichert: `DmsBoundV3Offer` wird ausschließlich bei verifiziertem
+Gap (Slot fehlt, Original O im Backup, S im Stage) mit vollständigem
+V3-Manifest und unabhängiger Absichtsprüfung ausgegeben. Die
+terminalen Zustände liefern kein Rückführungsangebot. Der opake
+Snapshot enthält die 948 Receipt-Bytes und IDs, Rollen-Fingerprints,
+Installations- und Spielstandverzeichnisbindung sowie die exakten
+Scope-Pfade einschließlich fehlender Probes und Metadaten. Alle
+Handles werden vor der Auswahl geschlossen.
+
+![Zwei getrennte lesende Beobachtungen über eine Benutzerentscheidung](figures/d1-recovery-confirm-v3.svg)
+
+Cancel oder ungültige Auswahl verbrauchen das Angebot ohne neues
+Datei-I/O. Nur die ausdrückliche Wahl Return Original veranlasst
+eine vollständige neue lesende Prüfung. Vor den Receipt-Leaves
+werden das tatsächlich ausgewählte Spielverzeichnis und die
+Receipt-Identität samt exakten Bytes geprüft. Das gezeigte Receipt
+darf nicht durch ein inzwischen anderes, aber in sich konsistentes
+Receipt ersetzt werden. Die frische unabhängige Paar-, Absichts-,
+Quell- und Ressourcenprüfung muss erneut passen. V3 speichert die
+vollständigen Ressourcen-Fingerprints bereits persistent, weshalb
+im Gegensatz zum V2-Pfad kein zweiter zusätzlicher Hashlauf im
+selben gehaltenen Scope erforderlich ist. V3 vergleicht zusätzlich
+die volatile Scope-Evidenz mit dem gezeigten Snapshot: selbst eine
+bloße Zeitstempeländerung kann ein Angebot ungültig machen, obwohl
+eine neue V3-Recovery-Lesung für sich genommen noch passt.
+
+MATCHED bedeutet weiterhin INCOMPLETE, pending 3/3; nicht
+Schreibfreigabe. Das Angebot wird in jedem Fall verbraucht, es gibt
+keine erneute Verwendung und keine automatische Rückführung.
+Schema 2 behält seine eigene Typisierung und Ausführungsgrenzen.
+Die spätere Rückführung benötigt eine neu gehaltene Scope-Prüfung
+bis zum einzigen Move; eine geschlossene Beobachtung ist hierfür
+keine Berechtigung. Keine V3-Archivierung, keine Editorintegration,
+kein Stromausfall- oder Legacy-Laufzeitnachweis.
+
+[Formatvertrag](../file-formats/D1_RECOVERY_CONFIRM_V3.md),
+[Testtreiber --schema3](../../modern/tools/verify_d1_confirm_recovery_v2.py),
+[nativer Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[CI](../../.github/workflows/modern-win32.yml). Synthetische
+Matrix: 75 Beobachtungen einschließlich zweier echter Gap-Prozessabbrüche,
+CRC-korrekter, kohärenter
+Receipt-/Manifeständerung, neuen Prioritätsprobes, gleicher
+Dateimetadaten bei geänderten Ressourcenbytes, Staleness allein
+durch Metadaten, Schemawechsel, Wiederverwendungssperren und
+vollständigen Byte-/ID-Vergleichen. Lokal GCC 14.2.0 mit C89/UBSan:
+1673/1673 Sequenz, 3624/3624 Review, 22122/22122 Archiv und
+17757/17757 V3-Codec; Python 3.12.16 Syntax geprüft.
+Native Messwerte sind unten dokumentiert.
+
+**Gemessene Ergebnisse** (Code-Commit
+`4b6b0e47d35b7331157eeafd2788079905019fef`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160727)
+GCC/Linux und MSVC/x86 grün. Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160727/job/154659460923)
+75/75 V3-Beobachtungen: 20 MATCHED (einschließlich zweier realer
+Gap-Prozessabbrüche), 35 STALE (darunter sechs Ressourcen- und
+Abhängigkeitsänderungen bei unveränderten Metadaten, zwei neue
+Prioritätsprobes, ein kohärent verändertes Manifest und ein
+Schemawechsel), 14 UNAVAILABLE (darunter zwei Holds vor dem
+Angebot und zwei explizite Schema-Isolationsfälle), 2 CANCELLED,
+4 CLI-Ablehnungen. Alle vollständigen Byte-/ID-/Wire-Vergleiche
+bestanden. Native Handle-Fähigkeit 791/791 (zwei neue No-I/O-Checks),
+Windows-Scope 111/111. Beide Hosts 1673/1673 Sequenz, 3624/3624
+Review und 22122/22122 Archiv, V3-Codec 17757/17757 Linux und
+17754/17754 MSVC. V2-Bestätigung 57/57, Archivbestätigung 82/82,
+Archiv-Ausführung 86/86, Rückführung 61/61; V2/V3-Prozessabbruchmatrix
+145/383 und V3-Recovery 185 weiterhin grün.
+SVG mit Inkscape 1.4 gerendert und visuell geprüft.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160819)
+grün, ohne native V3-Ausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4748,7 +4822,8 @@ grün, ohne native V3-Ausführung.
    Schema-3-Recovery mit frischem persistentem Ressourcenvergleich.
    PR #226 ergänzt die durchgehende Vorwärtsrotation mit wiederholter
    Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
-   und frische lesende Manifestprüfung. Schema-3-Bestätigung und Ausführung,
+   und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
+   Schema-3-Gap-Bestätigung. V3-Rückführung und Archivbestätigung/-ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

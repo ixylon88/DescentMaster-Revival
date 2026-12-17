@@ -112,3 +112,5 @@ continuous preparation 74, activation 78, recovery 89, gap confirmation
 V3 preparation 130, rotation 155, read-only recovery 185 also passed.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50148497862)
 passed without executing the native V3 diagnostic.
+
+**Continuation (PR #228):** [Read-only schema-3 gap confirmation](D1_RECOVERY_CONFIRM_V3.md).

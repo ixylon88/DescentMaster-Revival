@@ -107,3 +107,5 @@ confirmation, 82 archive confirmation, 86 archive execution,
 also passed, without V3 runtime support.
 
 **Continuation (PR #226):** [Continuous schema-3 forward activation](D1_ACTIVATION_ROTATE_V3.md).
+
+**Continuation (PR #228):** [Read-only schema-3 gap confirmation](D1_RECOVERY_CONFIRM_V3.md).

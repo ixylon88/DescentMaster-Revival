@@ -163,7 +163,7 @@ static void capture(DmsReadAccess *access, HANDLE held, const char *directory,
     /* On reobservation, never consult newly decoded names from a changed
        receipt. The previously acquired set is the only admissible set. */
     if (expected && (p->receipt_lookup != DMS_LOOKUP_OBJECT ||
-        p->receipt_size != wire_size ||
+        p->receipt_size != wire_size || expected->receipt_size != wire_size ||
         !dms_receipt_id_equal(&p->receipt_id, &expected->receipt_id) ||
         !dms_receipt_id_equal(&p->directory, &expected->directory) ||
         memcmp(p->receipt_wire, expected->receipt_wire, wire_size))) return;
@@ -239,6 +239,10 @@ struct DmsBoundV2Offer {
     BoundEvidence evidence;
 };
 
+struct DmsBoundV3Offer {
+    BoundEvidence evidence;
+};
+
 struct DmsBoundV2ArchiveOffer {
     BoundEvidence evidence;
     DmsArchiveProbe archive;
@@ -261,7 +265,7 @@ static DmsRecoveryLookup namespace_lookup(const char *path)
    already have their own comparisons; never hash them redundantly. */
 static int capture_scope_evidence(DmsReadScope *scope, DmsReadAccess *access,
     BoundEvidence *out, const char *receipt, char names[3][MAX_PATH],
-    const char *source)
+    const char *source, int persistent_manifest)
 {
     unsigned int i;
     DmsRecoveryCandidate observed;
@@ -269,6 +273,11 @@ static int capture_scope_evidence(DmsReadScope *scope, DmsReadAccess *access,
     out->resources_hashed = 0U;
     memset(out->resource_digest, 0, sizeof(out->resource_digest));
     if (!dms_read_scope_recovery_evidence(scope, &out->scope)) return 0;
+    /* V3 already matched every full resource fingerprint against
+       the exact persistent wire in this held scope. Do not hash twice.
+       Retain the same volatile path and metadata checks as V2. */
+    if (persistent_manifest)
+        return dms_read_scope_check(scope) == DMS_SCOPE_STABLE_OBSERVED;
     for (i = 0U; i < out->scope.count; ++i) {
         entry = &out->scope.entry[i];
         if (!entry->present || !strcmp(entry->path, receipt) ||
@@ -431,10 +440,15 @@ static int match_persistent_resources(DmsReadScope *scope, DmsReadAccess *access
         !memcmp(wire, probe->receipt_wire, sizeof(wire));
 }
 
-static int same_scope_evidence(const BoundEvidence *a, const BoundEvidence *b)
+static int same_scope_metadata(const BoundEvidence *a, const BoundEvidence *b)
 {
     return dms_receipt_id_equal(&a->game_directory, &b->game_directory) &&
-        dms_read_scope_same_recovery_evidence(&a->scope, &b->scope) &&
+        dms_read_scope_same_recovery_evidence(&a->scope, &b->scope);
+}
+
+static int same_scope_evidence(const BoundEvidence *a, const BoundEvidence *b)
+{
+    return same_scope_metadata(a, b) &&
         a->resources_hashed >= 2U && a->resources_hashed == b->resources_hashed &&
         !memcmp(a->resource_digest, b->resource_digest, sizeof(a->resource_digest));
 }
@@ -488,9 +502,9 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     DmsD1PairOperation operation;
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
-    /* V3 is read-only: do not allow even an internal caller to request
-       a V2 offer, archive target or execution with a V3 receipt. */
-    if (v3 && (snapshot || shown || archive || execution)) return out->status;
+    /* V3 allows only a read-only gap offer or confirmation.
+       Terminal archive and mutation remain strictly V2-only. */
+    if (v3 && (archive || execution)) return out->status;
     memset(&source_before, 0, sizeof(source_before));
     memset(&stored, 0, sizeof(stored));
     memset(&stored3, 0, sizeof(stored3));
@@ -555,7 +569,8 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         out->status = DMS_BOUND_DISCOVERY_HELD;
         goto done;
     }
-    if (shown && !dms_recovery_same_evidence_v2(&shown->probe, &initial)) {
+    if (shown && !(v3 ? dms_recovery_same_evidence_v3(&shown->probe, &initial) :
+        dms_recovery_same_evidence_v2(&shown->probe, &initial))) {
         out->status = DMS_BOUND_EVIDENCE_HELD;
         goto done;
     }
@@ -681,7 +696,7 @@ done:
             (archive ? dms_recovery_archive_offer_v2(archive) != DMS_ARCHIVE_NONE :
                 out->state == DMS_REC_ORIGINAL_IN_BACKUP)) {
             if (!capture_scope_evidence(scope, access, snapshot, receipt, names,
-                    source_bound ? source : NULL) ||
+                    source_bound ? source : NULL, v3) ||
                 !unchanged_directory(save_handle, saves, &save_id) ||
                 !unchanged_directory(game_handle, game, &game_id) ||
                 (source_bound && !unchanged_directory(source_handle, source_dir, &source_id)))
@@ -831,6 +846,17 @@ DmsBoundRecoveryStatus dms_d1_bound_v3_recovery(const char *save_dir,
         out, NULL, NULL, NULL, NULL);
 }
 
+static int capture_gap(const char *save_dir, const char *game_dir,
+    const char *backup_source, RecoveryMode mode, DmsBoundRecoveryReport *out,
+    BoundEvidence *fresh, const BoundEvidence *shown, MoveExecution *execution)
+{
+    bound_recovery(save_dir, game_dir, mode, NULL, backup_source,
+        out, fresh, shown, NULL, execution);
+    return out->status == DMS_BOUND_INCOMPLETE &&
+        out->state == DMS_REC_ORIGINAL_IN_BACKUP && fresh->scope.count &&
+        (mode != RECOVERY_V3 || (out->resources_checked && out->resources_matched));
+}
+
 static DmsBoundV2Offer *capture_offer(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out,
     const DmsBoundV2Offer *shown, MoveExecution *execution)
@@ -843,10 +869,8 @@ static DmsBoundV2Offer *capture_offer(const char *save_dir,
         out->status = DMS_BOUND_SCOPE_HELD;
         return NULL;
     }
-    bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source,
-        out, &offer->evidence, shown ? &shown->evidence : NULL, NULL, execution);
-    if (out->status != DMS_BOUND_INCOMPLETE ||
-        out->state != DMS_REC_ORIGINAL_IN_BACKUP || !offer->evidence.scope.count) {
+    if (!capture_gap(save_dir, game_dir, backup_source, RECOVERY_V2,
+        out, &offer->evidence, shown ? &shown->evidence : NULL, execution)) {
         free(offer);
         return NULL;
     }
@@ -864,26 +888,83 @@ void dms_d1_bound_v2_discard(DmsBoundV2Offer *offer)
     free(offer);
 }
 
+/* Shared read-only confirmation. The V3 wire already contains every
+   resource digest and is checked independently in both acquisitions;
+   V2 instead uses the volatile digest array. Neither returns a lease. */
+static DmsRecoveryConfirmation confirm_gap(const BoundEvidence *old,
+    RecoveryMode mode, DmsRecoveryChoice choice, const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    BoundEvidence *fresh;
+    int same;
+    if (out) memset(out, 0, sizeof(*out));
+    if (choice == DMS_CHOICE_CANCEL) return DMS_CONFIRM_CANCELLED;
+    if (choice != DMS_CHOICE_RETURN_ORIGINAL || !old || !out)
+        return DMS_CONFIRM_UNAVAILABLE;
+    fresh = (BoundEvidence *)calloc(1U, sizeof(*fresh));
+    if (!fresh) {
+        out->status = DMS_BOUND_SCOPE_HELD;
+        return DMS_CONFIRM_STALE;
+    }
+    same = capture_gap(save_dir, game_dir, backup_source, mode, out, fresh, old, NULL);
+    if (same) {
+        same = mode == RECOVERY_V3 ?
+            dms_recovery_same_evidence_v3(&old->probe, &fresh->probe) &&
+                same_scope_metadata(old, fresh) :
+            dms_recovery_same_evidence_v2(&old->probe, &fresh->probe) &&
+                same_scope_evidence(old, fresh);
+        if (!same) out->status = DMS_BOUND_EVIDENCE_HELD;
+    }
+    free(fresh);
+    return same ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE;
+}
+
 DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
     DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *out)
 {
     DmsBoundV2Offer *old = shown ? *shown : NULL;
-    DmsBoundV2Offer *fresh = NULL;
-    DmsRecoveryConfirmation result = DMS_CONFIRM_UNAVAILABLE;
+    DmsRecoveryConfirmation result;
     if (shown) *shown = NULL;
-    if (out) memset(out, 0, sizeof(*out));
-    if (choice == DMS_CHOICE_CANCEL) result = DMS_CONFIRM_CANCELLED;
-    else if (choice == DMS_CHOICE_RETURN_ORIGINAL && old && out) {
-        result = DMS_CONFIRM_STALE;
-        fresh = capture_offer(save_dir, game_dir, backup_source, out, old, NULL);
-        if (fresh && dms_recovery_same_evidence_v2(&old->evidence.probe, &fresh->evidence.probe) &&
-            same_scope_evidence(&old->evidence, &fresh->evidence))
-            result = DMS_CONFIRM_MATCHED;
-        else if (fresh)
-            out->status = DMS_BOUND_EVIDENCE_HELD;
+    result = confirm_gap(old ? &old->evidence : NULL, RECOVERY_V2,
+        choice, save_dir, game_dir, backup_source, out);
+    free(old);
+    return result;
+}
+
+DmsBoundV3Offer *dms_d1_bound_v3_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV3Offer *offer;
+    if (!out) return NULL;
+    offer = (DmsBoundV3Offer *)calloc(1U, sizeof(*offer));
+    if (!offer) {
+        memset(out, 0, sizeof(*out));
+        out->status = DMS_BOUND_SCOPE_HELD;
+        return NULL;
     }
-    free(fresh);
+    if (!capture_gap(save_dir, game_dir, backup_source, RECOVERY_V3,
+        out, &offer->evidence, NULL, NULL)) {
+        free(offer);
+        return NULL;
+    }
+    return offer;
+}
+
+void dms_d1_bound_v3_discard(DmsBoundV3Offer *offer)
+{
+    free(offer);
+}
+
+DmsRecoveryConfirmation dms_d1_bound_v3_confirm(DmsBoundV3Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV3Offer *old = shown ? *shown : NULL;
+    DmsRecoveryConfirmation result;
+    if (shown) *shown = NULL;
+    result = confirm_gap(old ? &old->evidence : NULL, RECOVERY_V3,
+        choice, save_dir, game_dir, backup_source, out);
     free(old);
     return result;
 }
