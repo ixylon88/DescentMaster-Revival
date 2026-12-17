@@ -3854,6 +3854,59 @@ Keine privaten Originaldaten oder Spielausführung.
 [Scope](../../modern/platform/dms_read_scope.c),
 [Testtreiber](../../modern/tools/verify_d1_confirm_recovery_v2.py).
 
+## PR #212 – Explizites Schema-2-Archivangebot für Endzustände
+
+![Zwei Endzustände und erneute Überprüfung des ausgewählten Archivziels](figures/d1-recovery-archive-v2.svg)
+
+Eine Rückführung aus der Lücke und das Ablegen des abgeschlossenen
+Receipts sind unterschiedliche Entscheidungen. Nur O im Slot mit
+S am Stage und fehlendem Backup oder S im Slot mit O am Backup und
+fehlendem Stage ergeben ein Archivangebot. In beiden Fällen muss der
+gespeicherte Save- beziehungsweise Restore-Vertrag erneut unabhängig
+mit den gehaltenen Streams übereinstimmen. Der portable gemeinsame
+Archivalgorithmus aus PR #202 erhält explizite Schema-2-Einstiegspunkte:
+kein Schema-Fallback, kein implizites Archivieren. Das Archivziel liegt
+im selben Save-Verzeichnis und hat eine ausdrücklich gewählte Nummer
+0000–9999. Die Abwesenheit wird mittels Metadaten beobachtet und nach
+Scope-Finish erneut überprüft; das ist keine Reservierung. Auch ein
+Verzeichnis oder unbekannter Zugriffszustand sperrt das Ziel.
+
+Die zeitliche Trennung entspricht PR #210: Nach dem gezeigten Angebot
+werden alle Handles freigegeben. Nur die passende gewählte Disposition
+führt zu frischer Prüfung: sämtliche Receipt-Bytes, Objektidentitäten,
+Fingerprints und die Ressourcen-/Quellbindungen sowie das ausgewählte
+Archivziel müssen übereinstimmen. Abbruch, falsche Auswahl und ein
+fehlendes Angebot lösen keine erneute I/O aus. Ein inzwischen belegtes
+Ziel wird niemals durch eine andere Nummer ersetzt. ACCEPT_ORIGINAL
+und ACCEPT_STAGE sind native, voneinander getrennte Bestätigungen;
+MATCHED ist weiter eine *lesende* Beobachtung (INCOMPLETE, pending 3/3),
+kein Move. Die eigentliche handle-gebundene Umbenennung ohne
+Überschreiben mit anschließender Überprüfung bleibt der nächste
+eigenständige Arbeitsschritt. Keine neue Editor-Schreibfreigabe.
+
+**Reproduktion:** [PR #212](https://github.com/ixylon88/DescentMaster-Revival/pull/212),
+[Format-/Vertragsdokument](../file-formats/D1_RECOVERY_ARCHIVE_V2.md),
+[C89-Modell](../../modern/platform/dms_recovery_archive.c),
+[Win32-Beobachtung](../../modern/platform/dms_recovery_binding_win32.c),
+[Modelltest](../../modern/tests/test_recovery_archive.c) und
+[synthetischer nativer Testtreiber](../../modern/tools/verify_d1_confirm_recovery_v2.py)
+mit `--archive`. Lokal GCC/Linux C89 mit UBSan **22122/22122 Archivprüfungen**,
+2332/2332 Reviewprüfungen, Python-Syntax und SVG-XML geprüft.
+
+**CI (Code-Commit `f3821434a359cdf831a04d39549af758f2ff11b5`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276191)
+GCC/Linux und MSVC/x86 grün. **66/66 native Archivbestätigungen**:
+16 Save, 6 Restore, 2 Restore mit maximalem Scope und 2 obere
+Archivnummern MATCHED; 2 CANCELLED, 16 UNAVAILABLE, 22 STALE.
+Alle Prüfungen auf unveränderte Daten/Datei-IDs/Verzeichnisexistenz
+und verbrauchtes Angebot bestanden. MSVC 22122/22122 Archiv,
+2332/2332 Review, 409/409 native Aktivierungs-Fähigkeitstests;
+49/49 bisherige Gap-Bestätigungen, 89/89 V2-Recovery und
+84/84 V2-Vorbereitung.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276455)
+grün (ohne moderne native V2-Archivdiagnose).
+Keine privaten Referenzdaten oder Originalspielausführung in diesem Schritt.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3890,7 +3943,9 @@ Keine privaten Originaldaten oder Spielausführung.
    PR #209 prüft die persistierte Schema-2-Absicht lesend erneut.
    PR #210 trennt das Gap-Angebot von einer ausdrücklich gewählten,
    frisch überprüften Bestätigung; noch ohne Move.
-   Durchgehende Stage-Erzeugung, Schema-2-Archivierung und
+   PR #212 ergänzt die lesende Bestätigung der beiden terminalen
+   Archivangebote anhand desselben explizit ausgewählten Archivziels.
+   Durchgehende Stage-Erzeugung, tatsächlicher Schema-2-Archiv-Move und
    aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente

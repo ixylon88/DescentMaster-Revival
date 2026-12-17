@@ -26,20 +26,24 @@ static int same_leaf(const char *a, const char *b)
     return *a == *b;
 }
 
-DmsArchiveOffer dms_recovery_archive_offer(const DmsArchiveProbe *p)
+static DmsArchiveOffer archive_offer(const DmsArchiveProbe *p, int v2)
 {
     DmsRecoveryReview review;
     DmsActivationReceipt r;
+    DmsActivationReceiptV2 stored;
     char leaf[DMS_ARCHIVE_LEAF_SIZE];
     int i;
     if (!p || p->validation != DMS_ARCHIVE_VALIDATED ||
         p->destination != DMS_LOOKUP_ABSENT ||
         !dms_recovery_archive_leaf(p->number, leaf)) return DMS_ARCHIVE_NONE;
-    review = dms_recovery_review(&p->recovery);
+    memset(&stored, 0, sizeof(stored));
+    review = v2 ? dms_recovery_review_v2(&p->recovery, &stored) :
+        dms_recovery_review(&p->recovery);
     if (review.discovery != DMS_DISC_OBSERVED ||
         (review.state != DMS_REC_ORIGINAL_IN_SLOT &&
-         review.state != DMS_REC_STAGE_IN_SLOT) ||
-        !dms_receipt_decode(p->recovery.receipt_wire, p->recovery.receipt_size, &r))
+         review.state != DMS_REC_STAGE_IN_SLOT)) return DMS_ARCHIVE_NONE;
+    if (v2) r = stored.pair;
+    else if (!dms_receipt_decode(p->recovery.receipt_wire, p->recovery.receipt_size, &r))
         return DMS_ARCHIVE_NONE;
     for (i = 0; i < 3; ++i)
         if (same_leaf(leaf, r.leaf[i])) return DMS_ARCHIVE_NONE;
@@ -47,27 +51,63 @@ DmsArchiveOffer dms_recovery_archive_offer(const DmsArchiveProbe *p)
         DMS_ARCHIVE_KEEP_ORIGINAL : DMS_ARCHIVE_KEEP_STAGE;
 }
 
-DmsRecoveryConfirmation dms_recovery_archive_confirm(const DmsArchiveProbe *shown,
-    const DmsArchiveProbe *fresh, DmsArchiveChoice choice)
+static DmsRecoveryConfirmation archive_confirm(const DmsArchiveProbe *shown,
+    const DmsArchiveProbe *fresh, DmsArchiveChoice choice, int v2)
 {
     DmsArchiveOffer expected;
     if (choice == DMS_ARCHIVE_CANCEL) return DMS_CONFIRM_CANCELLED;
     if (choice == DMS_ARCHIVE_ACCEPT_ORIGINAL) expected = DMS_ARCHIVE_KEEP_ORIGINAL;
     else if (choice == DMS_ARCHIVE_ACCEPT_STAGE) expected = DMS_ARCHIVE_KEEP_STAGE;
     else return DMS_CONFIRM_UNAVAILABLE;
-    if (dms_recovery_archive_offer(shown) != expected) return DMS_CONFIRM_UNAVAILABLE;
-    if (dms_recovery_archive_offer(fresh) != expected ||
+    if (archive_offer(shown, v2) != expected) return DMS_CONFIRM_UNAVAILABLE;
+    if (archive_offer(fresh, v2) != expected ||
         shown->number != fresh->number ||
-        !dms_recovery_same_evidence(&shown->recovery, &fresh->recovery))
+        !(v2 ? dms_recovery_same_evidence_v2(&shown->recovery, &fresh->recovery) :
+            dms_recovery_same_evidence(&shown->recovery, &fresh->recovery)))
         return DMS_CONFIRM_STALE;
     return DMS_CONFIRM_MATCHED;
 }
 
-int dms_recovery_archive_completed(const DmsArchiveProbe *before,
-                                    const DmsArchiveAfter *after)
+static int archive_completed(const DmsArchiveProbe *before,
+                             const DmsArchiveAfter *after, int v2)
 {
-    if (dms_recovery_archive_offer(before) == DMS_ARCHIVE_NONE ||
+    if (archive_offer(before, v2) == DMS_ARCHIVE_NONE ||
         !after || after->active != DMS_LOOKUP_ABSENT ||
         before->number != after->number) return 0;
-    return dms_recovery_same_evidence(&before->recovery, &after->archived);
+    return v2 ? dms_recovery_same_evidence_v2(&before->recovery, &after->archived) :
+        dms_recovery_same_evidence(&before->recovery, &after->archived);
+}
+
+DmsArchiveOffer dms_recovery_archive_offer(const DmsArchiveProbe *p)
+{
+    return archive_offer(p, 0);
+}
+
+DmsRecoveryConfirmation dms_recovery_archive_confirm(const DmsArchiveProbe *shown,
+    const DmsArchiveProbe *fresh, DmsArchiveChoice choice)
+{
+    return archive_confirm(shown, fresh, choice, 0);
+}
+
+int dms_recovery_archive_completed(const DmsArchiveProbe *before,
+    const DmsArchiveAfter *after)
+{
+    return archive_completed(before, after, 0);
+}
+
+DmsArchiveOffer dms_recovery_archive_offer_v2(const DmsArchiveProbe *p)
+{
+    return archive_offer(p, 1);
+}
+
+DmsRecoveryConfirmation dms_recovery_archive_confirm_v2(const DmsArchiveProbe *shown,
+    const DmsArchiveProbe *fresh, DmsArchiveChoice choice)
+{
+    return archive_confirm(shown, fresh, choice, 1);
+}
+
+int dms_recovery_archive_completed_v2(const DmsArchiveProbe *before,
+    const DmsArchiveAfter *after)
+{
+    return archive_completed(before, after, 1);
 }

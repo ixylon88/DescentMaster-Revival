@@ -211,11 +211,37 @@ static int distinct_source(const DmsRecoveryProbe *p, const DmsReceiptObject *so
     return 1;
 }
 
-struct DmsBoundV2Offer {
+typedef struct BoundEvidence {
     DmsRecoveryProbe probe;
     DmsReceiptId game_directory;
     DmsRecoveryScopeEvidence scope;
+} BoundEvidence;
+
+struct DmsBoundV2Offer {
+    BoundEvidence evidence;
 };
+
+struct DmsBoundV2ArchiveOffer {
+    BoundEvidence evidence;
+    DmsArchiveProbe archive;
+};
+
+/* Only ERROR_FILE_NOT_FOUND in the already pinned directory is a miss.
+   Any existing object (even a directory or reparse point) is occupied.
+   This is read-only evidence, not a reservation of the leaf. */
+static DmsRecoveryLookup archive_destination(const char *path)
+{
+    if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
+        return DMS_LOOKUP_OBJECT;
+    return GetLastError() == ERROR_FILE_NOT_FOUND ?
+        DMS_LOOKUP_ABSENT : DMS_LOOKUP_UNKNOWN;
+}
+
+static int same_scope_evidence(const BoundEvidence *a, const BoundEvidence *b)
+{
+    return dms_receipt_id_equal(&a->game_directory, &b->game_directory) &&
+        dms_read_scope_same_recovery_evidence(&a->scope, &b->scope);
+}
 
 typedef enum RecoveryMode {
     RECOVERY_PAIR, RECOVERY_SAVE, RECOVERY_RESTORE, RECOVERY_V2
@@ -224,10 +250,11 @@ typedef enum RecoveryMode {
 static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     const char *game_dir, RecoveryMode mode, const DmsD1EditIntent *intent,
     const char *backup_source, DmsBoundRecoveryReport *out,
-    DmsBoundV2Offer *snapshot, const DmsBoundV2Offer *shown)
+    BoundEvidence *snapshot, const BoundEvidence *shown, DmsArchiveProbe *archive)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
     char source[MAX_PATH], source_dir[MAX_PATH];
+    char archive_leaf[DMS_ARCHIVE_LEAF_SIZE], archive_path[MAX_PATH] = {0};
     DmsReadScope *scope = NULL;
     DmsReadAccess *access;
     HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
@@ -257,6 +284,8 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     }
     if (!local_directory(save_dir, saves) || !local_directory(game_dir, game) ||
         !join(receipt, saves, DMS_RECOVERY_RECEIPT_LEAF)) return out->status;
+    if (archive && (!dms_recovery_archive_leaf(archive->number, archive_leaf) ||
+        !join(archive_path, saves, archive_leaf))) return out->status;
     out->status = DMS_BOUND_SCOPE_HELD;
     save_handle = pin_directory(saves);
     game_handle = pin_directory(game);
@@ -384,8 +413,16 @@ done:
                 !dms_receipt_id_equal(&source_id, &after))) ||
             dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED)
             out->status = DMS_BOUND_SCOPE_HELD;
+        if (archive && out->status == DMS_BOUND_INCOMPLETE) {
+            archive->recovery = final;
+            archive->validation = DMS_ARCHIVE_VALIDATED;
+            archive->destination = archive_destination(archive_path);
+            if (dms_recovery_archive_offer_v2(archive) == DMS_ARCHIVE_NONE)
+                out->status = DMS_BOUND_ARCHIVE_HELD;
+        }
         if (snapshot && out->status == DMS_BOUND_INCOMPLETE &&
-            out->state == DMS_REC_ORIGINAL_IN_BACKUP) {
+            (archive ? dms_recovery_archive_offer_v2(archive) != DMS_ARCHIVE_NONE :
+                out->state == DMS_REC_ORIGINAL_IN_BACKUP)) {
             if (!dms_read_scope_recovery_evidence(scope, &snapshot->scope))
                 out->status = DMS_BOUND_SCOPE_HELD;
             else {
@@ -394,6 +431,11 @@ done:
             }
         }
         if (dms_read_scope_finish(scope, &out->scope) != DMS_SCOPE_STABLE_OBSERVED)
+            out->status = DMS_BOUND_SCOPE_HELD;
+        if (archive && archive->validation == DMS_ARCHIVE_VALIDATED &&
+            (!directory_matches(save_handle, saves, &after) ||
+             !dms_receipt_id_equal(&save_id, &after) ||
+             archive_destination(archive_path) != archive->destination))
             out->status = DMS_BOUND_SCOPE_HELD;
     }
     if (save_handle != INVALID_HANDLE_VALUE && !CloseHandle(save_handle))
@@ -413,28 +455,28 @@ done:
 DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
     const char *game_dir, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_PAIR, NULL, NULL, out, NULL, NULL);
+    return bound_recovery(save_dir, game_dir, RECOVERY_PAIR, NULL, NULL, out, NULL, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
     const char *game_dir, const DmsD1EditIntent *intent, DmsBoundRecoveryReport *out)
 {
     DmsD1EditIntent requested;
-    if (!intent) return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, NULL, NULL, out, NULL, NULL);
+    if (!intent) return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, NULL, NULL, out, NULL, NULL, NULL);
     requested = *intent;
-    return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, &requested, NULL, out, NULL, NULL);
+    return bound_recovery(save_dir, game_dir, RECOVERY_SAVE, &requested, NULL, out, NULL, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_restore_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out, NULL, NULL);
+    return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out, NULL, NULL, NULL);
 }
 
 DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
-    return bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out, NULL, NULL);
+    return bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out, NULL, NULL, NULL);
 }
 
 static DmsBoundV2Offer *capture_offer(const char *save_dir,
@@ -450,9 +492,9 @@ static DmsBoundV2Offer *capture_offer(const char *save_dir,
         return NULL;
     }
     bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source,
-        out, offer, shown);
+        out, &offer->evidence, shown ? &shown->evidence : NULL, NULL);
     if (out->status != DMS_BOUND_INCOMPLETE ||
-        out->state != DMS_REC_ORIGINAL_IN_BACKUP || !offer->scope.count) {
+        out->state != DMS_REC_ORIGINAL_IN_BACKUP || !offer->evidence.scope.count) {
         free(offer);
         return NULL;
     }
@@ -483,12 +525,80 @@ DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
     else if (choice == DMS_CHOICE_RETURN_ORIGINAL && old && out) {
         result = DMS_CONFIRM_STALE;
         fresh = capture_offer(save_dir, game_dir, backup_source, out, old);
-        if (fresh && dms_recovery_same_evidence_v2(&old->probe, &fresh->probe) &&
-            dms_receipt_id_equal(&old->game_directory, &fresh->game_directory) &&
-            dms_read_scope_same_recovery_evidence(&old->scope, &fresh->scope))
+        if (fresh && dms_recovery_same_evidence_v2(&old->evidence.probe, &fresh->evidence.probe) &&
+            same_scope_evidence(&old->evidence, &fresh->evidence))
             result = DMS_CONFIRM_MATCHED;
         else if (fresh)
             out->status = DMS_BOUND_EVIDENCE_HELD;
+    }
+    free(fresh);
+    free(old);
+    return result;
+}
+
+static DmsBoundV2ArchiveOffer *capture_archive(const char *save_dir,
+    const char *game_dir, const char *backup_source, unsigned int number,
+    DmsBoundRecoveryReport *out, const DmsBoundV2ArchiveOffer *shown)
+{
+    DmsBoundV2ArchiveOffer *offer;
+    if (!out) return NULL;
+    memset(out, 0, sizeof(*out));
+    if (number >= DMS_ARCHIVE_COUNT) return NULL;
+    offer = (DmsBoundV2ArchiveOffer *)calloc(1U, sizeof(*offer));
+    if (!offer) {
+        out->status = DMS_BOUND_SCOPE_HELD;
+        return NULL;
+    }
+    offer->archive.number = number;
+    bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out,
+        &offer->evidence, shown ? &shown->evidence : NULL, &offer->archive);
+    if (out->status != DMS_BOUND_INCOMPLETE || !offer->evidence.scope.count ||
+        dms_recovery_archive_offer_v2(&offer->archive) == DMS_ARCHIVE_NONE) {
+        free(offer);
+        return NULL;
+    }
+    return offer;
+}
+
+DmsBoundV2ArchiveOffer *dms_d1_bound_v2_archive_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, unsigned int number,
+    DmsArchiveOffer *kind, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV2ArchiveOffer *offer;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!kind) return NULL;
+    *kind = DMS_ARCHIVE_NONE;
+    offer = capture_archive(save_dir, game_dir, backup_source, number, out, NULL);
+    if (offer) *kind = dms_recovery_archive_offer_v2(&offer->archive);
+    return offer;
+}
+
+void dms_d1_bound_v2_archive_discard(DmsBoundV2ArchiveOffer *offer)
+{
+    free(offer);
+}
+
+DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV2ArchiveOffer *old = shown ? *shown : NULL;
+    DmsBoundV2ArchiveOffer *fresh = NULL;
+    DmsRecoveryConfirmation result = DMS_CONFIRM_UNAVAILABLE;
+    if (shown) *shown = NULL;
+    if (out) memset(out, 0, sizeof(*out));
+    if (choice == DMS_ARCHIVE_CANCEL) result = DMS_CONFIRM_CANCELLED;
+    else if (old && out &&
+        ((choice == DMS_ARCHIVE_ACCEPT_ORIGINAL &&
+          dms_recovery_archive_offer_v2(&old->archive) == DMS_ARCHIVE_KEEP_ORIGINAL) ||
+         (choice == DMS_ARCHIVE_ACCEPT_STAGE &&
+          dms_recovery_archive_offer_v2(&old->archive) == DMS_ARCHIVE_KEEP_STAGE))) {
+        result = DMS_CONFIRM_STALE;
+        fresh = capture_archive(save_dir, game_dir, backup_source, old->archive.number, out, old);
+        if (fresh && dms_recovery_archive_confirm_v2(&old->archive, &fresh->archive, choice) ==
+            DMS_CONFIRM_MATCHED && same_scope_evidence(&old->evidence, &fresh->evidence))
+            result = DMS_CONFIRM_MATCHED;
+        else if (fresh) out->status = DMS_BOUND_EVIDENCE_HELD;
     }
     free(fresh);
     free(old);

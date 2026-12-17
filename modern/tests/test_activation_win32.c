@@ -1245,6 +1245,44 @@ static int confirm_v2_cli(const char *saves, const char *game, const char *sourc
            result == DMS_CONFIRM_CANCELLED ? 0 : 1;
 }
 
+/* Same real UI gap as the recovery confirmation, but a distinct
+   terminal disposition and explicitly selected archive number. */
+static int archive_v2_cli(const char *saves, const char *game, const char *number,
+    const char *source)
+{
+    DmsBoundRecoveryReport r, repeated;
+    DmsBoundV2ArchiveOffer *shown;
+    DmsArchiveOffer kind;
+    DmsArchiveChoice choice;
+    DmsRecoveryConfirmation result, repeat;
+    char line[32], *end;
+    unsigned long n = strtoul(number, &end, 10);
+    if (end == number || *end || n > DMS_ARCHIVE_COUNT) return 2;
+    shown = dms_d1_bound_v2_archive_offer(saves, game, source, (unsigned int)n, &kind, &r);
+    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u\n",
+           (int)kind, (int)r.status, (int)r.state, (int)r.scope.status,
+           r.pair.original.candidate.pending, r.pair.staged.candidate.pending);
+    if (fflush(stdout) != 0 || !fgets(line, sizeof(line), stdin)) {
+        dms_d1_bound_v2_archive_discard(shown);
+        return 2;
+    }
+    if (!strcmp(line, "original\n")) choice = DMS_ARCHIVE_ACCEPT_ORIGINAL;
+    else if (!strcmp(line, "stage\n")) choice = DMS_ARCHIVE_ACCEPT_STAGE;
+    else if (!strcmp(line, "cancel\n")) choice = DMS_ARCHIVE_CANCEL;
+    else choice = (DmsArchiveChoice)99;
+    result = dms_d1_bound_v2_archive_confirm(&shown, choice, saves, game, source, &r);
+    repeat = dms_d1_bound_v2_archive_confirm(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+        saves, game, source, &repeated);
+    printf("confirmation=%d status=%d state=%d scope=%d opened=%u "
+           "evidence=%d pending=%u/%u repeat=%d repeat_opened=%u consumed=%d\n",
+           (int)result, (int)r.status, (int)r.state, (int)r.scope.status,
+           r.scope.opened, r.evidence_matched, r.pair.original.candidate.pending,
+           r.pair.staged.candidate.pending, (int)repeat, repeated.scope.opened,
+           shown == NULL);
+    return result == DMS_CONFIRM_MATCHED ? 3 :
+           result == DMS_CONFIRM_CANCELLED ? 0 : 1;
+}
+
 static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent)
 {
     DmsReceiptPrepareReport r;
@@ -1284,6 +1322,8 @@ int main(int argc, char **argv)
         return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 1);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v2-recovery"))
         return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
+    if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v2-archive"))
+        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_v2_cli(argv + 2, &intent);
@@ -1314,6 +1354,12 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v2_confirm(NULL, DMS_CHOICE_RETURN_ORIGINAL,
           "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
           "V2 return requires a previously offered snapshot");
+    check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_CANCEL,
+          NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened,
+          "V2 archive cancel never acquires files");
+    check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
+          "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
+          "V2 archive requires a previously offered snapshot");
     test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
