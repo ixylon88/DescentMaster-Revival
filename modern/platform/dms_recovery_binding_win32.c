@@ -143,6 +143,7 @@ static void capture(DmsReadAccess *access, HANDLE held, const char *directory,
     DmsReceiptId after;
     int i;
     memset(p, 0, sizeof(*p));
+    memset(&stored, 0, sizeof(stored));
     if (!directory_matches(held, directory, &p->directory)) return;
     p->directory_verified = 1;
     read_receipt(access, receipt_path, p, wire_size);
@@ -233,6 +234,7 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
     memset(&source_before, 0, sizeof(source_before));
+    memset(&stored, 0, sizeof(stored));
     out->edit_required = mode == RECOVERY_SAVE;
     out->restore_required = mode == RECOVERY_RESTORE;
     if (out->edit_required && !intent) {

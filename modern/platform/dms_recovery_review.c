@@ -37,6 +37,7 @@ static DmsRecoveryReview review_schema(const DmsRecoveryProbe *p,
     DmsActivationReceipt r;
     DmsActivationReceiptV2 stored;
     int i;
+    memset(&stored, 0, sizeof(stored));
     if (decoded) memset(decoded, 0, sizeof(*decoded));
     review.discovery = DMS_DISC_DIRECTORY_UNVERIFIED;
     review.state = DMS_REC_UNVERIFIED;
