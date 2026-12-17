@@ -27,6 +27,13 @@ int dms_read_scope_stage_seal(DmsReadScope *scope, FILE *writer);
    the actually observed final names (or NULL on an uncertain outcome);
    never silently rebind the parser cache or delete an artifact. */
 DmsReadScope *dms_read_scope_create_rotation(const char *original);
+
+/* Windows-only experimental read-only receipt scope. Twelve bindings
+   include the active receipt and the third save leaf; all opened
+   objects must be ordinary, single-link and not reparse leaves.
+   Only FILE_NOT_FOUND is a miss. No stage creation, DELETE request or
+   handoff. The caller separately pins and verifies the directory. */
+DmsReadScope *dms_read_scope_create_recovery(void);
 int dms_read_scope_rotation_handoff(DmsReadScope *scope, const char *stage,
     FILE **original_stream, FILE **stage_stream);
 DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *scope,

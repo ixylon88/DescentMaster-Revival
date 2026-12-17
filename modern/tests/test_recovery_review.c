@@ -72,6 +72,9 @@ static DmsRecoveryState expected(int a, int b, int c)
 static void hold(const DmsRecoveryProbe *p, DmsRecoveryDiscovery status)
 {
     DmsRecoveryReview review = dms_recovery_review(p);
+    DmsRecoveryPairSelection selection;
+    check(!dms_recovery_select_pair(p, &selection) && !selection.operation,
+          "unverified discovery cannot select pair");
     check(review.discovery == status && review.state == DMS_REC_UNVERIFIED &&
           review.offer == DMS_OFFER_NONE &&
           review.observed[0] == DMS_REC_UNKNOWN &&
@@ -85,7 +88,8 @@ int main(void)
     DmsActivationReceipt r, changed;
     DmsRecoveryReview review;
     DmsRecoveryState state;
-    int a, b, c, operation;
+    DmsRecoveryPairSelection selection;
+    int a, b, c, operation, selected;
     initialize(&p, &r);
     names(&p, &r, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
     shown = p;
@@ -145,6 +149,18 @@ int main(void)
                           review.observed[1] == (DmsRecoveryObservation)b &&
                           review.observed[2] == (DmsRecoveryObservation)c,
                           "observed state integration");
+                    selected = dms_recovery_select_pair(&fresh, &selection);
+                    if (state == DMS_REC_ORIGINAL_IN_SLOT ||
+                        state == DMS_REC_ORIGINAL_IN_BACKUP ||
+                        state == DMS_REC_STAGE_IN_SLOT)
+                        check(selected && selection.operation == (unsigned int)operation &&
+                              selection.original == (state == DMS_REC_ORIGINAL_IN_SLOT ?
+                                  DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
+                              selection.staged == (state == DMS_REC_STAGE_IN_SLOT ?
+                                  DMS_ACT_SLOT : DMS_ACT_TEMP),
+                              "receipt-derived pair and operation");
+                    else
+                        check(!selected && !selection.operation, "other state has no pair");
                     check(review.offer == (state == DMS_REC_ORIGINAL_IN_BACKUP ?
                           DMS_OFFER_RETURN_ORIGINAL : DMS_OFFER_NONE), "only gap offers return");
                     check(dms_recovery_confirm(&shown, &fresh, DMS_CHOICE_RETURN_ORIGINAL) ==

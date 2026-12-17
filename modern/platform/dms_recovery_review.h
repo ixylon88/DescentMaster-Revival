@@ -59,6 +59,17 @@ typedef struct DmsRecoveryReview {
    not imply edit safety or the absence of orphaned artifacts. */
 DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *probe);
 
+/* Map only the two terminal states and the recoverable gap to the
+   original/stage name indices. The operation is read from the verified
+   receipt, never supplied by the caller. No offer or authorization. */
+typedef struct DmsRecoveryPairSelection {
+    unsigned int operation;
+    DmsActivationName original, staged;
+} DmsRecoveryPairSelection;
+
+int dms_recovery_select_pair(const DmsRecoveryProbe *probe,
+                             DmsRecoveryPairSelection *selection);
+
 /* Exact known evidence equality, including separately observed receipt ID.
    A copy of a snapshot is not proof of fresh I/O. May also compare a
    held archived receipt with the original active receipt; caller binds

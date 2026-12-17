@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="660" viewBox="0 0 1100 660" role="img" aria-labelledby="title desc">
+<title id="title">Recovery-Receipt und DGSS-Validierung auf denselben gehaltenen Streams</title>
+<desc id="desc">Das gültige Receipt bindet Original und Stage durch Volume, Datei-ID, Länge und SHA-256. Drei Zustände führen zur Paarprüfung, die gleichen Streams werden anschließend erneut gehasht. Abweichungen halten. Das beste Resultat ist INCOMPLETE.</desc>
+<defs>
+<marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#24344a}.heading{font-size:24px;font-weight:bold}.head{font-size:18px;font-weight:bold}.body{font-size:15px}.small{font-size:13px}.arr{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.node{fill:#e0f2fe;stroke:#5296bd;stroke-width:1.5}.check{fill:#ecfdf5;stroke:#5da685;stroke-width:1.5}.decision{fill:#fef3c7;stroke:#c39127;stroke-width:1.5}.hold{fill:#fee2e2;stroke:#cb7777;stroke-width:1.5}</style>
+</defs>
+<rect width="1100" height="660" rx="18" fill="#f8fafc"/>
+<text x="32" y="39" class="heading">DGSS-Recovery: Prüfung an Receipt und Dateiobjekte binden</text>
+<text x="32" y="64" class="body">Win32 · genau ein Lesekontext · keine Änderung an Spielstand oder Receipt</text>
+<rect x="28" y="82" width="1044" height="480" rx="14" fill="white" stroke="#a5b6cb" stroke-width="1.5"/>
+<text x="48" y="108" class="head">Gehaltener Speicher- und Spielordner · bis zu 12 Bindungen</text>
+<rect x="48" y="124" width="300" height="85" rx="9" class="node"/>
+<text x="198" y="150" text-anchor="middle" class="head">DMSRCV.BIN</text>
+<text x="198" y="173" text-anchor="middle" class="body">CRC · Verzeichnis-ID · drei Namen</text>
+<text x="198" y="193" text-anchor="middle" class="small">Operation Save / Restore</text>
+<rect x="382" y="124" width="440" height="85" rx="9" class="check"/>
+<text x="602" y="150" text-anchor="middle" class="head">Dateien vollständig hashen</text>
+<text x="602" y="173" text-anchor="middle" class="body">Volume · Datei-ID · Länge · SHA-256</text>
+<text x="602" y="193" text-anchor="middle" class="small">Original und Stage identifizieren</text>
+<path class="arr" d="M348 166 H380"/>
+<path class="arr" d="M602 209 V230"/>
+<polygon points="602,232 812,282 602,332 392,282" class="decision"/>
+<text x="602" y="281" text-anchor="middle" class="head">Bekannter Namenszustand?</text>
+<text x="602" y="302" text-anchor="middle" class="body">O / – / S · – / O / S · S / O / –</text>
+<rect x="48" y="245" width="300" height="74" rx="9" class="node"/>
+<text x="198" y="272" text-anchor="middle" class="head">Rollen aus Receipt</text>
+<text x="198" y="295" text-anchor="middle" class="body">Nur zwei passende, getrennte Objekte</text>
+<path class="arr" d="M392 282 H350"/><text x="369" y="269" class="small" text-anchor="middle">Ja</text>
+<rect x="862" y="245" width="190" height="74" rx="9" class="hold"/>
+<text x="957" y="272" text-anchor="middle" class="head">HOLD</text>
+<text x="957" y="295" text-anchor="middle" class="small">Identität / Name unklar</text>
+<path class="arr" d="M812 282 H860"/><text x="835" y="269" class="small" text-anchor="middle">Nein</text>
+<path class="arr" d="M198 319 V350"/>
+<rect x="48" y="352" width="1004" height="70" rx="9" class="check"/>
+<text x="550" y="379" text-anchor="middle" class="head">Dieselben FILE-Streams: DGSS + Ressourcen unabhängig prüfen</text>
+<text x="550" y="402" text-anchor="middle" class="body">Struktur · Raumlage · Zeitwerte · Save: gleicher Kontext / Restore: ggf. verschieden</text>
+<path class="arr" d="M550 422 V442"/>
+<rect x="48" y="444" width="1004" height="97" rx="9" class="check"/>
+<text x="550" y="470" text-anchor="middle" class="head">Receipt erneut lesen · dieselben Spielstandstreams erneut hashen</text>
+<text x="550" y="493" text-anchor="middle" class="body">Identische bekannte Evidenz? Verzeichnis, Namen, Absenzen und Metadaten stabil?</text>
+<text x="550" y="518" text-anchor="middle" class="small">Alle Handles schließen — keine spätere Zugriffsgarantie und keine Nutzerbestätigung</text>
+<path class="arr" d="M550 541 V578"/>
+<rect x="286" y="580" width="528" height="59" rx="9" class="node"/>
+<text x="550" y="605" text-anchor="middle" class="head">INCOMPLETE · pending = 3 / 3</text>
+<text x="550" y="626" text-anchor="middle" class="small">Nur wenn alle bisherigen Prüfungen bestehen · sonst HOLD</text>
+<rect x="843" y="580" width="209" height="59" rx="9" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="5 4"/>
+<text x="947" y="605" text-anchor="middle" class="head">Keine Freigabe</text>
+<text x="947" y="626" text-anchor="middle" class="small">Kein Move / Archivieren</text>
+<path d="M814 610 H840" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/>
+</svg>

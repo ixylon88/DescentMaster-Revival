@@ -14,16 +14,16 @@
 #include <fcntl.h>
 typedef BY_HANDLE_FILE_INFORMATION FileInfo;
 
-static int missing_error(DWORD error)
+static int missing_error(DWORD error, int strict)
 {
-    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+    return error == ERROR_FILE_NOT_FOUND || (!strict && error == ERROR_PATH_NOT_FOUND);
 }
 
-static HANDLE open_native(const char *path, int rotation)
+static HANDLE open_native(const char *path, int rotation, int strict)
 {
     return CreateFileA(path, GENERIC_READ | (rotation ? DELETE : 0),
         rotation ? 0 : FILE_SHARE_READ, NULL, OPEN_EXISTING,
-        rotation ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
+        (rotation || strict) ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
 }
 
 static int info_native(HANDLE h, FileInfo *info)
@@ -34,16 +34,16 @@ static int info_native(HANDLE h, FileInfo *info)
         (info->nFileIndexHigh || info->nFileIndexLow);
 }
 
-static FILE *open_file(const char *path, FileInfo *info, int rotation)
+static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict)
 {
-    HANDLE h = open_native(path, rotation);
+    HANDLE h = open_native(path, rotation, strict);
     int fd;
     FILE *f;
     if (h == INVALID_HANDLE_VALUE) {
-        errno = missing_error(GetLastError()) ? ENOENT : EACCES;
+        errno = missing_error(GetLastError(), strict) ? ENOENT : EACCES;
         return NULL;
     }
-    if (!info_native(h, info) || (rotation &&
+    if (!info_native(h, info) || ((rotation || strict) &&
         (info->nNumberOfLinks != 1 || (info->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)))) {
         CloseHandle(h);
         errno = EACCES;
@@ -69,18 +69,18 @@ static int current_info(FILE *f, FileInfo *info)
 }
 
 /* A metadata-only verification open, never used for parser reads. */
-static int path_info(const char *path, FileInfo *info, int rotation)
+static int path_info(const char *path, FileInfo *info, int rotation, int strict)
 {
     /* Request only attributes, not data access. Fully share this short
        metadata handle so a continuously held exclusive stage writer
        remains compatible; its own sharing restrictions stay in force. */
     HANDLE h = CreateFileA(path, FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        NULL, OPEN_EXISTING, rotation ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
+        NULL, OPEN_EXISTING, (rotation || strict) ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
     int ok;
     if (h == INVALID_HANDLE_VALUE)
-        return missing_error(GetLastError()) ? 0 : -1;
-    ok = info_native(h, info) && (!rotation ||
+        return missing_error(GetLastError(), strict) ? 0 : -1;
+    ok = info_native(h, info) && (!(rotation || strict) ||
         (info->nNumberOfLinks == 1 && !(info->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)));
     if (!CloseHandle(h)) ok = 0;
     return ok ? 1 : -1;
@@ -133,11 +133,11 @@ static int same_rotated_info(const FileInfo *initial, const FileInfo *live,
 #include <unistd.h>
 typedef struct stat FileInfo;
 
-static FILE *open_file(const char *path, FileInfo *info, int rotation)
+static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict)
 {
     int fd;
     FILE *f;
-    if (rotation) { errno = EACCES; return NULL; }
+    if (rotation || strict) { errno = EACCES; return NULL; }
     fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) return NULL;
     if (fstat(fd, info) != 0 || !S_ISREG(info->st_mode)) {
@@ -156,9 +156,9 @@ static int current_info(FILE *f, FileInfo *info)
 {
     return fstat(fileno(f), info) == 0 && S_ISREG(info->st_mode);
 }
-static int path_info(const char *path, FileInfo *info, int rotation)
+static int path_info(const char *path, FileInfo *info, int rotation, int strict)
 {
-    if (rotation) return -1;
+    if (rotation || strict) return -1;
     if (stat(path, info) != 0) return errno == ENOENT ? 0 : -1;
     return S_ISREG(info->st_mode) ? 1 : -1;
 }
@@ -183,6 +183,8 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
    two loose RDL, two mission HOG, shared base HOG and shared PIG.
    Never silently evict a binding, including a recorded absence. */
 #define SCOPE_CAPACITY 10U
+/* Recovery also observes the active receipt and the third save leaf. */
+#define RECOVERY_CAPACITY (SCOPE_CAPACITY + 2U)
 
 typedef struct ScopeEntry {
     char *path;
@@ -196,10 +198,11 @@ typedef struct ScopeEntry {
 struct DmsReadScope {
     DmsReadAccess access;
     DmsReadScopeReport report;
-    ScopeEntry entries[SCOPE_CAPACITY];
+    ScopeEntry entries[RECOVERY_CAPACITY];
     unsigned int count;
     char *rotation_original;
     int frozen;
+    int recovery; /* strict read-only recovery acquisition; no stage creation */
     unsigned int rotation_old_index, rotation_stage_index;
 };
 
@@ -232,13 +235,14 @@ static FILE *borrow(void *context, const char *path)
         e->borrowed = 1;
         return e->stream;
     }
-    if (s->count == SCOPE_CAPACITY) return hold(s, DMS_SCOPE_CAPACITY);
+    if (s->count == (s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY))
+        return hold(s, DMS_SCOPE_CAPACITY);
     e = &s->entries[s->count];
     e->path = (char *)malloc(strlen(path) + 1U);
     if (!e->path) return hold(s, DMS_SCOPE_IO);
     strcpy(e->path, path);
     e->rotation = s->rotation_original && !strcmp(path, s->rotation_original);
-    e->stream = open_file(path, &e->initial, e->rotation);
+    e->stream = open_file(path, &e->initial, e->rotation, s->recovery);
     if (!e->stream && (errno != ENOENT || e->rotation)) {
         free(e->path);
         return hold(s, DMS_SCOPE_IO);
@@ -306,6 +310,17 @@ DmsReadScope *dms_read_scope_create_rotation(const char *original)
 #endif
 }
 
+DmsReadScope *dms_read_scope_create_recovery(void)
+{
+#ifdef _WIN32
+    DmsReadScope *s = dms_read_scope_create();
+    if (s) s->recovery = 1;
+    return s;
+#else
+    return NULL;
+#endif
+}
+
 DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
 {
     return s ? &s->access : NULL;
@@ -332,11 +347,16 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
         if (e->stream) {
-            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation) != 1) {
+            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation, s->recovery) != 1) {
                 hold(s, DMS_SCOPE_CHANGED);
                 continue;
             }
 #ifdef _WIN32
+            if (s->recovery && (live.nNumberOfLinks != 1 ||
+                    (live.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))) {
+                hold(s, DMS_SCOPE_CHANGED);
+                continue;
+            }
             /* The name overrides exist only for terminal handoff finish.
                Never relax pre-handoff checks or ordinary dependencies. */
             if (e->rotation && strcmp(name, e->path) &&
@@ -354,9 +374,9 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
                 !(e->stage == 2 ? same_stage_info(&e->initial, &named) :
                     same_info(&e->initial, &named)))
                 hold(s, DMS_SCOPE_CHANGED);
-        } else if (path_info(name, &named, e->rotation) != 0) hold(s, DMS_SCOPE_CHANGED);
+        } else if (path_info(name, &named, e->rotation, s->recovery) != 0) hold(s, DMS_SCOPE_CHANGED);
     }
-    if (!s->report.opened) hold(s, DMS_SCOPE_ARGUMENT);
+    if (!s->report.opened && !(s->recovery && s->count)) hold(s, DMS_SCOPE_ARGUMENT);
     if (s->report.status != DMS_SCOPE_UNCHECKED) return s->report.status;
     return DMS_SCOPE_STABLE_OBSERVED;
 }
@@ -384,7 +404,8 @@ static DmsReadScopeStatus close_scope(DmsReadScope *s, DmsReadScopeReport *out)
         free(e->path);
     }
     if (s->report.status == DMS_SCOPE_UNCHECKED)
-        s->report.status = s->report.opened ? DMS_SCOPE_STABLE_OBSERVED : DMS_SCOPE_ARGUMENT;
+        s->report.status = (s->report.opened || (s->recovery && s->count)) ?
+            DMS_SCOPE_STABLE_OBSERVED : DMS_SCOPE_ARGUMENT;
     status = s->report.status;
     if (out) *out = s->report;
     free(s->rotation_original);
@@ -528,6 +549,7 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     if (!s || s->report.status != DMS_SCOPE_UNCHECKED || !temporary_name(path))
         return NULL;
     if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
+    if (s->recovery) return hold(s, DMS_SCOPE_ARGUMENT);
     if (s->count == SCOPE_CAPACITY) return hold(s, DMS_SCOPE_CAPACITY);
     /* Never promote a cached missing/resource binding into a stage. */
     for (i = 0U; i < s->count; ++i) {

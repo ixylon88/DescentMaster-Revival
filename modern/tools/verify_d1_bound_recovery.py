@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Independent Win32 receipt assembly and read-only DGSS binding tests."""
+import argparse
+from collections import Counter
+import ctypes
+from ctypes import wintypes as w
+import hashlib
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import zlib
+
+from verify_d1_archive_edits import edit
+from verify_d1_installation import contents, header, hog
+from verify_d1_integrated_resources import valid_pig
+from verify_d1_streaming_positions import fixture
+
+LEAVES = ('slot.sg0', 'slot.bak', 'slot.tmp')
+RECEIPT = 'DMSRCV.BIN'
+
+
+class FileInfo(ctypes.Structure):
+    _fields_ = [('attributes', w.DWORD), ('creation', w.FILETIME),
+                ('access', w.FILETIME), ('write', w.FILETIME),
+                ('volume', w.DWORD), ('size_high', w.DWORD),
+                ('size_low', w.DWORD), ('links', w.DWORD),
+                ('index_high', w.DWORD), ('index_low', w.DWORD)]
+
+
+def api():
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateFileW.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID,
+                              w.DWORD, w.DWORD, w.HANDLE)
+    k.CreateFileW.restype = w.HANDLE
+    k.GetFileInformationByHandle.argtypes = (w.HANDLE, ctypes.POINTER(FileInfo))
+    k.GetFileInformationByHandle.restype = w.BOOL
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    k.CloseHandle.restype = w.BOOL
+    return k
+
+
+def open_handle(k, path, access=0x80, share=7):
+    h = k.CreateFileW(str(path), access, share, None, 3, 0x02000000, None)
+    if h == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return h
+
+
+def identity(k, path):
+    h = open_handle(k, path)
+    try:
+        info = FileInfo()
+        if not k.GetFileInformationByHandle(h, ctypes.byref(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return struct.pack('<III', info.volume, info.index_high, info.index_low)
+    finally:
+        assert k.CloseHandle(h)
+
+
+def receipt_bytes(k, directory, operation, wrong_directory=None):
+    wire = b'DMSR' + bytes((1, operation, 0, 0))
+    wire += b''.join(n.encode('ascii').ljust(64, b'\0') for n in LEAVES)
+    wire += identity(k, wrong_directory or directory)
+    for name in (LEAVES[0], LEAVES[2]):
+        p = directory / name
+        data = p.read_bytes()
+        wire += identity(k, p) + struct.pack('<II', len(data) >> 32, len(data) & 0xffffffff)
+        wire += hashlib.sha256(data).digest()
+    assert len(wire) == 316
+    return wire + struct.pack('<I', zlib.crc32(wire))
+
+
+def bound(exe, saves, game):
+    p = subprocess.run([str(exe), '--bound-recovery', str(saves), str(game)],
+                       text=True, capture_output=True)
+    assert not p.stderr and len(p.stdout.splitlines()) == 1, (p.stdout, p.stderr)
+    result = dict(item.split('=', 1) for item in p.stdout.split())
+    assert p.returncode == (3 if result['status'] == '6' else 1), result
+    if result['status'] == '6':
+        assert result['discovery'] == '5' and result['scope'] == '1', result
+        assert result['evidence'] == '1' and result['pair'] == '1', result
+        assert result['pending'] == '3/3' and result['candidates'] == '1/1', result
+    return result
+
+
+def synthetic(exe):
+    k = api()
+    raw, _, rdl, _, _, _ = fixture()
+    data = bytes(header(raw))
+    _, edited, _ = edit(data, 0)
+    assert edited != data
+    archive = hog('LEVEL01.RDL', rdl) + hog('LEVEL02.RDL', rdl)[3:]
+    stats = Counter()
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        game = root / 'game'
+        game.mkdir()
+        pig = game / 'DESCENT.PIG'
+        base = game / 'DESCENT.HOG'
+        pig.write_bytes(valid_pig())
+        base.write_bytes(archive)
+
+        def trial(status, operation=1, state=0, left=data, right=data,
+                  modify=None, expected=None, wrong_directory=False, directory=game,
+                  blocked=False):
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                saves = Path(tmp)
+                slot, backup, stage = (saves / name for name in LEAVES)
+                receipt = saves / RECEIPT
+                slot.write_bytes(left)
+                stage.write_bytes(right)
+                receipt.write_bytes(receipt_bytes(k, saves, operation,
+                                                  game if wrong_directory else None))
+                if state >= 1:
+                    slot.rename(backup)
+                if state == 2:
+                    stage.rename(slot)
+                if modify:
+                    modify(slot, backup, stage, receipt)
+                before = contents(saves), contents(game)
+                h = open_handle(k, stage, 0x80000000, 0) if blocked else None
+                try:
+                    r = bound(exe, saves, directory)
+                finally:
+                    if h is not None:
+                        assert k.CloseHandle(h)
+                assert before == (contents(saves), contents(game)), r
+                assert r['status'] == str(status), r
+                if status == 6:
+                    o, s = ((0, 2), (1, 2), (1, 0))[state]
+                    assert r['state'] == str(state + 2), r
+                    assert r['operation'] == str(operation), r
+                    assert r['original_index'] == str(o) and r['staged_index'] == str(s), r
+                if expected:
+                    for key, value in expected.items():
+                        assert r[key] == str(value), r
+                stats['incomplete' if status == 6 else 'held'] += 1
+                return r
+
+        for op in (1, 2):
+            for state in range(3):
+                trial(6, operation=op, state=state, right=edited,
+                      expected={'opened': 5, 'missing': 2, 'context': 1})
+        trial(6)  # same bytes, different physical objects
+        # Hold changed bytes with unchanged identity/length.
+        def mutate(slot, backup, stage, receipt):
+            with stage.open('r+b') as f:
+                f.write(b'X')
+        trial(2, modify=mutate, expected={'state': 1, 'pair': 0, 'evidence': 0})
+
+        def substitute(slot, backup, stage, receipt):
+            stage.rename(stage.with_suffix('.old'))
+            stage.write_bytes(data)
+        trial(2, modify=substitute, expected={'state': 6, 'pair': 0})
+        trial(2, state=1, modify=lambda s, b, t, r: s.write_bytes(b'foreign'),
+              expected={'state': 5, 'pair': 0})
+        trial(1, modify=lambda s, b, t, r: r.unlink(), expected={'discovery': 1})
+        for size in (0, 1, 319, 321):
+            trial(1, modify=lambda s, b, t, r: r.write_bytes(b'X' * size),
+                  expected={'discovery': 3, 'pair': 0, 'opened': 1})
+        trial(1, modify=lambda s, b, t, r: r.write_bytes(r.read_bytes()[:-1] + bytes(
+            (r.read_bytes()[-1] ^ 1,))), expected={'discovery': 3, 'pair': 0})
+        trial(1, wrong_directory=True, expected={'discovery': 4, 'pair': 0})
+        for bad in (b'', b'DGSS', data[:-1], data + b'\0', bytes(header(raw, 1, between=1))):
+            trial(5, right=bad, expected={'pair': 3, 'evidence': 1})
+            trial(5, left=bad, operation=2, expected={'pair': 3, 'evidence': 1})
+        # Hashes spanning the block boundary, independently generated.
+        # These files aren't DGSS; successful evidence must not override that.
+        for size in (1, 4095, 4096, 4097, 10000):
+            trial(5, right=bytes(i % 251 for i in range(size)),
+                  expected={'pair': 3, 'evidence': 1})
+        other = bytes(header(raw, 2))
+        trial(5, right=other, expected={'pair': 4, 'evidence': 1, 'context': 2})
+        trial(6, operation=2, right=other, expected={'context': 2})
+        good_pig = pig.read_bytes()
+        pig.unlink()
+        trial(5, expected={'pair': 3, 'evidence': 1})
+        pig.write_bytes(b'bad')
+        trial(5, expected={'pair': 3, 'evidence': 1})
+        pig.write_bytes(good_pig)
+        trial(3, blocked=True, expected={'pair': 0, 'evidence': 0})
+        trial(3, modify=lambda s, b, t, r: os.link(t, t.with_suffix('.lnk')),
+              expected={'pair': 0, 'evidence': 0})
+        trial(3, directory=root / 'missing', expected={'pair': 0, 'evidence': 0})
+        # Maximum 12 bindings (receipt, three names, two named missions).
+        for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
+            (game / (mission + '.MSN')).write_text(
+                f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                encoding='ascii')
+            (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
+        base.write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
+        trial(6, operation=2, left=bytes(header(raw, 1, b'FIRST')),
+              right=bytes(header(raw, 1, b'SECOND')),
+              expected={'opened': 9, 'missing': 3, 'context': 2})
+    print('Synthetic receipt-bound recovery:', dict(stats), 'total:', sum(stats.values()))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('exe', type=Path)
+    args = parser.parse_args()
+    if os.name != 'nt':
+        parser.error('requires native Windows')
+    synthetic(args.exe.resolve())

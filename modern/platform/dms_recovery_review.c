@@ -67,6 +67,35 @@ DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *p)
     return review;
 }
 
+int dms_recovery_select_pair(const DmsRecoveryProbe *p,
+                             DmsRecoveryPairSelection *out)
+{
+    DmsRecoveryReview review;
+    DmsActivationReceipt r;
+    DmsRecoveryPairSelection selected;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    review = dms_recovery_review(p);
+    if (review.discovery != DMS_DISC_OBSERVED ||
+        !dms_receipt_decode(p->receipt_wire, p->receipt_size, &r)) return 0;
+    selected.operation = r.operation;
+    switch (review.state) {
+    case DMS_REC_ORIGINAL_IN_SLOT:
+        selected.original = DMS_ACT_SLOT; selected.staged = DMS_ACT_TEMP;
+        break;
+    case DMS_REC_ORIGINAL_IN_BACKUP:
+        selected.original = DMS_ACT_BACKUP; selected.staged = DMS_ACT_TEMP;
+        break;
+    case DMS_REC_STAGE_IN_SLOT:
+        selected.original = DMS_ACT_BACKUP; selected.staged = DMS_ACT_SLOT;
+        break;
+    default:
+        return 0;
+    }
+    *out = selected;
+    return 1;
+}
+
 static int same_object(const DmsReceiptObject *a, const DmsReceiptObject *b)
 {
     return dms_receipt_id_equal(&a->id, &b->id) &&

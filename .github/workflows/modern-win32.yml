@@ -273,7 +273,7 @@ jobs:
           if errorlevel 1 exit /b 1
           modern\out\dms-recovery-archive-tests.exe
           if errorlevel 1 exit /b 1
-          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe /link bcrypt.lib
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c modern/platform/dms_fingerprint_win32.c modern/platform/dms_recovery_binding_win32.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe /link bcrypt.lib
           if errorlevel 1 exit /b 1
           modern\out\dms-activation-win32-tests.exe
           if errorlevel 1 exit /b 1
@@ -281,6 +281,8 @@ jobs:
         run: |
           python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_recovery_pair.py modern/out/dms-d1-structure-tests.exe
+          python modern/tools/verify_d1_bound_recovery.py modern/out/dms-activation-win32-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python modern/tools/verify_d1_stage_preparation.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
           python modern/tools/verify_d1_original_roundtrip.py --self-test
