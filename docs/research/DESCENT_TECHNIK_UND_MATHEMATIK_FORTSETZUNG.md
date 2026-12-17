@@ -4328,6 +4328,67 @@ Plattformen 1673/1673 Rotationsmodell, 2842/2842 Review und
 grün (ohne native Ressourcenhash-Prüfung).
 Keine privaten Referenzdaten oder neuen Originalspiel-Ladetests.
 
+## Kanonisches Schema 3 für dauerhaft gebundene Ressourcen (PR #223)
+
+PR #222 vergleicht zwei gegenwärtige Ressourcenbeobachtungen. Ein
+neuer Prozess kann mit Schema 2 aber nicht feststellen, ob seit der
+damaligen Vorbereitung etwa eine zuvor fehlende lose Leveldatei
+hinzugekommen ist. Das neue **948-Byte-Receipt** erweitert den
+unveränderten 380-Byte-Inhaltskörper von Schema 2 (Versionsbyte 3)
+um die Datei-ID des Spielverzeichnisses, die Anzahl und acht feste
+68-Byte-Ressourcenplätze sowie einen abschließenden CRC-32. Kein
+eingebetteter alter CRC, keine Änderung der 320-/384-Byte-Formate.
+
+![Schema 3 speichert auch konsultierte, fehlende Ressourcen](figures/d1-activation-receipt-v3.svg)
+
+Der begrenzte Satz folgt aus dem gehaltenen Scope: je zwei MSN,
+lose RDL und Missions-HOG bei Restore, dazu gemeinsam Basis-HOG
+und PIG. Save hat einen festen Kontext, damit höchstens fünf
+Einträge. Jeder kanonische, aufsteigend sortierte, eindeutige
+8.3-Leaf enthält den Anwesenheitsstatus. Bei Anwesenheit folgen
+Datei-ID, Länge und SHA-256 der vollständigen Datei; bei
+Abwesenheit bleiben diese 52 Bytes null. Nicht benutzte Slots
+sind vollständig null. Damit ist auch ein beobachtetes Fehlen
+darstellbar und nicht mit einer vorhandenen leeren Datei
+verwechselbar. Es werden keine absoluten Pfade gespeichert.
+
+Die Codec-Prüfung erzwingt begrenzte Klassen, sortierte Schlüssel,
+zulässige IDs und keine physischen Aliase zu anderen Ressourcen,
+Verzeichnissen oder beteiligten Spielständen. Gleichheit der
+Ressourcenbytes allein genügt nicht bei ersetzter Datei-ID. Die
+Vollständigkeit des Satzes und die tatsächliche Auswahl pro
+Missionskontext kann der Codec nicht beweisen. Die spätere native
+Integration muss den exakten gehaltenen Satz aus der unabhängigen
+Ressourcenauflösung erfassen, vor dem ersten Rename persistieren
+und nach einem Neustart mit einem neuen Scope vergleichen. Keine
+stillschweigende Degradierung auf Schema 2 oder Ableitung aus der
+Stage. Der CRC erkennt Beschädigung, nicht gezielte Fälschung.
+
+**Reproduktion:** [PR #223](https://github.com/ixylon88/DescentMaster-Revival/pull/223),
+[Format](../file-formats/D1_ACTIVATION_RECEIPT_V3.md),
+[Codec](../../modern/platform/dms_activation_receipt.c),
+[C89-Tests](../../modern/tests/test_activation_receipt_v3.c).
+Lokal GCC 14.2 C89/UBSan **17757/17757** Codec-Prüfungen:
+unabhängiges Wire-/CRC-Orakel, 1896 Kürzungen, 15168 einzelne
+Bitänderungen über Save und Restore, korrekte CRCs bei ungültigen
+Feldern, Identitäten, fehlenden und unbenutzten Einträgen,
+Versionsgrenzen und kanonischer Sortierung. Lokal auch V1
+2922/2922, V2 7059/7059, Review 2842/2842 und Archivmodell
+22122/22122. Keine Originalspieldaten oder Ladetests. Rein
+portabler Codec: noch keine native Schema-3-Ablage oder Recovery,
+keine Aussage zur historischen Ressourcenidentität, keine neue
+Produktions-Schreibfreigabe (Pending 3/3).
+
+**CI (Code-Commit `580a54622f24f033b3a68f9f6648fbf583cc36a0`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170767)
+beide Jobs grün. GCC/Linux 17757/17757 V3, 2922/2922 V1,
+7059/7059 V2; MSVC/x86 17754/17754 V3, 2921/2921 V1,
+7056/7056 V2 (jeweils ohne LP64-spezifische Prüfungen).
+Beide Hosts 2842/2842 Review, 22122/22122 Archivmodell;
+bisherige native Experimente grün.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50132170800)
+grün; noch keine native Schema-3-Ausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4377,7 +4438,9 @@ Keine privaten Referenzdaten oder neuen Originalspiel-Ladetests.
    Prozessabbrüche auf diesem vollständigen experimentellen Pfad.
    PR #222 ergänzt vollständige volatile Ressourcenfingerprints für
    die Bestätigung bzw. explizite Ausführung von Recovery-Angeboten.
-   Persistierte Ressourcenidentität, Produktions-UI, vollständige
+   PR #223 definiert und prüft den Schema-3-Codec für persistente
+   Ressourcenidentität. Native Erfassung/Ablage und frischer
+   Ressourcenvergleich, Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
