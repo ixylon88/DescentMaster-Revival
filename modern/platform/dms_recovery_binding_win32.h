@@ -4,8 +4,9 @@
 #include "dms_read_scope.h"
 #include "dms_recovery_archive.h"
 
-/* Modern Win32-only read-only diagnostic. No outcome grants permission
-   to rename, delete, archive or edit. */
+/* Modern Win32 diagnostic only. The bound read statuses do not grant
+   permission to edit, rotate or archive. The dedicated execution API
+   below can move only the receipt after fresh validation. */
 typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_ARGUMENT = 0,
     DMS_BOUND_DISCOVERY_HELD,
@@ -103,5 +104,34 @@ void dms_d1_bound_v2_archive_discard(DmsBoundV2ArchiveOffer *offer);
 DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer **shown,
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *report);
+
+/* Distinguish a declined/obsolete proposal from an attempted mutation
+   and an observed completion. UNVERIFIED means do not retry or roll
+   back: the observed namespace no longer establishes the outcome. */
+typedef enum DmsBoundArchiveMoveStatus {
+    DMS_ARCHIVE_MOVE_CANCELLED = 0,
+    DMS_ARCHIVE_MOVE_UNAVAILABLE,
+    DMS_ARCHIVE_MOVE_STALE,
+    DMS_ARCHIVE_MOVE_COMPLETED,
+    DMS_ARCHIVE_MOVE_REFUSED,
+    DMS_ARCHIVE_MOVE_UNVERIFIED
+} DmsBoundArchiveMoveStatus;
+
+typedef struct DmsBoundArchiveMoveReport {
+    DmsBoundRecoveryReport recovery;
+    DmsBoundArchiveMoveStatus status;
+    int attempted, renamed; /* native API called / reported success */
+    unsigned long win32_error;
+} DmsBoundArchiveMoveReport;
+
+/* The choice consumes the offer. Only a fresh matching terminal
+   observation may trigger a single no-replace rename of DMSRCV.BIN.
+   Hold all validated objects and dependencies through the operation
+   and final binding checks; no game-file mutation, retry or fallback.
+   COMPLETED is an observed archive, not a fully validated save or a
+   lease/durability guarantee. */
+DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundArchiveMoveReport *report);
 
 #endif

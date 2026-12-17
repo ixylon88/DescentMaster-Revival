@@ -23,7 +23,7 @@ def fields(line):
     return dict(item.split('=', 1) for item in line.split())
 
 
-def synthetic(exe, archive=False):
+def synthetic(exe, archive=False, execute=False):
     k = api()
     raw, _, rdl, _, _, _ = fixture()
     original = bytes(header(raw))
@@ -35,7 +35,8 @@ def synthetic(exe, archive=False):
 
         def trial(result, *, offer=None, state=None, intent=default_intent, staged=default_stage,
                   restore=False, source_given=True, before_offer=None, between=None,
-                  choice=None, category=None, lock=None, expect=None, two_missions=False, number=0):
+                  choice=None, category=None, lock=None, expect=None, two_missions=False, number=0,
+                  lock_share=0):
             if state is None:
                 state = 0 if archive else 1
             if offer is None:
@@ -79,7 +80,8 @@ def synthetic(exe, archive=False):
                     slot.rename(backup)
                 if state == 2:
                     stage.rename(slot)
-                cmd = [str(exe), '--confirm-v2-archive' if archive else '--confirm-v2-recovery',
+                cmd = [str(exe), '--execute-v2-archive' if execute else
+                       '--confirm-v2-archive' if archive else '--confirm-v2-recovery',
                        str(saves), str(game)]
                 if archive:
                     cmd.append(str(number))
@@ -105,7 +107,7 @@ def synthetic(exe, archive=False):
                         between(saves, game, history)
                     before_confirm = snapshot()
                     if lock:
-                        h = open_handle(k, lock(saves, game, history), 0x80000000, 0)
+                        h = open_handle(k, lock(saves, game, history), 0x80000000, lock_share)
                     stdout, stderr = child.communicate(choice + '\n', timeout=30)
                     assert not stderr and len(stdout.splitlines()) == 1, (stdout, stderr)
                     fresh = fields(stdout)
@@ -125,6 +127,15 @@ def synthetic(exe, archive=False):
                     assert fresh['opened'] == '0' and fresh['scope'] == '0', fresh
                 if expect:
                     assert all(fresh[key] == str(value) for key, value in expect.items()), (fresh, expect)
+                if execute:
+                    moved = result == 3
+                    assert fresh['attempted'] == fresh['renamed'] == str(int(moved)), fresh
+                    assert fresh['error'] == '0', fresh
+                    if moved:
+                        key = str(receipt.relative_to(case))
+                        target = str((saves / f'DMSR{number:04d}.RCV').relative_to(case))
+                        assert target not in before_confirm
+                        before_confirm[target] = before_confirm.pop(key)
                 assert before_confirm == snapshot(), fresh
                 stats[category or ('cancelled', 'unavailable', 'stale', 'matched')[result]] += 1
 
@@ -176,7 +187,14 @@ def synthetic(exe, archive=False):
             trial(1, offer=0, before_offer=lambda s,g,h: (s / RECEIPT).write_bytes(receipt_bytes(k, s, 1)))
             trial(2, state=0, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[1]))
             trial(2, state=2, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[2]))
-            print('Synthetic native schema-2 archive confirmation:', dict(stats), 'total:', sum(stats.values()))
+            if execute:
+                # A shared reader is compatible with read-only confirmation,
+                # but not with a newly obtained exclusive DELETE handle.
+                for state in (0, 2):
+                    trial(2, state=state, lock=lambda s,g,h: s / RECEIPT, lock_share=1)
+                    trial(2, state=state, lock=lambda s,g,h: s / RECEIPT)
+            print('Synthetic native schema-2 archive ' + ('execution:' if execute else 'confirmation:'),
+                  dict(stats), 'total:', sum(stats.values()))
             return
 
         for groups, noop in MODES:
@@ -250,7 +268,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
     parser.add_argument('--archive', action='store_true', help='exercise terminal archive offers')
+    parser.add_argument('--execute-archive', action='store_true', help='exercise the actual receipt move')
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve(), args.archive)
+    synthetic(args.exe.resolve(), args.archive or args.execute_archive, args.execute_archive)

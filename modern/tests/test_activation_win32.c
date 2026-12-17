@@ -15,6 +15,7 @@
 #include "../platform/dms_recovery_binding_win32.h"
 #include "../platform/dms_activation_prepare_win32.h"
 #include "../platform/dms_recovery_archive.h"
+#include "../platform/dms_rename_win32.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 #include "test_d1_intent_args.h"
 
@@ -149,12 +150,9 @@ static int absent(const Fixture *f, const char *leaf)
 
 static int move_handle_no_replace(Fixture *f, HANDLE object, const char *leaf)
 {
-    FILE_RENAME_INFO *info;
     HANDLE other;
-    DWORD size;
     char full[MAX_PATH];
-    const char *destination;
-    int count, ok;
+    int ok;
     ++f->moves;
     f->move_error = ERROR_SUCCESS;
     if (!directory_matches(f)) return 0;
@@ -166,25 +164,11 @@ static int move_handle_no_replace(Fixture *f, HANDLE object, const char *leaf)
     }
     if (f->moves == f->refuse_move) return 0;
     path(f, leaf, full);
-    destination = f->relative ? leaf : full;
-    count = MultiByteToWideChar(CP_ACP, 0, destination, -1, NULL, 0);
-    if (count <= 0 || count > MAX_PATH) return 0;
-    size = (DWORD)(sizeof(*info) + (size_t)count * sizeof(WCHAR));
-    info = (FILE_RENAME_INFO *)calloc(1, size);
-    if (!info) return 0;
-    info->ReplaceIfExists = FALSE;
-    info->RootDirectory = f->relative ? f->directory : NULL;
-    info->FileNameLength = (DWORD)((count - 1) * sizeof(WCHAR));
-    ok = MultiByteToWideChar(CP_ACP, 0, destination, -1,
-                            info->FileName, count) == count &&
-        SetFileInformationByHandle(object, FileRenameInfo,
-                                   info, size);
-    if (!ok) {
-        f->move_error = GetLastError();
+    ok = dms_win32_rename_no_replace(object, f->relative ? f->directory : NULL,
+        f->relative ? leaf : full, &f->move_error);
+    if (!ok)
         fprintf(stdout, "No-replace native move held (Win32 error %lu)\n",
                 (unsigned long)f->move_error);
-    }
-    free(info);
     return ok && f->moves != f->ambiguous_move;
 }
 
@@ -341,6 +325,101 @@ static void test_case(int mode)
               matches(&f, DMS_ACT_STAGE, DMS_ACT_SLOT),
               "reported failure after real rename does not trigger blind rollback");
     }
+    cleanup(&f);
+}
+
+/* Synthetic one-byte scope probe, not a DGSS validation shortcut.
+   Deterministically introduce namespace changes after the handoff. */
+static void test_archive_scope(int mode)
+{
+    Fixture f;
+    DmsReadScope *scope;
+    DmsReadAccess *access;
+    DmsReadScopeReport report;
+    DmsRecoveryScopeEvidence evidence;
+    DmsReadScopeStatus status;
+    FILE *reader, *receipt_stream = NULL;
+    HANDLE h, moved_handle;
+    char receipt[MAX_PATH], target[MAX_PATH], slot[MAX_PATH], stage[MAX_PATH], missing[MAX_PATH];
+    int ready, moved = 0;
+    ready = initialize(&f, 80 + mode);
+    check(ready, "initialize archive-scope fixture");
+    if (!ready) { cleanup(&f); return; }
+    close_objects(&f);
+    h = create_byte(&f, DMS_RECOVERY_RECEIPT_LEAF, 'R');
+    ready = h != INVALID_HANDLE_VALUE;
+    if (ready) CloseHandle(h);
+    check(ready, "create synthetic receipt");
+    if (!ready) { cleanup(&f); return; }
+    path(&f, DMS_RECOVERY_RECEIPT_LEAF, receipt);
+    path(&f, "DMSR0000.RCV", target);
+    path(&f, f.leaf[0], slot);
+    path(&f, f.leaf[2], stage);
+    path(&f, f.leaf[1], missing);
+
+    scope = dms_read_scope_create_archive(receipt, 0);
+    check(scope != NULL, "create strict receipt-only DELETE scope");
+    if (!scope) { cleanup(&f); return; }
+    access = dms_read_scope_access(scope);
+    reader = access->open(access->context, receipt);
+    ready = reader && fgetc(reader) == 'R' && fgetc(reader) == EOF;
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "initial receipt read");
+    reader = access->open(access->context, slot);
+    ready = reader && fgetc(reader) == 'O';
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "hold original game object");
+    reader = access->open(access->context, stage);
+    ready = reader && fgetc(reader) == 'S';
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "hold stage game object");
+    check(!access->open(access->context, missing), "cache missing backup");
+    check(dms_read_scope_recovery_evidence(scope, &evidence) && evidence.count == 4,
+          "strict archive scope exports ordinary comparable evidence");
+    check(!DeleteFileA(receipt) && !DeleteFileA(slot) && !DeleteFileA(stage),
+          "held receipt and game objects deny ordinary deletion");
+    ready = dms_read_scope_archive_handoff(scope, &receipt_stream);
+    check(ready, "archive handoff retains receipt handle");
+    if (ready) {
+        moved_handle = (HANDLE)_get_osfhandle(_fileno(receipt_stream));
+        if (mode == 1) {
+            h = create_byte(&f, "DMSR0000.RCV", 'X');
+            check(h != INVALID_HANDLE_VALUE, "late synthetic archive collision");
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        }
+        moved = move_handle_no_replace(&f, moved_handle, "DMSR0000.RCV");
+        check(moved == (mode != 1), "one no-replace attempt");
+        check(matches_handle_leaf(&f, moved_handle,
+            moved ? "DMSR0000.RCV" : DMS_RECOVERY_RECEIPT_LEAF),
+            "same receipt object at observed name");
+        reader = access->open(access->context, receipt);
+        ready = reader == receipt_stream && fgetc(reader) == 'R' && fgetc(reader) == EOF;
+        if (reader) ready = access->close(access->context, reader) == 0 && ready;
+        check(ready, "reread held receipt through original cache key");
+        if (mode == 2 || mode == 3) {
+            h = create_byte(&f, mode == 2 ? DMS_RECOVERY_RECEIPT_LEAF : f.leaf[1], 'N');
+            check(h != INVALID_HANDLE_VALUE, "late active or missing leaf appears");
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        }
+        if (mode == 4)
+            check(!access->open(access->context, target), "new path forbidden after handoff");
+    }
+    status = moved ? dms_read_scope_archive_finish(scope, target, &report) :
+        dms_read_scope_finish(scope, &report);
+    check(status == (mode == 2 || mode == 3 ? DMS_SCOPE_CHANGED :
+        mode == 4 ? DMS_SCOPE_BUSY : DMS_SCOPE_STABLE_OBSERVED),
+        "archive finish checks new binding, old absence and all cached dependencies");
+    if (mode == 1) {
+        h = open_byte(&f, "DMSR0000.RCV", GENERIC_READ);
+        check(byte_is(h, 'X'), "late collision remains untouched");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    }
+    h = open_byte(&f, f.leaf[0], GENERIC_READ);
+    check(byte_is(h, 'O'), "original byte preserved");
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    h = open_byte(&f, f.leaf[2], GENERIC_READ);
+    check(byte_is(h, 'S'), "stage byte preserved");
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
     cleanup(&f);
 }
 
@@ -1248,13 +1327,14 @@ static int confirm_v2_cli(const char *saves, const char *game, const char *sourc
 /* Same real UI gap as the recovery confirmation, but a distinct
    terminal disposition and explicitly selected archive number. */
 static int archive_v2_cli(const char *saves, const char *game, const char *number,
-    const char *source)
+    const char *source, int execute)
 {
     DmsBoundRecoveryReport r, repeated;
+    DmsBoundArchiveMoveReport move, repeat_move;
     DmsBoundV2ArchiveOffer *shown;
     DmsArchiveOffer kind;
     DmsArchiveChoice choice;
-    DmsRecoveryConfirmation result, repeat;
+    int result, repeat;
     char line[32], *end;
     unsigned long n = strtoul(number, &end, 10);
     if (end == number || *end || n > DMS_ARCHIVE_COUNT) return 2;
@@ -1270,15 +1350,26 @@ static int archive_v2_cli(const char *saves, const char *game, const char *numbe
     else if (!strcmp(line, "stage\n")) choice = DMS_ARCHIVE_ACCEPT_STAGE;
     else if (!strcmp(line, "cancel\n")) choice = DMS_ARCHIVE_CANCEL;
     else choice = (DmsArchiveChoice)99;
-    result = dms_d1_bound_v2_archive_confirm(&shown, choice, saves, game, source, &r);
-    repeat = dms_d1_bound_v2_archive_confirm(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
-        saves, game, source, &repeated);
+    memset(&move, 0, sizeof(move));
+    if (execute) {
+        result = (int)dms_d1_bound_v2_archive_execute(&shown, choice, saves, game, source, &move);
+        repeat = (int)dms_d1_bound_v2_archive_execute(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+            saves, game, source, &repeat_move);
+        r = move.recovery; repeated = repeat_move.recovery;
+    } else {
+        result = (int)dms_d1_bound_v2_archive_confirm(&shown, choice, saves, game, source, &r);
+        repeat = (int)dms_d1_bound_v2_archive_confirm(&shown, DMS_ARCHIVE_ACCEPT_ORIGINAL,
+            saves, game, source, &repeated);
+    }
     printf("confirmation=%d status=%d state=%d scope=%d opened=%u "
-           "evidence=%d pending=%u/%u repeat=%d repeat_opened=%u consumed=%d\n",
+           "evidence=%d pending=%u/%u repeat=%d repeat_opened=%u consumed=%d",
            (int)result, (int)r.status, (int)r.state, (int)r.scope.status,
            r.scope.opened, r.evidence_matched, r.pair.original.candidate.pending,
            r.pair.staged.candidate.pending, (int)repeat, repeated.scope.opened,
            shown == NULL);
+    if (execute) printf(" attempted=%d renamed=%d error=%lu",
+        move.attempted, move.renamed, move.win32_error);
+    printf("\n");
     return result == DMS_CONFIRM_MATCHED ? 3 :
            result == DMS_CONFIRM_CANCELLED ? 0 : 1;
 }
@@ -1308,6 +1399,7 @@ int main(int argc, char **argv)
     DmsD1EditIntent intent;
     DmsBoundRecoveryReport report;
     DmsReceiptPrepareReport prepare;
+    DmsBoundArchiveMoveReport move;
     if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
         return receipt_child(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--bound-recovery"))
@@ -1323,7 +1415,9 @@ int main(int argc, char **argv)
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v2-recovery"))
         return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v2-archive"))
-        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL);
+        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0);
+    if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--execute-v2-archive"))
+        return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
         return prepare_v2_cli(argv + 2, &intent);
@@ -1360,7 +1454,14 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
           "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
           "V2 archive requires a previously offered snapshot");
+    check(dms_d1_bound_v2_archive_execute(NULL, DMS_ARCHIVE_CANCEL,
+          NULL, NULL, NULL, &move) == DMS_ARCHIVE_MOVE_CANCELLED &&
+          !move.attempted && !move.recovery.scope.opened, "archive execute cancel has no I/O");
+    check(dms_d1_bound_v2_archive_execute(NULL, DMS_ARCHIVE_ACCEPT_STAGE,
+          "unused", "unused", NULL, &move) == DMS_ARCHIVE_MOVE_UNAVAILABLE &&
+          !move.attempted && !move.recovery.scope.opened, "archive execute requires offer");
     test_relative();
+    for (mode = 0; mode < 5; ++mode) test_archive_scope(mode);
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
     for (mode = 0; mode < 10; ++mode) test_receipt_crash(mode);

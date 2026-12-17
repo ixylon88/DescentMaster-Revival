@@ -208,7 +208,7 @@ struct DmsReadScope {
     ScopeEntry entries[RESTORE_CAPACITY];
     unsigned int count;
     char *rotation_original;
-    int frozen;
+    int frozen; /* 1 rotation handoff, 2 archive handoff (cached reads only) */
     int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
     unsigned int rotation_old_index, rotation_stage_index;
 };
@@ -226,7 +226,7 @@ static FILE *borrow(void *context, const char *path)
     ScopeEntry *e;
     unsigned int i;
     if (s->report.status != DMS_SCOPE_UNCHECKED) return hold(s, s->report.status);
-    if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
+    if (s->frozen == 1) return hold(s, DMS_SCOPE_BUSY);
     if (!path || !*path) return hold(s, DMS_SCOPE_ARGUMENT);
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
@@ -242,6 +242,7 @@ static FILE *borrow(void *context, const char *path)
         e->borrowed = 1;
         return e->stream;
     }
+    if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
     if (s->count == (s->recovery == 2 ? RESTORE_CAPACITY :
         s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY))
         return hold(s, DMS_SCOPE_CAPACITY);
@@ -330,6 +331,13 @@ DmsReadScope *dms_read_scope_create_recovery(int with_restore_source)
 #endif
 }
 
+DmsReadScope *dms_read_scope_create_archive(const char *receipt, int with_restore_source)
+{
+    DmsReadScope *s = dms_read_scope_create_rotation(receipt);
+    if (s) s->recovery = with_restore_source ? 2 : 1;
+    return s;
+}
+
 DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
 {
     return s ? &s->access : NULL;
@@ -407,12 +415,13 @@ int dms_read_scope_recovery_evidence(DmsReadScope *s,
     DmsRecoveryScopeEntry *dest;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!s || !s->recovery || s->count > DMS_RECOVERY_SCOPE_MAX ||
+    if (!s || !s->recovery || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
         dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         dest = &out->entry[i];
-        if (strlen(e->path) >= sizeof(dest->path) || e->stage || e->rotation)
+        if (strlen(e->path) >= sizeof(dest->path) || e->stage ||
+            (e->rotation && (!s->rotation_original || strcmp(e->path, s->rotation_original))))
             return 0;
         strcpy(dest->path, e->path);
         dest->present = e->stream != NULL;
@@ -487,11 +496,55 @@ DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *s,
     const char *original_name, const char *stage_name, DmsReadScopeReport *out)
 {
     if (s) {
-        if (!s->frozen || !original_name || !*original_name ||
+        if (s->frozen != 1 || !original_name || !*original_name ||
             !stage_name || !*stage_name || !strcmp(original_name, stage_name))
             hold(s, DMS_SCOPE_ARGUMENT);
         else
             (void)check_bindings(s, original_name, stage_name);
+    }
+    return close_scope(s, out);
+}
+
+/* A receipt-only handoff keeps the cache keyed by the original name.
+   The cached stream may be re-read after rename, without reopening by
+   either path; every new acquisition is refused. */
+int dms_read_scope_archive_handoff(DmsReadScope *s, FILE **receipt)
+{
+    unsigned int i;
+    if (receipt) *receipt = NULL;
+    if (!s || !s->recovery || !s->rotation_original || !receipt || s->frozen) {
+        if (s) hold(s, DMS_SCOPE_ARGUMENT);
+        return 0;
+    }
+    if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
+    for (i = 0U; i < s->count; ++i) {
+        ScopeEntry *e = &s->entries[i];
+        if (!e->rotation || !e->stream || e->stage ||
+            strcmp(e->path, s->rotation_original)) continue;
+        s->rotation_old_index = i;
+        s->frozen = 2;
+        *receipt = e->stream;
+        return 1;
+    }
+    hold(s, DMS_SCOPE_ARGUMENT);
+    return 0;
+}
+
+DmsReadScopeStatus dms_read_scope_archive_finish(DmsReadScope *s,
+    const char *archive_name, DmsReadScopeReport *out)
+{
+    FileInfo named;
+    if (s) {
+        if (s->frozen != 2 || !archive_name || !*archive_name ||
+            !strcmp(archive_name, s->rotation_original))
+            hold(s, DMS_SCOPE_ARGUMENT);
+        else {
+            /* Exactly one override; all other cached bindings (including
+               missing leaves) are still checked against their old paths. */
+            (void)check_bindings(s, archive_name, NULL);
+            if (path_info(s->rotation_original, &named, 1, 1) != 0)
+                hold(s, DMS_SCOPE_CHANGED);
+        }
     }
     return close_scope(s, out);
 }
@@ -676,7 +729,7 @@ int dms_read_scope_rotation_handoff(DmsReadScope *s, const char *stage,
     unsigned int i, old_index = SCOPE_CAPACITY, stage_index = SCOPE_CAPACITY;
     if (original_stream) *original_stream = NULL;
     if (stage_stream) *stage_stream = NULL;
-    if (!s || !s->rotation_original || !stage || !original_stream ||
+    if (!s || s->recovery || !s->rotation_original || !stage || !original_stream ||
         !stage_stream || original_stream == stage_stream) {
         if (s) hold(s, DMS_SCOPE_ARGUMENT);
         return 0;

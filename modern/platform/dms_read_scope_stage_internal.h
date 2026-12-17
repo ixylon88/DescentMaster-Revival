@@ -62,4 +62,16 @@ int dms_read_scope_rotation_handoff(DmsReadScope *scope, const char *stage,
 DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *scope,
     const char *original_name, const char *stage_name, DmsReadScopeReport *report);
 
+/* Receipt-only strict recovery scope, with DELETE and sharing zero on
+   exactly the designated active receipt. No stage creation or game
+   rotation. Handoff requires stable bindings; subsequent borrows may
+   only use existing cache keys. After successful rename, finish
+   verifies the new receipt name AND absence of the old active name
+   while still holding every stream. On failed/no rename use ordinary
+   finish. No rename or authorization is performed by the scope. */
+DmsReadScope *dms_read_scope_create_archive(const char *receipt, int with_restore_source);
+int dms_read_scope_archive_handoff(DmsReadScope *scope, FILE **receipt);
+DmsReadScopeStatus dms_read_scope_archive_finish(DmsReadScope *scope,
+    const char *archive_name, DmsReadScopeReport *report);
+
 #endif

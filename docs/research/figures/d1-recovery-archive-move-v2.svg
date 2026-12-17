@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460">
+  <title>Receipt-only Archivierung mit durchgehend gehaltenen Handles</title>
+  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#475569"/></marker></defs>
+  <rect width="900" height="460" rx="15" fill="#f8fafc"/>
+  <g font-family="sans-serif" font-size="15" fill="#172b4d" text-anchor="middle">
+    <text x="450" y="29" font-size="21" font-weight="bold">Nur der Receipt ändert seinen Namen</text>
+    <rect x="22" y="45" width="856" height="48" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="450" y="66" font-weight="bold">Gezeigtes Angebot, bestätigter Endzustand und feste Archivnummer</text>
+    <text x="450" y="84" font-size="13">Alle Handles der ersten Beobachtung sind bereits geschlossen.</text>
+    <path d="M450 93V115" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="23" y="115" width="854" height="271" rx="12" fill="#fff" stroke="#15803d" stroke-width="2"/>
+    <text x="450" y="137" font-weight="bold" fill="#166534">Frischer Scope — alle Datenhandles bleiben bis Finish geöffnet</text>
+    <rect x="42" y="148" width="816" height="55" rx="8" fill="#dcfce7" stroke="#15803d"/>
+    <text x="450" y="171" font-weight="bold">Paar + gespeicherter Intent + exakte Evidenz + freies Ziel</text>
+    <text x="450" y="191">Nur aktiver Receipt: READ + DELETE · alle anderen: read-only</text>
+    <path d="M450 203V221" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="50" y="224" width="270" height="72" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="185" y="249" font-weight="bold">DMSRCV.BIN</text>
+    <text x="185" y="271">384 Bytes · Datei-ID R</text>
+    <rect x="580" y="224" width="270" height="72" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="715" y="249" font-weight="bold">DMSRnnnn.RCV</text>
+    <text x="715" y="271">dieselben Bytes · dieselbe ID R</text>
+    <path d="M322 260H575" stroke="#475569" stroke-width="3" marker-end="url(#a)"/>
+    <text x="450" y="249" font-size="14" font-weight="bold">No-Replace-Rename</text>
+    <text x="450" y="282" font-size="13">ein Versuch, kein Fallback</text>
+    <rect x="50" y="306" width="800" height="31" rx="6" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="450" y="327">Original, Stage, Backup-Zuordnung und Ressourcen bleiben unverändert</text>
+    <path d="M450 337V347" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="50" y="347" width="800" height="28" rx="6" fill="#dcfce7" stroke="#15803d"/>
+    <text x="450" y="366">Finish: Archiv-ID + Bytes + übrige Bindungen + aktiver Name abwesend</text>
+    <path d="M450 386V402" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+    <rect x="24" y="402" width="421" height="43" rx="8" fill="#dcfce7" stroke="#15803d"/>
+    <text x="234" y="428" font-weight="bold">COMPLETED: beobachteter Abschluss</text>
+    <rect x="455" y="402" width="421" height="43" rx="8" fill="#fee2e2" stroke="#b91c1c"/>
+    <text x="665" y="428" font-weight="bold">HOLD / UNVERIFIED: kein Retry, kein Rollback</text>
+  </g>
+</svg>
