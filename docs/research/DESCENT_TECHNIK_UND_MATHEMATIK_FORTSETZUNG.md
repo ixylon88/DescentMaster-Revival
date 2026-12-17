@@ -4222,14 +4222,34 @@ Editor (Pending 3/3 bleibt).
 [Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
 [Scope](../../modern/platform/dms_read_scope.c),
 [Python-Treiber](../../modern/tools/verify_d1_activation_interrupt_v2.py).
-Geplant: 28 echte Prozessabbrüche und 117 weitere Beobachtungen bzw.
+28 echte Prozessabbrüche und 117 weitere Beobachtungen bzw.
 CLI-Prüfungen. Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
 113/113 Linux-Scope, 1673/1673 Rotationsmodell, 2842/2842 Review und
 22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
 Differenzen und 27 Paarbeobachtungen bestanden. Normale Linux-
 Diagnose enthält kein Prüfpunktsymbol (`nm`); Python-Syntax und
-SVG-XML geprüft. Native Ausführung in Windows-CI; keine privaten
-Referenzdaten oder Originalspiel-Ladetests.
+SVG-XML geprüft; die vier Profilgeneratoren lokal importiert und
+die Gleich-/Ungleichheit der Bytes geprüft.
+**CI (Code-Commit `ad1202980add508c5a218e98cc3d1e89ec62fe6c`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542798)
+GCC/Linux und MSVC/x86 grün. **145/145 neue Beobachtungen**:
+28 echte abrupte Prozessabbrüche (je sieben pro Profil), 16 Holds
+wegen fehlendem/ungültigem Receipt, 12 gebundene INCOMPLETE-
+Beobachtungen, 24 erneute Aktivierungs-Holds, 24 unverfügbare
+Rückführungen, 20 unverfügbare Archivierungen, 4 explizit
+bestätigte Lücken-Rückführungen, 4 lesende Beobachtungen danach,
+8 explizit bestätigte terminale Archivierungen und 5 CLI-Holds.
+Alle Byte-/Datei-ID-/Receipt-Orakel bestanden. 735/735 native
+Handle-Fähigkeitsprüfungen, 111/111 Windows-Scope; beide
+Plattformen 1673/1673 Rotationsmodell, 2842/2842 Review und
+22122/22122 Archivmodell. Bisherige native Matrizen erneut grün:
+84/84 Receipt-Vorbereitung, 74/74 kontinuierliche Vorbereitung,
+78/78 Aktivierung, 89/89 Recovery, 49/49 Gap-Bestätigung,
+66/66 Archivbestätigung, 70/70 Archiv-Ausführung, 53/53
+Rückführung.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542867)
+grün (ohne Ausführung der nativen Abbruchdiagnostik).
+Keine privaten Referenzdaten oder Originalspiel-Ladetests.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

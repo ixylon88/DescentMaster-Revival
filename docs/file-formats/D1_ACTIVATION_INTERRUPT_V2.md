@@ -101,4 +101,23 @@ ancestor binding claim. No production write gate; pending remains
 2842/2842 recovery review, 22122/22122 archive; previous Stage matrix,
 33 review differentials and 27 pair observations passed. The ordinary
 Linux diagnostic has no checkpoint symbol (`nm`). Python 3.12 syntax
-and SVG XML checked. Actual Windows execution is to be verified in CI.
+and SVG XML checked. The four profile generators were also imported
+locally and the changed/unchanged byte relationships verified.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542798)
+for code commit `ad1202980add508c5a218e98cc3d1e89ec62fe6c` passed
+GCC/Linux and MSVC/x86. **145/145 new observations**, including 28
+actual abrupt process terminations (seven per profile), 16 missing/
+invalid receipt holds, 12 receipt-bound incomplete observations,
+24 repeat activation holds, 24 unavailable returns, 20 unavailable
+archives, 4 confirmed gap returns, 4 fresh returned-original
+observations, 8 confirmed terminal archives and 5 CLI rejects.
+All snapshot/identity and independent wire comparisons passed.
+Win32 handle suite 735/735, Scope 111/111; both platforms 1673/1673
+activation model, 2842/2842 review, 22122/22122 archive. Existing
+native matrices again passed 84/84 receipt preparation, 74/74
+continuous preparation, 78/78 forward activation, 89/89 recovery,
+49/49 gap confirmation, 66/66 archive confirmation, 70/70 archive
+execution and 53/53 return.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50125542867)
+passed (without running Win32 checkpoint diagnostics).
