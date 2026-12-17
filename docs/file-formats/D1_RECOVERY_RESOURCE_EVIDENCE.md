@@ -92,14 +92,31 @@ Run all four existing modes against the MSVC/x86 diagnostic:
     python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --archive
     python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --execute-archive
 
-Expected additions: eight per gap mode, sixteen per archive mode
-(two terminal layouts), 48 additional observations in all (36
-content holds and 12 positive controls). Actual MSVC execution in
-CI remains to be verified. Local GCC 14.2 strict C89/UBSan:
+Eight per gap mode, sixteen per archive mode (two terminal
+layouts), 48 additional observations in all (36 content holds and
+12 positive controls). Local GCC 14.2 strict C89/UBSan:
 332/332 structure, 113/113 Linux scope, 1673/1673 activation model,
 2842/2842 recovery review and 22122/22122 archive; previous Stage
 matrix, 33 review differentials and 27 pair observations passed.
 Python syntax and SVG XML checked.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50129247512)
+for code commit `9b3097d0a5982696e8d0daba0b7438496195460e` passed
+GCC/Linux and MSVC/x86. **48/48 new native observations**:
+36 resource-content changes held (12 selected PIG/base HOG, 24
+consulted MSN/fallback HOG), 6 unconsulted-file controls matched,
+6 restored-byte controls matched. Every metadata/byte comparison
+and independent current review passed; no stale case attempted a
+rename. Extended matrices: gap confirmation 57/57 (previously
+49), return execution 61/61 (53), archive confirmation 82/82 (66),
+archive execution 86/86 (70). Existing native receipt preparation
+84/84, continuous preparation 74/74, activation 78/78, actual
+process-interruption 145/145 and fresh recovery 89/89 all passed.
+735/735 native handle capability, 111/111 Windows scope, both
+hosts 1673/1673 activation model, 2842/2842 review and 22122/22122
+archive model.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50129246899)
+passed (without running these native content checks).
 
 This binds the contents **now, across the offered decision**.
 It cannot establish that the current resource bytes are those used

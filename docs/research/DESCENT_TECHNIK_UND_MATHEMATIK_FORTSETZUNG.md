@@ -4303,13 +4303,30 @@ Pending weiter 3/3.
 in allen vier bisherigen Bestätigungs-/Ausführungsmodi. Die neuen
 Fälle prüfen identische rohe Win32-Metadaten nach In-place-Mutation
 und weiterhin erfolgreiches frisches lesendes Recovery. 48
-zusätzliche Beobachtungen geplant (36 Inhalts-Holds, 12 positive
+zusätzliche Beobachtungen (36 Inhalts-Holds, 12 positive
 Kontrollen). Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
 113/113 Linux-Scope, 1673/1673 Rotationsmodell, 2842/2842 Review,
 22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
 Differenzen und 27 Paarbeobachtungen bestanden. Python-Syntax und
-SVG-XML geprüft; native Ausführung in Windows-CI. Keine privaten
-Referenzdaten oder neuen Originalspiel-Ladetests.
+SVG-XML geprüft.
+**CI (Code-Commit `9b3097d0a5982696e8d0daba0b7438496195460e`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50129247512)
+GCC/Linux und MSVC/x86 grün. **48/48 neue native Beobachtungen**:
+36 Inhalts-Holds (12 PIG/gewähltes Basis-HOG, 24 konsultierte
+MSN/alternative HOGs), 6 Matches für unkonsultierte Datei, 6
+Matches für wiederhergestellte Bytes. Alle rohen Metadaten-,
+Byte- und unabhängigen aktuellen Review-Prüfungen bestanden;
+kein Move-Versuch bei STALE. Erweiterte Matrizen 57/57
+Gap-Bestätigung, 61/61 Rückführung, 82/82 Archivbestätigung,
+86/86 Archiv-Ausführung. Vorherige 84/84 Receipt-Vorbereitung,
+74/74 kontinuierliche Vorbereitung, 78/78 Aktivierung, 145/145
+Prozessabbruch-Beobachtungen und 89/89 Recovery erneut grün.
+735/735 native Handle-Fähigkeit, 111/111 Windows-Scope; beide
+Plattformen 1673/1673 Rotationsmodell, 2842/2842 Review und
+22122/22122 Archivmodell.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50129246899)
+grün (ohne native Ressourcenhash-Prüfung).
+Keine privaten Referenzdaten oder neuen Originalspiel-Ladetests.
 
 ## Nächste Forschungsarbeit zu Issue #54
 
