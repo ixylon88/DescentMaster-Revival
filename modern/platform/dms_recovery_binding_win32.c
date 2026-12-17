@@ -92,24 +92,25 @@ static int directory_matches(HANDLE held, const char *path, DmsReceiptId *id)
     return CloseHandle(named) && ok;
 }
 
-static void read_receipt(DmsReadAccess *access, const char *path, DmsRecoveryProbe *p)
+static void read_receipt(DmsReadAccess *access, const char *path, DmsRecoveryProbe *p,
+    size_t wire_size)
 {
     FILE *f = DMS_READ_OPEN(access, path);
     DmsReceiptObject info;
-    unsigned char bytes[DMS_RECEIPT_SIZE + 1];
+    unsigned char bytes[DMS_RECEIPT_V2_SIZE + 1];
     size_t n, expected;
     if (!f) {
         p->receipt_lookup = errno == ENOENT ? DMS_LOOKUP_ABSENT : DMS_LOOKUP_UNKNOWN;
         return;
     }
     if (dms_win32_stream_info(f, &info)) {
-        expected = info.size_high || info.size_low > DMS_RECEIPT_SIZE ?
-            DMS_RECEIPT_SIZE + 1U : (size_t)info.size_low;
-        n = fread(bytes, 1U, sizeof(bytes), f);
+        expected = info.size_high || info.size_low > wire_size ?
+            wire_size + 1U : (size_t)info.size_low;
+        n = fread(bytes, 1U, wire_size + 1U, f);
         if (n == expected && !ferror(f)) {
             p->receipt_id = info.id;
             p->receipt_size = n;
-            if (n == DMS_RECEIPT_SIZE) memcpy(p->receipt_wire, bytes, n);
+            if (n == wire_size) memcpy(p->receipt_wire, bytes, n);
             p->receipt_lookup = DMS_LOOKUP_OBJECT;
         }
     }
@@ -133,25 +134,30 @@ static void observe_candidate(DmsReadAccess *access, const char *path,
    against the namespace separately by the scope checkpoint. */
 static void capture(DmsReadAccess *access, HANDLE held, const char *directory,
                      const char *receipt_path, DmsRecoveryProbe *p,
-                     char names[3][MAX_PATH], const DmsRecoveryProbe *expected)
+                     char names[3][MAX_PATH], const DmsRecoveryProbe *expected, int v2)
 {
     DmsActivationReceipt receipt;
+    DmsActivationReceiptV2 stored;
+    DmsRecoveryReview review;
+    size_t wire_size = v2 ? DMS_RECEIPT_V2_SIZE : DMS_RECEIPT_SIZE;
     DmsReceiptId after;
     int i;
     memset(p, 0, sizeof(*p));
     if (!directory_matches(held, directory, &p->directory)) return;
     p->directory_verified = 1;
-    read_receipt(access, receipt_path, p);
+    read_receipt(access, receipt_path, p, wire_size);
     /* On reobservation, never consult newly decoded names from a changed
        receipt. The previously acquired set is the only admissible set. */
     if (expected && (p->receipt_lookup != DMS_LOOKUP_OBJECT ||
-        p->receipt_size != DMS_RECEIPT_SIZE ||
+        p->receipt_size != wire_size ||
         !dms_receipt_id_equal(&p->receipt_id, &expected->receipt_id) ||
         !dms_receipt_id_equal(&p->directory, &expected->directory) ||
-        memcmp(p->receipt_wire, expected->receipt_wire, DMS_RECEIPT_SIZE))) return;
+        memcmp(p->receipt_wire, expected->receipt_wire, wire_size))) return;
     /* Never consult a leaf from an invalid/unbound receipt. */
-    if (dms_recovery_review(p).discovery == DMS_DISC_OBSERVED &&
-        dms_receipt_decode(p->receipt_wire, p->receipt_size, &receipt)) {
+    review = v2 ? dms_recovery_review_v2(p, &stored) : dms_recovery_review(p);
+    if (review.discovery == DMS_DISC_OBSERVED) {
+        if (v2) receipt = stored.pair;
+        else if (!dms_receipt_decode(p->receipt_wire, p->receipt_size, &receipt)) return;
         for (i = 0; i < 3; ++i) {
             if (join(names[i], directory, receipt.leaf[i]))
                 observe_candidate(access, names[i], &p->name[i]);
@@ -204,7 +210,7 @@ static int distinct_source(const DmsRecoveryProbe *p, const DmsReceiptObject *so
 }
 
 typedef enum RecoveryMode {
-    RECOVERY_PAIR, RECOVERY_SAVE, RECOVERY_RESTORE
+    RECOVERY_PAIR, RECOVERY_SAVE, RECOVERY_RESTORE, RECOVERY_V2
 } RecoveryMode;
 
 static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
@@ -219,9 +225,10 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     HANDLE source_handle = INVALID_HANDLE_VALUE;
     DmsReceiptId save_id, game_id, source_id, after;
     DmsRecoveryCandidate source_before, source_after;
-    int source_bound = 0;
+    int source_bound = 0, v2 = mode == RECOVERY_V2;
     DmsRecoveryProbe initial, final;
     DmsRecoveryReview review;
+    DmsActivationReceiptV2 stored;
     DmsD1PairOperation operation;
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
@@ -244,20 +251,36 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     if (!directory_matches(save_handle, saves, &save_id) ||
         !directory_matches(game_handle, game, &game_id)) goto done;
 
-    scope = dms_read_scope_create_recovery(out->restore_required);
+    scope = dms_read_scope_create_recovery(out->restore_required || (v2 && backup_source));
     if (!scope) goto done;
     access = dms_read_scope_access(scope);
-    capture(access, save_handle, saves, receipt, &initial, names, NULL);
-    review = dms_recovery_review(&initial);
+    capture(access, save_handle, saves, receipt, &initial, names, NULL, v2);
+    review = v2 ? dms_recovery_review_v2(&initial, &stored) : dms_recovery_review(&initial);
     out->discovery = review.discovery;
     out->state = review.state;
     if (review.discovery != DMS_DISC_OBSERVED) {
         out->status = DMS_BOUND_DISCOVERY_HELD;
         goto done;
     }
-    if (!dms_recovery_select_pair(&initial, &out->selection)) {
+    if (v2 ? !dms_recovery_select_pair_v2(&initial, &out->selection) :
+             !dms_recovery_select_pair(&initial, &out->selection)) {
         out->status = DMS_BOUND_NAMESPACE_HELD;
         goto done;
+    }
+    if (v2) {
+        out->edit_required = stored.pair.operation == 1U;
+        out->restore_required = stored.pair.operation == 2U;
+        if (out->edit_required) {
+            if (backup_source) {
+                out->status = DMS_BOUND_ARGUMENT;
+                goto done;
+            }
+            intent = &stored.intent.save;
+        } else if (!local_source(backup_source, source, source_dir)) {
+            out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
+            out->status = DMS_BOUND_RESTORE_HELD;
+            goto done;
+        }
     }
     /* The selected name entries are held in the same scope. A cache
        borrow rewinds that exact FILE, with no second data acquisition. */
@@ -288,16 +311,23 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
             if (source_before.lookup == DMS_LOOKUP_OBJECT) {
                 if (!distinct_source(&initial, &source_before.object))
                     out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
-                else if (dms_read_scope_check(scope) == DMS_SCOPE_STABLE_OBSERVED)
+                else if (v2 &&
+                    (!dms_receipt_id_equal(&source_id, &stored.intent.restore.parent) ||
+                     !dms_receipt_object_equal(&source_before.object, &stored.intent.restore.source)))
+                    out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
+                else if (dms_read_scope_check(scope) == DMS_SCOPE_STABLE_OBSERVED) {
+                    out->restore_record_matched = v2;
                     check_restore(access, source, names[out->selection.staged], out);
+                }
             }
         }
     }
 
     /* Re-read receipt and re-hash actual held files, not the original
        snapshot. These observations are NOT a second UI confirmation. */
-    capture(access, save_handle, saves, receipt, &final, names, &initial);
-    if (!dms_recovery_same_evidence(&initial, &final)) {
+    capture(access, save_handle, saves, receipt, &final, names, &initial, v2);
+    if (v2 ? !dms_recovery_same_evidence_v2(&initial, &final) :
+             !dms_recovery_same_evidence(&initial, &final)) {
         out->status = DMS_BOUND_EVIDENCE_HELD;
         goto done;
     }
@@ -319,7 +349,8 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         out->edit_status != DMS_D1_INTEGRITY_OK))
         out->status = DMS_BOUND_EDIT_HELD;
     else if (out->restore_required && (!out->restore_checked ||
-        !out->restore_reobserved || out->restore_status != DMS_D1_INTEGRITY_OK))
+        !out->restore_reobserved || (v2 && !out->restore_record_matched) ||
+        out->restore_status != DMS_D1_INTEGRITY_OK))
         out->status = DMS_BOUND_RESTORE_HELD;
     else out->status = DMS_BOUND_INCOMPLETE;
 done:
@@ -344,6 +375,7 @@ done:
     if (out->status == DMS_BOUND_SCOPE_HELD) {
         out->evidence_matched = 0;
         out->restore_reobserved = 0;
+        out->restore_record_matched = 0;
     }
     return out->status;
 }
@@ -367,6 +399,12 @@ DmsBoundRecoveryStatus dms_d1_bound_restore_recovery(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
     return bound_recovery(save_dir, game_dir, RECOVERY_RESTORE, NULL, backup_source, out);
+}
+
+DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    return bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out);
 }
 
 /* The pre-transaction namespace has two held objects and an observed

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="670" viewBox="0 0 960 670" role="img" aria-labelledby="title desc">
+  <title id="title">Schema-2-Recovery: dieselbe Absicht erneut prüfen</title>
+  <desc id="desc">Receipt und Namensrollen prüfen; gespeicherte Save-Absicht oder ausgewählte Restore-Quelle unabhängig vergleichen. Erneute Beobachtung führt nur zu INCOMPLETE, nicht zu einer Schreibfreigabe.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#465b70"/></marker></defs>
+  <rect width="960" height="670" rx="18" fill="#f8fafc"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#19334a">
+    <text x="480" y="36" font-size="23" font-weight="bold">Schema 2: Recovery prüft die gespeicherte Absicht</text>
+    <g stroke="#718191" stroke-width="1.5">
+      <rect x="282" y="58" width="396" height="65" rx="12" fill="#e8edf1"/>
+      <rect x="282" y="154" width="396" height="66" rx="12" fill="#dff2e3"/>
+      <path d="M480 246L562 282L480 318L398 282Z" fill="#fff0c2"/>
+      <rect x="52" y="346" width="400" height="116" rx="12" fill="#dff2e3"/>
+      <rect x="508" y="346" width="400" height="116" rx="12" fill="#dff2e3"/>
+      <rect x="261" y="499" width="438" height="64" rx="12" fill="#dff2e3"/>
+      <rect x="261" y="595" width="438" height="52" rx="12" fill="#d9ebff"/>
+    </g>
+    <g fill="none" stroke="#465b70" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M480 123V154"/><path d="M480 220V246"/>
+      <path d="M398 282H252V346"/><path d="M562 282H708V346"/>
+      <path d="M252 462V480H480V499"/><path d="M708 462V480H480"/>
+      <path d="M480 563V595"/>
+    </g>
+    <g font-size="17">
+      <text x="480" y="84" font-weight="bold">DMSRCV.BIN · 384 Bytes</text>
+      <text x="480" y="108">Verzeichnis, O/S, Rollen, abgesicherte Struktur</text>
+      <text x="480" y="180" font-weight="bold">Rollen aus den tatsächlichen Datei-IDs</text>
+      <text x="480" y="204">Beide DGSS-Kandidaten + Spielressourcen</text>
+      <text x="480" y="287" font-weight="bold">Operation?</text>
+      <text x="325" y="272" font-weight="bold">Save</text>
+      <text x="638" y="272" font-weight="bold">Restore</text>
+      <text x="252" y="374" font-weight="bold">Gespeicherte Edit-Absicht</text>
+      <text x="252" y="401">O + Intent → Sollbytes</text>
+      <text x="252" y="426">Sollbytes = tatsächlicher Stage?</text>
+      <text x="252" y="450" font-size="15">Auch alle unveränderten Bytes und EOF</text>
+      <text x="708" y="374" font-weight="bold">Explizit erneut ausgewählte Quelle</text>
+      <text x="708" y="401">Parent-ID + Datei-ID + Größe + SHA-256</text>
+      <text x="708" y="426">Quelle = gespeicherter Fingerabdruck?</text>
+      <text x="708" y="450" font-size="15">Anschließend tatsächliche Quellbytes = Stage</text>
+      <text x="480" y="524" font-weight="bold">Alle Belege erneut auf gehaltenen Handles</text>
+      <text x="480" y="548">Vollständige Receipt-Bytes, IDs, Hashes, Bindungen</text>
+      <text x="480" y="617" font-weight="bold">INCOMPLETE · pending 3/3</text>
+      <text x="480" y="639" font-size="15">Keine Rotation, kein Archiv, keine Schreibfreigabe</text>
+    </g>
+    <text x="24" y="655" text-anchor="start" font-size="13" fill="#864422">Jede fehlgeschlagene Prüfung: HOLD</text>
+  </g>
+</svg>

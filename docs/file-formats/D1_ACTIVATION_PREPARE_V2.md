@@ -137,3 +137,5 @@ Windows 2921/7056 (wide-host-only tests omitted).
 [Experimental Open Watcom/x86 build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50073230164)
 passed, not executing the new Win32 diagnostic.
 No new private save data or game-load testing.
+
+**Continuation:** [Read-only schema-2 recovery](D1_RECOVERY_RECEIPT_V2.md).

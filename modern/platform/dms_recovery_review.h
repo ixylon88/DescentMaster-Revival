@@ -23,14 +23,14 @@ typedef struct DmsRecoveryCandidate {
    receipt and object evidence via held handles, distinguish genuine
    absence from access failure, and check name/handle binding. Receipt
    size may exceed the array capacity to signal invalid length; only
-   the exact 320-byte case is decoded. */
+   the exact size of the explicitly selected schema is decoded. */
 typedef struct DmsRecoveryProbe {
     int directory_verified;
     DmsReceiptId directory;
     DmsRecoveryLookup receipt_lookup;
     DmsReceiptId receipt_id;
     size_t receipt_size;
-    unsigned char receipt_wire[DMS_RECEIPT_SIZE];
+    unsigned char receipt_wire[DMS_RECEIPT_V2_SIZE];
     DmsRecoveryCandidate name[3];
 } DmsRecoveryProbe;
 
@@ -59,6 +59,11 @@ typedef struct DmsRecoveryReview {
    not imply edit safety or the absence of orphaned artifacts. */
 DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *probe);
 
+/* Explicit schema 2: no fallback and no actionable offer, even in the gap.
+   If decoded is supplied, it is populated only on OBSERVED discovery. */
+DmsRecoveryReview dms_recovery_review_v2(const DmsRecoveryProbe *probe,
+    DmsActivationReceiptV2 *decoded);
+
 /* Map only the two terminal states and the recoverable gap to the
    original/stage name indices. The operation is read from the verified
    receipt, never supplied by the caller. No offer or authorization. */
@@ -69,6 +74,8 @@ typedef struct DmsRecoveryPairSelection {
 
 int dms_recovery_select_pair(const DmsRecoveryProbe *probe,
                              DmsRecoveryPairSelection *selection);
+int dms_recovery_select_pair_v2(const DmsRecoveryProbe *probe,
+                                DmsRecoveryPairSelection *selection);
 
 /* Exact known evidence equality, including separately observed receipt ID.
    A copy of a snapshot is not proof of fresh I/O. May also compare a
@@ -76,6 +83,8 @@ int dms_recovery_select_pair(const DmsRecoveryProbe *probe,
    the actual leaves. Unknown evidence never matches. */
 int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
                                const DmsRecoveryProbe *fresh);
+int dms_recovery_same_evidence_v2(const DmsRecoveryProbe *shown,
+                                  const DmsRecoveryProbe *fresh);
 
 typedef enum DmsRecoveryChoice {
     DMS_CHOICE_CANCEL = 0,

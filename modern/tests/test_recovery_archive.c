@@ -57,6 +57,7 @@ int main(void)
     DmsArchiveProbe p, fresh, shown;
     DmsArchiveAfter after;
     DmsActivationReceipt r, changed;
+    DmsActivationReceiptV2 v2;
     DmsArchiveOffer expect;
     DmsArchiveChoice choice;
     int a, b, c, validation, destination, op;
@@ -169,6 +170,22 @@ int main(void)
     check(!dms_recovery_archive_completed(&shown, &after), "archive missing");
     check(!dms_recovery_archive_completed(NULL, &after) &&
           !dms_recovery_archive_completed(&shown, NULL), "missing evidence");
+    fixture(&p, &r);
+    memset(&v2, 0, sizeof(v2));
+    v2.pair = r;
+    p.recovery.receipt_size = DMS_RECEIPT_V2_SIZE;
+    check(dms_receipt_v2_encode(&v2, p.recovery.receipt_wire, p.recovery.receipt_size),
+          "V2 archive exclusion fixture");
+    names(&p, &r, DMS_REC_ORIGINAL, DMS_REC_ABSENT, DMS_REC_STAGE);
+    fresh = p;
+    check(dms_recovery_archive_offer(&p) == DMS_ARCHIVE_NONE &&
+          dms_recovery_archive_confirm(&p, &fresh, DMS_ARCHIVE_ACCEPT_ORIGINAL) ==
+              DMS_CONFIRM_UNAVAILABLE, "legacy archive must reject V2 original terminal");
+    names(&p, &r, DMS_REC_STAGE, DMS_REC_ORIGINAL, DMS_REC_ABSENT);
+    fresh = p;
+    check(dms_recovery_archive_offer(&p) == DMS_ARCHIVE_NONE &&
+          dms_recovery_archive_confirm(&p, &fresh, DMS_ARCHIVE_ACCEPT_STAGE) ==
+              DMS_CONFIRM_UNAVAILABLE, "legacy archive must reject V2 stage terminal");
     printf("Recovery archive: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

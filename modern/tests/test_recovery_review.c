@@ -28,7 +28,7 @@ static void initialize(DmsRecoveryProbe *p, DmsActivationReceipt *r)
     r->original.size_low = 25; r->stage.size_low = 25;
     memset(r->original.sha256, 0x11, DMS_RECEIPT_DIGEST);
     memset(r->stage.sha256, 0x22, DMS_RECEIPT_DIGEST);
-    check(dms_receipt_encode(r, p->receipt_wire, sizeof(p->receipt_wire)), "encode fixture");
+    check(dms_receipt_encode(r, p->receipt_wire, DMS_RECEIPT_SIZE), "encode fixture");
 }
 
 static void candidate(DmsRecoveryCandidate *c, const DmsActivationReceipt *r,
@@ -82,6 +82,93 @@ static void hold(const DmsRecoveryProbe *p, DmsRecoveryDiscovery status)
           review.observed[2] == DMS_REC_UNKNOWN, "discovery hold");
 }
 
+static void schema2(void)
+{
+    DmsRecoveryProbe p, fresh, legacy;
+    DmsActivationReceipt pair;
+    DmsActivationReceiptV2 r, decoded, changed;
+    DmsRecoveryReview review;
+    DmsRecoveryPairSelection selected;
+    DmsRecoveryState state;
+    int op, a, b, c, valid;
+    initialize(&legacy, &pair);
+    for (op = 1; op <= 2; ++op) {
+        memset(&r, 0, sizeof(r));
+        r.pair = pair;
+        r.pair.operation = (unsigned int)op;
+        if (op == 1) r.intent.save.lives = 3U;
+        else {
+            r.intent.restore.parent = pair.directory;
+            r.intent.restore.parent.low += 40UL;
+            r.intent.restore.source = pair.stage;
+            r.intent.restore.source.id.low += 40UL;
+        }
+        p = legacy;
+        p.receipt_size = DMS_RECEIPT_V2_SIZE;
+        check(dms_receipt_v2_encode(&r, p.receipt_wire, p.receipt_size), "V2 encode");
+        for (a = 0; a <= 4; ++a)
+            for (b = 0; b <= 4; ++b)
+                for (c = 0; c <= 4; ++c) {
+                    names(&p, &r.pair, a, b, c);
+                    review = dms_recovery_review_v2(&p, &decoded);
+                    state = expected(a, b, c);
+                    check(review.discovery == DMS_DISC_OBSERVED && review.state == state &&
+                          review.offer == DMS_OFFER_NONE && decoded.pair.operation == (unsigned int)op,
+                          "V2 state and no offer");
+                    valid = state == DMS_REC_ORIGINAL_IN_SLOT ||
+                            state == DMS_REC_ORIGINAL_IN_BACKUP || state == DMS_REC_STAGE_IN_SLOT;
+                    check(dms_recovery_select_pair_v2(&p, &selected) == valid &&
+                          (valid ? (selected.operation == (unsigned int)op &&
+                            selected.original == (state == DMS_REC_ORIGINAL_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
+                            selected.staged == (state == DMS_REC_STAGE_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_TEMP))
+                           : !selected.operation), "V2 role selection");
+                    fresh = p;
+                    check(dms_recovery_same_evidence_v2(&p, &fresh) ==
+                          (a != DMS_REC_UNKNOWN && b != DMS_REC_UNKNOWN && c != DMS_REC_UNKNOWN),
+                          "V2 complete evidence only");
+                }
+        names(&p, &r.pair, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
+        fresh = p;
+        check(dms_recovery_review(&p).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !dms_recovery_select_pair(&p, &selected) &&
+              !dms_recovery_same_evidence(&p, &fresh) &&
+              dms_recovery_confirm(&p, &fresh, DMS_CHOICE_RETURN_ORIGINAL) == DMS_CONFIRM_UNAVAILABLE,
+              "V1 cannot read or confirm V2 gap");
+        changed = r;
+        if (op == 1) changed.intent.save.lives++;
+        else changed.intent.restore.source.id.low++;
+        check(dms_receipt_v2_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
+              dms_recovery_review_v2(&fresh, NULL).state == DMS_REC_ORIGINAL_IN_BACKUP &&
+              !dms_recovery_same_evidence_v2(&p, &fresh), "changed valid intent is stale");
+        fresh = p; fresh.receipt_id.low += 50UL;
+        check(!dms_recovery_same_evidence_v2(&p, &fresh), "receipt ID changed");
+        fresh = p; fresh.receipt_size--;
+        check(dms_recovery_review_v2(&fresh, &decoded).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !decoded.pair.operation, "truncated V2");
+        fresh = p; fresh.receipt_size++;
+        check(dms_recovery_review_v2(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+              "oversized V2");
+        fresh = p; fresh.receipt_wire[350] ^= 1;
+        check(!dms_recovery_same_evidence_v2(&p, &fresh), "V2 corrupt payload");
+        fresh = p; fresh.directory.low += 50UL;
+        check(dms_recovery_review_v2(&fresh, NULL).discovery == DMS_DISC_WRONG_DIRECTORY,
+              "V2 wrong directory");
+        fresh = p; fresh.name[1].object.sha256[0] ^= 1;
+        check(!dms_recovery_same_evidence_v2(&p, &fresh), "V2 changed actual original");
+        check(!dms_recovery_same_evidence_v2(&p, &p), "V2 same pointer is not reobservation");
+        if (op == 2) {
+            fresh = p; fresh.receipt_id = r.intent.restore.source.id;
+            check(dms_recovery_review_v2(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+                  "receipt cannot alias recorded source");
+            fresh = p; fresh.receipt_id = r.intent.restore.parent;
+            check(dms_recovery_review_v2(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+                  "receipt cannot alias recorded source parent");
+        }
+    }
+    check(dms_recovery_review_v2(&legacy, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
+          !dms_recovery_select_pair_v2(&legacy, &selected), "V2 rejects legacy receipt");
+}
+
 int main(void)
 {
     DmsRecoveryProbe p, fresh, shown, independent;
@@ -128,13 +215,13 @@ int main(void)
         changed = r; memset(changed.leaf[a], 0, DMS_RECEIPT_LEAF);
         strcpy(changed.leaf[a], "dmsrcv.bin");
         fresh = p;
-        check(dms_receipt_encode(&changed, fresh.receipt_wire, sizeof(fresh.receipt_wire)),
+        check(dms_receipt_encode(&changed, fresh.receipt_wire, DMS_RECEIPT_SIZE),
               "reserved receipt leaf encodes in old codec");
         hold(&fresh, DMS_DISC_RECEIPT_INVALID);
     }
     for (operation = 1; operation <= 2; ++operation) {
         r.operation = (unsigned int)operation;
-        check(dms_receipt_encode(&r, p.receipt_wire, sizeof(p.receipt_wire)), "operation");
+        check(dms_receipt_encode(&r, p.receipt_wire, DMS_RECEIPT_SIZE), "operation");
         names(&p, &r, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
         shown = p;
         for (a = DMS_REC_ABSENT; a <= DMS_REC_UNKNOWN; ++a)
@@ -181,19 +268,19 @@ int main(void)
           dms_recovery_confirm(&shown, &fresh, DMS_CHOICE_RETURN_ORIGINAL) ==
           DMS_CONFIRM_STALE, "identical receipt bytes but different receipt ID");
     fresh = shown; changed = r; changed.operation = 1;
-    check(dms_receipt_encode(&changed, fresh.receipt_wire, sizeof(fresh.receipt_wire)) &&
+    check(dms_receipt_encode(&changed, fresh.receipt_wire, DMS_RECEIPT_SIZE) &&
           dms_recovery_review(&fresh).offer == DMS_OFFER_RETURN_ORIGINAL &&
           dms_recovery_confirm(&shown, &fresh, DMS_CHOICE_RETURN_ORIGINAL) ==
           DMS_CONFIRM_STALE, "valid changed intent, same namespace");
     fresh = shown; changed = r; changed.directory.low += 20;
     fresh.directory = changed.directory;
-    check(dms_receipt_encode(&changed, fresh.receipt_wire, sizeof(fresh.receipt_wire)) &&
+    check(dms_receipt_encode(&changed, fresh.receipt_wire, DMS_RECEIPT_SIZE) &&
           dms_recovery_review(&fresh).offer == DMS_OFFER_RETURN_ORIGINAL &&
           dms_recovery_confirm(&shown, &fresh, DMS_CHOICE_RETURN_ORIGINAL) ==
           DMS_CONFIRM_STALE, "matching receipt in different directory");
     fresh = shown; changed = r; changed.original.sha256[0] ^= 1;
     fresh.name[1].object = changed.original;
-    check(dms_receipt_encode(&changed, fresh.receipt_wire, sizeof(fresh.receipt_wire)) &&
+    check(dms_receipt_encode(&changed, fresh.receipt_wire, DMS_RECEIPT_SIZE) &&
           dms_recovery_review(&fresh).offer == DMS_OFFER_RETURN_ORIGINAL &&
           dms_recovery_confirm(&shown, &fresh, DMS_CHOICE_RETURN_ORIGINAL) ==
           DMS_CONFIRM_STALE, "rewritten receipt agrees with changed backup but not shown evidence");
@@ -218,6 +305,7 @@ int main(void)
           DMS_CONFIRM_UNAVAILABLE, "unknown user action");
     check(dms_recovery_confirm(NULL, NULL, DMS_CHOICE_CANCEL) ==
           DMS_CONFIRM_CANCELLED, "cancel needs no evidence");
+    schema2();
     printf("Recovery discovery and confirmation: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

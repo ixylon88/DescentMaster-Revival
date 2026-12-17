@@ -3738,6 +3738,44 @@ historischen Identität. Die Produktions-UI bleibt unverändert.
 [Testtreiber](../../modern/tools/verify_d1_prepare_receipt_v2.py)
 und [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #209 – Lesende Recovery mit gespeicherter Schema-2-Absicht
+
+![Schema-2-Recovery: erneute Prüfung der gespeicherten Absicht](figures/d1-recovery-receipt-v2.svg)
+
+Das O/S-Paar war in PR #204 bereits an seine tatsächlichen
+Datei-IDs, Längen und Hashes gebunden; Schema 2 enthält zusätzlich
+die unabhängige Absicht. Nun liest ein expliziter Schema-2-Reader
+den vollständigen 384-Byte-Beleg. In allen drei bekannten
+Namenszuständen (O im Slot, O im Backup bei leerem Slot, S im Slot)
+werden dieselben physischen Objekte und Spielressourcen geprüft.
+
+Bei Save wird die gespeicherte Änderungsabsicht erneut auf dem
+Original ausgewertet und der gesamte Stage byteweise verglichen.
+Bei Restore muss eine explizit ausgewählte Quelle dem gespeicherten
+Parent- und Objektfingerabdruck entsprechen: Verzeichnis-ID,
+Datei-ID, 64-Bit-Länge und SHA-256. Eine byteidentische Kopie mit
+neuer Datei-ID wird abgelehnt; ein umbenannter Leaf desselben
+Objekts im selben Parent ist möglich. Erst danach folgt der
+unabhängige vollständige Kopiervergleich. Die Prüfung wiederholt
+Receipt, Rollen, Objektfingerabdrücke und beobachtete Bindungen
+innerhalb desselben Lesekontexts.
+
+Kein Fallback auf V1, keine V2-Bestätigung oder Archivierung.
+Ein CRC-korrekt neu geschriebener Beleg ist kein kryptographischer
+Herkunftsnachweis. Auch bei Erfolg bleibt INCOMPLETE (pending 3/3):
+keine Schreibfreigabe oder Rotation, kein neuer Produktions-UI-Pfad.
+
+**Lokal:** GCC, striktes C89 mit UBSan, 2332/2332 Review- und
+16038/16038 Archivprüfungen, V1/V2-Codecs 2922/7059 ohne Fehler;
+Python-Syntax geprüft. Neue native Testmatrix in CI eingebunden;
+Ergebnisse noch ausstehend. Keine privaten Spielstände und kein
+Originalspieltest für diesen Schritt.
+
+**Reproduktion:** [PR #209](https://github.com/ixylon88/DescentMaster-Revival/pull/209),
+[Formatvertrag](../file-formats/D1_RECOVERY_RECEIPT_V2.md),
+[Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[Testtreiber](../../modern/tools/verify_d1_bound_recovery_v2.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3771,7 +3809,8 @@ und [CI](../../.github/workflows/modern-win32.yml).
    ergänzt den kanonischen Schema-2-Codec mit unabhängiger Absicht;
    PR #208 ergänzt die exklusive native Receipt-Ablage nach gemeinsamer
    Paar-, Absichts- und Evidenzprüfung eines bereits vorhandenen Stages.
-   Durchgehende Stage-Erzeugung, Schema-2-Recovery-Auswertung und
+   PR #209 prüft die persistierte Schema-2-Absicht lesend erneut.
+   Durchgehende Stage-Erzeugung, Schema-2-Bestätigung/Archivierung und
    aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente

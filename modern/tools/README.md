@@ -3675,3 +3675,12 @@ archive test uses Python 3.12.16 and libarchive 3.7.4 with distinct
 installation groups and disposable copies (no original-game execution).
 See the [technical contract, exact C89 build and reproduction commands](../../docs/file-formats/D1_RECOVERY_VALIDATION.md)
 for the outcome codes, test counts, limitations and the `--archive` input.
+
+### D1 read-only schema-2 receipt recovery
+
+`verify_d1_bound_recovery_v2.py modern/out/dms-activation-win32-tests.exe`
+uses synthetic Win32 fixtures and actual schema-2 preparation. Run via
+Python 3 on native Windows (MSVC/x86 diagnostic build from CI).
+It simulates rotation states using disposable files, then verifies that
+recovery changes neither file contents nor IDs. See the
+[format contract, commands, tests and limitations](../../docs/file-formats/D1_RECOVERY_RECEIPT_V2.md).
