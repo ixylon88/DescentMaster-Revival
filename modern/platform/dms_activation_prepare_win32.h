@@ -1,0 +1,45 @@
+#ifndef DMS_ACTIVATION_PREPARE_WIN32_H
+#define DMS_ACTIVATION_PREPARE_WIN32_H
+
+#include "dms_read_scope.h"
+#include "dms_activation_receipt.h"
+
+typedef enum DmsReceiptPrepareStatus {
+    DMS_RECEIPT_PREPARE_ARGUMENT = 0,
+    DMS_RECEIPT_PREPARE_SCOPE_HELD,
+    DMS_RECEIPT_PREPARE_NAMESPACE_HELD,
+    DMS_RECEIPT_PREPARE_PAIR_HELD,
+    DMS_RECEIPT_PREPARE_INTENT_HELD,
+    DMS_RECEIPT_PREPARE_EVIDENCE_HELD,
+    DMS_RECEIPT_PREPARE_PERSIST_HELD,
+    DMS_RECEIPT_PREPARE_INCOMPLETE
+} DmsReceiptPrepareStatus;
+
+typedef struct DmsReceiptPrepareReport {
+    DmsReceiptPrepareStatus status;
+    DmsReadScopeReport scope;
+    DmsD1PairStatus pair_status;
+    DmsD1InstallationPairReport pair;
+    DmsD1IntegrityStatus intent_status;
+    int intent_checked, evidence_matched;
+    int receipt_created, receipt_readback;
+} DmsReceiptPrepareReport;
+
+/* Experimental, not linked into the editor. An existing staged file is
+   explicitly supplied, along with the independent original request.
+   Verify O/S/resources and intent in one strict read scope; only
+   exclusively create DMSRCV.BIN, never rename/edit/remove any object.
+   Any created receipt stays in place, even if a later check fails.
+   INCOMPLETE still has pending validation and no activation permission.
+   All handles are closed on return; no capability survives the report.
+   The caller must supply the request originally captured BEFORE preparing
+   the Stage; this adapter cannot retrospectively prove that timing. */
+DmsReceiptPrepareStatus dms_d1_prepare_save_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, DmsReceiptPrepareReport *report);
+
+DmsReceiptPrepareStatus dms_d1_prepare_restore_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *backup_source, DmsReceiptPrepareReport *report);
+
+#endif

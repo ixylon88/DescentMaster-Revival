@@ -51,6 +51,8 @@ int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
 int dms_receipt_v2_decode(const unsigned char *data, size_t size,
                           DmsActivationReceiptV2 *r);
 
+/* Validate only the three canonical, distinct leaves before any path access. */
+int dms_receipt_names_valid(const DmsActivationReceipt *r);
 int dms_receipt_id_equal(const DmsReceiptId *a, const DmsReceiptId *b);
 /* Equality of two already verified object snapshots, not validity. */
 int dms_receipt_object_equal(const DmsReceiptObject *a, const DmsReceiptObject *b);

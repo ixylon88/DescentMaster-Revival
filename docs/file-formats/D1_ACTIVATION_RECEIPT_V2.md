@@ -146,3 +146,8 @@ version without silent fallback and re-validate actual held candidates.
 No authorization, native persisted schema-2 file, crash experiment,
 historical authentication, historical resource binding or new compatibility
 claim follows from successful codec tests.
+
+**Continuation:** [Native schema-2 preparation](D1_ACTIVATION_PREPARE_V2.md)
+adds an exclusive write/flush/readback diagnostic using an already
+prepared Stage and the independent request. Recovery and production
+activation remain separate.

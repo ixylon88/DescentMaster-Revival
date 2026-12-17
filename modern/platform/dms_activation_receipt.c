@@ -72,14 +72,18 @@ static int valid_object(const DmsReceiptObject *o)
         o->size_low <= U32_MAX_VALUE;
 }
 
-static int valid(const DmsActivationReceipt *r)
+int dms_receipt_names_valid(const DmsActivationReceipt *r)
 {
-    return r && (r->operation == 1 || r->operation == 2) &&
-        valid_leaf(r->leaf[0]) && valid_leaf(r->leaf[1]) &&
+    return r && valid_leaf(r->leaf[0]) && valid_leaf(r->leaf[1]) &&
         valid_leaf(r->leaf[2]) &&
         !name_equal(r->leaf[0], r->leaf[1]) &&
         !name_equal(r->leaf[0], r->leaf[2]) &&
-        !name_equal(r->leaf[1], r->leaf[2]) &&
+        !name_equal(r->leaf[1], r->leaf[2]);
+}
+
+static int valid(const DmsActivationReceipt *r)
+{
+    return dms_receipt_names_valid(r) && (r->operation == 1 || r->operation == 2) &&
         valid_id(&r->directory) && valid_object(&r->original) &&
         valid_object(&r->stage) &&
         r->directory.volume == r->original.id.volume &&

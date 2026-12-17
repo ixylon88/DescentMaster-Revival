@@ -13,6 +13,7 @@
 #include "../platform/dms_fingerprint_win32.h"
 #include "../platform/dms_recovery_review.h"
 #include "../platform/dms_recovery_binding_win32.h"
+#include "../platform/dms_activation_prepare_win32.h"
 #include "../platform/dms_recovery_archive.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 #include "test_d1_intent_args.h"
@@ -1207,11 +1208,31 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
     return r.status == DMS_BOUND_INCOMPLETE ? 3 : 1;
 }
 
+static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent)
+{
+    DmsReceiptPrepareReport r;
+    if (intent)
+        dms_d1_prepare_save_receipt_v2(argv[0], argv[1], argv[2], argv[3],
+                                      argv[4], intent, &r);
+    else
+        dms_d1_prepare_restore_receipt_v2(argv[0], argv[1], argv[2], argv[3],
+                                         argv[4], argv[5], &r);
+    printf("status=%d pair=%d scope=%d opened=%u missing=%u reused=%u "
+           "intent=%d/%d evidence=%d receipt=%d/%d pending=%u/%u context=%d\n",
+           (int)r.status, (int)r.pair_status, (int)r.scope.status,
+           r.scope.opened, r.scope.missing, r.scope.reused,
+           r.intent_checked, (int)r.intent_status, r.evidence_matched,
+           r.receipt_created, r.receipt_readback, r.pair.original.candidate.pending,
+           r.pair.staged.candidate.pending, (int)r.pair.context_match);
+    return r.status == DMS_RECEIPT_PREPARE_INCOMPLETE ? 3 : 1;
+}
+
 int main(int argc, char **argv)
 {
     int mode;
     DmsD1EditIntent intent;
     DmsBoundRecoveryReport report;
+    DmsReceiptPrepareReport prepare;
     if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
         return receipt_child(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--bound-recovery"))
@@ -1222,7 +1243,21 @@ int main(int argc, char **argv)
     }
     if (argc == 5 && !strcmp(argv[1], "--bound-restore-recovery"))
         return bound_cli(argv[2], argv[3], NULL, argv[4]);
+    if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
+        if (!intent_args(argv + 7, &intent)) return 2;
+        return prepare_v2_cli(argv + 2, &intent);
+    }
+    if (argc == 8 && !strcmp(argv[1], "--prepare-v2-restore"))
+        return prepare_v2_cli(argv + 2, NULL);
     if (argc != 1) return 2;
+    check(dms_d1_prepare_save_receipt_v2("unused", "unused", "slot", "backup",
+          "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.receipt_created && !prepare.scope.opened,
+          "receipt preparation requires independent Save intent");
+    check(dms_d1_prepare_restore_receipt_v2("unused", "unused", "slot", "backup",
+          "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.receipt_created && !prepare.scope.opened,
+          "receipt preparation requires independent Restore source");
     check(dms_d1_bound_save_recovery("unused", "unused", NULL, &report) ==
           DMS_BOUND_ARGUMENT && report.edit_required && !report.edit_checked &&
           report.edit_status == DMS_D1_INTEGRITY_ARGUMENT && !report.scope.opened,
