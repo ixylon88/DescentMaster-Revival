@@ -1,6 +1,6 @@
 # D1 schema-3 receipt-only archive execution (experimental Win32)
 
-Refs #54. Extends [V3 terminal confirmation](D1_RECOVERY_ARCHIVE_V3.md)
+Refs #54, PR #231. Extends [V3 terminal confirmation](D1_RECOVERY_ARCHIVE_V3.md)
 using the [V2 archive move](D1_RECOVERY_ARCHIVE_MOVE_V2.md) and
 [V3 original return](D1_RECOVERY_RETURN_V3.md) mechanisms.
 The production editor is not connected.
@@ -79,12 +79,35 @@ Save and maximum-scope Restore with a newly present priority resource,
 foreign destination/active leaf or unconsulted file. Verify ordinary
 PIG/slot writes and receipt/archived receipt read acquisition are
 denied while held. Exactly one attempt/no rollback, all foreign data
-retained. Expected 160 execution/CLI observations and 54 fresh
-no-active-receipt observations, subject to native CI.
+retained. Measured 160 execution/CLI observations and 54 fresh
+no-active-receipt observations in native CI.
 No private save or original game assets.
 
 Local GCC 14.2 strict C89/UBSan with workflow sources/flags plus
 `-fsanitize=undefined -fno-sanitize-recover=all`: archive model
 30286/30286 (2056 new checks), review 4140/4140, sequence 1673/1673,
 V3 codec 17757/17757, structure 332/332, Linux scope 113/113.
-Python 3.12.16 syntax passed. Native CI pending.
+Python 3.12.16 syntax passed. SVG rendered with Inkscape 1.4 and visually checked:
+
+    inkscape docs/research/figures/d1-recovery-archive-move-v3.svg --export-filename=/tmp/dms-archive-move-v3.png
+
+**CI (code commit `075aecdf2a34acec9a0e850787d0f376bd8a323f`):**
+[Modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583733)
+passed. [Native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583733/job/154703285978):
+**214/214 observations**: 160 execution/CLI and 54 fresh missing-active
+reviews. Among the 160: 54 COMPLETED, 56 STALE, 24 UNAVAILABLE,
+2 CANCELLED, 16 UNVERIFIED, 8 CLI rejects. 70 native attempts:
+66 native successes (54 completed, 12 unverified), 4 native refusals
+with changed target (unverified). All 36 synchronized cases passed:
+8 pre-check holds, 12 benign additions completed, 12 native successes
+unverified and 4 native refusals unverified. All 36 PIG writes, slot
+writes and exclusive receipt reads were denied (108 access attempts).
+Four actual terminal interruption cases and two actual prior gap
+returns completed; all byte/ID and receipt-oracle comparisons passed.
+MSVC capability 805/805, scope 111/111, archive 30286/30286,
+review 4140/4140, sequence 1673/1673, V3 codec 17754/17754.
+V2/V3 gap confirmation 57/75, archive confirmation 82/118,
+V2 archive execution 86, V2/V3 return 61/123, V2/V3 interruption
+145/383 and V3 recovery 185 remained green.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583507)
+passed without native V3 execution.

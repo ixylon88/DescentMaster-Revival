@@ -4916,7 +4916,7 @@ vollständige historische Authentifizierung oder Stromausfallgarantie.
 
 ## Schema-3-Recovery: tatsächliche Archivierung des Receipts
 
-Issue #54. Auf die lesende Bestätigung (PR #230) folgt nun der
+[PR #231](https://github.com/ixylon88/DescentMaster-Revival/pull/231), Issue #54. Auf die lesende Bestätigung (PR #230) folgt nun der
 experimentelle terminale Archiv-Move. Beide terminalen Zustände
 `(O, ∅, S)` und `(S, O, ∅)` bleiben exakt erhalten. Die
 ausdrückliche, zum Angebot passende Benutzerentscheidung wird
@@ -4967,7 +4967,32 @@ pending), keine historische Echtheits- oder Stromausfallgarantie.
 Lokal GCC 14.2 strikt C89/UBSan: Archiv 30286/30286, Review 4140/4140,
 Sequenz 1673/1673, V3-Codec 17757/17757, Struktur 332/332,
 Linux-Scope 113/113; Python 3.12.16 Syntax geprüft.
-Native CI steht noch aus.
+**Gemessene Ergebnisse** (Code-Commit
+`075aecdf2a34acec9a0e850787d0f376bd8a323f`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583733)
+GCC/Linux und MSVC/x86 grün.
+Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583733/job/154703285978)
+214/214 Beobachtungen: 160 Ausführungs-/CLI-Fälle und 54 frische
+Kontrollen (kein aktives Receipt). Von den 160: 54 COMPLETED,
+56 STALE, 24 UNAVAILABLE, 2 CANCELLED, 16 UNVERIFIED, 8 CLI-Ablehnungen.
+70 Rename-Versuche, 66 native Erfolge (54 COMPLETED, 12 UNVERIFIED)
+und 4 native Verweigerungen mit geändertem Ziel (UNVERIFIED).
+Alle 36 synchronisierten Fälle bestanden: 8 Holds vor dem Rename,
+12 unbeteiligte Ergänzungen mit COMPLETED, 12 native Erfolge
+mit UNVERIFIED und 4 native Verweigerungen mit UNVERIFIED.
+In allen 36 Fällen PIG-/Slot-Schreibversuche und exklusiver
+Receipt-Leseversuch verweigert (108 Zugriffsversuche).
+Vier echte terminale Prozessabbrüche und zwei tatsächliche
+Gap-Rückführungen erfolgreich archiviert; sämtliche vollständigen
+Byte-/ID- und Receipt-Orakel-Vergleiche bestanden.
+MSVC-Handle-Fähigkeit 805/805 (6 zusätzliche Checks), Scope
+111/111, Archiv 30286/30286, Review 4140/4140, Sequenz 1673/1673,
+V3-Codec 17754/17754. V2/V3-Gap-Bestätigung 57/75,
+Archivbestätigung 82/118, V2-Archiv-Ausführung 86, V2/V3-Rückführung
+61/123, V2/V3-Prozessabbruchmatrix 145/383 und V3-Recovery 185
+weiterhin grün. SVG mit Inkscape 1.4 gerendert und visuell geprüft.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583507)
+grün, ohne native V3-Ausführung.
 
 ## Nächste Forschungsarbeit zu Issue #54
 
@@ -5027,7 +5052,7 @@ Native CI steht noch aus.
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
    Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
    V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
-   lesende V3-Archivbestätigung. Darauf folgt die experimentelle
+   lesende V3-Archivbestätigung. PR #231 ergänzt die experimentelle
    tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
