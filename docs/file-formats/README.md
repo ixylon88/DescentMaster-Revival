@@ -25,6 +25,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native schema-3 return from the rotation gap](D1_RECOVERY_RETURN_V3.md)
 - [D1 native schema-3 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V3.md)
 - [D1 native schema-3 receipt-only archive execution](D1_RECOVERY_ARCHIVE_MOVE_V3.md)
+- [D1 experimental Win32 directory ancestry observation](D1_DIRECTORY_ANCESTRY.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

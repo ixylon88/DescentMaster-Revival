@@ -87,6 +87,10 @@ jobs:
             modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c \
             modern/tests/test_recovery_archive.c -o /tmp/dms-recovery-archive-tests
           /tmp/dms-recovery-archive-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/platform/dms_directory_prefixes.c modern/tests/test_directory_prefixes.c \
+            -o /tmp/dms-directory-prefix-tests
+          /tmp/dms-directory-prefix-tests
           python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_recovery_pair.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_stage_preparation.py /tmp/dms-d1-structure-tests
@@ -292,6 +296,14 @@ jobs:
           cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS /DDMS_ACTIVATION_TEST_CHECKPOINTS modern/core/dms_d1_structure.c modern/core/dms_d1_ai.c modern/core/dms_d1_object.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c modern/core/dms_level.c modern/core/dms_d1_geometry.c modern/core/dms_d1_vertices.c modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/core/dms_d1_position_policy.c modern/core/dms_d1_edit_integrity.c modern/core/dms_d1_validation.c modern/core/dms_d1_effect_timing.c modern/core/dms_mission.c modern/core/dms_d1_installation.c modern/platform/dms_read_scope.c modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/platform/dms_recovery_archive.c modern/platform/dms_fingerprint_win32.c modern/platform/dms_rename_win32.c modern/platform/dms_recovery_binding_win32.c modern/tests/test_activation_win32.c /Fe:modern/out/dms-activation-win32-tests.exe /link bcrypt.lib
           if errorlevel 1 exit /b 1
           modern\out\dms-activation-win32-tests.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_directory_prefixes.c modern/tests/test_directory_prefixes.c /Fe:modern/out/dms-directory-prefix-tests.exe
+          if errorlevel 1 exit /b 1
+          modern\out\dms-directory-prefix-tests.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_directory_prefixes.c modern/platform/dms_directory_chain_win32.c modern/tests/test_directory_chain_win32.c /Fe:modern/out/dms-directory-chain-tests.exe
+          if errorlevel 1 exit /b 1
+          python modern/tools/verify_d1_directory_chain.py modern/out/dms-directory-chain-tests.exe
           if errorlevel 1 exit /b 1
       - name: Compare native guarded installation reviews
         run: |
