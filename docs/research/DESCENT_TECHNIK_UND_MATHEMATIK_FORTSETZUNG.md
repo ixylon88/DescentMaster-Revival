@@ -4842,7 +4842,7 @@ keine historische Echtheitszusage oder Stromausfallgarantie.
 
 ## Schema-3-Recovery: rein lesende Bestätigung der terminalen Archivangebote
 
-Issue #54. Nach der expliziten Original-Rückführung (PR #229) kann der
+[PR #230](https://github.com/ixylon88/DescentMaster-Revival/pull/230), Issue #54. Nach der expliziten Original-Rückführung (PR #229) kann der
 Benutzer nun für zwei terminale Zustände ein getrenntes V3-Archivangebot
 einholen. `(O, ∅, S)` erlaubt KEEP_ORIGINAL, `(S, O, ∅)` KEEP_STAGE
 in der Reihenfolge Slot / Backup / Stage. Der Gap `(∅, O, S)`
@@ -4887,7 +4887,30 @@ Schemata und freigegebene Leserschaft sind abgedeckt. Vollständige Byte-
 und ID-Vergleiche vor/nach Angebot und Bestätigung.
 Lokal GCC 14.2 strikt C89/UBSan: Archiv 28230/28230, Review 4140/4140,
 Sequenz 1673/1673, V3-Codec 17757/17757; Python 3.12.16 Syntax geprüft.
-Native CI steht noch aus. Keine Produktions-Editor-Integration,
+**Gemessene Ergebnisse** (Code-Commit
+`bca3269bcab464b6d49eef56af6848827b5fe9f4`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163093000)
+GCC/Linux und MSVC/x86 grün. Der erste MSVC-Build beanstandete eine
+potenziell uninitialisierte V3-Dekoderausgabe (C4701); im geprüften
+Commit wird der Ausgabepuffer explizit nullinitialisiert.
+Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163093000/job/154691023574)
+118/118 Beobachtungen: 44 MATCHED (darunter 4 tatsächliche terminale
+Prozessabbrüche, 2 tatsächliche Gap-Rückführungen mit anschließender
+Bestätigung, 6 kompatible Leser, 2 fehlende Alternativ-HOGs),
+44 STALE (darunter 12 Same-Metadata-Ressourcen-/Abhängigkeitsänderungen,
+4 neue Prioritätsprobes, 2 reine Metadatenänderungen, 2 kohärent
+neu geschriebene Manifeste und 2 Schemawechsel), 24 UNAVAILABLE
+(darunter 4 Manifest-Holds vor Anzeige und 4 Schema-Isolationsfälle),
+2 CANCELLED, 4 CLI-Ablehnungen. Alle vollständigen Byte-/ID- und
+Receipt-Orakel-Prüfungen bestanden. Native Handle-Fähigkeit 799/799
+(2 zusätzliche No-I/O-Checks), Windows-Scope 111/111, Sequenz
+1673/1673, Review 4140/4140, Archiv 28230/28230, V3-Codec 17754/17754.
+V2/V3-Gap-Bestätigung 57/75, V2-Archivbestätigung/-ausführung 82/86,
+V2/V3-Rückführung 61/123, V2/V3-Prozessabbruchmatrix 145/383 und
+V3-Recovery 185 weiterhin grün. SVG mit Inkscape 1.4 gerendert
+und visuell geprüft.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163092931)
+grün, ohne native V3-Ausführung. Keine Produktions-Editor-Integration,
 vollständige historische Authentifizierung oder Stromausfallgarantie.
 
 ## Nächste Forschungsarbeit zu Issue #54
@@ -4947,7 +4970,7 @@ vollständige historische Authentifizierung oder Stromausfallgarantie.
    Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
    Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
-   V3-Rückführung mit erneuter Manifestprüfung. Darauf folgt die rein
+   V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
    lesende V3-Archivbestätigung. V3-Archiv-Ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente

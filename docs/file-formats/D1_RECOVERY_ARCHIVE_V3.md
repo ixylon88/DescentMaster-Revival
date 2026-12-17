@@ -1,6 +1,6 @@
 # D1 schema-3 terminal archive confirmation (read-only)
 
-Refs #54. Extends [V2 terminal confirmation](D1_RECOVERY_ARCHIVE_V2.md),
+Refs #54, PR #230. Extends [V2 terminal confirmation](D1_RECOVERY_ARCHIVE_V2.md),
 [V3 gap confirmation](D1_RECOVERY_CONFIRM_V3.md) and
 [explicit original return](D1_RECOVERY_RETURN_V3.md). No terminal V3
 archive execution or editor integration.
@@ -82,10 +82,35 @@ and maximum-scope Restore) and actual point-6 gap returns followed
 by confirmation. Verify all file/directory identities and bytes
 before/after each read-only step, including those resulting from the
 earlier explicit return. Explicitly reject the unimplemented V3
-archive execution CLI. Expected 118 observations, subject to native CI.
+archive execution CLI. 118 observations measured in native CI.
 No private samples or original game data.
 
 Local GCC 14.2.0 strict C89/UBSan with workflow sources/flags plus
 `-fsanitize=undefined -fno-sanitize-recover=all`: archive 28230/28230
 (6108 new checks), review 4140/4140, sequence 1673/1673, V3 codec
-17757/17757. Python 3.12.16 syntax passed. Native CI pending.
+17757/17757. Python 3.12.16 syntax passed. The first CI build rejected a potential uninitialized V3 decoder output
+(MSVC C4701); it is explicitly zero-initialized in the tested revision.
+
+SVG rendered with Inkscape 1.4 and visually checked:
+
+    inkscape docs/research/figures/d1-recovery-archive-v3.svg --export-filename=/tmp/dms-archive-v3.png
+
+**CI (code commit `bca3269bcab464b6d49eef56af6848827b5fe9f4`):**
+[Modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163093000)
+passed. [Native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163093000/job/154691023574):
+**118/118 observations** (44 MATCHED, 44 STALE, 24 UNAVAILABLE,
+2 CANCELLED, 4 CLI rejects). MATCHED includes 4 actual terminal
+interruptions, 2 real gap returns followed by terminal confirmation,
+6 compatible readers and 2 absent alternate HOG cases.
+STALE includes 12 same-metadata resource/dependency changes,
+4 new priority probes, 2 metadata-only changes, 2 coherent rewritten
+manifests and 2 schema changes. UNAVAILABLE includes 4 pre-offer
+manifest holds and 4 explicit schema-isolation cases.
+All full-tree byte/ID and receipt oracle assertions passed.
+Native capability 799/799, scope 111/111; sequence 1673/1673,
+review 4140/4140, archive 28230/28230, V3 codec 17754/17754.
+Regression matrices V2/V3 gap confirmation 57/75, V2 archive
+confirmation/execution 82/86, V2/V3 return 61/123, V2/V3 interruption
+145/383 and V3 read-only recovery 185 remained green.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50163092931)
+passed without native V3 execution.

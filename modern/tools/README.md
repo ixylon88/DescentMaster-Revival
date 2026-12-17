@@ -3761,7 +3761,7 @@ Use the same MSVC/x86 diagnostic from `modern-win32.yml` and Python 3:
 
     python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --archive
 
-Expected 118 observations. Reuses the V2 terminal matrix and the V3
+Observed 118/118 in native CI. Reuses the V2 terminal matrix and the V3
 manifest oracle; includes actual terminal process interruptions and
 prior explicit original return, matching choices and read-only
 sharing, stale manifest and changed target. Compare full-tree bytes
