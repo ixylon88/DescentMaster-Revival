@@ -3,14 +3,16 @@
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
-#include <bcrypt.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <io.h>
 #include "../platform/dms_activation_sequence.h"
 #include "../platform/dms_activation_receipt.h"
+#include "../platform/dms_fingerprint_win32.h"
 #include "../platform/dms_recovery_review.h"
+#include "../platform/dms_recovery_binding_win32.h"
 #include "../platform/dms_recovery_archive.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 
@@ -527,36 +529,24 @@ static HANDLE receipt_open(const Fixture *f, const char *leaf, DWORD access,
                        FILE_FLAG_OPEN_REPARSE_POINT, NULL);
 }
 
-/* The fixture deliberately supports exactly one byte; no general
-   game-file hashing or provider dependency is introduced into the editor. */
+/* The synthetic test still requires exactly one byte. A duplicated
+   handle is a reference to the same already opened object, not another
+   path acquisition; wrapping it in a read stream preserves ownership
+   of the original handle for the experiment's subsequent rename. */
 static int receipt_object(HANDLE h, DmsReceiptObject *o)
 {
-    BY_HANDLE_FILE_INFORMATION info;
-    BCRYPT_ALG_HANDLE alg = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    unsigned char bytes[2], *storage = NULL;
-    DWORD n = 0, length = 0, got = 0;
-    int ok = 0;
-    if (!ordinary(h, &info) || info.nFileSizeHigh || info.nFileSizeLow != 1 ||
-        SetFilePointer(h, 0, NULL, FILE_BEGIN) != 0 ||
-        !ReadFile(h, bytes, sizeof(bytes), &n, NULL) || n != 1) return 0;
-    receipt_id(&info, &o->id);
-    o->size_high = info.nFileSizeHigh; o->size_low = info.nFileSizeLow;
-    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0 ||
-        BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&length,
-                          sizeof(length), &got, 0) < 0 ||
-        got != sizeof(length) || !length) goto done;
-    storage = (unsigned char *)malloc(length);
-    if (!storage) goto done;
-    if (BCryptCreateHash(alg, &hash, storage, length, NULL, 0, 0) < 0 ||
-        BCryptHashData(hash, bytes, n, 0) < 0 ||
-        BCryptFinishHash(hash, o->sha256, DMS_RECEIPT_DIGEST, 0) < 0) goto done;
-    ok = 1;
-done:
-    if (hash) BCryptDestroyHash(hash);
-    free(storage);
-    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
-    return ok;
+    HANDLE duplicate;
+    int fd, ok;
+    FILE *f;
+    if (h == INVALID_HANDLE_VALUE ||
+        !DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &duplicate,
+            0, FALSE, DUPLICATE_SAME_ACCESS)) return 0;
+    fd = _open_osfhandle((intptr_t)duplicate, _O_RDONLY | _O_BINARY);
+    if (fd < 0) { CloseHandle(duplicate); return 0; }
+    f = _fdopen(fd, "rb");
+    if (!f) { _close(fd); return 0; }
+    ok = dms_win32_fingerprint(f, o) && !o->size_high && o->size_low == 1;
+    return fclose(f) == 0 && ok;
 }
 
 static int read_receipt(HANDLE h, DmsActivationReceipt *r)
@@ -1195,11 +1185,29 @@ static void test_recovery_archive(int mode)
     cleanup(&f);
 }
 
+static int bound_cli(const char *saves, const char *game)
+{
+    DmsBoundRecoveryReport r;
+    dms_d1_bound_recovery(saves, game, &r);
+    printf("status=%d discovery=%d state=%d operation=%u original_index=%d "
+           "staged_index=%d pair=%d evidence=%d scope=%d opened=%u missing=%u reused=%u "
+           "candidates=%d/%d pending=%u/%u context=%d\n",
+           (int)r.status, (int)r.discovery, (int)r.state, r.selection.operation,
+           (int)r.selection.original, (int)r.selection.staged, (int)r.pair_status,
+           r.evidence_matched, (int)r.scope.status, r.scope.opened, r.scope.missing,
+           r.scope.reused, (int)r.pair.original.candidate.status,
+           (int)r.pair.staged.candidate.status, r.pair.original.candidate.pending,
+           r.pair.staged.candidate.pending, (int)r.pair.context_match);
+    return r.status == DMS_BOUND_INCOMPLETE ? 3 : 1;
+}
+
 int main(int argc, char **argv)
 {
     int mode;
     if (argc == 4 && !strcmp(argv[1], "--receipt-child"))
         return receipt_child(argv[2], argv[3]);
+    if (argc == 4 && !strcmp(argv[1], "--bound-recovery"))
+        return bound_cli(argv[2], argv[3]);
     if (argc != 1) return 2;
     test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);

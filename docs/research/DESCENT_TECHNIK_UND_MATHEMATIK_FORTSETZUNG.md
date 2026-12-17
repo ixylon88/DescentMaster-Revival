@@ -3354,6 +3354,69 @@ Backup-Bezug. Vollständige Semantik, historische Identität,
 Verzeichnisbindung, produktive Integration und Dauerhaftigkeit
 bei Stromausfall sind nicht durch diesen Befund erledigt.
 
+## PR #204 – Receipt-Bindung: Identität und Prüfung auf denselben Streams
+
+Der bisherige Paarprüfer nahm zwei Pfade und die gewünschte Operation
+entgegen. Jetzt folgt der integrierte **rein lesende** Win32-Versuch:
+Der ausgewählte Speicherordner wird gehalten, der aktive Receipt
+validiert und seine drei Namen werden beobachtet. Für jedes vorhandene
+Objekt mit gehaltenem Stream h entsteht der Fingerabdruck
+
+\[
+F(h)=(V,I,L,\operatorname{SHA256}(b_0\ldots b_{L-1})).
+\]
+
+V und I sind Volume und native Datei-ID, L ist die vollständige
+64-Bit-Länge. Der Hash liest alle Bytes blockweise (4096 Bytes),
+prüft Dateiende und Metadaten und setzt denselben Stream zurück.
+Gleiche Bytes bei anderer ID genügen nicht; gleiche ID bei anderen
+Bytes ebenfalls nicht. Nur drei Namenszustände ergeben ein Paar:
+
+| Slot | Backup | Temporär | Original | Stage |
+|---|---|---|---|---|
+| O | – | S | Slot | Temporär |
+| – | O | S | Backup | Temporär |
+| S | O | – | Backup | Slot |
+
+Alle anderen Zustände bleiben gesperrt. Save oder Restore stammt direkt
+aus dem beobachteten Receipt. Beide Dateien werden über dieselben
+gehaltenen Streams und die jeweils unabhängig aufgelösten Ressourcen
+geprüft; anschließend wird das Receipt erneut gelesen und werden die
+Dateien erneut vollständig gehasht. Ein verändertes Receipt darf dabei
+keine neuen Namenszugriffe veranlassen. Die 12 Bindungen (gegenüber 10
+im bisherigen Paarprüfer) schließen das Receipt und den dritten
+Spielstandnamen ein. Native Schreib-/Löschzugriffe durch konkurrierende
+gewöhnliche Handles sind währenddessen ausgeschlossen.
+
+![Receipt, Rollenwahl, gemeinsame DGSS-Streams und erneute Beobachtung](figures/d1-recovery-binding.svg)
+
+Der Rückgabewert bleibt höchstens INCOMPLETE, pending=3/3. Kein Move,
+kein Archivieren und keine Schreibfreigabe. Die nun beobachtete
+Verzeichnis- und Dateiidentität ist von historischer Provenienz zu
+unterscheiden: Vorfahrenpfade, andersartige Dateisysteme und sämtliche
+möglichen Mapped Writes sind noch nicht vollständig abgesichert.
+Es wird kein historischer Änderungsplan bewiesen, die Ressourcen werden
+nicht vollständig gehasht. Die zweite Beobachtung ist keine Nutzer-
+Bestätigung; nach Ende der Diagnose sind alle Handles geschlossen.
+
+**Lokale Prüfung:** 1558/1558 Modellprüfungen (269 zusätzliche,
+einschließlich 250 Namens-/Operationskombinationen), strikt C89 mit
+UBSan; 332/332 Struktur und 106/106 Linux-Scope-Prüfungen.
+27/27 frühere synthetische Paarbeobachtungen und 46/46 unabhängige
+Komponentenvergleiche bestanden erneut. Die bisherigen Guarded-Review-
+und Stage-Preparation-Treiber bestanden. Der neue Windows-Treiber
+konstruiert die Receipts unabhängig mit ctypes, hashlib und zlib;
+Syntax lokal überprüft, native Ausführung siehe PR-CI. Keine neue
+private Referenzmatrix oder Ausführung im Originalspiel.
+
+**Reproduktion:** [PR #204](https://github.com/ixylon88/DescentMaster-Revival/pull/204),
+[technische Spezifikation](../file-formats/D1_RECOVERY_BINDING.md),
+[Modell](../../modern/platform/dms_recovery_review.c),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Hash-Helfer](../../modern/platform/dms_fingerprint_win32.c),
+[Reproduktion](../../modern/tools/verify_d1_bound_recovery.py),
+[CI](../../.github/workflows/modern-win32.yml).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3378,9 +3441,10 @@ bei Stromausfall sind nicht durch diesen Befund erledigt.
    um die explizit bestätigte, no-replace Archivierung des gehaltenen
    Intents mit unveränderten Spielstandobjekten. PR #203 prüft
    zwei echte DGSS-Kandidaten und unabhängig aufgelöste Ressourcen
-   gemeinsam, jedoch noch ohne Receipt-Bindung oder Move. Produktions-UI
-   und Verzeichnisbindung, allgemeine Inhaltsfingerabdrücke aus
-   denselben gehaltenen Validierungsstreams, unabhängige Edit-/Restore-
+   gemeinsam, jedoch noch ohne Receipt-Bindung oder Move. PR #204
+   bindet die Rollen, vollständigen Spielstand-Hashes und die DGSS-Prüfung
+   an dieselben gehaltenen Streams und beobachtete lokale Verzeichnisleaves.
+   Produktions-UI, vollständige Verzeichnisverankerung, unabhängige Edit-/Restore-
    Integrität, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
