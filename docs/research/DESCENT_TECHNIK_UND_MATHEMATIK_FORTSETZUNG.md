@@ -3767,9 +3767,25 @@ keine Schreibfreigabe oder Rotation, kein neuer Produktions-UI-Pfad.
 
 **Lokal:** GCC, striktes C89 mit UBSan, 2332/2332 Review- und
 16038/16038 Archivprüfungen, V1/V2-Codecs 2922/7059 ohne Fehler;
-Python-Syntax geprüft. Neue native Testmatrix in CI eingebunden;
-Ergebnisse noch ausstehend. Keine privaten Spielstände und kein
-Originalspieltest für diesen Schritt.
+Python-Syntax geprüft.
+
+**CI (Code-Commit `1adfa4652d49d9cc5707e4e0663e590972c68d74`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079128930)
+GCC/Linux und MSVC/x86 grün. Native Schema-2-Recovery **89/89
+Beobachtungen**: 24 Save INCOMPLETE, 6 Restore INCOMPLETE, 1
+Restore INCOMPLETE mit umbenannter Quelle im identischen Parent,
+31 Legacy-Reader-Sperren, 27 direkte Sperren. Beide Hosts
+2332/2332 Review-, 16038/16038 Archiv-, 53/53 Edit-/Kopier- und
+332/332 Strukturprüfungen. V1/V2 Codec Linux 2922/7059, Windows
+2921/7056 (Wide-Host-Grenzfälle entfallen); Scope Linux 106/106,
+Windows 89/89. Win32 405/405 Aktivierungs-Fähigkeitstests,
+40/40 bisherige Paar-, 43/43 Save-, 34/34 Restore- und 84/84
+Schema-2-Vorbereitungsbeobachtungen.
+[Experimenteller Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079129088)
+grün, ohne neue native Diagnose. Erste MSVC-/WX-Prüfung beanstandete
+eine möglicherweise uninitialisierte lokale Struktur; explizite
+Initialisierung vor Wiederholung behob die Warnung.
+Keine privaten Spielstände und kein Originalspieltest in diesem Schritt.
 
 **Reproduktion:** [PR #209](https://github.com/ixylon88/DescentMaster-Revival/pull/209),
 [Formatvertrag](../file-formats/D1_RECOVERY_RECEIPT_V2.md),

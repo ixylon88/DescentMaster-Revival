@@ -84,5 +84,21 @@ reject V2 confirmation and V1 archive offers for V2.
 
 Local GCC strict C89 with UBSan: 2922/2922 V1 codec, 7059/7059 V2
 codec, 2332/2332 recovery review and 16038/16038 archive checks.
-Python syntax checked. Native Windows tests are wired into CI;
-results pending. No private save data or original-game execution.
+Python syntax checked.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079128930)
+for code commit `1adfa4652d49d9cc5707e4e0663e590972c68d74`
+passed GCC/Linux and MSVC/x86. Native schema-2 recovery: **89/89
+observations** (24 Save INCOMPLETE, 6 Restore INCOMPLETE, 1 renamed
+source in the same parent INCOMPLETE, 31 legacy reader holds and
+27 direct holds). Both hosts: 2332/2332 review, 16038/16038 archive,
+53/53 edit/copy, 332/332 structure checks. V1/V2 codec counts
+Linux 2922/7059, Windows 2921/7056 (wide-host-only cases excluded).
+Scope Linux 106/106, Windows 89/89. Win32 405/405 activation
+capability checks, 40/40 older pair, 43/43 Save and 34/34 Restore
+observations, 84/84 schema-2 preparation observations.
+[Experimental Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50079129088)
+passed without running the modern native diagnostic. The initial
+MSVC /WX run rejected a potentially uninitialized local struct;
+explicit initialization fixed it before the successful code commit.
+No private save data or original-game execution.
