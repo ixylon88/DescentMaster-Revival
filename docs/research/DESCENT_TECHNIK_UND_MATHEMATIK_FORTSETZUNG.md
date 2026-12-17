@@ -3406,8 +3406,19 @@ UBSan; 332/332 Struktur und 106/106 Linux-Scope-Prüfungen.
 Komponentenvergleiche bestanden erneut. Die bisherigen Guarded-Review-
 und Stage-Preparation-Treiber bestanden. Der neue Windows-Treiber
 konstruiert die Receipts unabhängig mit ctypes, hashlib und zlib;
-Syntax lokal überprüft, native Ausführung siehe PR-CI. Keine neue
-private Referenzmatrix oder Ausführung im Originalspiel.
+Syntax lokal überprüft. Keine neue private Referenzmatrix oder
+Ausführung im Originalspiel.
+
+**CI-Befund:** Der [moderne CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50045194847)
+für Code-Commit e89d62c2e7db838d613b768c9a832147e2c3fa68
+bestand mit 40/40 neuen nativen Receipt-Paarprüfungen (9 INCOMPLETE,
+31 erwartete Holds). Die 401/401 bisherigen Windows-Aktivierungsprüfungen
+und 89/89 Windows-Scope-Prüfungen blieben erfolgreich. Beide Plattformen
+bestätigten 1558/1558 Modell-, 332/332 Struktur-, 27/27 bisherige
+Paarprüfungen mit 46/46 Komponentenvergleichen sowie 16034/16034
+Archivmodellprüfungen; Linux bestätigte 106/106 Scope-Prüfungen.
+Der [Legacy-Build mit Open Watcom](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50045194806)
+war ebenfalls grün; er führt die moderne Receipt-Bindung nicht aus.
 
 **Reproduktion:** [PR #204](https://github.com/ixylon88/DescentMaster-Revival/pull/204),
 [technische Spezifikation](../file-formats/D1_RECOVERY_BINDING.md),

@@ -114,6 +114,15 @@ Locally on Linux (GCC 14, strict C89, UBSan role model): 1558/1558
 recovery model checks; 332/332 structure, 106/106 native scope and
 27/27 earlier synthetic pair cases (46 component comparisons). The
 earlier guarded review and stage preparation regression drivers passed.
-The Python driver syntax was checked but its native test execution is
-Windows-only; see the PR CI for results. No new private DGSS reference
-or original-game execution was performed in this increment.
+The Python driver syntax was checked locally. Native execution in
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50045194847)
+on code commit e89d62c2e7db838d613b768c9a832147e2c3fa68 passed all 40
+new cases (9 INCOMPLETE, 31 held); 401/401 previous Win32 activation
+checks and 89/89 Windows scope checks passed. The Linux CI confirmed
+1558/1558 recovery model checks, 332/332 structure checks, 106/106
+scope checks and 27/27 pair cases (46 comparisons); Windows also passed
+the model, structure and pair checks. Both platforms passed 16034/16034
+archive model checks. The
+[legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50045194806)
+passed without executing the modern Windows diagnostic. No new private
+DGSS reference or original-game execution was performed in this increment.
