@@ -3654,6 +3654,74 @@ Produktionsintegration und Schreibfreigabe bleiben offen.
 [Tests](../../modern/tests/test_activation_receipt_v2.c),
 [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #208 – Native Ablage des Schema-2-Receipts vor jeder Rotation
+
+Der portable Receipt-Codec aus #207 wird in einen getrennten
+Win32-Vorbereitungsadapter eingebunden. Dieser erhält Originalslot,
+Rotationsbackup-Leaf, **bereits vorhandene Stage**, Spielverzeichnis
+und unabhängige Save-Absicht beziehungsweise ausgewählte Restore-Quelle.
+Er prüft die ursprüngliche Absicht nicht durch Rückrechnung aus S.
+Save-Werte werden vor jedem Streamzugriff kopiert, bei Restore
+Quellpfad, Elternverzeichnis und voller Quellen-Fingerabdruck vor der
+Kandidatenprüfung gebunden. Der Aufrufer muss die Auswahl unabhängig
+vor der ursprünglichen Planung/Kopie erfasst haben; eine durchgehende
+Bindung vom früheren Stage-Schreibhandle oder dessen Flush bis hierhin
+wird noch nicht verwirklicht.
+
+![Native Receipt-Vorbereitung in einem gehaltenen Lesekontext](figures/d1-activation-prepare-v2.svg)
+
+Die kanonischen Leaves werden mit dem bestehenden Codec-Vertrag
+geprüft, einschließlich getrenntem Verbot des reservierten
+DMSRCV.BIN-Namens. Original und Stage sind physisch eigenständige
+gehaltene Objekte; das Rotationsbackup muss wirklich fehlen. Ein
+vorhandener oder nicht beobachtbarer aktiver Receipt sperrt früh.
+Der reservierte Name wird **nicht** als fehlender Stream im Lesekontext
+gecached; dessen CREATE_NEW ist ein eigener exklusiver Namensvorgang.
+Die bisherige strikte Öffnungsart und maximal 12/13 Bindungen werden
+wiederverwendet. Ein besetzter Backup-Leaf wird nicht gehasht.
+
+In demselben Kontext prüfen wir beide DGSS-Kandidaten samt Ressourcen
+und die unabhängige vollständige Bytebeziehung. Nur bei passender
+Beziehung wird Schema 2 kodiert. Vor der Ablage folgen erneute volle
+Fingerabdrücke der gehaltenen O/S und ggf. B und der Checkpoint aller
+Ressourcen-, Metadaten-, Verzeichnis- und Absenzbindungen.
+
+Die **einzige Schreiboperation** betrifft DMSRCV.BIN:
+CREATE_NEW mit Sharing null, vollständige 384-Byte-Schreibung,
+FlushFileBuffers, Seek auf null, Rücklesen bis maximal 385 Byte mit
+exakt 384 Byte, Bytevergleich, Dekodierung und kanonische Rekodierung.
+Der aktive Name wird am originalen Receipt-Schreibhandle mittels
+Metadatenhandle auf dieselbe gewöhnliche Einzel-Link-Datei geprüft.
+Der Writer bleibt beim erneuten Scope-Check und Finish geöffnet und
+wird danach geschlossen. Konkurrenz am Receipt-Namen darf nie ein
+vorhandenes Objekt überschreiben. Eine angelegte Datei bleibt auch
+bei nachfolgenden Fehlern als gesperrtes Artefakt erhalten.
+Kein Rename, keine Änderung der Stage, des Originals, der Quelle
+oder der Ressourcen. INCOMPLETE (7) hat weiterhin pending 3/3 und
+liefert **keine** Aktivierungsberechtigung.
+
+**Lokale Tests:** GCC 14.2/C89/UBSan, 2922/2922 Schema-1- und
+7059/7059 Schema-2-Codecprüfungen, 1558/1558 Recovery-Modell,
+16034/16034 Archivmodellprüfungen. Python-Syntax geprüft.
+Native Testmatrix in CI: Python-orakelte 384-Byte-Inhalte aus realen
+Datei-IDs, hashlib und zlib, unveränderte Datei-IDs/Bytes,
+alle Save- und Restore-Varianten, Negativfälle und
+zwei konkurrierende Vorbereitungsprozesse. Kein Test echter
+Geräte-/Flushfehler, Mid-Write-Kill oder Stromausfall. Native CI
+noch ausstehend; keine privaten Originaldaten oder Spielausführung.
+
+Die Schema-1-Discovery verweigert den neuen Beleg weiterhin;
+Schema-aware Discovery, Recovery-Bestätigung, Archivierung und
+Rotation auf gehaltenen Schreib-/DELETE-Handles bleiben separat
+offen. Keine Aussage zur dauerhaften Verzeichnisreihenfolge oder
+historischen Identität. Die Produktions-UI bleibt unverändert.
+
+**Reproduktion:** [PR #208](https://github.com/ixylon88/DescentMaster-Revival/pull/208),
+[Vorbereitungs-Vertrag](../file-formats/D1_ACTIVATION_PREPARE_V2.md),
+[nativer Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[Testtreiber](../../modern/tools/verify_d1_prepare_receipt_v2.py)
+und [CI](../../.github/workflows/modern-win32.yml).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3685,7 +3753,10 @@ Produktionsintegration und Schreibfreigabe bleiben offen.
    auf denselben Streams; PR #206 ergänzt den unabhängigen Restore-Quellpfad,
    vollständigen Kopiervergleich und erneute Quellbeobachtung. PR #207
    ergänzt den kanonischen Schema-2-Codec mit unabhängiger Absicht;
-   native Aufnahme, Persistenz und Recovery-Auswertung fehlen noch.
+   PR #208 ergänzt die exklusive native Receipt-Ablage nach gemeinsamer
+   Paar-, Absichts- und Evidenzprüfung eines bereits vorhandenen Stages.
+   Durchgehende Stage-Erzeugung, Schema-2-Recovery-Auswertung und
+   aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

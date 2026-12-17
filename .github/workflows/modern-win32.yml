@@ -291,6 +291,8 @@ jobs:
           python modern/tools/verify_d1_recovery_pair.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_bound_recovery.py modern/out/dms-activation-win32-tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python modern/tools/verify_d1_stage_preparation.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
           python modern/tools/verify_d1_original_roundtrip.py --self-test

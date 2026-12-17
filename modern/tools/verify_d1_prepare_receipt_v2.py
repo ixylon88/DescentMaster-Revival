@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Synthetic Windows-only exclusive v2 receipt preparation, independent byte oracle."""
+import argparse
+from collections import Counter
+import hashlib
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import zlib
+
+from verify_d1_archive_edits import BASE, edit
+from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
+from verify_d1_installation import contents, header, hog
+from verify_d1_installation_review import MODES, intent_values
+from verify_d1_integrated_resources import valid_pig
+from verify_d1_streaming_positions import fixture
+
+
+def commands(exe, saves, game, intent=None, source=None, leaves=LEAVES):
+    assert (intent is None) != (source is None)
+    cmd = [str(exe), '--prepare-v2-save' if intent is not None else '--prepare-v2-restore',
+           str(saves), str(game), *leaves]
+    cmd += list(map(str, intent_values(intent))) if intent is not None else [str(source)]
+    return cmd
+
+
+def result(p):
+    assert not p.stderr and len(p.stdout.splitlines()) == 1, (p.stdout, p.stderr)
+    r = dict(item.split('=', 1) for item in p.stdout.split())
+    assert p.returncode == (3 if r['status'] == '7' else 1), (r, p.returncode)
+    if r['status'] == '7':
+        assert r['receipt'] == '1/1' and r['intent'] == '1/0', r
+        assert r['scope'] == '1' and r['evidence'] == '1' and r['pair'] == '1', r
+        assert r['pending'] == '3/3', r
+    return r
+
+
+def run(cmd):
+    return result(subprocess.run(cmd, text=True, capture_output=True))
+
+
+def oracle(k, saves, intent=None, source=None):
+    """Canonical wire independent of native serializer and hash implementation."""
+    prefix = bytearray(receipt_bytes(k, saves, 1 if intent is not None else 2)[:316])
+    prefix[4] = 2
+    if intent is not None:
+        words = list(intent_values(intent))
+        # Mask off unused fields; wire always uses sixteen LE 32-bit words.
+        for mask, indices in ((1, (2, 3)), (2, (4,)), (4, tuple(range(5, 13))),
+                              (8, (13, 14)), (16, (15,))):
+            if not intent.groups & mask:
+                for i in indices:
+                    words[i] = 0
+        payload = struct.pack('<16I', *(n & 0xffffffff for n in words))
+    else:
+        source = Path(source)
+        data = source.read_bytes()
+        payload = (identity(k, source.parent) + identity(k, source) +
+                   struct.pack('<II', len(data) >> 32, len(data) & 0xffffffff) +
+                   hashlib.sha256(data).digest())
+    wire = prefix + payload
+    assert len(wire) == 380
+    return wire + struct.pack('<I', zlib.crc32(wire))
+
+
+def synthetic(exe):
+    k = api()
+    raw, _, rdl, _, _, _ = fixture()
+    data = bytes(header(raw))
+    other = bytes(header(raw, 2))
+    intended, edited, _ = edit(data, 0)
+    assert edited != data
+    wanted = Counter()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        game, history = root / 'game', root / 'history'
+        game.mkdir()
+        history.mkdir()
+        pig = game / 'DESCENT.PIG'
+        base = game / 'DESCENT.HOG'
+        pig.write_bytes(valid_pig())
+        base.write_bytes(hog('LEVEL01.RDL', rdl) + hog('LEVEL02.RDL', rdl)[3:])
+
+        def trial(status, *, left=data, right=edited, intent=intended, restore=False,
+                  source_data=None, select=None, source_same_dir=False, setup=None,
+                  leaves=LEAVES, directory=game, lock=None, expected=None, race=False):
+            with tempfile.TemporaryDirectory(dir=root) as name:
+                saves = Path(name)
+                slot, backup, stage = (saves / leaf for leaf in LEAVES)
+                receipt = saves / RECEIPT
+                slot.write_bytes(left)
+                stage.write_bytes(right)
+                # A distinct disposable history per case prevents leftover links.
+                with tempfile.TemporaryDirectory(dir=history) as hist:
+                    historical = (saves if source_same_dir else Path(hist)) / 'selected.bak'
+                    if source_data is not None:
+                        historical.write_bytes(source_data)
+                    if setup:
+                        setup(saves, slot, backup, stage, receipt, historical)
+                    chosen = select(saves, slot, backup, stage, receipt, historical) if select else historical
+                    request = None if restore else intent
+                    source = chosen if restore else None
+                    before = contents(saves), contents(game), contents(Path(hist))
+                    existing_id = identity(k, receipt) if receipt.is_file() else None
+                    tracked = tuple(p for p in (slot, stage, backup, historical) if p.is_file())
+                    before_ids = tuple(identity(k, p) for p in tracked)
+                    cmd = commands(exe, saves, directory, request, source, leaves)
+                    h = open_handle(k, lock(slot, stage, historical, receipt), 0x80000000, 0) if lock else None
+                    try:
+                        if race:
+                            children = [subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE,
+                                                         stderr=subprocess.PIPE) for _ in range(2)]
+                            results = []
+                            for child in children:
+                                stdout, stderr = child.communicate(timeout=30)
+                                results.append(result(subprocess.CompletedProcess(cmd, child.returncode,
+                                                                                  stdout, stderr)))
+                            assert sum(r['status'] == '7' for r in results) == 1, results
+                            loser = next(r for r in results if r['status'] != '7')
+                            assert loser['status'] in ('2', '6') and loser['receipt'] == '0/0', results
+                            r = next(r for r in results if r['status'] == '7')
+                            wanted['race loser held'] += 1
+                        else:
+                            r = run(cmd)
+                    finally:
+                        if h is not None:
+                            assert k.CloseHandle(h)
+                    assert r['status'] in tuple(map(str, status if isinstance(status, tuple) else (status,))), r
+                    if expected:
+                        assert all(r[key] == str(value) for key, value in expected.items()), (r, expected)
+                    after = contents(saves), contents(game), contents(Path(hist))
+                    assert tuple(identity(k, p) for p in tracked) == before_ids, r
+                    if r['status'] == '7':
+                        assert receipt.read_bytes() == oracle(k, saves, request, source), r
+                        # Exactly one new file; no rename of O/S, no change to B or resources.
+                        after[0].pop(RECEIPT)
+                        assert after == before and not backup.exists(), (r, after[0].keys())
+                        new_id = identity(k, receipt)
+                        wire = receipt.read_bytes()
+                        repeat = run(cmd)
+                        assert repeat['status'] == '2' and repeat['receipt'] == '0/0', repeat
+                        assert identity(k, receipt) == new_id and receipt.read_bytes() == wire
+                        # V1 recovery must not accept or rewrite a V2 receipt.
+                        legacy = bound(exe, saves, game)
+                        assert legacy['status'] != '6' and receipt.read_bytes() == wire, legacy
+                        assert identity(k, receipt) == new_id
+                        wanted['incomplete'] += 1
+                        wanted['existing V2 held'] += 1
+                        wanted['legacy V2 held'] += 1
+                    else:
+                        assert r['receipt'] == '0/0' and after == before, (r, after, before)
+                        if existing_id is not None:
+                            assert identity(k, receipt) == existing_id
+                        wanted['held'] += 1
+
+        for groups, noop in MODES:
+            request, output, _ = edit(data, groups, noop)
+            trial(7, intent=request, right=output, expected={'opened': 4, 'missing': 2})
+        trial(7, race=True)
+        trial(4, right=data, expected={'intent': '1/6'})
+        extra = bytearray(edited)
+        extra[100] ^= 1
+        trial(4, right=bytes(extra), expected={'intent': '1/6'})
+        invalid, output, _ = edit(data, 0)
+        invalid.lives = 256
+        trial(4, intent=invalid, right=output, expected={'intent': '1/4'})
+        invalid.lives = output[BASE + 40]
+        invalid.groups = 2
+        trial(4, intent=invalid, right=output, expected={'intent': '1/4'})
+        trial(3, right=other, expected={'pair': 4})
+        trial(3, right=edited[:-1], expected={'pair': 3})
+        trial(3, left=b'DGSS', expected={'pair': 3})
+        pig_data = pig.read_bytes()
+        pig.unlink()
+        trial(3, expected={'pair': 3})
+        pig.write_bytes(b'bad')
+        trial(3, expected={'pair': 3})
+        pig.write_bytes(pig_data)
+
+        trial(7, restore=True, source_data=edited, expected={'opened': 5, 'missing': 2})
+        trial(7, restore=True, source_data=other, right=other, expected={'context': 2})
+        trial(7, restore=True, source_data=data, right=data, source_same_dir=True)
+        for wrong in (data, bytes(extra), edited[:-1], edited + b'\0', b''):
+            trial(4, restore=True, source_data=wrong, expected={'intent': '1/6'})
+        trial(4, restore=True, expected={'intent': '0/0'})
+        for which in (1, 3):  # slot and stage, not independent sources
+            trial(4, restore=True, select=lambda *args: args[which])
+        trial(1, restore=True, select=lambda s,o,b,t,r,h: t.with_name(t.name.upper()),
+              expected={'scope': 4})
+        trial(1, restore=True, source_data=edited, lock=lambda o,t,h,r: h)
+        trial(1, restore=True, source_data=edited,
+              setup=lambda s,o,b,t,r,h: os.link(h, h.with_name('alias.bak')))
+        trial(1, restore=True, source_data=edited, select=lambda s,o,b,t,r,h: h.parent)
+        trial(1, restore=True, select=lambda s,o,b,t,r,h: h.parent / 'missing' / 'source.bak')
+
+        def junction_source(saves, slot, backup, stage, receipt, historical):
+            junction = saves / 'history-junction'
+            p = subprocess.run(['cmd.exe', '/D', '/C', 'mklink', '/J',
+                                str(junction), str(historical.parent)],
+                               capture_output=True, text=True)
+            assert p.returncode == 0, (p.stdout, p.stderr)
+            return junction / historical.name
+
+        trial(1, restore=True, source_data=edited, select=junction_source)
+        trial(0, restore=True, select=lambda s,o,b,t,r,h: str(h) + ':stream')
+        trial(0, restore=True, select=lambda *args: '')
+        trial(1, directory=root / 'missing-game')
+        trial(2, setup=lambda s,o,b,t,r,h: b.write_bytes(b'existing backup'))
+        trial(2, setup=lambda s,o,b,t,r,h: r.write_bytes(b'existing receipt'))
+        trial(2, setup=lambda s,o,b,t,r,h: r.write_bytes(receipt_bytes(k, s, 1)))
+        trial(2, setup=lambda s,o,b,t,r,h: r.mkdir())
+        trial(2, setup=lambda s,o,b,t,r,h: o.unlink())
+        trial(2, setup=lambda s,o,b,t,r,h: t.unlink())
+        trial(1, lock=lambda o,t,h,r: o)
+        trial(1, lock=lambda o,t,h,r: t)
+        trial(1, setup=lambda s,o,b,t,r,h: os.link(o, s / 'original-link'))
+        for leaves in (('DMSRCV.BIN', *LEAVES[1:]), ('dmsrcv.bin', *LEAVES[1:]),
+                       ('..', *LEAVES[1:]), ('a/b', *LEAVES[1:]),
+                       ('NUL.txt', *LEAVES[1:]), (LEAVES[0], 'SLOT.SG0', LEAVES[2]),
+                       (LEAVES[0], LEAVES[1], 'x' * 64)):
+            trial(0, leaves=leaves)
+
+        # Two independently named mission contexts reach the largest read set.
+        for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
+            (game / (mission + '.MSN')).write_text(
+                f'name = Fixture\ntype = normal\nnum_levels = 1\n{level}\nhog = {mission}.HOG\n',
+                encoding='ascii')
+            (game / (mission + '.HOG')).write_bytes(hog('OTHER.RDL', rdl))
+        base.write_bytes(hog('ROOMA.RDL', rdl) + hog('ROOMB.RDL', rdl)[3:])
+        selected = bytes(header(raw, 1, b'SECOND'))
+        trial(7, restore=True, left=bytes(header(raw, 1, b'FIRST')),
+              right=selected, source_data=selected,
+              expected={'opened': 9, 'missing': 3, 'context': 2})
+
+        for args in (['--prepare-v2-save', str(root), str(game), *LEAVES],
+                     ['--prepare-v2-restore', str(root), str(game), *LEAVES]):
+            p = subprocess.run([str(exe), *args], text=True, capture_output=True)
+            assert p.returncode == 2 and not p.stdout and not p.stderr, p
+            wanted['CLI argument rejects'] += 1
+    print('Synthetic native schema-2 receipt preparation:', dict(wanted),
+          'total:', sum(wanted.values()))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('exe', type=Path)
+    args = parser.parse_args()
+    if os.name != 'nt':
+        parser.error('requires native Windows')
+    synthetic(args.exe.resolve())

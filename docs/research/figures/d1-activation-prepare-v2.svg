@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580">
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#50647b"/></marker></defs>
+  <rect width="960" height="580" rx="18" fill="#f6f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#24364b">
+    <text x="24" y="33" font-size="24" font-weight="bold">Vorbereitung: Receipt sicher ablegen, noch nicht aktivieren</text>
+    <text x="24" y="56" font-size="14">Ein gemeinsamer strikter Lesekontext, nur DMSRCV.BIN darf neu entstehen</text>
+    <rect x="24" y="76" width="912" height="344" rx="12" fill="#fff" stroke="#a3b5c9" stroke-width="1.5"/>
+    <rect x="44" y="92" width="424" height="70" rx="8" fill="#edf2f7" stroke="#9aabbd"/>
+    <text x="256" y="117" text-anchor="middle" font-size="17" font-weight="bold">Bestehendes Original O + Stage S</text>
+    <text x="256" y="140" text-anchor="middle" font-size="14">Backupname und Receipt noch unbelegt</text>
+    <rect x="492" y="92" width="424" height="70" rx="8" fill="#fff2cc" stroke="#c99b31"/>
+    <text x="704" y="117" text-anchor="middle" font-size="17" font-weight="bold">Unabhängige Absicht</text>
+    <text x="704" y="140" text-anchor="middle" font-size="14">Save-Werte oder ausgewählte Restore-Quelle B</text>
+    <g stroke="#50647b" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+      <path d="M256 162V184H480V190"/><path d="M704 162V184H480V190"/>
+    </g>
+    <rect x="44" y="192" width="872" height="58" rx="8" fill="#e0f5e9" stroke="#5da889"/>
+    <text x="480" y="214" text-anchor="middle" font-size="17" font-weight="bold">DGSS + Ressourcen + unabhängige Byteprüfung</text>
+    <text x="480" y="235" text-anchor="middle" font-size="14">Gebundene Dateihandles, erneute Fingerabdrücke und Namespace-Prüfung</text>
+    <path d="M480 250V268" stroke="#50647b" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <rect x="44" y="271" width="872" height="61" rx="8" fill="#dcecfb" stroke="#609dcc"/>
+    <text x="480" y="294" text-anchor="middle" font-size="17" font-weight="bold">CREATE_NEW → 384 Byte schreiben → Flush → Rücklesen</text>
+    <text x="480" y="315" text-anchor="middle" font-size="14">Exklusiver Receipt-Handle, exakter Inhalt, Codec und Namensbindung</text>
+    <path d="M480 332V350" stroke="#50647b" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <rect x="44" y="352" width="872" height="53" rx="8" fill="#e0f5e9" stroke="#5da889"/>
+    <text x="480" y="374" text-anchor="middle" font-size="17" font-weight="bold">Alle Bindungen erneut prüfen, Handles schließen</text>
+    <text x="480" y="393" text-anchor="middle" font-size="14">Ein angelegter Beleg bleibt auch bei Fehlern erhalten</text>
+    <g stroke="#50647b" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+      <path d="M480 420V448H246V460"/><path d="M480 420V448H714V460"/>
+    </g>
+    <text x="246" y="441" text-anchor="middle" font-size="12">Mindestens eine Sperre</text>
+    <text x="714" y="441" text-anchor="middle" font-size="12">Alle Prüfungen bestanden</text>
+    <rect x="24" y="462" width="445" height="78" rx="9" fill="#fee2e2" stroke="#cd7777"/>
+    <text x="246" y="486" text-anchor="middle" font-size="17" font-weight="bold">HOLD · keine Rotation</text>
+    <text x="246" y="508" text-anchor="middle" font-size="14">Fehler oder konkurrierender Beleg</text>
+    <text x="246" y="525" text-anchor="middle" font-size="13">Nichts entfernen oder überschreiben</text>
+    <rect x="491" y="462" width="445" height="78" rx="9" fill="#dcecfb" stroke="#609dcc"/>
+    <text x="714" y="486" text-anchor="middle" font-size="17" font-weight="bold">INCOMPLETE · Receipt vorhanden</text>
+    <text x="714" y="508" text-anchor="middle" font-size="14">Original, Stage und Backup unverändert</text>
+    <text x="714" y="525" text-anchor="middle" font-size="13">Keine Schreibfreigabe, kein Rename</text>
+    <text x="480" y="565" text-anchor="middle" font-size="13">Keine Aussage zu Stromausfall oder historischer Authentizität; Recovery von Schema 2 folgt separat.</text>
+  </g>
+</svg>
