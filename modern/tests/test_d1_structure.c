@@ -446,6 +446,33 @@ static int review_installation_cli(int argc, char **argv, int with_output)
     return result == DMS_D1_REVIEW_INCOMPLETE ? 3 : 1;
 }
 
+#ifdef DMS_NATIVE_READ_SCOPE
+static int recovery_pair_cli(char **argv)
+{
+    DmsD1PairOperation operation;
+    DmsD1GuardedPairReport r;
+    DmsD1InstallationReport *a = &r.pair.original, *b = &r.pair.staged;
+    if (!strcmp(argv[2], "save")) operation = DMS_D1_PAIR_SAVE;
+    else if (!strcmp(argv[2], "restore")) operation = DMS_D1_PAIR_RESTORE;
+    else return 2;
+    (void)dms_d1_guarded_recovery_pair(argv[3], argv[4], argv[5], operation, &r);
+    printf("pair=%u scope=%u opened=%u missing=%u reused=%u context=%u\n",
+        (unsigned int)r.pair_status, (unsigned int)r.scope.status,
+        r.scope.opened, r.scope.missing, r.scope.reused, (unsigned int)r.pair.context_match);
+    printf("original=%u staged=%u pending=%u/%u resolutions=%u/%u checked=%d/%d structure=%u/%u spatial=%u/%u\n",
+        (unsigned int)a->candidate.status, (unsigned int)b->candidate.status,
+        a->candidate.pending, b->candidate.pending,
+        (unsigned int)a->resources.status, (unsigned int)b->resources.status,
+        a->candidate_checked, b->candidate_checked,
+        (unsigned int)a->candidate.structure_status, (unsigned int)b->candidate.structure_status,
+        (unsigned int)a->candidate.spatial, (unsigned int)b->candidate.spatial);
+    printf("original_section=%s\nstaged_section=%s\n",
+        a->candidate.structure.section ? a->candidate.structure.section : "not checked",
+        b->candidate.structure.section ? b->candidate.structure.section : "not checked");
+    return r.pair_status == DMS_D1_PAIR_INCOMPLETE ? 3 : 1;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     /* Independent fixture offsets: all six counted sections have one record. */
@@ -463,6 +490,8 @@ int main(int argc, char **argv)
         char *end;
         DmsD1StructureStatus status;
 #ifdef DMS_NATIVE_READ_SCOPE
+        if (argc == 6 && strcmp(argv[1], "--guarded-recovery-pair") == 0)
+            return recovery_pair_cli(argv);
         if (strcmp(argv[1], "--scope-self-test") == 0)
             return dms_test_read_scope();
         if (strcmp(argv[1], "--prepare-guarded-stage") == 0)

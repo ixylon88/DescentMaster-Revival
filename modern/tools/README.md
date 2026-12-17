@@ -3661,3 +3661,17 @@ new, private ZIP; it never activates a copy. See the
 for commands, prerequisites, source references and manual observations.
 CI runs its synthetic self-test on Linux and Win32; private reference
 inputs and original-game observations are deliberately outside CI.
+
+### D1 Recovery pair diagnostic (read-only)
+
+`verify_d1_recovery_pair.py` drives the native diagnostic's
+`--guarded-recovery-pair save|restore ORIGINAL STAGED GAME_DIR`.
+Both files are independently checked with the existing integrated
+DGSS/resource candidate in a single bounded scope; Save additionally
+requires matching resolved contexts. No actual Recovery action,
+receipt verification, write permission or production editor change.
+The synthetic driver runs in Linux/MSVC CI. The optional private 7z
+archive test uses Python 3.12.16 and libarchive 3.7.4 with distinct
+installation groups and disposable copies (no original-game execution).
+See the [technical contract, exact C89 build and reproduction commands](../../docs/file-formats/D1_RECOVERY_VALIDATION.md)
+for the outcome codes, test counts, limitations and the `--archive` input.

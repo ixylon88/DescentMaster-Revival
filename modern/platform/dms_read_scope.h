@@ -51,6 +51,20 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes,
     unsigned int count, DmsD1GuardedReviewReport *report);
 
+typedef struct DmsD1GuardedPairReport {
+    DmsReadScopeReport scope;
+    DmsD1PairStatus pair_status;
+    DmsD1InstallationPairReport pair;
+} DmsD1GuardedPairReport;
+
+/* Read-only recovery-candidate diagnostic. Acquire both files before
+   interpreting either and reuse one scope for both and their resources.
+   Finish closes all streams; no receipt or move authorization. An
+   unstable scope invalidates the pair status, not the raw diagnostics. */
+DmsReadScopeStatus dms_d1_guarded_recovery_pair(const char *original,
+    const char *staged, const char *game_dir, DmsD1PairOperation operation,
+    DmsD1GuardedPairReport *report);
+
 /* Diagnostic-only preparation. A new .tmp file is created exclusively
    after the plan and a scope checkpoint pass. It is never activated.
    On failure an already created stage is quarantined in place; callers

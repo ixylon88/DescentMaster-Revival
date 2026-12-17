@@ -80,6 +80,7 @@ jobs:
             modern/tests/test_recovery_archive.c -o /tmp/dms-recovery-archive-tests
           /tmp/dms-recovery-archive-tests
           python3 modern/tools/verify_d1_guarded_review.py /tmp/dms-d1-structure-tests
+          python3 modern/tools/verify_d1_recovery_pair.py /tmp/dms-d1-structure-tests
           python3 modern/tools/verify_d1_stage_preparation.py /tmp/dms-d1-structure-tests
           python3 modern/tools/prepare_d1_load_tests.py /tmp/dms-d1-structure-tests --self-test
           python3 modern/tools/verify_d1_original_roundtrip.py --self-test
@@ -279,6 +280,7 @@ jobs:
       - name: Compare native guarded installation reviews
         run: |
           python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe
+          python modern/tools/verify_d1_recovery_pair.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_stage_preparation.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
           python modern/tools/verify_d1_original_roundtrip.py --self-test

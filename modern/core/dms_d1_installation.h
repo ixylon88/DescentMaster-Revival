@@ -47,6 +47,36 @@ DmsD1ReviewStatus dms_d1_review_installation_staged(const char *source,
     const DmsBytePatch *bytes, unsigned int count,
     DmsD1InstallationReviewReport *report);
 
+/* Recovery-file research: validate both already selected, distinct
+   candidates independently through the same read adapter. Save must
+   preserve the resolved mission/level context; Restore may replace it
+   with a different valid snapshot in the same selected installation.
+   The operation below is a diagnostic input, not receipt evidence. */
+typedef enum DmsD1PairOperation {
+    DMS_D1_PAIR_SAVE = 1,
+    DMS_D1_PAIR_RESTORE
+} DmsD1PairOperation;
+
+typedef enum DmsD1PairStatus {
+    DMS_D1_PAIR_UNCHECKED = 0,
+    DMS_D1_PAIR_INCOMPLETE,
+    DMS_D1_PAIR_ARGUMENT,
+    DMS_D1_PAIR_CANDIDATE_HELD,
+    DMS_D1_PAIR_CONTEXT_HELD
+} DmsD1PairStatus;
+
+typedef struct DmsD1InstallationPairReport {
+    DmsD1InstallationReport original, staged;
+    DmsD1ReviewContextMatch context_match;
+} DmsD1InstallationPairReport;
+
+/* INCOMPLETE is never a full recovery validation or edit-integrity
+   proof. No receipt identity or historical context is established.
+   The adapter owns the physical distinctness and stability guarantees. */
+DmsD1PairStatus dms_d1_validate_installation_pair_access(const char *original,
+    const char *staged, const char *game_dir, DmsD1PairOperation operation,
+    DmsD1InstallationPairReport *report, DmsReadAccess *access);
+
 /* Adapter entry: the reader owns identity/stability guarantees. */
 DmsD1ReviewStatus dms_d1_review_installation_access(const char *source,
     const char *staged, int with_output, const char *game_dir,

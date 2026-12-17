@@ -160,6 +160,31 @@ static void stage_checks(void)
 #endif
 }
 
+static void capacity_checks(void)
+{
+    DmsReadScope *s = dms_read_scope_create();
+    FILE *f;
+    unsigned int i;
+    char path[64] = "";
+    char name[64];
+
+    f = get(s, one);
+    check(f && put(s, f) == 0, "retain source before filling scope");
+    for (i = 0U; i < 9U; ++i) {
+        /* Distinct spellings of a currently absent fixture fill the
+           bounded cache without creating any additional files. */
+        strcat(path, "./");
+        strcpy(name, path);
+        strcat(name, three);
+        check(get(s, name) == NULL && errno == ENOENT, "cache absent binding");
+    }
+    check(dms_read_scope_check(s) == DMS_SCOPE_STABLE_OBSERVED,
+        "ten bindings fit in the scope");
+    check(get(s, three) == NULL && errno != ENOENT, "eleventh binding held");
+    check(get(s, one) == NULL, "capacity hold is sticky");
+    finish(s, DMS_SCOPE_CAPACITY, 1U, 9U, 0U);
+}
+
 /* Called by the native structure diagnostic; fixtures never use user paths. */
 int dms_test_read_scope(void)
 {
@@ -273,6 +298,7 @@ int dms_test_read_scope(void)
     finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
 #endif
     stage_checks();
+    capacity_checks();
 #ifndef _WIN32
     check(dms_read_scope_create_rotation(one) == NULL,
           "POSIX does not claim exclusive rotation capability");

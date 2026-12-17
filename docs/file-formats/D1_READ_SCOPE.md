@@ -18,8 +18,12 @@ The native adapter in platform/dms_read_scope.c is separate:
 Linux POSIX.1-2008 and modern MSVC/Win32 builds enable it for the
 diagnostic only. Source and (for staged review) output are acquired
 before any validation. All exact paths attempted by the operation
-are cached, up to eight entries (two saves, MSN, loose RDL, mission
-HOG, base HOG, PIG, one reserve). A miss is cached only for ENOENT.
+are cached. Originally the bound was eight entries (two saves, MSN,
+loose RDL, mission HOG, base HOG, PIG, one reserve). The
+[recovery pair diagnostic](D1_RECOVERY_VALIDATION.md) extends this
+to ten entries for two independent mission contexts within one
+installation (two saves, two MSN, two loose RDL, two mission HOG,
+shared base HOG and shared PIG). A miss is cached only for ENOENT.
 Other errors fail closed and must not be reinterpreted as a missing
 higher-priority file. No eviction or implicit search.
 

@@ -3248,6 +3248,112 @@ Recovery-Validierung mit DGSS/Ressourcen, Produktions-UI,
 Verzeichnisbindung und Persistenz bei Prozessabbruch während
 der Archivierung oder Stromausfall bleiben separat offen.
 
+### PR #203 – Zwei echte DGSS-Kandidaten im gemeinsamen Lesekontext
+
+Die Prozessabbruchversuche der vorherigen PRs haben die drei
+Namenspositionen und den Receipt untersucht. Die Beispiele mit
+je einem Byte konnten aber die fachliche Gültigkeit der beiden
+Spielstandobjekte nicht nachweisen. Nun werden zwei tatsächliche
+DGSS-Kandidaten (Original O und Stage S) vor dem ersten
+Parserzugriff getrennt geöffnet und zusammen mit den Ressourcen
+im selben nativen Lesekontext gehalten. Identische Pfade,
+Hardlink-/Namensaliase oder fehlende Dateien werden zurückgestellt.
+Die Rollen und die Operation sind noch explizite Diagnoseargumente,
+nicht aus einem frisch gebundenen Receipt gewonnene Evidenz.
+
+![Zwei unabhängige DGSS-Kandidatenprüfungen mit gemeinsamer Ressourcenbindung](figures/d1-recovery-pair.svg)
+
+Beide Dateien gehen unabhängig durch die vorhandene Auflösung
+von Mission und Level im gewählten Spielordner und denselben
+integrierten Struktur-, Ressourcen-, Raumlagen- und Zeitwertprüfer.
+Das ist wichtig bei **Restore**: Das Original kann z. B. aus
+Level 5 stammen und die wiederherzustellende Kopie aus Level 3.
+Die Level- und Ressourcenreferenzen der einen Datei einfach
+für die andere wiederzuverwenden wäre falsch. Beim gewöhnlichen
+**Save** dagegen darf sich der aufgelöste Kontext nicht ändern.
+Die getrennten Befunde werden gemeinsam mit der abschließenden
+Stabilitätsbeobachtung bewertet:
+
+\[
+B \land C(O) \land C(S) \land (\operatorname{Restore}\lor R).
+\]
+
+B steht für den stabil beobachteten Lesekontext, C für die
+jeweilige gegenwärtige INCOMPLETE-Kandidatenprüfung und R für
+gleichen Auflösungskontext. Ein positiver Ausdruck bedeutet
+noch immer ausschließlich INCOMPLETE: Die beiden Pending-Bits
+(historische Identität und verbleibende Semantik) bleiben
+in beiden Berichten gesetzt (3/3).
+
+Im äußersten Restore-Fall können zwei Save-Dateien je eine
+andere Missionsbeschreibung (MSN), einen anderen losen
+Level-Leaf und ein anderes Missions-HOG benötigen. Das
+Basis-HOG und PIG werden gemeinsam verwendet. Deshalb steigt
+der feste Cache von 8 auf genau 2+2+2+2+1+1 = 10 Bindungen,
+inklusive gemerkter Absenzen. In der synthetischen Prüfung
+mit zwei verschiedenen Missionen wurden acht Datenstreams
+und zwei nicht vorhandene lose Level-Leaves gehalten.
+Eine elfte Bindung erzeugt einen dauerhaften HOLD statt
+eines stillen Cache-Verdrängens. Kein zusätzlicher vollständiger
+HOG-/PIG-Durchlauf, keine neue Formatinterpretation.
+
+**Ausgeführt lokal:** strenges C89, GCC 14.2.0 / UBSan,
+Python 3.12.16. 332/332 Struktur-, 106/106 native
+Lesekontextprüfungen (15 neu), 33/33 frühere Guarded-Review-
+Vergleiche und die bisherige Stage-Vorbereitung bestanden.
+Von 27 synthetischen Paarbeobachtungen waren 6 INCOMPLETE und
+21 HOLD; 46 einzelne Kandidatenberichte stimmten mit der
+bisherigen pfadbasierten Diagnose überein. Eine ungültige
+Operationsangabe wurde separat abgewiesen. Der Vergleich
+verwendet denselben fachlichen Parser, ist also keine zweite
+unabhängige semantische Referenz.
+
+| Private Referenzprüfung (nur Arbeitskopien) | Ergebnis |
+|---|---:|
+| Getrennte Installationsverzeichnisse mit PIG | 13 |
+| Eindeutige DGSS-v7-Layout-Kandidaten | 15 |
+| Original/No-op-Kopie-Paare | 195 |
+| Davon INCOMPLETE | 56 |
+| Davon gehalten | 139 |
+| Eindeutige Saves mit mindestens einem INCOMPLETE-Paar | 13 |
+| Jeweilige Original/Leben-Edit-Kopie-Paare | 56 INCOMPLETE |
+| Jeweils abgeschnittene Stage | 56 HOLD |
+| Unterschiedliche tatsächliche Kontexte als Save | 5 HOLD |
+| Dieselben Paare als Restore | 5 INCOMPLETE |
+
+Die privaten Testdaten und das Archiv bleiben unverändert;
+die bearbeiteten Arbeitskopien wurden weder aktiviert noch
+im Originalspiel neu geladen. Die Quelltexte, Treiber und
+öffentlichen Prüfergebnisse befinden sich im selben PR;
+keine Dateinamen, Inhalte oder privaten Prüfsummen veröffentlicht.
+
+**Ausgeführte CI-Nachprüfung:** Der
+[Linux-/Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213507)
+für Code-Commit c4338c9885d5606889fb3dfcc3cfc35fd1e20ea6
+bestand auf beiden Plattformen 332/332 Strukturprüfungen,
+27/27 synthetische Paarbeobachtungen und 46/46 Komponentenvergleiche.
+Die nativen Scope-Prüfungen bestanden mit 106/106 unter Linux
+bzw. 89/89 unter Windows (plattformabhängige Fälle, je 15 neu).
+Die 401/401 bisherigen Windows-Aktivierungsprüfungen sowie
+16034/16034 Archivmodellprüfungen blieben erfolgreich.
+Auch der [Legacy-Build mit Open Watcom](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50015213511)
+war grün; er führt die neue moderne Paardiagnose nicht aus.
+
+**Reproduktion:** [PR #203](https://github.com/ixylon88/DescentMaster-Revival/pull/203),
+[technischer Vertrag und Befehle](../file-formats/D1_RECOVERY_VALIDATION.md),
+[gemeinsame Kandidatenprüfung](../../modern/core/dms_d1_installation.c),
+[nativer Lesekontext](../../modern/platform/dms_read_scope.c),
+[Reproduktionswerkzeug](../../modern/tools/verify_d1_recovery_pair.py)
+und [CI](../../.github/workflows/modern-win32.yml).
+Die neue Diagnose erzeugt ausdrücklich kein DMS_ARCHIVE_VALIDATED.
+Als Nächstes muss die fachliche Prüfung an die tatsächlich frisch
+beobachteten Receipt-/Dateiidentitäten und dieselben durchgehend
+gehaltenen Datenstreams gebunden werden. Der bisherige Receipt enthält
+keinen nachträglich unabhängig verifizierbaren Edit-Plan bzw.
+Backup-Bezug. Vollständige Semantik, historische Identität,
+Verzeichnisbindung, produktive Integration und Dauerhaftigkeit
+bei Stromausfall sind nicht durch diesen Befund erledigt.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3270,10 +3376,13 @@ der Archivierung oder Stromausfall bleiben separat offen.
    Intent-Leaf, rein lesende Entdeckung und ein explizit bestätigtes,
    frisch überprüftes Rückführungsangebot. PR #202 erweitert dies
    um die explizit bestätigte, no-replace Archivierung des gehaltenen
-   Intents mit unveränderten Spielstandobjekten. Produktions-UI und
-   Verzeichnisbindung, allgemeine Inhaltsfingerabdrücke,
-   vollständige Recovery-Validierung, persistente Archivgrenzen,
-   Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
+   Intents mit unveränderten Spielstandobjekten. PR #203 prüft
+   zwei echte DGSS-Kandidaten und unabhängig aufgelöste Ressourcen
+   gemeinsam, jedoch noch ohne Receipt-Bindung oder Move. Produktions-UI
+   und Verzeichnisbindung, allgemeine Inhaltsfingerabdrücke aus
+   denselben gehaltenen Validierungsstreams, unabhängige Edit-/Restore-
+   Integrität, vollständige Recovery-Validierung, persistente
+   Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags

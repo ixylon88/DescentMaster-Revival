@@ -6,3 +6,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [Historical D1 reference formats, including Test Flight](D1_HISTORICAL_FORMATS.md)
 - [Pilot files and save slots](PILOT_AND_SAVE_SLOTS.md)
 - [Current independent editor compatibility](../../modern/README.md#supported-pilot-files-and-save-slots)
+- [D1 recovery pair validation (read-only diagnostic)](D1_RECOVERY_VALIDATION.md)

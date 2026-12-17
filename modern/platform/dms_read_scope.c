@@ -179,9 +179,10 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
 }
 #endif
 
-/* At most two saves, MSN, loose RDL, mission HOG, base HOG, PIG.
-   One extra slot; never silently evict a binding. */
-#define SCOPE_CAPACITY 8U
+/* At most two saves and two independent mission contexts: two MSN,
+   two loose RDL, two mission HOG, shared base HOG and shared PIG.
+   Never silently evict a binding, including a recorded absence. */
+#define SCOPE_CAPACITY 10U
 
 typedef struct ScopeEntry {
     char *path;
@@ -437,6 +438,28 @@ DmsReadScopeStatus dms_d1_guarded_review(const char *source,
         out->review_status = dms_d1_review_installation_access(source, staged,
             with_output, game_dir, intent, bytes, count, &out->review, &s->access);
     return dms_read_scope_finish(s, &out->scope);
+}
+
+DmsReadScopeStatus dms_d1_guarded_recovery_pair(const char *original,
+    const char *staged, const char *game_dir, DmsD1PairOperation operation,
+    DmsD1GuardedPairReport *out)
+{
+    DmsReadScope *s;
+    DmsReadScopeStatus status;
+    if (!out) return DMS_SCOPE_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    if (!original || !*original || !staged || !*staged || !strcmp(original, staged) ||
+        !game_dir || !*game_dir ||
+        (operation != DMS_D1_PAIR_SAVE && operation != DMS_D1_PAIR_RESTORE))
+        return out->scope.status = DMS_SCOPE_ARGUMENT;
+    s = dms_read_scope_create();
+    if (!s) return out->scope.status = DMS_SCOPE_IO;
+    if (acquire_required(s, original) && acquire_required(s, staged))
+        out->pair_status = dms_d1_validate_installation_pair_access(original, staged,
+            game_dir, operation, &out->pair, &s->access);
+    status = dms_read_scope_finish(s, &out->scope);
+    if (status != DMS_SCOPE_STABLE_OBSERVED) out->pair_status = DMS_D1_PAIR_UNCHECKED;
+    return status;
 }
 
 /* The diagnostic must not be used to publish a playable slot. */
