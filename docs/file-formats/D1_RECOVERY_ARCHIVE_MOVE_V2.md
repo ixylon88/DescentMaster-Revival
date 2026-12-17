@@ -109,4 +109,22 @@ deterministically injected end-to-end DGSS race.
 Local GCC 14.2 strict C89/UBSan, using the workflow's sources and flags
 plus `-fsanitize=undefined`: 332/332 structure, 111/111 scope,
 22122/22122 archive model, 2332/2332 review. Python syntax checked.
-Native tests are delegated to Windows CI; not yet run locally.
+Native tests are delegated to Windows CI, not executed locally.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100463348)
+for code commit `c442799101b3297677d2f4f196e43c3871971831`:
+GCC/Linux and MSVC/x86 passed. **70/70 native archive execution
+observations:** 16 Save, 6 Restore, 2 maximum-scope Restore, 2 upper
+archive number COMPLETED; 2 CANCELLED, 16 UNAVAILABLE, 26 STALE.
+All 26 moves retained receipt bytes/ID and all other files; the
+44 remaining cases attempted no move. Native activation/handle
+capability **501/501** (92 more checks than #212), including the
+five deterministic scope fixtures; scope MSVC 93/93, Linux 111/111.
+Prior V2 preparation 84/84, recovery 89/89, gap confirmation 49/49
+and read-only archive confirmation 66/66; archive/model review
+22122/22122 and 2332/2332. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100463442)
+also passed (without this native diagnostic). The
+[first CI attempt](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100040702)
+failed MSVC /WX because a local read-access pointer was potentially
+uninitialized; explicitly initializing it resolved the diagnostic.
+No private samples or original-game execution.

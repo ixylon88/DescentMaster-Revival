@@ -3952,8 +3952,27 @@ keine Aussage zur Stromausfallpersistenz.
 [End-to-End-Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py)
 mit `--execute-archive`. Lokal GCC 14.2 C89 mit UBSan:
 332/332 Struktur, 111/111 Scope, 22122/22122 Archivmodell,
-2332/2332 Review. Python-Syntax geprüft. Native Windows-Fälle
-in CI vorgesehen; keine privaten Referenzdaten oder Originalspielausführung.
+2332/2332 Review. Python-Syntax und SVG-XML geprüft.
+
+**CI (Code-Commit `c442799101b3297677d2f4f196e43c3871971831`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100463348)
+GCC/Linux und MSVC/x86 grün. **70/70 native Archiv-Ausführungsfälle**:
+16 Save, 6 Restore, 2 Restore mit maximalem Scope und 2 obere
+Archivnummern COMPLETED, insgesamt **26 echte Receipt-Renames**.
+2 CANCELLED, 16 UNAVAILABLE, 26 STALE: 44 ohne Move-Versuch.
+Alle ID-/Byte- und Verzeichnisvergleichsprüfungen bestanden.
+501/501 native Handle-Fähigkeitstests (92 zusätzlich zu PR #212),
+einschließlich fünf gezielter Scope-Fälle: normale Archivierung,
+späte Kollision (Fehler 183), neuer aktiver bzw. zuvor fehlender
+Leaf und versuchte neue Pfadöffnung. MSVC 93/93 Scope, Linux 111/111;
+22122/22122 Archivmodell, 2332/2332 Review, 84/84 V2-Vorbereitung,
+89/89 Recovery, 49/49 Gap-Bestätigung, 66/66 lesende Archivbestätigung.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100463442)
+grün (ohne native V2-Archivdiagnose). Der erste
+[CI-Versuch](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50100040702)
+scheiterte an einer MSVC-/WX-Warnung zur möglicherweise
+uninitialisierten Stream-Access-Referenz; explizite Initialisierung
+behob die Warnung. Keine privaten Referenzdaten oder Originalspielausführung.
 
 ## Nächste Forschungsarbeit zu Issue #54
 
