@@ -4152,9 +4152,25 @@ Ressourcenidentität und Legacy-Grenzen bleiben offen.
 mit `--activate`. Lokal GCC C89/UBSan: 1673/1673 Modell,
 332/332 Struktur, 113/113 Linux-Scope, 2842/2842 Recovery-Review,
 22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
-Differenzen und 27 Paarbeobachtungen bestanden. Native Win32-
-Matrix und Scope-Kollisionsprüfungen sind in CI auszuführen; keine
-privaten Referenzdaten oder neuen Originalspiel-Ladetests.
+Differenzen und 27 Paarbeobachtungen bestanden. SVG-XML und
+Python-Syntax geprüft.
+**CI (Code-Commit `7b952dc8819084f2d14a12b3f94350ea8c504d15`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50122997709)
+GCC/Linux und MSVC/x86 grün. **78/78 native Beobachtungen**:
+9 Save- und 5 Restore-Rotationen, 14 Wiederholungs-Holds, 14
+lesende terminale V2-Recovery-Beobachtungen, 1 konkurrierender
+Prozess gehalten, 32 Holds vor Dateierzeugung, 1 quarantänisierte
+Stage, 2 CLI-Argument-Holds. Alle 14 Rotationen entsprechen dem
+unabhängigen Byte-, Receipt- und Datei-ID-Orakel.
+735/735 native Handle-Fähigkeitsprüfungen (+120), 111/111 Windows-
+Scope; beide Plattformen 1673/1673 Modell, 332/332 Struktur,
+2842/2842 Review und 22122/22122 Archivmodell. Vorherige native
+Matrizen 84/84 Receipt-Vorbereitung, 74/74 kontinuierliche Vorbereitung,
+89/89 Recovery, 49/49 Gap-Bestätigung, 66/66 Archivbestätigung,
+70/70 Archiv-Ausführung und 53/53 Rückführung erneut bestanden.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50122997621)
+grün (ohne native Aktivierungsausführung). Keine privaten
+Referenzdaten oder neuen Originalspiel-Ladetests.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

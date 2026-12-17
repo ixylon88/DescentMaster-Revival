@@ -106,5 +106,19 @@ Local strict GCC C89/UBSan: 1673/1673 activation model, 332/332
 structure, 113/113 Linux scope, 2842/2842 recovery review,
 22122/22122 archive model. Prior Stage preparation matrix, 33
 differential reviews and 27 pair observations passed. Native Win32
-execution is to be verified by [modern CI](../../.github/workflows/modern-win32.yml).
+execution verified on [modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50122997709)
+for code commit `7b952dc8819084f2d14a12b3f94350ea8c504d15`:
+GCC/Linux and MSVC/x86 passed. **78/78 native activation observations**:
+9 Save and 5 Restore rotations, 14 repeat refusals, 14 fresh V2
+terminal recovery observations, 1 competing-process hold, 32 holds
+before creation, 1 quarantined Stage and 2 CLI argument rejects.
+All 14 rotations matched the independent receipt/byte/identity oracle.
+The native handle capability suite passed 735/735 (120 additional
+checks), Windows scope 111/111, and the 1673 model, 332 structure,
+2842 review and 22122 archive checks passed on both hosts.
+Earlier native matrices also passed: receipt preparation 84/84,
+continuous preparation 74/74, recovery 89/89, gap confirmation 49/49,
+archive confirmation 66/66, archive execution 70/70 and return 53/53.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50122997621)
+passed (without executing the new native activation path).
 No private game data or new game-load tests.
