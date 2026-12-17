@@ -244,6 +244,7 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     memset(&source_before, 0, sizeof(source_before));
     memset(&stored, 0, sizeof(stored));
     memset(&final, 0, sizeof(final));
+    memset(&game_id, 0, sizeof(game_id));
     out->edit_required = mode == RECOVERY_SAVE;
     out->restore_required = mode == RECOVERY_RESTORE;
     if (out->edit_required && !intent) {
