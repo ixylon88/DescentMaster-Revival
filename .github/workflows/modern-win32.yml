@@ -295,6 +295,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --create
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --activate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python modern/tools/verify_d1_bound_recovery_v2.py modern/out/dms-activation-win32-tests.exe
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --archive

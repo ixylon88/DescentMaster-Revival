@@ -209,9 +209,9 @@ struct DmsReadScope {
     unsigned int count;
     char *rotation_original;
     char *preparation_stage; /* sole strict CREATE_NEW target, no DELETE */
-    int frozen; /* 1 rotation handoff, 2 single recovery move (cached reads only) */
+    int frozen; /* 1 old rotation, 2 single move, 3 strict activation (cached reads only) */
     int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
-    unsigned int rotation_old_index, rotation_stage_index;
+    unsigned int rotation_old_index, rotation_stage_index, rotation_backup_index;
 };
 
 static FILE *hold(DmsReadScope *s, DmsReadScopeStatus status)
@@ -337,16 +337,31 @@ DmsReadScope *dms_read_scope_create_recovery(int with_restore_source)
 #endif
 }
 
-DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source)
+static DmsReadScope *create_preparation(const char *stage, const char *original,
+    int with_restore_source)
 {
     DmsReadScope *s;
     if (!stage || !*stage) return NULL;
-    s = dms_read_scope_create_recovery(with_restore_source);
+    s = original ? dms_read_scope_create_rotation(original) :
+        dms_read_scope_create_recovery(with_restore_source);
     if (!s) return NULL;
+    s->recovery = with_restore_source ? 2 : 1;
     s->preparation_stage = (char *)malloc(strlen(stage) + 1U);
-    if (!s->preparation_stage) { free(s); return NULL; }
+    if (!s->preparation_stage) { free(s->rotation_original); free(s); return NULL; }
     strcpy(s->preparation_stage, stage);
     return s;
+}
+
+DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source)
+{
+    return create_preparation(stage, NULL, with_restore_source);
+}
+
+DmsReadScope *dms_read_scope_create_activation(const char *original, const char *stage,
+    int with_restore_source)
+{
+    if (!original || !*original) return NULL;
+    return create_preparation(stage, original, with_restore_source);
 }
 
 DmsReadScope *dms_read_scope_create_recovery_move(const char *operand, int with_restore_source)
@@ -362,7 +377,8 @@ DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
 }
 
 static DmsReadScopeStatus check_bindings(DmsReadScope *s,
-    const char *original_name, const char *stage_name, int swap_missing)
+    const char *original_name, const char *stage_name,
+    const char *missing_from, const char *missing_to)
 {
     unsigned int i;
     FileInfo live, named;
@@ -378,10 +394,10 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
         name = e->path;
         if (original_name && i == s->rotation_old_index) name = original_name;
         if (stage_name && i == s->rotation_stage_index) name = stage_name;
-        /* Return Original fills the known missing slot. Its cached absence
-           now describes the vacated backup, not the filled destination. */
-        if (swap_missing && !e->stream && original_name &&
-            !strcmp(e->path, original_name)) name = s->rotation_original;
+        /* A controlled move fills one cached miss and vacates another
+           name. Only that exact missing entry may be remapped. */
+        if (missing_from && !e->stream && !strcmp(e->path, missing_from))
+            name = missing_to;
         if (e->borrowed || e->stage == 1) hold(s, DMS_SCOPE_BUSY);
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
@@ -424,7 +440,7 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
 
 DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 {
-    return check_bindings(s, NULL, NULL, 0);
+    return check_bindings(s, NULL, NULL, NULL, NULL);
 }
 
 #ifdef _WIN32
@@ -523,7 +539,7 @@ DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *s,
             !stage_name || !*stage_name || !strcmp(original_name, stage_name))
             hold(s, DMS_SCOPE_ARGUMENT);
         else
-            (void)check_bindings(s, original_name, stage_name, 0);
+            (void)check_bindings(s, original_name, stage_name, NULL, NULL);
     }
     return close_scope(s, out);
 }
@@ -534,7 +550,7 @@ int dms_read_scope_recovery_move_handoff(DmsReadScope *s, FILE **operand)
 {
     unsigned int i;
     if (operand) *operand = NULL;
-    if (!s || !s->recovery || !s->rotation_original || !operand || s->frozen) {
+    if (!s || !s->recovery || s->preparation_stage || !s->rotation_original || !operand || s->frozen) {
         if (s) hold(s, DMS_SCOPE_ARGUMENT);
         return 0;
     }
@@ -575,7 +591,8 @@ DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *s,
             if (!valid || found != into_cached_missing)
                 hold(s, DMS_SCOPE_ARGUMENT);
             else {
-                (void)check_bindings(s, destination, NULL, into_cached_missing);
+                (void)check_bindings(s, destination, NULL, into_cached_missing ? destination : NULL,
+                    into_cached_missing ? s->rotation_original : NULL);
                 if (path_info(s->rotation_original, &named, 1, 1) != 0)
                     hold(s, DMS_SCOPE_CHANGED);
             }
@@ -764,34 +781,93 @@ int dms_read_scope_stage_seal(DmsReadScope *s, FILE *writer)
     return 0;
 }
 
-int dms_read_scope_rotation_handoff(DmsReadScope *s, const char *stage,
+static int rotation_handoff(DmsReadScope *s, const char *stage, const char *backup,
     FILE **original_stream, FILE **stage_stream)
 {
-    unsigned int i, old_index = SCOPE_CAPACITY, stage_index = SCOPE_CAPACITY;
+    unsigned int i, old_index = RESTORE_CAPACITY, stage_index = RESTORE_CAPACITY;
+    unsigned int backup_index = RESTORE_CAPACITY;
     if (original_stream) *original_stream = NULL;
     if (stage_stream) *stage_stream = NULL;
-    if (!s || s->recovery || !s->rotation_original || !stage || !original_stream ||
-        !stage_stream || original_stream == stage_stream) {
+    if (!s || !s->rotation_original || !stage || !original_stream ||
+        !stage_stream || original_stream == stage_stream ||
+        (backup ? (!s->recovery || !s->preparation_stage ||
+            strcmp(s->preparation_stage, stage) || !strcmp(backup, stage) ||
+            !strcmp(backup, s->rotation_original)) : s->recovery != 0)) {
         if (s) hold(s, DMS_SCOPE_ARGUMENT);
         return 0;
     }
     if (s->frozen) { hold(s, DMS_SCOPE_BUSY); return 0; }
     if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
-        if (!s->entries[i].rotation || !s->entries[i].stream) continue;
-        if (!s->entries[i].stage && !strcmp(s->entries[i].path, s->rotation_original))
-            old_index = i;
-        if (s->entries[i].stage == 2 && !strcmp(s->entries[i].path, stage))
-            stage_index = i;
+        ScopeEntry *e = &s->entries[i];
+        if (backup && !e->stream && !strcmp(e->path, backup)) backup_index = i;
+        if (!e->rotation || !e->stream) continue;
+        if (!e->stage && !strcmp(e->path, s->rotation_original)) old_index = i;
+        if (e->stage == 2 && !strcmp(e->path, stage)) stage_index = i;
     }
-    if (old_index == SCOPE_CAPACITY || stage_index == SCOPE_CAPACITY ||
-        old_index == stage_index) { hold(s, DMS_SCOPE_ARGUMENT); return 0; }
+    if (old_index == RESTORE_CAPACITY || stage_index == RESTORE_CAPACITY ||
+        old_index == stage_index || (backup && backup_index == RESTORE_CAPACITY)) {
+        hold(s, DMS_SCOPE_ARGUMENT);
+        return 0;
+    }
     s->rotation_old_index = old_index;
     s->rotation_stage_index = stage_index;
-    s->frozen = 1;
+    s->rotation_backup_index = backup_index;
+    s->frozen = backup ? 3 : 1;
     *original_stream = s->entries[old_index].stream;
     *stage_stream = s->entries[stage_index].stream;
     return 1;
+}
+
+int dms_read_scope_rotation_handoff(DmsReadScope *s, const char *stage,
+    FILE **original_stream, FILE **stage_stream)
+{
+    return rotation_handoff(s, stage, NULL, original_stream, stage_stream);
+}
+
+int dms_read_scope_activation_handoff(DmsReadScope *s, const char *backup,
+    FILE **original_stream, FILE **stage_stream)
+{
+    if (!backup || !*backup) {
+        if (original_stream) *original_stream = NULL;
+        if (stage_stream) *stage_stream = NULL;
+        if (s) hold(s, DMS_SCOPE_ARGUMENT);
+        return 0;
+    }
+    return rotation_handoff(s, s ? s->preparation_stage : NULL, backup,
+        original_stream, stage_stream);
+}
+
+/* A strict activation has exactly three admissible layouts, with the
+   original cached backup miss checked at the currently vacated leaf.
+   Other cached absences and all dependencies are never remapped. */
+DmsReadScopeStatus dms_read_scope_activation_check(DmsReadScope *s, DmsRecoveryState state)
+{
+    const char *backup;
+    if (!s) return DMS_SCOPE_ARGUMENT;
+    if (s->frozen != 3) {
+        (void)hold(s, DMS_SCOPE_ARGUMENT);
+        return s->report.status;
+    }
+    backup = s->entries[s->rotation_backup_index].path;
+    switch (state) {
+    case DMS_REC_ORIGINAL_IN_SLOT:
+        return check_bindings(s, NULL, NULL, NULL, NULL);
+    case DMS_REC_ORIGINAL_IN_BACKUP:
+        return check_bindings(s, backup, NULL, backup, s->rotation_original);
+    case DMS_REC_STAGE_IN_SLOT:
+        return check_bindings(s, backup, s->rotation_original, backup, s->preparation_stage);
+    default:
+        (void)hold(s, DMS_SCOPE_ARGUMENT);
+        return s->report.status;
+    }
+}
+
+DmsReadScopeStatus dms_read_scope_activation_finish(DmsReadScope *s,
+    DmsRecoveryState state, DmsReadScopeReport *out)
+{
+    (void)dms_read_scope_activation_check(s, state);
+    return close_scope(s, out);
 }
 
 /* Plan was independently verified. Still check the old byte and every

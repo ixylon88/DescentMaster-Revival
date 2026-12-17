@@ -52,13 +52,18 @@ static void init(Fixture *f)
     f->name[DMS_ACT_TEMP] = 2;
 }
 
-static DmsActivationResult rotate(Fixture *f)
+static DmsActivationResult rotate_policy(Fixture *f, int hold_gap)
 {
     DmsActivationOps ops;
     ops.context = f;
     ops.matches = observe;
     ops.move_no_replace = move;
-    return dms_activation_rotate(&ops);
+    return hold_gap ? dms_activation_rotate_hold_gap(&ops) : dms_activation_rotate(&ops);
+}
+
+static DmsActivationResult rotate(Fixture *f)
+{
+    return rotate_policy(f, 0);
 }
 
 static int names(Fixture *f, int slot, int backup, int temp)
@@ -159,6 +164,29 @@ int main(void)
                           (r != DMS_ACT_BACKUP_HELD ||
                               (f.name[0] == 1 && f.name[2] == 2)),
                           "exhaustive no-clobber model invariant");
+                }
+    check(dms_activation_rotate_hold_gap(NULL) == DMS_ACT_PRECHECK_HELD,
+          "hold-gap policy requires operations");
+    init(&f); f.refuse_move = 2;
+    check(rotate_policy(&f, 1) == DMS_ACT_RECOVERY_REQUIRED && names(&f, 0, 1, 2) &&
+          f.moves == 2, "failed Stage move leaves recoverable gap without rollback");
+    init(&f); f.insert_move = 2;
+    check(rotate_policy(&f, 1) == DMS_ACT_RECOVERY_REQUIRED && names(&f, 3, 1, 2) &&
+          f.moves == 2, "late foreign slot left untouched without rollback");
+    for (i = 0; i <= 3; ++i)
+        for (j = 0; j <= 3; ++j)
+            for (k = 0; k <= 3; ++k)
+                for (l = 0; l <= 10; ++l) {
+                    init(&f); f.refuse_move = i; f.ambiguous_move = j;
+                    f.insert_move = k; f.fail_check = l;
+                    r = rotate_policy(&f, 1);
+                    old = (f.name[0] == 1) + (f.name[1] == 1) + (f.name[2] == 1);
+                    stage = (f.name[0] == 2) + (f.name[1] == 2) + (f.name[2] == 2);
+                    foreign = (f.name[0] == 3) + (f.name[1] == 3) + (f.name[2] == 3);
+                    check(old == 1 && stage == 1 && foreign == f.inserted &&
+                          f.moves <= 2 && r != DMS_ACT_ROLLED_BACK &&
+                          (r != DMS_ACT_COMPLETE || names(&f, 2, 1, 0)),
+                          "exhaustive hold-gap no-clobber model invariant");
                 }
     recovery_checks();
     printf("Experimental activation sequence and recovery classification: %d checks, %d failures\n", checks, failures);

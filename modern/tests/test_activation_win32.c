@@ -601,6 +601,122 @@ static void test_scope_rotation(int mode)
 }
 
 /* Subprocess test only. Fixed synthetic leaf names, never a game path. */
+/* Deterministic namespace changes in the strict activation scope. The
+   full DGSS adapter is exercised separately without fault injection. */
+static void test_strict_activation_scope(int mode)
+{
+    Fixture f;
+    DmsReadScope *scope;
+    DmsReadAccess *access;
+    DmsReadScopeReport report;
+    DmsReadScopeStatus expected = DMS_SCOPE_STABLE_OBSERVED;
+    DmsRecoveryState state = DMS_REC_ORIGINAL_IN_SLOT;
+    FILE *reader, *writer, *old_stream = NULL, *stage_stream = NULL;
+    HANDLE h, old_handle, stage_handle;
+    char slot[MAX_PATH], backup[MAX_PATH], stage[MAX_PATH], missing[MAX_PATH];
+    int ready, created;
+    ready = initialize(&f, 110 + mode);
+    check(ready, "initialize strict activation fixture");
+    if (!ready) { cleanup(&f); return; }
+    close_objects(&f);
+    path(&f, f.leaf[0], slot);
+    path(&f, f.leaf[1], backup);
+    path(&f, f.leaf[2], stage);
+    path(&f, "missing.bin", missing);
+    check(DeleteFileA(stage), "remove unvalidated synthetic Stage");
+    scope = dms_read_scope_create_activation(slot, stage, 1);
+    check(scope != NULL, "strict activation scope created");
+    if (!scope) { cleanup(&f); return; }
+    access = dms_read_scope_access(scope);
+    reader = access->open(access->context, slot);
+    ready = reader && fgetc(reader) == 'O';
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "strictly hold original");
+    check(!access->open(access->context, backup), "cache missing backup");
+    check(!access->open(access->context, missing), "cache missing resource");
+    writer = dms_read_scope_stage_begin(scope, stage, &created);
+    ready = writer && created && fputc('S', writer) == 'S' &&
+        dms_read_scope_stage_seal(scope, writer);
+    check(ready, "strict Stage creation and seal");
+    if (mode == 1) {
+        h = create_byte(&f, f.leaf[1], 'X');
+        check(h != INVALID_HANDLE_VALUE, "backup occupied before handoff");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        check(!dms_read_scope_activation_handoff(scope, backup, &old_stream, &stage_stream),
+              "strict handoff refuses changed missing backup");
+        check(dms_read_scope_finish(scope, &report) == DMS_SCOPE_CHANGED,
+              "backup change detected before any move");
+        check(f.moves == 0, "no rename attempted");
+        cleanup(&f); return;
+    }
+    ready = dms_read_scope_activation_handoff(scope, backup, &old_stream, &stage_stream);
+    check(ready && old_stream == reader && stage_stream == writer,
+          "strict handoff keeps original and Stage pointers");
+    if (!ready) { dms_read_scope_finish(scope, &report); cleanup(&f); return; }
+    old_handle = (HANDLE)_get_osfhandle(_fileno(old_stream));
+    stage_handle = (HANDLE)_get_osfhandle(_fileno(stage_stream));
+    check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
+          "strict original layout stable");
+    ready = move_handle_no_replace(&f, old_handle, f.leaf[1]);
+    check(ready, "move original to empty backup");
+    if (ready) {
+        state = DMS_REC_ORIGINAL_IN_BACKUP;
+        check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
+              "strict gap layout stable; slot now missing");
+        reader = access->open(access->context, slot);
+        ready = reader == old_stream && fgetc(reader) == 'O';
+        if (reader) ready = access->close(access->context, reader) == 0 && ready;
+        check(ready, "original cache key still uses exact original stream");
+        if (mode == 2) {
+            f.insert_move = 2;
+            check(!move_handle_no_replace(&f, stage_handle, f.leaf[0]),
+                "late slot collision refuses Stage rename");
+            expected = DMS_SCOPE_CHANGED;
+        } else if (mode == 3) {
+            h = create_byte(&f, "missing.bin", 'M');
+            check(h != INVALID_HANDLE_VALUE, "new missing resource during gap");
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            expected = DMS_SCOPE_CHANGED;
+        } else if (mode == 4) {
+            f.refuse_move = 2;
+            check(!move_handle_no_replace(&f, stage_handle, f.leaf[0]),
+                "simulated second-call refusal leaves gap");
+        } else if (mode == 6) {
+            char uncached[MAX_PATH];
+            path(&f, "dependency.bin", uncached);
+            check(!access->open(access->context, uncached), "no new acquisition after handoff");
+            expected = DMS_SCOPE_BUSY;
+        } else {
+            ready = move_handle_no_replace(&f, stage_handle, f.leaf[0]);
+            check(ready, "activate held Stage");
+            if (ready) {
+                state = DMS_REC_STAGE_IN_SLOT;
+                check(dms_read_scope_activation_check(scope, state) == DMS_SCOPE_STABLE_OBSERVED,
+                      "strict terminal layout stable; temporary now missing");
+                if (mode == 5) {
+                    h = create_byte(&f, f.leaf[2], 'N');
+                    check(h != INVALID_HANDLE_VALUE, "new vacated temporary name");
+                    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+                    expected = DMS_SCOPE_CHANGED;
+                }
+            }
+        }
+    }
+    check(byte_is(old_handle, 'O') && byte_is(stage_handle, 'S'),
+          "both retained handles preserve bytes");
+    check(dms_read_scope_activation_finish(scope, state, &report) == expected,
+          "strict finish validates exact layout and all dependencies");
+    check(f.moves <= 2, "no rollback or retry in strict fixtures");
+    if (mode == 2) {
+        h = open_byte(&f, f.leaf[0], GENERIC_READ);
+        check(byte_is(h, 'X'), "late foreign slot preserved");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    }
+    if (mode == 4) check(absent(&f, f.leaf[0]), "failed activation leaves true gap");
+    cleanup(&f);
+}
+
+
 static void receipt_id(const BY_HANDLE_FILE_INFORMATION *info, DmsReceiptId *id)
 {
     id->volume = info->dwVolumeSerialNumber;
@@ -1414,7 +1530,14 @@ static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create
     const DmsBytePatch *bytes, unsigned int count)
 {
     DmsReceiptPrepareReport r;
-    if (create) {
+    if (create == 2) {
+        if (intent)
+            dms_d1_activate_save_v2(argv[0], argv[1], argv[2], argv[3],
+                argv[4], intent, bytes, count, &r);
+        else
+            dms_d1_activate_restore_v2(argv[0], argv[1], argv[2], argv[3],
+                argv[4], argv[5], &r);
+    } else if (create) {
         if (intent)
             dms_d1_create_save_stage_receipt_v2(argv[0], argv[1], argv[2], argv[3],
                 argv[4], intent, bytes, count, &r);
@@ -1436,8 +1559,12 @@ static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create
            r.pair.staged.candidate.pending, (int)r.pair.context_match);
     if (create) printf(" stage=%d/%d preflight=%d/%d", r.stage_created, r.stage_retained,
         (int)r.preflight_save, (int)r.preflight_restore);
+    if (create == 2) printf(" handoff=%d rotation=%d moves=%u/%u error=%lu final_state=%d",
+        r.activation_handoff, (int)r.rotation, r.moves_attempted, r.moves_succeeded,
+        r.win32_error, (int)r.final_state);
     printf("\n");
-    return r.status == DMS_RECEIPT_PREPARE_INCOMPLETE ? 3 : 1;
+    return r.status == DMS_RECEIPT_PREPARE_INCOMPLETE ||
+        r.status == DMS_RECEIPT_ACTIVATION_OBSERVED ? 3 : 1;
 }
 
 int main(int argc, char **argv)
@@ -1475,14 +1602,17 @@ int main(int argc, char **argv)
     }
     if (argc == 8 && !strcmp(argv[1], "--prepare-v2-restore"))
         return prepare_v2_cli(argv + 2, NULL, 0, NULL, 0U);
-    if (argc >= 23 && !strcmp(argv[1], "--create-v2-save")) {
+    if (argc >= 23 && (!strcmp(argv[1], "--create-v2-save") ||
+        !strcmp(argv[1], "--activate-v2-save"))) {
         if (!intent_args(argv + 7, &intent) ||
             !patch_args(argc-23, argv+23, bytes, DMS_RECEIPT_PREPARE_MAX_PATCHES, &count))
             return 2;
-        return prepare_v2_cli(argv + 2, &intent, 1, bytes, count);
+        return prepare_v2_cli(argv + 2, &intent, !strcmp(argv[1], "--activate-v2-save") ? 2 : 1, bytes, count);
     }
     if (argc == 8 && !strcmp(argv[1], "--create-v2-restore"))
         return prepare_v2_cli(argv + 2, NULL, 1, NULL, 0U);
+    if (argc == 8 && !strcmp(argv[1], "--activate-v2-restore"))
+        return prepare_v2_cli(argv + 2, NULL, 2, NULL, 0U);
     if (argc != 1) return 2;
     check(dms_d1_prepare_save_receipt_v2("unused", "unused", "slot", "backup",
           "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
@@ -1538,6 +1668,7 @@ int main(int argc, char **argv)
     for (mode = 0; mode < 5; ++mode) test_single_move_scope(mode, 1);
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
+    for (mode = 0; mode < 7; ++mode) test_strict_activation_scope(mode);
     for (mode = 0; mode < 10; ++mode) test_receipt_crash(mode);
     for (mode = 0; mode < 8; ++mode) test_recovery_lifecycle(mode);
     for (mode = 0; mode < 11; ++mode) test_recovery_archive(mode);

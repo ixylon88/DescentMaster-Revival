@@ -37,6 +37,11 @@ typedef enum DmsActivationResult {
    automatically. COMPLETE describes only the observed rotation. */
 DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops);
 
+/* Schema-2 policy: at most the two forward moves. Any failed second
+   call leaves recovery to a separately confirmed, fresh observation.
+   Never attempt even a no-replace rollback in this variant. */
+DmsActivationResult dms_activation_rotate_hold_gap(const DmsActivationOps *ops);
+
 /* Read-only recovery interpretation, NOT an instruction to perform a
    move. A future durable intent/receipt must be validated before this
    function is called; observations must compare distinct recorded

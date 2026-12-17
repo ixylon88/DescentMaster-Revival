@@ -4107,6 +4107,55 @@ Gap-Bestätigung 49/49, Archivbestätigung 66/66, Archiv-Ausführung
 grün (ohne native V2-Ausführung). Keine privaten Referenzdaten
 oder Originalspielausführung.
 
+## Experimentelle Aktivierung: zwei gehaltene Vorwärts-Moves (PR #220)
+
+Der bisherige kontinuierliche Vorbereitungspfad bleibt unverändert
+verfügbar. Nur der explizit gewählte experimentelle Aktivierungspfad
+beansprucht von Anfang an DELETE-Rechte für Original und neu
+erzeugte Stage, jeweils mit exklusiver Freigabe. Die übrigen
+Ressourcen und bei Restore die unabhängige Quelle bleiben lesend
+gebunden. Erst nach vollständiger integrierter Paar-, Absichts- und
+Evidenzprüfung, exklusiver Stage-/Receipt-Erzeugung und kanonischer
+Receipt-Rücklesung erfolgt der Handoff der beiden gehaltenen Streams.
+Weitere Pfadakquisitionen sind danach gesperrt.
+
+Der Scope überprüft die drei tatsächlich zulässigen Layouts, ohne
+Datenstreams erneut zu öffnen. Die alten Cache-Schlüssel behalten die
+Objektbedeutung; der fehlende Backup-Leaf wird in der Lücke auf den
+fehlenden Slot, danach auf den fehlenden Stage-Leaf abgebildet.
+Vor jeder Bewegung werden sämtliche Bindungen, Verzeichnis-IDs,
+Receipt-Bytes und die vollständigen Fingerprints von Original, Stage
+und ggf. Restore-Quelle erneut geprüft. Der jeweilige native Rename
+ist absolut, handle-gebunden und ohne Ersetzung. Auch nach dem
+zweiten Move werden Ist-Layout, Daten und Receipt beobachtet.
+
+![Drei zulässige Layouts der gehaltenen Aktivierung](figures/d1-activation-rotate-v2.svg)
+
+Der neue Modellpfad hat höchstens zwei Vorwärtsversuche und bewusst
+keine automatische Rückführung: Schlägt der zweite Move fehl, bleibt
+das Original im Backup, sofern das tatsächliche Lückenlayout
+bestätigt ist. Unklare Befunde bleiben HOLD. Der separate Recovery-
+Pfad aus PR #214 darf eine Rückführung nur nach frischer Prüfung und
+expliziter Bestätigung ausführen. Der Receipt bleibt unverändert;
+keine automatische Archivierung. Status 11 bezeichnet ausschließlich
+den beobachteten terminalen Zustand, nicht die Produktionsfreigabe
+(Pending weiter 3/3). Die vier Dateioperationen sind keine atomare
+Transaktion; Stromausfallpersistenz, vollständige Vorfahrenbindung,
+Ressourcenidentität und Legacy-Grenzen bleiben offen.
+
+**Reproduktion:** [PR #220](https://github.com/ixylon88/DescentMaster-Revival/pull/220),
+[Vertrag](../file-formats/D1_ACTIVATION_ROTATE_V2.md),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[Vorwärtsmodell](../../modern/platform/dms_activation_sequence.c),
+[Python-Matrix](../../modern/tools/verify_d1_prepare_receipt_v2.py)
+mit `--activate`. Lokal GCC C89/UBSan: 1673/1673 Modell,
+332/332 Struktur, 113/113 Linux-Scope, 2842/2842 Recovery-Review,
+22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
+Differenzen und 27 Paarbeobachtungen bestanden. Native Win32-
+Matrix und Scope-Kollisionsprüfungen sind in CI auszuführen; keine
+privaten Referenzdaten oder neuen Originalspiel-Ladetests.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4151,7 +4200,8 @@ oder Originalspielausführung.
    Gap-Rückführungs-Move mit beobachtetem Endbefund.
    PR #219 verbindet die Stage-Erzeugung und Schema-2-Receipt-Ablage
    in einem strikt gehaltenen Scope (Save und Restore).
-   Aktivierende Rotation fehlt noch.
+   PR #220 ergänzt die experimentelle gehaltene Vorwärtsrotation
+   ohne automatische Rückführung.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
