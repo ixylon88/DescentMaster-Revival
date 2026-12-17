@@ -271,17 +271,38 @@ static int get_save(const unsigned char *p, DmsD1EditIntent *r)
     return !memcmp(canonical, p, sizeof(canonical));
 }
 
-int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
-                          unsigned char *out, size_t size)
+/* Shared schema-2 intent body, with an explicit outer schema version. */
+static void put_intent_body(const DmsActivationReceiptV2 *r,
+                            unsigned char *out, unsigned char version)
 {
-    if (!out || size != DMS_RECEIPT_V2_SIZE || !valid_v2(r)) return 0;
-    memset(out, 0, size);
-    put_body(&r->pair, out, 2);
+    put_body(&r->pair, out, version);
     if (r->pair.operation == 1U) put_save(out + 316, &r->intent.save);
     else {
         put_id(out + 316, &r->intent.restore.parent);
         put_object(out + 328, &r->intent.restore.source);
     }
+}
+
+static int get_intent_body(const unsigned char *data, unsigned char version,
+                           DmsActivationReceiptV2 *decoded)
+{
+    memset(decoded, 0, sizeof(*decoded));
+    if (!get_body(data, version, &decoded->pair)) return 0;
+    if (decoded->pair.operation == 1U) {
+        if (!get_save(data + 316, &decoded->intent.save)) return 0;
+    } else {
+        get_id(data + 316, &decoded->intent.restore.parent);
+        get_object(data + 328, &decoded->intent.restore.source);
+    }
+    return valid_v2(decoded);
+}
+
+int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
+                          unsigned char *out, size_t size)
+{
+    if (!out || size != DMS_RECEIPT_V2_SIZE || !valid_v2(r)) return 0;
+    memset(out, 0, size);
+    put_intent_body(r, out, 2);
     put32(out + 380, crc32(out, 380));
     return 1;
 }
@@ -291,16 +312,172 @@ int dms_receipt_v2_decode(const unsigned char *data, size_t size,
 {
     DmsActivationReceiptV2 decoded;
     if (!data || !r || size != DMS_RECEIPT_V2_SIZE ||
-        get32(data + 380) != crc32(data, 380)) return 0;
-    memset(&decoded, 0, sizeof(decoded));
-    if (!get_body(data, 2, &decoded.pair)) return 0;
-    if (decoded.pair.operation == 1U) {
-        if (!get_save(data + 316, &decoded.intent.save)) return 0;
-    } else {
-        get_id(data + 316, &decoded.intent.restore.parent);
-        get_object(data + 328, &decoded.intent.restore.source);
+        get32(data + 380) != crc32(data, 380) ||
+        !get_intent_body(data, 2, &decoded)) return 0;
+    *r = decoded;
+    return 1;
+}
+
+/* The resource key is a canonical DOS 8.3 leaf, not a path. Its
+   extension identifies the resource kind; no redundant role byte. */
+typedef enum ResourceKind {
+    RESOURCE_INVALID, RESOURCE_MSN, RESOURCE_RDL,
+    RESOURCE_MISSION_HOG, RESOURCE_BASE_HOG, RESOURCE_PIG
+} ResourceKind;
+
+static ResourceKind resource_kind(const char *s)
+{
+    char base[9];
+    size_t i = 0U, stem, n;
+    while (i < 8U && s[i] && s[i] != '.') {
+        unsigned char c = (unsigned char)s[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              c == '_' || c == '-')) return RESOURCE_INVALID;
+        base[i++] = (char)c;
     }
-    if (!valid_v2(&decoded)) return 0;
+    stem = i;
+    if (!stem || s[i] != '.') return RESOURCE_INVALID;
+    base[stem] = '\0';
+    if (!strcmp(base, "CON") || !strcmp(base, "PRN") ||
+        !strcmp(base, "AUX") || !strcmp(base, "NUL") ||
+        (stem == 4U && base[3] >= '0' && base[3] <= '9' &&
+         (!memcmp(base, "COM", 3U) || !memcmp(base, "LPT", 3U))))
+        return RESOURCE_INVALID;
+    n = stem + 4U;
+    for (i = n; i < DMS_RECEIPT_RESOURCE_LEAF; ++i)
+        if (s[i]) return RESOURCE_INVALID;
+    if (!memcmp(s + stem, ".MSN", 4U)) return RESOURCE_MSN;
+    if (!memcmp(s + stem, ".RDL", 4U)) return RESOURCE_RDL;
+    if (!memcmp(s + stem, ".HOG", 4U))
+        return !strcmp(base, "DESCENT") ? RESOURCE_BASE_HOG : RESOURCE_MISSION_HOG;
+    if (!strcmp(s, "DESCENT.PIG")) return RESOURCE_PIG;
+    return RESOURCE_INVALID;
+}
+
+static int zero_bytes(const unsigned char *p, size_t n)
+{
+    while (n--) if (*p++) return 0;
+    return 1;
+}
+
+static int zero_object(const DmsReceiptObject *o)
+{
+    return !o->id.volume && !o->id.high && !o->id.low &&
+        !o->size_high && !o->size_low && zero_bytes(o->sha256, DMS_RECEIPT_DIGEST);
+}
+
+static int resource_id_allowed(const DmsActivationReceiptV3 *r,
+                               const DmsReceiptId *id)
+{
+    const DmsActivationReceipt *p = &r->activation.pair;
+    return !dms_receipt_id_equal(id, &p->original.id) &&
+        !dms_receipt_id_equal(id, &p->stage.id) &&
+        (p->operation != 2U ||
+         !dms_receipt_id_equal(id, &r->activation.intent.restore.source.id));
+}
+
+static int valid_v3(const DmsActivationReceiptV3 *r)
+{
+    const DmsActivationReceipt *p;
+    unsigned int i, j, contexts, counts[6] = {0, 0, 0, 0, 0, 0};
+    int level_present = 0;
+    if (!r || !valid_v2(&r->activation) || !valid_id(&r->game_directory) ||
+        !resource_id_allowed(r, &r->game_directory) ||
+        r->resource_count < 2U || r->resource_count > DMS_RECEIPT_RESOURCE_MAX)
+        return 0;
+    p = &r->activation.pair;
+    contexts = p->operation == 1U ? 1U : 2U;
+    for (i = 0U; i < r->resource_count; ++i) {
+        const DmsReceiptResource *e = &r->resource[i];
+        ResourceKind kind = resource_kind(e->leaf);
+        if (kind == RESOURCE_INVALID || e->present > 1U ||
+            (i && strcmp(r->resource[i-1U].leaf, e->leaf) >= 0)) return 0;
+        ++counts[kind];
+        if (dms_receipt_id_equal(&p->directory, &r->game_directory)) {
+            for (j = 0U; j < 3U; ++j)
+                if (name_equal(e->leaf, p->leaf[j])) return 0;
+        }
+        if (!e->present) {
+            /* A successful resolver cannot lack its descriptor, PIG
+               or consulted base HOG. Optional higher-priority probes can. */
+            if (kind == RESOURCE_MSN || kind == RESOURCE_PIG ||
+                kind == RESOURCE_BASE_HOG || !zero_object(&e->object)) return 0;
+            continue;
+        }
+        if (!valid_object(&e->object) ||
+            e->object.id.volume != r->game_directory.volume ||
+            !resource_id_allowed(r, &e->object.id) ||
+            dms_receipt_id_equal(&e->object.id, &r->game_directory) ||
+            dms_receipt_id_equal(&e->object.id, &p->directory) ||
+            (p->operation == 2U &&
+             dms_receipt_id_equal(&e->object.id, &r->activation.intent.restore.parent)))
+            return 0;
+        for (j = 0U; j < i; ++j)
+            if (r->resource[j].present &&
+                dms_receipt_id_equal(&e->object.id, &r->resource[j].object.id)) return 0;
+        if (kind == RESOURCE_RDL || kind == RESOURCE_MISSION_HOG ||
+            kind == RESOURCE_BASE_HOG) level_present = 1;
+    }
+    /* Shape only: the native resolver must prove the exact set and priority
+       of probes, including per-context correlations and absent paths. */
+    return counts[RESOURCE_PIG] == 1U && level_present &&
+        counts[RESOURCE_RDL] >= 1U && counts[RESOURCE_RDL] <= contexts &&
+        counts[RESOURCE_MSN] <= contexts && counts[RESOURCE_MISSION_HOG] <= contexts &&
+        counts[RESOURCE_BASE_HOG] <= 1U;
+}
+
+#define RESOURCE_OFFSET 400U
+#define RESOURCE_WIDTH 68U
+#define V3_CRC_OFFSET 944U
+
+int dms_receipt_v3_encode(const DmsActivationReceiptV3 *r,
+                          unsigned char *out, size_t size)
+{
+    unsigned int i;
+    if (!out || size != DMS_RECEIPT_V3_SIZE || !valid_v3(r)) return 0;
+    memset(out, 0, size);
+    put_intent_body(&r->activation, out, 3);
+    put_id(out + 380, &r->game_directory);
+    put32(out + 392, r->resource_count);
+    for (i = 0U; i < r->resource_count; ++i) {
+        const DmsReceiptResource *e = &r->resource[i];
+        unsigned char *p = out + RESOURCE_OFFSET + RESOURCE_WIDTH*i;
+        memcpy(p, e->leaf, DMS_RECEIPT_RESOURCE_LEAF);
+        p[13] = (unsigned char)e->present;
+        if (e->present) put_object(p + 16, &e->object);
+    }
+    put32(out + V3_CRC_OFFSET, crc32(out, V3_CRC_OFFSET));
+    return 1;
+}
+
+int dms_receipt_v3_decode(const unsigned char *data, size_t size,
+                          DmsActivationReceiptV3 *r)
+{
+    DmsActivationReceiptV3 decoded;
+    unsigned long count;
+    unsigned int i;
+    if (!data || !r || size != DMS_RECEIPT_V3_SIZE ||
+        get32(data + V3_CRC_OFFSET) != crc32(data, V3_CRC_OFFSET) ||
+        !zero_bytes(data + 396, 4U)) return 0;
+    memset(&decoded, 0, sizeof(decoded));
+    if (!get_intent_body(data, 3, &decoded.activation)) return 0;
+    get_id(data + 380, &decoded.game_directory);
+    count = get32(data + 392);
+    if (count < 2UL || count > DMS_RECEIPT_RESOURCE_MAX) return 0;
+    decoded.resource_count = (unsigned int)count;
+    for (i = 0U; i < DMS_RECEIPT_RESOURCE_MAX; ++i) {
+        const unsigned char *p = data + RESOURCE_OFFSET + RESOURCE_WIDTH*i;
+        DmsReceiptResource *e = &decoded.resource[i];
+        if (i >= decoded.resource_count) {
+            if (!zero_bytes(p, RESOURCE_WIDTH)) return 0;
+            continue;
+        }
+        if (p[14] || p[15]) return 0;
+        memcpy(e->leaf, p, DMS_RECEIPT_RESOURCE_LEAF);
+        e->present = p[13];
+        get_object(p + 16, &e->object);
+    }
+    if (!valid_v3(&decoded)) return 0;
     *r = decoded;
     return 1;
 }

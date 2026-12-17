@@ -74,6 +74,10 @@ jobs:
             modern/tests/test_activation_receipt_v2.c -o /tmp/dms-receipt-v2-tests
           /tmp/dms-receipt-v2-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
+            modern/platform/dms_activation_receipt.c \
+            modern/tests/test_activation_receipt_v3.c -o /tmp/dms-receipt-v3-tests
+          /tmp/dms-receipt-v3-tests
+          cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c \
             modern/platform/dms_recovery_review.c modern/tests/test_recovery_review.c \
             -o /tmp/dms-recovery-review-tests
@@ -272,6 +276,10 @@ jobs:
           cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_receipt.c modern/core/dms_d1_edit_integrity.c modern/tests/test_activation_receipt_v2.c /Fe:modern/out/dms-receipt-v2-tests.exe
           if errorlevel 1 exit /b 1
           modern\out\dms-receipt-v2-tests.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_receipt.c modern/tests/test_activation_receipt_v3.c /Fe:modern/out/dms-receipt-v3-tests.exe
+          if errorlevel 1 exit /b 1
+          modern\out\dms-receipt-v3-tests.exe
           if errorlevel 1 exit /b 1
           cl /nologo /W4 /WX /TC /MT /D_CRT_SECURE_NO_WARNINGS modern/platform/dms_activation_sequence.c modern/platform/dms_activation_receipt.c modern/platform/dms_recovery_review.c modern/tests/test_recovery_review.c /Fe:modern/out/dms-recovery-review-tests.exe
           if errorlevel 1 exit /b 1

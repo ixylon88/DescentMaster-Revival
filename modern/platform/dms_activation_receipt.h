@@ -9,6 +9,9 @@
    The caller obtains identities and SHA-256 from pinned handles. */
 #define DMS_RECEIPT_SIZE 320
 #define DMS_RECEIPT_V2_SIZE 384
+#define DMS_RECEIPT_V3_SIZE 948
+#define DMS_RECEIPT_RESOURCE_MAX 8U
+#define DMS_RECEIPT_RESOURCE_LEAF 13
 #define DMS_RECEIPT_LEAF 64
 #define DMS_RECEIPT_DIGEST 32
 
@@ -50,6 +53,28 @@ int dms_receipt_v2_encode(const DmsActivationReceiptV2 *r,
                           unsigned char *out, size_t size);
 int dms_receipt_v2_decode(const unsigned char *data, size_t size,
                           DmsActivationReceiptV2 *r);
+
+/* Schema 3: exact, bounded set of consulted installation leaves in
+   ascending uppercase ASCII order. Missing probes have a zero object.
+   The caller must independently capture EVERY consulted path. */
+typedef struct DmsReceiptResource {
+    char leaf[DMS_RECEIPT_RESOURCE_LEAF];
+    unsigned int present; /* exactly 0 or 1 */
+    DmsReceiptObject object;
+} DmsReceiptResource;
+
+typedef struct DmsActivationReceiptV3 {
+    DmsActivationReceiptV2 activation;
+    DmsReceiptId game_directory;
+    unsigned int resource_count;
+    DmsReceiptResource resource[DMS_RECEIPT_RESOURCE_MAX];
+} DmsActivationReceiptV3;
+
+/* Codec only: not a native observation, recovery or authorization. */
+int dms_receipt_v3_encode(const DmsActivationReceiptV3 *r,
+                          unsigned char *out, size_t size);
+int dms_receipt_v3_decode(const unsigned char *data, size_t size,
+                          DmsActivationReceiptV3 *r);
 
 /* Validate only the three canonical, distinct leaves before any path access. */
 int dms_receipt_names_valid(const DmsActivationReceipt *r);
