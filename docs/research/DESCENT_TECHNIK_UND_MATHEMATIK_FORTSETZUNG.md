@@ -4251,6 +4251,66 @@ Rückführung.
 grün (ohne Ausführung der nativen Abbruchdiagnostik).
 Keine privaten Referenzdaten oder Originalspiel-Ladetests.
 
+## Vollständige Ressourcenfingerprints über die Recovery-Entscheidung (PR #222)
+
+Die nächste Voraussetzung betrifft nicht die historische Herkunft des
+Spielstands, sondern die Identität der **gegenwärtig** beobachteten
+Ressourcen zwischen zwei getrennten Lesekontexten. Seit PR #210 sind
+die exakten Pfade, Identitäten, Größen, Erstellungs- und Schreibzeiten,
+Linkzahlen und Attribute Teil des opaken Recovery-Angebots. Eine
+gleich lange In-place-Änderung mit zurückgesetztem Schreibzeitpunkt
+kann alle diese Merkmale erhalten. Auch die erneute unabhängige
+Validierung muss keine Veränderung bemerken, wenn nur ein nicht
+ausgewerteter PIG-/HOG-Datenbereich oder ein MSN-Kommentar geändert
+wurde.
+
+![Unveränderte Metadaten, anderer vollständiger Ressourcenhash](figures/d1-recovery-resource-evidence.svg)
+
+Nach erfolgreicher aktueller Validierung und nur bei einem
+grundsätzlich verfügbaren Gap- oder Archivangebot wird die bereits
+vorliegende Scope-Evidenz durch vollständige SHA-256-Fingerprints
+aller noch nicht separat belegten, tatsächlich geöffneten Ressourcen
+ergänzt. Auch konsultierte alternative HOGs und MSN-Deskriptoren
+zählen dazu. Exakt derselbe gecachte Stream wird lesend geborgt;
+kein erneutes natives Dateiöffnen oder Verzeichnisscan, kein Hash
+fehlender Pfade oder eine zweite Voll-Lesung des ohnehin überprüften
+Receipts, von Original, Stage oder Restore-Quelle. Der native
+CNG-Fingerprint prüft vollständige Länge und EOF, Identität und
+stabile Metadaten. Anschließend werden Scope und Verzeichnisbindungen
+erneut geprüft. Schon ein fehlgeschlagener Hash verhindert das
+Angebot. Pro Beobachtung ein zusätzlicher vollständiger Durchlauf
+pro vorhandener Ressourcenbindung, mit 4096-Byte-Puffer.
+
+Bei expliziter Bestätigung bzw. Ausführung eines einzelnen Recovery-
+Moves wird dieser Befund frisch erhoben und zusammen mit sämtlichen
+bisherigen Evidenzen verglichen. Geänderte Ressourcenbytes führen
+trotz identischer Metadaten und erfolgreich wiederholter
+Paarvalidierung zu STALE (Status 4), ohne Move-Versuch. Unkonsultierte
+Dateien oder zwischenzeitlich veränderte, wieder exakt hergestellte
+Bytes zählen dagegen nicht als aktuell geänderte Evidenz. Kein
+historischer Mutationsbeweis. Es gibt noch keine persistierte
+Ressourcenbindung im Schema-2-Receipt; die gewöhnliche lesende
+Recovery-Diagnose, Stage-Vorbereitung und Vorwärtsaktivierung ändern
+sich nicht. Die historische Ressourcenidentität, vollständige
+Verzeichnisverankerung und verbleibende Semantik sind nicht gelöst;
+Pending weiter 3/3.
+
+**Reproduktion:** [PR #222](https://github.com/ixylon88/DescentMaster-Revival/pull/222),
+[Vertrag](../file-formats/D1_RECOVERY_RESOURCE_EVIDENCE.md),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Fingerprint](../../modern/platform/dms_fingerprint_win32.c),
+[Python-Matrix](../../modern/tools/verify_d1_confirm_recovery_v2.py)
+in allen vier bisherigen Bestätigungs-/Ausführungsmodi. Die neuen
+Fälle prüfen identische rohe Win32-Metadaten nach In-place-Mutation
+und weiterhin erfolgreiches frisches lesendes Recovery. 48
+zusätzliche Beobachtungen geplant (36 Inhalts-Holds, 12 positive
+Kontrollen). Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
+113/113 Linux-Scope, 1673/1673 Rotationsmodell, 2842/2842 Review,
+22122/22122 Archivmodell; bisherige Stage-Matrix, 33 Review-
+Differenzen und 27 Paarbeobachtungen bestanden. Python-Syntax und
+SVG-XML geprüft; native Ausführung in Windows-CI. Keine privaten
+Referenzdaten oder neuen Originalspiel-Ladetests.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4298,7 +4358,9 @@ Keine privaten Referenzdaten oder Originalspiel-Ladetests.
    PR #220 ergänzt die experimentelle gehaltene Vorwärtsrotation
    ohne automatische Rückführung. PR #221 ergänzt definierte reale
    Prozessabbrüche auf diesem vollständigen experimentellen Pfad.
-   Produktions-UI, vollständige
+   PR #222 ergänzt vollständige volatile Ressourcenfingerprints für
+   die Bestätigung bzw. explizite Ausführung von Recovery-Angeboten.
+   Persistierte Ressourcenidentität, Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

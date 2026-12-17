@@ -49,15 +49,20 @@ def open_handle(k, path, access=0x80, share=7):
     return h
 
 
-def identity(k, path):
+def file_info(k, path):
     h = open_handle(k, path)
     try:
         info = FileInfo()
         if not k.GetFileInformationByHandle(h, ctypes.byref(info)):
             raise ctypes.WinError(ctypes.get_last_error())
-        return struct.pack('<III', info.volume, info.index_high, info.index_low)
+        return info
     finally:
         assert k.CloseHandle(h)
+
+
+def identity(k, path):
+    info = file_info(k, path)
+    return struct.pack('<III', info.volume, info.index_high, info.index_low)
 
 
 def receipt_bytes(k, directory, operation, wrong_directory=None,

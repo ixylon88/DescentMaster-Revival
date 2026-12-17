@@ -224,6 +224,10 @@ typedef struct BoundEvidence {
     DmsRecoveryProbe probe;
     DmsReceiptId game_directory;
     DmsRecoveryScopeEvidence scope;
+    /* One digest per exact scope entry. Receipt, O/S, Restore source
+       and absent paths are already bound separately and remain zero. */
+    unsigned char resource_digest[DMS_RECOVERY_SCOPE_MAX][DMS_RECEIPT_DIGEST];
+    unsigned int resources_hashed;
 } BoundEvidence;
 
 struct DmsBoundV2Offer {
@@ -246,10 +250,44 @@ static DmsRecoveryLookup namespace_lookup(const char *path)
         DMS_LOOKUP_ABSENT : DMS_LOOKUP_UNKNOWN;
 }
 
+/* Complete the opaque offer evidence using the exact already held
+   dependency set, not a directory scan or another native open.
+   Receipt bytes, O/S fingerprints and Restore source fingerprints
+   already have their own comparisons; never hash them redundantly. */
+static int capture_scope_evidence(DmsReadScope *scope, DmsReadAccess *access,
+    BoundEvidence *out, const char *receipt, char names[3][MAX_PATH],
+    const char *source)
+{
+    unsigned int i;
+    DmsRecoveryCandidate observed;
+    const DmsRecoveryScopeEntry *entry;
+    out->resources_hashed = 0U;
+    memset(out->resource_digest, 0, sizeof(out->resource_digest));
+    if (!dms_read_scope_recovery_evidence(scope, &out->scope)) return 0;
+    for (i = 0U; i < out->scope.count; ++i) {
+        entry = &out->scope.entry[i];
+        if (!entry->present || !strcmp(entry->path, receipt) ||
+            !strcmp(entry->path, names[0]) || !strcmp(entry->path, names[1]) ||
+            !strcmp(entry->path, names[2]) ||
+            (source && !strcmp(entry->path, source))) continue;
+        memset(&observed, 0, sizeof(observed));
+        observe_candidate(access, entry->path, &observed);
+        if (observed.lookup != DMS_LOOKUP_OBJECT) return 0;
+        memcpy(out->resource_digest[i], observed.object.sha256, DMS_RECEIPT_DIGEST);
+        ++out->resources_hashed;
+    }
+    /* A successfully validated installation has at least PIG and
+       level data. Recheck all bindings after the potentially long read. */
+    return out->resources_hashed >= 2U &&
+        dms_read_scope_check(scope) == DMS_SCOPE_STABLE_OBSERVED;
+}
+
 static int same_scope_evidence(const BoundEvidence *a, const BoundEvidence *b)
 {
     return dms_receipt_id_equal(&a->game_directory, &b->game_directory) &&
-        dms_read_scope_same_recovery_evidence(&a->scope, &b->scope);
+        dms_read_scope_same_recovery_evidence(&a->scope, &b->scope) &&
+        a->resources_hashed >= 2U && a->resources_hashed == b->resources_hashed &&
+        !memcmp(a->resource_digest, b->resource_digest, sizeof(a->resource_digest));
 }
 
 typedef struct MoveExecution {
@@ -471,7 +509,11 @@ done:
         if (snapshot && out->status == DMS_BOUND_INCOMPLETE &&
             (archive ? dms_recovery_archive_offer_v2(archive) != DMS_ARCHIVE_NONE :
                 out->state == DMS_REC_ORIGINAL_IN_BACKUP)) {
-            if (!dms_read_scope_recovery_evidence(scope, &snapshot->scope))
+            if (!capture_scope_evidence(scope, access, snapshot, receipt, names,
+                    source_bound ? source : NULL) ||
+                !unchanged_directory(save_handle, saves, &save_id) ||
+                !unchanged_directory(game_handle, game, &game_id) ||
+                (source_bound && !unchanged_directory(source_handle, source_dir, &source_id)))
                 out->status = DMS_BOUND_SCOPE_HELD;
             else {
                 snapshot->probe = final;
