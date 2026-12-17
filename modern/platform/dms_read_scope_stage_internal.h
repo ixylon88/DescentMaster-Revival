@@ -29,11 +29,12 @@ int dms_read_scope_stage_seal(DmsReadScope *scope, FILE *writer);
 DmsReadScope *dms_read_scope_create_rotation(const char *original);
 
 /* Windows-only experimental read-only receipt scope. Twelve bindings
-   include the active receipt and the third save leaf; all opened
+   include the active receipt and the third save leaf, thirteen if
+   with_restore_source is true (one independently selected source). All opened
    objects must be ordinary, single-link and not reparse leaves.
    Only FILE_NOT_FOUND is a miss. No stage creation, DELETE request or
    handoff. The caller separately pins and verifies the directory. */
-DmsReadScope *dms_read_scope_create_recovery(void);
+DmsReadScope *dms_read_scope_create_recovery(int with_restore_source);
 int dms_read_scope_rotation_handoff(DmsReadScope *scope, const char *stage,
     FILE **original_stream, FILE **stage_stream);
 DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *scope,

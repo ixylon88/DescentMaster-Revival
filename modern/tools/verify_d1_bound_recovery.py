@@ -73,11 +73,15 @@ def receipt_bytes(k, directory, operation, wrong_directory=None):
     return wire + struct.pack('<I', zlib.crc32(wire))
 
 
-def bound(exe, saves, game, intent=None):
-    args = [str(exe), '--bound-recovery' if intent is None else '--bound-save-recovery',
-            str(saves), str(game)]
+def bound(exe, saves, game, intent=None, restore_source=None):
+    assert intent is None or restore_source is None
+    mode = ('--bound-restore-recovery' if restore_source is not None else
+            '--bound-save-recovery' if intent is not None else '--bound-recovery')
+    args = [str(exe), mode, str(saves), str(game)]
     if intent is not None:
         args.extend(map(str, intent_values(intent)))
+    if restore_source is not None:
+        args.append(str(restore_source))
     p = subprocess.run(args, text=True, capture_output=True)
     assert not p.stderr and len(p.stdout.splitlines()) == 1, (p.stdout, p.stderr)
     result = dict(item.split('=', 1) for item in p.stdout.split())
@@ -85,12 +89,17 @@ def bound(exe, saves, game, intent=None):
     assert result['edit'].split('/')[0] == ('0' if intent is None else '1'), result
     if intent is None:
         assert result['edit'] == '0/0/0', result
+    assert result['restore'].split('/')[0] == ('0' if restore_source is None else '1'), result
+    if restore_source is None:
+        assert result['restore'] == '0/0/0/0', result
     if result['status'] == '6':
         assert result['discovery'] == '5' and result['scope'] == '1', result
         assert result['evidence'] == '1' and result['pair'] == '1', result
         assert result['pending'] == '3/3' and result['candidates'] == '1/1', result
         if intent is not None:
             assert result['edit'] == '1/1/0', result
+        if restore_source is not None:
+            assert result['restore'] == '1/1/0/1', result
     return result
 
 
@@ -101,11 +110,13 @@ def synthetic(exe):
     _, edited, _ = edit(data, 0)
     assert edited != data
     archive = hog('LEVEL01.RDL', rdl) + hog('LEVEL02.RDL', rdl)[3:]
-    stats, edit_stats = Counter(), Counter()
+    stats, edit_stats, restore_stats = Counter(), Counter(), Counter()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         game = root / 'game'
         game.mkdir()
+        history = root / 'history'
+        history.mkdir()
         pig = game / 'DESCENT.PIG'
         base = game / 'DESCENT.HOG'
         pig.write_bytes(valid_pig())
@@ -113,7 +124,9 @@ def synthetic(exe):
 
         def trial(status, operation=1, state=0, left=data, right=data,
                   modify=None, expected=None, wrong_directory=False, directory=game,
-                  blocked=False, intent=None, baseline=False):
+                  blocked=False, intent=None, baseline=False, restore=False,
+                  source_data=None, select_source=None, source_same_dir=False,
+                  source_blocked=False, source_link=False, restore_baseline=False):
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 saves = Path(tmp)
                 slot, backup, stage = (saves / name for name in LEAVES)
@@ -128,10 +141,25 @@ def synthetic(exe):
                     stage.rename(slot)
                 if modify:
                     modify(slot, backup, stage, receipt)
-                before = contents(saves), contents(game)
-                h = open_handle(k, stage, 0x80000000, 0) if blocked else None
+                chosen = None
+                if restore:
+                    historical = (saves if source_same_dir else history) / 'selected.bak'
+                    if historical.exists():
+                        historical.unlink()
+                    linked = history / 'source-link.bak'
+                    if linked.exists():
+                        linked.unlink()
+                    if source_data is not None:
+                        historical.write_bytes(source_data)
+                    if source_link:
+                        os.link(historical, linked)
+                    chosen = (select_source(slot, backup, stage, receipt, historical)
+                              if select_source else historical)
+                before = contents(saves), contents(game), contents(history)
+                h = (open_handle(k, stage if blocked else chosen, 0x80000000, 0)
+                     if blocked or source_blocked else None)
                 try:
-                    r = bound(exe, saves, directory, intent)
+                    r = bound(exe, saves, directory, intent, chosen)
                     if baseline:
                         # The same receipt and files pass identity and ordinary
                         # pair review; only the independent edit contract holds.
@@ -142,10 +170,18 @@ def synthetic(exe):
                             assert r[key] == prior[key], (key, prior, r)
                         assert int(r['reused']) == int(prior['reused']) + (
                             2 if r['edit'].split('/')[1] == '1' else 0), (prior, r)
+                    if restore_baseline:
+                        prior = bound(exe, saves, directory)
+                        assert prior['status'] == '6', prior
+                        for key in ('missing', 'pair', 'scope', 'evidence',
+                                    'candidates', 'pending', 'operation', 'state'):
+                            assert r[key] == prior[key], (key, prior, r)
+                        assert int(r['opened']) == int(prior['opened']) + 1, (prior, r)
+                        assert int(r['reused']) == int(prior['reused']) + 3, (prior, r)
                 finally:
                     if h is not None:
                         assert k.CloseHandle(h)
-                assert before == (contents(saves), contents(game)), r
+                assert before == (contents(saves), contents(game), contents(history)), r
                 assert r['status'] == str(status), r
                 if status == 6:
                     o, s = ((0, 2), (1, 2), (1, 0))[state]
@@ -155,7 +191,8 @@ def synthetic(exe):
                 if expected:
                     for key, value in expected.items():
                         assert r[key] == str(value), r
-                (stats if intent is None else edit_stats)['incomplete' if status == 6 else 'held'] += 1
+                bucket = restore_stats if restore else edit_stats if intent is not None else stats
+                bucket['incomplete' if status == 6 else 'held'] += 1
                 return r
 
         for op in (1, 2):
@@ -260,6 +297,87 @@ def synthetic(exe):
             assert p.returncode == 2 and not p.stdout and not p.stderr, p
             edit_stats['CLI argument rejects'] += 1
 
+        # Independently chosen historical source is physically distinct
+        # from the pre-transaction slot, its rotation backup and the Stage.
+        for state in range(3):
+            trial(6, operation=2, state=state, right=edited, restore=True,
+                  source_data=edited, restore_baseline=True,
+                  expected={'opened': 6, 'missing': 2, 'context': 1})
+            trial(6, operation=2, state=state, right=other, restore=True,
+                  source_data=other, restore_baseline=True,
+                  expected={'opened': 6, 'missing': 3, 'context': 2})
+        trial(6, operation=2, restore=True, source_data=data, source_same_dir=True,
+              restore_baseline=True)  # all three distinct objects, equal bytes
+
+        # Stage is a valid, receipt-matching save, yet not the selected copy.
+        for state in range(3):
+            trial(8, operation=2, state=state, right=edited, restore=True,
+                  source_data=data, restore_baseline=True, expected={'restore': '1/1/6/1'})
+        altered = bytearray(edited)
+        altered[100] ^= 1
+        for wrong in (bytes(altered), edited[:-1], edited + b'\0', b'', other):
+            trial(8, operation=2, right=edited, restore=True, source_data=wrong,
+                  restore_baseline=True, expected={'restore': '1/1/6/1'})
+
+        # The very object being validated may not stand in for historical selection.
+        for selector in (lambda s, b, t, r, h: s,
+                         lambda s, b, t, r, h: t,
+                         lambda s, b, t, r, h: r):
+            trial(8, operation=2, restore=True, select_source=selector,
+                  expected={'restore': '1/0/1/0', 'opened': 5, 'evidence': 1})
+        trial(8, operation=2, state=2, restore=True,
+              select_source=lambda s,b,t,r,h: b, expected={'restore': '1/0/1/0'})
+        trial(3, operation=2, restore=True,
+              select_source=lambda s,b,t,r,h: t.with_name(t.name.upper()),
+              expected={'restore': '1/0/3/0', 'scope': 4, 'evidence': 0})
+        trial(3, operation=2, restore=True, source_data=data, source_link=True,
+              expected={'restore': '1/0/3/0', 'evidence': 0})
+        trial(8, operation=2, restore=True,
+              expected={'restore': '1/0/3/0', 'opened': 5, 'missing': 3})
+        trial(3, operation=2, restore=True, source_data=data, source_blocked=True,
+              expected={'restore': '1/0/3/0', 'evidence': 0})
+        trial(3, operation=2, restore=True,
+              select_source=lambda s,b,t,r,h: h.parent / 'absent' / 'source.bak',
+              expected={'restore': '1/0/0/0', 'evidence': 0})
+        trial(3, operation=2, restore=True, source_data=data,
+              select_source=lambda s,b,t,r,h: h.parent,
+              expected={'restore': '1/0/3/0', 'evidence': 0})
+
+        def junction_source(slot, backup, stage, receipt, historical):
+            # A real, disposable directory reparse leaf; no symlink
+            # privilege needed for a junction on the Windows test volume.
+            alias = slot.parent / 'history-junction'
+            p = subprocess.run(['cmd.exe', '/D', '/C', 'mklink', '/J',
+                                str(alias), str(historical.parent)],
+                               capture_output=True, text=True)
+            assert p.returncode == 0, (p.stdout, p.stderr)
+            return alias / historical.name
+
+        trial(3, operation=2, restore=True, source_data=data,
+              select_source=junction_source,
+              expected={'restore': '1/0/0/0', 'evidence': 0})
+        trial(8, operation=1, restore=True, source_data=data,
+              expected={'restore': '1/0/1/0', 'opened': 5})
+        trial(2, operation=2, right=edited, restore=True, source_data=edited,
+              modify=mutate, expected={'restore': '1/0/0/0', 'evidence': 0})
+        trial(5, operation=2, right=edited[:-1], restore=True, source_data=edited,
+              expected={'restore': '1/0/0/0', 'pair': 3})
+        pig.unlink()
+        trial(5, operation=2, restore=True, source_data=data,
+              expected={'restore': '1/0/0/0', 'pair': 3})
+        pig.write_bytes(good_pig)
+        # Missing selection (and an alternate data stream) are arguments,
+        # not a fallback to the pair-only or Save-intent review.
+        for path in ('', str(history / 'selected.bak') + ':stream'):
+            result = bound(exe, root, game, restore_source=path)
+            assert result['status'] == '0' and result['restore'] == '1/0/1/0', result
+            assert result['opened'] == '0', result
+            restore_stats['argument held'] += 1
+        p = subprocess.run([str(exe), '--bound-restore-recovery', str(root), str(game)],
+                           capture_output=True)
+        assert p.returncode == 2 and not p.stdout and not p.stderr, p
+        restore_stats['CLI argument rejects'] += 1
+
         # Maximum 12 bindings (receipt, three names, two named missions).
         for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
             (game / (mission + '.MSN')).write_text(
@@ -270,8 +388,13 @@ def synthetic(exe):
         trial(6, operation=2, left=bytes(header(raw, 1, b'FIRST')),
               right=bytes(header(raw, 1, b'SECOND')),
               expected={'opened': 9, 'missing': 3, 'context': 2})
+        source_data = bytes(header(raw, 1, b'SECOND'))
+        trial(6, operation=2, left=bytes(header(raw, 1, b'FIRST')),
+              right=source_data, restore=True, source_data=source_data,
+              restore_baseline=True, expected={'opened': 10, 'missing': 3, 'context': 2})
     print('Synthetic receipt-bound recovery:', dict(stats), 'total:', sum(stats.values()))
     print('Synthetic receipt-bound Save intent:', dict(edit_stats), 'total:', sum(edit_stats.values()))
+    print('Synthetic receipt-bound Restore source:', dict(restore_stats), 'total:', sum(restore_stats.values()))
 
 
 if __name__ == '__main__':

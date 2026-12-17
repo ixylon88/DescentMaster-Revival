@@ -185,6 +185,8 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
 #define SCOPE_CAPACITY 10U
 /* Recovery also observes the active receipt and the third save leaf. */
 #define RECOVERY_CAPACITY (SCOPE_CAPACITY + 2U)
+/* Restore additionally observes a distinct independently selected source. */
+#define RESTORE_CAPACITY (RECOVERY_CAPACITY + 1U)
 
 typedef struct ScopeEntry {
     char *path;
@@ -198,11 +200,11 @@ typedef struct ScopeEntry {
 struct DmsReadScope {
     DmsReadAccess access;
     DmsReadScopeReport report;
-    ScopeEntry entries[RECOVERY_CAPACITY];
+    ScopeEntry entries[RESTORE_CAPACITY];
     unsigned int count;
     char *rotation_original;
     int frozen;
-    int recovery; /* strict read-only recovery acquisition; no stage creation */
+    int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
     unsigned int rotation_old_index, rotation_stage_index;
 };
 
@@ -235,7 +237,8 @@ static FILE *borrow(void *context, const char *path)
         e->borrowed = 1;
         return e->stream;
     }
-    if (s->count == (s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY))
+    if (s->count == (s->recovery == 2 ? RESTORE_CAPACITY :
+        s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY))
         return hold(s, DMS_SCOPE_CAPACITY);
     e = &s->entries[s->count];
     e->path = (char *)malloc(strlen(path) + 1U);
@@ -310,13 +313,14 @@ DmsReadScope *dms_read_scope_create_rotation(const char *original)
 #endif
 }
 
-DmsReadScope *dms_read_scope_create_recovery(void)
+DmsReadScope *dms_read_scope_create_recovery(int with_restore_source)
 {
 #ifdef _WIN32
     DmsReadScope *s = dms_read_scope_create();
-    if (s) s->recovery = 1;
+    if (s) s->recovery = with_restore_source ? 2 : 1;
     return s;
 #else
+    (void)with_restore_source;
     return NULL;
 #endif
 }

@@ -117,3 +117,6 @@ with 46/46 component comparisons. Linux passed 106/106 scope checks.
 The [legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50047081740)
 passed without executing the new Windows diagnostic. No new
 private reference data or original game execution in this increment.
+
+The subsequent [Restore-source diagnostic](D1_RECOVERY_RESTORE_SOURCE.md)
+implements the separate staged-copy comparison, not historical selection.
