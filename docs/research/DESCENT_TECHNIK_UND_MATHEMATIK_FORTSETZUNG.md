@@ -4996,7 +4996,8 @@ grün, ohne native V3-Ausführung.
 
 ## Verzeichnisverankerung: Präfixe als eigene Beobachtungen
 
-Issue #54, nach [PR #231](https://github.com/ixylon88/DescentMaster-Revival/pull/231).
+[PR #232](https://github.com/ixylon88/DescentMaster-Revival/pull/232), Issue #54,
+nach [PR #231](https://github.com/ixylon88/DescentMaster-Revival/pull/231).
 Der bisher gehaltene Save-/Game-/Restore-Ordner ist nicht gleich
 einer Prüfung seiner gesamten Namenskette. Ein gewöhnlicher Endordner
 kann beispielsweise über einen Junction-Vorfahren erreicht werden,
@@ -5092,7 +5093,7 @@ Schreibfreigabe (pending 3/3).
    V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
    lesende V3-Archivbestätigung. PR #231 ergänzt die experimentelle
    tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
-   Als nächster isolierter Schritt ist die wurzelwärts beginnende
+   Als nächster isolierter Schritt ist die an der Wurzel beginnende
    Präfixkettenprüfung implementiert; Integrations- und native
    Prüfergebnisse stehen noch aus. Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
