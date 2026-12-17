@@ -3735,8 +3735,8 @@ Extends the V2 stdin decision-gap matrix with V3 preparation, independent
 manifest oracles, fresh persistent/volatile evidence checks and
 schema isolation. Observed 75/75 V3 observations in modern CI. The V2 variants without
 this flag retain their respective 57/82/86/61 observations. Combine the flag with `--execute-return` for the separately tested return
-or with `--archive` for read-only terminal confirmation. V3 archive execution
-remains unavailable.
+or with `--archive` for read-only terminal confirmation, or
+`--execute-archive` for the explicit terminal receipt-only move.
 The [format contract](../../docs/file-formats/D1_RECOVERY_CONFIRM_V3.md)
 defines the consuming offer and read-only confirmation. Synthetic data
 only; no V3 return/archive execution or production write release.
@@ -3767,3 +3767,17 @@ prior explicit original return, matching choices and read-only
 sharing, stale manifest and changed target. Compare full-tree bytes
 and identities. See [the V3 archive confirmation contract](../../docs/file-formats/D1_RECOVERY_ARCHIVE_V3.md).
 No archive move, production authorization or real game data.
+
+### Schema-3 explicit terminal archive execution (Win32)
+
+Use the same modern MSVC/x86 diagnostic and Python 3:
+
+    python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --execute-archive
+
+Observed 214/214 in native CI: 160 execution/CLI observations plus
+54 fresh missing-active observations. Reuses the V3 terminal matrix and actual interrupted
+fixtures, tests independent manifest checks before and after a single
+no-replace receipt rename and 36 synchronized synthetic boundary cases.
+Compare complete tree identities/bytes. See
+[the V3 native archive contract](../../docs/file-formats/D1_RECOVERY_ARCHIVE_MOVE_V3.md).
+No production write release, real game data or power-loss guarantee.
