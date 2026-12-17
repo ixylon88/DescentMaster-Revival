@@ -105,5 +105,15 @@ Locally executed on Linux GCC 14.2, strict C89 with UBSan for edit
 integrity: 38/38 independent edit checks; 332/332 structure, 106/106
 scope and 27/27 pair cases with 46/46 component comparisons.
 Guarded review and stage preparation passed. Python syntax checked.
-The new native diagnostic must be exercised in Windows CI. No new
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50047081728)
+on code commit a6361104958747f70ee26ea48c7365fed7b4b9f7 passed
+all 43 new Windows test observations (24 INCOMPLETE, 16 expected
+holds, 3 CLI argument rejects); 402/402 native activation checks
+(including missing intent), 40/40 prior receipt-bound observations,
+89/89 Windows scope checks, and 38/38 edit integrity checks.
+Both Linux and Windows passed 332/332 structure, 1558/1558
+recovery model, 16034/16034 archive model and 27/27 pair cases
+with 46/46 component comparisons. Linux passed 106/106 scope checks.
+The [legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50047081740)
+passed without executing the new Windows diagnostic. No new
 private reference data or original game execution in this increment.

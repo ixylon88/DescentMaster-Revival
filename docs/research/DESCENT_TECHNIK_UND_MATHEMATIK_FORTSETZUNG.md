@@ -3474,8 +3474,21 @@ Schreibfreigabe, Archivierung oder Rückführung.
 C89/UBSan); 332/332 Struktur- und 106/106 Scope-Prüfungen,
 27/27 bisherige Paarbeobachtungen, 46/46 Komponentenvergleiche.
 Guarded Review und Stage Preparation bestanden; Python-Syntax
-geprüft. Die neue native Prüfung ist Windows-only; siehe PR-CI.
-Keine neue private Referenzmatrix oder Originalspielausführung.
+geprüft. Keine neue private Referenzmatrix oder Originalspielausführung.
+
+**CI-Befund:** Der [moderne CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50047081728)
+für Code-Commit a6361104958747f70ee26ea48c7365fed7b4b9f7
+bestand mit 43/43 neuen Windows-Testbeobachtungen: 24 INCOMPLETE
+(acht Modi, je drei Namenszustände), 16 erwartete Holds und drei
+Syntax-/Argumentablehnungen. Die 402/402 nativen Aktivierungsprüfungen
+(inklusive fehlender Absicht), 40/40 bisherigen Receipt-Beobachtungen
+und 89/89 Windows-Scope-Prüfungen bestanden. Beide Plattformen
+bestätigten 38/38 Edit-Integritätsprüfungen, 332/332 Struktur-,
+1558/1558 Recovery-Modell-, 16034/16034 Archivmodell- sowie
+27/27 Paarprüfungen mit 46/46 Komponentenvergleichen. Linux bestätigte
+106/106 Scope-Prüfungen. Der
+[Legacy-Build mit Open Watcom](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50047081740)
+war grün, ohne die neue moderne Windows-Diagnose auszuführen.
 
 **Reproduktion:** [PR #205](https://github.com/ixylon88/DescentMaster-Revival/pull/205),
 [technischer Vertrag](../file-formats/D1_RECOVERY_SAVE_INTENT.md),
