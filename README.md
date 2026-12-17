@@ -1,31 +1,57 @@
 # Descent Master Revival
 
-**Preserving a classic Descent save-game editor — and building a future for it.**
+**A research-driven save-game editor for Descent I and II — and an in-depth study of their original game engines.**
 
-[Descent Master 2.0](docs/reverse-engineering/PROGRESS.md), originally created
-by **Scott Early / StarPoint Software** in **1995–1996**, helped players
-explore and edit save games for *Descent* and *Descent II*. This project
-investigates the original DOS and Windows-era editor, records how it worked,
-and develops ways to keep its capabilities available on classic PCs.
+Descent Master Revival is an independent project born out of curiosity about
+how the original Descent engines work. Its practical goal is to build an
+advanced, lightweight save-game editor that understands the data it modifies
+rather than simply changing values at known offsets. The editor serves both
+as a useful tool and as a working demonstration of the research and software
+engineering behind it.
 
-The work has three complementary goals:
+A Descent savegame is a snapshot of a complex running game. Understanding it
+requires studying the engine's binary formats, fixed-point arithmetic, 3D
+geometry and segment topology, object relationships, robot AI, physics,
+animation and resource management. We investigate these systems using
+original source references, executable analysis and genuine game data,
+cross-check findings with independent mathematical models and reproducible
+tests, and translate them into independently written validation code.
+Our focus is on understanding the rules the engine actually uses, including
+historical differences between game releases, rather than imposing
+assumptions that happen to work on a few samples.
 
-1. **Preserve and document the original.** Research Descent Master's history,
-   Visual Basic 3 implementation, game-save formats, original behavior and
-   known defects. The recovered code is a *reconstruction*, not the author's
-   lost original source.
-2. **Correct and preserve the historical editor.** Maintain an
-   experimental, corrected Visual Basic 3 reconstruction with identified
-   original-program defects addressed. Investigate a verified, reversible
-   patch for owners of the original executable if technically feasible
-   and legally permitted. This is **not an official or authorized patch**
-   release; publication of either derived build or patch requires a
-   separate rights review.
-3. **Build an independent successor.** Develop an original, lightweight
-   Descent I/II save-game editor with a shared **ANSI C89 core** and
-   platform-specific frontends. The long-term goal spans **16-bit DOS,
-   Windows 3.x and the Windows 9x/NT family through Windows XP**, with
-   contemporary Windows builds also useful for development and testing.
+**Data integrity is central to the design.** The intended editor
+distinguishes recognizing a file, reading its contents and establishing
+that it can be safely edited. It aims to validate the complete game-state
+snapshot against the corresponding game resources, independently verify
+the intended byte changes, validate the staged result, and only then
+activate it with safe backup and recovery mechanisms. This is ongoing
+engineering work, not a claim that every format or write path is already
+fully validated or that the editor simulates the entire engine.
+
+**One portable ANSI C89 core, multiple generations of PCs.** The shared
+core is designed to provide the same format parsing, validation and edit
+logic to platform-specific frontends, from 16-bit DOS and Windows 3.x
+(Win16) through Windows 95/98/ME and the NT family up to Windows XP
+(Win32). Bounded memory use, incremental file access and a separation
+of format logic, user interface and filesystem operations are deliberate
+design choices. Native Win32 builds already exist; DOS and Win16 remain
+planned targets, and compatibility with historical systems requires
+actual runtime testing.
+
+The project's historical starting point was
+[Descent Master 2.0](docs/reverse-engineering/PROGRESS.md), created by
+**Scott Early / StarPoint Software** in 1995–1996. Research into its
+Visual Basic 3 implementation and original behavior remains a
+preservation effort, separate from the independent C89 editor. The
+experimental reconstruction is not the author's original source code;
+publishing derived material or a patch requires a separate rights review.
+
+Explore the [independent editor and its architecture](modern/README.md),
+the [technical format documentation](docs/file-formats/README.md), and the
+illustrated German research journal:
+[Volume 1 — engine engineering and mathematics](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
+and [Volume 2 — continuing research and current project status](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md).
 
 ## About Descent
 
