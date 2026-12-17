@@ -62,16 +62,19 @@ int dms_read_scope_rotation_handoff(DmsReadScope *scope, const char *stage,
 DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *scope,
     const char *original_name, const char *stage_name, DmsReadScopeReport *report);
 
-/* Receipt-only strict recovery scope, with DELETE and sharing zero on
-   exactly the designated active receipt. No stage creation or game
-   rotation. Handoff requires stable bindings; subsequent borrows may
-   only use existing cache keys. After successful rename, finish
-   verifies the new receipt name AND absence of the old active name
-   while still holding every stream. On failed/no rename use ordinary
-   finish. No rename or authorization is performed by the scope. */
-DmsReadScope *dms_read_scope_create_archive(const char *receipt, int with_restore_source);
-int dms_read_scope_archive_handoff(DmsReadScope *scope, FILE **receipt);
-DmsReadScopeStatus dms_read_scope_archive_finish(DmsReadScope *scope,
-    const char *archive_name, DmsReadScopeReport *report);
+/* Single-operand strict recovery scope, with DELETE and sharing zero
+   on the designated object (active receipt for archive, original in
+   backup for gap return). No stage creation or game rotation.
+   Handoff requires stable bindings; subsequent borrows may only use
+   existing cache keys. After successful rename, finish binds the new
+   leaf and checks absence of the vacated leaf while all streams remain
+   held. into_cached_missing=1 requires a recorded missing destination
+   (gap return), whose absence observation moves to the vacated name;
+   0 requires an uncached destination (archive). On failed/no move use
+   ordinary finish. No rename or authorization is performed here. */
+DmsReadScope *dms_read_scope_create_recovery_move(const char *operand, int with_restore_source);
+int dms_read_scope_recovery_move_handoff(DmsReadScope *scope, FILE **operand);
+DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *scope,
+    const char *destination, int into_cached_missing, DmsReadScopeReport *report);
 
 #endif

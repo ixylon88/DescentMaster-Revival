@@ -180,3 +180,21 @@ DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,
     return dms_recovery_same_evidence(shown, fresh) ?
         DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE;
 }
+
+/* Evidence of the only permitted gap transition. The caller observes
+   the actual names while retaining the original and stage handles.
+   Model equality alone neither authorizes nor performs a move. */
+int dms_recovery_return_completed_v2(const DmsRecoveryProbe *before,
+    const DmsRecoveryProbe *after)
+{
+    DmsRecoveryProbe expected;
+    DmsRecoveryReview a = dms_recovery_review_v2(before, NULL);
+    DmsRecoveryReview b = dms_recovery_review_v2(after, NULL);
+    if (a.discovery != DMS_DISC_OBSERVED || a.state != DMS_REC_ORIGINAL_IN_BACKUP ||
+        b.discovery != DMS_DISC_OBSERVED || b.state != DMS_REC_ORIGINAL_IN_SLOT)
+        return 0;
+    expected = *before;
+    expected.name[DMS_ACT_SLOT] = before->name[DMS_ACT_BACKUP];
+    expected.name[DMS_ACT_BACKUP] = before->name[DMS_ACT_SLOT];
+    return dms_recovery_same_evidence_v2(&expected, after);
+}
