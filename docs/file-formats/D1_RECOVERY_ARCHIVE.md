@@ -162,8 +162,26 @@ Alias, veränderte Evidenz und Endbefund.
 Erneut lokal ausgeführt: 1289/1289 Recovery-Review-, 2922/2922
 Receipt-Codec- und 966/966 Aktivierungsmodellprüfungen.
 Native Tests und vollständige CI in
-[modern-win32.yml](../../.github/workflows/modern-win32.yml)
-bei PR-Erstellung noch ausstehend.
+[modern-win32.yml](../../.github/workflows/modern-win32.yml).
+Der [CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010136968)
+(Code-Commit 291e20b4f289ef6a5382b852e93e7a532cf1bee0) bestand auf
+GCC/Linux 16034/16034 Archiv-, 1289/1289 Review-, 2922/2922
+Codec- und 966/966 Aktivierungsmodellprüfungen; auf MSVC/x86
+16034/16034 Archiv-, 1289/1289 Review-, 2921/2921 Codec-,
+966/966 Modell-, 74/74 Lesekontext- und 401/401 native
+Aktivierungsprüfungen (121 neu gegenüber PR #201).
+Die elf Archivmodi 0–10 ergaben erwartungsgemäß die
+Bestätigungscodes 3, 3, 1, 0, 1, 2, 3, 2, 1, 3, 1.
+Dabei gelang der native Rename in den Modi 0, 1 und 9;
+im letzten Fall verweigerte der Endbefund wegen der absichtlich
+neu belegten aktiven Datei den Abschluss. Modus 6 erhielt zwar
+MATCHED, doch die native Operation verweigerte den Rename
+mit Win32-Fehler 183; der bisherige Intent, beide Spielstandobjekte
+und der fremde Archivname blieben erhalten. Alle anderen
+HOLD-/Abbruchfälle versuchten keinen Rename. Der
+[Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010137201)
+war ebenfalls erfolgreich (ohne moderne native Prozessprobe).
+Keine echten Spielstände oder Produktions-Archivierungen geprüft.
 Quellen: [Archivmodell](../../modern/platform/dms_recovery_archive.c),
 [gemeinsamer Evidenzvergleich](../../modern/platform/dms_recovery_review.c),
 [Archivtests](../../modern/tests/test_recovery_archive.c),

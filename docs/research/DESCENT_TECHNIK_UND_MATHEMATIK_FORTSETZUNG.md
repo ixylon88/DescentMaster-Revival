@@ -3219,7 +3219,24 @@ elf neue Szenarien: zwei erfolgreiche Terminalzustände, Lücke,
 Abbruch, belegtes oder blockiertes Ziel, Kollision während und
 nach der Bestätigung, Belegsubstitution, fehlende Validierung
 sowie erneute Belegung des aktiven Leafs nach Archivierung.
-Native CI bei PR-Erstellung noch ausstehend.
+
+**Ausgeführte native Nachprüfung:** Der
+[CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010136968)
+bestand 16034/16034 Archiv-, 1289/1289 Review-, 2921/2921 Codec-,
+966/966 Modell-, 74/74 Lesekontext- und 401/401 native
+Aktivierungsprüfungen, davon 121 neu. In beiden bestätigten
+Terminalzuständen wurde der Beleg mit gleicher ID und gleichen
+320 Bytes an den Archivnamen umbenannt, ohne ein Spielstandobjekt
+zu verändern. Eine Kollision erst nach MATCHED wurde mit
+Win32-Fehler 183 gehalten; der bisherige Intent und beide
+Spielstandobjekte sowie der fremde Archivname blieben erhalten.
+Beim erneuten Auftauchen des aktiven Leafs nach dem Rename
+blieb der archivierte Beleg unverändert, der Endbefund war
+aber nicht abgeschlossen. Alle elf Archivmodi ergaben exakt
+die erwarteten Bestätigungs- und Endbefunde. GCC/Linux
+wiederholte sämtliche vier Modellreihen erfolgreich. Der
+[Open-Watcom-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010137201)
+war ebenfalls grün, ohne Ausführung der modernen Probe.
 
 **Reproduktion:** [PR #202](https://github.com/ixylon88/DescentMaster-Revival/pull/202),
 [Archivierungsvertrag](../file-formats/D1_RECOVERY_ARCHIVE.md),
