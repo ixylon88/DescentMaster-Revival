@@ -86,5 +86,17 @@ bounds, wrong/unknown/cancelled choice, collisions with files and
 directories, and stale evidence. No private game/save data used.
 
 Local Linux strict C89/GCC with UBSan: **22122/22122 archive checks**
-(including the unchanged V1 checks). Python syntax checked. Native
-Windows execution is delegated to CI; not yet verified locally.
+(including the unchanged V1 checks), 2332/2332 recovery review.
+Python syntax checked.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276191)
+for code commit `f3821434a359cdf831a04d39549af758f2ff11b5`: GCC/Linux
+and MSVC/x86 passed. The new native archive driver passed **66/66**
+observations (16 Save, 6 Restore, 2 maximum-scope Restore, 2 upper
+archive number MATCHED; 2 CANCELLED, 16 UNAVAILABLE, 22 STALE).
+All assertions for unchanged files/directories and consumed offers
+passed. Native activation capability 409/409, prior V2 gap confirmation
+49/49, V2 recovery 89/89 and receipt preparation 84/84. MSVC also
+passed 22122/22122 archive and 2332/2332 review checks.
+[Experimental legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276455)
+passed without executing the native V2 archive diagnostic.

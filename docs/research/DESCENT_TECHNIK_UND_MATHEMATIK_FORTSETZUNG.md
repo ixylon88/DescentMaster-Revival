@@ -3891,7 +3891,20 @@ eigenständige Arbeitsschritt. Keine neue Editor-Schreibfreigabe.
 [Modelltest](../../modern/tests/test_recovery_archive.c) und
 [synthetischer nativer Testtreiber](../../modern/tools/verify_d1_confirm_recovery_v2.py)
 mit `--archive`. Lokal GCC/Linux C89 mit UBSan **22122/22122 Archivprüfungen**,
-Python-Syntax geprüft; nativer Windows-Test in CI vorgesehen.
+2332/2332 Reviewprüfungen, Python-Syntax und SVG-XML geprüft.
+
+**CI (Code-Commit `f3821434a359cdf831a04d39549af758f2ff11b5`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276191)
+GCC/Linux und MSVC/x86 grün. **66/66 native Archivbestätigungen**:
+16 Save, 6 Restore, 2 Restore mit maximalem Scope und 2 obere
+Archivnummern MATCHED; 2 CANCELLED, 16 UNAVAILABLE, 22 STALE.
+Alle Prüfungen auf unveränderte Daten/Datei-IDs/Verzeichnisexistenz
+und verbrauchtes Angebot bestanden. MSVC 22122/22122 Archiv,
+2332/2332 Review, 409/409 native Aktivierungs-Fähigkeitstests;
+49/49 bisherige Gap-Bestätigungen, 89/89 V2-Recovery und
+84/84 V2-Vorbereitung.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50092276455)
+grün (ohne moderne native V2-Archivdiagnose).
 Keine privaten Referenzdaten oder Originalspielausführung in diesem Schritt.
 
 ## Nächste Forschungsarbeit zu Issue #54
