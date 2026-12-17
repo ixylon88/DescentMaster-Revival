@@ -3136,8 +3136,29 @@ der drei Beobachtungen; nur die eine Lücke bietet eine
 Rückführung an. Acht zusätzliche native Szenarien prüfen
 Abbruch, bestätigte Rückführung, Veränderungen während des
 Dialogs, die Namenskollision unmittelbar vor dem Move, fehlenden
-und blockierten Beleg. Die tatsächliche native CI ist bei
-PR-Erstellung ausstehend.
+und blockierten Beleg.
+
+**Ausgeführte native Nachprüfung:** Im
+[zweiten CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157337)
+bestanden 1289/1289 Review-, 2921/2921 Codec-, 966/966 Modell-,
+74/74 Lesekontext- und 280/280 native Aktivierungsprüfungen
+(davon 79 neu gegenüber PR #200). Alle zehn vorherigen
+Restart-Modi blieben unverändert erfolgreich. Die neue
+bestätigte Rückführung gelang mit den frisch gehaltenen
+synthetischen Handles; Stage und Beleg behielten ihre
+Zuordnung und Bytes. Die drei Änderungen zwischen Anzeige und
+Bestätigung führten zu STALE, Abbrechen zu CANCELLED.
+Im späten Kollisionsfall ergab der Vergleich zunächst MATCHED,
+aber die native No-Replace-Operation verweigerte den Move
+mit Fehler 183; O und S blieben im Backup bzw. Temp, X im
+Slot. Fehlender und exklusiv blockierter Beleg wurden wie
+vorgesehen getrennt behandelt. Die Linux-CI wiederholte
+alle drei Modellreihen erfolgreich. Der
+[Open-Watcom-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157347)
+war ebenfalls erfolgreich, ohne moderne Prozessprobe.
+Der erste CI-Lauf scheiterte lediglich an einem Zeilenumbruch
+in der neuen nativen Diagnoseausgabe; die Korrektur wurde
+vollständig geprüft.
 
 **Reproduktion:** [PR #201](https://github.com/ixylon88/DescentMaster-Revival/pull/201),
 [Recovery-Review-Vertrag](../file-formats/D1_RECOVERY_REVIEW.md),

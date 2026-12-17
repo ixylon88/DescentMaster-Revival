@@ -160,7 +160,27 @@ verwechselte Verzeichnis-/Beleg-ID, reservierte Namen, Byte- und
 ID-Substitution und Wiederverwendung des angezeigten Snapshot.
 CI: [modern-win32.yml](../../.github/workflows/modern-win32.yml)
 führt den C89-Review und den nativen synthetischen Versuch auf
-Windows aus; bei PR-Erstellung ausstehend. Quellen:
+Windows aus. Der erste Lauf bestand die Modellprüfungen, scheiterte
+aber an einem Zeilenumbruch in der neuen nativen printf-Anweisung.
+Der [zweite CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157337)
+(Code-Commit 89a6ad53eae936468ea9e31f72ce7302b104307f) bestand auf
+GCC/Linux 1289/1289 Review-, 2922/2922 Codec- und 966/966
+Modellprüfungen; auf MSVC/x86 1289/1289 Review-, 2921/2921 Codec-,
+966/966 Modell-, 74/74 Lesekontext- und 280/280 native
+Aktivierungsprüfungen (79 neu gegenüber PR #200). Die zehn
+früheren Restart-Modi ergaben erneut die erwarteten Zustände.
+Die sechs Bestätigungsmodi 0–5 ergaben die Codes 0, 3, 2, 2, 2, 3
+(CANCELLED, MATCHED, dreimal STALE, MATCHED). Im letzten Fall
+verweigerte die tatsächliche No-Replace-Operation den Move
+mit Win32-Fehler 183; Original und Stage blieben an ihren
+bisherigen Namen, der fremde Slot blieb erhalten. Im erfolgreichen
+Modus 1 wurde O nativ in den leeren Slot zurückgeführt; S und
+Intent blieben erhalten. Auch Modus 6 (kein Intent) und 7
+(blockierter Beleg) bestanden die separaten Discovery-Prüfungen.
+Der [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157347)
+war erfolgreich; er führt die moderne CNG-Probe nicht aus.
+Keine Originalspieldaten oder echten Recovery-Vorgänge geprüft.
+Quellen:
 [dms_recovery_review.c](../../modern/platform/dms_recovery_review.c),
 [test_recovery_review.c](../../modern/tests/test_recovery_review.c),
 [test_activation_win32.c](../../modern/tests/test_activation_win32.c).
