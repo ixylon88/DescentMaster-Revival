@@ -1410,22 +1410,33 @@ static int archive_v2_cli(const char *saves, const char *game, const char *numbe
            result == DMS_CONFIRM_CANCELLED ? 0 : 1;
 }
 
-static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent)
+static int prepare_v2_cli(char **argv, const DmsD1EditIntent *intent, int create,
+    const DmsBytePatch *bytes, unsigned int count)
 {
     DmsReceiptPrepareReport r;
-    if (intent)
+    if (create) {
+        if (intent)
+            dms_d1_create_save_stage_receipt_v2(argv[0], argv[1], argv[2], argv[3],
+                argv[4], intent, bytes, count, &r);
+        else
+            dms_d1_create_restore_stage_receipt_v2(argv[0], argv[1], argv[2], argv[3],
+                argv[4], argv[5], &r);
+    } else if (intent)
         dms_d1_prepare_save_receipt_v2(argv[0], argv[1], argv[2], argv[3],
                                       argv[4], intent, &r);
     else
         dms_d1_prepare_restore_receipt_v2(argv[0], argv[1], argv[2], argv[3],
                                          argv[4], argv[5], &r);
     printf("status=%d pair=%d scope=%d opened=%u missing=%u reused=%u "
-           "intent=%d/%d evidence=%d receipt=%d/%d pending=%u/%u context=%d\n",
+           "intent=%d/%d evidence=%d receipt=%d/%d pending=%u/%u context=%d",
            (int)r.status, (int)r.pair_status, (int)r.scope.status,
            r.scope.opened, r.scope.missing, r.scope.reused,
            r.intent_checked, (int)r.intent_status, r.evidence_matched,
            r.receipt_created, r.receipt_readback, r.pair.original.candidate.pending,
            r.pair.staged.candidate.pending, (int)r.pair.context_match);
+    if (create) printf(" stage=%d/%d preflight=%d/%d", r.stage_created, r.stage_retained,
+        (int)r.preflight_save, (int)r.preflight_restore);
+    printf("\n");
     return r.status == DMS_RECEIPT_PREPARE_INCOMPLETE ? 3 : 1;
 }
 
@@ -1433,6 +1444,8 @@ int main(int argc, char **argv)
 {
     int mode;
     DmsD1EditIntent intent;
+    DmsBytePatch bytes[DMS_RECEIPT_PREPARE_MAX_PATCHES];
+    unsigned int count;
     DmsBoundRecoveryReport report;
     DmsReceiptPrepareReport prepare;
     DmsBoundArchiveMoveReport move;
@@ -1458,10 +1471,18 @@ int main(int argc, char **argv)
         return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 1);
     if (argc == 23 && !strcmp(argv[1], "--prepare-v2-save")) {
         if (!intent_args(argv + 7, &intent)) return 2;
-        return prepare_v2_cli(argv + 2, &intent);
+        return prepare_v2_cli(argv + 2, &intent, 0, NULL, 0U);
     }
     if (argc == 8 && !strcmp(argv[1], "--prepare-v2-restore"))
-        return prepare_v2_cli(argv + 2, NULL);
+        return prepare_v2_cli(argv + 2, NULL, 0, NULL, 0U);
+    if (argc >= 23 && !strcmp(argv[1], "--create-v2-save")) {
+        if (!intent_args(argv + 7, &intent) ||
+            !patch_args(argc-23, argv+23, bytes, DMS_RECEIPT_PREPARE_MAX_PATCHES, &count))
+            return 2;
+        return prepare_v2_cli(argv + 2, &intent, 1, bytes, count);
+    }
+    if (argc == 8 && !strcmp(argv[1], "--create-v2-restore"))
+        return prepare_v2_cli(argv + 2, NULL, 1, NULL, 0U);
     if (argc != 1) return 2;
     check(dms_d1_prepare_save_receipt_v2("unused", "unused", "slot", "backup",
           "stage", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
@@ -1504,6 +1525,14 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v2_return_original(NULL, DMS_CHOICE_RETURN_ORIGINAL,
           "unused", "unused", NULL, &move) == DMS_BOUND_MOVE_UNAVAILABLE &&
           !move.attempted && !move.recovery.scope.opened, "return requires offer");
+    check(dms_d1_create_save_stage_receipt_v2("unused", "unused", "slot", "backup",
+          "stage.tmp", NULL, NULL, 0U, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.stage_created && !prepare.receipt_created && !prepare.scope.opened,
+          "continuous Save requires independent intent");
+    check(dms_d1_create_restore_stage_receipt_v2("unused", "unused", "slot", "backup",
+          "stage.tmp", NULL, &prepare) == DMS_RECEIPT_PREPARE_ARGUMENT &&
+          !prepare.stage_created && !prepare.receipt_created && !prepare.scope.opened,
+          "continuous Restore requires independent source");
     test_relative();
     for (mode = 0; mode < 5; ++mode) test_single_move_scope(mode, 0);
     for (mode = 0; mode < 5; ++mode) test_single_move_scope(mode, 1);

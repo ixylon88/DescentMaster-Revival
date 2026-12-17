@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 435" role="img" aria-labelledby="title desc">
+  <title id="title">Durchgehende Stage- und Receipt-Vorbereitung</title>
+  <desc id="desc">Ein strikter Scope hält Original, Ressourcen und bei Restore die unabhängige Quelle. Nach Vorprüfung werden Stage und Receipt exklusiv erstellt. Keine Aktivierung.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425a73"/></marker></defs>
+  <rect width="960" height="435" rx="16" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" font-size="16" fill="#182b40">
+    <text x="480" y="32" font-size="23" font-weight="bold">Ein Scope: vom unabhängigen Auftrag zum Receipt</text>
+    <rect x="23" y="54" width="914" height="324" rx="15" fill="#f0f5fa" stroke="#839ab2" stroke-width="2"/>
+    <text x="480" y="78" font-size="17" font-weight="bold">Original + Ressourcen bleiben lesend gehalten; bei Restore auch die Quelle</text>
+    <g stroke="#90a6bb" stroke-width="1.5">
+      <rect x="41" y="107" width="166" height="95" rx="10" fill="#e2f2e5"/>
+      <rect x="231" y="107" width="153" height="95" rx="10" fill="#dcecff"/>
+      <rect x="408" y="107" width="166" height="95" rx="10" fill="#e2f2e5"/>
+      <rect x="598" y="107" width="150" height="95" rx="10" fill="#dcecff"/>
+      <rect x="772" y="107" width="147" height="95" rx="10" fill="#e2f2e5"/>
+    </g>
+    <g font-weight="bold"><text x="124" y="131">Vorprüfung</text><text x="307" y="131">Stage CREATE_NEW</text><text x="491" y="131">Nachprüfung</text><text x="673" y="131">Receipt CREATE_NEW</text><text x="846" y="131">Finish</text></g>
+    <g font-size="14"><text x="124" y="155">Save: Plan prüfen</text><text x="124" y="176">Restore: O + Quelle</text><text x="307" y="155">Kopieren + flush</text><text x="307" y="176">Writer versiegeln</text><text x="491" y="155">Bytes + DGSS</text><text x="491" y="176">IDs + Bindungen</text><text x="673" y="155">384 Bytes</text><text x="673" y="176">Flush + Readback</text><text x="846" y="155">Bindungen prüfen</text><text x="846" y="176">Handles schließen</text></g>
+    <g stroke="#425a73" stroke-width="2" marker-end="url(#arrow)"><path d="M207 155H231"/><path d="M384 155H408"/><path d="M574 155H598"/><path d="M748 155H772"/></g>
+    <rect x="237" y="223" width="505" height="40" rx="8" fill="#dcecff" stroke="#90a6bb"/>
+    <text x="490" y="248" font-weight="bold">Derselbe Stage-Schreibhandle bleibt bis Finish erhalten</text>
+    <path d="M307 202V223M740 263H846V202" stroke="#425a73" stroke-width="2" fill="none"/>
+    <rect x="41" y="285" width="878" height="69" rx="10" fill="#fff0cc" stroke="#d4b15d"/>
+    <text x="480" y="311" font-weight="bold">Bei Fehler stoppen: kein Überschreiben, kein Rename, kein automatisches Löschen</text>
+    <text x="480" y="335" font-size="15">Vorprüfung fehlgeschlagen → keine Ausgabe; nach Erstellung fehlgeschlagen → Artefakt bleibt in Quarantäne</text>
+    <text x="480" y="405" font-weight="bold" font-size="17">Slot bleibt unverändert · Rotation-Backup fehlt · Ergebnis weiterhin INCOMPLETE</text>
+  </g>
+</svg>

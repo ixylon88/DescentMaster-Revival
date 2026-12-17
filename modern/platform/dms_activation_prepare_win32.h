@@ -12,7 +12,9 @@ typedef enum DmsReceiptPrepareStatus {
     DMS_RECEIPT_PREPARE_INTENT_HELD,
     DMS_RECEIPT_PREPARE_EVIDENCE_HELD,
     DMS_RECEIPT_PREPARE_PERSIST_HELD,
-    DMS_RECEIPT_PREPARE_INCOMPLETE
+    DMS_RECEIPT_PREPARE_INCOMPLETE,
+    DMS_RECEIPT_PREPARE_PREFLIGHT_HELD,
+    DMS_RECEIPT_PREPARE_STAGE_HELD
 } DmsReceiptPrepareStatus;
 
 typedef struct DmsReceiptPrepareReport {
@@ -23,6 +25,9 @@ typedef struct DmsReceiptPrepareReport {
     DmsD1IntegrityStatus intent_status;
     int intent_checked, evidence_matched;
     int receipt_created, receipt_readback;
+    DmsD1ReviewStatus preflight_save;
+    DmsD1PairStatus preflight_restore;
+    int stage_created, stage_retained;
 } DmsReceiptPrepareReport;
 
 /* Experimental, not linked into the editor. An existing staged file is
@@ -39,6 +44,22 @@ DmsReceiptPrepareStatus dms_d1_prepare_save_receipt_v2(const char *save_dir,
     const DmsD1EditIntent *intent, DmsReceiptPrepareReport *report);
 
 DmsReceiptPrepareStatus dms_d1_prepare_restore_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *backup_source, DmsReceiptPrepareReport *report);
+
+#define DMS_RECEIPT_PREPARE_MAX_PATCHES 64U
+
+/* Continuous preparation: freeze independently supplied intent and plan
+   before acquiring files. Validate inputs and plan/Restore source first,
+   exclusively create the chosen .tmp, retain its writer through sealing,
+   then repeat candidate/byte/evidence checks and create the receipt in
+   the SAME scope. No DELETE, rename, cleanup or activation permission.
+   On failure any created outputs remain quarantined. */
+DmsReceiptPrepareStatus dms_d1_create_save_stage_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
+    DmsReceiptPrepareReport *report);
+DmsReceiptPrepareStatus dms_d1_create_restore_stage_receipt_v2(const char *save_dir,
     const char *game_dir, const char *slot, const char *backup, const char *stage,
     const char *backup_source, DmsReceiptPrepareReport *report);
 

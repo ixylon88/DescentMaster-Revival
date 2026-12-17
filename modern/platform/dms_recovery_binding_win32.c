@@ -780,9 +780,9 @@ DmsBoundMoveStatus dms_d1_bound_v2_return_original(DmsBoundV2Offer **shown,
     return result;
 }
 
-/* The pre-transaction namespace has two held objects and an observed
-   absent rotation backup. The receipt itself must NOT be a cached miss:
-   its CREATE_NEW is the separate, sole permitted write. */
+/* The pre-transaction namespace requires an absent rotation backup.
+   Neither the new Stage (continuous preparation only) nor the receipt
+   may be cached as a miss: both are separate exclusive creations. */
 static int prepare_leaves(DmsActivationReceipt *r, const char *slot,
     const char *backup, const char *stage)
 {
@@ -868,6 +868,7 @@ static int write_receipt_v2(HANDLE h, const unsigned char *wire)
 static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
     const char *game_dir, const char *slot, const char *backup, const char *stage,
     unsigned int operation, const DmsD1EditIntent *intent, const char *backup_source,
+    int create_stage, const DmsBytePatch *bytes, unsigned int count,
     DmsReceiptPrepareReport *out)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
@@ -876,8 +877,13 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
     unsigned char wire[DMS_RECEIPT_V2_SIZE];
     DmsRecoveryCandidate before[3], b;
     DmsReceiptId game_id;
+    DmsBytePatch frozen[DMS_RECEIPT_PREPARE_MAX_PATCHES];
+    union {
+        DmsD1InstallationReviewReport save;
+        DmsD1InstallationPairReport restore;
+    } preflight;
     DmsReadScope *scope = NULL;
-    DmsReadAccess *access;
+    DmsReadAccess *access = NULL;
     FILE *occupied;
     HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
     HANDLE source_handle = INVALID_HANDLE_VALUE, receipt_handle = INVALID_HANDLE_VALUE;
@@ -895,9 +901,14 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
         !join(receipt, saves, DMS_RECOVERY_RECEIPT_LEAF)) return out->status;
     for (i = 0; i < 3; ++i)
         if (!join(names[i], saves, r.pair.leaf[i])) return out->status;
+    if (create_stage && (strlen(stage) < 5U ||
+        strcmp(stage + strlen(stage) - 4U, ".tmp") ||
+        count > DMS_RECEIPT_PREPARE_MAX_PATCHES || (count && !bytes)))
+        return out->status;
     /* Freeze the raw request before any stream acquisition. The caller,
        not the prepared bytes, supplied it. */
     if (!restore) r.intent.save = *intent;
+    if (count) memcpy(frozen, bytes, count * sizeof(frozen[0]));
     out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
     save_handle = pin_directory(saves);
     game_handle = pin_directory(game);
@@ -908,9 +919,11 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
         if (!directory_matches(source_handle, source_dir, &r.intent.restore.parent)) goto done;
     }
     out->status = DMS_RECEIPT_PREPARE_NAMESPACE_HELD;
-    if (!absent_receipt(receipt)) goto done;
+    if (!absent_receipt(receipt) ||
+        (create_stage && namespace_lookup(names[2]) != DMS_LOOKUP_ABSENT)) goto done;
     out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
-    scope = dms_read_scope_create_recovery(restore);
+    scope = create_stage ? dms_read_scope_create_preparation(names[2], restore) :
+        dms_read_scope_create_recovery(restore);
     if (!scope) goto done;
     access = dms_read_scope_access(scope);
     out->status = DMS_RECEIPT_PREPARE_NAMESPACE_HELD;
@@ -921,21 +934,59 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
     }
     if (errno != ENOENT) goto done;
     observe_candidate(access, names[0], &before[0]);
-    observe_candidate(access, names[2], &before[2]);
-    if (before[0].lookup != DMS_LOOKUP_OBJECT ||
-        before[2].lookup != DMS_LOOKUP_OBJECT ||
-        dms_receipt_id_equal(&before[0].object.id, &before[2].object.id)) goto done;
-    r.pair.original = before[0].object; r.pair.stage = before[2].object;
+    if (before[0].lookup != DMS_LOOKUP_OBJECT) goto done;
+    r.pair.original = before[0].object;
+    if (!create_stage) {
+        observe_candidate(access, names[2], &before[2]);
+        if (before[2].lookup != DMS_LOOKUP_OBJECT ||
+            dms_receipt_id_equal(&before[0].object.id, &before[2].object.id)) goto done;
+        r.pair.stage = before[2].object;
+    }
     if (restore) {
         out->status = DMS_RECEIPT_PREPARE_INTENT_HELD;
         observe_candidate(access, source, &b);
         if (b.lookup != DMS_LOOKUP_OBJECT ||
             dms_receipt_id_equal(&b.object.id, &r.pair.original.id) ||
-            dms_receipt_id_equal(&b.object.id, &r.pair.stage.id)) goto done;
+            (!create_stage && dms_receipt_id_equal(&b.object.id, &r.pair.stage.id))) goto done;
         r.intent.restore.source = b.object;
     }
     out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
     if (dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED) goto done;
+
+    if (create_stage) {
+        /* Validate all known input state and the independently supplied
+           plan before creating even an exclusive temporary file. Restore
+           preflights the actual selected source, not a presumed copy. */
+        out->status = DMS_RECEIPT_PREPARE_PREFLIGHT_HELD;
+        if (restore) {
+            out->preflight_restore = dms_d1_validate_installation_pair_access(
+                names[0], source, game, DMS_D1_PAIR_RESTORE, &preflight.restore, access);
+            if (out->preflight_restore != DMS_D1_PAIR_INCOMPLETE) goto done;
+        } else {
+            out->preflight_save = dms_d1_review_installation_access(names[0], NULL, 0,
+                game, &r.intent.save, frozen, count, &preflight.save, access);
+            if (out->preflight_save != DMS_D1_REVIEW_INCOMPLETE) goto done;
+        }
+        out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
+        if (!unchanged_directory(save_handle, saves, &r.pair.directory) ||
+            !unchanged_directory(game_handle, game, &game_id) ||
+            (restore && !unchanged_directory(source_handle, source_dir, &r.intent.restore.parent)) ||
+            dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED) goto done;
+        out->status = DMS_RECEIPT_PREPARE_NAMESPACE_HELD;
+        if (!absent_receipt(receipt) ||
+            namespace_lookup(names[2]) != DMS_LOOKUP_ABSENT) goto done;
+
+        out->status = DMS_RECEIPT_PREPARE_STAGE_HELD;
+        if (!dms_read_scope_copy_stage(scope, restore ? source : names[0],
+            names[2], frozen, count, &out->stage_created, &out->stage_retained)) goto done;
+        observe_candidate(access, names[2], &before[2]);
+        if (before[2].lookup != DMS_LOOKUP_OBJECT ||
+            dms_receipt_id_equal(&before[2].object.id, &r.pair.original.id) ||
+            (restore && dms_receipt_id_equal(&before[2].object.id, &b.object.id))) goto done;
+        r.pair.stage = before[2].object;
+        out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
+        if (dms_read_scope_check(scope) != DMS_SCOPE_STABLE_OBSERVED) goto done;
+    }
     out->pair_status = dms_d1_validate_installation_pair_access(names[0], names[2], game,
         restore ? DMS_D1_PAIR_RESTORE : DMS_D1_PAIR_SAVE, &out->pair, access);
     out->status = DMS_RECEIPT_PREPARE_PAIR_HELD;
@@ -947,7 +998,7 @@ static DmsReceiptPrepareStatus prepare_receipt_v2(const char *save_dir,
         !dms_receipt_v2_encode(&r, wire, sizeof(wire))) goto done;
 
     /* Rehash exactly the held objects; checkpoint all resource names and
-       the missing rotation backup before the sole write. */
+       the missing rotation backup before the receipt write. */
     out->status = DMS_RECEIPT_PREPARE_EVIDENCE_HELD;
     if (!reobserve_object(access, names[0], &r.pair.original) ||
         !reobserve_object(access, names[2], &r.pair.stage) ||
@@ -996,7 +1047,7 @@ DmsReceiptPrepareStatus dms_d1_prepare_save_receipt_v2(const char *save_dir,
     const DmsD1EditIntent *intent, DmsReceiptPrepareReport *out)
 {
     return prepare_receipt_v2(save_dir, game_dir, slot, backup, stage,
-        1U, intent, NULL, out);
+        1U, intent, NULL, 0, NULL, 0U, out);
 }
 
 DmsReceiptPrepareStatus dms_d1_prepare_restore_receipt_v2(const char *save_dir,
@@ -1004,5 +1055,23 @@ DmsReceiptPrepareStatus dms_d1_prepare_restore_receipt_v2(const char *save_dir,
     const char *source, DmsReceiptPrepareReport *out)
 {
     return prepare_receipt_v2(save_dir, game_dir, slot, backup, stage,
-        2U, NULL, source, out);
+        2U, NULL, source, 0, NULL, 0U, out);
+}
+
+
+DmsReceiptPrepareStatus dms_d1_create_save_stage_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
+    DmsReceiptPrepareReport *out)
+{
+    return prepare_receipt_v2(save_dir, game_dir, slot, backup, stage,
+        1U, intent, NULL, 1, bytes, count, out);
+}
+
+DmsReceiptPrepareStatus dms_d1_create_restore_stage_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *source, DmsReceiptPrepareReport *out)
+{
+    return prepare_receipt_v2(save_dir, game_dir, slot, backup, stage,
+        2U, NULL, source, 1, NULL, 0U, out);
 }

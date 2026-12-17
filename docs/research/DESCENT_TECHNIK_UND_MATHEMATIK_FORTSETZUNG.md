@@ -4035,6 +4035,78 @@ Archiv-Ausführung 70/70 erneut bestanden.
 grün (ohne native V2-Ausführung). Keine privaten Referenzdaten oder
 Originalspielausführung.
 
+## PR #219 – Durchgehende Schema-2-Stage- und Receipt-Vorbereitung
+
+![Durchgehende Stage- und Receipt-Vorbereitung mit einem gehaltenen Scope](figures/d1-continuous-prepare-v2.svg)
+
+Bislang waren die versiegelte Stage-Erzeugung aus PR #197 und die
+Receipt-Erzeugung aus PR #208 getrennte Abläufe. Jetzt gibt es einen
+zusätzlichen experimentellen Win32-Pfad, der beide Operationen in genau
+einem strikten Scope verbindet. Die bisherige Receipt-Prüfung einer
+bereits vorhandenen Stage bleibt erhalten. Der neue Pfad erhält
+einen unabhängig übergebenen Save-Intent mit höchstens 64 Byte-Tripeln
+oder den ausgewählten Restore-Quellpfad. Er erzeugt keinen eigenen
+Produktionsplan, sondern übernimmt eine eingefrorene Kopie des Plans.
+
+Vor jeglicher Dateierzeugung: ausgewählte Verzeichnisse binden,
+Original und bei Restore die unabhängige Quelldatei halten und
+fingerprinten, Rotation-Backup, Stage-Ziel und aktiven Receipt auf
+Abwesenheit prüfen. Die Save-Vorprüfung validiert Eingabe und Plan,
+die Restore-Vorprüfung validiert Original und tatsächliche Quelle
+in ihren jeweiligen Missionskontexten. Erst wenn die bisher
+implementierten Prüfungen und alle Scope-Bindungen bestehen, wird der
+designierte neue .tmp-Leaf exklusiv via CREATE_NEW erzeugt.
+
+Der bereits vorhandene 4096-Byte-Kopiermechanismus wird gemeinsam
+verwendet, für Restore ohne Patch. Seal führt Flush/Commit und
+Rückpositionierung desselben Stage-Streams aus. Es folgt die
+unabhängige Validierung des tatsächlich geschriebenen Spielstands
+einschließlich vollständigem Bytevergleich, Objektfingerprints und
+Ressourcenbindungen. Anschließend wird derselbe kanonische 384-Byte-
+Receipt aus PR #208 ausschließlich neu erzeugt und zurückgelesen.
+Der Stage-Schreibhandle bleibt auch während dieser Receipt-Prüfung
+offen; kein zwischenzeitliches Schließen und Wiederöffnen. Der Scope
+darf keine DELETE-Handles, Rename-Handoffs oder Recovery-Angebote
+ausgeben. Die 12/13-Bindungsgrenze bleibt bestehen.
+
+Zwei CREATE_NEW-Operationen sind keine atomare Transaktion: Eine
+Unterbrechung kann eine nicht zu aktivierende Stage ohne Receipt oder
+einen unvollständigen Receipt hinterlassen. Das wird nicht automatisch
+bereinigt oder überschrieben. Eine bytekorrekte, aber semantisch
+ungültige Stage wird ohne Receipt zurückgelassen. Slot und Backup
+werden nicht bewegt. Auch ein kompletter Receipt verbleibt bei
+INCOMPLETE (3/3); keine Produktions-Schreibfreigabe, keine Zusage
+über historische Identität, vollständige Vorfahrenbindung oder
+Stromausfallpersistenz.
+
+**Reproduktion:** [PR #219](https://github.com/ixylon88/DescentMaster-Revival/pull/219),
+[Vertragsdokument](../file-formats/D1_CONTINUOUS_PREPARE_V2.md),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[Native Scope-Tests](../../modern/tests/test_read_scope.c),
+[Python-Treiber](../../modern/tools/verify_d1_prepare_receipt_v2.py)
+mit `--create`. Lokal GCC 14.2 C89/UBSan: 332/332 Struktur,
+112/112 Linux-Scope, 2842/2842 Review und 22122/22122 Archivmodell.
+Bisherige Stage-Matrix, 33 Review-Differenzen und 27 Paarbeobachtungen
+bestanden. Python-Syntax und SVG-XML geprüft.
+**CI (Code-Commit `057435eb0de71200653a60e4f4ea0cb97ffe6c93`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737266)
+GCC/Linux und MSVC/x86 grün. **74/74 native Beobachtungen**:
+9 Save- und 4 Restore-Vorbereitungen, 13 Wiederholungs-Holds,
+13 frische V2-Recovery-Beobachtungen, 1 konkurrierender Prozess
+gehalten, 31 Holds vor Dateierzeugung, 1 quarantänisierte Stage
+ohne Receipt, 2 CLI-Argument-Holds. Alle 13 tatsächlich erzeugten
+Stage-/Receipt-Paare stimmen mit dem unabhängigen Byte-Orakel
+überein; Vorbestands-, Pfad- und Datei-ID-Vergleiche bestanden.
+111/111 MSVC-Scope-Prüfungen (18 zusätzlich zu #214), 615/615
+native Handle-Fähigkeitsprüfungen, 2842/2842 Review und 22122/22122
+Archivmodell. Frühere V2-Vorbereitung 84/84, Recovery 89/89,
+Gap-Bestätigung 49/49, Archivbestätigung 66/66, Archiv-Ausführung
+70/70 und Rückführung 53/53 erneut bestanden.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50111737255)
+grün (ohne native V2-Ausführung). Keine privaten Referenzdaten
+oder Originalspielausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4077,7 +4149,9 @@ Originalspielausführung.
    Scope und einen einzigen no-replace Receipt-Rename mit Endbefund.
    PR #214 ergänzt den explizit bestätigten, handle-gebundenen
    Gap-Rückführungs-Move mit beobachtetem Endbefund.
-   Durchgehende Stage-Erzeugung und aktivierende Rotation fehlen noch.
+   PR #219 verbindet die Stage-Erzeugung und Schema-2-Receipt-Ablage
+   in einem strikt gehaltenen Scope (Save und Restore).
+   Aktivierende Rotation fehlt noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

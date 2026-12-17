@@ -208,6 +208,7 @@ struct DmsReadScope {
     ScopeEntry entries[RESTORE_CAPACITY];
     unsigned int count;
     char *rotation_original;
+    char *preparation_stage; /* sole strict CREATE_NEW target, no DELETE */
     int frozen; /* 1 rotation handoff, 2 single recovery move (cached reads only) */
     int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
     unsigned int rotation_old_index, rotation_stage_index;
@@ -218,6 +219,12 @@ static FILE *hold(DmsReadScope *s, DmsReadScopeStatus status)
     if (s->report.status == DMS_SCOPE_UNCHECKED) s->report.status = status;
     errno = EACCES;
     return NULL;
+}
+
+static unsigned int scope_capacity(const DmsReadScope *s)
+{
+    return s->recovery == 2 ? RESTORE_CAPACITY :
+        s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY;
 }
 
 static FILE *borrow(void *context, const char *path)
@@ -243,8 +250,7 @@ static FILE *borrow(void *context, const char *path)
         return e->stream;
     }
     if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
-    if (s->count == (s->recovery == 2 ? RESTORE_CAPACITY :
-        s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY))
+    if (s->count == scope_capacity(s))
         return hold(s, DMS_SCOPE_CAPACITY);
     e = &s->entries[s->count];
     e->path = (char *)malloc(strlen(path) + 1U);
@@ -329,6 +335,18 @@ DmsReadScope *dms_read_scope_create_recovery(int with_restore_source)
     (void)with_restore_source;
     return NULL;
 #endif
+}
+
+DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source)
+{
+    DmsReadScope *s;
+    if (!stage || !*stage) return NULL;
+    s = dms_read_scope_create_recovery(with_restore_source);
+    if (!s) return NULL;
+    s->preparation_stage = (char *)malloc(strlen(stage) + 1U);
+    if (!s->preparation_stage) { free(s); return NULL; }
+    strcpy(s->preparation_stage, stage);
+    return s;
 }
 
 DmsReadScope *dms_read_scope_create_recovery_move(const char *operand, int with_restore_source)
@@ -419,7 +437,7 @@ int dms_read_scope_recovery_evidence(DmsReadScope *s,
     DmsRecoveryScopeEntry *dest;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!s || !s->recovery || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
+    if (!s || !s->recovery || s->preparation_stage || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
         dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
@@ -486,6 +504,7 @@ static DmsReadScopeStatus close_scope(DmsReadScope *s, DmsReadScopeReport *out)
     status = s->report.status;
     if (out) *out = s->report;
     free(s->rotation_original);
+    free(s->preparation_stage);
     free(s);
     return status;
 }
@@ -682,12 +701,13 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     if (!s || s->report.status != DMS_SCOPE_UNCHECKED || !temporary_name(path))
         return NULL;
     if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
-    if (s->recovery) return hold(s, DMS_SCOPE_ARGUMENT);
-    if (s->count == SCOPE_CAPACITY) return hold(s, DMS_SCOPE_CAPACITY);
+    if (s->recovery && (!s->preparation_stage ||
+        strcmp(s->preparation_stage, path))) return hold(s, DMS_SCOPE_ARGUMENT);
+    if (s->count == scope_capacity(s)) return hold(s, DMS_SCOPE_CAPACITY);
     /* Never promote a cached missing/resource binding into a stage. */
     for (i = 0U; i < s->count; ++i) {
         if (!strcmp(s->entries[i].path, path)) return NULL;
-        if (s->rotation_original && s->entries[i].stage) return hold(s, DMS_SCOPE_ARGUMENT);
+        if ((s->rotation_original || s->preparation_stage) && s->entries[i].stage) return hold(s, DMS_SCOPE_ARGUMENT);
     }
     if (s->rotation_original && !strcmp(s->rotation_original, path)) return hold(s, DMS_SCOPE_ARGUMENT);
     e = &s->entries[s->count];
@@ -705,6 +725,11 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     e->stage = 1;
     e->borrowed = 1;
     if (!current_info(e->stream, &e->initial)) return hold(s, DMS_SCOPE_IO);
+#ifdef _WIN32
+    if (s->recovery && (e->initial.nNumberOfLinks != 1 ||
+        (e->initial.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)))
+        return hold(s, DMS_SCOPE_IO);
+#endif
     for (i = 0U; i + 1U < s->count; ++i)
         if (s->entries[i].stream && same_file(&e->initial, &s->entries[i].initial))
             return hold(s, DMS_SCOPE_ALIAS);
@@ -791,13 +816,32 @@ static int copy_plan(FILE *source, FILE *stage,
     return !ferror(source) && p == count;
 }
 
+/* Only the scope owns the writer. A zero-patch plan is an exact copy
+   (used for Restore after validating the independently selected source). */
+int dms_read_scope_copy_stage(DmsReadScope *s, const char *source, const char *stage,
+    const DmsBytePatch *bytes, unsigned int count, int *created, int *retained)
+{
+    FILE *src, *dst;
+    int ok;
+    if (!created || !retained) return 0;
+    *created = *retained = 0;
+    if (!s || !source || !stage || (count && !bytes)) return 0;
+    src = borrow(s, source);
+    if (!src) return 0;
+    dst = dms_read_scope_stage_begin(s, stage, created);
+    if (!dst) { (void)release(s, src); return 0; }
+    ok = copy_plan(src, dst, bytes, count);
+    if (release(s, src) != 0) ok = 0;
+    if (!ok || !dms_read_scope_stage_seal(s, dst)) return 0;
+    *retained = 1;
+    return 1;
+}
+
 DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
     const char *stage, const char *game_dir, const DmsD1EditIntent *intent,
     const DmsBytePatch *bytes, unsigned int count, DmsD1PrepareReport *out)
 {
     DmsReadScope *s;
-    FILE *src, *dst;
-    int ok;
     if (!out) return DMS_D1_PREPARE_ARGUMENT;
     memset(out, 0, sizeof(*out));
     if (!source || !*source || !stage || !game_dir || !*game_dir ||
@@ -814,14 +858,8 @@ DmsD1PrepareStatus dms_d1_prepare_guarded_stage(const char *source,
     if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) goto done;
 
     out->status = DMS_D1_PREPARE_STAGE_IO;
-    src = borrow(s, source);
-    if (!src) goto done;
-    dst = dms_read_scope_stage_begin(s, stage, &out->stage_created);
-    if (!dst) { (void)release(s, src); goto done; }
-    ok = copy_plan(src, dst, bytes, count);
-    if (release(s, src) != 0) ok = 0;
-    if (!ok || !dms_read_scope_stage_seal(s, dst)) goto done;
-    out->stage_retained = 1;
+    if (!dms_read_scope_copy_stage(s, source, stage, bytes, count,
+        &out->stage_created, &out->stage_retained)) goto done;
 
     /* Source and stage remain pinned throughout the actual byte and
        semantic review. Closing either handle would end the proof. */

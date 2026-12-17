@@ -48,4 +48,23 @@ static int intent_args(char **argv, DmsD1EditIntent *intent)
     return 1;
 }
 
+/* Same bounded triples for all synthetic plan diagnostics. */
+static int patch_args(int argc, char **argv, DmsBytePatch *bytes,
+    unsigned int capacity, unsigned int *count)
+{
+    unsigned long offset, before, after;
+    unsigned int i;
+    if (argc < 0 || argc % 3 || (unsigned int)(argc / 3) > capacity) return 0;
+    *count = (unsigned int)(argc / 3);
+    for (i = 0U; i < *count; ++i) {
+        if (!unsigned_arg(argv[3U*i], 2147483647UL, &offset) ||
+            !unsigned_arg(argv[3U*i+1U], 255UL, &before) ||
+            !unsigned_arg(argv[3U*i+2U], 255UL, &after)) return 0;
+        bytes[i].file_offset = (long)offset;
+        bytes[i].original_value = (unsigned char)before;
+        bytes[i].new_value = (unsigned char)after;
+    }
+    return 1;
+}
+
 #endif
