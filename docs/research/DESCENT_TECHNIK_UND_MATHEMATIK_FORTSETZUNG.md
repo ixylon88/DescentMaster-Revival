@@ -3553,8 +3553,20 @@ kein Move, keine Archivierung.
 332/332 Struktur- und 106/106 Scope-Prüfungen,
 27/27 Paarbeobachtungen, 46/46 Komponentenvergleiche.
 Guarded Review und Stage Preparation bestanden.
-Python-Syntax geprüft; neue native Ausführung siehe PR-CI.
-Keine neue private Referenzmatrix oder Originalspielausführung.
+Python-Syntax geprüft.
+
+**CI (Code-Commit `70632f0ecac03e0728e2751affdbab2d8fc82757`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823145)
+GCC/Linux und MSVC/x86 grün: beide 53/53 Edit-/Kopier-,
+332/332 Struktur-, 1558/1558 Recovery- und 16034/16034
+Archivmodellprüfungen. Linux zusätzlich 2922/2922 Receipt-Codec-
+und 106/106 Scope-Prüfungen, Windows 89/89 Scope- und
+403/403 native Aktivierungs-Fähigkeitstests. Die native Matrix:
+40/40 Receipt-Paarfälle, 43/43 Save-Intent-Fälle und **34/34
+Restore-Quellfälle** (8 INCOMPLETE, 23 HOLD, 2 Argument-Sperren,
+1 CLI-Argumentablehnung).
+[Experimenteller Open-Watcom/x86-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823010)
+grün. Keine neue private Referenzmatrix oder Originalspielausführung.
 
 **Reproduktion:** [PR #206](https://github.com/ixylon88/DescentMaster-Revival/pull/206),
 [technische Spezifikation](../file-formats/D1_RECOVERY_RESTORE_SOURCE.md),
@@ -3593,7 +3605,7 @@ und [CI](../../.github/workflows/modern-win32.yml).
    PR #205 prüft zusätzlich eine unabhängig übergebene Save-Änderungsabsicht
    auf denselben Streams; PR #206 ergänzt den unabhängigen Restore-Quellpfad,
    vollständigen Kopiervergleich und erneute Quellbeobachtung. Persistente
-   historische Intent-/Quellbindung fehlen weiterhin. Produktions-UI, vollständige
+   historische Intent-/Quellbindung bleibt weiterhin offen. Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.

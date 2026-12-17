@@ -132,5 +132,16 @@ Locally (Linux GCC 14.2, strict C89, UBSan for portable contract/models):
 1558/1558 recovery model and 16034/16034 archive model checks.
 332/332 structure, 106/106 scope checks, 27/27 pair observations
 with 46/46 component comparisons; guarded review and stage preparation
-passed. Python syntax checked. The new native tests require Windows CI.
+passed. Python syntax checked.
+
+CI for code commit `70632f0ecac03e0728e2751affdbab2d8fc82757`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823145)
+passed on both GCC/Linux and MSVC/x86. Both reported 53/53 edit/copy,
+332/332 structure, 1558/1558 recovery and 16034/16034 archive checks;
+Linux reported 2922/2922 receipt codec and 106/106 read scope, Windows
+89/89 read scope and 403/403 native activation capability checks.
+The native integration matrix passed 40/40 pair observations,
+43/43 Save-intent cases and 34/34 Restore-source cases (8 incomplete,
+23 held, 2 argument holds, 1 CLI argument rejection).
+[Experimental Open Watcom/x86 build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50065823010) passed.
 No new private reference data or original-game execution in this increment.
