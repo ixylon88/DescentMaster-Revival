@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="745" viewBox="0 0 1120 745" role="img" aria-labelledby="title desc">
+<title id="title">Recovery-Review: von der Entdeckung zur erneuten Bestätigung</title>
+<desc id="desc">Ein festes Belegblatt wird geprüft. Nur die Lücke mit Original im Backup bietet eine Rückführung an. Nach Bestätigung wird frische Evidenz verglichen; erst dann kann ein gesondert validierter No-Replace-Move versucht werden. Beleg und Stage bleiben.</desc>
+<defs>
+<marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#1e293b}.title{font-size:28px;font-weight:bold}.head{font-size:19px;font-weight:bold}.body{font-size:16px}.small{font-size:14px}.line{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.dash{stroke:#52647a;stroke-width:2;stroke-dasharray:6 5;fill:none;marker-end:url(#arr)}</style>
+</defs>
+<rect width="1120" height="745" rx="20" fill="#f8fafc"/>
+<text x="32" y="42" class="title">Recovery: erst anzeigen, dann neu prüfen</text>
+<text x="32" y="69" class="body">Ein fester Intent pro ausgewähltem Verzeichnis · keine automatische Wiederherstellung</text>
+
+<rect x="32" y="100" width="315" height="120" rx="12" fill="#e0f2fe" stroke="#5296bd"/>
+<text x="50" y="128" class="head">Verzeichnis auswählen</text>
+<text x="50" y="155" class="body">DMSRCV.BIN exklusiv öffnen</text>
+<text x="50" y="181" class="small">Ordner-ID · Beleg-ID · exakt 320 Byte</text>
+<text x="50" y="200" class="small">Keine Suche nach beliebigen Dateien</text>
+<path class="line" d="M347 160 H410"/>
+<polygon points="560,95 710,160 560,225 410,160" fill="#fef3c7" stroke="#c39127" stroke-width="1.5"/>
+<text x="560" y="151" text-anchor="middle" class="head">Beleg gültig?</text>
+<text x="560" y="175" text-anchor="middle" class="small">und Ordner gebunden</text>
+<path class="line" d="M710 160 H755"/>
+<text x="731" y="146" text-anchor="middle" class="small">Nein</text>
+<rect x="758" y="100" width="330" height="120" rx="12" fill="#f1f5f9" stroke="#a3afbd"/>
+<text x="776" y="128" class="head">Kein Angebot</text>
+<text x="776" y="154" class="body">Kein Intent beobachtet oder HOLD</text>
+<text x="776" y="179" class="small">Abwesend ≠ unzugänglich ≠ ungültig</text>
+<text x="776" y="199" class="small">Keine daraus abgeleitete Schreibfreigabe</text>
+<path class="line" d="M560 225 V249"/>
+<text x="578" y="243" class="small">Ja</text>
+
+<rect x="32" y="252" width="1056" height="148" rx="12" fill="#ffffff" stroke="#b5c3d4"/>
+<text x="50" y="281" class="head">Vorschau E₀ · einziges Rückführungsangebot</text>
+<text x="50" y="306" class="small">Nur bei dieser Zuordnung:</text>
+<g transform="translate(50,318)">
+<rect width="146" height="45" rx="6" fill="#f1f5f9" stroke="#a3afbd"/>
+<text x="73" y="19" text-anchor="middle" class="small">Slot</text><text x="73" y="37" text-anchor="middle" class="head">–</text>
+<rect x="154" width="146" height="45" rx="6" fill="#dbeafe" stroke="#4879ba"/>
+<text x="227" y="19" text-anchor="middle" class="small">Backup</text><text x="227" y="37" text-anchor="middle" class="head">O</text>
+<rect x="308" width="146" height="45" rx="6" fill="#dcfce7" stroke="#38955d"/>
+<text x="381" y="19" text-anchor="middle" class="small">Stage</text><text x="381" y="37" text-anchor="middle" class="head">S</text>
+</g>
+<text x="50" y="385" class="small">Alle anderen Zustände: Befund, aber kein Move-Angebot.</text>
+<rect x="600" y="302" width="470" height="83" rx="8" fill="#eff6ff" stroke="#79a4d7"/>
+<text x="620" y="326" class="head">Original zurückführen?</text>
+<rect x="620" y="338" width="255" height="33" rx="6" fill="#dbeafe" stroke="#4879ba"/>
+<text x="747" y="360" text-anchor="middle" class="body">Original in den leeren Slot</text>
+<rect x="884" y="338" width="166" height="33" rx="6" fill="#fff" stroke="#a3afbd"/>
+<text x="967" y="360" text-anchor="middle" class="body">Abbrechen</text>
+
+<path class="line" d="M747 400 V430 H560 V450"/>
+<path class="dash" d="M967 400 V433 H1015 V450"/>
+<rect x="32" y="452" width="290" height="126" rx="12" fill="#fef2f2" stroke="#cb7777"/>
+<text x="50" y="479" class="head">STALE</text>
+<text x="50" y="505" class="body">Evidenz hat sich geändert.</text>
+<text x="50" y="530" class="small">Neu anzeigen + bestätigen</text>
+<text x="50" y="553" class="small">Keine alte Zustimmung verwenden</text>
+<polygon points="560,450 750,515 560,580 370,515" fill="#fef3c7" stroke="#c39127" stroke-width="1.5"/>
+<text x="560" y="494" class="head" text-anchor="middle">E₁ = E₀?</text>
+<text x="560" y="515" class="small" text-anchor="middle">neu öffnen, frische Handles behalten</text>
+<text x="560" y="535" class="small" text-anchor="middle">IDs · Belegbytes · Objekt-Tupel</text>
+<path class="line" d="M370 515 H324"/>
+<text x="347" y="500" class="small" text-anchor="middle">Nein</text>
+<rect x="798" y="452" width="290" height="126" rx="12" fill="#f1f5f9" stroke="#a3afbd"/>
+<text x="816" y="480" class="head">CANCELLED</text>
+<text x="816" y="506" class="body">Keine Aktion</text>
+<text x="816" y="532" class="small">Alle Artefakte unverändert</text>
+<path class="line" d="M560 580 V603"/>
+<text x="578" y="595" class="small">Ja</text>
+<rect x="32" y="606" width="1056" height="110" rx="12" fill="#ecfdf5" stroke="#5da685"/>
+<text x="50" y="634" class="head">MATCHED · noch keine Schreibfreigabe</text>
+<text x="50" y="658" class="body">Zusatzvalidierung → handle-gebundener No-Replace-Move O → Slot → Endbefund</text>
+<text x="50" y="681" class="small">Tritt X erst nach dem Vergleich auf, verweigert die Operation selbst das Überschreiben.</text>
+<text x="50" y="702" class="small">Stage und Beleg bleiben erhalten; Archivierung des Intent folgt separat.</text>
+</svg>

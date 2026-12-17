@@ -3085,6 +3085,89 @@ Beleglebenszyklus und Legacy-Dateisysteme bleiben offen.
 [Win32-Prozessversuch](../../modern/tests/test_activation_win32.c).
 Keine privaten Spielstände, keine zusätzliche Schreibfreigabe.
 
+### PR #201 – Entdeckung, Recovery-Vorschau und explizite Bestätigung
+
+Der Intent aus PR #200 ist keine automatische Wiederherstellung.
+Wir benötigen einen separaten Lebenszyklus: Beleg im ausdrücklich
+gewählten Save-Verzeichnis erkennen, den belegten Namenszustand
+anzeigen, genau eine eng begrenzte Aktion anbieten und die
+Bestätigung nach erneuter Beobachtung prüfen. Der reservierte
+experimentelle Leaf `DMSRCV.BIN` ist 8.3-kompatibel; pro Verzeichnis
+ist nur ein ausstehender Intent vorgesehen. Kein globaler Scan
+und keine daraus abgeleitete Schreibfreigabe, wenn kein Beleg
+gefunden wird. Unzugänglich, beschädigt, unbekannt und abwesend
+sind unterschiedliche Befunde.
+
+![Recovery-Review von der Entdeckung bis zur Bestätigung](figures/d1-recovery-review.svg)
+
+Nur im Namenszustand (Slot abwesend, Backup = Original, Temp = Stage)
+kommt die Rückführung des Originals in den leeren Slot als Angebot
+in Betracht. Kein automatisches Fertigstellen der vorherigen
+Bearbeitung, keine Entfernung einer Stage oder eines Belegs.
+Bei einem Abbruch des Dialogs wird kein Move versucht.
+Entscheidend ist der Vergleich der tatsächlich angezeigten und
+erneut gewonnenen Evidenz, nicht nur der Zustandsnummer:
+
+\[
+E=(D,R,W,O_0,O_1,O_2),\qquad E_0=E_1.
+\]
+
+Dabei ist D die Verzeichnis-ID, R die eigene Datei-ID des
+Belegs, W der vollständige kanonische 320-Byte-Beleg, und die
+drei O-Tupel sind die Namensbeobachtungen samt Datei-ID, Länge
+und SHA-256 bei anwesenden Objekten. Ein Beleg mit identischen
+Bytes, aber anderer Datei-ID, macht die frühere Bestätigung
+ungültig. Genauso eine neue fremde Datei, ein nicht mehr lesbarer
+Name oder geänderte Daten.
+
+MATCHED ist nur eine Bestätigung übereinstimmender Evidenz.
+Die frischen Handles müssen für die separate Validierung und die
+mögliche No-Replace-Rückführung gehalten bleiben. Eine fremde
+Datei, die erst nach dem Vergleich auftaucht, darf auch dann
+nicht überschrieben werden. Im nativen Test sind ausschließlich
+synthetische Ein-Byte-Objekte vorgesehen. Beleg und Stage
+bleiben nach dem Versuch erhalten; die sichere Archivierung
+eines abgeschlossenen Intents ist ein anschließender Schritt.
+
+**Ausgeführt lokal:** 1289/1289 C89-Review-Prüfungen (GCC 14.2.0
+mit UBSan), 2922/2922 Codec- und 966/966 Modellprüfungen.
+Je Save und Restore sämtliche 125 möglichen Kombinationen
+der drei Beobachtungen; nur die eine Lücke bietet eine
+Rückführung an. Acht zusätzliche native Szenarien prüfen
+Abbruch, bestätigte Rückführung, Veränderungen während des
+Dialogs, die Namenskollision unmittelbar vor dem Move, fehlenden
+und blockierten Beleg.
+
+**Ausgeführte native Nachprüfung:** Im
+[zweiten CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157337)
+bestanden 1289/1289 Review-, 2921/2921 Codec-, 966/966 Modell-,
+74/74 Lesekontext- und 280/280 native Aktivierungsprüfungen
+(davon 79 neu gegenüber PR #200). Alle zehn vorherigen
+Restart-Modi blieben unverändert erfolgreich. Die neue
+bestätigte Rückführung gelang mit den frisch gehaltenen
+synthetischen Handles; Stage und Beleg behielten ihre
+Zuordnung und Bytes. Die drei Änderungen zwischen Anzeige und
+Bestätigung führten zu STALE, Abbrechen zu CANCELLED.
+Im späten Kollisionsfall ergab der Vergleich zunächst MATCHED,
+aber die native No-Replace-Operation verweigerte den Move
+mit Fehler 183; O und S blieben im Backup bzw. Temp, X im
+Slot. Fehlender und exklusiv blockierter Beleg wurden wie
+vorgesehen getrennt behandelt. Die Linux-CI wiederholte
+alle drei Modellreihen erfolgreich. Der
+[Open-Watcom-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49949157347)
+war ebenfalls erfolgreich, ohne moderne Prozessprobe.
+Der erste CI-Lauf scheiterte lediglich an einem Zeilenumbruch
+in der neuen nativen Diagnoseausgabe; die Korrektur wurde
+vollständig geprüft.
+
+**Reproduktion:** [PR #201](https://github.com/ixylon88/DescentMaster-Revival/pull/201),
+[Recovery-Review-Vertrag](../file-formats/D1_RECOVERY_REVIEW.md),
+[Modell](../../modern/platform/dms_recovery_review.c),
+[Review-Tests](../../modern/tests/test_recovery_review.c),
+[Win32-Versuch](../../modern/tests/test_activation_win32.c).
+Produktions-UI, vollständige Recovery-Validierung, Belegarchivierung,
+Verzeichnisverankerung und Stromausfall bleiben offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3103,9 +3186,12 @@ Keine privaten Spielstände, keine zusätzliche Schreibfreigabe.
    Streams in einem separaten experimentellen Kontext und führt
    einen ausschließlich lesenden Recovery-Klassifikator ein. PR #200
    führt einen experimentellen, persistenten Intent und native
-   Prozessabbruchtests ein. Produktions-Verzeichnisbindung, allgemeine
-   Inhaltsfingerabdrücke, Beleglebenszyklus, Stromausfall und
-   Legacy-/Dateisystemgrenzen bleiben offen;
+   Prozessabbruchtests ein. PR #201 spezifiziert einen reservierten
+   Intent-Leaf, rein lesende Entdeckung und ein explizit bestätigtes,
+   frisch überprüftes Rückführungsangebot. Produktions-UI und
+   Verzeichnisbindung, allgemeine Inhaltsfingerabdrücke,
+   vollständige Recovery-Validierung, sichere Belegarchivierung,
+   Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags

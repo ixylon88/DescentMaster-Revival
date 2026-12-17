@@ -10,6 +10,7 @@
 #include <io.h>
 #include "../platform/dms_activation_sequence.h"
 #include "../platform/dms_activation_receipt.h"
+#include "../platform/dms_recovery_review.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 
 typedef struct Fixture {
@@ -234,7 +235,7 @@ static int initialize(Fixture *f, int index)
 static void cleanup(Fixture *f)
 {
     static const char *const leaves[] = {
-        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin", "receipt.bin"
+        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin", DMS_RECOVERY_RECEIPT_LEAF, "oldintent.bin"
     };
     char full[MAX_PATH];
     unsigned int i;
@@ -574,7 +575,7 @@ static HANDLE persist_receipt(Fixture *f, const DmsActivationReceipt *r)
     DWORD n = 0;
     HANDLE h;
     if (!dms_receipt_encode(r, wire, sizeof(wire))) return INVALID_HANDLE_VALUE;
-    h = receipt_open(f, "receipt.bin", GENERIC_READ | GENERIC_WRITE, CREATE_NEW);
+    h = receipt_open(f, DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ | GENERIC_WRITE, CREATE_NEW);
     if (h == INVALID_HANDLE_VALUE) return h;
     if (!WriteFile(h, wire, sizeof(wire), &n, NULL) || n != sizeof(wire) ||
         !FlushFileBuffers(h) || !read_receipt(h, &back) ||
@@ -612,7 +613,7 @@ static int receipt_child(const char *token, const char *phase_text)
         phase_text[0] < '0' || phase_text[0] > '4') return 2;
     phase = phase_text[0] - '0';
     if (sscanf(token, "dms-activation-%lu-%lu-%d", &pid, &tick, &index) != 3 ||
-        index < 20 || index > 30) return 2;
+        index < 20 || index > 39) return 2;
     sprintf(canonical, "dms-activation-%lu-%lu-%d", pid, tick, index);
     if (strcmp(token, canonical)) return 2;
     memset(&f, 0, sizeof(f));
@@ -679,40 +680,93 @@ static int launch_receipt_child(const Fixture *f, int phase, DWORD expected)
     return ok;
 }
 
-/* Different process, newly opened directory and data handles. No
-   mutation is authorized by any classification. Retain all candidate
-   handles until the observations have been interpreted. */
-static DmsRecoveryState inspect_receipt(const Fixture *f)
+/* The observer keeps fresh evidence and its actual handles together.
+   Only the native synthetic test has access to the move-capable form. */
+typedef struct HeldRecoveryProbe {
+    HANDLE receipt, name[3];
+} HeldRecoveryProbe;
+
+static void release_probe(HeldRecoveryProbe *held)
+{
+    int i;
+    if (held->receipt != INVALID_HANDLE_VALUE) CloseHandle(held->receipt);
+    held->receipt = INVALID_HANDLE_VALUE;
+    for (i = 0; i < 3; ++i) {
+        if (held->name[i] != INVALID_HANDLE_VALUE) CloseHandle(held->name[i]);
+        held->name[i] = INVALID_HANDLE_VALUE;
+    }
+}
+
+static DmsRecoveryLookup failed_lookup(void)
+{
+    return GetLastError() == ERROR_FILE_NOT_FOUND ?
+        DMS_LOOKUP_ABSENT : DMS_LOOKUP_UNKNOWN;
+}
+
+/* Read at most 321 bytes, retaining a length mismatch as invalid
+   rather than conflating it with an absent or inaccessible receipt. */
+static int receipt_evidence(HANDLE h, DmsRecoveryProbe *p)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    unsigned char raw[DMS_RECEIPT_SIZE + 1];
+    DWORD n = 0, expected;
+    if (!ordinary(h, &info) || SetFilePointer(h, 0, NULL, FILE_BEGIN) != 0)
+        return 0;
+    expected = info.nFileSizeHigh || info.nFileSizeLow > DMS_RECEIPT_SIZE ?
+        DMS_RECEIPT_SIZE + 1 : info.nFileSizeLow;
+    if (!ReadFile(h, raw, sizeof(raw), &n, NULL) || n != expected) return 0;
+    p->receipt_size = n;
+    if (n == DMS_RECEIPT_SIZE) memcpy(p->receipt_wire, raw, n);
+    receipt_id(&info, &p->receipt_id);
+    return 1;
+}
+
+static void capture_probe(const Fixture *f, DmsRecoveryProbe *p,
+                          HeldRecoveryProbe *held, int move_capable)
 {
     DmsActivationReceipt r;
-    DmsReceiptId id;
-    DmsReceiptObject o;
-    DmsRecoveryObservation observed[3];
-    HANDLE candidate[3], record;
-    DmsRecoveryState state;
-    int i, verified;
-    record = receipt_open(f, "receipt.bin", GENERIC_READ, OPEN_EXISTING);
-    verified = read_receipt(record, &r) && fixture_names(f, &r) &&
-        directory_id(f, &id) && dms_receipt_id_equal(&id, &r.directory);
-    if (!verified) {
-        if (record != INVALID_HANDLE_VALUE) CloseHandle(record);
-        return DMS_REC_UNVERIFIED;
+    DmsReceiptId after;
+    int i;
+    memset(p, 0, sizeof(*p));
+    held->receipt = INVALID_HANDLE_VALUE;
+    for (i = 0; i < 3; ++i) held->name[i] = INVALID_HANDLE_VALUE;
+    if (!directory_id(f, &p->directory)) return;
+    p->directory_verified = 1;
+    held->receipt = receipt_open(f, DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ, OPEN_EXISTING);
+    if (held->receipt == INVALID_HANDLE_VALUE)
+        p->receipt_lookup = failed_lookup();
+    else if (receipt_evidence(held->receipt, p))
+        p->receipt_lookup = DMS_LOOKUP_OBJECT;
+
+    /* This fixture accepts only its fixed synthetic leaf names. Do not
+       use names supplied by a record to access arbitrary test paths. */
+    if (p->receipt_lookup == DMS_LOOKUP_OBJECT &&
+        dms_receipt_decode(p->receipt_wire, p->receipt_size, &r) &&
+        !fixture_names(f, &r)) p->receipt_size = 0;
+    if (dms_recovery_review(p).discovery == DMS_DISC_OBSERVED) {
+        for (i = 0; i < 3; ++i) {
+            DWORD access = GENERIC_READ;
+            if (move_capable && i == DMS_ACT_BACKUP) access |= DELETE;
+            held->name[i] = receipt_open(f, f->leaf[i], access, OPEN_EXISTING);
+            if (held->name[i] == INVALID_HANDLE_VALUE)
+                p->name[i].lookup = failed_lookup();
+            else if (receipt_object(held->name[i], &p->name[i].object))
+                p->name[i].lookup = DMS_LOOKUP_OBJECT;
+        }
     }
-    for (i = 0; i < 3; ++i) {
-        candidate[i] = receipt_open(f, f->leaf[i], GENERIC_READ, OPEN_EXISTING);
-        if (candidate[i] == INVALID_HANDLE_VALUE)
-            observed[i] = GetLastError() == ERROR_FILE_NOT_FOUND ?
-                DMS_REC_ABSENT : DMS_REC_UNKNOWN;
-        else observed[i] = receipt_object(candidate[i], &o) ?
-                dms_receipt_observe(&r, &o) : DMS_REC_UNKNOWN;
-    }
-    if (!directory_id(f, &id) || !dms_receipt_id_equal(&id, &r.directory))
-        verified = 0;
-    state = dms_activation_recovery_classify(verified, observed[0], observed[1], observed[2]);
-    for (i = 0; i < 3; ++i)
-        if (candidate[i] != INVALID_HANDLE_VALUE) CloseHandle(candidate[i]);
-    CloseHandle(record);
-    return state;
+    if (!directory_id(f, &after) || !dms_receipt_id_equal(&after, &p->directory))
+        p->directory_verified = 0;
+}
+
+static DmsRecoveryState inspect_receipt(const Fixture *f)
+{
+    DmsRecoveryProbe p;
+    HeldRecoveryProbe held;
+    DmsRecoveryReview review;
+    capture_probe(f, &p, &held, 0);
+    review = dms_recovery_review(&p);
+    release_probe(&held);
+    return review.state;
 }
 
 static int mutate_receipt(const Fixture *f, int mode)
@@ -724,7 +778,7 @@ static int mutate_receipt(const Fixture *f, int mode)
     int ok = 0;
     if (mode == 7) {
         char full[MAX_PATH];
-        path(f, "receipt.bin", full);
+        path(f, DMS_RECOVERY_RECEIPT_LEAF, full);
         return DeleteFileA(full) != 0; /* only the synthetic fault fixture */
     }
     if (mode == 5) {
@@ -732,7 +786,7 @@ static int mutate_receipt(const Fixture *f, int mode)
         if (h == INVALID_HANDLE_VALUE) return 0;
         ok = WriteFile(h, "X", 1, &n, NULL) && n == 1 && FlushFileBuffers(h);
     } else {
-        h = receipt_open(f, "receipt.bin", GENERIC_READ | GENERIC_WRITE, OPEN_EXISTING);
+        h = receipt_open(f, DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ | GENERIC_WRITE, OPEN_EXISTING);
         if (h == INVALID_HANDLE_VALUE) return 0;
         if (read_receipt(h, &r)) {
             if (mode == 8) r.directory.low ^= 0x80000000UL;
@@ -790,6 +844,149 @@ static void test_receipt_crash(int mode)
     cleanup(&f);
 }
 
+/* Change only the synthetic fixture between preview and confirmation.
+   Keep the displaced receipt alive so the filesystem cannot reuse its ID. */
+static int replace_receipt_for_test(Fixture *f, const DmsRecoveryProbe *shown)
+{
+    DmsActivationReceipt r;
+    char old[MAX_PATH], displaced[MAX_PATH];
+    HANDLE h;
+    if (!dms_receipt_decode(shown->receipt_wire, shown->receipt_size, &r)) return 0;
+    path(f, DMS_RECOVERY_RECEIPT_LEAF, old);
+    path(f, "oldintent.bin", displaced);
+    if (!MoveFileA(old, displaced)) return 0;
+    h = persist_receipt(f, &r);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(h);
+    return 1;
+}
+
+static void test_recovery_lifecycle(int mode)
+{
+    Fixture f;
+    DmsRecoveryProbe shown, fresh, after;
+    HeldRecoveryProbe held;
+    DmsRecoveryReview review;
+    DmsRecoveryConfirmation confirmation;
+    HANDLE h;
+    int ready, moved = 0;
+    DmsRecoveryState expected;
+    ready = initialize(&f, 30 + mode);
+    check(ready, "create synthetic lifecycle fixture");
+    if (!ready) { cleanup(&f); return; }
+    close_objects(&f);
+    if (mode != 6) {
+        CloseHandle(f.directory); f.directory = INVALID_HANDLE_VALUE;
+        ready = launch_receipt_child(&f, 1, 0xd5U);
+        check(ready, "child exited in rename gap");
+        if (!ready) { cleanup(&f); return; }
+        f.directory = pin_receipt_directory(f.dir);
+    }
+    ready = f.directory != INVALID_HANDLE_VALUE && directory_matches(&f);
+    check(ready, "pin directory for recovery discovery");
+    if (!ready) { cleanup(&f); return; }
+
+    if (mode == 7) {
+        h = receipt_open(&f, DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ, OPEN_EXISTING);
+        check(h != INVALID_HANDLE_VALUE, "another process could deny receipt access");
+        capture_probe(&f, &shown, &held, 0);
+        review = dms_recovery_review(&shown);
+        check(review.discovery == DMS_DISC_RECEIPT_UNREADABLE &&
+              review.offer == DMS_OFFER_NONE, "blocked receipt is not absent");
+        release_probe(&held);
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        cleanup(&f);
+        return;
+    }
+
+    capture_probe(&f, &shown, &held, 0);
+    review = dms_recovery_review(&shown);
+    release_probe(&held);
+    if (mode == 6) {
+        check(review.discovery == DMS_DISC_NO_RECEIPT &&
+              review.offer == DMS_OFFER_NONE && f.moves == 0,
+              "no observed receipt does not offer recovery");
+        check(!absent(&f, f.leaf[0]) && !absent(&f, f.leaf[2]),
+              "no receipt does not discard possible orphan stage");
+        cleanup(&f);
+        return;
+    }
+    check(review.discovery == DMS_DISC_OBSERVED &&
+          review.state == DMS_REC_ORIGINAL_IN_BACKUP &&
+          review.offer == DMS_OFFER_RETURN_ORIGINAL, "offer only return from gap");
+
+    /* Simulate the dialog being open, with no data handles borrowed
+       across the user interaction. The second probe must be fresh. */
+    if (mode == 2) {
+        h = create_byte(&f, f.leaf[0], 'X');
+        check(h != INVALID_HANDLE_VALUE, "foreign slot appears during dialog");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    } else if (mode == 3) {
+        check(replace_receipt_for_test(&f, &shown), "replace receipt with identical bytes");
+    } else if (mode == 4) {
+        check(mutate_receipt(&f, 5), "change original backup during dialog");
+    }
+
+    capture_probe(&f, &fresh, &held, 1);
+    confirmation = dms_recovery_confirm(&shown, &fresh,
+        mode == 0 ? DMS_CHOICE_CANCEL : DMS_CHOICE_RETURN_ORIGINAL);
+    printf("Recovery lifecycle mode %d: confirmation=%d\n", mode, (int)confirmation);
+    check(confirmation == (mode == 0 ? DMS_CONFIRM_CANCELLED :
+        mode == 1 || mode == 5 ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE),
+        "confirmation outcome");
+    if (mode == 3)
+        check(dms_recovery_review(&fresh).offer == DMS_OFFER_RETURN_ORIGINAL &&
+              !dms_receipt_id_equal(&shown.receipt_id, &fresh.receipt_id) &&
+              !memcmp(shown.receipt_wire, fresh.receipt_wire, DMS_RECEIPT_SIZE),
+              "same receipt content does not imply same receipt object");
+
+    if (confirmation == DMS_CONFIRM_MATCHED && (mode == 1 || mode == 5)) {
+        /* Test only: the one-byte O and S are independently verified.
+           A MATCHED model result alone is NOT a real save-write grant.
+           Borrow the freshly held backup and stage handles for the
+           existing no-replace capability; do not reopen either. */
+        f.object[0] = held.name[DMS_ACT_BACKUP];
+        f.object[1] = held.name[DMS_ACT_TEMP];
+        ready = byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S') &&
+            matches(&f, DMS_ACT_OLD, DMS_ACT_BACKUP) &&
+            matches(&f, DMS_ACT_STAGE, DMS_ACT_TEMP) &&
+            absent(&f, f.leaf[0]);
+        check(ready, "independent synthetic operand and destination verification");
+        if (ready) {
+            if (mode == 5) f.insert_move = 1;
+            moved = move_no_replace(&f, DMS_ACT_OLD, DMS_ACT_SLOT);
+            check(moved == (mode == 1), "no-replace return attempt");
+            check(matches(&f, DMS_ACT_OLD, moved ? DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
+                  matches(&f, DMS_ACT_STAGE, DMS_ACT_TEMP) &&
+                  byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S'),
+                  "original and stage preserved after return attempt");
+        }
+        f.object[0] = f.object[1] = INVALID_HANDLE_VALUE;
+    }
+    release_probe(&held);
+    capture_probe(&f, &after, &held, 0);
+    review = dms_recovery_review(&after);
+    expected = mode == 1 ? DMS_REC_ORIGINAL_IN_SLOT :
+        mode == 2 || mode == 5 ? DMS_REC_FOREIGN_SLOT :
+        mode == 4 ? DMS_REC_UNRESOLVED : DMS_REC_ORIGINAL_IN_BACKUP;
+    check(review.state == expected, "fresh post-confirmation disposition");
+    check(after.receipt_lookup == DMS_LOOKUP_OBJECT &&
+          dms_receipt_id_equal(&fresh.receipt_id, &after.receipt_id) &&
+          !memcmp(fresh.receipt_wire, after.receipt_wire, DMS_RECEIPT_SIZE),
+          "receipt not removed or rewritten by confirmation/return");
+    check(f.moves == ((mode == 1 || mode == 5) ? 1 : 0),
+          "only explicit matching confirmation attempts a move");
+    if (mode == 2 || mode == 5)
+        check(byte_is(held.name[DMS_ACT_SLOT], 'X'), "foreign slot not clobbered");
+    if (mode == 1)
+        check(byte_is(held.name[DMS_ACT_SLOT], 'O') &&
+              byte_is(held.name[DMS_ACT_TEMP], 'S') &&
+              after.name[DMS_ACT_BACKUP].lookup == DMS_LOOKUP_ABSENT &&
+              review.offer == DMS_OFFER_NONE, "return leaves stage and intent intact");
+    release_probe(&held);
+    cleanup(&f);
+}
+
 int main(int argc, char **argv)
 {
     int mode;
@@ -800,6 +997,7 @@ int main(int argc, char **argv)
     for (mode = 0; mode < 6; ++mode) test_case(mode);
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
     for (mode = 0; mode < 10; ++mode) test_receipt_crash(mode);
+    for (mode = 0; mode < 8; ++mode) test_recovery_lifecycle(mode);
     printf("Win32 handle activation capability: %d checks, %d failures\n",
            checks, failures);
     return failures ? 1 : 0;
