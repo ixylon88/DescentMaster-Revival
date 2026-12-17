@@ -17,10 +17,14 @@ MODES = ((0, True), (0, False), (1, False), (3, False), (7, False),
          (15, False), (23, False), (31, False))
 
 
+def intent_values(intent):
+    return (intent.groups, intent.lives, intent.energy, intent.shields,
+            intent.primary, intent.secondary, intent.inventory, intent.vulcan,
+            *intent.secondary_ammo, intent.cloak, intent.invulnerable, intent.laser)
+
+
 def review(exe, source, staged, game, intent, patches, guarded=False):
-    values = (intent.groups, intent.lives, intent.energy, intent.shields,
-              intent.primary, intent.secondary, intent.inventory, intent.vulcan,
-              *intent.secondary_ammo, intent.cloak, intent.invulnerable, intent.laser)
+    values = intent_values(intent)
     triples = [v for p in patches for v in (p.file_offset, p.original_value, p.new_value)]
     args = ([str(exe), '--review-installation', str(source), str(staged), str(game)]
             if staged is not None else

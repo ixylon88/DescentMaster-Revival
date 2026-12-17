@@ -134,8 +134,26 @@ static void capture(DmsReadAccess *access, HANDLE held, const char *directory,
         !dms_receipt_id_equal(&p->directory, &after)) p->directory_verified = 0;
 }
 
-DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
-    const char *game_dir, DmsBoundRecoveryReport *out)
+/* No new path acquisitions: both names must already be bound by the
+   receipt, and their integrated candidate checks must have passed. */
+static void check_edit(DmsReadAccess *access, const char *original,
+    const char *staged, const DmsD1EditIntent *intent, DmsBoundRecoveryReport *out)
+{
+    FILE *a = DMS_READ_OPEN(access, original);
+    FILE *b = a ? DMS_READ_OPEN(access, staged) : NULL;
+
+    out->edit_status = DMS_D1_INTEGRITY_IO;
+    if (a && b) {
+        out->edit_checked = 1;
+        out->edit_status = dms_d1_verify_edit_output(a, b, intent);
+    }
+    if (b && DMS_READ_CLOSE(access, b) != 0) out->edit_status = DMS_D1_INTEGRITY_IO;
+    if (a && DMS_READ_CLOSE(access, a) != 0) out->edit_status = DMS_D1_INTEGRITY_IO;
+}
+
+static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
+    const char *game_dir, int require_edit, const DmsD1EditIntent *intent,
+    DmsBoundRecoveryReport *out)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
     DmsReadScope *scope = NULL;
@@ -147,6 +165,11 @@ DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
     DmsD1PairOperation operation;
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
+    out->edit_required = require_edit;
+    if (require_edit && !intent) {
+        out->edit_status = DMS_D1_INTEGRITY_ARGUMENT;
+        return out->status;
+    }
     if (!local_directory(save_dir, saves) || !local_directory(game_dir, game) ||
         !join(receipt, saves, DMS_RECOVERY_RECEIPT_LEAF)) return out->status;
     out->status = DMS_BOUND_SCOPE_HELD;
@@ -178,6 +201,15 @@ DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
         names[out->selection.original], names[out->selection.staged], game,
         operation, &out->pair, access);
 
+    /* A supplied Save intent is independent of the receipt and of both
+       byte arrays. Do not infer a Restore proof from a Save comparison. */
+    if (require_edit && out->pair_status == DMS_D1_PAIR_INCOMPLETE) {
+        if (operation == DMS_D1_PAIR_SAVE)
+            check_edit(access, names[out->selection.original],
+                names[out->selection.staged], intent, out);
+        else out->edit_status = DMS_D1_INTEGRITY_ARGUMENT;
+    }
+
     /* Re-read receipt and re-hash actual held files, not the original
        snapshot. These observations are NOT a second UI confirmation. */
     capture(access, save_handle, saves, receipt, &final, names, &initial);
@@ -186,8 +218,12 @@ DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
         goto done;
     }
     out->evidence_matched = 1;
-    out->status = out->pair_status == DMS_D1_PAIR_INCOMPLETE ?
-        DMS_BOUND_INCOMPLETE : DMS_BOUND_PAIR_HELD;
+    if (out->pair_status != DMS_D1_PAIR_INCOMPLETE)
+        out->status = DMS_BOUND_PAIR_HELD;
+    else if (require_edit && (!out->edit_checked ||
+        out->edit_status != DMS_D1_INTEGRITY_OK))
+        out->status = DMS_BOUND_EDIT_HELD;
+    else out->status = DMS_BOUND_INCOMPLETE;
 done:
     if (scope) {
         if (!directory_matches(save_handle, saves, &after) ||
@@ -205,4 +241,19 @@ done:
         out->status = DMS_BOUND_SCOPE_HELD;
     if (out->status == DMS_BOUND_SCOPE_HELD) out->evidence_matched = 0;
     return out->status;
+}
+
+DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
+    const char *game_dir, DmsBoundRecoveryReport *out)
+{
+    return bound_recovery(save_dir, game_dir, 0, NULL, out);
+}
+
+DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
+    const char *game_dir, const DmsD1EditIntent *intent, DmsBoundRecoveryReport *out)
+{
+    DmsD1EditIntent requested;
+    if (!intent) return bound_recovery(save_dir, game_dir, 1, NULL, out);
+    requested = *intent;
+    return bound_recovery(save_dir, game_dir, 1, &requested, out);
 }

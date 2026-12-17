@@ -126,3 +126,9 @@ archive model checks. The
 [legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50045194806)
 passed without executing the modern Windows diagnostic. No new private
 DGSS reference or original-game execution was performed in this increment.
+
+## Subsequent Save intent review
+
+[The independent Save-intent extension](D1_RECOVERY_SAVE_INTENT.md)
+adds a mandatory externally supplied intent for its separate API;
+it does not alter the original pair-only contract or enable writes.

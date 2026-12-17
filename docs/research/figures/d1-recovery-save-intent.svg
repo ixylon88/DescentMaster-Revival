@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="560" viewBox="0 0 1080 560" role="img" aria-labelledby="title desc">
+<title id="title">Recovery: ein gültiger Receipt beweist nicht die Änderungsabsicht</title>
+<desc id="desc">Zwei bereits validierte und an Receipt-Identitäten gebundene Streams. Aus dem Original und dem unabhängig übergebenen Nutzerwunsch wird der erwartete Inhalt berechnet. Ein vollständiger Bytevergleich mit Stage erkennt unerwünschte Änderungen. Danach erneute Evidenzprüfung. Match bleibt INCOMPLETE, kein Schreibrecht.</desc>
+<defs>
+<marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#24344a}.heading{font-size:24px;font-weight:bold}.head{font-size:18px;font-weight:bold}.body{font-size:15px}.small{font-size:13px}.arr{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.node{fill:#e0f2fe;stroke:#5296bd;stroke-width:1.5}.check{fill:#ecfdf5;stroke:#5da685;stroke-width:1.5}.decision{fill:#fef3c7;stroke:#c39127;stroke-width:1.5}.hold{fill:#fee2e2;stroke:#cb7777;stroke-width:1.5}</style>
+</defs>
+<rect width="1080" height="560" rx="18" fill="#f8fafc"/>
+<text x="28" y="38" class="heading">Save-Recovery: auch die beabsichtigte Änderung prüfen</text>
+<text x="28" y="62" class="body">Zwei gültige Spielstände und passende Receipt-Hashes reichen alleine nicht.</text>
+<rect x="28" y="80" width="1024" height="352" rx="14" fill="white" stroke="#a5b6cb" stroke-width="1.5"/>
+<text x="48" y="108" class="head">Dieselben gehaltenen Streams · Receipt-Identität und Paarprüfung bereits bestanden</text>
+<rect x="48" y="124" width="315" height="65" rx="9" class="node"/>
+<text x="205" y="150" text-anchor="middle" class="head">Original O</text>
+<text x="205" y="173" text-anchor="middle" class="body">Tatsächlicher Originalstream</text>
+<rect x="382" y="124" width="316" height="65" rx="9" class="decision"/>
+<text x="540" y="150" text-anchor="middle" class="head">Unabhängiger Nutzerwunsch I</text>
+<text x="540" y="173" text-anchor="middle" class="small">Nicht aus Stage oder Receipt abgeleitet</text>
+<rect x="717" y="124" width="315" height="65" rx="9" class="node"/>
+<text x="874" y="150" text-anchor="middle" class="head">Stage S</text>
+<text x="874" y="173" text-anchor="middle" class="body">Tatsächlicher Stagestream</text>
+<rect x="48" y="218" width="650" height="65" rx="9" class="check"/>
+<text x="373" y="244" text-anchor="middle" class="head">Erwartete Bytes unabhängig aus O und I</text>
+<text x="373" y="266" text-anchor="middle" class="body">Gewünschte Felder ersetzen, alle anderen Bytes unverändert</text>
+<path class="arr" d="M205 189 V216"/><path class="arr" d="M540 189 V216"/>
+<path class="arr" d="M373 283 V311"/><path class="arr" d="M874 189 V311"/>
+<rect x="48" y="313" width="984" height="97" rx="9" class="check"/>
+<text x="540" y="340" text-anchor="middle" class="head">Vollständige erwartete Ausgabe mit tatsächlicher Stage vergleichen</text>
+<text x="540" y="363" text-anchor="middle" class="body">Gleiche Länge · jedes Byte stimmt · keine zusätzlichen Datenhandles</text>
+<text x="540" y="389" text-anchor="middle" class="small">Anschließend Receipt, Spielstand-Hashes, Verzeichnis und Bindungen erneut überprüfen</text>
+<path class="arr" d="M540 410 V447"/>
+<rect x="48" y="456" width="340" height="80" rx="10" class="hold"/>
+<text x="218" y="483" text-anchor="middle" class="head">HOLD</text>
+<text x="218" y="505" text-anchor="middle" class="small">Abweichung, ungültiger Wunsch,</text>
+<text x="218" y="522" text-anchor="middle" class="small">Restore oder frühere Sperre</text>
+<polygon points="540,448 669,496 540,544 411,496" class="decision"/>
+<text x="540" y="493" text-anchor="middle" class="head">Alles erfüllt?</text>
+<text x="540" y="513" text-anchor="middle" class="small">Save + Evidenz</text>
+<path class="arr" d="M411 496 H390"/><text x="399" y="482" class="small" text-anchor="middle">Nein</text>
+<rect x="692" y="456" width="340" height="80" rx="10" class="node"/>
+<text x="862" y="483" text-anchor="middle" class="head">INCOMPLETE · pending 3/3</text>
+<text x="862" y="505" text-anchor="middle" class="small">Übereinstimmung mit übergebenem Wunsch</text>
+<text x="862" y="522" text-anchor="middle" class="small">Keine historische Herkunft oder Schreibfreigabe</text>
+<path class="arr" d="M669 496 H690"/><text x="679" y="482" class="small" text-anchor="middle">Ja</text>
+</svg>

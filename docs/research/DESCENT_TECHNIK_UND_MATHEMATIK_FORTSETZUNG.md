@@ -3428,6 +3428,62 @@ war ebenfalls grün; er führt die moderne Receipt-Bindung nicht aus.
 [Reproduktion](../../modern/tools/verify_d1_bound_recovery.py),
 [CI](../../.github/workflows/modern-win32.yml).
 
+## PR #205 – Unabhängige Save-Änderungsabsicht im Recovery-Lesekontext
+
+Die korrekten Rezeptbelege aus #204 beweisen, welche Dateien und
+Bytes vorliegen. Sie beweisen aber nicht, dass gerade diese Änderungen
+beabsichtigt waren. Selbst eine unerwünschte Veränderung des
+Vorschaubildes kann zu gültigen DGSS-Kandidaten und einem exakt
+passenden Receipt führen. Deshalb kommt für Save die separat
+übergebene Änderungsabsicht I hinzu: keine Rückrechnung aus Stage,
+Receipt oder Patch-Plan. Für Original O, Stage S und den bekannten
+Änderungsbereich W gilt wie bei der unabhängigen Edit-Prüfung:
+
+\[
+|S|=|O|,\qquad
+S_i=\begin{cases}
+E(O,I)_i,&i\in W,\\
+O_i,&i\notin W.
+\end{cases}
+\]
+
+Die erwarteten Bytes entstehen aus dem Original und dem unabhängigen
+Nutzerwunsch. Der vorhandene C89-Verifizierer prüft die vollständige
+Ausgabe einschließlich sämtlicher unberührter Bereiche und des
+Dateiendes. Er wird jetzt auf denselben von #204 gehaltenen
+Datenstreams aufgerufen, nachdem beide Kandidaten und Ressourcen
+die vorhandenen Prüfungen bestanden haben. Die zusätzlichen zwei
+Stream-Borrows öffnen keine Datenhandles. Danach erfolgen erneut
+Receipt-, SHA-256- und Scope-Prüfung; ein Fehler hält auch dann,
+wenn die vorhergehende Byteprüfung erfolgreich war.
+
+![Unabhängiger Nutzerwunsch und vollständiger Bytevergleich im selben Scope](figures/d1-recovery-save-intent.svg)
+
+Die separate Save-API fordert die unabhängige Absicht zwingend;
+Restore darf sie nicht als Kopiernachweis verwenden. Der alte
+Paarbefund bleibt unverändert verfügbar. Ein gültiges Receipt mit
+passenden Hashes, aber falscher Stage relativ zum Wunsch, wird
+jetzt als EDIT_HELD (7) gemeldet. Der beste Befund bleibt
+INCOMPLETE mit pending=3/3. Eine Übereinstimmung beweist nicht,
+dass der übergebene Wunsch historisch bei der Vorbereitung
+erfasst wurde: die persistente unabhängige Aufzeichnung und
+Restore-Quellbeziehung bleiben offen. Keine Produktionsintegration,
+Schreibfreigabe, Archivierung oder Rückführung.
+
+**Lokale Tests:** 38/38 unabhängige Edit-Prüfungen (GCC 14.2,
+C89/UBSan); 332/332 Struktur- und 106/106 Scope-Prüfungen,
+27/27 bisherige Paarbeobachtungen, 46/46 Komponentenvergleiche.
+Guarded Review und Stage Preparation bestanden; Python-Syntax
+geprüft. Die neue native Prüfung ist Windows-only; siehe PR-CI.
+Keine neue private Referenzmatrix oder Originalspielausführung.
+
+**Reproduktion:** [PR #205](https://github.com/ixylon88/DescentMaster-Revival/pull/205),
+[technischer Vertrag](../file-formats/D1_RECOVERY_SAVE_INTENT.md),
+[Binding-Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[unabhängige Edit-Prüfung](../../modern/core/dms_d1_edit_integrity.c),
+[Reproduktionswerkzeug](../../modern/tools/verify_d1_bound_recovery.py)
+und [CI](../../.github/workflows/modern-win32.yml).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3455,8 +3511,10 @@ war ebenfalls grün; er führt die moderne Receipt-Bindung nicht aus.
    gemeinsam, jedoch noch ohne Receipt-Bindung oder Move. PR #204
    bindet die Rollen, vollständigen Spielstand-Hashes und die DGSS-Prüfung
    an dieselben gehaltenen Streams und beobachtete lokale Verzeichnisleaves.
-   Produktions-UI, vollständige Verzeichnisverankerung, unabhängige Edit-/Restore-
-   Integrität, vollständige Recovery-Validierung, persistente
+   PR #205 prüft zusätzlich eine unabhängig übergebene Save-Änderungsabsicht
+   auf denselben Streams; Restore-Quellnachweis und persistente historische
+   Intent-Bindung fehlen weiterhin. Produktions-UI, vollständige
+   Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
