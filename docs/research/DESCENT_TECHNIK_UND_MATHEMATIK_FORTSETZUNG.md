@@ -3055,7 +3055,25 @@ Namenskollisionen, fremde identische Bytes, beschädigte und
 fehlende Belege, falsche Verzeichnis-ID, geänderte Inhalte
 und ein Wiederholungsversuch mit vorhandenem Beleg vorgesehen.
 Der Elternprozess öffnet nach dem Abbruch neue Handles und
-interpretiert den Befund. Native CI bei PR-Erstellung ausstehend.
+interpretiert den Befund.
+
+**Ausgeführte native Nachprüfung:** Im
+[zweiten CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444671)
+bestanden 2921/2921 Codec- (ein LP64-Sondertest entfällt),
+966/966 Modell-, 74/74 Lesekontext- und 201/201 native
+Aktivierungsprüfungen. Die 68 neuen nativen Prüfungen ergänzen
+die bisherigen 133; alle zehn Prozessversuchsmodi lieferten den
+vorgesehenen Zustand. Bei fremdem X **und** fremdem O mit
+denselben Bytes wie das ursprüngliche Original blieb der Slot
+unberührt (FOREIGN_SLOT). Ein blockiertes Backup ergab
+UNRESOLVED. Fehlender, falscher oder beschädigter Beleg ergab
+UNVERIFIED. Die Linux-CI wiederholte die lokalen Codec- und
+Modellprüfungen erfolgreich; der
+[Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444654)
+war ebenfalls grün, ohne Ausführung der modernen Prozessprobe.
+Im ersten CI-Lauf war lediglich die Linkeroption für bcrypt.lib
+falsch gesetzt; die korrigierte Version wurde vollständig geprüft.
+
 Ein Prozessabbruch ist kein Stromausfall; dauerhafte Reihenfolge
 der Verzeichnis-Metadaten, Produktions-Verzeichnisbindung,
 Beleglebenszyklus und Legacy-Dateisysteme bleiben offen.

@@ -139,8 +139,24 @@ unabhängige CRC-Vektoren einschließlich semantisch ungültiger
 Belege mit korrekter CRC, kanonische Darstellung und Objektzuordnung.
 Der LP64-spezifische Überlauf-Test entfällt bei 32-Bit unsigned long.
 Native MSVC-/Prozessabbruchtests laufen separat in
-[modern-win32.yml](../../.github/workflows/modern-win32.yml);
-bei Erstellung des PR noch ausstehend. Keine privaten Daten benötigt.
+[modern-win32.yml](../../.github/workflows/modern-win32.yml).
+Die erste CI scheiterte beim Verknüpfen von bcrypt.lib, weil /TC
+die Bibliothek als Quelldatei interpretierte; korrigiert durch
+/link bcrypt.lib. Der
+[zweite CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444671)
+am Code-Commit c6bb5d0e387c7ffba4f42065dae912791288e580 bestand
+auf GCC/Linux 2922/2922 Codec- und 966/966 Modellprüfungen,
+auf MSVC/x86 2921/2921 Codec-, 966/966 Modell-, 74/74
+Lesekontext- und 201/201 native Aktivierungsprüfungen.
+Alle zehn Prozessversuchsmodi lieferten exakt den erwarteten Zustand
+(2, 3, 4, 5, 0, 1, 5, 0, 0, 2 gemäß DmsRecoveryState).
+Die beiden Fremddateien blieben erhalten; vorhandener Beleg und
+blockiertes Dateiobjekt führten zur vorgesehenen Verweigerung.
+Die native Suite enthält die 133 Prüfungen aus PR #199 und
+68 neue Prüfungen. Der separate
+[Open-Watcom-Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49942444654)
+war ebenfalls erfolgreich; er führt den modernen CNG-Prozessversuch
+nicht aus. Keine privaten Daten benötigt.
 
 Microsoft-Referenzen: [FlushFileBuffers](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-flushfilebuffers),
 [TerminateProcess](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess),
