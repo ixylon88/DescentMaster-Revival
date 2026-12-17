@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="348" viewBox="0 0 1020 348" role="img" aria-labelledby="title desc">
+  <title id="title">Held schema-2 forward activation: three observed layouts</title>
+  <desc id="desc">The original moves from slot to empty backup; the Stage then moves from temporary leaf to empty slot. No automatic rollback. The same receipt remains held.</desc>
+  <rect width="1020" height="348" rx="14" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#172334">
+    <text x="24" y="31" font-size="19" font-weight="bold">Two no-replace moves; one held receipt</text>
+    <g font-size="14" font-weight="bold" text-anchor="middle">
+      <text x="300" y="65">Initial (2)</text><text x="570" y="65">Gap (3)</text><text x="840" y="65">Terminal (4)</text>
+    </g>
+    <g font-size="15" font-weight="bold">
+      <text x="32" y="113">Slot</text><text x="32" y="165">Backup</text><text x="32" y="217">Stage leaf</text>
+    </g>
+    <g stroke="#9babc0" stroke-width="1.5" rx="5">
+      <rect x="195" y="88" width="210" height="39" rx="5" fill="#dbeafe"/>
+      <rect x="195" y="140" width="210" height="39" rx="5" fill="white" stroke-dasharray="5 4"/>
+      <rect x="195" y="192" width="210" height="39" rx="5" fill="#d1fae5"/>
+      <rect x="465" y="88" width="210" height="39" rx="5" fill="white" stroke-dasharray="5 4"/>
+      <rect x="465" y="140" width="210" height="39" rx="5" fill="#dbeafe"/>
+      <rect x="465" y="192" width="210" height="39" rx="5" fill="#d1fae5"/>
+      <rect x="735" y="88" width="210" height="39" rx="5" fill="#d1fae5"/>
+      <rect x="735" y="140" width="210" height="39" rx="5" fill="#dbeafe"/>
+      <rect x="735" y="192" width="210" height="39" rx="5" fill="white" stroke-dasharray="5 4"/>
+    </g>
+    <g font-size="15" text-anchor="middle">
+      <text x="300" y="112">Original O</text><text x="300" y="164">absent</text><text x="300" y="216">Stage S</text>
+      <text x="570" y="112">absent</text><text x="570" y="164">Original O</text><text x="570" y="216">Stage S</text>
+      <text x="840" y="112">Stage S</text><text x="840" y="164">Original O</text><text x="840" y="216">absent</text>
+    </g>
+    <g stroke="#2563eb" stroke-width="2.5" fill="none">
+      <path d="M405 108 L458 159 m-12 -2 l12 2 -2 -12"/><path d="M675 211 L729 108 m-12 7 l12 -7 1 14"/>
+    </g>
+    <rect x="195" y="246" width="750" height="33" rx="5" fill="#e2e8f0" stroke="#9babc0"/>
+    <text x="570" y="267" font-size="14" text-anchor="middle">Unchanged canonical 384-byte receipt — same held file</text>
+    <text x="195" y="307" font-size="14">If the second move fails: hold and observe; no automatic return.</text>
+    <text x="195" y="329" font-size="13" fill="#475569">Fresh explicit recovery is separate. Observed completion is not a production write gate.</text>
+  </g>
+</svg>

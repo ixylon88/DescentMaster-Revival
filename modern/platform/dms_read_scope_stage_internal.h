@@ -2,6 +2,7 @@
 #define DMS_READ_SCOPE_STAGE_INTERNAL_H
 
 #include "dms_read_scope.h"
+#include "dms_activation_sequence.h"
 
 #ifdef _WIN32
 /* Bounded metadata evidence for a second, separate read-only recovery
@@ -46,6 +47,20 @@ int dms_read_scope_copy_stage(DmsReadScope *scope, const char *source, const cha
    read acquisition rules, plus one explicitly designated .tmp creation.
    No DELETE, rotation, recovery handoff or exported offer evidence. */
 DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source);
+
+/* Strict activation preparation: ONLY original and new Stage acquire
+   DELETE from their first open/create. Handoff requires the cached
+   missing backup. After handoff only cached borrows are allowed. The
+   checkpoint accepts only the three exact layouts and preserves all
+   other bindings. No move is performed by the scope. */
+DmsReadScope *dms_read_scope_create_activation(const char *original, const char *stage,
+    int with_restore_source);
+int dms_read_scope_activation_handoff(DmsReadScope *scope, const char *backup,
+    FILE **original_stream, FILE **stage_stream);
+DmsReadScopeStatus dms_read_scope_activation_check(DmsReadScope *scope,
+    DmsRecoveryState state);
+DmsReadScopeStatus dms_read_scope_activation_finish(DmsReadScope *scope,
+    DmsRecoveryState state, DmsReadScopeReport *report);
 
 /* Experimental Win32 rotation acquisition only; never used by the DGSS
    diagnostic or editor. POSIX returns NULL: it cannot enforce the

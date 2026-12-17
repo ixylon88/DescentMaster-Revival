@@ -29,8 +29,8 @@ def commands(exe, saves, game, intent=None, source=None, leaves=LEAVES):
 def result(p):
     assert not p.stderr and len(p.stdout.splitlines()) == 1, (p.stdout, p.stderr)
     r = dict(item.split('=', 1) for item in p.stdout.split())
-    assert p.returncode == (3 if r['status'] == '7' else 1), (r, p.returncode)
-    if r['status'] == '7':
+    assert p.returncode == (3 if r['status'] in ('7', '11') else 1), (r, p.returncode)
+    if r['status'] in ('7', '11'):
         assert r['receipt'] == '1/1' and r['intent'] == '1/0', r
         assert r['scope'] == '1' and r['evidence'] == '1' and r['pair'] == '1', r
         assert r['pending'] == '3/3', r
@@ -41,9 +41,11 @@ def run(cmd):
     return result(subprocess.run(cmd, text=True, capture_output=True))
 
 
-def oracle(k, saves, intent=None, source=None):
+def oracle(k, saves, intent=None, source=None, rotated=False):
     """Canonical wire independent of native serializer and hash implementation."""
-    prefix = bytearray(receipt_bytes(k, saves, 1 if intent is not None else 2)[:316])
+    objects = (LEAVES[1], LEAVES[0]) if rotated else (LEAVES[0], LEAVES[2])
+    prefix = bytearray(receipt_bytes(k, saves, 1 if intent is not None else 2,
+                                     object_leaves=objects)[:316])
     prefix[4] = 2
     if intent is not None:
         words = list(intent_values(intent))
@@ -243,8 +245,9 @@ def synthetic(exe):
           'total:', sum(wanted.values()))
 
 
-def continuous(exe):
-    """No existing Stage. Check both newly created objects and every old binding."""
+def continuous(exe, activate=False):
+    """No existing Stage. Check both created objects and every old binding/rotation."""
+    success = '11' if activate else '7'
     k = api()
     raw, _, rdl, _, _, _ = fixture()
     data, other = bytes(header(raw)), bytes(header(raw, 2))
@@ -257,7 +260,7 @@ def continuous(exe):
                   patches=default_plan, restore=False, source_data=default_output,
                   source_same_dir=False, setup=None, select=None, lock=None,
                   leaves=LEAVES, expected=None, quarantine=False, race=False,
-                  two_missions=False):
+                  two_missions=False, lock_share=0):
             with tempfile.TemporaryDirectory(dir=root) as case_name:
                 case = Path(case_name)
                 saves, game, history = (case / n for n in ('saves', 'game', 'history'))
@@ -287,7 +290,7 @@ def continuous(exe):
                 source = (select(saves, game, historical) if select else historical) if restore else None
                 request = None if restore else intent
                 cmd = commands(exe, saves, game, request, source, leaves)
-                cmd[1] = '--create-v2-restore' if restore else '--create-v2-save'
+                cmd[1] = ('--activate-v2-' if activate else '--create-v2-') + ('restore' if restore else 'save')
                 if not restore:
                     cmd += [str(v) for p in patches for v in
                             (p.file_offset, p.original_value, p.new_value)]
@@ -298,7 +301,7 @@ def continuous(exe):
                             for p in case.rglob('*')}
 
                 before = snapshot()
-                h = open_handle(k, lock(saves, game, historical), 0x80000000, 0) if lock else None
+                h = open_handle(k, lock(saves, game, historical), 0x80000000, lock_share) if lock else None
                 try:
                     if race:
                         children = [subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE,
@@ -308,27 +311,41 @@ def continuous(exe):
                             stdout, stderr = child.communicate(timeout=30)
                             results.append(result(subprocess.CompletedProcess(cmd, child.returncode,
                                                                               stdout, stderr)))
-                        assert sum(r['status'] == '7' for r in results) == 1, results
-                        loser = next(r for r in results if r['status'] != '7')
+                        assert sum(r['status'] == success for r in results) == 1, results
+                        loser = next(r for r in results if r['status'] != success)
                         assert loser['stage'] == loser['receipt'] == '0/0', results
-                        r = next(r for r in results if r['status'] == '7')
+                        r = next(r for r in results if r['status'] == success)
                         stats['concurrent loser held'] += 1
                     else:
                         r = run(cmd)
                 finally:
                     if h is not None:
                         assert k.CloseHandle(h)
-                assert r['status'] in tuple(map(str, status if isinstance(status, tuple) else (status,))), r
+                expected_status = int(success) if status == 7 else status
+                assert r['status'] == str(expected_status), r
+                if activate:
+                    if r['status'] == success:
+                        assert r['handoff'] == '1' and r['rotation'] == '2' and r['moves'] == '2/2', r
+                        assert r['final_state'] == '4' and r['error'] == '0', r
+                    else:
+                        assert r['handoff'] == '0' and r['moves'] == '0/0' and r['final_state'] == '0', r
                 if expected:
                     assert all(r[key] == str(value) for key, value in expected.items()), (r, expected)
                 after = snapshot()
-                if r['status'] == '7':
+                if r['status'] == success:
                     assert r['stage'] == '1/1' and r['preflight'] == ('0/1' if restore else '1/0'), r
-                    assert stage.read_bytes() == output, r
-                    assert receipt.read_bytes() == oracle(k, saves, request, source), r
-                    assert not backup.exists()
+                    assert (slot if activate else stage).read_bytes() == output, r
+                    assert receipt.read_bytes() == oracle(k, saves, request, source, rotated=activate), r
                     complete = after.copy()
-                    after.pop(str(stage.relative_to(case)))
+                    if activate:
+                        assert not stage.exists()
+                        slot_key, backup_key = str(slot.relative_to(case)), str(backup.relative_to(case))
+                        assert after[slot_key][1] != before[slot_key][1], r
+                        assert after[backup_key] == before[slot_key], r
+                        after[slot_key] = after.pop(backup_key)
+                    else:
+                        assert not backup.exists()
+                        after.pop(str(stage.relative_to(case)))
                     after.pop(str(receipt.relative_to(case)))
                     assert after == before, r
                     repeat = run(cmd)
@@ -339,9 +356,9 @@ def continuous(exe):
                     recovered = subprocess.run(args, capture_output=True, text=True)
                     fields = dict(item.split('=', 1) for item in recovered.stdout.split())
                     assert recovered.returncode == 3 and not recovered.stderr, recovered
-                    assert fields['status'] == '6' and fields['state'] == '2' and fields['scope'] == '1', fields
+                    assert fields['status'] == '6' and fields['state'] == ('4' if activate else '2') and fields['scope'] == '1', fields
                     assert complete == snapshot(), fields
-                    stats['Restore prepared' if restore else 'Save prepared'] += 1
+                    stats[('Restore' if restore else 'Save') + (' activated' if activate else ' prepared')] += 1
                     stats['repeat held'] += 1
                     stats['fresh V2 recovery observed'] += 1
                 elif quarantine:
@@ -382,8 +399,12 @@ def continuous(exe):
         trial(2, setup=lambda s,g,h: os.link(s / LEAVES[0], s / LEAVES[2]))
         trial(2, setup=lambda s,g,h: (s / RECEIPT).write_bytes(b'active'))
         trial(2, setup=lambda s,g,h: (s / RECEIPT).mkdir())
-        trial(2, setup=lambda s,g,h: (s / LEAVES[0]).unlink())
+        trial(1 if activate else 2, setup=lambda s,g,h: (s / LEAVES[0]).unlink())
         trial(1, lock=lambda s,g,h: s / LEAVES[0])
+        if activate:
+            trial(1, lock=lambda s,g,h: s / LEAVES[0], lock_share=1)
+            trial(7, restore=True, lock=lambda s,g,h: h, lock_share=1,
+                  expected={'opened': 5, 'missing': 2})
         trial(1, setup=lambda s,g,h: os.link(s / LEAVES[0], s / 'alias.sav'))
         for leaves in ((LEAVES[0], LEAVES[1], 'active.sg1'), (LEAVES[0], LEAVES[1], RECEIPT),
                        (LEAVES[0], 'SLOT.SG0', LEAVES[2]), (LEAVES[0], LEAVES[1], 'bad:stage.tmp')):
@@ -402,19 +423,26 @@ def continuous(exe):
         trial(1, restore=True, setup=lambda s,g,h: os.link(h, h.with_name('alias.bak')))
         trial(0, restore=True, select=lambda s,g,h: str(h) + ':stream')
 
-        for args in (['--create-v2-save', str(root), str(root), *LEAVES],
-                     ['--create-v2-restore', str(root), str(root), *LEAVES]):
+        mode = '--activate-v2-' if activate else '--create-v2-'
+        for args in ([mode + 'save', str(root), str(root), *LEAVES],
+                     [mode + 'restore', str(root), str(root), *LEAVES]):
             p = subprocess.run([str(exe), *args], capture_output=True, text=True)
             assert p.returncode == 2 and not p.stdout and not p.stderr, p
             stats['CLI argument rejects'] += 1
-    print('Synthetic native schema-2 continuous preparation:', dict(stats), 'total:', sum(stats.values()))
+    print('Synthetic native schema-2 ' + ('activation:' if activate else 'continuous preparation:'), dict(stats), 'total:', sum(stats.values()))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
     parser.add_argument('--create', action='store_true', help='create Stage and receipt continuously')
+    parser.add_argument('--activate', action='store_true', help='exercise forward activation; disposable inputs only')
     args = parser.parse_args()
+    if args.create and args.activate:
+        parser.error('choose preparation or activation')
     if os.name != 'nt':
         parser.error('requires native Windows')
-    (continuous if args.create else synthetic)(args.exe.resolve())
+    if args.create or args.activate:
+        continuous(args.exe.resolve(), activate=args.activate)
+    else:
+        synthetic(args.exe.resolve())

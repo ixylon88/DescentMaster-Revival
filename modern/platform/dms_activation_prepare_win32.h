@@ -14,7 +14,9 @@ typedef enum DmsReceiptPrepareStatus {
     DMS_RECEIPT_PREPARE_PERSIST_HELD,
     DMS_RECEIPT_PREPARE_INCOMPLETE,
     DMS_RECEIPT_PREPARE_PREFLIGHT_HELD,
-    DMS_RECEIPT_PREPARE_STAGE_HELD
+    DMS_RECEIPT_PREPARE_STAGE_HELD,
+    DMS_RECEIPT_ACTIVATION_HELD,
+    DMS_RECEIPT_ACTIVATION_OBSERVED
 } DmsReceiptPrepareStatus;
 
 typedef struct DmsReceiptPrepareReport {
@@ -28,6 +30,12 @@ typedef struct DmsReceiptPrepareReport {
     DmsD1ReviewStatus preflight_save;
     DmsD1PairStatus preflight_restore;
     int stage_created, stage_retained;
+    /* Experimental rotation diagnostics; OBSERVED is not a write gate. */
+    int activation_handoff;
+    DmsActivationResult rotation;
+    unsigned int moves_attempted, moves_succeeded;
+    unsigned long win32_error;
+    DmsRecoveryState final_state; /* only after observed end and closes */
 } DmsReceiptPrepareReport;
 
 /* Experimental, not linked into the editor. An existing staged file is
@@ -60,6 +68,19 @@ DmsReceiptPrepareStatus dms_d1_create_save_stage_receipt_v2(const char *save_dir
     const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
     DmsReceiptPrepareReport *report);
 DmsReceiptPrepareStatus dms_d1_create_restore_stage_receipt_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const char *backup_source, DmsReceiptPrepareReport *report);
+
+/* Explicit opt-in for the disposable-file diagnostic only. Same continuous
+   validation and receipt creation, but O/S acquire DELETE from first open.
+   At most two forward no-replace renames, no automatic rollback or
+   archival. All currently implemented checks pass before any move;
+   pending full validation is NOT waived or linked to the editor. */
+DmsReceiptPrepareStatus dms_d1_activate_save_v2(const char *save_dir,
+    const char *game_dir, const char *slot, const char *backup, const char *stage,
+    const DmsD1EditIntent *intent, const DmsBytePatch *bytes, unsigned int count,
+    DmsReceiptPrepareReport *report);
+DmsReceiptPrepareStatus dms_d1_activate_restore_v2(const char *save_dir,
     const char *game_dir, const char *slot, const char *backup, const char *stage,
     const char *backup_source, DmsReceiptPrepareReport *report);
 

@@ -60,11 +60,12 @@ def identity(k, path):
         assert k.CloseHandle(h)
 
 
-def receipt_bytes(k, directory, operation, wrong_directory=None):
+def receipt_bytes(k, directory, operation, wrong_directory=None,
+                  object_leaves=(LEAVES[0], LEAVES[2])):
     wire = b'DMSR' + bytes((1, operation, 0, 0))
     wire += b''.join(n.encode('ascii').ljust(64, b'\0') for n in LEAVES)
     wire += identity(k, wrong_directory or directory)
-    for name in (LEAVES[0], LEAVES[2]):
+    for name in object_leaves:
         p = directory / name
         data = p.read_bytes()
         wire += identity(k, p) + struct.pack('<II', len(data) >> 32, len(data) & 0xffffffff)

@@ -352,6 +352,8 @@ int dms_test_read_scope(void)
 #ifndef _WIN32
     check(dms_read_scope_create_rotation(one) == NULL,
           "POSIX does not claim exclusive rotation capability");
+    check(dms_read_scope_create_activation(one, three, 1) == NULL,
+          "POSIX does not claim strict activation capability");
     check(dms_read_scope_create_preparation(three, 1) == NULL,
           "POSIX does not claim strict preparation capability");
     check(dms_read_scope_create_recovery_move(one, 1) == NULL,

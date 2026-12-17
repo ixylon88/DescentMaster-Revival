@@ -7,7 +7,7 @@ static int pair(const DmsActivationOps *ops,
            ops->matches(ops->context, DMS_ACT_STAGE, stage_name);
 }
 
-DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops)
+static DmsActivationResult rotate(const DmsActivationOps *ops, int rollback)
 {
     if (!ops || !ops->matches || !ops->move_no_replace ||
         !pair(ops, DMS_ACT_SLOT, DMS_ACT_TEMP))
@@ -24,6 +24,8 @@ DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops)
         return pair(ops, DMS_ACT_BACKUP, DMS_ACT_SLOT) ?
             DMS_ACT_COMPLETE : DMS_ACT_RECOVERY_REQUIRED;
 
+    if (!rollback) return DMS_ACT_RECOVERY_REQUIRED;
+
     /* A failed API call is not proof nothing changed. Roll back only
        with both known objects at their expected names. No replace
        makes a newly occupied canonical slot an unconditional hold. */
@@ -33,6 +35,16 @@ DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops)
         return DMS_ACT_RECOVERY_REQUIRED;
     return pair(ops, DMS_ACT_SLOT, DMS_ACT_TEMP) ?
         DMS_ACT_ROLLED_BACK : DMS_ACT_RECOVERY_REQUIRED;
+}
+
+DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops)
+{
+    return rotate(ops, 1);
+}
+
+DmsActivationResult dms_activation_rotate_hold_gap(const DmsActivationOps *ops)
+{
+    return rotate(ops, 0);
 }
 
 static int known(DmsRecoveryObservation o)
