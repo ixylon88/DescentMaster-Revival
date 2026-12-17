@@ -95,5 +95,21 @@ replacement, timestamp, priority and installation directory change.
 
 Local Linux GCC 14.2 strict C89/UBSan: 332/332 structure, 106/106
 scope, 2332/2332 review, 16038/16038 archive checks. Python syntax
-checked. Native matrix is wired into CI; results pending. No private
-save files or original-game execution in this increment.
+checked.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50083542566)
+for code commit `c856fac96cec55c9365bcc3fab0a2a9f97118cd1`
+passed GCC/Linux and MSVC/x86. Native confirmation **49/49**
+observations: 8 Save matched, 3 Restore matched, 1 maximum-scope
+Restore matched, 2 cancelled, 10 unavailable, 25 stale.
+407/407 native activation capability checks (two new no-I/O cases),
+89/89 prior V2 recovery and 84/84 preparation observations; prior
+40/40 recovery-pair, 43/43 Save and 34/34 Restore cases. Both hosts
+332/332 structure, 53/53 edit/copy, 2332/2332 review, 16038/16038
+archive. Scope GCC 106/106, MSVC 89/89. V1/V2 codec counts GCC
+2922/7059, MSVC 2921/7056 (wide-host-only cases omitted).
+[Experimental Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50083542489)
+passed without executing this modern Win32 diagnostic. The first
+MSVC /WX build flagged possible uninitialized game-directory evidence;
+explicit initialization fixed the warning before the successful run.
+No private save files or original-game execution in this increment.
