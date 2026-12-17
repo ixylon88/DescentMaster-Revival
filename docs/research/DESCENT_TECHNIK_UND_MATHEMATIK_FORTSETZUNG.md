@@ -3907,6 +3907,54 @@ und verbrauchtes Angebot bestanden. MSVC 22122/22122 Archiv,
 grün (ohne moderne native V2-Archivdiagnose).
 Keine privaten Referenzdaten oder Originalspielausführung in diesem Schritt.
 
+## PR #213 – Handle-gebundene Schema-2-Archivierung
+
+![Receipt-only Rename mit gehaltenen und abschließend geprüften Bindungen](figures/d1-recovery-archive-move-v2.svg)
+
+Die Bestätigung aus PR #212 bleibt rein lesend. Neu ist der
+separate Ausführungspfad, der das gezeigte Angebot verbraucht und
+in einem frischen strikten Scope erneut überprüft. Nur der aktive
+Receipt wird von der ersten Datenöffnung an exklusiv mit DELETE-Recht
+erworben; Original, Stage, Ressourcen und Restore-Quelle bleiben
+lesend gehalten. Der Scope hat weiterhin höchstens 12/13 Bindungen.
+Nach erneuter vollständiger *bisher implementierter* unabhängiger
+Paar-/Intent- und Evidenzprüfung und passender ausdrücklicher Auswahl
+erlaubt der Handoff keine neuen Pfadöffnungen mehr. Ein einzelner
+No-Replace-Rename bewegt ausschließlich den Receipt an den fest
+ausgewählten Archiv-Leaf. Die frühere relative Win32-Fähigkeitsprobe
+(PR #198) wurde verweigert; daher von Anfang an absoluter Zielpfad,
+gehaltene Verzeichnis-ID und Vor-/Nachkontrolle, kein Fallback.
+Die Garantie erstreckt sich nicht auf die gesamte Auflösung der
+Vorfahren. Original, Stage und Backup werden weder bewegt noch gelöscht.
+
+Nach erfolgreichem Native-Call liest derselbe gehaltene Receipt-Stream
+seine 384 Bytes erneut, ohne erneute Datenöffnung am Ziel. Auch
+Original/Stage und gegebenenfalls die Restore-Quelle werden erneut
+vollständig gehasht. Der Scope überprüft die Identität am tatsächlichen
+Archivnamen, die Abwesenheit von DMSRCV.BIN und alle unveränderten
+Pfadbindungen bis zum Schließen. Lediglich beim kontrolliert bewegten
+Receipt ist wie zuvor die Windows-Tunneling-Ausnahme für die
+Erstellungszeit zulässig; keine Lockerung für die anderen Dateien.
+Nur bei vollständigem Endbefund lautet das separate Ergebnis COMPLETED.
+Eine zwischenzeitliche Belegung des Ziels wird nicht überschrieben;
+ein neu belegter aktiver Leaf nach erfolgreichem Move verhindert den
+Abschluss. REFUSED/UNVERIFIED bedeuten keinen automatischen Retry
+und keine Rückabwicklung. Die tatsächliche Spielzustandsvalidierung
+bleibt INCOMPLETE (pending 3/3), keine produktive Schreibfreigabe,
+keine Aussage zur Stromausfallpersistenz.
+
+**Reproduktion:** [PR #213](https://github.com/ixylon88/DescentMaster-Revival/pull/213),
+[Format-/Vertragsdokument](../file-formats/D1_RECOVERY_ARCHIVE_MOVE_V2.md),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[gemeinsamer Rename-Helper](../../modern/platform/dms_rename_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[synthetische Scope-Probe](../../modern/tests/test_activation_win32.c),
+[End-to-End-Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py)
+mit `--execute-archive`. Lokal GCC 14.2 C89 mit UBSan:
+332/332 Struktur, 111/111 Scope, 22122/22122 Archivmodell,
+2332/2332 Review. Python-Syntax geprüft. Native Windows-Fälle
+in CI vorgesehen; keine privaten Referenzdaten oder Originalspielausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3945,7 +3993,9 @@ Keine privaten Referenzdaten oder Originalspielausführung in diesem Schritt.
    frisch überprüften Bestätigung; noch ohne Move.
    PR #212 ergänzt die lesende Bestätigung der beiden terminalen
    Archivangebote anhand desselben explizit ausgewählten Archivziels.
-   Durchgehende Stage-Erzeugung, tatsächlicher Schema-2-Archiv-Move und
+   PR #213 bindet die explizite Auswahl an einen frischen gehaltenen
+   Scope und einen einzigen no-replace Receipt-Rename mit Endbefund.
+   Durchgehende Stage-Erzeugung, tatsächliche Gap-Rückführung und
    aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
