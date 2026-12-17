@@ -81,5 +81,17 @@ deterministic scope/helper tests, not injected end-to-end DGSS races.
 Local GCC 14.2 strict C89/UBSan using workflow sources and flags plus
 `-fsanitize=undefined`: structure 332/332, scope 111/111, archive model
 22122/22122, review/return model 2842/2842. Python syntax checked.
-Native Windows tests pending CI; no private samples or original-game
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50103992848)
+for code commit `b7bfdb18af5e94a606586760648e3b7faae42e95`:
+GCC/Linux and MSVC/x86 passed. **53/53 native return execution cases**:
+8 Save, 3 Restore, 1 maximum-scope Restore, 1 compatible receipt
+reader and 1 compatible Stage reader COMPLETED (14 actual moves).
+2 CANCELLED, 10 UNAVAILABLE and 27 STALE (39 without move).
+All directory snapshot and byte/ID comparisons passed. Native handle
+capability 613/613 (112 more checks than #213), MSVC scope 93/93,
+review/return 2842/2842 and archive 22122/22122. V2 preparation 84/84,
+recovery 89/89, read-only gap confirmation 49/49, read-only archive 66/66
+and archive execution 70/70 passed again.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50103992757)
+passed (without native V2 execution). No private samples or original-game
 execution.

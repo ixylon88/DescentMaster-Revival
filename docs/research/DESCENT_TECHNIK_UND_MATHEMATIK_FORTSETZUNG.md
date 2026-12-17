@@ -4019,7 +4019,20 @@ Stromausfallgarantie) bleiben unverändert.
 mit `--execute-return`. Lokal GCC 14.2 C89/UBSan:
 332/332 Struktur, 111/111 Scope, 22122/22122 Archivmodell,
 2842/2842 Review/Rückführung. Python-Syntax und SVG-XML geprüft.
-Windows-CI noch ausstehend; keine privaten Referenzdaten oder
+**CI (Code-Commit `b7bfdb18af5e94a606586760648e3b7faae42e95`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50103992848)
+GCC/Linux und MSVC/x86 grün. **53/53 native Rückführungsfälle**:
+8 Save, 3 Restore, 1 Restore mit maximalem Scope sowie je 1
+kompatibler lesender Receipt-/Stage-Handle COMPLETED, insgesamt
+**14 echte Backup-zu-Slot-Renames**. 2 CANCELLED, 10 UNAVAILABLE,
+27 STALE (39 ohne Move-Versuch). Alle Verzeichnis-, Byte- und
+Datei-ID-Vergleiche bestanden. 613/613 native Handle-Fähigkeitsprüfungen
+(112 mehr als #213), 93/93 nativer MSVC-Scope, 2842/2842 Review,
+22122/22122 Archivmodell. V2-Vorbereitung 84/84, Recovery 89/89,
+lesende Gap-Bestätigung 49/49, lesende Archivbestätigung 66/66,
+Archiv-Ausführung 70/70 erneut bestanden.
+[Legacy Open-Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50103992757)
+grün (ohne native V2-Ausführung). Keine privaten Referenzdaten oder
 Originalspielausführung.
 
 ## Nächste Forschungsarbeit zu Issue #54
