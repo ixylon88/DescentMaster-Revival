@@ -2892,6 +2892,126 @@ Produktionsverzeichnisse.
 [Modellprüfung](../../modern/tests/test_activation_sequence.c) und
 [Win32-Fähigkeitstest](../../modern/tests/test_activation_win32.c).
 
+## PR #199 – Gehaltene Validierungsstreams an die Rotation übergeben
+
+Die getrennten Versuche aus PR #197 und #198 werden in einem
+experimentellen nativen Lesekontext zusammengeführt. Die Berechtigung
+DELETE für die spätere Umbenennung muss schon beim ersten
+Öffnen des Originals bzw. beim Erzeugen der Stage erworben werden;
+wir können sie nicht erst nach der Validierung durch erneutes
+Öffnen gewinnen. Der explizite Win32-Kontext erhält für das
+Original GENERIC_READ | DELETE, für die Stage GENERIC_READ |
+GENERIC_WRITE | DELETE, beide mit Sharing 0. Die Ressourcen
+behalten ihren gewöhnlichen Nur-Lesezugriff. Reparse-Dateien und
+Mehrfachverlinkung werden bei den Rotationsobjekten zurückgestellt.
+Auf POSIX wird diese exklusive Rotationsfähigkeit nicht behauptet.
+
+![Geprüfte Handles und Recovery-Klassifikation nach Prozessabbruch](figures/d1-activation-handoff.svg)
+
+Das terminale Handoff verlangt eine stabile Sitzung, einen
+freigegebenen Originalstream und eine versiegelte Stage. Es liefert
+die identischen FILE-Zeiger; über _get_osfhandle und _fileno kann
+der native Versuch dieselben Handles für die No-Clobber-Umbenennung
+benutzen. Die Besitzrechte verbleiben vollständig beim Kontext.
+Ein erneuter Parserzugriff nach Handoff ist eine dauerhafte Sperre,
+nicht ein erneutes Öffnen. Beim abschließenden Finish werden die
+zwei beobachteten Endnamen gegen die ursprünglich gespeicherten
+Dateiidentitäten und Metadaten geprüft; alle übrigen Ressourcen
+und gemerkten Absenzen werden weiterhin unverändert kontrolliert.
+Eine Namensänderung ist kein neuer Validierungs-Cache-Eintrag.
+Ungewisse Endnamen werden zurückgestellt. Die Beobachtung
+einer stabilen Dateibindung kann auch mit einer zurückgehaltenen
+Aktivierung zusammenfallen, etwa wenn das Original im Backup,
+die Stage temporär und ein neuer fremder Spielstand am Slot liegt.
+
+**Abbruch und Neustart:** Mit dem Ende eines Prozesses endet auch der
+Schutz seiner Handles. Ein zukünftiger persistenter, vor der ersten
+Umbenennung exklusiv erzeugter und geflushter Beleg muss die
+Namen, die beiden Objektidentitäten und unabhängige Inhaltsprüfungen
+sowie den Installations-/Verzeichniskontext dokumentieren. Nach einem
+Neustart muss alles mit neu gehaltenen Handles beobachtet werden.
+Ein Name, Zeitstempel, eine alte Datei-ID oder ein gespeicherter
+Phasenmarker beweist allein keine Identität. Der neue C89-Klassifikator
+setzt einen bereits verifizierten Beleg voraus und liefert ausschließlich
+eine Einordnung, keine Aktion.
+
+Mit den fünf möglichen Beobachtungen (frei, Original O, Stage S,
+fremd X, unbekannt) an drei Namen und zwei Zuständen der
+Belegverifikation entstehen \(2\cdot5^3=250\) Kombinationen.
+Nur vier vollständig beobachtete Formen mit verifiziertem
+Beleg erhalten eine der spezifischen Einordnungen: Original am Slot
+(vorher oder nach Rollback), Original im Backup bei freiem Slot,
+Stage am Slot oder fremder Slot bei gesicherten Original- und
+Stage-Dateien. Jede übrige Form bleibt ungeklärt,
+inkonsistent oder unverifiziert. **Kein** Ergebnis löst automatisch
+eine Umbenennung, einen Löschvorgang oder eine Freigabe aus.
+Der persistente Beleg selbst, seine dauerhafte Ablage und Wiederaufnahme
+nach tatsächlichem Prozessabbruch sind noch nicht implementiert.
+
+| Lokale Prüfungen (GCC 14.2, C89, UBSan) | Ergebnis |
+|---|---:|
+| Rotationsmodell einschließlich 251 Recovery-Prüfungen | 966/966 |
+| Nativer Lesekontext (POSIX) | 91/91 |
+| Struktur | 332/332 |
+| Unabhängige Guarded-Review-Vergleiche | 33/33 |
+| Synthetische Stage-Vorbereitung | 8/8 |
+| Synthetische Ladetest-Vorbereitung | 5/5 |
+| Reale Spielstände aktiviert | 0 |
+
+Die nativen Windows-Tests verwenden dieselbe zuvor getestete
+No-Clobber-Rotation mit absolutem Ziel in isolierten Ein-Byte-Fixtures,
+nun zusätzlich mit Original- und Stage-Streams aus dem Lesekontext.
+Sie prüfen die drei Rotationsausgänge und terminale Parser-/Seal-/
+Abhängigkeits-Sperren. Der lokale Lauf fand unter Linux statt;
+der Windows-Befund wird separat über CI erfasst. Der erste gemeinsame
+MSVC-Build stoppte aufgrund der bereits vorhandenen C4018-Warnung im
+Vertex-Leser, die durch /WX zum Fehler wurde. Die nachgezogene explizite
+long-Typumwandlung verändert das Produkt (maximal 43.200 Byte) nicht;
+26/26 gezielte Vertex-Prüfungen bestanden.
+
+Der darauf folgende native Lauf erreichte die Rotation; 120/121
+Prüfungen bestanden. Eine terminale Metadatenprüfung wurde
+zurückgestellt. Windows-Dateisysteme können beim erneuten Verwenden
+eines Namens dessen frühere Erstellungszeit übernehmen (File
+Tunneling; siehe Microsoft-Quellen im technischen Detaildokument).
+Der nachgeschärfte Versuch misst nun vor und nach der Rotation
+die Erstellungszeit beider gehaltenen Dateiobjekte und setzt
+den Originalzeitpunkt gezielt auf einen deutlich anderen Wert.
+Nur für tatsächlich unter einem anderen Namen beobachtete
+Rotationsobjekte darf beim terminalen Finish die Erstellungszeit
+vom ursprünglichen Wert abweichen, solange die beiden aktuellen
+Beobachtungen übereinstimmen und Datei-ID, Volume, Größe, Linkzahl
+und die bisherigen Schreibzeitregeln weiterhin erfüllt sind.
+Ein eigenes Bitfeld weist eine solche Änderung aus. Keine Lockerung
+vor Handoff oder für Ressourcen; der native Befund ist separat
+zu verifizieren.
+
+Die tatsächliche
+Schreibfreigabe und die Absicherung beliebiger Verzeichnisvorfahren
+bleiben offen; kein neuer Spieltest.
+
+**Ausgeführte native Nachprüfung:** Der
+[dritte Windows-CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/49939548273)
+bestand 74/74 native Kontext-, 966/966 Modell- und 133/133 native
+Aktivierungsprüfungen. Beim erfolgreichen Umbenennen wurde tatsächlich
+eine Änderung der Erstellungszeit der Stage beobachtet (Maske 2);
+bei Kollision und Rollback blieb die Maske 0. Ursprüngliche
+Dateiidentitäten, Größe, Linkzahl und Inhalte der gehaltenen
+Ein-Byte-Objekte blieben erhalten. Das stimmt mit dem möglichen
+File-Tunneling-Verhalten überein. Die drei getrennten Abschlussbefunde
+waren stabil (je drei Datenöffnungen, eine gemerkte Absenz und eine
+Stage-Wiederverwendung); die Kollision blieb trotzdem
+RECOVERY_REQUIRED. Keine Schlussfolgerung über den dauerhaften
+Recovery-Beleg oder reale Spielstände.
+
+**Reproduktion:** [PR #199](https://github.com/ixylon88/DescentMaster-Revival/pull/199),
+[technische Spezifikation](../file-formats/D1_ACTIVATION_HANDOFF.md),
+[Lesekontext](../../modern/platform/dms_read_scope.c),
+[interne Handoff-Schnittstelle](../../modern/platform/dms_read_scope_stage_internal.h),
+[Recovery-Klassifikator](../../modern/platform/dms_activation_sequence.c),
+[Modellprüfung](../../modern/tests/test_activation_sequence.c) und
+[Win32-Fähigkeitstest](../../modern/tests/test_activation_win32.c).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -2906,8 +3026,11 @@ Produktionsverzeichnisse.
    bleibt sogar der ursprüngliche Stage-Datenhandle bis Finish
    geöffnet. PR #198 untersucht dazu eine handle-gebundene
    No-Clobber-Rotation mit modellierter Rückabwicklung und separatem
-   modernem Win32-Fähigkeitstest. Integration der Halte- und
-   Recovery-Verträge sowie Legacy-/Dateisystemgrenzen bleiben offen;
+   modernem Win32-Fähigkeitstest. PR #199 verbindet die gehaltenen
+   Streams in einem separaten experimentellen Kontext und führt
+   einen ausschließlich lesenden Recovery-Klassifikator ein. Persistenter
+   Beleg, Prozessabbruchtests, Produktions-Verzeichnisbindung und
+   Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen
    HOLD_ALTERNATIVE-Fall anhand des ursprünglichen KI-Pfadvertrags

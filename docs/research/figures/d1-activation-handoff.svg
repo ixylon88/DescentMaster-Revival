@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="745" viewBox="0 0 1100 745" role="img" aria-labelledby="title desc">
+  <title id="title">Durchgehende Datenhandles und Wiederanlauf nach Prozessabbruch</title>
+  <desc id="desc">Original und Stage erwerben beim Öffnen DELETE und bleiben identisch bis zum terminalen Ende. Parser wird bei Handoff gesperrt; Ressourcen bleiben gehalten. Nach einem Abbruch werden drei Namen mit einem künftig verifizierten Beleg verglichen, ohne automatisch zu schreiben.</desc>
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#526580"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#21354d;font-size:17px}
+      .h{font-size:27px;font-weight:700}.t{font-size:20px;font-weight:700}.s{font-size:15px}.sm{font-size:14px}.a{stroke:#526580;stroke-width:2;fill:none;marker-end:url(#arr)}.o{fill:#e5edfc;stroke:#7192c7}.g{fill:#e5f6ed;stroke:#62a581}.x{fill:#fae5e0;stroke:#b86153}.e{fill:#f0f3f7;stroke:#a7b5c7;stroke-dasharray:5 4}.b{stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1100" height="745" rx="18" fill="#f7faff"/>
+  <text x="35" y="49" class="h">Dieselben Handles bis zur Aktivierung – Recovery bleibt lesend</text>
+  <text x="35" y="76" class="s">Issue #54 · experimentelle Übergabe des nativen Lesekontexts</text>
+  <rect x="30" y="98" width="1040" height="269" rx="14" fill="white" stroke="#d1dcea"/>
+  <text x="50" y="131" class="t">1  Ein gemeinsamer Kontext, kein erneutes Öffnen</text>
+  <g text-anchor="middle">
+    <rect x="53" y="153" width="265" height="70" rx="11" class="o b"/>
+    <text x="185" y="178" font-weight="700">Original öffnen</text><text x="185" y="202" class="s">READ + DELETE · Share 0</text>
+    <rect x="53" y="239" width="265" height="70" rx="11" class="g b"/>
+    <text x="185" y="264" font-weight="700">Stage erzeugen und Seal</text><text x="185" y="288" class="s">R/W + DELETE · Share 0</text>
+    <path d="M319 188H358" class="a"/><path d="M319 274H358" class="a"/>
+    <rect x="360" y="153" width="202" height="156" rx="11" fill="#eaf6ee" stroke="#77a987"/>
+    <text x="461" y="212" font-weight="700">Unabhängig prüfen</text>
+    <text x="461" y="237" class="s">gleiche FILE-Zeiger</text><text x="461" y="258" class="s">Ressourcen + Fehlpfade</text>
+    <path d="M563 231H602" class="a"/>
+    <rect x="604" y="153" width="210" height="156" rx="11" fill="#fff2d9" stroke="#c5a35c"/>
+    <text x="709" y="206" font-weight="700">Handoff</text><text x="709" y="231" class="s">Parser ab jetzt gesperrt</text><text x="709" y="255" class="s">dieselben Handles</text>
+    <path d="M815 231H853" class="a"/>
+    <rect x="855" y="153" width="193" height="156" rx="11" class="g b"/>
+    <text x="951" y="200" font-weight="700">Rotation + Finish</text><text x="951" y="225" class="s">No replace</text>
+    <text x="951" y="248" class="s">Endbindungen prüfen</text><text x="951" y="270" class="s">dann schließen</text>
+    <path d="M67 333H1031" stroke="#28825d" stroke-width="4" stroke-linecap="round"/>
+    <text x="550" y="352" class="sm">Original, Stage und Ressourcen bleiben bis zur terminalen Prüfung gehalten.</text>
+  </g>
+  <rect x="30" y="381" width="1040" height="338" rx="14" fill="white" stroke="#d1dcea"/>
+  <text x="50" y="414" class="t">2  Nach einem Abbruch: nur die vorgefundenen Identitäten einordnen</text>
+  <text x="50" y="439" class="s">Voraussetzung: künftig verifizierter persistenter Beleg und frische, gehaltene Inhaltsprüfungen.</text>
+  <g text-anchor="middle">
+    <text x="280" y="473" font-weight="700">Slot</text>
+    <text x="435" y="473" font-weight="700">Backup</text>
+    <text x="590" y="473" font-weight="700">Temporär</text>
+    <text x="830" y="473" font-weight="700">Beobachteter Zustand</text>
+    <g transform="translate(0 485)">
+      <rect x="215" width="130" height="39" rx="8" class="o b"/><text x="280" y="25">O</text>
+      <rect x="370" width="130" height="39" rx="8" class="e b"/><text x="435" y="25">frei</text>
+      <rect x="525" width="130" height="39" rx="8" class="g b"/><text x="590" y="25">S</text>
+      <text x="830" y="25" class="s">Original am Slot</text>
+    </g>
+    <g transform="translate(0 530)">
+      <rect x="215" width="130" height="39" rx="8" class="e b"/><text x="280" y="25">frei</text>
+      <rect x="370" width="130" height="39" rx="8" class="o b"/><text x="435" y="25">O</text>
+      <rect x="525" width="130" height="39" rx="8" class="g b"/><text x="590" y="25">S</text>
+      <text x="830" y="25" class="s">Original im Backup</text>
+    </g>
+    <g transform="translate(0 575)">
+      <rect x="215" width="130" height="39" rx="8" class="g b"/><text x="280" y="25">S</text>
+      <rect x="370" width="130" height="39" rx="8" class="o b"/><text x="435" y="25">O</text>
+      <rect x="525" width="130" height="39" rx="8" class="e b"/><text x="590" y="25">frei</text>
+      <text x="830" y="25" class="s">Stage am Slot</text>
+    </g>
+    <g transform="translate(0 620)">
+      <rect x="215" width="130" height="39" rx="8" class="x b"/><text x="280" y="25">X</text>
+      <rect x="370" width="130" height="39" rx="8" class="o b"/><text x="435" y="25">O</text>
+      <rect x="525" width="130" height="39" rx="8" class="g b"/><text x="590" y="25">S</text>
+      <text x="830" y="25" class="s">Fremder Slot erhalten</text>
+    </g>
+    <text x="550" y="693" class="s" font-weight="700" fill="#a24539">Unbekannt, widersprüchlich oder Beleg fehlt: anhalten. Kein automatischer Schreibvorgang.</text>
+  </g>
+</svg>

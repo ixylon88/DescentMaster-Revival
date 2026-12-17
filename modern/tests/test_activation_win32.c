@@ -6,7 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <io.h>
 #include "../platform/dms_activation_sequence.h"
+#include "../platform/dms_read_scope_stage_internal.h"
 
 typedef struct Fixture {
     char dir[MAX_PATH];
@@ -230,7 +232,7 @@ static int initialize(Fixture *f, int index)
 static void cleanup(Fixture *f)
 {
     static const char *const leaves[] = {
-        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin"
+        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin"
     };
     char full[MAX_PATH];
     unsigned int i;
@@ -353,11 +355,137 @@ static void test_relative(void)
     cleanup(&f);
 }
 
+/* Exercise the real retained C streams as native move operands. No
+   DGSS path is accepted, and no actual production save is activated. */
+static void test_scope_rotation(int mode)
+{
+    Fixture f;
+    DmsReadScope *scope = NULL;
+    DmsReadScopeReport report;
+    DmsReadAccess *access;
+    DmsActivationResult result;
+    DmsReadScopeStatus status;
+    FILE *original, *writer, *reader, *old_stream, *stage_stream;
+    HANDLE h;
+    char slot[MAX_PATH], stage[MAX_PATH], backup[MAX_PATH];
+    char dependency[MAX_PATH], missing[MAX_PATH];
+    int created, ready;
+    BY_HANDLE_FILE_INFORMATION before[2], after[2];
+    unsigned int expected_mask = 0;
+    SYSTEMTIME old_date;
+    FILETIME old_time;
+    ready = initialize(&f, 10 + mode);
+    check(ready, "initialize scoped rotation fixture");
+    if (!ready) { cleanup(&f); return; }
+    /* Make the original creation timestamp visibly different. This
+       can expose file tunneling when the stage inherits the slot name. */
+    memset(&old_date, 0, sizeof(old_date));
+    old_date.wYear = 2000; old_date.wMonth = 1; old_date.wDay = 1;
+    check(SystemTimeToFileTime(&old_date, &old_time) &&
+          SetFileTime(f.object[0], &old_time, NULL, NULL),
+          "set distinct original creation timestamp");
+    close_objects(&f);
+    path(&f, f.leaf[0], slot);
+    path(&f, f.leaf[1], backup);
+    path(&f, f.leaf[2], stage);
+    path(&f, "dependency.bin", dependency);
+    path(&f, "missing.bin", missing);
+    check(DeleteFileA(stage), "remove synthetic unvalidated stage");
+    h = create_byte(&f, "dependency.bin", 'D');
+    check(h != INVALID_HANDLE_VALUE, "create synthetic resource");
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    scope = dms_read_scope_create_rotation(slot);
+    check(scope != NULL, "create explicit rotation-capable read scope");
+    if (!scope) { cleanup(&f); return; }
+    access = dms_read_scope_access(scope);
+    original = access->open(access->context, slot);
+    ready = original && fgetc(original) == 'O' && fgetc(original) == EOF;
+    if (original) ready = access->close(access->context, original) == 0 && ready;
+    check(ready, "validate original through scoped stream");
+    reader = access->open(access->context, dependency);
+    ready = reader && fgetc(reader) == 'D';
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "hold read-only dependency");
+    check(!access->open(access->context, missing), "cache missing dependency");
+    writer = dms_read_scope_stage_begin(scope, stage, &created);
+    ready = writer && created && fputc('S', writer) == 'S';
+    if (mode == 4) {
+        check(ready && !dms_read_scope_rotation_handoff(scope, stage, &old_stream,
+            &stage_stream) && !old_stream && !stage_stream,
+            "unsealed stage cannot enter rotation");
+        status = dms_read_scope_finish(scope, &report);
+        check(status == DMS_SCOPE_BUSY, "unsealed failure is sticky");
+        cleanup(&f); return;
+    }
+    ready = ready && dms_read_scope_stage_seal(scope, writer);
+    check(ready, "flush and seal rotation-capable stage");
+    reader = access->open(access->context, stage);
+    ready = reader && reader == writer && fgetc(reader) == 'S' && fgetc(reader) == EOF;
+    if (reader) ready = access->close(access->context, reader) == 0 && ready;
+    check(ready, "independently reread same stage stream");
+    ready = dms_read_scope_rotation_handoff(scope, stage, &old_stream, &stage_stream);
+    check(ready && old_stream == original && stage_stream == writer,
+          "handoff retains exact validated C streams");
+    if (!ready) { dms_read_scope_finish(scope, &report); cleanup(&f); return; }
+    /* Handles belong to the scope; this test borrows them only for the
+       existing native move callbacks (no new data open). */
+    f.object[0] = (HANDLE)_get_osfhandle(_fileno(old_stream));
+    f.object[1] = (HANDLE)_get_osfhandle(_fileno(stage_stream));
+    check(byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S'),
+          "native move operands are validated held objects");
+    if (mode == 3) {
+        check(!access->open(access->context, slot), "terminal handoff forbids parser reborrow");
+        status = dms_read_scope_rotation_finish(scope, slot, stage, &report);
+        check(status == DMS_SCOPE_BUSY, "terminal handoff violation held");
+    } else if (mode == 5) {
+        h = create_byte(&f, "missing.bin", 'M');
+        check(h != INVALID_HANDLE_VALUE, "new previously absent dependency");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        check(dms_read_scope_check(scope) == DMS_SCOPE_CHANGED,
+              "frozen scope still detects dependency substitution");
+        status = dms_read_scope_rotation_finish(scope, slot, stage, &report);
+        check(status == DMS_SCOPE_CHANGED && f.moves == 0, "dependency change held without move");
+    } else {
+        if (mode == 1) f.insert_move = 2;
+        if (mode == 2) f.refuse_move = 2;
+        ready = GetFileInformationByHandle(f.object[0], &before[0]) &&
+            GetFileInformationByHandle(f.object[1], &before[1]);
+        check(ready, "capture pre-rotation metadata");
+        result = rotate(&f);
+        check(result == (mode == 0 ? DMS_ACT_COMPLETE :
+              mode == 1 ? DMS_ACT_RECOVERY_REQUIRED : DMS_ACT_ROLLED_BACK),
+              "scope-backed rotation reports exact namespace outcome");
+        check(byte_is(f.object[0], 'O') && byte_is(f.object[1], 'S'),
+              "both original validated handles retain their bytes");
+        ready = ready && GetFileInformationByHandle(f.object[0], &after[0]) &&
+            GetFileInformationByHandle(f.object[1], &after[1]);
+        check(ready, "capture post-rotation metadata");
+        if (ready) {
+            if (mode != 2 && CompareFileTime(&before[0].ftCreationTime,
+                &after[0].ftCreationTime) != 0) expected_mask |= 1U;
+            if (mode == 0 && CompareFileTime(&before[1].ftCreationTime,
+                &after[1].ftCreationTime) != 0) expected_mask |= 2U;
+        }
+        status = dms_read_scope_rotation_finish(scope,
+            mode == 2 ? slot : backup, mode == 0 ? slot : stage, &report);
+        printf("Scope rotation mode %d: result=%d status=%d metadata mask=%u expected=%u opens=%u missing=%u reused=%u\n",
+            mode, (int)result, (int)status, report.rotation_creation_changed,
+            expected_mask, report.opened, report.missing, report.reused);
+        check(status == DMS_SCOPE_STABLE_OBSERVED && report.opened == 3 &&
+              report.missing == 1 && report.reused == 1 &&
+              report.rotation_creation_changed == expected_mask,
+              "finish checks final observed bindings and every dependency");
+    }
+    f.object[0] = f.object[1] = INVALID_HANDLE_VALUE;
+    cleanup(&f);
+}
+
 int main(void)
 {
     int mode;
     test_relative();
     for (mode = 0; mode < 6; ++mode) test_case(mode);
+    for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
     printf("Win32 handle activation capability: %d checks, %d failures\n",
            checks, failures);
     return failures ? 1 : 0;

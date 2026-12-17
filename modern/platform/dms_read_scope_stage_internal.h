@@ -14,4 +14,22 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *scope, const char *path,
     int *created);
 int dms_read_scope_stage_seal(DmsReadScope *scope, FILE *writer);
 
+/* Experimental Win32 rotation acquisition only; never used by the DGSS
+   diagnostic or editor. POSIX returns NULL: it cannot enforce the
+   equivalent sharing contract. The designated original and the sole
+   new stage acquire DELETE from their first native open, with sharing
+   zero. Other resources retain ordinary read-only access.
+
+   Handoff is terminal for parser borrows. It requires a stable scope,
+   an idle designated original and a sealed stage; the returned streams
+   remain owned by the scope. No validation or authorization is implied.
+   The caller's directory/namespace contract is separate. Finish with
+   the actually observed final names (or NULL on an uncertain outcome);
+   never silently rebind the parser cache or delete an artifact. */
+DmsReadScope *dms_read_scope_create_rotation(const char *original);
+int dms_read_scope_rotation_handoff(DmsReadScope *scope, const char *stage,
+    FILE **original_stream, FILE **stage_stream);
+DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *scope,
+    const char *original_name, const char *stage_name, DmsReadScopeReport *report);
+
 #endif

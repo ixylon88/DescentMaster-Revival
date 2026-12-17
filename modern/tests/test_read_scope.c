@@ -273,6 +273,16 @@ int dms_test_read_scope(void)
     finish(s, DMS_SCOPE_CHANGED, 1U, 0U, 0U);
 #endif
     stage_checks();
+#ifndef _WIN32
+    check(dms_read_scope_create_rotation(one) == NULL,
+          "POSIX does not claim exclusive rotation capability");
+#endif
+    s = dms_read_scope_create();
+    f = get(s, one);
+    check(f && put(s, f) == 0, "ordinary scope before invalid handoff");
+    check(!dms_read_scope_rotation_handoff(s, three, &f, &g) && !f && !g,
+          "ordinary scope cannot hand off rename operands");
+    finish(s, DMS_SCOPE_ARGUMENT, 1U, 0U, 0U);
     check(remove(one) == 0 && remove(two) == 0, "release allows cleanup");
     printf("Native read scope: %d checks, %d failures\n", checks, fails);
     return fails != 0;

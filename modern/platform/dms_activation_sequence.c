@@ -34,3 +34,30 @@ DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops)
     return pair(ops, DMS_ACT_SLOT, DMS_ACT_TEMP) ?
         DMS_ACT_ROLLED_BACK : DMS_ACT_RECOVERY_REQUIRED;
 }
+
+static int known(DmsRecoveryObservation o)
+{
+    return o == DMS_REC_ABSENT || o == DMS_REC_ORIGINAL ||
+           o == DMS_REC_STAGE || o == DMS_REC_OTHER;
+}
+
+DmsRecoveryState dms_activation_recovery_classify(int verified_receipt,
+    DmsRecoveryObservation slot, DmsRecoveryObservation backup,
+    DmsRecoveryObservation temporary)
+{
+    if (!verified_receipt) return DMS_REC_UNVERIFIED;
+    if (!known(slot) || !known(backup) || !known(temporary))
+        return DMS_REC_UNRESOLVED;
+    if (backup == DMS_REC_ABSENT && slot == DMS_REC_ORIGINAL &&
+        temporary == DMS_REC_STAGE)
+        return DMS_REC_ORIGINAL_IN_SLOT;
+    if (backup == DMS_REC_ORIGINAL) {
+        if (slot == DMS_REC_STAGE && temporary == DMS_REC_ABSENT)
+            return DMS_REC_STAGE_IN_SLOT;
+        if (temporary == DMS_REC_STAGE) {
+            if (slot == DMS_REC_ABSENT) return DMS_REC_ORIGINAL_IN_BACKUP;
+            if (slot == DMS_REC_OTHER) return DMS_REC_FOREIGN_SLOT;
+        }
+    }
+    return DMS_REC_INCONSISTENT;
+}
