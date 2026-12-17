@@ -11,6 +11,7 @@
 #include "../platform/dms_activation_sequence.h"
 #include "../platform/dms_activation_receipt.h"
 #include "../platform/dms_recovery_review.h"
+#include "../platform/dms_recovery_archive.h"
 #include "../platform/dms_read_scope_stage_internal.h"
 
 typedef struct Fixture {
@@ -112,21 +113,26 @@ static int directory_matches(const Fixture *f)
     return ok;
 }
 
-static int matches(void *ctx, DmsActivationObject object, DmsActivationName name)
+static int matches_handle_leaf(const Fixture *f, HANDLE object, const char *leaf)
 {
-    Fixture *f = (Fixture *)ctx;
     char full[MAX_PATH];
     HANDLE named;
     int ok;
     if (!directory_matches(f)) return 0;
-    path(f, f->leaf[name], full);
+    path(f, leaf, full);
     named = CreateFileA(full, FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (named == INVALID_HANDLE_VALUE) return 0;
-    ok = same_id(f->object[object], named);
+    ok = same_id(object, named);
     CloseHandle(named);
     return ok;
+}
+
+static int matches(void *ctx, DmsActivationObject object, DmsActivationName name)
+{
+    Fixture *f = (Fixture *)ctx;
+    return matches_handle_leaf(f, f->object[object], f->leaf[name]);
 }
 
 static int absent(const Fixture *f, const char *leaf)
@@ -137,10 +143,8 @@ static int absent(const Fixture *f, const char *leaf)
         GetLastError() == ERROR_FILE_NOT_FOUND;
 }
 
-static int move_no_replace(void *ctx, DmsActivationObject object,
-                           DmsActivationName dest)
+static int move_handle_no_replace(Fixture *f, HANDLE object, const char *leaf)
 {
-    Fixture *f = (Fixture *)ctx;
     FILE_RENAME_INFO *info;
     HANDLE other;
     DWORD size;
@@ -151,14 +155,14 @@ static int move_no_replace(void *ctx, DmsActivationObject object,
     f->move_error = ERROR_SUCCESS;
     if (!directory_matches(f)) return 0;
     if (f->moves == f->insert_move) {
-        other = create_byte(f, f->leaf[dest], 'X');
+        other = create_byte(f, leaf, 'X');
         check(other != INVALID_HANDLE_VALUE, "interloper creates previously absent name");
         if (other == INVALID_HANDLE_VALUE) return 0;
         CloseHandle(other);
     }
     if (f->moves == f->refuse_move) return 0;
-    path(f, f->leaf[dest], full);
-    destination = f->relative ? f->leaf[dest] : full;
+    path(f, leaf, full);
+    destination = f->relative ? leaf : full;
     count = MultiByteToWideChar(CP_ACP, 0, destination, -1, NULL, 0);
     if (count <= 0 || count > MAX_PATH) return 0;
     size = (DWORD)(sizeof(*info) + (size_t)count * sizeof(WCHAR));
@@ -169,7 +173,7 @@ static int move_no_replace(void *ctx, DmsActivationObject object,
     info->FileNameLength = (DWORD)((count - 1) * sizeof(WCHAR));
     ok = MultiByteToWideChar(CP_ACP, 0, destination, -1,
                             info->FileName, count) == count &&
-        SetFileInformationByHandle(f->object[object], FileRenameInfo,
+        SetFileInformationByHandle(object, FileRenameInfo,
                                    info, size);
     if (!ok) {
         f->move_error = GetLastError();
@@ -178,6 +182,13 @@ static int move_no_replace(void *ctx, DmsActivationObject object,
     }
     free(info);
     return ok && f->moves != f->ambiguous_move;
+}
+
+static int move_no_replace(void *ctx, DmsActivationObject object,
+                           DmsActivationName dest)
+{
+    Fixture *f = (Fixture *)ctx;
+    return move_handle_no_replace(f, f->object[object], f->leaf[dest]);
 }
 
 static DmsActivationResult rotate(Fixture *f)
@@ -235,7 +246,7 @@ static int initialize(Fixture *f, int index)
 static void cleanup(Fixture *f)
 {
     static const char *const leaves[] = {
-        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin", DMS_RECOVERY_RECEIPT_LEAF, "oldintent.bin"
+        "slot.bin", "backup.bin", "stage.tmp", "backup2.bin", "dependency.bin", "missing.bin", DMS_RECOVERY_RECEIPT_LEAF, "oldintent.bin", "DMSR0000.RCV"
     };
     char full[MAX_PATH];
     unsigned int i;
@@ -613,7 +624,7 @@ static int receipt_child(const char *token, const char *phase_text)
         phase_text[0] < '0' || phase_text[0] > '4') return 2;
     phase = phase_text[0] - '0';
     if (sscanf(token, "dms-activation-%lu-%lu-%d", &pid, &tick, &index) != 3 ||
-        index < 20 || index > 39) return 2;
+        index < 20 || index > 50) return 2;
     sprintf(canonical, "dms-activation-%lu-%lu-%d", pid, tick, index);
     if (strcmp(token, canonical)) return 2;
     memset(&f, 0, sizeof(f));
@@ -721,8 +732,9 @@ static int receipt_evidence(HANDLE h, DmsRecoveryProbe *p)
     return 1;
 }
 
-static void capture_probe(const Fixture *f, DmsRecoveryProbe *p,
-                          HeldRecoveryProbe *held, int move_capable)
+static void capture_probe_at(const Fixture *f, DmsRecoveryProbe *p,
+                             HeldRecoveryProbe *held, int move_capable,
+                             const char *receipt_leaf, DWORD receipt_access)
 {
     DmsActivationReceipt r;
     DmsReceiptId after;
@@ -732,7 +744,7 @@ static void capture_probe(const Fixture *f, DmsRecoveryProbe *p,
     for (i = 0; i < 3; ++i) held->name[i] = INVALID_HANDLE_VALUE;
     if (!directory_id(f, &p->directory)) return;
     p->directory_verified = 1;
-    held->receipt = receipt_open(f, DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ, OPEN_EXISTING);
+    held->receipt = receipt_open(f, receipt_leaf, receipt_access, OPEN_EXISTING);
     if (held->receipt == INVALID_HANDLE_VALUE)
         p->receipt_lookup = failed_lookup();
     else if (receipt_evidence(held->receipt, p))
@@ -756,6 +768,13 @@ static void capture_probe(const Fixture *f, DmsRecoveryProbe *p,
     }
     if (!directory_id(f, &after) || !dms_receipt_id_equal(&after, &p->directory))
         p->directory_verified = 0;
+}
+
+static void capture_probe(const Fixture *f, DmsRecoveryProbe *p,
+                          HeldRecoveryProbe *held, int move_capable)
+{
+    capture_probe_at(f, p, held, move_capable,
+                     DMS_RECOVERY_RECEIPT_LEAF, GENERIC_READ);
 }
 
 static DmsRecoveryState inspect_receipt(const Fixture *f)
@@ -987,6 +1006,195 @@ static void test_recovery_lifecycle(int mode)
     cleanup(&f);
 }
 
+/* Explicitly probe only the chosen fixed test leaf. Inaccessibility
+   is not the same thing as absence. No arbitrary pathname is accepted. */
+static DmsRecoveryLookup lookup_leaf(const Fixture *f, const char *leaf)
+{
+    HANDLE h;
+    if (!directory_matches(f)) return DMS_LOOKUP_UNKNOWN;
+    h = receipt_open(f, leaf, GENERIC_READ, OPEN_EXISTING);
+    if (h == INVALID_HANDLE_VALUE) return failed_lookup();
+    CloseHandle(h);
+    return DMS_LOOKUP_OBJECT;
+}
+
+static int validate_terminal_fixture(const Fixture *f, const DmsRecoveryProbe *p,
+                                     const HeldRecoveryProbe *held)
+{
+    DmsRecoveryReview r = dms_recovery_review(p);
+    if (r.state == DMS_REC_ORIGINAL_IN_SLOT)
+        return byte_is(held->name[DMS_ACT_SLOT], 'O') &&
+            byte_is(held->name[DMS_ACT_TEMP], 'S') &&
+            matches_handle_leaf(f, held->name[DMS_ACT_SLOT], f->leaf[DMS_ACT_SLOT]) &&
+            matches_handle_leaf(f, held->name[DMS_ACT_TEMP], f->leaf[DMS_ACT_TEMP]) &&
+            absent(f, f->leaf[DMS_ACT_BACKUP]);
+    if (r.state == DMS_REC_STAGE_IN_SLOT)
+        return byte_is(held->name[DMS_ACT_SLOT], 'S') &&
+            byte_is(held->name[DMS_ACT_BACKUP], 'O') &&
+            matches_handle_leaf(f, held->name[DMS_ACT_SLOT], f->leaf[DMS_ACT_SLOT]) &&
+            matches_handle_leaf(f, held->name[DMS_ACT_BACKUP], f->leaf[DMS_ACT_BACKUP]) &&
+            absent(f, f->leaf[DMS_ACT_TEMP]);
+    return 0;
+}
+
+static void capture_archive(const Fixture *f, DmsArchiveProbe *p,
+                            HeldRecoveryProbe *held, int move_capable)
+{
+    char leaf[DMS_ARCHIVE_LEAF_SIZE];
+    DmsReceiptId after;
+    memset(p, 0, sizeof(*p));
+    capture_probe_at(f, &p->recovery, held, 0, DMS_RECOVERY_RECEIPT_LEAF,
+                     GENERIC_READ | (move_capable ? DELETE : 0));
+    if (dms_recovery_archive_leaf(p->number, leaf))
+        p->destination = lookup_leaf(f, leaf);
+    if (validate_terminal_fixture(f, &p->recovery, held) &&
+        matches_handle_leaf(f, held->receipt, DMS_RECOVERY_RECEIPT_LEAF))
+        p->validation = DMS_ARCHIVE_VALIDATED;
+    if (!directory_id(f, &after) ||
+        !dms_receipt_id_equal(&p->recovery.directory, &after))
+        p->recovery.directory_verified = 0;
+}
+
+static void capture_archive_after(const Fixture *f, unsigned int number,
+                                  DmsArchiveAfter *after, HeldRecoveryProbe *held)
+{
+    char leaf[DMS_ARCHIVE_LEAF_SIZE];
+    DmsReceiptId id;
+    memset(after, 0, sizeof(*after));
+    after->number = number;
+    /* Only the test's valid, selected archive index reaches here. */
+    if (!dms_recovery_archive_leaf(number, leaf)) {
+        capture_probe(f, &after->archived, held, 0);
+        after->archived.directory_verified = 0;
+        return;
+    }
+    capture_probe_at(f, &after->archived, held, 0, leaf, GENERIC_READ);
+    after->active = lookup_leaf(f, DMS_RECOVERY_RECEIPT_LEAF);
+    if (!directory_id(f, &id) || !dms_receipt_id_equal(&after->archived.directory, &id))
+        after->archived.directory_verified = 0;
+}
+
+static void test_recovery_archive(int mode)
+{
+    Fixture f;
+    DmsArchiveProbe shown, fresh;
+    DmsArchiveAfter after;
+    DmsRecoveryProbe active;
+    HeldRecoveryProbe held;
+    DmsArchiveChoice choice;
+    DmsArchiveOffer offer;
+    DmsRecoveryConfirmation confirmation;
+    DmsRecoveryState terminal;
+    char leaf[DMS_ARCHIVE_LEAF_SIZE];
+    HANDLE foreign = INVALID_HANDLE_VALUE, h;
+    int ready, moved = 0, expect_move;
+    int phase = mode == 1 ? 2 : mode == 2 ? 1 : 0;
+
+    ready = initialize(&f, 40 + mode);
+    check(ready, "create synthetic archive fixture");
+    if (!ready) { cleanup(&f); return; }
+    close_objects(&f);
+    CloseHandle(f.directory); f.directory = INVALID_HANDLE_VALUE;
+    ready = launch_receipt_child(&f, phase, 0xd5U);
+    check(ready, "child stopped at selected activation boundary");
+    if (!ready) { cleanup(&f); return; }
+    f.directory = pin_receipt_directory(f.dir);
+    ready = f.directory != INVALID_HANDLE_VALUE && directory_matches(&f) &&
+        dms_recovery_archive_leaf(0, leaf);
+    check(ready, "pin archive directory and derive fixed destination");
+    if (!ready) { cleanup(&f); return; }
+
+    /* Mode 4: already occupied. Mode 10: occupied and inaccessible. */
+    if (mode == 4 || mode == 10) {
+        foreign = create_byte(&f, leaf, 'X');
+        check(foreign != INVALID_HANDLE_VALUE, "existing foreign archive leaf");
+        if (mode == 4 && foreign != INVALID_HANDLE_VALUE) {
+            CloseHandle(foreign); foreign = INVALID_HANDLE_VALUE;
+        }
+    }
+
+    capture_archive(&f, &shown, &held, 0);
+    if (mode == 8) shown.validation = DMS_ARCHIVE_NOT_VALIDATED;
+    offer = dms_recovery_archive_offer(&shown);
+    check(offer == (mode == 2 || mode == 4 || mode == 8 || mode == 10 ?
+          DMS_ARCHIVE_NONE : mode == 1 ? DMS_ARCHIVE_KEEP_STAGE : DMS_ARCHIVE_KEEP_ORIGINAL),
+          "only validated terminal state and unoccupied archive generate offer");
+    if (mode == 10)
+        check(shown.destination == DMS_LOOKUP_UNKNOWN, "blocked archive leaf is not absent");
+    if (foreign != INVALID_HANDLE_VALUE) CloseHandle(foreign);
+    release_probe(&held);
+
+    if (mode == 5) {
+        h = create_byte(&f, leaf, 'X');
+        check(h != INVALID_HANDLE_VALUE, "archive leaf appears during confirmation dialog");
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    } else if (mode == 7) {
+        check(replace_receipt_for_test(&f, &shown.recovery), "replace receipt during archive dialogue");
+    }
+    capture_archive(&f, &fresh, &held, 1);
+    if (mode == 8) fresh.validation = DMS_ARCHIVE_NOT_VALIDATED;
+    choice = mode == 3 ? DMS_ARCHIVE_CANCEL :
+        mode == 1 ? DMS_ARCHIVE_ACCEPT_STAGE : DMS_ARCHIVE_ACCEPT_ORIGINAL;
+    confirmation = dms_recovery_archive_confirm(&shown, &fresh, choice);
+    printf("Archive mode %d: confirmation=%d\n", mode, (int)confirmation);
+    check(confirmation == (mode == 3 ? DMS_CONFIRM_CANCELLED :
+        mode == 2 || mode == 4 || mode == 8 || mode == 10 ? DMS_CONFIRM_UNAVAILABLE :
+        mode == 5 || mode == 7 ? DMS_CONFIRM_STALE : DMS_CONFIRM_MATCHED),
+        "archive confirmation result");
+    expect_move = mode == 0 || mode == 1 || mode == 6 || mode == 9;
+    if (confirmation == DMS_CONFIRM_MATCHED && expect_move) {
+        ready = validate_terminal_fixture(&f, &fresh.recovery, &held) &&
+            matches_handle_leaf(&f, held.receipt, DMS_RECOVERY_RECEIPT_LEAF) &&
+            absent(&f, leaf);
+        check(ready, "fresh retained handles and free archive leaf");
+        if (ready) {
+            if (mode == 6) f.insert_move = 1;
+            moved = move_handle_no_replace(&f, held.receipt, leaf);
+            check(moved == (mode != 6), "handle-bound no-replace archive rename");
+            check(matches_handle_leaf(&f, held.receipt,
+                 moved ? leaf : DMS_RECOVERY_RECEIPT_LEAF) &&
+                 validate_terminal_fixture(&f, &fresh.recovery, &held),
+                 "receipt identity and both terminal game files preserved");
+        }
+    }
+    release_probe(&held);
+    check(f.moves == (expect_move ? 1 : 0), "only explicit matched archive attempts rename");
+
+    if (moved) {
+        if (mode == 9) {
+            h = create_byte(&f, DMS_RECOVERY_RECEIPT_LEAF, 'N');
+            check(h != INVALID_HANDLE_VALUE, "new active leaf appears after archive rename");
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        }
+        capture_archive_after(&f, 0, &after, &held);
+        check(dms_recovery_archive_completed(&fresh, &after) == (mode != 9),
+              "final archive evidence requires active-name absence");
+        check(dms_recovery_same_evidence(&fresh.recovery, &after.archived),
+              "archived receipt retains exact ID and contents; terminal files unchanged");
+        release_probe(&held);
+        capture_probe(&f, &active, &held, 0);
+        check(dms_recovery_review(&active).discovery ==
+              (mode == 9 ? DMS_DISC_RECEIPT_INVALID : DMS_DISC_NO_RECEIPT),
+              "active discovery after archive does not read archives as new intent");
+        release_probe(&held);
+    } else {
+        capture_probe(&f, &active, &held, 0);
+        terminal = mode == 2 ? DMS_REC_ORIGINAL_IN_BACKUP : DMS_REC_ORIGINAL_IN_SLOT;
+        check(dms_recovery_review(&active).state == terminal &&
+              dms_recovery_same_evidence(&fresh.recovery, &active),
+              "active receipt and files remain after blocked or declined archive");
+        release_probe(&held);
+        if (mode == 4 || mode == 5 || mode == 6 || mode == 10) {
+            h = receipt_open(&f, leaf, GENERIC_READ, OPEN_EXISTING);
+            check(byte_is(h, 'X'), "foreign archive file remains unchanged");
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        } else {
+            check(absent(&f, leaf), "no archive created by decline or stale confirmation");
+        }
+    }
+    cleanup(&f);
+}
+
 int main(int argc, char **argv)
 {
     int mode;
@@ -998,6 +1206,7 @@ int main(int argc, char **argv)
     for (mode = 0; mode < 6; ++mode) test_scope_rotation(mode);
     for (mode = 0; mode < 10; ++mode) test_receipt_crash(mode);
     for (mode = 0; mode < 8; ++mode) test_recovery_lifecycle(mode);
+    for (mode = 0; mode < 11; ++mode) test_recovery_archive(mode);
     printf("Win32 handle activation capability: %d checks, %d failures\n",
            checks, failures);
     return failures ? 1 : 0;

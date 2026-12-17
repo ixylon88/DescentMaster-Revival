@@ -3168,6 +3168,86 @@ vollständig geprüft.
 Produktions-UI, vollständige Recovery-Validierung, Belegarchivierung,
 Verzeichnisverankerung und Stromausfall bleiben offen.
 
+### PR #202 – Sichere Archivierung des abgeschlossenen Recovery-Intents
+
+Bisher blieb der aktive Beleg nach jedem Versuch erhalten.
+Nun untersuchen wir, wie der reservierte Leaf freigegeben werden
+kann, **ohne einen einzigen Beleg oder Spielstand zu löschen**.
+Nur die beiden konsistent beobachteten Terminalzustände kommen
+in Betracht: Original im Slot und Stage im Temp oder Stage im
+Slot und Original im Backup. Die gehaltenen Terminaldateien
+und benötigten Ressourcen müssen unabhängig fachlich validiert
+werden; plausible Identitäten ersetzen diese Prüfung nicht.
+Der Benutzer bestätigt ausdrücklich, welchen bereits beobachteten
+Zustand er beibehalten will.
+
+![Archivierung des Recovery-Intents ohne Veränderung der Spielstandkopien](figures/d1-recovery-archive.svg)
+
+Der Beleg bleibt als Datei erhalten und wird selbst (mit seinem
+ursprünglichen Handle) an einen konkreten freien 8.3-Namen im
+gleichen Verzeichnis umbenannt. Die Konvention umfasst
+`DMSR0000.RCV` bis `DMSR9999.RCV`, also genau
+\(10^4\) mögliche Namen. Keine Nummer wird stillschweigend
+ausgetauscht oder wiederverwendet; Kollisionen werden nicht
+überschrieben. Der Vorschau-/Bestätigungsvergleich wird um
+Zielnummer, beobachtete Absenz und unabhängige Validierung
+erweitert:
+
+\[
+F=(E,n,A,V),\qquad F_0=F_1.
+\]
+
+Die beiden Modelle nutzen denselben Vergleich vollständig
+bekannter Evidenz. Nach der ausdrücklichen Bestätigung
+muss auch die native Operation selbst mögliche spät auftretende
+Namenskollisionen verhindern. Nur das Receipt-Objekt wird
+umbenannt, nicht die Spielstandobjekte. Anschließend werden
+Archivname, Beleg-ID, exakt 320 Bytes, die unveränderten
+Objektzuordnungen und die beobachtete Absenz des aktiven Leafs
+erneut geprüft. Ist er inzwischen erneut belegt, bleibt der
+Endbefund gehalten. Dies ist keine Erlaubnis zur neuen
+Transaktion und kein Nachweis dauerhafter Namespace-Persistenz.
+Das Archiv erhält den ursprünglichen Intent, nicht einen
+manipulationssicheren historischen Abschlussnachweis.
+
+**Ausgeführt lokal:** GCC 14.2.0 / C89 / UBSan:
+16034/16034 Archivprüfungen, 1289/1289 Review-, 2922/2922
+Codec- und 966/966 Modellprüfungen. Sämtliche 10000 Namen und
+1500 Kombinationen aus Namensbeobachtungen, Operation, Validierung
+und Zielbefund wurden geprüft. Der native Versuch enthält
+elf neue Szenarien: zwei erfolgreiche Terminalzustände, Lücke,
+Abbruch, belegtes oder blockiertes Ziel, Kollision während und
+nach der Bestätigung, Belegsubstitution, fehlende Validierung
+sowie erneute Belegung des aktiven Leafs nach Archivierung.
+
+**Ausgeführte native Nachprüfung:** Der
+[CI-Lauf](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010136968)
+bestand 16034/16034 Archiv-, 1289/1289 Review-, 2921/2921 Codec-,
+966/966 Modell-, 74/74 Lesekontext- und 401/401 native
+Aktivierungsprüfungen, davon 121 neu. In beiden bestätigten
+Terminalzuständen wurde der Beleg mit gleicher ID und gleichen
+320 Bytes an den Archivnamen umbenannt, ohne ein Spielstandobjekt
+zu verändern. Eine Kollision erst nach MATCHED wurde mit
+Win32-Fehler 183 gehalten; der bisherige Intent und beide
+Spielstandobjekte sowie der fremde Archivname blieben erhalten.
+Beim erneuten Auftauchen des aktiven Leafs nach dem Rename
+blieb der archivierte Beleg unverändert, der Endbefund war
+aber nicht abgeschlossen. Alle elf Archivmodi ergaben exakt
+die erwarteten Bestätigungs- und Endbefunde. GCC/Linux
+wiederholte sämtliche vier Modellreihen erfolgreich. Der
+[Open-Watcom-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50010137201)
+war ebenfalls grün, ohne Ausführung der modernen Probe.
+
+**Reproduktion:** [PR #202](https://github.com/ixylon88/DescentMaster-Revival/pull/202),
+[Archivierungsvertrag](../file-formats/D1_RECOVERY_ARCHIVE.md),
+[Archivmodell](../../modern/platform/dms_recovery_archive.c),
+[Archivtests](../../modern/tests/test_recovery_archive.c),
+[Win32-Fähigkeitstest](../../modern/tests/test_activation_win32.c).
+Die Probe prüft nur synthetische Ein-Byte-Objekte. Vollständige
+Recovery-Validierung mit DGSS/Ressourcen, Produktions-UI,
+Verzeichnisbindung und Persistenz bei Prozessabbruch während
+der Archivierung oder Stromausfall bleiben separat offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3188,9 +3268,11 @@ Verzeichnisverankerung und Stromausfall bleiben offen.
    führt einen experimentellen, persistenten Intent und native
    Prozessabbruchtests ein. PR #201 spezifiziert einen reservierten
    Intent-Leaf, rein lesende Entdeckung und ein explizit bestätigtes,
-   frisch überprüftes Rückführungsangebot. Produktions-UI und
+   frisch überprüftes Rückführungsangebot. PR #202 erweitert dies
+   um die explizit bestätigte, no-replace Archivierung des gehaltenen
+   Intents mit unveränderten Spielstandobjekten. Produktions-UI und
    Verzeichnisbindung, allgemeine Inhaltsfingerabdrücke,
-   vollständige Recovery-Validierung, sichere Belegarchivierung,
+   vollständige Recovery-Validierung, persistente Archivgrenzen,
    Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen

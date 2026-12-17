@@ -59,6 +59,13 @@ typedef struct DmsRecoveryReview {
    not imply edit safety or the absence of orphaned artifacts. */
 DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *probe);
 
+/* Exact known evidence equality, including separately observed receipt ID.
+   A copy of a snapshot is not proof of fresh I/O. May also compare a
+   held archived receipt with the original active receipt; caller binds
+   the actual leaves. Unknown evidence never matches. */
+int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
+                               const DmsRecoveryProbe *fresh);
+
 typedef enum DmsRecoveryChoice {
     DMS_CHOICE_CANCEL = 0,
     DMS_CHOICE_RETURN_ORIGINAL

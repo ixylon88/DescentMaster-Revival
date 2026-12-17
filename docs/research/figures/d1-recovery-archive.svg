@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="704" viewBox="0 0 1120 704" role="img" aria-labelledby="title desc">
+<title id="title">Recovery-Archivierung: nur der Beleg wechselt seinen Namen</title>
+<desc id="desc">Zwei validierte Terminalzustände können ausdrücklich bestätigt werden. Der Beleg DMSRCV.BIN wird mit seiner Identität und seinen Bytes zu einem freien DMSR-Archivnamen umbenannt. Keine Spielstanddatei wird verändert; bei Kollision bleibt der aktive Beleg bestehen.</desc>
+<defs>
+<marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#52647a"/></marker>
+<style>text{font-family:Arial,sans-serif;fill:#1e293b}.title{font-size:28px;font-weight:bold}.head{font-size:19px;font-weight:bold}.body{font-size:16px}.small{font-size:14px}.line{stroke:#52647a;stroke-width:2;fill:none;marker-end:url(#arr)}.dash{stroke:#52647a;stroke-width:2;stroke-dasharray:6 5;fill:none;marker-end:url(#arr)}.old{fill:#dbeafe;stroke:#4879ba}.stage{fill:#dcfce7;stroke:#38955d}.empty{fill:#f1f5f9;stroke:#a3afbd}</style>
+</defs>
+<rect width="1120" height="704" rx="20" fill="#f8fafc"/>
+<text x="32" y="42" class="title">Recovery-Archivierung: nur der Beleg wechselt den Namen</text>
+<text x="32" y="69" class="body">Ein validierter Terminalzustand, ein explizit bestätigter Archivname – kein Löschen.</text>
+
+<rect x="32" y="100" width="518" height="134" rx="12" fill="white" stroke="#b5c3d4"/>
+<rect x="570" y="100" width="518" height="134" rx="12" fill="white" stroke="#b5c3d4"/>
+<text x="52" y="127" class="head">A · Original beibehalten</text>
+<text x="590" y="127" class="head">B · Stage beibehalten</text>
+<g transform="translate(52 143)">
+<rect width="148" height="48" rx="6" class="old"/><text x="74" y="17" text-anchor="middle" class="small">Slot</text><text x="74" y="38" text-anchor="middle" class="head">O</text>
+<rect x="156" width="148" height="48" rx="6" class="empty"/><text x="230" y="17" text-anchor="middle" class="small">Backup</text><text x="230" y="38" text-anchor="middle" class="head">–</text>
+<rect x="312" width="148" height="48" rx="6" class="stage"/><text x="386" y="17" text-anchor="middle" class="small">Temp</text><text x="386" y="38" text-anchor="middle" class="head">S</text>
+</g>
+<g transform="translate(590 143)">
+<rect width="148" height="48" rx="6" class="stage"/><text x="74" y="17" text-anchor="middle" class="small">Slot</text><text x="74" y="38" text-anchor="middle" class="head">S</text>
+<rect x="156" width="148" height="48" rx="6" class="old"/><text x="230" y="17" text-anchor="middle" class="small">Backup</text><text x="230" y="38" text-anchor="middle" class="head">O</text>
+<rect x="312" width="148" height="48" rx="6" class="empty"/><text x="386" y="17" text-anchor="middle" class="small">Temp</text><text x="386" y="38" text-anchor="middle" class="head">–</text>
+</g>
+<text x="52" y="216" class="small">Stage bleibt erhalten.</text><text x="590" y="216" class="small">Original bleibt erhalten.</text>
+<path class="line" d="M291 234 V248 H560 V271"/><path class="line" d="M829 234 V248 H560"/>
+<polygon points="560,268 775,332 560,396 345,332" fill="#fef3c7" stroke="#c39127" stroke-width="1.5"/>
+<text x="560" y="313" class="head" text-anchor="middle">Bestätigung + Neuprüfung?</text>
+<text x="560" y="332" class="small" text-anchor="middle">Evidenz identisch, Dateien validiert</text>
+<text x="560" y="351" class="small" text-anchor="middle">gewählter Archivname frei</text>
+<rect x="32" y="286" width="282" height="95" rx="10" fill="#fee2e2" stroke="#cb7777"/>
+<text x="51" y="313" class="head">HOLD / STALE</text><text x="51" y="337" class="small">Keine Umbenennung. Nichts löschen.</text><text x="51" y="358" class="small">Bei Änderung neu bestätigen.</text>
+<path class="line" d="M345 332 H316"/><text x="330" y="319" text-anchor="middle" class="small">Nein</text>
+<path class="line" d="M560 396 V419"/><text x="580" y="412" class="small">Ja</text>
+
+<rect x="32" y="422" width="1056" height="136" rx="12" fill="#e0f2fe" stroke="#5296bd"/>
+<text x="52" y="447" class="head">Ein einziger handle-gebundener No-Replace-Rename</text>
+<rect x="52" y="461" width="305" height="71" rx="8" fill="#ffffff" stroke="#4879ba"/>
+<text x="204" y="489" text-anchor="middle" class="head">DMSRCV.BIN</text>
+<text x="204" y="512" text-anchor="middle" class="small">aktiver Intent · ID R · 320 Byte W</text>
+<path class="line" d="M357 497 H742"/>
+<text x="550" y="480" class="small" text-anchor="middle">umbenennen, nicht kopieren/löschen</text>
+<text x="550" y="520" class="small" text-anchor="middle">Kollision → Move verweigert</text>
+<rect x="744" y="461" width="324" height="71" rx="8" fill="#ffffff" stroke="#4879ba"/>
+<text x="906" y="489" text-anchor="middle" class="head">DMSR0000.RCV</text>
+<text x="906" y="512" text-anchor="middle" class="small">Archiv · dieselbe ID R und Bytes W</text>
+<text x="52" y="548" class="small">10.000 mögliche Namen (0000–9999); kein stiller Wechsel zu einer anderen Nummer.</text>
+<path class="line" d="M560 558 V579"/>
+
+<rect x="32" y="582" width="1056" height="97" rx="12" fill="#ecfdf5" stroke="#5da685"/>
+<text x="52" y="610" class="head">Endbefund · aktive Datei abwesend, Archiv und beide Spielstandobjekte identisch</text>
+<text x="52" y="635" class="body">Falls ein neuer aktiver Leaf auftaucht oder eine Beobachtung fehlschlägt: HOLD.</text>
+<text x="52" y="658" class="small">Nur beobachteter Abschluss – keine Freigabe für neue Transaktionen und kein Stromausfallnachweis.</text>
+</svg>
