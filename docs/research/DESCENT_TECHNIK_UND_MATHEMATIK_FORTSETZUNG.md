@@ -3974,6 +3974,54 @@ scheiterte an einer MSVC-/WX-Warnung zur möglicherweise
 uninitialisierten Stream-Access-Referenz; explizite Initialisierung
 behob die Warnung. Keine privaten Referenzdaten oder Originalspielausführung.
 
+## PR #214 – Handle-gebundene Schema-2-Rückführung
+
+![Rückführung aus der Rotationslücke: Original bewegt, Stage und Receipt unverändert](figures/d1-recovery-return-v2.svg)
+
+Der einzige zulässige Ausgangszustand für die Rückführung lautet
+(Slot fehlt, Backup = Original, Stage = Stage). Das explizit
+bestätigte Angebot wird verbraucht und die persistierte Absicht,
+Paarprüfung, Quellen- und Ressourcenevidenz werden frisch geprüft.
+Der gemeinsame Scope aus PR #213 erwirbt diesmal ausschließlich das
+Original im Backup mit DELETE und Sharing null; der Receipt,
+Stage und die abhängigen Ressourcen bleiben lesend gehalten.
+Die vorgezeigte Receipt-Identität und seine tatsächlichen 384 Bytes
+werden vor Zugriff auf die gespeicherten Spielstandnamen verglichen.
+
+Nach Handoff sind keine neuen Datenpfadöffnungen zulässig. Genau ein
+No-Replace-Rename führt den gehaltenen Backup-Handle zum fehlenden
+Slot. Kein Überschreiben, Kopieren, Retry oder Fallback. Der Endbefund
+liest die gehaltenen Streams erneut, bindet die Original-ID an den
+tatsächlichen Slot und prüft den vacierten Backup-Leaf auf Abwesenheit
+sowie alle anderen Bindungen unverändert. Anders als beim Archiv-Move
+ist das Ziel ein explizit im Cache als fehlend gebundener Leaf; dessen
+Abwesenheitsprüfung wird beim Finish auf den alten Backup-Namen
+übertragen. Die Windows-Tunneling-Ausnahme gilt ausschließlich für
+die Erstellungszeit des kontrolliert bewegten Originals.
+
+Das C89-Modell fordert exakt (Original, fehlt, Stage) und denselben
+Receipt. Ein Erfolgscode der Windows-API allein genügt nicht für
+COMPLETED; ein neuer Backup- oder anderer zuvor fehlender Leaf
+verhindert den bestätigten Abschluss. Auch bei erfolgreicher Rückführung
+bleiben Stage und aktiver Receipt erhalten. Ihre eventuelle Archivierung
+ist eine gesonderte, später zu bestätigende Entscheidung. Die Grenzen
+(drei ausstehende Spielzustandsprüfungen, keine vollständige
+Vorfahrenverankerung, kein vollständiger Ressourcenhash, keine
+Stromausfallgarantie) bleiben unverändert.
+
+**Reproduktion:** [PR #214](https://github.com/ixylon88/DescentMaster-Revival/pull/214),
+[Vertrag](../file-formats/D1_RECOVERY_RETURN_V2.md),
+[C89-Modell](../../modern/platform/dms_recovery_review.c),
+[Win32-Bindung](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[Native Tests](../../modern/tests/test_activation_win32.c),
+[Python-Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py)
+mit `--execute-return`. Lokal GCC 14.2 C89/UBSan:
+332/332 Struktur, 111/111 Scope, 22122/22122 Archivmodell,
+2842/2842 Review/Rückführung. Python-Syntax und SVG-XML geprüft.
+Windows-CI noch ausstehend; keine privaten Referenzdaten oder
+Originalspielausführung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4014,8 +4062,9 @@ behob die Warnung. Keine privaten Referenzdaten oder Originalspielausführung.
    Archivangebote anhand desselben explizit ausgewählten Archivziels.
    PR #213 bindet die explizite Auswahl an einen frischen gehaltenen
    Scope und einen einzigen no-replace Receipt-Rename mit Endbefund.
-   Durchgehende Stage-Erzeugung, tatsächliche Gap-Rückführung und
-   aktivierende Rotation fehlen noch.
+   PR #214 ergänzt den explizit bestätigten, handle-gebundenen
+   Gap-Rückführungs-Move mit beobachtetem Endbefund.
+   Durchgehende Stage-Erzeugung und aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

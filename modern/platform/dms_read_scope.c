@@ -208,7 +208,7 @@ struct DmsReadScope {
     ScopeEntry entries[RESTORE_CAPACITY];
     unsigned int count;
     char *rotation_original;
-    int frozen; /* 1 rotation handoff, 2 archive handoff (cached reads only) */
+    int frozen; /* 1 rotation handoff, 2 single recovery move (cached reads only) */
     int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
     unsigned int rotation_old_index, rotation_stage_index;
 };
@@ -331,9 +331,9 @@ DmsReadScope *dms_read_scope_create_recovery(int with_restore_source)
 #endif
 }
 
-DmsReadScope *dms_read_scope_create_archive(const char *receipt, int with_restore_source)
+DmsReadScope *dms_read_scope_create_recovery_move(const char *operand, int with_restore_source)
 {
-    DmsReadScope *s = dms_read_scope_create_rotation(receipt);
+    DmsReadScope *s = dms_read_scope_create_rotation(operand);
     if (s) s->recovery = with_restore_source ? 2 : 1;
     return s;
 }
@@ -344,7 +344,7 @@ DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
 }
 
 static DmsReadScopeStatus check_bindings(DmsReadScope *s,
-    const char *original_name, const char *stage_name)
+    const char *original_name, const char *stage_name, int swap_missing)
 {
     unsigned int i;
     FileInfo live, named;
@@ -360,6 +360,10 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
         name = e->path;
         if (original_name && i == s->rotation_old_index) name = original_name;
         if (stage_name && i == s->rotation_stage_index) name = stage_name;
+        /* Return Original fills the known missing slot. Its cached absence
+           now describes the vacated backup, not the filled destination. */
+        if (swap_missing && !e->stream && original_name &&
+            !strcmp(e->path, original_name)) name = s->rotation_original;
         if (e->borrowed || e->stage == 1) hold(s, DMS_SCOPE_BUSY);
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
@@ -402,7 +406,7 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
 
 DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 {
-    return check_bindings(s, NULL, NULL);
+    return check_bindings(s, NULL, NULL, 0);
 }
 
 #ifdef _WIN32
@@ -500,19 +504,18 @@ DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *s,
             !stage_name || !*stage_name || !strcmp(original_name, stage_name))
             hold(s, DMS_SCOPE_ARGUMENT);
         else
-            (void)check_bindings(s, original_name, stage_name);
+            (void)check_bindings(s, original_name, stage_name, 0);
     }
     return close_scope(s, out);
 }
 
-/* A receipt-only handoff keeps the cache keyed by the original name.
-   The cached stream may be re-read after rename, without reopening by
-   either path; every new acquisition is refused. */
-int dms_read_scope_archive_handoff(DmsReadScope *s, FILE **receipt)
+/* A single recovery move keeps all original cache keys. The moved
+   stream may be re-read after rename; new acquisitions are refused. */
+int dms_read_scope_recovery_move_handoff(DmsReadScope *s, FILE **operand)
 {
     unsigned int i;
-    if (receipt) *receipt = NULL;
-    if (!s || !s->recovery || !s->rotation_original || !receipt || s->frozen) {
+    if (operand) *operand = NULL;
+    if (!s || !s->recovery || !s->rotation_original || !operand || s->frozen) {
         if (s) hold(s, DMS_SCOPE_ARGUMENT);
         return 0;
     }
@@ -523,27 +526,40 @@ int dms_read_scope_archive_handoff(DmsReadScope *s, FILE **receipt)
             strcmp(e->path, s->rotation_original)) continue;
         s->rotation_old_index = i;
         s->frozen = 2;
-        *receipt = e->stream;
+        *operand = e->stream;
         return 1;
     }
     hold(s, DMS_SCOPE_ARGUMENT);
     return 0;
 }
 
-DmsReadScopeStatus dms_read_scope_archive_finish(DmsReadScope *s,
-    const char *archive_name, DmsReadScopeReport *out)
+DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *s,
+    const char *destination, int into_cached_missing, DmsReadScopeReport *out)
 {
     FileInfo named;
+    unsigned int i;
+    int valid = 1, found = 0;
     if (s) {
-        if (s->frozen != 2 || !archive_name || !*archive_name ||
-            !strcmp(archive_name, s->rotation_original))
+        if (s->frozen != 2 || !destination || !*destination ||
+            !strcmp(destination, s->rotation_original) ||
+            (into_cached_missing != 0 && into_cached_missing != 1))
             hold(s, DMS_SCOPE_ARGUMENT);
         else {
-            /* Exactly one override; all other cached bindings (including
-               missing leaves) are still checked against their old paths. */
-            (void)check_bindings(s, archive_name, NULL);
-            if (path_info(s->rotation_original, &named, 1, 1) != 0)
-                hold(s, DMS_SCOPE_CHANGED);
+            /* Archive must target an unbound leaf; the gap return must
+               target an explicitly observed missing entry. Never mask
+               a held dependency or silently drop another binding. */
+            for (i = 0U; i < s->count; ++i) {
+                if (strcmp(destination, s->entries[i].path)) continue;
+                if (s->entries[i].stream || found) valid = 0;
+                found = 1;
+            }
+            if (!valid || found != into_cached_missing)
+                hold(s, DMS_SCOPE_ARGUMENT);
+            else {
+                (void)check_bindings(s, destination, NULL, into_cached_missing);
+                if (path_info(s->rotation_original, &named, 1, 1) != 0)
+                    hold(s, DMS_SCOPE_CHANGED);
+            }
         }
     }
     return close_scope(s, out);

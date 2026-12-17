@@ -237,7 +237,7 @@ struct DmsBoundV2ArchiveOffer {
 /* Only ERROR_FILE_NOT_FOUND in the already pinned directory is a miss.
    Any existing object (even a directory or reparse point) is occupied.
    This is read-only evidence, not a reservation of the leaf. */
-static DmsRecoveryLookup archive_destination(const char *path)
+static DmsRecoveryLookup namespace_lookup(const char *path)
 {
     if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
         return DMS_LOOKUP_OBJECT;
@@ -251,11 +251,11 @@ static int same_scope_evidence(const BoundEvidence *a, const BoundEvidence *b)
         dms_read_scope_same_recovery_evidence(&a->scope, &b->scope);
 }
 
-typedef struct ArchiveExecution {
-    const DmsBoundV2ArchiveOffer *shown;
-    DmsArchiveChoice choice;
-    DmsBoundArchiveMoveReport *report;
-} ArchiveExecution;
+typedef struct MoveExecution {
+    const DmsBoundV2ArchiveOffer *archive_shown;
+    DmsArchiveChoice archive_choice;
+    DmsBoundMoveReport *report;
+} MoveExecution;
 
 static int choice_matches_archive(const DmsBoundV2ArchiveOffer *offer, DmsArchiveChoice choice)
 {
@@ -274,22 +274,24 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     const char *game_dir, RecoveryMode mode, const DmsD1EditIntent *intent,
     const char *backup_source, DmsBoundRecoveryReport *out,
     BoundEvidence *snapshot, const BoundEvidence *shown, DmsArchiveProbe *archive,
-    ArchiveExecution *execution)
+    MoveExecution *execution)
 {
     char saves[MAX_PATH], game[MAX_PATH], receipt[MAX_PATH], names[3][MAX_PATH];
     char source[MAX_PATH], source_dir[MAX_PATH];
     char archive_leaf[DMS_ARCHIVE_LEAF_SIZE], archive_path[MAX_PATH] = {0};
+    char backup_path[MAX_PATH] = {0}, slot_path[MAX_PATH] = {0};
+    const char *move_from = NULL, *move_to = NULL;
     DmsReadScope *scope = NULL;
     DmsReadAccess *access = NULL;
     HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
     HANDLE source_handle = INVALID_HANDLE_VALUE;
     DmsReceiptId save_id, game_id, source_id;
     DmsArchiveAfter archived;
-    FILE *receipt_stream = NULL;
+    FILE *operand = NULL;
     DWORD move_error = ERROR_SUCCESS;
     DmsRecoveryCandidate source_before, source_after;
     int source_bound = 0, v2 = mode == RECOVERY_V2;
-    DmsRecoveryProbe initial, final;
+    DmsRecoveryProbe initial, final, post_move;
     DmsRecoveryReview review;
     DmsActivationReceiptV2 stored;
     DmsD1PairOperation operation;
@@ -325,8 +327,26 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         out->status = DMS_BOUND_EVIDENCE_HELD;
         goto done;
     }
-    scope = execution ? dms_read_scope_create_archive(receipt, backup_source != NULL) :
-        dms_read_scope_create_recovery(out->restore_required || (v2 && backup_source));
+    if (execution) {
+        if (!v2 || !shown || !snapshot) goto done;
+        if (archive) {
+            if (!execution->archive_shown) goto done;
+            move_from = receipt;
+            move_to = archive_path;
+        } else {
+            /* Derive only the designated acquisition path from the shown
+               opaque gap evidence. capture still checks the freshly read
+               receipt bytes and ID BEFORE opening any recorded game leaf. */
+            if (dms_recovery_review_v2(&shown->probe, &stored).state !=
+                    DMS_REC_ORIGINAL_IN_BACKUP ||
+                !join(backup_path, saves, stored.pair.leaf[DMS_ACT_BACKUP]) ||
+                !join(slot_path, saves, stored.pair.leaf[DMS_ACT_SLOT])) goto done;
+            move_from = backup_path;
+            move_to = slot_path;
+        }
+        scope = dms_read_scope_create_recovery_move(move_from, backup_source != NULL);
+    } else
+        scope = dms_read_scope_create_recovery(out->restore_required || (v2 && backup_source));
     if (!scope) goto done;
     access = dms_read_scope_access(scope);
     capture(access, save_handle, saves, receipt, &initial, names,
@@ -443,7 +463,7 @@ done:
         if (archive && out->status == DMS_BOUND_INCOMPLETE) {
             archive->recovery = final;
             archive->validation = DMS_ARCHIVE_VALIDATED;
-            archive->destination = archive_destination(archive_path);
+            archive->destination = namespace_lookup(archive_path);
             if (dms_recovery_archive_offer_v2(archive) == DMS_ARCHIVE_NONE)
                 out->status = DMS_BOUND_ARCHIVE_HELD;
         }
@@ -458,37 +478,54 @@ done:
             }
         }
         if (execution && out->status == DMS_BOUND_INCOMPLETE) {
-            /* All data streams are still held, with DELETE on the receipt
-               alone. Compare exact fresh evidence before any mutation. */
-            if (dms_recovery_archive_confirm_v2(&execution->shown->archive, archive,
-                    execution->choice) != DMS_CONFIRM_MATCHED ||
-                !same_scope_evidence(&execution->shown->evidence, snapshot))
+            /* Both paths compare the still-held fresh evidence before
+               the single allowed mutation. Only the designated operand
+               was acquired with DELETE and sharing zero. */
+            if ((archive ? dms_recovery_archive_confirm_v2(&execution->archive_shown->archive,
+                    archive, execution->archive_choice) != DMS_CONFIRM_MATCHED :
+                    (out->state != DMS_REC_ORIGINAL_IN_BACKUP ||
+                     !dms_recovery_same_evidence_v2(&shown->probe, &snapshot->probe))) ||
+                !same_scope_evidence(shown, snapshot))
                 out->status = DMS_BOUND_EVIDENCE_HELD;
-            else if (!dms_read_scope_archive_handoff(scope, &receipt_stream) ||
+            else if (!dms_read_scope_recovery_move_handoff(scope, &operand) ||
                 !unchanged_directory(save_handle, saves, &save_id) ||
                 !unchanged_directory(game_handle, game, &game_id) ||
                 (source_bound && !unchanged_directory(source_handle, source_dir, &source_id)))
                 out->status = DMS_BOUND_SCOPE_HELD;
-            else if (archive_destination(archive_path) != DMS_LOOKUP_ABSENT)
-                out->status = DMS_BOUND_ARCHIVE_HELD;
+            else if (namespace_lookup(move_to) != DMS_LOOKUP_ABSENT)
+                out->status = archive ? DMS_BOUND_ARCHIVE_HELD : DMS_BOUND_NAMESPACE_HELD;
             else {
                 execution->report->attempted = 1;
                 execution->report->renamed = dms_win32_rename_no_replace(
-                    (HANDLE)_get_osfhandle(_fileno(receipt_stream)), NULL,
-                    archive_path, &move_error);
+                    (HANDLE)_get_osfhandle(_fileno(operand)), NULL, move_to, &move_error);
                 execution->report->win32_error = move_error;
                 if (execution->report->renamed) {
-                    /* Cache keys stay unchanged: this re-reads the exact
-                       renamed stream, not a newly opened pathname.
-                       Finish separately binds the actual archive leaf
-                       and independently observes absence of the old one. */
-                    memset(&archived, 0, sizeof(archived));
-                    archived.number = archive->number;
-                    capture(access, save_handle, saves, receipt, &archived.archived,
+                    /* Cache keys stay unchanged. Re-read the same held
+                       receipt/O/S streams; Finish binds actual new and
+                       vacated leaves before releasing the handles. */
+                    capture(access, save_handle, saves, receipt, &post_move,
                         names, &final, 1);
-                    archived.active = archive_destination(receipt);
-                    if (!dms_recovery_archive_completed_v2(archive, &archived))
-                        out->status = DMS_BOUND_EVIDENCE_HELD;
+                    if (archive) {
+                        memset(&archived, 0, sizeof(archived));
+                        archived.number = archive->number;
+                        archived.archived = post_move;
+                        archived.active = namespace_lookup(move_from);
+                        if (!dms_recovery_archive_completed_v2(archive, &archived))
+                            out->status = DMS_BOUND_EVIDENCE_HELD;
+                    } else {
+                        /* The held original was read through its backup
+                           cache key. Its actual new slot binding is
+                           checked by scope Finish; observe vacated backup
+                           separately rather than assuming absence. */
+                        if (!dms_recovery_same_evidence_v2(&final, &post_move))
+                            out->status = DMS_BOUND_EVIDENCE_HELD;
+                        post_move.name[DMS_ACT_SLOT] = post_move.name[DMS_ACT_BACKUP];
+                        memset(&post_move.name[DMS_ACT_BACKUP], 0,
+                            sizeof(post_move.name[DMS_ACT_BACKUP]));
+                        post_move.name[DMS_ACT_BACKUP].lookup = namespace_lookup(move_from);
+                        if (!dms_recovery_return_completed_v2(&final, &post_move))
+                            out->status = DMS_BOUND_EVIDENCE_HELD;
+                    }
                     if (source_bound) {
                         memset(&source_after, 0, sizeof(source_after));
                         observe_candidate(access, source, &source_after);
@@ -506,10 +543,10 @@ done:
                 out->status = DMS_BOUND_SCOPE_HELD;
         }
         if (execution && execution->report->renamed) {
-            if (dms_read_scope_archive_finish(scope, archive_path, &out->scope) !=
+            if (dms_read_scope_recovery_move_finish(scope, move_to, archive == NULL, &out->scope) !=
                 DMS_SCOPE_STABLE_OBSERVED) out->status = DMS_BOUND_SCOPE_HELD;
             if (!unchanged_directory(save_handle, saves, &save_id) ||
-                archive_destination(receipt) != DMS_LOOKUP_ABSENT)
+                namespace_lookup(move_from) != DMS_LOOKUP_ABSENT)
                 out->status = DMS_BOUND_SCOPE_HELD;
         } else {
             if (dms_read_scope_finish(scope, &out->scope) != DMS_SCOPE_STABLE_OBSERVED)
@@ -517,7 +554,7 @@ done:
             if (archive && archive->validation == DMS_ARCHIVE_VALIDATED &&
                 (!unchanged_directory(save_handle, saves, &save_id) ||
                  ((!execution || !execution->report->attempted) &&
-                  archive_destination(archive_path) != archive->destination)))
+                  namespace_lookup(archive_path) != archive->destination)))
                 out->status = DMS_BOUND_SCOPE_HELD;
         }
     }
@@ -534,10 +571,13 @@ done:
     }
     if (execution && execution->report->attempted) {
         if (out->status != DMS_BOUND_INCOMPLETE)
-            execution->report->status = DMS_ARCHIVE_MOVE_UNVERIFIED;
-        else
+            execution->report->status = DMS_BOUND_MOVE_UNVERIFIED;
+        else {
             execution->report->status = execution->report->renamed ?
-                DMS_ARCHIVE_MOVE_COMPLETED : DMS_ARCHIVE_MOVE_REFUSED;
+                DMS_BOUND_MOVE_COMPLETED : DMS_BOUND_MOVE_REFUSED;
+            if (execution->report->renamed) execution->report->final_state =
+                archive ? out->state : DMS_REC_ORIGINAL_IN_SLOT;
+        }
     }
     return out->status;
 }
@@ -571,7 +611,7 @@ DmsBoundRecoveryStatus dms_d1_bound_v2_recovery(const char *save_dir,
 
 static DmsBoundV2Offer *capture_offer(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out,
-    const DmsBoundV2Offer *shown)
+    const DmsBoundV2Offer *shown, MoveExecution *execution)
 {
     DmsBoundV2Offer *offer;
     if (!out) return NULL;
@@ -582,7 +622,7 @@ static DmsBoundV2Offer *capture_offer(const char *save_dir,
         return NULL;
     }
     bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source,
-        out, &offer->evidence, shown ? &shown->evidence : NULL, NULL, NULL);
+        out, &offer->evidence, shown ? &shown->evidence : NULL, NULL, execution);
     if (out->status != DMS_BOUND_INCOMPLETE ||
         out->state != DMS_REC_ORIGINAL_IN_BACKUP || !offer->evidence.scope.count) {
         free(offer);
@@ -594,7 +634,7 @@ static DmsBoundV2Offer *capture_offer(const char *save_dir,
 DmsBoundV2Offer *dms_d1_bound_v2_offer(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
 {
-    return capture_offer(save_dir, game_dir, backup_source, out, NULL);
+    return capture_offer(save_dir, game_dir, backup_source, out, NULL, NULL);
 }
 
 void dms_d1_bound_v2_discard(DmsBoundV2Offer *offer)
@@ -614,7 +654,7 @@ DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
     if (choice == DMS_CHOICE_CANCEL) result = DMS_CONFIRM_CANCELLED;
     else if (choice == DMS_CHOICE_RETURN_ORIGINAL && old && out) {
         result = DMS_CONFIRM_STALE;
-        fresh = capture_offer(save_dir, game_dir, backup_source, out, old);
+        fresh = capture_offer(save_dir, game_dir, backup_source, out, old, NULL);
         if (fresh && dms_recovery_same_evidence_v2(&old->evidence.probe, &fresh->evidence.probe) &&
             same_scope_evidence(&old->evidence, &fresh->evidence))
             result = DMS_CONFIRM_MATCHED;
@@ -629,7 +669,7 @@ DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
 static DmsBoundV2ArchiveOffer *capture_archive(const char *save_dir,
     const char *game_dir, const char *backup_source, unsigned int number,
     DmsBoundRecoveryReport *out, const DmsBoundV2ArchiveOffer *shown,
-    ArchiveExecution *execution)
+    MoveExecution *execution)
 {
     DmsBoundV2ArchiveOffer *offer;
     if (!out) return NULL;
@@ -698,17 +738,40 @@ DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer
 {
     DmsBoundV2ArchiveOffer *old = shown ? *shown : NULL, *fresh = NULL;
     DmsBoundArchiveMoveStatus result = DMS_ARCHIVE_MOVE_UNAVAILABLE;
-    ArchiveExecution execution;
+    MoveExecution execution;
     if (shown) *shown = NULL;
     if (out) memset(out, 0, sizeof(*out));
     if (choice == DMS_ARCHIVE_CANCEL) result = DMS_ARCHIVE_MOVE_CANCELLED;
     else if (out && choice_matches_archive(old, choice)) {
         out->status = DMS_ARCHIVE_MOVE_STALE;
-        execution.shown = old;
-        execution.choice = choice;
+        execution.archive_shown = old;
+        execution.archive_choice = choice;
         execution.report = out;
         fresh = capture_archive(save_dir, game_dir, backup_source, old->archive.number,
             &out->recovery, old, &execution);
+        result = out->status;
+    }
+    free(fresh);
+    free(old);
+    if (out) out->status = result;
+    return result;
+}
+
+DmsBoundMoveStatus dms_d1_bound_v2_return_original(DmsBoundV2Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundMoveReport *out)
+{
+    DmsBoundV2Offer *old = shown ? *shown : NULL, *fresh = NULL;
+    DmsBoundMoveStatus result = DMS_BOUND_MOVE_UNAVAILABLE;
+    MoveExecution execution;
+    if (shown) *shown = NULL;
+    if (out) memset(out, 0, sizeof(*out));
+    if (choice == DMS_CHOICE_CANCEL) result = DMS_BOUND_MOVE_CANCELLED;
+    else if (old && out && choice == DMS_CHOICE_RETURN_ORIGINAL) {
+        out->status = DMS_BOUND_MOVE_STALE;
+        memset(&execution, 0, sizeof(execution));
+        execution.report = out;
+        fresh = capture_offer(save_dir, game_dir, backup_source, &out->recovery, old, &execution);
         result = out->status;
     }
     free(fresh);

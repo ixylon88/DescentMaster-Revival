@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" role="img" aria-labelledby="title desc">
+  <title id="title">Rückführung des Originals aus der Rotationslücke</title>
+  <desc id="desc">Nur das Original wandert vom Backup zum freien Slot. Stage und aktiver Receipt bleiben unverändert. Alle Bindungen werden geprüft.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#245c97"/></marker></defs>
+  <rect width="900" height="390" rx="16" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#182b40" font-size="17" text-anchor="middle">
+    <text x="450" y="32" font-size="23" font-weight="bold">Bestätigte Rückführung: genau eine Umbenennung</text>
+    <text x="115" y="78" font-weight="bold">Vorher: Lücke</text><text x="785" y="78" font-weight="bold">Nachher: Original im Slot</text>
+    <g stroke="#9aaabc" stroke-width="1.5">
+      <rect x="25" y="94" width="180" height="49" rx="8" fill="#e9edf1" stroke-dasharray="5 4"/>
+      <rect x="25" y="153" width="180" height="49" rx="8" fill="#d9eafd"/>
+      <rect x="25" y="212" width="180" height="49" rx="8" fill="#e0f2e3"/>
+      <rect x="25" y="271" width="180" height="49" rx="8" fill="#e0f2e3"/>
+      <rect x="695" y="94" width="180" height="49" rx="8" fill="#d9eafd"/>
+      <rect x="695" y="153" width="180" height="49" rx="8" fill="#e9edf1" stroke-dasharray="5 4"/>
+      <rect x="695" y="212" width="180" height="49" rx="8" fill="#e0f2e3"/>
+      <rect x="695" y="271" width="180" height="49" rx="8" fill="#e0f2e3"/>
+      <rect x="246" y="87" width="410" height="63" fill="#fff0c6" rx="10"/>
+    </g>
+    <text x="115" y="124">Slot: fehlt</text><text x="115" y="183">Backup: Original</text><text x="115" y="242">Stage</text><text x="115" y="301">Aktiver Receipt</text>
+    <text x="785" y="124">Slot: Original</text><text x="785" y="183">Backup: fehlt</text><text x="785" y="242">Stage</text><text x="785" y="301">Aktiver Receipt</text>
+    <text x="451" y="112" font-weight="bold">Bestätigung + frische Evidenz</text><text x="451" y="134" font-size="15">Backup exklusiv gehalten; Ziel muss frei sein</text>
+    <path d="M205 177H670Q682 177 682 165V119H695" fill="none" stroke="#245c97" stroke-width="3" marker-end="url(#arrow)"/>
+    <text x="450" y="169" font-size="15" font-weight="bold">No-Replace-Rename</text>
+    <path d="M205 236H695M205 295H695" fill="none" stroke="#41864d" stroke-width="2" stroke-dasharray="6 4"/>
+    <rect x="315" y="217" width="270" height="36" rx="6" fill="#e0f2e3"/><text x="450" y="240">Unverändert, nur lesend gehalten</text>
+    <rect x="315" y="276" width="270" height="36" rx="6" fill="#e0f2e3"/><text x="450" y="299">Keine automatische Archivierung</text>
+    <text x="450" y="354" font-size="16" font-weight="bold">Endbefund: dieselbe Original-ID am Slot, Backup fehlt, alle übrigen Bindungen gleich</text>
+    <text x="450" y="375" font-size="14">Keine Produktivfreigabe: Spielzustandsvalidierung noch unvollständig</text>
+  </g>
+</svg>

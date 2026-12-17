@@ -5,8 +5,8 @@
 #include "dms_recovery_archive.h"
 
 /* Modern Win32 diagnostic only. The bound read statuses do not grant
-   permission to edit, rotate or archive. The dedicated execution API
-   below can move only the receipt after fresh validation. */
+   permission to edit, rotate or archive. Dedicated execution APIs
+   below perform narrowly scoped moves after fresh validation. */
 typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_ARGUMENT = 0,
     DMS_BOUND_DISCOVERY_HELD,
@@ -108,21 +108,33 @@ DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer *
 /* Distinguish a declined/obsolete proposal from an attempted mutation
    and an observed completion. UNVERIFIED means do not retry or roll
    back: the observed namespace no longer establishes the outcome. */
-typedef enum DmsBoundArchiveMoveStatus {
-    DMS_ARCHIVE_MOVE_CANCELLED = 0,
-    DMS_ARCHIVE_MOVE_UNAVAILABLE,
-    DMS_ARCHIVE_MOVE_STALE,
-    DMS_ARCHIVE_MOVE_COMPLETED,
-    DMS_ARCHIVE_MOVE_REFUSED,
-    DMS_ARCHIVE_MOVE_UNVERIFIED
-} DmsBoundArchiveMoveStatus;
+typedef enum DmsBoundMoveStatus {
+    DMS_BOUND_MOVE_CANCELLED = 0,
+    DMS_BOUND_MOVE_UNAVAILABLE,
+    DMS_BOUND_MOVE_STALE,
+    DMS_BOUND_MOVE_COMPLETED,
+    DMS_BOUND_MOVE_REFUSED,
+    DMS_BOUND_MOVE_UNVERIFIED
+} DmsBoundMoveStatus;
 
-typedef struct DmsBoundArchiveMoveReport {
-    DmsBoundRecoveryReport recovery;
-    DmsBoundArchiveMoveStatus status;
+typedef struct DmsBoundMoveReport {
+    DmsBoundRecoveryReport recovery; /* pre-move state and validation */
+    DmsBoundMoveStatus status;
     int attempted, renamed; /* native API called / reported success */
     unsigned long win32_error;
-} DmsBoundArchiveMoveReport;
+    DmsRecoveryState final_state; /* established only on COMPLETED */
+} DmsBoundMoveReport;
+
+/* Preserve the archive API's previous names; both single-move paths
+   have identical result semantics. */
+typedef DmsBoundMoveStatus DmsBoundArchiveMoveStatus;
+typedef DmsBoundMoveReport DmsBoundArchiveMoveReport;
+#define DMS_ARCHIVE_MOVE_CANCELLED DMS_BOUND_MOVE_CANCELLED
+#define DMS_ARCHIVE_MOVE_UNAVAILABLE DMS_BOUND_MOVE_UNAVAILABLE
+#define DMS_ARCHIVE_MOVE_STALE DMS_BOUND_MOVE_STALE
+#define DMS_ARCHIVE_MOVE_COMPLETED DMS_BOUND_MOVE_COMPLETED
+#define DMS_ARCHIVE_MOVE_REFUSED DMS_BOUND_MOVE_REFUSED
+#define DMS_ARCHIVE_MOVE_UNVERIFIED DMS_BOUND_MOVE_UNVERIFIED
 
 /* The choice consumes the offer. Only a fresh matching terminal
    observation may trigger a single no-replace rename of DMSRCV.BIN.
@@ -133,5 +145,14 @@ typedef struct DmsBoundArchiveMoveReport {
 DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer **shown,
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundArchiveMoveReport *report);
+
+/* Consumes a previously issued gap offer. Matching Return Original
+   triggers fresh independent validation while holding the original
+   in backup with DELETE. Exactly one no-replace backup-to-slot move
+   may be attempted. Receipt and Stage remain untouched; archival
+   requires its own later terminal offer. No activation or edit gate. */
+DmsBoundMoveStatus dms_d1_bound_v2_return_original(DmsBoundV2Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundMoveReport *report);
 
 #endif

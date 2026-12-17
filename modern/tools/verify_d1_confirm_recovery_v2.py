@@ -80,7 +80,7 @@ def synthetic(exe, archive=False, execute=False):
                     slot.rename(backup)
                 if state == 2:
                     stage.rename(slot)
-                cmd = [str(exe), '--execute-v2-archive' if execute else
+                cmd = [str(exe), ('--execute-v2-archive' if archive else '--execute-v2-return') if execute else
                        '--confirm-v2-archive' if archive else '--confirm-v2-recovery',
                        str(saves), str(game)]
                 if archive:
@@ -131,9 +131,11 @@ def synthetic(exe, archive=False, execute=False):
                     moved = result == 3
                     assert fresh['attempted'] == fresh['renamed'] == str(int(moved)), fresh
                     assert fresh['error'] == '0', fresh
+                    if not archive:
+                        assert fresh['final_state'] == ('2' if moved else '0'), fresh
                     if moved:
-                        key = str(receipt.relative_to(case))
-                        target = str((saves / f'DMSR{number:04d}.RCV').relative_to(case))
+                        key = str((receipt if archive else backup).relative_to(case))
+                        target = str(((saves / f'DMSR{number:04d}.RCV') if archive else slot).relative_to(case))
                         assert target not in before_confirm
                         before_confirm[target] = before_confirm.pop(key)
                 assert before_confirm == snapshot(), fresh
@@ -261,7 +263,12 @@ def synthetic(exe, archive=False, execute=False):
         trial(2, restore=True, between=lambda s,g,h: (h / 'selected.bak').rename(h / 'renamed.bak'))
         trial(2, restore=True, lock=lambda s,g,h: h / 'selected.bak')
         trial(2, restore=True, between=lambda s,g,h: os.link(h / 'selected.bak', h / 'link.bak'))
-        print('Synthetic native schema-2 confirmation:', dict(stats), 'total:', sum(stats.values()))
+        if execute:
+            trial(2, lock=lambda s,g,h: s / LEAVES[1], lock_share=1)
+            trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1, category='read-only receipt sharing')
+            trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1, category='read-only stage sharing')
+            trial(2, between=lambda s,g,h: (s / LEAVES[0]).mkdir())
+        print('Synthetic native schema-2 ' + ('return execution:' if execute else 'confirmation:'), dict(stats), 'total:', sum(stats.values()))
 
 
 if __name__ == '__main__':
@@ -269,7 +276,10 @@ if __name__ == '__main__':
     parser.add_argument('exe', type=Path)
     parser.add_argument('--archive', action='store_true', help='exercise terminal archive offers')
     parser.add_argument('--execute-archive', action='store_true', help='exercise the actual receipt move')
+    parser.add_argument('--execute-return', action='store_true', help='exercise the actual backup-to-slot move')
     args = parser.parse_args()
+    if args.execute_return and (args.archive or args.execute_archive):
+        parser.error('select either return or archive')
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve(), args.archive or args.execute_archive, args.execute_archive)
+    synthetic(args.exe.resolve(), args.archive or args.execute_archive, args.execute_archive or args.execute_return)

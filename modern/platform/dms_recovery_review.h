@@ -106,4 +106,10 @@ typedef enum DmsRecoveryConfirmation {
 DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,
     const DmsRecoveryProbe *fresh, DmsRecoveryChoice choice);
 
+/* Explicit V2 gap-return postcondition: same receipt and directory,
+   same original and stage objects, original in slot and backup absent.
+   The adapter must independently bind the actual new/vacated names. */
+int dms_recovery_return_completed_v2(const DmsRecoveryProbe *before,
+    const DmsRecoveryProbe *after);
+
 #endif

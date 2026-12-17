@@ -84,7 +84,7 @@ static void hold(const DmsRecoveryProbe *p, DmsRecoveryDiscovery status)
 
 static void schema2(void)
 {
-    DmsRecoveryProbe p, fresh, legacy;
+    DmsRecoveryProbe p, fresh, legacy, gap, terminal;
     DmsActivationReceipt pair;
     DmsActivationReceiptV2 r, decoded, changed;
     DmsRecoveryReview review;
@@ -106,6 +106,9 @@ static void schema2(void)
         p = legacy;
         p.receipt_size = DMS_RECEIPT_V2_SIZE;
         check(dms_receipt_v2_encode(&r, p.receipt_wire, p.receipt_size), "V2 encode");
+        gap = terminal = p;
+        names(&gap, &r.pair, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
+        names(&terminal, &r.pair, DMS_REC_ORIGINAL, DMS_REC_ABSENT, DMS_REC_STAGE);
         for (a = 0; a <= 4; ++a)
             for (b = 0; b <= 4; ++b)
                 for (c = 0; c <= 4; ++c) {
@@ -122,6 +125,10 @@ static void schema2(void)
                             selected.original == (state == DMS_REC_ORIGINAL_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
                             selected.staged == (state == DMS_REC_STAGE_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_TEMP))
                            : !selected.operation), "V2 role selection");
+                    check(dms_recovery_return_completed_v2(&gap, &p) ==
+                          (state == DMS_REC_ORIGINAL_IN_SLOT), "V2 exact return destination");
+                    check(dms_recovery_return_completed_v2(&p, &terminal) ==
+                          (state == DMS_REC_ORIGINAL_IN_BACKUP), "V2 exact return origin");
                     fresh = p;
                     check(dms_recovery_same_evidence_v2(&p, &fresh) ==
                           (a != DMS_REC_UNKNOWN && b != DMS_REC_UNKNOWN && c != DMS_REC_UNKNOWN),
@@ -140,6 +147,17 @@ static void schema2(void)
         check(dms_receipt_v2_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
               dms_recovery_review_v2(&fresh, NULL).state == DMS_REC_ORIGINAL_IN_BACKUP &&
               !dms_recovery_same_evidence_v2(&p, &fresh), "changed valid intent is stale");
+        fresh = terminal;
+        check(dms_receipt_v2_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
+              !dms_recovery_return_completed_v2(&gap, &fresh), "return changed intent");
+        fresh = terminal; fresh.receipt_id.low += 50UL;
+        check(!dms_recovery_return_completed_v2(&gap, &fresh), "return changed receipt ID");
+        fresh = terminal; fresh.directory.low += 50UL;
+        check(!dms_recovery_return_completed_v2(&gap, &fresh), "return changed directory");
+        fresh = terminal; fresh.name[2].object.sha256[0] ^= 1;
+        check(!dms_recovery_return_completed_v2(&gap, &fresh), "return changed stage");
+        check(!dms_recovery_return_completed_v2(&legacy, &terminal) &&
+              !dms_recovery_return_completed_v2(&gap, &legacy), "return rejects V1");
         fresh = p; fresh.receipt_id.low += 50UL;
         check(!dms_recovery_same_evidence_v2(&p, &fresh), "receipt ID changed");
         fresh = p; fresh.receipt_size--;
