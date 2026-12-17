@@ -67,6 +67,40 @@ static int names(Fixture *f, int slot, int backup, int temp)
         f->name[DMS_ACT_BACKUP] == backup && f->name[DMS_ACT_TEMP] == temp;
 }
 
+static void recovery_checks(void)
+{
+    int receipt, slot, backup, temp;
+    DmsRecoveryState r, expected;
+    int code;
+    /* Independently enumerate the four recognized namespace shapes.
+       All 250 combinations include non-verified receipts, unknown
+       names, duplicate identity observations and foreign objects. */
+    for (receipt = 0; receipt < 2; ++receipt)
+        for (slot = 0; slot < 5; ++slot)
+            for (backup = 0; backup < 5; ++backup)
+                for (temp = 0; temp < 5; ++temp) {
+                    r = dms_activation_recovery_classify(receipt,
+                        (DmsRecoveryObservation)slot, (DmsRecoveryObservation)backup,
+                        (DmsRecoveryObservation)temp);
+                    code = 100 * slot + 10 * backup + temp;
+                    expected = DMS_REC_INCONSISTENT;
+                    if (!receipt) expected = DMS_REC_UNVERIFIED;
+                    else if (slot == 4 || backup == 4 || temp == 4)
+                        expected = DMS_REC_UNRESOLVED;
+                    else switch (code) {
+                        case 102: expected = DMS_REC_ORIGINAL_IN_SLOT; break;
+                        case 12: expected = DMS_REC_ORIGINAL_IN_BACKUP; break;
+                        case 210: expected = DMS_REC_STAGE_IN_SLOT; break;
+                        case 312: expected = DMS_REC_FOREIGN_SLOT; break;
+                        default: break;
+                    }
+                    check(r == expected, "read-only recovery classification");
+                }
+    check(dms_activation_recovery_classify(1, (DmsRecoveryObservation)99,
+          DMS_REC_ORIGINAL, DMS_REC_STAGE) == DMS_REC_UNRESOLVED,
+          "unsupported observation is not assumed to be absent");
+}
+
 int main(void)
 {
     Fixture f;
@@ -126,6 +160,7 @@ int main(void)
                               (f.name[0] == 1 && f.name[2] == 2)),
                           "exhaustive no-clobber model invariant");
                 }
-    printf("Experimental activation sequence: %d checks, %d failures\n", checks, failures);
+    recovery_checks();
+    printf("Experimental activation sequence and recovery classification: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

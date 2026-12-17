@@ -37,4 +37,32 @@ typedef enum DmsActivationResult {
    automatically. COMPLETE describes only the observed rotation. */
 DmsActivationResult dms_activation_rotate(const DmsActivationOps *ops);
 
+/* Read-only recovery interpretation, NOT an instruction to perform a
+   move. A future durable intent/receipt must be validated before this
+   function is called; observations must compare distinct recorded
+   identities and contents through fresh pinned handles. UNKNOWN
+   includes an inaccessible name, ambiguous identity or failed read.
+   Do not derive these observations from a name or metadata alone. */
+typedef enum DmsRecoveryObservation {
+    DMS_REC_ABSENT = 0,
+    DMS_REC_ORIGINAL,
+    DMS_REC_STAGE,
+    DMS_REC_OTHER,
+    DMS_REC_UNKNOWN
+} DmsRecoveryObservation;
+
+typedef enum DmsRecoveryState {
+    DMS_REC_UNVERIFIED = 0,
+    DMS_REC_UNRESOLVED,
+    DMS_REC_ORIGINAL_IN_SLOT,
+    DMS_REC_ORIGINAL_IN_BACKUP,
+    DMS_REC_STAGE_IN_SLOT,
+    DMS_REC_FOREIGN_SLOT,
+    DMS_REC_INCONSISTENT
+} DmsRecoveryState;
+
+DmsRecoveryState dms_activation_recovery_classify(int verified_receipt,
+    DmsRecoveryObservation slot, DmsRecoveryObservation backup,
+    DmsRecoveryObservation temporary);
+
 #endif

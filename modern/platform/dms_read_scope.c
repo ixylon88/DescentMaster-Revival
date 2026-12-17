@@ -19,10 +19,11 @@ static int missing_error(DWORD error)
     return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
 }
 
-static HANDLE open_native(const char *path)
+static HANDLE open_native(const char *path, int rotation)
 {
-    return CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL,
-        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    return CreateFileA(path, GENERIC_READ | (rotation ? DELETE : 0),
+        rotation ? 0 : FILE_SHARE_READ, NULL, OPEN_EXISTING,
+        rotation ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
 }
 
 static int info_native(HANDLE h, FileInfo *info)
@@ -33,16 +34,17 @@ static int info_native(HANDLE h, FileInfo *info)
         (info->nFileIndexHigh || info->nFileIndexLow);
 }
 
-static FILE *open_file(const char *path, FileInfo *info)
+static FILE *open_file(const char *path, FileInfo *info, int rotation)
 {
-    HANDLE h = open_native(path);
+    HANDLE h = open_native(path, rotation);
     int fd;
     FILE *f;
     if (h == INVALID_HANDLE_VALUE) {
         errno = missing_error(GetLastError()) ? ENOENT : EACCES;
         return NULL;
     }
-    if (!info_native(h, info)) {
+    if (!info_native(h, info) || (rotation &&
+        (info->nNumberOfLinks != 1 || (info->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)))) {
         CloseHandle(h);
         errno = EACCES;
         return NULL;
@@ -67,18 +69,19 @@ static int current_info(FILE *f, FileInfo *info)
 }
 
 /* A metadata-only verification open, never used for parser reads. */
-static int path_info(const char *path, FileInfo *info)
+static int path_info(const char *path, FileInfo *info, int rotation)
 {
     /* Request only attributes, not data access. Fully share this short
        metadata handle so a continuously held exclusive stage writer
        remains compatible; its own sharing restrictions stay in force. */
     HANDLE h = CreateFileA(path, FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        NULL, OPEN_EXISTING, rotation ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
     int ok;
     if (h == INVALID_HANDLE_VALUE)
         return missing_error(GetLastError()) ? 0 : -1;
-    ok = info_native(h, info);
+    ok = info_native(h, info) && (!rotation ||
+        (info->nNumberOfLinks == 1 && !(info->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)));
     if (!CloseHandle(h)) ok = 0;
     return ok ? 1 : -1;
 }
@@ -115,10 +118,12 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
 #include <unistd.h>
 typedef struct stat FileInfo;
 
-static FILE *open_file(const char *path, FileInfo *info)
+static FILE *open_file(const char *path, FileInfo *info, int rotation)
 {
-    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    int fd;
     FILE *f;
+    if (rotation) { errno = EACCES; return NULL; }
+    fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) return NULL;
     if (fstat(fd, info) != 0 || !S_ISREG(info->st_mode)) {
         close(fd);
@@ -136,8 +141,9 @@ static int current_info(FILE *f, FileInfo *info)
 {
     return fstat(fileno(f), info) == 0 && S_ISREG(info->st_mode);
 }
-static int path_info(const char *path, FileInfo *info)
+static int path_info(const char *path, FileInfo *info, int rotation)
 {
+    if (rotation) return -1;
     if (stat(path, info) != 0) return errno == ENOENT ? 0 : -1;
     return S_ISREG(info->st_mode) ? 1 : -1;
 }
@@ -168,6 +174,7 @@ typedef struct ScopeEntry {
     FileInfo initial;
     int borrowed;
     int stage; /* 0 ordinary reader, 1 unsealed writer, 2 sealed stage */
+    int rotation; /* exclusive DELETE access acquired at open/create */
 } ScopeEntry;
 
 struct DmsReadScope {
@@ -175,6 +182,9 @@ struct DmsReadScope {
     DmsReadScopeReport report;
     ScopeEntry entries[SCOPE_CAPACITY];
     unsigned int count;
+    char *rotation_original;
+    int frozen;
+    unsigned int rotation_old_index, rotation_stage_index;
 };
 
 static FILE *hold(DmsReadScope *s, DmsReadScopeStatus status)
@@ -190,6 +200,7 @@ static FILE *borrow(void *context, const char *path)
     ScopeEntry *e;
     unsigned int i;
     if (s->report.status != DMS_SCOPE_UNCHECKED) return hold(s, s->report.status);
+    if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
     if (!path || !*path) return hold(s, DMS_SCOPE_ARGUMENT);
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
@@ -210,8 +221,9 @@ static FILE *borrow(void *context, const char *path)
     e->path = (char *)malloc(strlen(path) + 1U);
     if (!e->path) return hold(s, DMS_SCOPE_IO);
     strcpy(e->path, path);
-    e->stream = open_file(path, &e->initial);
-    if (!e->stream && errno != ENOENT) {
+    e->rotation = s->rotation_original && !strcmp(path, s->rotation_original);
+    e->stream = open_file(path, &e->initial, e->rotation);
+    if (!e->stream && (errno != ENOENT || e->rotation)) {
         free(e->path);
         return hold(s, DMS_SCOPE_IO);
     }
@@ -260,38 +272,66 @@ DmsReadScope *dms_read_scope_create(void)
     return s;
 }
 
+DmsReadScope *dms_read_scope_create_rotation(const char *original)
+{
+#ifdef _WIN32
+    DmsReadScope *s;
+    /* Explicit opt-in, no change to normal parser/diagnostic opens. */
+    if (!original || !*original) return NULL;
+    s = dms_read_scope_create();
+    if (!s) return NULL;
+    s->rotation_original = (char *)malloc(strlen(original) + 1U);
+    if (!s->rotation_original) { free(s); return NULL; }
+    strcpy(s->rotation_original, original);
+    return s;
+#else
+    (void)original;
+    return NULL;
+#endif
+}
+
 DmsReadAccess *dms_read_scope_access(DmsReadScope *s)
 {
     return s ? &s->access : NULL;
 }
 
-DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
+static DmsReadScopeStatus check_bindings(DmsReadScope *s,
+    const char *original_name, const char *stage_name)
 {
     unsigned int i;
     FileInfo live, named;
     ScopeEntry *e;
+    const char *name;
     if (!s) return DMS_SCOPE_ARGUMENT;
     /* Check every path while all file handles remain held. */
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
+        name = e->path;
+        if (original_name && i == s->rotation_old_index) name = original_name;
+        if (stage_name && i == s->rotation_stage_index) name = stage_name;
         if (e->borrowed || e->stage == 1) hold(s, DMS_SCOPE_BUSY);
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
         if (e->stream) {
-            if (!current_info(e->stream, &live) || path_info(e->path, &named) != 1 ||
+            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation) != 1 ||
                 !(e->stage == 2 ? same_stage_info(&e->initial, &live) :
                     same_info(&e->initial, &live)) ||
                 !(e->stage == 2 ? same_stage_info(&e->initial, &named) :
                     same_info(&e->initial, &named)))
                 hold(s, DMS_SCOPE_CHANGED);
-        } else if (path_info(e->path, &named) != 0) hold(s, DMS_SCOPE_CHANGED);
+        } else if (path_info(name, &named, e->rotation) != 0) hold(s, DMS_SCOPE_CHANGED);
     }
     if (!s->report.opened) hold(s, DMS_SCOPE_ARGUMENT);
     if (s->report.status != DMS_SCOPE_UNCHECKED) return s->report.status;
     return DMS_SCOPE_STABLE_OBSERVED;
 }
 
-DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *out)
+DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
+{
+    return check_bindings(s, NULL, NULL);
+}
+
+static DmsReadScopeStatus close_scope(DmsReadScope *s, DmsReadScopeReport *out)
 {
     unsigned int i;
     ScopeEntry *e;
@@ -303,7 +343,6 @@ DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *ou
         }
         return DMS_SCOPE_ARGUMENT;
     }
-    (void)dms_read_scope_check(s);
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         if (e->stream && fclose(e->stream) != 0) hold(s, DMS_SCOPE_IO);
@@ -313,8 +352,28 @@ DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *ou
         s->report.status = s->report.opened ? DMS_SCOPE_STABLE_OBSERVED : DMS_SCOPE_ARGUMENT;
     status = s->report.status;
     if (out) *out = s->report;
+    free(s->rotation_original);
     free(s);
     return status;
+}
+
+DmsReadScopeStatus dms_read_scope_finish(DmsReadScope *s, DmsReadScopeReport *out)
+{
+    (void)dms_read_scope_check(s);
+    return close_scope(s, out);
+}
+
+DmsReadScopeStatus dms_read_scope_rotation_finish(DmsReadScope *s,
+    const char *original_name, const char *stage_name, DmsReadScopeReport *out)
+{
+    if (s) {
+        if (!s->frozen || !original_name || !*original_name ||
+            !stage_name || !*stage_name || !strcmp(original_name, stage_name))
+            hold(s, DMS_SCOPE_ARGUMENT);
+        else
+            (void)check_bindings(s, original_name, stage_name);
+    }
+    return close_scope(s, out);
 }
 
 static int acquire_required(DmsReadScope *s, const char *path)
@@ -367,12 +426,12 @@ static int temporary_name(const char *stage)
 
 /* Never truncate an existing destination or follow an existing alias.
    The created flag surviving an I/O failure identifies quarantine only. */
-static FILE *create_stage(const char *path, int *created)
+static FILE *create_stage(const char *path, int *created, int rotation)
 {
     int fd;
     FILE *f;
 #ifdef _WIN32
-    HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0,
+    HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE | (rotation ? DELETE : 0), 0,
         NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) return NULL;
     *created = 1;
@@ -381,6 +440,7 @@ static FILE *create_stage(const char *path, int *created)
     f = _fdopen(fd, "w+b");
     if (!f) _close(fd);
 #else
+    if (rotation) { errno = EACCES; return NULL; }
     fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return NULL;
     *created = 1;
@@ -410,15 +470,20 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     *created = 0;
     if (!s || s->report.status != DMS_SCOPE_UNCHECKED || !temporary_name(path))
         return NULL;
+    if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
     if (s->count == SCOPE_CAPACITY) return hold(s, DMS_SCOPE_CAPACITY);
     /* Never promote a cached missing/resource binding into a stage. */
-    for (i = 0U; i < s->count; ++i)
+    for (i = 0U; i < s->count; ++i) {
         if (!strcmp(s->entries[i].path, path)) return NULL;
+        if (s->rotation_original && s->entries[i].stage) return hold(s, DMS_SCOPE_ARGUMENT);
+    }
+    if (s->rotation_original && !strcmp(s->rotation_original, path)) return hold(s, DMS_SCOPE_ARGUMENT);
     e = &s->entries[s->count];
     e->path = (char *)malloc(strlen(path)+1U);
     if (!e->path) return hold(s, DMS_SCOPE_IO);
     strcpy(e->path, path);
-    e->stream = create_stage(path, created);
+    e->rotation = s->rotation_original != NULL;
+    e->stream = create_stage(path, created, e->rotation);
     if (!e->stream) {
         free(e->path);
         return NULL;
@@ -460,6 +525,36 @@ int dms_read_scope_stage_seal(DmsReadScope *s, FILE *writer)
     }
     (void)hold(s, DMS_SCOPE_ARGUMENT);
     return 0;
+}
+
+int dms_read_scope_rotation_handoff(DmsReadScope *s, const char *stage,
+    FILE **original_stream, FILE **stage_stream)
+{
+    unsigned int i, old_index = SCOPE_CAPACITY, stage_index = SCOPE_CAPACITY;
+    if (original_stream) *original_stream = NULL;
+    if (stage_stream) *stage_stream = NULL;
+    if (!s || !s->rotation_original || !stage || !original_stream ||
+        !stage_stream || original_stream == stage_stream) {
+        if (s) hold(s, DMS_SCOPE_ARGUMENT);
+        return 0;
+    }
+    if (s->frozen) { hold(s, DMS_SCOPE_BUSY); return 0; }
+    if (dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
+    for (i = 0U; i < s->count; ++i) {
+        if (!s->entries[i].rotation || !s->entries[i].stream) continue;
+        if (!s->entries[i].stage && !strcmp(s->entries[i].path, s->rotation_original))
+            old_index = i;
+        if (s->entries[i].stage == 2 && !strcmp(s->entries[i].path, stage))
+            stage_index = i;
+    }
+    if (old_index == SCOPE_CAPACITY || stage_index == SCOPE_CAPACITY ||
+        old_index == stage_index) { hold(s, DMS_SCOPE_ARGUMENT); return 0; }
+    s->rotation_old_index = old_index;
+    s->rotation_stage_index = stage_index;
+    s->frozen = 1;
+    *original_stream = s->entries[old_index].stream;
+    *stage_stream = s->entries[stage_index].stream;
+    return 1;
 }
 
 /* Plan was independently verified. Still check the old byte and every
