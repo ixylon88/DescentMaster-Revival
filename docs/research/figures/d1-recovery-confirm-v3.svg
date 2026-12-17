@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="400" viewBox="0 0 1060 400" role="img" aria-labelledby="title desc">
+  <title id="title">Schema-3 read-only gap confirmation</title>
+  <desc id="desc">Two separate read scopes validate the same persisted receipt, gap, intent and resource manifest. The first closes before user choice. Cancellation and unavailable choices require no new file I/O. The fresh observation must match the shown evidence; a match remains incomplete and permits no mutation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1060" height="400" rx="14" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#172334">
+    <text x="24" y="30" font-size="19" font-weight="bold">Schema 3 · offer and explicit read-only confirmation</text>
+    <text x="24" y="51" font-size="13" fill="#475569">Two independent acquisitions — no handles or lease across the decision.</text>
+    <g stroke="#9babc0">
+      <rect x="24" y="78" width="294" height="156" rx="9" fill="#dbeafe"/>
+      <rect x="742" y="78" width="294" height="156" rx="9" fill="#dbeafe"/>
+      <rect x="345" y="78" width="370" height="156" rx="9" fill="#fef3c7"/>
+      <rect x="345" y="250" width="370" height="42" rx="7" fill="#e2e8f0"/>
+      <rect x="742" y="250" width="142" height="62" rx="7" fill="#fef3c7"/>
+      <rect x="894" y="250" width="142" height="62" rx="7" fill="#d1fae5"/>
+    </g>
+    <g font-size="13">
+      <text x="39" y="101" font-weight="bold">1 · Initial held observation</text>
+      <text x="39" y="124">Gap: slot absent, O in backup, S in Stage</text>
+      <text x="39" y="148">Verify receipt + pair + intent/source</text>
+      <text x="39" y="169">Resolve/hash full resource manifest</text>
+      <text x="39" y="190">Snapshot exact wire, IDs, paths, metadata</text>
+      <text x="39" y="217" font-weight="bold">Close scope → opaque V3 offer</text>
+      <text x="360" y="101" font-weight="bold">2 · Explicit user choice (no held handles)</text>
+      <text x="360" y="124">The filesystem may change during this wait.</text>
+      <text x="360" y="148">Cancel, no offer or invalid selection:</text>
+      <text x="360" y="169">consume evidence, no fresh I/O.</text>
+      <text x="360" y="203" font-weight="bold">Return Original → fresh read scope</text>
+      <text x="757" y="101" font-weight="bold">3 · Fresh held observation</text>
+      <text x="757" y="124">Check receipt / directory IDs and wire</text>
+      <text x="757" y="148">Repeat independent V3 gap validation</text>
+      <text x="757" y="169">Resolve/hash full manifest again</text>
+      <text x="757" y="190">Compare exact scope to shown evidence</text>
+      <text x="757" y="217" font-weight="bold">Close scope; consume offer</text>
+      <text x="530" y="267" text-anchor="middle" font-weight="bold">CANCELLED / UNAVAILABLE</text>
+      <text x="530" y="283" text-anchor="middle">No new acquisition</text>
+      <text x="813" y="271" text-anchor="middle" font-weight="bold">STALE (2)</text>
+      <text x="813" y="290" text-anchor="middle">No action</text>
+      <text x="965" y="271" text-anchor="middle" font-weight="bold">MATCHED (3)</text>
+      <text x="965" y="290" text-anchor="middle">INCOMPLETE 3/3</text>
+    </g>
+    <g stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+      <path d="M319 157 H343"/><path d="M716 157 H740"/><path d="M530 234 V248"/>
+      <path d="M813 234 V248"/><path d="M965 234 V248"/>
+    </g>
+    <rect x="24" y="331" width="1012" height="45" rx="7" fill="#e2e8f0" stroke="#9babc0" stroke-dasharray="5 3"/>
+    <text x="530" y="350" text-anchor="middle" font-size="13" font-weight="bold">All results are read-only — no V3 return or archive execution</text>
+    <text x="530" y="367" text-anchor="middle" font-size="12">A coherent but changed receipt is stale. A match is not a write gate or a persistent lease.</text>
+  </g>
+</svg>

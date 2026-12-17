@@ -1477,20 +1477,28 @@ static int bound_cli(const char *saves, const char *game, const DmsD1EditIntent 
    an explicit decision on stdin. The test driver may change the namespace
    between the two observations. Execute mode selects the separate native
    return adapter; ordinary confirmation remains read-only. */
-static int confirm_v2_cli(const char *saves, const char *game, const char *source, int execute)
+static int confirm_gap_cli(const char *saves, const char *game, const char *source,
+    int execute, int schema3)
 {
     DmsBoundRecoveryReport r, repeated;
     DmsBoundMoveReport move, repeat_move;
-    DmsBoundV2Offer *shown;
+    DmsBoundV2Offer *shown = NULL;
+    DmsBoundV3Offer *shown3 = NULL;
     DmsRecoveryChoice choice;
     int result, repeat;
     char line[32];
-    shown = dms_d1_bound_v2_offer(saves, game, source, &r);
-    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u\n",
-           shown != NULL, (int)r.status, (int)r.state, (int)r.scope.status,
+    if (schema3 && execute) return 2;
+    if (schema3) shown3 = dms_d1_bound_v3_offer(saves, game, source, &r);
+    else shown = dms_d1_bound_v2_offer(saves, game, source, &r);
+    printf("offer=%d status=%d state=%d scope=%d pending=%u/%u",
+           shown != NULL || shown3 != NULL, (int)r.status, (int)r.state, (int)r.scope.status,
            r.pair.original.candidate.pending, r.pair.staged.candidate.pending);
+    if (schema3) printf(" resources=%d/%d count=%u",
+        r.resources_checked, r.resources_matched, r.resource_count);
+    printf("\n");
     if (fflush(stdout) != 0 || !fgets(line, sizeof(line), stdin)) {
         dms_d1_bound_v2_discard(shown);
+        dms_d1_bound_v3_discard(shown3);
         return 2;
     }
     if (!strcmp(line, "return\n")) choice = DMS_CHOICE_RETURN_ORIGINAL;
@@ -1502,6 +1510,10 @@ static int confirm_v2_cli(const char *saves, const char *game, const char *sourc
         repeat = (int)dms_d1_bound_v2_return_original(&shown, DMS_CHOICE_RETURN_ORIGINAL,
             saves, game, source, &repeat_move);
         r = move.recovery; repeated = repeat_move.recovery;
+    } else if (schema3) {
+        result = (int)dms_d1_bound_v3_confirm(&shown3, choice, saves, game, source, &r);
+        repeat = (int)dms_d1_bound_v3_confirm(&shown3, DMS_CHOICE_RETURN_ORIGINAL,
+            saves, game, source, &repeated);
     } else {
         result = (int)dms_d1_bound_v2_confirm(&shown, choice, saves, game, source, &r);
         repeat = (int)dms_d1_bound_v2_confirm(&shown, DMS_CHOICE_RETURN_ORIGINAL,
@@ -1512,7 +1524,9 @@ static int confirm_v2_cli(const char *saves, const char *game, const char *sourc
            (int)result, (int)r.status, (int)r.state, (int)r.scope.status,
            r.scope.opened, r.evidence_matched, r.pair.original.candidate.pending,
            r.pair.staged.candidate.pending, (int)repeat, repeated.scope.opened,
-           shown == NULL);
+           shown == NULL && shown3 == NULL);
+    if (schema3) printf(" resources=%d/%d count=%u",
+        r.resources_checked, r.resources_matched, r.resource_count);
     if (execute) printf(" attempted=%d renamed=%d error=%lu final_state=%d",
         move.attempted, move.renamed, move.win32_error, (int)move.final_state);
     printf("\n");
@@ -1676,9 +1690,11 @@ int main(int argc, char **argv)
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--bound-v3-recovery"))
         return bound_cli(argv[2], argv[3], NULL, argc == 5 ? argv[4] : NULL, 2);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v2-recovery"))
-        return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 0);
+        return confirm_gap_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 0, 0);
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--confirm-v3-recovery"))
+        return confirm_gap_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 0, 1);
     if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--execute-v2-return"))
-        return confirm_v2_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 1);
+        return confirm_gap_cli(argv[2], argv[3], argc == 5 ? argv[4] : NULL, 1, 0);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--confirm-v2-archive"))
         return archive_v2_cli(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL, 0);
     if ((argc == 5 || argc == 6) && !strcmp(argv[1], "--execute-v2-archive"))
@@ -1736,6 +1752,12 @@ int main(int argc, char **argv)
     check(dms_d1_bound_v2_confirm(NULL, DMS_CHOICE_RETURN_ORIGINAL,
           "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
           "V2 return requires a previously offered snapshot");
+    check(dms_d1_bound_v3_confirm(NULL, DMS_CHOICE_CANCEL,
+          NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened,
+          "V3 cancel never acquires files");
+    check(dms_d1_bound_v3_confirm(NULL, DMS_CHOICE_RETURN_ORIGINAL,
+          "unused", "unused", NULL, &report) == DMS_CONFIRM_UNAVAILABLE && !report.scope.opened,
+          "V3 return requires a previously offered snapshot");
     check(dms_d1_bound_v2_archive_confirm(NULL, DMS_ARCHIVE_CANCEL,
           NULL, NULL, NULL, &report) == DMS_CONFIRM_CANCELLED && !report.scope.opened,
           "V2 archive cancel never acquires files");

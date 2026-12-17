@@ -99,6 +99,21 @@ DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
     DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *report);
 
+/* Separate V3 opaque gap offer, only after full independent receipt,
+   intent and persistent resource-manifest validation. The held scope
+   is released before returning; no lease, archive or mutation API. */
+typedef struct DmsBoundV3Offer DmsBoundV3Offer;
+DmsBoundV3Offer *dms_d1_bound_v3_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *report);
+void dms_d1_bound_v3_discard(DmsBoundV3Offer *offer);
+
+/* Same consuming choice contract as V2. Fresh V3 manifest comparison
+   and exact shown receipt, roles and volatile scope metadata must all
+   match. MATCHED remains INCOMPLETE (pending 3/3), not a write gate. */
+DmsRecoveryConfirmation dms_d1_bound_v3_confirm(DmsBoundV3Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *report);
+
 /* Separate read-only terminal-state offer. The caller chooses one archive
    number, never a directory scan or an automatic retry. A non-NULL offer
    is owned by the caller and its exact disposition is returned in kind. */

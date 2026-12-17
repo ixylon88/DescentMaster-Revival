@@ -15,8 +15,9 @@ from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, identity, open_handl
 from verify_d1_installation import header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_prepare_receipt_v2 import commands, oracle, run
-from verify_d1_bound_recovery_v2 import review, sealed_change
+from verify_d1_prepare_receipt_v2 import commands, oracle, oracle_v3, run
+from verify_d1_bound_recovery_v2 import review, sealed_change as sealed_v2
+from verify_d1_bound_recovery_v3 import sealed_change as sealed_v3
 from verify_d1_streaming_positions import fixture
 
 
@@ -24,11 +25,13 @@ def fields(line):
     return dict(item.split('=', 1) for item in line.split())
 
 
-def synthetic(exe, archive=False, execute=False):
+def synthetic(exe, archive=False, execute=False, schema3=False):
     k = api()
     raw, _, rdl, _, _, _ = fixture()
     original = bytes(header(raw))
-    default_intent, default_stage, _ = edit(original, 0)
+    default_intent, default_stage, default_patches = edit(original, 0)
+    sealed_change = sealed_v3 if schema3 else sealed_v2
+    resource_hold = 10 if schema3 else 4
     alternate_level = bytes(header(raw, 2))
     stats = Counter()
     with tempfile.TemporaryDirectory() as tmp:
@@ -37,7 +40,9 @@ def synthetic(exe, archive=False, execute=False):
         def trial(result, *, offer=None, state=None, intent=default_intent, staged=default_stage,
                   restore=False, source_given=True, before_offer=None, between=None,
                   choice=None, category=None, lock=None, expect=None, two_missions=False, number=0,
-                  lock_share=0, verify_current=False):
+                  lock_share=0, verify_current=False, patches=default_patches,
+                  custom=False, prepare_v2=False, confirm_v2=False, shown_expect=None,
+                  interrupted=False):
             if state is None:
                 state = 0 if archive else 1
             if offer is None:
@@ -54,7 +59,9 @@ def synthetic(exe, archive=False, execute=False):
                 receipt = saves / RECEIPT
                 source = history / 'selected.bak'
                 slot.write_bytes(original)
-                stage.write_bytes(staged)
+                probes = ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL']
+                if restore and staged == alternate_level:
+                    probes.append('LEVEL02.RDL')
                 (game / 'DESCENT.PIG').write_bytes(valid_pig())
                 (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', rdl) +
                                                   hog('LEVEL02.RDL', rdl)[3:] + hog('UNUSED.BIN', b'fixture')[3:])
@@ -69,22 +76,58 @@ def synthetic(exe, archive=False, execute=False):
                                                       hog('UNUSED.BIN', b'fixture')[3:])
                     slot.write_bytes(bytes(header(raw, 1, b'FIRST')))
                     staged = bytes(header(raw, 1, b'SECOND'))
-                    stage.write_bytes(staged)
+                    probes = ['FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG',
+                              'ROOMA.RDL', 'ROOMB.RDL', 'DESCENT.HOG', 'DESCENT.PIG']
+                if custom:
+                    assert schema3 and not restore
+                    left = bytes(header(raw, 1, b'CUSTOM'))
+                    slot.write_bytes(left)
+                    intent, staged, patches = edit(left, 31)
+                    (game / 'CUSTOM.MSN').write_text(
+                        'name = Fixture\ntype = normal\nnum_levels = 1\nROOM.RDL\nhog = ALT.HOG\n',
+                        encoding='ascii')
+                    (game / 'DESCENT.HOG').write_bytes(hog('ROOM.RDL', rdl))
+                    probes = ['CUSTOM.MSN', 'ALT.HOG', 'ROOM.RDL', 'DESCENT.HOG', 'DESCENT.PIG']
                 if restore:
                     source.write_bytes(staged)
                 request, locator = (None, source) if restore else (intent, None)
-                prepared = run(commands(exe, saves, game, request, locator))
-                assert prepared['status'] == '7'
-                assert receipt.read_bytes() == oracle(k, saves, request, locator)
+                prepare = commands(exe, saves, game, request, locator)
+                if schema3 and not prepare_v2:
+                    prepare[1] = '--create-v3-restore' if restore else '--create-v3-save'
+                    if not restore:
+                        prepare += [str(v) for p in patches for v in
+                                    (p.file_offset, p.original_value, p.new_value)]
+                else:
+                    stage.write_bytes(staged)
+                if interrupted:
+                    assert schema3 and not prepare_v2 and state == 1 and not before_offer
+                    old_bytes, old_id = slot.read_bytes(), identity(k, slot)
+                    prepare[1] = prepare[1].replace('--create-', '--activate-')
+                    p = subprocess.run([prepare[0], '--interrupt-at', '6', *prepare[1:]],
+                                       capture_output=True, text=True, timeout=30)
+                    assert p.returncode == 0xe6 and not p.stdout and not p.stderr, p
+                    assert not slot.exists() and backup.read_bytes() == old_bytes
+                    assert identity(k, backup) == old_id != identity(k, stage)
+                    object_leaves = (LEAVES[1], LEAVES[2])
+                else:
+                    prepared = run(prepare)
+                    assert prepared['status'] == '7', prepared
+                    object_leaves = (LEAVES[0], LEAVES[2])
+                assert stage.read_bytes() == staged
+                expected_wire = (oracle_v3(k, saves, game, probes, request, locator,
+                                           object_leaves=object_leaves)
+                                 if schema3 and not prepare_v2 else oracle(k, saves, request, locator))
+                assert receipt.read_bytes() == expected_wire
                 if before_offer:
                     before_offer(saves, game, history)
-                if state >= 1:
+                if not interrupted and state >= 1:
                     slot.rename(backup)
                 if state == 2:
                     stage.rename(slot)
+                cli_v3 = schema3 and not confirm_v2
                 cmd = [str(exe), ('--execute-v2-archive' if archive else '--execute-v2-return') if execute else
-                       '--confirm-v2-archive' if archive else '--confirm-v2-recovery',
-                       str(saves), str(game)]
+                       '--confirm-v2-archive' if archive else '--confirm-v3-recovery' if cli_v3 else
+                       '--confirm-v2-recovery', str(saves), str(game)]
                 if archive:
                     cmd.append(str(number))
                 if restore and source_given:
@@ -92,7 +135,7 @@ def synthetic(exe, archive=False, execute=False):
 
                 def snapshot():
                     return {str(p.relative_to(case)): (p.read_bytes(), identity(k, p))
-                            if p.is_file() else None for p in case.rglob('*')}
+                            if p.is_file() else ('directory', identity(k, p)) for p in case.rglob('*')}
 
                 before = snapshot()
                 child = subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE,
@@ -102,8 +145,13 @@ def synthetic(exe, archive=False, execute=False):
                     shown = fields(child.stdout.readline())
                     assert shown['offer'] == str(offer), shown
                     if offer:
-                        assert shown == {'offer': str(offer), 'status': '6', 'state': expected_state,
-                                         'scope': '1', 'pending': '3/3'}, shown
+                        expected_offer = {'offer': str(offer), 'status': '6', 'state': expected_state,
+                                          'scope': '1', 'pending': '3/3'}
+                        if cli_v3:
+                            expected_offer.update(resources='1/1', count=str(len(probes)))
+                        assert shown == expected_offer, shown
+                    if shown_expect:
+                        assert all(shown[key] == str(value) for key, value in shown_expect.items()), shown
                     assert before == snapshot(), shown
                     if between:
                         between(saves, game, history)
@@ -111,7 +159,7 @@ def synthetic(exe, archive=False, execute=False):
                     if verify_current:
                         # An independent fresh review still accepts its
                         # current resources; only the shown content differs.
-                        current = review(exe, saves, game, locator)
+                        current = review(exe, saves, game, locator, schema3=schema3)
                         assert current['status'] == '6' and current['state'] == expected_state, current
                         assert before_confirm == snapshot(), current
                     if lock:
@@ -131,8 +179,14 @@ def synthetic(exe, archive=False, execute=False):
                 if result == 3:
                     assert fresh['status'] == '6' and fresh['state'] == expected_state, fresh
                     assert fresh['scope'] == '1' and fresh['evidence'] == '1' and fresh['pending'] == '3/3', fresh
+                    if cli_v3:
+                        assert fresh['resources'] == '1/1' and int(fresh['count']) == len(probes), fresh
+                        present = sum((game / leaf).is_file() for leaf in probes)
+                        assert int(fresh['opened']) == 3 + int(restore) + present, fresh
                 if result in (0, 1):
                     assert fresh['opened'] == '0' and fresh['scope'] == '0', fresh
+                    if cli_v3:
+                        assert fresh['resources'] == '0/0' and fresh['count'] == '0', fresh
                 if expect:
                     assert all(fresh[key] == str(value) for key, value in expect.items()), (fresh, expect)
                 if execute:
@@ -151,16 +205,18 @@ def synthetic(exe, archive=False, execute=False):
 
         def content_trials(state):
             for leaf in ('DESCENT.PIG', 'DESCENT.HOG'):
-                trial(2, state=state, verify_current=True,
+                trial(2, state=state, verify_current=not schema3,
                       between=lambda s,g,h: rewrite(k, g / leaf),
-                      expect={'status': 4}, category='same-metadata resource stale')
+                      expect={'status': resource_hold, **({'resources': '1/0'} if schema3 else {})},
+                      category='same-metadata resource stale')
             # Both mission descriptors and both consulted (fallback)
             # HOGs must bind even when their payload is not selected.
             for leaf in ('FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG'):
                 marker = b'marker A' if leaf.endswith('.MSN') else None
-                trial(2, state=state, restore=True, two_missions=True, verify_current=True,
+                trial(2, state=state, restore=True, two_missions=True, verify_current=not schema3,
                       between=lambda s,g,h: rewrite(k, g / leaf, marker=marker),
-                      expect={'status': 4}, category='same-metadata dependency stale')
+                      expect={'status': resource_hold, **({'resources': '1/0'} if schema3 else {})},
+                      category='same-metadata dependency stale')
             # It is a snapshot of observed dependencies, not a directory
             # scan or a history log. Unconsulted and restored bytes match.
             trial(3, state=state, verify_current=True,
@@ -176,8 +232,8 @@ def synthetic(exe, archive=False, execute=False):
             for state in (0, 2):
                 content_trials(state)
                 for groups, noop in MODES:
-                    request, output, _ = edit(original, groups, noop)
-                    trial(3, state=state, intent=request, staged=output, category='Save matched')
+                    request, output, plan = edit(original, groups, noop)
+                    trial(3, state=state, intent=request, staged=output, patches=plan, category='Save matched')
                 for output in (default_stage, alternate_level, original):
                     trial(3, state=state, restore=True, staged=output, category='Restore matched')
                 trial(3, state=state, restore=True, two_missions=True,
@@ -226,8 +282,8 @@ def synthetic(exe, archive=False, execute=False):
 
         content_trials(1)
         for groups, noop in MODES:
-            request, output, _ = edit(original, groups, noop)
-            trial(3, intent=request, staged=output, category='Save matched')
+            request, output, plan = edit(original, groups, noop)
+            trial(3, intent=request, staged=output, patches=plan, category='Save matched')
         for output in (default_stage, alternate_level, original):
             trial(3, restore=True, staged=output, category='Restore matched')
         trial(3, restore=True, two_missions=True, category='Restore matched maximum scope',
@@ -263,16 +319,16 @@ def synthetic(exe, archive=False, execute=False):
 
         # Same current installation context may still be stale relative to the offer.
         trial(2, between=lambda s,g,h: replace_file(g / 'DESCENT.HOG'),
-              expect={'status': 4})
+              expect={'status': resource_hold})
         trial(2, between=lambda s,g,h: replace_file(g / 'DESCENT.PIG'),
-              expect={'status': 4})
+              expect={'status': resource_hold})
         def touch_resource(s, g, h):
             p = g / 'DESCENT.PIG'
             st = p.stat()
             os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000_000))
-        trial(2, between=touch_resource, expect={'status': 4})
+        trial(2, between=touch_resource, verify_current=schema3, expect={'status': 4})
         trial(2, between=lambda s,g,h: (g / 'LEVEL01.RDL').write_bytes(rdl),
-              expect={'status': 4})
+              expect={'status': resource_hold})
         trial(2, between=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(2, between=lambda s,g,h: (g / 'DESCENT.HOG').write_bytes(b'bad'))
         trial(2, lock=lambda s,g,h: g / 'DESCENT.PIG')
@@ -289,12 +345,61 @@ def synthetic(exe, archive=False, execute=False):
         trial(2, restore=True, between=lambda s,g,h: (h / 'selected.bak').rename(h / 'renamed.bak'))
         trial(2, restore=True, lock=lambda s,g,h: h / 'selected.bak')
         trial(2, restore=True, between=lambda s,g,h: os.link(h / 'selected.bak', h / 'link.bak'))
+        if schema3:
+            # Schema isolation, before-offer resource mismatch and absent
+            # alternate HOG (a negative manifest entry).
+            trial(1, offer=0, prepare_v2=True, category='V2 receipt held')
+            trial(1, offer=0, confirm_v2=True, category='V2 confirmation held')
+            trial(1, offer=0, before_offer=lambda s,g,h: rewrite(k, g / 'DESCENT.PIG'),
+                  shown_expect={'status': 10, 'resources': '1/0'}, category='manifest stale before offer')
+            trial(3, custom=True, category='missing alternate HOG matched')
+            trial(3, interrupted=True, category='actual interrupted gap matched')
+            trial(3, restore=True, two_missions=True, interrupted=True,
+                  category='actual interrupted gap matched')
+            trial(2, custom=True, between=lambda s,g,h: (g / 'ALT.HOG').write_bytes(hog('ROOM.RDL', rdl)),
+                  expect={'status': 10, 'resources': '1/0'}, category='new alternate HOG stale')
+            trial(2, custom=True, between=lambda s,g,h: (g / 'ROOM.RDL').write_bytes(rdl),
+                  expect={'status': 10, 'resources': '1/0'}, category='new loose level stale')
+            trial(1, offer=0, custom=True,
+                  before_offer=lambda s,g,h: (g / 'ALT.HOG').write_bytes(hog('ROOM.RDL', rdl)),
+                  shown_expect={'status': 10, 'resources': '1/0'}, category='manifest stale before offer')
+
+            # A freshly consistent V3 receipt is not the receipt shown.
+            # Even a correct, CRC-valid manifest rewrite in the same
+            # physical receipt must stop before inspecting new names.
+            def rewrite_manifest(s, g, h):
+                rewrite(k, g / 'DESCENT.PIG')
+                (s / RECEIPT).write_bytes(oracle_v3(k, s, g,
+                    ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'], default_intent,
+                    object_leaves=(LEAVES[1], LEAVES[2])))
+            trial(2, between=rewrite_manifest, verify_current=True,
+                  expect={'opened': 1, 'status': 4, 'resources': '0/0'},
+                  category='coherently rewritten manifest held')
+            trial(2, between=lambda s,g,h: (s / RECEIPT).write_bytes(oracle(
+                k, s, default_intent, object_leaves=(LEAVES[1], LEAVES[2]))),
+                  expect={'opened': 1, 'resources': '0/0'}, category='schema changed after offer')
+            trial(3, lock=lambda s,g,h: s / LEAVES[1], lock_share=1,
+                  category='read-only original sharing')
+            trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1,
+                  category='read-only receipt sharing')
+            trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1,
+                  category='read-only stage sharing')
         if execute:
             trial(2, lock=lambda s,g,h: s / LEAVES[1], lock_share=1)
             trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1, category='read-only receipt sharing')
             trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1, category='read-only stage sharing')
             trial(2, between=lambda s,g,h: (s / LEAVES[0]).mkdir())
-        print('Synthetic native schema-2 ' + ('return execution:' if execute else 'confirmation:'), dict(stats), 'total:', sum(stats.values()))
+        if schema3:
+            for args in (['--confirm-v3-recovery'],
+                         ['--execute-v3-return', 'unused', 'unused'],
+                         ['--confirm-v3-archive', 'unused', 'unused', '0'],
+                         ['--execute-v3-archive', 'unused', 'unused', '0']):
+                rejected = subprocess.run([str(exe), *args], capture_output=True,
+                                          text=True, timeout=30)
+                assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
+                stats['CLI rejects'] += 1
+        print('Synthetic native schema-' + ('3 ' if schema3 else '2 ') +
+              ('return execution:' if execute else 'confirmation:'), dict(stats), 'total:', sum(stats.values()))
 
 
 if __name__ == '__main__':
@@ -303,9 +408,13 @@ if __name__ == '__main__':
     parser.add_argument('--archive', action='store_true', help='exercise terminal archive offers')
     parser.add_argument('--execute-archive', action='store_true', help='exercise the actual receipt move')
     parser.add_argument('--execute-return', action='store_true', help='exercise the actual backup-to-slot move')
+    parser.add_argument('--schema3', action='store_true', help='read-only V3 gap confirmation')
     args = parser.parse_args()
+    if args.schema3 and (args.archive or args.execute_archive or args.execute_return):
+        parser.error('schema 3 supports only read-only gap confirmation')
     if args.execute_return and (args.archive or args.execute_archive):
         parser.error('select either return or archive')
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve(), args.archive or args.execute_archive, args.execute_archive or args.execute_return)
+    synthetic(args.exe.resolve(), args.archive or args.execute_archive,
+              args.execute_archive or args.execute_return, args.schema3)
