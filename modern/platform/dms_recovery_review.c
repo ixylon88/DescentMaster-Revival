@@ -31,14 +31,18 @@ static DmsRecoveryObservation observe(const DmsRecoveryProbe *p,
 }
 
 static DmsRecoveryReview review_schema(const DmsRecoveryProbe *p,
-    int v2, DmsActivationReceiptV2 *decoded)
+    int schema, DmsActivationReceiptV2 *decoded, DmsActivationReceiptV3 *decoded3)
 {
     DmsRecoveryReview review;
     DmsActivationReceipt r;
     DmsActivationReceiptV2 stored;
+    DmsActivationReceiptV3 stored3;
     int i;
+    unsigned int n;
     memset(&stored, 0, sizeof(stored));
+    memset(&stored3, 0, sizeof(stored3));
     if (decoded) memset(decoded, 0, sizeof(*decoded));
+    if (decoded3) memset(decoded3, 0, sizeof(*decoded3));
     review.discovery = DMS_DISC_DIRECTORY_UNVERIFIED;
     review.state = DMS_REC_UNVERIFIED;
     review.offer = DMS_OFFER_NONE;
@@ -54,9 +58,17 @@ static DmsRecoveryReview review_schema(const DmsRecoveryProbe *p,
         p->receipt_id.volume != p->directory.volume ||
         dms_receipt_id_equal(&p->receipt_id, &p->directory)) return review;
     review.discovery = DMS_DISC_RECEIPT_INVALID;
-    if (v2) {
-        if (!dms_receipt_v2_decode(p->receipt_wire, p->receipt_size, &stored))
-            return review;
+    if (schema == 3) {
+        if (!dms_receipt_v3_decode(p->receipt_wire, p->receipt_size, &stored3) ||
+            dms_receipt_id_equal(&p->receipt_id, &stored3.game_directory)) return review;
+        for (n = 0U; n < stored3.resource_count; ++n)
+            if (stored3.resource[n].present &&
+                dms_receipt_id_equal(&p->receipt_id, &stored3.resource[n].object.id))
+                return review;
+        stored = stored3.activation;
+    } else if (schema == 2 &&
+        !dms_receipt_v2_decode(p->receipt_wire, p->receipt_size, &stored)) return review;
+    if (schema >= 2) {
         r = stored.pair;
         if (r.operation == 2U &&
             (dms_receipt_id_equal(&p->receipt_id, &stored.intent.restore.parent) ||
@@ -74,35 +86,44 @@ static DmsRecoveryReview review_schema(const DmsRecoveryProbe *p,
     for (i = 0; i < 3; ++i) review.observed[i] = observe(p, &r, i);
     review.state = dms_activation_recovery_classify(1, review.observed[0],
         review.observed[1], review.observed[2]);
-    if (v2 && decoded) *decoded = stored;
-    if (!v2 && review.state == DMS_REC_ORIGINAL_IN_BACKUP)
+    if (schema == 2 && decoded) *decoded = stored;
+    if (schema == 3 && decoded3) *decoded3 = stored3;
+    if (schema == 1 && review.state == DMS_REC_ORIGINAL_IN_BACKUP)
         review.offer = DMS_OFFER_RETURN_ORIGINAL;
     return review;
 }
 
 DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *p)
 {
-    return review_schema(p, 0, NULL);
+    return review_schema(p, 1, NULL, NULL);
 }
 
 DmsRecoveryReview dms_recovery_review_v2(const DmsRecoveryProbe *p,
     DmsActivationReceiptV2 *decoded)
 {
-    return review_schema(p, 1, decoded);
+    return review_schema(p, 2, decoded, NULL);
 }
 
-static int select_pair(const DmsRecoveryProbe *p, int v2,
+DmsRecoveryReview dms_recovery_review_v3(const DmsRecoveryProbe *p,
+    DmsActivationReceiptV3 *decoded)
+{
+    return review_schema(p, 3, NULL, decoded);
+}
+
+static int select_pair(const DmsRecoveryProbe *p, int schema,
     DmsRecoveryPairSelection *out)
 {
     DmsRecoveryReview review;
     DmsActivationReceipt r;
     DmsActivationReceiptV2 stored;
+    DmsActivationReceiptV3 stored3;
     DmsRecoveryPairSelection selected;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    review = review_schema(p, v2, &stored);
+    review = review_schema(p, schema, &stored, &stored3);
     if (review.discovery != DMS_DISC_OBSERVED) return 0;
-    if (v2) r = stored.pair;
+    if (schema == 3) r = stored3.activation.pair;
+    else if (schema == 2) r = stored.pair;
     else if (!dms_receipt_decode(p->receipt_wire, p->receipt_size, &r)) return 0;
     selected.operation = r.operation;
     switch (review.state) {
@@ -125,28 +146,35 @@ static int select_pair(const DmsRecoveryProbe *p, int v2,
 int dms_recovery_select_pair(const DmsRecoveryProbe *p,
                              DmsRecoveryPairSelection *out)
 {
-    return select_pair(p, 0, out);
+    return select_pair(p, 1, out);
 }
 
 int dms_recovery_select_pair_v2(const DmsRecoveryProbe *p,
                                 DmsRecoveryPairSelection *out)
 {
-    return select_pair(p, 1, out);
+    return select_pair(p, 2, out);
+}
+
+int dms_recovery_select_pair_v3(const DmsRecoveryProbe *p,
+                                DmsRecoveryPairSelection *out)
+{
+    return select_pair(p, 3, out);
 }
 
 static int same_evidence(const DmsRecoveryProbe *shown,
-    const DmsRecoveryProbe *fresh, int v2)
+    const DmsRecoveryProbe *fresh, int schema)
 {
     DmsRecoveryReview a, b;
     int i;
     if (!shown || !fresh || shown == fresh) return 0;
-    a = review_schema(shown, v2, NULL);
-    b = review_schema(fresh, v2, NULL);
+    a = review_schema(shown, schema, NULL, NULL);
+    b = review_schema(fresh, schema, NULL, NULL);
     if (a.discovery != DMS_DISC_OBSERVED || b.discovery != DMS_DISC_OBSERVED ||
         !dms_receipt_id_equal(&shown->directory, &fresh->directory) ||
         !dms_receipt_id_equal(&shown->receipt_id, &fresh->receipt_id) ||
         memcmp(shown->receipt_wire, fresh->receipt_wire,
-            v2 ? DMS_RECEIPT_V2_SIZE : DMS_RECEIPT_SIZE)) return 0;
+            schema == 3 ? DMS_RECEIPT_V3_SIZE :
+                schema == 2 ? DMS_RECEIPT_V2_SIZE : DMS_RECEIPT_SIZE)) return 0;
     for (i = 0; i < 3; ++i) {
         if (a.observed[i] == DMS_REC_UNKNOWN ||
             b.observed[i] == DMS_REC_UNKNOWN ||
@@ -160,13 +188,19 @@ static int same_evidence(const DmsRecoveryProbe *shown,
 int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
                                const DmsRecoveryProbe *fresh)
 {
-    return same_evidence(shown, fresh, 0);
+    return same_evidence(shown, fresh, 1);
 }
 
 int dms_recovery_same_evidence_v2(const DmsRecoveryProbe *shown,
                                   const DmsRecoveryProbe *fresh)
 {
-    return same_evidence(shown, fresh, 1);
+    return same_evidence(shown, fresh, 2);
+}
+
+int dms_recovery_same_evidence_v3(const DmsRecoveryProbe *shown,
+                                  const DmsRecoveryProbe *fresh)
+{
+    return same_evidence(shown, fresh, 3);
 }
 
 DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,

@@ -30,7 +30,7 @@ typedef struct DmsRecoveryProbe {
     DmsRecoveryLookup receipt_lookup;
     DmsReceiptId receipt_id;
     size_t receipt_size;
-    unsigned char receipt_wire[DMS_RECEIPT_V2_SIZE];
+    unsigned char receipt_wire[DMS_RECEIPT_V3_SIZE];
     DmsRecoveryCandidate name[3];
 } DmsRecoveryProbe;
 
@@ -64,6 +64,11 @@ DmsRecoveryReview dms_recovery_review(const DmsRecoveryProbe *probe);
 DmsRecoveryReview dms_recovery_review_v2(const DmsRecoveryProbe *probe,
     DmsActivationReceiptV2 *decoded);
 
+/* Explicit schema 3: receipt/role discovery only; the fresh game-resource
+   set is a separate native check. Never an offer. */
+DmsRecoveryReview dms_recovery_review_v3(const DmsRecoveryProbe *probe,
+    DmsActivationReceiptV3 *decoded);
+
 /* Map only the two terminal states and the recoverable gap to the
    original/stage name indices. The operation is read from the verified
    receipt, never supplied by the caller. No offer or authorization. */
@@ -77,6 +82,9 @@ int dms_recovery_select_pair(const DmsRecoveryProbe *probe,
 int dms_recovery_select_pair_v2(const DmsRecoveryProbe *probe,
                                 DmsRecoveryPairSelection *selection);
 
+int dms_recovery_select_pair_v3(const DmsRecoveryProbe *probe,
+                                DmsRecoveryPairSelection *selection);
+
 /* Exact known evidence equality, including separately observed receipt ID.
    A copy of a snapshot is not proof of fresh I/O. May also compare a
    held archived receipt with the original active receipt; caller binds
@@ -84,6 +92,10 @@ int dms_recovery_select_pair_v2(const DmsRecoveryProbe *probe,
 int dms_recovery_same_evidence(const DmsRecoveryProbe *shown,
                                const DmsRecoveryProbe *fresh);
 int dms_recovery_same_evidence_v2(const DmsRecoveryProbe *shown,
+                                  const DmsRecoveryProbe *fresh);
+
+/* Includes all V3 receipt bytes, not a fresh resource observation. */
+int dms_recovery_same_evidence_v3(const DmsRecoveryProbe *shown,
                                   const DmsRecoveryProbe *fresh);
 
 typedef enum DmsRecoveryChoice {

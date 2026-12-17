@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 
 from verify_d1_archive_edits import edit
-from verify_d1_bound_recovery import LEAVES, RECEIPT, api, file_info, identity, open_handle, receipt_bytes
+from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, identity, open_handle,
+                                      receipt_bytes, replace_file, rewrite)
 from verify_d1_installation import header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
@@ -148,62 +149,26 @@ def synthetic(exe, archive=False, execute=False):
                 assert before_confirm == snapshot(), fresh
                 stats[category or ('cancelled', 'unavailable', 'stale', 'matched')[result]] += 1
 
-        def replace_file(path):
-            # Keep original object alive so an identical copy has a distinct ID.
-            old = path.with_name(path.name + '.old')
-            path.rename(old)
-            shutil.copy2(old, path)
-
-        def metadata(path):
-            info = file_info(k, path)
-            # Exactly the native scope metadata, excluding last access.
-            return (info.volume, info.index_high, info.index_low,
-                    info.size_high, info.size_low,
-                    info.creation.dwHighDateTime, info.creation.dwLowDateTime,
-                    info.write.dwHighDateTime, info.write.dwLowDateTime,
-                    info.links, info.attributes)
-
-        def rewrite(path, *, marker=None, revert=False):
-            before = metadata(path)
-            times = path.stat()
-            data = path.read_bytes()
-            offset = (data.index(marker) + len(marker) - 1) if marker else len(data) - 1
-            assert offset >= 0
-            changed = bytes([data[offset] ^ 1])
-            # Preserve the same physical object, length, creation and
-            # last-write times; check raw FILETIME values independently.
-            with path.open('r+b') as stream:
-                stream.seek(offset)
-                stream.write(changed)
-                stream.flush()
-                if revert:
-                    stream.seek(offset)
-                    stream.write(data[offset:offset+1])
-            os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
-            assert metadata(path) == before, path
-            assert path.read_bytes() == (data if revert else
-                   data[:offset] + changed + data[offset+1:]), path
-
         def content_trials(state):
             for leaf in ('DESCENT.PIG', 'DESCENT.HOG'):
                 trial(2, state=state, verify_current=True,
-                      between=lambda s,g,h: rewrite(g / leaf),
+                      between=lambda s,g,h: rewrite(k, g / leaf),
                       expect={'status': 4}, category='same-metadata resource stale')
             # Both mission descriptors and both consulted (fallback)
             # HOGs must bind even when their payload is not selected.
             for leaf in ('FIRST.MSN', 'SECOND.MSN', 'FIRST.HOG', 'SECOND.HOG'):
                 marker = b'marker A' if leaf.endswith('.MSN') else None
                 trial(2, state=state, restore=True, two_missions=True, verify_current=True,
-                      between=lambda s,g,h: rewrite(g / leaf, marker=marker),
+                      between=lambda s,g,h: rewrite(k, g / leaf, marker=marker),
                       expect={'status': 4}, category='same-metadata dependency stale')
             # It is a snapshot of observed dependencies, not a directory
             # scan or a history log. Unconsulted and restored bytes match.
             trial(3, state=state, verify_current=True,
                   before_offer=lambda s,g,h: (g / 'IGNORED.BIN').write_bytes(b'unused'),
-                  between=lambda s,g,h: rewrite(g / 'IGNORED.BIN'),
+                  between=lambda s,g,h: rewrite(k, g / 'IGNORED.BIN'),
                   category='unconsulted file matched')
             trial(3, state=state, verify_current=True,
-                  between=lambda s,g,h: rewrite(g / 'DESCENT.PIG', revert=True),
+                  between=lambda s,g,h: rewrite(k, g / 'DESCENT.PIG', revert=True),
                   category='restored bytes matched')
 
         if archive:

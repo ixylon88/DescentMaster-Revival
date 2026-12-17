@@ -187,6 +187,118 @@ static void schema2(void)
           !dms_recovery_select_pair_v2(&legacy, &selected), "V2 rejects legacy receipt");
 }
 
+static void schema3(void)
+{
+    DmsRecoveryProbe p, fresh, legacy, v2;
+    DmsActivationReceipt pair;
+    DmsActivationReceiptV3 r, decoded, changed;
+    DmsRecoveryReview review;
+    DmsRecoveryPairSelection selected;
+    DmsRecoveryState state;
+    int op, a, b, c, valid;
+    initialize(&legacy, &pair);
+    for (op = 1; op <= 2; ++op) {
+        memset(&r, 0, sizeof(r));
+        r.activation.pair = pair;
+        r.activation.pair.operation = (unsigned int)op;
+        if (op == 1) r.activation.intent.save.lives = 3U;
+        else {
+            r.activation.intent.restore.parent = pair.directory;
+            r.activation.intent.restore.parent.low += 40UL;
+            r.activation.intent.restore.source = pair.stage;
+            r.activation.intent.restore.source.id.low += 40UL;
+        }
+        r.game_directory = pair.directory;
+        r.game_directory.low += 50UL;
+        r.resource_count = 3U;
+        strcpy(r.resource[0].leaf, "DESCENT.HOG");
+        strcpy(r.resource[1].leaf, "DESCENT.PIG");
+        strcpy(r.resource[2].leaf, "LEVEL01.RDL");
+        r.resource[0].present = r.resource[1].present = 1U;
+        r.resource[0].object = pair.original;
+        r.resource[0].object.id.low += 60UL;
+        r.resource[1].object = pair.stage;
+        r.resource[1].object.id.low += 60UL;
+        p = legacy;
+        p.receipt_size = DMS_RECEIPT_V3_SIZE;
+        check(dms_receipt_v3_encode(&r, p.receipt_wire, p.receipt_size), "V3 encode");
+        for (a = 0; a <= 4; ++a)
+            for (b = 0; b <= 4; ++b)
+                for (c = 0; c <= 4; ++c) {
+                    names(&p, &r.activation.pair, a, b, c);
+                    review = dms_recovery_review_v3(&p, &decoded);
+                    state = expected(a, b, c);
+                    check(review.discovery == DMS_DISC_OBSERVED && review.state == state &&
+                          review.offer == DMS_OFFER_NONE && decoded.activation.pair.operation == (unsigned int)op &&
+                          decoded.resource_count == 3U &&
+                          dms_receipt_object_equal(&decoded.resource[0].object, &r.resource[0].object),
+                          "V3 state, decoded manifest and no offer");
+                    valid = state == DMS_REC_ORIGINAL_IN_SLOT ||
+                            state == DMS_REC_ORIGINAL_IN_BACKUP || state == DMS_REC_STAGE_IN_SLOT;
+                    check(dms_recovery_select_pair_v3(&p, &selected) == valid &&
+                          (valid ? (selected.operation == (unsigned int)op &&
+                            selected.original == (state == DMS_REC_ORIGINAL_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
+                            selected.staged == (state == DMS_REC_STAGE_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_TEMP))
+                           : !selected.operation), "V3 role selection");
+                    fresh = p;
+                    check(dms_recovery_same_evidence_v3(&p, &fresh) ==
+                          (a != DMS_REC_UNKNOWN && b != DMS_REC_UNKNOWN && c != DMS_REC_UNKNOWN),
+                          "V3 receipt and object evidence only");
+                }
+        names(&p, &r.activation.pair, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
+        fresh = p;
+        check(dms_recovery_review(&p).discovery == DMS_DISC_RECEIPT_INVALID &&
+              dms_recovery_review_v2(&p, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !dms_recovery_select_pair(&p, &selected) &&
+              !dms_recovery_select_pair_v2(&p, &selected) &&
+              !dms_recovery_same_evidence_v2(&p, &fresh) &&
+              dms_recovery_confirm(&p, &fresh, DMS_CHOICE_RETURN_ORIGINAL) == DMS_CONFIRM_UNAVAILABLE &&
+              !dms_recovery_return_completed_v2(&p, &fresh), "older models cannot use V3 gap");
+        changed = r; changed.resource[0].object.sha256[0] ^= 1;
+        check(dms_receipt_v3_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
+              dms_recovery_review_v3(&fresh, NULL).state == DMS_REC_ORIGINAL_IN_BACKUP &&
+              !dms_recovery_same_evidence_v3(&p, &fresh), "changed manifest is stale");
+        fresh = p; fresh.receipt_id = r.game_directory;
+        check(dms_recovery_review_v3(&fresh, &decoded).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !decoded.activation.pair.operation, "receipt cannot alias game directory");
+        for (a = 0; a < 2; ++a) {
+            fresh = p; fresh.receipt_id = r.resource[a].object.id;
+            check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+                  "receipt cannot alias any present resource");
+        }
+        fresh = p; fresh.receipt_id = r.activation.pair.stage.id;
+        check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+              "receipt cannot alias recorded stage");
+        if (op == 2) {
+            fresh = p; fresh.receipt_id = r.activation.intent.restore.source.id;
+            check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+                  "receipt cannot alias recorded Restore source");
+            fresh = p; fresh.receipt_id = r.activation.intent.restore.parent;
+            check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID,
+                  "receipt cannot alias recorded Restore parent");
+        }
+        fresh = p; fresh.receipt_size--;
+        check(dms_recovery_review_v3(&fresh, &decoded).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !decoded.resource_count, "truncated V3");
+        fresh = p; fresh.receipt_size++;
+        check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_RECEIPT_INVALID, "oversized V3");
+        fresh = p; fresh.receipt_wire[850] ^= 1;
+        check(!dms_recovery_same_evidence_v3(&p, &fresh), "V3 corrupt manifest");
+        fresh = p; fresh.directory.low += 70UL;
+        check(dms_recovery_review_v3(&fresh, NULL).discovery == DMS_DISC_WRONG_DIRECTORY,
+              "V3 wrong save directory");
+        fresh = p; fresh.name[1].object.sha256[0] ^= 1;
+        check(!dms_recovery_same_evidence_v3(&p, &fresh), "V3 changed original");
+        check(!dms_recovery_same_evidence_v3(&p, &p), "V3 same pointer not fresh evidence");
+        v2 = legacy; v2.receipt_size = DMS_RECEIPT_V2_SIZE;
+        check(dms_receipt_v2_encode(&r.activation, v2.receipt_wire, v2.receipt_size) &&
+              dms_recovery_review_v3(&v2, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
+              !dms_recovery_select_pair_v3(&v2, &selected), "V3 rejects V2");
+    }
+    check(dms_recovery_review_v3(&legacy, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
+          !dms_recovery_select_pair_v3(&legacy, &selected), "V3 rejects V1");
+}
+
 int main(void)
 {
     DmsRecoveryProbe p, fresh, shown, independent;
@@ -324,6 +436,7 @@ int main(void)
     check(dms_recovery_confirm(NULL, NULL, DMS_CHOICE_CANCEL) ==
           DMS_CONFIRM_CANCELLED, "cancel needs no evidence");
     schema2();
+    schema3();
     printf("Recovery discovery and confirmation: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

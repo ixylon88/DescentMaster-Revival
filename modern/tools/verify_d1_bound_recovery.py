@@ -7,6 +7,7 @@ from ctypes import wintypes as w
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -63,6 +64,45 @@ def file_info(k, path):
 def identity(k, path):
     info = file_info(k, path)
     return struct.pack('<III', info.volume, info.index_high, info.index_low)
+
+
+def replace_file(path):
+    # Keep original object alive so an identical copy has a distinct ID.
+    old = path.with_name(path.name + '.old')
+    path.rename(old)
+    shutil.copy2(old, path)
+
+
+def metadata(k, path):
+    info = file_info(k, path)
+    # Exactly the native scope metadata, excluding last access.
+    return (info.volume, info.index_high, info.index_low,
+            info.size_high, info.size_low,
+            info.creation.dwHighDateTime, info.creation.dwLowDateTime,
+            info.write.dwHighDateTime, info.write.dwLowDateTime,
+            info.links, info.attributes)
+
+
+def rewrite(k, path, *, marker=None, revert=False):
+    before = metadata(k, path)
+    times = path.stat()
+    data = path.read_bytes()
+    offset = (data.index(marker) + len(marker) - 1) if marker else len(data) - 1
+    assert offset >= 0
+    changed = bytes([data[offset] ^ 1])
+    # Preserve the same physical object, length, creation and
+    # last-write times; check raw FILETIME values independently.
+    with path.open('r+b') as stream:
+        stream.seek(offset)
+        stream.write(changed)
+        stream.flush()
+        if revert:
+            stream.seek(offset)
+            stream.write(data[offset:offset+1])
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    assert metadata(k, path) == before, path
+    assert path.read_bytes() == (data if revert else
+           data[:offset] + changed + data[offset+1:]), path
 
 
 def receipt_bytes(k, directory, operation, wrong_directory=None,
