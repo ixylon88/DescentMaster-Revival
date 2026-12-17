@@ -4770,7 +4770,7 @@ grün, ohne native V3-Ausführung.
 
 ## Schema-3-Recovery: Original gezielt aus der Rotationslücke zurückführen
 
-Issue #54. Auf die rein lesende Bestätigung aus PR #228 folgt nun die
+[PR #229](https://github.com/ixylon88/DescentMaster-Revival/pull/229), Issue #54. Auf die rein lesende Bestätigung aus PR #228 folgt nun die
 experimentelle tatsächliche Rückführung. Der eigene V3-Angebotstyp wird
 verbraucht; kein geschlossenes Scope oder altes Angebot kann den Move
 freigeben. Die frisch gehaltenen Original-/Stage-/Receipt-Objekte,
@@ -4813,7 +4813,30 @@ frische lesende Endkontrollen jedes erfolgreichen Returns.
 Lokal GCC 14.2 strikt C89/UBSan: Sequenz 1673/1673, Review 4140/4140,
 Archiv 22122/22122, V3-Codec 17757/17757, Struktur 332/332 und
 Linux-Scope 113/113; Python-3.12-Syntaxprüfung bestanden.
-Native CI-Messwerte stehen noch aus. Keine Produktions-Editor-Integration,
+**Gemessene Ergebnisse** (Code-Commit
+`eeebd4709991cd85ee969cd24854d31b0b925ef5`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258)
+GCC/Linux und MSVC/x86 grün. Im
+[nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258/job/154679192743)
+123/123 Beobachtungen: 98 Ausführungs-/CLI-Fälle und 25 frische
+terminale Kontrollen mit passendem Manifest. Davon 25 COMPLETED,
+41 STALE, 14 UNAVAILABLE, 2 CANCELLED, 8 UNVERIFIED und 8 CLI-Ablehnungen.
+33 Rename-Versuche, 31 native Erfolge (25 COMPLETED, 6 UNVERIFIED),
+2 native Verweigerungen mit geändertem Ziel (UNVERIFIED).
+Alle 18 synchronisierten Fälle bestanden: 4 Holds vor dem Rename,
+6 unbeteiligte Ergänzungen mit COMPLETED, 6 native Erfolge mit
+UNVERIFIED und 2 native Verweigerungen mit UNVERIFIED. In allen 18
+Fällen wurde ein gewöhnlicher PIG-Schreibzugriff verweigert.
+Beide tatsächlichen Gap-Prozessabbrüche erfolgreich zurückgeführt;
+sämtliche vollständigen Byte-/ID-Vergleiche bestanden.
+MSVC-Handle-Fähigkeit 797/797 (6 zusätzliche Checks), Windows-Scope
+111/111, Sequenz 1673/1673, Review 4140/4140, Archiv 22122/22122,
+V3-Codec 17754/17754. V2-Bestätigung/Archivbestätigung/Archiv-Ausführung/
+Rückführung 57/82/86/61, V3-Bestätigung 75,
+V2/V3-Prozessabbruchmatrix 145/383 und V3-Recovery 185 grün.
+SVG mit Inkscape 1.4 gerendert und visuell verglichen.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763281)
+grün, ohne native V3-Ausführung. Keine Produktions-Editor-Integration,
 keine historische Echtheitszusage oder Stromausfallgarantie.
 
 ## Nächste Forschungsarbeit zu Issue #54
@@ -4872,8 +4895,8 @@ keine historische Echtheitszusage oder Stromausfallgarantie.
    PR #226 ergänzt die durchgehende Vorwärtsrotation mit wiederholter
    Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
-   Schema-3-Gap-Bestätigung. Die experimentelle V3-Rückführung mit
-   erneuter Manifestprüfung schließt daran an. V3-Archivbestätigung/-ausführung,
+   Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
+   V3-Rückführung mit erneuter Manifestprüfung. V3-Archivbestätigung/-ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

@@ -3746,8 +3746,8 @@ Reuse the same checkpoint-enabled modern MSVC/x86 diagnostic and Python 3:
 
     python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --execute-return
 
-Expected 98 execution/CLI observations plus a fresh terminal review for
-each completed return. Tests actual held no-replace returns, full-tree
+Observed 123/123 in modern CI: 98 execution/CLI observations plus
+25 fresh terminal reviews (one for each completed return). Tests actual held no-replace returns, full-tree
 bytes and IDs, post-move manifest agreement and synchronized late
 namespace/resource changes at diagnostic checkpoints 8, 9 and 10.
 The existing V2 and read-only V3 paths remain separate. See

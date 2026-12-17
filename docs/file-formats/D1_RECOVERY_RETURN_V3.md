@@ -1,6 +1,6 @@
 # D1 schema-3 original return from the rotation gap (experimental Win32)
 
-Refs #54. Extends the [read-only V3 confirmation](D1_RECOVERY_CONFIRM_V3.md)
+Refs #54, PR #229. Extends the [read-only V3 confirmation](D1_RECOVERY_CONFIRM_V3.md)
 using the [V2 single-move mechanism](D1_RECOVERY_RETURN_V2.md). No
 production editor connection, archive offer or archive execution.
 
@@ -69,4 +69,26 @@ Local GCC 14.2 strict C89/UBSan (workflow compile flags plus
 `-fsanitize=undefined -fno-sanitize-recover=all`): sequence 1673/1673,
 review/return 4140/4140, archive 22122/22122, V3 codec 17757/17757,
 structure 332/332, Linux scope 113/113. Python 3.12 syntax passed.
-Native execution pending CI.
+SVG rendered with Inkscape 1.4 and visually checked:
+
+    inkscape docs/research/figures/d1-recovery-return-v3.svg --export-filename=/tmp/dms-return-v3.png
+
+**CI (code commit `eeebd4709991cd85ee969cd24854d31b0b925ef5`):**
+[Modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258)
+passed. [Native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258/job/154679192743):
+**123/123 observations** = 98 execution/CLI observations plus 25 fresh
+terminal reviews with matching manifests. Of the 98: 25 COMPLETED,
+41 STALE, 14 UNAVAILABLE, 2 CANCELLED, 8 UNVERIFIED and 8 CLI rejects.
+33 native rename attempts: 31 succeeded (25 completed, 6 unverified);
+2 refused with changed destination and unverified evidence. All 18
+synchronized cases passed (4 pre-check holds, 6 benign completions,
+6 native successes with unverified evidence, 2 native refusals with
+unverified evidence). All 18 held PIG write attempts were refused.
+Full-tree byte/ID comparisons and both genuine interrupted-gap returns
+passed. MSVC capability 797/797, scope 111/111, sequence 1673/1673,
+review 4140/4140, archive 22122/22122, V3 codec 17754/17754.
+V2 confirmation/archive confirmation/archive execution/return
+57/82/86/61, V3 confirmation 75, V2/V3 interruption 145/383 and
+V3 read-only recovery 185 all remained green.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763281)
+passed without executing the native V3 adapter.
