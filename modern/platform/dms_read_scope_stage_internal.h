@@ -3,6 +3,28 @@
 
 #include "dms_read_scope.h"
 
+#ifdef _WIN32
+/* Bounded metadata evidence for a second, separate read-only recovery
+   observation. No FILE or native handle escapes the scope. Exact path,
+   observed absence or held identity/size/timestamps/link count/attributes.
+   Resource bytes are independently parsed again, not fully hashed. */
+#define DMS_RECOVERY_SCOPE_MAX 13U
+#define DMS_RECOVERY_SCOPE_PATH 260U
+typedef struct DmsRecoveryScopeEntry {
+    char path[DMS_RECOVERY_SCOPE_PATH];
+    int present;
+    unsigned long metadata[11];
+} DmsRecoveryScopeEntry;
+typedef struct DmsRecoveryScopeEvidence {
+    unsigned int count;
+    DmsRecoveryScopeEntry entry[DMS_RECOVERY_SCOPE_MAX];
+} DmsRecoveryScopeEvidence;
+int dms_read_scope_recovery_evidence(DmsReadScope *scope,
+    DmsRecoveryScopeEvidence *evidence);
+int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
+    const DmsRecoveryScopeEvidence *b);
+#endif
+
 /* Native diagnostic staging internals; not a write/activation gate.
    Begin exclusively creates a new .tmp and reserves it in the scope.
    The returned writer is borrowed only for filling the new file.

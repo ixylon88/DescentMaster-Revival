@@ -187,6 +187,11 @@ static int same_stage_info(const FileInfo *a, const FileInfo *b)
 #define RECOVERY_CAPACITY (SCOPE_CAPACITY + 2U)
 /* Restore additionally observes a distinct independently selected source. */
 #define RESTORE_CAPACITY (RECOVERY_CAPACITY + 1U)
+#ifdef _WIN32
+#if RESTORE_CAPACITY != DMS_RECOVERY_SCOPE_MAX
+#error Recovery scope evidence capacity must match the actual scope
+#endif
+#endif
 
 typedef struct ScopeEntry {
     char *path;
@@ -357,7 +362,9 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
             }
 #ifdef _WIN32
             if (s->recovery && (live.nNumberOfLinks != 1 ||
-                    (live.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))) {
+                    (live.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+                    e->initial.dwFileAttributes != live.dwFileAttributes ||
+                    e->initial.dwFileAttributes != named.dwFileAttributes)) {
                 hold(s, DMS_SCOPE_CHANGED);
                 continue;
             }
@@ -389,6 +396,59 @@ DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 {
     return check_bindings(s, NULL, NULL);
 }
+
+#ifdef _WIN32
+int dms_read_scope_recovery_evidence(DmsReadScope *s,
+    DmsRecoveryScopeEvidence *out)
+{
+    unsigned int i;
+    const ScopeEntry *e;
+    const FileInfo *info;
+    DmsRecoveryScopeEntry *dest;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!s || !s->recovery || s->count > DMS_RECOVERY_SCOPE_MAX ||
+        dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
+    for (i = 0U; i < s->count; ++i) {
+        e = &s->entries[i];
+        dest = &out->entry[i];
+        if (strlen(e->path) >= sizeof(dest->path) || e->stage || e->rotation)
+            return 0;
+        strcpy(dest->path, e->path);
+        dest->present = e->stream != NULL;
+        if (!dest->present) continue;
+        info = &e->initial;
+        dest->metadata[0] = info->dwVolumeSerialNumber;
+        dest->metadata[1] = info->nFileIndexHigh;
+        dest->metadata[2] = info->nFileIndexLow;
+        dest->metadata[3] = info->nFileSizeHigh;
+        dest->metadata[4] = info->nFileSizeLow;
+        dest->metadata[5] = info->ftCreationTime.dwHighDateTime;
+        dest->metadata[6] = info->ftCreationTime.dwLowDateTime;
+        dest->metadata[7] = info->ftLastWriteTime.dwHighDateTime;
+        dest->metadata[8] = info->ftLastWriteTime.dwLowDateTime;
+        dest->metadata[9] = info->nNumberOfLinks;
+        dest->metadata[10] = info->dwFileAttributes;
+    }
+    out->count = s->count;
+    return out->count != 0U;
+}
+
+int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
+    const DmsRecoveryScopeEvidence *b)
+{
+    unsigned int i;
+    if (!a || !b || a == b || !a->count ||
+        a->count > DMS_RECOVERY_SCOPE_MAX || a->count != b->count) return 0;
+    for (i = 0U; i < a->count; ++i) {
+        if (strcmp(a->entry[i].path, b->entry[i].path) ||
+            a->entry[i].present != b->entry[i].present ||
+            (a->entry[i].present && memcmp(a->entry[i].metadata,
+                b->entry[i].metadata, sizeof(a->entry[i].metadata)))) return 0;
+    }
+    return 1;
+}
+#endif
 
 static DmsReadScopeStatus close_scope(DmsReadScope *s, DmsReadScopeReport *out)
 {

@@ -3792,6 +3792,50 @@ Keine privaten Spielstände und kein Originalspieltest in diesem Schritt.
 [Adapter](../../modern/platform/dms_recovery_binding_win32.c),
 [Testtreiber](../../modern/tools/verify_d1_bound_recovery_v2.py).
 
+## PR #210 – Explizite Recovery-Bestätigung für Schema 2
+
+![Zwei getrennte Recovery-Beobachtungen mit ausdrücklicher Entscheidung](figures/d1-recovery-confirm-v2.svg)
+
+#209 hat die unabhängige gespeicherte Absicht im selben Lesekontext
+nachvollzogen. Jetzt wird die überprüfte Lücke (Original im Backup,
+Slot leer, Stage noch vorhanden) erst als nicht persistenter
+Snapshot angeboten. Die Dateihandles werden vor der Entscheidung
+geschlossen. Bei Abbruch oder fehlendem Angebot werden keine neuen
+Dateien geöffnet. Eine ausdrückliche Rückführungsentscheidung startet
+einen vollständig neuen gebundenen Lesekontext.
+
+Die 384 Receipt-Bytes, Receipt-/Verzeichnis-IDs und die vollständigen
+O/S-Fingerabdrücke müssen übereinstimmen. Zusätzlich wird die Identität
+des Spielverzeichnisses verglichen; bis zu 13 Bindungen einschließlich
+fehlender Ressourcenpfade werden mit Identität, Größe, Erstellungs-
+und Änderungszeit, Linkzahl und Attributen gespeichert. Die Restore-
+Quelle wird wieder an die gespeicherte Absicht gebunden; ihr Pfad
+muss dem angebotenen Snapshot entsprechen. Eine bei der zweiten
+Prüfung gültige, aber gegenüber der Vorschau ausgewechselte Ressource
+führt somit ebenfalls zu STALE. Alle Ressourcenprüfungen werden neu
+durchgeführt; HOG/PIG werden nicht zusätzlich vollständig gehasht.
+
+Das Angebot wird unabhängig vom Ergebnis verbraucht; keine zweite
+Bestätigung mit demselben Snapshot. MATCHED bedeutet nur, dass die
+beobachteten Belege unverändert waren; pending 3/3 bleibt bestehen.
+Keine Rotation, Archivierung, UI-Integration oder Schreibfreigabe,
+kein Handle-Lease nach Rückkehr. Eine Ressourcenänderung unter
+identischen beobachteten Metadaten, die alle gelesenen Prüfungen
+übersteht, wird dadurch nicht ausgeschlossen. Historische Herkunft,
+vollständige Verzeichnisverankerung und Stromausfall bleiben offen.
+
+**Lokal:** GCC 14.2/C89/UBSan: 332/332 Struktur-, 106/106 Scope-,
+2332/2332 Recovery-Review- und 16038/16038 Archivprüfungen.
+Python-Syntax geprüft. Neue native Bestätigungsmatrix in CI
+eingebunden, Ergebnisse ausstehend. Keine privaten Originaldaten
+oder Spielausführung.
+
+**Reproduktion:** [PR #210](https://github.com/ixylon88/DescentMaster-Revival/pull/210),
+[Formatvertrag](../file-formats/D1_RECOVERY_CONFIRM_V2.md),
+[Adapter](../../modern/platform/dms_recovery_binding_win32.c),
+[Scope](../../modern/platform/dms_read_scope.c),
+[Testtreiber](../../modern/tools/verify_d1_confirm_recovery_v2.py).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -3826,7 +3870,9 @@ Keine privaten Spielstände und kein Originalspieltest in diesem Schritt.
    PR #208 ergänzt die exklusive native Receipt-Ablage nach gemeinsamer
    Paar-, Absichts- und Evidenzprüfung eines bereits vorhandenen Stages.
    PR #209 prüft die persistierte Schema-2-Absicht lesend erneut.
-   Durchgehende Stage-Erzeugung, Schema-2-Bestätigung/Archivierung und
+   PR #210 trennt das Gap-Angebot von einer ausdrücklich gewählten,
+   frisch überprüften Bestätigung; noch ohne Move.
+   Durchgehende Stage-Erzeugung, Schema-2-Archivierung und
    aktivierende Rotation fehlen noch.
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
