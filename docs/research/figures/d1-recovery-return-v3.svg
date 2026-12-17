@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="510" viewBox="0 0 1040 510" font-family="sans-serif" fill="#24354a">
+  <defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5 0 9Z" fill="#526b85"/></marker></defs>
+  <rect width="1040" height="510" rx="18" fill="#f7faff"/>
+  <text x="520" y="35" text-anchor="middle" font-size="22" font-weight="bold">Schema 3: Original gezielt in den Slot zurückführen</text>
+  <g font-size="16" text-anchor="middle">
+    <rect x="24" y="64" width="284" height="173" rx="12" fill="#e8eef6" stroke="#7a8ba1"/>
+    <text x="166" y="91" font-weight="bold">Gap – geprüfter Ausgangszustand</text>
+    <text x="166" y="125">Slot: fehlt</text>
+    <text x="166" y="148">Backup: Original O (DELETE)</text>
+    <text x="166" y="171">Stage: S (nur lesen)</text>
+    <text x="166" y="203">Receipt + Manifest: passend</text>
+    <rect x="366" y="64" width="308" height="173" rx="12" fill="#fff3d5" stroke="#ad8434"/>
+    <text x="520" y="91" font-weight="bold">Explizite Bestätigung</text>
+    <text x="520" y="125">8: Letzte Bindungsprüfung</text>
+    <text x="520" y="153">9: Ein Rename ohne Ersetzen</text>
+    <text x="520" y="181">10: Native Erfolgsmeldung</text>
+    <text x="520" y="211">Keine neuen Datenhandles</text>
+    <rect x="732" y="64" width="284" height="173" rx="12" fill="#e1f3e8" stroke="#508568"/>
+    <text x="874" y="91" font-weight="bold">Tatsächlicher Endbefund</text>
+    <text x="874" y="125">Slot: Original O</text>
+    <text x="874" y="148">Backup: fehlt</text>
+    <text x="874" y="171">Stage: S (unverändert)</text>
+    <text x="874" y="203">Receipt + Manifest erneut prüfen</text>
+    <path d="M308 150H360" stroke="#526b85" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M674 150H726" stroke="#526b85" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M520 237V258H176V278" fill="none" stroke="#526b85" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M520 258V278" fill="none" stroke="#526b85" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M520 258H864V278" fill="none" stroke="#526b85" stroke-width="2" marker-end="url(#arr)"/>
+    <rect x="24" y="284" width="304" height="123" rx="12" fill="#fff3d5" stroke="#ad8434"/>
+    <text x="176" y="314" font-weight="bold">STALE</text>
+    <text x="176" y="345">Vor Rename: Evidenz fehlt</text>
+    <text x="176" y="371">Kein Move</text>
+    <rect x="368" y="284" width="304" height="123" rx="12" fill="#fde8e6" stroke="#a85f59"/>
+    <text x="520" y="314" font-weight="bold">UNVERIFIED</text>
+    <text x="520" y="345">Später Widerspruch</text>
+    <text x="520" y="371">Auch bei nativem Erfolg möglich</text>
+    <rect x="712" y="284" width="304" height="123" rx="12" fill="#e1f3e8" stroke="#508568"/>
+    <text x="864" y="314" font-weight="bold">COMPLETED</text>
+    <text x="864" y="345">Ein Move + Endbefund</text>
+    <text x="864" y="371">Alle beweisbaren Bindungen passen</text>
+    <text x="520" y="449" font-size="17" font-weight="bold">Keine automatische Rückabwicklung oder Archivierung.</text>
+    <text x="520" y="478">Experimenteller Win32-Pfad; keine Produktionsfreigabe oder Stromausfallgarantie.</text>
+  </g>
+</svg>

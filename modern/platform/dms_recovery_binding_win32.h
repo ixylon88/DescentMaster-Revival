@@ -101,7 +101,8 @@ DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
 
 /* Separate V3 opaque gap offer, only after full independent receipt,
    intent and persistent resource-manifest validation. The held scope
-   is released before returning; no lease, archive or mutation API. */
+   is released before returning; no lease or archive. The separate
+   explicit V3 return API below reacquires fresh held evidence. */
 typedef struct DmsBoundV3Offer DmsBoundV3Offer;
 DmsBoundV3Offer *dms_d1_bound_v3_offer(const char *save_dir,
     const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *report);
@@ -148,6 +149,8 @@ typedef struct DmsBoundMoveReport {
     int attempted, renamed; /* native API called / reported success */
     unsigned long win32_error;
     DmsRecoveryState final_state; /* established only on COMPLETED */
+    int resources_after_checked, resources_after_matched; /* V3 return only */
+    unsigned int resources_after_count;
 } DmsBoundMoveReport;
 
 /* Preserve the archive API's previous names; both single-move paths
@@ -177,6 +180,13 @@ DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer
    may be attempted. Receipt and Stage remain untouched; archival
    requires its own later terminal offer. No activation or edit gate. */
 DmsBoundMoveStatus dms_d1_bound_v2_return_original(DmsBoundV2Offer **shown,
+    DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundMoveReport *report);
+
+/* V3-only gap return: same consuming, explicit single-move contract,
+   plus full persistent resource manifest checks before and after
+   native success, using the still-held mapped scope. No archival. */
+DmsBoundMoveStatus dms_d1_bound_v3_return_original(DmsBoundV3Offer **shown,
     DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundMoveReport *report);
 
