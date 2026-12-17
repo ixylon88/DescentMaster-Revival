@@ -2,7 +2,7 @@
 #define DMS_RECOVERY_BINDING_WIN32_H
 
 #include "dms_read_scope.h"
-#include "dms_recovery_review.h"
+#include "dms_recovery_archive.h"
 
 /* Modern Win32-only read-only diagnostic. No outcome grants permission
    to rename, delete, archive or edit. */
@@ -15,7 +15,8 @@ typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_PAIR_HELD,
     DMS_BOUND_INCOMPLETE,
     DMS_BOUND_EDIT_HELD,
-    DMS_BOUND_RESTORE_HELD
+    DMS_BOUND_RESTORE_HELD,
+    DMS_BOUND_ARCHIVE_HELD /* eligible pair but no terminal archive offer */
 } DmsBoundRecoveryStatus;
 
 typedef struct DmsBoundRecoveryReport {
@@ -85,6 +86,22 @@ void dms_d1_bound_v2_discard(DmsBoundV2Offer *offer);
    evidence. MATCHED remains INCOMPLETE; no move, lease, or write gate. */
 DmsRecoveryConfirmation dms_d1_bound_v2_confirm(DmsBoundV2Offer **shown,
     DmsRecoveryChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *report);
+
+/* Separate read-only terminal-state offer. The caller chooses one archive
+   number, never a directory scan or an automatic retry. A non-NULL offer
+   is owned by the caller and its exact disposition is returned in kind. */
+typedef struct DmsBoundV2ArchiveOffer DmsBoundV2ArchiveOffer;
+DmsBoundV2ArchiveOffer *dms_d1_bound_v2_archive_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, unsigned int number,
+    DmsArchiveOffer *kind, DmsBoundRecoveryReport *report);
+void dms_d1_bound_v2_archive_discard(DmsBoundV2ArchiveOffer *offer);
+
+/* Consumes the offer; Cancel and an incompatible choice perform no I/O.
+   MATCHED means the exact selected archive destination is still absent
+   and the full independent bound evidence matched. No rename or lease. */
+DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *report);
 
 #endif

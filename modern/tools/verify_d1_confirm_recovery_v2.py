@@ -23,7 +23,7 @@ def fields(line):
     return dict(item.split('=', 1) for item in line.split())
 
 
-def synthetic(exe):
+def synthetic(exe, archive=False):
     k = api()
     raw, _, rdl, _, _, _ = fixture()
     original = bytes(header(raw))
@@ -33,9 +33,16 @@ def synthetic(exe):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 
-        def trial(result, *, offer=1, state=1, intent=default_intent, staged=default_stage,
+        def trial(result, *, offer=None, state=None, intent=default_intent, staged=default_stage,
                   restore=False, source_given=True, before_offer=None, between=None,
-                  choice='return', category=None, lock=None, expect=None, two_missions=False):
+                  choice=None, category=None, lock=None, expect=None, two_missions=False, number=0):
+            if state is None:
+                state = 0 if archive else 1
+            if offer is None:
+                offer = 2 if archive and state == 2 else 1
+            if choice is None:
+                choice = ('stage' if state == 2 else 'original') if archive else 'return'
+            expected_state = str({0: 2, 1: 3, 2: 4}[state])
             with tempfile.TemporaryDirectory(dir=root) as dirname:
                 case = Path(dirname)
                 saves, game, history = (case / name for name in ('saves', 'game', 'history'))
@@ -72,13 +79,16 @@ def synthetic(exe):
                     slot.rename(backup)
                 if state == 2:
                     stage.rename(slot)
-                cmd = [str(exe), '--confirm-v2-recovery', str(saves), str(game)]
+                cmd = [str(exe), '--confirm-v2-archive' if archive else '--confirm-v2-recovery',
+                       str(saves), str(game)]
+                if archive:
+                    cmd.append(str(number))
                 if restore and source_given:
                     cmd.append(str(source))
 
                 def snapshot():
                     return {str(p.relative_to(case)): (p.read_bytes(), identity(k, p))
-                            for p in case.rglob('*') if p.is_file()}
+                            if p.is_file() else None for p in case.rglob('*')}
 
                 before = snapshot()
                 child = subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE,
@@ -88,7 +98,7 @@ def synthetic(exe):
                     shown = fields(child.stdout.readline())
                     assert shown['offer'] == str(offer), shown
                     if offer:
-                        assert shown == {'offer': '1', 'status': '6', 'state': '3',
+                        assert shown == {'offer': str(offer), 'status': '6', 'state': expected_state,
                                          'scope': '1', 'pending': '3/3'}, shown
                     assert before == snapshot(), shown
                     if between:
@@ -109,7 +119,7 @@ def synthetic(exe):
                 assert fresh['confirmation'] == str(result), (shown, fresh)
                 assert fresh['consumed'] == '1' and fresh['repeat'] == '1' and fresh['repeat_opened'] == '0', fresh
                 if result == 3:
-                    assert fresh['status'] == '6' and fresh['state'] == '3', fresh
+                    assert fresh['status'] == '6' and fresh['state'] == expected_state, fresh
                     assert fresh['scope'] == '1' and fresh['evidence'] == '1' and fresh['pending'] == '3/3', fresh
                 if result in (0, 1):
                     assert fresh['opened'] == '0' and fresh['scope'] == '0', fresh
@@ -123,6 +133,51 @@ def synthetic(exe):
             old = path.with_name(path.name + '.old')
             path.rename(old)
             shutil.copy2(old, path)
+
+        if archive:
+            leaf = 'DMSR0000.RCV'
+            for state in (0, 2):
+                for groups, noop in MODES:
+                    request, output, _ = edit(original, groups, noop)
+                    trial(3, state=state, intent=request, staged=output, category='Save matched')
+                for output in (default_stage, alternate_level, original):
+                    trial(3, state=state, restore=True, staged=output, category='Restore matched')
+                trial(3, state=state, restore=True, two_missions=True,
+                      category='Restore matched maximum scope', expect={'opened': 10})
+                trial(3, state=state, number=9999, category='upper namespace matched')
+                trial(0, state=state, choice='cancel',
+                      between=lambda s,g,h: (s / leaf).write_bytes(b'collision'))
+                trial(1, state=state, choice='stage' if state == 0 else 'original')
+                trial(1, state=state, choice='unknown')
+                trial(1, state=state, offer=0,
+                      before_offer=lambda s,g,h: (s / leaf.lower()).write_bytes(b'occupied'))
+                trial(1, state=state, offer=0, before_offer=lambda s,g,h: (s / leaf).mkdir())
+                trial(1, state=state, offer=0, restore=True, source_given=False)
+                trial(1, state=state, offer=0,
+                      before_offer=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
+                trial(2, state=state, between=lambda s,g,h: (s / leaf.lower()).write_bytes(b'collision'), expect={'status': 9})
+                trial(2, state=state, between=lambda s,g,h: (s / leaf).mkdir(), expect={'status': 9})
+                trial(2, state=state, between=lambda s,g,h: replace_file(s / RECEIPT),
+                      expect={'opened': 1})
+                trial(2, state=state, between=lambda s,g,h: (s / RECEIPT).write_bytes(
+                    sealed_change((s / RECEIPT).read_bytes(), 320, struct.pack('<I', 77))),
+                      expect={'opened': 1})
+                trial(2, state=state, between=lambda s,g,h: (s / RECEIPT).unlink())
+                trial(2, state=state, lock=lambda s,g,h: s / LEAVES[0])
+                trial(2, state=state, between=lambda s,g,h: replace_file(s / LEAVES[0]))
+                trial(2, state=state, between=lambda s,g,h: replace_file(g / 'DESCENT.PIG'),
+                      expect={'status': 4})
+                trial(2, state=state, restore=True,
+                      between=lambda s,g,h: replace_file(h / 'selected.bak'))
+                trial(2, state=state, restore=True, lock=lambda s,g,h: h / 'selected.bak')
+            trial(1, offer=0, state=1)
+            trial(1, offer=0, state=1, restore=True)
+            trial(1, offer=0, number=10000)
+            trial(1, offer=0, before_offer=lambda s,g,h: (s / RECEIPT).write_bytes(receipt_bytes(k, s, 1)))
+            trial(2, state=0, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[1]))
+            trial(2, state=2, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[2]))
+            print('Synthetic native schema-2 archive confirmation:', dict(stats), 'total:', sum(stats.values()))
+            return
 
         for groups, noop in MODES:
             request, output, _ = edit(original, groups, noop)
@@ -194,7 +249,8 @@ def synthetic(exe):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
+    parser.add_argument('--archive', action='store_true', help='exercise terminal archive offers')
     args = parser.parse_args()
     if os.name != 'nt':
         parser.error('requires native Windows')
-    synthetic(args.exe.resolve())
+    synthetic(args.exe.resolve(), args.archive)

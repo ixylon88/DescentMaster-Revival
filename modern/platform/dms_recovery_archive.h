@@ -60,4 +60,13 @@ typedef struct DmsArchiveAfter {
 int dms_recovery_archive_completed(const DmsArchiveProbe *before,
                                     const DmsArchiveAfter *after);
 
+/* Explicit schema 2 only, with the same terminal rules and namespace.
+   The adapter must repeat the full stored Save/Restore contract before
+   setting VALIDATED. No legacy fallback and no write authorization. */
+DmsArchiveOffer dms_recovery_archive_offer_v2(const DmsArchiveProbe *probe);
+DmsRecoveryConfirmation dms_recovery_archive_confirm_v2(const DmsArchiveProbe *shown,
+    const DmsArchiveProbe *fresh, DmsArchiveChoice choice);
+int dms_recovery_archive_completed_v2(const DmsArchiveProbe *before,
+    const DmsArchiveAfter *after);
+
 #endif
