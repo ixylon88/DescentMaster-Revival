@@ -23,6 +23,10 @@ typedef struct DmsRecoveryScopeEvidence {
 } DmsRecoveryScopeEvidence;
 int dms_read_scope_recovery_evidence(DmsReadScope *scope,
     DmsRecoveryScopeEvidence *evidence);
+/* Same bounded metadata, but only for strict non-rotation preparation
+   after exactly one designated Stage is sealed. No offer/handoff. */
+int dms_read_scope_preparation_evidence(DmsReadScope *scope,
+    DmsRecoveryScopeEvidence *evidence);
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
     const DmsRecoveryScopeEvidence *b);
 #endif
@@ -46,7 +50,8 @@ int dms_read_scope_copy_stage(DmsReadScope *scope, const char *source, const cha
 
 /* Strict Win32 preparation scope: same recovery capacity and ordinary
    read acquisition rules, plus one explicitly designated .tmp creation.
-   No DELETE, rotation, recovery handoff or exported offer evidence. */
+   No DELETE, rotation, recovery handoff or exported offer evidence.
+   Sealed preparation metadata has its own explicit entry point. */
 DmsReadScope *dms_read_scope_create_preparation(const char *stage, int with_restore_source);
 
 /* Strict activation preparation: ONLY original and new Stage acquire

@@ -445,23 +445,30 @@ DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 }
 
 #ifdef _WIN32
-int dms_read_scope_recovery_evidence(DmsReadScope *s,
-    DmsRecoveryScopeEvidence *out)
+static int scope_evidence(DmsReadScope *s,
+    DmsRecoveryScopeEvidence *out, int preparation)
 {
-    unsigned int i;
+    unsigned int i, sealed = 0U;
     const ScopeEntry *e;
     const FileInfo *info;
     DmsRecoveryScopeEntry *dest;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!s || !s->recovery || s->preparation_stage || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
+    if (!s || !s->recovery || s->frozen || s->count > DMS_RECOVERY_SCOPE_MAX ||
+        (preparation ? (!s->preparation_stage || s->rotation_original) :
+                       s->preparation_stage != NULL) ||
         dms_read_scope_check(s) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         dest = &out->entry[i];
-        if (strlen(e->path) >= sizeof(dest->path) || e->stage ||
+        if (strlen(e->path) >= sizeof(dest->path) ||
             (e->rotation && (!s->rotation_original || strcmp(e->path, s->rotation_original))))
             return 0;
+        if (e->stage) {
+            if (!preparation || e->stage != 2 || !e->stream || e->rotation ||
+                strcmp(e->path, s->preparation_stage)) return 0;
+            ++sealed;
+        }
         strcpy(dest->path, e->path);
         dest->present = e->stream != NULL;
         if (!dest->present) continue;
@@ -478,8 +485,21 @@ int dms_read_scope_recovery_evidence(DmsReadScope *s,
         dest->metadata[9] = info->nNumberOfLinks;
         dest->metadata[10] = info->dwFileAttributes;
     }
+    if (preparation && sealed != 1U) return 0;
     out->count = s->count;
     return out->count != 0U;
+}
+
+int dms_read_scope_recovery_evidence(DmsReadScope *s,
+    DmsRecoveryScopeEvidence *out)
+{
+    return scope_evidence(s, out, 0);
+}
+
+int dms_read_scope_preparation_evidence(DmsReadScope *s,
+    DmsRecoveryScopeEvidence *out)
+{
+    return scope_evidence(s, out, 1);
 }
 
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
