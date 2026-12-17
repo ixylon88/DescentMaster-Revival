@@ -4767,6 +4767,78 @@ SVG mit Inkscape 1.4 gerendert und visuell geprüft.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160819)
 grün, ohne native V3-Ausführung.
 
+
+## Schema-3-Recovery: Original gezielt aus der Rotationslücke zurückführen
+
+[PR #229](https://github.com/ixylon88/DescentMaster-Revival/pull/229), Issue #54. Auf die rein lesende Bestätigung aus PR #228 folgt nun die
+experimentelle tatsächliche Rückführung. Der eigene V3-Angebotstyp wird
+verbraucht; kein geschlossenes Scope oder altes Angebot kann den Move
+freigeben. Die frisch gehaltenen Original-/Stage-/Receipt-Objekte,
+Save-Absicht bzw. Restore-Quelle, Verzeichnisidentitäten und das gesamte
+persistente Ressourcenmanifest müssen zur ursprünglichen Beobachtung passen.
+Nur das Backup-Original erhält DELETE-Berechtigung und exklusive Freigabe;
+die anderen Streams bleiben lesend.
+
+![Einziger erlaubter Move und abschließende Evidenz](figures/d1-recovery-return-v3.svg)
+
+Der Zustandsübergang ist exakt `(∅, O, S) → (O, ∅, S)` in der
+Reihenfolge Slot / Backup / Stage. Der C89-Klassifikator verlangt
+identische Original- und Stage-Fingerprints, Receipt-Wire und -Identität
+sowie Verzeichnisidentität. Nach Handoff keine neuen Datenhandles.
+Ein einziger handle-gebundener Rename ohne Ersetzen; die Cache-Keys
+bleiben unverändert, aber der neue Slot und das nun freie Backup werden
+tatsächlich beobachtet. Alle ursprünglichen Ressourcenfingerprints werden
+im weiterhin gehaltenen Scope erneut aus den Streams berechnet; die
+umgebenden Bindungen und Abwesenheitsprobes werden davor und danach
+geprüft. Ein nativer Erfolg allein reicht nicht: bei Widerspruch
+UNVERIFIED, auch wenn das Original bereits im Slot liegt. Kein
+automatischer erneuter Move und keine automatische Archivierung.
+Receipt und Stage bleiben für die getrennte terminale Entscheidung.
+Die vollständige Validierung bleibt 3/3 pending.
+
+Direkt an drei Testgrenzen (8: vor letzter Prüfung, 9: unmittelbar vor
+Rename, 10: nach nativem Erfolg) prüft die erweiterte synthetische Matrix
+jeweils Save und Restore mit maximalem Scope: neue höher priorisierte
+Ressourcen, fremde Slot-/Backup-Blätter und unbeteiligte Dateien.
+Erwartet werden je nach Grenze STALE ohne Move bzw. verweigerter oder
+ausgeführter nativer Move mit UNVERIFIED bei veränderter Evidenz;
+unbeteiligte Ergänzungen sollen COMPLETED weiterhin erlauben.
+Die Matrix enthält außerdem echte Prozessabbrüche aus PR #227 und
+frische lesende Endkontrollen jedes erfolgreichen Returns.
+
+[Detailvertrag und Reproduktion](../file-formats/D1_RECOVERY_RETURN_V3.md),
+[gemeinsamer Treiber](../../modern/tools/verify_d1_confirm_recovery_v2.py),
+[portables Zustandsmodell](../../modern/platform/dms_recovery_review.c),
+[nativer Adapter](../../modern/platform/dms_recovery_binding_win32.c).
+Lokal GCC 14.2 strikt C89/UBSan: Sequenz 1673/1673, Review 4140/4140,
+Archiv 22122/22122, V3-Codec 17757/17757, Struktur 332/332 und
+Linux-Scope 113/113; Python-3.12-Syntaxprüfung bestanden.
+**Gemessene Ergebnisse** (Code-Commit
+`eeebd4709991cd85ee969cd24854d31b0b925ef5`):
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258)
+GCC/Linux und MSVC/x86 grün. Im
+[nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763258/job/154679192743)
+123/123 Beobachtungen: 98 Ausführungs-/CLI-Fälle und 25 frische
+terminale Kontrollen mit passendem Manifest. Davon 25 COMPLETED,
+41 STALE, 14 UNAVAILABLE, 2 CANCELLED, 8 UNVERIFIED und 8 CLI-Ablehnungen.
+33 Rename-Versuche, 31 native Erfolge (25 COMPLETED, 6 UNVERIFIED),
+2 native Verweigerungen mit geändertem Ziel (UNVERIFIED).
+Alle 18 synchronisierten Fälle bestanden: 4 Holds vor dem Rename,
+6 unbeteiligte Ergänzungen mit COMPLETED, 6 native Erfolge mit
+UNVERIFIED und 2 native Verweigerungen mit UNVERIFIED. In allen 18
+Fällen wurde ein gewöhnlicher PIG-Schreibzugriff verweigert.
+Beide tatsächlichen Gap-Prozessabbrüche erfolgreich zurückgeführt;
+sämtliche vollständigen Byte-/ID-Vergleiche bestanden.
+MSVC-Handle-Fähigkeit 797/797 (6 zusätzliche Checks), Windows-Scope
+111/111, Sequenz 1673/1673, Review 4140/4140, Archiv 22122/22122,
+V3-Codec 17754/17754. V2-Bestätigung/Archivbestätigung/Archiv-Ausführung/
+Rückführung 57/82/86/61, V3-Bestätigung 75,
+V2/V3-Prozessabbruchmatrix 145/383 und V3-Recovery 185 grün.
+SVG mit Inkscape 1.4 gerendert und visuell verglichen.
+[Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763281)
+grün, ohne native V3-Ausführung. Keine Produktions-Editor-Integration,
+keine historische Echtheitszusage oder Stromausfallgarantie.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -4823,7 +4895,8 @@ grün, ohne native V3-Ausführung.
    PR #226 ergänzt die durchgehende Vorwärtsrotation mit wiederholter
    Manifestprüfung. PR #227 ergänzt die reale Schema-3-Prozessabbruchmatrix
    und frische lesende Manifestprüfung. PR #228 ergänzt die rein lesende
-   Schema-3-Gap-Bestätigung. V3-Rückführung und Archivbestätigung/-ausführung,
+   Schema-3-Gap-Bestätigung. PR #229 ergänzt die experimentelle
+   V3-Rückführung mit erneuter Manifestprüfung. V3-Archivbestätigung/-ausführung,
    Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;

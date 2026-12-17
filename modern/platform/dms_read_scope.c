@@ -446,7 +446,8 @@ DmsReadScopeStatus dms_read_scope_check(DmsReadScope *s)
 
 #ifdef _WIN32
 static int scope_evidence(DmsReadScope *s,
-    DmsRecoveryScopeEvidence *out, int preparation, DmsRecoveryState state)
+    DmsRecoveryScopeEvidence *out, int preparation, DmsRecoveryState state,
+    const char *returned_slot)
 {
     unsigned int i, sealed = 0U, rotating = 0U;
     int activation = state != DMS_REC_UNVERIFIED;
@@ -458,14 +459,18 @@ static int scope_evidence(DmsReadScope *s,
     if (!s || !s->recovery || s->count > DMS_RECOVERY_SCOPE_MAX ||
         (preparation ? !s->preparation_stage : s->preparation_stage != NULL))
         return 0;
-    if (activation) {
+    if (returned_slot) {
+        if (preparation || activation || s->frozen != 2 ||
+            !s->rotation_original || !*returned_slot) return 0;
+    } else if (activation) {
         if (!preparation || !s->rotation_original ||
             (s->frozen != 0 && s->frozen != 3) ||
             (!s->frozen && state != DMS_REC_ORIGINAL_IN_SLOT))
             return 0;
     } else if (s->frozen || (preparation && s->rotation_original)) return 0;
-    if ((activation && s->frozen ? dms_read_scope_activation_check(s, state) :
-            dms_read_scope_check(s)) != DMS_SCOPE_STABLE_OBSERVED) return 0;
+    if ((returned_slot ? dms_read_scope_recovery_move_check(s, returned_slot, 1) :
+        activation && s->frozen ? dms_read_scope_activation_check(s, state) :
+        dms_read_scope_check(s)) != DMS_SCOPE_STABLE_OBSERVED) return 0;
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         dest = &out->entry[i];
@@ -504,13 +509,13 @@ static int scope_evidence(DmsReadScope *s,
 int dms_read_scope_recovery_evidence(DmsReadScope *s,
     DmsRecoveryScopeEvidence *out)
 {
-    return scope_evidence(s, out, 0, DMS_REC_UNVERIFIED);
+    return scope_evidence(s, out, 0, DMS_REC_UNVERIFIED, NULL);
 }
 
 int dms_read_scope_preparation_evidence(DmsReadScope *s,
     DmsRecoveryScopeEvidence *out)
 {
-    return scope_evidence(s, out, 1, DMS_REC_UNVERIFIED);
+    return scope_evidence(s, out, 1, DMS_REC_UNVERIFIED, NULL);
 }
 
 /* Metadata retains the ORIGINAL cache keys and presence bits even
@@ -523,7 +528,17 @@ int dms_read_scope_activation_evidence(DmsReadScope *s, DmsRecoveryState state,
         if (out) memset(out, 0, sizeof(*out));
         return 0;
     }
-    return scope_evidence(s, out, 1, state);
+    return scope_evidence(s, out, 1, state, NULL);
+}
+
+int dms_read_scope_recovery_return_evidence(DmsReadScope *s,
+    const char *returned_slot, DmsRecoveryScopeEvidence *out)
+{
+    if (!returned_slot || !*returned_slot) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return scope_evidence(s, out, 0, DMS_REC_UNVERIFIED, returned_slot);
 }
 
 int dms_read_scope_same_recovery_evidence(const DmsRecoveryScopeEvidence *a,
@@ -613,8 +628,8 @@ int dms_read_scope_recovery_move_handoff(DmsReadScope *s, FILE **operand)
     return 0;
 }
 
-DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *s,
-    const char *destination, int into_cached_missing, DmsReadScopeReport *out)
+DmsReadScopeStatus dms_read_scope_recovery_move_check(DmsReadScope *s,
+    const char *destination, int into_cached_missing)
 {
     FileInfo named;
     unsigned int i;
@@ -643,6 +658,15 @@ DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *s,
             }
         }
     }
+    if (!s) return DMS_SCOPE_ARGUMENT;
+    return s->report.status == DMS_SCOPE_UNCHECKED ?
+        DMS_SCOPE_STABLE_OBSERVED : s->report.status;
+}
+
+DmsReadScopeStatus dms_read_scope_recovery_move_finish(DmsReadScope *s,
+    const char *destination, int into_cached_missing, DmsReadScopeReport *out)
+{
+    (void)dms_read_scope_recovery_move_check(s, destination, into_cached_missing);
     return close_scope(s, out);
 }
 

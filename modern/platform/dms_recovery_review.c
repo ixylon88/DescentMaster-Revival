@@ -218,17 +218,29 @@ DmsRecoveryConfirmation dms_recovery_confirm(const DmsRecoveryProbe *shown,
 /* Evidence of the only permitted gap transition. The caller observes
    the actual names while retaining the original and stage handles.
    Model equality alone neither authorizes nor performs a move. */
-int dms_recovery_return_completed_v2(const DmsRecoveryProbe *before,
-    const DmsRecoveryProbe *after)
+static int return_completed(const DmsRecoveryProbe *before,
+    const DmsRecoveryProbe *after, int schema)
 {
     DmsRecoveryProbe expected;
-    DmsRecoveryReview a = dms_recovery_review_v2(before, NULL);
-    DmsRecoveryReview b = dms_recovery_review_v2(after, NULL);
+    DmsRecoveryReview a = review_schema(before, schema, NULL, NULL);
+    DmsRecoveryReview b = review_schema(after, schema, NULL, NULL);
     if (a.discovery != DMS_DISC_OBSERVED || a.state != DMS_REC_ORIGINAL_IN_BACKUP ||
         b.discovery != DMS_DISC_OBSERVED || b.state != DMS_REC_ORIGINAL_IN_SLOT)
         return 0;
     expected = *before;
     expected.name[DMS_ACT_SLOT] = before->name[DMS_ACT_BACKUP];
     expected.name[DMS_ACT_BACKUP] = before->name[DMS_ACT_SLOT];
-    return dms_recovery_same_evidence_v2(&expected, after);
+    return same_evidence(&expected, after, schema);
+}
+
+int dms_recovery_return_completed_v2(const DmsRecoveryProbe *before,
+    const DmsRecoveryProbe *after)
+{
+    return return_completed(before, after, 2);
+}
+
+int dms_recovery_return_completed_v3(const DmsRecoveryProbe *before,
+    const DmsRecoveryProbe *after)
+{
+    return return_completed(before, after, 3);
 }

@@ -124,3 +124,5 @@ archive confirmation 82/82, archive execution 86/86 and return 61/61
 remain green; previous V2/V3 interruption 145/383 and V3 recovery 185
 also passed. [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50154160819)
 passed without native V3 runtime execution.
+
+**Continuation:** [V3 experimental return](D1_RECOVERY_RETURN_V3.md) adds a separate consuming move API; this read-only confirmation remains unchanged.

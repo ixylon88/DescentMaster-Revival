@@ -2,6 +2,7 @@
 """Synthetic native Windows offer/confirmation separated by a real I/O gap."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -42,7 +43,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                   choice=None, category=None, lock=None, expect=None, two_missions=False, number=0,
                   lock_share=0, verify_current=False, patches=default_patches,
                   custom=False, prepare_v2=False, confirm_v2=False, shown_expect=None,
-                  interrupted=False):
+                  interrupted=False, late=None):
             if state is None:
                 state = 0 if archive else 1
             if offer is None:
@@ -125,9 +126,14 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 if state == 2:
                     stage.rename(slot)
                 cli_v3 = schema3 and not confirm_v2
-                cmd = [str(exe), ('--execute-v2-archive' if archive else '--execute-v2-return') if execute else
+                cmd = [str(exe), ('--execute-v2-archive' if archive else
+                       '--execute-v3-return' if cli_v3 else '--execute-v2-return') if execute else
                        '--confirm-v2-archive' if archive else '--confirm-v3-recovery' if cli_v3 else
                        '--confirm-v2-recovery', str(saves), str(game)]
+                if late:
+                    assert cli_v3 and execute and not archive and state == 1 and not lock
+                    point, kind = late
+                    cmd[1:1] = ['--pause-return-at', str(point)]
                 if archive:
                     cmd.append(str(number))
                 if restore and source_given:
@@ -141,6 +147,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 child = subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 h = None
+                injected = None
                 try:
                     shown = fields(child.stdout.readline())
                     assert shown['offer'] == str(offer), shown
@@ -164,7 +171,38 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                         assert before_confirm == snapshot(), current
                     if lock:
                         h = open_handle(k, lock(saves, game, history), 0x80000000, lock_share)
-                    stdout, stderr = child.communicate(choice + '\n', timeout=30)
+                    if late:
+                        # At this point all existing files are held; only
+                        # the explicit previously absent leaf is inserted.
+                        child.stdin.write(choice + '\n')
+                        child.stdin.flush()
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            try:
+                                line = pool.submit(child.stdout.readline).result(timeout=30)
+                                assert line.strip() == f'checkpoint={point}', line
+                                try:
+                                    with (game / 'DESCENT.PIG').open('r+b'):
+                                        raise AssertionError('held PIG unexpectedly writable')
+                                except PermissionError:
+                                    pass
+                                if kind == 'priority':
+                                    foreign = game / ('ROOMA.RDL' if two_missions else 'LEVEL01.RDL')
+                                    payload = rdl
+                                elif kind == 'collision':
+                                    foreign = backup if point == 10 else slot
+                                    payload = b'foreign'
+                                else:
+                                    foreign, payload = game / 'IGNORED.BIN', b'not consulted'
+                                with foreign.open('xb') as f:
+                                    f.write(payload)
+                                injected = (str(foreign.relative_to(case)), (payload, identity(k, foreign)))
+                                stdout, stderr = child.communicate('c\n', timeout=30)
+                            except BaseException:
+                                child.kill()
+                                child.wait()
+                                raise
+                    else:
+                        stdout, stderr = child.communicate(choice + '\n', timeout=30)
                     assert not stderr and len(stdout.splitlines()) == 1, (stdout, stderr)
                     fresh = fields(stdout)
                     assert child.returncode == (3 if result == 3 else 0 if result == 0 else 1), fresh
@@ -191,16 +229,38 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                     assert all(fresh[key] == str(value) for key, value in expect.items()), (fresh, expect)
                 if execute:
                     moved = result == 3
-                    assert fresh['attempted'] == fresh['renamed'] == str(int(moved)), fresh
-                    assert fresh['error'] == '0', fresh
+                    attempted = moved
+                    if late and result == 5:
+                        attempted = True
+                        moved = not (point == 9 and kind == 'collision')
+                    assert fresh['attempted'] == str(int(attempted)), fresh
+                    assert fresh['renamed'] == str(int(moved)), fresh
+                    assert (int(fresh['error']) != 0) == (attempted and not moved), fresh
                     if not archive:
-                        assert fresh['final_state'] == ('2' if moved else '0'), fresh
+                        assert fresh['final_state'] == ('2' if result == 3 else '0'), fresh
+                    if cli_v3:
+                        if result == 3:
+                            assert fresh['after_resources'] == '1/1' and int(fresh['after_count']) == len(probes), fresh
+                        elif late and moved and kind == 'priority':
+                            assert fresh['after_resources'] == '1/0', fresh
+                        else:
+                            assert fresh['after_resources'] == '0/0' and fresh['after_count'] == '0', fresh
                     if moved:
                         key = str((receipt if archive else backup).relative_to(case))
                         target = str(((saves / f'DMSR{number:04d}.RCV') if archive else slot).relative_to(case))
                         assert target not in before_confirm
                         before_confirm[target] = before_confirm.pop(key)
+                if injected:
+                    key, value = injected
+                    assert key not in before_confirm
+                    before_confirm[key] = value
                 assert before_confirm == snapshot(), fresh
+                if execute and cli_v3 and result == 3:
+                    observed = review(exe, saves, game, locator, schema3=True)
+                    assert observed['state'] == '2' and observed['status'] == '6', observed
+                    assert observed['resources'] == '1/1' and int(observed['count']) == len(probes), observed
+                    assert before_confirm == snapshot(), observed
+                    stats['fresh returned original observed'] += 1
                 stats[category or ('cancelled', 'unavailable', 'stale', 'matched')[result]] += 1
 
         def content_trials(state):
@@ -378,26 +438,48 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
             trial(2, between=lambda s,g,h: (s / RECEIPT).write_bytes(oracle(
                 k, s, default_intent, object_leaves=(LEAVES[1], LEAVES[2]))),
                   expect={'opened': 1, 'resources': '0/0'}, category='schema changed after offer')
-            trial(3, lock=lambda s,g,h: s / LEAVES[1], lock_share=1,
-                  category='read-only original sharing')
-            trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1,
-                  category='read-only receipt sharing')
-            trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1,
-                  category='read-only stage sharing')
+            if not execute:
+                trial(3, lock=lambda s,g,h: s / LEAVES[1], lock_share=1,
+                      category='read-only original sharing')
+                trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1,
+                      category='read-only receipt sharing')
+                trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1,
+                      category='read-only stage sharing')
         if execute:
             trial(2, lock=lambda s,g,h: s / LEAVES[1], lock_share=1)
             trial(3, lock=lambda s,g,h: s / RECEIPT, lock_share=1, category='read-only receipt sharing')
             trial(3, lock=lambda s,g,h: s / LEAVES[2], lock_share=1, category='read-only stage sharing')
             trial(2, between=lambda s,g,h: (s / LEAVES[0]).mkdir())
+        if schema3 and execute:
+            for restore in (False, True):
+                # Checks after handoff, immediately before native rename,
+                # and immediately after native success. The original
+                # and every previously opened resource remain held.
+                for point in (8, 9, 10):
+                    for kind in ('priority', 'collision', 'unconsulted'):
+                        result = 3 if kind == 'unconsulted' else 2 if point == 8 else 5
+                        trial(result, restore=restore, two_missions=restore, late=(point, kind),
+                              category=('late unconsulted matched' if result == 3 else
+                                        'late pre-check held' if result == 2 else
+                                        'late native refused, unverified' if point == 9 and kind == 'collision'
+                                        else 'late native success, unverified'))
         if schema3:
             for args in (['--confirm-v3-recovery'],
-                         ['--execute-v3-return', 'unused', 'unused'],
+                         ['--execute-v3-return'],
                          ['--confirm-v3-archive', 'unused', 'unused', '0'],
                          ['--execute-v3-archive', 'unused', 'unused', '0']):
                 rejected = subprocess.run([str(exe), *args], capture_output=True,
                                           text=True, timeout=30)
                 assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
                 stats['CLI rejects'] += 1
+            if execute:
+                for point, operation in (('7', '--execute-v3-return'), ('11', '--execute-v3-return'),
+                                         ('8', '--execute-v2-return'), ('8', '--confirm-v3-recovery')):
+                    rejected = subprocess.run([str(exe), '--pause-return-at', point, operation,
+                                               'unused', 'unused'], capture_output=True,
+                                              text=True, timeout=30)
+                    assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
+                    stats['CLI rejects'] += 1
         print('Synthetic native schema-' + ('3 ' if schema3 else '2 ') +
               ('return execution:' if execute else 'confirmation:'), dict(stats), 'total:', sum(stats.values()))
 
@@ -408,10 +490,10 @@ if __name__ == '__main__':
     parser.add_argument('--archive', action='store_true', help='exercise terminal archive offers')
     parser.add_argument('--execute-archive', action='store_true', help='exercise the actual receipt move')
     parser.add_argument('--execute-return', action='store_true', help='exercise the actual backup-to-slot move')
-    parser.add_argument('--schema3', action='store_true', help='read-only V3 gap confirmation')
+    parser.add_argument('--schema3', action='store_true', help='V3 gap confirmation or explicit return')
     args = parser.parse_args()
-    if args.schema3 and (args.archive or args.execute_archive or args.execute_return):
-        parser.error('schema 3 supports only read-only gap confirmation')
+    if args.schema3 and (args.archive or args.execute_archive):
+        parser.error('schema 3 supports gap confirmation and return only')
     if args.execute_return and (args.archive or args.execute_archive):
         parser.error('select either return or archive')
     if os.name != 'nt':

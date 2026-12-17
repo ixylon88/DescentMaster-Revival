@@ -189,7 +189,7 @@ static void schema2(void)
 
 static void schema3(void)
 {
-    DmsRecoveryProbe p, fresh, legacy, v2;
+    DmsRecoveryProbe p, fresh, legacy, v2, gap, terminal;
     DmsActivationReceipt pair;
     DmsActivationReceiptV3 r, decoded, changed;
     DmsRecoveryReview review;
@@ -222,6 +222,9 @@ static void schema3(void)
         p = legacy;
         p.receipt_size = DMS_RECEIPT_V3_SIZE;
         check(dms_receipt_v3_encode(&r, p.receipt_wire, p.receipt_size), "V3 encode");
+        gap = terminal = p;
+        names(&gap, &r.activation.pair, DMS_REC_ABSENT, DMS_REC_ORIGINAL, DMS_REC_STAGE);
+        names(&terminal, &r.activation.pair, DMS_REC_ORIGINAL, DMS_REC_ABSENT, DMS_REC_STAGE);
         for (a = 0; a <= 4; ++a)
             for (b = 0; b <= 4; ++b)
                 for (c = 0; c <= 4; ++c) {
@@ -240,6 +243,10 @@ static void schema3(void)
                             selected.original == (state == DMS_REC_ORIGINAL_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_BACKUP) &&
                             selected.staged == (state == DMS_REC_STAGE_IN_SLOT ? DMS_ACT_SLOT : DMS_ACT_TEMP))
                            : !selected.operation), "V3 role selection");
+                    check(dms_recovery_return_completed_v3(&gap, &p) ==
+                          (state == DMS_REC_ORIGINAL_IN_SLOT), "V3 exact return destination");
+                    check(dms_recovery_return_completed_v3(&p, &terminal) ==
+                          (state == DMS_REC_ORIGINAL_IN_BACKUP), "V3 exact return origin");
                     fresh = p;
                     check(dms_recovery_same_evidence_v3(&p, &fresh) ==
                           (a != DMS_REC_UNKNOWN && b != DMS_REC_UNKNOWN && c != DMS_REC_UNKNOWN),
@@ -258,6 +265,28 @@ static void schema3(void)
         check(dms_receipt_v3_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
               dms_recovery_review_v3(&fresh, NULL).state == DMS_REC_ORIGINAL_IN_BACKUP &&
               !dms_recovery_same_evidence_v3(&p, &fresh), "changed manifest is stale");
+        fresh = terminal;
+        check(dms_receipt_v3_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
+              !dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed manifest");
+        changed = r;
+        if (op == 1) changed.activation.intent.save.lives++;
+        else changed.activation.intent.restore.source.id.low++;
+        fresh = terminal;
+        check(dms_receipt_v3_encode(&changed, fresh.receipt_wire, fresh.receipt_size) &&
+              !dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed intent");
+        fresh = terminal; fresh.receipt_id.low += 50UL;
+        check(!dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed receipt ID");
+        fresh = terminal; fresh.directory.low += 50UL;
+        check(!dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed directory");
+        fresh = terminal; fresh.name[2].object.sha256[0] ^= 1;
+        check(!dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed Stage");
+        fresh = terminal; fresh.name[0].object.id.low += 50UL;
+        check(!dms_recovery_return_completed_v3(&gap, &fresh), "V3 return changed Original");
+        fresh = terminal; fresh.receipt_wire[400] ^= 1;
+        check(!dms_recovery_return_completed_v3(&gap, &fresh), "V3 return corrupt receipt");
+        check(!dms_recovery_return_completed_v3(&legacy, &terminal) &&
+              !dms_recovery_return_completed_v3(&gap, &legacy) &&
+              !dms_recovery_return_completed_v2(&gap, &terminal), "return rejects other schemas");
         fresh = p; fresh.receipt_id = r.game_directory;
         check(dms_recovery_review_v3(&fresh, &decoded).discovery == DMS_DISC_RECEIPT_INVALID &&
               !decoded.activation.pair.operation, "receipt cannot alias game directory");
@@ -293,7 +322,9 @@ static void schema3(void)
         v2 = legacy; v2.receipt_size = DMS_RECEIPT_V2_SIZE;
         check(dms_receipt_v2_encode(&r.activation, v2.receipt_wire, v2.receipt_size) &&
               dms_recovery_review_v3(&v2, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
-              !dms_recovery_select_pair_v3(&v2, &selected), "V3 rejects V2");
+              !dms_recovery_select_pair_v3(&v2, &selected) &&
+              !dms_recovery_return_completed_v3(&v2, &terminal) &&
+              !dms_recovery_return_completed_v3(&gap, &v2), "V3 rejects V2");
     }
     check(dms_recovery_review_v3(&legacy, NULL).discovery == DMS_DISC_RECEIPT_INVALID &&
           !dms_recovery_select_pair_v3(&legacy, &selected), "V3 rejects V1");

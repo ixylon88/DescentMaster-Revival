@@ -3735,7 +3735,21 @@ Extends the V2 stdin decision-gap matrix with V3 preparation, independent
 manifest oracles, fresh persistent/volatile evidence checks and
 schema isolation. Observed 75/75 V3 observations in modern CI. The V2 variants without
 this flag retain their respective 57/82/86/61 observations. The flag is
-mutually exclusive with archive and execution modes.
+mutually exclusive with archive modes; combine with `--execute-return` for the separately tested move below.
 The [format contract](../../docs/file-formats/D1_RECOVERY_CONFIRM_V3.md)
 defines the consuming offer and read-only confirmation. Synthetic data
 only; no V3 return/archive execution or production write release.
+
+### Schema-3 explicit gap return (Win32)
+
+Reuse the same checkpoint-enabled modern MSVC/x86 diagnostic and Python 3:
+
+    python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --execute-return
+
+Observed 123/123 in modern CI: 98 execution/CLI observations plus
+25 fresh terminal reviews (one for each completed return). Tests actual held no-replace returns, full-tree
+bytes and IDs, post-move manifest agreement and synchronized late
+namespace/resource changes at diagnostic checkpoints 8, 9 and 10.
+The existing V2 and read-only V3 paths remain separate. See
+[the V3 return contract](../../docs/file-formats/D1_RECOVERY_RETURN_V3.md).
+Synthetic data only; no archive execution or production write release.
