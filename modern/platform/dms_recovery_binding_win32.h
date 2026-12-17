@@ -13,7 +13,8 @@ typedef enum DmsBoundRecoveryStatus {
     DMS_BOUND_SCOPE_HELD,
     DMS_BOUND_EVIDENCE_HELD,
     DMS_BOUND_PAIR_HELD,
-    DMS_BOUND_INCOMPLETE
+    DMS_BOUND_INCOMPLETE,
+    DMS_BOUND_EDIT_HELD
 } DmsBoundRecoveryStatus;
 
 typedef struct DmsBoundRecoveryReport {
@@ -25,6 +26,8 @@ typedef struct DmsBoundRecoveryReport {
     DmsD1InstallationPairReport pair;
     DmsReadScopeReport scope;
     int evidence_matched; /* exact reobservation during the same scope */
+    int edit_required, edit_checked;
+    DmsD1IntegrityStatus edit_status; /* raw result; only final status is authoritative */
 } DmsBoundRecoveryReport;
 
 /* Explicit local save and game directories. Derive operation and roles
@@ -34,5 +37,15 @@ typedef struct DmsBoundRecoveryReport {
    and closes all streams. No lease after return or UI confirmation. */
 DmsBoundRecoveryStatus dms_d1_bound_recovery(const char *save_dir,
     const char *game_dir, DmsBoundRecoveryReport *report);
+
+/* Save-only stronger observation. An externally supplied independent,
+   stable edit intent is mandatory; never derive it from the receipt,
+   staged bytes or a patch plan. Verify the complete actual output on
+   the same held streams. A matching intent does not establish that it
+   was the historical intent, nor waive the pending bits. Restore has
+   a different source-copy contract and is held by this entry point. */
+DmsBoundRecoveryStatus dms_d1_bound_save_recovery(const char *save_dir,
+    const char *game_dir, const DmsD1EditIntent *intent,
+    DmsBoundRecoveryReport *report);
 
 #endif

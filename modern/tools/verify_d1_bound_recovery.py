@@ -12,9 +12,10 @@ import subprocess
 import tempfile
 import zlib
 
-from verify_d1_archive_edits import edit
+from verify_d1_archive_edits import BASE, edit
 from verify_d1_installation import contents, header, hog
 from verify_d1_integrated_resources import valid_pig
+from verify_d1_installation_review import MODES, intent_values
 from verify_d1_streaming_positions import fixture
 
 LEAVES = ('slot.sg0', 'slot.bak', 'slot.tmp')
@@ -72,16 +73,24 @@ def receipt_bytes(k, directory, operation, wrong_directory=None):
     return wire + struct.pack('<I', zlib.crc32(wire))
 
 
-def bound(exe, saves, game):
-    p = subprocess.run([str(exe), '--bound-recovery', str(saves), str(game)],
-                       text=True, capture_output=True)
+def bound(exe, saves, game, intent=None):
+    args = [str(exe), '--bound-recovery' if intent is None else '--bound-save-recovery',
+            str(saves), str(game)]
+    if intent is not None:
+        args.extend(map(str, intent_values(intent)))
+    p = subprocess.run(args, text=True, capture_output=True)
     assert not p.stderr and len(p.stdout.splitlines()) == 1, (p.stdout, p.stderr)
     result = dict(item.split('=', 1) for item in p.stdout.split())
     assert p.returncode == (3 if result['status'] == '6' else 1), result
+    assert result['edit'].split('/')[0] == ('0' if intent is None else '1'), result
+    if intent is None:
+        assert result['edit'] == '0/0/0', result
     if result['status'] == '6':
         assert result['discovery'] == '5' and result['scope'] == '1', result
         assert result['evidence'] == '1' and result['pair'] == '1', result
         assert result['pending'] == '3/3' and result['candidates'] == '1/1', result
+        if intent is not None:
+            assert result['edit'] == '1/1/0', result
     return result
 
 
@@ -92,7 +101,7 @@ def synthetic(exe):
     _, edited, _ = edit(data, 0)
     assert edited != data
     archive = hog('LEVEL01.RDL', rdl) + hog('LEVEL02.RDL', rdl)[3:]
-    stats = Counter()
+    stats, edit_stats = Counter(), Counter()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         game = root / 'game'
@@ -104,7 +113,7 @@ def synthetic(exe):
 
         def trial(status, operation=1, state=0, left=data, right=data,
                   modify=None, expected=None, wrong_directory=False, directory=game,
-                  blocked=False):
+                  blocked=False, intent=None, baseline=False):
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 saves = Path(tmp)
                 slot, backup, stage = (saves / name for name in LEAVES)
@@ -122,7 +131,17 @@ def synthetic(exe):
                 before = contents(saves), contents(game)
                 h = open_handle(k, stage, 0x80000000, 0) if blocked else None
                 try:
-                    r = bound(exe, saves, directory)
+                    r = bound(exe, saves, directory, intent)
+                    if baseline:
+                        # The same receipt and files pass identity and ordinary
+                        # pair review; only the independent edit contract holds.
+                        prior = bound(exe, saves, directory)
+                        assert prior['status'] == '6', (prior, r)
+                        for key in ('opened', 'missing', 'pair', 'scope', 'evidence',
+                                    'candidates', 'pending', 'operation', 'state'):
+                            assert r[key] == prior[key], (key, prior, r)
+                        assert int(r['reused']) == int(prior['reused']) + (
+                            2 if r['edit'].split('/')[1] == '1' else 0), (prior, r)
                 finally:
                     if h is not None:
                         assert k.CloseHandle(h)
@@ -136,7 +155,7 @@ def synthetic(exe):
                 if expected:
                     for key, value in expected.items():
                         assert r[key] == str(value), r
-                stats['incomplete' if status == 6 else 'held'] += 1
+                (stats if intent is None else edit_stats)['incomplete' if status == 6 else 'held'] += 1
                 return r
 
         for op in (1, 2):
@@ -184,6 +203,63 @@ def synthetic(exe):
         trial(3, modify=lambda s, b, t, r: os.link(t, t.with_suffix('.lnk')),
               expected={'pair': 0, 'evidence': 0})
         trial(3, directory=root / 'missing', expected={'pair': 0, 'evidence': 0})
+        # Independent intent is supplied before generating a matching receipt.
+        # All existing edit groups, including a no-op, across all three states.
+        for groups, noop in MODES:
+            intended, modified, _ = edit(data, groups, noop)
+            for state in range(3):
+                trial(6, state=state, right=modified, intent=intended, baseline=True,
+                      expected={'edit': '1/1/0', 'opened': 5, 'missing': 2})
+
+        intended, modified, _ = edit(data, 0)
+        # Valid DGSS and correct recorded hash, but different requested lives.
+        for state in range(3):
+            trial(7, state=state, right=data, intent=intended, baseline=True,
+                  expected={'edit': '1/1/6'})
+        # Receipt records the real modified bytes, including unwanted changes.
+        # Thumbnail bytes are structurally opaque; integrated validation passes.
+        extra = bytearray(modified)
+        extra[100] ^= 1
+        trial(7, right=bytes(extra), intent=intended, baseline=True,
+              expected={'edit': '1/1/6'})
+        # Unrequested but valid shield/energy changes and a different lives byte.
+        _, stats_edit, _ = edit(data, 1)
+        trial(7, right=stats_edit, intent=intended, baseline=True,
+              expected={'edit': '1/1/6'})
+        different = bytearray(modified)
+        different[BASE + 40] ^= 2
+        trial(7, right=bytes(different), intent=intended, baseline=True,
+              expected={'edit': '1/1/6'})
+        intended.lives = 256
+        trial(7, right=modified, intent=intended, baseline=True,
+              expected={'edit': '1/1/4'})
+        intended.lives = modified[BASE + 40]
+        intended.groups = 2  # illegal group dependency
+        trial(7, right=modified, intent=intended, baseline=True,
+              expected={'edit': '1/1/4'})
+        intended.groups = 0
+        for state in range(3):
+            trial(7, operation=2, state=state, right=modified, intent=intended,
+                  baseline=True, expected={'edit': '1/0/1'})
+        # Earlier holds must never be superseded by a plausible supplied intent.
+        trial(2, right=modified, intent=intended, modify=mutate,
+              expected={'edit': '1/0/0', 'evidence': 0})
+        trial(3, right=modified, intent=intended, blocked=True,
+              expected={'edit': '1/0/0', 'evidence': 0})
+        trial(5, right=modified[:-1], intent=intended,
+              expected={'edit': '1/0/0', 'pair': 3})
+        trial(5, right=other, intent=intended, expected={'edit': '1/0/0', 'pair': 4})
+        pig.unlink()
+        trial(5, right=modified, intent=intended, expected={'edit': '1/0/0', 'pair': 3})
+        pig.write_bytes(good_pig)
+
+        # Unknown/missing intent is not a zero-filled intent or a fallback.
+        for args in ([], ['0'] * 15, ['0'] * 15 + ['not-a-number']):
+            p = subprocess.run([str(exe), '--bound-save-recovery', str(root),
+                                str(game), *args], capture_output=True)
+            assert p.returncode == 2 and not p.stdout and not p.stderr, p
+            edit_stats['CLI argument rejects'] += 1
+
         # Maximum 12 bindings (receipt, three names, two named missions).
         for mission, level in (('FIRST', 'ROOMA.RDL'), ('SECOND', 'ROOMB.RDL')):
             (game / (mission + '.MSN')).write_text(
@@ -195,6 +271,7 @@ def synthetic(exe):
               right=bytes(header(raw, 1, b'SECOND')),
               expected={'opened': 9, 'missing': 3, 'context': 2})
     print('Synthetic receipt-bound recovery:', dict(stats), 'total:', sum(stats.values()))
+    print('Synthetic receipt-bound Save intent:', dict(edit_stats), 'total:', sum(edit_stats.values()))
 
 
 if __name__ == '__main__':

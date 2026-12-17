@@ -2,6 +2,7 @@
 #include "../core/dms_d1_position_policy.h"
 #include "../core/dms_d1_validation.h"
 #include "../core/dms_d1_installation.h"
+#include "test_d1_intent_args.h"
 #ifdef DMS_NATIVE_READ_SCOPE
 #include "../platform/dms_read_scope.h"
 int dms_test_read_scope(void);
@@ -351,48 +352,17 @@ static int review_lives_cli(int argc, char **argv)
 
 /* Explicit test-only intent and patch triples. The independent byte
    verifier reconstructs its own expected output, not from these triples. */
-static int unsigned_arg(const char *s, unsigned long max, unsigned long *v)
-{
-    char *end;
-    if (*s < '0' || *s > '9') return 0;
-    errno = 0;
-    *v = strtoul(s, &end, 10);
-    return end != s && !*end && errno != ERANGE && *v <= max;
-}
-
-static int signed_arg(const char *s, long *v)
-{
-    char *end;
-    errno = 0;
-    *v = strtol(s, &end, 10);
-    return end != s && !*end && errno != ERANGE &&
-        *v >= (-2147483647L - 1L) && *v <= 2147483647L;
-}
-
 static int review_installation_cli(int argc, char **argv, int with_output)
 {
     DmsD1EditIntent intent;
     DmsBytePatch bytes[64];
     DmsD1InstallationReviewReport r;
     DmsD1ReviewStatus result;
-    unsigned long fields[16], offset, before, after, limit;
+    unsigned long offset, before, after;
     unsigned int i, count;
     int start = with_output ? 5 : 4, at;
     if (argc < start+16 || (argc-start-16)%3 || (argc-start-16)/3 > 64) return 2;
-    memset(&intent, 0, sizeof(intent));
-    for (i = 0U; i < 16U; ++i) {
-        if (i == 2U || i == 3U) continue;
-        limit = i >= 6U && i <= 12U ? 0xffffffffUL : (unsigned long)UINT_MAX;
-        if (!unsigned_arg(argv[start+(int)i], limit, &fields[i])) return 2;
-    }
-    if (!signed_arg(argv[start+2], &intent.energy) ||
-        !signed_arg(argv[start+3], &intent.shields)) return 2;
-    intent.groups = (unsigned int)fields[0]; intent.lives = (unsigned int)fields[1];
-    intent.primary = (unsigned int)fields[4]; intent.secondary = (unsigned int)fields[5];
-    intent.inventory = fields[6]; intent.vulcan = fields[7];
-    for (i = 0U; i < 5U; ++i) intent.secondary_ammo[i] = fields[8U+i];
-    intent.cloak = (unsigned int)fields[13]; intent.invulnerable = (unsigned int)fields[14];
-    intent.laser = (unsigned int)fields[15];
+    if (!intent_args(argv + start, &intent)) return 2;
     count = (unsigned int)((argc-start-16)/3);
     for (i = 0U; i < count; ++i) {
         at = start+16+3*(int)i;

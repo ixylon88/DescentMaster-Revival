@@ -8,3 +8,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [Current independent editor compatibility](../../modern/README.md#supported-pilot-files-and-save-slots)
 - [D1 recovery pair validation (read-only diagnostic)](D1_RECOVERY_VALIDATION.md)
 - [D1 receipt-bound recovery validation (Win32 research)](D1_RECOVERY_BINDING.md)
+- [D1 receipt-bound independent Save intent](D1_RECOVERY_SAVE_INTENT.md)
