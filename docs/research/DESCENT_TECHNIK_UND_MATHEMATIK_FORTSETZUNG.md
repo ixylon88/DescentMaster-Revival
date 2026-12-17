@@ -3708,7 +3708,23 @@ Datei-IDs, hashlib und zlib, unveränderte Datei-IDs/Bytes,
 alle Save- und Restore-Varianten, Negativfälle und
 zwei konkurrierende Vorbereitungsprozesse. Kein Test echter
 Geräte-/Flushfehler, Mid-Write-Kill oder Stromausfall. Native CI
-noch ausstehend; keine privaten Originaldaten oder Spielausführung.
+jetzt ausgeführt, keine privaten Originaldaten oder Spielausführung.
+
+**CI (Code-Commit `cb5275bbb5ef5b013776203aeb32524abb79398a`):**
+[Modern](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50073230032)
+GCC/Linux und MSVC/x86 grün. Native Vorbereitung **84/84
+Beobachtungen**: 13 INCOMPLETE mit bytegenau oracle-geprüften Receipts,
+13 Sperren bei erneuter Anlage, 13 Legacy-Reader-Sperren für V2,
+1 abgewehrter konkurrierender Prozess, 42 direkte Sperren und
+2 CLI-Argumentablehnungen. 405/405 native Aktivierungs-Fähigkeitstests
+(2 neu: fehlende unabhängige Anforderung); alte Matrix 40/40 Paar-,
+43/43 Save- und 34/34 Restore-Fälle. Beide Plattformen 53/53
+Edit-/Kopier-, 332/332 Struktur-, 1558/1558 Recovery- und
+16034/16034 Archivprüfungen; Linux 106/106 und Windows 89/89
+Scope-Prüfungen. Codec V1/V2 Linux 2922/7059, Windows 2921/7056
+(Hostwortgrenzfälle entfallen).
+[Experimenteller Open-Watcom/x86-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50073230164)
+grün, ohne neue native Win32-Diagnostik.
 
 Die Schema-1-Discovery verweigert den neuen Beleg weiterhin;
 Schema-aware Discovery, Recovery-Bestätigung, Archivierung und

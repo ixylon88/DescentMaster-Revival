@@ -120,5 +120,20 @@ but not a measured durability or fault-injection claim.
 
 Locally on Linux GCC 14.2, strict C89/UBSan: unchanged 2922/2922 V1
 and 7059/7059 V2 codec checks, 1558/1558 recovery and 16034/16034
-archive model checks. Python syntax checked. Native CI pending.
+archive model checks. Python syntax checked.
+
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50073230032)
+for code commit `cb5275bbb5ef5b013776203aeb32524abb79398a`
+passed GCC/Linux and MSVC/x86. The native preparation matrix passed
+**84/84 observations**: 13 INCOMPLETE with exact oracle-verified
+receipts, 13 existing V2 receipt holds, 13 legacy-reader V2 holds,
+1 competing-process hold, 42 direct holds and 2 CLI argument rejects.
+405/405 native activation capability checks (2 new missing-request
+checks); 40/40 existing receipt-pair, 43/43 Save and 34/34 Restore
+cases. Both platforms passed 53/53 edit/copy, 332/332 structure,
+1558/1558 review and 16034/16034 archive checks; 106/106 Linux and
+89/89 Windows scope checks. V1/V2 codec counts: Linux 2922/7059,
+Windows 2921/7056 (wide-host-only tests omitted).
+[Experimental Open Watcom/x86 build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50073230164)
+passed, not executing the new Win32 diagnostic.
 No new private save data or game-load testing.
