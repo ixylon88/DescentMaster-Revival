@@ -161,6 +161,146 @@ static void schema2(void)
     }
 }
 
+static void schema3(void)
+{
+    DmsArchiveProbe p, shown, fresh, older;
+    DmsActivationReceipt r;
+    DmsActivationReceiptV3 v3, changed;
+    DmsArchiveOffer expected;
+    DmsArchiveChoice choice;
+    int op, a, b, c, validation, destination, terminal;
+    fixture(&p, &r);
+    check(dms_recovery_archive_offer_v3(&p) == DMS_ARCHIVE_NONE,
+          "V3 rejects V1");
+    for (op = 1; op <= 2; ++op) {
+        memset(&v3, 0, sizeof(v3));
+        v3.activation.pair = r;
+        v3.activation.pair.operation = (unsigned int)op;
+        if (op == 1) v3.activation.intent.save.lives = 3U;
+        else {
+            v3.activation.intent.restore.parent = r.directory;
+            v3.activation.intent.restore.parent.low += 40UL;
+            v3.activation.intent.restore.source = r.stage;
+            v3.activation.intent.restore.source.id.low += 40UL;
+        }
+        v3.game_directory = r.directory;
+        v3.game_directory.low += 50UL;
+        v3.resource_count = 3U;
+        strcpy(v3.resource[0].leaf, "DESCENT.HOG");
+        strcpy(v3.resource[1].leaf, "DESCENT.PIG");
+        strcpy(v3.resource[2].leaf, "LEVEL01.RDL");
+        v3.resource[0].present = v3.resource[1].present = 1U;
+        v3.resource[0].object = r.original;
+        v3.resource[0].object.id.low += 60UL;
+        v3.resource[1].object = r.stage;
+        v3.resource[1].object.id.low += 60UL;
+        p.recovery.receipt_size = DMS_RECEIPT_V3_SIZE;
+        check(dms_receipt_v3_encode(&v3, p.recovery.receipt_wire, p.recovery.receipt_size),
+              "V3 archive encode");
+        for (a = DMS_REC_ABSENT; a <= DMS_REC_UNKNOWN; ++a)
+            for (b = DMS_REC_ABSENT; b <= DMS_REC_UNKNOWN; ++b)
+                for (c = DMS_REC_ABSENT; c <= DMS_REC_UNKNOWN; ++c)
+                    for (validation = 0; validation <= 1; ++validation)
+                        for (destination = DMS_LOOKUP_UNKNOWN; destination <= DMS_LOOKUP_OBJECT; ++destination) {
+                            names(&p, &r, a, b, c);
+                            p.validation = (DmsArchiveValidation)validation;
+                            p.destination = (DmsRecoveryLookup)destination;
+                            expected = DMS_ARCHIVE_NONE;
+                            if (validation == 1 && destination == DMS_LOOKUP_ABSENT) {
+                                if (a == DMS_REC_ORIGINAL && b == DMS_REC_ABSENT && c == DMS_REC_STAGE)
+                                    expected = DMS_ARCHIVE_KEEP_ORIGINAL;
+                                if (a == DMS_REC_STAGE && b == DMS_REC_ORIGINAL && c == DMS_REC_ABSENT)
+                                    expected = DMS_ARCHIVE_KEEP_STAGE;
+                            }
+                            check(dms_recovery_archive_offer_v3(&p) == expected,
+                                  "V3 terminal truth table");
+                            fresh = p;
+                            for (choice = DMS_ARCHIVE_ACCEPT_ORIGINAL; choice <= DMS_ARCHIVE_ACCEPT_STAGE;
+                                 choice = (DmsArchiveChoice)(choice + 1))
+                                check(dms_recovery_archive_confirm_v3(&p, &fresh, choice) ==
+                                      ((int)choice == (int)expected ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_UNAVAILABLE),
+                                      "V3 explicit terminal choice");
+                            check(dms_recovery_archive_confirm_v3(&p, &fresh, DMS_ARCHIVE_CANCEL) ==
+                                  DMS_CONFIRM_CANCELLED, "V3 cancel");
+                        }
+        for (terminal = 1; terminal <= 2; ++terminal) {
+            p.validation = DMS_ARCHIVE_VALIDATED;
+            p.destination = DMS_LOOKUP_ABSENT;
+            if (terminal == 1) names(&p, &r, DMS_REC_ORIGINAL, DMS_REC_ABSENT, DMS_REC_STAGE);
+            else names(&p, &r, DMS_REC_STAGE, DMS_REC_ORIGINAL, DMS_REC_ABSENT);
+            shown = p;
+            choice = (DmsArchiveChoice)terminal;
+            check(dms_recovery_archive_offer(&shown) == DMS_ARCHIVE_NONE &&
+                  dms_recovery_archive_offer_v2(&shown) == DMS_ARCHIVE_NONE,
+                  "older archive models reject V3");
+            older = shown;
+            older.recovery.receipt_size = DMS_RECEIPT_V2_SIZE;
+            check(dms_receipt_v2_encode(&v3.activation, older.recovery.receipt_wire,
+                    older.recovery.receipt_size), "V2 counterpart encodes");
+            check(dms_recovery_archive_offer_v3(&older) == DMS_ARCHIVE_NONE &&
+                  dms_recovery_archive_confirm_v3(&shown, &older, choice) == DMS_CONFIRM_STALE,
+                  "V3 rejects V2 counterpart");
+            fresh = shown; fresh.number++;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 fixed target number");
+            fresh = shown; fresh.number = DMS_ARCHIVE_COUNT;
+            check(dms_recovery_archive_offer_v3(&fresh) == DMS_ARCHIVE_NONE, "V3 bounded namespace");
+            fresh = shown; fresh.destination = DMS_LOOKUP_OBJECT;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 archive collision");
+            fresh = shown; fresh.destination = DMS_LOOKUP_UNKNOWN;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 unknown archive destination");
+            fresh = shown; fresh.validation = DMS_ARCHIVE_NOT_VALIDATED;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 missing fresh validation");
+            fresh = shown; fresh.recovery.receipt_id.low++;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 receipt replacement");
+            fresh = shown; fresh.recovery.name[0].object.sha256[0] ^= 1;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 changed slot fingerprint");
+            fresh = shown; changed = v3;
+            changed.resource[0].object.sha256[0] ^= 1;
+            check(dms_receipt_v3_encode(&changed, fresh.recovery.receipt_wire, fresh.recovery.receipt_size),
+                  "V3 changed manifest encodes");
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 coherent manifest change stale");
+            fresh = shown; changed = v3; changed.game_directory.low++;
+            check(dms_receipt_v3_encode(&changed, fresh.recovery.receipt_wire, fresh.recovery.receipt_size),
+                  "V3 changed installation encodes");
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 game directory change stale");
+            fresh = shown; changed = v3;
+            if (op == 1) ++changed.activation.intent.save.lives;
+            else ++changed.activation.intent.restore.source.id.low;
+            check(dms_receipt_v3_encode(&changed, fresh.recovery.receipt_wire, fresh.recovery.receipt_size),
+                  "V3 changed intent encodes");
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 changed intent stale");
+            for (a = 0; a < 3; ++a) {
+                fresh = shown; changed = v3;
+                memset(changed.activation.pair.leaf[a], 0, DMS_RECEIPT_LEAF);
+                strcpy(changed.activation.pair.leaf[a], "dmsr0000.rcv");
+                check(dms_receipt_v3_encode(&changed, fresh.recovery.receipt_wire, fresh.recovery.receipt_size),
+                      "V3 alias encodes");
+                check(dms_recovery_archive_offer_v3(&fresh) == DMS_ARCHIVE_NONE,
+                      "V3 case-insensitive archive alias holds");
+            }
+            fresh = shown; fresh.recovery.receipt_wire[400] ^= 1;
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, choice) == DMS_CONFIRM_STALE,
+                  "V3 corrupt wire");
+            check(dms_recovery_archive_confirm_v3(&shown, &shown, choice) == DMS_CONFIRM_STALE,
+                  "V3 same snapshot refused");
+            check(dms_recovery_archive_confirm_v3(&shown, NULL, choice) == DMS_CONFIRM_STALE &&
+                  dms_recovery_archive_confirm_v3(NULL, &shown, choice) == DMS_CONFIRM_UNAVAILABLE,
+                  "V3 no fresh / no shown");
+            check(dms_recovery_archive_confirm_v3(&shown, &fresh, (DmsArchiveChoice)99) ==
+                  DMS_CONFIRM_UNAVAILABLE, "V3 unknown choice");
+        }
+    }
+}
+
 int main(void)
 {
     DmsArchiveProbe p, fresh, shown;
@@ -296,6 +436,7 @@ int main(void)
           dms_recovery_archive_confirm(&p, &fresh, DMS_ARCHIVE_ACCEPT_STAGE) ==
               DMS_CONFIRM_UNAVAILABLE, "legacy archive must reject V2 stage terminal");
     schema2();
+    schema3();
     printf("Recovery archive: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

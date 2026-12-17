@@ -92,3 +92,5 @@ V2 confirmation/archive confirmation/archive execution/return
 V3 read-only recovery 185 all remained green.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50159763281)
 passed without executing the native V3 adapter.
+
+**Continuation:** [Read-only V3 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V3.md) handles both terminal layouts, without performing an archive move.

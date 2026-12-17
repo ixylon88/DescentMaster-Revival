@@ -43,7 +43,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                   choice=None, category=None, lock=None, expect=None, two_missions=False, number=0,
                   lock_share=0, verify_current=False, patches=default_patches,
                   custom=False, prepare_v2=False, confirm_v2=False, shown_expect=None,
-                  interrupted=False, late=None):
+                  interrupted=False, returned=False, late=None):
             if state is None:
                 state = 0 if archive else 1
             if offer is None:
@@ -100,21 +100,42 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                                     (p.file_offset, p.original_value, p.new_value)]
                 else:
                     stage.write_bytes(staged)
+                def snapshot():
+                    return {str(p.relative_to(case)): (p.read_bytes(), identity(k, p))
+                            if p.is_file() else ('directory', identity(k, p)) for p in case.rglob('*')}
+
                 if interrupted:
-                    assert schema3 and not prepare_v2 and state == 1 and not before_offer
+                    assert schema3 and not prepare_v2 and not before_offer
+                    assert not returned or (archive and state == 0)
+                    point = 6 if returned else 5 + state
                     old_bytes, old_id = slot.read_bytes(), identity(k, slot)
                     prepare[1] = prepare[1].replace('--create-', '--activate-')
-                    p = subprocess.run([prepare[0], '--interrupt-at', '6', *prepare[1:]],
+                    p = subprocess.run([prepare[0], '--interrupt-at', str(point), *prepare[1:]],
                                        capture_output=True, text=True, timeout=30)
-                    assert p.returncode == 0xe6 and not p.stdout and not p.stderr, p
-                    assert not slot.exists() and backup.read_bytes() == old_bytes
-                    assert identity(k, backup) == old_id != identity(k, stage)
-                    object_leaves = (LEAVES[1], LEAVES[2])
+                    assert p.returncode == 0xe0 + point and not p.stdout and not p.stderr, p
+                    o, t = (slot, stage) if point == 5 else (backup, slot if point == 7 else stage)
+                    missing = backup if point == 5 else stage if point == 7 else slot
+                    assert not missing.exists() and o.read_bytes() == old_bytes and t.read_bytes() == staged
+                    assert identity(k, o) == old_id != identity(k, t)
+                    if returned:
+                        gap = snapshot()
+                        cmd = [str(exe), '--execute-v3-return', str(saves), str(game)]
+                        if locator is not None:
+                            cmd.append(str(locator))
+                        done = subprocess.run(cmd, input='return\n', capture_output=True, text=True, timeout=30)
+                        assert done.returncode == 3 and not done.stderr, done
+                        assert len(done.stdout.splitlines()) == 2, done
+                        result_fields = fields(done.stdout.splitlines()[1])
+                        assert result_fields['confirmation'] == '3' and result_fields['after_resources'] == '1/1', done
+                        gap[str(slot.relative_to(case))] = gap.pop(str(backup.relative_to(case)))
+                        assert gap == snapshot(), done
+                        o = slot
+                    object_leaves = (o.name, t.name)
                 else:
                     prepared = run(prepare)
                     assert prepared['status'] == '7', prepared
                     object_leaves = (LEAVES[0], LEAVES[2])
-                assert stage.read_bytes() == staged
+                assert (saves / object_leaves[1]).read_bytes() == staged
                 expected_wire = (oracle_v3(k, saves, game, probes, request, locator,
                                            object_leaves=object_leaves)
                                  if schema3 and not prepare_v2 else oracle(k, saves, request, locator))
@@ -123,12 +144,13 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                     before_offer(saves, game, history)
                 if not interrupted and state >= 1:
                     slot.rename(backup)
-                if state == 2:
+                if not interrupted and state == 2:
                     stage.rename(slot)
                 cli_v3 = schema3 and not confirm_v2
                 cmd = [str(exe), ('--execute-v2-archive' if archive else
                        '--execute-v3-return' if cli_v3 else '--execute-v2-return') if execute else
-                       '--confirm-v2-archive' if archive else '--confirm-v3-recovery' if cli_v3 else
+                       ('--confirm-v3-archive' if cli_v3 else '--confirm-v2-archive') if archive else
+                       '--confirm-v3-recovery' if cli_v3 else
                        '--confirm-v2-recovery', str(saves), str(game)]
                 if late:
                     assert cli_v3 and execute and not archive and state == 1 and not lock
@@ -138,10 +160,6 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                     cmd.append(str(number))
                 if restore and source_given:
                     cmd.append(str(source))
-
-                def snapshot():
-                    return {str(p.relative_to(case)): (p.read_bytes(), identity(k, p))
-                            if p.is_file() else ('directory', identity(k, p)) for p in case.rglob('*')}
 
                 before = snapshot()
                 child = subprocess.Popen(cmd, text=True, stdin=subprocess.PIPE,
@@ -287,6 +305,11 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                   between=lambda s,g,h: rewrite(k, g / 'DESCENT.PIG', revert=True),
                   category='restored bytes matched')
 
+        def touch_resource(s, g, h):
+            p = g / 'DESCENT.PIG'
+            st = p.stat()
+            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000_000))
+
         if archive:
             leaf = 'DMSR0000.RCV'
             for state in (0, 2):
@@ -320,7 +343,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
                 trial(2, state=state, lock=lambda s,g,h: s / LEAVES[0])
                 trial(2, state=state, between=lambda s,g,h: replace_file(s / LEAVES[0]))
                 trial(2, state=state, between=lambda s,g,h: replace_file(g / 'DESCENT.PIG'),
-                      expect={'status': 4})
+                      expect={'status': resource_hold})
                 trial(2, state=state, restore=True,
                       between=lambda s,g,h: replace_file(h / 'selected.bak'))
                 trial(2, state=state, restore=True, lock=lambda s,g,h: h / 'selected.bak')
@@ -330,13 +353,58 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
             trial(1, offer=0, before_offer=lambda s,g,h: (s / RECEIPT).write_bytes(receipt_bytes(k, s, 1)))
             trial(2, state=0, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[1]))
             trial(2, state=2, between=lambda s,g,h: (s / LEAVES[0]).rename(s / LEAVES[2]))
+            if schema3:
+                for state in (0, 2):
+                    trial(1, state=state, offer=0, prepare_v2=True, category='V2 receipt held')
+                    trial(1, state=state, offer=0, confirm_v2=True, category='V2 archive held')
+                    trial(1, state=state, offer=0,
+                          before_offer=lambda s,g,h: rewrite(k, g / 'DESCENT.PIG'),
+                          shown_expect={'status': 10, 'resources': '1/0'}, category='manifest stale before offer')
+                    trial(3, state=state, custom=True, category='missing alternate HOG matched')
+                    for late_leaf in ('ALT.HOG', 'ROOM.RDL'):
+                        trial(2, state=state, custom=True,
+                              between=lambda s,g,h: (g / late_leaf).write_bytes(
+                                  hog('ROOM.RDL', rdl) if late_leaf.endswith('.HOG') else rdl),
+                              expect={'status': 10, 'resources': '1/0'}, category='new priority probe stale')
+                    trial(1, state=state, offer=0, custom=True,
+                          before_offer=lambda s,g,h: (g / 'ALT.HOG').write_bytes(hog('ROOM.RDL', rdl)),
+                          shown_expect={'status': 10, 'resources': '1/0'}, category='manifest stale before offer')
+                    trial(2, state=state, between=touch_resource, verify_current=True, expect={'status': 4},
+                          category='metadata-only stale')
+                    def rewrite_terminal(s, g, h):
+                        rewrite(k, g / 'DESCENT.PIG')
+                        pair = (LEAVES[0], LEAVES[2]) if state == 0 else (LEAVES[1], LEAVES[0])
+                        (s / RECEIPT).write_bytes(oracle_v3(k, s, g,
+                            ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'], default_intent, object_leaves=pair))
+                    trial(2, state=state, between=rewrite_terminal, verify_current=True,
+                          expect={'opened': 1, 'status': 4, 'resources': '0/0'},
+                          category='coherently rewritten manifest held')
+                    trial(2, state=state, between=lambda s,g,h: (s / RECEIPT).write_bytes(oracle(
+                        k, s, default_intent, object_leaves=(LEAVES[0], LEAVES[2]) if state == 0 else (LEAVES[1], LEAVES[0]))),
+                          expect={'opened': 1, 'resources': '0/0'}, category='schema changed after offer')
+                    for held_leaf in (RECEIPT, LEAVES[0], LEAVES[2] if state == 0 else LEAVES[1]):
+                        trial(3, state=state, lock=lambda s,g,h: s / held_leaf, lock_share=1,
+                              category='compatible read-only sharing')
+                    trial(3, state=state, interrupted=True, category='actual interrupted terminal matched')
+                    trial(3, state=state, restore=True, two_missions=True, interrupted=True,
+                          category='actual interrupted terminal matched')
+                for restore in (False, True):
+                    trial(3, state=0, restore=restore, two_missions=restore, interrupted=True, returned=True,
+                          category='actual gap return followed by terminal confirmation')
+                for args in (['--confirm-v3-archive'],
+                             ['--confirm-v3-archive', 'unused', 'unused', '10001'],
+                             ['--confirm-v3-archive', 'unused', 'unused', 'invalid'],
+                             ['--execute-v3-archive', 'unused', 'unused', '0']):
+                    rejected = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=30)
+                    assert rejected.returncode == 2 and not rejected.stdout and not rejected.stderr, rejected
+                    stats['CLI rejects'] += 1
             if execute:
                 # A shared reader is compatible with read-only confirmation,
                 # but not with a newly obtained exclusive DELETE handle.
                 for state in (0, 2):
                     trial(2, state=state, lock=lambda s,g,h: s / RECEIPT, lock_share=1)
                     trial(2, state=state, lock=lambda s,g,h: s / RECEIPT)
-            print('Synthetic native schema-2 archive ' + ('execution:' if execute else 'confirmation:'),
+            print('Synthetic native schema-' + ('3' if schema3 else '2') + ' archive ' + ('execution:' if execute else 'confirmation:'),
                   dict(stats), 'total:', sum(stats.values()))
             return
 
@@ -382,10 +450,6 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
               expect={'status': resource_hold})
         trial(2, between=lambda s,g,h: replace_file(g / 'DESCENT.PIG'),
               expect={'status': resource_hold})
-        def touch_resource(s, g, h):
-            p = g / 'DESCENT.PIG'
-            st = p.stat()
-            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000_000))
         trial(2, between=touch_resource, verify_current=schema3, expect={'status': 4})
         trial(2, between=lambda s,g,h: (g / 'LEVEL01.RDL').write_bytes(rdl),
               expect={'status': resource_hold})
@@ -466,7 +530,7 @@ def synthetic(exe, archive=False, execute=False, schema3=False):
         if schema3:
             for args in (['--confirm-v3-recovery'],
                          ['--execute-v3-return'],
-                         ['--confirm-v3-archive', 'unused', 'unused', '0'],
+                         ['--confirm-v3-archive'],
                          ['--execute-v3-archive', 'unused', 'unused', '0']):
                 rejected = subprocess.run([str(exe), *args], capture_output=True,
                                           text=True, timeout=30)
@@ -492,8 +556,8 @@ if __name__ == '__main__':
     parser.add_argument('--execute-return', action='store_true', help='exercise the actual backup-to-slot move')
     parser.add_argument('--schema3', action='store_true', help='V3 gap confirmation or explicit return')
     args = parser.parse_args()
-    if args.schema3 and (args.archive or args.execute_archive):
-        parser.error('schema 3 supports gap confirmation and return only')
+    if args.schema3 and args.execute_archive:
+        parser.error('schema 3 archive execution is not implemented')
     if args.execute_return and (args.archive or args.execute_archive):
         parser.error('select either return or archive')
     if os.name != 'nt':

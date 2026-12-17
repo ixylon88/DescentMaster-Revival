@@ -243,9 +243,17 @@ struct DmsBoundV3Offer {
     BoundEvidence evidence;
 };
 
-struct DmsBoundV2ArchiveOffer {
+typedef struct BoundArchiveEvidence {
     BoundEvidence evidence;
     DmsArchiveProbe archive;
+} BoundArchiveEvidence;
+
+struct DmsBoundV2ArchiveOffer {
+    BoundArchiveEvidence data;
+};
+
+struct DmsBoundV3ArchiveOffer {
+    BoundArchiveEvidence data;
 };
 
 /* Only ERROR_FILE_NOT_FOUND in the already pinned directory is a miss.
@@ -468,16 +476,20 @@ static int same_gap_evidence(const BoundEvidence *a, const BoundEvidence *b, int
 }
 
 typedef struct MoveExecution {
-    const DmsBoundV2ArchiveOffer *archive_shown;
+    const DmsArchiveProbe *archive_shown;
     DmsArchiveChoice archive_choice;
     DmsBoundMoveReport *report;
 } MoveExecution;
 
-static int choice_matches_archive(const DmsBoundV2ArchiveOffer *offer, DmsArchiveChoice choice)
+static DmsArchiveOffer archive_kind(const DmsArchiveProbe *probe, int v3)
 {
-    DmsArchiveOffer kind;
-    if (!offer) return 0;
-    kind = dms_recovery_archive_offer_v2(&offer->archive);
+    return v3 ? dms_recovery_archive_offer_v3(probe) :
+        dms_recovery_archive_offer_v2(probe);
+}
+
+static int choice_matches_archive(const DmsArchiveProbe *offer, DmsArchiveChoice choice, int v3)
+{
+    DmsArchiveOffer kind = archive_kind(offer, v3);
     return (choice == DMS_ARCHIVE_ACCEPT_ORIGINAL && kind == DMS_ARCHIVE_KEEP_ORIGINAL) ||
         (choice == DMS_ARCHIVE_ACCEPT_STAGE && kind == DMS_ARCHIVE_KEEP_STAGE);
 }
@@ -516,9 +528,9 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     DmsD1PairOperation operation;
     if (!out) return DMS_BOUND_ARGUMENT;
     memset(out, 0, sizeof(*out));
-    /* V3 allows read-only confirmation or explicit gap return only.
-       Terminal archival remains strictly V2-only. */
-    if (v3 && archive) return out->status;
+    /* V3 terminal offers are read-only in this increment.
+       The existing native receipt move remains strictly V2-only. */
+    if (v3 && archive && execution) return out->status;
     memset(&source_before, 0, sizeof(source_before));
     memset(&stored, 0, sizeof(stored));
     memset(&stored3, 0, sizeof(stored3));
@@ -706,11 +718,11 @@ done:
             archive->recovery = final;
             archive->validation = DMS_ARCHIVE_VALIDATED;
             archive->destination = namespace_lookup(archive_path);
-            if (dms_recovery_archive_offer_v2(archive) == DMS_ARCHIVE_NONE)
+            if (archive_kind(archive, v3) == DMS_ARCHIVE_NONE)
                 out->status = DMS_BOUND_ARCHIVE_HELD;
         }
         if (snapshot && out->status == DMS_BOUND_INCOMPLETE &&
-            (archive ? dms_recovery_archive_offer_v2(archive) != DMS_ARCHIVE_NONE :
+            (archive ? archive_kind(archive, v3) != DMS_ARCHIVE_NONE :
                 out->state == DMS_REC_ORIGINAL_IN_BACKUP)) {
             if (!capture_scope_evidence(scope, access, snapshot, receipt, names,
                     source_bound ? source : NULL, v3) ||
@@ -728,7 +740,7 @@ done:
                the single allowed mutation. Only the designated operand
                was acquired with DELETE and sharing zero. */
             if (archive ?
-                    (dms_recovery_archive_confirm_v2(&execution->archive_shown->archive,
+                    (dms_recovery_archive_confirm_v2(execution->archive_shown,
                         archive, execution->archive_choice) != DMS_CONFIRM_MATCHED ||
                      !same_scope_evidence(shown, snapshot)) :
                     (out->state != DMS_REC_ORIGINAL_IN_BACKUP ||
@@ -1005,29 +1017,25 @@ DmsRecoveryConfirmation dms_d1_bound_v3_confirm(DmsBoundV3Offer **shown,
     return result;
 }
 
-static DmsBoundV2ArchiveOffer *capture_archive(const char *save_dir,
+static int capture_archive(const char *save_dir,
     const char *game_dir, const char *backup_source, unsigned int number,
-    DmsBoundRecoveryReport *out, const DmsBoundV2ArchiveOffer *shown,
-    MoveExecution *execution)
+    RecoveryMode mode, DmsBoundRecoveryReport *out, BoundArchiveEvidence *fresh,
+    const BoundArchiveEvidence *shown, MoveExecution *execution)
 {
-    DmsBoundV2ArchiveOffer *offer;
-    if (!out) return NULL;
+    int v3 = mode == RECOVERY_V3;
+    if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (number >= DMS_ARCHIVE_COUNT) return NULL;
-    offer = (DmsBoundV2ArchiveOffer *)calloc(1U, sizeof(*offer));
-    if (!offer) {
+    if (number >= DMS_ARCHIVE_COUNT) return 0;
+    if (!fresh) {
         out->status = DMS_BOUND_SCOPE_HELD;
-        return NULL;
+        return 0;
     }
-    offer->archive.number = number;
-    bound_recovery(save_dir, game_dir, RECOVERY_V2, NULL, backup_source, out,
-        &offer->evidence, shown ? &shown->evidence : NULL, &offer->archive, execution);
-    if (out->status != DMS_BOUND_INCOMPLETE || !offer->evidence.scope.count ||
-        dms_recovery_archive_offer_v2(&offer->archive) == DMS_ARCHIVE_NONE) {
-        free(offer);
-        return NULL;
-    }
-    return offer;
+    fresh->archive.number = number;
+    bound_recovery(save_dir, game_dir, mode, NULL, backup_source, out,
+        &fresh->evidence, shown ? &shown->evidence : NULL, &fresh->archive, execution);
+    return out->status == DMS_BOUND_INCOMPLETE && fresh->evidence.scope.count &&
+        archive_kind(&fresh->archive, v3) != DMS_ARCHIVE_NONE &&
+        (!v3 || (out->resources_checked && out->resources_matched));
 }
 
 DmsBoundV2ArchiveOffer *dms_d1_bound_v2_archive_offer(const char *save_dir,
@@ -1038,8 +1046,14 @@ DmsBoundV2ArchiveOffer *dms_d1_bound_v2_archive_offer(const char *save_dir,
     if (out) memset(out, 0, sizeof(*out));
     if (!kind) return NULL;
     *kind = DMS_ARCHIVE_NONE;
-    offer = capture_archive(save_dir, game_dir, backup_source, number, out, NULL, NULL);
-    if (offer) *kind = dms_recovery_archive_offer_v2(&offer->archive);
+    if (!out || number >= DMS_ARCHIVE_COUNT) return NULL;
+    offer = (DmsBoundV2ArchiveOffer *)calloc(1U, sizeof(*offer));
+    if (!capture_archive(save_dir, game_dir, backup_source, number, RECOVERY_V2,
+            out, offer ? &offer->data : NULL, NULL, NULL)) {
+        free(offer);
+        return NULL;
+    }
+    *kind = dms_recovery_archive_offer_v2(&offer->data.archive);
     return offer;
 }
 
@@ -1048,25 +1062,77 @@ void dms_d1_bound_v2_archive_discard(DmsBoundV2ArchiveOffer *offer)
     free(offer);
 }
 
+DmsBoundV3ArchiveOffer *dms_d1_bound_v3_archive_offer(const char *save_dir,
+    const char *game_dir, const char *backup_source, unsigned int number,
+    DmsArchiveOffer *kind, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV3ArchiveOffer *offer;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!kind) return NULL;
+    *kind = DMS_ARCHIVE_NONE;
+    if (!out || number >= DMS_ARCHIVE_COUNT) return NULL;
+    offer = (DmsBoundV3ArchiveOffer *)calloc(1U, sizeof(*offer));
+    if (!capture_archive(save_dir, game_dir, backup_source, number, RECOVERY_V3,
+            out, offer ? &offer->data : NULL, NULL, NULL)) {
+        free(offer);
+        return NULL;
+    }
+    *kind = dms_recovery_archive_offer_v3(&offer->data.archive);
+    return offer;
+}
+
+void dms_d1_bound_v3_archive_discard(DmsBoundV3ArchiveOffer *offer)
+{
+    free(offer);
+}
+
+static DmsRecoveryConfirmation confirm_archive(const BoundArchiveEvidence *old,
+    RecoveryMode mode, DmsArchiveChoice choice, const char *save_dir,
+    const char *game_dir, const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    BoundArchiveEvidence *fresh;
+    int same, v3 = mode == RECOVERY_V3;
+    if (out) memset(out, 0, sizeof(*out));
+    if (choice == DMS_ARCHIVE_CANCEL) return DMS_CONFIRM_CANCELLED;
+    if (!out || !old || !choice_matches_archive(&old->archive, choice, v3))
+        return DMS_CONFIRM_UNAVAILABLE;
+    fresh = (BoundArchiveEvidence *)calloc(1U, sizeof(*fresh));
+    same = capture_archive(save_dir, game_dir, backup_source, old->archive.number,
+        mode, out, fresh, old, NULL);
+    if (same) {
+        same = (v3 ? dms_recovery_archive_confirm_v3(&old->archive, &fresh->archive, choice) :
+            dms_recovery_archive_confirm_v2(&old->archive, &fresh->archive, choice)) ==
+            DMS_CONFIRM_MATCHED &&
+            (v3 ? same_scope_metadata(&old->evidence, &fresh->evidence) :
+                same_scope_evidence(&old->evidence, &fresh->evidence));
+        if (!same) out->status = DMS_BOUND_EVIDENCE_HELD;
+    }
+    free(fresh);
+    return same ? DMS_CONFIRM_MATCHED : DMS_CONFIRM_STALE;
+}
+
 DmsRecoveryConfirmation dms_d1_bound_v2_archive_confirm(DmsBoundV2ArchiveOffer **shown,
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundRecoveryReport *out)
 {
     DmsBoundV2ArchiveOffer *old = shown ? *shown : NULL;
-    DmsBoundV2ArchiveOffer *fresh = NULL;
-    DmsRecoveryConfirmation result = DMS_CONFIRM_UNAVAILABLE;
+    DmsRecoveryConfirmation result;
     if (shown) *shown = NULL;
-    if (out) memset(out, 0, sizeof(*out));
-    if (choice == DMS_ARCHIVE_CANCEL) result = DMS_CONFIRM_CANCELLED;
-    else if (out && choice_matches_archive(old, choice)) {
-        result = DMS_CONFIRM_STALE;
-        fresh = capture_archive(save_dir, game_dir, backup_source, old->archive.number, out, old, NULL);
-        if (fresh && dms_recovery_archive_confirm_v2(&old->archive, &fresh->archive, choice) ==
-            DMS_CONFIRM_MATCHED && same_scope_evidence(&old->evidence, &fresh->evidence))
-            result = DMS_CONFIRM_MATCHED;
-        else if (fresh) out->status = DMS_BOUND_EVIDENCE_HELD;
-    }
-    free(fresh);
+    result = confirm_archive(old ? &old->data : NULL, RECOVERY_V2,
+        choice, save_dir, game_dir, backup_source, out);
+    free(old);
+    return result;
+}
+
+DmsRecoveryConfirmation dms_d1_bound_v3_archive_confirm(DmsBoundV3ArchiveOffer **shown,
+    DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
+    const char *backup_source, DmsBoundRecoveryReport *out)
+{
+    DmsBoundV3ArchiveOffer *old = shown ? *shown : NULL;
+    DmsRecoveryConfirmation result;
+    if (shown) *shown = NULL;
+    result = confirm_archive(old ? &old->data : NULL, RECOVERY_V3,
+        choice, save_dir, game_dir, backup_source, out);
     free(old);
     return result;
 }
@@ -1075,22 +1141,24 @@ DmsBoundArchiveMoveStatus dms_d1_bound_v2_archive_execute(DmsBoundV2ArchiveOffer
     DmsArchiveChoice choice, const char *save_dir, const char *game_dir,
     const char *backup_source, DmsBoundArchiveMoveReport *out)
 {
-    DmsBoundV2ArchiveOffer *old = shown ? *shown : NULL, *fresh = NULL;
+    DmsBoundV2ArchiveOffer *old = shown ? *shown : NULL;
+    BoundArchiveEvidence *fresh;
     DmsBoundArchiveMoveStatus result = DMS_ARCHIVE_MOVE_UNAVAILABLE;
     MoveExecution execution;
     if (shown) *shown = NULL;
     if (out) memset(out, 0, sizeof(*out));
     if (choice == DMS_ARCHIVE_CANCEL) result = DMS_ARCHIVE_MOVE_CANCELLED;
-    else if (out && choice_matches_archive(old, choice)) {
+    else if (out && old && choice_matches_archive(&old->data.archive, choice, 0)) {
         out->status = DMS_ARCHIVE_MOVE_STALE;
-        execution.archive_shown = old;
+        execution.archive_shown = &old->data.archive;
         execution.archive_choice = choice;
         execution.report = out;
-        fresh = capture_archive(save_dir, game_dir, backup_source, old->archive.number,
-            &out->recovery, old, &execution);
+        fresh = (BoundArchiveEvidence *)calloc(1U, sizeof(*fresh));
+        (void)capture_archive(save_dir, game_dir, backup_source, old->data.archive.number,
+            RECOVERY_V2, &out->recovery, fresh, &old->data, &execution);
+        free(fresh);
         result = out->status;
     }
-    free(fresh);
     free(old);
     if (out) out->status = result;
     return result;

@@ -69,4 +69,10 @@ DmsRecoveryConfirmation dms_recovery_archive_confirm_v2(const DmsArchiveProbe *s
 int dms_recovery_archive_completed_v2(const DmsArchiveProbe *before,
     const DmsArchiveAfter *after);
 
+/* Schema 3: independently validated persistent manifest, exact wire
+   and terminal disposition. Read-only offer/confirmation only. */
+DmsArchiveOffer dms_recovery_archive_offer_v3(const DmsArchiveProbe *probe);
+DmsRecoveryConfirmation dms_recovery_archive_confirm_v3(const DmsArchiveProbe *shown,
+    const DmsArchiveProbe *fresh, DmsArchiveChoice choice);
+
 #endif
