@@ -52,6 +52,7 @@ the [technical format documentation](docs/file-formats/README.md), and the
 illustrated German research journal:
 [Volume 1 — engine engineering and mathematics](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK.md)
 and [Volume 2 — continuing research and current project status](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md).
+For a compact overview, see the [current status and roadmap](#where-the-project-stands).
 
 ## About Descent
 
@@ -231,8 +232,8 @@ Descent Master 2.0a reconstruction.
 
 | Game edition (reference) | Pilot `.PLR` | Save slot `.SG0`-`.SG9` | Support |
 |---|---|---|---|
-| Descent I Registered (v1.5) | `RLPD` v7 | `DGSS` v7 | Supported, subject to file validation |
-| Descent II Registered (v1.2, Vertigo Enhanced) | `RLPD` v24 | `DGSS` v22 | Supported; writes require validated Registered single-player save data |
+| Descent I Registered (v1.5) | `RLPD` v7 | `DGSS` v7 | Recognized/readable; complete write-safety qualification pending (#54) |
+| Descent II Registered (v1.2, Vertigo Enhanced) | `RLPD` v24 | `DGSS` v22 | Recognized/readable; experimental editing requires existing Registered checks; complete validation pending (#55) |
 | Descent I Shareware 1.0–1.3 | `RLPD` v4 | No separate save sample | **Not supported** |
 | Descent I Shareware 1.4 / 1.5 Test Flight | `RLPD` v5 | `DSSS` v5 | **Not supported**; historical section research only |
 | Descent I Registered 1.0 / Destination Saturn | `RLPD` v7 | `DGSS` v6 | **Not supported**; distinct object layouts |
@@ -265,9 +266,11 @@ before using the editor.
 - **Independent Win32 editor:** Native x86 builds exist for historical
   Windows target profiles (**9x/NT4**, **Windows 2000**, **XP**) as well
   as modern Windows. The shared C89 engine can read recognized D1/D2
-  saves and safely write a growing set of verified fields, retaining
-  timestamped backups and supporting restoration. Compatibility and
-  game-load behavior remain subject to real-system testing.
+  saves and provides experimental editing of verified fields, timestamped
+  backups and restoration. The stronger, resource-aware write-safety
+  contract is still under development and is not yet integrated into all
+  editor write paths. Compatibility and game-load behavior remain subject
+  to real-system testing.
 - **DOS and Win16:** The DOS and Windows 3.x frontends are **planned,
   not yet released**. The shared core is deliberately designed with
   legacy compiler and memory constraints in mind.
@@ -277,6 +280,75 @@ before using the editor.
   currently released or authorized.** Publishing modified historical
   executables, derived VB3 source, or a patch remains subject to rights
   review even if the original executable is not bundled.
+
+### Current engineering status and roadmap
+
+*Status: 18 December 2026, through [PR #232](https://github.com/ixylon88/DescentMaster-Revival/pull/232).*
+
+The immediate milestone is a fully validated write path for D1 Registered
+DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
+The following status refers to the independent research components, not
+to production write authorization.
+
+| Component | Status |
+|---|---|
+| Complete-file structural, resource and geometry validation | Advanced; remaining semantic and identity prerequisites |
+| Independent edit intent and actual staged-output comparison | Implemented and independently tested |
+| Held file identity, backup/activation and interruption recovery | Experimental Win32 path tested |
+| Explicit recovery return and receipt-only archival (schema 3) | Experimental Win32 path tested |
+| Directory ancestry | Isolated root-first probe passed; integration pending |
+| Historical resource identity and remaining semantic conditions | Open |
+| Archive capacity, filesystem and durability boundaries | Open |
+| Shared production write gate and editor integration | Open |
+| Original-game load/save round trips and final release qualification | Initial rounds passed; full write-path coverage pending |
+
+The latest directory-chain probe passed 3,803 portable assertions and
+19 native Windows observations, including a real directory junction
+and competing DELETE access. See the
+[modern CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751),
+[legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602733)
+and [directory ancestry contract](docs/file-formats/D1_DIRECTORY_ANCESTRY.md).
+These results do not certify the production editor or every filesystem.
+
+**Next steps, in proposed order:**
+
+1. Integrate directory ancestry checks with the held Save, Restore and
+   recovery scopes; establish and test their actual namespace limits.
+2. Define the supported resource-identity and remaining semantic
+   predicates, distinguishing current evidence from unknowable historical
+   provenance. Resolve remaining validation edge cases or explicitly
+   withhold unsupported variants.
+3. Set archive-capacity and retention rules, filesystem capability
+   boundaries and process-abort versus power-loss guarantees.
+4. Connect every D1 Save, Save As and Restore path to one C89 validation
+   gate, including independent intent, actual staged-output validation and
+   safe activation. Fail closed when validation or platform guarantees
+   are unavailable.
+5. Present concise validation status, diagnostics and explicit recovery
+   choices in the Win32 UI.
+6. Complete positive and negative end-to-end regressions and original-game
+   load, play, save and reload tests on disposable copies; only then
+   qualify the supported D1 Registered write path.
+
+Further work is tracked separately; the detailed engineering record and
+reproducible evidence remain in the
+[continuing research journal](docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md).
+
+| Follow-up | Issues |
+|---|---|
+| D2 Registered DGSS v22 validation, reusing shared integrity and transaction mechanisms | [#55](https://github.com/ixylon88/DescentMaster-Revival/issues/55) |
+| D1 validation refinements: allocation diagnostics and legacy robot-center linkage | [#68](https://github.com/ixylon88/DescentMaster-Revival/issues/68), [#69](https://github.com/ixylon88/DescentMaster-Revival/issues/69) |
+| Additional D1 historical layouts and the D2 Demo format | [#61](https://github.com/ixylon88/DescentMaster-Revival/issues/61), [#52](https://github.com/ixylon88/DescentMaster-Revival/issues/52) |
+| Timed cloak/invulnerability editing | [#30](https://github.com/ixylon88/DescentMaster-Revival/issues/30) |
+| Additional legacy NTFS ACL experiment | [#41](https://github.com/ixylon88/DescentMaster-Revival/issues/41) |
+| Architecture overview for the README | [#45](https://github.com/ixylon88/DescentMaster-Revival/issues/45) |
+| Separate historical VB3 ammunition-input bug research | [#191](https://github.com/ixylon88/DescentMaster-Revival/issues/191) |
+
+**Platform roadmap:** qualify native Win32 first (modern and individually
+tested historical Windows profiles); then Win16 (Windows 3.1/3.11);
+then real-mode DOS. The common ANSI C89 parsing and integrity logic is
+shared, but filesystem operations and runtime capabilities must be verified
+for each platform. A successful legacy build alone is not runtime qualification.
 
 Explore the work:
 
