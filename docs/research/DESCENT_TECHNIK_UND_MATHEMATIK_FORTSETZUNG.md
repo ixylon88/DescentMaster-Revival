@@ -5026,7 +5026,16 @@ Python 3.12.16 Syntax geprüft. Die native Matrix ist vorbereitet:
 19 Beobachtungen einschließlich tatsächlicher Junction, drei
 gleichzeitig erlaubter Leser, drei verweigerter DELETE-Zugriffe
 mit Positivkontrollen vor/nach Hold und drei bereits bestehender
-DELETE-Handles. Native CI steht aus. Die bisherige Editor-
+DELETE-Handles. Nachtrag vom 18. Dezember 2026: Am abschließenden
+Commit `c01745b8c87504d86124c7e052e0a6dd522771a0` waren
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751)
+(GCC/Linux und MSVC/x86) und der
+[Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602733)
+grün. Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751/job/154720820382)
+bestanden das Präfixmodell 3803/3803, sämtliche 19 nativen Beobachtungen,
+drei konkurrierende DELETE-Holds und drei kompatible Verzeichnisleser;
+die synthetischen Bytes und IDs blieben unverändert. Der bisherige
+Aktivierungsfähigkeitstest blieb 805/805. Die bisherige Editor-
 und Aktivierungslogik bleibt unverändert. Laufwerkszuordnung,
 transiente Namespace-Änderungen und die gemeinsame gehaltene
 Save-/Game-/Restore-Kette sind noch nicht abgesichert; keine
@@ -5094,8 +5103,10 @@ Schreibfreigabe (pending 3/3).
    lesende V3-Archivbestätigung. PR #231 ergänzt die experimentelle
    tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
    Als nächster isolierter Schritt ist die an der Wurzel beginnende
-   Präfixkettenprüfung implementiert; Integrations- und native
-   Prüfergebnisse stehen noch aus. Produktions-UI, vollständige
+   Präfixkettenprüfung implementiert und in nativer CI geprüft;
+   die Integration steht noch aus. Die kompakte öffentliche Übersicht
+   der weiteren Arbeitspakete steht in der
+   [Haupt-README](../../README.md#where-the-project-stands). Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
