@@ -75,6 +75,29 @@ and native chain adapter). Run:
 Local GCC 14.2 strict C89/UBSan: prefix model 3,803/3,803,
 receipt codec 2,922/2,922, recovery review 4,140/4,140, archive
 model 30,286/30,286 (41,151 assertions; zero failures).
-The new driver's Python syntax is checked locally;
-the native results require the Windows CI job. No original assets
-or private saves are used.
+The new driver's Python syntax was checked locally.
+Native qualification, [PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234),
+commit `1dc5f1d7aabf819ed8f851c1b9af3069f7418858`, 18 December 2026:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038)
+(GCC/Linux and MSVC/x86) and
+[legacy Win32](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215043)
+passed. The [native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038/job/154993398394)
+reports 51/51 new observations:
+
+| Observation | Passed |
+|---|---:|
+| Preparation or activation held | 12 |
+| Junction recovery held | 3 |
+| Unsafe recovery move unavailable | 6 |
+| Pre-existing ancestor DELETE held recovery | 3 |
+| New ancestor DELETE makes offer stale | 6 |
+| Competing DELETE denied | 9 |
+| Compatible directory reader | 9 |
+| Completed held recovery move | 2 |
+| Completed held activation | 1 |
+
+The previous native capability test remains 805/805. Existing
+schema-3 preparation (130), activation (155), interruption (383),
+read-only recovery (185), confirmation (75), archive confirmation
+(118), archive execution (214) and return execution (123) matrices
+also passed. No original assets or private saves were used.

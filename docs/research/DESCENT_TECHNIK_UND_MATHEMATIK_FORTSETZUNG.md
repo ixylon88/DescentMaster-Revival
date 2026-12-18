@@ -5075,7 +5075,20 @@ und Archivierungsfälle prüfen die gehaltenen Ketten an
 nativen Prüfpunkten. Lokal GCC 14.2 strikt C89/UBSan: 3803/3803
 Präfixmodell, 2922/2922 Receipt-Codec, 4140/4140 Recovery-Review
 und 30286/30286 Archivmodell (41151 Prüfungen, null Fehler);
-Python-Syntax geprüft. Native CI-Ergebnisse stehen noch aus.
+Python-Syntax geprüft. Nachtrag 18. Dezember 2026:
+[PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234),
+Code-Commit `1dc5f1d7aabf819ed8f851c1b9af3069f7418858`;
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215043)
+grün. Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038/job/154993398394)
+bestanden **51/51** neue Beobachtungen, darunter zwölf gesperrte
+Vorbereitungs-/Aktivierungsversuche, drei gesperrte Junction-
+Recovery-Prüfungen, sechs nicht verfügbare Moves, drei bestehende
+DELETE-Holds und sechs veraltete Angebote; an drei Prüfpunkten
+neun verweigerte DELETE-Zugriffe und neun kompatible Leser,
+zwei erfolgreiche Recovery-Moves und eine erfolgreiche Aktivierung.
+Alle bisherigen nativen Matrizen blieben grün (Fähigkeitsprüfung
+805/805).
 Die historische Identität und die verbleibende Semantik bleiben
 ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
 

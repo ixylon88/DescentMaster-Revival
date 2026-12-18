@@ -296,7 +296,7 @@ to production write authorization.
 | Independent edit intent and actual staged-output comparison | Implemented and independently tested |
 | Held file identity, backup/activation and interruption recovery | Experimental Win32 path tested |
 | Explicit recovery return and receipt-only archival (schema 3) | Experimental Win32 path tested |
-| Directory ancestry | Integrated into experimental schema-3 scopes; native qualification pending |
+| Directory ancestry | Integrated and tested in experimental schema-3 Win32 scopes |
 | Historical resource identity and remaining semantic conditions | Open |
 | Archive capacity, filesystem and durability boundaries | Open |
 | Shared production write gate and editor integration | Open |
@@ -308,25 +308,28 @@ and competing DELETE access. See the
 [modern CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751),
 [legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602733)
 and [directory ancestry contract](docs/file-formats/D1_DIRECTORY_ANCESTRY.md).
+Integration into the experimental schema-3 scopes subsequently passed
+51 new native observations, including junctions, ancestor DELETE
+holds and positive activation/return/archive checkpoints. See the
+[integration contract](docs/file-formats/D1_DIRECTORY_ANCESTRY_V3.md)
+and [modern CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038).
 These results do not certify the production editor or every filesystem.
 
 **Next steps, in proposed order:**
 
-1. Qualify the integrated [directory ancestry checks](docs/file-formats/D1_DIRECTORY_ANCESTRY_V3.md)
-   in native CI; retain their explicit namespace limits.
-2. Define the supported resource-identity and remaining semantic
+1. Define the supported resource-identity and remaining semantic
    predicates, distinguishing current evidence from unknowable historical
    provenance. Resolve remaining validation edge cases or explicitly
    withhold unsupported variants.
-3. Set archive-capacity and retention rules, filesystem capability
+2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.
-4. Connect every D1 Save, Save As and Restore path to one C89 validation
+3. Connect every D1 Save, Save As and Restore path to one C89 validation
    gate, including independent intent, actual staged-output validation and
    safe activation. Fail closed when validation or platform guarantees
    are unavailable.
-5. Present concise validation status, diagnostics and explicit recovery
+4. Present concise validation status, diagnostics and explicit recovery
    choices in the Win32 UI.
-6. Complete positive and negative end-to-end regressions and original-game
+5. Complete positive and negative end-to-end regressions and original-game
    load, play, save and reload tests on disposable copies; only then
    qualify the supported D1 Registered write path.
 
