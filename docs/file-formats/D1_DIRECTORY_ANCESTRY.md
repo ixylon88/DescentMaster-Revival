@@ -97,8 +97,16 @@ after release. The marker bytes and native ID must be unchanged.
 The driver creates a junction using fixed synthetic leaf names and
 removes only that junction plus its own temporary tree.
 
-Native MSVC and Windows execution are pending CI, not locally
-verified. No legacy-platform or original-game execution.
+**CI result (PR #232, final commit `c01745b8c87504d86124c7e052e0a6dd522771a0`):**
+[Modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751)
+passed. The [native job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602751/job/154720820382)
+reported 3803/3803 prefix model checks, all 19 directory-chain observations,
+3 competing DELETE holds and 3 compatible directory-reader opens; synthetic
+bytes/ID remained unchanged. The existing native handle activation capability
+suite remained 805/805. The
+[legacy build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50171602733)
+passed without native ancestry execution. Windows results are CI observations,
+not local execution; no original-game run or historical OS qualification.
 
 Sources: [portable path plan](../../modern/platform/dms_directory_prefixes.c),
 [native chain](../../modern/platform/dms_directory_chain_win32.c),
