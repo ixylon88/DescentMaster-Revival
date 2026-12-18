@@ -5042,6 +5042,56 @@ Save-/Game-/Restore-Kette sind noch nicht abgesichert; keine
 historische Echtheit, vollständige Recovery-Validierung oder
 Schreibfreigabe (pending 3/3).
 
+## Verzeichnisverankerung im gehaltenen Schema-3-Transaktionspfad
+
+Nach PR #232 und der Statusübersicht #233 (Issue #54).
+Die isolierte Präfixprobe wird jetzt in den experimentellen Win32-
+Save-/Restore-Pfad, die Aktivierung und Recovery integriert.
+Schema 1/2 behalten die bisherige Endordnerprüfung; der produktive
+Editor bleibt abgekoppelt. Die ausgewählten Pfade werden vor einer
+Normalisierung geprüft. Die gehaltene Endordner-ID wird aus der
+vollständig wiederbeobachteten Kette gewonnen, nicht aus einem
+zusätzlichen isolierten Endordnerhandle.
+
+![Gehaltene Verzeichnisketten in Schema 3](figures/d1-directory-ancestry-v3.svg)
+
+Für Save werden zwei, für Restore drei Ketten gehalten. Gemeinsame
+Vorfahren dürfen durch kompatible Handles mehrfach gebunden sein.
+Bei Recovery wird der gewählte Restore-Quell-Elternordner nach
+Receipt-Erkennung und vor Kandidatenvalidierung hinzugefügt.
+Die Ketten bleiben auch über native No-Replace-Moves und den
+Abschluss des Dateilesekontexts bestehen. Das Anzeigeangebot gibt
+seine Handles frei; die Bestätigung erwirbt sie frisch. Der
+948-Byte-Receipt erhält keine zusätzlichen Vorfahren-IDs.
+Damit wird weder ein historischer Pfad rekonstruiert noch
+handle-relative Auflösung oder Stromausfallsicherheit behauptet.
+
+[Detailvertrag und Reproduktion](../file-formats/D1_DIRECTORY_ANCESTRY_V3.md).
+Die neue synthetische native Testmatrix prüft alle drei Rollen,
+Junctions mit identischer Ziel-ID, bestehende und konkurrierende
+DELETE-Zugriffe, kompatible Leser und unveränderte Bytes/IDs
+bei abgelehnten Vorgängen. Positive Aktivierungs-, Rückführungs-
+und Archivierungsfälle prüfen die gehaltenen Ketten an
+nativen Prüfpunkten. Lokal GCC 14.2 strikt C89/UBSan: 3803/3803
+Präfixmodell, 2922/2922 Receipt-Codec, 4140/4140 Recovery-Review
+und 30286/30286 Archivmodell (41151 Prüfungen, null Fehler);
+Python-Syntax geprüft. Nachtrag 18. Dezember 2026:
+[PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234),
+Code-Commit `1dc5f1d7aabf819ed8f851c1b9af3069f7418858`;
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215043)
+grün. Im [nativen Job](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038/job/154993398394)
+bestanden **51/51** neue Beobachtungen, darunter zwölf gesperrte
+Vorbereitungs-/Aktivierungsversuche, drei gesperrte Junction-
+Recovery-Prüfungen, sechs nicht verfügbare Moves, drei bestehende
+DELETE-Holds und sechs veraltete Angebote; an drei Prüfpunkten
+neun verweigerte DELETE-Zugriffe und neun kompatible Leser,
+zwei erfolgreiche Recovery-Moves und eine erfolgreiche Aktivierung.
+Alle bisherigen nativen Matrizen blieben grün (Fähigkeitsprüfung
+805/805).
+Die historische Identität und die verbleibende Semantik bleiben
+ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:

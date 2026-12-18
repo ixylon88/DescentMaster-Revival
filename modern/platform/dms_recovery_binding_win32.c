@@ -11,11 +11,20 @@
 #include "dms_fingerprint_win32.h"
 #include "dms_rename_win32.h"
 #include "dms_activation_test_checkpoint.h"
+#include "dms_directory_chain_win32.h"
 
-static int local_path(const char *input, char path[MAX_PATH])
+static int local_path(const char *input, char path[MAX_PATH], int strict)
 {
     DWORD n;
+    DmsDirectoryPrefixes plan;
     if (!input || !*input) return 0;
+    /* V3 must inspect the original components. Normalizing ".." or
+       another ambiguous spelling before the chain check loses evidence. */
+    if (strict) {
+        if (!dms_directory_prefixes(input, &plan)) return 0;
+        memcpy(path, input, plan.end[plan.count-1U]+1U);
+        return 1;
+    }
     n = GetFullPathNameA(input, MAX_PATH, path, NULL);
     if (n < 3 || n >= MAX_PATH ||
         !((path[0] >= 'A' && path[0] <= 'Z') ||
@@ -24,10 +33,10 @@ static int local_path(const char *input, char path[MAX_PATH])
     return 1;
 }
 
-static int local_directory(const char *input, char path[MAX_PATH])
+static int local_directory(const char *input, char path[MAX_PATH], int strict)
 {
     size_t n;
-    if (!local_path(input, path)) return 0;
+    if (!local_path(input, path, strict)) return 0;
     n = strlen(path);
     while (n > 3U && (path[n-1] == '\\' || path[n-1] == '/')) path[--n] = '\0';
     return 1;
@@ -35,11 +44,11 @@ static int local_directory(const char *input, char path[MAX_PATH])
 
 /* The source is an explicitly selected local file, not a receipt-derived
    leaf. Pin its parent separately, including when it lies outside saves. */
-static int local_source(const char *input, char path[MAX_PATH], char parent[MAX_PATH])
+static int local_source(const char *input, char path[MAX_PATH], char parent[MAX_PATH], int strict)
 {
     char *leaf;
     size_t n, len;
-    if (!local_path(input, path)) return 0;
+    if (!local_path(input, path, strict)) return 0;
     leaf = strrchr(path, '\\');
     if (!leaf || !leaf[1]) return 0;
     len = strlen(leaf + 1);
@@ -82,21 +91,45 @@ static int directory_id(HANDLE h, DmsReceiptId *id)
     return 1;
 }
 
-/* Check the selected directory leaf against the actual held handle.
-   This is observed path binding, not a guarantee for all ancestors. */
-static int directory_matches(HANDLE held, const char *path, DmsReceiptId *id)
+/* V1/V2 retain their original leaf-only observation. V3 exclusively
+   owns the complete root-first chain instead, with no duplicate leaf
+   handle and no fallback if a prefix cannot be held. */
+typedef struct HeldDirectory {
+    HANDLE leaf;
+    DmsDirectoryChain *chain;
+} HeldDirectory;
+
+static int acquire_directory(HeldDirectory *held, const char *path, int v3)
+{
+    DmsDirectoryChainReport report;
+    if (v3) {
+        held->chain = dms_directory_chain_open(path, &report);
+        return held->chain != NULL;
+    }
+    held->leaf = pin_directory(path);
+    return held->leaf != INVALID_HANDLE_VALUE;
+}
+
+static int release_directory(HeldDirectory *held)
+{
+    if (held->chain) return dms_directory_chain_close(held->chain);
+    return held->leaf == INVALID_HANDLE_VALUE || CloseHandle(held->leaf);
+}
+
+static int directory_matches(const HeldDirectory *held, const char *path, DmsReceiptId *id)
 {
     HANDLE named;
     DmsReceiptId actual;
     int ok;
-    if (!directory_id(held, id)) return 0;
+    if (held->chain) return dms_directory_chain_observe(held->chain, path, id);
+    if (!directory_id(held->leaf, id)) return 0;
     named = pin_directory(path);
     if (named == INVALID_HANDLE_VALUE) return 0;
     ok = directory_id(named, &actual) && dms_receipt_id_equal(id, &actual);
     return CloseHandle(named) && ok;
 }
 
-static int unchanged_directory(HANDLE h, const char *path, const DmsReceiptId *id)
+static int unchanged_directory(const HeldDirectory *h, const char *path, const DmsReceiptId *id)
 {
     DmsReceiptId after;
     return directory_matches(h, path, &after) && dms_receipt_id_equal(id, &after);
@@ -142,7 +175,7 @@ static void observe_candidate(DmsReadAccess *access, const char *path,
 
 /* Read fresh bytes from held streams. Cached missing leaves are checked
    against the namespace separately by the scope checkpoint. */
-static void capture(DmsReadAccess *access, HANDLE held, const char *directory,
+static void capture(DmsReadAccess *access, const HeldDirectory *held, const char *directory,
                      const char *receipt_path, DmsRecoveryProbe *p,
                      char names[3][MAX_PATH], const DmsRecoveryProbe *expected, int schema)
 {
@@ -519,8 +552,11 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
     const char *move_from = NULL, *move_to = NULL;
     DmsReadScope *scope = NULL;
     DmsReadAccess *access = NULL;
-    HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
-    HANDLE source_handle = INVALID_HANDLE_VALUE;
+    HeldDirectory save_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory game_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory source_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory *save_handle = &save_dir_hold, *game_handle = &game_dir_hold;
+    HeldDirectory *source_handle = &source_dir_hold;
     DmsReceiptId save_id, game_id, source_id;
     DmsArchiveAfter archived;
     FILE *operand = NULL;
@@ -549,18 +585,18 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         out->edit_status = DMS_D1_INTEGRITY_ARGUMENT;
         return out->status;
     }
-    if (out->restore_required && !local_source(backup_source, source, source_dir)) {
+    if (out->restore_required && !local_source(backup_source, source, source_dir, v3)) {
         out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
         return out->status;
     }
-    if (!local_directory(save_dir, saves) || !local_directory(game_dir, game) ||
+    if (!local_directory(save_dir, saves, v3) || !local_directory(game_dir, game, v3) ||
         !join(receipt, saves, DMS_RECOVERY_RECEIPT_LEAF)) return out->status;
     if (archive && (!dms_recovery_archive_leaf(archive->number, archive_leaf) ||
         !join(archive_path, saves, archive_leaf))) return out->status;
     out->status = DMS_BOUND_SCOPE_HELD;
-    save_handle = pin_directory(saves);
-    game_handle = pin_directory(game);
-    if (!directory_matches(save_handle, saves, &save_id) ||
+    if (!acquire_directory(save_handle, saves, v3) ||
+        !acquire_directory(game_handle, game, v3) ||
+        !directory_matches(save_handle, saves, &save_id) ||
         !directory_matches(game_handle, game, &game_id)) goto done;
 
     if (shown && !dms_receipt_id_equal(&game_id, &shown->game_directory)) {
@@ -623,7 +659,7 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
                 goto done;
             }
             intent = &stored.intent.save;
-        } else if (!local_source(backup_source, source, source_dir)) {
+        } else if (!local_source(backup_source, source, source_dir, v3)) {
             out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
             out->status = DMS_BOUND_RESTORE_HELD;
             goto done;
@@ -633,6 +669,14 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         !resource_roles_distinct(&stored, &game_id, out->restore_required ? source : NULL))) {
         out->status = DMS_BOUND_RESOURCE_HELD;
         goto done;
+    }
+    /* A V3 Restore holds its independently selected source ancestry
+       before validating either candidate. Never inspect the source
+       through an unverified parent, even if the leaf ID would match. */
+    if (v3 && out->restore_required) {
+        if (!acquire_directory(source_handle, source_dir, 1) ||
+            !directory_matches(source_handle, source_dir, &source_id)) goto done;
+        source_bound = 1;
     }
     /* The selected name entries are held in the same scope. A cache
        borrow rewinds that exact FILE, with no second data acquisition. */
@@ -655,9 +699,11 @@ static DmsBoundRecoveryStatus bound_recovery(const char *save_dir,
         if (operation != DMS_D1_PAIR_RESTORE) {
             out->restore_status = DMS_D1_INTEGRITY_ARGUMENT;
         } else {
-            source_handle = pin_directory(source_dir);
-            if (!directory_matches(source_handle, source_dir, &source_id)) goto done;
-            source_bound = 1;
+            if (!source_bound) {
+                if (!acquire_directory(source_handle, source_dir, 0) ||
+                    !directory_matches(source_handle, source_dir, &source_id)) goto done;
+                source_bound = 1;
+            }
             observe_candidate(access, source, &source_before);
             out->restore_status = DMS_D1_INTEGRITY_IO;
             if (source_before.lookup == DMS_LOOKUP_OBJECT) {
@@ -763,6 +809,16 @@ done:
                     out->status = archive ? DMS_BOUND_ARCHIVE_HELD : DMS_BOUND_NAMESPACE_HELD;
                 else {
                     if (v3) DMS_ACT_TEST_POINT(archive ? DMS_ACT_TEST_ARCHIVE_BEFORE_MOVE : DMS_ACT_TEST_RETURN_BEFORE_MOVE);
+                    /* The diagnostic seam intentionally permits another
+                       process to change the namespace. Recheck ancestry
+                       after it; the native no-replace call still handles
+                       a newly occupied target without a retry. */
+                    if (v3 && (!unchanged_directory(save_handle, saves, &save_id) ||
+                        !unchanged_directory(game_handle, game, &game_id) ||
+                        (source_bound && !unchanged_directory(source_handle, source_dir, &source_id)))) {
+                        out->status = DMS_BOUND_SCOPE_HELD;
+                        goto finish_move;
+                    }
                     execution->report->attempted = 1;
                     execution->report->renamed = dms_win32_rename_no_replace(
                         (HANDLE)_get_osfhandle(_fileno(operand)), NULL, move_to, &move_error);
@@ -821,6 +877,7 @@ done:
                 }
             }
         }
+finish_move:
         if (execution && execution->report->attempted) {
             if (!unchanged_directory(save_handle, saves, &save_id) ||
                 !unchanged_directory(game_handle, game, &game_id) ||
@@ -842,12 +899,18 @@ done:
                   namespace_lookup(archive_path) != archive->destination)))
                 out->status = DMS_BOUND_SCOPE_HELD;
         }
+        /* All V3 directory chains remain held until the file scope
+           finishes. A final whole-chain observation covers every role. */
+        if (v3 && (!unchanged_directory(save_handle, saves, &save_id) ||
+            !unchanged_directory(game_handle, game, &game_id) ||
+            (source_bound && !unchanged_directory(source_handle, source_dir, &source_id))))
+            out->status = DMS_BOUND_SCOPE_HELD;
     }
-    if (save_handle != INVALID_HANDLE_VALUE && !CloseHandle(save_handle))
+    if (!release_directory(save_handle))
         out->status = DMS_BOUND_SCOPE_HELD;
-    if (game_handle != INVALID_HANDLE_VALUE && !CloseHandle(game_handle))
+    if (!release_directory(game_handle))
         out->status = DMS_BOUND_SCOPE_HELD;
-    if (source_handle != INVALID_HANDLE_VALUE && !CloseHandle(source_handle))
+    if (!release_directory(source_handle))
         out->status = DMS_BOUND_SCOPE_HELD;
     if (out->status == DMS_BOUND_SCOPE_HELD) {
         out->evidence_matched = 0;
@@ -1360,7 +1423,8 @@ typedef struct ActivationExecution {
     const unsigned char *wire;
     const char *saves, *game, *source, *source_dir, *receipt_path;
     char (*names)[MAX_PATH];
-    HANDLE save_handle, game_handle, source_handle, receipt_handle;
+    const HeldDirectory *save_handle, *game_handle, *source_handle;
+    HANDLE receipt_handle;
     HANDLE object[2];
     DmsReceiptId game_id;
     DmsRecoveryState state; /* last reported forward layout, not proof */
@@ -1480,8 +1544,12 @@ static DmsReceiptPrepareStatus prepare_receipt(const char *save_dir,
     DmsReadScope *scope = NULL;
     DmsReadAccess *access = NULL;
     FILE *occupied;
-    HANDLE save_handle = INVALID_HANDLE_VALUE, game_handle = INVALID_HANDLE_VALUE;
-    HANDLE source_handle = INVALID_HANDLE_VALUE, receipt_handle = INVALID_HANDLE_VALUE;
+    HeldDirectory save_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory game_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory source_dir_hold = {INVALID_HANDLE_VALUE, NULL};
+    HeldDirectory *save_handle = &save_dir_hold, *game_handle = &game_dir_hold;
+    HeldDirectory *source_handle = &source_dir_hold;
+    HANDLE receipt_handle = INVALID_HANDLE_VALUE;
     ActivationExecution activation;
     DmsActivationOps ops;
     FILE *original_stream = NULL, *stage_stream = NULL;
@@ -1497,9 +1565,9 @@ static DmsReceiptPrepareStatus prepare_receipt(const char *save_dir,
     memset(&activation, 0, sizeof(activation));
     r.pair.operation = operation;
     if ((!restore && !intent) ||
-        (restore && !local_source(backup_source, source, source_dir)) ||
+        (restore && !local_source(backup_source, source, source_dir, persist_v3)) ||
         !prepare_leaves(&r.pair, slot, backup, stage) ||
-        !local_directory(save_dir, saves) || !local_directory(game_dir, game) ||
+        !local_directory(save_dir, saves, persist_v3) || !local_directory(game_dir, game, persist_v3) ||
         !join(receipt, saves, DMS_RECOVERY_RECEIPT_LEAF)) return out->status;
     for (i = 0; i < 3; ++i)
         if (!join(names[i], saves, r.pair.leaf[i])) return out->status;
@@ -1512,13 +1580,13 @@ static DmsReceiptPrepareStatus prepare_receipt(const char *save_dir,
     if (!restore) r.intent.save = *intent;
     if (count) memcpy(frozen, bytes, count * sizeof(frozen[0]));
     out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
-    save_handle = pin_directory(saves);
-    game_handle = pin_directory(game);
-    if (!directory_matches(save_handle, saves, &r.pair.directory) ||
+    if (!acquire_directory(save_handle, saves, persist_v3) ||
+        !acquire_directory(game_handle, game, persist_v3) ||
+        !directory_matches(save_handle, saves, &r.pair.directory) ||
         !directory_matches(game_handle, game, &game_id)) goto done;
     if (restore) {
-        source_handle = pin_directory(source_dir);
-        if (!directory_matches(source_handle, source_dir, &r.intent.restore.parent)) goto done;
+        if (!acquire_directory(source_handle, source_dir, persist_v3) ||
+            !directory_matches(source_handle, source_dir, &r.intent.restore.parent)) goto done;
     }
     out->status = DMS_RECEIPT_PREPARE_NAMESPACE_HELD;
     if ((persist_v3 && !resource_roles_distinct(&r, &game_id, restore ? source : NULL)) ||
@@ -1584,6 +1652,12 @@ static DmsReceiptPrepareStatus prepare_receipt(const char *save_dir,
         out->status = DMS_RECEIPT_PREPARE_STAGE_HELD;
         if (activate)
             DMS_ACT_TEST_POINT(DMS_ACT_TEST_BEFORE_STAGE);
+        if (persist_v3 && (!unchanged_directory(save_handle, saves, &r.pair.directory) ||
+            !unchanged_directory(game_handle, game, &game_id) ||
+            (restore && !unchanged_directory(source_handle, source_dir, &r.intent.restore.parent)))) {
+            out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
+            goto done;
+        }
         if (!dms_read_scope_copy_stage(scope, restore ? source : names[0],
             names[2], frozen, count, &out->stage_created, &out->stage_retained)) goto done;
         if (activate)
@@ -1714,11 +1788,11 @@ done:
     }
     if (receipt_handle != INVALID_HANDLE_VALUE && !CloseHandle(receipt_handle))
         out->status = DMS_RECEIPT_PREPARE_PERSIST_HELD;
-    if (save_handle != INVALID_HANDLE_VALUE && !CloseHandle(save_handle))
+    if (!release_directory(save_handle))
         out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
-    if (game_handle != INVALID_HANDLE_VALUE && !CloseHandle(game_handle))
+    if (!release_directory(game_handle))
         out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
-    if (source_handle != INVALID_HANDLE_VALUE && !CloseHandle(source_handle))
+    if (!release_directory(source_handle))
         out->status = DMS_RECEIPT_PREPARE_SCOPE_HELD;
     if (out->status == DMS_RECEIPT_PREPARE_SCOPE_HELD) out->evidence_matched = 0;
     if (final_observed && (out->status == DMS_RECEIPT_ACTIVATION_OBSERVED ||
