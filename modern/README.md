@@ -951,7 +951,14 @@ Windows; check font clarity and absence of clipped controls.
 
 ## Next milestone
 
-Verify the single-field write experiment (new lives-only copy) against
-real D1/D2 test saves in a VM and confirm all other bytes are unchanged.
-Add further editable fields **one at a time**, with independent byte-accurate
-regression and game-load tests before enabling any general Save workflow.
+The early field-edit experiments above are retained as historical development
+notes. The current priority is full resource-aware D1 Registered write safety
+([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)), beginning
+with integration of the directory-ancestry diagnostic from PR #232 into held
+Save, Restore and recovery scopes. The experimental safeguards are not yet
+a production write gate.
+
+See the [current engineering status and roadmap](../README.md#where-the-project-stands)
+for the remaining work and platform sequence. The
+[continuing research journal](../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md)
+records detailed evidence and reproducible tests.
