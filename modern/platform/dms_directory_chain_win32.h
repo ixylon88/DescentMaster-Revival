@@ -2,8 +2,9 @@
 #define DMS_DIRECTORY_CHAIN_WIN32_H
 
 #include "dms_directory_prefixes.h"
+#include "dms_activation_receipt.h"
 
-/* Experimental metadata-only observation, not used by editor or moves.
+/* Experimental metadata-only directory observation.
    Input must satisfy dms_directory_prefixes. Each accepted directory
    remains open until close. The caller must not infer historical
    identity, a security boundary or authorization to write. */
@@ -23,6 +24,10 @@ typedef struct DmsDirectoryChainReport {
 DmsDirectoryChain *dms_directory_chain_open(const char *path,
     DmsDirectoryChainReport *report);
 int dms_directory_chain_matches(const DmsDirectoryChain *chain);
+/* Recheck the whole retained chain (including the exact path spelling)
+   and return its selected leaf ID. No borrowed native handle escapes. */
+int dms_directory_chain_observe(const DmsDirectoryChain *chain,
+    const char *path, DmsReceiptId *id);
 int dms_directory_chain_close(DmsDirectoryChain *chain);
 
 #endif

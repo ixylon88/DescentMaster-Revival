@@ -113,3 +113,6 @@ Sources: [portable path plan](../../modern/platform/dms_directory_prefixes.c),
 [portable tests](../../modern/tests/test_directory_prefixes.c),
 [native diagnostic](../../modern/tests/test_directory_chain_win32.c),
 [synthetic driver](../../modern/tools/verify_d1_directory_chain.py).
+
+For the subsequent integration of this probe into experimental schema-3
+transactions, see [D1_DIRECTORY_ANCESTRY_V3.md](D1_DIRECTORY_ANCESTRY_V3.md).

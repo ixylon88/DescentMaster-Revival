@@ -296,7 +296,7 @@ to production write authorization.
 | Independent edit intent and actual staged-output comparison | Implemented and independently tested |
 | Held file identity, backup/activation and interruption recovery | Experimental Win32 path tested |
 | Explicit recovery return and receipt-only archival (schema 3) | Experimental Win32 path tested |
-| Directory ancestry | Isolated root-first probe passed; integration pending |
+| Directory ancestry | Integrated into experimental schema-3 scopes; native qualification pending |
 | Historical resource identity and remaining semantic conditions | Open |
 | Archive capacity, filesystem and durability boundaries | Open |
 | Shared production write gate and editor integration | Open |
@@ -312,8 +312,8 @@ These results do not certify the production editor or every filesystem.
 
 **Next steps, in proposed order:**
 
-1. Integrate directory ancestry checks with the held Save, Restore and
-   recovery scopes; establish and test their actual namespace limits.
+1. Qualify the integrated [directory ancestry checks](docs/file-formats/D1_DIRECTORY_ANCESTRY_V3.md)
+   in native CI; retain their explicit namespace limits.
 2. Define the supported resource-identity and remaining semantic
    predicates, distinguishing current evidence from unknowable historical
    provenance. Resolve remaining validation edge cases or explicitly

@@ -5042,6 +5042,43 @@ Save-/Game-/Restore-Kette sind noch nicht abgesichert; keine
 historische Echtheit, vollständige Recovery-Validierung oder
 Schreibfreigabe (pending 3/3).
 
+## Verzeichnisverankerung im gehaltenen Schema-3-Transaktionspfad
+
+Nach PR #232 und der Statusübersicht #233 (Issue #54).
+Die isolierte Präfixprobe wird jetzt in den experimentellen Win32-
+Save-/Restore-Pfad, die Aktivierung und Recovery integriert.
+Schema 1/2 behalten die bisherige Endordnerprüfung; der produktive
+Editor bleibt abgekoppelt. Die ausgewählten Pfade werden vor einer
+Normalisierung geprüft. Die gehaltene Endordner-ID wird aus der
+vollständig wiederbeobachteten Kette gewonnen, nicht aus einem
+zusätzlichen isolierten Endordnerhandle.
+
+![Gehaltene Verzeichnisketten in Schema 3](figures/d1-directory-ancestry-v3.svg)
+
+Für Save werden zwei, für Restore drei Ketten gehalten. Gemeinsame
+Vorfahren dürfen durch kompatible Handles mehrfach gebunden sein.
+Bei Recovery wird der gewählte Restore-Quell-Elternordner nach
+Receipt-Erkennung und vor Kandidatenvalidierung hinzugefügt.
+Die Ketten bleiben auch über native No-Replace-Moves und den
+Abschluss des Dateilesekontexts bestehen. Das Anzeigeangebot gibt
+seine Handles frei; die Bestätigung erwirbt sie frisch. Der
+948-Byte-Receipt erhält keine zusätzlichen Vorfahren-IDs.
+Damit wird weder ein historischer Pfad rekonstruiert noch
+handle-relative Auflösung oder Stromausfallsicherheit behauptet.
+
+[Detailvertrag und Reproduktion](../file-formats/D1_DIRECTORY_ANCESTRY_V3.md).
+Die neue synthetische native Testmatrix prüft alle drei Rollen,
+Junctions mit identischer Ziel-ID, bestehende und konkurrierende
+DELETE-Zugriffe, kompatible Leser und unveränderte Bytes/IDs
+bei abgelehnten Vorgängen. Positive Aktivierungs-, Rückführungs-
+und Archivierungsfälle prüfen die gehaltenen Ketten an
+nativen Prüfpunkten. Lokal GCC 14.2 strikt C89/UBSan: 3803/3803
+Präfixmodell, 2922/2922 Receipt-Codec, 4140/4140 Recovery-Review
+und 30286/30286 Archivmodell (41151 Prüfungen, null Fehler);
+Python-Syntax geprüft. Native CI-Ergebnisse stehen noch aus.
+Die historische Identität und die verbleibende Semantik bleiben
+ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:

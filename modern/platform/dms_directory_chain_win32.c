@@ -81,6 +81,21 @@ int dms_directory_chain_matches(const DmsDirectoryChain *chain)
     return 1;
 }
 
+int dms_directory_chain_observe(const DmsDirectoryChain *chain,
+    const char *path, DmsReceiptId *id)
+{
+    const BY_HANDLE_FILE_INFORMATION *leaf;
+    if (!id) return 0;
+    memset(id, 0, sizeof(*id));
+    if (!chain || !path || strcmp(path, chain->path) ||
+        !dms_directory_chain_matches(chain)) return 0;
+    leaf = &chain->identity[chain->held-1U];
+    id->volume = leaf->dwVolumeSerialNumber;
+    id->high = leaf->nFileIndexHigh;
+    id->low = leaf->nFileIndexLow;
+    return 1;
+}
+
 DmsDirectoryChain *dms_directory_chain_open(const char *path,
     DmsDirectoryChainReport *report)
 {
