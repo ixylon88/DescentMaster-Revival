@@ -4994,6 +4994,45 @@ weiterhin grün. SVG mit Inkscape 1.4 gerendert und visuell geprüft.
 [Legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50166583507)
 grün, ohne native V3-Ausführung.
 
+## Verzeichnisverankerung: Präfixe als eigene Beobachtungen
+
+[PR #232](https://github.com/ixylon88/DescentMaster-Revival/pull/232), Issue #54,
+nach [PR #231](https://github.com/ixylon88/DescentMaster-Revival/pull/231).
+Der bisher gehaltene Save-/Game-/Restore-Ordner ist nicht gleich
+einer Prüfung seiner gesamten Namenskette. Ein gewöhnlicher Endordner
+kann beispielsweise über einen Junction-Vorfahren erreicht werden,
+ohne selbst das Reparse-Attribut zu tragen. Die neue isolierte
+Win32-Fähigkeitsprobe zerlegt einen expliziten absoluten ASCII-Pfad
+ohne Normalisierung in seine geordneten Präfixe und untersucht
+sie von der Laufwerkswurzel aus.
+
+![Endordner gegenüber Präfixkette](figures/d1-directory-ancestry.svg)
+
+Für k Komponenten unterhalb der Wurzel werden k+1 Handles
+erworben und bis zum Abschluss gehalten (maximal 129 in diesem
+eng begrenzten Pfadmodell). Der native Zugriff verlangt lesenden
+Verzeichniszugriff und Attribute ohne FILE_SHARE_DELETE und
+untersucht jeden Leaf mit OPEN_REPARSE_POINT. Ein fehlender,
+nicht gewöhnlicher, umgeleiteter oder identitätsmäßig mehrdeutiger
+Vorfahre führt zum HOLD, ohne die anschließenden Präfixe zu öffnen.
+Bei vollständiger Kette werden gehaltene Objekte und ihre Namen
+vor und nach dem synthetischen Prüffenster erneut verglichen.
+Keine Verzeichniseinträge werden aufgezählt; keine Spielstands-
+oder Receipt-Datei wird durch die Probe geöffnet.
+
+[Detailvertrag und Reproduktion](../file-formats/D1_DIRECTORY_ANCESTRY.md).
+Lokal GCC 14.2 strikt C89/UBSan: **3803/3803** Präfixmodellprüfungen;
+Python 3.12.16 Syntax geprüft. Die native Matrix ist vorbereitet:
+19 Beobachtungen einschließlich tatsächlicher Junction, drei
+gleichzeitig erlaubter Leser, drei verweigerter DELETE-Zugriffe
+mit Positivkontrollen vor/nach Hold und drei bereits bestehender
+DELETE-Handles. Native CI steht aus. Die bisherige Editor-
+und Aktivierungslogik bleibt unverändert. Laufwerkszuordnung,
+transiente Namespace-Änderungen und die gemeinsame gehaltene
+Save-/Game-/Restore-Kette sind noch nicht abgesichert; keine
+historische Echtheit, vollständige Recovery-Validierung oder
+Schreibfreigabe (pending 3/3).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Den verbleibenden Identitätsvorbehalt präzisieren:
@@ -5054,7 +5093,9 @@ grün, ohne native V3-Ausführung.
    V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
    lesende V3-Archivbestätigung. PR #231 ergänzt die experimentelle
    tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
-   Produktions-UI, vollständige
+   Als nächster isolierter Schritt ist die an der Wurzel beginnende
+   Präfixkettenprüfung implementiert; Integrations- und native
+   Prüfergebnisse stehen noch aus. Produktions-UI, vollständige
    Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
