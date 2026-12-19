@@ -5094,7 +5094,7 @@ ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
 
 ## Aktuelle Installationszuordnung und enges Footer-Profil
 
-Nach PR #234, Issue #54; Abstimmung vom 19. Dezember 2026.
+[PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235) nach PR #234, Issue #54; Abstimmung vom 19. Dezember 2026.
 Spielstände und Piloten sind nicht selbständig interpretierbar:
 Der Nutzer wählt die Installation explizit; der Editor überprüft den
 unterstützten Datenstand und die tatsächlich aufgelösten Ressourcen.
@@ -5141,9 +5141,29 @@ Paint-Fälle weiter INCOMPLETE), je 4 zusätzliche planbezogene Holds
 in direkter und gehaltener Review, 31 Paarbeobachtungen
 (4 neue Holds; 54 einzelne Kandidatenvergleichsprüfungen).
 Streaming-/Guarded-Stage-Regressionsmatrizen bestanden.
-Python-Syntax geprüft; native CI für die ergänzte Vorbereitungs-/
-Aktivierungs- und kohärente V3-Receipt-Recovery-Matrix steht aus.
-Keine privaten Daten oder neue Spieltests.
+Python-Syntax und SVG geprüft. Nachtrag: Code-Commit
+`8b2f6c282a419311690d92dd665fa2a9e4b19773`;
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551316)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312/job/155810438582):
+379/379 Strukturprüfungen, je vier Footer-Holds in Review und
+Recovery-Paarprüfung; 24 Preflight-Holds (je sechs bei V2/V3-
+Vorbereitung und Aktivierung) vor jeglicher Stage-/Receipt-Erzeugung,
+zwölf Holds trotz konsistenter V3-Receipt-Evidenz in sämtlichen
+drei Rotationszuständen. Vollständige synthetische Byte-/ID-
+Vergleiche bestanden. Vorige Fähigkeit 805/805 und
+Verzeichniskettenmatrix 51/51 grün. Keine privaten Daten oder
+neue Spieltests.
+
+Nächster konkreter Semantikpunkt: Lunacy. Die
+[Originalroutine](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L725-L765)
+setzt beim Aktivieren die Schwierigkeit auf 4 und ersetzt die
+Roboterwerte firing_wait und rapidfire_count für Zeile 4 durch
+Zeile 1. STATE.C ruft dies beim Laden eines von null verschiedenen
+Lunacy-Werts auf. Die aktuelle Ressourcenprüfung nutzt dagegen
+die gespeicherte Schwierigkeit und die unveränderten PIG-Zeilen.
+Effektive Zeilen separat qualifizieren oder diesen Modus
+ausdrücklich zurückstellen; noch keine Codeänderung dafür.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

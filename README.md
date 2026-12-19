@@ -283,7 +283,7 @@ before using the editor.
 
 ### Current engineering status and roadmap
 
-*Status: 19 December 2026, following [PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234).*
+*Status: 19 December 2026, through [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).*
 
 The immediate milestone is a fully validated write path for D1 Registered
 DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
@@ -313,6 +313,10 @@ Integration into the experimental schema-3 scopes subsequently passed
 holds and positive activation/return/archive checkpoints. See the
 [integration contract](docs/file-formats/D1_DIRECTORY_ANCESTRY_V3.md)
 and [modern CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038).
+The selected-context policy and two conservative footer-profile
+exclusions passed 379 structure checks and the additional
+24 native preflight / 12 coherent-receipt recovery holds in
+[PR #235 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312).
 These results do not certify the production editor or every filesystem.
 
 **Next steps, in proposed order:**

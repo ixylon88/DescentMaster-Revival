@@ -1,6 +1,6 @@
 # D1 Registered: selected resource context and supported snapshot profile
 
-Refs #54; after [PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234).
+Refs #54; [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235), after [PR #234](https://github.com/ixylon88/DescentMaster-Revival/pull/234).
 Discussion with the maintainer, 19 December 2026. This is a contract
 for subsequent production qualification and an implemented narrow
 read-only profile restriction, not the production write gate.
@@ -111,7 +111,15 @@ mutation, automatic conversion, editor integration, or wire-format
 change is introduced by this check.
 
 Remaining semantic work is a bounded supported-profile decision,
-not proving every possible future engine state. Continue to investigate
+not proving every possible future engine state. A concrete next
+item is the [Lunacy restore branch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L725-L765)
+(AI.C blob `85a092e4844ff0f3ff17405438052a91883ce876`):
+STATE.C 1055–1057 calls the activation routine for nonzero saved
+Lunacy. That routine can set the effective difficulty to 4 and
+replace robot firing_wait and rapidfire_count row 4 with row 1.
+The current snapshot walker uses the saved difficulty and original
+PIG rows; qualify the effective rows or explicitly hold that mode
+in a subsequent increment. Continue to investigate
 consumer-dependent arithmetic, timers, cache history and runtime
 transitions; either establish necessary predicates for a claimed variant
 or explicitly withhold it, and qualify original-game round trips
@@ -144,11 +152,26 @@ holds on both path and guarded review, 31 recovery-pair observations
 (4 new profile holds, 54 independent candidate comparisons),
 guarded stage and streaming synthetic matrices passed.
 Python syntax checked and diagram rendered with Inkscape 1.4.
-Native CI is still pending: the existing
-preparation/activation matrices include six footer preflight holds
-per mode (Save, Restore original, Restore selected source for each
-exclusion); V3 recovery adds 12 coherent receipt/unsupported
-snapshot cases across three rotation layouts. These check the
-same current profile even when all file IDs, hashes and receipt
-CRC are consistent. No real original-game test or private assets
-in this increment.
+Native qualification on implementation commit
+`8b2f6c282a419311690d92dd665fa2a9e4b19773`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312)
+(GCC/Linux and MSVC/x86) and
+[legacy Win32 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551316)
+passed. The [native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312/job/155810438582)
+confirmed 379/379 structure checks, four footer review holds and
+four footer recovery-pair holds. It also reports:
+
+| Native matrix | New footer cases passed | Total reported observations |
+|---|---:|---:|
+| V2 continuous preparation | 6 | 80 |
+| V3 continuous preparation | 6 | 136 |
+| V2 forward activation | 6 | 84 |
+| V3 forward activation | 6 | 161 |
+| V3 read-only recovery (coherent receipt/unsupported snapshot) | 12 | 197 |
+
+All 24 preflight attempts refused before Stage/receipt creation
+or native move; all twelve coherent-receipt snapshots held in
+three rotation layouts. Full synthetic file byte/ID snapshots
+remained unchanged in the rejected operations. Prior capability
+805/805 and transaction ancestry 51/51 passed. No real original-game
+test or private assets in this increment.
