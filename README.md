@@ -283,7 +283,7 @@ before using the editor.
 
 ### Current engineering status and roadmap
 
-*Status: 18 December 2026, through [PR #232](https://github.com/ixylon88/DescentMaster-Revival/pull/232).*
+*Status: 19 December 2026, through [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).*
 
 The immediate milestone is a fully validated write path for D1 Registered
 DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
@@ -297,7 +297,7 @@ to production write authorization.
 | Held file identity, backup/activation and interruption recovery | Experimental Win32 path tested |
 | Explicit recovery return and receipt-only archival (schema 3) | Experimental Win32 path tested |
 | Directory ancestry | Integrated and tested in experimental schema-3 Win32 scopes |
-| Historical resource identity and remaining semantic conditions | Open |
+| Historical resource identity and remaining semantic conditions | Selected-current-context contract defined; conservative footer profile holds added; further semantic qualification open |
 | Archive capacity, filesystem and durability boundaries | Open |
 | Shared production write gate and editor integration | Open |
 | Original-game load/save round trips and final release qualification | Initial rounds passed; full write-path coverage pending |
@@ -313,14 +313,19 @@ Integration into the experimental schema-3 scopes subsequently passed
 holds and positive activation/return/archive checkpoints. See the
 [integration contract](docs/file-formats/D1_DIRECTORY_ANCESTRY_V3.md)
 and [modern CI run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50253215038).
+The selected-context policy and two conservative footer-profile
+exclusions passed 379 structure checks and the additional
+24 native preflight / 12 coherent-receipt recovery holds in
+[PR #235 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312).
 These results do not certify the production editor or every filesystem.
 
 **Next steps, in proposed order:**
 
-1. Define the supported resource-identity and remaining semantic
-   predicates, distinguishing current evidence from unknowable historical
-   provenance. Resolve remaining validation edge cases or explicitly
-   withhold unsupported variants.
+1. Qualify remaining semantic predicates within the
+   [explicitly selected current installation](docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md).
+   The user-selected installation is a validation context, not proof
+   of historical origin. Fail closed on incompatible, unknown or
+   unsupported data; never guess or silently try another installation.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.
 3. Connect every D1 Save, Save As and Restore path to one C89 validation

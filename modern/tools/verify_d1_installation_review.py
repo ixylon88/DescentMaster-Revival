@@ -5,6 +5,7 @@ from collections import Counter
 import hashlib
 from pathlib import Path
 import subprocess
+import struct
 import tempfile
 
 from verify_d1_archive_edits import BASE, Patch, edit
@@ -115,6 +116,23 @@ def negative_cases(exe,src,dst,game,data,stats,reviewer=review):
     r=reviewer(exe,src,src,game,intent,patches)
     expect(r,'2','0/0','0/0','0/0','0')
     stats['same path rejected']+=1
+
+    # An unsupported source remains held even with a byte-exact
+    # independent edit plan and corresponding staged output.
+    for offset, value, section in ((-24, 1, 'nonzero session ID'),
+                                   (-16, 0x00bada55, 'active robot painting')):
+        unsupported = bytearray(data)
+        struct.pack_into('<I', unsupported, len(unsupported)+offset, value)
+        request, output, plan = edit(bytes(unsupported), 31)
+        src.write_bytes(unsupported)
+        dst.write_bytes(output)
+        for target in (None, dst):
+            r = reviewer(exe, src, target, game, request, plan)
+            expect(r, '3', '0/0', '0/0', '1/0', '0')
+            assert r['source_section'] == section and r['source_pending'] == '3', r
+            assert src.read_bytes() == unsupported and dst.read_bytes() == output
+            stats['footer source holds before plan'] += 1
+        src.write_bytes(data)
 
     # Requested but unavailable source / context.
     r=reviewer(exe,src,dst,game/'missing',intent,patches)

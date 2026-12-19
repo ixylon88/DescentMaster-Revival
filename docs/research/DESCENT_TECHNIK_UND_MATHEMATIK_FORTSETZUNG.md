@@ -5092,13 +5092,86 @@ Alle bisherigen nativen Matrizen blieben grün (Fähigkeitsprüfung
 Die historische Identität und die verbleibende Semantik bleiben
 ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
 
+## Aktuelle Installationszuordnung und enges Footer-Profil
+
+[PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235) nach PR #234, Issue #54; Abstimmung vom 19. Dezember 2026.
+Spielstände und Piloten sind nicht selbständig interpretierbar:
+Der Nutzer wählt die Installation explizit; der Editor überprüft den
+unterstützten Datenstand und die tatsächlich aufgelösten Ressourcen.
+Die Auswahl ersetzt keine Validierung. Eine gescheiterte Prüfung
+bedeutet nicht zwangsläufig Korruption oder falsche Nutzerangabe;
+auch eine nicht unterstützte Variante ist möglich. Eine lesbare
+Vorschau darf bleiben, Bearbeitung bleibt gesperrt. Kein Raten,
+keine automatische Ressourcensuche in anderen Installationen,
+keine stillschweigende Konvertierung zwischen Versionen.
+
+![Historische Herkunft und aktuelle Validierung](figures/d1-resource-context-profile.svg)
+
+Die aus DGSS v7 fehlende historische Ressourcenidentität wird
+nicht nachträglich behauptet. Aus bereits früher gezeigten
+A(S,R₁)=A(S,R₂)=wahr mit R₁≠R₂ folgt keine eindeutige Herkunft.
+Der heutige Receipt bindet die zum Vorbereitungszeitpunkt
+beobachteten Assets, nicht diejenigen zum Entstehungszeitpunkt des
+Spielstands. Die vereinbarte spätere Schreibfreigabe darf sich auf
+eine vollständig qualifizierte **aktuelle, ausdrücklich gewählte
+Installation** beziehen, ohne historische Identität zu behaupten.
+Aktuell weiterhin pending 3/3; keine produktive Freigabe.
+
+Der 24-Byte-Footer enthält sechs LE32-Felder. Der
+[Detailvertrag](../file-formats/D1_RESOURCE_CONTEXT_PROFILE.md)
+belegt die Originalquellen mit Git-Blob-IDs und definiert die
+zwei neuen konservativen Profil-Holds: state_game_id != 0
+(mehrdeutige Sitzungs-ID, keine sichere Mehrspielerklassifikation)
+und Ugly_robot_cheat == 0x00BADA55 (aktive Robotereinfärbung
+kann bei einer späteren Kollision einen neuen Modelltexturersatz
+auslösen). Die derzeitige Modellprüfung unterscheidet Subobjekt-
+und LOD-Kapazitäten; aus dem Textur-Rest allein folgt kein Nachweis
+für den neu erzeugten Override. Der ursprüngliche Cheat ist
+nicht pauschal defekt; seine aktive Variante wird bis zur
+Qualifikation explizit zurückgestellt. Inaktive Textureinstellungen
+und übrige Cheatwerte erhalten keine neue Regel. Kein Schreibpfad
+oder Receipt-Format geändert. Nach vollständigem Footer und
+exaktem EOF verwenden alle in-level Referenzprüfungen dieselben
+zwei Holds; reine Formprüfung und Between-Level-Formdiagnose
+bleiben unverändert.
+
+Lokal GCC 14.2 strikt C89/UBSan: 379/379 Strukturprüfungen,
+27 Installationsbeobachtungen (4 neue Profil-Holds, 3 inaktive
+Paint-Fälle weiter INCOMPLETE), je 4 zusätzliche planbezogene Holds
+in direkter und gehaltener Review, 31 Paarbeobachtungen
+(4 neue Holds; 54 einzelne Kandidatenvergleichsprüfungen).
+Streaming-/Guarded-Stage-Regressionsmatrizen bestanden.
+Python-Syntax und SVG geprüft. Nachtrag: Code-Commit
+`8b2f6c282a419311690d92dd665fa2a9e4b19773`;
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551316)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312/job/155810438582):
+379/379 Strukturprüfungen, je vier Footer-Holds in Review und
+Recovery-Paarprüfung; 24 Preflight-Holds (je sechs bei V2/V3-
+Vorbereitung und Aktivierung) vor jeglicher Stage-/Receipt-Erzeugung,
+zwölf Holds trotz konsistenter V3-Receipt-Evidenz in sämtlichen
+drei Rotationszuständen. Vollständige synthetische Byte-/ID-
+Vergleiche bestanden. Vorige Fähigkeit 805/805 und
+Verzeichniskettenmatrix 51/51 grün. Keine privaten Daten oder
+neue Spieltests.
+
+Nächster konkreter Semantikpunkt: Lunacy. Die
+[Originalroutine](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L725-L765)
+setzt beim Aktivieren die Schwierigkeit auf 4 und ersetzt die
+Roboterwerte firing_wait und rapidfire_count für Zeile 4 durch
+Zeile 1. STATE.C ruft dies beim Laden eines von null verschiedenen
+Lunacy-Werts auf. Die aktuelle Ressourcenprüfung nutzt dagegen
+die gespeicherte Schwierigkeit und die unveränderten PIG-Zeilen.
+Effektive Zeilen separat qualifizieren oder diesen Modus
+ausdrücklich zurückstellen; noch keine Codeänderung dafür.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
-1. Den verbleibenden Identitätsvorbehalt präzisieren:
-   gegenwärtige Verzeichnisbindung und stabile Dateiidentität
-   während einer Bearbeitung getrennt von der nicht rückwirkend
-   rekonstruierbaren historischen Herkunft behandeln. Keine
-   automatische Akzeptanz auf Basis einer plausiblen Geometrie.
+1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
+   expliziten Installationskontext qualifizieren oder nicht unterstützte
+   Varianten ausdrücklich zurückstellen. Die historische Herkunft bleibt
+   von gegenwärtiger stabiler Verzeichnis-/Dateiidentität getrennt; keine
+   automatische Akzeptanz durch bloß plausible Geometrie.
 2. Den jetzt vorhandenen nativen Lesekontext für die spätere
    Aktivierung abgrenzen: auf Linux nur beobachtete Stabilität,
    auf Win32 gewöhnliche konkurrierende Schreib-/Löschzugriffe
@@ -5152,12 +5225,11 @@ ausdrücklich pending 3/3; keine produktive Schreibfreigabe.
    V3-Rückführung mit erneuter Manifestprüfung. PR #230 ergänzt die rein
    lesende V3-Archivbestätigung. PR #231 ergänzt die experimentelle
    tatsächliche V3-Receipt-Archivierung mit erneuter Manifestprüfung.
-   Als nächster isolierter Schritt ist die an der Wurzel beginnende
-   Präfixkettenprüfung implementiert und in nativer CI geprüft;
-   die Integration steht noch aus. Die kompakte öffentliche Übersicht
+   PR #232 prüft die an der Wurzel beginnende Präfixkette isoliert;
+   PR #234 integriert sie in die experimentellen Schema-3-Scopes. Die kompakte öffentliche Übersicht
    der weiteren Arbeitspakete steht in der
-   [Haupt-README](../../README.md#where-the-project-stands). Produktions-UI, vollständige
-   Verzeichnisverankerung, vollständige Recovery-Validierung, persistente
+   [Haupt-README](../../README.md#where-the-project-stands). Produktions-UI,
+   verbleibende Namespace-Grenzen, vollständige Recovery-Validierung, persistente
    Archivgrenzen, Stromausfall und Legacy-/Dateisystemgrenzen bleiben offen;
    keine voreilige Editor-Schreibfreigabe.
 3. Fünf Rückspeicherungen aus Runde 1 ausgewertet; den einen

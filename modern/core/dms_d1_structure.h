@@ -31,8 +31,9 @@ typedef struct DmsD1StructureReport {
 DmsD1StructureStatus dms_check_d1_structure(const char *path,
     unsigned int segments, DmsD1StructureReport *report);
 
-/* Adds selected in-level reference checks, not a full semantic validator.
-   Between-level saves still receive shape-only validation. */
+/* Adds selected in-level reference checks and conservative profile
+   exclusions, not a full semantic validator. Between-level saves
+   still receive shape-only validation. */
 DmsD1StructureStatus dms_check_d1_references(const char *path,
     unsigned int segments, DmsD1StructureReport *report);
 
