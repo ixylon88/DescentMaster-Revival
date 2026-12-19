@@ -100,6 +100,28 @@ def synthetic(exe):
         accepted(3, base, 'LEVEL01.RDL')
         l.write_bytes(rdl)
         accepted(1, l)
+        # Complete, syntactically correct in-level saves: test the
+        # profile independently of geometry and game-directory identity.
+        for game_id, paint, texture, section in (
+                (1, 0, 0, 'nonzero session ID'),
+                (0xffffffff, 0x00bada55, 0, 'nonzero session ID'),
+                (0, 0x00bada55, 0, 'active robot painting'),
+                (0, 0x00bada55, 0xffffffff, 'active robot painting'),
+                (0, 0x80bada55, 0xffffffff, None),
+                (0, 1, 0x80000000, None),
+                (0, 0, 0xffffffff, None)):
+            mutant = bytearray(data)
+            struct.pack_into('<III', mutant, len(mutant)-24, game_id, 0, paint)
+            struct.pack_into('<I', mutant, len(mutant)-12, texture)
+            s.write_bytes(mutant)
+            if section:
+                trial(5, 1, 2, 3, 0, section)
+                assert direct(exe, s, p, l) == (2, 3, 3, 0)
+                stats['footer profile holds'] += 1
+            else:
+                accepted(1, l)
+                stats['inactive paint values accepted incomplete'] += 1
+        s.write_bytes(data)
         l.write_bytes(translated(rdl, U//8))
         # Same mission, counts and plausible geometry, different level bytes.
         assert l.read_bytes()!=rdl

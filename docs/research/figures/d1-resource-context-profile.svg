@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="460" viewBox="0 0 1060 460">
+  <title>DGSS-v7: historische Herkunft und aktuelle Validierung</title>
+  <desc>Ein Spielstand enthält keinen Ressourcenfingerabdruck aus dem Zeitpunkt der Erstellung. Zwei verschiedene Ressourcensätze können die bisherigen Prüfungen bestehen. Die ausdrücklich ausgewählte Installation wird auf Format, Ressourcen, Semantik und stabilen Transaktionskontext geprüft; bei fehlendem Nachweis bleibt die Bearbeitung gesperrt.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#43536a"/></marker></defs>
+  <rect x="1" y="1" width="1058" height="458" rx="15" fill="#fff" stroke="#bac6d3"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#243447">
+    <text x="30" y="37" font-size="23" font-weight="bold">Historische Herkunft ≠ heutige Kompatibilität</text>
+    <rect x="30" y="62" width="1000" height="155" rx="9" fill="#f1f3f5" stroke="#8999a8"/>
+    <text x="48" y="88" font-weight="bold">Historischer Spielstand: mehrere plausible heutige Ressourcensätze</text>
+    <rect x="52" y="103" width="227" height="82" rx="8" fill="#fff" stroke="#8999a8"/>
+    <text x="165" y="131" text-anchor="middle">DGSS v7</text><text x="165" y="158" text-anchor="middle">kein Ressourcen-Hash</text>
+    <rect x="328" y="103" width="254" height="82" rx="8" fill="#e5f2ff" stroke="#507ea7"/>
+    <text x="455" y="131" text-anchor="middle">Ressourcen R₁</text><text x="455" y="158" text-anchor="middle">bisherige Prüfung bestanden</text>
+    <rect x="630" y="103" width="254" height="82" rx="8" fill="#e5f2ff" stroke="#507ea7"/>
+    <text x="757" y="131" text-anchor="middle">Ressourcen R₂ ≠ R₁</text><text x="757" y="158" text-anchor="middle">bisherige Prüfung bestanden</text>
+    <path d="M279 145H323" stroke="#43536a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <path d="M279 181V197H757V188" fill="none" stroke="#43536a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <text x="907" y="132" font-size="14">Herkunft</text><text x="907" y="154" font-size="14">unbekannt</text>
+    <text x="30" y="248" font-weight="bold">Heute: ausdrücklich ausgewählte Installation</text>
+    <rect x="30" y="268" width="234" height="90" rx="8" fill="#e5f2ff" stroke="#507ea7"/>
+    <text x="147" y="300" text-anchor="middle">Spielstand + Spielordner</text><text x="147" y="326" text-anchor="middle" font-size="14">kein automatisches Ausweichen</text>
+    <rect x="303" y="268" width="331" height="90" rx="8" fill="#e5f7eb" stroke="#479462"/>
+    <text x="468" y="293" text-anchor="middle" font-weight="bold">Unabhängige Prüfung</text><text x="468" y="317" text-anchor="middle">Format · Ressourcen · Semantik</text><text x="468" y="339" text-anchor="middle" font-size="14">+ gehaltener Transaktionskontext</text>
+    <path d="M264 313H299" stroke="#43536a" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M634 313H673V284H702" fill="none" stroke="#43536a" stroke-width="2" marker-end="url(#arrow)"/><path d="M673 313V374H702" fill="none" stroke="#43536a" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="706" y="261" width="324" height="54" rx="8" fill="#e5f7eb" stroke="#479462"/>
+    <text x="868" y="284" text-anchor="middle">Prädikate erfüllt</text><text x="868" y="303" text-anchor="middle" font-size="13">derzeit INCOMPLETE, pending 3/3</text>
+    <rect x="706" y="344" width="324" height="60" rx="8" fill="#fff2cf" stroke="#b69748"/>
+    <text x="868" y="368" text-anchor="middle">HOLD · konkreter Diagnosegrund</text><text x="868" y="390" text-anchor="middle" font-size="13">kein Raten, keine Schreibfreigabe</text>
+    <text x="30" y="423" font-size="15">Spätere Freigabe gilt ausschließlich für den vollständig qualifizierten aktuellen Kontext,</text>
+    <text x="30" y="444" font-size="15">nicht als historische Echtheitszusage.</text>
+  </g>
+</svg>

@@ -287,7 +287,8 @@ def continuous(exe, activate=False, schema3=False):
                   source_same_dir=False, setup=None, select=None, lock=None,
                   leaves=LEAVES, expected=None, quarantine=False, race=False,
                   two_missions=False, lock_share=0, profile=None, game_same_dir=False,
-                  source_game_dir=False, source_name='selected.bak'):
+                  source_game_dir=False, source_name='selected.bak',
+                  hold_category='held before creation'):
             with tempfile.TemporaryDirectory(dir=root) as case_name:
                 case = Path(case_name)
                 saves, game, history = (case / n for n in ('saves', 'game', 'history'))
@@ -477,7 +478,7 @@ def continuous(exe, activate=False, schema3=False):
                     stats['quarantined Stage'] += 1
                 else:
                     assert r['stage'] == r['receipt'] == '0/0' and after == before, r
-                    stats['held before creation'] += 1
+                    stats[hold_category] += 1
 
         for groups, noop in MODES:
             intent, output, patches = edit(data, groups, noop)
@@ -499,6 +500,17 @@ def continuous(exe, activate=False, schema3=False):
         trial(3, intent=invalid, output=bytes(bad), patches=patches, quarantine=True,
               expected={'preflight': '1/0', 'pair': 3})
         trial(8, left=b'DGSS', expected={'preflight': '3/0'})
+        # Full valid-shaped input, unsupported footer profile. Never
+        # create Stage or Receipt, even with matching resources.
+        for offset, value in ((-24, 1), (-16, 0x00bada55)):
+            bad = bytearray(data)
+            struct.pack_into('<I', bad, len(bad)+offset, value)
+            trial(8, left=bytes(bad), expected={'preflight': '3/0'},
+                  hold_category='footer preflight holds')
+            trial(8, restore=True, left=bytes(bad), expected={'preflight': '0/3'},
+                  hold_category='footer preflight holds')
+            trial(8, restore=True, source_data=bytes(bad), expected={'preflight': '0/3'},
+                  hold_category='footer preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

@@ -134,3 +134,6 @@ general case-insensitive filesystem implementation; conflicting
 case-insensitive archive members are rejected. No private paths,
 asset bytes, save contents or hashes are published. No game load or
 editor write test, no proof of original installation identity.
+
+The subsequent agreed selected-context contract and additional footer
+profile restrictions are documented in [D1_RESOURCE_CONTEXT_PROFILE.md](D1_RESOURCE_CONTEXT_PROFILE.md).

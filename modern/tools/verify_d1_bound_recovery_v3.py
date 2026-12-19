@@ -195,6 +195,27 @@ def synthetic(exe):
               wire_change=lambda w,*args: sealed_change(w, 440, bytes([w[440] ^ 1])))
         trial(7, expected={'evidence': 1, 'resources': '0/0'},
               wire_change=lambda w,*args: sealed_change(w, 320, struct.pack('<I', 77)))
+        # Construct a coherent older/foreign receipt whose exact object
+        # IDs, full hashes and resource manifest match the unsupported
+        # snapshot. The receipt is NOT a substitute for the current
+        # candidate profile, in any of the three rotation layouts.
+        def unsupported_footer(saves, game, request, source, offset, value):
+            paths = [saves / LEAVES[2], source if source else saves / LEAVES[0]]
+            for path in paths:
+                data = bytearray(path.read_bytes())
+                struct.pack_into('<I', data, len(data)+offset, value)
+                path.write_bytes(data)
+            return oracle_v3(k, saves, game, ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'],
+                             request, source)
+
+        for offset, value in ((-24, 1), (-16, 0x00bada55)):
+            for state in range(3):
+                for restore in (False, True):
+                    trial(5, state=state, restore=restore,
+                          wire_change=lambda w,s,g,i,b: unsupported_footer(s,g,i,b,offset,value),
+                          expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                    'resources': '0/0'},
+                          category='coherent receipt unsupported footer held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),

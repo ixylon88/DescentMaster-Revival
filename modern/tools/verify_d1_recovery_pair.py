@@ -5,6 +5,7 @@ from collections import Counter
 import os
 from pathlib import Path
 import subprocess
+import struct
 import tempfile
 
 from verify_d1_archive_edits import BASE, edit
@@ -107,6 +108,21 @@ def synthetic(exe):
         result = trial('3', expected=('1', '2'), context='1')
         assert result['staged_section'] == 'player weapon physical row'
         staged.write_bytes(data)
+        # Both original and independently supplied Restore candidate
+        # must pass the same profile check; no pair authorization.
+        for offset, value, section in ((-24, 1, 'nonzero session ID'),
+                                        (-16, 0x00bada55, 'active robot painting')):
+            bad = bytearray(data)
+            struct.pack_into('<I', bad, len(bad)+offset, value)
+            staged.write_bytes(bad)
+            r = trial('3', operation='restore', expected=('1', '2'))
+            assert r['staged_section'] == section and r['pending'] == '3/3', r
+            original.write_bytes(bad)
+            staged.write_bytes(data)
+            r = trial('3', operation='restore', expected=('2', '1'))
+            assert r['original_section'] == section and r['pending'] == '3/3', r
+            original.write_bytes(data)
+            stats['footer pair holds'] += 2
 
         # Neither plausible headers nor a historical successful candidate
         # override missing or malformed resources on a new observation.

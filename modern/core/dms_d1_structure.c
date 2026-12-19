@@ -984,6 +984,23 @@ static int player_level(Reader *r, const unsigned char *p)
     return reference_error(r);
 }
 
+/* Scope exclusions, not a diagnosis that the file is corrupt.
+   STATE.C stores a session ID, not a resource checksum. MULTI.C
+   generates a nonzero multiplayer ID, but a previously restored
+   value can survive another save; zero is not proof of single-player.
+   COLLIDE.C can install a new texture override on a robot hit
+   when the *full* paint magic matches. Current saved-object draw
+   checks do not establish the safety of all such future overrides. */
+static void footer_profile(Reader *r, const unsigned char *footer)
+{
+    if (le32(footer) != 0UL)
+        r->report->section = "nonzero session ID";
+    else if (le32(footer + 8U) == 0x00bada55UL)
+        r->report->section = "active robot painting";
+    else return;
+    r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+}
+
 static void parse(Reader *r)
 {
     unsigned char raw[8], prefix[PREFIX_END - BETWEEN_OFFSET - 4UL];
@@ -1036,11 +1053,16 @@ static void parse(Reader *r)
             !ai_state(r) ||
             !section(r, "automap", 900UL)) return;
     }
-    if (!section(r, "v7 footer", 24UL)) return;
+    /* Reuse the already consumed prefix buffer for the fixed footer.
+       Preserve truncation/trailing-error precedence and shape-only
+       behavior. Only in-level reference checks apply the profile. */
+    r->report->section = "v7 footer";
+    if (!take(r, prefix, 24U)) return;
     r->report->section = "end of file";
     extra = fgetc(r->file);
     if (extra != EOF) r->status = DMS_D1_STRUCTURE_TRAILING;
     else if (ferror(r->file)) r->status = DMS_D1_STRUCTURE_IO;
+    else if (!between && r->references) footer_profile(r, prefix);
 }
 
 static DmsD1StructureStatus check(const char *path,
