@@ -9,6 +9,7 @@ import struct
 import tempfile
 import zlib
 
+from inspect_d1_layout import FIXED_END
 from verify_d1_archive_edits import edit
 from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, bound, identity,
                                       open_handle, receipt_bytes, replace_file, rewrite)
@@ -230,6 +231,16 @@ def synthetic(exe):
                       expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
                                 'resources': '0/0'},
                       category='coherent receipt turbo countdown held')
+        # One-segment countdown fixture: after three objects, side
+        # records, countdown words, links, and station count.
+        station_timer = FIXED_END+4+3*264+12+36+8+4+42+4+20
+        for state in range(3):
+            for restore in (False, True):
+                trial(5, state=state, restore=restore, profile='countdown',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,station_timer,0x7fffffff),
+                      expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                'resources': '0/0'},
+                      category='coherent receipt station timer held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),

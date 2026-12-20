@@ -159,7 +159,8 @@ cases. Full synthetic byte and identity comparisons passed;
 prior activation capability 805/805 and transaction ancestry
 51/51 also passed. No original-game tests in this increment.
 
-Next: qualify common reactor/timer arithmetic independently of turbo,
-then delimit remaining consumer predicates and proceed with the
-production-gate roadmap. Support the deferred variants only after
+Follow-up: [shared reactor station timer arithmetic](D1_REACTOR_COUNTDOWN_ARITHMETIC.md)
+adds a conservative conditional envelope independent of turbo.
+Next: bound rotation-velocity additions and delimit remaining
+consumer predicates; the production-gate roadmap is unchanged. Support the deferred variants only after
 targeted original-game and regression qualification.

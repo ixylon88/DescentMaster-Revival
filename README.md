@@ -334,6 +334,12 @@ FrameTime bounds. 445 structure checks, 95 installation observations
 recovery holds passed; see
 [PR #238 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222). Deferred active Lunacy support is tracked in [#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237).
 
+The [shared reactor station timer predicate](docs/file-formats/D1_REACTOR_COUNTDOWN_ARITHMETIC.md)
+now also handles boss-style hidden reactors and multiple control-center
+stations independently of the visible object. It bounds signed
+elapsed/flash arithmetic conditionally on next-frame headroom, not
+future elapsed time. The raw initial Timer of -1 remains valid.
+
 **Next steps, in proposed order:**
 
 1. Qualify remaining semantic predicates within the
@@ -341,7 +347,7 @@ recovery holds passed; see
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with common reactor/countdown and other timer arithmetic;
+   Continue with countdown rotation-velocity additions and other timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.

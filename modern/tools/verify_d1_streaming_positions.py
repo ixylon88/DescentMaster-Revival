@@ -63,6 +63,7 @@ def bitmap_fixture():
 
 def fixture(segments=1, reactor=False):
     # Packed v25 RDL: a chain of cubes sharing real global face IDs.
+    assert 0 <= int(reactor) <= segments
     cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
             (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
     vertices, vertex_ids, records = [], {}, []
@@ -79,7 +80,7 @@ def fixture(segments=1, reactor=False):
             children[1] = seg-1
         if seg+1 < segments:
             children[3] = seg+1
-        special = bytes([3, 0, 0, 0]) if reactor and seg == 0 else b''
+        special = bytes([3, 0]) + struct.pack('<H', seg) if seg < int(reactor) else b''
         mask = sum(1 << side for side in children) | (64 if special else 0)
         records.append(bytes([mask]) +
                        b''.join(struct.pack('<H', children[i]) for i in sorted(children)) +
@@ -110,8 +111,8 @@ def fixture(segments=1, reactor=False):
     save = prefix + struct.pack('<I', 3) + player + robot + stale + bytes(12)
     save += struct.pack('<HHH', 65535, 0, 0)*(6*segments)
     save += bytes(8 + 4 + 42) + struct.pack('<I', int(reactor))
-    if reactor:
-        save += struct.pack('<II', 3, 0) + bytes(32)
+    for seg in range(int(reactor)):
+        save += struct.pack('<II', 3, seg) + bytes(32)
     save += bytes(16) + struct.pack('<I', 0xffffffff)
     ai = bytearray(AI_BYTES)
     for i in (5, 6):
@@ -431,7 +432,73 @@ def reactor_self_test(exe):
         l.write_bytes(other_rdl)
         assert run(exe, s, p, l, locate=True) == (0, 'end of file', len(other), expected[3])
         assert s.read_bytes() == other and p.read_bytes() == pig and l.read_bytes() == other_rdl
-    print('11 reactor active-reference/arithmetic integration cases; byte preservation passed')
+        # Independent arithmetic model, worst possible low FrameTime nibble.
+        low = -((1 << 31)//(0x50000*15))*U
+        flash_limit = ((1 << 31)-1)//16
+        assert low == -436*U
+        assert (low//U)*0x50000*15 >= -(1 << 31)
+        assert ((low-1)//U)*0x50000*15 < -(1 << 31)
+        station = reactor-40
+        l.write_bytes(rdl)
+        cases = 0
+        for difficulty in range(5):
+            threshold = (50-5*difficulty)*U
+            upper = threshold+flash_limit
+            assert (upper-threshold)*16 <= (1 << 31)-1 < (upper+1-threshold)*16
+            for elapsed in (-(1 << 31), low-1, low, low+1, -2, -1, 0,
+                            threshold-1, threshold, upper, upper+1, (1 << 31)-1):
+                changed = bytearray(save)
+                struct.pack_into('<I', changed, 0x1433, difficulty)
+                struct.pack_into('<ii', changed, timer, 1, 30)
+                struct.pack_into('<i', changed, station+20, elapsed)
+                s.write_bytes(changed)
+                wanted = expected if low <= elapsed <= upper else (
+                    7, 'reactor station timer arithmetic', reactor+20, (0,)*16)
+                assert run(exe, s, p, l, locate=True) == wanted
+                assert s.read_bytes() == changed
+                cases += 1
+        for elapsed in (-(1 << 31), (1 << 31)-1):
+            changed = bytearray(save)
+            struct.pack_into('<i', changed, station+20, elapsed)
+            s.write_bytes(changed)
+            assert run(exe, s, p, l, locate=True) == expected
+            assert s.read_bytes() == changed
+            cases += 1
+        # A boss-style hidden reactor slot, with no present/dead reference.
+        # This is not a copy or a simulation of any original boss level.
+        ghost = FIXED_END+4+2*264
+        changed = bytearray(save)
+        changed[ghost:ghost+264] = bytes(264)
+        changed[ghost+4], changed[ghost+10] = 12, 16
+        struct.pack_into('<Hiii', changed, ghost+16, 65535, U//2, U//2, U//2)
+        struct.pack_into('<ii', changed, timer, 1, 30)
+        for present in (0, 1):
+            struct.pack_into('<i', changed, reactor+12, present)
+            for elapsed in (-1, (1 << 31)-1):
+                struct.pack_into('<i', changed, station+20, elapsed)
+                s.write_bytes(changed)
+                result = run(exe, s, p, l, locate=True)
+                wanted = (0, 'end of file', len(save), (3,0,2,0,0,0,0,0)+(0,)*8) if elapsed == -1 else (
+                    7, 'reactor station timer arithmetic', reactor+20, (0,)*16)
+                assert result == wanted, result
+                assert s.read_bytes() == changed
+                cases += 1
+        # Two independent stations, not just the first one.
+        multi, _, multi_rdl, _, _, _ = fixture(3, reactor=2)
+        l.write_bytes(multi_rdl)
+        struct.pack_into('<ii', multi, timer, 1, 30)
+        for a,b in ((-1,0), ((1 << 31)-1,0), (0,(1 << 31)-1)):
+            struct.pack_into('<i', multi, station+20, a)
+            struct.pack_into('<i', multi, station+40+20, b)
+            s.write_bytes(multi)
+            result = run(exe, s, p, l, locate=True)
+            wanted = (7, 'reactor station timer arithmetic', reactor+40+20, (0,)*16) if max(a,b)>0 else (
+                0, 'end of file', len(multi), expected[3])
+            assert result == wanted, result
+            assert s.read_bytes() == multi
+            cases += 1
+        assert p.read_bytes() == pig and l.read_bytes() == multi_rdl
+    print(f'11 reactor active-reference/arithmetic and {cases} station timer integration cases; byte preservation passed')
 
 
 def boss_self_test(exe):
