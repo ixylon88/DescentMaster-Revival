@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640">
+  <title>Lunacy: gespeicherter Schwierigkeitsgrad und effektive Ressourcen</title>
+  <desc>Der Footer kann die Schwierigkeit und zwei Roboterparameter verändern. Aktiver Lunacy-Wert wird im aktuellen Profil gehalten.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#43556b"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,sans-serif;fill:#162c45;font-size:17px}
+      .title {font-size:25px;font-weight:bold}
+      .strong {font-weight:bold;font-size:19px}
+      .small {font-size:15px}
+      .arrow {fill:none;stroke:#43556b;stroke-width:2;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="638" rx="18" fill="#fafbfd" stroke="#d3deeb"/>
+  <text x="500" y="35" class="title" text-anchor="middle">Lunacy: ein gespeichertes Flag, zwei Kontexte</text>
+  <rect x="65" y="57" width="338" height="62" rx="12" fill="#eaf0f6" stroke="#a2afbf"/>
+  <text x="234" y="81" text-anchor="middle" class="strong">DGSS v7</text>
+  <text x="234" y="104" text-anchor="middle">Schwierigkeit d · Footer s (LE32)</text>
+  <rect x="597" y="57" width="338" height="62" rx="12" fill="#eaf0f6" stroke="#a2afbf"/>
+  <text x="766" y="81" text-anchor="middle" class="strong">Aktuelle Laufzeit</text>
+  <text x="766" y="104" text-anchor="middle">L = live Lunacy · Roboterwerte</text>
+  <path class="arrow" d="M234 119 V135 H499 V151"/>
+  <path class="arrow" d="M766 119 V135 H501 V151"/>
+  <path d="M500 150 L625 197 L500 244 L375 197 Z" fill="#fff3cd" stroke="#be9439" stroke-width="1.5"/>
+  <text x="500" y="193" text-anchor="middle" class="strong">s ≠ 0?</text>
+  <text x="500" y="215" text-anchor="middle" class="small">Footer-Ladezweig</text>
+  <path class="arrow" d="M375 197 H170 V264"/>
+  <text x="256" y="187" text-anchor="middle">Nein</text>
+  <path class="arrow" d="M625 197 H768 V207"/>
+  <text x="691" y="187" text-anchor="middle">Ja</text>
+  <path d="M768 207 L883 253 L768 299 L653 253 Z" fill="#fff3cd" stroke="#be9439" stroke-width="1.5"/>
+  <text x="768" y="249" text-anchor="middle" class="strong">L = 0?</text>
+  <text x="768" y="271" text-anchor="middle" class="small">Aktivierung möglich</text>
+  <rect x="35" y="264" width="275" height="129" rx="12" fill="#e4eef9" stroke="#7296c1"/>
+  <text x="172" y="293" class="strong" text-anchor="middle">Keine Aktivierung</text>
+  <text x="172" y="321" text-anchor="middle">Schwierigkeit bleibt d</text>
+  <text x="172" y="346" text-anchor="middle">Kein Rücksetzen von L</text>
+  <text x="172" y="370" class="small" text-anchor="middle">durch diesen Footer-Zweig</text>
+  <path class="arrow" d="M653 253 H480 V286"/>
+  <text x="565" y="243" text-anchor="middle">Ja</text>
+  <path class="arrow" d="M883 253 H930 V321"/>
+  <text x="910" y="241" text-anchor="middle">Nein</text>
+  <rect x="347" y="286" width="295" height="155" rx="12" fill="#dcecfb" stroke="#6b95c1"/>
+  <text x="494" y="313" class="strong" text-anchor="middle">Aktivieren</text>
+  <text x="494" y="341" text-anchor="middle">Schwierigkeit → 4 (Insane)</text>
+  <text x="494" y="367" text-anchor="middle">firing_wait[4] ← [1]</text>
+  <text x="494" y="391" text-anchor="middle">rapidfire_count[4] ← [1]</text>
+  <text x="494" y="418" class="small" text-anchor="middle">Alte Werte im RAM sichern</text>
+  <rect x="675" y="321" width="285" height="120" rx="12" fill="#e4eef9" stroke="#7296c1"/>
+  <text x="817" y="350" class="strong" text-anchor="middle">Bereits aktiv</text>
+  <text x="817" y="378" text-anchor="middle">Schwierigkeit bleibt d</text>
+  <text x="817" y="404" text-anchor="middle">Kein erneutes Kopieren</text>
+  <rect x="30" y="463" width="940" height="147" rx="12" fill="#fff" stroke="#cbd7e3"/>
+  <text x="500" y="489" text-anchor="middle" class="strong">Aktuelles Editor-Prüfprofil (keine Laufzeitsimulation)</text>
+  <rect x="51" y="508" width="440" height="79" rx="10" fill="#e4f2e7" stroke="#83af8b"/>
+  <text x="271" y="535" text-anchor="middle" class="strong">s = 0: bisherige Prüfungen</text>
+  <text x="271" y="560" text-anchor="middle" class="small">Gespeichertes d und PIG · weiterhin pending</text>
+  <rect x="509" y="508" width="440" height="79" rx="10" fill="#ffefdb" stroke="#ce9d55"/>
+  <text x="729" y="535" text-anchor="middle" class="strong">s ≠ 0: UNSUPPORTED</text>
+  <text x="729" y="560" text-anchor="middle" class="small">„active Lunacy“ · nicht als korrupt diagnostiziert</text>
+  <text x="500" y="629" text-anchor="middle" class="small">Lokaler Footer-Übergang; keine Zusage über alle Ladewege oder frühere Laufzeit.</text>
+</svg>

@@ -502,7 +502,7 @@ def continuous(exe, activate=False, schema3=False):
         trial(8, left=b'DGSS', expected={'preflight': '3/0'})
         # Full valid-shaped input, unsupported footer profile. Never
         # create Stage or Receipt, even with matching resources.
-        for offset, value in ((-24, 1), (-16, 0x00bada55)):
+        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000)):
             bad = bytearray(data)
             struct.pack_into('<I', bad, len(bad)+offset, value)
             trial(8, left=bytes(bad), expected={'preflight': '3/0'},

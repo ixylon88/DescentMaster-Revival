@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 
 from audit_d1_assets import archive_entries
-from inspect_d1_layout import probe
+from inspect_d1_layout import FIXED_END, probe
+from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture, U
@@ -121,6 +122,51 @@ def synthetic(exe):
             else:
                 accepted(1, l)
                 stats['inactive paint values accepted incomplete'] += 1
+        s.write_bytes(data)
+        # With unmodified resources and every stored difficulty, the
+        # full 32-bit Lunacy field is a profile hold, not a bad layout.
+        for difficulty in range(5):
+            ordinary = bytearray(data)
+            struct.pack_into('<I', ordinary, 0x1433, difficulty)
+            s.write_bytes(ordinary)
+            accepted(1, l)
+            for value in (1, 2, 0x80000000, 0xffffffff):
+                mutant = bytearray(ordinary)
+                struct.pack_into('<I', mutant, len(mutant)-4, value)
+                s.write_bytes(mutant)
+                trial(5, 1, 2, 3, 0, 'active Lunacy')
+                assert direct(exe, s, p, l) == (2, 3, 3, 0)
+                stats['Lunacy profile holds'] += 1
+        # Controlled witness: identical PIG and object, two difficulty
+        # rows. The potential life-death branch can dereference a
+        # physical parent only when the selected strength is positive.
+        # This is a C89 predicate comparison, not a simulated frame.
+        witness = bytearray(data)
+        pos = FIXED_END+4+264
+        witness[pos:pos+264] = bytes(264)
+        witness[pos+4:pos+6] = bytes((11, 29))
+        struct.pack_into('<Hiii', witness, pos+16, 65535, U//2, U//2, U//2)
+        struct.pack_into('<H', witness, pos+160, 350)
+        meta = bytearray(pig)
+        row = WEAPON+115*29
+        meta[row+7] = 69
+        struct.pack_into('<i', meta, row+109, 1)
+        struct.pack_into('<5i', meta, row+45, 0, 0, 0, 0, 1)
+        struct.pack_into('<iiiIh', meta, CLIP+82*69, 100, 1, 1, 0, -1)
+        p.write_bytes(meta)
+        s.write_bytes(witness)
+        accepted(1, l)
+        struct.pack_into('<I', witness, 0x1433, 4)
+        s.write_bytes(witness)
+        trial(5, 1, 2, 8, 0, 'object life death payload')
+        assert direct(exe, s, p, l) == (2, 3, 8, 0)
+        struct.pack_into('<I', witness, 0x1433, 0)
+        struct.pack_into('<I', witness, len(witness)-4, 1)
+        s.write_bytes(witness)
+        trial(5, 1, 2, 3, 0, 'active Lunacy')
+        assert direct(exe, s, p, l) == (2, 3, 3, 0)
+        stats['difficulty-dependent life-death witness'] += 3
+        p.write_bytes(pig)
         s.write_bytes(data)
         l.write_bytes(translated(rdl, U//8))
         # Same mission, counts and plausible geometry, different level bytes.

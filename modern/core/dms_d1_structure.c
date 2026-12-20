@@ -990,13 +990,19 @@ static int player_level(Reader *r, const unsigned char *p)
    value can survive another save; zero is not proof of single-player.
    COLLIDE.C can install a new texture override on a robot hit
    when the *full* paint magic matches. Current saved-object draw
-   checks do not establish the safety of all such future overrides. */
+   checks do not establish the safety of all such future overrides.
+   STATE.C calls do_lunacy_on for any nonzero saved Lunacy value.
+   AI.C can change difficulty and two robot parameter rows; the
+   current resource checks cover the stored difficulty, not that
+   runtime-dependent transition. */
 static void footer_profile(Reader *r, const unsigned char *footer)
 {
     if (le32(footer) != 0UL)
         r->report->section = "nonzero session ID";
     else if (le32(footer + 8U) == 0x00bada55UL)
         r->report->section = "active robot painting";
+    else if (le32(footer + 20U) != 0UL)
+        r->report->section = "active Lunacy";
     else return;
     r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
 }

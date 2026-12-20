@@ -111,7 +111,8 @@ def synthetic(exe):
         # Both original and independently supplied Restore candidate
         # must pass the same profile check; no pair authorization.
         for offset, value, section in ((-24, 1, 'nonzero session ID'),
-                                        (-16, 0x00bada55, 'active robot painting')):
+                                        (-16, 0x00bada55, 'active robot painting'),
+                                        (-4, 0x80000000, 'active Lunacy')):
             bad = bytearray(data)
             struct.pack_into('<I', bad, len(bad)+offset, value)
             staged.write_bytes(bad)

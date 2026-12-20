@@ -76,7 +76,7 @@ or interpreting an arbitrary trailing block.
 | F+8 | Ugly_robot_cheat | Hold if exactly 0x00BADA55 |
 | F+12 | Ugly_robot_texture | Dormant paint value not restricted |
 | F+16 | Physics_cheat_flag | Unchanged |
-| F+20 | Lunacy | Unchanged |
+| F+20 | Lunacy | Unchanged in #235; subsequently hold any nonzero word ([Lunacy profile](D1_LUNACY_PROFILE.md)) |
 
 A nonzero session ID is ambiguous: it is generated for multiplayer,
 but the normal save routine does not reset a previously loaded
@@ -110,6 +110,9 @@ profile is not a new blanket ban on cheating. No source/stage/receipt
 mutation, automatic conversion, editor integration, or wire-format
 change is introduced by this check.
 
+Historical next-step note from #235: the
+[Lunacy follow-up](D1_LUNACY_PROFILE.md) now implements a separate
+conservative hold and records a difficulty-dependent predicate witness.
 Remaining semantic work is a bounded supported-profile decision,
 not proving every possible future engine state. A concrete next
 item is the [Lunacy restore branch](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L725-L765)

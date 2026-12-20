@@ -5165,6 +5165,70 @@ die gespeicherte Schwierigkeit und die unveränderten PIG-Zeilen.
 Effektive Zeilen separat qualifizieren oder diesen Modus
 ausdrücklich zurückstellen; noch keine Codeänderung dafür.
 
+## Lunacy: gespeicherte und effektive Schwierigkeit
+
+Nach PR #235, Issue #54. Der
+[Detailvertrag](../file-formats/D1_LUNACY_PROFILE.md) enthält
+die genaue Originalquellenzuordnung mit Git-Blob-IDs, die
+Testaufrufe und den abgegrenzten neuen Profil-Hold.
+
+![Lunacy-Footer und effektive Schwierigkeitszeilen](figures/d1-lunacy-profile.svg)
+
+Der gespeicherte Schwierigkeitsgrad d und das 32-Bit-Lunacy-Wort s
+sind getrennte Felder. In
+[STATE.C 917](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L917)
+wird zunächst d gelesen, in Zeilen 1055–1057 wird bei jedem
+s ≠ 0 die Aktivierung aufgerufen. Ist die Laufzeit zuvor nicht
+aktiv, setzt [AI.C 725–759](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L725-L759)
+die effektive Schwierigkeit auf 4 und ersetzt pro physischem
+Roboterplatz die Werte firing_wait[4] und rapidfire_count[4]
+durch die Werte der Stufe 1; frühere Werte und d bleiben im RAM
+für die Deaktivierung erhalten. Die restlichen Parameter werden
+nicht durch diese Routine umgeschrieben. Der
+[Schusszeitplaner](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1237-L1247)
+nutzt beide Werte mit der effektiven Schwierigkeit. Ist Lunacy
+bereits aktiv, unternimmt der Aktivierungsaufruf nichts.
+Bei s = 0 ruft der Footer auch keine Deaktivierung auf.
+Der lokale Ladezweig beweist daher weder bei d = 4 noch bei s = 0
+einen bestimmten historischen Zustand der laufenden Engine.
+
+**Konkreter Gegenbeweis für die gespeicherte Zeile als alleinige
+Prüfgrundlage:** In einem ausschließlich synthetischen Kandidaten
+besitzt ein endliches Objekt den überlagerten Parent-Index 350,
+also außerhalb der physischen Kapazität. Für den gewählten
+physischen Waffendatensatz beträgt die Stärkefolge (0,0,0,0,1).
+Die aktuelle Life-Death-Prüfung kann bei positiver Stärke den
+Parent-Index als erforderlich erkennen. Die Originalroutine
+[FIREBALL.C 288–301](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L288-L301)
+verwendet ebenfalls den aktuellen Schwierigkeitsindex für
+Schaden und Kraft. Bei sonst gleichen Daten beobachtet der
+C89-Kern: d=0/s=0 → INCOMPLETE (pending 3);
+d=4/s=0 → RESOURCE (8), object life death payload;
+d=0/s=1 → UNSUPPORTED (3), active Lunacy.
+Dies ist ein nachgewiesener Unterschied unserer Prüfprädikate,
+kein simulierter Spielablauf oder Originalspieltest.
+
+Neue gemeinsame Profilgrenze nach vollständig gelesenem Footer
+und exaktem EOF: jedes von null verschiedene LE32-Wort bei
+F+20 wird als active Lunacy zurückgestellt. Frühere Fehler
+und beide früheren Footer-Holds behalten ihren Vorrang.
+Reine Formprüfung, Between-Level-Formdiagnose, alle anderen
+Cheatwerte, Format und produktive UI bleiben unverändert.
+Auch Stufe 4 plus aktiver Lunacy ist nicht qualifiziert.
+Kein Umschreiben auf null, keine Behauptung, der Spielstand
+sei deshalb beschädigt.
+
+Lokal GCC 14.2.0 strikt C89/UBSan: 410/410 Strukturprüfungen,
+55 Installationsbeobachtungen inklusive 20 Lunacy-Holds
+(alle fünf Stufen, je vier Nichtnullwerte), fünf Null-Kontrollen
+und drei Beobachtungen des Zeilen-Gegenbeweises.
+Je sechs Footer-Holds in direkter und gehaltener Review und
+Recovery-Paarprüfung; 33 Paarbeobachtungen mit 58 direkten
+Kandidatenvergleichen. Guarded-Stage und Streaming-Matrizen
+grün; Python-Syntax und SVG geprüft. Die erweiterten nativen
+Matrizen werden in CI separat überprüft; noch keine neuen
+Originalspieltests oder Produktionsfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
