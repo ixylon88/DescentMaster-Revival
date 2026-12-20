@@ -120,7 +120,8 @@ def negative_cases(exe,src,dst,game,data,stats,reviewer=review):
     # An unsupported source remains held even with a byte-exact
     # independent edit plan and corresponding staged output.
     for offset, value, section in ((-24, 1, 'nonzero session ID'),
-                                   (-16, 0x00bada55, 'active robot painting')):
+                                   (-16, 0x00bada55, 'active robot painting'),
+                                   (-4, 0x80000000, 'active Lunacy')):
         unsupported = bytearray(data)
         struct.pack_into('<I', unsupported, len(unsupported)+offset, value)
         request, output, plan = edit(bytes(unsupported), 31)

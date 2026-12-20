@@ -138,7 +138,7 @@ static void test_references(void)
     put32(0x143bUL, 0UL);
     /* Footer starts at the exact independently constructed end - 24.
        The shape reader still accepts these byte strings. Only the
-       reference profile holds ambiguous session IDs/active painting. */
+       reference profile holds ambiguous session IDs/active cheats. */
     put32(111311UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "nonzero session ID");
     expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
@@ -168,11 +168,32 @@ static void test_references(void)
     /* Other footer fields are not silently assigned new semantics. */
     put32(111315UL, 0x00bada55UL);
     put32(111327UL, 0x00bada55UL);
-    put32(111331UL, 1UL);
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(111315UL, 0UL);
     put32(111327UL, 0UL);
+    /* Any nonzero 32-bit value takes STATE.C's Lunacy restore branch.
+       Even a saved difficulty of 4 is not a qualified active profile. */
+    put32(111331UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Lunacy");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    expect_reference_size(111334UL, DMS_D1_STRUCTURE_TRUNCATED, "v7 footer");
+    expect_reference_size(111336UL, DMS_D1_STRUCTURE_TRAILING, "end of file");
+    put32(111331UL, 2UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Lunacy");
+    put32(111331UL, 0x80000000UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Lunacy");
+    put32(111331UL, 0xffffffffUL);
+    put32(0x1433UL, 4UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Lunacy");
+    put32(111319UL, 0x00bada55UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active robot painting");
+    put32(111311UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "nonzero session ID");
+    put32(111311UL, 0UL);
+    put32(111319UL, 0UL);
     put32(111331UL, 0UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(0x1433UL, 0UL);
     /* The level in the packed player and the 32-bit current level
        agree even for secret levels, without truncating high bits. */
     put32(0x13b1UL, 27UL);
@@ -623,8 +644,10 @@ int main(int argc, char **argv)
        overlaps the in-level object data in this synthetic buffer. */
     put32(5183UL, 1UL);
     put32(5191UL, 0x00bada55UL);
+    put32(5203UL, 0x80000000UL);
     expect_reference_size(5207UL, DMS_D1_STRUCTURE_OK, "end of file");
     put32(5191UL, 0UL);
+    put32(5203UL, 0UL);
     expect(5206UL, 3U, DMS_D1_STRUCTURE_TRUNCATED, "v7 footer");
     expect(5208UL, 3U, DMS_D1_STRUCTURE_TRAILING, "end of file");
     check(dms_check_d1_structure(path, 0U, &report) == DMS_D1_STRUCTURE_ARGUMENT,

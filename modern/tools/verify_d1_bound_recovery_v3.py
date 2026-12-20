@@ -208,7 +208,7 @@ def synthetic(exe):
             return oracle_v3(k, saves, game, ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'],
                              request, source)
 
-        for offset, value in ((-24, 1), (-16, 0x00bada55)):
+        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000)):
             for state in range(3):
                 for restore in (False, True):
                     trial(5, state=state, restore=restore,

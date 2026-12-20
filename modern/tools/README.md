@@ -3781,3 +3781,15 @@ no-replace receipt rename and 36 synchronized synthetic boundary cases.
 Compare complete tree identities/bytes. See
 [the V3 native archive contract](../../docs/file-formats/D1_RECOVERY_ARCHIVE_MOVE_V3.md).
 No production write release, real game data or power-loss guarantee.
+
+### D1 Lunacy resource-profile regression
+
+Reuse the strict C89 structure diagnostic build in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+Run `python3 modern/tools/verify_d1_installation.py <structure-executable>`
+for the zero/nonzero difficulty matrix, controlled life-death row
+witness and preserved input bytes. GCC 14.2/UBSan: 55 observations,
+410 C structure checks. See
+[the Lunacy contract](../../docs/file-formats/D1_LUNACY_PROFILE.md)
+for the source evidence, results and native V2/V3 matrix extensions.
+Still read-only/incomplete; no game execution required.

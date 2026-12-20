@@ -283,7 +283,7 @@ before using the editor.
 
 ### Current engineering status and roadmap
 
-*Status: 19 December 2026, through [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).*
+*Status: 20 December 2026, through [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236).*
 
 The immediate milestone is a fully validated write path for D1 Registered
 DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
@@ -318,6 +318,14 @@ exclusions passed 379 structure checks and the additional
 24 native preflight / 12 coherent-receipt recovery holds in
 [PR #235 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50496551312).
 These results do not certify the production editor or every filesystem.
+The [Lunacy profile](docs/file-formats/D1_LUNACY_PROFILE.md) adds an
+explicit unsupported hold for any nonzero saved Lunacy word: the original
+activation can change effective difficulty and two AI parameter rows.
+410 structure checks, a synthetic difficulty-dependent resource
+witness, twelve new native preflight holds and six new coherent-receipt
+recovery holds passed in
+[PR #236 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075).
+Zero remains eligible for incomplete review, not write authorization.
 
 **Next steps, in proposed order:**
 
@@ -326,6 +334,7 @@ These results do not certify the production editor or every filesystem.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
+   Continue with the remaining physics/timing flag consumers.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.
 3. Connect every D1 Save, Save As and Restore path to one C89 validation
