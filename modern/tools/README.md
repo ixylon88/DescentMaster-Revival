@@ -3793,3 +3793,16 @@ witness and preserved input bytes. GCC 14.2/UBSan: 55 observations,
 [the Lunacy contract](../../docs/file-formats/D1_LUNACY_PROFILE.md)
 for the source evidence, results and native V2/V3 matrix extensions.
 Still read-only/incomplete; no game execution required.
+
+### D1 Ghosty/rapid-fire/turbo profile regression
+
+Reuse the strict C89 structure diagnostic build in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+Run `python3 modern/tools/verify_d1_installation.py <structure-executable>`
+for the exact-magic cases, the 30-case turbo/countdown matrix,
+precedence checks and independent integer timing witnesses. GCC
+14.2/UBSan: 445 C structure checks, 95 installation observations.
+The existing guarded review, recovery pair, V2/V3 native preflight
+and V3 coherent-receipt recovery scripts extend the corresponding
+matrices. See [physics/timing contract](../../docs/file-formats/D1_PHYSICS_TIMING_PROFILE.md).
+No full frame simulation, new real game data or production authorization.

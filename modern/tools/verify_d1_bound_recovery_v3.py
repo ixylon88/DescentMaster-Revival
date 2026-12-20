@@ -13,7 +13,7 @@ from verify_d1_archive_edits import edit
 from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, bound, identity,
                                       open_handle, receipt_bytes, replace_file, rewrite)
 from verify_d1_bound_recovery_v2 import review
-from verify_d1_installation import header, hog
+from verify_d1_installation import countdown_fixture, header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_prepare_receipt_v2 import commands, oracle, oracle_v3, run
@@ -77,6 +77,12 @@ def synthetic(exe):
                         'hog = ALT.HOG\n; marker A\n', encoding='ascii')
                     (game / 'DESCENT.HOG').write_bytes(hog('ROOM.RDL', rdl))
                     probes = ['CUSTOM.MSN', 'ROOM.RDL', 'ALT.HOG', 'DESCENT.PIG', 'DESCENT.HOG']
+                elif profile == 'countdown':
+                    # Prepare the otherwise eligible non-turbo snapshot
+                    # in its matching level, before rebinding the receipt.
+                    left, reactor_rdl = countdown_fixture(0, 1)
+                    _, right, _ = edit(left, groups, noop)
+                    (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', reactor_rdl))
                 slot.write_bytes(left)
                 if restore:
                     source.write_bytes(right)
@@ -199,23 +205,31 @@ def synthetic(exe):
         # IDs, full hashes and resource manifest match the unsupported
         # snapshot. The receipt is NOT a substitute for the current
         # candidate profile, in any of the three rotation layouts.
-        def unsupported_footer(saves, game, request, source, offset, value):
+        def unsupported_word(saves, game, request, source, offset, value):
             paths = [saves / LEAVES[2], source if source else saves / LEAVES[0]]
             for path in paths:
                 data = bytearray(path.read_bytes())
-                struct.pack_into('<I', data, len(data)+offset, value)
+                struct.pack_into('<I', data, len(data)+offset if offset < 0 else offset, value)
                 path.write_bytes(data)
             return oracle_v3(k, saves, game, ['DESCENT.HOG', 'DESCENT.PIG', 'LEVEL01.RDL'],
                              request, source)
 
-        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000)):
+        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000),
+                              (-8, 0x00bada55), (-20, 0x00bada55)):
             for state in range(3):
                 for restore in (False, True):
                     trial(5, state=state, restore=restore,
-                          wire_change=lambda w,s,g,i,b: unsupported_footer(s,g,i,b,offset,value),
+                          wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,offset,value),
                           expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
                                     'resources': '0/0'},
                           category='coherent receipt unsupported footer held')
+        for state in range(3):
+            for restore in (False, True):
+                trial(5, state=state, restore=restore, profile='countdown',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,0x143b,0x80000000),
+                      expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                'resources': '0/0'},
+                      category='coherent receipt turbo countdown held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),

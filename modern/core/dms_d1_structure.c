@@ -43,7 +43,7 @@ typedef struct Reader {
     unsigned int stations;
     unsigned long player_object;
     unsigned long reactor_destroyed, reactor_seconds, game_time;
-    int boss_ai;
+    int boss_ai, turbo;
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
@@ -994,15 +994,30 @@ static int player_level(Reader *r, const unsigned char *p)
    STATE.C calls do_lunacy_on for any nonzero saved Lunacy value.
    AI.C can change difficulty and two robot parameter rows; the
    current resource checks cover the stored difficulty, not that
-   runtime-dependent transition. */
+   runtime-dependent transition. FVI.C/PHYSICS.C change traversable
+   portals in Ghosty mode; LASER.C replaces the scheduling interval
+   in rapid-fire mode. FUELCEN.C uses pre-clamp RealFrameTime for the
+   destroyed reactor countdown, which GAME.C doubles in turbo mode. */
 static void footer_profile(Reader *r, const unsigned char *footer)
 {
+    unsigned int i;
     if (le32(footer) != 0UL)
         r->report->section = "nonzero session ID";
     else if (le32(footer + 8U) == 0x00bada55UL)
         r->report->section = "active robot painting";
     else if (le32(footer + 20U) != 0UL)
         r->report->section = "active Lunacy";
+    else if (le32(footer + 16U) == 0x00bada55UL)
+        r->report->section = "active Ghosty mode";
+    else if (le32(footer + 4U) == 0x00bada55UL)
+        r->report->section = "active rapid fire";
+    else if (r->turbo && r->reactor_destroyed) {
+        /* No countdown consumer without a control-center station. */
+        for (i = 0U; i < r->stations; ++i)
+            if (r->station_type[i] == 3U) break;
+        if (i == r->stations) return;
+        r->report->section = "turbo reactor countdown";
+    }
     else return;
     r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
 }
@@ -1039,6 +1054,7 @@ static void parse(Reader *r)
     if (!between && r->references &&
         (!settings(r, prefix) || !player_level(r, prefix))) return;
     r->difficulty = (unsigned int)le32(prefix + 139U);
+    r->turbo = le32(prefix + 147U) != 0UL;
     if (r->integrated) {
         const char *error;
         dms_d1_integrated_checks_init(r->integrated, r->difficulty, &r->checks);

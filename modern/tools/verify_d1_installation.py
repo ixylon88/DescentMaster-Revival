@@ -50,6 +50,39 @@ def header(data, level=1, mission=b'', between=0):
     return out
 
 
+def countdown_fixture(turbo, destroyed, reactor=True):
+    """One segment, three objects, no walls, doors, or triggers."""
+    raw, _, rdl, _, _, _ = fixture(reactor=reactor)
+    data = header(raw)
+    struct.pack_into('<I', data, 0x143b, turbo)
+    timer = FIXED_END+4+3*264+12+36
+    struct.pack_into('<II', data, timer, destroyed, 30)
+    return bytes(data), rdl
+
+
+def timing_witness():
+    """Source-derived integer model only, not a game-frame simulation."""
+    # LASER.C: a loop whose initial deadline is one maximum FrameTime
+    # behind GameTime (no reset, no break, resources remain available).
+    gap = U//5
+    normal_wait, rapid_wait = U//4, U//25
+    assert (gap//normal_wait+1, gap//rapid_wait+1) == (1, 6)
+    assert list(range(0, gap+1, rapid_wait))[-1] == 13105
+    # GAME.C: copy the doubled value before clamping. FUELCEN.C uses
+    # that unclamped value, so crossing and even addition bounds differ.
+    elapsed = 9830
+    normal_real, turbo_real = elapsed, 2*elapsed
+    clamp = lambda v: min(U//5, max(U//150, v))
+    assert (clamp(normal_real), clamp(turbo_real)) == (9830, 13107)
+    threshold = 30*U
+    old = threshold-15000
+    assert old+normal_real < threshold <= old+turbo_real
+    limit = (1 << 31)-1
+    old = limit-normal_real
+    assert old+normal_real == limit < old+turbo_real
+    print('Timing model: 1 vs 6 deadlines; FrameTime 9830/13107, RealFrameTime 9830/19660; threshold and signed-add witnesses')
+
+
 def hog(entry, rdl):
     return b'DHF'+entry.encode().ljust(13, b'\0')+struct.pack('<I', len(rdl))+rdl
 
@@ -70,6 +103,7 @@ def contents(root):
 
 
 def synthetic(exe):
+    timing_witness()
     save, _, rdl, _, _, _ = fixture()
     data = header(save)
     pig = valid_pig()
@@ -167,6 +201,57 @@ def synthetic(exe):
         assert direct(exe, s, p, l) == (2, 3, 3, 0)
         stats['difficulty-dependent life-death witness'] += 3
         p.write_bytes(pig)
+        s.write_bytes(data)
+        # Exact magic only; low-word matches, high-word mismatches and
+        # mere truth values are not active. Exercise both fields jointly.
+        for rapid, ghost, section in (
+                (0x00bada55, 0, 'active rapid fire'),
+                (0, 0x00bada55, 'active Ghosty mode'),
+                (0x00bada55, 0x00bada55, 'active Ghosty mode'),
+                (0x80bada55, 0x80bada55, None),
+                (0x0000da55, 0x0000da55, None),
+                (1, 0xffffffff, None),
+                (0xffffffff, 1, None)):
+            mutant = bytearray(data)
+            struct.pack_into('<I', mutant, len(mutant)-20, rapid)
+            struct.pack_into('<I', mutant, len(mutant)-8, ghost)
+            s.write_bytes(mutant)
+            if section:
+                trial(5, 1, 2, 3, 0, section)
+                assert direct(exe, s, p, l) == (2, 3, 3, 0)
+                stats['physics/rapid profile holds'] += 1
+            else:
+                accepted(1, l)
+                stats['inactive magic controls'] += 1
+        # The turbo word is truth-tested, but only the destroyed type-3
+        # station consumes the unbounded pre-clamp time in this snapshot.
+        for reactor in (False, True):
+            for destroyed in (0, 1, 0x80000000):
+                for turbo in (0, 1, 2, 0x80000000, 0xffffffff):
+                    mutant, level = countdown_fixture(turbo, destroyed, reactor)
+                    s.write_bytes(mutant)
+                    l.write_bytes(level)
+                    if reactor and destroyed and turbo:
+                        trial(5, 1, 2, 3, 0, 'turbo reactor countdown')
+                        assert direct(exe, s, p, l) == (2, 3, 3, 0)
+                        stats['turbo countdown holds'] += 1
+                    else:
+                        accepted(1, l)
+                        stats['turbo/countdown controls'] += 1
+        # A complete active snapshot has the new hold; malformed data
+        # must retain earlier, more specific validation diagnostics.
+        active, level = countdown_fixture(1, 1)
+        l.write_bytes(level)
+        bad = bytearray(active)
+        struct.pack_into('<i', bad, FIXED_END+4+3*264+12+36+4, -32752)
+        for mutant, code, section in (
+                (active[:-1], 4, 'v7 footer'),
+                (active+b'\0', 6, 'end of file'),
+                (bad, 7, 'reactor countdown arithmetic')):
+            s.write_bytes(mutant)
+            trial(5, 1, 2, code, 0, section)
+            assert direct(exe, s, p, l) == (2, 3, code, 0)
+            stats['turbo earlier diagnostic precedence'] += 1
         s.write_bytes(data)
         l.write_bytes(translated(rdl, U//8))
         # Same mission, counts and plausible geometry, different level bytes.

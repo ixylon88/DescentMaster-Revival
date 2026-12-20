@@ -112,7 +112,9 @@ def synthetic(exe):
         # must pass the same profile check; no pair authorization.
         for offset, value, section in ((-24, 1, 'nonzero session ID'),
                                         (-16, 0x00bada55, 'active robot painting'),
-                                        (-4, 0x80000000, 'active Lunacy')):
+                                        (-4, 0x80000000, 'active Lunacy'),
+                                        (-8, 0x00bada55, 'active Ghosty mode'),
+                                        (-20, 0x00bada55, 'active rapid fire')):
             bad = bytearray(data)
             struct.pack_into('<I', bad, len(bad)+offset, value)
             staged.write_bytes(bad)
