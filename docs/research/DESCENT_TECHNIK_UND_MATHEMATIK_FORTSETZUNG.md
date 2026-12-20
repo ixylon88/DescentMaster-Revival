@@ -5167,7 +5167,7 @@ ausdrücklich zurückstellen; noch keine Codeänderung dafür.
 
 ## Lunacy: gespeicherte und effektive Schwierigkeit
 
-Nach PR #235, Issue #54. Der
+[PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236), Issue #54, nach PR #235. Der
 [Detailvertrag](../file-formats/D1_LUNACY_PROFILE.md) enthält
 die genaue Originalquellenzuordnung mit Git-Blob-IDs, die
 Testaufrufe und den abgegrenzten neuen Profil-Hold.
@@ -5225,9 +5225,21 @@ und drei Beobachtungen des Zeilen-Gegenbeweises.
 Je sechs Footer-Holds in direkter und gehaltener Review und
 Recovery-Paarprüfung; 33 Paarbeobachtungen mit 58 direkten
 Kandidatenvergleichen. Guarded-Stage und Streaming-Matrizen
-grün; Python-Syntax und SVG geprüft. Die erweiterten nativen
-Matrizen werden in CI separat überprüft; noch keine neuen
-Originalspieltests oder Produktionsfreigabe.
+grün; Python-Syntax und SVG geprüft.
+Code-Commit `8c9645594a4d731d325b1c4c00c10d8ae3a948c0`:
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069014)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075/job/156358150003):
+410/410 Strukturprüfungen, je sechs Footer-Holds in gehaltener
+Review und Recovery-Paarprüfung. Zwölf neue Preflight-Holds
+(je drei in V2/V3-Vorbereitung und -Aktivierung; je neun
+Footer-Holds insgesamt) vor Stage-/Receipt-Ablage oder Move.
+Sechs neue Holds trotz konsistenter V3-Receipt-Evidenz
+(drei Rotationszustände × Save/Restore; 18 Footer-Holds
+insgesamt); vollständige synthetische Byte-/ID-Prüfungen
+bestanden. Fähigkeit 805/805 und Verzeichniskettenmatrix
+51/51 weiterhin grün. Keine neuen Originalspieltests
+oder Produktionsfreigabe.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

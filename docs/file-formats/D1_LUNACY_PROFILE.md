@@ -1,6 +1,6 @@
 # D1 Registered: Lunacy and effective difficulty
 
-Refs #54; follows [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).
+Refs #54; [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236) follows [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).
 The following is a restriction of the supported snapshot profile, not a
 claim that an original Lunacy save is malformed.
 
@@ -63,7 +63,7 @@ The synthetic installation test uses the same generated RDL,
 PIG and object at every observation except the explicit
 difficulty/footer bytes. A generic finite-lived object (raw type 11,
 controller 0) has an
-overlaid explosion parent is physical slot 350 (outside 0–349).
+overlaid explosion parent at physical slot 350 (outside 0–349).
 For its physical weapon row 29 the impact clip is valid,
 damage radius is nonzero and the five signed raw strength
 values are (0,0,0,0,1). The life-death check uses positive strength
@@ -123,9 +123,28 @@ activation matrices with three additional preflight observations
 per invocation (original, Restore source and Restore original),
 and the V3 recovery matrix with six additional observations
 (three layouts × Save/Restore), using independent, consistent
-receipt evidence and full byte/identity comparisons. Native results
-will be recorded after CI; not claimed from the Linux execution.
-No private data or new original-game round trips.
+receipt evidence and full byte/identity comparisons. Native CI on implementation commit
+`8c9645594a4d731d325b1c4c00c10d8ae3a948c0`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075)
+(GCC/Linux and MSVC/x86) and
+[legacy Win32 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069014)
+passed. The [MSVC native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075/job/156358150003)
+confirms 410/410 structure checks and six footer holds each in
+guarded review and recovery-pair testing.
+
+| Native matrix | Additional Lunacy holds | All footer holds | Total observations |
+|---|---:|---:|---:|
+| V2 continuous preparation | 3 | 9 | 83 |
+| V3 continuous preparation | 3 | 9 | 139 |
+| V2 forward activation | 3 | 9 | 87 |
+| V3 forward activation | 3 | 9 | 164 |
+| V3 read-only recovery with coherent receipts | 6 | 18 | 203 |
+
+In all twelve new native preflight observations no Stage or receipt
+was created and no move performed. All six new coherent-receipt
+recovery observations held. Complete byte and identity snapshots
+were checked; prior capability 805/805 and transaction ancestry
+51/51 passed. No private data or new original-game round trips.
 
 Next semantic item: qualify how the remaining physics/timing
 cheat flags affect relevant consumer predicates; do not make

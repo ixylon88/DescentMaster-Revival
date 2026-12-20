@@ -283,7 +283,7 @@ before using the editor.
 
 ### Current engineering status and roadmap
 
-*Status: 19 December 2026, through [PR #235](https://github.com/ixylon88/DescentMaster-Revival/pull/235).*
+*Status: 20 December 2026, through [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236).*
 
 The immediate milestone is a fully validated write path for D1 Registered
 DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
@@ -321,9 +321,11 @@ These results do not certify the production editor or every filesystem.
 The [Lunacy profile](docs/file-formats/D1_LUNACY_PROFILE.md) adds an
 explicit unsupported hold for any nonzero saved Lunacy word: the original
 activation can change effective difficulty and two AI parameter rows.
-410 local structure checks and a synthetic difficulty-dependent
-resource witness passed; zero remains eligible for incomplete review,
-not write authorization.
+410 structure checks, a synthetic difficulty-dependent resource
+witness, twelve new native preflight holds and six new coherent-receipt
+recovery holds passed in
+[PR #236 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50672069075).
+Zero remains eligible for incomplete review, not write authorization.
 
 **Next steps, in proposed order:**
 
