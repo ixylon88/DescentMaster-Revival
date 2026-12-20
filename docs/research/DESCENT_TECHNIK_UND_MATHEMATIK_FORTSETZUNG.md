@@ -5338,6 +5338,89 @@ Turbo-Fälle. Vollständige synthetische Byte-/ID-Prüfungen bestanden.
 Fähigkeit 805/805 und Verzeichniskettenmatrix 51/51 weiterhin grün.
 Keine neuen privaten Referenz- oder Originalspieltests.
 
+## Gemeinsame Reaktor-Countdown-Arithmetik: unsichtbarer Reaktor im Boss-Level
+
+Der Hinweis des Nutzers auf Level 27 führt zu einer wichtigen
+Unterscheidung: das sichtbare Reaktorobjekt, die Typ-3-Station
+und der gemeinsame Zerstörungszustand sind nicht identisch.
+Im Einzelspielermodus blendet die
+[Levelinitialisierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C#L348-L405)
+bei vorhandenem Boss und Reaktor das Objekt durch OBJ_GHOST
+und RT_NONE aus, setzt present = 0 und die tote Objektreferenz
+auf −1. Der [Boss-Tod](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2433-L2437)
+ruft die gemeinsame Zerstörung ohne Objektzeiger auf.
+Das [gemeinsame Verfahren](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C#L207-L229)
+schaltet die verknüpften Wände um und setzt das globale
+Zerstörungswort vor der Präsenzprüfung. Die Typ-3-Stationen
+laufen davon unabhängig: entscheidend ist das Zerstörungswort,
+nicht der sichtbare Reaktor oder die Referenz auf sein totes Objekt.
+Das erklärt die Erinnerung an unsichtbare Reaktoren; Level 27
+selbst wurde in diesem Schritt nicht mit Originaldaten geprüft.
+
+![Physisches oder unsichtbares Reaktorobjekt, gemeinsamer Countdown und Timergrenzen](figures/d1-reactor-countdown-arithmetic.svg)
+
+Sei Q = 65536, d ∈ {0, 1, 2, 3, 4} der gespeicherte
+Schwierigkeitsgrad, C = (50−5d)Q, T der rohe
+16.16-Stations-Timer (+20 im 40-Byte-Record).
+Im [Countdown-Verfahren](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L786-L872)
+ist T′ = T + R mit R = RealFrameTime (vor der gewöhnlichen
+FrameTime-Klemmung). Die globalen Restsekunden werden als
+50−5d−⌊T′/Q⌋ neu bestimmt; bei mehreren Stationen nacheinander,
+also keine zwangsläufige Gleichheit von gespeichertem Sekundenwort
+und allen Stationstimerwerten. Der Timer startet mit rohem −1,
+nicht mit −Q oder 0.
+
+Vor der Schwelle enthält die Quelle das anschließend
+überschriebene Zwischenprodukt 327680·⌊T′/Q⌋·(FrameTime & 15).
+Für alle 16 möglichen Nibble-Werte konservativ:
+436·327680·15 = 2143027200 passt in die negative signed-32-Grenze;
+437·327680·15 = 2147942400 nicht. Die positive Seite ist vor
+der Schwelle auf 49 Ganzsekunden begrenzt. Die nachfolgende
+Division durch 42598 und Größe ×10 sind in ihrem Zweig
+enthalten. Ab der Schwelle muss (T′−C)·16 darstellbar sein,
+also T′−C ≤ 0x07ffffff. Die spätere Palette-/Todesprüfung
+schützt die vorgelagerte Multiplikation nicht.
+
+Daraus folgt der bedingte konservative Snapshot-Bereich
+**L = −436Q ≤ T ≤ U(d) = C + 0x07ffffff**.
+Für 0 ≤ R ≤ U(d)−T passen Addition und untersuchte
+Stationszweige im mathematischen Modell. Bei T = U(d) bleibt
+kein Spielraum für positives R. Unterhalb von L ist die
+Zurückstellung konservativ: der überschreibende Ausdruck
+kann wegoptimiert oder für einzelne Nibbles dennoch unkritisch
+sein. Oberhalb U(d) passt keine nichtnegative Addition mehr
+in die definierte Flash-Grenze. Das ist keine Aussage über
+tatsächliche Maschineninstruktionen des Originalprogramms;
+R lässt sich auch ohne Turbo nicht aus dem Snapshot begrenzen.
+
+C89 prüft die bereits gestreamte Station mit einem zusätzlichen
+Bool-Wert (keine neuen Reads, keine Heap-Allokation).
+Bei zerstört ≠ 0 wird jede Typ-3-Station berücksichtigt.
+Frühere Dead-Object- und Restsekunden-Fehler behalten Vorrang;
+neuer REFERENCE (7): `reactor station timer arithmetic`.
+Formansicht, inaktive Stationen und andere Typen bleiben
+unverändert, die separate Turbo-Profilgrenze ebenfalls.
+Keine Normalisierung, kein neuer Receipt-Inhalt und keine
+produktive Schreibfreigabe. Vollständige Quellen-/Blob-Referenzen,
+Formeln und Reproduktion im
+[Detailvertrag](../file-formats/D1_REACTOR_COUNTDOWN_ARITHMETIC.md).
+
+Lokal GCC 14.2.0 strikt C89/UBSan: 445/445 Strukturprüfungen,
+130 Installationsbeobachtungen (15 neue Holds, 20 unvollständige
+Kontrollen), 69 neue Streaming-Fälle inklusive fünf
+Schwierigkeitsgraden, inaktiver Stationen, synthetischem
+Ghost-Reaktor und zwei Stationen. Direkte/Guarded-Review,
+37 Recovery-Paarbeobachtungen / 66 Kandidatenvergleiche und
+Guarded-Stage bestanden. Byte-Erhaltung geprüft. Die native
+V2/V3-Vorbereitung bzw. -Aktivierung erhält jeweils drei
+neue Preflight-Hold-Fälle; kohärente V3-Receipts sechs Fälle
+(3 Zustände × Save/Restore). CI-Befund separat nach Ausführung.
+Keine neuen privaten Referenz- oder Originalspieltests.
+
+Nächster konkreter Verbraucher: die Rotationsgeschwindigkeits-
+Addition beim Schütteln des Spielerschiffs durch den Countdown,
+einschließlich mehrerer nacheinander ausgeführter Stationen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

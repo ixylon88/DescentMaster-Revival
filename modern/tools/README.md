@@ -3806,3 +3806,22 @@ The existing guarded review, recovery pair, V2/V3 native preflight
 and V3 coherent-receipt recovery scripts extend the corresponding
 matrices. See [physics/timing contract](../../docs/file-formats/D1_PHYSICS_TIMING_PROFILE.md).
 No full frame simulation, new real game data or production authorization.
+
+
+### D1 shared reactor station timer regression
+
+Reuse the strict C89 structure diagnostic build in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+Run the existing installation and streaming scripts:
+
+    python3 modern/tools/verify_d1_installation.py <structure-executable>
+    python3 modern/tools/verify_d1_streaming_positions.py <structure-executable> --self-test
+
+GCC 14.2.0/UBSan: 445 structure checks, 130 installation observations
+(15 new station timer holds, 20 new incomplete controls), 69 new
+streaming station tests across all difficulties, dormant/ghost and
+multiple-station fixtures. The existing native V2/V3 preparation and
+activation scripts each add three station timer holds, and coherent
+V3 receipt recovery adds six. See the [timer contract](../../docs/file-formats/D1_REACTOR_COUNTDOWN_ARITHMETIC.md)
+for exact source blobs, signed boundaries and conditional elapsed-time
+model. No new private game-data tests or production authorization.

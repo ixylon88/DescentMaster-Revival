@@ -50,13 +50,16 @@ def header(data, level=1, mission=b'', between=0):
     return out
 
 
-def countdown_fixture(turbo, destroyed, reactor=True):
+def countdown_fixture(turbo, destroyed, reactor=True, *, elapsed=0, difficulty=0):
     """One segment, three objects, no walls, doors, or triggers."""
     raw, _, rdl, _, _, _ = fixture(reactor=reactor)
     data = header(raw)
+    struct.pack_into('<I', data, 0x1433, difficulty)
     struct.pack_into('<I', data, 0x143b, turbo)
     timer = FIXED_END+4+3*264+12+36
     struct.pack_into('<II', data, timer, destroyed, 30)
+    if reactor:
+        struct.pack_into('<i', data, timer+8+4+42+4+20, elapsed)
     return bytes(data), rdl
 
 
@@ -238,6 +241,26 @@ def synthetic(exe):
                     else:
                         accepted(1, l)
                         stats['turbo/countdown controls'] += 1
+        # Both selected-installation and direct paths consume the shared
+        # reference predicate before the later turbo profile hold.
+        for difficulty in range(5):
+            upper = (50-5*difficulty)*U+((1 << 31)-1)//16
+            for elapsed, destroyed, turbo, reject in (
+                    (-436*U-1, 1, 0, True), (-436*U, 1, 0, False),
+                    (-1, 1, 0, False), (upper, 1, 0, False),
+                    (upper+1, 1, 0, True), (upper+1, 0, 0, False),
+                    (upper+1, 1, 1, True)):
+                mutant, level = countdown_fixture(turbo, destroyed, elapsed=elapsed,
+                                                  difficulty=difficulty)
+                s.write_bytes(mutant)
+                l.write_bytes(level)
+                if reject:
+                    trial(5, 1, 2, 7, 0, 'reactor station timer arithmetic')
+                    assert direct(exe, s, p, l) == (2, 3, 7, 0)
+                    stats['station timer holds'] += 1
+                else:
+                    accepted(1, l)
+                    stats['station timer controls'] += 1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

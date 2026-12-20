@@ -43,7 +43,7 @@ typedef struct Reader {
     unsigned int stations;
     unsigned long player_object;
     unsigned long reactor_destroyed, reactor_seconds, game_time;
-    int boss_ai, turbo;
+    int boss_ai, turbo, reactor_station_time_bad;
     DmsD1AiReferences ai;
     DmsD1ObjectRefs object_refs;
     const DmsD1PigMetadata *resources;
@@ -217,7 +217,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     unsigned long index)
 {
     unsigned int i, n, flags, side, front, back;
-    unsigned long link;
+    unsigned long link, timer;
     const char *error;
     switch (kind) {
         case OBJECT:
@@ -422,6 +422,19 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             for (i = 0U; i < index; ++i) {
                 if (r->station_segment[i] == r->station_segment[index])
                     return reference_error(r);
+            }
+            /* FUELCEN.C ticks every destroyed type-3 station, even
+               on boss levels without a visible reactor object.
+               Bound the saved signed Timer for nonnegative elapsed
+               time, including the overwritten size expression and
+               post-threshold flash multiplication. Future elapsed
+               time still needs independent headroom. */
+            if (link == 3UL && r->reactor_destroyed) {
+                timer = le32(p + 20U);
+                if ((timer >= 0x80000000UL && timer < 0xfe4c0000UL) ||
+                    (timer < 0x80000000UL &&
+                     timer > (50UL - 5UL*r->difficulty)*65536UL + 0x07ffffffUL))
+                    r->reactor_station_time_bad = 1;
             }
             break;
         default: break;
@@ -799,6 +812,10 @@ static int reactor_state(Reader *r)
             }
         }
     }
+    if (r->reactor_station_time_bad) {
+        r->report->section = "reactor station timer arithmetic";
+        return reference_error(r);
+    }
     return 1;
 }
 
@@ -1117,7 +1134,7 @@ static DmsD1StructureStatus check(const char *path,
     memset(r.door_seen, 0, sizeof(r.door_seen));
     r.segments = segments;
     r.walls = r.required_triggers = 0U;
-    r.boss_ai = 0;
+    r.boss_ai = r.reactor_station_time_bad = 0;
     r.report = report;
     r.status = DMS_D1_STRUCTURE_OK;
     parse(&r);

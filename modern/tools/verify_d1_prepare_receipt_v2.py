@@ -524,6 +524,13 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight': '0/3'}, hold_category='turbo countdown preflight holds')
         trial(8, restore=True, left=quiet, source_data=turbo, setup=reactor_context,
               expected={'preflight': '0/3'}, hold_category='turbo countdown preflight holds')
+        bad_clock, _ = countdown_fixture(0, 1, elapsed=(1 << 31)-1)
+        trial(8, left=bad_clock, setup=reactor_context, expected={'preflight': '3/0'},
+              hold_category='station timer preflight holds')
+        trial(8, restore=True, left=bad_clock, source_data=quiet, setup=reactor_context,
+              expected={'preflight': '0/3'}, hold_category='station timer preflight holds')
+        trial(8, restore=True, left=quiet, source_data=bad_clock, setup=reactor_context,
+              expected={'preflight': '0/3'}, hold_category='station timer preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))
