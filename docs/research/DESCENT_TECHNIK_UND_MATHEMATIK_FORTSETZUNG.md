@@ -5338,7 +5338,7 @@ Turbo-Fälle. Vollständige synthetische Byte-/ID-Prüfungen bestanden.
 Fähigkeit 805/805 und Verzeichniskettenmatrix 51/51 weiterhin grün.
 Keine neuen privaten Referenz- oder Originalspieltests.
 
-## Gemeinsame Reaktor-Countdown-Arithmetik: unsichtbarer Reaktor im Boss-Level
+## Gemeinsame Reaktor-Countdown-Arithmetik: unsichtbarer Reaktor im Boss-Level (PR #239)
 
 Der Hinweis des Nutzers auf Level 27 führt zu einer wichtigen
 Unterscheidung: das sichtbare Reaktorobjekt, die Typ-3-Station
@@ -5414,7 +5414,16 @@ Ghost-Reaktor und zwei Stationen. Direkte/Guarded-Review,
 Guarded-Stage bestanden. Byte-Erhaltung geprüft. Die native
 V2/V3-Vorbereitung bzw. -Aktivierung erhält jeweils drei
 neue Preflight-Hold-Fälle; kohärente V3-Receipts sechs Fälle
-(3 Zustände × Save/Restore). CI-Befund separat nach Ausführung.
+(3 Zustände × Save/Restore). Code-Commit `166f30a10cfbbe42b71adc130595dd9c49935986`:
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347320)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347253)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347320/job/156419112987):
+445/445 Strukturprüfungen, 12 neue Preflight-Holds
+vor Stage-/Receipt-Ablage oder Move. Gesamtbeobachtungen:
+V2/V3-Vorbereitung 95/151, V2/V3-Aktivierung 99/176,
+lesendes V3-Recovery 227 einschließlich sechs neuer Holds
+trotz kohärenter Receipt-Evidenz. Synthetische Byte- und
+Identitätsprüfungen bestanden.
 Keine neuen privaten Referenz- oder Originalspieltests.
 
 Nächster konkreter Verbraucher: die Rotationsgeschwindigkeits-

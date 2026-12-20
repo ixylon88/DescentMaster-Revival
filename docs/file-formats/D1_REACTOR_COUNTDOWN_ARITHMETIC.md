@@ -1,5 +1,7 @@
 # D1 Registered v7: shared reactor countdown station arithmetic
 
+[PR #239](https://github.com/ixylon88/DescentMaster-Revival/pull/239), continuing [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
+
 This is a deliberately bounded **snapshot predicate**, not a countdown
 simulation, proof of future timing, identification of the original
 installation, or authorization to write. It extends the
@@ -118,8 +120,24 @@ independent minimal test, not original level data.
 Native matrices extend V2/V3 preparation and activation with three
 held preflights each (Save, Restore current, Restore source) and V3
 coherent receipt recovery by six observations (three rotation states
-× Save/Restore). CI results are separate from local tests.
-No new private or original-game tests.
+× Save/Restore). CI on implementation commit `166f30a10cfbbe42b71adc130595dd9c49935986`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347320)
+(GCC/Linux and MSVC/x86) and
+[legacy Open Watcom/x86 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347253)
+passed. The [MSVC native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50691347320/job/156419112987)
+reports 445/445 structure checks and:
+
+| Native matrix | New station timer holds | Total observations |
+|---|---:|---:|
+| V2 continuous preparation | 3 | 95 |
+| V3 continuous preparation | 3 | 151 |
+| V2 forward activation | 3 | 99 |
+| V3 forward activation | 3 | 176 |
+| V3 coherent receipt recovery | 6 | 227 |
+
+All 12 new native preflight holds preceded Stage/receipt creation or
+rotation; all six coherent-receipt cases held. The fixtures compare
+input bytes and identities. No new private or original-game tests.
 
 Next: bound the active countdown's rotation-velocity additions
 (the rumble), including sequential stations. Other timer consumers,
