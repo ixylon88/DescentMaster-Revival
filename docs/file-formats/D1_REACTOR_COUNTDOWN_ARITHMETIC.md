@@ -139,7 +139,8 @@ All 12 new native preflight holds preceded Stage/receipt creation or
 rotation; all six coherent-receipt cases held. The fixtures compare
 input bytes and identities. No new private or original-game tests.
 
-Next: bound the active countdown's rotation-velocity additions
-(the rumble), including sequential stations. Other timer consumers,
+Follow-up: [countdown rotation-velocity arithmetic](D1_REACTOR_ROTATION_ARITHMETIC.md)
+bounds X/Z additions for the conditional uninterrupted station pass.
+Ordinary player rotation integration, other timer consumers,
 resource/geometry effects and future timing remain open. The
 ordinary write-path roadmap is unchanged.

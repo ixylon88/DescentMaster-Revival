@@ -41,7 +41,7 @@ typedef struct Reader {
     unsigned int station_segment[50];
     unsigned char station_type[50];
     unsigned int stations;
-    unsigned long player_object;
+    unsigned long player_object, player_rotvel_x, player_rotvel_z;
     unsigned long reactor_destroyed, reactor_seconds, game_time;
     int boss_ai, turbo, reactor_station_time_bad;
     DmsD1AiReferences ai;
@@ -239,6 +239,11 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                     r->status = DMS_D1_STRUCTURE_RESOURCE;
                     return 0;
                 }
+                /* FUELCEN.C accesses these raw movement-union words
+                   unconditionally when the station countdown is active.
+                   Bias signed encodings for later headroom comparisons. */
+                r->player_rotvel_x = le32(p + 130U) ^ 0x80000000UL;
+                r->player_rotvel_z = le32(p + 138U) ^ 0x80000000UL;
             }
             if (!dms_d1_object_record(&r->object_refs, r->objects, (unsigned int)index, p))
                 return reference_error(r);
@@ -780,11 +785,38 @@ static int reactor_timer(Reader *r)
     return 1;
 }
 
+/* Conditional snapshot envelope for an uninterrupted rumble pass.
+   The first station uses the saved seconds; any subsequent station
+   in the same still-active countdown follows T' with flash <= 64,
+   hence seconds >= -4. The death/level transition is not simulated.
+   fixmul uses signed IMUL and SHRD 16: the endpoints are asymmetric.
+   Caller has already checked the first seconds/range and station timers. */
+static int reactor_rotation(Reader *r, unsigned int active)
+{
+    unsigned long deficit, amplitude, down, up;
+    if (!active) return 1;
+    if (r->reactor_seconds >= 0x80000000UL)
+        deficit = 16UL + (0xffffffffUL - r->reactor_seconds + 1UL);
+    else
+        deficit = r->reactor_seconds < 16UL ? 16UL - r->reactor_seconds : 0UL;
+    amplitude = 12288UL + 2048UL*deficit;
+    down = amplitude/4UL + (active-1UL)*13312UL;
+    up = amplitude/4UL - (amplitude+65535UL)/65536UL +
+        (active-1UL)*13311UL;
+    if (r->player_rotvel_x < down || r->player_rotvel_z < down ||
+        r->player_rotvel_x > 0xffffffffUL-up ||
+        r->player_rotvel_z > 0xffffffffUL-up) {
+        r->report->section = "reactor rotation arithmetic";
+        return reference_error(r);
+    }
+    return 1;
+}
+
 static int reactor_state(Reader *r)
 {
     unsigned char record[20];
     unsigned long object;
-    unsigned int i;
+    unsigned int i, active = 0U;
     r->report->section = "reactor state";
     if (!take(r, record, sizeof(record))) return 0;
     if (!r->references) return 1;
@@ -803,20 +835,19 @@ static int reactor_state(Reader *r)
     /* FUELCEN.C clamps fc above 16 and evaluates 65536*(16-fc)
        before dividing by 32. Negative fc below -32751 exceeds signed
        32-bit range. Only an active type-3 station executes this path. */
-    if (r->reactor_destroyed && r->reactor_seconds >= 0x80000000UL &&
+    if (r->reactor_destroyed)
+        for (i = 0U; i < r->stations; ++i)
+            if (r->station_type[i] == 3U) ++active;
+    if (active && r->reactor_seconds >= 0x80000000UL &&
         r->reactor_seconds < 0xffff8011UL) {
-        for (i = 0U; i < r->stations; ++i) {
-            if (r->station_type[i] == 3U) {
-                r->report->section = "reactor countdown arithmetic";
-                return reference_error(r);
-            }
-        }
+        r->report->section = "reactor countdown arithmetic";
+        return reference_error(r);
     }
     if (r->reactor_station_time_bad) {
         r->report->section = "reactor station timer arithmetic";
         return reference_error(r);
     }
-    return 1;
+    return reactor_rotation(r, active);
 }
 
 /* AI.C executes these expressions for a boss in its death sequence.
@@ -1135,6 +1166,7 @@ static DmsD1StructureStatus check(const char *path,
     r.segments = segments;
     r.walls = r.required_triggers = 0U;
     r.boss_ai = r.reactor_station_time_bad = 0;
+    r.player_rotvel_x = r.player_rotvel_z = 0UL;
     r.report = report;
     r.status = DMS_D1_STRUCTURE_OK;
     parse(&r);

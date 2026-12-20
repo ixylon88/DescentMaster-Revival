@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+ <defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9Z" fill="#435a73"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#19344e;font-size:17px}.title{font-size:24px;font-weight:bold}.b{font-weight:bold}.small{font-size:15px}.line{fill:none;stroke:#435a73;stroke-width:2;marker-end:url(#arrow)}.card{fill:#fff;stroke:#89a3b8;stroke-width:1.5}.blue{fill:#e2eef8;stroke:#6f99bd;stroke-width:1.5}.green{fill:#e2f1e7;stroke:#71a58a;stroke-width:1.5}.amber{fill:#fff0d9;stroke:#c99551;stroke-width:1.5}.muted{fill:#607a91}</style>
+ </defs>
+ <rect width="1000" height="680" rx="14" fill="#f6f9fc"/>
+ <text x="32" y="39" class="title">Reaktor-Countdown: zwei zufällige Rotationsimpulse</text>
+ <rect x="34" y="64" width="932" height="180" rx="10" class="card"/>
+ <!-- Original schematic, not a game asset. -->
+ <g transform="translate(190 153)">
+  <path d="M-65 41 L-25 -45 L0 -74 L25 -45 L65 41 L0 20Z" fill="#dbe9f5" stroke="#7199bf" stroke-width="2"/>
+  <path d="M-15 -28 L0 -52 L15 -28 L0 -21Z" fill="#7199bf"/>
+  <path d="M-110 0 H110" stroke="#417b9e" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M0 65 V-78" stroke="#417b9e" stroke-width="2" marker-end="url(#arrow)"/>
+  <circle r="18" fill="none" stroke="#73899a" stroke-dasharray="4 4"/>
+  <circle r="3" fill="#73899a"/>
+  <text x="116" y="-7" class="b">X</text>
+  <text x="12" y="-72" class="b">Z</text>
+  <text x="-5" y="46" class="small">Y</text>
+ </g>
+ <rect x="340" y="79" width="610" height="47" rx="8" class="blue"/>
+ <text x="645" y="99" text-anchor="middle" class="b">A(s) = 12288 + 2048 · (16 − min(s, 16))</text>
+ <text x="645" y="119" text-anchor="middle" class="small">s = gespeicherte Restsekunden beim ersten Aufruf</text>
+ <rect x="340" y="137" width="295" height="69" rx="8" class="green"/>
+ <text x="487" y="160" text-anchor="middle" class="b">X: Pitch</text>
+ <text x="487" y="183" text-anchor="middle" class="small">vₓ + k(s, rₓ)</text>
+ <rect x="655" y="137" width="295" height="69" rx="8" class="green"/>
+ <text x="802" y="160" text-anchor="middle" class="b">Z: Bank</text>
+ <text x="802" y="183" text-anchor="middle" class="small">v_z + k(s, r_z)</text>
+ <text x="645" y="229" text-anchor="middle" class="small muted">Y: Heading bleibt durch diesen Verbraucher unverändert.</text>
+ <rect x="34" y="260" width="932" height="121" rx="10" class="card"/>
+ <text x="54" y="288" class="b">Ein Impuls: k = ⌊(r − 16384) A / 65536⌋, r ∈ [0, 32767]</text>
+ <path d="M115 330 H885" stroke="#79a2c2" stroke-width="5"/>
+ <path d="M115 318 V342 M500 318 V342 M885 318 V342" stroke="#435a73" stroke-width="2"/>
+ <text x="115" y="311" text-anchor="middle" class="small">r = 0</text>
+ <text x="500" y="311" text-anchor="middle" class="small">r = 16384</text>
+ <text x="885" y="311" text-anchor="middle" class="small">r = 32767</text>
+ <text x="115" y="362" text-anchor="middle" class="small">−A/4</text>
+ <text x="500" y="362" text-anchor="middle" class="small">0</text>
+ <text x="885" y="362" text-anchor="middle" class="small">A/4 − ⌈A/Q⌉</text>
+ <rect x="34" y="397" width="932" height="127" rx="10" class="card"/>
+ <text x="54" y="425" class="b">Mehrere Stationen: nur im selben fortgesetzten Countdown</text>
+ <rect x="54" y="444" width="260" height="60" rx="9" class="blue"/>
+ <text x="184" y="468" text-anchor="middle" class="b">Station 1</text>
+ <text x="184" y="490" text-anchor="middle" class="small">gespeichertes s</text>
+ <path d="M314 474 H352" class="line"/>
+ <rect x="357" y="444" width="286" height="60" rx="9" class="amber"/>
+ <text x="500" y="468" text-anchor="middle" class="b">Timer / Flash</text>
+ <text x="500" y="490" text-anchor="middle" class="small">bei Fortsetzung: s_neu ≥ −4</text>
+ <path d="M643 474 H682" class="line"/>
+ <rect x="687" y="444" width="259" height="60" rx="9" class="green"/>
+ <text x="816" y="468" text-anchor="middle" class="b">Station 2 … n</text>
+ <text x="816" y="490" text-anchor="middle" class="small">je [−13312, +13311]</text>
+ <rect x="34" y="540" width="932" height="108" rx="10" class="green"/>
+ <text x="500" y="567" text-anchor="middle" class="b">Spielraum für X und Z: INT32_MIN + D ≤ v ≤ INT32_MAX − P</text>
+ <text x="500" y="590" text-anchor="middle" class="small">D = A/4 + (n−1)·13312;   P = A/4 − ⌈A/Q⌉ + (n−1)·13311</text>
+ <text x="500" y="618" text-anchor="middle" class="small">Bedingtes Modell: keine früheren / dazwischenliegenden Geschwindigkeitsänderungen.</text>
+ <text x="500" y="637" text-anchor="middle" class="small">Keine Laufzeitsimulation, kein Nachweis einer Schreibfreigabe.</text>
+</svg>

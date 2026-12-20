@@ -3825,3 +3825,25 @@ activation scripts each add three station timer holds, and coherent
 V3 receipt recovery adds six. See the [timer contract](../../docs/file-formats/D1_REACTOR_COUNTDOWN_ARITHMETIC.md)
 for exact source blobs, signed boundaries and conditional elapsed-time
 model. No new private game-data tests or production authorization.
+
+
+### D1 countdown rotation-velocity regression
+
+Reuse the strict C89 structure diagnostic build in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+Run the existing installation and streaming scripts:
+
+    python3 modern/tools/verify_d1_installation.py <structure-executable>
+    python3 modern/tools/verify_d1_streaming_positions.py <structure-executable> --self-test
+
+GCC 14.2.0/UBSan: 445/445 structure checks, 149 installation
+observations (9 new rotation holds, 10 new incomplete controls),
+91 new streaming rotation observations (X/Z limits, Y/other-object
+controls, hidden reactor, two/50 stations), plus all 15-bit RNG
+values exhausted for eight inputs in the independent endpoint model. The existing native
+V2/V3 preparation/activation scripts each add three rotation holds;
+V3 coherent receipt recovery adds six. See the
+[rotation contract](../../docs/file-formats/D1_REACTOR_ROTATION_ARITHMETIC.md)
+for exact source blobs, sequential-state bounds, and the conditional
+snapshot assumptions. No private inputs, full simulation or new
+production write support.

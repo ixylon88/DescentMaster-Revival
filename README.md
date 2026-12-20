@@ -339,6 +339,10 @@ now also handles boss-style hidden reactors and multiple control-center
 stations independently of the visible object. It bounds signed
 elapsed/flash arithmetic conditionally on next-frame headroom, not
 future elapsed time. The raw initial Timer of -1 remains valid.
+The [countdown rotation-velocity predicate](docs/file-formats/D1_REACTOR_ROTATION_ARITHMETIC.md)
+also reserves asymmetric signed headroom in X/Z for the current
+seconds word and consecutive active stations. Earlier movement and
+future frames are not simulated; no write authorization.
 
 **Next steps, in proposed order:**
 
@@ -347,7 +351,7 @@ future elapsed time. The raw initial Timer of -1 remains valid.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with countdown rotation-velocity additions and other timer arithmetic;
+   Continue with ordinary rotation integration and other physics/timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.

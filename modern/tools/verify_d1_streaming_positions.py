@@ -501,6 +501,101 @@ def reactor_self_test(exe):
     print(f'11 reactor active-reference/arithmetic and {cases} station timer integration cases; byte preservation passed')
 
 
+def rotation_bounds(seconds, stations=1):
+    """Independent model: signed product shifted right 16, exact RNG endpoints."""
+    def kick(s, r):
+        amplitude = 3*U//16 + U*(16-min(s,16))//32
+        return (r-16384)*amplitude//U
+    low = kick(seconds, 0) + (stations-1)*kick(-4, 0)
+    high = kick(seconds, 32767) + (stations-1)*kick(-4, 32767)
+    return -(1 << 31)-low, (1 << 31)-1-high
+
+
+def reactor_rotation_self_test(exe):
+    seconds_cases = (-32751, -64, -4, 0, 15, 16, 30, (1 << 31)-1)
+    # Exhaustively evaluate the independent 15-bit RNG domain; compare
+    # against the endpoint model used to generate boundary mutations.
+    for seconds in seconds_cases:
+        amplitude = 3*U//16 + U*(16-min(seconds,16))//32
+        kicks = [(r-16384)*amplitude//U for r in range(32768)]
+        lo, hi = rotation_bounds(seconds)
+        assert lo == -(1 << 31)-min(kicks) and hi == (1 << 31)-1-max(kicks)
+    assert rotation_bounds(30) == (-(1 << 31)+3072, (1 << 31)-1-3071)
+    assert rotation_bounds(-4) == (-(1 << 31)+13312, (1 << 31)-1-13311)
+    assert rotation_bounds(-32751) == (-(1 << 31)+16779776, (1 << 31)-1-16778751)
+    # The first post-threshold value causing flash >64 also stops the
+    # same active countdown; the preceding tick yields seconds == -4.
+    c = 50*U
+    edge = c+65*U//16
+    assert (edge-1-c)*16//U == 64 and (edge-c)*16//U == 65
+    assert 50-(edge-1)//U == -4
+    cases = 0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        player = FIXED_END+4
+        section = 'reactor rotation arithmetic'
+
+        def trial(base, pig, rdl, timer, stations, seconds, x, y, z,
+                  reject=None, destroyed=1, nonlocal_x=0, ghost=False):
+            nonlocal cases
+            raw = bytearray(base)
+            raw[player+11] = 1  # physical local player, positive mass
+            struct.pack_into('<i', raw, player+118, U)
+            struct.pack_into('<iii', raw, player+130, x,y,z)
+            struct.pack_into('<i', raw, player+264+130, nonlocal_x)
+            struct.pack_into('<ii', raw, timer, destroyed, seconds)
+            if ghost:
+                # A non-player reactor ghost, not a local death-state ghost.
+                slot = player+2*264
+                raw[slot:slot+264] = bytes(264)
+                raw[slot+4], raw[slot+10] = 12, 16
+                struct.pack_into('<Hiii', raw, slot+16,65535,U//2,U//2,U//2)
+            s.write_bytes(raw)
+            p.write_bytes(pig)
+            l.write_bytes(rdl)
+            end = timer+8+4+42+4+40*stations+20
+            result = run(exe,s,p,l,locate=True)
+            wanted = (7,reject,end,(0,)*16) if reject else (
+                0,'end of file',len(raw),(3 if ghost else 2,0,2,0,0,0,0,0)+(0,)*8)
+            assert result == wanted, (stations,seconds,x,y,z,result,wanted)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases += 1
+
+        base,pig,rdl,_,_,_ = fixture(3,reactor=1)
+        timer = FIXED_END+4+3*264+12+3*36
+        for seconds in seconds_cases:
+            lo,hi = rotation_bounds(seconds)
+            for value in (lo-1,lo,hi,hi+1):
+                reject = section if not lo<=value<=hi else None
+                trial(base,pig,rdl,timer,1,seconds,value,-(1 << 31),0,reject)
+                trial(base,pig,rdl,timer,1,seconds,0,(1 << 31)-1,value,reject)
+        # Inactive, no station, nonlocal rotvel and hidden reactor controls.
+        trial(base,pig,rdl,timer,1,30,-(1 << 31),0,(1 << 31)-1,destroyed=0)
+        empty,_,empty_rdl,_,_,_ = fixture(3)
+        trial(empty,pig,empty_rdl,timer,0,30,-(1 << 31),0,(1 << 31)-1)
+        trial(base,pig,rdl,timer,1,30,0,0,0,nonlocal_x=(1 << 31)-1)
+        trial(base,pig,rdl,timer,1,30,0,0,(1 << 31)-1,section,ghost=True)
+        trial(base,pig,rdl,timer,1,30,0,0,0,ghost=True)
+        # Earlier global-seconds/station timer diagnostics retain priority.
+        trial(base,pig,rdl,timer,1,-32752,(1 << 31)-1,0,0,'reactor countdown arithmetic')
+        bad_station = bytearray(base)
+        struct.pack_into('<i',bad_station,timer+8+4+42+4+20,(1 << 31)-1)
+        trial(bad_station,pig,rdl,timer,1,30,(1 << 31)-1,0,0,'reactor station timer arithmetic')
+        # Multiple stations: the first may fit but the cumulative envelope
+        # can fail. The maximum source table size is 50.
+        for n in (2,50):
+            multi,mpig,mrdl,_,_,_ = fixture(n,reactor=n)
+            mtimer = FIXED_END+4+3*264+12+n*36
+            for seconds in (30,-32751):
+                lo,hi = rotation_bounds(seconds,n)
+                first_lo,first_hi = rotation_bounds(seconds)
+                assert first_lo<lo<hi<first_hi
+                for x,z,reject in ((lo,hi,None),(hi,lo,None),(lo-1,0,section),
+                                   (0,hi+1,section),(first_lo,first_hi,section)):
+                    trial(multi,mpig,mrdl,mtimer,n,seconds,x,0,z,reject)
+    print(f'{cases} reactor rotation integration cases; independent RNG endpoint and byte preservation checks passed')
+
+
 def boss_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     boss = len(save)-MAP_BYTES-FOOTER_BYTES-52
@@ -1971,6 +2066,7 @@ def main():
         lookup_self_test(exe)
         review_self_test(exe)
         reactor_self_test(exe)
+        reactor_rotation_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)
