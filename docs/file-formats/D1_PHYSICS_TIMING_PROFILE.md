@@ -1,6 +1,6 @@
 # D1 Registered: Ghosty, rapid fire and turbo snapshot profile
 
-Refs #54; follows [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236).
+Refs #54; [PR #238](https://github.com/ixylon88/DescentMaster-Revival/pull/238) follows [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236).
 These are conservative scope restrictions, not a diagnosis of corruption
 or a blanket prohibition of cheats. Lunacy qualification is separately
 deferred in [#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237).
@@ -135,8 +135,29 @@ streaming regressions passed. Python syntax checked; SVG rendered.
 Native CI separately extends V2/V3 preparation and activation
 (each nine new held preflight observations) and coherent V3
 receipt recovery (18 new held observations in three states and
-both operations). No real original-game tests; native counts
-will be recorded after CI.
+both operations). Native CI on implementation commit
+`d34ee2f6d985c347f102a45fe4d8be210dbe37e3`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222)
+(GCC/Linux and MSVC/x86) and
+[legacy Win32 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114328)
+passed. The [native MSVC log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222/job/156402490588)
+records 445/445 structure checks, ten footer holds each in
+guarded review and recovery-pair testing, and the following:
+
+| Native matrix | New Ghosty/rapid holds | New turbo countdown holds | Total observations |
+|---|---:|---:|---:|
+| V2 continuous preparation | 6 | 3 | 92 |
+| V3 continuous preparation | 6 | 3 | 148 |
+| V2 forward activation | 6 | 3 | 96 |
+| V3 forward activation | 6 | 3 | 173 |
+| V3 coherent receipt recovery | 12 | 6 | 221 |
+
+All 36 new preflight observations held before Stage/receipt
+creation or any move; all 18 new consistent-receipt recovery
+cases held with matching reactor-level resources for the turbo
+cases. Full synthetic byte and identity comparisons passed;
+prior activation capability 805/805 and transaction ancestry
+51/51 also passed. No original-game tests in this increment.
 
 Next: qualify common reactor/timer arithmetic independently of turbo,
 then delimit remaining consumer predicates and proceed with the

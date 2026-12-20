@@ -5243,7 +5243,7 @@ oder Produktionsfreigabe.
 
 ## Ghosty, Schnellfeuer und Turbo: unterschiedliche Prüfgrenzen
 
-Nach PR #236, Issue #54. Aktiver Lunacy-Support ist in
+[PR #238](https://github.com/ixylon88/DescentMaster-Revival/pull/238), Issue #54, nach PR #236. Aktiver Lunacy-Support ist in
 [#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237)
 für später erfasst. Der
 [Detailvertrag](../file-formats/D1_PHYSICS_TIMING_PROFILE.md)
@@ -5322,8 +5322,21 @@ Strukturprüfungen, 95 Installationsbeobachtungen inklusive
 Je 10 Footer-Holds in direkter und gehaltener Review sowie
 Recovery-Paarprüfung; 37 Paarbeobachtungen und 66 einzelne
 Kandidatenvergleiche. Guarded-Stage und Streaming-Matrizen,
-Python-Syntax und SVG geprüft. Erweiterte native Matrizen
-noch in CI; keine neuen privaten Referenz- oder Originalspieltests.
+Python-Syntax und SVG geprüft. Code-Commit
+`d34ee2f6d985c347f102a45fe4d8be210dbe37e3`:
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114328)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222/job/156402490588):
+445/445 Strukturprüfungen, je 10 Footer-Holds in gehaltener
+Review und Recovery-Paarprüfung; 36 neue Preflight-Holds
+(je neun in V2/V3-Vorbereitung und -Aktivierung: sechs Magic-
+und drei Turbo-Countdown-Fälle), vor Stage-/Receipt-Ablage oder Move.
+18 neue Holds trotz konsistenter V3-Receipt-Evidenz
+(12 Magic- und 6 Turbo-Countdown-Fälle, drei Rotationszustände ×
+Save/Restore) mit passenden Reaktorlevel-Ressourcen für die
+Turbo-Fälle. Vollständige synthetische Byte-/ID-Prüfungen bestanden.
+Fähigkeit 805/805 und Verzeichniskettenmatrix 51/51 weiterhin grün.
+Keine neuen privaten Referenz- oder Originalspieltests.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

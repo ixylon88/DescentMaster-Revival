@@ -283,7 +283,7 @@ before using the editor.
 
 ### Current engineering status and roadmap
 
-*Status: 20 December 2026, through [PR #236](https://github.com/ixylon88/DescentMaster-Revival/pull/236).*
+*Status: 20 December 2026, through [PR #238](https://github.com/ixylon88/DescentMaster-Revival/pull/238).*
 
 The immediate milestone is a fully validated write path for D1 Registered
 DGSS v7 ([#54](https://github.com/ixylon88/DescentMaster-Revival/issues/54)).
@@ -329,8 +329,10 @@ Zero remains eligible for incomplete review, not write authorization.
 The [physics/timing profile](docs/file-formats/D1_PHYSICS_TIMING_PROFILE.md)
 adds exact-magic Ghosty and rapid-fire holds and a conditional hold
 for turbo with an active reactor countdown, preserving ordinary
-FrameTime bounds. 445 local structure checks and 95 installation
-observations passed. Deferred active Lunacy support is tracked in #237.
+FrameTime bounds. 445 structure checks, 95 installation observations
+(locally), 36 new native preflight holds and 18 new coherent-receipt
+recovery holds passed; see
+[PR #238 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50686114222). Deferred active Lunacy support is tracked in [#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237).
 
 **Next steps, in proposed order:**
 
