@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+  <title>Physik- und Timing-Cheats: drei Verbraucher</title>
+  <desc>Ghosty ändert verbundene Türen; Schnellfeuer ändert Fristen; Turbo hat eine begrenzte und eine unbegrenzte Zeitdomäne.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#43556b"/></marker>
+    <style>text {font-family:DejaVu Sans,sans-serif;fill:#162c45;font-size:16px}.heading{font-size:23px;font-weight:bold}.strong{font-size:18px;font-weight:bold}.small{font-size:14px}.arrow{stroke:#43556b;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect x="1" y="1" width="998" height="658" rx="18" fill="#fafbfd" stroke="#d3deeb"/>
+  <text x="500" y="36" text-anchor="middle" class="heading">Drei Cheat-Pfade, drei unterschiedliche Prüfgrenzen</text>
+
+  <rect x="26" y="57" width="948" height="158" rx="12" fill="#fff" stroke="#cbd7e3"/>
+  <text x="48" y="85" class="strong">Ghosty · exakter Wert 0x00BADA55</text>
+  <rect x="52" y="102" width="142" height="80" rx="8" fill="#e4eef9" stroke="#7296c1"/>
+  <text x="123" y="148" text-anchor="middle">Segment A</text>
+  <rect x="206" y="102" width="142" height="80" rx="8" fill="#e4eef9" stroke="#7296c1"/>
+  <text x="277" y="148" text-anchor="middle">Segment B</text>
+  <line x1="200" y1="111" x2="200" y2="174" stroke="#bc8139" stroke-width="8"/>
+  <path d="M167 167 H229" class="arrow" stroke-dasharray="5 4"/>
+  <text x="200" y="199" text-anchor="middle" class="small">Verbunden, Tür geschlossen</text>
+  <rect x="374" y="102" width="329" height="80" rx="9" fill="#e4eef9" stroke="#7296c1"/>
+  <text x="538" y="129" text-anchor="middle">FVI: lokale Spielerabfrage</text>
+  <text x="538" y="151" text-anchor="middle">Kind ≥ 0 → zusätzlich flyable</text>
+  <text x="538" y="173" text-anchor="middle" class="small">Physik: Korrektur übersprungen</text>
+  <path d="M703 142 H729" class="arrow"/>
+  <rect x="731" y="102" width="219" height="80" rx="9" fill="#ffefdb" stroke="#ce9d55"/>
+  <text x="840" y="134" text-anchor="middle" class="strong">HOLD</text>
+  <text x="840" y="157" text-anchor="middle" class="small">Aktiver Ghosty-Modus</text>
+
+  <rect x="26" y="230" width="948" height="160" rx="12" fill="#fff" stroke="#cbd7e3"/>
+  <text x="48" y="258" class="strong">Schnellfeuer · exakter Wert 0x00BADA55</text>
+  <text x="52" y="286" class="small">Synthetisches Fenster: 13 107 Roh-Zeiteinheiten</text>
+  <text x="52" y="314" class="small">Normal (w = 16 384)</text>
+  <line x1="229" y1="309" x2="695" y2="309" stroke="#a2afbf" stroke-width="2"/>
+  <circle cx="229" cy="309" r="6" fill="#4073a5"/>
+  <text x="52" y="344" class="small">Rapid (w = 2 621)</text>
+  <line x1="229" y1="339" x2="695" y2="339" stroke="#a2afbf" stroke-width="2"/>
+  <g fill="#4073a5"><circle cx="229" cy="339" r="6"/><circle cx="322" cy="339" r="6"/><circle cx="415" cy="339" r="6"/><circle cx="508" cy="339" r="6"/><circle cx="601" cy="339" r="6"/><circle cx="694" cy="339" r="6"/></g>
+  <text x="462" y="370" text-anchor="middle" class="small">1 vs. 6 fällige Fristen · Modell ohne Abbruch</text>
+  <path d="M703 326 H729" class="arrow"/>
+  <rect x="731" y="286" width="219" height="80" rx="9" fill="#ffefdb" stroke="#ce9d55"/>
+  <text x="840" y="318" text-anchor="middle" class="strong">HOLD</text>
+  <text x="840" y="341" text-anchor="middle" class="small">Aktives Schnellfeuer</text>
+
+  <rect x="26" y="405" width="948" height="224" rx="12" fill="#fff" stroke="#cbd7e3"/>
+  <text x="48" y="433" class="strong">Turbo · beliebiger Nichtnullwert</text>
+  <rect x="48" y="450" width="187" height="79" rx="9" fill="#eaf0f6" stroke="#a2afbf"/>
+  <text x="141" y="477" text-anchor="middle">Rohzeit e = 9 830</text>
+  <text x="141" y="502" text-anchor="middle">Turbo × 2</text>
+  <path d="M235 490 H259 V480 H280" class="arrow"/>
+  <path d="M259 490 V557 H280" class="arrow"/>
+  <rect x="282" y="450" width="270" height="62" rx="9" fill="#e4f2e7" stroke="#83af8b"/>
+  <text x="417" y="474" text-anchor="middle" class="strong">FrameTime = 13 107</text>
+  <text x="417" y="496" text-anchor="middle" class="small">Begrenzt auf 436…13 107</text>
+  <rect x="282" y="526" width="270" height="62" rx="9" fill="#fff3cd" stroke="#be9439"/>
+  <text x="417" y="550" text-anchor="middle" class="strong">RealFrameTime = 19 660</text>
+  <text x="417" y="572" text-anchor="middle" class="small">Vor der Begrenzung gespeichert</text>
+  <path d="M552 481 H578" class="arrow"/>
+  <path d="M552 557 H578" class="arrow"/>
+  <rect x="580" y="450" width="370" height="62" rx="9" fill="#e4f2e7" stroke="#83af8b"/>
+  <text x="765" y="474" text-anchor="middle" class="strong">Bisherige FrameTime-Prüfgrenze</text>
+  <text x="765" y="496" text-anchor="middle" class="small">Andere Turbo-Fälle bleiben INCOMPLETE</text>
+  <rect x="580" y="526" width="370" height="62" rx="9" fill="#ffefdb" stroke="#ce9d55"/>
+  <text x="765" y="550" text-anchor="middle" class="strong">HOLD: bei aktivem Countdown</text>
+  <text x="765" y="572" text-anchor="middle" class="small">Zerstört-Flag ≠ 0 + Typ-3-Station</text>
+  <text x="500" y="613" text-anchor="middle" class="small">Gemeinsame Countdown-Arithmetik auch ohne Turbo noch offen.</text>
+  <text x="500" y="649" text-anchor="middle" class="small">Profilgrenzen, keine Diagnose eines defekten Spielstands und keine Spielsimulation.</text>
+</svg>

@@ -146,7 +146,10 @@ recovery observations held. Complete byte and identity snapshots
 were checked; prior capability 805/805 and transaction ancestry
 51/51 passed. No private data or new original-game round trips.
 
-Next semantic item: qualify how the remaining physics/timing
+Deferred Lunacy support: [#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237).
+Historical next step from #236, now investigated in the
+[physics/timing profile](D1_PHYSICS_TIMING_PROFILE.md):
+qualify how the remaining physics/timing
 cheat flags affect relevant consumer predicates; do not make
 a blanket assumption about nonzero flags or enable unsupported
 editing. The wider roadmap and original-game gate remain unchanged.

@@ -29,6 +29,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 schema-3 transaction directory ancestry](D1_DIRECTORY_ANCESTRY_V3.md)
 - [D1 selected resource context and supported snapshot profile](D1_RESOURCE_CONTEXT_PROFILE.md)
 - [D1 Lunacy and effective difficulty profile](D1_LUNACY_PROFILE.md)
+- [D1 Ghosty, rapid fire and turbo snapshot profile](D1_PHYSICS_TIMING_PROFILE.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

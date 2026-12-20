@@ -72,10 +72,10 @@ or interpreting an arbitrary trailing block.
 | Offset | Field | New reference-profile predicate |
 |---:|---|---|
 | F+0 | state_game_id | Must be zero; otherwise unsupported, not proven multiplayer |
-| F+4 | Laser_rapid_fire | Unchanged |
+| F+4 | Laser_rapid_fire | Unchanged in #235; subsequently hold exact magic ([physics/timing profile](D1_PHYSICS_TIMING_PROFILE.md)) |
 | F+8 | Ugly_robot_cheat | Hold if exactly 0x00BADA55 |
 | F+12 | Ugly_robot_texture | Dormant paint value not restricted |
-| F+16 | Physics_cheat_flag | Unchanged |
+| F+16 | Physics_cheat_flag | Unchanged in #235; subsequently hold exact magic ([physics/timing profile](D1_PHYSICS_TIMING_PROFILE.md)) |
 | F+20 | Lunacy | Unchanged in #235; subsequently hold any nonzero word ([Lunacy profile](D1_LUNACY_PROFILE.md)) |
 
 A nonzero session ID is ambiguous: it is generated for multiplayer,

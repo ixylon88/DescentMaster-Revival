@@ -13,7 +13,7 @@ import zlib
 
 from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
-from verify_d1_installation import contents, header, hog
+from verify_d1_installation import contents, countdown_fixture, header, hog
 from verify_d1_installation_review import MODES, intent_values
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture
@@ -502,7 +502,8 @@ def continuous(exe, activate=False, schema3=False):
         trial(8, left=b'DGSS', expected={'preflight': '3/0'})
         # Full valid-shaped input, unsupported footer profile. Never
         # create Stage or Receipt, even with matching resources.
-        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000)):
+        for offset, value in ((-24, 1), (-16, 0x00bada55), (-4, 0x80000000),
+                              (-8, 0x00bada55), (-20, 0x00bada55)):
             bad = bytearray(data)
             struct.pack_into('<I', bad, len(bad)+offset, value)
             trial(8, left=bytes(bad), expected={'preflight': '3/0'},
@@ -511,6 +512,18 @@ def continuous(exe, activate=False, schema3=False):
                   hold_category='footer preflight holds')
             trial(8, restore=True, source_data=bytes(bad), expected={'preflight': '0/3'},
                   hold_category='footer preflight holds')
+        # Use matching type-3 level metadata for both candidates; the
+        # hold must be the turbo countdown, not a mismatched level.
+        quiet, reactor_rdl = countdown_fixture(0, 1)
+        turbo, _ = countdown_fixture(0x80000000, 1)
+        def reactor_context(s, g, h):
+            (g / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', reactor_rdl))
+        trial(8, left=turbo, setup=reactor_context, expected={'preflight': '3/0'},
+              hold_category='turbo countdown preflight holds')
+        trial(8, restore=True, left=turbo, source_data=quiet, setup=reactor_context,
+              expected={'preflight': '0/3'}, hold_category='turbo countdown preflight holds')
+        trial(8, restore=True, left=quiet, source_data=turbo, setup=reactor_context,
+              expected={'preflight': '0/3'}, hold_category='turbo countdown preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

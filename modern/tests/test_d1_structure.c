@@ -165,12 +165,38 @@ static void test_references(void)
     put32(111319UL, 0UL);
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(111323UL, 0UL);
-    /* Other footer fields are not silently assigned new semantics. */
+    /* Ghosty and rapid fire use the exact full-width magic, not truth.
+       Preserve earlier holds, shape diagnostics and inactive values. */
     put32(111315UL, 0x00bada55UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active rapid fire");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    expect_reference_size(111334UL, DMS_D1_STRUCTURE_TRUNCATED, "v7 footer");
+    expect_reference_size(111336UL, DMS_D1_STRUCTURE_TRAILING, "end of file");
     put32(111327UL, 0x00bada55UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Ghosty mode");
+    put32(111331UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Lunacy");
+    put32(111331UL, 0UL);
+    put32(111315UL, 0x80bada55UL);
+    expect_reference(DMS_D1_STRUCTURE_UNSUPPORTED, "active Ghosty mode");
+    expect(111335UL, 3U, DMS_D1_STRUCTURE_OK, "end of file");
+    put32(111327UL, 0x80bada55UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(111315UL, 0x0000da55UL);
+    put32(111327UL, 0x0000da55UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(111315UL, 1UL);
+    put32(111327UL, 0xffffffffUL);
     expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
     put32(111315UL, 0UL);
     put32(111327UL, 0UL);
+    /* Truth-valued turbo alone does not activate the countdown hold.
+       This fixture has a robot-maker, not a control-center station. */
+    put32(0x143bUL, 0x80000000UL);
+    put32(5689UL, 1UL);
+    expect_reference(DMS_D1_STRUCTURE_OK, "end of file");
+    put32(5689UL, 0UL);
+    put32(0x143bUL, 0UL);
     /* Any nonzero 32-bit value takes STATE.C's Lunacy restore branch.
        Even a saved difficulty of 4 is not a qualified active profile. */
     put32(111331UL, 1UL);
@@ -643,10 +669,14 @@ int main(int argc, char **argv)
     /* The between-level diagnostic remains shape-only. Its footer
        overlaps the in-level object data in this synthetic buffer. */
     put32(5183UL, 1UL);
+    put32(5187UL, 0x00bada55UL);
     put32(5191UL, 0x00bada55UL);
+    put32(5199UL, 0x00bada55UL);
     put32(5203UL, 0x80000000UL);
     expect_reference_size(5207UL, DMS_D1_STRUCTURE_OK, "end of file");
     put32(5191UL, 0UL);
+    put32(5187UL, 0UL);
+    put32(5199UL, 0UL);
     put32(5203UL, 0UL);
     expect(5206UL, 3U, DMS_D1_STRUCTURE_TRUNCATED, "v7 footer");
     expect(5208UL, 3U, DMS_D1_STRUCTURE_TRAILING, "end of file");

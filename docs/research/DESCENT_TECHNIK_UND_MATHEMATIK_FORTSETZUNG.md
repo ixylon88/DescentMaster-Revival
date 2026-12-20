@@ -5241,6 +5241,90 @@ bestanden. Fähigkeit 805/805 und Verzeichniskettenmatrix
 51/51 weiterhin grün. Keine neuen Originalspieltests
 oder Produktionsfreigabe.
 
+## Ghosty, Schnellfeuer und Turbo: unterschiedliche Prüfgrenzen
+
+Nach PR #236, Issue #54. Aktiver Lunacy-Support ist in
+[#237](https://github.com/ixylon88/DescentMaster-Revival/issues/237)
+für später erfasst. Der
+[Detailvertrag](../file-formats/D1_PHYSICS_TIMING_PROFILE.md)
+belegt die Originalquellen mit exakten Git-Blob-IDs und
+reproduzierbaren synthetischen Testaufrufen.
+
+![Ghosty-Durchgang, Schnellfeuer-Fristen und Turbo-Zeit](figures/d1-physics-timing-profile.svg)
+
+**Ghosty:** Das Physics_cheat_flag im Footer aktiviert den
+Modus nur bei exakt 0x00BADA55. In
+[FVI.C 1149–1187](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1149-L1187)
+erhält die Abfrage des lokalen Spielerobjekts bei einer Seite mit
+Kindindex ≥ 0 zusätzlich WID_FLY_FLAG. Es wird keine neue
+Verbindung in der Leveltopologie erzeugt; auch die normale
+Wandklassifikation bleibt im Aufruf. In
+[PHYSICS.C 1053–1094](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L1053-L1094)
+entfällt die Korrektur des Spielerobjekts beim Übergang durch
+eine geschlossene Tür. Die bisherige statische Segment- und
+Positionsprüfung qualifiziert nicht diesen veränderten
+Kollisionsablauf; der aktive Modus bleibt vorläufig HOLD.
+
+**Schnellfeuer:** Dieselbe ganze magische Zahl gilt unabhängig
+für Laser_rapid_fire. In
+[LASER.C 1037–1105](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L1037-L1105)
+und [1369–1385](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L1369-L1385)
+wird nicht die Waffen-ID umgeschrieben, sondern fire_wait durch
+floor(65536/25)=2621 Roh-Zeiteinheiten ersetzt. Der primäre
+Schussplaner kann mehrere fällige Fristen in einer Schleife
+nachholen; der sekundäre setzt eine neue Frist. Die primäre
+Schleife akkumuliert den Rückgabewert in rval und nutzt ihn in
+der Energiekosten-Arithmetik. Unter der ausdrücklichen Modellannahme
+einer um D=13107 Roh-Zeiteinheiten überfälligen Frist, positiver
+Schrittweite w, ohne Reset/Abbruch bei gleichbleibender Verfügbarkeit,
+folgt N=floor(D/w)+1. Bei synthetischem w=16384 gibt das eine,
+bei Schnellfeuer sechs fällige Fristen (letzte bei 13105).
+Kein globaler Sechs-Schuss-Grenzwert, keine gemessene Schussrate.
+Der aktive Modus wird bis zur Qualifikation der zeitabhängigen
+Mehrfachpfade zurückgestellt.
+
+**Turbo:** Game_turbo_mode ist dagegen ein Wahrheitswert.
+[GAME.C 1283–1298](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1283-L1298)
+verdoppelt bei Turbo die Rohzeit e vor der Begrenzung:
+RealFrameTime R=2e, FrameTime B=min(13107,max(436,R)).
+Die normalen FrameTime-Prädikate bleiben in ihrer bisherigen
+Grenze; auch die verstärkten Tastaturwerte werden am
+[Ende der Eingabeaufbereitung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/KCONFIG.C#L2088-L2105)
+auf die FrameTime-Grenzen gebracht (Pitch halbe Grenze).
+Bei e=9830 ergibt sich ohne Turbo R=B=9830, mit Turbo
+R=19660, B=13107. Der
+[Reaktor-Countdown](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L791-L851)
+addiert jedoch R zur Stationszeit. 15000 Roh-Einheiten vor
+der 30-Sekunden-Schwelle überschreitet der hypothetische
+Turbo-Schritt diese, der normale Schritt nicht. An der
+synthetischen Grenze INT32_MAX−9830 erreicht die normale
+Addition das Maximum, die verdoppelte Addition überschreitet es.
+Das zeigt unterschiedliche arithmetische Voraussetzungen,
+nicht einen nachgewiesenen Absturz im Originalspiel.
+Auch ohne Turbo kann R die normale FrameTime-Grenze überschreiten:
+die gemeinsame Countdown-Arithmetik ist weiter zu untersuchen.
+
+**Gemeinsame Profilgrenze:** Nach komplettem Footer und EOF
+zuerst bisherige drei Holds, dann exaktes Ghosty-Magic bei
+F+16, exaktes Rapid-Magic bei F+4, dann Turbo bei 0x143b ≠ 0
+*nur* bei zerstört ≠ 0 und vorhandener Typ-3-Station.
+Die letztere Bedingung lässt inaktive Countdown-Zustände und
+Turbo ohne zugehörigen aktiven Verbraucher in der bisherigen
+INCOMPLETE-Prüfung. Das qualifiziert keine späteren Übergänge
+oder sämtliche Laufzeitzustände. Cheats_enabled und inaktive
+Magic-Lookalikes bleiben unverändert, auch Formdiagnosen und
+frühere Fehler. Keine neuen Receipt-Felder, keine Freigabe.
+
+Lokal GCC 14.2.0 mit strikt C89/UBSan: 445/445
+Strukturprüfungen, 95 Installationsbeobachtungen inklusive
+3 Magic-Holds, 4 inaktiven Kontrollen, 8 Turbo-Countdown-Holds,
+22 weiteren Turbo-/Countdown-Kontrollen und 3 Vorrangfehlern.
+Je 10 Footer-Holds in direkter und gehaltener Review sowie
+Recovery-Paarprüfung; 37 Paarbeobachtungen und 66 einzelne
+Kandidatenvergleiche. Guarded-Stage und Streaming-Matrizen,
+Python-Syntax und SVG geprüft. Erweiterte native Matrizen
+noch in CI; keine neuen privaten Referenz- oder Originalspieltests.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
