@@ -16,14 +16,14 @@
   <circle r="3" fill="#73899a"/>
   <text x="116" y="-7" class="b">X</text>
   <text x="12" y="-72" class="b">Z</text>
-  <text x="-5" y="46" class="small">Y</text>
+  <text x="23" y="26" class="small">Y</text>
  </g>
  <rect x="340" y="79" width="610" height="47" rx="8" class="blue"/>
  <text x="645" y="99" text-anchor="middle" class="b">A(s) = 12288 + 2048 · (16 − min(s, 16))</text>
  <text x="645" y="119" text-anchor="middle" class="small">s = gespeicherte Restsekunden beim ersten Aufruf</text>
  <rect x="340" y="137" width="295" height="69" rx="8" class="green"/>
  <text x="487" y="160" text-anchor="middle" class="b">X: Pitch</text>
- <text x="487" y="183" text-anchor="middle" class="small">vₓ + k(s, rₓ)</text>
+ <text x="487" y="183" text-anchor="middle" class="small">v_x + k(s, r_x)</text>
  <rect x="655" y="137" width="295" height="69" rx="8" class="green"/>
  <text x="802" y="160" text-anchor="middle" class="b">Z: Bank</text>
  <text x="802" y="183" text-anchor="middle" class="small">v_z + k(s, r_z)</text>

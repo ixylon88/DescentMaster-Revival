@@ -1,5 +1,7 @@
 # D1 Registered v7: countdown rotation-velocity arithmetic
 
+[PR #240](https://github.com/ixylon88/DescentMaster-Revival/pull/240), continuing [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
+
 The shared [reactor station timer predicate](D1_REACTOR_COUNTDOWN_ARITHMETIC.md)
 bounds elapsed/flash arithmetic. This increment bounds another
 consumer, the rotation-velocity additions that make the ship shake.
@@ -154,7 +156,24 @@ passed. Synthetic byte preservation and Python syntax checked.
 Each native V2/V3 preparation and activation matrix adds three
 held preflights (Save, Restore current, Restore source); V3 coherent
 receipt recovery adds six cases (three rotation states × Save/Restore).
-Native CI evidence is separate. No original-game or new private
+CI on implementation commit `0dca3e0f2f74acc39eeefe10df522f7a1a3f7704`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512)
+(GCC/Linux and MSVC/x86) and
+[legacy Open Watcom/x86 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528549)
+passed. The [MSVC native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512/job/156426005369)
+reports 445/445 structure checks and:
+
+| Native matrix | New rotation holds | Total observations |
+|---|---:|---:|
+| V2 continuous preparation | 3 | 98 |
+| V3 continuous preparation | 3 | 154 |
+| V2 forward activation | 3 | 102 |
+| V3 forward activation | 3 | 179 |
+| V3 coherent receipt recovery | 6 | 233 |
+
+All 12 new native preflight holds preceded Stage/receipt creation
+or rotation; six coherent-receipt cases held. The synthetic byte
+and identity checks passed. No original-game or new private
 reference tests.
 
 Next: investigate ordinary player rotation integration (reciprocal

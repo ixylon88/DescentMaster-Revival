@@ -5430,7 +5430,7 @@ Nächster konkreter Verbraucher: die Rotationsgeschwindigkeits-
 Addition beim Schütteln des Spielerschiffs durch den Countdown,
 einschließlich mehrerer nacheinander ausgeführter Stationen.
 
-## Reaktor-Countdown: Schütteln des Schiffs und asymmetrische Rotationsimpulse
+## Reaktor-Countdown: Schütteln des Schiffs und asymmetrische Rotationsimpulse (PR #240)
 
 Die
 [Countdown-Routine](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L798-L872)
@@ -5528,7 +5528,16 @@ Sekunden-Eingaben und die Flash-Grenze. Direkte/Guarded-Review,
 Guarded-Stage bestanden, Byte-Erhaltung geprüft.
 Native V2/V3-Vorbereitung bzw. -Aktivierung: je drei zusätzliche
 Preflight-Holds; V3-Recovery: sechs zusätzliche kohärente
-Receipt-Fälle vorgesehen. CI separat nach Ausführung.
+Receipt-Fälle. Code-Commit `0dca3e0f2f74acc39eeefe10df522f7a1a3f7704`:
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528549)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512/job/156426005369):
+445/445 Strukturprüfungen, 12 neue Preflight-Holds
+vor Stage-/Receipt-Ablage oder Move. Gesamtbeobachtungen:
+V2/V3-Vorbereitung 98/154, V2/V3-Aktivierung 102/179,
+lesendes V3-Recovery 233 einschließlich sechs neuer Holds
+trotz kohärenter Receipt-Evidenz. Synthetische Byte- und
+Identitätsprüfungen bestanden.
 Keine neuen Originalspiel-/Privatdaten-Tests.
 
 Nächster konkreter Verbraucher: die gewöhnliche
