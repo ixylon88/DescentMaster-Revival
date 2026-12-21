@@ -5725,8 +5725,9 @@ Rekonstruktion noch mögliche Nullvektoren, Orthogonalität oder
 den tatsächlichen Folgezustand. Keine neuen Originalspiel-
 oder privaten Referenztests und keine produktive Schreibfreigabe.
 
-## D1: Normalisierung der Orientierungsmatrix und Fallback
+## D1: Normalisierung der Orientierungsmatrix und Fallback (PR #243)
 
+[PR #243](https://github.com/ixylon88/DescentMaster-Revival/pull/243).
 Die Engine verwendet die nach dem Banking erhaltenen Vorwärts-
 und Aufwärtsvektoren, nicht den alten Rechtsvektor, um die
 Basis neu aufzubauen. Der
@@ -5849,7 +5850,20 @@ und gehaltene Review-, Recovery-Paar- und Stage-Prüfungen
 bestanden. Das öffentliche Wurzel-/Basismodell ist zusätzlich
 in der Linux-CI eingebunden. Die V2/V3-Präparation und
 Aktivierung ergänzen je drei Holds, kohärente V3-Recovery
-sechs weitere. Keine Originalspiel- oder privaten Referenztests.
+sechs weitere. CI des Implementierungs-Commits
+`147df473556a2a867ed73258884f6af585201ee4`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837577)
+bestanden. Das
+[Linux-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531705)
+bestätigt 445/445 Struktur-, 62/62 Arithmetikprüfungen, 68 neue
+Streaming-Fälle sowie 165906 Wurzel- und 12022 Basisvergleiche.
+Das [MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531191)
+belegt 445/445 Strukturprüfungen, 107/163 Präparations- und 111/188
+Aktivierungsbeobachtungen (V2/V3, jeweils drei zusätzliche Holds
+vor Erzeugung/Rotation), 251 kohärente V3-Recovery-Beobachtungen
+(sechs zusätzliche Holds). Keine Originalspiel- oder privaten
+Referenztests.
 
 Die Untersuchung ist auf den vorhandenen bedingten
 Rotations-Snapshot des referenzierten lokalen Physik-Spielers

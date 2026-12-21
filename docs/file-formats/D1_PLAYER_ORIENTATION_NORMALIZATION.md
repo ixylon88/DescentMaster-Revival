@@ -1,6 +1,6 @@
 # D1 Registered v7: orientation normalization prerequisites
 
-Follow-up to [cyclic banking and multiplication](D1_PLAYER_BANKING_ORIENTATION.md).
+[PR #243](https://github.com/ixylon88/DescentMaster-Revival/pull/243), follow-up to [cyclic banking and multiplication](D1_PLAYER_BANKING_ORIENTATION.md).
 The new snapshot gate qualifies the arithmetic domain of the reconstruction
 and proves its forward input nonzero for the supported profiles. It is
 not an exact simulation of the next frame, an orthonormality verdict,
@@ -194,7 +194,27 @@ and 12000 new conditioned forward-column samples. These are models
 and synthetic fixtures, not original-executable tests. The public
 root/basis model is also in the Linux CI. Native V2/V3 preparation
 and activation each add three definite zero-forward holds;
-coherent V3 receipt recovery adds six. Native CI results separate.
+coherent V3 receipt recovery adds six. CI on implementation commit
+`147df473556a2a867ed73258884f6af585201ee4`:
+[modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098)
+and [legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837577)
+passed. The [Linux job log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531705)
+reports 445 structure and 62 normal/shared arithmetic checks without
+failures, 68 normalization snapshot cases, and 165906 root plus 12022
+basis reconstruction model comparisons. The
+[MSVC native log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531191)
+reports 445/445 structure checks and:
+
+| Native matrix | New normalization holds | Total observations |
+|---|---:|---:|
+| V2 continuous preparation | 3 | 107 |
+| V3 continuous preparation | 3 | 163 |
+| V2 forward activation | 3 | 111 |
+| V3 forward activation | 3 | 188 |
+| V3 coherent receipt recovery | 6 | 251 |
+
+All twelve new native preflight holds preceded creation or rotation;
+all six coherent-receipt cases held.
 
 Next: qualify remaining actual-frame/control and linear physics/timing
 consumers. Exact output orthonormality, other object roles, consumers
