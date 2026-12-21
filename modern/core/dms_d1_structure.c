@@ -1,6 +1,7 @@
 #include "dms_d1_structure.h"
 #include "dms_d1_ai.h"
 #include "dms_d1_object.h"
+#include "dms_d1_normal.h"
 #include "dms_d1_resources.h"
 #include "dms_level.h"
 #include "dms_d1_vertices.h"
@@ -119,6 +120,75 @@ static long signed32(const unsigned char *p)
 {
     unsigned long n = le32(p);
     return n <= 2147483647UL ? (long)n : -1L - (long)(0xffffffffUL - n);
+}
+
+/* Conditional ordinary local-player rotation pass, PHYSICS.C.
+   Control processing and collisions can change the input; this is a
+   bounded snapshot diagnostic, not simulation of the next actual frame.
+   Nonstandard damping/mass with representable source intermediates are
+   outside the supported contraction profile, not proven corrupt. */
+static int player_rotation(Reader *r, const unsigned char *p)
+{
+    unsigned int j, step, nonzero = 0U;
+    long drag, mass, damping, accel, value, partial;
+    unsigned long reciprocal, m;
+    if (p[4] != 4U || p[11] != 1U || (p[13] & 2U)) return 1;
+    for (j = 0U; j < 6U; ++j)
+        if (le32(p+130U+4U*j)) nonzero = 1U;
+    drag = signed32(p+122U);
+    if (!nonzero || !drag) return 1;
+    /* The original computes signed (5*drag)/2 before damping. */
+    if (drag < -429496729L || drag > 429496729L) {
+        r->report->section = "player rotation drag arithmetic";
+        return reference_error(r);
+    }
+    damping = (drag*5L)/2L;
+    if (drag < 0L || damping > 65536L) {
+        r->report->section = "player rotation damping profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    /* No-thrust branch uses products of factors in [0,Q]; no
+       reciprocal or additive intermediate to check in this profile. */
+    if (!(p[156] & 0x40U)) return 1;
+    mass = signed32(p+118U);
+    if (mass >= -1L && mass <= 2L) {
+        r->report->section = "player rotation mass reciprocal";
+        return reference_error(r);
+    }
+    if (mass < 0L) {
+        r->report->section = "player rotation mass profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    m = (unsigned long)mass;
+    /* Exact floor(Q^2/m) with 32-bit unsigned long. */
+    reciprocal = 0xffffffffUL/m + (0xffffffffUL%m == m-1UL);
+    for (j = 0U; j < 3U; ++j) {
+        if (!dms_d1_mul_fixed32(signed32(p+142U+4U*j),
+                               (long)reciprocal, &accel)) {
+            r->report->section = "player rotation acceleration arithmetic";
+            return reference_error(r);
+        }
+        value = signed32(p+130U+4U*j);
+        /* FT = 1024, ordinary FrameTime <= 13107: 12 full
+           substeps and at most 819/1024 of a final substep.
+           Every earlier residual addition lies between that
+           prefix's value and its checked full-step sum.
+           All damping products are contractions in [0,Q]. */
+        for (step = 0U; step < 12U; ++step) {
+            if (!dms_d1_add32(value, accel, &value) ||
+                !dms_d1_mul_fixed32(value, 65536L-damping, &value))
+                break;
+        }
+        if (step != 12U ||
+            !dms_d1_mul_fixed32(accel, 52416L, &partial) ||
+            !dms_d1_add32(value, partial, &value)) {
+            r->report->section = "player rotation integration arithmetic";
+            return reference_error(r);
+        }
+    }
+    return 1;
 }
 
 /* Reconstruct a single segment on demand from the retained index/cache. */
@@ -253,6 +323,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 return reference_error(r);
             if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
+            if (index == r->player_object && !player_rotation(r, p)) return 0;
             if (r->positions && r->positions->locations)
                 dms_d1_ai_proof_owner(&r->positions->proof, (unsigned int)index, p);
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {

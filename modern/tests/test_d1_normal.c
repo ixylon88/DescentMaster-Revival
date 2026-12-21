@@ -69,6 +69,17 @@ int main(void)
 {
     long a[3] = {0L,0L,0L}, b[3] = {U,0L,0L}, c[3] = {0L,U,0L};
     long n[3], d;
+    check(dms_d1_add32(MAX32-1L,1L,&d) && d == MAX32, "add signed upper endpoint");
+    check(dms_d1_add32(MIN32+1L,-1L,&d) && d == MIN32, "add signed lower endpoint");
+    check(!dms_d1_add32(MAX32,1L,&d) && d == MIN32, "add positive overflow preserves output");
+    check(!dms_d1_add32(MIN32,-1L,&d), "add negative overflow");
+    check(dms_d1_mul_fixed32(-1L,1L,&d) && d == -1L, "fixed negative floor");
+    check(dms_d1_mul_fixed32(1L,1L,&d) && d == 0L, "fixed positive floor");
+    check(dms_d1_mul_fixed32(MIN32,U,&d) && d == MIN32, "fixed negative endpoint");
+    check(dms_d1_mul_fixed32(MAX32,U,&d) && d == MAX32, "fixed positive endpoint");
+    check(!dms_d1_mul_fixed32(MIN32,-U,&d) && d == MAX32, "fixed overflow preserves output");
+    check(!dms_d1_mul_fixed32(MAX32,U+1L,&d), "fixed positive overflow");
+    check(!dms_d1_add32(0L,0L,NULL) && !dms_d1_mul_fixed32(0L,0L,NULL), "null arithmetic output");
     check(dms_d1_normal(a,b,c,n) && equals(n,0L,0L,U), "axis normal");
     check(dms_d1_normal(a,c,b,n) && equals(n,0L,0L,-U), "reverse winding");
     check(dms_d1_normal(a,b,b,n) && equals(n,0L,0L,0L), "zero edge");

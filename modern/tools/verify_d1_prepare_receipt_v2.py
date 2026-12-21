@@ -13,7 +13,7 @@ import zlib
 
 from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
-from verify_d1_installation import contents, countdown_fixture, header, hog
+from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, header, hog
 from verify_d1_installation_review import MODES, intent_values
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture
@@ -538,6 +538,14 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight': '0/3'}, hold_category='rotation preflight holds')
         trial(8, restore=True, left=quiet, source_data=bad_rotation, setup=reactor_context,
               expected={'preflight': '0/3'}, hold_category='rotation preflight holds')
+        ordinary, _ = ordinary_rotation_fixture()
+        bad_mass, _ = ordinary_rotation_fixture(mass=0)
+        trial(8, left=bad_mass, expected={'preflight': '3/0'},
+              hold_category='ordinary rotation preflight holds')
+        trial(8, restore=True, left=bad_mass, source_data=ordinary,
+              expected={'preflight': '0/3'}, hold_category='ordinary rotation preflight holds')
+        trial(8, restore=True, left=ordinary, source_data=bad_mass,
+              expected={'preflight': '0/3'}, hold_category='ordinary rotation preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

@@ -176,7 +176,8 @@ or rotation; six coherent-receipt cases held. The synthetic byte
 and identity checks passed. No original-game or new private
 reference tests.
 
-Next: investigate ordinary player rotation integration (reciprocal
-mass, thrust, drag and banking) and its relationship to the countdown
-consumer. No implication of full supported single-player identity,
+Continued in [ordinary player rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md):
+reciprocal mass, thrust, drag and the full/partial-step integrator.
+Banking, orientation and the actual combined frame remain open.
+No implication of full supported single-player identity,
 physics/timing qualification or editor writing.
