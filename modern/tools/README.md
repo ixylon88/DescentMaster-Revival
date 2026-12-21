@@ -4057,3 +4057,30 @@ steps. The standalone new Python oracle is reproduced locally; the
 CI workflow is unchanged. Earlier individual mask bounds remain
 intact; six exact destination-mask limit controls now hold later on
 the new object radius sum.
+
+
+### D1 player weapon relation
+
+PR #250; [contract](../../docs/file-formats/D1_PLAYER_WEAPON_RELATION.md).
+GCC 14.2.0 / Python 3.12.16, strict C89 and UBSan as in earlier
+sections. Use the same structure harness build as the existing
+workflow; build the isolated predicate and oracle:
+
+    B=out/weapon-relation
+    mkdir -p "$B"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_object.c modern/tests/test_d1_object.c -o "$B/object-tests"
+    "$B/object-tests"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -shared -fPIC modern/core/dms_d1_object.c -o "$B/object.so"
+    python3 modern/tools/verify_d1_player_weapon_relation.py "$B/object.so"
+    python3 modern/tools/verify_d1_player_weapon_relation.py "$B/object.so" --source <pinned-original-source-checkout>
+    python3 modern/tools/verify_d1_streaming_positions.py <structure-exe> --self-test
+    python3 modern/tools/verify_d1_installation.py <structure-exe>
+    inkscape docs/research/figures/d1-player-weapon-relation.svg --export-width=1040 --export-filename="$B/weapon-relation.png"
+
+Expect 177 object and 445 structure checks; 24,168 independent
+predicate comparisons (7 source blobs if provided), 29 new weapon
+snapshot cases, 234 installation observations. One formerly skipped
+weapon fixture in the 24-case object sphere matrix now reaches its
+sphere hold. Native V2/V3 preparation/activation and coherent V3
+recovery are tested by the existing Win32 workflow, not by this
+local oracle. No private input or original-game run here.

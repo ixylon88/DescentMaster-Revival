@@ -72,6 +72,25 @@ unsigned int dms_d1_parent_consumer_evidence(const unsigned char source[264],
 unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
     const unsigned char second[264]);
 
+/* Directional relation for FVI's candidate weapon first, local player
+   second. The caller has already checked same segment, self and pending
+   death; only OBJ_WEAPON type activates the raw union (not CT_WEAPON).
+   Saved game time and signature are raw uint32 encodings; frame_time
+   is a nonnegative signed raw increment (zero for a direct query).
+   Check clock advancement only on the reached time-dependent branch.
+   Related excludes a candidate; unrelated permits the next
+   prerequisite, not a hit. */
+typedef enum DmsD1PlayerWeaponRelation {
+    DMS_D1_WEAPON_RELATION_UNSUPPORTED = -1,
+    DMS_D1_WEAPON_UNRELATED = 0,
+    DMS_D1_WEAPON_RELATED = 1
+} DmsD1PlayerWeaponRelation;
+
+DmsD1PlayerWeaponRelation dms_d1_player_weapon_relation(
+    const unsigned char weapon[264], unsigned int player_slot,
+    unsigned long player_signature, unsigned long game_time,
+    unsigned long frame_time);
+
 /* The weapon union has no signature for either of these two indices.
    "homing" is the caller-supplied resource flag (0 or 1).
    For active references the caller passes the record at that index,

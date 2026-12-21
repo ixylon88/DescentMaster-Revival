@@ -309,6 +309,58 @@ static void consumer_checks(void)
     identity_expect(!dms_d1_weapon_pair_evidence(NULL, other), "null pair");
 }
 
+static void weapon_relation_checks(void)
+{
+    unsigned char w[264], before[264];
+    memset(w, 0, sizeof(w));
+    w[4] = 5U;
+    put16(w + 160U, 7U);
+    put32(w + 162U, 0x80000000UL);
+    put32(w + 166U, 0x7fffffffUL);
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0UL,13107UL)
+        == DMS_D1_WEAPON_RELATED, "ordinary weapon ignores creation time and control");
+    w[5] = 16U;
+    identity_expect(dms_d1_player_weapon_relation(w,6U,0x80000000UL,0UL,13107UL)
+        == DMS_D1_WEAPON_UNRELATED, "different slot skips overflow");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,1UL,0UL,13107UL)
+        == DMS_D1_WEAPON_UNRELATED, "reused slot skips overflow");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0UL,13107UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "reached deadline overflow");
+    put32(w + 166U, 0UL);
+    memcpy(before,w,sizeof(w));
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,131072UL-13107UL-1UL,13107UL)
+        == DMS_D1_WEAPON_RELATED, "before two seconds");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,131072UL-13107UL,13107UL)
+        == DMS_D1_WEAPON_RELATED, "deadline equality excluded");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,131072UL-13107UL+1UL,13107UL)
+        == DMS_D1_WEAPON_UNRELATED, "one raw unit after deadline");
+    identity_expect(!memcmp(w,before,sizeof(w)), "relation leaves record unchanged");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0x7fffffffUL,1UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "reached advanced clock overflow");
+    identity_expect(dms_d1_player_weapon_relation(w,6U,0x80000000UL,0x7fffffffUL,1UL)
+        == DMS_D1_WEAPON_UNRELATED, "unrelated ignores clock overflow");
+    put32(w + 166U, 0xfffe0000UL);
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0xffffffffUL,1UL)
+        == DMS_D1_WEAPON_RELATED, "signed negative clock reaches zero deadline");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0UL,1UL)
+        == DMS_D1_WEAPON_UNRELATED, "signed deadline passed");
+    put32(w + 166U, 0x7ffdffffUL);
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0x7fffffffUL,0UL)
+        == DMS_D1_WEAPON_RELATED, "maximum representable deadline");
+    put32(w + 166U, 0x7ffe0000UL);
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0x80000000UL,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "deadline plus one raw unit overflow");
+    identity_expect(dms_d1_player_weapon_relation(w,350U,0UL,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "invalid player slot");
+    identity_expect(dms_d1_player_weapon_relation(NULL,7U,0UL,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "null weapon");
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0UL,0UL,0x80000000UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "invalid frame increment");
+    w[4]=2U;
+    identity_expect(dms_d1_player_weapon_relation(w,7U,0UL,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "invalid candidate type");
+}
+
 static void target_checks(void)
 {
     unsigned char w[264], t[264], before[264];
@@ -486,6 +538,7 @@ int main(int argc, char **argv)
     identity_checks();
     schedule_checks();
     consumer_checks();
+    weapon_relation_checks();
     target_checks();
     reset(); expect(1, "base");
     ++checks;

@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, sphere_contact_input, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, sphere_contact_input, weapon_contact_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -91,6 +91,11 @@ def special_contact_fixture(**kwargs):
 
 def sphere_contact_fixture(**kwargs):
     raw, _, rdl = sphere_contact_input(**kwargs)
+    return bytes(header(raw)), rdl
+
+
+def weapon_contact_fixture(**kwargs):
+    raw, _, rdl = weapon_contact_input(**kwargs)
     return bytes(header(raw)), rdl
 
 
@@ -473,6 +478,25 @@ def synthetic(exe):
                 accepted(1,l)
                 stats['object sphere controls']+=1
         p.write_bytes(pig)
+        deadline=2*U-13107
+        for kwargs,section in (({},None),({'game_time':deadline},None),
+                               ({'game_time':deadline+1},'player FVI object sphere profile'),
+                               ({'signature_match':False},'player FVI object sphere profile'),
+                               ({'creation':(1<<31)-1},'player FVI weapon relation profile'),
+                               ({'creation':(1<<31)-1,'target_pending':True},None),
+                               ({'creation':(1<<31)-1,'weapon_id':0},None),
+                               ({'game_time':(1<<31)-1},'player FVI weapon relation profile'),
+                               ({'target_first':True,'creation':(1<<31)-1},'player FVI weapon relation profile'),
+                               ({'game_time':deadline+1,'target_size':U},None)):
+            mutant,level=weapon_contact_fixture(**kwargs)
+            s.write_bytes(mutant); l.write_bytes(level)
+            if section:
+                trial(5,1,2,3,0,section)
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['weapon relation holds']+=1
+            else:
+                accepted(1,l)
+                stats['weapon relation controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

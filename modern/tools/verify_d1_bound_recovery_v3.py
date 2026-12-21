@@ -14,7 +14,7 @@ from verify_d1_archive_edits import edit
 from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, bound, identity,
                                       open_handle, receipt_bytes, replace_file, rewrite)
 from verify_d1_bound_recovery_v2 import review
-from verify_d1_installation import countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, ordinary_contact_fixture, special_contact_fixture, sphere_contact_fixture, header, hog
+from verify_d1_installation import countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, ordinary_contact_fixture, special_contact_fixture, sphere_contact_fixture, weapon_contact_fixture, header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_prepare_receipt_v2 import commands, oracle, oracle_v3, run
@@ -105,6 +105,10 @@ def synthetic(exe):
                     left, sphere_level = sphere_contact_fixture(target_size=65536)
                     _, right, _ = edit(left, groups, noop)
                     (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',sphere_level))
+                elif profile == 'weapon-relation':
+                    left, weapon_level = weapon_contact_fixture(target_size=65536)
+                    _, right, _ = edit(left, groups, noop)
+                    (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',weapon_level))
                 slot.write_bytes(left)
                 if restore:
                     source.write_bytes(right)
@@ -329,6 +333,12 @@ def synthetic(exe):
                       wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+264+66,200*65536),
                       expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
                       category='coherent receipt FVI object sphere held')
+        for state in range(3):
+            for restore in (False,True):
+                trial(5,state=state,restore=restore,profile='weapon-relation',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+264+166,(1<<31)-1),
+                      expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
+                      category='coherent receipt FVI weapon relation held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),
