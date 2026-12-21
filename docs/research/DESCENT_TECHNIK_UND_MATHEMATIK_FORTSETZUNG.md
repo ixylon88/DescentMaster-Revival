@@ -5430,6 +5430,120 @@ Nächster konkreter Verbraucher: die Rotationsgeschwindigkeits-
 Addition beim Schütteln des Spielerschiffs durch den Countdown,
 einschließlich mehrerer nacheinander ausgeführter Stationen.
 
+## Reaktor-Countdown: Schütteln des Schiffs und asymmetrische Rotationsimpulse (PR #240)
+
+Die
+[Countdown-Routine](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L798-L872)
+verändert rotvel.x (Pitch) und rotvel.z (Bank), nicht rotvel.y
+(Heading). In der 264-Byte-Objektstruktur liegt der Movement-Union
+bei +94, der Vektor der Rotationsgeschwindigkeiten darin bei +36
+(X/Y/Z folglich +130/+134/+138). Die Routine prüft den Movement-Tag
+nicht; deshalb betrachtet sie tatsächlich diese rohen Union-Werte.
+Wir lesen sie beim ohnehin gestreamten referenzierten Spielerobjekt
+(Player.objnum) und nehmen nicht pauschal Objektslot 0 an.
+
+![Asymmetrische Zufallsimpulse und fortgesetzte Typ-3-Stationsfolge](figures/d1-reactor-rotation-arithmetic.svg)
+
+Sei Q = 65536 und s das globale Restsekundenwort beim Eintritt
+in eine Station. Die bereits vorhandene arithmetische Prüfung
+stellt s < −32751 zurück. Mit nach oben auf 16 begrenztem s,
+einem 15-Bit-Zufallswert r ∈ [0,32767], und dem
+[Original-Festkommaprodukt](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.H#L107-L110)
+(IMUL, SHRD um 16 Bits) ergibt sich
+
+    A(s) = 12288 + 2048(16 − min(s,16))
+    k(s,r) = ⌊(r−16384) A(s)/Q⌋
+
+Der Shift nach dem vorzeichenbehafteten breiten Produkt
+rundet negative Bruchteile nach unten, nicht gegen null.
+A ist positiv und durch 4 teilbar. Die monotonen Extrema sind
+−A/4 und A/4−⌈A/Q⌉, also nicht exakt symmetrisch. Das
+breite Produkt ist kein 32-Bit-Zwischenprodukt; sein geshiftetes
+Ergebnis ist darstellbar. Erst die Addition zum bereits
+gespeicherten rotvel-Wert braucht separaten Spielraum.
+
+| s | A (roh) | k_min | k_max |
+|---:|---:|---:|---:|
+| ≥16 | 12288 | −3072 | +3071 |
+| 0 | 45056 | −11264 | +11263 |
+| −4 | 53248 | −13312 | +13311 |
+| −32751 | 67119104 | −16779776 | +16778751 |
+
+Ein noch interessanterer Effekt tritt bei mehreren Typ-3-Stationen
+auf: der erste Aufruf verwendet das gespeicherte s; danach wird
+es aus seinem eigenen aktualisierten Timer T′ bestimmt.
+Die nachfolgende Flash-Prüfung löst Tod bei einem Flash-Wert
+größer 64 aus. Ohne diese Beendigung des alten aktiven Countdowns
+gilt im bereits bedingt begrenzten Timer-Modell
+T′ < C + 65Q/16 und s_neu = (50−5d)−⌊T′/Q⌋ ≥ −4.
+Unterhalb der Schwelle gilt diese Schranke ebenfalls.
+Der normale Tod in der zerstörten Mine endet oder wechselt Level,
+wobei [AdvanceLevel](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C#L1216-L1222)
+das Zerstörungswort zurücksetzt. Der Ablauf wird nicht simuliert.
+Im selben fortgesetzten Countdown muss man deshalb nicht
+das erste s n-mal verwenden: je weitere Station reichen
+−13312/+13311 im konservativen Modell (beliebige Zufallsfolge).
+
+Für n = 1…50 aktive Stationen reservieren wir auf jeder der
+beiden Achsen
+
+    D = A(s)/4 + (n−1)·13312
+    P = A(s)/4 − ⌈A(s)/Q⌉ + (n−1)·13311
+    INT32_MIN + D ≤ rotvel ≤ INT32_MAX − P
+
+Damit passen auch die Teilsummen der betrachteten Impulse.
+Die maximalen Reserven sind D=17432064 und P=17430990.
+Die gemeinsame Prüfung hält mit REFERENCE (7),
+`reactor rotation arithmetic`, nach den früheren drei
+Reaktorprüfungen. Unsichtbarer Reaktor, Nichtpräsenz sowie
+Sentinel für das tote Objekt spielen keine Rolle. Y, andere
+Objekte, nicht zerstörter Zustand und fehlende Typ-3-Stationen
+werden von diesem Prädikat nicht eingeschränkt. Zwei zusätzliche
+vorzeichenversetzte 32-Bit-Werte, keine neuen Reads oder
+Heap-Allokation, keine Erweiterung des Receipts.
+
+**Modellgrenze:** Laut
+[GAME.C](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L4034-L4046)
+läuft die gewöhnliche Objektbewegung vor den Stationsaufrufen.
+Wir haben also nur ein bedingtes Prädikat für den gespeicherten
+Eingangswert und unveränderte lokale Spieleridentität, keine
+Garantie, dass exakt dieser Wert zur Laufzeit in die Addition
+eingeht. Die Zuordnung des beim Levelstart gesetzten ConsoleObject
+zum später restaurierten Player.objnum bleibt getrennt zu
+qualifizieren. Andere Physik, Kollisionen, Steuerung,
+Levelwechsel und künftige Zeitschritte sind nicht simuliert;
+auch der frühere RealFrameTime-Vorbehalt bleibt. Keine produktive
+Schreibfreigabe. Vollständige Quellen-/Blob-Referenzen,
+Formeln und Reproduktion im
+[Detailvertrag](../file-formats/D1_REACTOR_ROTATION_ARITHMETIC.md).
+
+Lokal GCC 14.2.0 strikt C89/UBSan: 445/445 Strukturprüfungen,
+149 Installationsbeobachtungen (9 neue Holds, 10 unvollständige
+Kontrollen), 91 neue Streaming-Fälle (64 einzelne X/Z-Grenzfälle,
+sieben Inaktivitäts-/Nichtspieler-/Ghost-/Vorrangfälle und
+20 Fälle mit zwei beziehungsweise 50 Stationen).
+Unabhängiges Modell prüft alle 32768 Zufallswerte je acht
+Sekunden-Eingaben und die Flash-Grenze. Direkte/Guarded-Review,
+37 Recovery-Paarbeobachtungen / 66 Kandidatenvergleiche und
+Guarded-Stage bestanden, Byte-Erhaltung geprüft.
+Native V2/V3-Vorbereitung bzw. -Aktivierung: je drei zusätzliche
+Preflight-Holds; V3-Recovery: sechs zusätzliche kohärente
+Receipt-Fälle. Code-Commit `0dca3e0f2f74acc39eeefe10df522f7a1a3f7704`:
+[Modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512)
+und [Legacy-Build](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528549)
+grün. [MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50693528512/job/156426005369):
+445/445 Strukturprüfungen, 12 neue Preflight-Holds
+vor Stage-/Receipt-Ablage oder Move. Gesamtbeobachtungen:
+V2/V3-Vorbereitung 98/154, V2/V3-Aktivierung 102/179,
+lesendes V3-Recovery 233 einschließlich sechs neuer Holds
+trotz kohärenter Receipt-Evidenz. Synthetische Byte- und
+Identitätsprüfungen bestanden.
+Keine neuen Originalspiel-/Privatdaten-Tests.
+
+Nächster konkreter Verbraucher: die gewöhnliche
+Rotationsintegration des Spielerschiffs mit reziproker Masse,
+Rotationsbeschleunigung, Drag und Bankwinkel.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

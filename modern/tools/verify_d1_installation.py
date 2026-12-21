@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -50,14 +50,20 @@ def header(data, level=1, mission=b'', between=0):
     return out
 
 
-def countdown_fixture(turbo, destroyed, reactor=True, *, elapsed=0, difficulty=0):
+def countdown_fixture(turbo, destroyed, reactor=True, *, elapsed=0, difficulty=0,
+                      seconds=30, rotation=(0,0,0)):
     """One segment, three objects, no walls, doors, or triggers."""
     raw, _, rdl, _, _, _ = fixture(reactor=reactor)
     data = header(raw)
     struct.pack_into('<I', data, 0x1433, difficulty)
     struct.pack_into('<I', data, 0x143b, turbo)
     timer = FIXED_END+4+3*264+12+36
-    struct.pack_into('<II', data, timer, destroyed, 30)
+    struct.pack_into('<Ii', data, timer, destroyed, seconds)
+    # A physical local player for the rotation-consumer tests.
+    player = FIXED_END+4
+    data[player+11] = 1
+    struct.pack_into('<i', data, player+118, U)
+    struct.pack_into('<iii', data, player+130, *rotation)
     if reactor:
         struct.pack_into('<i', data, timer+8+4+42+4+20, elapsed)
     return bytes(data), rdl
@@ -261,6 +267,30 @@ def synthetic(exe):
                 else:
                     accepted(1, l)
                     stats['station timer controls'] += 1
+        # Exact signed ends, independent axes, and earlier-than-turbo
+        # precedence on both common candidate paths.
+        def rotation_trial(seconds, rotation, destroyed=1, turbo=0, reactor=True,
+                           reject=False):
+            mutant, level = countdown_fixture(turbo, destroyed, reactor,
+                                              seconds=seconds, rotation=rotation)
+            s.write_bytes(mutant)
+            l.write_bytes(level)
+            if reject:
+                trial(5, 1, 2, 7, 0, 'reactor rotation arithmetic')
+                assert direct(exe, s, p, l) == (2, 3, 7, 0)
+                stats['reactor rotation holds'] += 1
+            else:
+                accepted(1, l)
+                stats['reactor rotation controls'] += 1
+        for seconds in (30,-32751):
+            lo,hi = rotation_bounds(seconds)
+            for value in (lo-1,lo,hi,hi+1):
+                reject = not lo<=value<=hi
+                rotation_trial(seconds,(value,-(1 << 31),0),reject=reject)
+                rotation_trial(seconds,(0,(1 << 31)-1,value),reject=reject)
+        rotation_trial(30,((1 << 31)-1,0,0),turbo=1,reject=True)
+        rotation_trial(30,((1 << 31)-1,0,-(1 << 31)),destroyed=0)
+        rotation_trial(30,((1 << 31)-1,0,-(1 << 31)),reactor=False)
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

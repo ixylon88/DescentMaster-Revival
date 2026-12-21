@@ -241,6 +241,14 @@ def synthetic(exe):
                       expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
                                 'resources': '0/0'},
                       category='coherent receipt station timer held')
+        rotation_x = FIXED_END+4+130  # first object, movement union +36
+        for state in range(3):
+            for restore in (False, True):
+                trial(5, state=state, restore=restore, profile='countdown',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,rotation_x,0x7fffffff),
+                      expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                'resources': '0/0'},
+                      category='coherent receipt rotation held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),
