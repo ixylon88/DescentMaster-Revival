@@ -382,7 +382,10 @@ exact frame. A failed historical parameter calculation is a distinct
 hold, not a no-hit. The [object sphere diagnostic](docs/file-formats/D1_PLAYER_OBJECT_SPHERE_CONTACT.md)
 qualifies initial recorded nonweapon pairs at the same exact frame:
 radius reductions, finite movement range, strict tangent, coarse
-fixed root and the original numeric return. Weapon relation/age,
+fixed root and the original numeric return. The [player weapon relation](docs/file-formats/D1_PLAYER_WEAPON_RELATION.md)
+now qualifies the ordered parent slot/signature filter and the exact
+proximity deadline with the advanced maximum-frame clock before
+including unrelated weapons in the same full-radius test. Other movers,
 all-frame coverage, recursive traversal, hit selection and response
 remain open.
 

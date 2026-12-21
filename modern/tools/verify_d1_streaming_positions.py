@@ -838,7 +838,7 @@ def player_sphere_contact_self_test(exe):
                 ({'other_segment':True},None),({'pending':True},None),
                 ({'target_kind':3},sphere),({'target_kind':7},sphere),
                 ({'target_kind':9},sphere),({'target_kind':11},sphere),
-                ({'target_kind':4},None),({'target_kind':5},None),({'target_kind':255},None),
+                ({'target_kind':4},None),({'target_kind':5},sphere),({'target_kind':255},None),
                 ({'target_first':True},sphere),({'target_first':True,'attack':1},None))
         for kwargs,section in trials:
             raw,pig,rdl=sphere_contact_input(**kwargs)
@@ -855,6 +855,75 @@ def player_sphere_contact_self_test(exe):
             assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
             cases+=1
     print(f'{cases} initial player object sphere snapshot cases; radius, reduction, reachability and unchanged bytes passed')
+
+
+def weapon_contact_input(*, weapon_id=16, creation=0, game_time=0,
+                         parent_match=True, signature_match=True, parent_type=4,
+                         control=9, target_first=False, **kwargs):
+    """Same-segment candidate, with raw parent number/signature and age."""
+    raw,pig,rdl=sphere_contact_input(target_kind=5,target_first=target_first,**kwargs)
+    first=FIXED_END+4
+    local_slot=int(target_first)
+    player=first+264*local_slot
+    weapon=first+264*(1-local_slot)
+    signature=-12345
+    struct.pack_into('<i',raw,player,signature)
+    raw[weapon+5]=weapon_id
+    raw[weapon+10]=control
+    struct.pack_into('<I',raw,weapon+90,0x3fffffff)
+    struct.pack_into('<hhiihh',raw,weapon+158,parent_type,
+                     local_slot if parent_match else 2,
+                     signature if signature_match else signature+1,creation,-1,-1)
+    struct.pack_into('<i',raw,5032+17,game_time)
+    return raw,pig,rdl
+
+
+def player_weapon_relation_self_test(exe):
+    deadline=2*U-13107
+    max32=(1<<31)-1
+    sphere='player FVI object sphere profile'
+    relation='player FVI weapon relation profile'
+    radius='player FVI object radius profile'
+    cases=(
+        ({},None),({'game_time':deadline-1},None),
+        ({'game_time':deadline},None),({'game_time':deadline+1},sphere),
+        ({'game_time':deadline+1,'target_size':U},None),
+        ({'game_time':deadline+1,'target_size':max32},radius),
+        ({'weapon_id':0,'creation':max32,'game_time':max32},None),
+        ({'parent_type':2},None),({'parent_type':-1},None),({'control':0},None),
+        ({'parent_match':False},sphere),({'signature_match':False},sphere),
+        ({'parent_match':False,'creation':max32},sphere),
+        ({'signature_match':False,'creation':max32},sphere),
+        ({'creation':max32-2*U},None),({'creation':max32-2*U+1},relation),
+        ({'creation':max32,'target_size':max32},relation),
+        ({'creation':max32,'behind':True},relation),
+        ({'creation':max32,'target_pending':True},None),
+        ({'creation':max32,'other_segment':True},None),
+        ({'creation':max32,'pending':True},None),
+        ({'game_time':max32-13107,'creation':max32-2*U},None),
+        ({'game_time':max32-13107+1,'creation':0},relation),
+        ({'game_time':max32,'parent_match':False},sphere),
+        ({'creation':-2*U,'game_time':-13107},None),
+        ({'creation':-2*U,'game_time':-13106},sphere),
+        ({'target_first':True,'creation':max32},relation),
+        ({'target_first':True,'game_time':deadline},None),
+        ({'target_first':True,'game_time':deadline+1},sphere),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        for kwargs,section in cases:
+            raw,pig,rdl=weapon_contact_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            end=FIXED_END+4+(264 if kwargs.get('target_first') else 528)
+            expected=(3,section,end) if section else (0,'end of file',len(raw))
+            assert result[:3]==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'2' if kwargs.get('other_segment') else '1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(raw,pig,rdl)
+    print(f'{len(cases)} initial player weapon relation snapshot cases; time boundaries, reachability and unchanged bytes passed')
 
 
 def player_fvi_self_test(exe):
@@ -2740,6 +2809,7 @@ def main():
         player_ordinary_contact_self_test(exe)
         player_special_contact_self_test(exe)
         player_sphere_contact_self_test(exe)
+        player_weapon_relation_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

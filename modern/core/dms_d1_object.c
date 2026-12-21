@@ -113,6 +113,34 @@ unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
     return mask;
 }
 
+DmsD1PlayerWeaponRelation dms_d1_player_weapon_relation(
+    const unsigned char weapon[264], unsigned int player_slot,
+    unsigned long player_signature, unsigned long game_time,
+    unsigned long frame_time)
+{
+    unsigned long creation, now;
+    if (!weapon || weapon[4] != 5U || player_slot >= DMS_D1_OBJECT_LIMIT ||
+        player_signature > 0xffffffffUL || game_time > 0xffffffffUL ||
+        frame_time > 0x7fffffffUL)
+        return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
+    /* Never dereference the saved parent slot. The two comparisons
+       need only the already known player index and signature. */
+    if (le16(weapon + 160U) != player_slot ||
+        identity_le32(weapon + 162U) != player_signature)
+        return DMS_D1_WEAPON_UNRELATED;
+    if (weapon[5] != 16U) return DMS_D1_WEAPON_RELATED;
+    /* Proximity deadline: signed creation + 2Q >= signed GameTime.
+       Bias preserves order; do not model signed overflow as a hit. */
+    creation = identity_le32(weapon + 166U) ^ 0x80000000UL;
+    now = game_time ^ 0x80000000UL;
+    /* GAME.C advances GameTime before object_move_all. */
+    if (creation > 0xffffffffUL - 131072UL ||
+        now > 0xffffffffUL - frame_time)
+        return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
+    return creation + 131072UL >= now + frame_time ?
+        DMS_D1_WEAPON_RELATED : DMS_D1_WEAPON_UNRELATED;
+}
+
 /* The original contact handlers read the raw physics-union flag.
    Movement/record consistency is a separate structural prerequisite. */
 static int persistent_weapon(const unsigned char record[264])

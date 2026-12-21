@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="760" viewBox="0 0 1040 760" role="img" aria-labelledby="title desc">
+  <title id="title">Geschoss, Elternobjekt und Zwei-Sekunden-Grenze</title>
+  <desc id="desc">Objektnummer und Signatur entscheiden, ob ein Geschoss dem Spieler zugeordnet wird. Bei einer Proximity-Bombe gilt ein zeitabhängiger Ausschluss, jedoch nur in einer Argumentrichtung. Der gespeicherte Spielzeitpunkt wird vor der Bewegung um eine Framezeit erhöht.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#326ca0"/></marker></defs>
+  <rect width="1040" height="760" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#17283c">
+    <text x="30" y="39" font-size="25" font-weight="bold">Geschoss, Elternobjekt und Zwei-Sekunden-Grenze</text>
+    <text x="30" y="66" font-size="15">FVI betrachtet den Kandidaten zuerst, das bewegte Objekt als zweites.</text>
+    <rect x="22" y="85" width="996" height="266" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="43" y="116" font-size="20" font-weight="bold">1 · Objektplatz allein genügt nicht</text>
+    <rect x="43" y="139" width="251" height="115" rx="10" fill="#edf5fb" stroke="#a8bfd5"/>
+    <text x="59" y="164" font-size="17" font-weight="bold">Spieler (bewegt)</text>
+    <text x="59" y="192" font-size="15">Objektnummer: 7</text>
+    <text x="59" y="216" font-size="15">Signatur: 42</text>
+    <text x="59" y="239" font-size="13" fill="#516680">aktueller gespeicherter Platz</text>
+    <rect x="372" y="139" width="254" height="115" rx="10" fill="#e1f3e7" stroke="#7ab18a"/>
+    <text x="389" y="164" font-size="17" font-weight="bold">Eigenes Geschoss</text>
+    <text x="389" y="192" font-size="15">parent_num: 7</text>
+    <text x="389" y="216" font-size="15">parent_signature: 42</text>
+    <text x="389" y="239" font-size="13" fill="#235c3f">beide Werte stimmen</text>
+    <path d="M372 192H299" fill="none" stroke="#326ca0" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="704" y="139" width="289" height="115" rx="10" fill="#fff2cd" stroke="#d3b756"/>
+    <text x="721" y="164" font-size="17" font-weight="bold">Anderer / alter Besitzer</text>
+    <text x="721" y="192" font-size="15">parent_num: 7</text>
+    <text x="721" y="216" font-size="15">parent_signature: 41</text>
+    <text x="721" y="239" font-size="13" fill="#795415">Platz gleich, Signatur verschieden</text>
+    <path d="M704 255L298 255" stroke="#91a2b3" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
+    <rect x="43" y="272" width="950" height="60" rx="8" fill="#eef2f6"/>
+    <text x="58" y="294" font-size="15">Beide Werte gleich: gewöhnliches Geschoss überspringen, Proximity (ID 16) zeitabhängig prüfen.</text>
+    <text x="58" y="316" font-size="15">Mindestens ein Wert verschieden: Kugelprüfung zulässig; keine historische Identitätsaussage.</text>
+    <rect x="22" y="365" width="996" height="210" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="43" y="396" font-size="20" font-weight="bold">2 · Eigene Proximity-Bombe: exakte Grenze</text>
+    <text x="43" y="423" font-size="15">D = Erstellung + 2 · 65536;  T = gespeicherte Spielzeit + 13107 (Maximalframe)</text>
+    <rect x="67" y="445" width="452" height="50" rx="7" fill="#e1f3e7"/>
+    <rect x="519" y="445" width="454" height="50" rx="7" fill="#fff2cd"/>
+    <text x="83" y="466" font-size="15" font-weight="bold" fill="#235c3f">T ≤ D: ausgeschlossen</text>
+    <text x="535" y="466" font-size="15" font-weight="bold" fill="#795415">T &gt; D: Kugelprüfung erreicht</text>
+    <text x="83" y="486" font-size="13">Auch bei exakter Gleichheit</text>
+    <text x="535" y="486" font-size="13">Noch keine Aussage über Treffer</text>
+    <path d="M67 513H974" stroke="#326ca0" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M519 497V528" stroke="#17283c" stroke-width="2"/>
+    <circle cx="519" cy="513" r="5" fill="#28794b"/>
+    <text x="67" y="544" font-size="13">Erstellung: 0</text>
+    <text x="519" y="544" font-size="14" text-anchor="middle" font-weight="bold">D = 131072</text>
+    <text x="973" y="544" font-size="13" text-anchor="end">D + 1 und später</text>
+    <text x="43" y="564" font-size="13" fill="#516680">Bei Erstellung 0: gespeicherte Grenzzeit 117965; 117966 erreicht bereits den zweiten Bereich.</text>
+    <rect x="22" y="589" width="996" height="149" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="43" y="620" font-size="20" font-weight="bold">3 · Die Reihenfolge ist nicht symmetrisch</text>
+    <rect x="43" y="637" width="464" height="78" rx="8" fill="#edf5fb"/>
+    <text x="57" y="660" font-size="15" font-weight="bold">Mine zuerst → Spieler bewegt sich</text>
+    <text x="57" y="682" font-size="14">Frist ausgewertet (hier modelliert).</text>
+    <text x="57" y="701" font-size="13">Überlauf der erreichten Zeitaddition: HOLD.</text>
+    <rect x="523" y="637" width="470" height="78" rx="8" fill="#eef2f6"/>
+    <text x="537" y="660" font-size="15" font-weight="bold">Spieler zuerst → Mine bewegt sich</text>
+    <text x="537" y="682" font-size="14">Bei passendem Elternobjekt immer verwandt.</text>
+    <text x="537" y="701" font-size="13">Historischer Quelltextbefund; nicht im Reader simuliert.</text>
+  </g>
+</svg>

@@ -44,6 +44,7 @@ typedef struct Reader {
     unsigned int stations;
     unsigned long player_object, player_rotvel_x, player_rotvel_z;
     unsigned int sphere_active, sphere_segment;
+    unsigned long sphere_player_signature;
     long sphere_start[3], sphere_end[3], sphere_radius;
     const DmsD1FviMetadata *fvi;
     unsigned long reactor_destroyed, reactor_seconds, game_time;
@@ -681,6 +682,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 if (r->positions && r->fvi && !center_mask && sweep.at_max) {
                     r->sphere_active = 1U;
                     r->sphere_segment = le16(p+14U);
+                    r->sphere_player_signature = le32(p);
                     r->sphere_radius = signed32(p+66U);
                     for (i = 0U; i < 3U; ++i) {
                         r->sphere_start[i] = signed32(p+18U+4U*i);
@@ -923,9 +925,9 @@ io:
     return 0;
 }
 
-/* Initial local-player nonweapon candidates in the recorded segment.
-   Single-player first query has an empty ignore list. No weapon/laser
-   ancestry or age tests here; those need their own consumer profile.
+/* Initial local-player candidates in the recorded segment.
+   Single-player first query has an empty ignore list. The weapon
+   relation is directional (candidate first); no other mover modeled.
    STATE.C rebuilds next/prev links from segment IDs. Process already
    validated records, retaining earlier diagnostic precedence rather
    than claiming runtime hit order or positions after other updates. */
@@ -936,6 +938,7 @@ static int player_sphere_candidates(Reader *r, unsigned long start)
     unsigned int i, j;
     DmsD1SphereScale mover, target;
     DmsD1SphereContact result;
+    DmsD1PlayerWeaponRelation relation;
     unsigned long end = r->report->offset;
     if (!r->sphere_active) return 1;
     if (fseek(r->file,(long)start,SEEK_SET) != 0) goto io;
@@ -953,8 +956,18 @@ static int player_sphere_candidates(Reader *r, unsigned long start)
                     target = DMS_D1_SPHERE_THREE_QUARTERS;
                 break;
             case 4U: mover = target = DMS_D1_SPHERE_HALF; break;
+            case 5U:
+                relation = dms_d1_player_weapon_relation(p,
+                    (unsigned int)r->player_object,r->sphere_player_signature,r->game_time,13107UL);
+                if (relation == DMS_D1_WEAPON_RELATION_UNSUPPORTED) {
+                    r->report->section = "player FVI weapon relation profile";
+                    r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+                    return 0;
+                }
+                if (relation == DMS_D1_WEAPON_RELATED) continue;
+                break; /* single-player: both radii full */
             case 3U: case 7U: case 9U: case 11U: break;
-            default: continue; /* weapons deferred, disabled pairs skipped */
+            default: continue; /* disabled pairs skipped */
         }
         if (!dms_d1_sphere_radius(r->sphere_radius,mover,signed32(p+66U),
                                   target,&radius)) {

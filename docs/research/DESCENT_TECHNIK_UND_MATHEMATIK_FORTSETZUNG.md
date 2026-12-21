@@ -6486,6 +6486,99 @@ und kohärente V3-Recovery-Fälle in bestehenden CI-Schritten.
 Ergebnis separat im PR dokumentiert. Keine private Referenz-
 oder Originalspielprüfung, keine produktive Schreibfreigabe.
 
+### PR #250 – Geschosse, Elternsignatur und Zeitgrenze
+
+[PR #250](https://github.com/ixylon88/DescentMaster-Revival/pull/250),
+[technischer Vertrag und Quellen](../file-formats/D1_PLAYER_WEAPON_RELATION.md),
+[Reproduktion](../../modern/tools/README.md#d1-player-weapon-relation).
+Fortsetzung von #249; die dort ausgeklammerten Waffenkandidaten
+werden für den gleichen eng begrenzten Spieler-Sweep ergänzt.
+
+![Elternsignatur, Zeitgrenze und Argumentreihenfolge](figures/d1-player-weapon-relation.svg)
+
+#### Der Index ist kein Ausweis
+
+Ein Objektplatz kann nach Freigabe erneut belegt werden. Deshalb
+vergleicht die Engine hier neben parent_num (+160) die 32 Bit
+der Elternsignatur (+162) mit der Signatur (+0) des aktuellen
+Spielerobjekts. Das allein beweist keine historische Herkunft.
+Für diesen FVI-Aufruf spielt parent_type (+158) keine Rolle;
+der Typ OBJ_WEAPON aktiviert die rohen Union-Felder sogar
+unabhängig vom Control-Selektor. Keine Dereferenzierung eines
+möglicherweise alten Elternplatzes. Stimmen beide Werte überein,
+wird ein Nicht-Proximity-Geschoss ohne Fristberechnung ausgeschlossen.
+Bei Nichtübereinstimmung geht es zur vollständigen Radienaddition
+und Kugelrechnung aus #249.
+
+#### Zwei Sekunden und ein Rohwert
+
+Proximity ist ID 16 (LASER.H 195). LASER.C 143–175 vergleicht
+die absolute Erstellungszeit (+166) plus 131072 mit GameTime.
+GAME.C 3984–4038 erhöht GameTime vor object_move_all; im
+konditionalen Modell gilt deshalb für den gespeicherten
+Zeitpunkt G und den bereits verwendeten exakten maximalen
+Frame F=13107:
+
+- D = Erstellungszeit + 2 · 65536.
+- T = G + 13107.
+- T ≤ D: Kandidat ausgeschlossen, **einschließlich Gleichheit**.
+- T > D: Kugelrechnung erreichbar, nicht automatisch ein Treffer.
+
+Bei Erstellungszeit 0 entspricht D=131072 der gespeicherten
+Grenzzeit G=117965; bei G=117966 wird die Kugelprüfung erreicht.
+Beide Additionen müssen auf dem erreichten zeitabhängigen
+Zweig in signed32 darstellbar sein. Die Erstellungszeit darf
+dort höchstens 2147352575 betragen; der Maximalframe erlaubt
+G bis 2147470540. Auf einem nicht erreichten Zeitpfad wird
+aus einem inaktiven Rohwert kein pauschaler Fehler abgeleitet.
+Negative Uhrwerte werden vorzeichenrichtig verglichen. Die
+C89-Prüfung arbeitet mit der bereits verwendeten unsigned
+Bias-Darstellung, ohne eine signed Überlaufsemantik zu erfinden.
+
+#### Richtung der Abfrage und mögliche Extension
+
+FVI.C 1055–1092 übergibt zuerst den Kandidaten, danach das
+bewegte Objekt. Deshalb wertet der Spieler-Sweep die Frist
+der eigenen Mine aus; in der vertauschten Relation (Spieler
+als Kandidat, Mine als bewegtes Objekt) schließt die Original-
+Routine den Elternkontakt hingegen bei passenden Werten
+ohne Altersprüfung aus. Bei zwei Geschossen ist die spätere
+Geschwisterprüfung wiederum signaturbasiert, sofern keine
+Proximity beteiligt ist. Letztere Richtungen sind noch nicht
+Bestandteil des Editors. Das ist ein belegter Quelltextbefund,
+kein Nachweis eines konkreten Spielablauffehlers. Eine optionale
+Descent-Win64-Extension könnte die Richtungsasymmetrie und
+Uhrenarithmetik nach separater Gameplay-Prüfung behandeln;
+das historische Standardverhalten und die Editor-Diagnostik
+bleiben unverändert.
+
+Der neue Hold `player FVI weapon relation profile` trennt
+unsichere Zeitrechnung vor der Kugelprüfung von den bisherigen
+Radien- und Kugel-Holds. Die vorhandene Slot-/Segmentreihenfolge
+und früheren Diagnosen bleiben erhalten. Ein bisher übersprungener
+Waffenkontrollfall mit fremder Signatur erreicht jetzt die
+Kugelarithmetik und wird dort gehalten. Es wird keine vollständige
+Simulation während des folgenden Frames behauptet.
+
+#### Testevidenz
+
+Lokal GCC 14.2.0 strict C89 / UBSan: 177/177 Objekt- und 445/445
+Strukturprüfungen. Python 3.12.16: 24.168 unabhängige Vergleiche,
+2.381 verwandt, 6.668 nicht verwandt, 15.119 Holds einschließlich
+API-ungültiger Fälle; 257 exakte Fristgleichheiten, 451 erreichte
+Fristüberläufe, 371 erreichte Uhrüberläufe, 1.168 nicht erreichte
+Überlaufkontrollen. Sieben gepinnte Quelltext-Blobs und Arbeitsdateien
+stimmen. 29 neue Streaming-Fälle, gesamte Streaming-Regression
+und zehn neue Installationsbeobachtungen (5 Holds / 5 Incomplete,
+234 insgesamt) bestanden. Eingaben unverändert, auch bei beiden
+Slotreihenfolgen. Native V2/V3 Präparations-/Aktivierungs- und
+kohärente V3 Recovery-Fälle in bestehenden CI-Schritten ergänzt;
+CI-Status gesondert im PR. Kein neuer CI-Workflow, der unabhängige
+Python-Oracle lief lokal. Keine private Referenzprüfung und kein
+Originalspieltest, keine produktive Schreibfreigabe. Andere
+bewegte Objekte, kürzere Frames, rekursive Portale und Reaktionen
+bleiben offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
