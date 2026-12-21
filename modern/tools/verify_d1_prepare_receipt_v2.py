@@ -13,7 +13,7 @@ import zlib
 
 from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
-from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, header, hog
+from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, ordinary_contact_fixture, header, hog
 from verify_d1_installation_review import MODES, intent_values
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture
@@ -578,6 +578,16 @@ def continuous(exe, activate=False, schema3=False):
                   expected={'preflight':'0/3'},hold_category=category)
             trial(8,restore=True,left=moving,source_data=bad_fvi,
                   expected={'preflight':'0/3'},hold_category=category)
+        bad_contact, wide_level = ordinary_contact_fixture()
+        good_contact, _ = ordinary_contact_fixture(velocity_y=0)
+        def wide_game(s,g,h):
+            (g / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',wide_level))
+        category='FVI ordinary contact preflight holds'
+        trial(8,left=bad_contact,setup=wide_game,expected={'preflight':'3/0'},hold_category=category)
+        trial(8,restore=True,left=bad_contact,source_data=good_contact,setup=wide_game,
+              expected={'preflight':'0/3'},hold_category=category)
+        trial(8,restore=True,left=good_contact,source_data=bad_contact,setup=wide_game,
+              expected={'preflight':'0/3'},hold_category=category)
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

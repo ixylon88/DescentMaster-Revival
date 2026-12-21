@@ -370,8 +370,12 @@ The [first player FVI wall-mask prerequisites](docs/file-formats/D1_PLAYER_FIRST
 also qualify finite-radius plane-mask arithmetic of the saved
 start segment and the whole ordinary destination box. Individual
 face candidates are not collisions; a special radius-one guard
-covers the isolated negative-saturation dip. Actual face/edge
-intersection, object collision and recursive traversal remain open.
+covers the isolated negative-saturation dip. The [ordinary finite-radius
+face contact diagnostic](docs/file-formats/D1_PLAYER_ORDINARY_FACE_CONTACT.md)
+now also checks the exact maximum ordinary frame's first-segment
+ordinary candidates: offset plane, signed projection, first outside
+edge, rounded length and vertex-only suppression. Special start-overlap
+contacts, all-frame contact coverage, objects and traversal remain open.
 
 **Next steps, in proposed order:**
 

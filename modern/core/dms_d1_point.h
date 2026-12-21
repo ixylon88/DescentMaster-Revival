@@ -37,6 +37,20 @@ int dms_d1_box_faces(const unsigned int ids[8], const long points[24],
     unsigned int internal_mask, const long low[3], const long high[3],
     unsigned long radius, DmsD1FaceBounds *bounds);
 
+/* Evaluate ONLY ordinary candidates of the initial segment: end face
+   bit set, start bit clear, child != -2. Precomputed masks come from
+   dms_d1_point_masks with the same radius and exact endpoints. Report
+   geometric contacts, not wall or portal outcomes. On failure clear
+   the report; no all-frame guarantee or special-overlap qualification. */
+typedef struct DmsD1OrdinaryContacts {
+    unsigned int tested, face, edge;
+} DmsD1OrdinaryContacts;
+
+int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, unsigned int external_mask,
+    const long start[3], const long end[3], unsigned long radius,
+    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out);
+
 /* Registered 1.5 center classification (radius zero). Inputs in local
    side/segment order. Output must not overlap inputs. Return 0 on
    invalid input or unsupported arithmetic, clearing non-null output.

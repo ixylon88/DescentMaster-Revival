@@ -1,6 +1,7 @@
 # D1 Registered v7: ordinary finite-radius face contacts
 
-Follow-up to [PR #245](https://github.com/ixylon88/DescentMaster-Revival/pull/245),
+[PR #247](https://github.com/ixylon88/DescentMaster-Revival/pull/247),
+follow-up to [PR #245](https://github.com/ixylon88/DescentMaster-Revival/pull/245),
 [first wall-mask prerequisites](D1_PLAYER_FIRST_FVI_MASKS.md), and
 [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
 This increment models an **ordinary** line-to-face call in the initial

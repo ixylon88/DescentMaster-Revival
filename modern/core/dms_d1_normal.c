@@ -1,4 +1,5 @@
 #include "dms_d1_normal.h"
+#include <string.h>
 
 #define MASK32 0xffffffffUL
 #define MIN32 (-2147483647L - 1L)
@@ -150,22 +151,40 @@ static int edge(const long a[3], const long b[3], long out[3])
     return 1;
 }
 
-/* Scaled cross components have magnitude < 2^21; their vector length
-   is < 2^22. Binary search for the nearest integer square root. The
-   Python model cross-checks the original Newton termination on this
-   domain; no claim about arbitrary 64-bit square roots is made here. */
-static unsigned long length(const long v[3])
+/* Each component is signed 32-bit. Three squares fit unsigned 64
+   bits; callers establish the signed root domain before using it. */
+static Wide squared_length(const long v[3])
 {
     Wide n = {0UL, 0UL};
-    unsigned long low = 0UL, high = 4194304UL, mid;
     unsigned int i;
     for (i = 0U; i < 3U; ++i) n = add(n, product(v[i], v[i]));
+    return n;
+}
+
+/* Nearest integer square root by bisection. The upper endpoint is
+   exclusive; the source Newton result rounds up iff n > s*(s+1),
+   where s is the floor root. See the ordinary face contract. */
+static unsigned long nearest_root(Wide n, unsigned long high)
+{
+    unsigned long low = 0UL, mid;
     while (high - low > 1UL) {
         mid = low + (high - low) / 2UL;
         if (compare(multiply(mid, mid), n) <= 0) low = mid;
         else high = mid;
     }
     return low + (compare(n, multiply(low, low + 1UL)) > 0);
+}
+
+/* Require the mathematical (unrounded) magnitude <= MAX32. This
+   conservative domain also rules out the original negative quad sum
+   path, unsigned division failures and signed normalization overflow. */
+static int contact_length(const long v[3], unsigned long *out)
+{
+    Wide n = squared_length(v);
+    if (compare(n, multiply((unsigned long)MAX32, (unsigned long)MAX32)) > 0)
+        return 0;
+    *out = nearest_root(n, (unsigned long)MAX32 + 1UL);
+    return 1;
 }
 
 /* Generate the fractional quotient one bit at a time. Remainder is
@@ -198,7 +217,7 @@ int dms_d1_normal(const long a[3], const long b[3], const long c[3], long out[3]
         k = (i + 2U) % 3U;
         p[i] = fixed(add(product(u[j], v[k]), negate(product(u[k], v[j]))));
     }
-    mag = length(p);
+    mag = nearest_root(squared_length(p), 4194304UL);
     for (i = 0U; i < 3U; ++i) out[i] = mag ? normalized(p[i], mag) : p[i];
     return 1;
 }
@@ -356,4 +375,73 @@ int dms_d1_projected_edges(const long vertices[], unsigned int count,
     }
     *mask = result;
     return 1;
+}
+
+DmsD1Contact dms_d1_line_face(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], const long vertices[],
+    unsigned int count, unsigned long radius, DmsD1FaceContact *out)
+{
+    DmsD1PlaneIntersection plane;
+    DmsD1FaceContact result;
+    DmsD1Intersection hit;
+    unsigned int j, e, next;
+    long dir[3], closest[3], delta[3], d, step, limit;
+    unsigned long length, distance;
+    int endpoint;
+    if (!out) return DMS_D1_CONTACT_UNSUPPORTED;
+    memset(out, 0, sizeof(*out));
+    if (!vertices || (count != 3U && count != 4U))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    hit = dms_d1_plane_intersection(a, b, origin, normal, radius, &plane);
+    if (hit != DMS_D1_INTERSECTION_POINT)
+        return hit == DMS_D1_INTERSECTION_NONE ? DMS_D1_CONTACT_NONE : DMS_D1_CONTACT_UNSUPPORTED;
+    result.plane = plane;
+    /* The shift is on the signed product n*(-r), not its magnitude.
+       Keep the center and the sampled point separate. */
+    for (j = 0U; j < 3U; ++j) {
+        if (!dms_d1_mul_fixed32(normal[j], -(long)radius, &step) ||
+            !dms_d1_add32(plane.point[j], step, &result.projected[j]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+    }
+    if (!dms_d1_projected_edges(vertices, count, normal, result.projected, &result.edge_mask))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    if (!result.edge_mask) {
+        *out = result;
+        return DMS_D1_CONTACT_FACE;
+    }
+    /* Original polygon winding determines the least set edge bit.
+       A different outside edge is not a fallback. */
+    for (e = 0U; !(result.edge_mask & (1U << e)); ++e) {}
+    next = (e+1U)%count;
+    for (j = 0U; j < 3U; ++j) {
+        if (!difference(vertices[3U*next+j], vertices[3U*e+j], &dir[j]) ||
+            !difference(result.projected[j], vertices[3U*e+j], &delta[j]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+    }
+    if (!contact_length(dir, &length)) return DMS_D1_CONTACT_UNSUPPORTED;
+    if (length)
+        for (j = 0U; j < 3U; ++j) dir[j] = normalized(dir[j], length);
+    {
+        const long zero[3] = {0L,0L,0L};
+        if (!dms_d1_plane_distance(dir, zero, delta, &d)) return DMS_D1_CONTACT_UNSUPPORTED;
+    }
+    if (!dms_d1_add32(d, (long)radius, &limit)) return DMS_D1_CONTACT_UNSUPPORTED;
+    if (limit < 0L) return DMS_D1_CONTACT_NONE;
+    if (!difference(d, (long)radius, &limit)) return DMS_D1_CONTACT_UNSUPPORTED;
+    if (limit > (long)length) return DMS_D1_CONTACT_NONE;
+    endpoint = d < 0L || d > (long)length;
+    for (j = 0U; j < 3U; ++j) {
+        if (endpoint) closest[j] = vertices[3U*(d < 0L ? e : next)+j];
+        else if (!dms_d1_mul_fixed32(dir[j], d, &step) ||
+                 !dms_d1_add32(vertices[3U*e+j], step, &closest[j]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+        if (!difference(result.projected[j], closest[j], &delta[j]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+    }
+    if (!contact_length(delta, &distance)) return DMS_D1_CONTACT_UNSUPPORTED;
+    /* The ordinary engine path still computes the endpoint distance,
+       but explicitly turns a vertex-only contact into no hit. */
+    if (endpoint || distance > radius) return DMS_D1_CONTACT_NONE;
+    *out = result;
+    return DMS_D1_CONTACT_EDGE;
 }

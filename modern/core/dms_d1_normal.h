@@ -50,4 +50,28 @@ DmsD1Intersection dms_d1_plane_intersection(const long a[3], const long b[3],
 int dms_d1_projected_edges(const long vertices[], unsigned int count,
     const long normal[3], const long point[3], unsigned int *mask);
 
+/* Ordinary finite-radius line/face contact, not the special starting-
+   overlap path. The sampled point is projected from the center using
+   the signed fixed product. Only the first outside edge is considered.
+   Vertex-only contacts are NONE. On NONE or UNSUPPORTED clear output;
+   a geometric contact is not a wall hit (portal semantics are separate).
+   The caller supplies the original winding and common plane anchor.
+   No aliasing. */
+typedef enum DmsD1Contact {
+    DMS_D1_CONTACT_UNSUPPORTED = -1,
+    DMS_D1_CONTACT_NONE = 0,
+    DMS_D1_CONTACT_FACE = 1,
+    DMS_D1_CONTACT_EDGE = 2
+} DmsD1Contact;
+
+typedef struct DmsD1FaceContact {
+    DmsD1PlaneIntersection plane;
+    long projected[3];
+    unsigned int edge_mask;
+} DmsD1FaceContact;
+
+DmsD1Contact dms_d1_line_face(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], const long vertices[],
+    unsigned int count, unsigned long radius, DmsD1FaceContact *out);
+
 #endif

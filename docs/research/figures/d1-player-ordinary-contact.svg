@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="570" viewBox="0 0 1040 570" role="img" aria-labelledby="title desc">
+  <title id="title">Normaler FVI-Pfad mit endlichem Schiffsvolumen</title>
+  <desc id="desc">Links der Schnitt des Bewegungsvektors mit der um r versetzten Ebene und Projektion des Mittelpunktes. Rechts die Prüfung eines Flächenpunktes, eines Kantenpunktes und eines bewusst verworfenen vertex-only-Kontakts.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4L0 8Z" fill="#2563a6"/></marker>
+    <marker id="green" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4L0 8Z" fill="#258350"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1038" height="568" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="Arial, sans-serif" fill="#172b42">
+    <text x="30" y="38" font-size="24" font-weight="bold">Normaler FVI-Pfad: Kugel, Ebene, Polygon</text>
+    <rect x="22" y="60" width="489" height="460" rx="14" fill="#fff" stroke="#cbd5e1"/>
+    <rect x="529" y="60" width="489" height="460" rx="14" fill="#fff" stroke="#cbd5e1"/>
+    <text x="42" y="94" font-size="19" font-weight="bold">1. Schnitt im Raum (Seitenansicht)</text>
+    <text x="549" y="94" font-size="19" font-weight="bold">2. Prüfung der Wandfläche (Draufsicht)</text>
+    <rect x="386" y="139" width="101" height="280" fill="#e2e8f0"/>
+    <line x1="386" y1="139" x2="386" y2="419" stroke="#4b5563" stroke-width="4"/>
+    <line x1="306" y1="139" x2="306" y2="419" stroke="#2563a6" stroke-width="2" stroke-dasharray="7 6"/>
+    <text x="386" y="127" text-anchor="middle" font-size="14">Wandebene</text>
+    <text x="306" y="441" text-anchor="middle" font-size="14" fill="#2563a6">versetzte Ebene</text>
+    <line x1="385" y1="164" x2="322" y2="164" stroke="#258350" stroke-width="2.5" marker-end="url(#green)"/>
+    <text x="342" y="154" font-size="16" fill="#258350">n</text>
+    <circle cx="105" cy="207" r="80" fill="#dbeafe" fill-opacity=".37" stroke="#93b5da" stroke-width="2" stroke-dasharray="5 5"/>
+    <circle cx="306" cy="302" r="80" fill="#bfdbfe" fill-opacity=".52" stroke="#2563a6" stroke-width="2.5"/>
+    <line x1="105" y1="207" x2="431" y2="361" stroke="#2563a6" stroke-width="3" marker-end="url(#arrow)"/>
+    <circle cx="105" cy="207" r="4.5" fill="#2563a6"/>
+    <circle cx="306" cy="302" r="5" fill="#2563a6"/>
+    <circle cx="431" cy="361" r="4.5" fill="#2563a6"/>
+    <text x="92" y="192" font-size="17" font-weight="bold">A</text>
+    <text x="288" y="288" font-size="17" font-weight="bold">P</text>
+    <text x="438" y="380" font-size="17" font-weight="bold">B</text>
+    <line x1="306" y1="302" x2="381" y2="302" stroke="#258350" stroke-width="3" marker-end="url(#green)"/>
+    <circle cx="386" cy="302" r="5" fill="#258350"/>
+    <text x="346" y="294" text-anchor="middle" font-size="16" fill="#258350">r</text>
+    <text x="396" y="293" font-size="17" font-weight="bold" fill="#258350">C</text>
+    <rect x="42" y="465" width="449" height="38" rx="8" fill="#e0f2fe"/>
+    <text x="54" y="480" font-size="13">P ist der Kugelmittelpunkt beim Ebenenschnitt.</text>
+    <text x="54" y="495" font-size="13">C = P + fixmul(n, −r) ist der geprüfte Punkt.</text>
+    <!-- Original face winding and three distinct projected samples. -->
+    <rect x="646" y="174" width="239" height="219" rx="0" fill="#e7f5ea" stroke="#258350" stroke-width="2.5"/>
+    <text x="765" y="202" text-anchor="middle" font-size="15" fill="#166534">Polygon</text>
+    <circle cx="752" cy="267" r="38" fill="#bbf7d0" fill-opacity=".6" stroke="#258350" stroke-width="2"/>
+    <circle cx="752" cy="267" r="5" fill="#258350"/>
+    <text x="752" y="323" text-anchor="middle" font-size="15" fill="#166534" font-weight="bold">IT_FACE</text>
+    <circle cx="918" cy="275" r="38" fill="#dbeafe" fill-opacity=".65" stroke="#2563a6" stroke-width="2"/>
+    <circle cx="918" cy="275" r="4.5" fill="#2563a6"/>
+    <line x1="918" y1="275" x2="885" y2="275" stroke="#2563a6" stroke-width="2" stroke-dasharray="3 3"/>
+    <circle cx="885" cy="275" r="4.5" fill="#2563a6"/>
+    <line x1="885" y1="238" x2="885" y2="314" stroke="#2563a6" stroke-width="4"/>
+    <text x="932" y="331" text-anchor="middle" font-size="15" fill="#2563a6" font-weight="bold">IT_EDGE</text>
+    <circle cx="626" cy="155" r="38" fill="#fde8e8" fill-opacity=".65" stroke="#c2413b" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="626" cy="155" r="4.5" fill="#c2413b"/>
+    <circle cx="646" cy="174" r="4.5" fill="#c2413b"/>
+    <line x1="626" y1="155" x2="646" y2="174" stroke="#c2413b" stroke-width="2" stroke-dasharray="3 3"/>
+    <text x="550" y="216" font-size="14" fill="#b42318">IT_NONE</text>
+    <text x="550" y="232" font-size="12" fill="#b42318">nur Ecke</text>
+    <text x="650" y="418" font-size="14">Keine Außenbits → Flächentreffer.</text>
+    <text x="650" y="438" font-size="14">Sonst nur erste markierte Kante.</text>
+    <rect x="549" y="465" width="449" height="38" rx="8" fill="#fef3c7"/>
+    <text x="561" y="480" font-size="13">Kantenabstand ≤ r; reine Ecktreffer werden verworfen.</text>
+    <text x="561" y="495" font-size="13">Sonderpfad bei schon überlappender Kugel separat.</text>
+    <text x="520" y="548" text-anchor="middle" font-size="14" fill="#475569">Geometrischer Kandidat ≠ Wandtreffer: Türen, Portale, Objekte und Folgeframes bleiben getrennt.</text>
+  </g>
+</svg>

@@ -3970,3 +3970,33 @@ Run the existing native preparation/activation and coherent V3
 recovery commands for the additional radius/mask holds. The earlier
 review, pair and stage scripts passed locally. No original executable
 run or private input.
+
+
+### D1 ordinary finite-radius face contacts
+
+Reuse the [resource-context strict C89/UBSan structure command](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence)
+and the normal/point build commands above. Run:
+
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_normal.c modern/tests/test_d1_normal.c -o /tmp/dms-d1-normal-tests
+    /tmp/dms-d1-normal-tests
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/tests/test_d1_point.c -o /tmp/dms-d1-point-tests
+    /tmp/dms-d1-point-tests
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c -o /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_ordinary_contacts.py /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_ordinary_contacts.py /tmp/dms-d1-point.so --source <pinned-original-source-checkout>
+    python3 modern/tools/verify_d1_streaming_positions.py "$B/structure" --self-test
+    python3 modern/tools/verify_d1_installation.py "$B/structure"
+    inkscape docs/research/figures/d1-player-ordinary-contact.svg --export-width=1040 --export-filename=/tmp/dms-player-ordinary-contact.png
+
+The source checkout must be `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`;
+checks nine Git blobs and working files. The public oracle runs in
+Linux CI without original files. See the [contract](../../docs/file-formats/D1_PLAYER_ORDINARY_FACE_CONTACT.md)
+for exact inputs, proof domain, source and outcome meanings.
+GCC 14.2.0/UBSan and Python 3.12.16: 445/445 structure, 72/72
+arithmetic, 77/77 point, 24294 contact and 6000 initial-segment
+comparisons, 175229 root boundary comparisons, 1721 leading-byte
+intervals, wide-cube witness and external-entry control; 7 new
+streaming cases and 210 installation observations. Existing native
+schema-2/3 preparation/activation and coherent V3 recovery scripts now
+include the large-cube hold. All prior Linux streaming/review/pair/stage
+and normal/mask checks passed. No original executable or private data.

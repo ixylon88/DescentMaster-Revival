@@ -65,6 +65,48 @@ static void intersections(void)
     check(!dms_d1_projected_edges(verts,4U,n,a,&mask) && !mask, "zero normal refused");
 }
 
+static void ordinary_contacts(void)
+{
+    long a[3] = {U/2,U/2,U}, b[3] = {U/2,U/2,-U};
+    long q[3] = {0L,0L,0L}, n[3] = {0L,0L,U};
+    long v[12] = {0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    unsigned long r = (unsigned long)U/4UL;
+    DmsD1FaceContact c;
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_FACE &&
+        equals(c.plane.point,U/2,U/2,U/4) && equals(c.projected,U/2,U/2,0L) &&
+        !c.edge_mask, "finite radius center and projected face contact");
+    a[1] = b[1] = -U/4;
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_EDGE &&
+        c.edge_mask == 1U && c.projected[1] == -U/4, "inclusive edge radius");
+    --a[1]; --b[1];
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_NONE &&
+        !c.edge_mask && equals(c.plane.point,0L,0L,0L), "one raw unit beyond edge");
+    a[0] = b[0] = -1L; a[1] = b[1] = -1L;
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_NONE,
+        "vertex-only contact deliberately ignored");
+    a[0] = b[0] = 0L; a[1] = b[1] = -U/4;
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_EDGE,
+        "exact edge endpoint projection counts as edge");
+    a[0] = b[0] = U/2; a[1] = b[1] = U/2;
+    n[0] = 1L; n[2] = U-1L;
+    check(dms_d1_line_face(a,b,q,n,v,4U,1UL,&c) == DMS_D1_CONTACT_FACE &&
+        c.projected[0] == c.plane.point[0]-1L, "offset projection uses signed floor");
+    n[0] = 0L; n[2] = U;
+    b[2] = a[2];
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_NONE &&
+        !c.plane.fraction && !c.edge_mask, "parallel plane is ordinary no hit");
+    b[2] = -U; a[0] = b[0] = q[0] = MIN32; n[0] = 1L;
+    check(dms_d1_line_face(a,b,q,n,v,4U,1UL,&c) == DMS_D1_CONTACT_UNSUPPORTED &&
+        equals(c.projected,0L,0L,0L) && !c.edge_mask, "signed projection overflow");
+    a[0] = b[0] = U/2; q[0] = n[0] = 0L; a[1] = b[1] = -100L*U;
+    v[3] = 500L*U;
+    check(dms_d1_line_face(a,b,q,n,v,4U,r,&c) == DMS_D1_CONTACT_UNSUPPORTED,
+        "large projected edge product must not wrap");
+    check(dms_d1_line_face(a,b,q,n,v,2U,r,&c) == DMS_D1_CONTACT_UNSUPPORTED &&
+        dms_d1_line_face(a,b,q,n,v,4U,r,NULL) == DMS_D1_CONTACT_UNSUPPORTED,
+        "invalid contact arguments");
+}
+
 static void orientation_bounds(void)
 {
     unsigned long b[3] = {2147483647UL,0UL,0UL};
@@ -153,6 +195,7 @@ int main(void)
     check(!dms_d1_normal(a,b,c,n), "reject wider host coordinate");
 #endif
     intersections();
+    ordinary_contacts();
     orientation_bounds();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
