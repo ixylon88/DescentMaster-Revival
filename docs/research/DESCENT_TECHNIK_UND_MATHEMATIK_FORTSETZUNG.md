@@ -6001,6 +6001,143 @@ weitere Verbraucher und nachfolgende Frames bleiben
 offen. Keine neue private Referenzprüfung, kein
 Originalspiel-Laufzeittest, keine produktive Schreibfreigabe.
 
+### Erste FVI-Wandmasken: Mittelpunkt, Radius und mögliche Flächen
+
+[Formatvertrag](../file-formats/D1_PLAYER_FIRST_FVI_MASKS.md) ·
+[Reproduktion](../../modern/tools/README.md#d1-first-player-fvi-wall-masks) ·
+[Issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
+
+Der zuvor berechnete Zielpunkt ist zunächst nur der Bewegungswunsch.
+PHYSICS.C 687–749 übergibt den Start p₀, das gewünschte Ziel p₁,
+den angegebenen Segmentindex und die Größe des Objekts (+66
+im gespeicherten 264-Byte-Objekt) als Radius an FVI
+(Find Vector Intersection). Nur ein Nichtnullweg führt zu
+dieser Anfrage. FVI.C 895–943 prüft zuerst den Mittelpunkt
+mit Radius null: Ist er außerhalb des angegebenen Segments,
+endet die Abfrage mit HIT_BAD_P0, bevor die endlichen
+Radiusmasken berechnet werden. Das vorhandene Positionsurteil
+bleibt deshalb vorrangig. Für den lokalen Spieler ist die
+Wandkollision in COLLIDE.C 1970–1987 aktiviert; im Unterschied
+zur bereits untersuchten Feuerball-Sichtlinie bleibt der
+gespeicherte Kollisionsradius erhalten. Der Objektkollisionsteil
+läuft vor der Wandmaske; er ist hier noch nicht qualifiziert.
+
+![Erste Wandmasken mit endlichem Schiffsvolumen und Sonderfall am negativen Sättigungswert](figures/d1-player-first-fvi-masks.svg)
+
+Für eine nach innen gerichtete Normale n, den Ebenenanker a
+und den Mittelpunkt p bildet die Engine den signierten Abstand
+d = dot(n,p−a) (einmalige Festkommaverschiebung und Sättigung).
+Der Schwellwert beträgt 250 Rohwerte. GAMESEG.C 483–621
+unterscheidet drei Masken:
+
+    Center-Praedikat: d < -250
+    Face-Praedikat:   d - r < -250
+
+Die Side-Maske kombiniert die Face-Bits der beiden Dreiecke
+abhängig vom Fold. Bei einem Quad wird nur der gerade
+Face-Bitplatz genutzt. Ein geteiltes Side mit AND-Verknüpfung
+kann den Mittelpunkt akzeptieren, obwohl bereits ein
+einzelnes Dreieck markiert ist. Aus einem markierten
+Face-Bit folgt keine Wandkollision: FVI wählt diese Fläche
+erst als Kandidaten für seine weiteren Schnitt- beziehungsweise
+Kantenberechnungen aus. Auch ein Mittelpunkt außerhalb des
+Startsegments am gewünschten Ziel ist kein Beweis für einen
+korrumpierten Spielstand.
+
+#### Acht Ecken genügen – mit einer bemerkenswerten Ausnahme
+
+Der vorangegangene Schritt hat für alle normalen
+FrameTimes einen sicheren Wertebereich des gewünschten
+Endpunkts bestimmt. Seine drei Koordinatenintervalle
+bilden einen Quader, der auch den Start p₀ enthält.
+Die Differenz p−a und das ungerundete Skalarprodukt
+erreichen ihre Extrema an Quader-Ecken. Im C89-Kern
+verwenden wir darum die bestehende Radius-Maskenprüfung
+für höchstens acht Eckpunkte des Quaders. Je Face-Bit
+erhalten wir eine mögliche bzw. sichere Markierung
+in diesem mathematischen Quader (ODER bzw. UND der
+Eckmasken). Das ist keine Aussage über die Korrelation
+der tatsächlich erreichbaren Zielpunkte und keine
+Kollisionssimulation.
+
+Eine Feinheit aus VECMAT.ASM 660–695: Bei
+Überlauf in negative Richtung liefert der
+ursprüngliche Dot-Code −2147483647, der noch
+darstellbare Wert −2147483648 wird dagegen exakt
+geliefert. Setze S=2147483647 und MIN=−2147483648.
+Die Abbildung zeigt, dass bei Radius 1 die drei
+aufeinanderfolgenden mathematischen Projektionswerte
+MIN−1, MIN, MIN+1 nach der Sättigung −S, MIN, −S
+ergeben. Subtrahiert man den Radius, sind die
+Randfälle darstellbar, der mittlere aber nicht.
+Bei Radius null ist diese Subtraktion unkritisch;
+ab Radius zwei versagt auch der negative
+Sättigungswert außerhalb des signed-Bereichs.
+Bei einem nicht entarteten Boxintervall mit
+Radius 1 prüfen wir daher zusätzlich die Arithmetik
+mit Radius 2. Die Face-Bits bleiben mit Radius 1
+berechnet, der gespeicherte Radius unverändert.
+Ein echter einzelner Punkt benötigt diese zusätzliche
+konservative Reserve nicht. Das unabhängige Modell
+erzeugt in einem synthetischen schrägen Würfel zwei
+berechenbare Endpunkte mit einem tatsächlich
+überlaufenden Zwischenpunkt.
+
+#### Was der Editor daraus ableitet
+
+Ist der exakte längste Frame bewegungslos, wird
+er nicht als Überlaufzeuge herangezogen. Falls
+aber ein kürzerer Frame Bewegung erzeugen kann,
+muss der Quader trotzdem berechenbar sein.
+Ein tatsächlich fehlerhafter Radius-Maskenausdruck
+bei der exakten maximalen FrameTime (unter den
+beschriebenen Voraussetzungen) erhält REFERENCE.
+Ein negatives Radius-Wort bei möglicherweise aktiver
+Bewegung oder ein fehlender hinreichender Quadernachweis
+erhält UNSUPPORTED. Auch Radius null und gewöhnliche
+Wandkandidaten bleiben zulässig. Ein negativer
+Radius in einem nicht verbrauchten Feld aktiviert
+die neue Prüfung nicht. Für die geometriebasierte
+Prüfung wird nur das deklarierte Segment aus dem
+vorhandenen Vertex-Cache benötigt; keine zusätzliche
+vollständige Levelsuche. Die strukturelle Vorschau
+und die Geometrieprüfung ohne Koordinaten bleiben
+unverändert.
+
+#### Testevidenz
+
+Python 3.12.16: 8000 analytische Quadervergleiche
+(1687 Holds), 101008 unabhängige innere Punktvergleiche
+und der Sättigungszeuge samt Einzelpunkt-Kontrollen.
+Sieben exakte Quelltext-Blobs und Arbeitsdateien
+der gepinnten Revision
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1` geprüft;
+die einzelnen IDs stehen im Formatvertrag.
+GCC 14.2.0 mit strict C89 und UBSan: 445/445
+Strukturprüfungen, 70/70 Punktprüfungen (elf neue
+Box-Prüfungen), 62/62 Arithmetikprüfungen, 20000
+Normalen- und 40000 Distanzvergleiche; 72 neue
+Streaming-Fälle (einschließlich unveränderter Bytes
+und Vorschau-Kontrollen) und alle vorigen Fälle
+bestanden. 205 Installationsbeobachtungen (vier
+neue Holds, vier neue Incomplete-Kontrollen).
+40000 vorherige Flächenpunkt-, 60612 Radiusmasken-
+und fünf exakte Ebenenvergleiche ebenfalls bestanden.
+Die bisherigen direkten/gehaltenen Review-, Recovery-
+Paar- und Stage-Prüfungen bestanden. Das neue
+öffentliche Quader-Modell läuft zusätzlich in
+Linux-CI; die nativen V2/V3-Präparations-/Aktivierungs-
+und kohärenten V3-Recovery-Matrizen erhalten
+zusätzliche Radius-/Masken-Holds. Abbildung gerendert
+und sichtbar geprüft.
+
+Noch offen: tatsächliche Flächen-/Kantenschnittprüfung
+mit Radius, Objektkugeln, rekursive Traversierung
+und Türen, Kollisionsreaktion/Rückkopplung, Steuerung,
+weitere Verbraucher und spätere Frames. Keine neue
+private Referenzprüfung, kein Originalspieltest,
+keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

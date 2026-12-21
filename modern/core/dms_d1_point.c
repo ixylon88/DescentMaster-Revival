@@ -111,6 +111,46 @@ int dms_d1_point_masks(const unsigned int ids[8], const long points[24],
     return 1;
 }
 
+/* Each face distance is an affine projection before the final
+   fixed shift and source dot saturation. Coordinate subtraction
+   and projection extrema are attained at corners. The face
+   threshold is monotone even across the unusual negative saturation
+   boundary (-MAX32, MIN32, -MAX32). For radius=1, however, that
+   MIN32 dip could underflow dist-radius only inside the box. In a
+   non-singleton box conservatively certify radius=2 arithmetic as
+   well; never substitute its face bits for the requested radius. */
+int dms_d1_box_faces(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, const long low[3], const long high[3],
+    unsigned long radius, DmsD1FaceBounds *bounds)
+{
+    unsigned int i, corner, spread = 0U;
+    long q[3];
+    DmsD1PointMasks m, guard;
+    DmsD1FaceBounds result;
+    if (!bounds) return 0;
+    bounds->possible = bounds->certain = 0U;
+    if (!low || !high) return 0;
+    for (i = 0U; i < 3U; ++i) {
+        if (low[i] > high[i]) return 0;
+        if (low[i] != high[i]) spread = 1U;
+    }
+    result.possible = 0U;
+    result.certain = 4095U;
+    for (corner = 0U; corner < (spread ? 8U : 1U); ++corner) {
+        for (i = 0U; i < 3U; ++i)
+            q[i] = corner & (1U << i) ? high[i] : low[i];
+        if (!dms_d1_point_masks(ids, points, internal_mask, q, radius, &m))
+            return 0;
+        if (radius == 1UL && spread &&
+            !dms_d1_point_masks(ids, points, internal_mask, q, 2UL, &guard))
+            return 0;
+        result.possible |= m.face;
+        result.certain &= m.face;
+    }
+    *bounds = result;
+    return 1;
+}
+
 int dms_d1_point_mask(const unsigned int ids[8], const long points[24],
     unsigned int internal_mask, const long point[3], unsigned int *mask)
 {
