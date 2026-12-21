@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent signed-clock and raw identity oracle for the player-mover FVI query."""
+"""Independent signed-clock and raw identity oracles for the ordered FVI query."""
 import argparse
 from collections import Counter
 import ctypes as C
@@ -20,6 +20,10 @@ BLOBS = {
     'MAIN/OBJECT.H': '8eba158be8a009a3813251c8ef04caabeb542788',
     'MAIN/STATE.C': '49acde87f394f336ab9167b3970d701ad7494204',
     'MAIN/GAME.C': 'a8b96b8c0dab275761f8e181b8dd225f85a4e19d',
+    'MAIN/PHYSICS.C': '604b1fbc8448004ef84a8854af2d1d0951a66397',
+    'MAIN/OBJECT.C': 'abecf7abceb472073d56a69375a301185520a731',
+    'MAIN/WEAPON.H': '17cb66bd1eab01b16361c766a3af4a3a4a505db7',
+    'VECMAT/VECMAT.ASM': '7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4',
     'MAIN/COLLIDE.C': 'a1f69c859ffda308c8f0b5a688f857d7c70c600c',
 }
 
@@ -102,6 +106,73 @@ def synthetic(f):
     print('Player weapon relation:', dict(stats))
 
 
+def ordered_model(c,cs,m,ms,time,frame):
+    ct,ci=c[4:6]; mt,mi=m[4:6]
+    if max(ct,mt)>14 or max(cs,ms)>=350 or cs==ms or not 0<=frame<=MAX:
+        return -1,'invalid'
+    cp=struct.unpack_from('<Hi',c,160)
+    mp=struct.unpack_from('<Hi',m,160)
+    if ct==5 and cp==(ms,struct.unpack_from('<i',m)[0]):
+        if ci==16:
+            deadline=struct.unpack_from('<i',c,166)[0]+2*Q
+            now=time+frame
+            return (-1 if max(deadline,now)>MAX else int(now<=deadline)),'forward clock'
+        return 1,'forward ordinary'
+    if mt==5 and mp==(cs,struct.unpack_from('<i',c)[0]):
+        return 1,'reverse'
+    if ct==mt==5 and 16 not in (ci,mi) and cp[1]==mp[1]:
+        return 1,'siblings'
+    return 0,'unrelated'
+
+
+def ordered(f,pair):
+    stats=Counter()
+    def rec(typ,wid,sig,parent,created):
+        b=bytearray(264)
+        b[4:6]=bytes((typ,wid))
+        struct.pack_into('<i',b,0,sig)
+        struct.pack_into('<Hi',b,160,*parent)
+        struct.pack_into('<i',b,166,created)
+        b[10]=0  # FVI does not inspect the controller
+        return b
+    def trial(c,cs,m,ms,time,frame):
+        result=[]
+        for a,i,b,j in ((c,cs,m,ms),(m,ms,c,cs)):
+            aa=(C.c_ubyte*264).from_buffer(a); bb=(C.c_ubyte*264).from_buffer(b)
+            old=(bytes(a),bytes(b))
+            got=f(aa,i,bb,j,time & 0xffffffff,frame)
+            want,branch=ordered_model(a,i,b,j,time,frame)
+            assert got==want,(i,j,time,frame,got,want,branch,old)
+            assert (bytes(a),bytes(b))==old
+            stats['comparisons']+=1
+            stats[branch]+=1
+            stats[{1:'related',0:'unrelated result',-1:'held'}[got]]+=1
+            if branch=='forward clock' and got==0:
+                stats['expired terminal']+=1
+            result.append(got)
+        if result[0]!=result[1]:
+            stats['asymmetric pairs']+=1
+    for ci,mi,cp,mp,created,delta in product((0,16),(7,16),((2,200),(4,300)),((1,100),(5,300)),
+             (MIN,-1,0,MAX-2*Q,MAX-2*Q+1,MAX),(-1,0,1)):
+        time=created+2*Q-13107+delta
+        if MIN<=time<=MAX:
+            trial(rec(5,ci,100,cp,created),1,rec(5,mi,200,mp,created),2,time,13107)
+    rng=random.Random(251)
+    for _ in range(12000):
+        cs,ms=rng.choice((0,1,349,350)),rng.choice((1,2,349,350))
+        ca,ma=rng.choice((MIN,0,42,MAX)),rng.choice((MIN,-1,42,MAX))
+        cp=rng.choice(((ms,ma),(ms,0),(0,42),(65535,42)))
+        mp=rng.choice(((cs,ca),(cs,0),(2,42),(65535,42)))
+        c=rec(rng.choice((5,5,5,4,255)),rng.choice((0,7,16)),ca,cp,rng.choice((MIN,0,MAX-2*Q,MAX)))
+        m=rec(rng.choice((5,5,5,2,255)),rng.choice((0,7,16)),ma,mp,rng.choice((MIN,0,MAX-2*Q,MAX)))
+        trial(c,cs,m,ms,rng.choice((MIN,0,2*Q-13107,2*Q-13106,MAX)),rng.choice((0,13107,MAX,MAX+1)))
+    assert all(stats[k]>0 for k in ('forward clock','forward ordinary','reverse','siblings',
+                                     'expired terminal','asymmetric pairs','invalid','held'))
+    for t in range(256):
+        assert pair(t)==int(t in (2,3,4,5,8,9,11))
+    print('Ordered weapon relation:',dict(stats),'; 256 pair-table comparisons')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('library',type=Path)
@@ -109,10 +180,17 @@ def main():
     args=parser.parse_args()
     if args.source:
         source_probe(args.source)
-    f=C.CDLL(str(args.library.resolve())).dms_d1_player_weapon_relation
+    lib=C.CDLL(str(args.library.resolve()))
+    f=lib.dms_d1_player_weapon_relation
     f.argtypes=[C.POINTER(C.c_ubyte),C.c_uint,C.c_ulong,C.c_ulong,C.c_ulong]
     f.restype=C.c_int
     synthetic(f)
+    f=lib.dms_d1_weapon_relation
+    f.argtypes=[C.POINTER(C.c_ubyte),C.c_uint,C.POINTER(C.c_ubyte),C.c_uint,C.c_ulong,C.c_ulong]
+    f.restype=C.c_int
+    pair=lib.dms_d1_weapon_object_pair
+    pair.argtypes=[C.c_uint]; pair.restype=C.c_int
+    ordered(f,pair)
 
 
 if __name__=='__main__':

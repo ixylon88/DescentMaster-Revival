@@ -13,7 +13,7 @@ import zlib
 
 from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
-from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, ordinary_contact_fixture, special_contact_fixture, sphere_contact_fixture, weapon_contact_fixture, header, hog
+from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, ordinary_contact_fixture, special_contact_fixture, sphere_contact_fixture, weapon_contact_fixture, weapon_drift_fixture, header, hog
 from verify_d1_installation_review import MODES, intent_values
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture
@@ -617,6 +617,17 @@ def continuous(exe, activate=False, schema3=False):
         trial(8,restore=True,left=bad_weapon,source_data=good_weapon,setup=weapon_game,
               expected={'preflight':'0/3'},hold_category=category)
         trial(8,restore=True,left=good_weapon,source_data=bad_weapon,setup=weapon_game,
+              expected={'preflight':'0/3'},hold_category=category)
+        drift_args=dict(mover_control=0,target_kind=5,target_parent=True,target_id=16,target_size=65536)
+        bad_drift, drift_level=weapon_drift_fixture(creation=(1<<31)-1,**drift_args)
+        good_drift, _=weapon_drift_fixture(**drift_args)
+        def drift_game(s,g,h):
+            (g / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',drift_level))
+        category='FVI moving weapon preflight holds'
+        trial(8,left=bad_drift,setup=drift_game,expected={'preflight':'3/0'},hold_category=category)
+        trial(8,restore=True,left=bad_drift,source_data=good_drift,setup=drift_game,
+              expected={'preflight':'0/3'},hold_category=category)
+        trial(8,restore=True,left=good_drift,source_data=bad_drift,setup=drift_game,
               expected={'preflight':'0/3'},hold_category=category)
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))

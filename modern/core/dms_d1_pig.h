@@ -154,6 +154,7 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
    radius rule uses nonzero, not just attack_type == 1. */
 typedef struct DmsD1FviMetadata {
     unsigned char attack_type[30];
+    unsigned char weapon_thrust_nonzero[30]; /* declared rows only */
 } DmsD1FviMetadata;
 
 typedef struct DmsD1ResourceSet {

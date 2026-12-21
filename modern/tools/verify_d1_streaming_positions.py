@@ -926,6 +926,126 @@ def player_weapon_relation_self_test(exe):
     print(f'{len(cases)} initial player weapon relation snapshot cases; time boundaries, reachability and unchanged bytes passed')
 
 
+def weapon_drift_input(*, target_kind=2, target_size=200*U, mover_id=0,
+                       mover_control=9, mover_velocity=(3*U,0,0), mover_drag=0,
+                       mover_life=0x3fffffff, mover_radius=U//8, mover_parent=True,
+                       target_id=0, target_parent=False, siblings=False,
+                       creation=0, game_time=0, attack=0, homing=0, resource_thrust=0,
+                       target_pending=False, mover_pending=False, other_segment=False,
+                       target_first=False, behind=False, player_size=U//8,
+                       target_control=0, mutual=False, mover_position=None, translate_x=0):
+    """Three saved slots: stationary player, one drift mover, one target."""
+    base,pig,rdl,_,_,_=fixture(2 if other_segment else 1)
+    raw=bytearray(base)
+    first=FIXED_END+4
+    moverslot,targetslot=(2,1) if target_first else (1,2)
+    mo,ta=first+264*moverslot,first+264*targetslot
+    struct.pack_into('<i',raw,first,42)
+    struct.pack_into('<i',raw,first+66,player_size)
+    # stationary player is ahead; the ordinary parent relationship
+    # excludes it unless a specific reverse test requests a mismatch.
+    struct.pack_into('<i',raw,first+18,3*U//4)
+    for off,typ,ident,sig,flags,x in (
+        (mo,5,mover_id,100,2 if mover_pending else 0,U//4),
+        (ta,target_kind,target_id,200,2 if target_pending else 0,
+         U+U//2 if other_segment else U//8 if behind else 3*U//4)):
+        raw[off:off+264]=bytes(264)
+        struct.pack_into('<i',raw,off,sig)
+        raw[off+4]=typ; raw[off+5]=ident; raw[off+13]=flags
+        struct.pack_into('<Hiii',raw,off+16,65535,x,U//2,U//2)
+        struct.pack_into('<I',raw,off+90,0x3fffffff)
+    raw[mo+10]=mover_control; raw[mo+11]=1
+    raw[ta+10]=target_control
+    struct.pack_into('<i',raw,mo+90,mover_life)
+    struct.pack_into('<3i',raw,mo+94,*mover_velocity)
+    struct.pack_into('<i',raw,mo+122,mover_drag)
+    struct.pack_into('<i',raw,mo+66,mover_radius)
+    struct.pack_into('<i',raw,ta+66,target_size)
+    if mover_position is not None:
+        struct.pack_into('<3i',raw,mo+18,*mover_position)
+    struct.pack_into('<H',raw,ta+14,int(other_segment))
+    parent_slot=targetslot if mutual else 0
+    parent_sig=200 if mutual else (42 if mover_parent else 43)
+    struct.pack_into('<hhiihh',raw,mo+158,4,parent_slot,parent_sig,0,-1,-1)
+    if target_kind == 5:
+        psig=100 if target_parent else parent_sig if siblings else 555
+        struct.pack_into('<hhiihh',raw,ta+158,5,moverslot if target_parent else 0,psig,creation,-1,-1)
+    struct.pack_into('<i',raw,5032+17,game_time)
+    pig=bytearray(pig)
+    pig[38444+297]=attack
+    pig[57832+115*mover_id+19]=homing
+    struct.pack_into('<i',pig,57832+115*mover_id+93,resource_thrust)
+    if translate_x:
+        assert not other_segment
+        rdl=bytearray(rdl)
+        for i in range(8):
+            off=25+12*i
+            struct.pack_into('<i',rdl,off,struct.unpack_from('<i',rdl,off)[0]+translate_x)
+        for off in (first,mo,ta):
+            struct.pack_into('<i',raw,off+18,struct.unpack_from('<i',raw,off+18)[0]+translate_x)
+        rdl=bytes(rdl)
+    return raw,bytes(pig),rdl
+
+
+def weapon_drift_self_test(exe):
+    maximum=(1<<31)-1
+    deadline=2*U-13107
+    sphere='weapon FVI object sphere profile'; radius='weapon FVI object radius profile'
+    relation='weapon FVI object relation profile'
+    destination='weapon FVI destination profile'
+    shift=maximum-2*U
+    v_limit=((maximum-(shift+U//4)+1)*U+13106)//13107
+    trials=(
+        ({'translate_x':shift,'mover_velocity':(v_limit-1,0,0),'target_size':U},None),
+        ({'translate_x':shift,'mover_velocity':(v_limit,0,0),'target_size':U},destination),
+        ({'translate_x':shift,'mover_velocity':(v_limit,0,0),'target_size':U,'target_first':True},destination),
+        ({},sphere),({'attack':1},None),({'attack':255},None),
+        ({'target_size':11863283-U//8},None),({'target_size':11863284-U//8},sphere),
+        ({'target_size':maximum},radius),({'behind':True},None),
+        ({'target_kind':3},sphere),({'target_kind':4},sphere),
+        ({'target_kind':8},sphere),({'target_kind':9},sphere),({'target_kind':11},sphere),
+        ({'target_kind':7},None),({'target_kind':6},None),({'target_kind':255},None),
+        ({'target_pending':True},None),({'mover_pending':True},None),({'other_segment':True},None),
+        ({'target_kind':5},sphere),({'target_kind':5,'siblings':True},None),
+        ({'target_kind':5,'siblings':True,'target_id':16},sphere),
+        ({'target_kind':5,'siblings':True,'mover_id':16},sphere),
+        ({'target_kind':5,'target_parent':True},None),
+        ({'target_kind':5,'target_parent':True,'target_id':16,'game_time':deadline},None),
+        ({'target_kind':5,'target_parent':True,'target_id':16,'game_time':deadline+1},sphere),
+        ({'target_kind':5,'target_parent':True,'target_id':16,'creation':maximum},relation),
+        ({'target_kind':5,'target_parent':True,'target_id':16,'game_time':deadline+1,'mutual':True},sphere),
+        ({'target_kind':5,'target_id':16,'creation':maximum},sphere),
+        ({'mover_id':16,'player_size':200*U,'game_time':3*U,'target_size':U},None),
+        ({'mover_id':16,'player_size':200*U,'game_time':3*U,'target_size':U,'mover_parent':False},sphere),
+        ({'mover_drag':1},None),({'homing':1},None),({'resource_thrust':1},None),
+        ({'resource_thrust':-1},None),({'mover_id':14},None),
+        ({'mover_velocity':(2*U-1,0,0)},None),({'mover_velocity':(2*U,0,0)},sphere),
+        ({'mover_velocity':(0,0,0)},None),({'mover_velocity':(4*U,0,0),'mover_life':13106},None),
+        ({'mover_life':13107},sphere),({'mover_control':0,'homing':1,'resource_thrust':1},sphere),
+        ({'mover_control':0,'mover_velocity':(1,0,0)},None),
+        ({'target_first':True},sphere),
+        ({'target_first':True,'target_kind':5,'target_parent':True,'target_id':16,'creation':maximum},relation),
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        for kwargs,section in trials:
+            raw,pig,rdl=weapon_drift_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            index=0 if kwargs.get('mover_parent') is False and kwargs.get('player_size')==200*U else 1 if kwargs.get('target_first') else 2
+            if section==destination:
+                index=2 if kwargs.get('target_first') else 1
+            end=FIXED_END+4+264*(index+1)
+            expected=(3,section,end) if section else (0,'end of file',len(raw))
+            assert result[:3]==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'2' if kwargs.get('other_segment') else '1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(raw,pig,rdl)
+    print(f'{len(trials)} moving weapon drift snapshot cases; ordered relation, radius and controls passed')
+
+
 def player_fvi_self_test(exe):
     """Finite-radius first wall-mask prerequisite; no simulated collision."""
     from verify_d1_linear_integration import MAX, MIN, FRAMES, frame_axis
@@ -2810,6 +2930,7 @@ def main():
         player_special_contact_self_test(exe)
         player_sphere_contact_self_test(exe)
         player_weapon_relation_self_test(exe)
+        weapon_drift_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

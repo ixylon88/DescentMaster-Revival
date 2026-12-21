@@ -361,6 +361,53 @@ static void weapon_relation_checks(void)
         == DMS_D1_WEAPON_RELATION_UNSUPPORTED, "invalid candidate type");
 }
 
+static void weapon_pair_relation_checks(void)
+{
+    unsigned char a[264], b[264];
+    unsigned int i;
+    memset(a,0,sizeof(a)); memset(b,0,sizeof(b));
+    a[4]=5U; b[4]=4U; a[5]=16U;
+    put32(a,100UL); put32(b,200UL);
+    put16(a+160U,7U); put32(a+162U,200UL);
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,131073UL,0UL)
+        == DMS_D1_WEAPON_UNRELATED,"expired candidate proximity");
+    identity_expect(dms_d1_weapon_relation(b,7U,a,3U,131073UL,0UL)
+        == DMS_D1_WEAPON_RELATED,"reverse mine still excluded");
+    put32(a+166U,0x7fffffffUL);
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,0UL,13107UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED,"forward time checked");
+    identity_expect(dms_d1_weapon_relation(b,7U,a,3U,0x7fffffffUL,13107UL)
+        == DMS_D1_WEAPON_RELATED,"reverse clock not reached");
+    b[4]=5U; b[5]=7U;
+    put16(b+160U,3U); put32(b+162U,100UL);
+    put32(a+166U,0UL);
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,131073UL,0UL)
+        == DMS_D1_WEAPON_UNRELATED,"expired first branch terminal despite mutual parents");
+    identity_expect(dms_d1_weapon_relation(b,7U,a,3U,131073UL,0UL)
+        == DMS_D1_WEAPON_RELATED,"mutual reverse ordinary parent");
+    put16(a+160U,42U); put16(b+160U,11U);
+    put32(a+162U,0xffffffffUL); put32(b+162U,0xffffffffUL);
+    a[5]=0U;
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,0UL,0UL)
+        == DMS_D1_WEAPON_RELATED,"siblings equal signature despite differing slots and IDs");
+    b[5]=16U;
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,0UL,0UL)
+        == DMS_D1_WEAPON_UNRELATED,"either proximity disables sibling exclusion");
+    b[5]=7U; put32(b+162U,0UL);
+    identity_expect(dms_d1_weapon_relation(a,3U,b,7U,0UL,0UL)
+        == DMS_D1_WEAPON_UNRELATED,"different sibling signatures");
+    identity_expect(dms_d1_weapon_relation(a,3U,b,3U,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED,"self outside relation API");
+    identity_expect(dms_d1_weapon_relation(a,350U,b,3U,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED,"slot outside table");
+    identity_expect(dms_d1_weapon_relation(NULL,3U,b,7U,0UL,0UL)
+        == DMS_D1_WEAPON_RELATION_UNSUPPORTED,"null candidate");
+    for(i=0U;i<15U;++i)
+        identity_expect(dms_d1_weapon_object_pair(i)==
+            (i==2U || i==3U || i==4U || i==5U || i==8U || i==9U || i==11U),
+            "weapon pair table");
+}
+
 static void target_checks(void)
 {
     unsigned char w[264], t[264], before[264];
@@ -539,6 +586,7 @@ int main(int argc, char **argv)
     schedule_checks();
     consumer_checks();
     weapon_relation_checks();
+    weapon_pair_relation_checks();
     target_checks();
     reset(); expect(1, "base");
     ++checks;

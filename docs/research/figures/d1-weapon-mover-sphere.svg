@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="760" viewBox="0 0 1040 760">
+  <title>Bewegtes Geschoss: gerichtete Beziehung und Kugelprüfung</title>
+  <desc>Ein geordneter Kandidatenfilter mit terminaler Proximity-Regel, eine begrenzte Flugzustandsprüfung und die Kugelpartner.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8z" fill="#43556c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:17px} .head{font-size:26px;font-weight:700} .sub{font-size:19px;font-weight:700} .small{font-size:14px} .center{text-anchor:middle} .edge{stroke:#43556c;stroke-width:2;fill:none;marker-end:url(#arrow)} .box{stroke:#aebdcb;stroke-width:1.5} .green{fill:#e2f4e8} .blue{fill:#e1efff} .yellow{fill:#fff1c8} .gray{fill:#edf1f4}</style>
+  </defs>
+  <rect width="1040" height="760" rx="18" fill="#fff"/>
+  <text x="30" y="38" class="head">Bewegtes Geschoss: erst Beziehung, dann Geometrie</text>
+  <text x="30" y="64">D1 · gleicher gespeicherter Segmentindex · exakter Modellframe F = 13107</text>
+  <rect x="30" y="88" width="980" height="147" rx="14" class="box blue"/>
+  <text x="52" y="116" class="sub">Flugzustand: nur unveränderte gespeicherte Geschwindigkeit</text>
+  <rect x="50" y="132" width="385" height="82" rx="10" class="box green"/>
+  <text x="65" y="155">MT_PHYSICS · Reibung = 0 · Leben ≥ F</text>
+  <text x="65" y="178">CT_NONE oder CT_WEAPON ohne</text>
+  <text x="65" y="201">Homing, Fusion, PIG-Schub; quick ≥ 2Q¹</text>
+  <path d="M435 173H472" class="edge"/>
+  <rect x="480" y="132" width="510" height="82" rx="10" fill="#fff" class="box"/>
+  <circle cx="518" cy="173" r="13" fill="#487faf"/>
+  <path d="M535 173H672" class="edge"/>
+  <circle cx="722" cy="173" r="39" fill="#c6dfdd" stroke="#347d7c" stroke-width="2"/>
+  <circle cx="722" cy="173" r="3" fill="#347d7c"/>
+  <text x="498" y="204" class="small">a</text><text x="601" y="155" class="small">b = a + d</text><text x="732" y="190" class="small">K</text>
+  <text x="777" y="162">d = floor(v F / Q)</text>
+  <text x="777" y="187" class="small">Kandidat: rₘ + rₖ</text>
+  <text x="30" y="265" class="sub">Geordnetes Prädikat: Kandidat K zuerst, Mover M danach</text>
+  <rect x="30" y="280" width="980" height="270" rx="14" class="box gray"/>
+  <path d="M210 296L373 334 210 372 47 334Z" class="box yellow"/>
+  <text x="210" y="329" class="center">K ist Waffe,</text><text x="210" y="350" class="center">M ist ihr Elternobjekt?</text>
+  <path d="M373 334H457" class="edge"/><text x="395" y="323" class="small">Ja</text>
+  <rect x="465" y="302" width="513" height="66" rx="10" class="box green"/>
+  <text x="482" y="327">Normale Waffe: ausschließen · Proximity: Zeit prüfen</text>
+  <text x="482" y="350" class="small">created + 2Q ≥ savedTime + F; terminal, auch wenn abgelaufen</text>
+  <path d="M210 372V392" class="edge"/><text x="222" y="386" class="small">Nein</text>
+  <path d="M210 393L373 431 210 469 47 431Z" class="box yellow"/>
+  <text x="210" y="426" class="center">M ist Waffe,</text><text x="210" y="447" class="center">K ist ihr Elternobjekt?</text>
+  <path d="M373 431H457" class="edge"/><text x="396" y="420" class="small">Ja</text>
+  <rect x="465" y="402" width="513" height="57" rx="10" class="box green"/>
+  <text x="482" y="435">Ausschließen — keine Altersprüfung in dieser Richtung</text>
+  <path d="M210 469V487" class="edge"/><text x="223" y="481" class="small">Nein</text>
+  <rect x="47" y="490" width="326" height="47" rx="10" class="box yellow"/>
+  <text x="210" y="519" class="center">Geschwister? Beide Waffen?</text>
+  <path d="M373 514H457" class="edge"/>
+  <rect x="465" y="480" width="513" height="57" rx="10" class="box blue"/>
+  <text x="482" y="504">Gleiche Elternsignatur + keine Proximity: ausschließen</text>
+  <text x="482" y="525" class="small">Andernfalls: Paarmatrix und Kugelrechnung</text>
+  <text x="30" y="579" class="sub">Paarmatrix: nur unverwandte, aktive Kandidaten</text>
+  <rect x="30" y="593" width="980" height="110" rx="14" class="box green"/>
+  <text x="49" y="621">✓ Roboter · Geisel · Spieler · Geschoss · Trümmer · Kontrollzentrum · Clutter</text>
+  <text x="49" y="648">× Powerup · Kamera · übrige Objekttypen (Wände separat)</text>
+  <text x="49" y="678">Roboter mit attack_type ≠ 0: Kandidatenradius × ¾; sonst beide Radien vollständig</text>
+  <text x="30" y="727" class="small">¹ quick-Grenze nur für CT_WEAPON; keine Aussage über andere Controller oder übersprungene Zustände.</text>
+  <text x="30" y="748" class="small">Keine Kollisionsauswahl, keine Reaktion, keine vollständige Simulation. Q = 65536.</text>
+</svg>
