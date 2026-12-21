@@ -1,6 +1,6 @@
 # D1 Registered v7: ordinary player rotation integration
 
-Follow-up to [countdown rumble arithmetic](D1_REACTOR_ROTATION_ARITHMETIC.md).
+[PR #241](https://github.com/ixylon88/DescentMaster-Revival/pull/241), follow-up to [countdown rumble arithmetic](D1_REACTOR_ROTATION_ARITHMETIC.md).
 Qualify a bounded, ordinary single-player snapshot consumer, not a
 full physics or orientation simulation. In particular do not assume
 that the saved value equals the input after the next control update.
@@ -165,7 +165,23 @@ and guarded-stage cases passed. Bytes preserved; Python syntax checked.
 Each native V2/V3 preparation and activation matrix adds three
 held preflights (Save, Restore current, Restore source); coherent
 V3 receipt recovery adds six (three rotation states × Save/Restore).
-Native CI evidence is separate. No original-game or new private
+CI on implementation commit `76f9d89f14dacf16d635047005797b50c2245f95`:
+[modern CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074)
+(GCC/Linux and MSVC/x86) and
+[legacy Open Watcom/x86 CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608276)
+passed. The [native MSVC log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074/job/156658777925)
+reports:
+
+| Native matrix | New rotation holds | Total observations |
+|---|---:|---:|
+| V2 continuous preparation | 3 | 101 |
+| V3 continuous preparation | 3 | 157 |
+| V2 forward activation | 3 | 105 |
+| V3 forward activation | 3 | 182 |
+| V3 coherent receipt recovery | 6 | 239 |
+
+All twelve new native preflight holds preceded creation or rotation;
+all six coherent-receipt cases held. No original-game or new private
 reference tests.
 
 Next: qualify bank-angle conversion and the orientation matrix

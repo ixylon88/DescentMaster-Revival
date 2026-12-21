@@ -5544,8 +5544,9 @@ Nächster konkreter Verbraucher: die gewöhnliche
 Rotationsintegration des Spielerschiffs mit reziproker Masse,
 Rotationsbeschleunigung, Drag und Bankwinkel.
 
-## D1: Normale Rotationsintegration des lokalen Spielers
+## D1: Normale Rotationsintegration des lokalen Spielers (PR #241)
 
+[PR #241](https://github.com/ixylon88/DescentMaster-Revival/pull/241).
 Der Countdown-Rotationsimpuls ist nicht der einzige Verbraucher der
 Rotationsgeschwindigkeit. Schon die normale Physik integriert sie in
 Schritten von 1/64 s. Die genaue Quelltextbindung (DOS-Revision
@@ -5603,6 +5604,14 @@ Streaming-Fälle, 163 Installationsbeobachtungen (8 neue Holds,
 40000 Distanzvergleiche; 15/15 Seiten- und 59/59 Punkttests.
 Die nativen V2/V3-Präparations- und Aktivierungsmatrizen ergänzen
 je drei Holds, die kohärente V3-Receipt-Recovery sechs.
+CI des Implementierungs-Commits `76f9d89f14dacf16d635047005797b50c2245f95`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608276)
+bestanden. Das
+[MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074/job/156658777925)
+belegt 101/157 Präparations- und 105/182 Aktivierungsbeobachtungen
+(V2/V3, jeweils drei zusätzliche Holds vor Erzeugung/Rotation)
+sowie 239 kohärente V3-Recovery-Beobachtungen (sechs neue Holds).
 
 Grenze der Aussage: Nur gespeicherte Eingänge, nicht die tatsächliche
 Steuerung nach dem nächsten Control-Aufruf. Die 16-Bit-Winkelphase,
