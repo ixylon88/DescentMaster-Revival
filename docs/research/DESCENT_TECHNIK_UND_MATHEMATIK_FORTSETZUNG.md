@@ -5872,6 +5872,122 @@ Steuerung, lineare Physik, weitere Orientierungsverbraucher
 und der spätere Countdown-Impuls bleiben getrennt. Keine
 produktive Schreibfreigabe.
 
+### Lineare Bewegung: vom Schub zum ersten gewünschten Zielpunkt
+
+[Formatvertrag](../file-formats/D1_PLAYER_LINEAR_INTEGRATION.md) ·
+[Reproduktion](../../modern/tools/README.md#d1-ordinary-player-linear-integration) ·
+[Issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
+
+Nach der Rotation (und vor der ersten Kollisionsprüfung) folgt
+die lineare Bewegung. Der referenzierte lokale Physik-Spieler
+besitzt dafür die lineare Geschwindigkeit (+94), den linearen
+Schub (+106), Masse (+118) und Widerstand (+122). Die drei
+Komponenten werden voneinander unabhängig in 16.16 verarbeitet.
+PHYSICS.C 590–680 im bereits gepinnten DOS-Quelltext
+(`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`,
+Blob `604b1fbc8448004ef84a8854af2d1d0951a66397`)
+enthält den wichtigen Unterschied: Bei der Rotation wird der
+Widerstand mit 5/2 multipliziert; linear geht der gespeicherte
+Widerstand direkt ein. Eine lineare Bewegung allein kann daher
+auch einen Widerstand bis Q = 65536 innerhalb des
+Kontraktionsprofils verwenden. Der Widerstand 0 überspringt
+den Schub-/Dämpfungszweig im Release-Pfad ganz. Die äußere
+Prüfung der sechs Rohwerte bleibt davon unabhängig.
+
+![Schub, Widerstand und Positionsintegration: der längste Frame muss nicht den größten Weg erzeugen](figures/d1-player-linear-integration.svg)
+
+Die volle Rechenkette pro Achse lautet (Q = 65536,
+M(x,y) = floor(xy/Q), D = linearer Widerstand):
+
+    B = floor(Q²/m), a = M(Schub,B)
+    v_(i+1) = M(v_i + a, Q-D)
+    v_neu = M(v_N + M(a,k), Q-M(k,D))
+    Δp = M(v_neu,F)
+    p_Ziel = p + Δp
+
+N = floor(F/1024), k = 64(F mod 1024). Mit aktivem
+Schub verwendet die Validierung nun den gleichen
+C89-Helfer für die Masse und das geprüfte Schrittpräfix
+wie bei der Rotation: zwölf volle Schritte und ein
+maximaler Rest (k = 52416). Ohne Schubflag wird der
+gesamte Dämpfungsfaktor vor der einmaligen Skalierung
+der Geschwindigkeit aufgebaut; die Masse wird dann
+nicht interpretiert. Das ist bei Festkommarundung
+nicht gleichbedeutend mit wiederholtem Dämpfen der
+Geschwindigkeit.
+
+Bei Masse Q, Widerstand 1 und Schub +100000 ist die
+Anfangsgeschwindigkeit 2146596816 in jedem normalen
+Zeitschritt noch berechenbar. Schon 2146596817
+überläuft erst bei der Restaddition am längsten
+Frame (F = 13107). Negativ liegt die Grenze bei
+-2146596804 bzw. -2146596805. Die beiden Grenzfälle
+wurden für sämtliche 12672 zulässigen FrameTime-Rohwerte
+unabhängig nachvollzogen.
+
+#### Längstes Präfix ist nicht längster Weg
+
+Der ursprüngliche Code prüft keine feste Zielpunktgrenze,
+sondern berechnet in PHYSICS.C 687–749 vor dem FVI-Aufruf
+den Zielpunkt als Summe aus Position und integriertem
+Weg. Ein kurioser Gegenbeweis für die Verwendung einer
+einzigen maximalen FrameTime: v₀=Q, D=Q, kein Schub.
+Bis F=1024 ist der Rohweg floor(F(1-F/1024)); bei
+F=512 erreicht er 256 Rohwerte, ab F=1024 ist er null.
+Auch bei F=13107 ist der Weg also null. Der graphische
+Ausschnitt zeigt die idealisierte Kurve mit ganzzahliger
+Abrundung. Dieses Beispiel ist ein mathematisches Modell,
+kein Test im Originalspiel.
+
+Deshalb führen wir neben der exakten Berechnung bei
+F=13107 ein konservatives Intervall [L,H] mit L≤0≤H
+aller möglichen Geschwindigkeitskomponenten. Beginnend
+mit 0 und v₀ schließt es jedes geprüfte ungedämpfte
+Additionsresultat sowie den maximalen Rest ein.
+Jeder kürzere Teilrest liegt zwischen diesen
+Endpunkten, die nachfolgende Dämpfung zieht ihn
+in Richtung null. Damit gilt für jeden normalen Frame:
+
+    M(L,13107) ≤ Δp(F) ≤ M(H,13107)
+
+Die Addition beider Grenzen zur gespeicherten
+Position muss in signed 32 Bit darstellbar sein.
+Ein tatsächlich überlaufender Zielpunkt bei F=13107
+wird als REFERENCE diagnostiziert. Ist nur das
+Intervall zu groß, bleibt der Snapshot UNSUPPORTED:
+Ein Zwischenframe könnte gefährlich sein, es könnte
+aber auch jeder tatsächliche Frame berechenbar sein.
+Der öffentliche Test unterscheidet diese Fälle
+beidseitig an den signed-Grenzen. Der Editor verändert
+keine Positionen oder Physikdaten und behauptet auch
+keine tatsächliche Bewegung.
+
+#### Testevidenz
+
+Python 3.12.16: 1317888 unabhängige skalare
+Framevergleiche und zwei überlaufende Präfixkontrollen.
+Die Linux-CI führt das Python-Modell ebenfalls aus.
+GCC 14.2.0 mit strict C89 und UBSan: 445/445
+Strukturprüfungen, 62/62 gemeinsame Arithmetikprüfungen,
+20000 Normalen- und 40000 Distanzvergleiche; 85 neue
+Streaming-Beobachtungen sowie alle vorigen Streamingtests
+bestanden. 197 Installationsbeobachtungen, darunter
+8 neue Holds und 7 Incomplete-Kontrollen. Die bisherigen
+direkten und gehaltenen Review-, Recovery-Paar- und
+Stage-Prüfungen bestanden ebenfalls. Die nativen
+V2/V3-Präparations-, Aktivierungs- und kohärenten
+V3-Recovery-Matrizen erhalten zusätzliche Holds für
+den linearen Kehrwert der Masse und das Widerstandsprofil.
+Die eingebundene Abbildung wurde gerendert und sichtbar
+geprüft.
+
+Der Nachweis gilt nur für den konditionalen gespeicherten
+Zustand vor der ersten Intersection. Steuerung, FVI,
+Kollisionsreaktion, Rückkopplung der Geschwindigkeit,
+weitere Verbraucher und nachfolgende Frames bleiben
+offen. Keine neue private Referenzprüfung, kein
+Originalspiel-Laufzeittest, keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

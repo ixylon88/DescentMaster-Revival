@@ -198,6 +198,69 @@ static int player_orientation(Reader *r, const unsigned char *p)
     return 1;
 }
 
+/* Shared ordinary thrust arithmetic. All raw words are signed 32-bit
+   even when the host long is wider. The reciprocal is only consumed
+   on an active, nonzero-drag PF_USES_THRUST branch. */
+static int player_reciprocal(Reader *r, const unsigned char *p,
+    const char *invalid, const char *profile, long *out)
+{
+    long mass = signed32(p+118U);
+    unsigned long m;
+    if (mass >= -1L && mass <= 2L) {
+        r->report->section = invalid;
+        return reference_error(r);
+    }
+    if (mass < 0L) {
+        r->report->section = profile;
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    m = (unsigned long)mass;
+    /* Exact floor(Q^2/m) with 32-bit unsigned long. */
+    *out = (long)(0xffffffffUL/m + (0xffffffffUL%m == m-1UL));
+    return 1;
+}
+
+typedef struct {
+    long low, high, end;
+} PlayerAxisRange;
+
+static void include_axis(PlayerAxisRange *range, long v)
+{
+    if (!range) return;
+    if (v < range->low) range->low = v;
+    if (v > range->high) range->high = v;
+}
+
+/* FT=1024, ordinary FrameTime<=13107: 12 full steps, then
+   k<=52416. Every shorter residual sum lies between its prefix
+   value and its checked full (or last maximal partial) sum.
+   Damping contracts toward zero, so the optional interval,
+   initialized to include zero, covers every possible output.
+   end is the exact output for F=13107, not a velocity extremum. */
+static int player_thrust_axis(long v, long a, long damping,
+    PlayerAxisRange *range)
+{
+    unsigned int step;
+    long partial, factor;
+    if (range) {
+        range->low = range->high = 0L;
+        include_axis(range, v);
+    }
+    for (step = 0U; step < 12U; ++step) {
+        if (!dms_d1_add32(v, a, &v)) return 0;
+        include_axis(range, v);
+        if (!dms_d1_mul_fixed32(v, 65536L-damping, &v)) return 0;
+    }
+    if (!dms_d1_mul_fixed32(a, 52416L, &partial) ||
+        !dms_d1_add32(v, partial, &v)) return 0;
+    include_axis(range, v);
+    if (!dms_d1_mul_fixed32(52416L, damping, &factor) ||
+        !dms_d1_mul_fixed32(v, 65536L-factor, &v)) return 0;
+    if (range) range->end = v;
+    return 1;
+}
+
 /* Conditional ordinary local-player rotation pass, PHYSICS.C.
    Control processing and collisions can change the input; this is a
    bounded snapshot diagnostic, not simulation of the next actual frame.
@@ -205,9 +268,8 @@ static int player_orientation(Reader *r, const unsigned char *p)
    outside the supported contraction profile, not proven corrupt. */
 static int player_rotation(Reader *r, const unsigned char *p)
 {
-    unsigned int j, step, nonzero = 0U;
-    long drag, mass, damping, accel, value, partial;
-    unsigned long reciprocal, m;
+    unsigned int j, nonzero = 0U;
+    long drag, damping, accel, reciprocal;
     if (p[4] != 4U || p[11] != 1U || (p[13] & 2U)) return 1;
     for (j = 0U; j < 6U; ++j)
         if (le32(p+130U+4U*j)) nonzero = 1U;
@@ -225,47 +287,102 @@ static int player_rotation(Reader *r, const unsigned char *p)
         r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
         return 0;
     }
-    /* No-thrust branch uses products of factors in [0,Q]; no
-       reciprocal or additive intermediate to check in this profile. */
     if (!(p[156] & 0x40U)) return player_orientation(r, p);
-    mass = signed32(p+118U);
-    if (mass >= -1L && mass <= 2L) {
-        r->report->section = "player rotation mass reciprocal";
-        return reference_error(r);
-    }
-    if (mass < 0L) {
-        r->report->section = "player rotation mass profile";
-        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
-        return 0;
-    }
-    m = (unsigned long)mass;
-    /* Exact floor(Q^2/m) with 32-bit unsigned long. */
-    reciprocal = 0xffffffffUL/m + (0xffffffffUL%m == m-1UL);
+    if (!player_reciprocal(r, p, "player rotation mass reciprocal",
+                          "player rotation mass profile", &reciprocal)) return 0;
     for (j = 0U; j < 3U; ++j) {
-        if (!dms_d1_mul_fixed32(signed32(p+142U+4U*j),
-                               (long)reciprocal, &accel)) {
+        if (!dms_d1_mul_fixed32(signed32(p+142U+4U*j), reciprocal, &accel)) {
             r->report->section = "player rotation acceleration arithmetic";
             return reference_error(r);
         }
-        value = signed32(p+130U+4U*j);
-        /* FT = 1024, ordinary FrameTime <= 13107: 12 full
-           substeps and at most 819/1024 of a final substep.
-           Every earlier residual addition lies between that
-           prefix's value and its checked full-step sum.
-           All damping products are contractions in [0,Q]. */
-        for (step = 0U; step < 12U; ++step) {
-            if (!dms_d1_add32(value, accel, &value) ||
-                !dms_d1_mul_fixed32(value, 65536L-damping, &value))
-                break;
-        }
-        if (step != 12U ||
-            !dms_d1_mul_fixed32(accel, 52416L, &partial) ||
-            !dms_d1_add32(value, partial, &value)) {
+        if (!player_thrust_axis(signed32(p+130U+4U*j), accel, damping, 0)) {
             r->report->section = "player rotation integration arithmetic";
             return reference_error(r);
         }
     }
     return player_orientation(r, p);
+}
+
+/* Release-path linear consumer, before the first FVI query (PHYSICS.C
+   590-749). No rotational 5/2 multiplier, no movement simulation or
+   collision retries. Zero drag skips thrust regardless of the flag. */
+static int player_linear(Reader *r, const unsigned char *p)
+{
+    unsigned int j, step, nonzero = 0U, uses_thrust, uncertain = 0U;
+    long drag, reciprocal = 0L, accel, v, pos, factor = 65536L, partial, tmp;
+    PlayerAxisRange range;
+    if (p[4] != 4U || p[11] != 1U || (p[13] & 2U)) return 1;
+    for (j = 0U; j < 6U; ++j)
+        if (le32(p+94U+4U*j)) nonzero = 1U;
+    if (!nonzero) return 1;
+    drag = signed32(p+122U);
+    if (drag < -2147418111L) {
+        r->report->section = "player linear drag arithmetic";
+        return reference_error(r);
+    }
+    if (drag < 0L || drag > 65536L) {
+        r->report->section = "player linear damping profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    uses_thrust = drag && (p[156] & 0x40U);
+    if (uses_thrust) {
+        if (!player_reciprocal(r, p, "player linear mass reciprocal",
+                              "player linear mass profile", &reciprocal)) return 0;
+    } else if (drag) {
+        /* Source combines the damping factors before scaling v once.
+           Compute the exact F_max witness; all shorter factors lie
+           in [0,Q]. The checked multiplications cannot fail here. */
+        for (step = 0U; step < 12U; ++step)
+            if (!dms_d1_mul_fixed32(factor, 65536L-drag, &factor)) {
+                r->report->section = "player linear integration arithmetic";
+                return reference_error(r);
+            }
+        if (!dms_d1_mul_fixed32(52416L, drag, &partial) ||
+            !dms_d1_mul_fixed32(factor, 65536L-partial, &factor)) {
+            r->report->section = "player linear integration arithmetic";
+            return reference_error(r);
+        }
+    }
+    for (j = 0U; j < 3U; ++j) {
+        v = signed32(p+94U+4U*j);
+        if (uses_thrust) {
+            if (!dms_d1_mul_fixed32(signed32(p+106U+4U*j), reciprocal, &accel)) {
+                r->report->section = "player linear acceleration arithmetic";
+                return reference_error(r);
+            }
+            if (!player_thrust_axis(v, accel, drag, &range)) {
+                r->report->section = "player linear integration arithmetic";
+                return reference_error(r);
+            }
+        } else {
+            range.low = v < 0L ? v : 0L;
+            range.high = v > 0L ? v : 0L;
+            if (!dms_d1_mul_fixed32(v, factor, &range.end)) {
+                r->report->section = "player linear integration arithmetic";
+                return reference_error(r);
+            }
+        }
+        pos = signed32(p+18U+4U*j);
+        /* F<=13107<Q: displacement always fits. Check the actual
+           endpoint separately so a definite wrap is not confused
+           with failure of the conservative all-frame envelope. */
+        if (!dms_d1_mul_fixed32(range.end, 13107L, &tmp) ||
+            !dms_d1_add32(pos, tmp, &tmp)) {
+            r->report->section = "player linear destination arithmetic";
+            return reference_error(r);
+        }
+        if (!dms_d1_mul_fixed32(range.low, 13107L, &tmp) ||
+            !dms_d1_add32(pos, tmp, &tmp) ||
+            !dms_d1_mul_fixed32(range.high, 13107L, &tmp) ||
+            !dms_d1_add32(pos, tmp, &tmp)) uncertain = 1U;
+    }
+    if (uncertain) {
+        r->report->section = "player linear destination profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    return 1;
 }
 
 /* Reconstruct a single segment on demand from the retained index/cache. */
@@ -400,7 +517,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 return reference_error(r);
             if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
-            if (index == r->player_object && !player_rotation(r, p)) return 0;
+            if (index == r->player_object &&
+                (!player_rotation(r, p) || !player_linear(r, p))) return 0;
             if (r->positions && r->positions->locations)
                 dms_d1_ai_proof_owner(&r->positions->proof, (unsigned int)index, p);
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {
