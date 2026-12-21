@@ -100,6 +100,7 @@ def fixture(segments=1, reactor=False):
     prefix[:8] = b'DGSS\x07\0\0\0'
     player, robot, stale = (bytearray(264) for _ in range(3))
     player[4], robot[4], stale[4] = 4, 2, 255
+    struct.pack_into('<9i', player, 30, U,0,0,0,U,0,0,0,U)
     for rec in (player, robot):
         struct.pack_into('<Hiii', rec, 16, 65535, U//2, U//2, U//2)
         struct.pack_into('<i', rec, 66, U) # physically sized target
@@ -736,6 +737,33 @@ def ordinary_rotation_self_test(exe):
 
 
 
+
+def orientation_normalization_status(orientation, *, bank=0, flags=0x40,
+                                     velocity=(1,0,0), thrust=(0,0,0),
+                                     drag=1, movement=1, pending=False, slot=0, **unused):
+    """Independent wide integer oracle after ordinary rotation arithmetic."""
+    if slot or movement!=1 or pending or not any((*velocity,*thrust)):
+        return 0,None
+    max32=(1<<31)-1
+    weights=(6,6,4) if bank else (4,2,4) if flags&1 else (2,1,2)
+    rows=[sum(abs(orientation[r+3*c])*weights[c] for c in range(3)) for r in range(3)]
+    if max(rows)>max32:
+        return 3,'player orientation multiplication profile'
+    if sum(x*x for x in rows)>max32**2:
+        return 3,'player orientation normalization range'
+    stationary=all(0<=v<=5 for v in velocity) and (not drag or not flags&0x40 or not any(thrust))
+    if not any(orientation) or (stationary and not any(orientation[6:])):
+        return 7,'player orientation zero forward'
+    if not stationary:
+        gram=[[sum(orientation[3*i+k]*orientation[3*j+k] for k in range(3))
+               for j in range(3)] for i in range(3)]
+        if (max(map(abs,orientation))>2*U or
+                any(gram[i][i]<U*U//2 for i in range(3)) or
+                any(abs(gram[i][j])>U*U//8 for i in range(3) for j in range(i))):
+            return 3,'player orientation forward profile'
+    return 0,None
+
+
 def banking_self_test(exe):
     """Phase semantics plus the source-independent row-envelope fixtures."""
     ma,mi=(1<<31)-1,-(1<<31)
@@ -772,7 +800,9 @@ def banking_self_test(exe):
             raw=rotation_input(base,**kwargs)
             s.write_bytes(raw)
             result=run(exe,s,p,l,locate=True)
-            expected=(3,section,end,(0,)*16) if reject else passed
+            code,diagnostic=orientation_normalization_status(**kwargs)
+            assert (diagnostic==section)==reject,(kwargs,diagnostic,reject)
+            expected=(code,diagnostic,end,(0,)*16) if diagnostic else passed
             assert result==expected,(kwargs,result,expected)
             assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
             cases+=1
@@ -822,6 +852,78 @@ def banking_self_test(exe):
         # A nonzero bank by itself does not activate the source branch.
         trial(orientation=v,velocity=(0,0,0),bank=-32768)
     print(f'{cases} orientation row-budget cases; 131072 cyclic bank transitions and byte preservation passed')
+
+
+
+def orientation_normalization_self_test(exe):
+    """Snapshot envelope and zero/uncertain-forward distinctions."""
+    ma=(1<<31)-1
+    base,pig,rdl,_,_,_=fixture(3)
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(rdl)
+        end=FIXED_END+4+264
+        passed=(0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
+        def trial(orientation, code, diagnostic=None, **kwargs):
+            nonlocal cases
+            raw=rotation_input(base,orientation=orientation,**kwargs)
+            s.write_bytes(raw)
+            result=run(exe,s,p,l,locate=True)
+            assert orientation_normalization_status(orientation,**kwargs)==(code,diagnostic)
+            expected=(code,diagnostic,end,(0,)*16) if code else passed
+            assert result==expected,(orientation,kwargs,result,expected)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+
+        zero='player orientation zero forward'
+        profile='player orientation forward profile'
+        length='player orientation normalization range'
+        identity=(U,0,0,0,U,0,0,0,U)
+        no_forward=(U,0,0,0,U,0,0,0,0)
+        # Exact zero-forward proof only with invariant zero or a
+        # rotation whose angular increments remain zero.
+        for vel in ((0,0,0),(1,0,0),(5,5,5)):
+            trial(no_forward,7,zero,velocity=vel,thrust=(1,0,0),drag=0)
+        for vel in ((6,0,0),(-1,0,0),(0,100000,0)):
+            trial(no_forward,3,profile,velocity=vel,drag=0)
+        trial((0,)*9,7,zero,velocity=(100000,0,0))
+        trial((0,)*9,0,velocity=(0,0,0),bank=-32768)
+        trial((0,)*9,0,pending=True)
+        trial((0,)*9,0,slot=1)
+        # Up zero, parallel, antiparallel, exact vertical and a tiny
+        # forward vector: the engine has a defined fallback direction.
+        for f in ((0,0,U),(0,U,0),(0,-U,0),(1,0,0),(1,1,1)):
+            for u in ((0,0,0),f,tuple(-v for v in f)):
+                mat=(0,0,0,*u,*f)
+                trial(mat,0,velocity=(5,0,0),drag=0)
+                trial(mat,3,profile,velocity=(6,0,0),drag=0)
+        # General angular path with ordinary / slightly imperfect basis,
+        # bank flags and sign combinations.
+        for bank in (0,-32768):
+            for flags in (0,1,0x40,0x41):
+                for mat in (identity,(U,1,-1,2,U,-1,1,0,U)):
+                    trial(mat,0,bank=bank,flags=flags,velocity=(0,100000,-10000),drag=0)
+        # Exact Gram boundary for off-diagonal; compare both signs.
+        for sign in (-1,1):
+            for off in (U//8,U//8+1):
+                mat=(U,0,0,sign*off,U,0,0,0,U)
+                trial(mat,0 if off==U//8 else 3,None if off==U//8 else profile,
+                      velocity=(6,0,0),drag=0)
+        # Individual row products fit, but the root range can fail
+        # when independent row bounds compose to a vector.
+        for sign in (-1,1):
+            for flags,bank,w in ((0,0,1),(1,0,2),(0,1,6)):
+                # Put the entire row budget into the up column.
+                # Keep the forward column nonzero in another row.
+                mat=(0,0,0,sign*(ma//w),sign*(ma//w),0,0,0,1)
+                trial(mat,3,length,flags=flags,bank=bank,drag=0)
+        # A single row exactly at S leaves no squared headroom.
+        mat=(0,0,0,ma,0,0,0,0,1)
+        trial(mat,3,length,flags=0,drag=0)
+        mat=(0,0,0,ma-1,0,0,0,0,1)
+        trial(mat,0,flags=0,drag=0)
+    print(f'{cases} orientation normalization snapshot cases; fallback/hold distinctions and byte preservation passed')
 
 
 def boss_self_test(exe):
@@ -2297,6 +2399,7 @@ def main():
         reactor_rotation_self_test(exe)
         ordinary_rotation_self_test(exe)
         banking_self_test(exe)
+        orientation_normalization_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

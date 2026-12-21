@@ -177,7 +177,7 @@ All twelve new native preflight holds preceded creation or rotation;
 all six coherent-receipt cases held. No new private game-data or
 executable tests.
 
-Next: qualify the normalization and fallback in
-`check_and_fix_matrix` (PHYSICS.C 302–309, VECMAT.ASM 988–1133),
-including the original square-root/quotient and cross-product
-semantics. No full orientation, physics, or editor-write authorization.
+Continued in [orientation normalization prerequisites](D1_PLAYER_ORIENTATION_NORMALIZATION.md):
+the square-root and cross-product domain, the forward nonzero proof
+and the up-vector fallback. Exact output orthonormality, other
+consumers and the actual combined frame remain open.

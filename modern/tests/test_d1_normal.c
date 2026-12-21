@@ -65,6 +65,40 @@ static void intersections(void)
     check(!dms_d1_projected_edges(verts,4U,n,a,&mask) && !mask, "zero normal refused");
 }
 
+static void orientation_bounds(void)
+{
+    unsigned long b[3] = {2147483647UL,0UL,0UL};
+    long a[9] = {U,0L,0L,0L,U,0L,0L,0L,U};
+    check(dms_d1_length_bound(b), "exact signed root endpoint");
+    b[1] = 1UL;
+    check(!dms_d1_length_bound(b), "one square beyond signed root envelope");
+    b[0]--;
+    check(dms_d1_length_bound(b), "one below endpoint with second component");
+    b[1] = b[2] = 2147483647UL;
+    check(!dms_d1_length_bound(b), "three large squares without limb wrap");
+    b[0] = 2147483648UL; b[1] = b[2] = 0UL;
+    check(!dms_d1_length_bound(b) && !dms_d1_length_bound(NULL), "component and null bounds");
+    b[0] = 0UL;
+    check(dms_d1_length_bound(b), "zero magnitude is arithmetic not direction");
+    check(dms_d1_basis_conditioned(a), "identity conditioned");
+    a[3] = U/8L;
+    check(dms_d1_basis_conditioned(a), "positive exact Gram off-diagonal");
+    ++a[3];
+    check(!dms_d1_basis_conditioned(a), "positive adjacent Gram off-diagonal");
+    a[3] = -U/8L;
+    check(dms_d1_basis_conditioned(a), "negative exact Gram off-diagonal");
+    --a[3];
+    check(!dms_d1_basis_conditioned(a), "negative adjacent Gram off-diagonal");
+    a[0] = a[1] = U/2L; a[3] = -U/2L; a[4] = U/2L;
+    check(dms_d1_basis_conditioned(a), "exact diagonal lower bound");
+    --a[0];
+    check(!dms_d1_basis_conditioned(a), "diagonal below lower bound");
+    a[0] = 2L*U; a[1] = a[3] = 0L; a[4] = U;
+    check(dms_d1_basis_conditioned(a), "component certificate boundary");
+    ++a[0];
+    check(!dms_d1_basis_conditioned(a) && !dms_d1_basis_conditioned(NULL), "component and null certificate");
+}
+
 int main(void)
 {
     long a[3] = {0L,0L,0L}, b[3] = {U,0L,0L}, c[3] = {0L,U,0L};
@@ -119,6 +153,7 @@ int main(void)
     check(!dms_d1_normal(a,b,c,n), "reject wider host coordinate");
 #endif
     intersections();
+    orientation_bounds();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

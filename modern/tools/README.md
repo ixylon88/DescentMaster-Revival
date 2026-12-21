@@ -3889,3 +3889,29 @@ observations (5 new holds, 6 incomplete controls) passed locally
 under GCC 14.2.0/UBSan. Native V2/V3 preparation and activation
 each add three holds, coherent V3 receipt recovery adds six.
 No full normalization or original-executable tests.
+
+
+### D1 orientation normalization prerequisites
+
+Reuse the C89/UBSan structure and shared-normal commands in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence)
+and [portable arithmetic instructions](#portable-normal-and-plane-arithmetic).
+Run the independent public model and read-only pinned source probe:
+
+    python3 modern/tools/verify_d1_orientation_normalization.py
+    python3 modern/tools/inspect_d1_banking.py <pinned-original-source-checkout>
+
+The public model is included in Linux CI; the source probe uses
+the nine exact blobs in revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`
+([contract](../../docs/file-formats/D1_PLAYER_ORIENTATION_NORMALIZATION.md)).
+It never publishes source table data. Python 3.12.16 locally:
+165906 root comparisons, 12022 basis reconstruction cases,
+256 exact root guesses and leading-byte initial DIV bounds,
+65536 phase pairs and pure-bank matrices, 12000 prior row samples
+and 12000 conditioned forward-column samples. GCC 14.2.0/UBSan:
+445/445 structure, 62/62 shared arithmetic tests, 20000 normal
+and 40000 distance comparisons; 68 new streaming snapshot cases,
+182 installation observations, earlier review/recovery/stage tests
+passed. New native preflight and coherent receipt holds are
+separate. No original executable run, private input, or full
+orthonormality qualification.

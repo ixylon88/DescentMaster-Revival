@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="750" viewBox="0 0 1000 750">
+ <defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#435a73"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#19344e;font-size:16px}.title{font-size:24px;font-weight:bold}.b{font-weight:bold}.small{font-size:14px}.card{fill:white;stroke:#89a3b8;stroke-width:1.5}.blue{fill:#e2eef8;stroke:#6f99bd;stroke-width:1.5}.green{fill:#e2f1e7;stroke:#71a58a;stroke-width:1.5}.amber{fill:#fff0d9;stroke:#c99551;stroke-width:1.5}.red{fill:#fae3e1;stroke:#bd7774;stroke-width:1.5}.arrow{fill:none;stroke:#435a73;stroke-width:2;marker-end:url(#arrow)}</style>
+ </defs>
+ <rect width="1000" height="750" rx="14" fill="#f6f9fc"/>
+ <text x="30" y="39" class="title">Orientierung: Normalisierung und Rekonstruktion</text>
+ <rect x="30" y="60" width="940" height="130" rx="10" class="card"/>
+ <text x="50" y="87" class="b">Festkomma-Normalisierung · Q = 65536</text>
+ <rect x="50" y="102" width="270" height="65" rx="8" class="blue"/>
+ <text x="185" y="129" text-anchor="middle" class="b">N = x²+y²+z²</text>
+ <text x="185" y="151" text-anchor="middle" class="small">64-Bit-Quadratsumme</text>
+ <path d="M320 135 H358" class="arrow"/>
+ <rect x="359" y="102" width="270" height="65" rx="8" class="blue"/>
+ <text x="494" y="129" text-anchor="middle" class="b">m = gerundetes √N</text>
+ <text x="494" y="151" text-anchor="middle" class="small">Newton-Iteration</text>
+ <path d="M629 135 H667" class="arrow"/>
+ <rect x="668" y="102" width="282" height="65" rx="8" class="green"/>
+ <text x="809" y="129" text-anchor="middle" class="b">vᵢ′ = trunc(Q·vᵢ/m)</text>
+ <text x="809" y="151" text-anchor="middle" class="small">m ≠ 0 · |vᵢ′| ≤ Q</text>
+ <rect x="30" y="204" width="940" height="375" rx="10" class="card"/>
+ <text x="50" y="232" class="b">Basis aus Vorwärtsvektor f und Aufwärtsvektor u neu bilden</text>
+ <rect x="50" y="246" width="210" height="55" rx="7" class="blue"/>
+ <text x="155" y="269" text-anchor="middle" class="b">z = norm(f)</text>
+ <text x="155" y="288" text-anchor="middle" class="small">Vorwärtsrichtung</text>
+ <path d="M260 273 H292" class="arrow"/>
+ <path d="M372 237 L452 273 L372 309 L292 273Z" class="amber"/>
+ <text x="372" y="278" text-anchor="middle" class="b">z = 0?</text>
+ <path d="M452 273 H728" class="arrow"/>
+ <text x="584" y="265" text-anchor="middle" class="small">ja</text>
+ <rect x="729" y="246" width="220" height="55" rx="7" class="red"/>
+ <text x="839" y="269" text-anchor="middle" class="b">Kein gültiger Ausgang</text>
+ <text x="839" y="288" text-anchor="middle" class="small">Vorwärtsrichtung fehlt</text>
+ <path d="M372 309 V333" class="arrow"/>
+ <text x="381" y="325" class="small">nein</text>
+ <rect x="251" y="334" width="242" height="54" rx="7" class="blue"/>
+ <text x="372" y="356" text-anchor="middle" class="b">y = norm(u)</text>
+ <text x="372" y="376" text-anchor="middle" class="small">x = y × z</text>
+ <path d="M493 361 H536" class="arrow"/>
+ <path d="M620 325 L704 361 L620 397 L536 361Z" class="amber"/>
+ <text x="620" y="357" text-anchor="middle" class="b">y oder x</text>
+ <text x="620" y="376" text-anchor="middle" class="small">= 0?</text>
+ <path d="M620 397 V422" class="arrow"/>
+ <text x="630" y="417" class="small">nein</text>
+ <rect x="513" y="423" width="214" height="66" rx="8" class="green"/>
+ <text x="620" y="448" text-anchor="middle" class="b">x = norm(x)</text>
+ <text x="620" y="471" text-anchor="middle" class="small">y = z × x</text>
+ <path d="M704 361 H839 V421" class="arrow"/>
+ <text x="776" y="352" text-anchor="middle" class="small">ja</text>
+ <rect x="737" y="423" width="212" height="126" rx="8" class="green"/>
+ <text x="843" y="446" text-anchor="middle" class="b">Fallback aus z allein</text>
+ <text x="843" y="467" text-anchor="middle" class="small">z erneut normieren</text>
+ <text x="843" y="488" text-anchor="middle" class="small">Vertikal: festes rechts</text>
+ <text x="843" y="509" text-anchor="middle" class="small">Sonst x = norm(z_z,0,−z_x)</text>
+ <text x="843" y="530" text-anchor="middle" class="small">y = z × x</text>
+ <path d="M620 489 V516" class="arrow"/>
+ <rect x="503" y="517" width="224" height="32" rx="7" class="blue"/>
+ <text x="615" y="539" text-anchor="middle" class="b">Basis (x,y,z)</text>
+ <path d="M737 533 H727" class="arrow"/>
+ <rect x="50" y="324" width="177" height="225" rx="8" class="blue"/>
+ <text x="138" y="350" text-anchor="middle" class="b">Basisgeometrie</text>
+ <circle cx="113" cy="454" r="3" fill="#19344e"/>
+ <path d="M113 454 L113 381" class="arrow"/>
+ <path d="M113 454 L198 454" class="arrow"/>
+ <path d="M113 454 L73 493" class="arrow"/>
+ <text x="113" y="372" text-anchor="middle" class="small">y (oben)</text>
+ <text x="192" y="444" text-anchor="middle" class="small">z (vor)</text>
+ <text x="71" y="515" class="small">x (rechts)</text>
+ <text x="138" y="535" text-anchor="middle" class="small">Schematisch</text>
+ <rect x="30" y="594" width="940" height="139" rx="10" class="green"/>
+ <text x="50" y="620" class="b">C89-Prüfung · zwei voneinander unabhängige Voraussetzungen</text>
+ <text x="50" y="646" class="b">1. Betragsgrenze</text><text x="50" y="667" class="small">B₁²+B₂²+B₃² ≤ (2³¹−1)²</text>
+ <text x="50" y="687" class="small">Sicherer Wurzel-/Quotientenbereich</text>
+ <text x="507" y="646" class="b">2. Vorwärtsvektor bleibt ≠ 0</text><text x="507" y="667" class="small">Null-Drehphase oder konditionierte gespeicherte Basis</text>
+ <text x="507" y="687" class="small">Ideale Mindestlänge Q/16 ≫ Rundungsfehler &lt; 4√3</text>
+ <text x="500" y="716" text-anchor="middle" class="small">Nicht bewiesen: exakte Orthogonalität der Ergebnisbasis oder tatsächlicher Folgezustand.</text>
+</svg>

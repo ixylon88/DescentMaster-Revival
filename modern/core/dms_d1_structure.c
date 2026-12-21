@@ -132,9 +132,9 @@ static long signed32(const unsigned char *p)
    unsigned long; this sufficient envelope is not a norm test. */
 static int player_orientation(Reader *r, const unsigned char *p)
 {
-    unsigned int row, col, weight[3];
-    unsigned long budget, mag;
-    long v;
+    unsigned int row, col, weight[3], nonzero = 0U, stationary = 1U;
+    unsigned long budget, mag, bounds[3];
+    long v, a[9];
     if (p[154] || p[155]) {
         /* Remove an old bank; a bank may also be reapplied. */
         weight[0] = 6U; weight[1] = 6U; weight[2] = 4U;
@@ -148,6 +148,8 @@ static int player_orientation(Reader *r, const unsigned char *p)
         budget = 2147483647UL;
         for (col = 0U; col < 3U; ++col) {
             v = signed32(p+30U+12U*col+4U*row);
+            a[3U*col+row] = v;
+            if (v) nonzero = 1U;
             mag = v < 0L ? (unsigned long)(-(v+1L))+1UL : (unsigned long)v;
             if (mag > budget/weight[col]) {
                 r->report->section = "player orientation multiplication profile";
@@ -156,6 +158,42 @@ static int player_orientation(Reader *r, const unsigned char *p)
             }
             budget -= mag*weight[col];
         }
+        bounds[row] = 2147483647UL-budget;
+    }
+    /* Every output column fits this row-wise bound, including the
+       forward/up inputs of check_and_fix_matrix. The square sum
+       must also fit a positive signed root (a different constraint
+       from individual matrix entries). */
+    if (!dms_d1_length_bound(bounds)) {
+        r->report->section = "player orientation normalization range";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    /* Pure bank changes only right/up, never forward. If all angular
+       increments are zero, forward is exactly the saved column.
+       Nonnegative components 0..5 stay in that range under the
+       ordinary contraction, absent applied thrust; 5*13107<Q. */
+    for (col = 0U; col < 3U; ++col) {
+        v = signed32(p+130U+4U*col);
+        if (v < 0L || v > 5L) stationary = 0U;
+        if (le32(p+122U) && (p[156] & 0x40U) &&
+            le32(p+142U+4U*col)) stationary = 0U;
+    }
+    if (!nonzero || (stationary && !a[6] && !a[7] && !a[8])) {
+        r->report->section = "player orientation zero forward";
+        return reference_error(r);
+    }
+    /* Otherwise all ordinary angles need a nonzero-forward proof.
+       The conditioned basis has minimum scale >=1/2. Every original
+       sine/cosine pair has max magnitude >=Q/2, hence the general
+       rotation's forward column has norm >=Q/4, and an optional
+       prior bank contracts by at most another factor 1/2. Fixed
+       rounding changes each output component by <4 raw units.
+       Proof and exact source evidence are in the format contract. */
+    if (!stationary && !dms_d1_basis_conditioned(a)) {
+        r->report->section = "player orientation forward profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
     }
     return 1;
 }
