@@ -359,6 +359,13 @@ now also bound the combined square sum and prove a nonzero forward
 direction under stationary phase or a sufficient conditioning
 certificate. The engine's up-vector fallback remains admissible;
 exact output orthonormality and other consumers remain open.
+The [ordinary linear integration and first destination predicate](docs/file-formats/D1_PLAYER_LINEAR_INTEGRATION.md)
+shares checked reciprocal/step arithmetic with rotation, retains
+the original raw linear drag (without the rotational multiplier),
+and bounds the first desired position for all ordinary FrameTimes.
+A specific overflow witness differs from failure of a sufficient
+destination envelope. Control updates, FVI, collision responses and
+later frames remain separate; no write authorization.
 
 **Next steps, in proposed order:**
 
@@ -367,7 +374,7 @@ exact output orthonormality and other consumers remain open.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with remaining actual-frame/control and linear physics/timer arithmetic;
+   Continue with remaining actual-frame/control, intersection/collision and timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.

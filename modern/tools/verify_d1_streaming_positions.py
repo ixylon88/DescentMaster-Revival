@@ -614,6 +614,112 @@ def rotation_input(data, *, mass=U, drag=1, flags=0x40,
     return raw
 
 
+def linear_input(data, *, velocity=(1,0,0), thrust=(0,0,0), position=None,
+                 rotation=(0,0,0), rotthrust=(0,0,0), brakes=0, **kwargs):
+    """Reuse the physical object layout; keep linear and rotation inputs distinct."""
+    raw = rotation_input(data, velocity=rotation, thrust=rotthrust, **kwargs)
+    obj = FIXED_END+4+264*kwargs.get('slot',0)
+    struct.pack_into('<6i', raw, obj+94, *velocity, *thrust)
+    struct.pack_into('<i', raw, obj+126, brakes)
+    if position is not None:
+        struct.pack_into('<3i', raw, obj+18, *position)
+    return raw
+
+
+def linear_integration_self_test(exe):
+    from verify_d1_linear_integration import MIN, MAX, FRAMES, endpoint_limit, safe
+    base,pig,rdl,_,_,_ = fixture(3)
+    cases = 0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(rdl)
+        end = FIXED_END+4+264
+        passed = (0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
+        def trial(section=None, code=7, **kwargs):
+            nonlocal cases
+            raw=linear_input(base,**kwargs)
+            expected=(code,section,end,(0,)*16) if section else passed
+            if not section and kwargs.get('position') is not None:
+                # The position itself may already fail the independent
+                # geometry check. Compare the same stationary snapshot.
+                control=bytearray(raw)
+                struct.pack_into('<6i',control,FIXED_END+4+94,*([0]*6))
+                s.write_bytes(control)
+                expected=run(exe,s,p,l,locate=True)
+            s.write_bytes(raw)
+            result=run(exe,s,p,l,locate=True)
+            assert result==expected,(kwargs,result,expected)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+
+        drag_error='player linear drag arithmetic'
+        drag_profile='player linear damping profile'
+        mass_error='player linear mass reciprocal'
+        mass_profile='player linear mass profile'
+        accel_error='player linear acceleration arithmetic'
+        integration='player linear integration arithmetic'
+        destination='player linear destination arithmetic'
+        profile='player linear destination profile'
+        for drag,section,code in (
+                (MIN,drag_error,7),(-2147418112,drag_error,7),
+                (-2147418111,drag_profile,3),(-1,drag_profile,3),
+                (0,None,0),(1,None,0),(26215,None,0),
+                (U,None,0),(U+1,drag_profile,3),(MAX,drag_profile,3)):
+            trial(section,code,drag=drag)
+        for mass,section,code in ((MIN,mass_profile,3),(-2,mass_profile,3),
+                (-1,mass_error,7),(0,mass_error,7),(1,mass_error,7),
+                (2,mass_error,7),(3,None,0),(U,None,0),(MAX,None,0)):
+            trial(section,code,mass=mass)
+        trial(movement=0,mass=0,drag=MAX)
+        trial(movement=3,mass=0,drag=MAX)
+        trial(pending=True,mass=0,drag=MAX)
+        trial(slot=1,mass=0,drag=MAX)
+        trial(velocity=(0,0,0),thrust=(0,0,0),mass=0,drag=MAX)
+        trial(drag=0,mass=0,thrust=(MAX,MIN,MAX),brakes=MAX)
+        trial(flags=0,mass=0,velocity=(MIN,MAX,MIN),thrust=(MAX,MIN,MAX))
+        trial(flags=0,drag=U,mass=0,velocity=(MIN,MAX,MIN))
+        trial(mass_error,mass=0,velocity=(0,0,0),thrust=(1,0,0))
+        # Rotation executes first, and has a different damping profile.
+        trial('player rotation damping profile',3,drag=26215,rotation=(1,0,0))
+        trial('player rotation mass reciprocal',7,mass=0,rotation=(1,0,0))
+        for axis in range(3):
+            def vector(value, fill=0):
+                out=[fill]*3
+                out[axis]=value
+                return tuple(out)
+            for torque in (-100000,100000):
+                trial(accel_error,mass=3,thrust=vector(torque))
+                trial(integration,velocity=vector(MIN if torque<0 else MAX),thrust=vector(torque))
+                limit=endpoint_limit(torque)
+                trial(velocity=vector(limit),thrust=vector(torque))
+                trial(integration,velocity=vector(limit+(1 if torque>0 else -1)),thrust=vector(torque))
+            # Zero drag: exact destination endpoint on both signed limits.
+            for sign in (-1,1):
+                v=sign*U
+                limit=(MIN if sign<0 else MAX)-sign*13107
+                trial(drag=0,velocity=vector(v),position=vector(limit,U//2))
+                trial(destination,drag=0,velocity=vector(v),position=vector(limit+sign,U//2))
+                # Full drag: every actual frame is safe, but the
+                # conservative interval can fail. Do not call it overflow.
+                pos=(MIN+5000 if sign<0 else MAX-5000)
+                assert all(safe(v,0,U,U,False,f,pos) for f in FRAMES)
+                trial(profile,3,drag=U,flags=0,velocity=vector(v),position=vector(pos,U//2))
+                # An interior frame can be unsafe even though F_max
+                # ends at the original position.
+                pos=(MIN+100 if sign<0 else MAX-100)
+                assert safe(v,0,U,U,False,13107,pos)
+                assert not safe(v,0,U,U,False,512,pos)
+                trial(profile,3,drag=U,flags=0,velocity=vector(v),position=vector(pos,U//2))
+        trial(mass=2*U,velocity=(MAX,0,0),thrust=(1,0,0))
+        trial(integration,mass=2*U,velocity=(MIN,0,0),thrust=(-1,0,0))
+        trial(integration,mass=U//2,velocity=(MAX-1,0,0),thrust=(1,0,0))
+        trial(integration,mass=U//2,velocity=(MIN+1,0,0),thrust=(-1,0,0))
+        trial(mass=U//2,drag=U,velocity=(0,0,0),thrust=(100000,-100000,100000))
+        trial(velocity=(MIN,MAX,MIN),drag=U)
+        trial(velocity=(MIN,MAX,MIN),drag=1)
+    print(f'{cases} ordinary linear integration cases; destination endpoint/profile and byte preservation passed')
+
+
 def ordinary_rotation_self_test(exe):
     """Exact Python frame oracle differs from the C prefix proof."""
     mi,ma = -(1 << 31),(1 << 31)-1
@@ -2400,6 +2506,7 @@ def main():
         ordinary_rotation_self_test(exe)
         banking_self_test(exe)
         orientation_normalization_self_test(exe)
+        linear_integration_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

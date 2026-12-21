@@ -13,7 +13,7 @@ import zlib
 
 from verify_d1_archive_edits import BASE, Patch, edit
 from verify_d1_bound_recovery import LEAVES, RECEIPT, api, bound, identity, open_handle, receipt_bytes
-from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, header, hog
+from verify_d1_installation import contents, countdown_fixture, ordinary_rotation_fixture, ordinary_linear_fixture, header, hog
 from verify_d1_installation_review import MODES, intent_values
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_streaming_positions import fixture
@@ -560,6 +560,15 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight': '0/3'}, hold_category='orientation normalization preflight holds')
         trial(8, restore=True, left=ordinary, source_data=zero_forward,
               expected={'preflight': '0/3'}, hold_category='orientation normalization preflight holds')
+        linear, _ = ordinary_linear_fixture()
+        for kwargs, category in (({'mass':0},'linear reciprocal preflight holds'),
+                                 ({'drag':65537},'linear damping preflight holds')):
+            bad_linear, _ = ordinary_linear_fixture(**kwargs)
+            trial(8, left=bad_linear, expected={'preflight':'3/0'}, hold_category=category)
+            trial(8, restore=True, left=bad_linear, source_data=linear,
+                  expected={'preflight':'0/3'}, hold_category=category)
+            trial(8, restore=True, left=linear, source_data=bad_linear,
+                  expected={'preflight':'0/3'}, hold_category=category)
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

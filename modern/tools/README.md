@@ -3915,3 +3915,27 @@ and 40000 distance comparisons; 68 new streaming snapshot cases,
 passed. New native preflight and coherent receipt holds are
 separate. No original executable run, private input, or full
 orthonormality qualification.
+
+
+### D1 ordinary player linear integration
+
+Reuse the [resource-context C89/UBSan structure command](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence)
+and [portable arithmetic instructions](#portable-normal-and-plane-arithmetic).
+The streaming, installation, guarded/direct review, recovery-pair
+and stage commands exercise the shared diagnostic. The same
+native V2/V3 preparation/activation and coherent V3 recovery
+scripts add reciprocal/damping holds. Run the independent oracle:
+
+    python3 modern/tools/verify_d1_linear_integration.py
+    python3 modern/tools/inspect_d1_banking.py <pinned-original-source-checkout>
+    inkscape docs/research/figures/d1-player-linear-integration.svg --export-width=1040 --export-filename=/tmp/d1-player-linear-integration.png
+
+The public oracle is included in Linux CI; the prior source probe
+already pins the necessary original source blobs. See the
+[linear contract](../../docs/file-formats/D1_PLAYER_LINEAR_INTEGRATION.md).
+Python 3.12.16: 1317888 ordinary scalar frame comparisons and two
+overflowing prefixes. GCC 14.2.0/UBSan: 445/445 structure,
+62/62 shared arithmetic, 20000 normal and 40000 distance comparisons;
+85 new streaming cases and 197 installation observations. All
+previous streaming and local review, recovery-pair and stage tests
+passed. No original game execution or private references.

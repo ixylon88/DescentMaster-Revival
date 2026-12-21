@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="670" viewBox="0 0 1040 670" role="img" aria-labelledby="title description">
+  <title id="title">Lineare Bewegung: Geschwindigkeitsintegration und erster Zielpunkt</title>
+  <desc id="description">Schub durch Masse, Geschwindigkeitsaddition, Widerstand, Weg und Zielpunkt. Bei vollem Widerstand ohne Schub erreicht der Weg sein Maximum innerhalb eines kurzen Frames; ein längerer Frame hat Weg null.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#475569"/></marker>
+    <marker id="blueArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#2563eb"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1038" height="668" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#17243a">
+    <text x="30" y="43" font-size="26" font-weight="bold">Vom Schub zum gewünschten Zielpunkt</text>
+    <text x="30" y="70" font-size="16" fill="#475569">Rohwerte in signed 16.16 · Q = 65 536 · bedingter Snapshot, vor Kollisionen</text>
+
+    <g stroke-width="1.5">
+      <rect x="30" y="97" width="166" height="86" rx="12" fill="#f1f5f9" stroke="#94a3b8"/>
+      <rect x="222" y="97" width="182" height="86" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+      <rect x="430" y="97" width="182" height="86" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+      <rect x="638" y="97" width="172" height="86" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+      <rect x="836" y="97" width="174" height="86" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="113" y="125" font-size="17" font-weight="bold">Schub &amp; Masse</text>
+      <text x="113" y="151" font-size="15">M(t, ⌊Q² / m⌋)</text>
+      <text x="113" y="171" font-size="13" fill="#475569">Beschleunigung a</text>
+      <text x="313" y="125" font-size="17" font-weight="bold">Addition</text>
+      <text x="313" y="151" font-size="16">v + a</text>
+      <text x="313" y="171" font-size="13" fill="#166534">Überlauf prüfen</text>
+      <text x="521" y="125" font-size="17" font-weight="bold">Widerstand</text>
+      <text x="521" y="151" font-size="16">M(v + a, Q − D)</text>
+      <text x="521" y="171" font-size="13" fill="#166534">12 Schritte + Rest</text>
+      <text x="724" y="125" font-size="17" font-weight="bold">Weg Δp</text>
+      <text x="724" y="151" font-size="16">M(v_neu, F)</text>
+      <text x="724" y="171" font-size="13" fill="#1e40af">FrameTime F</text>
+      <text x="923" y="125" font-size="17" font-weight="bold">Zielpunkt</text>
+      <text x="923" y="151" font-size="16">p + Δp</text>
+      <text x="923" y="171" font-size="13" fill="#1e40af">Addition prüfen</text>
+    </g>
+    <g stroke="#475569" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M196 140H220"/><path d="M404 140H428"/><path d="M612 140H636"/><path d="M810 140H834"/>
+    </g>
+    <rect x="30" y="203" width="980" height="48" rx="10" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="48" y="224" font-size="15" font-weight="bold" fill="#92400e">Zwei getrennte Nachweise:</text>
+    <text x="48" y="242" font-size="14">Längstes Präfix für Additionen · Intervall aller möglichen Geschwindigkeiten für den Zielpunkt.</text>
+    <text x="30" y="292" font-size="23" font-weight="bold">Warum die längste FrameTime nicht genügt</text>
+    <text x="30" y="320" font-size="15" fill="#475569">Beispiel: v₀ = Q, D = Q, Schub aus. Weg Δp = floor(F · (1 − F/1024)) bis F = 1024.</text>
+
+    <rect x="96" y="350" width="272.5" height="235" fill="#f1f5f9"/>
+    <g stroke="#e2e8f0" stroke-width="1.4">
+      <path d="M96 415H736"/><path d="M96 500H736"/>
+    </g>
+    <path d="M96 347V585H736" fill="none" stroke="#334155" stroke-width="2"/>
+    <g font-size="14" fill="#475569">
+      <text x="80" y="590" text-anchor="end">0</text>
+      <text x="80" y="505" text-anchor="end">128</text>
+      <text x="80" y="420" text-anchor="end">256</text>
+      <text x="96" y="609" text-anchor="middle">0</text>
+      <text x="368.5" y="609" text-anchor="middle">436</text>
+      <text x="416" y="609" text-anchor="middle">512</text>
+      <text x="736" y="609" text-anchor="middle">1024</text>
+      <text x="96" y="340">Δp (Rohwert)</text>
+      <text x="400" y="642" text-anchor="middle">FrameTime F (Ausschnitt bis 1024)</text>
+      <text x="151" y="565">F &lt; 436</text>
+    </g>
+    <path d="M96 585.0000Q232.25 440.2344 368.5 418.7457" fill="none" stroke="#94a3b8" stroke-dasharray="6 5" stroke-width="3"/>
+    <path d="M368.5 418.7457Q552.25 389.7656 736 585.0000" fill="none" stroke="#2563eb" stroke-width="4"/>
+    <path d="M416 415V585" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <path d="M368.5 419V585" stroke="#64748b" stroke-dasharray="5 5"/>
+    <circle cx="416" cy="415" r="6" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+    <text x="430" y="396" font-size="16" font-weight="bold" fill="#1e40af">Maximum: 256 bei F = 512</text>
+    <circle cx="736" cy="585" r="5" fill="#2563eb"/>
+    <path d="M740 585H770" stroke="#2563eb" stroke-width="2.5" marker-end="url(#blueArrow)"/>
+    <rect x="782" y="397" width="228" height="151" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="798" y="424" font-size="17" font-weight="bold" fill="#1e40af">Längere Frames</text>
+    <text x="798" y="451" font-size="15">Ab F = 1024: Δp = 0.</text>
+    <text x="798" y="477" font-size="15">Auch bei F = 13 107</text>
+    <text x="798" y="500" font-size="15">liegt der Weg bei null.</text>
+    <text x="798" y="522" font-size="13" fill="#475569">Idealisierte Kurve;</text>
+    <text x="798" y="539" font-size="13" fill="#475569">ganzzahlig abgerundet.</text>
+    <path d="M782 548L753 574" stroke="#64748b" stroke-width="1.5" fill="none"/>
+  </g>
+</svg>

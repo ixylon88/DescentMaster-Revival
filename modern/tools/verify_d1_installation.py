@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -72,6 +72,11 @@ def countdown_fixture(turbo, destroyed, reactor=True, *, elapsed=0, difficulty=0
 def ordinary_rotation_fixture(**kwargs):
     raw, _, rdl, _, _, _ = fixture()
     return bytes(rotation_input(header(raw), **kwargs)), rdl
+
+
+def ordinary_linear_fixture(**kwargs):
+    raw, _, rdl, _, _, _ = fixture()
+    return bytes(linear_input(header(raw), **kwargs)), rdl
 
 
 def timing_witness():
@@ -365,6 +370,31 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['orientation normalization controls']+=1
+        for kwargs,code,section in (
+                ({'drag':-2147418112},7,'player linear drag arithmetic'),
+                ({'drag':U+1},3,'player linear damping profile'),
+                ({'mass':0},7,'player linear mass reciprocal'),
+                ({'mass':-2},3,'player linear mass profile'),
+                ({'mass':3,'thrust':(100000,0,0)},7,'player linear acceleration arithmetic'),
+                ({'velocity':(2146596817,0,0),'thrust':(100000,0,0)},7,'player linear integration arithmetic'),
+                ({'drag':0,'velocity':(U,0,0),'position':(ma-13106,U//2,U//2)},7,'player linear destination arithmetic'),
+                ({'drag':U,'flags':0,'velocity':(U,0,0),'position':(ma-5000,U//2,U//2)},3,'player linear destination profile'),
+                ({'drag':U,'mass':U,'velocity':(ma,0,0)},0,None),
+                ({'drag':26215},0,None),
+                ({'drag':0,'mass':0,'thrust':(ma,0,0)},0,None),
+                ({'flags':0,'mass':0},0,None),
+                ({'velocity':(2146596816,0,0),'thrust':(100000,0,0)},0,None),
+                ({'pending':True,'drag':ma,'mass':0},0,None),
+                ({'slot':1,'drag':ma,'mass':0},0,None)):
+            mutant,level=ordinary_linear_fixture(**kwargs)
+            s.write_bytes(mutant); l.write_bytes(level)
+            if code:
+                trial(5,1,2,code,0,section)
+                assert direct(exe,s,p,l)==(2,3,code,0)
+                stats['ordinary linear holds']+=1
+            else:
+                accepted(1,l)
+                stats['ordinary linear controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)
