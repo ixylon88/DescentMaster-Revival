@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -77,6 +77,11 @@ def ordinary_rotation_fixture(**kwargs):
 def ordinary_linear_fixture(**kwargs):
     raw, _, rdl, _, _, _ = fixture()
     return bytes(linear_input(header(raw), **kwargs)), rdl
+
+
+def ordinary_contact_fixture(**kwargs):
+    raw, _, rdl = ordinary_contact_input(**kwargs)
+    return bytes(header(raw)), rdl
 
 
 def timing_witness():
@@ -415,6 +420,17 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['player FVI mask controls']+=1
+        for kwargs,hold in (({},True),({'velocity_y':0},False),({'external':True},False),
+                            ({'radius':U},False),({'radius':0},True)):
+            mutant,level=ordinary_contact_fixture(**kwargs)
+            s.write_bytes(mutant); l.write_bytes(level)
+            if hold:
+                trial(5,1,2,3,0,'player FVI ordinary contact profile')
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['ordinary contact holds']+=1
+            else:
+                accepted(1,l)
+                stats['ordinary contact controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

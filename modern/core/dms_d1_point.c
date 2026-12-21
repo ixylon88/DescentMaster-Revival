@@ -5,6 +5,45 @@
 #define MIN32 (-2147483647L - 1L)
 #define MAX32 2147483647UL
 
+static const unsigned int segment_faces[6][4] = {
+    {7U,6U,2U,3U}, {0U,4U,7U,3U}, {0U,1U,5U,4U},
+    {2U,6U,5U,1U}, {4U,5U,6U,7U}, {3U,2U,1U,0U}
+};
+
+static unsigned int face_anchor(const unsigned int ids[4], unsigned int type)
+{
+    unsigned int anchor = 0U, i, split;
+    if (type == DMS_D1_SIDE_QUAD) {
+        for (i = 1U; i < 4U; ++i)
+            if (ids[i] < ids[anchor]) anchor = i;
+        return anchor;
+    }
+    split = type == DMS_D1_SIDE_TRI13 ? 1U : 0U;
+    return ids[split] < ids[split+2U] ? split : split+2U;
+}
+
+static int valid_ids(const unsigned int ids[8])
+{
+    unsigned int i, j;
+    if (!ids) return 0;
+    for (i = 0U; i < 8U; ++i) {
+        if (ids[i] >= 3600U) return 0;
+        for (j = 0U; j < i; ++j) if (ids[i] == ids[j]) return 0;
+    }
+    return 1;
+}
+
+static void local_side(const unsigned int ids[8], const long points[24],
+    unsigned int side, unsigned int local_ids[4], long local_points[12])
+{
+    unsigned int i, j, k;
+    for (i = 0U; i < 4U; ++i) {
+        j = segment_faces[side][i];
+        local_ids[i] = ids[j];
+        for (k = 0U; k < 3U; ++k) local_points[3U*i+k] = points[3U*j+k];
+    }
+}
+
 static void clear_masks(DmsD1PointMasks *masks)
 {
     masks->face = masks->side = masks->center = 0U;
@@ -23,16 +62,14 @@ int dms_d1_side_masks(const unsigned int ids[4], const long points[12],
     DmsD1PointMasks *masks)
 {
     DmsD1Side side;
-    unsigned int i, anchor, split, opposite, other, selected, normal, b0, b1;
+    unsigned int anchor, split, opposite, other, selected, normal, b0, b1;
     long fold, d0, d1;
 
     if (!masks) return 0;
     clear_masks(masks);
     if (radius > MAX32 || !point || !dms_d1_side(ids, points, internal, &side)) return 0;
+    anchor = face_anchor(ids, side.type);
     if (side.type == DMS_D1_SIDE_QUAD) {
-        anchor = 0U;
-        for (i = 1U; i < 4U; ++i)
-            if (ids[i] < ids[anchor]) anchor = i;
         if (!dms_d1_plane_distance(side.normals[0], points+3U*anchor,
             point, &d0) || !radius_face(d0, radius, &b0)) return 0;
         masks->face = masks->side = b0;
@@ -40,7 +77,6 @@ int dms_d1_side_masks(const unsigned int ids[4], const long points[12],
         return 1;
     }
     split = side.type == DMS_D1_SIDE_TRI13 ? 1U : 0U;
-    anchor = ids[split] < ids[split+2U] ? split : split+2U;
     opposite = 1U-split;
     other = opposite+2U;
     /* Compare the smaller opposite vertex against the other triangle.
@@ -79,28 +115,16 @@ int dms_d1_point_masks(const unsigned int ids[8], const long points[24],
     unsigned int internal_mask, const long point[3], unsigned long radius,
     DmsD1PointMasks *masks)
 {
-    static const unsigned int face[6][4] = {
-        {7U,6U,2U,3U}, {0U,4U,7U,3U}, {0U,1U,5U,4U},
-        {2U,6U,5U,1U}, {4U,5U,6U,7U}, {3U,2U,1U,0U}
-    };
-    unsigned int i, j, k, side, local_ids[4];
+    unsigned int side, local_ids[4];
     long local_points[12];
     DmsD1PointMasks result, local;
 
     if (!masks) return 0;
     clear_masks(masks);
     clear_masks(&result);
-    if (!ids || !points || !point || internal_mask > 63U || radius > MAX32) return 0;
-    for (i = 0U; i < 8U; ++i) {
-        if (ids[i] >= 3600U) return 0;
-        for (j = 0U; j < i; ++j) if (ids[i] == ids[j]) return 0;
-    }
+    if (!valid_ids(ids) || !points || !point || internal_mask > 63U || radius > MAX32) return 0;
     for (side = 0U; side < 6U; ++side) {
-        for (i = 0U; i < 4U; ++i) {
-            j = face[side][i];
-            local_ids[i] = ids[j];
-            for (k = 0U; k < 3U; ++k) local_points[3U*i+k] = points[3U*j+k];
-        }
+        local_side(ids, points, side, local_ids, local_points);
         if (!dms_d1_side_masks(local_ids, local_points,
             (internal_mask >> side) & 1U, point, radius, &local)) return 0;
         result.face |= local.face << (2U*side);
@@ -148,6 +172,58 @@ int dms_d1_box_faces(const unsigned int ids[8], const long points[24],
         result.certain &= m.face;
     }
     *bounds = result;
+    return 1;
+}
+
+/* Initial fvi_sub entry_seg=-2 excludes external children. A start
+   bit selects the separate special path; do not model it using the
+   ordinary path. The endpoint masks have already been validated. */
+int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, unsigned int external_mask,
+    const long start[3], const long end[3], unsigned long radius,
+    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out)
+{
+    /* Original polygon winding, including cyclic starts: the first
+       outside edge can depend on that start, unlike a face normal. */
+    static const unsigned int order[2][2][3] = {
+        {{0U,1U,2U},{2U,3U,0U}}, {{3U,0U,1U},{1U,2U,3U}}
+    };
+    DmsD1OrdinaryContacts result = {0U,0U,0U};
+    unsigned int side, candidates, local_ids[4], anchor, f, count, i, j, k, bit;
+    long local_points[12], vertices[12];
+    DmsD1Side layout;
+    DmsD1FaceContact hit;
+    DmsD1Contact code;
+    if (!out) return 0;
+    *out = result;
+    if (!valid_ids(ids) || !points || !start || !end || radius > MAX32 ||
+        start_mask > 4095U || end_mask > 4095U || internal_mask > 63U ||
+        external_mask > 63U || (external_mask & internal_mask)) return 0;
+    for (side = 0U; side < 6U; ++side) {
+        if (external_mask & (1U << side)) continue;
+        candidates = ((end_mask & ~start_mask) >> (2U*side)) & 3U;
+        if (!candidates) continue;
+        local_side(ids, points, side, local_ids, local_points);
+        if (!dms_d1_side(local_ids, local_points, (internal_mask >> side) & 1U, &layout)) return 0;
+        count = layout.type == DMS_D1_SIDE_QUAD ? 4U : 3U;
+        if (count == 4U && (candidates & 2U)) return 0;
+        anchor = face_anchor(local_ids, layout.type);
+        for (f = 0U; f < 2U; ++f) {
+            if (!(candidates & (1U << f))) continue;
+            for (i = 0U; i < count; ++i) {
+                j = count == 4U ? i : order[layout.type == DMS_D1_SIDE_TRI13][f][i];
+                for (k = 0U; k < 3U; ++k) vertices[3U*i+k] = local_points[3U*j+k];
+            }
+            code = dms_d1_line_face(start, end, local_points+3U*anchor,
+                layout.normals[f], vertices, count, radius, &hit);
+            if (code == DMS_D1_CONTACT_UNSUPPORTED) return 0;
+            bit = 1U << (2U*side+f);
+            result.tested |= bit;
+            if (code == DMS_D1_CONTACT_FACE) result.face |= bit;
+            else if (code == DMS_D1_CONTACT_EDGE) result.edge |= bit;
+        }
+    }
+    *out = result;
     return 1;
 }
 

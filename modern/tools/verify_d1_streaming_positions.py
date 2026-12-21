@@ -61,21 +61,25 @@ def bitmap_fixture():
     return data
 
 
-def fixture(segments=1, reactor=False):
+def fixture(segments=1, reactor=False, *, cube_size=U, external_side=None):
     # Packed v25 RDL: a chain of cubes sharing real global face IDs.
     assert 0 <= int(reactor) <= segments
-    cube = ((0, 0, U), (U, 0, U), (U, U, U), (0, U, U),
-            (0, 0, 0), (U, 0, 0), (U, U, 0), (0, U, 0))
+    d = cube_size
+    cube = ((0, 0, d), (d, 0, d), (d, d, d), (0, d, d),
+            (0, 0, 0), (d, 0, 0), (d, d, 0), (0, d, 0))
+    assert external_side is None or segments == 1 and 0 <= external_side < 6
     vertices, vertex_ids, records = [], {}, []
     for seg in range(segments):
         ids = []
         for x, y, z in cube:
-            point = x + seg*U, y, z
+            point = x + seg*d, y, z
             if point not in vertex_ids:
                 vertex_ids[point] = len(vertices)
                 vertices.append(point)
             ids.append(vertex_ids[point])
         children = {}
+        if external_side is not None:
+            children[external_side] = 65534
         if seg:
             children[1] = seg-1
         if seg+1 < segments:
@@ -720,6 +724,44 @@ def linear_integration_self_test(exe):
         trial(velocity=(MIN,MAX,MIN),drag=U)
         trial(velocity=(MIN,MAX,MIN),drag=1)
     print(f'{cases} ordinary linear integration cases; destination endpoint/profile and byte preservation passed')
+
+
+def ordinary_contact_input(*, velocity_y=16000*U, external=False, radius=U//8,
+                           **kwargs):
+    """Wide cube; x contact projects far along y before the first edge test.
+
+    At drag=0 and F_max, the x-wall hit at radius U/8 has a projected
+    two-product edge term beyond signed 32-bit. Setting vy=0, or using
+    the initial entry sentinel for that side, removes that witness.
+    Other records remain inside the wide cube.
+    """
+    base,pig,rdl,_,_,_=fixture(cube_size=100*U,external_side=3 if external else None)
+    raw=linear_input(base,velocity=(8*U,velocity_y,0),drag=0,
+                     position=(99*U+U//2,50*U,50*U),radius=radius,**kwargs)
+    return raw,pig,rdl
+
+
+def player_ordinary_contact_self_test(exe):
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        for kwargs,hold in (({},True),({'velocity_y':0},False),
+                            ({'velocity_y':100*U},False),({'radius':0},True),
+                            ({'external':True},False),({'radius':U},False),
+                            ({'pending':True},False)):
+            raw,pig,rdl=ordinary_contact_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            expected=(3,'player FVI ordinary contact profile',FIXED_END+4+264,(0,)*16) if hold else (
+                0,'end of file',len(raw),(2,0,2,0,0,0,0,0)+(0,)*8)
+            assert result==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+    print(f'{cases} ordinary finite-radius contact snapshot cases passed (including held profiles and unchanged bytes)')
 
 
 def player_fvi_self_test(exe):
@@ -2601,6 +2643,7 @@ def main():
         orientation_normalization_self_test(exe)
         linear_integration_self_test(exe)
         player_fvi_self_test(exe)
+        player_ordinary_contact_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

@@ -88,6 +88,33 @@ static void test_lookup(void)
         found == DMS_D1_POINT_NO_SEGMENT, "maximum no-match scan");
 }
 
+static void test_first_ordinary_contacts(void)
+{
+    unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
+    long cube[24] = {0L,0L,U,U,0L,U,U,U,U,0L,U,U,
+                     0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    long a[3] = {U/2,U/2,U/2}, b[3] = {2L*U,U/2,U/2};
+    DmsD1OrdinaryContacts r;
+    DmsD1PointMasks start, end;
+    check(dms_d1_point_masks(ids,cube,0U,a,U/4UL,&start) &&
+        dms_d1_point_masks(ids,cube,0U,b,U/4UL,&end) && !start.face && end.face == 64U,
+        "one ordinary destination face candidate");
+    check(dms_d1_first_ordinary_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        start.face,end.face,&r) && r.tested == 64U && r.face == 64U && !r.edge,
+        "initial ordinary face contact");
+    check(dms_d1_first_ordinary_contacts(ids,cube,0U,8U,a,b,U/4UL,
+        start.face,end.face,&r) && !r.tested && !r.face && !r.edge,
+        "external child -2 matches initial entry sentinel");
+    check(dms_d1_first_ordinary_contacts(ids,cube,8U,0U,a,b,U/4UL,
+        start.face,end.face,&r) && r.face == 64U, "real child remains geometric candidate");
+    check(dms_d1_first_ordinary_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        64U,64U,&r) && !r.tested, "start face bit belongs to special branch");
+    check(!dms_d1_first_ordinary_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        0U,128U,&r) && !r.tested && !r.face && !r.edge, "invalid odd quad candidate");
+    check(!dms_d1_first_ordinary_contacts(ids,cube,8U,8U,a,b,U/4UL,
+        0U,64U,&r) && !r.tested, "incompatible child masks");
+}
+
 static void test_visibility_masks(void)
 {
     unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
@@ -303,6 +330,7 @@ int main(void)
     ids[7] = 7U;
     q[0] = -2147483647L-1L;
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
+    test_first_ordinary_contacts();
     test_visibility_masks();
     test_box_faces();
     test_lookup();

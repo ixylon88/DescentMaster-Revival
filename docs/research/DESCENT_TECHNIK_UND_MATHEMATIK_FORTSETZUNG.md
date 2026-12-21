@@ -6152,6 +6152,123 @@ weitere Verbraucher und spätere Frames. Keine neue
 private Referenzprüfung, kein Originalspieltest,
 keine produktive Schreibfreigabe.
 
+### PR #247 – Normaler Kugel-Flächen-Schnitt: Warum eine Ecke nicht genügt
+
+[PR #247](https://github.com/ixylon88/DescentMaster-Revival/pull/247) ·
+[Formatvertrag, Quellen und Reproduktion](../file-formats/D1_PLAYER_ORDINARY_FACE_CONTACT.md) ·
+Fortsetzung von [PR #245](https://github.com/ixylon88/DescentMaster-Revival/pull/245), Issue #54.
+
+Bisher haben wir nur festgestellt, welche Wandflächen die Engine
+überhaupt als Kandidaten betrachtet. Jetzt untersuchen wir den
+normalen geometrischen Flächen-/Kantentest selbst. Dabei unterscheiden
+wir den Mittelpunkt der Spielerschiffkugel P beim rechnerischen
+Kontakt mit der versetzten Ebene von dem Prüfpunkt C auf der
+Wandebene. Das ist keine neue Kollisionssimulation und kein Ersatz
+für den ursprünglichen Festkomma-Rechenweg.
+
+![Normale Kollisionsgeometrie: Kugel und versetzte Ebene, Flächen- und Kantentreffer, verworfener Ecktreffer](figures/d1-player-ordinary-contact.svg)
+
+Für die Start- und Zielmittelpunkte A, B sowie Q=65536,
+die nach innen gerichtete Normale n, den Ebenenanker q und Radius r gilt:
+
+    D = B − A
+    N = dot(n,A−q) − r
+    K = −dot(n,D)
+    k = trunc(Q*N/K)
+    P_i = A_i + trunc(D_i*N/K)
+    C_i = P_i + floor(−n_i*r/Q)
+
+Die Engine verwirft K=0, zu große positive Parameter und bestimmte
+gefährliche Quotienten/Produkte, aber nicht pauschal negative k.
+Sie verwendet für P den ursprünglichen Bruch N/K, nicht den bereits
+quantisierten Parameter k. Auch C muss exakt berechnet werden:
+Bei einem nicht ganzzahligen Produkt kann die Abwärtsrundung von
+−n_i*r/Q um einen Rohwert von der negierten Abwärtsrundung
+von n_i*r/Q abweichen. FVI.C 239–314 und 468–515,
+VECMAT.ASM 355–394 belegen das.
+
+Dann bestimmt die dominante Normalkomponente die zweidimensionale
+Projektion. Kein negatives Kantenprädikat bedeutet IT_FACE. Sonst
+untersucht Descent ausschließlich die erste markierte Kante der
+ursprünglichen Polygonreihenfolge (nicht die beste aller Kanten).
+Insbesondere bei den Dreiecken TRI02 und TRI13 ist der zyklische
+Startpunkt der Vertices wichtig. GAMESEG.C 427–472 definiert die
+beiden TRI02-Listen 0,1,2 und 2,3,0 bzw. TRI13 3,0,1 und 1,2,3.
+
+Seien L die gerundete Kantenlänge, T die normierte Kante von V0 nach
+V1 und d=dot(T,C−V0). Die Originalroutine überprüft zuerst d+r<0,
+danach d−r>L. Ist d innerhalb des abgeschlossenen Intervalls [0,L],
+bildet sie X=V0+fixmul(T,d), andernfalls wählt sie einen Eckpunkt.
+Der Abstand von C zu X wird wieder mit der ursprünglichen
+Ganzzahlpräzision berechnet. Abstand ≤ r bedeutet bei einer Kante
+IT_EDGE. Ein ausschließlich über das außerhalb des Intervalls
+liegende Eckpunkt-Prädikat festgestellter Kontakt ergibt dagegen
+IT_NONE, obwohl der Abstand klein genug sein könnte. Genau d=0
+oder d=L zählt als Kantenprojektion. FVI.C 400–466 dokumentiert
+diese bemerkenswerte asymmetrische Behandlung.
+
+#### Noch einmal zur Wurzel
+
+FIX.ASM 1163–1323 verwendet eine Newton-Iteration mit ganzzahligem
+Quotienten und Rest. Der C89-Kern teilt sich weiterhin die bestehenden
+32-Bit-Limbs: S ist die Summe der drei Komponentenquadrate,
+s=floor(sqrt(S)), Ergebnis s für S≤s(s+1), sonst s+1. Für den neuen
+Längenvertrag beschränken wir S konservativ auf MAX32²; damit bleibt
+auch die als signed 32-Bit verwendete Wurzel darstellbar. Der
+Quotient der ersten Iteration passt über alle 1721 Anfangsintervalle
+(Originaltabelle/führendes Byte), die späteren Quotienten sind durch
+s+2 beschränkt. Python hat 175229 Wurzelgrenzfälle gegen die
+quelltextabgeleitete Newton-Iteration verglichen. Eine teure
+Emulation der Assembly ist für diese unabhängige Prüfung nicht nötig.
+
+#### Die Masken reichen nicht: ein konkreter Überlauf
+
+Ein synthetischer 100-Einheiten-Würfel: A=(99,5; 50; 50),
+v=(8; 16000; 0), Drag=0, r=1/8; F=13107. Der Ebenenschnitt
+liegt bei x=99,875 und y=800; C liegt auf x=100, weiterhin y=800.
+Die erste projizierte Kante verläuft in z-Richtung von 100 nach 0.
+Ihr Kantenprodukt beträgt in Rohwerten −70000Q=−4587520000.
+Die vorangegangenen Mittelpunkt- und Radiusmasken sind korrekt
+berechenbar, **dieser** Ausdruck nicht. Anstelle eines Umbruchs
+wird der experimentelle Validator mit UNSUPPORTED und dem Text
+`player FVI ordinary contact profile` gehalten. Kleine
+Querbewegungen sind Kontrollen. Ein bereits markiertes Startface
+fällt nicht unter diesen normalen Pfad. Außerdem übergeht der
+ursprüngliche erste FVI-Aufruf mit entry_seg=-2 die externe Seite
+mit Kind -2; reale Kinder bleiben geometrische Kandidaten.
+
+Wir prüfen die normalen Kandidaten des **exakten längsten Frames**
+im deklarierten Startsegment, nach dem bisherigen Maskennachweis.
+Kein Nachweis für kürzere FrameTimes oder schon überlappende
+Startkugeln (special_check_line_to_face). Noch keine finale Wahl
+der Treffer, Tür-/Portalentscheidung oder Objektkollision.
+Ein nicht nachweisbarer arithmetischer Bereich bleibt ein Hold,
+kein Beweis einer korrumpierten Datei. Keine produktive Schreibfreigabe.
+
+#### Testevidenz
+
+GCC 14.2.0 strict C89 und UBSan: 445/445 Struktur-, 72/72
+Arithmetik- und 77/77 Punktprüfungen, 7 neue Streaming-Fälle mit
+unveränderten Eingabebytes und unveränderter Vorschau; 210
+Installationsbeobachtungen (2 neue Holds, 3 neue Incomplete-Kontrollen).
+Python 3.12.16: 24294 normale Kontaktvergleiche (17385 NONE,
+1825 FACE, 3035 EDGE, 2049 Holds), 6000 Startsegmentvergleiche
+(alle drei Side-Typen, 9600 geprüfte normale Face-Bits der
+erfolgreichen Berichte, 6988 FACE, 1006 EDGE, 1131 gehaltene Profile).
+280 negative Kontaktparameter, 2123 Unterschiede zur negierten
+Abrundung. 1721 Wurzelintervalle und 175229 Wurzelgrenzfälle;
+neun Original-Quelltext-Blobs und Arbeitsdateien der gepinnten
+Revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1` stimmen
+überein. Konkrete Quaderreferenz und externe Seite unabhängig
+geprüft, Abbildung gerendert und betrachtet. Alle bisherigen
+Streaming-, Review-, Recovery-Paar-, Stage-, Normalen- und Maskentests
+bestanden. Native Präparations-/Aktivierungs- und kohärente
+V3-Recovery-Matrizen erhalten zusätzliche Holds; CI-Ergebnisse
+sind separat im PR dokumentiert. Keine private Referenzprüfung
+oder Ausführung des Originalspiels. Als Nächstes: der Sonderpfad
+bei schon überlappender Kugel, insbesondere der Abstand zweier
+Geraden und seine andersartigen Grenzfälle.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

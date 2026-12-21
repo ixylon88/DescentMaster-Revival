@@ -417,10 +417,11 @@ static int position_vertices(Reader *r, unsigned int segment,
 static int player_fvi_masks(Reader *r, const unsigned char *p,
     const PlayerSweep *sweep, unsigned int center_mask)
 {
-    unsigned int ids[8], i, segment, internal;
+    unsigned int ids[8], i, segment, internal, start_mask = 0U;
     long points[24], start[3], radius;
-    DmsD1PointMasks masks;
+    DmsD1PointMasks masks = {0U,0U,0U};
     DmsD1FaceBounds bounds;
+    DmsD1OrdinaryContacts contacts;
     if (!r->positions || center_mask || !sweep->possible) return 1;
     radius = signed32(p+66U);
     if (radius < 0L) {
@@ -442,6 +443,7 @@ static int player_fvi_masks(Reader *r, const unsigned char *p,
             r->report->section = "player FVI start mask arithmetic";
             return reference_error(r);
         }
+        start_mask = masks.face;
         if (!dms_d1_point_masks(ids, points, internal, sweep->end,
                                 (unsigned long)radius, &masks)) {
             r->report->section = "player FVI destination mask arithmetic";
@@ -454,6 +456,16 @@ static int player_fvi_masks(Reader *r, const unsigned char *p,
     if (!dms_d1_box_faces(ids, points, internal, sweep->low, sweep->high,
                           (unsigned long)radius, &bounds)) {
         r->report->section = "player FVI mask profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    /* A separate exact maximum-frame diagnostic, after the all-frame
+       mask gate. Does not certify contacts at shorter frames or the
+       special overlap branch. Earlier recursive work is unmodeled. */
+    if (sweep->at_max && !dms_d1_first_ordinary_contacts(ids, points, internal,
+        r->geometry->external[segment], start, sweep->end, (unsigned long)radius,
+        start_mask, masks.face, &contacts)) {
+        r->report->section = "player FVI ordinary contact profile";
         r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
         return 0;
     }
