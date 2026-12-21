@@ -326,12 +326,12 @@ def synthetic(exe):
         ma=(1<<31)-1
         for kwargs,reject in (
                 ({'orientation':(ma,0,0,0,0,0,0,0,0)},True),
-                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'bank':0},False),
+                ({'orientation':(0,0,0,0,0,0,ma//2,0,0),'bank':0},False),
                 ({'orientation':(ma//2+1,0,0,0,0,0,0,0,0),'bank':0},True),
                 ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'bank':-32768},True),
                 ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':0x41},True),
                 ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':1,'drag':0},True),
-                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':0,'drag':0},False),
+                ({'orientation':(0,0,0,0,0,0,ma//2,0,0),'flags':0,'drag':0},False),
                 ({'orientation':(ma,)*9,'velocity':(0,0,0),'bank':-32768},False),
                 ({'orientation':(ma,)*9,'pending':True},False),
                 ({'orientation':(ma,)*9,'slot':1},False),
@@ -347,6 +347,24 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['orientation profile controls']+=1
+        for kwargs,code,section in (
+                ({'orientation':(0,)*9},7,'player orientation zero forward'),
+                ({'orientation':(U,0,0,0,U,0,0,0,0),'velocity':(6,0,0),'drag':0},3,'player orientation forward profile'),
+                ({'orientation':(0,0,0,ma,ma,0,0,0,1),'flags':0,'drag':0},3,'player orientation normalization range'),
+                ({'orientation':(0,0,0,0,0,0,0,U,0),'drag':0},0,None),
+                ({'orientation':(0,0,0,0,U,0,0,U,0),'drag':0},0,None),
+                ({'orientation':(U,0,0,U//8,U,0,0,0,U),'velocity':(6,0,0),'drag':0},0,None),
+                ({'orientation':(U,0,0,U//8+1,U,0,0,0,U),'velocity':(6,0,0),'drag':0},3,'player orientation forward profile'),
+                ({'orientation':(0,)*9,'velocity':(0,0,0)},0,None)):
+            mutant,level=ordinary_rotation_fixture(**kwargs)
+            s.write_bytes(mutant); l.write_bytes(level)
+            if code:
+                trial(5,1,2,code,0,section)
+                assert direct(exe,s,p,l)==(2,3,code,0)
+                stats['orientation normalization holds']+=1
+            else:
+                accepted(1,l)
+                stats['orientation normalization controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

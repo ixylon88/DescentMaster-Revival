@@ -353,8 +353,12 @@ the later actual rumble input remains open. The
 [banking and orientation multiplication contract](docs/file-formats/D1_PLAYER_BANKING_ORIENTATION.md)
 now distinguishes cyclic 16-bit phase narrowing from arithmetic
 overflow, and qualifies a conservative weighted row budget for up
-to three orientation products. Matrix normalization and degenerate
-bases remain open.
+to three orientation products. The
+[orientation normalization prerequisites](docs/file-formats/D1_PLAYER_ORIENTATION_NORMALIZATION.md)
+now also bound the combined square sum and prove a nonzero forward
+direction under stationary phase or a sufficient conditioning
+certificate. The engine's up-vector fallback remains admissible;
+exact output orthonormality and other consumers remain open.
 
 **Next steps, in proposed order:**
 
@@ -363,7 +367,7 @@ bases remain open.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with orientation normalization and fallback, then other physics/timer arithmetic;
+   Continue with remaining actual-frame/control and linear physics/timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.

@@ -59,6 +59,49 @@ static int compare(Wide a, Wide b)
     return a.lo == b.lo ? 0 : a.lo < b.lo ? -1 : 1;
 }
 
+/* Bounds on three raw component magnitudes of a vector entering
+   the DOS signed quad square root and signed reciprocal division.
+   Three squares of MAX32 fit the unsigned two-limb accumulator. */
+int dms_d1_length_bound(const unsigned long bounds[3])
+{
+    Wide n = {0UL, 0UL};
+    unsigned int i;
+    if (!bounds) return 0;
+    for (i = 0U; i < 3U; ++i) {
+        if (bounds[i] > (unsigned long)MAX32) return 0;
+        n = add(n, multiply(bounds[i], bounds[i]));
+    }
+    return compare(n, multiply((unsigned long)MAX32,
+                               (unsigned long)MAX32)) <= 0;
+}
+
+/* Sufficient conditioning certificate, not a required exact norm:
+   the raw column Gram matrix has diagonal >= Q^2/2 and each
+   absolute off-diagonal <= Q^2/8, so A^T A >= (Q^2/4) I.
+   Restrict the input to +/-2Q before accumulating signed products. */
+int dms_d1_basis_conditioned(const long a[9])
+{
+    unsigned int i, j, k;
+    Wide half = {0UL, 0x80000000UL};
+    Wide eighth = {0UL, 0x20000000UL};
+    if (!a) return 0;
+    for (i = 0U; i < 9U; ++i)
+        if (a[i] < -131072L || a[i] > 131072L) return 0;
+    for (i = 0U; i < 3U; ++i)
+        for (j = i; j < 3U; ++j) {
+            Wide n = {0UL, 0UL};
+            for (k = 0U; k < 3U; ++k)
+                n = add(n, product(a[3U*i+k], a[3U*j+k]));
+            if (i == j) {
+                if (compare(n, half) < 0) return 0;
+            } else {
+                if (n.hi & 0x80000000UL) n = negate(n);
+                if (compare(n, eighth) > 0) return 0;
+            }
+        }
+    return 1;
+}
+
 /* Arithmetic right shift by 16, with the original dot saturation rule.
    Cross-product inputs below are bounded, so saturation cannot occur. */
 static long fixed(Wide a)

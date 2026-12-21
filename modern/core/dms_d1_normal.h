@@ -13,6 +13,12 @@ int dms_d1_normal(const long a[3], const long b[3], const long c[3], long out[3]
 int dms_d1_add32(long a, long b, long *out);
 int dms_d1_mul_fixed32(long a, long b, long *out);
 
+/* Normalization prerequisites: a symmetric signed root bound and a
+   sufficient lower singular-value certificate for a column-major
+   raw orientation. No reconstruction or mutation of the input. */
+int dms_d1_length_bound(const unsigned long bounds[3]);
+int dms_d1_basis_conditioned(const long a[9]);
+
 /* Plane distance with a modeled normal (components in [-65536,65536]).
    Reject unrepresentable coordinate differences, saturate the dot result. */
 int dms_d1_plane_distance(const long normal[3], const long origin[3],

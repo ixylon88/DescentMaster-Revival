@@ -5725,6 +5725,153 @@ Rekonstruktion noch mögliche Nullvektoren, Orthogonalität oder
 den tatsächlichen Folgezustand. Keine neuen Originalspiel-
 oder privaten Referenztests und keine produktive Schreibfreigabe.
 
+## D1: Normalisierung der Orientierungsmatrix und Fallback (PR #243)
+
+[PR #243](https://github.com/ixylon88/DescentMaster-Revival/pull/243).
+Die Engine verwendet die nach dem Banking erhaltenen Vorwärts-
+und Aufwärtsvektoren, nicht den alten Rechtsvektor, um die
+Basis neu aufzubauen. Der
+[Normalisierungsvertrag](../file-formats/D1_PLAYER_ORIENTATION_NORMALIZATION.md)
+bindet die Untersuchung an neun exakte Quelltext-Blobs der
+DOS-Revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`:
+PHYSICS.C 302–309 und 455–549, VECMAT.ASM 585–626,
+699–774 und 1036–1133, FIX.ASM 928–945 und 1163–1323,
+FIX.INC 74–85 sowie die Layout- und Phasenquellen des
+vorherigen Schritts.
+
+Für Q=65536 und S=2147483647 lautet der Rohwert der
+Festkomma-Normalisierung:
+
+    N = x²+y²+z²
+    m = gerundete ganzzahlige Wurzel(N)
+    v'_i = trunc(Q·v_i/m)  für m ≠ 0.
+
+Anders als die Multiplikation rundet die vorzeichenbehaftete
+Division gegen null. Die Quadrate werden breit addiert. Liegt
+N ≤ S², passt die gerundete Wurzel in 32 Bit; sie ist mindestens
+so groß wie der maximale Komponentenbetrag. Jede normalisierte
+Komponente bleibt somit in [−Q,Q]; ein nichtverschwindender
+Vektor bleibt nichtverschwindend. Die Quelle hat eine Newton-
+Iteration mit byteweise bestimmtem Startwert. Die 256
+Starttabellenwerte sind max(1,floor(sqrt(i))); die Prüfroutine
+verifiziert sie und die maximalen ersten DIV-Quotienten
+sämtlicher Longword-Buckets. Für den Quad-Pfad ist der Startwert
+entweder 65536 (N in [2³¹,2³²)) oder mindestens die halbe
+reelle Wurzel. Die Details und Grenzen des Newton-/IDIV-Nachweises
+stehen im technischen Vertrag.
+
+![Normalisierung, Basisrekonstruktion und Sonderpfad](figures/d1-player-orientation-normalization.svg)
+
+Zunächst normalisiert die Engine f zu z und u zu y, berechnet
+x = y × z, normalisiert x und berechnet y erneut als z × x.
+Wird dagegen y oder das quantisierte Kreuzprodukt null, ist
+das ausdrücklich kein zwingender Fehler. Die Engine baut die
+Basis allein aus z auf: Sie normalisiert z nochmals; für einen
+exakt vertikalen Vektor verwendet sie einen festen Rechtsvektor
+und einen entsprechend vorzeichenbehafteten Aufwärtsvektor.
+Sonst bildet sie den Rechtsvektor durch Normierung von
+(z_z,0,−z_x) und den Aufwärtsvektor mit z × x.
+Fehlt bereits die Vorwärtsrichtung, kann keine solche Basis
+abgeleitet werden. Der ursprüngliche Nullvektor-Fehlerpfad
+liefert keine definierte neue Matrix für die Zuweisung des
+Aufrufers. Kreuzprodukte aus normierten Komponenten haben
+Beträge ≤ 2Q; die nachfolgenden Wurzel- und Divisionsschritte
+liegen damit weit innerhalb des sicheren Bereichs.
+
+### Zwei verschiedene mathematische Voraussetzungen
+
+Die Zeilenbudgets B_i aus dem vorigen Arbeitspaket beschränken
+jede Komponente beider Eingabevektoren. Jetzt prüfen wir auch
+B₁²+B₂²+B₃² ≤ S² mit den vorhandenen zwei 32-Bit-Limbs.
+Die Grenze ist hinreichend, nicht die genaue Menge aller
+darstellbaren gerundeten Wurzeln.
+
+Ein separater Nachweis sichert die Nichtnullrichtung.
+Wenn alle gespeicherten Drehgeschwindigkeiten in [0,5] liegen
+und kein Drehschub angewandt wird, bleiben sie unter der gewöhnlichen
+Kontraktion in diesem Bereich. 5·13107 < Q, daher werden
+alle Winkelinkremente null. Reine Bankdrehungen lassen die
+Vorwärtsspalte exakt unverändert. Damit genügt hier ein
+nichtverschwindender gespeicherter Vorwärtsvektor, auch wenn
+der Aufwärtsvektor fehlt oder parallel ist.
+
+Für den allgemeinen Winkelpfad verwenden wir eine hinreichende
+Konditionierung der gespeicherten Matrix A. Innerhalb |A_ij|≤2Q
+müssen die Diagonalelemente der exakten Gram-Matrix AᵀA
+mindestens Q²/2, ihre Nichtdiagonalelemente betragsmäßig
+höchstens Q²/8 sein. Aus 2|v_i v_j|≤v_i²+v_j² folgt:
+
+    ||A v / Q||² ≥ ||v||² / 4.
+
+Die tatsächlichen Sinus-/Kosinus-Tabellen erfüllen für alle
+65536 Phasen max(|sin|,|cos|) ≥ Q/2. Die Roh-Vorwärtsspalte
+der allgemeinen Drehmatrix hat deshalb Länge ≥ Q/4. Eine
+optionale vorangestellte Bankdrehung verkleinert die ideale
+Länge höchstens um den Faktor 1/2, ebenso die konditionierte
+gespeicherte Matrix. Die ideale Ausgangslänge beträgt also
+mindestens Q/16 = 4096. Die beiden Festkommaprodukte verursachen
+einen Fehler von weniger als vier Rohwerten je Komponente,
+also weniger als 4√3 in der euklidischen Norm. Ein am Ende
+erneut angewandter Bankwinkel verändert die Vorwärtsspalte
+nicht. Die Richtung kann daher unter diesen Voraussetzungen
+nicht durch Rundung verschwinden. Das ist ein hinreichender
+Nachweis, kein Test auf perfekte Orthogonalität.
+
+Außerhalb der nachgewiesenen Bereichs- oder Konditionierungs-
+profile wird UNSUPPORTED gehalten; REFERENCE gilt für das
+belegte Nullwerden der Vorwärtsrichtung (Nullmatrix oder
+invariante Nullspalte). Die früheren Multiplikationsdiagnosen
+bleiben vorrangig. Die öffentliche Testbasis verwendet jetzt
+für den synthetischen Spieler explizit eine Identitätsmatrix;
+vorherige Matrixbudgetfälle bleiben prüfbar, auch wenn ein
+damals nur betragsmäßig akzeptierter degenerierter Fall nun
+eine spezifische Normalisierungsdiagnose erhält. Keine
+automatische Reparatur des Spielstandes.
+
+Auch berechenbare sehr kleine Rohvektoren müssen nicht exakt
+normiert sein: (1,1,1) liefert m=2 und (32768,32768,32768),
+also die reelle Länge √3/2. Die Prüfung garantiert keine
+perfekte Orthogonalität der Ergebnisbasis.
+
+### Testevidenz
+
+Python 3.12.16: 165906 Wurzelvergleiche einschließlich der
+32-Bit-Grenzen, 12022 Rekonstruktionsmodelle, neun exakte
+Quelltext-Blobs, 256 Wurzelstartwerte, 65536 interpolierte
+Phasenpaare und reine Bankmatrizen, 12000 bereits bekannte
+kombinierte Zeilenprodukte und 12000 neue stichprobenartig
+getestete konditionierte Vorwärtsspalten. Lokal GCC 14.2.0
+(C89/UBSan): 445/445 Struktur-, 62/62 Normalen-/Arithmetiktests,
+20000 Normalen- und 40000 Distanzvergleiche; 68 neue Streaming-
+Fälle, alle 141 vorherigen Zeilenbudgetfälle mit den neuen
+Diagnoseerwartungen, 182 Installationsbeobachtungen (4 neue
+Holds, 4 Incomplete-Kontrollen). Vorherige Streaming-, direkte
+und gehaltene Review-, Recovery-Paar- und Stage-Prüfungen
+bestanden. Das öffentliche Wurzel-/Basismodell ist zusätzlich
+in der Linux-CI eingebunden. Die V2/V3-Präparation und
+Aktivierung ergänzen je drei Holds, kohärente V3-Recovery
+sechs weitere. CI des Implementierungs-Commits
+`147df473556a2a867ed73258884f6af585201ee4`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837577)
+bestanden. Das
+[Linux-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531705)
+bestätigt 445/445 Struktur-, 62/62 Arithmetikprüfungen, 68 neue
+Streaming-Fälle sowie 165906 Wurzel- und 12022 Basisvergleiche.
+Das [MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50780837098/job/156706531191)
+belegt 445/445 Strukturprüfungen, 107/163 Präparations- und 111/188
+Aktivierungsbeobachtungen (V2/V3, jeweils drei zusätzliche Holds
+vor Erzeugung/Rotation), 251 kohärente V3-Recovery-Beobachtungen
+(sechs zusätzliche Holds). Keine Originalspiel- oder privaten
+Referenztests.
+
+Die Untersuchung ist auf den vorhandenen bedingten
+Rotations-Snapshot des referenzierten lokalen Physik-Spielers
+beschränkt. Ergebnisorthogonalität, die tatsächliche nächste
+Steuerung, lineare Physik, weitere Orientierungsverbraucher
+und der spätere Countdown-Impuls bleiben getrennt. Keine
+produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

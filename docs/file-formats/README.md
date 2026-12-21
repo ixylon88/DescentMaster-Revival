@@ -34,6 +34,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 countdown rotation-velocity arithmetic](D1_REACTOR_ROTATION_ARITHMETIC.md)
 - [D1 ordinary player rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md)
 - [D1 cyclic banking and orientation multiplication](D1_PLAYER_BANKING_ORIENTATION.md)
+- [D1 orientation normalization prerequisites](D1_PLAYER_ORIENTATION_NORMALIZATION.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

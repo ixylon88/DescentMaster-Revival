@@ -173,6 +173,7 @@ jobs:
           cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC \
             modern/core/dms_d1_normal.c -o /tmp/dms-d1-normal.so
           python3 modern/tools/verify_d1_normals.py /tmp/dms-d1-normal.so --self-test
+          python3 modern/tools/verify_d1_orientation_normalization.py
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/tests/test_d1_side.c \
             -o /tmp/dms-d1-side-tests

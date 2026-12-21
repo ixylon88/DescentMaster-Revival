@@ -553,6 +553,13 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight': '0/3'}, hold_category='orientation profile preflight holds')
         trial(8, restore=True, left=ordinary, source_data=bad_orientation,
               expected={'preflight': '0/3'}, hold_category='orientation profile preflight holds')
+        zero_forward, _ = ordinary_rotation_fixture(orientation=(65536,0,0,0,65536,0,0,0,0))
+        trial(8, left=zero_forward, expected={'preflight': '3/0'},
+              hold_category='orientation normalization preflight holds')
+        trial(8, restore=True, left=zero_forward, source_data=ordinary,
+              expected={'preflight': '0/3'}, hold_category='orientation normalization preflight holds')
+        trial(8, restore=True, left=ordinary, source_data=zero_forward,
+              expected={'preflight': '0/3'}, hold_category='orientation normalization preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))
