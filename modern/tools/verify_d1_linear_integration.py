@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Independent wide-integer D1 linear snapshot oracle (no game assets)."""
+import argparse
+import ctypes as C
+from pathlib import Path
+from itertools import product
 import random
 
 Q = 65536
@@ -66,7 +70,54 @@ def envelope(v, thrust, mass, drag, uses_thrust):
     return min(ends), max(ends)
 
 
+def capped_velocity(velocity, limit):
+    """Integer oracle for reached nonnegative non-homing cap, before drag."""
+    assert 0<=limit<=MAX
+    x,y,z=sorted(map(abs,velocity),reverse=True)
+    q=y//4+z//8
+    quick=checked(x+q+q//2)
+    if quick<=limit:
+        return tuple(velocity)
+    factor=limit*Q//quick
+    return tuple(checked(v*factor//Q) for v in velocity)
+
+
+def division_oracle(path):
+    lib=C.CDLL(str(path.resolve()))
+    f=lib.dms_d1_div_fixed32
+    f.argtypes=[C.c_long,C.c_long,C.POINTER(C.c_long)]
+    f.restype=C.c_int
+    rng=random.Random(252)
+    count=0
+    values=(MIN,MIN+1,-Q,-3,-1,0,1,2,3,Q-1,Q,Q+1,MAX)
+    for a,b in list(product(values,repeat=2))+[
+            (rng.randint(MIN,MAX),rng.choice(values) if i%2 else rng.randint(MIN,MAX))
+            for i in range(20000)]:
+        expected=None
+        if b:
+            q=abs(a*Q)//abs(b)
+            q=-q if (a<0)!=(b<0) else q
+            if MIN<=q<=MAX:
+                expected=q
+        out=C.c_long(87)
+        ok=f(a,b,C.byref(out))
+        assert (ok,out.value)==(int(expected is not None),expected if expected is not None else 87),(a,b,ok,out.value,expected)
+        count+=1
+    print(f'{count} wide-integer signed fixed division comparisons')
+
+
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--library',type=Path,help='optional compiled dms_d1_normal library')
+    args=parser.parse_args()
+    if args.library:
+        division_oracle(args.library)
+    # Illustration: the controller cap precedes the saved acceleration;
+    # the post-physics speed can exceed the configured cap within F_max.
+    pre=capped_velocity((40*Q,0,0),20*Q)[0]
+    post,delta=frame_axis(pre,4*Q,Q,Q//8,True,13107)
+    assert (pre,post,delta)==(1310720,1745210,349036)
+    print(f'Cap order witness (raw): {40*Q} -> {pre} -> {post}, displacement {delta}')
     rng = random.Random(244)
     frames = 0
     for thrust in (-100000, 100000):

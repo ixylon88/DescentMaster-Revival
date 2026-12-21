@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="760" viewBox="0 0 1040 760">
+  <title>Geschossgeschwindigkeit: erst begrenzen, dann Physik</title>
+  <desc>Ein synthetisches Festkomma-Beispiel und die getrennten Ressourcen- und Spielstandparameter für den ersten gewünschten Endpunkt.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8z" fill="#43556c"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:17px} .head{font-size:26px;font-weight:700} .sub{font-size:19px;font-weight:700} .small{font-size:14px} .center{text-anchor:middle} .edge{stroke:#43556c;stroke-width:2;fill:none;marker-end:url(#arrow)} .box{stroke:#aebdcb;stroke-width:1.5} .green{fill:#e2f4e8} .blue{fill:#e1efff} .yellow{fill:#fff1c8} .gray{fill:#edf1f4}</style>
+  </defs>
+  <rect width="1040" height="760" rx="18" fill="#fff"/>
+  <text x="30" y="39" class="head">Geschossgeschwindigkeit: erst begrenzen, dann Physik</text>
+  <text x="30" y="66">D1 · Q = 65536 · F = 13107 · bedingte Momentaufnahme vor der ersten Kugelprüfung</text>
+  <rect x="30" y="86" width="980" height="223" rx="14" class="box gray"/>
+  <text x="52" y="113" class="sub">Synthetisches Beispiel: eine Geschwindigkeitsgrenze, kein Endwert-Limit</text>
+  <line x1="65" y1="259" x2="653" y2="259" stroke="#66788b" stroke-width="1.5"/>
+  <rect x="113" y="137" width="90" height="122" fill="#64748b" rx="4"/>
+  <rect x="308" y="198" width="90" height="61" fill="#3b82f6" rx="4"/>
+  <rect x="503" y="177.78" width="90" height="81.22" fill="#159455" rx="4"/>
+  <line x1="65" y1="198" x2="653" y2="198" stroke="#3b82f6" stroke-dasharray="6 4" stroke-width="1.5"/>
+  <text x="158" y="131" class="center sub">40,00</text>
+  <text x="353" y="192" class="center sub">20,00</text>
+  <text x="548" y="171" class="center sub">26,63</text>
+  <text x="158" y="283" class="center">Gespeichert</text>
+  <text x="353" y="283" class="center">Begrenzt</text>
+  <text x="548" y="283" class="center">Nach Physik</text>
+  <rect x="676" y="130" width="312" height="157" rx="10" class="box blue"/>
+  <text x="695" y="154">Beispiel: x-Achse</text>
+  <text x="695" y="178">Schub = 4 · Masse = 1</text>
+  <text x="695" y="201">Reibung D = 1/8 · Flag gesetzt</text>
+  <text x="695" y="224" class="small">12 volle Schritte + Rest</text>
+  <text x="695" y="246" class="small">v_out = 1745210 / Q</text>
+  <text x="695" y="268" class="small">d = 349036 / Q ≈ 5,326</text>
+  <text x="30" y="339" class="sub">Ablauf: zwei verschiedene Schubwerte, zwei verschiedene Aufgaben</text>
+  <rect x="30" y="360" width="465" height="210" rx="14" class="box blue"/>
+  <text x="48" y="388" class="sub">A · Waffen-Controller</text>
+  <text x="48" y="412">PIG: Schub ≠ 0? Grenze C je Schwierigkeit</text>
+  <rect x="49" y="432" width="427" height="57" rx="10" class="box yellow"/>
+  <text x="62" y="455">CT_WEAPON: ohne Homing/Fusion, quick ≥ 2Q</text><text x="62" y="477">Im Profil: PIG-Schub ≠ 0 und s &gt; C?</text>
+  <text x="48" y="515">Ja: k = trunc(C Q / s), v_c = floor(v k / Q)</text>
+  <text x="48" y="540" class="small">Nein: v_c = v; CT_NONE überspringt Controller.</text>
+  <path d="M495 460H532" class="edge"/>
+  <rect x="539" y="360" width="471" height="210" rx="14" class="box green"/>
+  <text x="557" y="388" class="sub">B · Physik: gespeicherte Werte</text>
+  <text x="557" y="412">Schubvektor, Masse, Reibung D, Flag 0x40</text>
+  <rect x="557" y="432" width="433" height="57" rx="10" class="box yellow"/>
+  <text x="570" y="455">v_c oder Schub ungleich 0? D ≠ 0?</text>
+  <text x="570" y="477">Flag gesetzt: Beschleunigung a; sonst nur D.</text>
+  <text x="557" y="515">M(v_i + a, Q − D), danach Restschritt</text>
+  <text x="557" y="540" class="small">Passiv: erst Faktoren multiplizieren, dann v_c skalieren.</text>
+  <path d="M775 570V601" class="edge"/>
+  <rect x="30" y="610" width="980" height="87" rx="14" class="box blue"/>
+  <text x="52" y="639" class="sub">Erster gewünschter Endpunkt: d = floor(v_out F / Q), b = p + d</text>
+  <text x="52" y="665">Bei d ≠ 0: bisherige Paar-/Verwandtschafts- und Kugelvoraussetzungen; signed-32-Grenzen prüfen.</text>
+  <text x="30" y="725" class="small">Nur geprüfter nichtnegativer Cap und kontraktive Reibung. M(x,y) = floor(x y / Q). CT_WEAPON: sonst nicht qualifizierte Zweige.</text>
+  <text x="30" y="747" class="small">Kein Spielablauf: Homing, Fusion, andere Frames, vorherige Objektbewegungen, Wände und Reaktionen bleiben offen.</text>
+</svg>

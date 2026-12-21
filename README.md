@@ -388,9 +388,11 @@ proximity deadline with the advanced maximum-frame clock before
 including unrelated weapons in the same full-radius test. The
 [moving weapon diagnostic](docs/file-formats/D1_WEAPON_MOVER_SPHERE_CONTACT.md)
 adds the full ordered parent/sibling relation and initial same-segment
-sphere prerequisites for a restricted zero-drag saved-velocity subset.
-Other movement profiles, all-frame coverage, recursive traversal,
-hit selection and response remain open.
+sphere prerequisites. The [weapon speed and linear profile](docs/file-formats/D1_WEAPON_SPEED_LINEAR_PROFILE.md)
+extends that subset to the nonhoming, non-Fusion resource speed cap
+followed by saved thrust and contractive drag at the exact maximum
+ordinary frame. Other controller/movement profiles, all-frame
+weapon coverage, recursive traversal, hit selection and response remain open.
 
 **Next steps, in proposed order:**
 

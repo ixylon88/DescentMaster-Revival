@@ -4116,3 +4116,43 @@ differential: 768 legacy field comparisons, 32 PIG comparisons,
 the new native V2/V3 prepare/activate holds and six V3 recovery holds;
 the independent Python relation oracle runs locally. No private
 reference/game-load run and no production write authorization.
+
+### D1 weapon controller speed and linear prerequisites
+
+PR #252; [contract](../../docs/file-formats/D1_WEAPON_SPEED_LINEAR_PROFILE.md).
+Rebuild the existing C89 structure harness as in the modern workflow;
+local GCC 14.2.0 with UBSan, Python 3.12.16. Use a separate verified
+PR #251 checkout (tree 4bbb5f64bb2f031586a408e57a2cda81b76b0e2c)
+to build comparison resources and structure executable by the same
+commands. Reproduction from current checkout (B is a local build dir):
+
+    B=out/weapon-speed
+    mkdir -p "$B"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_normal.c modern/tests/test_d1_normal.c -o "$B/normal-tests"
+    "$B/normal-tests"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -shared -fPIC modern/core/dms_d1_normal.c -o "$B/normal.so"
+    python3 modern/tools/verify_d1_linear_integration.py --library "$B/normal.so"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig-tests"
+    "$B/pig-tests"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/resources.so"
+    python3 modern/tools/verify_d1_integrated_resources.py <pr251-structure> <current-structure> <pr251-resources.so> "$B/resources.so"
+    python3 modern/tools/verify_d1_streaming_positions.py <current-structure> --self-test
+    python3 modern/tools/verify_d1_installation.py <current-structure>
+    python3 modern/tools/verify_d1_guarded_review.py <current-structure>
+    python3 modern/tools/verify_d1_recovery_pair.py <current-structure>
+    python3 modern/tools/verify_d1_stage_preparation.py <current-structure>
+    python3 modern/tools/verify_d1_installation_review.py <current-structure>
+    inkscape docs/research/figures/d1-weapon-speed-linear.svg --export-width=1040 --export-filename="$B/weapon-speed.png"
+
+Repeat PR #251 relation oracle with the same pinned source checkout;
+now 13 exact blobs including FIX.H and FIX.INC. Expect 112 shared
+arithmetic, 1500 PIG, 445 structure and 113 local native read-scope
+checks; 20,169 direct C division comparisons and prior 1,317,888
+scalar-frame comparisons, cap-order raw witness
+2621440 -> 1310720 -> 1745210, displacement 349036. Full streaming
+includes 47 prior weapon and 74 new speed/linear cases, one previous
+nonzero-drag control now reaches the sphere hold. 255 installation
+observations; summary differential 768/32/28, previously listed.
+The optional ctypes division comparisons run locally, scalar-frame
+oracle and streaming/native regressions run in the existing workflows.
+No private reference/game-load run or production write authorization.

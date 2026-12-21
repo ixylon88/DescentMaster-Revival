@@ -206,7 +206,7 @@ static int player_orientation(Reader *r, const unsigned char *p)
 /* Shared ordinary thrust arithmetic. All raw words are signed 32-bit
    even when the host long is wider. The reciprocal is only consumed
    on an active, nonzero-drag PF_USES_THRUST branch. */
-static int player_reciprocal(Reader *r, const unsigned char *p,
+static int physics_reciprocal(Reader *r, const unsigned char *p,
     const char *invalid, const char *profile, long *out)
 {
     long mass = signed32(p+118U);
@@ -228,9 +228,9 @@ static int player_reciprocal(Reader *r, const unsigned char *p,
 
 typedef struct {
     long low, high, end;
-} PlayerAxisRange;
+} PhysicsAxisRange;
 
-static void include_axis(PlayerAxisRange *range, long v)
+static void include_axis(PhysicsAxisRange *range, long v)
 {
     if (!range) return;
     if (v < range->low) range->low = v;
@@ -243,8 +243,8 @@ static void include_axis(PlayerAxisRange *range, long v)
    Damping contracts toward zero, so the optional interval,
    initialized to include zero, covers every possible output.
    end is the exact output for F=13107, not a velocity extremum. */
-static int player_thrust_axis(long v, long a, long damping,
-    PlayerAxisRange *range)
+static int physics_thrust_axis(long v, long a, long damping,
+    PhysicsAxisRange *range)
 {
     unsigned int step;
     long partial, factor;
@@ -264,6 +264,18 @@ static int player_thrust_axis(long v, long a, long damping,
         !dms_d1_mul_fixed32(v, 65536L-factor, &v)) return 0;
     if (range) range->end = v;
     return 1;
+}
+
+/* Passive drag accumulates a factor, not repeatedly rounded velocity. */
+static int physics_drag_factor(long drag, long *factor)
+{
+    unsigned int step;
+    long partial;
+    *factor=65536L;
+    for (step=0U;step<12U;++step)
+        if (!dms_d1_mul_fixed32(*factor,65536L-drag,factor)) return 0;
+    return dms_d1_mul_fixed32(52416L,drag,&partial) &&
+        dms_d1_mul_fixed32(*factor,65536L-partial,factor);
 }
 
 /* Conditional ordinary local-player rotation pass, PHYSICS.C.
@@ -293,14 +305,14 @@ static int player_rotation(Reader *r, const unsigned char *p)
         return 0;
     }
     if (!(p[156] & 0x40U)) return player_orientation(r, p);
-    if (!player_reciprocal(r, p, "player rotation mass reciprocal",
+    if (!physics_reciprocal(r, p, "player rotation mass reciprocal",
                           "player rotation mass profile", &reciprocal)) return 0;
     for (j = 0U; j < 3U; ++j) {
         if (!dms_d1_mul_fixed32(signed32(p+142U+4U*j), reciprocal, &accel)) {
             r->report->section = "player rotation acceleration arithmetic";
             return reference_error(r);
         }
-        if (!player_thrust_axis(signed32(p+130U+4U*j), accel, damping, 0)) {
+        if (!physics_thrust_axis(signed32(p+130U+4U*j), accel, damping, 0)) {
             r->report->section = "player rotation integration arithmetic";
             return reference_error(r);
         }
@@ -318,9 +330,9 @@ typedef struct PlayerSweep {
 
 static int player_linear(Reader *r, const unsigned char *p, PlayerSweep *sweep)
 {
-    unsigned int j, step, nonzero = 0U, uses_thrust, uncertain = 0U;
-    long drag, reciprocal = 0L, accel, v, pos, factor = 65536L, partial, tmp;
-    PlayerAxisRange range;
+    unsigned int j, nonzero = 0U, uses_thrust, uncertain = 0U;
+    long drag, reciprocal = 0L, accel, v, pos, factor = 65536L, tmp;
+    PhysicsAxisRange range;
     sweep->possible = sweep->at_max = 0U;
     if (p[4] != 4U || p[11] != 1U || (p[13] & 2U)) return 1;
     for (j = 0U; j < 6U; ++j)
@@ -338,19 +350,13 @@ static int player_linear(Reader *r, const unsigned char *p, PlayerSweep *sweep)
     }
     uses_thrust = drag && (p[156] & 0x40U);
     if (uses_thrust) {
-        if (!player_reciprocal(r, p, "player linear mass reciprocal",
+        if (!physics_reciprocal(r, p, "player linear mass reciprocal",
                               "player linear mass profile", &reciprocal)) return 0;
     } else if (drag) {
         /* Source combines the damping factors before scaling v once.
            Compute the exact F_max witness; all shorter factors lie
            in [0,Q]. The checked multiplications cannot fail here. */
-        for (step = 0U; step < 12U; ++step)
-            if (!dms_d1_mul_fixed32(factor, 65536L-drag, &factor)) {
-                r->report->section = "player linear integration arithmetic";
-                return reference_error(r);
-            }
-        if (!dms_d1_mul_fixed32(52416L, drag, &partial) ||
-            !dms_d1_mul_fixed32(factor, 65536L-partial, &factor)) {
+        if (!physics_drag_factor(drag,&factor)) {
             r->report->section = "player linear integration arithmetic";
             return reference_error(r);
         }
@@ -362,7 +368,7 @@ static int player_linear(Reader *r, const unsigned char *p, PlayerSweep *sweep)
                 r->report->section = "player linear acceleration arithmetic";
                 return reference_error(r);
             }
-            if (!player_thrust_axis(v, accel, drag, &range)) {
+            if (!physics_thrust_axis(v, accel, drag, &range)) {
                 r->report->section = "player linear integration arithmetic";
                 return reference_error(r);
             }
@@ -564,34 +570,96 @@ failed:
     return 0;
 }
 
-/* Narrow post-control drift profile. With zero saved drag the
-   linear consumer leaves velocity unchanged. CT_WEAPON is included
-   only if the PIG controller cannot steer/rescale it and quick speed
-   proves it survives the phase-dependent slow-projectile test.
-   Unknown rotation, prior object visits and other movement profiles
-   remain outside this conditional query. */
-static int weapon_drift_candidate(Reader *r, const unsigned char *p,
+/* Select potentially reachable post-control motion, after the checked
+   center. The precise CT_WEAPON speed gate and linear arithmetic run
+   on the reread mover, after the earlier object/pair prerequisites. */
+static int weapon_motion_candidate(Reader *r, const unsigned char *p,
                                   unsigned int center_mask)
 {
+    if (!r->positions || !r->fvi || center_mask || p[4]!=5U ||
+        p[11]!=1U || (p[13] & 2U) || signed32(p+90U)<13107L) return 0;
+    if (p[10]==0U) return 1;
+    return p[10]==9U && p[5]<r->resources->weapons && p[5]<30U &&
+        p[5]!=14U && !r->resources->homing[p[5]];
+}
+
+/* Conditional exact maximum-frame input to the first sphere query:
+   control speed cap precedes independent saved thrust/drag. A zero
+   result skips this query; a negative result holds the snapshot.
+   No target tracking, low-speed deletion phase, rotation or earlier
+   object visit is simulated. */
+static int weapon_motion(Reader *r, const unsigned char *p, long v[3])
+{
     unsigned long mag[3], n, speed;
-    unsigned int j, moving = 0U;
-    if (!r->positions || !r->fvi || center_mask || p[4] != 5U ||
-        p[11] != 1U || (p[13] & 2U) || le32(p+122U) ||
-        signed32(p+90U) < 13107L || (p[10] != 0U && p[10] != 9U)) return 0;
-    for (j=0U; j<3U; ++j) {
+    unsigned int j, active=0U, uses_thrust;
+    long limit, scale, drag, reciprocal=0L, accel, factor=65536L;
+    PhysicsAxisRange range;
+    for (j=0U;j<3U;++j) {
         n=le32(p+94U+4U*j);
-        if (n) moving=1U;
+        v[j]=signed32(p+94U+4U*j);
         mag[j]=n>=0x80000000UL ? 0xffffffffUL-n+1UL : n;
     }
-    if (!moving) return 0;
-    if (p[10] == 9U) {
-        if (p[5]>=r->resources->weapons || p[5]>=30U || p[5]==14U ||
-            r->resources->homing[p[5]] || r->fvi->weapon_thrust_nonzero[p[5]])
-            return 0;
+    if (p[10]==9U) {
+        /* Same conservative survival gate as #251. No assumption
+           about the unsaved FrameCount deletion phase. */
         if (!dms_d1_force_quick(mag[0],mag[1],mag[2],&speed) || speed<131072UL)
             return 0;
+        if (r->fvi->weapon_thrust_nonzero[p[5]]) {
+            limit=signed32(r->fvi->weapon_speed[p[5]][r->difficulty]);
+            if (limit<0L) {
+                r->report->section="weapon controller speed cap profile";
+                goto held;
+            }
+            if (speed>(unsigned long)limit) {
+                if (!dms_d1_div_fixed32(limit,(long)speed,&scale)) {
+                    r->report->section="weapon controller speed cap profile";
+                    goto held;
+                }
+                for (j=0U;j<3U;++j)
+                    if (!dms_d1_mul_fixed32(v[j],scale,&v[j])) {
+                        r->report->section="weapon controller speed cap profile";
+                        goto held;
+                    }
+            }
+        }
+    }
+    for (j=0U;j<3U;++j)
+        if (v[j] || le32(p+106U+4U*j)) active=1U;
+    if (!active) return 0; /* early exit before reading drag or mass */
+    drag=signed32(p+122U);
+    if (!drag) return 1;
+    if (drag<0L || drag>65536L) {
+        r->report->section="weapon linear damping profile";
+        goto held;
+    }
+    uses_thrust=(p[156]&0x40U)!=0U;
+    if (uses_thrust) {
+        if (!physics_reciprocal(r,p,"weapon linear mass reciprocal",
+                                "weapon linear mass profile",&reciprocal)) goto held;
+    } else if (!physics_drag_factor(drag,&factor)) {
+        r->report->section="weapon linear integration profile";
+        goto held;
+    }
+    for (j=0U;j<3U;++j) {
+        if (uses_thrust) {
+            if (!dms_d1_mul_fixed32(signed32(p+106U+4U*j),reciprocal,&accel)) {
+                r->report->section="weapon linear acceleration profile";
+                goto held;
+            }
+            if (!physics_thrust_axis(v[j],accel,drag,&range)) {
+                r->report->section="weapon linear integration profile";
+                goto held;
+            }
+            v[j]=range.end;
+        } else if (!dms_d1_mul_fixed32(v[j],factor,&v[j])) {
+            r->report->section="weapon linear integration profile";
+            goto held;
+        }
     }
     return 1;
+held:
+    r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+    return -1;
 }
 
 /* Only live records are checked. The loader rebuilds object next/prev links;
@@ -708,7 +776,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             }
             if (!position(r, le16(p + 14U), p + 18U,
                 r->report->offset - 264UL + 18UL, 0, &center_mask)) return 0;
-            if (weapon_drift_candidate(r,p,center_mask))
+            if (weapon_motion_candidate(r,p,center_mask))
                 r->weapon_movers[index/8UL] |= (unsigned char)(1U << (index%8UL));
             if (index == r->player_object) {
                 if (!player_fvi_masks(r, p, &sweep, center_mask)) return 0;
@@ -1024,7 +1092,7 @@ io:
     return 0;
 }
 
-/* The bounded marked drift movers are visited after all resource and
+/* The bounded marked weapon movers are visited after all resource and
    player checks. Retain one mover and one target record, not another
    whole object table. This is intentionally a frozen snapshot, not
    runtime object ordering, wall transparency or collision response. */
@@ -1033,7 +1101,8 @@ static int weapon_sphere_candidates(Reader *r, unsigned long start)
     unsigned char mover[264], target[264];
     unsigned long end=r->report->offset;
     unsigned int m,t,j,seg,moving,visited=0U;
-    long a[3], b[3], c[3], step, radius;
+    long a[3], b[3], c[3], v[3], step, radius;
+    int motion;
     DmsD1SphereScale scale;
     DmsD1SphereContact result;
     DmsD1WeaponRelation relation;
@@ -1043,11 +1112,21 @@ static int weapon_sphere_candidates(Reader *r, unsigned long start)
         r->report->offset=start+264UL*m;
         if (fseek(r->file,(long)r->report->offset,SEEK_SET)!=0) goto io;
         if (!take(r,mover,sizeof(mover))) return 0;
+        /* Earlier marked records were fully validated; also recheck
+           bounds before indexing resource rows on this reread. */
+        if (!weapon_motion_candidate(r,mover,0U) || r->difficulty>=5U) {
+            r->report->section="weapon FVI object scan";
+            r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+            return 0;
+        }
+        motion=weapon_motion(r,mover,v);
+        if (motion<0) return 0;
+        if (!motion) continue;
         seg=le16(mover+14U);
         moving=0U;
         for (j=0U;j<3U;++j) {
             a[j]=signed32(mover+18U+4U*j);
-            if (!dms_d1_mul_fixed32(signed32(mover+94U+4U*j),13107L,&step) ||
+            if (!dms_d1_mul_fixed32(v[j],13107L,&step) ||
                 !dms_d1_add32(a[j],step,&b[j])) {
                 r->report->section="weapon FVI destination profile";
                 r->status=DMS_D1_STRUCTURE_UNSUPPORTED;

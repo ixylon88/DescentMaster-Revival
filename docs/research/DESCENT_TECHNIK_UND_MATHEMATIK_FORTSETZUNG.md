@@ -6636,6 +6636,72 @@ Originalspieltest. Keine Schreibfreigabe. Andere Controller,
 Reibung, Homing, Fusion, Reihenfolge der bewegten Objekte, Wände,
 rekursive Portale und Reaktionen bleiben offen.
 
+### PR #252 – Warum die Höchstgeschwindigkeit kein Endwert-Limit ist
+
+[PR #252](https://github.com/ixylon88/DescentMaster-Revival/pull/252),
+[technischer Vertrag mit gepinnten Quellen](../file-formats/D1_WEAPON_SPEED_LINEAR_PROFILE.md).
+
+Der Waffen-Controller begrenzt die Geschwindigkeit **vor** der
+linearen Physik. Die in der Waffendefinition gespeicherte Schubangabe
+(+93 der PIG-Zeile) entscheidet, ob die Begrenzung überhaupt
+angewendet wird. Ihre Geschwindigkeitsgrenze kommt aus fünf
+Schwierigkeitswerten (+65 bis +84). Der Schubvektor des
+gespeicherten Objekts (+106 bis +114), seine Masse, Reibung und
+PF_USES_THRUST (0x40) entscheiden dagegen über die spätere Physik.
+
+![Geschwindigkeitsgrenze vor der Physik: Modellbeispiel und genaue Reihenfolge](figures/d1-weapon-speed-linear.svg)
+
+Ein synthetisches Festkomma-Beispiel: x-Geschwindigkeit 40, Grenze 20,
+Masse 1, Schub 4, Reibung 1/8, Thrust-Flag gesetzt. Nach dem Cap
+beträgt v_c = 20 (Rohwert 1310720). Nach zwölf vollen Schritten
+und einem Rest mit F=13107 beträgt v_out = 1745210/Q ≈ 26,63.
+Die Geschwindigkeit kann also in demselben Frame wieder über
+der PIG-Grenze liegen. Der gewünschte Weg ist 349036/Q ≈ 5,326.
+Das ist eine reproduzierbare Modellrechnung, keine konkrete
+Beobachtung einer Originalrakete.
+
+Die Begrenzung nutzt den schnellen, sortierten Betragswert s
+aus #251. Bei s > C (nicht bei Gleichheit) ist der Skalierungsfaktor
+trunc(C Q / s), danach je Komponente floor(v k / Q). Die Division
+rundet Richtung null, die anschließende Multiplikation dagegen
+nach unten. C=0 darf zum Stillstand führen; ein negativer
+erreichter Grenzwert wird als außerhalb des nichtnegativen
+Profils diagnostiziert. Ist der PIG-Schub null oder der
+Controller CT_NONE, bleibt der PIG-Grenzwert unbenutzt.
+Wenn der resultierende Geschwindigkeitsvektor und der gespeicherte
+Schub null sind, überspringt die Physik Reibung und Masse.
+Andernfalls: D=0 bedeutet unveränderte Geschwindigkeit, selbst
+bei Schubflag. Bei D>0 trennt die Physik wieder exakt die beiden
+Mathematiken aus #244: entweder zwölf Additions-/Dämpfungsschritte
+mit Rest oder zunächst kumulierte Dämpfungsfaktoren und eine
+einzige Skalierung. Der frühere Spielerpfad verwendet dieselben
+Hilfsfunktionen; der Waffenpfad prüft nur den exakten Modellframe,
+nicht die Positionshülle sämtlicher kürzerer Frames.
+
+Das kombinierte PIG-Summary wächst um 600 Byte für die Rohwerte
+aller 30 mal fünf Geschwindigkeiten, kein zusätzlicher Ressourcen-
+Handle. Die 44-Byte-Movermarkierung und der begrenzte gleiche
+Spielstandstream aus #251 bleiben erhalten. Neue Diagnosen
+unterscheiden Cap, Dämpfung, Masse/Kehrwert, Beschleunigung und
+Integration. Ein früher bewusst übersprungener Nichtnull-
+Reibungsfall aus #251 erreicht jetzt den Kugel-Hold. Kein
+versteckter Wechsel historischer Rechenregeln.
+
+Lokal GCC/UBSan: 112 Arithmetik-, 1500 PIG-, 445 Struktur- und
+113 Read-Scope-Prüfungen; 20.169 direkte C-Divisionsvergleiche,
+1.317.888 frühere skalare Framevergleiche und der neue Cap-
+Ordnungszeuge. 13 Quellblobs exakt verglichen. 74 neue Streaming-
+Fälle, vollständige Regression (85 Spieler-Linear- und 47
+bisherige Waffenfälle), 255 Installationsbeobachtungen (6 neue
+Holds, 4 Incomplete), PIG-Differenzprüfung, Guarded Review,
+Recovery Pair, Stage Preparation und Installation Review grün.
+Die nativen V2/V3-Präparations-/Aktivierungs- und kohärenten
+Recovery-Holds sind in bestehender CI ergänzt; CI-Status
+gesondert im PR. Keine privaten Referenzen, kein Originalspieltest,
+keine produktive Schreibfreigabe. Homing, Fusion, unsaved
+FrameCount bei langsamer Löschung, Rotation, frühere Objektbesuche,
+Wände, kürzere Frames, Trefferauswahl und Reaktionen offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

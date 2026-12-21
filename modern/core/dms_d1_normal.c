@@ -292,6 +292,13 @@ int dms_d1_mul_fixed32(long a, long b, long *out)
     return 1;
 }
 
+int dms_d1_div_fixed32(long a, long b, long *out)
+{
+    if (!out || a < MIN32 || a > MAX32 || b < MIN32 || b > MAX32)
+        return 0;
+    return rational(a,(long)UNIT,b,out);
+}
+
 static int valid_normal(const long n[3])
 {
     unsigned int j;
