@@ -5872,8 +5872,9 @@ Steuerung, lineare Physik, weitere Orientierungsverbraucher
 und der spätere Countdown-Impuls bleiben getrennt. Keine
 produktive Schreibfreigabe.
 
-### Lineare Bewegung: vom Schub zum ersten gewünschten Zielpunkt
+### PR #244 – Lineare Bewegung: vom Schub zum ersten gewünschten Zielpunkt
 
+[PR #244](https://github.com/ixylon88/DescentMaster-Revival/pull/244) ·
 [Formatvertrag](../file-formats/D1_PLAYER_LINEAR_INTEGRATION.md) ·
 [Reproduktion](../../modern/tools/README.md#d1-ordinary-player-linear-integration) ·
 [Issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
@@ -5979,7 +5980,19 @@ V2/V3-Präparations-, Aktivierungs- und kohärenten
 V3-Recovery-Matrizen erhalten zusätzliche Holds für
 den linearen Kehrwert der Masse und das Widerstandsprofil.
 Die eingebundene Abbildung wurde gerendert und sichtbar
-geprüft.
+geprüft. CI des Implementierungs-Commits
+`8a99dbdf8d8e285cc3ee68869d4fb7b984ce9f15` bestanden:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177811).
+Das [Linux-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983/job/156717917513)
+bestätigt die 445/445 Struktur-, 62/62 Arithmetikprüfungen,
+85 neuen Streaming-Fälle, 197 Installationsbeobachtungen und
+1317888 Framevergleiche. Das [MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983/job/156717917254)
+belegt 445/445 Strukturprüfungen, 113/169 Präparations- und
+117/194 Aktivierungsbeobachtungen (V2/V3), jeweils sechs
+zusätzliche Holds vor Erzeugung/Rotation; 263 kohärente
+V3-Recovery-Beobachtungen (zwölf zusätzliche Holds in
+den drei Layouts für Save und Restore).
 
 Der Nachweis gilt nur für den konditionalen gespeicherten
 Zustand vor der ersten Intersection. Steuerung, FVI,

@@ -1,6 +1,6 @@
 # D1 Registered v7: ordinary player linear integration and first destination
 
-Follow-up to [rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md)
+[PR #244](https://github.com/ixylon88/DescentMaster-Revival/pull/244), follow-up to [rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md)
 and [orientation normalization](D1_PLAYER_ORIENTATION_NORMALIZATION.md)
 for [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
 This is a conditional, read-only snapshot prerequisite, **not** a
@@ -158,6 +158,21 @@ prefix controls; the public oracle runs in Linux CI.
 Native V2/V3 preparation/activation and coherent V3 receipt
 recovery extend the shared hold matrices for invalid linear
 reciprocal and noncontractive damping.
+
+CI of implementation commit `8a99dbdf8d8e285cc3ee68869d4fb7b984ce9f15`:
+[modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983)
+and [legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177811)
+passed. The [Linux job log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983/job/156717917513)
+confirms 445/445 structure, 62/62 arithmetic, 85 linear streaming
+cases, 197 installation observations and 1,317,888 scalar frame
+comparisons. The [MSVC job log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50784177983/job/156717917254)
+confirms 445/445 structure checks, 113/169 preparation and 117/194
+activation observations (V2/V3, six additional holds in each),
+and 263 coherent V3 recovery observations (twelve additional holds).
+The three new reciprocal and three new damping holds per
+preparation/activation include Save, Restore current and Restore
+source; coherent recovery tests both operations at each of three
+rotation layouts.
 
 First intersection, radius/segment traversal, collision retries,
 velocity corrections, controls before movement, later force/rumble
