@@ -41,7 +41,7 @@ FIELDS = (('basic', PigMetadata), ('explosion', ExplosionMetadata),
 
 
 class ResourceSet(C.Structure):
-    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte)]
+    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte), ('attack_type', C.c_ubyte*30)]
 
 
 def bind(old,new):
@@ -81,6 +81,9 @@ def read_metadata(old_calls,new,path,data,stats):
         ok=sound<0 or sound<250 and data[normal+sound]<250 and (
             data[alt+sound]==255 or data[alt+sound]<250 and data[normal+data[alt+sound]]<250)
         assert bool(combined.morph_sound_ok)==ok
+        assert list(combined.attack_type)==[
+            data[ROBOT+486*i+297] if i<combined.basic.robots else 0
+            for i in range(30)]
     else:
         assert not any(bytes(combined))
         stats['PIG rejected']+=1
@@ -193,6 +196,12 @@ def synthetic(previous,current,calls,new):
             stats['integrated snapshot rejected']+=bool(expected)
             return actual
 
+        trial(save,base,None)
+        for attack in (1,255):
+            meta=bytearray(base)
+            meta[ROBOT+297]=attack
+            meta[ROBOT+486*29+297]=77  # undeclared row stays zero
+            trial(save,meta,None)
         trial(save,base,None)
         # Independently resolved RDL, loose and inside a HOG. The old
         # and new position reports are the same on the valid fixture.

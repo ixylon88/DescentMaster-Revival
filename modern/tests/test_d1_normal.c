@@ -149,6 +149,56 @@ static void special_contacts(void)
         "second historical determinant guard");
 }
 
+static void sphere_contacts(void)
+{
+    long a[3] = {0L,0L,0L}, b[3] = {10L*U,0L,0L};
+    long c[3] = {5L*U,3L*U,0L}, r;
+    DmsD1SphereContact s;
+    check(dms_d1_sphere_radius(3L,DMS_D1_SPHERE_HALF,3L,DMS_D1_SPHERE_HALF,&r) &&
+        r == 2L,"halve each radius before addition");
+    check(dms_d1_sphere_radius(2L,DMS_D1_SPHERE_FULL,7L,DMS_D1_SPHERE_THREE_QUARTERS,&r) &&
+        r == 7L,"robot radius uses three quarters");
+    check(dms_d1_sphere_radius(0L,DMS_D1_SPHERE_FULL,MAX32/3L,DMS_D1_SPHERE_THREE_QUARTERS,&r) &&
+        r == ((MAX32/3L)*3L)/4L,"three-quarter signed product boundary");
+    check(!dms_d1_sphere_radius(0L,DMS_D1_SPHERE_FULL,MAX32/3L+1L,DMS_D1_SPHERE_THREE_QUARTERS,&r) &&
+        !r,"three-quarter raw product rejected");
+    check(!dms_d1_sphere_radius(1L,DMS_D1_SPHERE_FULL,MAX32,DMS_D1_SPHERE_FULL,&r) &&
+        !r,"combined radius overflow");
+    check(!dms_d1_sphere_radius(0L,DMS_D1_SPHERE_FULL,-1L,DMS_D1_SPHERE_FULL,&r) &&
+        !r,"negative radius held");
+    check(dms_d1_vector_sphere(a,b,c,3L*U,&s) && !s.distance && !s.point_written,
+        "strict tangent not a hit");
+    check(dms_d1_vector_sphere(a,b,c,3L*U+1L,&s) && s.distance == 5L*U-512L &&
+        s.point_written && equals(s.point,5L*U-512L,0L,0L),"coarse fixed root near tangency");
+    c[0] = 3L*U; c[1] = 0L;
+    check(dms_d1_vector_sphere(a,b,c,3L*U,&s) && !s.distance && s.point_written &&
+        equals(s.point,0L,0L,0L),"exact zero entry writes point but caller ignores it");
+    c[0] = U;
+    check(dms_d1_vector_sphere(a,b,c,3L*U,&s) && s.distance == 1L &&
+        s.point_written && equals(s.point,0L,0L,0L),"inside start is raw one sentinel");
+    c[0] = 11L*U; c[1] = U-1L;
+    check(dms_d1_vector_sphere(a,b,c,U,&s) && s.distance == 1L &&
+        s.point_written && equals(s.point,0L,0L,0L),"past end can also produce sentinel");
+    c[0] = -U; c[1] = 0L;
+    check(dms_d1_vector_sphere(a,b,c,MAX32,&s) && !s.distance && !s.point_written,
+        "behind test precedes oversized range and square");
+    c[0] = U;
+    check(dms_d1_vector_sphere(a,b,c,11863283L,&s) && s.distance == 1L &&
+        s.point_written,"largest raw signed square input");
+    check(!dms_d1_vector_sphere(a,b,c,11863284L,&s) && !s.distance &&
+        !s.point_written && equals(s.point,0L,0L,0L),"one raw above square boundary");
+    check(!dms_d1_vector_sphere(a,b,c,MAX32,&s) && !s.distance && !s.point_written,
+        "move length plus radius overflow");
+    c[0] = U/2;
+    check(dms_d1_vector_sphere(a,a,c,U,&s) && s.distance == U/2 && s.point_written,
+        "stationary strict overlap returns center distance");
+    check(dms_d1_vector_sphere(a,a,a,U,&s) && !s.distance && s.point_written,
+        "coincident stationary centers yield zero sentinel");
+    check(!dms_d1_vector_sphere(a,b,c,-1L,&s) && !s.point_written,
+        "invalid raw radius");
+    check(!dms_d1_vector_sphere(a,b,c,U,NULL),"null result rejected");
+}
+
 static void orientation_bounds(void)
 {
     unsigned long b[3] = {2147483647UL,0UL,0UL};
@@ -239,6 +289,7 @@ int main(void)
     intersections();
     ordinary_contacts();
     special_contacts();
+    sphere_contacts();
     orientation_bounds();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;

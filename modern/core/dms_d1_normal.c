@@ -575,3 +575,84 @@ DmsD1Contact dms_d1_special_line_face(const long a[3], const long b[3],
     for (j = 0U; j < 3U; ++j) out[j] = hit[j];
     return DMS_D1_CONTACT_EDGE;
 }
+
+/* Keep the originally evaluated signed radius product, not an
+   algebraically equivalent wide ratio that hides intermediate wrap. */
+static int scale_radius(long size, DmsD1SphereScale scale, long *out)
+{
+    if (size < 0L || size > MAX32) return 0;
+    switch (scale) {
+        case DMS_D1_SPHERE_FULL: *out = size; return 1;
+        case DMS_D1_SPHERE_HALF: *out = size/2L; return 1;
+        case DMS_D1_SPHERE_THREE_QUARTERS:
+            if (size > MAX32/3L) return 0;
+            *out = (size*3L)/4L;
+            return 1;
+    }
+    return 0;
+}
+
+int dms_d1_sphere_radius(long mover, DmsD1SphereScale mover_scale,
+    long target, DmsD1SphereScale target_scale, long *radius)
+{
+    long a, b;
+    if (!radius) return 0;
+    *radius = 0L;
+    return scale_radius(mover,mover_scale,&a) &&
+           scale_radius(target,target_scale,&b) && dms_d1_add32(a,b,radius);
+}
+
+/* FVI vector sphere: separate the shifted squares from fix_sqrt.
+   DOS fix_sqrt calls long_sqrt on a signed raw 16.16 input and shifts
+   the nearest integer root LEFT by eight, not sqrt(n*65536). */
+int dms_d1_vector_sphere(const long a[3], const long b[3],
+    const long center[3], long radius, DmsD1SphereContact *out)
+{
+    const long zero[3] = {0L,0L,0L};
+    DmsD1SphereContact result = {0L,{0L,0L,0L},0U};
+    long d[3], w[3], point[3], gap[3], approach, range, rad2, dist2, diff, t;
+    unsigned long length, distance, shorten;
+    Wide n;
+    unsigned int j;
+    if (!out) return 0;
+    *out = result;
+    if (!a || !b || !center || radius < 0L || radius > MAX32) return 0;
+    for (j = 0U; j < 3U; ++j)
+        if (!difference(b[j],a[j],&d[j]) || !difference(center[j],a[j],&w[j]))
+            return 0;
+    if (!contact_length(d,&length)) return 0;
+    if (!length) {
+        if (!contact_length(w,&distance)) return 0;
+        result.distance = distance < (unsigned long)radius ? (long)distance : 0L;
+        for (j = 0U; j < 3U; ++j) result.point[j] = a[j];
+        result.point_written = 1U;
+        *out = result;
+        return 1;
+    }
+    for (j = 0U; j < 3U; ++j) d[j] = normalized(d[j],length);
+    if (!dms_d1_plane_distance(d,zero,w,&approach)) return 0;
+    if (approach < 0L) return 1;
+    if (!dms_d1_add32((long)length,radius,&range)) return 0;
+    if (approach > range) return 1;
+    if (!contact_sample(a,d,approach,point)) return 0;
+    for (j = 0U; j < 3U; ++j)
+        if (!difference(point[j],center[j],&gap[j])) return 0;
+    if (!contact_length(gap,&distance)) return 0;
+    if (distance >= (unsigned long)radius) return 1;
+    if (!dms_d1_mul_fixed32((long)distance,(long)distance,&dist2) ||
+        !dms_d1_mul_fixed32(radius,radius,&rad2) ||
+        !difference(rad2,dist2,&diff) || diff < 0L) return 0;
+    n.hi = 0UL; n.lo = (unsigned long)diff;
+    shorten = nearest_root(n,46341UL)*256UL;
+    if (!difference(approach,(long)shorten,&t)) return 0;
+    result.point_written = 1U;
+    if (t < 0L || (unsigned long)t > length) {
+        result.distance = 1L;
+        for (j = 0U; j < 3U; ++j) result.point[j] = a[j];
+    } else {
+        result.distance = t;
+        if (!contact_sample(a,d,t,result.point)) return 0;
+    }
+    *out = result;
+    return 1;
+}

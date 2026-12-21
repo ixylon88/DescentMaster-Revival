@@ -88,4 +88,29 @@ DmsD1Contact dms_d1_special_line_face(const long a[3], const long b[3],
     const long origin[3], const long normal[3], const long vertices[],
     unsigned int count, unsigned long radius, long out[3]);
 
+/* Raw sphere radius composition. Reductions apply to each radius
+   individually; three quarters checks the signed *3 before /4. */
+typedef enum DmsD1SphereScale {
+    DMS_D1_SPHERE_FULL = 0,
+    DMS_D1_SPHERE_HALF = 1,
+    DMS_D1_SPHERE_THREE_QUARTERS = 2
+} DmsD1SphereScale;
+
+int dms_d1_sphere_radius(long mover, DmsD1SphereScale mover_scale,
+    long target, DmsD1SphereScale target_scale, long *radius);
+
+/* Original vector-to-sphere result, not a generic geometric hit flag.
+   Return 1 when arithmetic is qualified, 0 on unsupported input.
+   distance is the original return value (0 = caller sees no hit;
+   1 can be the special start-point sentinel). point_written records
+   the source's actual point assignment, even if distance is zero.
+   On unsupported arithmetic all output fields are cleared. No alias. */
+typedef struct DmsD1SphereContact {
+    long distance, point[3];
+    unsigned int point_written;
+} DmsD1SphereContact;
+
+int dms_d1_vector_sphere(const long a[3], const long b[3],
+    const long center[3], long radius, DmsD1SphereContact *out);
+
 #endif

@@ -150,6 +150,12 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
 /* All already established resource summaries, plus the fixed
    morphing Vclip sound. One PIG open/read, no duplicate table loads.
    Keep the old public metadata layouts and entry points intact. */
+/* Only declared Robot_info rows can be selected here. The original
+   radius rule uses nonzero, not just attack_type == 1. */
+typedef struct DmsD1FviMetadata {
+    unsigned char attack_type[30];
+} DmsD1FviMetadata;
+
 typedef struct DmsD1ResourceSet {
     DmsD1PigMetadata basic;
     DmsD1ExplosionMetadata explosion;
@@ -165,9 +171,12 @@ typedef struct DmsD1ResourceSet {
     DmsD1WallMetadata walls;
     DmsD1ActorMetadata actors;
     unsigned char morph_sound_ok;
+    DmsD1FviMetadata fvi;
 } DmsD1ResourceSet;
 
 int dms_d1_pig_resource_set(const char *path, DmsD1ResourceSet *set);
+/* Same earlier non-integrated summaries plus the FVI selector, one read. */
+int dms_d1_pig_snapshot_set(const char *path, DmsD1ResourceSet *set);
 
 /* Return nonzero on a bounded metadata read; no writes. */
 int dms_d1_pig_metadata(const char *path, DmsD1PigMetadata *out);

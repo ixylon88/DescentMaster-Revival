@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="715" viewBox="0 0 1040 715" role="img" aria-labelledby="title desc">
+  <title id="title">Zwei Objektkugeln – ein Geraden-Kugel-Schnitt</title>
+  <desc id="desc">Die bewegte Kugel wird durch ihre Mittelpunktbahn, das zweite Objekt durch eine um den ersten Radius vergrößerte Kugel dargestellt. Projektion, rechtwinkliges Dreieck und Festkomma-Wurzel bestimmen den Kontaktpunkt. Ein geometrischer Treffer kann den Rückgabewert null haben.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#2463a2"/></marker>
+    <marker id="small" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#98601d"/></marker>
+  </defs>
+  <rect width="1040" height="715" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="30" y="39" font-size="25" font-weight="bold">Zwei Objektkugeln – ein Geraden-Kugel-Schnitt</text>
+    <text x="30" y="66" font-size="15">Mittelpunktbahn A → B; das Zielobjekt S bleibt für diese einzelne Abfrage fest.</text>
+    <rect x="22" y="85" width="996" height="318" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="43" y="115" font-size="20" font-weight="bold">1 · Radien addieren</text>
+
+    <!-- R=100, h=60, l=80; S=(460,216), X=(460,276), P=(380,276). -->
+    <circle cx="460" cy="216" r="100" fill="#e1f3e7" fill-opacity=".72" stroke="#28794b" stroke-width="2.2" stroke-dasharray="7 4"/>
+    <circle cx="460" cy="216" r="58" fill="#a9dbb9" stroke="#28794b" stroke-width="2"/>
+    <circle cx="380" cy="276" r="42" fill="#b9ddfa" fill-opacity=".8" stroke="#2463a2" stroke-width="2"/>
+    <circle cx="155" cy="276" r="42" fill="#b9ddfa" fill-opacity=".45" stroke="#2463a2" stroke-width="1.5"/>
+    <path d="M155 276H662" stroke="#2463a2" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M380 276L460 216" stroke="#28794b" stroke-width="2.5"/>
+    <path d="M460 216V276" stroke="#bf6c16" stroke-width="2.5" stroke-dasharray="5 3"/>
+    <path d="M460 266H450V276" fill="none" stroke="#bf6c16" stroke-width="1.5"/>
+    <path d="M380 298H460M380 293V303M460 293V303" stroke="#bf6c16" stroke-width="1.5"/>
+    <path d="M155 342H460M155 337V347M460 337V347" stroke="#2463a2" stroke-width="1.5"/>
+    <path d="M155 276L155 234" stroke="#2463a2" stroke-width="1.5"/>
+    <circle cx="155" cy="276" r="4.5" fill="#2463a2"/><circle cx="380" cy="276" r="4.5" fill="#2463a2"/>
+    <circle cx="460" cy="216" r="4.5" fill="#28794b"/><circle cx="460" cy="276" r="4.5" fill="#bf6c16"/>
+    <text x="139" y="327" font-size="15" font-weight="bold">A</text>
+    <text x="368" y="265" font-size="15" font-weight="bold" fill="#1e558d">P</text><text x="467" y="207" font-size="15" font-weight="bold">S</text>
+    <text x="468" y="288" font-size="15" font-weight="bold">X</text><text x="665" y="283" font-size="15" font-weight="bold">B</text>
+    <text x="166" y="249" font-size="14" fill="#1e558d">rₚ</text>
+    <text x="401" y="306" font-size="14" fill="#8d4a0f">ℓ</text>
+    <text x="470" y="247" font-size="15" fill="#8d4a0f">d</text>
+    <text x="405" y="235" font-size="15" fill="#235c3f">R</text>
+    <text x="303" y="363" font-size="15" fill="#1e558d">s</text>
+
+    <rect x="706" y="137" width="285" height="237" rx="10" fill="#edf5fb" stroke="#a8bfd5"/>
+    <text x="721" y="164" font-size="17" font-weight="bold">Geometrische Idee</text>
+    <text x="721" y="193" font-size="15">R = rₚ + rₛ</text>
+    <text x="721" y="220" font-size="15">s = Projektion von S − A</text>
+    <text x="721" y="247" font-size="15">d = |X − S|</text>
+    <text x="721" y="274" font-size="15">ℓ = √(R² − d²)</text>
+    <text x="721" y="301" font-size="15">t = s − ℓ</text>
+    <text x="721" y="328" font-size="15" font-weight="bold">P = A + t · u</text>
+    <text x="721" y="353" font-size="13" fill="#516680">u: normierte Bewegungsrichtung</text>
+    <text x="44" y="387" font-size="14" fill="#516680">Grün gestrichelt: vergrößerte Zielkugel. Tangente (d = R) ist nach dem Original kein Treffer.</text>
+
+    <rect x="22" y="417" width="488" height="274" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="43" y="448" font-size="20" font-weight="bold">2 · Festkomma: Wurzel vor dem Shift</text>
+    <text x="43" y="476" font-size="15">R = 3Q + 1, d = 3Q, Q = 65536</text>
+    <rect x="43" y="494" width="446" height="49" rx="8" fill="#e3f2e7"/>
+    <text x="55" y="514" font-size="14">n = floor(R²/Q) − floor(d²/Q) = 6</text>
+    <text x="55" y="533" font-size="14" font-weight="bold">ℓ = 256 · round(√6) = 512 Rohwerte</text>
+    <path d="M59 591H472" stroke="#93a6b8" stroke-width="1.5"/>
+    <g stroke="#93a6b8" stroke-width="1">
+      <path d="M60 585V598M197 585V598M334 585V598M471 585V598"/>
+    </g>
+    <path d="M60 568H334" stroke="#28794b" stroke-width="3"/>
+    <circle cx="334" cy="568" r="4.5" fill="#28794b"/>
+    <path d="M395.7 557V608" stroke="#bf6c16" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="342" y="557" font-size="13" fill="#8d4a0f">≈627</text>
+    <text x="55" y="614" font-size="13">0</text><text x="185" y="614" font-size="13">256</text><text x="321" y="614" font-size="13" font-weight="bold">512</text><text x="452" y="614" font-size="13">768</text>
+    <text x="43" y="639" font-size="14">Die Originalwurzel liefert Vielfache von 256.</text>
+    <text x="43" y="660" font-size="14">Kein Ersatz durch eine genauere Gleitkommawurzel.</text>
+
+    <rect x="524" y="417" width="494" height="274" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="545" y="448" font-size="20" font-weight="bold">3 · Die Rückgabe ist kein Wahrheitswert</text>
+    <rect x="545" y="466" width="452" height="53" rx="8" fill="#edf0f4"/>
+    <text x="558" y="486" font-size="15" font-weight="bold">0 · Aufrufer sieht keinen Treffer</text>
+    <text x="558" y="506" font-size="14">Auch bei berechnetem Punkt P = A und t = 0.</text>
+    <rect x="545" y="528" width="452" height="53" rx="8" fill="#fff2cd"/>
+    <text x="558" y="548" font-size="15" font-weight="bold">1 · Sonderrückgabe oder regulärer Rohwert</text>
+    <text x="558" y="568" font-size="14">Bei t &lt; 0 oder t &gt; |B−A|: P = A, Rückgabe 1.</text>
+    <rect x="545" y="590" width="452" height="79" rx="8" fill="#e3f2e7"/>
+    <text x="558" y="610" font-size="15" font-weight="bold">t · Berechneter Schnittpunkt</text>
+    <text x="558" y="631" font-size="14">0 ≤ t ≤ |B−A|, P = A + fixmul(u,t).</text>
+    <text x="558" y="653" font-size="14">Arithmetischer HOLD bleibt ein eigener Befund.</text>
+  </g>
+</svg>

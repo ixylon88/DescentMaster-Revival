@@ -796,6 +796,67 @@ def player_special_contact_self_test(exe):
     print(f'{cases} special starting-overlap snapshot cases; both hold classes and controls passed')
 
 
+def sphere_contact_input(*, target_size=200*U, attack=0, behind=False,
+                         target_pending=False, target_kind=2, other_segment=False,
+                         target_first=False, radius=U//8, **kwargs):
+    """Same-segment robot; reached R^2 overflow unless radius is reduced."""
+    base,pig,rdl,_,_,_=fixture(2 if other_segment else 1)
+    raw=linear_input(base,velocity=(U,0,0),drag=0,radius=radius,**kwargs)
+    target=FIXED_END+4+264
+    raw[target+4]=target_kind
+    if target_kind!=2:
+        raw[target+10]=0  # dormant AI union for nonrobot
+    if target_pending:
+        raw[target+13]|=2
+    struct.pack_into('<H',raw,target+14,int(other_segment))
+    x=U+U//2 if other_segment else U//4 if behind else 3*U//4
+    struct.pack_into('<Hiii',raw,target+16,65535,x,U//2,U//2)
+    struct.pack_into('<i',raw,target+66,target_size)
+    pig=bytearray(pig)
+    pig[38444+297]=attack
+    if target_first:
+        first=FIXED_END+4
+        raw[first:first+528]=raw[first+264:first+528]+raw[first:first+264]
+        struct.pack_into('<I',raw,0x13a4+4+37,1)
+    return raw,bytes(pig),rdl
+
+
+def player_sphere_contact_self_test(exe):
+    maximum=(1<<31)-1
+    square_limit=11863283-U//8
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        sphere='player FVI object sphere profile'; radius='player FVI object radius profile'
+        trials=(({},sphere),({'attack':1},None),({'attack':255},None),
+                ({'target_size':square_limit},None),({'target_size':square_limit+1},sphere),
+                ({'target_size':maximum},radius),({'target_size':maximum,'attack':1},radius),
+                ({'target_size':maximum//3,'attack':1,'behind':True},None),
+                ({'target_size':maximum//3+1,'attack':1,'behind':True},radius),
+                ({'target_size':-1},radius),({'behind':True},None),
+                ({'target_pending':True},None),({'target_kind':6},None),
+                ({'other_segment':True},None),({'pending':True},None),
+                ({'target_kind':3},sphere),({'target_kind':7},sphere),
+                ({'target_kind':9},sphere),({'target_kind':11},sphere),
+                ({'target_kind':4},None),({'target_kind':5},None),({'target_kind':255},None),
+                ({'target_first':True},sphere),({'target_first':True,'attack':1},None))
+        for kwargs,section in trials:
+            raw,pig,rdl=sphere_contact_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            end=FIXED_END+4+(264 if kwargs.get('target_first') else 528)
+            expected=(3,section,end,(0,)*16) if section else (
+                0,'end of file',len(raw),(1 if kwargs.get('target_kind')==255 else 2,0,2 if kwargs.get('target_kind',2)==2 else 0,0,0,0,0,0)+(0,)*8)
+            assert result==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'2' if kwargs.get('other_segment') else '1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+    print(f'{cases} initial player object sphere snapshot cases; radius, reduction, reachability and unchanged bytes passed')
+
+
 def player_fvi_self_test(exe):
     """Finite-radius first wall-mask prerequisite; no simulated collision."""
     from verify_d1_linear_integration import MAX, MIN, FRAMES, frame_axis
@@ -806,10 +867,10 @@ def player_fvi_self_test(exe):
         p.write_bytes(pig); l.write_bytes(rdl)
         end=FIXED_END+4+264
         passed=(0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
-        def trial(section=None, code=7, **kwargs):
+        def trial(section=None, code=7, *, target_hold=False, **kwargs):
             nonlocal cases
             raw=linear_input(base,**kwargs)
-            expected=(code,section,end,(0,)*16) if section else passed
+            expected=(code,section,end+(264 if target_hold else 0),(0,)*16) if section else passed
             if not section and kwargs.get('position') is not None:
                 # Earlier center classification retains its result.
                 control=bytearray(raw)
@@ -862,7 +923,7 @@ def player_fvi_self_test(exe):
                 # Start exactly on a wall, move out by 13107 raw.
                 # Radius at threshold fits; one extra raw unit fails.
                 limit=(1<<31)-13107
-                trial(radius=limit,drag=0,velocity=vector(sign*U),
+                trial("player FVI object radius profile",3,target_hold=True,radius=limit,drag=0,velocity=vector(sign*U),
                       position=vector(edge,U//2))
                 trial(dest,radius=limit+1,drag=0,velocity=vector(sign*U),
                       position=vector(edge,U//2))
@@ -2678,6 +2739,7 @@ def main():
         player_fvi_self_test(exe)
         player_ordinary_contact_self_test(exe)
         player_special_contact_self_test(exe)
+        player_sphere_contact_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)
