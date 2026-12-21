@@ -6269,6 +6269,102 @@ oder Ausführung des Originalspiels. Als Nächstes: der Sonderpfad
 bei schon überlappender Kugel, insbesondere der Abstand zweier
 Geraden und seine andersartigen Grenzfälle.
 
+### PR #248 – Überlappende Kugel: Zwei Geraden, ein nicht definierter Parameter
+
+[PR #248](https://github.com/ixylon88/DescentMaster-Revival/pull/248) ·
+[Quellen, Detailvertrag und Testreproduktion](../file-formats/D1_PLAYER_SPECIAL_FACE_CONTACT.md) ·
+Fortsetzung von PR #247, Issue #54.
+
+Sobald die Kugel am Start **und** am Ziel dieselbe Wandfläche
+überlappt, wählt Descent bei der Spielerphysik den Sonderpfad
+(Quelle: PHYSICS.C 597 und FVI.C 517–656). Liegt der projizierte
+Startmittelpunkt A innerhalb des Polygons, folgt trotzdem der
+normale Test. Andernfalls interessiert nur die erste markierte
+Kante; auch hier wird nicht nach einer besseren Alternative gesucht.
+
+![Sonderpfad: räumlicher Geradenabstand, gescheiterte Parameter und rückwärts liegender Treffer](figures/d1-player-special-contact.svg)
+
+#### Geradenabstand und der historische Stolperstein
+
+Seien e und m die normierte Kante bzw. Bewegungsrichtung, w=A−V0,
+Q=65536. Das Kreuzprodukt c wird komponentenweise erst nach der
+Differenz der beiden unverschobenen Produkte abgerundet. Dann gilt:
+
+    C = floor((c_x² + c_y² + c_z²)/Q)
+    t_edge = trunc(Q * det(w,m,c) / C)
+    t_move = trunc(Q * det(w,e,c) / C)
+
+Die Determinante enthält in der Engine sechs Summanden mit jeweils
+**zwei** verschachtelten Festkomma-Multiplikationen; die Reihenfolge
++ − − + + − bleibt erhalten. Der ursprüngliche Überlaufwächter
+prüft |det| mal C gegen 2^47, nicht den Quotienten selbst.
+Bei C=0 oder Abweisung durch einen der beiden Wächter meldet
+check_line_to_line einen Fehlschlag, bevor wenigstens ein Parameter
+gesetzt wird. Sein Aufrufer (FVI.C 611 und 615) ignoriert diesen
+Rückgabewert! Selbst ein nichtnull Kreuzprodukt kann genügend
+klein sein, dass C im 16.16-Format null ist. Ein allzu knappes
+Beispiel ist e=(65536,0,0), m=(65536,1,0), c=(0,0,1), C=0.
+Das ist ein Befund auf Quelltextebene, kein Nachweis eines Absturzes
+einer bestimmten DOS-EXE. Der Editor hält diesen Fall ausdrücklich
+als `player FVI special undefined parameters` an. Ein nicht
+nachgewiesener arithmetischer Bereich erhält dagegen
+`player FVI special contact profile`. Keines bedeutet zwangsläufig
+einen beschädigten Spielstand.
+
+#### Abstandspunkte und eigentlicher Treffer
+
+Sind beide Parameter bestimmbar, wird t_move zunächst auf
+[0,Bewegungslänge+r] geprüft. Für die Abstandspunkte X und Y
+begrenzt die Engine anschließend beide Parameter auf die endlichen
+Strecken. Die gerundete räumliche Distanz d muss **strikt kleiner**
+als floor(15r/20) sein. Das Produkt 15r wird ursprünglich vor der
+Ganzzahldivision gebildet und hat deshalb eine eigene signed-32-Grenze
+r=143165576 Rohwerte. Bei negativer t_move endet der Test schon
+vor der Addition von Radius und Länge. Diese Grenzen gelten nur,
+wenn der jeweilige Ausdruck überhaupt erreicht wird.
+
+Der zurückgegebene Mittelpunkt ist dagegen
+P=A+fixmul(m,t_move−r), mit dem **ungesättigten** t_move.
+Er kann vor dem Start in Gegenrichtung liegen. Für eine quadratische
+Fläche in z=0, A=(Q/2,−Q/4,z), B=(Q/2,Q/4,z), r=Q/2:
+z=24575 liefert einen Kantentreffer bei (Q/2,−Q/2,z), während
+z=24576 (exakte Gleichheit) und z=24577 keinen Treffer liefern.
+Die Sonderbehandlung unterscheidet sich damit auch von der normalen
+inklusiven Kantenprüfung.
+
+#### Abgrenzung und Testevidenz
+
+Die bisherige Wandmasken-Arithmetik bleibt unverändert. Die neue
+Prüfung ergänzt ausschließlich den exakten maximalen normalen
+FrameTime-Wert 13107 im Startsegment; beide Maskenbits müssen gesetzt
+sein. Externe initiale Seiten werden wie bisher übersprungen.
+Sechs bisherige Maskengrenzfälle mit MAX32−1 passieren weiterhin die
+Subtraktion, werden aber nun aufgrund nachfolgender Sonderarithmetik
+gehalten. Der bisherige breite Quader mit Radius Q passiert die
+normale Auswahl nicht mehr als vollständiger Kontakt-Kontrollfall:
+die Sonderarithmetik erzeugt einen Hold. Die frühere Aussage in
+PR #247 über den damaligen Prüfumfang war korrekt.
+
+GCC 14.2.0 strict C89 und UBSan: 84/84 Arithmetik-, 81/81 Punkt- und
+445/445 Strukturprüfungen. Unabhängige Python-3.12.16-Referenz:
+24.013 Einzelvergleiche (12.822 NONE, 581 FACE, 1.538 EDGE,
+8.430 arithmetische Holds, 642 unbestimmte Parameter); beide
+Determinantenwächter gezielt geprüft; 6.004 Startsegmentvergleiche
+(4.853 geprüft, 1.149 arithmetische Holds, 2 unbestimmte Parameter,
+alle drei Side-Typen). Sieben neue Streaming-Fälle, sechs weitere
+Installationsbeobachtungen (3 Holds, 3 Incomplete-Kontrollen);
+Gesamtmatrix 216. Unveränderte Eingabebytes und lesende Vorschau.
+Sieben gepinnte Original-Blobs und Arbeitsdateien stimmen überein;
+die frühere Wurzel-/Festkomma-Evidenz bleibt gültig. Native
+Save-/Restore-Präparation, Aktivierung und kohärente V3-Recovery
+erhalten zusätzliche Tests in den bestehenden CI-Schritten. Die
+separate neue Python-Referenz wurde lokal ausgeführt; der CI-Workflow
+bleibt unverändert. CI separat im PR dokumentiert.
+Keine neue private Referenzprüfung, kein Originalspieltest,
+keine produktive Schreibfreigabe. Offen sind insbesondere kürzere
+Frames, Objektkugeln, rekursive Traversierung und die Auswahl bzw.
+Reaktion auf tatsächliche Treffer.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

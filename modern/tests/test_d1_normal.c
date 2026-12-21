@@ -107,6 +107,48 @@ static void ordinary_contacts(void)
         "invalid contact arguments");
 }
 
+static void special_contacts(void)
+{
+    long a[3] = {U/2,-U/4,24575L}, b[3] = {U/2,U/4,24575L};
+    long q[3] = {0L,0L,0L}, n[3] = {0L,0L,U};
+    long v[12] = {0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L}, hit[3];
+    long tiny[9] = {0L,0L,0L,1L,1L,0L,0L,2L,0L};
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_EDGE &&
+        equals(hit,U/2,-U/2,24575L), "strict radius threshold minus one; backward contact");
+    ++a[2]; ++b[2];
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_NONE &&
+        equals(hit,0L,0L,0L), "exact special tolerance is not a hit");
+    ++a[2]; ++b[2];
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_NONE,
+        "special tolerance plus one");
+    b[0] = a[0]+U; b[1] = a[1];
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_INDETERMINATE &&
+        equals(hit,0L,0L,0L), "parallel lines leave parameters unset");
+    ++b[1];
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_INDETERMINATE,
+        "nonzero cross rounds to zero squared cross");
+    a[2] = b[2] = 1L; b[0] = a[0]; b[1] = U/4;
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,MAX32/15UL,hit) == DMS_D1_CONTACT_EDGE,
+        "signed tolerance product endpoint");
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,MAX32/15UL+1UL,hit) == DMS_D1_CONTACT_UNSUPPORTED &&
+        equals(hit,0L,0L,0L), "signed tolerance product overflow");
+    b[1] = -U/2;
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,MAX32,hit) == DMS_D1_CONTACT_NONE,
+        "negative approach short circuits range and radius product");
+    a[1] = -U/2; b[1] = -U/4; a[2] = b[2] = 0L;
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,3UL*U/8UL,hit) == DMS_D1_CONTACT_EDGE &&
+        equals(hit,U/2,-3L*U/8L,0L), "clamped sample but unclamped hit parameter");
+    a[1] = b[1] = U/2; a[2] = U; b[2] = -U;
+    check(dms_d1_special_line_face(a,b,q,n,v,4U,U/2UL,hit) == DMS_D1_CONTACT_FACE &&
+        equals(hit,U/2,U/2,U/2), "inside start uses ordinary fallback");
+    a[0] = 0L; a[1] = -500000000L; a[2] = b[2] = 1L; b[0] = 1L; b[1] = a[1]-1L;
+    check(dms_d1_special_line_face(a,b,q,n,tiny,3U,0UL,hit) == DMS_D1_CONTACT_INDETERMINATE,
+        "first historical determinant guard");
+    a[0] = 400000000L; a[1] = -400000000L; b[0] = a[0]+1L; b[1] = a[1]-1L;
+    check(dms_d1_special_line_face(a,b,q,n,tiny,3U,0UL,hit) == DMS_D1_CONTACT_INDETERMINATE,
+        "second historical determinant guard");
+}
+
 static void orientation_bounds(void)
 {
     unsigned long b[3] = {2147483647UL,0UL,0UL};
@@ -196,6 +238,7 @@ int main(void)
 #endif
     intersections();
     ordinary_contacts();
+    special_contacts();
     orientation_bounds();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;

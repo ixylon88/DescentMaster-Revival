@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
+  <title id="title">Sonderpfad bei bereits überlappender Spielerschiffkugel</title>
+  <desc id="desc">Räumlicher Abstand zwischen der ersten Außenkante und der Bewegungsgeraden; bei parallelen oder im Festkomma nahezu parallelen Richtungen bleibt der Parameter unbestimmt. Das Ergebnis verwendet den ungesättigten Bewegungsparameter abzüglich Radius.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#2463a2"/></marker>
+    <marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#28794b"/></marker>
+  </defs>
+  <rect width="1040" height="650" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="30" y="39" font-size="24" font-weight="bold">Sonderpfad: Kugel überlappt die Ebene bereits am Start</text>
+    <text x="30" y="65" font-size="15">Anschauliches Schema · Punkte und Abstände im tatsächlichen Test bleiben dreidimensional.</text>
+    <rect x="22" y="85" width="620" height="333" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="42" y="115" font-size="20" font-weight="bold">1 · Abstand von Kante und Bewegungsstrecke</text>
+    <path d="M150 166 L492 166 L573 264 L231 264Z" fill="#e1e9f4" stroke="#869db7" stroke-width="2"/>
+    <path d="M231 264L573 264" stroke="#28794b" stroke-width="5"/>
+    <circle cx="231" cy="264" r="5" fill="#28794b"/><circle cx="573" cy="264" r="5" fill="#28794b"/>
+    <text x="216" y="254" font-size="15" font-weight="bold">V₀</text><text x="575" y="254" font-size="15" font-weight="bold">V₁</text>
+    <text x="292" y="190" font-size="15" fill="#516680">Wandpolygon</text>
+    <path d="M277 358L451 215" stroke="#2463a2" stroke-width="4" marker-end="url(#arrow)"/>
+    <path d="M451 215L488 185" stroke="#2463a2" stroke-width="2" stroke-dasharray="6 4"/>
+    <circle cx="298" cy="341" r="45" fill="#a3d5fc" fill-opacity=".38" stroke="#2463a2" stroke-width="1.5"/>
+    <circle cx="298" cy="341" r="5" fill="#2463a2"/><text x="270" y="386" font-size="15" font-weight="bold">A (Start)</text>
+    <circle cx="451" cy="215" r="5" fill="#2463a2"/><text x="460" y="215" font-size="15" font-weight="bold">B</text>
+    <circle cx="401" cy="264" r="5.5" fill="#28794b"/><text x="409" y="253" font-size="15" font-weight="bold">X</text>
+    <circle cx="378" cy="275" r="5.5" fill="#2463a2"/><text x="351" y="298" font-size="15" font-weight="bold">Y</text>
+    <path d="M378 275L401 264" stroke="#bf6c16" stroke-width="3" stroke-dasharray="3 3"/>
+    <path d="M404 273L467 310L597 310" fill="none" stroke="#bf6c16" stroke-width="1.5"/>
+    <text x="465" y="331" font-size="14" fill="#8d4a0f">d = |X − Y|</text>
+    <rect x="42" y="126" width="180" height="28" rx="7" fill="#e3f2e7"/>
+    <text x="52" y="145" font-size="14" fill="#235c3f">Erste markierte Kante</text>
+    <rect x="43" y="392" width="578" height="18" rx="5" fill="#e3f2e7"/>
+    <text x="52" y="406" font-size="13" fill="#235c3f">X und Y auf die endlichen Strecken begrenzen; Treffer nur bei d &lt; floor(15r/20).</text>
+
+    <rect x="656" y="85" width="362" height="333" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="676" y="115" font-size="20" font-weight="bold">2 · Unbestimmte Parameter</text>
+    <path d="M682 152H982" stroke="#28794b" stroke-width="4" marker-end="url(#green)"/>
+    <path d="M682 195H982" stroke="#2463a2" stroke-width="4" marker-end="url(#arrow)"/>
+    <text x="685" y="144" font-size="14">Kante e</text><text x="685" y="218" font-size="14">Bewegung m (parallel)</text>
+    <rect x="674" y="235" width="326" height="63" rx="8" fill="#fff2cd" stroke="#c7a050"/>
+    <text x="687" y="257" font-size="15" font-weight="bold">C = floor(|c|² / Q) = 0</text>
+    <text x="687" y="279" font-size="14">c = fixcross(e,m); auch bei c ≠ 0.</text>
+    <path d="M837 298V310" stroke="#a55535" stroke-width="2"/>
+    <rect x="674" y="311" width="326" height="88" rx="8" fill="#fce4e1" stroke="#c4776b"/>
+    <text x="687" y="335" font-size="15" font-weight="bold" fill="#922e24">Original: Rückgabewert ignoriert</text>
+    <text x="687" y="356" font-size="14">Mindestens ein Parameter nicht gesetzt.</text>
+    <text x="687" y="379" font-size="15" font-weight="bold" fill="#922e24">Editor: HOLD, nicht „kein Treffer“</text>
+
+    <rect x="22" y="433" width="996" height="195" rx="14" fill="#fff" stroke="#ccd6e2"/>
+    <text x="42" y="463" font-size="20" font-weight="bold">3 · Die zurückgegebene Position ist nicht der Abstandspunkt</text>
+    <path d="M111 526H947" stroke="#90a6bd" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="M357 526H716" stroke="#2463a2" stroke-width="4" marker-end="url(#arrow)"/>
+    <circle cx="357" cy="526" r="6" fill="#2463a2"/><circle cx="546" cy="526" r="6" fill="#28794b"/><circle cx="716" cy="526" r="6" fill="#2463a2"/>
+    <circle cx="173" cy="526" r="6" fill="#bf6c16"/><circle cx="173" cy="526" r="35" fill="#ffdb9a" fill-opacity=".38" stroke="#bf6c16"/>
+    <path d="M173 494H546M173 488V500M546 488V500" stroke="#bf6c16" stroke-width="2"/>
+    <text x="352" y="488" font-size="14" font-weight="bold" fill="#8d4a0f">r</text>
+    <text x="143" y="575" font-size="15" font-weight="bold" fill="#8d4a0f">Treffer P</text>
+    <text x="337" y="555" font-size="15" font-weight="bold">A</text>
+    <text x="518" y="555" font-size="15" font-weight="bold">t_move</text>
+    <text x="706" y="555" font-size="15" font-weight="bold">B</text>
+    <text x="788" y="510" font-size="14">t_move − r &lt; 0</text>
+    <text x="42" y="604" font-size="15">P = A + fixmul(m, t_move − r) · ungesättigter Parameter; P kann hinter A liegen.</text>
+  </g>
+</svg>

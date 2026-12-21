@@ -51,6 +51,20 @@ int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[
     const long start[3], const long end[3], unsigned long radius,
     unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out);
 
+/* Same report for special candidates (both start AND end face bits
+   set, external child excluded). FAILED and INDETERMINATE clear it.
+   INDETERMINATE is the ignored source closest-parameter failure. */
+typedef enum DmsD1ContactProfile {
+    DMS_D1_CONTACT_PROFILE_FAILED = 0,
+    DMS_D1_CONTACT_PROFILE_CHECKED = 1,
+    DMS_D1_CONTACT_PROFILE_INDETERMINATE = 2
+} DmsD1ContactProfile;
+
+DmsD1ContactProfile dms_d1_first_special_contacts(const unsigned int ids[8],
+    const long points[24], unsigned int internal_mask, unsigned int external_mask,
+    const long start[3], const long end[3], unsigned long radius,
+    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out);
+
 /* Registered 1.5 center classification (radius zero). Inputs in local
    side/segment order. Output must not overlap inputs. Return 0 on
    invalid input or unsupported arithmetic, clearing non-null output.

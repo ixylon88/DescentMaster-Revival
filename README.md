@@ -374,8 +374,13 @@ covers the isolated negative-saturation dip. The [ordinary finite-radius
 face contact diagnostic](docs/file-formats/D1_PLAYER_ORDINARY_FACE_CONTACT.md)
 now also checks the exact maximum ordinary frame's first-segment
 ordinary candidates: offset plane, signed projection, first outside
-edge, rounded length and vertex-only suppression. Special start-overlap
-contacts, all-frame contact coverage, objects and traversal remain open.
+edge, rounded length and vertex-only suppression. The
+[special starting-overlap diagnostic](docs/file-formats/D1_PLAYER_SPECIAL_FACE_CONTACT.md)
+also checks the first selected edge, fixed closest-line parameters,
+strict tolerance and original unclamped returned point at the same
+exact frame. A failed historical parameter calculation is a distinct
+hold, not a no-hit. All-frame contact coverage, objects and traversal
+remain open.
 
 **Next steps, in proposed order:**
 

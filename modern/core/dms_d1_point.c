@@ -175,13 +175,13 @@ int dms_d1_box_faces(const unsigned int ids[8], const long points[24],
     return 1;
 }
 
-/* Initial fvi_sub entry_seg=-2 excludes external children. A start
-   bit selects the separate special path; do not model it using the
-   ordinary path. The endpoint masks have already been validated. */
-int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[24],
+/* Shared initial-face traversal: entry_seg=-2 excludes external
+   children. The start bit selects the ordinary or special geometry
+   predicate; masks were validated for these exact endpoints. */
+static DmsD1ContactProfile first_contacts(const unsigned int ids[8], const long points[24],
     unsigned int internal_mask, unsigned int external_mask,
     const long start[3], const long end[3], unsigned long radius,
-    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out)
+    unsigned int start_mask, unsigned int end_mask, int special, DmsD1OrdinaryContacts *out)
 {
     /* Original polygon winding, including cyclic starts: the first
        outside edge can depend on that start, unlike a face normal. */
@@ -190,23 +190,23 @@ int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[
     };
     DmsD1OrdinaryContacts result = {0U,0U,0U};
     unsigned int side, candidates, local_ids[4], anchor, f, count, i, j, k, bit;
-    long local_points[12], vertices[12];
+    long local_points[12], vertices[12], special_hit[3];
     DmsD1Side layout;
     DmsD1FaceContact hit;
     DmsD1Contact code;
-    if (!out) return 0;
+    if (!out) return DMS_D1_CONTACT_PROFILE_FAILED;
     *out = result;
     if (!valid_ids(ids) || !points || !start || !end || radius > MAX32 ||
         start_mask > 4095U || end_mask > 4095U || internal_mask > 63U ||
-        external_mask > 63U || (external_mask & internal_mask)) return 0;
+        external_mask > 63U || (external_mask & internal_mask)) return DMS_D1_CONTACT_PROFILE_FAILED;
     for (side = 0U; side < 6U; ++side) {
         if (external_mask & (1U << side)) continue;
-        candidates = ((end_mask & ~start_mask) >> (2U*side)) & 3U;
+        candidates = ((end_mask & (special ? start_mask : ~start_mask)) >> (2U*side)) & 3U;
         if (!candidates) continue;
         local_side(ids, points, side, local_ids, local_points);
-        if (!dms_d1_side(local_ids, local_points, (internal_mask >> side) & 1U, &layout)) return 0;
+        if (!dms_d1_side(local_ids, local_points, (internal_mask >> side) & 1U, &layout)) return DMS_D1_CONTACT_PROFILE_FAILED;
         count = layout.type == DMS_D1_SIDE_QUAD ? 4U : 3U;
-        if (count == 4U && (candidates & 2U)) return 0;
+        if (count == 4U && (candidates & 2U)) return DMS_D1_CONTACT_PROFILE_FAILED;
         anchor = face_anchor(local_ids, layout.type);
         for (f = 0U; f < 2U; ++f) {
             if (!(candidates & (1U << f))) continue;
@@ -214,9 +214,14 @@ int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[
                 j = count == 4U ? i : order[layout.type == DMS_D1_SIDE_TRI13][f][i];
                 for (k = 0U; k < 3U; ++k) vertices[3U*i+k] = local_points[3U*j+k];
             }
-            code = dms_d1_line_face(start, end, local_points+3U*anchor,
-                layout.normals[f], vertices, count, radius, &hit);
-            if (code == DMS_D1_CONTACT_UNSUPPORTED) return 0;
+            if (special)
+                code = dms_d1_special_line_face(start, end, local_points+3U*anchor,
+                    layout.normals[f], vertices, count, radius, special_hit);
+            else
+                code = dms_d1_line_face(start, end, local_points+3U*anchor,
+                    layout.normals[f], vertices, count, radius, &hit);
+            if (code == DMS_D1_CONTACT_INDETERMINATE) return DMS_D1_CONTACT_PROFILE_INDETERMINATE;
+            if (code == DMS_D1_CONTACT_UNSUPPORTED) return DMS_D1_CONTACT_PROFILE_FAILED;
             bit = 1U << (2U*side+f);
             result.tested |= bit;
             if (code == DMS_D1_CONTACT_FACE) result.face |= bit;
@@ -224,7 +229,25 @@ int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[
         }
     }
     *out = result;
-    return 1;
+    return DMS_D1_CONTACT_PROFILE_CHECKED;
+}
+
+int dms_d1_first_ordinary_contacts(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, unsigned int external_mask,
+    const long start[3], const long end[3], unsigned long radius,
+    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out)
+{
+    return first_contacts(ids,points,internal_mask,external_mask,start,end,radius,
+        start_mask,end_mask,0,out) == DMS_D1_CONTACT_PROFILE_CHECKED;
+}
+
+DmsD1ContactProfile dms_d1_first_special_contacts(const unsigned int ids[8],
+    const long points[24], unsigned int internal_mask, unsigned int external_mask,
+    const long start[3], const long end[3], unsigned long radius,
+    unsigned int start_mask, unsigned int end_mask, DmsD1OrdinaryContacts *out)
+{
+    return first_contacts(ids,points,internal_mask,external_mask,start,end,radius,
+        start_mask,end_mask,1,out);
 }
 
 int dms_d1_point_mask(const unsigned int ids[8], const long points[24],

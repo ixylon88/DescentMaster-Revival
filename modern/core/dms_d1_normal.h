@@ -58,6 +58,9 @@ int dms_d1_projected_edges(const long vertices[], unsigned int count,
    The caller supplies the original winding and common plane anchor.
    No aliasing. */
 typedef enum DmsD1Contact {
+    /* Special path has a source-level successful-return prerequisite:
+       the original caller ignores a failed closest-line calculation. */
+    DMS_D1_CONTACT_INDETERMINATE = -2,
     DMS_D1_CONTACT_UNSUPPORTED = -1,
     DMS_D1_CONTACT_NONE = 0,
     DMS_D1_CONTACT_FACE = 1,
@@ -73,5 +76,16 @@ typedef struct DmsD1FaceContact {
 DmsD1Contact dms_d1_line_face(const long a[3], const long b[3],
     const long origin[3], const long normal[3], const long vertices[],
     unsigned int count, unsigned long radius, DmsD1FaceContact *out);
+
+/* Player's start-overlap path: use the original ordinary fallback if
+   the projected start lies in the polygon; otherwise select the first
+   outside edge, calculate the two closest-line parameters, clamp the
+   distance samples, and use the original strict tolerance. INDETERMINATE
+   means the original parameter routine returned failure (caller ignored
+   it); never fabricate parameters or reinterpret as NONE. The output is
+   the returned center only on FACE/EDGE, cleared otherwise. No aliasing. */
+DmsD1Contact dms_d1_special_line_face(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], const long vertices[],
+    unsigned int count, unsigned long radius, long out[3]);
 
 #endif
