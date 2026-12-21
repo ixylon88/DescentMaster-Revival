@@ -575,6 +575,33 @@ static void schedule_checks(void)
         DMS_D1_ALLOCATION_UNKNOWN, NULL) == DMS_D1_SCHEDULE_INVALID, "null report");
 }
 
+static void homing_dot_checks(void)
+{
+    unsigned long f, got, expected;
+    for (f = 436UL; f <= 13107UL; ++f) {
+        expected = f <= 4096UL ? 61440UL :
+            49152UL + (16384UL * (65536UL - 4UL*f))/65536UL;
+        got = 0UL;
+        identity_expect(dms_d1_homing_retention_dot_limit(f, &got) &&
+            got == expected, "ordinary homing retention dot");
+    }
+    got = 77UL;
+    identity_expect(!dms_d1_homing_retention_dot_limit(435UL, &got) &&
+        got == 77UL, "below ordinary duration");
+    identity_expect(!dms_d1_homing_retention_dot_limit(13108UL, &got) &&
+        got == 77UL, "above ordinary duration");
+    identity_expect(!dms_d1_homing_retention_dot_limit(0UL, &got) &&
+        got == 77UL, "zero duration");
+    identity_expect(!dms_d1_homing_retention_dot_limit(0xffffffffUL, &got) &&
+        got == 77UL, "negative raw duration");
+    identity_expect(!dms_d1_homing_retention_dot_limit(4096UL, NULL),
+        "null retention output");
+    identity_expect(dms_d1_homing_retention_dot_limit(13107UL, &got) &&
+        59918UL >= got, "synthetic target retained at 5 Hz");
+    identity_expect(dms_d1_homing_retention_dot_limit(1092UL, &got) &&
+        59918UL < got, "same target fails retention dot at 60 Hz");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 1) {
@@ -588,6 +615,7 @@ int main(int argc, char **argv)
     weapon_relation_checks();
     weapon_pair_relation_checks();
     target_checks();
+    homing_dot_checks();
     reset(); expect(1, "base");
     ++checks;
     if (!dms_d1_object_live(&refs, 4U, 0U) ||

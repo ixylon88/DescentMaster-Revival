@@ -6779,6 +6779,106 @@ kompiliert, GCC 14.2/C89/UBSan und Python 3.12.16) bestanden.
 oder privater Spielstandtest und keine Änderung des C89-Kerns;
 CI-Status gesondert im PR.
 
+## Homing: eine explizit zeitabhängige Zielhaltung und ein zweiter Takt (PR #254)
+
+[PR #254](https://github.com/ixylon88/DescentMaster-Revival/pull/254)
+vertieft die FPS-Beobachtung aus #253. Überraschend: Es geht nicht
+nur um die pro Simulationsbesuch addierte Zielrichtung. Der Originalcode
+berechnet bei jedem gewöhnlichen Frame ausdrücklich einen anderen
+Mindestwert für den Richtungstest des bisherigen Ziels. Wir trennen
+Zielhaltung, Neusuche, Lenkung und Ausrichtung des sichtbaren Objekts.
+
+Sei Q=65536, F die rohe FrameTime und B=3Q/4=49152.
+[GAME.C 1324–1331](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1324-L1331)
+setzt den Mindest-Dot für F<=4096 auf 61440; für die längeren
+gewöhnlichen Frames vereinfacht sich der Festkommaausdruck exakt
+zu Q−F. Im gewöhnlichen Bereich F=436..13107 gilt damit insgesamt
+
+    Mindest-Dot = Q − max(F, 4096).
+
+Der dritte Quellzweig ab F=16384 wird in diesem Bereich nicht
+erreicht. Wichtig: Die tatsächlich ausgeführte Bedingung
+[LASER.C 514–524](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L514-L524)
+fordert **Dot >= Mindest-Dot**. Anders als der Kommentar in GAME.C
+vermuten lässt, ist der höhere Wert somit eine strengere
+Richtungsvoraussetzung. Ab nominal 16 Simulations-Hz (F<=4096)
+ist die Schwelle konstant, auch bei 60 und 120 Hz.
+
+Der Richtungstest für die Neusuche ist dagegen Dot > B, also
+streng größer als der unveränderliche Basiswert 0,75
+([LASER.C 565–598](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L565-L598),
+[622–668](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L622-L668)).
+Das gilt für die tatsächlich erreichten Winkeltests, nicht für den
+direkten Nichtspieler-Zielpfad. Weitere Auswahlkriterien (z. B.
+Tarnung, Sichtbarkeit und bei der vollständigen Suche Distanz)
+bleiben notwendig.
+
+![Dynamische Schwelle, synthetischer Zielvektor und getrennte Suchphasen](figures/d1-homing-retention-window.svg)
+
+Beispiel mit Blickrichtung (1,0,0) und Zielversatz (4,1,0):
+Der Quick-Betrag beträgt 4,375, die Festkommanormalisierung liefert
+den Dot-Rohwert 59918 (etwa 0,9143). Das ist wegen der
+[Quick-Normalisierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L631-L678)
+nicht der genaue geometrische Kosinus.
+
+| Nominale Simulationsrate | Mindest-Dot roh | Richtungstest der Zielhaltung |
+|---:|---:|---|
+| 5 Hz | 52429 | Bestanden |
+| 10 Hz | 58983 | Bestanden |
+| 15 Hz | 61167 | Nicht bestanden |
+| 16 Hz | 61440 | Nicht bestanden |
+| 60 Hz | 61440 | Nicht bestanden |
+| 120 Hz | 61440 | Nicht bestanden |
+
+Der gleiche modellierte Zielversatz passiert den statischen
+Richtungstest der Neusuche bei all diesen Raten. Das ist keine
+tatsächliche Zielerfassung. Die Zielhaltung prüft die Vorwärtsrichtung
+der Orientierungsmatrix statt des Geschwindigkeitsvektors; die
+Lenkung in #253 arbeitet dagegen mit dem Geschwindigkeitsvektor.
+Bei Polygonwaffen wird die sichtbare Ausrichtung in einem
+separaten Schritt mit Gewicht 8*FrameTime zur Geschwindigkeit
+hin geblendet ([LASER.C 889–906](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L889-L906)).
+
+**Auch die Viertelphase ist wichtig.** Wie bereits im Vertrag zum
+Waffenzielindex untersucht, sucht der Controller nach erfolgloser
+Zielhaltung nur, wenn (Slot XOR FrameCount) mod 4 = 0. Die
+Originalquelle erhöht FrameCount in
+[RENDER.C 1677–1689, 1756–1764](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L1756-L1764),
+nicht am Ende der physikalischen Integration. Bei hypothetischer
+naiver Verwendung eines Renderzählers, der bei jedem festen
+Simulationsbesuch bereits um zwei weitergelaufen ist, würden
+bei Startphase 0 die ungeraden Slot-Reste keine Neusuche erreichen.
+Bei vier Zählerschritten würde nur Rest 0 erreicht. Es ist
+eine Demonstration des Abtastproblems, kein gemessener Fehler in
+Descent-Win64. Ein fester Simulationstakt allein reicht daher
+nicht, wenn die spielmechanische Viertelphase weiterhin an der
+Bildausgabe hängt. Für moderne Portierungen sollten Spieltakt
+und spielmechanische Phase gemeinsam von der Präsentation entkoppelt
+werden.
+
+Zur Klarstellung: Der Kommentar in LASER.C 944 nennt noch eine
+halbe Sekunde, doch [LASER.H 218–224](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.H#L218-L224)
+definiert den geraden Flug mit Q/8=8192 (0,125 s). Der Vergleich
+ist strikt; bei exakter Gleichheit bleibt die Rakete gerade.
+Unser bestehender Phasendiagnostiker verwendete bereits den
+richtigen Wert.
+
+[Technischer Vertrag mit exakten Rohwerten, Quellblobs und
+Reproduktion](../file-formats/D1_HOMING_RETENTION_WINDOW.md),
+[unabhängiger Python-Rechenzeuge](../../modern/tools/verify_d1_homing_cadence.py).
+Neu ist ein isolierter C89-Prüfhelfer für den Mindest-Dot im
+gewöhnlichen FrameTime-Bereich; er bewertet weder die Sichtbarkeit
+noch die gesamte Zielhaltung. Er ändert keine Validierungssperre.
+Lokal GCC 14.2/C89/UBSan und Python 3.12.16: 12.883 native
+Objektprüfungen, 0 Fehler; 12.672 direkte C-Differenzvergleiche
+gegen den nicht vereinfachten Festkommaausdruck, sechs
+ungültige Aufrufe, acht Raten und drei Phasenmodelle;
+14 gepinnte Originalquellblobs und Arbeitsdateien stimmen überein.
+Der frühere Relationsoracle (24.168/24.480/256 Vergleiche) bleibt
+grün. CI separat, kein Spieltest und keine Schreibfreigabe.
+Die tatsächliche Lenkcharakteristik bei kontrollierten Originalspiel-
+und Simulationsraten bleibt offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

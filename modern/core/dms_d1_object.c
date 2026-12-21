@@ -212,6 +212,17 @@ DmsD1Identity dms_d1_weapon_reference(const unsigned char source[264],
     return slot_identity(index, count, target);
 }
 
+int dms_d1_homing_retention_dot_limit(unsigned long frame_time,
+    unsigned long *minimum_dot)
+{
+    if (!minimum_dot || frame_time < 436UL || frame_time > 13107UL)
+        return 0;
+    /* In raw 16.16, the middle branch simplifies exactly to Q-F.
+       The cap applies at and below F=Q/16. */
+    *minimum_dot = 65536UL - (frame_time < 4096UL ? 4096UL : frame_time);
+    return 1;
+}
+
 DmsD1TrackingPhase dms_d1_tracking_phase(const unsigned char source[264],
     unsigned int source_index, unsigned int count, int homing,
     unsigned long game_time, unsigned long frame_count, int cooperative,

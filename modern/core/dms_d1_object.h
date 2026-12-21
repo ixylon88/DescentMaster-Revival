@@ -143,6 +143,12 @@ typedef enum DmsD1TrackingPhase {
     DMS_D1_TRACK_SEARCH
 } DmsD1TrackingPhase;
 
+/* Raw minimum dot for RETAIN in ordinary D1 frame-time range.
+   This is strictly an angular prerequisite, not trackability or
+   acquisition. Failure leaves the output unchanged. */
+int dms_d1_homing_retention_dot_limit(unsigned long frame_time,
+    unsigned long *minimum_dot);
+
 DmsD1TrackingPhase dms_d1_tracking_phase(const unsigned char source[264],
     unsigned int source_index, unsigned int count, int homing,
     unsigned long game_time, unsigned long frame_count, int cooperative,
