@@ -1,6 +1,6 @@
 # D1 Registered v7: first player FVI wall-mask prerequisites
 
-Follow-up to [ordinary linear integration](D1_PLAYER_LINEAR_INTEGRATION.md)
+[PR #245](https://github.com/ixylon88/DescentMaster-Revival/pull/245), follow-up to [ordinary linear integration](D1_PLAYER_LINEAR_INTEGRATION.md)
 and the existing [visibility/mask research](D1_EXPLOSION_TARGET_UNION.md#exact-visibility-prerequisites-fvi-masks-and-wall-traversal-pr-174)
 for [issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
 This is a conditional, read-only qualification of arithmetic in the
@@ -170,6 +170,19 @@ source blobs and working files match. Prior 40000 face/point,
 The public box model is in Linux CI; native V2/V3
 preparation/activation and coherent V3 recovery extend the shared
 hold matrices for active negative radius and destination-mask failure.
+
+CI of implementation commit `5f7f02d925200153a1219948a441365e9f2ca050`:
+[modern GCC/Linux and MSVC/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043)
+and [legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666091)
+passed. The [Linux job log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043/job/156739810763)
+confirms 445/445 structure, 70/70 point, 62/62 arithmetic,
+72 FVI snapshot cases, 205 installation observations, 8000
+box and 101008 interior comparisons. The
+[MSVC job log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043/job/156739810161)
+confirms 445/445 structure, 70/70 point, 119/175 preparation
+and 123/200 activation observations (V2/V3, six additional
+holds in each), and 275 coherent V3 recovery observations
+(twelve additional holds).
 
 This does not qualify exact face/edge intersections with finite radius,
 object spheres, portal traversal/door state/retries, actual collision

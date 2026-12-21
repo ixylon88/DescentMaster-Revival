@@ -6001,8 +6001,9 @@ weitere Verbraucher und nachfolgende Frames bleiben
 offen. Keine neue private Referenzprüfung, kein
 Originalspiel-Laufzeittest, keine produktive Schreibfreigabe.
 
-### Erste FVI-Wandmasken: Mittelpunkt, Radius und mögliche Flächen
+### PR #245 – Erste FVI-Wandmasken: Mittelpunkt, Radius und mögliche Flächen
 
+[PR #245](https://github.com/ixylon88/DescentMaster-Revival/pull/245) ·
 [Formatvertrag](../file-formats/D1_PLAYER_FIRST_FVI_MASKS.md) ·
 [Reproduktion](../../modern/tools/README.md#d1-first-player-fvi-wall-masks) ·
 [Issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54).
@@ -6129,7 +6130,20 @@ Paar- und Stage-Prüfungen bestanden. Das neue
 Linux-CI; die nativen V2/V3-Präparations-/Aktivierungs-
 und kohärenten V3-Recovery-Matrizen erhalten
 zusätzliche Radius-/Masken-Holds. Abbildung gerendert
-und sichtbar geprüft.
+und sichtbar geprüft. CI des Implementierungs-Commits
+`5f7f02d925200153a1219948a441365e9f2ca050` bestanden:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666091).
+Das [Linux-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043/job/156739810763)
+bestätigt 445/445 Struktur-, 70/70 Punkt-, 62/62 Arithmetik-
+prüfungen, 72 neue Streaming-Fälle, 205 Installationsbeobachtungen,
+8000 Quader- und 101008 innere Punktvergleiche.
+Das [MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50790666043/job/156739810161)
+belegt 445/445 Struktur-, 70/70 Punktprüfungen, 119/175
+Präparations- und 123/200 Aktivierungsbeobachtungen (V2/V3),
+jeweils sechs zusätzliche Holds vor Erzeugung/Rotation,
+und 275 kohärente V3-Recovery-Beobachtungen (zwölf
+zusätzliche Holds in den drei Layouts für Save und Restore).
 
 Noch offen: tatsächliche Flächen-/Kantenschnittprüfung
 mit Radius, Objektkugeln, rekursive Traversierung
