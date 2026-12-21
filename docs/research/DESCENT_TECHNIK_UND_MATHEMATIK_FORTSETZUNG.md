@@ -6879,6 +6879,111 @@ grün. CI separat, kein Spieltest und keine Schreibfreigabe.
 Die tatsächliche Lenkcharakteristik bei kontrollierten Originalspiel-
 und Simulationsraten bleibt offen.
 
+## Homing-Lenkung: Warum mehr Simulationsbesuche anders lenken (PR #255)
+
+[PR #255](https://github.com/ixylon88/DescentMaster-Revival/pull/255)
+untersucht nach der Zielhaltung aus #254 die eigentliche
+Richtungskorrektur bei bereits ausgewähltem Ziel. Das ist
+keine Nachbildung der Zielsuche oder eine Originalspielmessung.
+Der ursprüngliche Controller quick-normalisiert die aktuelle
+Geschwindigkeit und Richtung zum Ziel und addiert letztere
+einmal (Polygonwaffenressource) oder zweimal (Nicht-Polygon).
+Danach wird die Summe quick-normalisiert und mit der
+gegebenenfalls erhöhten Geschwindigkeit skaliert.
+[LASER.C 967–987](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L967-L987),
+Blob `4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647`;
+[Quick-Normalisierung](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L631-L678),
+Blob `7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4`.
+
+Geometrisch anschaulich ist das zunächst bei idealen
+euklidischen Einheitsvektoren u (Geschwindigkeitsrichtung) und
+t (Zielrichtung). Ist theta der Winkel zu t, lautet der
+Restwinkel nach der Vektoraddition
+
+    theta_neu = atan2(sin(theta), k + cos(theta)),
+
+wobei k die Anzahl der addierten Zielvektoren ist. Für k=1
+halbiert sich der Winkel bei weniger als 180 Grad; für k=2
+nähert sich der Restwinkel bei kleinen Winkeln ungefähr
+einem Drittel des alten. Das ist die geometrische Intuition,
+**nicht** die bitgenaue ursprüngliche Quick-Normalisierung.
+Bei exakt entgegengesetzten Achsenrichtungen ergibt k=1
+den Nullvektor ohne definierte Richtung, k=2 hingegen den
+Zielvektor; ob diese Situation bei erreichter Zielauswahl
+vorkommt, ist offen.
+
+![Vektoraddition, Restwinkel und zusätzlicher Lebenszeitabzug bei gleicher Zeit](figures/d1-homing-direction-cadence.svg)
+
+Unser isolierter Rechenzeuge beginnt mit Geschwindigkeit
+(0,8Q,0), Zielversatz (Q,0,0) und Ressourcen-Höchstgeschwindigkeit
+8Q bei Q=65536. Das Ziel bleibt in diesem Modell unverändert,
+die Position wird nicht fortgeschrieben. Auf exakt 4369 rohe
+Zeiteinheiten (knapp 0,067 s) teilen wir 1, 2, 4, 8 oder 10
+Besuche auf. Die Geschwindigkeitsrichtung jedes Besuchs geht
+in den nächsten ein. Wir modellieren die tatsächlich
+erreichten Quick-Festkommaregeln einschließlich Division und
+Skalierung; Winkel werden nur für die Darstellung abgeleitet.
+
+| Nominale Simulationsrate | Besuche | Restwinkel, k=1 | Restwinkel, k=2 |
+|---:|---:|---:|---:|
+| 15 Hz | 1 | 45,000000° | 26,565051° |
+| 30 Hz | 2 | 22,833467° | 8,426956° |
+| 60 Hz | 4 | 5,375858° | 0,897726° |
+| 120 Hz | 8 | 0,324950° | 0,010384° |
+| 150 Hz | 10 | 0,080372° | 0,000000° |
+
+Bei gleicher Zeit und demselben Ziel ist der Restwinkel
+also sehr verschieden. Die Zweifachaddition erklärt in
+diesem Modell die stärkere Annäherung; Anzahl der
+Simulationsbesuche und Gewicht sind getrennte Größen.
+
+**Ein weiterer Effekt: Lebenszeit.** Vor der Richtungsänderung
+berechnet der Controller den Dot-Wert d von u und t, dann
+A=abs(Q−d). Bei A<=Q/8 gibt es keinen zusätzlichen Abzug.
+Andernfalls wird der Betrag auf Q/4 begrenzt und mit 16
+und FrameTime skaliert. Das ergibt bei Erreichen der
+Obergrenze genau 4*FrameTime, nicht 2*FrameTime, wie ein
+Quellkommentar vermuten lässt.
+[LASER.C 989–1000](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L989-L1000).
+Obwohl hier FrameTime tatsächlich eingeht, ändert sich
+der zusätzliche Lebenszeitabzug mit der Besuchsrate, weil
+die Richtungsabweichung unterschiedlich schnell abnimmt.
+
+| Nominale Rate | Zusatzabzug k=1 (roh) | Zusatzabzug k=2 (roh) |
+|---:|---:|---:|
+| 15 Hz | 17476 | 17476 |
+| 30 Hz | 17476 | 14257 |
+| 60 Hz | 11122 | 7130 |
+| 120 Hz | 5563 | 3567 |
+| 150 Hz | 4449 | 2852 |
+
+Bei k=1 sind es in diesem Beispiel etwa 0,170 s zusätzlicher
+Abzug bei 60 Hz, aber nur 0,085 s bei 120 Hz. Bei k=2 sind
+es rund 0,109 s bzw. 0,054 s. Das ist nicht die tatsächliche
+Nutzungsdauer einer Rakete, denn die gewöhnliche Alterung,
+Zielbewegung, Sichtbarkeit, Wand- und Objektkollisionen und
+spätere Physik bleiben ausgeschlossen. Eine höhere
+Simulationsrate verschärft hier die Lenkcharakteristik und
+reduziert den Zusatzabzug; diese Richtung des Effekts ist
+nicht als allgemeine Aussage über reales Spielverhalten zu
+übertragen. Mit festen Simulationsbesuchen bleibt dieser
+Mechanismus von der Präsentationsrate getrennt; die
+gewählte Simulationsrate ist selbst eine Kompatibilitätsfrage.
+
+[Technischer Vertrag mit exakten Rohwerten, Quellen und
+Reproduktion](../file-formats/D1_HOMING_DIRECTION_CADENCE.md),
+[unabhängiger Python-Rechenzeuge](../../modern/tools/verify_d1_homing_direction.py).
+Lokal: zehn exakte Zeitpartitionsergebnisse, 24
+Lebenszeitgrenzen, acht Gleich-/Gegenrichtungsfälle und sechs
+Geschwindigkeitsgrenzen, 5000 beschränkte vorzeichenbehaftete
+Vektorbesuche. 118.395 Vergleiche der erreichten Rechenoperationen
+gegen die vorhandenen, frisch kompilierten C89-Helfer
+(GCC 14.2/UBSan, Python 3.12.16); 13 Originalquellblobs
+und Arbeitsdateien stimmen überein. Reiner Python-Lauf
+ebenfalls bestanden. Kein C89-Produktionspfad geändert,
+keine neue Validierung oder Schreibfreigabe. Keine
+Originalspiel-/Privatdatenprüfung; CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
