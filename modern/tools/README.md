@@ -3847,3 +3847,23 @@ V3 coherent receipt recovery adds six. See the
 for exact source blobs, sequential-state bounds, and the conditional
 snapshot assumptions. No private inputs, full simulation or new
 production write support.
+
+
+### D1 ordinary player rotation integration regression
+
+Reuse the strict C89/UBSan builds and seven local regression commands
+in the [resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+In addition run the existing normal unit tests and the normal/distance
+oracle (verify_d1_normals.py) against the shared arithmetic implementation.
+
+GCC 14.2.0/UBSan: 445/445 structure checks, 47/47 normal/shared-arithmetic
+checks, 163 installation observations (eight new holds and six new
+incomplete controls), 61 new streaming cases. The Python oracle
+exhausts the normal FrameTime range for two safe signed endpoint
+witnesses and their adjacent overflowing values. The native V2/V3
+preparation and activation matrices each add three preflight holds,
+and coherent V3 receipt recovery adds six. See the
+[ordinary rotation contract](../../docs/file-formats/D1_PLAYER_ROTATION_INTEGRATION.md)
+for exact source blobs, the longest-prefix proof and conditional
+snapshot assumptions. No private inputs, full simulation or new
+production write support.

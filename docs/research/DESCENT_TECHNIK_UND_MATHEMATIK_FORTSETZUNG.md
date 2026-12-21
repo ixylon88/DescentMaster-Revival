@@ -5544,6 +5544,84 @@ Nächster konkreter Verbraucher: die gewöhnliche
 Rotationsintegration des Spielerschiffs mit reziproker Masse,
 Rotationsbeschleunigung, Drag und Bankwinkel.
 
+## D1: Normale Rotationsintegration des lokalen Spielers (PR #241)
+
+[PR #241](https://github.com/ixylon88/DescentMaster-Revival/pull/241).
+Der Countdown-Rotationsimpuls ist nicht der einzige Verbraucher der
+Rotationsgeschwindigkeit. Schon die normale Physik integriert sie in
+Schritten von 1/64 s. Die genaue Quelltextbindung (DOS-Revision
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`, PHYSICS.C 450–549,
+FIX.H/FIX.INC, GAME.C und VECMAT.ASM mit exakten Blob-IDs) und die
+Datensatzoffsets stehen im
+[Rotationsintegrationsvertrag](../file-formats/D1_PLAYER_ROTATION_INTEGRATION.md).
+
+Sei Q = 65536, M(a,b) = floor(ab/Q). Für die aktive Drehbewegung
+des referenzierten lokalen Physik-Spielers bei nichtverschwindendem
+Drag gilt D = trunc(5·drag/2); der vorangehende Faktor 5 darf
+nicht überlaufen. Das gewöhnliche kontraktive Profil beschränkt
+den positiven Rohwert des Drag auf 1 bis 26214 (0 < D < Q).
+Andere darstellbare Werte werden als nicht unterstützt gehalten,
+nicht als erwiesen korrumpiert. Ist das Schubflag gesetzt, gilt:
+
+    B = floor(Q²/mass)
+    a = M(rotthrust,B)
+
+Die Reziprokdivision der Engine benötigt einen darstellbaren
+vorzeichenbehafteten Quotienten: mass = −1, 0, 1, 2 scheitert;
+−2 ist rechnerisch darstellbar, aber negative Masse liegt außerhalb
+des normalen Profils. Für mass ≥ 3 lässt sich der Quotient mit dem
+Rest der Division von UINT32_MAX exakt in C89 bilden. Die Prüfung
+verwendet die bereits für die Geometrie geprüfte Multiplikation.
+
+Für F = FrameTime, N = floor(F/1024), r = F mod 1024, k = 64·r
+berechnet die Engine jede der drei Achsen getrennt:
+
+    v_(i+1) = M(v_i + a, Q−D)
+    v_out   = M(v_N + M(a,k), Q−M(k,D))
+
+Alle Skalierungen kontrahieren in diesem Profil; zu prüfen sind
+also insbesondere die Additionen. Bei F_max = 13107 entstehen zwölf
+volle Schritte und ein Rest von 819. Jeder kürzere Frame ist
+ein Präfix derselben vollen Schritte und eine Teiladdition zwischen
+0 und a; beim zwölften Schritt liegt der Rest zwischen 0 und dem
+bereits geprüften maximalen Rest. Damit genügt der längste Pfad für
+alle gewöhnlichen F von 436 bis 13107, ohne zehntausend C89-Läufe.
+Ohne Schubflag werden nur kontraktive Faktoren multipliziert;
+Reziprokmasse und Schubaddition sind dann nicht Teil dieses Zweigs.
+
+![Rotationsintegration mit geprüftem Präfix und verbleibendem Teilschritt](figures/d1-player-rotation-integration.svg)
+
+Ein exakter Grenzfall: mass = Q, drag = 1, a = 100000 und
+v = 2146990032 bestehen den gesamten Zeitbereich. Ein einziges
+zusätzliches Rohwert-Inkrement überläuft erst bei F = 13107
+in der letzten Teiladdition; die zwölf Vollschritte bestehen.
+Der negative Gegenfall ist v = −2146990020 und v−1.
+Die unabhängige Python-Referenz prüft jeweils den gesamten
+zulässigen F-Bereich. Lokale GCC/C89/UBSan-Prüfung: 445/445
+Struktur-, 47/47 Normalen-/Arithmetikeinzelprüfungen, 61 neue
+Streaming-Fälle, 163 Installationsbeobachtungen (8 neue Holds,
+6 neue Incomplete-Kontrollen). Geometriemodell: 20000 Normalen- und
+40000 Distanzvergleiche; 15/15 Seiten- und 59/59 Punkttests.
+Die nativen V2/V3-Präparations- und Aktivierungsmatrizen ergänzen
+je drei Holds, die kohärente V3-Receipt-Recovery sechs.
+CI des Implementierungs-Commits `76f9d89f14dacf16d635047005797b50c2245f95`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608276)
+bestanden. Das
+[MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50766608074/job/156658777925)
+belegt 101/157 Präparations- und 105/182 Aktivierungsbeobachtungen
+(V2/V3, jeweils drei zusätzliche Holds vor Erzeugung/Rotation)
+sowie 239 kohärente V3-Recovery-Beobachtungen (sechs neue Holds).
+
+Grenze der Aussage: Nur gespeicherte Eingänge, nicht die tatsächliche
+Steuerung nach dem nächsten Control-Aufruf. Die 16-Bit-Winkelphase,
+Banking, Orientierungs- und Normalisierungsmatrizen sowie die
+Kopplung an den späteren Countdown-Impuls bleiben offen. Der
+Banking-Sollwert ist −M(rotvel.y,0x2762), der maximale Rollschritt
+M(0x2000,F) ≤ 1638. Winkelverengung darf nicht ohne Untersuchung
+der Kreissemantik als Korruption gelten. Keine neuen Originalspiel-
+oder privaten Referenztests und keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

@@ -596,6 +596,143 @@ def reactor_rotation_self_test(exe):
     print(f'{cases} reactor rotation integration cases; independent RNG endpoint and byte preservation checks passed')
 
 
+def rotation_input(data, *, mass=U, drag=1, flags=0x40,
+                   velocity=(1,0,0), thrust=(0,0,0), movement=1,
+                   pending=False, slot=0):
+    """Independent packed-object fixture; no real game data."""
+    raw = bytearray(data)
+    obj = FIXED_END+4+264*slot
+    raw[obj+11] = movement
+    if pending:
+        raw[obj+13] |= 2
+    struct.pack_into('<ii', raw, obj+118, mass,drag)
+    struct.pack_into('<6i', raw, obj+130, *velocity, *thrust)
+    struct.pack_into('<H', raw, obj+156, flags)
+    return raw
+
+
+def ordinary_rotation_self_test(exe):
+    """Exact Python frame oracle differs from the C prefix proof."""
+    mi,ma = -(1 << 31),(1 << 31)-1
+    drag_error = 'player rotation drag arithmetic'
+    drag_profile = 'player rotation damping profile'
+    mass_error = 'player rotation mass reciprocal'
+    mass_profile = 'player rotation mass profile'
+    accel_error = 'player rotation acceleration arithmetic'
+    integrate_error = 'player rotation integration arithmetic'
+
+    def frame_ok(v, torque, time):
+        # Independent frame evaluation for mass Q, drag raw 1.
+        count,rem = divmod(time,1024)
+        for _ in range(count):
+            v += torque
+            if not mi<=v<=ma:
+                return False
+            v = v*(U-2)//U
+        k = rem*U//1024
+        v += k*torque//U
+        if not mi<=v<=ma:
+            return False
+        return mi<=v*(U-k*2//U)//U<=ma
+
+    def boundary(torque):
+        # Inverse search for an exact last-residual overflow witness.
+        lo,hi = (0,ma) if torque>0 else (mi,0)
+        while lo<hi:
+            mid = (lo+hi+1)//2 if torque>0 else (lo+hi)//2
+            if frame_ok(mid,torque,13107):
+                if torque>0:
+                    lo=mid
+                else:
+                    hi=mid
+            elif torque>0:
+                hi=mid-1
+            else:
+                lo=mid+1
+        return lo
+
+    base,pig,rdl,_,_,_ = fixture(3)
+    cases = 0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l = (Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig)
+        l.write_bytes(rdl)
+        end = FIXED_END+4+264
+        passed = (0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
+
+        def trial(section=None, code=7, **kwargs):
+            nonlocal cases
+            raw=rotation_input(base,**kwargs)
+            s.write_bytes(raw)
+            result=run(exe,s,p,l,locate=True)
+            expected=(code,section,end,(0,)*16) if section else passed
+            assert result==expected,(kwargs,result,expected)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+
+        # Exact multiply-by-five boundaries separate arithmetic from
+        # the ordinary nonnegative contraction profile.
+        for drag,section,code in (
+                (mi,drag_error,7),(-429496730,drag_error,7),
+                (-429496729,drag_profile,3),(-1,drag_profile,3),
+                (0,None,0),(1,None,0),(26214,None,0),
+                (26215,drag_profile,3),(429496729,drag_profile,3),
+                (429496730,drag_error,7),(ma,drag_error,7)):
+            trial(section,code,drag=drag)
+        for mass,section,code in ((mi,mass_profile,3),(-2,mass_profile,3),
+                (-1,mass_error,7),(0,mass_error,7),(1,mass_error,7),
+                (2,mass_error,7),(3,None,0),(U,None,0),(ma,None,0)):
+            trial(section,code,mass=mass)
+        # Inactive union and inactive inner-branch controls.
+        trial(movement=0,mass=0,drag=ma)
+        trial(movement=3,mass=0,drag=ma)
+        trial(pending=True,mass=0,drag=ma)
+        trial(velocity=(0,0,0),thrust=(0,0,0),mass=0,drag=ma)
+        trial(drag=0,mass=0,thrust=(ma,mi,ma))
+        trial(flags=0,mass=0,velocity=(mi,ma,mi),thrust=(ma,mi,ma))
+        trial(flags=1,drag=0,mass=0,velocity=(mi,ma,mi))
+        trial(slot=1,mass=0,drag=ma)  # not the referenced player
+        # Rotthrust alone activates the outer branch, and reciprocal
+        # is evaluated even if no full FT step is required.
+        trial(mass_error,mass=0,velocity=(0,0,0),thrust=(1,0,0))
+        for axis in range(3):
+            for torque in (-100000,100000):
+                tv=[0,0,0]; tv[axis]=torque
+                trial(accel_error,mass=3,thrust=tv)
+            for value,torque in ((mi,-1),(ma,1)):
+                vv=[0,0,0]; tv=[0,0,0]
+                vv[axis]=value; tv[axis]=torque
+                trial(integrate_error,velocity=vv,thrust=tv)
+        # A saved value can survive all 12 full steps, then overflow
+        # only at the largest residual (FrameTime=13107). Exhaust
+        # every legal FrameTime for the independently found endpoint.
+        for torque in (100000,-100000):
+            limit=boundary(torque)
+            bad=limit+(1 if torque>0 else -1)
+            assert all(frame_ok(limit,torque,f) for f in range(436,13108))
+            assert all(frame_ok(bad,torque,f) for f in range(436,13107))
+            assert not frame_ok(bad,torque,13107)
+            for axis in range(3):
+                vv=[0,0,0]; tv=[0,0,0]; tv[axis]=torque
+                vv[axis]=limit
+                trial(velocity=vv,thrust=tv)
+                vv[axis]=bad
+                trial(integrate_error,velocity=vv,thrust=tv)
+        # Fractional reciprocals: negative fixed products floor rather
+        # than truncate, so +/-1 raw torque differs at double mass.
+        trial(mass=2*U,velocity=(ma,0,0),thrust=(1,0,0))
+        trial(integrate_error,mass=2*U,velocity=(mi,0,0),thrust=(-1,0,0))
+        trial(integrate_error,mass=U//2,velocity=(ma-1,0,0),thrust=(1,0,0))
+        trial(integrate_error,mass=U//2,velocity=(mi+1,0,0),thrust=(-1,0,0))
+        trial(mass=U//2,drag=26214,velocity=(0,0,0),thrust=(100000,-100000,100000))
+        trial(mass=3,drag=26214,velocity=(0,0,0),thrust=(1,-1,1))
+        # Damping contracts even an extreme negative value; positive
+        # mass and zero torque require no additional signed headroom.
+        trial(velocity=(mi,ma,mi),drag=26214)
+        trial(velocity=(mi,ma,mi),drag=1)
+    print(f'{cases} ordinary rotation integration cases; exhaustive legal FrameTime witnesses and byte preservation passed')
+
+
 def boss_self_test(exe):
     save, pig, rdl, _, _, _ = fixture(3)
     boss = len(save)-MAP_BYTES-FOOTER_BYTES-52
@@ -2067,6 +2204,7 @@ def main():
         review_self_test(exe)
         reactor_self_test(exe)
         reactor_rotation_self_test(exe)
+        ordinary_rotation_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

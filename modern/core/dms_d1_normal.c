@@ -200,8 +200,10 @@ static int rational(long a, long b, long den, long *out)
     return 1;
 }
 
-static int sum32(long a, long b, long *out)
+int dms_d1_add32(long a, long b, long *out)
 {
+    if (!out || a < MIN32 || a > MAX32 || b < MIN32 || b > MAX32)
+        return 0;
     if ((b > 0L && a > MAX32-b) || (b < 0L && a < MIN32-b)) return 0;
     *out = a+b;
     return 1;
@@ -209,11 +211,15 @@ static int sum32(long a, long b, long *out)
 
 /* Unlike the saturating dot, SHRD fixed multiplication narrows to 32
    bits. Refuse a product whose mathematical shifted value would wrap. */
-static int fixed_checked(long a, long b, long *out)
+int dms_d1_mul_fixed32(long a, long b, long *out)
 {
-    Wide p = product(a,b);
-    unsigned long hi = p.hi >> 16;
-    unsigned long lo = ((p.hi & 65535UL) << 16) | (p.lo >> 16);
+    Wide p;
+    unsigned long hi, lo;
+    if (!out || a < MIN32 || a > MAX32 || b < MIN32 || b > MAX32)
+        return 0;
+    p = product(a,b);
+    hi = p.hi >> 16;
+    lo = ((p.hi & 65535UL) << 16) | (p.lo >> 16);
     if (p.hi & 0x80000000UL) {
         if (hi != 65535UL || lo < 0x80000000UL) return 0;
         *out = -1L - (long)((~lo) & MASK32);
@@ -269,7 +275,7 @@ DmsD1Intersection dms_d1_plane_intersection(const long a[3], const long b[3],
             return DMS_D1_INTERSECTION_NONE;
     }
     for (j=0U;j<3U;++j) {
-        if (!rational(d[j],num,den,&step) || !sum32(a[j],step,&result.point[j]))
+        if (!rational(d[j],num,den,&step) || !dms_d1_add32(a[j],step,&result.point[j]))
             return DMS_D1_INTERSECTION_UNSUPPORTED;
     }
     result.fraction = k;
@@ -301,7 +307,7 @@ int dms_d1_projected_edges(const long vertices[], unsigned int count,
             !difference(point[j],vertices[3U*e+j],&v) ||
             !difference(vertices[3U*f+i],vertices[3U*e+i],&x) ||
             !difference(vertices[3U*f+j],vertices[3U*e+j],&y) ||
-            !fixed_checked(u,y,&p) || !fixed_checked(v,x,&q) ||
+            !dms_d1_mul_fixed32(u,y,&p) || !dms_d1_mul_fixed32(v,x,&q) ||
             !difference(p,q,&det)) return 0;
         if (det < 0L) result |= 1U << e;
     }

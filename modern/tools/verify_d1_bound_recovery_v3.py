@@ -14,7 +14,7 @@ from verify_d1_archive_edits import edit
 from verify_d1_bound_recovery import (LEAVES, RECEIPT, api, bound, identity,
                                       open_handle, receipt_bytes, replace_file, rewrite)
 from verify_d1_bound_recovery_v2 import review
-from verify_d1_installation import countdown_fixture, header, hog
+from verify_d1_installation import countdown_fixture, ordinary_rotation_fixture, header, hog
 from verify_d1_installation_review import MODES
 from verify_d1_integrated_resources import valid_pig
 from verify_d1_prepare_receipt_v2 import commands, oracle, oracle_v3, run
@@ -84,6 +84,9 @@ def synthetic(exe):
                     left, reactor_rdl = countdown_fixture(0, 1)
                     _, right, _ = edit(left, groups, noop)
                     (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL', reactor_rdl))
+                elif profile == 'ordinary-rotation':
+                    left, _ = ordinary_rotation_fixture()
+                    _, right, _ = edit(left, groups, noop)
                 slot.write_bytes(left)
                 if restore:
                     source.write_bytes(right)
@@ -249,6 +252,14 @@ def synthetic(exe):
                       expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
                                 'resources': '0/0'},
                       category='coherent receipt rotation held')
+        rotation_mass = FIXED_END+4+118
+        for state in range(3):
+            for restore in (False, True):
+                trial(5, state=state, restore=restore, profile='ordinary-rotation',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,rotation_mass,0),
+                      expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                'resources': '0/0'},
+                      category='coherent receipt ordinary rotation held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),

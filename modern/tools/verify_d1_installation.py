@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -67,6 +67,11 @@ def countdown_fixture(turbo, destroyed, reactor=True, *, elapsed=0, difficulty=0
     if reactor:
         struct.pack_into('<i', data, timer+8+4+42+4+20, elapsed)
     return bytes(data), rdl
+
+
+def ordinary_rotation_fixture(**kwargs):
+    raw, _, rdl, _, _, _ = fixture()
+    return bytes(rotation_input(header(raw), **kwargs)), rdl
 
 
 def timing_witness():
@@ -291,6 +296,31 @@ def synthetic(exe):
         rotation_trial(30,((1 << 31)-1,0,0),turbo=1,reject=True)
         rotation_trial(30,((1 << 31)-1,0,-(1 << 31)),destroyed=0)
         rotation_trial(30,((1 << 31)-1,0,-(1 << 31)),reactor=False)
+        for kwargs,section,code in (
+                ({'mass':0},'player rotation mass reciprocal',7),
+                ({'mass':2},'player rotation mass reciprocal',7),
+                ({'mass':-2},'player rotation mass profile',3),
+                ({'mass':3},None,0),
+                ({'mass':0,'flags':0},None,0),
+                ({'drag':429496730},'player rotation drag arithmetic',7),
+                ({'drag':26215},'player rotation damping profile',3),
+                ({'drag':26214},None,0),
+                ({'mass':3,'thrust':(100000,0,0)},'player rotation acceleration arithmetic',7),
+                ({'velocity':((1<<31)-1,0,0),'thrust':(1,0,0)},'player rotation integration arithmetic',7),
+                ({'velocity':(2146990032,0,0),'thrust':(100000,0,0)},None,0),
+                ({'velocity':(2146990033,0,0),'thrust':(100000,0,0)},'player rotation integration arithmetic',7),
+                ({'velocity':(0,0,0),'drag':429496730},None,0),
+                ({'movement':0,'mass':0,'drag':429496730},None,0)):
+            mutant,level=ordinary_rotation_fixture(**kwargs)
+            s.write_bytes(mutant)
+            l.write_bytes(level)
+            if section:
+                trial(5,1,2,code,0,section)
+                assert direct(exe,s,p,l)==(2,3,code,0)
+                stats['ordinary rotation holds']+=1
+            else:
+                accepted(1,l)
+                stats['ordinary rotation controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

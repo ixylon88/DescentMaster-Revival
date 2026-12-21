@@ -7,6 +7,12 @@
    successful calculation, not a geometric validity verdict. */
 int dms_d1_normal(const long a[3], const long b[3], const long c[3], long out[3]);
 
+/* Shared raw signed-32 arithmetic. Multiply/shift models IMUL + SHRD
+   (floor, not truncation), refusing wrap. Return 0 on invalid operands
+   or unrepresentable result; out is unchanged on failure. */
+int dms_d1_add32(long a, long b, long *out);
+int dms_d1_mul_fixed32(long a, long b, long *out);
+
 /* Plane distance with a modeled normal (components in [-65536,65536]).
    Reject unrepresentable coordinate differences, saturate the dot result. */
 int dms_d1_plane_distance(const long normal[3], const long origin[3],

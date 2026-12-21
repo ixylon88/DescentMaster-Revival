@@ -344,6 +344,13 @@ also reserves asymmetric signed headroom in X/Z for the current
 seconds word and consecutive active stations. Earlier movement and
 future frames are not simulated; no write authorization.
 
+The [ordinary player rotation integration predicate](docs/file-formats/D1_PLAYER_ROTATION_INTEGRATION.md)
+checks reciprocal mass, rotational acceleration and every ordinary
+FrameTime using at most twelve full steps plus one partial step per
+axis. It distinguishes arithmetic failures from unsupported
+noncontractive profiles. The saved inputs are checked conditionally;
+banking, orientation and the later actual rumble input remain open.
+
 **Next steps, in proposed order:**
 
 1. Qualify remaining semantic predicates within the
@@ -351,7 +358,7 @@ future frames are not simulated; no write authorization.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with ordinary rotation integration and other physics/timer arithmetic;
+   Continue with bank-angle and orientation arithmetic, then other physics/timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.
