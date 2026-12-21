@@ -349,7 +349,12 @@ checks reciprocal mass, rotational acceleration and every ordinary
 FrameTime using at most twelve full steps plus one partial step per
 axis. It distinguishes arithmetic failures from unsupported
 noncontractive profiles. The saved inputs are checked conditionally;
-banking, orientation and the later actual rumble input remain open.
+the later actual rumble input remains open. The
+[banking and orientation multiplication contract](docs/file-formats/D1_PLAYER_BANKING_ORIENTATION.md)
+now distinguishes cyclic 16-bit phase narrowing from arithmetic
+overflow, and qualifies a conservative weighted row budget for up
+to three orientation products. Matrix normalization and degenerate
+bases remain open.
 
 **Next steps, in proposed order:**
 
@@ -358,7 +363,7 @@ banking, orientation and the later actual rumble input remain open.
    The user-selected installation is a validation context, not proof
    of historical origin. Fail closed on incompatible, unknown or
    unsupported data; never guess or silently try another installation.
-   Continue with bank-angle and orientation arithmetic, then other physics/timer arithmetic;
+   Continue with orientation normalization and fallback, then other physics/timer arithmetic;
    qualification is not implied by the absence of a cheat flag.
 2. Set archive-capacity and retention rules, filesystem capability
    boundaries and process-abort versus power-loss guarantees.

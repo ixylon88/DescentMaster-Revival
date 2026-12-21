@@ -260,6 +260,14 @@ def synthetic(exe):
                       expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
                                 'resources': '0/0'},
                       category='coherent receipt ordinary rotation held')
+        rotation_orientation = FIXED_END+4+30
+        for state in range(3):
+            for restore in (False, True):
+                trial(5, state=state, restore=restore, profile='ordinary-rotation',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,rotation_orientation,0x7fffffff),
+                      expected={'evidence': 1, 'pair': 3, 'pending': '3/3',
+                                'resources': '0/0'},
+                      category='coherent receipt orientation profile held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),

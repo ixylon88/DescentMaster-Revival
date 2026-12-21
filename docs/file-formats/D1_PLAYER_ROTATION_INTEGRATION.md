@@ -184,7 +184,7 @@ All twelve new native preflight holds preceded creation or rotation;
 all six coherent-receipt cases held. No original-game or new private
 reference tests.
 
-Next: qualify bank-angle conversion and the orientation matrix
-consumers; connect later control/rotation/rumble predicates only
-when their assumptions are established. Linear integration and
-other object roles remain separate. No full physics qualification.
+Continued in [cyclic banking and orientation multiplication](D1_PLAYER_BANKING_ORIENTATION.md).
+The next open orientation consumer is normalization and fallback;
+actual combined control/rotation/rumble, linear integration and other
+object roles remain separate. No full physics qualification.

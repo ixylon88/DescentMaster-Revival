@@ -321,6 +321,32 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['ordinary rotation controls']+=1
+        # Matrix multiplication envelope: hold the insufficient profile,
+        # not every representable angle wrap or dormant orientation word.
+        ma=(1<<31)-1
+        for kwargs,reject in (
+                ({'orientation':(ma,0,0,0,0,0,0,0,0)},True),
+                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'bank':0},False),
+                ({'orientation':(ma//2+1,0,0,0,0,0,0,0,0),'bank':0},True),
+                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'bank':-32768},True),
+                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':0x41},True),
+                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':1,'drag':0},True),
+                ({'orientation':(ma//2,0,0,0,0,0,0,0,0),'flags':0,'drag':0},False),
+                ({'orientation':(ma,)*9,'velocity':(0,0,0),'bank':-32768},False),
+                ({'orientation':(ma,)*9,'pending':True},False),
+                ({'orientation':(ma,)*9,'slot':1},False),
+                ({'orientation':(U,0,0,0,U,0,0,0,U),'bank':-32768,
+                  'velocity':(-(1<<31),ma,ma),'flags':1,'drag':0},False)):
+            mutant,level=ordinary_rotation_fixture(**kwargs)
+            s.write_bytes(mutant)
+            l.write_bytes(level)
+            if reject:
+                trial(5,1,2,3,0,'player orientation multiplication profile')
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['orientation profile holds']+=1
+            else:
+                accepted(1,l)
+                stats['orientation profile controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

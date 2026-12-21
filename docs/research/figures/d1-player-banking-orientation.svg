@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680">
+ <defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#435a73"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#19344e;font-size:17px}.title{font-size:24px;font-weight:bold}.b{font-weight:bold}.small{font-size:15px}.card{fill:white;stroke:#89a3b8;stroke-width:1.5}.blue{fill:#e2eef8;stroke:#6f99bd;stroke-width:1.5}.green{fill:#e2f1e7;stroke:#71a58a;stroke-width:1.5}.amber{fill:#fff0d9;stroke:#c99551;stroke-width:1.5}.arrow{fill:none;stroke:#435a73;stroke-width:2;marker-end:url(#arrow)}</style>
+ </defs>
+ <rect width="1000" height="680" rx="14" fill="#f6f9fc"/>
+ <text x="30" y="39" class="title">Banking: Kreisphase und Matrixmultiplikation</text>
+ <rect x="30" y="60" width="940" height="235" rx="10" class="card"/>
+ <text x="50" y="88" class="b">16-Bit-Phase · Q = 65536 entspricht einem Vollkreis</text>
+ <circle cx="191" cy="189" r="73" fill="#e2eef8" stroke="#6f99bd" stroke-width="2"/>
+ <path d="M191 116 A73 73 0 0 0 118 189" class="arrow"/>
+ <path d="M118 189 A73 73 0 0 0 191 262" class="arrow"/>
+ <circle cx="264" cy="189" r="5" fill="#435a73"/><circle cx="118" cy="189" r="5" fill="#c99551"/>
+ <circle cx="191" cy="116" r="4" fill="#435a73"/><circle cx="191" cy="262" r="4" fill="#435a73"/>
+ <text x="191" y="109" text-anchor="middle" class="small">+16384</text>
+ <text x="191" y="283" text-anchor="middle" class="small">−16384</text>
+ <text x="276" y="194" class="small">0</text>
+ <path d="M112 182 L92 166 L63 166" stroke="#c99551" fill="none" stroke-width="1.5"/>
+ <text x="48" y="157" class="small">±½</text>
+ <rect x="333" y="108" width="615" height="77" rx="8" class="green"/>
+ <text x="353" y="134" class="b">+32767 → −32768: genau ein Winkelschritt</text>
+ <text x="353" y="160" class="small">d = A(Ziel − alt) = +1 · keine arithmetische Korruption</text>
+ <rect x="333" y="196" width="615" height="78" rx="8" class="blue"/>
+ <text x="353" y="222" class="b">Bank schrittweise zum Ziel</text>
+ <text x="353" y="248" class="small">c = ⌊F/8⌋ ∈ [54,1638] · s = clamp(d, −c, c) · neu = A(alt+s)</text>
+ <rect x="30" y="308" width="940" height="180" rx="10" class="card"/>
+ <text x="50" y="337" class="b">Eine mathematische Zeile (r,u,f) · Orientierung ist spaltenweise gespeichert</text>
+ <rect x="51" y="353" width="264" height="97" rx="8" class="blue"/>
+ <text x="183" y="378" text-anchor="middle" class="b">Altes Banking entfernen</text>
+ <text x="183" y="403" text-anchor="middle" class="small">Nur bei alt ≠ 0</text>
+ <text x="183" y="427" text-anchor="middle" class="small">r,u ≤ |r|+|u| · f bleibt</text>
+ <path d="M315 401 L363 401" class="arrow"/>
+ <rect x="364" y="353" width="272" height="97" rx="8" class="blue"/>
+ <text x="500" y="378" text-anchor="middle" class="b">Drehung P, B, H</text>
+ <text x="500" y="403" text-anchor="middle" class="small">r,u ≤ 2|r|+|u|+2|f|</text>
+ <text x="500" y="427" text-anchor="middle" class="small">f ≤ |r|+|u|+|f|</text>
+ <path d="M636 401 L683 401" class="arrow"/>
+ <rect x="684" y="353" width="264" height="97" rx="8" class="blue"/>
+ <text x="816" y="378" text-anchor="middle" class="b">Bank neu anwenden</text>
+ <text x="816" y="403" text-anchor="middle" class="small">Nur bei neu ≠ 0</text>
+ <text x="816" y="427" text-anchor="middle" class="small">r,u ≤ |r|+|u| · f bleibt</text>
+ <text x="500" y="473" text-anchor="middle" class="small">Alle Schranken beziehen sich auf Beträge und die jeweilige Eingabezeile.</text>
+ <rect x="30" y="502" width="940" height="122" rx="10" class="green"/>
+ <text x="50" y="530" class="b">Ausreichendes Budget je gespeicherter Zeile · S = 2147483647</text>
+ <text x="51" y="557" class="small">Kein Banking</text><text x="336" y="557" class="small">Bank kann entstehen</text><text x="638" y="557" class="small">Alter Bankwinkel ≠ 0</text>
+ <text x="51" y="586" class="b">2|r|+|u|+2|f| ≤ S</text><text x="336" y="586" class="b">4|r|+2|u|+4|f| ≤ S</text><text x="638" y="586" class="b">6|r|+6|u|+4|f| ≤ S</text>
+ <text x="500" y="611" text-anchor="middle" class="small">Außerhalb des nachgewiesenen Profils: Hold (nicht automatisch korrumpiert).</text>
+ <rect x="30" y="637" width="940" height="30" rx="8" class="amber"/>
+ <text x="500" y="658" text-anchor="middle" class="small">Normalisierung, degenerierte Basisvektoren und tatsächlicher Folgezustand: noch offen.</text>
+</svg>
