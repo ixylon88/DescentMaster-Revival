@@ -419,7 +419,7 @@ static int player_fvi_masks(Reader *r, const unsigned char *p,
 {
     unsigned int ids[8], i, segment, internal, start_mask = 0U;
     long points[24], start[3], radius;
-    DmsD1PointMasks masks;
+    DmsD1PointMasks masks = {0U,0U,0U};
     DmsD1FaceBounds bounds;
     DmsD1OrdinaryContacts contacts;
     if (!r->positions || center_mask || !sweep->possible) return 1;
