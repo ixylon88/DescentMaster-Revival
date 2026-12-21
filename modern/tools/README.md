@@ -3867,3 +3867,25 @@ and coherent V3 receipt recovery adds six. See the
 for exact source blobs, the longest-prefix proof and conditional
 snapshot assumptions. No private inputs, full simulation or new
 production write support.
+
+
+### D1 cyclic banking and orientation multiplication regression
+
+Use the strict C89/UBSan commands in the
+[resource-context contract](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence).
+For the additional read-only source verification:
+
+    python3 modern/tools/inspect_d1_banking.py <pinned-original-source-checkout>
+
+Requires the eight original DOS source blobs of revision
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1` (exact IDs in the
+[banking contract](../../docs/file-formats/D1_PLAYER_BANKING_ORIENTATION.md)),
+Python 3.12.16 locally. No table data is output or saved. The probe
+checks all 65536 interpolated phase pairs and pure-bank matrices
+and samples 12000 general/combined row products. The streaming
+self-test includes 131072 cyclic bank transitions and 141 public
+orientation fixtures; 445/445 structure checks, 174 installation
+observations (5 new holds, 6 incomplete controls) passed locally
+under GCC 14.2.0/UBSan. Native V2/V3 preparation and activation
+each add three holds, coherent V3 receipt recovery adds six.
+No full normalization or original-executable tests.

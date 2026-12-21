@@ -5622,6 +5622,109 @@ M(0x2000,F) ≤ 1638. Winkelverengung darf nicht ohne Untersuchung
 der Kreissemantik als Korruption gelten. Keine neuen Originalspiel-
 oder privaten Referenztests und keine produktive Schreibfreigabe.
 
+## D1: Zyklisches Banking und Multiplikation der Orientierungsmatrix (PR #242)
+
+[PR #242](https://github.com/ixylon88/DescentMaster-Revival/pull/242).
+Ein Winkel ist nicht einfach eine Zahl mit einem kritischen Vorzeichenwechsel.
+Der 16-Bit-Typ fixang bildet den Vollkreis auf Q = 65536 Phasen
+ab; ein Schritt entspricht 360°/65536 ≈ 0,00549°. Die Engine
+verarbeitet dessen High- und Low-Byte als
+nichtnegative Tabellenposition und Interpolationsanteil. Die
+exakten acht Quelltext-Blobs und der lesende Nachweis stehen im
+[Banking-Vertrag](../file-formats/D1_PLAYER_BANKING_ORIENTATION.md).
+Für eine Phase n sei A(n) = ((n+32768) mod 65536)−32768.
+Das ist die vorzeichenbehaftete Repräsentation des Kreises,
+nicht die Forderung, dass ein ungekürztes Zwischenprodukt in 16 Bit
+passen muss. Bei gewöhnlichem F = 436..13107 bleiben alle
+M(v,F) für darstellbares vorzeichenbehaftetes 32-Bit-v in 32 Bit
+(Extrema −429490176 und +429490175).
+
+Für Banking berechnet die Engine den Sollwert
+t = A(−M(v_y,0x2762)). Der ungekürzte Sollwert liegt in
+[−330366975,330366976]. Der Rest des Updates ist:
+
+    d = A(t−b)
+    c = floor(F/8), also 54..1638
+    s = clamp(d,−c,c)
+    b_neu = A(b+s)
+
+Die absolute Differenz wird erst nach der Phasenverengung gebildet.
+Zwischen b=32767 und t=−32768 liegt genau ein positiver
+Winkelschritt, in der Gegenrichtung genau ein negativer. Für
+die exakte Halbkreis-Differenz d=−32768 wählt die Engine die
+negative Richtung (labs auf 32-Bit-long). Keine dieser
+Phasenverengungen ist für sich ein Korruptionsbefund.
+
+![Kreisphase, Banking und gewichtete Grenzen der Orientierungsmultiplikation](figures/d1-player-banking-orientation.svg)
+
+Die Engine entfernt zunächst den alten Bankwinkel, multipliziert
+die Orientierung mit der aus Pitch, Bank und Heading gebildeten
+Drehmatrix, und wendet gegebenenfalls den neuen Bankwinkel an.
+PF_TURNROLL steuert das Update, nicht das Entfernen/Wiederanwenden
+eines bereits gespeicherten Bankwinkels. Die Rotationsroutine ist
+auch bei Drag=0 aktiv; ein Bankwinkel allein aktiviert sie dagegen
+nicht. Die 3×3-Orientierung liegt im Objekt ab +30 als drei
+Spalten rvec, uvec, fvec vor.
+
+Aus den tabellenbasierten Sinus-/Kosinuswerten in [−Q,Q] folgen
+komponentenweise ausreichende Schranken: Die allgemeine Drehmatrix
+hat an vier Stellen einen Betrag von höchstens 2Q, an fünf
+Stellen höchstens Q. Eine reine Bankmatrix lässt f unverändert
+und beschränkt die ersten beiden Einträge des Ergebnisses auf
+|r|+|u|. Beim allgemeinen Produkt lauten die Schranken
+2|r|+|u|+2|f| für die ersten beiden Ergebnisse sowie
+|r|+|u|+|f| für das dritte. Anders als bei drei getrennten
+Festkommaprodukten summiert die Engine die breiten Ganzzahlprodukte
+und schiebt erst anschließend um 16 Bit.
+
+Durch Einsetzen der Schranken ergibt sich für jede mathematische
+Zeile (r,u,f) ein ausreichendes Budget S=2147483647:
+
+| Gespeicherter Zustand | Prüfbedingung |
+|---|---|
+| Bankwinkel=0, PF_TURNROLL aus | 2|r|+|u|+2|f| ≤ S |
+| Bankwinkel=0, PF_TURNROLL an | 4|r|+2|u|+4|f| ≤ S |
+| Bankwinkel≠0, Flag beliebig | 6|r|+6|u|+4|f| ≤ S |
+
+Die Zwischensummen sind ebenfalls begrenzt; die C89-Prüfung
+zieht die gewichteten Beträge vom Restbudget ab und schützt
+jede Multiplikation vorab mittels Division. Kein Raten eines
+Winkels, keine Trigonometrie in C89 und kein 64-Bit-Hosttyp.
+Ein überschrittenes Budget ist kein Beweis eines tatsächlichen
+Überlaufs, sondern ein bewusst konservativer UNSUPPORTED-Hold.
+Insbesondere ist es keine Orthogonalitätsprüfung der Basis.
+
+Lokales Modell (Python 3.12.16): acht exakte Originalquelltext-Blobs,
+321 Tabellenworte im Bereich [−16384,16384], sämtliche 65536
+interpolierten Phasenpaare und 65536 reinen Bankmatrizen;
+12000 stichprobenartig ausgewählte kombinierte Zeilenprodukte.
+Öffentlicher Streaming-Test: 131072 zyklische Bankübergänge
+(alle relativen Phasen an beiden Schrittgrenzen), 141 neue
+C89-Matrixbudgetfälle inklusive Zeilen-/Spaltenlayout, beider
+Vorzeichen, Teilzweigen und inaktiven Kontrollen. GCC 14.2.0
+(C89/UBSan): 445/445 Strukturprüfungen, 174 Installationsbeobachtungen
+(5 neue Holds, 6 Incomplete-Kontrollen), übrige Streaming-, Review-,
+Recovery-Paar- und Stage-Prüfungen bestanden. Native V2/V3
+Präparation und Aktivierung ergänzen je drei Holds; die kohärente
+V3-Receipt-Recovery ergänzt sechs. CI des Implementierungs-Commits
+`59e326202d9a10353c5d220bbfc2c1698c917a3e`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129178)
+bestanden. Das
+[MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193/job/156693964717)
+belegt 445 Strukturprüfungen ohne Fehler, 104/160 Präparations- und
+108/185 Aktivierungsbeobachtungen (V2/V3, jeweils drei zusätzliche
+Holds vor Erzeugung/Rotation) sowie 245 kohärente V3-Recovery-
+Beobachtungen (sechs neue Holds).
+
+Die Normalisierung in check_and_fix_matrix bleibt offen:
+Die Engine rekonstruiert aus Vorwärts- und Aufwärtsvektor die
+Basis neu und hat Fallbacks bei degenerierten Vektoren. Die
+hier nachgewiesenen Schranken allein qualifizieren weder diese
+Rekonstruktion noch mögliche Nullvektoren, Orthogonalität oder
+den tatsächlichen Folgezustand. Keine neuen Originalspiel-
+oder privaten Referenztests und keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

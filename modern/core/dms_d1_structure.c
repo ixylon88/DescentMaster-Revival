@@ -122,6 +122,44 @@ static long signed32(const unsigned char *p)
     return n <= 2147483647UL ? (long)n : -1L - (long)(0xffffffffUL - n);
 }
 
+/* Each mathematical row of the column-major saved orientation is
+   multiplied by at most three angle matrices (PHYSICS.C 515-548).
+   Source sine/cosine values are in [-Q,Q]. A pure bank bounds its
+   first two outputs by |r|+|u| and leaves f unchanged. The general
+   angle matrix bounds its first two outputs by 2|r|+|u|+2|f|,
+   and its third by |r|+|u|+|f|. The wide dot is shifted only once.
+   Reserve the composed row budget without overflowing a 32-bit
+   unsigned long; this sufficient envelope is not a norm test. */
+static int player_orientation(Reader *r, const unsigned char *p)
+{
+    unsigned int row, col, weight[3];
+    unsigned long budget, mag;
+    long v;
+    if (p[154] || p[155]) {
+        /* Remove an old bank; a bank may also be reapplied. */
+        weight[0] = 6U; weight[1] = 6U; weight[2] = 4U;
+    } else if (p[156] & 1U) {
+        /* Zero old bank, but PF_TURNROLL may introduce a new one. */
+        weight[0] = 4U; weight[1] = 2U; weight[2] = 4U;
+    } else {
+        weight[0] = 2U; weight[1] = 1U; weight[2] = 2U;
+    }
+    for (row = 0U; row < 3U; ++row) {
+        budget = 2147483647UL;
+        for (col = 0U; col < 3U; ++col) {
+            v = signed32(p+30U+12U*col+4U*row);
+            mag = v < 0L ? (unsigned long)(-(v+1L))+1UL : (unsigned long)v;
+            if (mag > budget/weight[col]) {
+                r->report->section = "player orientation multiplication profile";
+                r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+                return 0;
+            }
+            budget -= mag*weight[col];
+        }
+    }
+    return 1;
+}
+
 /* Conditional ordinary local-player rotation pass, PHYSICS.C.
    Control processing and collisions can change the input; this is a
    bounded snapshot diagnostic, not simulation of the next actual frame.
@@ -136,7 +174,8 @@ static int player_rotation(Reader *r, const unsigned char *p)
     for (j = 0U; j < 6U; ++j)
         if (le32(p+130U+4U*j)) nonzero = 1U;
     drag = signed32(p+122U);
-    if (!nonzero || !drag) return 1;
+    if (!nonzero) return 1;
+    if (!drag) return player_orientation(r, p);
     /* The original computes signed (5*drag)/2 before damping. */
     if (drag < -429496729L || drag > 429496729L) {
         r->report->section = "player rotation drag arithmetic";
@@ -150,7 +189,7 @@ static int player_rotation(Reader *r, const unsigned char *p)
     }
     /* No-thrust branch uses products of factors in [0,Q]; no
        reciprocal or additive intermediate to check in this profile. */
-    if (!(p[156] & 0x40U)) return 1;
+    if (!(p[156] & 0x40U)) return player_orientation(r, p);
     mass = signed32(p+118U);
     if (mass >= -1L && mass <= 2L) {
         r->report->section = "player rotation mass reciprocal";
@@ -188,7 +227,7 @@ static int player_rotation(Reader *r, const unsigned char *p)
             return reference_error(r);
         }
     }
-    return 1;
+    return player_orientation(r, p);
 }
 
 /* Reconstruct a single segment on demand from the retained index/cache. */

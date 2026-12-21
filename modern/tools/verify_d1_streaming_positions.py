@@ -598,7 +598,7 @@ def reactor_rotation_self_test(exe):
 
 def rotation_input(data, *, mass=U, drag=1, flags=0x40,
                    velocity=(1,0,0), thrust=(0,0,0), movement=1,
-                   pending=False, slot=0):
+                   pending=False, slot=0, bank=0, orientation=None):
     """Independent packed-object fixture; no real game data."""
     raw = bytearray(data)
     obj = FIXED_END+4+264*slot
@@ -607,7 +607,9 @@ def rotation_input(data, *, mass=U, drag=1, flags=0x40,
         raw[obj+13] |= 2
     struct.pack_into('<ii', raw, obj+118, mass,drag)
     struct.pack_into('<6i', raw, obj+130, *velocity, *thrust)
-    struct.pack_into('<H', raw, obj+156, flags)
+    struct.pack_into('<hH', raw, obj+154, bank,flags)
+    if orientation is not None:
+        struct.pack_into('<9i', raw, obj+30, *orientation)
     return raw
 
 
@@ -731,6 +733,95 @@ def ordinary_rotation_self_test(exe):
         trial(velocity=(mi,ma,mi),drag=26214)
         trial(velocity=(mi,ma,mi),drag=1)
     print(f'{cases} ordinary rotation integration cases; exhaustive legal FrameTime witnesses and byte preservation passed')
+
+
+
+def banking_self_test(exe):
+    """Phase semantics plus the source-independent row-envelope fixtures."""
+    ma,mi=(1<<31)-1,-(1<<31)
+    section='player orientation multiplication profile'
+
+    def signed_phase(n):
+        return (n+32768)%65536-32768
+
+    # Every old phase relative to the zero target, including the
+    # antipodal signed tie. Translation on the ring covers all targets.
+    for cap in (54,1638):
+        for old in range(-32768,32768):
+            d=signed_phase(-old)
+            step=max(-cap,min(cap,d))
+            after=signed_phase(old+step)
+            assert abs(signed_phase(-after))==max(0,abs(d)-cap)
+            assert -32768<=after<=32767
+    assert signed_phase(32767+1)==-32768
+    assert signed_phase(-32768-1)==32767
+    assert signed_phase(-(-32768))==-32768
+    assert signed_phase(-32768-32767)==1
+    assert signed_phase(32767-(-32768))==-1
+
+    base,pig,rdl,_,_,_=fixture(3)
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(rdl)
+        end=FIXED_END+4+264
+        passed=(0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
+
+        def trial(reject=False, **kwargs):
+            nonlocal cases
+            raw=rotation_input(base,**kwargs)
+            s.write_bytes(raw)
+            result=run(exe,s,p,l,locate=True)
+            expected=(3,section,end,(0,)*16) if reject else passed
+            assert result==expected,(kwargs,result,expected)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+
+        # Different rows and columns, sign asymmetry, all three budgets.
+        # The model uses a wide Python weighted sum, not C's division.
+        for flags,bank,weights in ((0x40,0,(2,1,2)),(0x41,0,(4,2,4)),
+                                   (0x40,-32768,(6,6,4))):
+            for row in range(3):
+                for col,w in enumerate(weights):
+                    for sign in (-1,1):
+                        for delta in (0,1):
+                            v=[0]*9
+                            v[row+3*col]=sign*(ma//w+delta)
+                            if any(x>ma or x<mi for x in v):
+                                continue
+                            rejected=any(sum(weights[c]*abs(v[r+3*c]) for c in range(3))>ma for r in range(3))
+                            trial(rejected,orientation=v,flags=flags,bank=bank)
+                # Weighted sums across the row, not independent entry
+                # limits; distinct mathematical rows remain independent.
+                a,b,c=weights
+                v=[0]*9
+                v[row]=ma//(4*a); v[row+3]=-ma//(4*b)
+                left=ma-a*abs(v[row])-b*abs(v[row+3])
+                v[row+6]=left//c
+                trial(orientation=v,flags=flags,bank=bank)
+                v[row+6]+=1
+                trial(True,orientation=v,flags=flags,bank=bank)
+            # Ordinary basis matrices and signed-angle extremes.
+            trial(orientation=(U,0,0,0,U,0,0,0,U),flags=flags,bank=bank,
+                  velocity=(mi,ma,mi),drag=0)
+            trial(orientation=(0,U,0,-U,0,0,0,0,U),flags=flags,bank=bank)
+        # Bank flag not required to unbank/reapply an existing bank.
+        v=(ma//2,0,0,0,0,0,0,0,0)
+        trial(orientation=v,flags=0,drag=0)
+        trial(True,orientation=v,flags=0,drag=0,bank=1)
+        trial(True,orientation=v,flags=1,drag=0)
+        trial(True,orientation=v,flags=1,drag=1)
+        trial(True,orientation=v,flags=1,drag=0,velocity=(0,0,0),thrust=(1,0,0))
+        v=(mi,)*9
+        trial(True,orientation=v,drag=0)
+        trial(orientation=v,movement=0)
+        trial(orientation=v,movement=3)
+        trial(orientation=v,pending=True)
+        trial(orientation=v,slot=1)
+        trial(orientation=v,velocity=(0,0,0),thrust=(0,0,0))
+        # A nonzero bank by itself does not activate the source branch.
+        trial(orientation=v,velocity=(0,0,0),bank=-32768)
+    print(f'{cases} orientation row-budget cases; 131072 cyclic bank transitions and byte preservation passed')
 
 
 def boss_self_test(exe):
@@ -2205,6 +2296,7 @@ def main():
         reactor_self_test(exe)
         reactor_rotation_self_test(exe)
         ordinary_rotation_self_test(exe)
+        banking_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

@@ -546,6 +546,13 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight': '0/3'}, hold_category='ordinary rotation preflight holds')
         trial(8, restore=True, left=ordinary, source_data=bad_mass,
               expected={'preflight': '0/3'}, hold_category='ordinary rotation preflight holds')
+        bad_orientation, _ = ordinary_rotation_fixture(orientation=(0x7fffffff,)+(0,)*8)
+        trial(8, left=bad_orientation, expected={'preflight': '3/0'},
+              hold_category='orientation profile preflight holds')
+        trial(8, restore=True, left=bad_orientation, source_data=ordinary,
+              expected={'preflight': '0/3'}, hold_category='orientation profile preflight holds')
+        trial(8, restore=True, left=ordinary, source_data=bad_orientation,
+              expected={'preflight': '0/3'}, hold_category='orientation profile preflight holds')
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))
