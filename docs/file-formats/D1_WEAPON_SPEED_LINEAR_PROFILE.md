@@ -167,3 +167,77 @@ passed. Synthetic saves and resources remain byte-identical.
 Added three native preflight holds per V2/V3 prepare/activate
 variant and six coherent V3 recovery holds; remote CI status
 is recorded separately on the PR. No workflow changes.
+
+## Equal-time cadence witness (PR #253)
+
+[PR #253](https://github.com/ixylon88/DescentMaster-Revival/pull/253)
+adds a synthetic multi-visit witness, not a new snapshot predicate.
+The original [GAME.C 1263–1297](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1263-L1297)
+(blob `a8b96b8c0dab275761f8e181b8dd225f85a4e19d`)
+computes the elapsed frame duration and ordinarily clamps it
+to raw 436..13107 (nominal 150..5 Hz; turbo/debug paths differ).
+[GAME.C 3984–4038](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L3984-L4038)
+advances GameTime and visits objects in the ordinary gameplay loop.
+The clamp is on simulation duration, not a presentation FPS limiter.
+
+Use the same x-only example above, a reached nonhoming controller cap,
+nonzero resource thrust, saved thrust 4Q, mass Q, drag Q/8,
+PF_USES_THRUST, initial v=40Q and x=0. Hold all these inputs constant
+except velocity and accumulated position. Split T=13107 raw time units
+into n visits: F=floor(T/n) and give the first T mod n visits one
+extra raw time unit. Every visit lies in the ordinary frame-time range.
+Apply the cap, then linear integration, then accumulate the quantized
+desired displacement using that visit's final velocity.
+
+| Visits | Nominal simulation Hz | Base F | Extra units | Final velocity (raw) | Accumulated displacement (raw) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 5 | 13107 | 0 | 1745210 | 349036 |
+| 3 | 15 | 4369 | 0 | 1544317 | 308858 |
+| 12 | 60 | 1092 | 3 | 1382091 | 276414 |
+| 24 | 120 | 546 | 3 | 1353816 | 270747 |
+
+![Equal elapsed time, differing simulation-update cadence](../research/figures/d1-weapon-fps-witness.svg)
+
+The model witnesses cadence sensitivity of the combined cap/integration
+and displacement rule: a more frequent cap curtails the per-visit
+overshoot in this example. The exact results include fixed-point
+rounding and different partitions of the internal full/partial
+physics steps. This does not isolate a universal effect of the cap.
+
+A separate candidate mechanism is in
+[LASER.C 938–987](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L938-L987).
+After the initial straight interval and with a tracked target, the
+controller normalizes the current velocity and direction toward the
+target, adds the latter once (twice for non-polygon render types),
+normalizes again and scales by speed. That directional addition is
+per visit, not multiplied by FrameTime. Speed adjustment and
+[turn-related life loss](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L974-L1000)
+do use FrameTime. Target reacquisition, changing target geometry and
+other controller conditions are not modeled here. The fixed-time
+linear witness does not simulate homing. Reports of different missile
+behavior at higher FPS are a plausible hypothesis, not verified
+gameplay results or quantitative claims about particular missiles.
+
+Decoupling fixed simulation visits from presentation prevents changes
+in presentation frequency alone from changing the number of these
+updates per unit of simulated time. Changing the simulation frequency
+itself remains a separate compatibility decision. Neither this model
+nor such decoupling proves original-game parity at arbitrary rates.
+No production changes, real save or original-game test in this PR.
+Executed local oracle: 4 new equal-time cases, existing 1,317,888
+scalar-frame comparisons, 20,169 direct C division comparisons
+(GCC 14.2 strict C89/UBSan, Python 3.12.16); 13 pinned original source
+blobs checked. Reproduction from the repository root (no game assets):
+
+    python3 modern/tools/verify_d1_linear_integration.py
+
+For the optional direct C division comparisons, first build normal.so
+with the existing [PR #252 tool-guide command](../../modern/tools/README.md#d1-weapon-controller-speed-and-linear-prerequisites),
+then run the oracle with `--library` as documented there. The four
+expected rows are in the raw table above. For optional figure inspection
+create an output directory and render:
+
+    mkdir -p out/weapon-speed
+    inkscape docs/research/figures/d1-weapon-fps-witness.svg --export-width=1040 --export-filename=out/weapon-speed/weapon-fps.png
+
+The existing CI Python oracle automatically includes the four cases.
