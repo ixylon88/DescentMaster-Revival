@@ -1,6 +1,6 @@
 # D1 Registered v7: cyclic banking and orientation multiplication
 
-Follow-up to [ordinary local-player rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md).
+[PR #242](https://github.com/ixylon88/DescentMaster-Revival/pull/242), follow-up to [ordinary local-player rotation integration](D1_PLAYER_ROTATION_INTEGRATION.md).
 This qualifies the angle arithmetic and supplies a sufficient, conditional
 range envelope for the orientation multiplication path. It does not
 simulate the next frame, certify that a matrix is orthogonal, or qualify
@@ -41,7 +41,8 @@ representative is
     A(n) = ((n+32768) mod 65536)-32768.
 
 The interpolation uses the **unsigned high and low bytes**, not a
-signed lookup index. Thus +32767 and −32768 are adjacent phases.
+signed lookup index. Thus +32767 and −32768 are adjacent phases, separated by
+360°/65536 ≈ 0.00549°.
 A value outside signed 16 bits before angle narrowing is not a
 reason to hold a candidate. This is target-machine semantics;
 the validator does not rely on implementation-defined host casts.
@@ -158,8 +159,23 @@ controls). Previous streaming cases, direct/guarded review,
 37 recovery-pair observations with 66 single comparisons, and
 guarded-stage checks also passed. All fixture bytes preserved.
 Native V2/V3 preparation and activation matrices add three holds
-each; coherent V3 receipt recovery adds six. Native CI evidence is
-separate. No new private game-data or executable tests.
+each; coherent V3 receipt recovery adds six. CI on implementation commit `59e326202d9a10353c5d220bbfc2c1698c917a3e`:
+[modern CI (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193)
+and [legacy Open Watcom/x86](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129178)
+passed. The [native MSVC log](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193/job/156693964717)
+reports 445 structure checks, zero failures, and these matrices:
+
+| Native matrix | New orientation holds | Total observations |
+|---|---:|---:|
+| V2 continuous preparation | 3 | 104 |
+| V3 continuous preparation | 3 | 160 |
+| V2 forward activation | 3 | 108 |
+| V3 forward activation | 3 | 185 |
+| V3 coherent receipt recovery | 6 | 245 |
+
+All twelve new native preflight holds preceded creation or rotation;
+all six coherent-receipt cases held. No new private game-data or
+executable tests.
 
 Next: qualify the normalization and fallback in
 `check_and_fix_matrix` (PHYSICS.C 302–309, VECMAT.ASM 988–1133),

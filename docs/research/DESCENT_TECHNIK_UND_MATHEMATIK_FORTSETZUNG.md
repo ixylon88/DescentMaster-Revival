@@ -5622,11 +5622,13 @@ M(0x2000,F) ≤ 1638. Winkelverengung darf nicht ohne Untersuchung
 der Kreissemantik als Korruption gelten. Keine neuen Originalspiel-
 oder privaten Referenztests und keine produktive Schreibfreigabe.
 
-## D1: Zyklisches Banking und Multiplikation der Orientierungsmatrix
+## D1: Zyklisches Banking und Multiplikation der Orientierungsmatrix (PR #242)
 
+[PR #242](https://github.com/ixylon88/DescentMaster-Revival/pull/242).
 Ein Winkel ist nicht einfach eine Zahl mit einem kritischen Vorzeichenwechsel.
 Der 16-Bit-Typ fixang bildet den Vollkreis auf Q = 65536 Phasen
-ab. Die Engine verarbeitet dessen High- und Low-Byte als
+ab; ein Schritt entspricht 360°/65536 ≈ 0,00549°. Die Engine
+verarbeitet dessen High- und Low-Byte als
 nichtnegative Tabellenposition und Interpolationsanteil. Die
 exakten acht Quelltext-Blobs und der lesende Nachweis stehen im
 [Banking-Vertrag](../file-formats/D1_PLAYER_BANKING_ORIENTATION.md).
@@ -5704,7 +5706,16 @@ Vorzeichen, Teilzweigen und inaktiven Kontrollen. GCC 14.2.0
 (5 neue Holds, 6 Incomplete-Kontrollen), übrige Streaming-, Review-,
 Recovery-Paar- und Stage-Prüfungen bestanden. Native V2/V3
 Präparation und Aktivierung ergänzen je drei Holds; die kohärente
-V3-Receipt-Recovery ergänzt sechs.
+V3-Receipt-Recovery ergänzt sechs. CI des Implementierungs-Commits
+`59e326202d9a10353c5d220bbfc2c1698c917a3e`:
+[modern (GCC/Linux, MSVC/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193)
+und [Legacy (Open Watcom/x86)](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129178)
+bestanden. Das
+[MSVC-Protokoll](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/50777129193/job/156693964717)
+belegt 445 Strukturprüfungen ohne Fehler, 104/160 Präparations- und
+108/185 Aktivierungsbeobachtungen (V2/V3, jeweils drei zusätzliche
+Holds vor Erzeugung/Rotation) sowie 245 kohärente V3-Recovery-
+Beobachtungen (sechs neue Holds).
 
 Die Normalisierung in check_and_fix_matrix bleibt offen:
 Die Engine rekonstruiert aus Vorwärts- und Aufwärtsvektor die
