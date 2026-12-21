@@ -6702,6 +6702,83 @@ keine produktive Schreibfreigabe. Homing, Fusion, unsaved
 FrameCount bei langsamer Löschung, Rotation, frühere Objektbesuche,
 Wände, kürzere Frames, Trefferauswahl und Reaktionen offen.
 
+## Gleiche Spielzeit, andere Raketenbewegung – Einfluss der Simulationsrate (PR #253)
+
+[PR #253](https://github.com/ixylon88/DescentMaster-Revival/pull/253)
+ergänzt #252 mit einer Beobachtung des Nutzers: Der vorhergehende
+Graph zeigt einen möglichen Mechanismus hinter Berichten über
+verändertes Raketenverhalten bei erhöhter FPS. Die Berichte selbst
+wurden hier nicht überprüft; wir unterscheiden Quellbefund, synthetischen
+Rechenzeugen und noch zu prüfendes tatsächliches Spielverhalten.
+
+Im ursprünglichen D1 berechnet die gewöhnliche Spielschleife ihre
+Zeitspanne aus der verstrichenen Zeit. Sie begrenzt FrameTime auf
+436 bis 13107 rohe 16.16-Einheiten (nominal 150 bis 5 Hz,
+Turbo-/Debug-Sonderpfade getrennt), erhöht GameTime und besucht die
+Objekte. Das ist keine FPS-Begrenzung der Bildausgabe.
+Quellen: [GAME.C 1263–1297](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1263-L1297)
+und [3984–4038](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L3984-L4038);
+Git-Blob `a8b96b8c0dab275761f8e181b8dd225f85a4e19d`.
+
+Wir nehmen die synthetischen Werte des vorigen Beispiels unverändert:
+Startgeschwindigkeit 40, Controller-Grenze 20, Schub 4, Masse 1,
+Reibung 1/8. Dieselben 13107 / 65536 Sekunden (knapp 0,2 s)
+verteilen wir nun auf 1, 3, 12 oder 24 Objektbesuche. Bei jedem
+Besuch wird der Controller vor der Physik ausgeführt, der gewünschte
+Weg wird aufsummiert. Der Rest der ganzzahligen Zeitpartition wird
+auf die ersten Besuche verteilt, damit die Spielzeit bitgenau gleich bleibt.
+
+![Ein kürzerer Simulationsschritt verändert Endgeschwindigkeit und gewünschten Weg bei gleicher Spielzeit](figures/d1-weapon-fps-witness.svg)
+
+| Nominale Simulationsrate | Besuche | Endgeschwindigkeit | Gewünschter Weg |
+|---:|---:|---:|---:|
+| 5 Hz | 1 | 26,629791 | 5,325867 |
+| 15 Hz | 3 | 23,564407 | 4,712799 |
+| 60 Hz | 12 | 21,089035 | 4,217743 |
+| 120 Hz | 24 | 20,657593 | 4,131271 |
+
+Häufigere Begrenzungen lassen in diesem Modell weniger Überschwingen
+zu. Auch Festkommarundung und die Aufteilung in volle/interne
+Restschritte gehen in das Ergebnis ein. Es handelt sich nicht um einen
+isolierten Nachweis für jede Rakete oder einen bestimmten praktischen
+Effekt. Keine Wände, Kollisionen, Steuerung oder anderen Objektbesuche
+sind simuliert.
+
+**Ein zweiter Mechanismus betrifft Homing direkt:** Nach dem anfänglichen
+geraden Flug wird bei vorhandenem Ziel dessen normierte Richtung zur
+normierten Geschwindigkeitsrichtung addiert (bei Nicht-Polygonmodellen
+zweimal), danach erneut normalisiert und mit der Geschwindigkeit
+skaliert. Diese Richtungsaddition ist nicht mit FrameTime gewichtet;
+die Geschwindigkeitskorrektur und der drehungsabhängige
+Lebenszeitabzug verwenden hingegen FrameTime.
+[LASER.C 938–1000](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L938-L1000),
+Blob `4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647`. Häufigere
+Simulationsbesuche können somit auch die Lenkcharakteristik verändern;
+das bleibt eine getrennte, noch zu modellierende Forschungsfrage
+mit Zielwahl und wechselnder Geometrie.
+
+**Konsequenz für moderne Portierungen:** Die Bildrate (FPS) und die
+Simulationsrate (Hz) sollten voneinander unabhängig sein. Ein fester
+Simulationstakt von beispielsweise 60 Hz bedeutet auch bei 120
+gerenderten FPS nicht doppelt so viele Controllerbesuche pro
+Spielsekunde. Eine Änderung des Simulationstakts selbst ist eine
+eigene Kompatibilitätsentscheidung; ein fester Takt allein garantiert
+keine Übereinstimmung mit jeder historischen DOS-Bildrate. Für den
+Editor folgt daraus keine neue Schreibfreigabe. Der konkrete
+60-Hz-Ansatz ist eine dokumentierte Zielentscheidung des parallel
+entwickelten modernen Ports; der vorliegende PR ändert diesen Port
+nicht und enthält keinen erneuten Spielvergleich.
+
+[Technischer Vertrag mit exakten Rohwerten](../file-formats/D1_WEAPON_SPEED_LINEAR_PROFILE.md#equal-time-cadence-witness-pr-253),
+[unabhängiger Python-Rechenzeuge](../../modern/tools/verify_d1_linear_integration.py)
+und [Reproduktion](../file-formats/D1_WEAPON_SPEED_LINEAR_PROFILE.md#equal-time-cadence-witness-pr-253).
+Lokal: alle vier neuen Zeitpartitionen, 1.317.888 frühere skalare
+Framevergleiche und 20.169 direkte C-Divisionsvergleiche (frisch
+kompiliert, GCC 14.2/C89/UBSan und Python 3.12.16) bestanden.
+13 gepinnte Originalquellblobs stimmen überein. Kein Originalspiel-
+oder privater Spielstandtest und keine Änderung des C89-Kerns;
+CI-Status gesondert im PR.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

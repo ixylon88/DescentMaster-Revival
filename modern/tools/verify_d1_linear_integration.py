@@ -82,6 +82,30 @@ def capped_velocity(velocity, limit):
     return tuple(checked(v*factor//Q) for v in velocity)
 
 
+def cadence_witness():
+    """Equal elapsed game time, different controller/physics visit counts."""
+    total = FRAMES[-1]
+    expected = (
+        (1, 1745210, 349036),
+        (3, 1544317, 308858),
+        (12, 1382091, 276414),
+        (24, 1353816, 270747),
+    )
+    for n, expected_v, expected_pos in expected:
+        base, remainder = divmod(total, n)
+        times = [base + (i < remainder) for i in range(n)]
+        assert sum(times) == total and all(f in FRAMES for f in times)
+        v, pos = 40 * Q, 0
+        for f in times:
+            assert v >= 2 * Q
+            capped = capped_velocity((v, 0, 0), 20 * Q)[0]
+            v, pos = frame_axis(capped, 4 * Q, Q, Q // 8, True, f, pos)
+        assert (v, pos) == (expected_v, expected_pos), (n, v, pos)
+        print(f'Cadence witness: {n} visits, nominal {5*n} Hz, '
+              f'F={base} + {remainder} extra raw units, '
+              f'v={v} ({v/Q:.9f}), x={pos} ({pos/Q:.9f})')
+
+
 def division_oracle(path):
     lib=C.CDLL(str(path.resolve()))
     f=lib.dms_d1_div_fixed32
@@ -118,6 +142,7 @@ def main():
     post,delta=frame_axis(pre,4*Q,Q,Q//8,True,13107)
     assert (pre,post,delta)==(1310720,1745210,349036)
     print(f'Cap order witness (raw): {40*Q} -> {pre} -> {post}, displacement {delta}')
+    cadence_witness()
     rng = random.Random(244)
     frames = 0
     for thrust in (-100000, 100000):

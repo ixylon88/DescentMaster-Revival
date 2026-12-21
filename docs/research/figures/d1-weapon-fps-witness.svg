@@ -1,1 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500"><title>D1 frame cadence witness</title></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="580" viewBox="0 0 1040 580">
+  <title>Gleiche Spielzeit, unterschiedliche Geschossbewegung</title>
+  <desc>Vier synthetische Festkomma-Zeitpartitionen mit einer, drei, zwölf und vierundzwanzig Controller- und Physikaktualisierungen. Endgeschwindigkeit und Weg fallen mit häufigerer Begrenzung. Keine Messung einer Originalwaffe.</desc>
+  <defs>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:16px} .head{font-size:27px;font-weight:700} .sub{font-size:19px;font-weight:700} .small,.small text{font-size:14px} .center{text-anchor:middle} .val{font-size:16px;font-weight:700;text-anchor:middle} .grid{stroke:#cbd5e1;stroke-width:1} .axis{stroke:#64748b;stroke-width:1.5}</style>
+  </defs>
+  <rect width="1040" height="580" rx="18" fill="#fff"/>
+  <text x="30" y="39" class="head">Gleiche Spielzeit, unterschiedliche Geschossbewegung</text>
+  <text x="30" y="68">D1-Modell · 13107 / 65536 s ≈ 0,2 s · gleiche Startwerte und Rechenregeln</text>
+  <rect x="30" y="86" width="480" height="360" rx="14" fill="#edf5ff" stroke="#aebdcb"/>
+  <rect x="530" y="86" width="480" height="360" rx="14" fill="#edf8f1" stroke="#aebdcb"/>
+  <text x="50" y="113" class="sub">Endgeschwindigkeit</text>
+  <text x="550" y="113" class="sub">Kumulierter gewünschter Weg</text>
+  <text x="50" y="136" class="small">Spieleinheiten / s</text>
+  <text x="550" y="136" class="small">Spieleinheiten (ohne Kollision)</text>
+  <!-- Both panels have zero-based axes and categorical cadence labels. -->
+  <g class="grid">
+    <path d="M92 160H486 M92 226.667H486 M92 293.333H486"/>
+    <path d="M592 160H986 M592 226.667H986 M592 293.333H986"/>
+  </g>
+  <g class="small" text-anchor="end">
+    <text x="82" y="165">30</text><text x="82" y="232">20</text><text x="82" y="298">10</text><text x="82" y="365">0</text>
+    <text x="582" y="165">6</text><text x="582" y="232">4</text><text x="582" y="298">2</text><text x="582" y="365">0</text>
+  </g>
+  <path d="M92 160V360H486 M592 160V360H986" fill="none" class="axis"/>
+  <g fill="#3478c8">
+    <rect x="110" y="182.468" width="64" height="177.532" rx="3"/>
+    <rect x="208" y="202.904" width="64" height="157.096" rx="3"/>
+    <rect x="306" y="219.406" width="64" height="140.594" rx="3"/>
+    <rect x="404" y="222.283" width="64" height="137.717" rx="3"/>
+  </g>
+  <g fill="#17834f">
+    <rect x="610" y="182.471" width="64" height="177.529" rx="3"/>
+    <rect x="708" y="202.907" width="64" height="157.093" rx="3"/>
+    <rect x="806" y="219.409" width="64" height="140.591" rx="3"/>
+    <rect x="904" y="222.291" width="64" height="137.709" rx="3"/>
+  </g>
+  <path d="M92 226.667H486" stroke="#8d5b1d" stroke-width="2" stroke-dasharray="6 4"/>
+  <g class="val">
+    <text x="142" y="173">26,630</text><text x="240" y="193">23,564</text><text x="338" y="209">21,089</text><text x="436" y="212">20,658</text>
+    <text x="642" y="173">5,326</text><text x="740" y="193">4,713</text><text x="838" y="209">4,218</text><text x="936" y="212">4,131</text>
+  </g>
+  <g class="center">
+    <text x="142" y="383">5 Hz</text><text x="240" y="383">15 Hz</text><text x="338" y="383">60 Hz</text><text x="436" y="383">120 Hz</text>
+    <text x="642" y="383">5 Hz</text><text x="740" y="383">15 Hz</text><text x="838" y="383">60 Hz</text><text x="936" y="383">120 Hz</text>
+  </g>
+  <g class="small center">
+    <text x="142" y="404">1 Besuch</text><text x="240" y="404">3 Besuche</text><text x="338" y="404">12 Besuche</text><text x="436" y="404">24 Besuche</text>
+    <text x="642" y="404">1 Besuch</text><text x="740" y="404">3 Besuche</text><text x="838" y="404">12 Besuche</text><text x="936" y="404">24 Besuche</text>
+  </g>
+  <path d="M50 429H81" stroke="#8d5b1d" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="90" y="434" class="small">Controller-Grenze 20 (vor der Physik)</text>
+  <text x="550" y="434" class="small">Nominale Simulationsrate, nicht Render-FPS</text>
+  <rect x="30" y="462" width="980" height="89" rx="12" fill="#fff1c8" stroke="#c6ad63"/>
+  <text x="50" y="488" class="sub">Warum? Mehr Besuche, mehr Geschwindigkeitsbegrenzungen.</text>
+  <text x="50" y="513">Start v = 40 · Grenzwert 20 · Schub 4 · Masse 1 · Reibung 1/8 · eine Achse</text>
+  <text x="50" y="535" class="small">Rechenzeuge ohne Originalwaffe, Zielverfolgung, Kollision oder Rückwirkung anderer Objekte.</text>
+</svg>
