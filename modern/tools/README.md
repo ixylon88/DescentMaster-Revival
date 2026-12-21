@@ -4000,3 +4000,28 @@ streaming cases and 210 installation observations. Existing native
 schema-2/3 preparation/activation and coherent V3 recovery scripts now
 include the large-cube hold. All prior Linux streaming/review/pair/stage
 and normal/mask checks passed. No original executable or private data.
+
+### D1 player starting-overlap face contacts
+
+PR #248; [contract](../../docs/file-formats/D1_PLAYER_SPECIAL_FACE_CONTACT.md).
+Same pinned source revision and seven base blobs as the first FVI mask
+probe, and same strict C89 build as the ordinary contact probe above.
+The independent Python integer model checks both historical parameter
+guards, zero/quantized squared cross, negative range short circuit,
+strict radius tolerance, separate sampled and returned parameters,
+all three side layouts and external-side controls.
+
+    python3 modern/tools/verify_d1_special_contacts.py /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_special_contacts.py /tmp/dms-d1-point.so --source <pinned-original-source-checkout>
+    inkscape docs/research/figures/d1-player-special-contact.svg --export-width=1040 --export-filename=/tmp/dms-player-special-contact.png
+
+Expect 24,013 primitive and 6,004 segment comparisons, 84 normal
+and 81 point C checks, 7 new streaming cases and 216 installation
+observations. Run the existing streaming, installation and review
+suites with the rebuilt structure harness; native Windows
+prepare/activate V2/V3 and bound recovery V3 cases also run in CI.
+The standalone Python special-contact oracle is reproduced locally;
+the CI workflow itself is unchanged in this PR. No original game data
+needed. The previous MAX32-1 start mask
+controls and wide-cube radius-Q control now have a later special
+contact profile hold; earlier mask arithmetic remains unchanged.

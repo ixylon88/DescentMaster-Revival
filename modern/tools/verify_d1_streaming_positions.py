@@ -747,12 +747,12 @@ def player_ordinary_contact_self_test(exe):
         s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
         for kwargs,hold in (({},True),({'velocity_y':0},False),
                             ({'velocity_y':100*U},False),({'radius':0},True),
-                            ({'external':True},False),({'radius':U},False),
+                            ({'external':True},False),({'radius':U},'special'),
                             ({'pending':True},False)):
             raw,pig,rdl=ordinary_contact_input(**kwargs)
             s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
             result=run(exe,s,p,l,locate=True)
-            expected=(3,'player FVI ordinary contact profile',FIXED_END+4+264,(0,)*16) if hold else (
+            expected=(3,'player FVI '+('special' if hold=='special' else 'ordinary')+' contact profile',FIXED_END+4+264,(0,)*16) if hold else (
                 0,'end of file',len(raw),(2,0,2,0,0,0,0,0)+(0,)*8)
             assert result==expected,(kwargs,result,expected)
             for command in ([str(exe),'--check',str(s),'1'],
@@ -761,7 +761,39 @@ def player_ordinary_contact_self_test(exe):
                 assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
             assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
             cases+=1
-    print(f'{cases} ordinary finite-radius contact snapshot cases passed (including held profiles and unchanged bytes)')
+    print(f'{cases} ordinary-contact snapshot cases passed (including reclassified special hold and unchanged bytes)')
+
+
+def special_contact_input(*, velocity_y=0, external=False, radius=U//4, **kwargs):
+    """Start outside the projected bottom face, but inside its radius mask."""
+    base,pig,rdl,_,_,_=fixture(cube_size=U,external_side=4 if external else None)
+    raw=linear_input(base,velocity=(U,velocity_y,0),drag=0,
+                     position=(U//2,-1,U//8),radius=radius,**kwargs)
+    return raw,pig,rdl
+
+
+def player_special_contact_self_test(exe):
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        for kwargs,section in (({},'player FVI special undefined parameters'),
+                               ({'velocity_y':6},'player FVI special undefined parameters'),
+                               ({'velocity_y':U},None),({'external':True},None),
+                               ({'radius':0},None),({'pending':True},None),
+                               ({'velocity_y':U,'radius':(1<<31)//15+1},'player FVI special contact profile')):
+            raw,pig,rdl=special_contact_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            expected=(3,section,FIXED_END+4+264,(0,)*16) if section else (
+                0,'end of file',len(raw),(2,0,2,0,0,0,0,0)+(0,)*8)
+            assert result==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+    print(f'{cases} special starting-overlap snapshot cases; both hold classes and controls passed')
 
 
 def player_fvi_self_test(exe):
@@ -822,9 +854,10 @@ def player_fvi_self_test(exe):
             for sign in (-1,1):
                 edge=0 if sign<0 else U
                 # Center still accepted (within 250 raw), radius
-                # subtraction is the specific new failure.
-                for r,section in ((MAX-1,None),(MAX,start)):
-                    trial(section,radius=r,drag=0,velocity=vector(-sign*U),
+                # subtraction is still the earlier failure at MAX. At MAX-1
+                # the newly included special arithmetic can hold later.
+                for r,section,code in ((MAX-1,"player FVI special contact profile",3),(MAX,start,7)):
+                    trial(section,code,radius=r,drag=0,velocity=vector(-sign*U),
                           position=vector(edge+sign*2,U//2))
                 # Start exactly on a wall, move out by 13107 raw.
                 # Radius at threshold fits; one extra raw unit fails.
@@ -2644,6 +2677,7 @@ def main():
         linear_integration_self_test(exe)
         player_fvi_self_test(exe)
         player_ordinary_contact_self_test(exe)
+        player_special_contact_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

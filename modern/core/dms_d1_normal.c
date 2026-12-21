@@ -445,3 +445,133 @@ DmsD1Contact dms_d1_line_face(const long a[3], const long b[3],
     *out = result;
     return DMS_D1_CONTACT_EDGE;
 }
+
+/* Determinant of the three raw columns. Each of the six terms has two
+   fixed shifts, not one wide determinant. Preserve the source's
+   accumulator order as well: + - - + + -. */
+static int contact_determinant(const long w[3], const long u[3],
+    const long c[3], long *out)
+{
+    static const unsigned int terms[6][3] = {
+        {0U,1U,2U},{0U,2U,1U},{1U,0U,2U},
+        {1U,2U,0U},{2U,0U,1U},{2U,1U,0U}
+    };
+    unsigned int i;
+    long inner, term, sum = 0L;
+    for (i = 0U; i < 6U; ++i) {
+        if (!dms_d1_mul_fixed32(u[terms[i][1]], c[terms[i][2]], &inner) ||
+            !dms_d1_mul_fixed32(w[terms[i][0]], inner, &term)) return 0;
+        if (i == 1U || i == 2U || i == 5U) {
+            if (!difference(sum, term, &sum)) return 0;
+        } else if (!dms_d1_add32(sum, term, &sum)) return 0;
+    }
+    *out = sum;
+    return 1;
+}
+
+/* Directions are the already rounded/normalized vectors (each component
+   <= Q in magnitude). The unshifted cross components and the shifted
+   cross length squared are therefore well within the limb domain.
+   A zero *fixed* squared cross is not limited to exactly parallel lines. */
+static DmsD1Contact closest_parameters(const long w[3], const long e[3],
+    const long m[3], long parameters[2])
+{
+    long c[3], denom, d;
+    unsigned int i, j, k;
+    for (i = 0U; i < 3U; ++i) {
+        j = (i+1U)%3U; k = (i+2U)%3U;
+        c[i] = fixed(add(product(e[j],m[k]), negate(product(e[k],m[j]))));
+    }
+    denom = fixed(squared_length(c));
+    if (!denom) return DMS_D1_CONTACT_INDETERMINATE;
+    for (i = 0U; i < 2U; ++i) {
+        if (!contact_determinant(w, i ? e : m, c, &d) || d == MIN32)
+            return DMS_D1_CONTACT_UNSUPPORTED;
+        /* Original oflow_check uses magnitude product >= 2^47 here,
+           NOT a bound on the actual quotient. If it rejects, at least
+           one parameter is unset in the historical caller. */
+        if (multiply(magnitude(d), (unsigned long)denom).hi >= 32768UL)
+            return DMS_D1_CONTACT_INDETERMINATE;
+        if (!rational(d,(long)UNIT,denom,&parameters[i]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+    }
+    /* Internal success marker only, not a classified contact. */
+    return DMS_D1_CONTACT_EDGE;
+}
+
+static long clamp_parameter(long t, unsigned long length)
+{
+    if (t < 0L) return 0L;
+    return (unsigned long)t > length ? (long)length : t;
+}
+
+static int contact_sample(const long origin[3], const long direction[3],
+    long t, long point[3])
+{
+    unsigned int j;
+    long step;
+    for (j = 0U; j < 3U; ++j)
+        if (!dms_d1_mul_fixed32(direction[j], t, &step) ||
+            !dms_d1_add32(origin[j], step, &point[j])) return 0;
+    return 1;
+}
+
+DmsD1Contact dms_d1_special_line_face(const long a[3], const long b[3],
+    const long origin[3], const long normal[3], const long vertices[],
+    unsigned int count, unsigned long radius, long out[3])
+{
+    DmsD1FaceContact fallback;
+    DmsD1Contact status;
+    const long *v0, *v1;
+    long e[3], m[3], w[3], t[2] = {0L,0L}, x[3], y[3], gap[3], hit[3], limit, hit_t;
+    unsigned long edge_len, move_len, dist;
+    unsigned int j, mask, bit;
+    if (!out) return DMS_D1_CONTACT_UNSUPPORTED;
+    out[0] = out[1] = out[2] = 0L;
+    if (!a || !b || !origin || !vertices || radius > (unsigned long)MAX32 ||
+        (count != 3U && count != 4U)) return DMS_D1_CONTACT_UNSUPPORTED;
+    for (j = 0U; j < 3U; ++j)
+        if (!difference(b[j], a[j], &m[j])) return DMS_D1_CONTACT_UNSUPPORTED;
+    /* Test the START center in the polygon projection, not its offset
+       contact from the ordinary path. */
+    if (!dms_d1_projected_edges(vertices,count,normal,a,&mask))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    if (!mask) {
+        status = dms_d1_line_face(a,b,origin,normal,vertices,count,radius,&fallback);
+        if (status > DMS_D1_CONTACT_NONE)
+            for (j = 0U; j < 3U; ++j) out[j] = fallback.plane.point[j];
+        return status;
+    }
+    for (bit = 0U; !(mask & (1U << bit)); ++bit) {}
+    v0 = vertices+3U*bit; v1 = vertices+3U*((bit+1U)%count);
+    for (j = 0U; j < 3U; ++j)
+        if (!difference(v1[j],v0[j],&e[j]) || !difference(a[j],v0[j],&w[j]))
+            return DMS_D1_CONTACT_UNSUPPORTED;
+    if (!contact_length(e,&edge_len) || !contact_length(m,&move_len))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    for (j = 0U; j < 3U; ++j) {
+        if (edge_len) e[j] = normalized(e[j],edge_len);
+        if (move_len) m[j] = normalized(m[j],move_len);
+    }
+    status = closest_parameters(w,e,m,t);
+    if (status != DMS_D1_CONTACT_EDGE) return status;
+    if (t[1] < 0L) return DMS_D1_CONTACT_NONE;
+    if (!dms_d1_add32((long)move_len,(long)radius,&limit))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    if (t[1] > limit) return DMS_D1_CONTACT_NONE;
+    if (!contact_sample(v0,e,clamp_parameter(t[0],edge_len),x) ||
+        !contact_sample(a,m,clamp_parameter(t[1],move_len),y))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    for (j = 0U; j < 3U; ++j)
+        if (!difference(x[j],y[j],&gap[j])) return DMS_D1_CONTACT_UNSUPPORTED;
+    if (!contact_length(gap,&dist) || radius > (unsigned long)MAX32/15UL)
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    /* Original evaluates signed rad*15 BEFORE /20; equality is no hit. */
+    if (dist >= (15UL*radius)/20UL) return DMS_D1_CONTACT_NONE;
+    /* Use the UNCLAMPED move parameter, not the sampled position. A
+       negative hit parameter is possible (and must not be clamped). */
+    if (!difference(t[1],(long)radius,&hit_t) || !contact_sample(a,m,hit_t,hit))
+        return DMS_D1_CONTACT_UNSUPPORTED;
+    for (j = 0U; j < 3U; ++j) out[j] = hit[j];
+    return DMS_D1_CONTACT_EDGE;
+}

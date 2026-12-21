@@ -422,6 +422,7 @@ static int player_fvi_masks(Reader *r, const unsigned char *p,
     DmsD1PointMasks masks = {0U,0U,0U};
     DmsD1FaceBounds bounds;
     DmsD1OrdinaryContacts contacts;
+    DmsD1ContactProfile special;
     if (!r->positions || center_mask || !sweep->possible) return 1;
     radius = signed32(p+66U);
     if (radius < 0L) {
@@ -459,15 +460,26 @@ static int player_fvi_masks(Reader *r, const unsigned char *p,
         r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
         return 0;
     }
-    /* A separate exact maximum-frame diagnostic, after the all-frame
-       mask gate. Does not certify contacts at shorter frames or the
-       special overlap branch. Earlier recursive work is unmodeled. */
+    /* Independent exact maximum-frame diagnostics after the all-frame
+       mask gate, with ordinary precedence retained. They do not model
+       earlier recursive calls or certify any shorter frame. */
     if (sweep->at_max && !dms_d1_first_ordinary_contacts(ids, points, internal,
         r->geometry->external[segment], start, sweep->end, (unsigned long)radius,
         start_mask, masks.face, &contacts)) {
         r->report->section = "player FVI ordinary contact profile";
         r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
         return 0;
+    }
+    if (sweep->at_max) {
+        special = dms_d1_first_special_contacts(ids, points, internal,
+            r->geometry->external[segment], start, sweep->end, (unsigned long)radius,
+            start_mask, masks.face, &contacts);
+        if (special != DMS_D1_CONTACT_PROFILE_CHECKED) {
+            r->report->section = special == DMS_D1_CONTACT_PROFILE_INDETERMINATE ?
+                "player FVI special undefined parameters" : "player FVI special contact profile";
+            r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+            return 0;
+        }
     }
     return 1;
 }

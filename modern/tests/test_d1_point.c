@@ -115,6 +115,29 @@ static void test_first_ordinary_contacts(void)
         0U,64U,&r) && !r.tested, "incompatible child masks");
 }
 
+static void test_first_special_contacts(void)
+{
+    unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
+    long cube[24] = {0L,0L,U,U,0L,U,U,U,U,0L,U,U,
+                     0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    long a[3] = {U/2,-1L,U/8}, b[3] = {U/2+U/5,-1L,U/8};
+    DmsD1OrdinaryContacts r;
+    check(dms_d1_first_special_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        256U,256U,&r) == DMS_D1_CONTACT_PROFILE_INDETERMINATE && !r.tested && !r.face && !r.edge,
+        "overlap candidate parallel to selected bottom edge");
+    check(dms_d1_first_special_contacts(ids,cube,0U,16U,a,b,U/4UL,
+        256U,256U,&r) == DMS_D1_CONTACT_PROFILE_CHECKED && !r.tested,
+        "special initial external side skipped");
+    check(dms_d1_first_special_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        0U,256U,&r) == DMS_D1_CONTACT_PROFILE_CHECKED && !r.tested,
+        "special requires both face bits");
+    b[1] += U/5;
+    check(dms_d1_first_special_contacts(ids,cube,0U,0U,a,b,U/4UL,
+        256U,256U,&r) == DMS_D1_CONTACT_PROFILE_CHECKED && r.tested == 256U && r.edge == 256U && !r.face,
+        "resolved special edge candidate");
+}
+
+
 static void test_visibility_masks(void)
 {
     unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
@@ -331,6 +354,7 @@ int main(void)
     q[0] = -2147483647L-1L;
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
     test_first_ordinary_contacts();
+    test_first_special_contacts();
     test_visibility_masks();
     test_box_faces();
     test_lookup();
