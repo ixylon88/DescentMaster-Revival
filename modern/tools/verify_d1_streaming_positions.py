@@ -615,12 +615,14 @@ def rotation_input(data, *, mass=U, drag=1, flags=0x40,
 
 
 def linear_input(data, *, velocity=(1,0,0), thrust=(0,0,0), position=None,
-                 rotation=(0,0,0), rotthrust=(0,0,0), brakes=0, **kwargs):
+                 rotation=(0,0,0), rotthrust=(0,0,0), brakes=0, radius=None, **kwargs):
     """Reuse the physical object layout; keep linear and rotation inputs distinct."""
     raw = rotation_input(data, velocity=rotation, thrust=rotthrust, **kwargs)
     obj = FIXED_END+4+264*kwargs.get('slot',0)
     struct.pack_into('<6i', raw, obj+94, *velocity, *thrust)
     struct.pack_into('<i', raw, obj+126, brakes)
+    if radius is not None:
+        struct.pack_into('<i', raw, obj+66, radius)
     if position is not None:
         struct.pack_into('<3i', raw, obj+18, *position)
     return raw
@@ -718,6 +720,97 @@ def linear_integration_self_test(exe):
         trial(velocity=(MIN,MAX,MIN),drag=U)
         trial(velocity=(MIN,MAX,MIN),drag=1)
     print(f'{cases} ordinary linear integration cases; destination endpoint/profile and byte preservation passed')
+
+
+def player_fvi_self_test(exe):
+    """Finite-radius first wall-mask prerequisite; no simulated collision."""
+    from verify_d1_linear_integration import MAX, MIN, FRAMES, frame_axis
+    base,pig,rdl,_,_,_ = fixture(3)
+    cases=0
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        p.write_bytes(pig); l.write_bytes(rdl)
+        end=FIXED_END+4+264
+        passed=(0,'end of file',len(base),(2,0,2,0,0,0,0,0)+(0,)*8)
+        def trial(section=None, code=7, **kwargs):
+            nonlocal cases
+            raw=linear_input(base,**kwargs)
+            expected=(code,section,end,(0,)*16) if section else passed
+            if not section and kwargs.get('position') is not None:
+                # Earlier center classification retains its result.
+                control=bytearray(raw)
+                struct.pack_into('<6i',control,FIXED_END+4+94,*([0]*6))
+                s.write_bytes(control)
+                expected=run(exe,s,p,l,locate=True)
+            s.write_bytes(raw)
+            result=run(exe,s,p,l,locate=True)
+            assert result==expected,(kwargs,result,expected)
+            assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            # Radius/coordinate gate must not contaminate the existing
+            # structure-only or non-coordinate geometry preview routes.
+            if section:
+                for command in ([str(exe),'--check',str(s),'3'],
+                                [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                    preview=subprocess.run(command,capture_output=True,text=True)
+                    assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(base)}\n', preview
+                assert s.read_bytes()==raw and p.read_bytes()==pig and l.read_bytes()==rdl
+            cases+=1
+
+        radius='player FVI radius profile'
+        start='player FVI start mask arithmetic'
+        dest='player FVI destination mask arithmetic'
+        profile='player FVI mask profile'
+        trial(radius,3,velocity=(U,0,0),radius=-1)
+        trial(radius,3,velocity=(-1,0,0),radius=MIN,drag=0)
+        trial(radius=MIN,velocity=(1,0,0),drag=0)  # all displacements zero
+        trial(radius=MIN,velocity=(0,0,0),thrust=(MAX,0,0),drag=0)
+        trial(radius=MIN,velocity=(0,0,0),thrust=(0,0,0))
+        trial(radius=MIN,velocity=(U,0,0),movement=0)
+        trial(radius=MIN,velocity=(U,0,0),movement=3)
+        trial(radius=MIN,velocity=(U,0,0),pending=True)
+        trial(radius=MIN,velocity=(U,0,0),slot=1)
+        # A bad recorded center follows the earlier position policy;
+        # original FVI returns HIT_BAD_P0 before finite-radius masks.
+        trial(radius=MIN,velocity=(U,0,0),position=(U+251,U//2,U//2))
+        for axis in range(3):
+            def vector(value, fill=0):
+                out=[fill]*3
+                out[axis]=value
+                return tuple(out)
+            for sign in (-1,1):
+                edge=0 if sign<0 else U
+                # Center still accepted (within 250 raw), radius
+                # subtraction is the specific new failure.
+                for r,section in ((MAX-1,None),(MAX,start)):
+                    trial(section,radius=r,drag=0,velocity=vector(-sign*U),
+                          position=vector(edge+sign*2,U//2))
+                # Start exactly on a wall, move out by 13107 raw.
+                # Radius at threshold fits; one extra raw unit fails.
+                limit=(1<<31)-13107
+                trial(radius=limit,drag=0,velocity=vector(sign*U),
+                      position=vector(edge,U//2))
+                trial(dest,radius=limit+1,drag=0,velocity=vector(sign*U),
+                      position=vector(edge,U//2))
+                # Face candidates and crossing an ordinary wall are
+                # not themselves evidence of damaged data.
+                for r in (0,1,U//2,U):
+                    trial(radius=r,drag=0,velocity=vector(sign*4*U))
+                # F_max = 0 displacement under full damping, but the
+                # interior may move and the common box can be too wide.
+                v=sign*1000*U
+                for margin in (1000000,100000):
+                    rad=MAX-margin
+                    trial(profile,3,flags=0,drag=U,radius=rad,velocity=vector(v))
+                    distances=[]
+                    for f in FRAMES:
+                        _,p1=frame_axis(v,0,U,U,False,f,U//2)
+                        distances.append(min(p1,U-p1)-rad)
+                    assert (min(distances)>=MIN)==(margin==1000000)
+                    assert distances[-1]>=MIN
+        # FVI possible but exact maximum frame dormant.
+        trial(radius,3,flags=0,drag=U,radius=-1,velocity=(U,0,0))
+        trial(radius=0,flags=0,drag=U,velocity=(U,0,0))
+    print(f'{cases} player FVI first mask cases; exact/possible arithmetic, inactive paths and byte preservation passed')
 
 
 def ordinary_rotation_self_test(exe):
@@ -2507,6 +2600,7 @@ def main():
         banking_self_test(exe)
         orientation_normalization_self_test(exe)
         linear_integration_self_test(exe)
+        player_fvi_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

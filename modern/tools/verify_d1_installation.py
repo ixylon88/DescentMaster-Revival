@@ -395,6 +395,26 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['ordinary linear controls']+=1
+        for kwargs,code,section in (
+                ({'radius':-1,'velocity':(U,0,0)},3,'player FVI radius profile'),
+                ({'radius':ma,'drag':0,'position':(U+2,U//2,U//2),
+                  'velocity':(-U,0,0)},7,'player FVI start mask arithmetic'),
+                ({'radius':ma,'drag':0,'velocity':(4*U,0,0)},7,'player FVI destination mask arithmetic'),
+                ({'radius':ma-1000000,'drag':U,'flags':0,
+                  'velocity':(1000*U,0,0)},3,'player FVI mask profile'),
+                ({'radius':0,'drag':0,'velocity':(4*U,0,0)},0,None),
+                ({'radius':U,'drag':0,'velocity':(4*U,0,0)},0,None),
+                ({'radius':-1,'drag':0,'velocity':(1,0,0)},0,None),
+                ({'radius':-1,'pending':True,'velocity':(U,0,0)},0,None)):
+            mutant,level=ordinary_linear_fixture(**kwargs)
+            s.write_bytes(mutant); l.write_bytes(level)
+            if code:
+                trial(5,1,2,code,0,section)
+                assert direct(exe,s,p,l)==(2,3,code,0)
+                stats['player FVI mask holds']+=1
+            else:
+                accepted(1,l)
+                stats['player FVI mask controls']+=1
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

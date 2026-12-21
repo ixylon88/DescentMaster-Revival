@@ -90,6 +90,9 @@ def synthetic(exe):
                 elif profile == 'ordinary-linear':
                     left, _ = ordinary_linear_fixture()
                     _, right, _ = edit(left, groups, noop)
+                elif profile == 'player-fvi':
+                    left, _ = ordinary_linear_fixture(velocity=(4*65536,0,0),drag=0)
+                    _, right, _ = edit(left, groups, noop)
                 slot.write_bytes(left)
                 if restore:
                     source.write_bytes(right)
@@ -286,6 +289,14 @@ def synthetic(exe):
                 for restore in (False, True):
                     trial(5,state=state,restore=restore,profile='ordinary-linear',
                           wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+offset,value),
+                          expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
+                          category=category)
+        for value,category in ((0xffffffff,'coherent receipt FVI radius held'),
+                               (0x7fffffff,'coherent receipt FVI mask held')):
+            for state in range(3):
+                for restore in (False,True):
+                    trial(5,state=state,restore=restore,profile='player-fvi',
+                          wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+66,value),
                           expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
                           category=category)
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',

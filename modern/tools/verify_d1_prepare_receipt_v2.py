@@ -569,6 +569,15 @@ def continuous(exe, activate=False, schema3=False):
                   expected={'preflight':'0/3'}, hold_category=category)
             trial(8, restore=True, left=linear, source_data=bad_linear,
                   expected={'preflight':'0/3'}, hold_category=category)
+        moving, _ = ordinary_linear_fixture(velocity=(4*65536,0,0),drag=0)
+        for size,category in ((-1,'FVI radius preflight holds'),
+                              (0x7fffffff,'FVI mask preflight holds')):
+            bad_fvi, _ = ordinary_linear_fixture(velocity=(4*65536,0,0),drag=0,radius=size)
+            trial(8,left=bad_fvi,expected={'preflight':'3/0'},hold_category=category)
+            trial(8,restore=True,left=bad_fvi,source_data=moving,
+                  expected={'preflight':'0/3'},hold_category=category)
+            trial(8,restore=True,left=moving,source_data=bad_fvi,
+                  expected={'preflight':'0/3'},hold_category=category)
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

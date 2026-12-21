@@ -135,6 +135,43 @@ static void test_visibility_masks(void)
         !m.face && !m.side && !m.center,"invalid topology mask");
 }
 
+static void test_box_faces(void)
+{
+    unsigned int ids[8] = {0U,1U,2U,3U,4U,5U,6U,7U};
+    long cube[24] = {0L,0L,U,U,0L,U,U,U,U,0L,U,U,
+                     0L,0L,0L,U,0L,0L,U,U,0L,0L,U,0L};
+    long lo[3] = {U/2,U/2,U/2}, hi[3] = {U+234L,U/2,U/2};
+    DmsD1FaceBounds b;
+    check(dms_d1_box_faces(ids,cube,0U,lo,hi,16UL,&b) &&
+        !b.possible && !b.certain, "box misses strict radius boundary");
+    hi[0]++;
+    check(dms_d1_box_faces(ids,cube,0U,lo,hi,16UL,&b) &&
+        b.possible == 64U && !b.certain, "possible face but not certain");
+    lo[0] = hi[0]; hi[0] += 20L;
+    check(dms_d1_box_faces(ids,cube,0U,lo,hi,16UL,&b) &&
+        b.possible == 64U && b.certain == 64U, "certain face only");
+    check(dms_d1_box_faces(ids,cube,0U,lo,lo,16UL,&b) &&
+        b.possible == 64U && b.certain == 64U, "singleton exact");
+    lo[0] = U/2; hi[0] = U+1L;
+    check(dms_d1_box_faces(ids,cube,0U,lo,hi,2147483647UL,&b) &&
+        b.possible == 1365U && b.certain == 1365U, "dist-radius exactly MIN32");
+    hi[0]++;
+    check(!dms_d1_box_faces(ids,cube,0U,lo,hi,2147483647UL,&b) &&
+        !b.possible && !b.certain, "one raw unit beyond radius subtraction");
+    hi[0] = U/2-1L;
+    check(!dms_d1_box_faces(ids,cube,0U,lo,hi,16UL,&b) &&
+        !b.possible && !b.certain, "inverted box clears output");
+    hi[0] = U/2;
+    check(!dms_d1_box_faces(ids,cube,0U,lo,hi,0x80000000UL,&b) &&
+        !b.possible && !b.certain, "invalid signed radius");
+    check(!dms_d1_box_faces(ids,cube,0U,NULL,hi,1UL,&b) &&
+        !b.possible && !b.certain, "null box corner");
+    check(!dms_d1_box_faces(ids,cube,0U,lo,hi,1UL,NULL), "null box result");
+    lo[0] = -2147483647L-1L;
+    check(!dms_d1_box_faces(ids,cube,0U,lo,hi,0UL,&b) &&
+        !b.possible && !b.certain, "box coordinate subtraction overflow");
+}
+
 /* Immutable abstract contacts, never game geometry. */
 static DmsD1PortalNode portals[101];
 static void portal_reset(unsigned int count)
@@ -267,6 +304,7 @@ int main(void)
     q[0] = -2147483647L-1L;
     check(!dms_d1_point_mask(ids,cube,0U,q,&mask) && mask == 0U, "unrepresentable distance");
     test_visibility_masks();
+    test_box_faces();
     test_lookup();
     test_portal_audit();
     printf("%d checks, %d failures\n", checks, failures);

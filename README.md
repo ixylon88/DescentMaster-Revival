@@ -366,6 +366,12 @@ and bounds the first desired position for all ordinary FrameTimes.
 A specific overflow witness differs from failure of a sufficient
 destination envelope. Control updates, FVI, collision responses and
 later frames remain separate; no write authorization.
+The [first player FVI wall-mask prerequisites](docs/file-formats/D1_PLAYER_FIRST_FVI_MASKS.md)
+also qualify finite-radius plane-mask arithmetic of the saved
+start segment and the whole ordinary destination box. Individual
+face candidates are not collisions; a special radius-one guard
+covers the isolated negative-saturation dip. Actual face/edge
+intersection, object collision and recursive traversal remain open.
 
 **Next steps, in proposed order:**
 

@@ -24,6 +24,19 @@ int dms_d1_point_masks(const unsigned int ids[8], const long points[24],
     unsigned int internal_mask, const long point[3], unsigned long radius,
     DmsD1PointMasks *masks);
 
+/* Arithmetic certificate for an axis-aligned box of possible centers.
+   If successful, possible/certain are the union/intersection of the
+   individual 12 face bits over the entire box, not aggregate side
+   bits or contacts. A failed certificate does not establish that a
+   reachable center would fail. Distinct outputs must not overlap inputs. */
+typedef struct DmsD1FaceBounds {
+    unsigned int possible, certain;
+} DmsD1FaceBounds;
+
+int dms_d1_box_faces(const unsigned int ids[8], const long points[24],
+    unsigned int internal_mask, const long low[3], const long high[3],
+    unsigned long radius, DmsD1FaceBounds *bounds);
+
 /* Registered 1.5 center classification (radius zero). Inputs in local
    side/segment order. Output must not overlap inputs. Return 0 on
    invalid input or unsupported arithmetic, clearing non-null output.

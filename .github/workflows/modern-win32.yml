@@ -190,6 +190,7 @@ jobs:
             modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c \
             -o /tmp/dms-d1-point.so
           python3 modern/tools/verify_d1_points.py /tmp/dms-d1-point.so --self-test
+          python3 modern/tools/verify_d1_player_fvi_masks.py /tmp/dms-d1-point.so
           python3 modern/tools/verify_d1_saved_points.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/inspect_d1_corner_masks.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/verify_d1_archive_positions.py --self-test

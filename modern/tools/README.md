@@ -3939,3 +3939,34 @@ overflowing prefixes. GCC 14.2.0/UBSan: 445/445 structure,
 85 new streaming cases and 197 installation observations. All
 previous streaming and local review, recovery-pair and stage tests
 passed. No original game execution or private references.
+
+
+### D1 first player FVI wall masks
+
+Reuse the [resource-context C89/UBSan structure command](../../docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md#reproduction-and-evidence),
+[portable arithmetic instructions](#portable-normal-and-plane-arithmetic)
+and the existing point-mask build:
+
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c modern/tests/test_d1_point.c -o /tmp/dms-d1-point-tests
+    /tmp/dms-d1-point-tests
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC modern/core/dms_d1_normal.c modern/core/dms_d1_side.c modern/core/dms_d1_point.c -o /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_player_fvi_masks.py /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_player_fvi_masks.py /tmp/dms-d1-point.so --source <pinned-original-source-checkout>
+    python3 modern/tools/verify_d1_visibility_masks.py /tmp/dms-d1-point.so
+    inkscape docs/research/figures/d1-player-first-fvi-masks.svg --export-width=1040 --export-filename=/tmp/dms-d1-player-first-fvi-masks.png
+
+The optional source probe requires the original DOS checkout at
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; it verifies seven
+exact source blobs and working files without publishing any source
+or private game data. The default public model is included in Linux CI.
+See the [contract](../../docs/file-formats/D1_PLAYER_FIRST_FVI_MASKS.md).
+Python 3.12.16: 8000 analytic box comparisons (1687 held),
+101008 interior points, radius-one saturation witness and singleton
+controls; 60612 prior side-mask tests, 40000 face/point comparisons
+and five exact-plane checks. GCC 14.2.0/UBSan: 445/445 structure,
+70/70 point, 62/62 arithmetic; 20000 normals and 40000 distances.
+Streaming adds 72 cases, installation 8 (205 total).
+Run the existing native preparation/activation and coherent V3
+recovery commands for the additional radius/mask holds. The earlier
+review, pair and stage scripts passed locally. No original executable
+run or private input.

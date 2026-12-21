@@ -306,11 +306,17 @@ static int player_rotation(Reader *r, const unsigned char *p)
 /* Release-path linear consumer, before the first FVI query (PHYSICS.C
    590-749). No rotational 5/2 multiplier, no movement simulation or
    collision retries. Zero drag skips thrust regardless of the flag. */
-static int player_linear(Reader *r, const unsigned char *p)
+typedef struct PlayerSweep {
+    long low[3], high[3], end[3];
+    unsigned int possible, at_max;
+} PlayerSweep;
+
+static int player_linear(Reader *r, const unsigned char *p, PlayerSweep *sweep)
 {
     unsigned int j, step, nonzero = 0U, uses_thrust, uncertain = 0U;
     long drag, reciprocal = 0L, accel, v, pos, factor = 65536L, partial, tmp;
     PlayerAxisRange range;
+    sweep->possible = sweep->at_max = 0U;
     if (p[4] != 4U || p[11] != 1U || (p[13] & 2U)) return 1;
     for (j = 0U; j < 6U; ++j)
         if (le32(p+94U+4U*j)) nonzero = 1U;
@@ -372,10 +378,14 @@ static int player_linear(Reader *r, const unsigned char *p)
             r->report->section = "player linear destination arithmetic";
             return reference_error(r);
         }
+        sweep->end[j] = tmp;
+        if (tmp != pos) sweep->at_max = 1U;
         if (!dms_d1_mul_fixed32(range.low, 13107L, &tmp) ||
-            !dms_d1_add32(pos, tmp, &tmp) ||
+            !dms_d1_add32(pos, tmp, &sweep->low[j]) ||
             !dms_d1_mul_fixed32(range.high, 13107L, &tmp) ||
-            !dms_d1_add32(pos, tmp, &tmp)) uncertain = 1U;
+            !dms_d1_add32(pos, tmp, &sweep->high[j])) uncertain = 1U;
+        else if (sweep->low[j] != pos || sweep->high[j] != pos)
+            sweep->possible = 1U;
     }
     if (uncertain) {
         r->report->section = "player linear destination profile";
@@ -396,6 +406,56 @@ static int position_vertices(Reader *r, unsigned int segment,
         ids[i] = ctx->index->segments[segment].vertices[i];
         if (!dms_d1_vertices_read(&ctx->vertices, ids[i], b)) return 0;
         for (j = 0U; j < 3U; ++j) points[3U*i+j] = signed32(b+4U*j);
+    }
+    return 1;
+}
+
+/* Initial finite-radius wall masks, only when the independent center
+   test accepted the declared segment and motion is possible. No FVI
+   traversal, object intersection or wall contact is inferred here.
+   PHYSICS.C supplies saved size; COLLIDE.C enables player/wall pairs. */
+static int player_fvi_masks(Reader *r, const unsigned char *p,
+    const PlayerSweep *sweep, unsigned int center_mask)
+{
+    unsigned int ids[8], i, segment, internal;
+    long points[24], start[3], radius;
+    DmsD1PointMasks masks;
+    DmsD1FaceBounds bounds;
+    if (!r->positions || center_mask || !sweep->possible) return 1;
+    radius = signed32(p+66U);
+    if (radius < 0L) {
+        r->report->section = "player FVI radius profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
+    }
+    segment = le16(p+14U);
+    if (!position_vertices(r, segment, ids, points)) {
+        r->report->section = "player FVI geometry read";
+        r->status = DMS_D1_STRUCTURE_POSITION;
+        return 0;
+    }
+    internal = 63U & ~(r->geometry->boundary[segment] | r->geometry->external[segment]);
+    for (i = 0U; i < 3U; ++i) start[i] = signed32(p+18U+4U*i);
+    if (sweep->at_max) {
+        if (!dms_d1_point_masks(ids, points, internal, start,
+                                (unsigned long)radius, &masks)) {
+            r->report->section = "player FVI start mask arithmetic";
+            return reference_error(r);
+        }
+        if (!dms_d1_point_masks(ids, points, internal, sweep->end,
+                                (unsigned long)radius, &masks)) {
+            r->report->section = "player FVI destination mask arithmetic";
+            return reference_error(r);
+        }
+    }
+    /* The box includes the start, so it covers both finite-radius
+       mask calls even when the exact maximum frame makes no motion.
+       A failed envelope is not a witnessed arithmetic overflow. */
+    if (!dms_d1_box_faces(ids, points, internal, sweep->low, sweep->high,
+                          (unsigned long)radius, &bounds)) {
+        r->report->section = "player FVI mask profile";
+        r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+        return 0;
     }
     return 1;
 }
@@ -480,7 +540,8 @@ failed:
 static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     unsigned long index)
 {
-    unsigned int i, n, flags, side, front, back;
+    unsigned int i, n, flags, side, front, back, center_mask = 0U;
+    PlayerSweep sweep;
     unsigned long link, timer;
     const char *error;
     switch (kind) {
@@ -518,7 +579,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             if (!dms_d1_ai_object(&r->ai, (unsigned int)index, p))
                 return reference_error(r);
             if (index == r->player_object &&
-                (!player_rotation(r, p) || !player_linear(r, p))) return 0;
+                (!player_rotation(r, p) || !player_linear(r, p, &sweep))) return 0;
             if (r->positions && r->positions->locations)
                 dms_d1_ai_proof_owner(&r->positions->proof, (unsigned int)index, p);
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {
@@ -587,7 +648,9 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 if (boss) r->boss_ai = 1;
             }
             if (!position(r, le16(p + 14U), p + 18U,
-                r->report->offset - 264UL + 18UL, 0, NULL)) return 0;
+                r->report->offset - 264UL + 18UL, 0, &center_mask)) return 0;
+            if (index == r->player_object &&
+                !player_fvi_masks(r, p, &sweep, center_mask)) return 0;
             break;
         case WALL:
             if (r->resources && !dms_d1_resource_wall(r->resources, p)) {
