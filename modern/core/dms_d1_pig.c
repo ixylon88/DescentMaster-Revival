@@ -1356,8 +1356,10 @@ static int read_metadata(PigReader *r, DmsD1PigMetadata *m, DmsD1ExplosionMetada
         }
         if (equipment || ((projectiles || fvi) && i < m->weapons) || (smart && (i == 19U || i == 29U))) {
             if (!take(r, smart_tail, sizeof(smart_tail))) return 0;
-            if (fvi && i < m->weapons)
+            if (fvi && i < m->weapons) {
                 fvi->weapon_thrust_nonzero[i] = le32(smart_tail+71U) != 0UL;
+                memcpy(fvi->weapon_speed[i],smart_tail+43U,20U);
+            }
             if (equipment) {
                 DmsD1PlayerWeaponRow *w = &equipment->row[i];
                 w->count = b[13]; w->ammo = b[14];

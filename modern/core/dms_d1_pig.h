@@ -155,6 +155,7 @@ int dms_d1_pig_metadata_with_projectiles(const char *path,
 typedef struct DmsD1FviMetadata {
     unsigned char attack_type[30];
     unsigned char weapon_thrust_nonzero[30]; /* declared rows only */
+    unsigned char weapon_speed[30][5][4]; /* signed raw LE, by difficulty */
 } DmsD1FviMetadata;
 
 typedef struct DmsD1ResourceSet {

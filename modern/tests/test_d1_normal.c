@@ -233,6 +233,28 @@ static void orientation_bounds(void)
     check(!dms_d1_basis_conditioned(a) && !dms_d1_basis_conditioned(NULL), "component and null certificate");
 }
 
+static void fixed_divisions(void)
+{
+    long value=99L;
+    check(dms_d1_div_fixed32(U,3L*U,&value) && value==21845L,
+        "positive fixed division truncates");
+    check(dms_d1_div_fixed32(-U,3L*U,&value) && value==-21845L,
+        "negative division truncates toward zero");
+    check(dms_d1_div_fixed32(U,-3L*U,&value) && value==-21845L,
+        "negative divisor");
+    check(dms_d1_div_fixed32(MIN32,U,&value) && value==MIN32,
+        "signed negative quotient boundary");
+    check(dms_d1_div_fixed32(MAX32,U,&value) && value==MAX32,
+        "signed positive quotient boundary");
+    check(!dms_d1_div_fixed32(MIN32,-U,&value) && value==MAX32,
+        "positive quotient overflow preserves result");
+    check(!dms_d1_div_fixed32(1L,0L,&value) && value==MAX32,
+        "zero divisor preserves result");
+    check(dms_d1_div_fixed32(0L,MIN32,&value) && value==0L,
+        "zero numerator with extreme divisor");
+    check(!dms_d1_div_fixed32(U,U,NULL),"null fixed division result");
+}
+
 int main(void)
 {
     long a[3] = {0L,0L,0L}, b[3] = {U,0L,0L}, c[3] = {0L,U,0L};
@@ -291,6 +313,7 @@ int main(void)
     special_contacts();
     sphere_contacts();
     orientation_bounds();
+    fixed_divisions();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

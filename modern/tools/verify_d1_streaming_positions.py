@@ -933,7 +933,9 @@ def weapon_drift_input(*, target_kind=2, target_size=200*U, mover_id=0,
                        creation=0, game_time=0, attack=0, homing=0, resource_thrust=0,
                        target_pending=False, mover_pending=False, other_segment=False,
                        target_first=False, behind=False, player_size=U//8,
-                       target_control=0, mutual=False, mover_position=None, translate_x=0):
+                       target_control=0, mutual=False, mover_position=None, translate_x=0,
+                       mover_mass=U, mover_thrust=(0,0,0), mover_flags=0,
+                       resource_speed=(0,0,0,0,0), difficulty=0, translate_axis=0):
     """Three saved slots: stationary player, one drift mover, one target."""
     base,pig,rdl,_,_,_=fixture(2 if other_segment else 1)
     raw=bytearray(base)
@@ -958,7 +960,10 @@ def weapon_drift_input(*, target_kind=2, target_size=200*U, mover_id=0,
     raw[ta+10]=target_control
     struct.pack_into('<i',raw,mo+90,mover_life)
     struct.pack_into('<3i',raw,mo+94,*mover_velocity)
+    struct.pack_into('<3i',raw,mo+106,*mover_thrust)
+    struct.pack_into('<i',raw,mo+118,mover_mass)
     struct.pack_into('<i',raw,mo+122,mover_drag)
+    struct.pack_into('<H',raw,mo+156,mover_flags)
     struct.pack_into('<i',raw,mo+66,mover_radius)
     struct.pack_into('<i',raw,ta+66,target_size)
     if mover_position is not None:
@@ -971,18 +976,21 @@ def weapon_drift_input(*, target_kind=2, target_size=200*U, mover_id=0,
         psig=100 if target_parent else parent_sig if siblings else 555
         struct.pack_into('<hhiihh',raw,ta+158,5,moverslot if target_parent else 0,psig,creation,-1,-1)
     struct.pack_into('<i',raw,5032+17,game_time)
+    struct.pack_into('<i',raw,0x1433,difficulty)
     pig=bytearray(pig)
     pig[38444+297]=attack
     pig[57832+115*mover_id+19]=homing
     struct.pack_into('<i',pig,57832+115*mover_id+93,resource_thrust)
+    struct.pack_into('<5i',pig,57832+115*mover_id+65,*resource_speed)
     if translate_x:
-        assert not other_segment
+        assert not other_segment and 0<=translate_axis<3
         rdl=bytearray(rdl)
         for i in range(8):
-            off=25+12*i
+            off=25+12*i+4*translate_axis
             struct.pack_into('<i',rdl,off,struct.unpack_from('<i',rdl,off)[0]+translate_x)
         for off in (first,mo,ta):
-            struct.pack_into('<i',raw,off+18,struct.unpack_from('<i',raw,off+18)[0]+translate_x)
+            at=off+18+4*translate_axis
+            struct.pack_into('<i',raw,at,struct.unpack_from('<i',raw,at)[0]+translate_x)
         rdl=bytes(rdl)
     return raw,bytes(pig),rdl
 
@@ -1017,7 +1025,7 @@ def weapon_drift_self_test(exe):
         ({'target_kind':5,'target_id':16,'creation':maximum},sphere),
         ({'mover_id':16,'player_size':200*U,'game_time':3*U,'target_size':U},None),
         ({'mover_id':16,'player_size':200*U,'game_time':3*U,'target_size':U,'mover_parent':False},sphere),
-        ({'mover_drag':1},None),({'homing':1},None),({'resource_thrust':1},None),
+        ({'mover_drag':1},sphere),({'homing':1},None),({'resource_thrust':1},None),
         ({'resource_thrust':-1},None),({'mover_id':14},None),
         ({'mover_velocity':(2*U-1,0,0)},None),({'mover_velocity':(2*U,0,0)},sphere),
         ({'mover_velocity':(0,0,0)},None),({'mover_velocity':(4*U,0,0),'mover_life':13106},None),
@@ -1044,6 +1052,119 @@ def weapon_drift_self_test(exe):
                 assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
             assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(raw,pig,rdl)
     print(f'{len(trials)} moving weapon drift snapshot cases; ordered relation, radius and controls passed')
+
+
+def weapon_speed_self_test(exe):
+    """Controller cap followed by saved linear branch, exact max-frame endpoints."""
+    from verify_d1_linear_integration import MAX, MIN, capped_velocity, frame_axis
+    sphere='weapon FVI object sphere profile'; destination='weapon FVI destination profile'
+    cap='weapon controller speed cap profile'; damping='weapon linear damping profile'
+    mass='weapon linear mass reciprocal'; mass_profile='weapon linear mass profile'
+    acceleration='weapon linear acceleration profile'; integration='weapon linear integration profile'
+    full=(4*U,)*5
+    trials=[
+        ({'resource_thrust':1,'resource_speed':full},sphere),
+        ({'resource_thrust':-1,'resource_speed':full},sphere),
+        ({'resource_thrust':1,'resource_speed':(3*U,)*5},sphere),
+        ({'resource_thrust':1,'resource_speed':(3*U-1,)*5},sphere),
+        ({'resource_thrust':1,'resource_speed':(-1,)*5},cap),
+        ({'resource_speed':(-1,)*5},sphere),
+        ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':1},cap),
+        ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':2},sphere),
+        ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':3},None),
+        ({'resource_thrust':1,'mover_drag':-1},None), # cap zero; no saved thrust -> no physics
+        ({'resource_thrust':1,'mover_drag':-1,'mover_thrust':(1,0,0)},damping),
+        ({'resource_thrust':1,'mover_drag':1,'mover_flags':64,'mover_thrust':(U,0,0)},sphere),
+        ({'resource_thrust':1,'mover_drag':0,'mover_flags':64,'mover_thrust':(U,0,0)},None),
+        ({'resource_thrust':1,'resource_speed':(-1,)*5,'mover_control':0},sphere),
+        ({'resource_thrust':1,'resource_speed':(-1,)*5,'mover_velocity':(2*U-1,0,0)},None),
+        ({'resource_thrust':1,'resource_speed':(-1,)*5,'homing':1},None),
+        ({'resource_thrust':1,'resource_speed':(-1,)*5,'mover_id':14},None),
+        ({'mover_drag':-1},damping),({'mover_drag':U+1},damping),
+        ({'mover_drag':U},None),({'mover_drag':1},sphere),
+        ({'mover_drag':1,'mover_mass':0},sphere), # dormant mass
+        ({'mover_drag':0,'mover_mass':0,'mover_flags':64},sphere),
+        ({'mover_drag':1,'mover_mass':0,'mover_flags':64},mass),
+        ({'mover_drag':1,'mover_mass':2,'mover_flags':64},mass),
+        ({'mover_drag':1,'mover_mass':-3,'mover_flags':64},mass_profile),
+        ({'mover_drag':1,'mover_mass':3,'mover_flags':64,'mover_thrust':(MAX,0,0)},acceleration),
+        ({'mover_drag':1,'mover_flags':64,'mover_velocity':(MAX,0,0),'mover_thrust':(1,0,0)},integration),
+        ({'mover_drag':1,'mover_flags':64,'mover_control':0,'mover_velocity':(MIN,0,0),'mover_thrust':(-1,0,0)},integration),
+        ({'mover_drag':1,'mover_flags':64,'mover_control':0,'mover_velocity':(0,0,0),'mover_thrust':(U,0,0)},sphere),
+        ({'mover_drag':1,'mover_flags':0,'mover_control':0,'mover_velocity':(0,0,0),'mover_thrust':(U,0,0)},None),
+        ({'mover_drag':1,'mover_flags':64,'mover_control':0,'mover_velocity':(0,0,0),'mover_mass':0},None),
+        ({'mover_drag':1,'mover_flags':64,'mover_control':0,'mover_velocity':(0,0,0),'mover_mass':0,'mover_thrust':(1,0,0)},mass),
+        ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'target_first':True},mass),
+        ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'mover_pending':True},None),
+        ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'mover_life':13106},None),
+        ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'homing':1},None),
+        ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'mover_id':14},None),
+    ]
+    # Compare against an independent wide-integer model at the exact
+    # positive/negative representable endpoint boundary. Powerup target
+    # avoids unrelated sphere holds; the reverse parent excludes player.
+    for sign in (-1,1):
+        for velocity, thrust, mass_raw, drag, flags, limit in (
+                (40*U+123,0,U,1,0,None),
+                (40*U+123,0,U,1000,0,19*U+9),
+                (40*U+123,2*U+1,U,1000,64,19*U+9),
+                (40*U+123,2*U+1,2*U,1000,64,None),
+                (40*U+123,2*U+1,U,0,64,19*U+9),
+                (40*U,4*U,U,U//8,64,20*U)):
+            v=sign*velocity; t=sign*thrust
+            capped=capped_velocity((v,0,0),limit)[0] if limit is not None else v
+            _,delta=frame_axis(capped,t,mass_raw,drag,bool(flags),13107)
+            boundary=MAX if sign>0 else MIN
+            shift=boundary-U//4-delta
+            for extra in (0,sign):
+                kwargs=dict(mover_velocity=(v,0,0),mover_thrust=(t,0,0),
+                            mover_mass=mass_raw,mover_drag=drag,mover_flags=flags,
+                            translate_x=shift+extra,target_kind=7,target_size=U)
+                if limit is not None:
+                    kwargs.update(resource_thrust=1,resource_speed=(limit,)*5)
+                trials.append((kwargs,destination if extra else None))
+    # A cap uses the complete quick vector, not Euclidean length or x alone.
+    for sign in (-1,1):
+        vec=(sign*(35*U+3),-9*U-11,4*U+7)
+        limit=19*U+13
+        after=capped_velocity(vec,limit)
+        _,delta=frame_axis(after[0],0,U,123,False,13107)
+        shift=(MAX if sign>0 else MIN)-U//4-delta
+        for extra in (0,sign):
+            trials.append((dict(mover_velocity=vec,resource_thrust=1,
+                                resource_speed=(limit,)*5,mover_drag=123,
+                                translate_x=shift+extra,target_kind=7,target_size=U),
+                           destination if extra else None))
+    for axis in (1,2):
+        for sign in (-1,1):
+            vec=[5*U+41,9*U+7,4*U+3]
+            vec[axis]=sign*(37*U+19)
+            thrust=[0,0,0]; thrust[axis]=sign*(U+3)
+            limit=21*U+1
+            after=capped_velocity(vec,limit)
+            _,delta=frame_axis(after[axis],thrust[axis],2*U,123,True,13107)
+            shift=(MAX if sign>0 else MIN)-U//2-delta
+            for extra in (0,sign):
+                trials.append((dict(mover_velocity=vec,mover_thrust=thrust,mover_mass=2*U,
+                                    resource_thrust=1,resource_speed=(limit,)*5,
+                                    mover_drag=123,mover_flags=64,translate_axis=axis,
+                                    translate_x=shift+extra,target_kind=7,target_size=U),
+                               destination if extra else None))
+    with tempfile.TemporaryDirectory() as folder:
+        s,p,l=(Path(folder)/n for n in ('save.sg0','assets.pig','level.rdl'))
+        for kwargs,section in trials:
+            raw,pig,rdl=weapon_drift_input(**kwargs)
+            s.write_bytes(raw); p.write_bytes(pig); l.write_bytes(rdl)
+            result=run(exe,s,p,l,locate=True)
+            index=(1 if kwargs.get('target_first') else 2) if section==sphere else (2 if kwargs.get('target_first') else 1)
+            expected=(3,section,FIXED_END+4+264*(index+1)) if section else (0,'end of file',len(raw))
+            assert result[:3]==expected,(kwargs,result,expected)
+            for command in ([str(exe),'--check',str(s),'1'],
+                            [str(exe),'--check-geometry',str(s),str(p),str(l)]):
+                preview=subprocess.run(command,capture_output=True,text=True)
+                assert preview.returncode==0 and preview.stdout==f'0: end of file at {len(raw)}\n',preview
+            assert (s.read_bytes(),p.read_bytes(),l.read_bytes())==(raw,pig,rdl)
+    print(f'{len(trials)} moving weapon speed/linear snapshot cases; cap, branch and signed endpoint boundaries passed')
 
 
 def player_fvi_self_test(exe):
@@ -2931,6 +3052,7 @@ def main():
         player_sphere_contact_self_test(exe)
         player_weapon_relation_self_test(exe)
         weapon_drift_self_test(exe)
+        weapon_speed_self_test(exe)
         boss_self_test(exe)
         ai_index_self_test(exe)
         saved_model_self_test(exe)

@@ -629,6 +629,18 @@ def continuous(exe, activate=False, schema3=False):
               expected={'preflight':'0/3'},hold_category=category)
         trial(8,restore=True,left=good_drift,source_data=bad_drift,setup=drift_game,
               expected={'preflight':'0/3'},hold_category=category)
+        motion_args=dict(mover_control=0,target_kind=7,target_size=65536,
+                         mover_drag=1,mover_flags=64)
+        bad_motion, motion_level=weapon_drift_fixture(mover_mass=2,**motion_args)
+        good_motion, _=weapon_drift_fixture(**motion_args)
+        def motion_game(s,g,h):
+            (g / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',motion_level))
+        category='FVI weapon linear preflight holds'
+        trial(8,left=bad_motion,setup=motion_game,expected={'preflight':'3/0'},hold_category=category)
+        trial(8,restore=True,left=bad_motion,source_data=good_motion,setup=motion_game,
+              expected={'preflight':'0/3'},hold_category=category)
+        trial(8,restore=True,left=good_motion,source_data=bad_motion,setup=motion_game,
+              expected={'preflight':'0/3'},hold_category=category)
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').unlink())
         trial(8, setup=lambda s,g,h: (g / 'DESCENT.PIG').write_bytes(b'bad'))
         trial(2, setup=lambda s,g,h: (s / LEAVES[1]).write_bytes(b'historical'))

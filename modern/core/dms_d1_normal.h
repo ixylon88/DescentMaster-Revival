@@ -12,6 +12,8 @@ int dms_d1_normal(const long a[3], const long b[3], const long c[3], long out[3]
    or unrepresentable result; out is unchanged on failure. */
 int dms_d1_add32(long a, long b, long *out);
 int dms_d1_mul_fixed32(long a, long b, long *out);
+/* IDIV-style fixed division truncates toward zero, unlike multiply. */
+int dms_d1_div_fixed32(long a, long b, long *out);
 
 /* Normalization prerequisites: a symmetric signed root bound and a
    sufficient lower singular-value certificate for a column-major

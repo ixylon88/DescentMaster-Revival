@@ -2140,7 +2140,20 @@ static void integrated_metadata(void)
     check(dms_d1_pig_snapshot_set(fixture,&set) &&
         set.fvi.weapon_thrust_nonzero[0] &&
         !set.fvi.weapon_thrust_nonzero[29], "undeclared weapon thrust ignored");
+    mutate(57832L+65L,0x80000000UL,4U);
+    mutate(57832L+65L+16L,0x7fffffffUL,4U);
+    mutate(57832L+115L*29L+65L,0x12345678UL,4U);
+    check(dms_d1_pig_snapshot_set(fixture,&set) &&
+        set.fvi.weapon_speed[0][0][3]==128U &&
+        set.fvi.weapon_speed[0][4][3]==127U && set.fvi.weapon_speed[0][4][0]==255U &&
+        !set.fvi.weapon_speed[29][0][0], "declared speed per difficulty; undeclared cleared");
     mutate(57828L,30UL,4U);
+    check(dms_d1_pig_resource_set(fixture,&set) &&
+        set.fvi.weapon_speed[29][0][0]==120U &&
+        set.fvi.weapon_speed[29][0][3]==18U &&
+        !set.fvi.weapon_speed[29][1][0], "combined speed row raw LE bytes");
+    check(!dms_d1_pig_snapshot_set(NULL,&set) && !set.fvi.weapon_speed[0][0][3] &&
+        !set.fvi.weapon_speed[29][0][0], "failure clears speed rows");
     mutate(22912L+82L*10L+16L,65535UL,2U);
     check(dms_d1_pig_resource_set(fixture,&set) && set.morph_sound_ok,
         "combined negative morph sound silent");

@@ -41,7 +41,7 @@ FIELDS = (('basic', PigMetadata), ('explosion', ExplosionMetadata),
 
 
 class ResourceSet(C.Structure):
-    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte), ('attack_type', C.c_ubyte*30), ('weapon_thrust_nonzero', C.c_ubyte*30)]
+    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte), ('attack_type', C.c_ubyte*30), ('weapon_thrust_nonzero', C.c_ubyte*30), ('weapon_speed', ((C.c_ubyte*4)*5)*30)]
 
 
 def bind(old,new):
@@ -87,6 +87,9 @@ def read_metadata(old_calls,new,path,data,stats):
         assert list(combined.weapon_thrust_nonzero)==[
             int(any(data[WEAPON+115*i+93:WEAPON+115*i+97])) if i<combined.basic.weapons else 0
             for i in range(30)]
+        for i in range(30):
+            expected=data[WEAPON+115*i+65:WEAPON+115*i+85] if i<combined.basic.weapons else bytes(20)
+            assert bytes(combined.weapon_speed[i])==expected
     else:
         assert not any(bytes(combined))
         stats['PIG rejected']+=1

@@ -525,6 +525,34 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['moving weapon controls']+=1
+        for kwargs,section in (
+                ({'mover_drag':1},'weapon FVI object sphere profile'),
+                ({'mover_drag':U},None),
+                ({'mover_drag':1,'mover_flags':64,'mover_mass':2},'weapon linear mass reciprocal'),
+                ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'mover_pending':True},None),
+                ({'mover_drag':1,'mover_flags':64,'mover_mass':2,'target_first':True},
+                 'weapon linear mass reciprocal'),
+                ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':1},
+                 'weapon controller speed cap profile'),
+                ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':2},
+                 'weapon FVI object sphere profile'),
+                ({'resource_thrust':1,'resource_speed':(0,-1,4*U,0,0),'difficulty':3},None),
+                ({'resource_thrust':1,'mover_drag':1,'mover_flags':64,'mover_thrust':(U,0,0)},
+                 'weapon FVI object sphere profile'),
+                ({'resource_thrust':1,'mover_drag':0,'mover_flags':64,'mover_thrust':(U,0,0)},None)):
+            mutant,level=weapon_drift_fixture(**kwargs)
+            installed=bytearray(pig)
+            wid=kwargs.get('mover_id',0)
+            struct.pack_into('<i',installed,57832+115*wid+93,kwargs.get('resource_thrust',0))
+            struct.pack_into('<5i',installed,57832+115*wid+65,*kwargs.get('resource_speed',(0,)*5))
+            p.write_bytes(installed); s.write_bytes(mutant); l.write_bytes(level)
+            if section:
+                trial(5,1,2,3,0,section)
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['weapon speed/linear holds']+=1
+            else:
+                accepted(1,l)
+                stats['weapon speed/linear controls']+=1
         p.write_bytes(pig)
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.

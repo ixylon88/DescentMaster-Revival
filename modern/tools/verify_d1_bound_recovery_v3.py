@@ -114,6 +114,11 @@ def synthetic(exe):
                         target_parent=True,target_id=16,target_size=65536)
                     _, right, _ = edit(left, groups, noop)
                     (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',drift_level))
+                elif profile == 'weapon-linear':
+                    left, motion_level=weapon_drift_fixture(mover_control=0,target_kind=7,
+                        target_size=65536,mover_drag=1,mover_flags=64)
+                    _, right, _=edit(left,groups,noop)
+                    (game / 'DESCENT.HOG').write_bytes(hog('LEVEL01.RDL',motion_level))
                 slot.write_bytes(left)
                 if restore:
                     source.write_bytes(right)
@@ -350,6 +355,12 @@ def synthetic(exe):
                       wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+2*264+166,(1<<31)-1),
                       expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
                       category='coherent receipt FVI moving weapon held')
+        for state in range(3):
+            for restore in (False,True):
+                trial(5,state=state,restore=restore,profile='weapon-linear',
+                      wire_change=lambda w,s,g,i,b: unsupported_word(s,g,i,b,FIXED_END+4+264+118,2),
+                      expected={'evidence':1,'pair':3,'pending':'3/3','resources':'0/0'},
+                      category='coherent receipt FVI weapon linear held')
         for transform in (lambda w,*args: w[:-1], lambda w,*args: w + b'x',
                           lambda w,*args: w[:850] + bytes([w[850] ^ 1]) + w[851:],
                           lambda w,s,g,i,b: oracle(k, s, i, b),
