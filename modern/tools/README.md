@@ -4025,3 +4025,35 @@ the CI workflow itself is unchanged in this PR. No original game data
 needed. The previous MAX32-1 start mask
 controls and wide-cube radius-Q control now have a later special
 contact profile hold; earlier mask arithmetic remains unchanged.
+
+### D1 player object sphere contacts
+
+PR #249; [contract](../../docs/file-formats/D1_PLAYER_OBJECT_SPHERE_CONTACT.md).
+Build the same strict C89 point/normal shared library and structure
+harness as above. GCC 14.2.0 and Python 3.12.16 used locally.
+
+    python3 modern/tools/verify_d1_sphere_contacts.py /tmp/dms-d1-point.so
+    python3 modern/tools/verify_d1_sphere_contacts.py /tmp/dms-d1-point.so --source <pinned-original-source-checkout>
+    inkscape docs/research/figures/d1-player-object-sphere.svg --export-width=1040 --export-filename=/tmp/dms-player-object-sphere.png
+
+Expect 24,013 primitive and 12,000 radius comparisons, 103 normal,
+81 point, 445 structure and 1486 PIG C checks, 24 new streaming cases
+and 224 installation observations. For this increment use the previous
+PR #248 exact build and library for the combined PIG differential
+(earlier individual metadata layouts unchanged; update Python
+ResourceSet layout together with the new combined C struct):
+
+    python3 modern/tools/verify_d1_integrated_resources.py <previous-structure-exe> <current-structure-exe> <previous-resources.so> <current-resources.so>
+
+Expect 32 synthetic PIG, 768 summary, 28 integrated snapshot and 3
+geometry/candidate comparisons. This older differential's optional
+private archive comparison assumes the compared position gates match;
+a newly reached sphere hold is an expected changed scope, not a
+claim of verified private compatibility. No private run performed here.
+Run existing streaming, installation, guarded review, recovery pair
+and stage-preparation suites with the rebuilt harness. Native Windows
+V2/V3 prepare/activate and bound V3 recovery cases run in existing CI
+steps. The standalone new Python oracle is reproduced locally; the
+CI workflow is unchanged. Earlier individual mask bounds remain
+intact; six exact destination-mask limit controls now hold later on
+the new object radius sum.

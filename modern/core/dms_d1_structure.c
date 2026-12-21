@@ -43,6 +43,9 @@ typedef struct Reader {
     unsigned char station_type[50];
     unsigned int stations;
     unsigned long player_object, player_rotvel_x, player_rotvel_z;
+    unsigned int sphere_active, sphere_segment;
+    long sphere_start[3], sphere_end[3], sphere_radius;
+    const DmsD1FviMetadata *fvi;
     unsigned long reactor_destroyed, reactor_seconds, game_time;
     int boss_ai, turbo, reactor_station_time_bad;
     DmsD1AiReferences ai;
@@ -411,8 +414,8 @@ static int position_vertices(Reader *r, unsigned int segment,
 }
 
 /* Initial finite-radius wall masks, only when the independent center
-   test accepted the declared segment and motion is possible. No FVI
-   traversal, object intersection or wall contact is inferred here.
+   test accepted the declared segment and motion is possible. These
+   are conditional first-segment prerequisites, not FVI traversal.
    PHYSICS.C supplies saved size; COLLIDE.C enables player/wall pairs. */
 static int player_fvi_masks(Reader *r, const unsigned char *p,
     const PlayerSweep *sweep, unsigned int center_mask)
@@ -565,7 +568,7 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
     unsigned long index)
 {
     unsigned int i, n, flags, side, front, back, center_mask = 0U;
-    PlayerSweep sweep;
+    PlayerSweep sweep = {{0L,0L,0L},{0L,0L,0L},{0L,0L,0L},0U,0U};
     unsigned long link, timer;
     const char *error;
     switch (kind) {
@@ -673,8 +676,18 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             }
             if (!position(r, le16(p + 14U), p + 18U,
                 r->report->offset - 264UL + 18UL, 0, &center_mask)) return 0;
-            if (index == r->player_object &&
-                !player_fvi_masks(r, p, &sweep, center_mask)) return 0;
+            if (index == r->player_object) {
+                if (!player_fvi_masks(r, p, &sweep, center_mask)) return 0;
+                if (r->positions && r->fvi && !center_mask && sweep.at_max) {
+                    r->sphere_active = 1U;
+                    r->sphere_segment = le16(p+14U);
+                    r->sphere_radius = signed32(p+66U);
+                    for (i = 0U; i < 3U; ++i) {
+                        r->sphere_start[i] = signed32(p+18U+4U*i);
+                        r->sphere_end[i] = sweep.end[i];
+                    }
+                }
+            }
             break;
         case WALL:
             if (r->resources && !dms_d1_resource_wall(r->resources, p)) {
@@ -910,6 +923,61 @@ io:
     return 0;
 }
 
+/* Initial local-player nonweapon candidates in the recorded segment.
+   Single-player first query has an empty ignore list. No weapon/laser
+   ancestry or age tests here; those need their own consumer profile.
+   STATE.C rebuilds next/prev links from segment IDs. Process already
+   validated records, retaining earlier diagnostic precedence rather
+   than claiming runtime hit order or positions after other updates. */
+static int player_sphere_candidates(Reader *r, unsigned long start)
+{
+    unsigned char p[264];
+    long center[3], radius;
+    unsigned int i, j;
+    DmsD1SphereScale mover, target;
+    DmsD1SphereContact result;
+    unsigned long end = r->report->offset;
+    if (!r->sphere_active) return 1;
+    if (fseek(r->file,(long)start,SEEK_SET) != 0) goto io;
+    r->report->offset = start;
+    for (i = 0U; i < r->objects; ++i) {
+        if (!take(r,p,sizeof(p))) return 0;
+        if (i == r->player_object || (p[13] & 2U) ||
+            le16(p+14U) != r->sphere_segment) continue;
+        mover = target = DMS_D1_SPHERE_FULL;
+        switch (p[4]) {
+            case 2U: /* Robot_info attack_type is a truth test. */
+                if (p[5] >= r->resources->robots || p[5] >= 30U)
+                    return reference_error(r);
+                if (r->fvi->attack_type[p[5]])
+                    target = DMS_D1_SPHERE_THREE_QUARTERS;
+                break;
+            case 4U: mover = target = DMS_D1_SPHERE_HALF; break;
+            case 3U: case 7U: case 9U: case 11U: break;
+            default: continue; /* weapons deferred, disabled pairs skipped */
+        }
+        if (!dms_d1_sphere_radius(r->sphere_radius,mover,signed32(p+66U),
+                                  target,&radius)) {
+            r->report->section = "player FVI object radius profile";
+            r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+            return 0;
+        }
+        for (j = 0U; j < 3U; ++j) center[j] = signed32(p+18U+4U*j);
+        if (!dms_d1_vector_sphere(r->sphere_start,r->sphere_end,center,radius,&result)) {
+            r->report->section = "player FVI object sphere profile";
+            r->status = DMS_D1_STRUCTURE_UNSUPPORTED;
+            return 0;
+        }
+    }
+    if (r->report->offset != end) goto io;
+    r->report->section = "objects";
+    return 1;
+io:
+    r->report->section = "player FVI object scan";
+    r->status = DMS_D1_STRUCTURE_IO;
+    return 0;
+}
+
 static int counted(Reader *r, const char *name, unsigned long min,
     unsigned long max, unsigned long width, RecordKind kind)
 {
@@ -994,6 +1062,7 @@ static int counted(Reader *r, const char *name, unsigned long min,
             }
         }
         if (r->resources && !explosion_targets(r, start, spawn, deletion)) return 0;
+        if (!player_sphere_candidates(r,start)) return 0;
     }
     if (kind == WALL) {
         for (i = 0UL; i < count; ++i) {
@@ -1511,6 +1580,8 @@ static DmsD1StructureStatus check(const char *path,
     r.smart = set ? &set->smart : NULL;
     r.force = set ? &set->force : NULL;
     r.integrated = integrated ? set : NULL;
+    r.fvi = set ? &set->fvi : NULL;
+    r.sphere_active = 0U;
     r.geometry = geometry;
     r.positions = positions;
     memset(&r.ai, 0, sizeof(r.ai));
@@ -1569,9 +1640,7 @@ DmsD1StructureStatus dms_check_d1_references(const char *path,
 static int load_resources(const char *path, DmsD1ResourceSet *set, int integrated, DmsReadAccess *access)
 {
     if (integrated) return dms_d1_pig_resource_set_access(path, set, access);
-    return dms_d1_pig_metadata_with_explosion_force(path, &set->basic, &set->explosion,
-        &set->bitmaps, &set->contained, &set->powerups, &set->expiry, &set->death,
-        &set->smart, &set->force);
+    return dms_d1_pig_snapshot_set(path,set);
 }
 
 static DmsD1StructureStatus check_resources(const char *path, unsigned int segments,

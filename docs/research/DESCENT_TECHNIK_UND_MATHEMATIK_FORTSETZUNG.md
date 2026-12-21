@@ -6365,6 +6365,127 @@ keine produktive Schreibfreigabe. Offen sind insbesondere kürzere
 Frames, Objektkugeln, rekursive Traversierung und die Auswahl bzw.
 Reaktion auf tatsächliche Treffer.
 
+### PR #249 – Zwei Objektkugeln, ein Geraden-Kugel-Schnitt
+
+[PR #249](https://github.com/ixylon88/DescentMaster-Revival/pull/249) ·
+[Quellen, Implementierungsvertrag und Reproduktion](../file-formats/D1_PLAYER_OBJECT_SPHERE_CONTACT.md) ·
+Fortsetzung von PR #248, Issue #54.
+
+Die damalige Engine verbindet klassische räumliche Geometrie mit
+der ganzzahligen Arithmetik des Prozessors. Für diese einzelne Abfrage
+bleibt das Zielobjekt S fest, während sich der Mittelpunkt des
+Spielerschiffs von A nach B bewegt. Die beiden Kugeln kann man auf
+einen Geraden-Kugel-Schnitt reduzieren: Die Zielkugel erhält als
+Radius R die Summe der beiden Radien. Beim tatsächlichen Kontakt
+des bewegten Mittelpunkts mit der vergrößerten Zielkugel berühren
+sich geometrisch die ursprünglichen beiden Kugeln. Das ist keine
+Simulation zweier gleichzeitig bewegter Körper.
+
+![Radienaddition, rechtwinkliges Dreieck, gröbere Festkommawurzel und numerische Rückgabe](figures/d1-player-object-sphere.svg)
+
+#### Pythagoras – aber mit Rohwerten
+
+Seien D=B−A, M die gerundete Länge von D, u die normierte
+Bewegungsrichtung und w=S−A. Das Skalarprodukt s=dot(u,w)
+liefert den Abstand zur Projektion X. Bei nichtnegativem s und
+s≤M+R bildet die Engine:
+
+    X_i = A_i + floor(u_i*s/Q)
+    d = rounded_length(X−S)
+    n = floor(R²/Q) − floor(d²/Q)
+
+Nur d<R erreicht die beiden Quadrate; eine exakte Tangente ist
+kein Treffer. Bei negativem s endet die Abfrage schon vor M+R.
+Die Variable n ist selbst 16.16. Der DOS-Assembler FIX.ASM
+1327–1330 verwendet fix_sqrt als ganzzahlige, gerundete long_sqrt
+mit anschließender Linksverschiebung um acht Bits:
+
+    k = floor(sqrt(n))
+    l = 256 * (k + (n > k*(k+1)))
+    t = s − l
+
+Hieraus folgt ein verblüffender Präzisionsunterschied zur
+vorherigen Vektorlänge: Für R=3Q+1 und d=3Q gilt n=6,
+der Originalwert l=512 Rohwerte (statt etwa 627 bei einer
+vollaufgelösten Wurzel). Die Wurzel ist immer ein Vielfaches
+von 256 Rohwerten. Auch die separat quantisierten Quadrate
+sind entscheidend. Nur auf dem erreichten Zweig ist der größte
+zulässige rohe kombinierte Radius 11863283 (~181,0193
+Spieleinheiten); 11863284 würde das vorzeichenbehaftete
+verschobene Quadrat überlaufen. Keine pauschale Obergrenze für
+Objektgrößen.
+
+#### Null oder Eins bedeutet etwas Besonderes
+
+Liegt t zwischen 0 und M, wird P=A+fixmul(u,t) geschrieben
+und t als Zahlenwert zurückgegeben. Genau t=0 schreibt also
+einen berechneten Punkt, den der Aufrufer in FVI.C 1083 über
+seinen Nichtnull-Test trotzdem nicht als Treffer übernimmt.
+Beginnt die Bewegung bereits innerhalb der vergrößerten Kugel
+(t<0) **oder** liegt t hinter B, schreibt die Routine A und
+gibt den Rohwert 1 zurück. Der Wert 1 kann aber ebenso eine
+reguläre Distanz sein. Die ursprüngliche Bemerkung über das
+Innere der Kugel beweist beim zweiten Sonderfall gerade keine
+tatsächliche Überlappung. Ohne Bewegung gibt die Engine den
+gerundeten Abstand der Mittelpunkte zurück, falls er strikt
+kleiner R ist; identische Mittelpunkte liefern somit Null.
+Der neue C89-Test hält den Rückgabewert und die Punktzuweisung
+getrennt und unterscheidet beides von einem arithmetischen Hold.
+
+#### Roboter verkleinern sich nur für diesen Test
+
+Die Physik verwendet den gespeicherten Radius. Für einen
+Roboter mit attack_type ungleich Null reduziert die Engine
+diesen Radius vor der Addition auf (3r)/4. Dabei ist das
+vorzeichenbehaftete Zwischenprodukt 3r materiell; eine
+algebraisch umgestellte Division darf dessen Grenze nicht
+verstecken. Beim Spieler-Spieler-Paar halbiert sie beide
+Radien einzeln. Der rohe Selektor steht bei der registrierten
+PIG-Struktur in Byte 297 des 486-Byte-Roboter-Datensatzes.
+Der Editor übernimmt ihn beim ohnehin stattfindenden
+Ressourcenlesen (kein weiteres PIG-Handle). Werte 1 und 255
+lösen denselben Nichtnull-Zweig aus; nicht deklarierte
+Datensätze bleiben unbenutzt.
+
+Die neue bedingte Momentaufnahme erfasst zunächst Roboter,
+Geiseln, Spieler, Powerups, Reaktor und Clutter im deklarierten
+Startsegment. Selbstobjekt, zum Löschen markierte und andere
+Segmente überspringt sie. Die Engine rekonstruiert beim Laden
+die Objektketten; wir verwenden deshalb die geprüften Slot-
+und Segmentzuordnungen statt alter gespeicherter Next-/Prev-
+Werte. Die neue Prüfung erfolgt nach den bisherigen
+Diagnosen, auch wenn die Engine bei FVI zunächst Objekte
+prüft. Sie liefert keine Vorhersage der Treffersortierung
+oder zwischenzeitlicher Positionsänderungen. Waffenkandidaten
+mit Eltern-/Signatur- bzw. Zeitbeziehung kommen gesondert;
+Trägermodus, spätere Frames und rekursive Portale sind nicht
+abgedeckt. Die beiden neuen Holds unterscheiden Radienbildung
+von Geraden-Kugel-Arithmetik. Die sechs früheren Maskengrenz-
+Kontrollen bei exaktem Zielradius passen weiterhin in die
+Wandmasken, werden jetzt aber bei der nachfolgenden Radien-
+addition gehalten.
+
+#### Testevidenz
+
+Lokal GCC 14.2.0 strict C89 / UBSan: 103/103 Arithmetik-,
+81/81 Punkt-, 445/445 Struktur- und 1486/1486 PIG-Prüfungen.
+Python 3.12.16: 24.013 Kugel-Vergleiche, darunter 4.997
+Unterschiede zur vollaufgelösten Wurzel, 34 Nullrückgaben
+trotz berechnetem Bewegungspunkt, 4.593 Vorstart- und 32
+Nachende-Sentinel sowie 4.815 arithmetische Holds.
+12.000 Radienvergleiche (9.486 Holds). 24 neue Streaming-
+Fälle, 8 Installationsbeobachtungen (3 Holds/5 Incomplete-
+Kontrollen, Gesamtmatrix 224). Unveränderte Eingabebytes
+und Vorschau; gezielte Prüfung beider Slot-Reihenfolgen.
+PIG-Differenztest: 32 Beobachtungen, 768 Vergleiche früherer
+Summaries, 28 integrierte Snapshot- und 3 Geometrievergleiche.
+13 gepinnte Quelltext-Blobs und Arbeitsdateien geprüft.
+CI-Workflow bleibt unverändert; die gesonderte Python-
+Referenz lief lokal. Neue native Präparations-/Aktivierungs-
+und kohärente V3-Recovery-Fälle in bestehenden CI-Schritten.
+Ergebnis separat im PR dokumentiert. Keine private Referenz-
+oder Originalspielprüfung, keine produktive Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

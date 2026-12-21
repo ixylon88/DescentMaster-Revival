@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, sphere_contact_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -86,6 +86,11 @@ def ordinary_contact_fixture(**kwargs):
 
 def special_contact_fixture(**kwargs):
     raw, _, rdl = special_contact_input(**kwargs)
+    return bytes(header(raw)), rdl
+
+
+def sphere_contact_fixture(**kwargs):
+    raw, _, rdl = sphere_contact_input(**kwargs)
     return bytes(header(raw)), rdl
 
 
@@ -450,6 +455,24 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['special contact controls']+=1
+        for kwargs,section in (({},'player FVI object sphere profile'),
+                               ({'attack':1},None),({'attack':255},None),
+                               ({'target_size':(1<<31)-1},'player FVI object radius profile'),
+                               ({'behind':True},None),({'target_pending':True},None),
+                               ({'target_kind':6},None),
+                               ({'target_first':True},'player FVI object sphere profile')):
+            mutant,level=sphere_contact_fixture(**kwargs)
+            installed=bytearray(pig)
+            installed[38444+297]=kwargs.get('attack',0)
+            p.write_bytes(installed); s.write_bytes(mutant); l.write_bytes(level)
+            if section:
+                trial(5,1,2,3,0,section)
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['object sphere holds']+=1
+            else:
+                accepted(1,l)
+                stats['object sphere controls']+=1
+        p.write_bytes(pig)
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

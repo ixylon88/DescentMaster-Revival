@@ -39,6 +39,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 first player FVI wall-mask prerequisites](D1_PLAYER_FIRST_FVI_MASKS.md)
 - [D1 ordinary finite-radius face contacts](D1_PLAYER_ORDINARY_FACE_CONTACT.md)
 - [D1 player starting-overlap face contacts](D1_PLAYER_SPECIAL_FACE_CONTACT.md)
+- [D1 initial player object sphere contacts](D1_PLAYER_OBJECT_SPHERE_CONTACT.md)
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

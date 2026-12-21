@@ -2111,6 +2111,19 @@ static void integrated_metadata(void)
         !memcmp(&set.death,&d,sizeof(d)) && !memcmp(&set.smart,&z,sizeof(z)) &&
         !memcmp(&set.force,&f,sizeof(f)), "combined preserves all earlier fields");
     check(!set.morph_sound_ok, "combined morph sound independent of clip definition");
+    mutate(38444L+297L,1UL,1U);
+    mutate(38444L+486L*23L+297L,255UL,1U);
+    mutate(38444L+486L*29L+297L,77UL,1U);
+    check(dms_d1_pig_resource_set(fixture,&set) &&
+        set.fvi.attack_type[0] == 1U && set.fvi.attack_type[23] == 255U &&
+        !set.fvi.attack_type[29], "combined declared raw attack selectors");
+    check(dms_d1_pig_snapshot_set(fixture,&set) &&
+        set.fvi.attack_type[0] == 1U && set.fvi.attack_type[23] == 255U &&
+        !set.fvi.attack_type[29] && !memcmp(&set.basic,&m,sizeof(m)),
+        "prior snapshot profile reads same selector without changing basic summary");
+    check(!dms_d1_pig_snapshot_set(NULL,&set) && !set.fvi.attack_type[0] &&
+        !set.fvi.attack_type[23], "failed snapshot clears selectors");
+
     mutate(22912L+82L*10L+16L,65535UL,2U);
     check(dms_d1_pig_resource_set(fixture,&set) && set.morph_sound_ok,
         "combined negative morph sound silent");

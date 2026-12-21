@@ -379,7 +379,11 @@ edge, rounded length and vertex-only suppression. The
 also checks the first selected edge, fixed closest-line parameters,
 strict tolerance and original unclamped returned point at the same
 exact frame. A failed historical parameter calculation is a distinct
-hold, not a no-hit. All-frame contact coverage, objects and traversal
+hold, not a no-hit. The [object sphere diagnostic](docs/file-formats/D1_PLAYER_OBJECT_SPHERE_CONTACT.md)
+qualifies initial recorded nonweapon pairs at the same exact frame:
+radius reductions, finite movement range, strict tangent, coarse
+fixed root and the original numeric return. Weapon relation/age,
+all-frame coverage, recursive traversal, hit selection and response
 remain open.
 
 **Next steps, in proposed order:**
