@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650">
+  <title>Homing: Zielhaltung hängt von FrameTime und FrameCount ab</title>
+  <desc>Die Zielhaltung verwendet eine dynamische Dot-Schwelle. Bei kleinen FrameTimes bleibt sie konstant. Ein modellierter Zielvektor passiert die Schwelle bei 5 und 10 Hz, nicht bei 15 oder mehr Hz. Ein zweites Diagramm zeigt, dass das Abtasten eines zu schnell laufenden Framezählers Suchphasen überspringen kann.</desc>
+  <defs>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:16px} .head{font-size:27px;font-weight:700} .sub{font-size:19px;font-weight:700} .small,.small text{font-size:14px} .center{text-anchor:middle} .axis{stroke:#64748b;stroke-width:1.5} .grid{stroke:#cbd5e1;stroke-width:1} .box{stroke:#aebdcb;stroke-width:1.5}</style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#43556c"/></marker>
+  </defs>
+  <rect width="1040" height="650" rx="18" fill="#fff"/>
+  <text x="30" y="39" class="head">Homing: Zielhaltung hängt von FrameTime ab</text>
+  <text x="30" y="67">Zielhaltung (Retention) ≠ Neusuche (Acquisition) ≠ Richtungsänderung</text>
+  <rect x="30" y="86" width="610" height="358" rx="14" class="box" fill="#edf5ff"/>
+  <text x="50" y="115" class="sub">Mindest-Dot für Zielhaltung</text>
+  <text x="50" y="138" class="small">Höhere Schwelle = strengerer Richtungstest</text>
+  <!-- x: 0–200 ms, y: 0.75–1.00. -->
+  <g class="grid"><path d="M105 160H608 M105 200H608 M105 240H608 M105 280H608 M105 320H608"/></g>
+  <g class="small" text-anchor="end">
+    <text x="95" y="165">1,00</text><text x="95" y="205">0,95</text><text x="95" y="245">0,90</text><text x="95" y="285">0,85</text><text x="95" y="325">0,80</text><text x="95" y="365">0,75</text>
+  </g>
+  <path d="M105 160V360H608" fill="none" class="axis"/>
+  <path d="M121.73 210H262.19L607.99 319.998" fill="none" stroke="#286bad" stroke-width="4" stroke-linecap="round"/>
+  <path d="M105 228.58H608" stroke="#17834f" stroke-width="2.5" stroke-dasharray="7 4"/>
+  <path d="M105 360H608" stroke="#9e6d21" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <path d="M262.19 210V360" stroke="#62778d" stroke-dasharray="4 4"/>
+  <g fill="#286bad">
+    <circle cx="146.92" cy="210" r="5"/><circle cx="262.19" cy="210" r="5"/>
+    <circle cx="356.5" cy="239.998" r="5"/><circle cx="608" cy="320" r="5"/>
+  </g>
+  <text x="150" y="191" class="small">60/120 Hz: gleich</text>
+  <text x="273" y="201" class="small">16 Hz · 0,9375</text>
+  <text x="361" y="260" class="small">10 Hz</text>
+  <text x="585" y="299" class="small" text-anchor="end">5 Hz</text>
+  <g class="center small">
+    <text x="105" y="382">0</text><text x="230.75" y="382">50</text><text x="356.5" y="382">100</text><text x="482.25" y="382">150</text><text x="608" y="382">200</text>
+    <text x="356.5" y="405">FrameTime in Millisekunden (kleiner = höhere Rate)</text>
+  </g>
+  <path d="M50 426H80" stroke="#17834f" stroke-dasharray="7 4" stroke-width="2.5"/>
+  <text x="87" y="431" class="small">Beispiel-Dot 0,9143</text>
+  <path d="M310 426H340" stroke="#9e6d21" stroke-dasharray="6 4" stroke-width="2.5"/>
+  <text x="347" y="431" class="small">Neusuche: strikte Grenze 0,75</text>
+  <rect x="660" y="86" width="350" height="358" rx="14" class="box" fill="#edf8f1"/>
+  <text x="680" y="115" class="sub">Gleiches synthetisches Ziel</text>
+  <text x="680" y="140" class="small">Vorwärts = (1,0,0), Zielversatz = (4,1,0)</text>
+  <path d="M700 222H960" stroke="#43556c" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M700 222L900 172" stroke="#17834f" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M900 172V222" stroke="#879aaa" stroke-dasharray="5 3"/>
+  <circle cx="700" cy="222" r="5" fill="#43556c"/><circle cx="900" cy="172" r="6" fill="#17834f"/>
+  <text x="908" y="166" class="small">Ziel</text><text x="905" y="240" class="small">Vorwärts</text>
+  <text x="800" y="242" class="small center">4</text><text x="910" y="203" class="small">1</text>
+  <rect x="680" y="258" width="310" height="57" rx="8" fill="#fff" stroke="#b6cebd"/>
+  <text x="695" y="281">Quick-Dot: 59918 / 65536</text>
+  <text x="695" y="302" class="small">Nicht der exakte geometrische Kosinus.</text>
+  <text x="680" y="342" class="sub">Nur der Richtungstest:</text>
+  <text x="680" y="367" fill="#17834f">5 / 10 Hz — bestanden</text>
+  <text x="680" y="391">15–150 Hz — nicht bestanden</text>
+  <text x="680" y="420" class="small">Sichtbarkeit und Zielidentität separat.</text>
+  <rect x="30" y="460" width="980" height="166" rx="14" class="box" fill="#fff1c8"/>
+  <text x="50" y="488" class="sub">Auch der Suchrhythmus braucht einen unabhängigen Zähler</text>
+  <text x="50" y="511" class="small">Gedankenexperiment: vier Zählerphasen, acht Simulationsbesuche, Startphase 0.</text>
+  <text x="50" y="545">+1 pro Simulation</text>
+  <text x="50" y="580">+2 pro Simulation</text>
+  <g class="center">
+    <g fill="#fff" stroke="#b2a36d">
+      <rect x="240" y="525" width="45" height="27" rx="5"/><rect x="293" y="525" width="45" height="27" rx="5"/><rect x="346" y="525" width="45" height="27" rx="5"/><rect x="399" y="525" width="45" height="27" rx="5"/>
+      <rect x="452" y="525" width="45" height="27" rx="5"/><rect x="505" y="525" width="45" height="27" rx="5"/><rect x="558" y="525" width="45" height="27" rx="5"/><rect x="611" y="525" width="45" height="27" rx="5"/>
+      <rect x="240" y="560" width="45" height="27" rx="5"/><rect x="293" y="560" width="45" height="27" rx="5"/><rect x="346" y="560" width="45" height="27" rx="5"/><rect x="399" y="560" width="45" height="27" rx="5"/>
+      <rect x="452" y="560" width="45" height="27" rx="5"/><rect x="505" y="560" width="45" height="27" rx="5"/><rect x="558" y="560" width="45" height="27" rx="5"/><rect x="611" y="560" width="45" height="27" rx="5"/>
+    </g>
+    <text x="262.5" y="545">0</text><text x="315.5" y="545">1</text><text x="368.5" y="545">2</text><text x="421.5" y="545">3</text><text x="474.5" y="545">0</text><text x="527.5" y="545">1</text><text x="580.5" y="545">2</text><text x="633.5" y="545">3</text>
+    <text x="262.5" y="580">0</text><text x="315.5" y="580">2</text><text x="368.5" y="580">0</text><text x="421.5" y="580">2</text><text x="474.5" y="580">0</text><text x="527.5" y="580">2</text><text x="580.5" y="580">0</text><text x="633.5" y="580">2</text>
+  </g>
+  <text x="674" y="545" class="small">Alle Slot-Reste: 2 Suchgelegenheiten</text>
+  <text x="674" y="580" class="small">Slot-Reste 1 und 3: keine Gelegenheit</text>
+  <text x="50" y="609" class="small">Hypothetische fehlerhafte Kopplung an Renderzählung; kein gemessener Fehler in Descent-Win64.</text>
+</svg>
