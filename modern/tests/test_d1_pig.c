@@ -2124,6 +2124,23 @@ static void integrated_metadata(void)
     check(!dms_d1_pig_snapshot_set(NULL,&set) && !set.fvi.attack_type[0] &&
         !set.fvi.attack_type[23], "failed snapshot clears selectors");
 
+    mutate(57832L+93L,1UL,4U);
+    mutate(57832L+115L*29L+93L,0xffffffffUL,4U);
+    check(dms_d1_pig_resource_set(fixture,&set) &&
+        set.fvi.weapon_thrust_nonzero[0] &&
+        set.fvi.weapon_thrust_nonzero[29] &&
+        !set.fvi.weapon_thrust_nonzero[1], "combined weapon thrust truth selectors");
+    check(dms_d1_pig_snapshot_set(fixture,&set) &&
+        set.fvi.weapon_thrust_nonzero[0] &&
+        set.fvi.weapon_thrust_nonzero[29], "snapshot weapon thrust selectors");
+    check(!dms_d1_pig_snapshot_set(NULL,&set) &&
+        !set.fvi.weapon_thrust_nonzero[0] && !set.fvi.weapon_thrust_nonzero[29],
+        "failed snapshot clears weapon thrust flags");
+    mutate(57828L,29UL,4U);
+    check(dms_d1_pig_snapshot_set(fixture,&set) &&
+        set.fvi.weapon_thrust_nonzero[0] &&
+        !set.fvi.weapon_thrust_nonzero[29], "undeclared weapon thrust ignored");
+    mutate(57828L,30UL,4U);
     mutate(22912L+82L*10L+16L,65535UL,2U);
     check(dms_d1_pig_resource_set(fixture,&set) && set.morph_sound_ok,
         "combined negative morph sound silent");

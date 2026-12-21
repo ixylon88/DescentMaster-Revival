@@ -41,7 +41,7 @@ FIELDS = (('basic', PigMetadata), ('explosion', ExplosionMetadata),
 
 
 class ResourceSet(C.Structure):
-    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte), ('attack_type', C.c_ubyte*30)]
+    _fields_ = list(FIELDS)+[('morph_sound_ok', C.c_ubyte), ('attack_type', C.c_ubyte*30), ('weapon_thrust_nonzero', C.c_ubyte*30)]
 
 
 def bind(old,new):
@@ -83,6 +83,9 @@ def read_metadata(old_calls,new,path,data,stats):
         assert bool(combined.morph_sound_ok)==ok
         assert list(combined.attack_type)==[
             data[ROBOT+486*i+297] if i<combined.basic.robots else 0
+            for i in range(30)]
+        assert list(combined.weapon_thrust_nonzero)==[
+            int(any(data[WEAPON+115*i+93:WEAPON+115*i+97])) if i<combined.basic.weapons else 0
             for i in range(30)]
     else:
         assert not any(bytes(combined))

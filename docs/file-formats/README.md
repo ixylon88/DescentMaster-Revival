@@ -41,6 +41,7 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 player starting-overlap face contacts](D1_PLAYER_SPECIAL_FACE_CONTACT.md)
 - [D1 initial player object sphere contacts](D1_PLAYER_OBJECT_SPHERE_CONTACT.md)
 - [D1 initial player weapon relation](D1_PLAYER_WEAPON_RELATION.md) — ordered parent/age prerequisite before sphere arithmetic.
+- [D1 initial moving weapon sphere prerequisites](D1_WEAPON_MOVER_SPHERE_CONTACT.md) — ordered relation, velocity-preserving controller subset, bounded candidate scan.
 - [D1 native schema-2 recovery confirmation](D1_RECOVERY_CONFIRM_V2.md)
 - [D1 complete resource-content evidence for schema-2 offers](D1_RECOVERY_RESOURCE_EVIDENCE.md)
 - [D1 native schema-2 terminal archive confirmation](D1_RECOVERY_ARCHIVE_V2.md)

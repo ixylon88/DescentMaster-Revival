@@ -4084,3 +4084,35 @@ weapon fixture in the 24-case object sphere matrix now reaches its
 sphere hold. Native V2/V3 preparation/activation and coherent V3
 recovery are tested by the existing Win32 workflow, not by this
 local oracle. No private input or original-game run here.
+
+### D1 initial moving weapon sphere prerequisites
+
+PR #251; [contract](../../docs/file-formats/D1_WEAPON_MOVER_SPHERE_CONTACT.md).
+Rebuild the structure harness from the exact C89 workflow compile
+command (optionally with `-fsanitize=undefined -fno-sanitize-recover=undefined`),
+and repeat the object build and oracle from PR #250. GCC 14.2.0 /
+Python 3.12.16; source checkout pinned to the revision in the contract.
+The oracle now checks 11 blobs, 24,168 previous and 24,480 new
+ordered comparisons plus 256 pair-table comparisons.
+
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined modern/core/dms_d1_pig.c modern/tests/test_d1_pig.c -o "$B/pig-tests"
+    "$B/pig-tests"
+    cc -std=c89 -pedantic -Wall -Wextra -Werror -shared -fPIC modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/resources.so"
+    python3 modern/tools/verify_d1_integrated_resources.py <pr250-structure> <current-structure> <pr250-resources.so> "$B/resources.so"
+    python3 modern/tools/verify_d1_streaming_positions.py <current-structure> --self-test
+    python3 modern/tools/verify_d1_installation.py <current-structure>
+    python3 modern/tools/verify_d1_guarded_review.py <current-structure>
+    python3 modern/tools/verify_d1_recovery_pair.py <current-structure>
+    python3 modern/tools/verify_d1_stage_preparation.py <current-structure>
+    python3 modern/tools/verify_d1_installation_review.py <current-structure>
+    inkscape docs/research/figures/d1-weapon-mover-sphere.svg --export-width=1040 --export-filename="$B/weapon-mover.png"
+
+Build the PR #250 comparison executable and resource library from its
+verified checkout with the same commands. Expect 204 object, 1494 PIG,
+445 structure and 113 native read-scope checks, 47 dedicated moving
+weapon fixtures and 245 installation observations. Combined summary
+differential: 768 legacy field comparisons, 32 PIG comparisons,
+28 integrated snapshot comparisons. Existing Win32 workflows include
+the new native V2/V3 prepare/activate holds and six V3 recovery holds;
+the independent Python relation oracle runs locally. No private
+reference/game-load run and no production write authorization.

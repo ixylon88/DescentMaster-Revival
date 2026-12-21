@@ -113,32 +113,75 @@ unsigned int dms_d1_weapon_pair_evidence(const unsigned char first[264],
     return mask;
 }
 
-DmsD1PlayerWeaponRelation dms_d1_player_weapon_relation(
-    const unsigned char weapon[264], unsigned int player_slot,
-    unsigned long player_signature, unsigned long game_time,
+/* No saved-parent dereference, only raw identity comparison. */
+static int weapon_parent_matches(const unsigned char weapon[264],
+    unsigned int slot, unsigned long signature)
+{
+    return weapon[4] == 5U && le16(weapon + 160U) == slot &&
+        identity_le32(weapon + 162U) == signature;
+}
+
+static DmsD1WeaponRelation forward_parent_relation(
+    const unsigned char weapon[264], unsigned long game_time,
     unsigned long frame_time)
 {
     unsigned long creation, now;
-    if (!weapon || weapon[4] != 5U || player_slot >= DMS_D1_OBJECT_LIMIT ||
-        player_signature > 0xffffffffUL || game_time > 0xffffffffUL ||
-        frame_time > 0x7fffffffUL)
-        return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
-    /* Never dereference the saved parent slot. The two comparisons
-       need only the already known player index and signature. */
-    if (le16(weapon + 160U) != player_slot ||
-        identity_le32(weapon + 162U) != player_signature)
-        return DMS_D1_WEAPON_UNRELATED;
     if (weapon[5] != 16U) return DMS_D1_WEAPON_RELATED;
     /* Proximity deadline: signed creation + 2Q >= signed GameTime.
        Bias preserves order; do not model signed overflow as a hit. */
     creation = identity_le32(weapon + 166U) ^ 0x80000000UL;
     now = game_time ^ 0x80000000UL;
-    /* GAME.C advances GameTime before object_move_all. */
     if (creation > 0xffffffffUL - 131072UL ||
         now > 0xffffffffUL - frame_time)
         return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
     return creation + 131072UL >= now + frame_time ?
         DMS_D1_WEAPON_RELATED : DMS_D1_WEAPON_UNRELATED;
+}
+
+DmsD1PlayerWeaponRelation dms_d1_player_weapon_relation(
+    const unsigned char weapon[264], unsigned int player_slot,
+    unsigned long player_signature, unsigned long game_time,
+    unsigned long frame_time)
+{
+    if (!weapon || weapon[4] != 5U || player_slot >= DMS_D1_OBJECT_LIMIT ||
+        player_signature > 0xffffffffUL || game_time > 0xffffffffUL ||
+        frame_time > 0x7fffffffUL)
+        return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
+    if (!weapon_parent_matches(weapon,player_slot,player_signature))
+        return DMS_D1_WEAPON_UNRELATED;
+    return forward_parent_relation(weapon,game_time,frame_time);
+}
+
+DmsD1WeaponRelation dms_d1_weapon_relation(
+    const unsigned char candidate[264], unsigned int candidate_slot,
+    const unsigned char mover[264], unsigned int mover_slot,
+    unsigned long game_time, unsigned long frame_time)
+{
+    if (!candidate || !mover || candidate[4] > 14U || mover[4] > 14U ||
+        candidate_slot >= DMS_D1_OBJECT_LIMIT || mover_slot >= DMS_D1_OBJECT_LIMIT ||
+        candidate_slot == mover_slot || game_time > 0xffffffffUL ||
+        frame_time > 0x7fffffffUL)
+        return DMS_D1_WEAPON_RELATION_UNSUPPORTED;
+    if (weapon_parent_matches(candidate,mover_slot,identity_le32(mover)))
+        return forward_parent_relation(candidate,game_time,frame_time);
+    /* Reverse parent match is deliberately time-independent. */
+    if (weapon_parent_matches(mover,candidate_slot,identity_le32(candidate)))
+        return DMS_D1_WEAPON_RELATED;
+    /* Siblings require equal parent signatures, not equal slots or IDs;
+       either proximity ID prevents that particular exclusion. */
+    return candidate[4] == 5U && mover[4] == 5U &&
+        candidate[5] != 16U && mover[5] != 16U &&
+        identity_le32(candidate+162U) == identity_le32(mover+162U) ?
+        DMS_D1_WEAPON_RELATED : DMS_D1_WEAPON_UNRELATED;
+}
+
+int dms_d1_weapon_object_pair(unsigned int target_type)
+{
+    switch (target_type) {
+        case 2U: case 3U: case 4U: case 5U:
+        case 8U: case 9U: case 11U: return 1;
+        default: return 0;
+    }
 }
 
 /* The original contact handlers read the raw physics-union flag.

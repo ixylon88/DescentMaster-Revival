@@ -91,6 +91,21 @@ DmsD1PlayerWeaponRelation dms_d1_player_weapon_relation(
     unsigned long player_signature, unsigned long game_time,
     unsigned long frame_time);
 
+/* Ordered relation for the general object query. Distinct occupied
+   slots in the physical table, with candidate first and mover second.
+   Caller filters pending/self/segment; the relation itself inspects
+   raw object types, not control selectors. The first matching direct
+   parent branch is terminal (even for an expired proximity). */
+typedef DmsD1PlayerWeaponRelation DmsD1WeaponRelation;
+DmsD1WeaponRelation dms_d1_weapon_relation(
+    const unsigned char candidate[264], unsigned int candidate_slot,
+    const unsigned char mover[264], unsigned int mover_slot,
+    unsigned long game_time, unsigned long frame_time);
+
+/* Single-player weapon/object pair table; fake OBJ_WALL records are
+   outside this object-snapshot diagnostic (actual walls are separate). */
+int dms_d1_weapon_object_pair(unsigned int target_type);
+
 /* The weapon union has no signature for either of these two indices.
    "homing" is the caller-supplied resource flag (0 or 1).
    For active references the caller passes the record at that index,

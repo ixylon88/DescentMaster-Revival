@@ -14,7 +14,7 @@ from inspect_d1_layout import FIXED_END, probe
 from verify_d1_actor_resources import WEAPON, CLIP
 from verify_d1_archive_positions import key
 from verify_d1_integrated_resources import valid_pig
-from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, sphere_contact_input, weapon_contact_input, U
+from verify_d1_streaming_positions import fixture, rotation_bounds, rotation_input, linear_input, ordinary_contact_input, special_contact_input, sphere_contact_input, weapon_contact_input, weapon_drift_input, U
 
 REPORT = re.compile(r'resolution=(\d+) mission=(\d+) level=(\d+) source=(\d+) '
                     r'checked=(\d+) candidate=(\d+) pending=(\d+) structure=(\d+) '
@@ -96,6 +96,11 @@ def sphere_contact_fixture(**kwargs):
 
 def weapon_contact_fixture(**kwargs):
     raw, _, rdl = weapon_contact_input(**kwargs)
+    return bytes(header(raw)), rdl
+
+
+def weapon_drift_fixture(**kwargs):
+    raw, _, rdl = weapon_drift_input(**kwargs)
     return bytes(header(raw)), rdl
 
 
@@ -497,6 +502,30 @@ def synthetic(exe):
             else:
                 accepted(1,l)
                 stats['weapon relation controls']+=1
+        for kwargs,section in (({},'weapon FVI object sphere profile'),
+                               ({'attack':1},None),({'target_kind':8},'weapon FVI object sphere profile'),
+                               ({'target_kind':7},None),({'target_kind':5,'siblings':True},None),
+                               ({'target_kind':5,'siblings':True,'target_id':16},'weapon FVI object sphere profile'),
+                               ({'target_kind':5,'target_parent':True,'target_id':16,'creation':(1<<31)-1},
+                                'weapon FVI object relation profile'),
+                               ({'mover_id':16,'player_size':200*U,'game_time':3*U,'target_size':U},None),
+                               ({'homing':1},None),({'resource_thrust':1},None),
+                               ({'target_first':True},'weapon FVI object sphere profile')):
+            mutant,level=weapon_drift_fixture(**kwargs)
+            installed=bytearray(pig)
+            installed[38444+297]=kwargs.get('attack',0)
+            wid=kwargs.get('mover_id',0)
+            installed[57832+115*wid+19]=kwargs.get('homing',0)
+            struct.pack_into('<i',installed,57832+115*wid+93,kwargs.get('resource_thrust',0))
+            p.write_bytes(installed); s.write_bytes(mutant); l.write_bytes(level)
+            if section:
+                trial(5,1,2,3,0,section)
+                assert direct(exe,s,p,l)==(2,3,3,0)
+                stats['moving weapon holds']+=1
+            else:
+                accepted(1,l)
+                stats['moving weapon controls']+=1
+        p.write_bytes(pig)
         # A complete active snapshot has the new hold; malformed data
         # must retain earlier, more specific validation diagnostics.
         active, level = countdown_fixture(1, 1)

@@ -44,6 +44,7 @@ typedef struct Reader {
     unsigned int stations;
     unsigned long player_object, player_rotvel_x, player_rotvel_z;
     unsigned int sphere_active, sphere_segment;
+    unsigned char weapon_movers[(DMS_D1_OBJECT_LIMIT+7U)/8U];
     unsigned long sphere_player_signature;
     long sphere_start[3], sphere_end[3], sphere_radius;
     const DmsD1FviMetadata *fvi;
@@ -563,6 +564,36 @@ failed:
     return 0;
 }
 
+/* Narrow post-control drift profile. With zero saved drag the
+   linear consumer leaves velocity unchanged. CT_WEAPON is included
+   only if the PIG controller cannot steer/rescale it and quick speed
+   proves it survives the phase-dependent slow-projectile test.
+   Unknown rotation, prior object visits and other movement profiles
+   remain outside this conditional query. */
+static int weapon_drift_candidate(Reader *r, const unsigned char *p,
+                                  unsigned int center_mask)
+{
+    unsigned long mag[3], n, speed;
+    unsigned int j, moving = 0U;
+    if (!r->positions || !r->fvi || center_mask || p[4] != 5U ||
+        p[11] != 1U || (p[13] & 2U) || le32(p+122U) ||
+        signed32(p+90U) < 13107L || (p[10] != 0U && p[10] != 9U)) return 0;
+    for (j=0U; j<3U; ++j) {
+        n=le32(p+94U+4U*j);
+        if (n) moving=1U;
+        mag[j]=n>=0x80000000UL ? 0xffffffffUL-n+1UL : n;
+    }
+    if (!moving) return 0;
+    if (p[10] == 9U) {
+        if (p[5]>=r->resources->weapons || p[5]>=30U || p[5]==14U ||
+            r->resources->homing[p[5]] || r->fvi->weapon_thrust_nonzero[p[5]])
+            return 0;
+        if (!dms_d1_force_quick(mag[0],mag[1],mag[2],&speed) || speed<131072UL)
+            return 0;
+    }
+    return 1;
+}
+
 /* Only live records are checked. The loader rebuilds object next/prev links;
    spare union members and unused slots can retain stale bytes. */
 static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
@@ -677,6 +708,8 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
             }
             if (!position(r, le16(p + 14U), p + 18U,
                 r->report->offset - 264UL + 18UL, 0, &center_mask)) return 0;
+            if (weapon_drift_candidate(r,p,center_mask))
+                r->weapon_movers[index/8UL] |= (unsigned char)(1U << (index%8UL));
             if (index == r->player_object) {
                 if (!player_fvi_masks(r, p, &sweep, center_mask)) return 0;
                 if (r->positions && r->fvi && !center_mask && sweep.at_max) {
@@ -991,6 +1024,89 @@ io:
     return 0;
 }
 
+/* The bounded marked drift movers are visited after all resource and
+   player checks. Retain one mover and one target record, not another
+   whole object table. This is intentionally a frozen snapshot, not
+   runtime object ordering, wall transparency or collision response. */
+static int weapon_sphere_candidates(Reader *r, unsigned long start)
+{
+    unsigned char mover[264], target[264];
+    unsigned long end=r->report->offset;
+    unsigned int m,t,j,seg,moving,visited=0U;
+    long a[3], b[3], c[3], step, radius;
+    DmsD1SphereScale scale;
+    DmsD1SphereContact result;
+    DmsD1WeaponRelation relation;
+    for (m=0U; m<r->objects; ++m) {
+        if (!(r->weapon_movers[m/8U] & (1U << (m%8U)))) continue;
+        visited=1U;
+        r->report->offset=start+264UL*m;
+        if (fseek(r->file,(long)r->report->offset,SEEK_SET)!=0) goto io;
+        if (!take(r,mover,sizeof(mover))) return 0;
+        seg=le16(mover+14U);
+        moving=0U;
+        for (j=0U;j<3U;++j) {
+            a[j]=signed32(mover+18U+4U*j);
+            if (!dms_d1_mul_fixed32(signed32(mover+94U+4U*j),13107L,&step) ||
+                !dms_d1_add32(a[j],step,&b[j])) {
+                r->report->section="weapon FVI destination profile";
+                r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+                return 0;
+            }
+            if (step) moving=1U;
+        }
+        if (!moving) continue;
+        if (fseek(r->file,(long)start,SEEK_SET)!=0) goto io;
+        r->report->offset=start;
+        for (t=0U;t<r->objects;++t) {
+            if (!take(r,target,sizeof(target))) return 0;
+            if (t==m || target[4]==255U || (target[13] & 2U) ||
+                le16(target+14U)!=seg) continue;
+            relation=dms_d1_weapon_relation(target,t,mover,m,r->game_time,13107UL);
+            if (relation==DMS_D1_WEAPON_RELATION_UNSUPPORTED) {
+                r->report->section="weapon FVI object relation profile";
+                r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+                return 0;
+            }
+            if (relation==DMS_D1_WEAPON_RELATED ||
+                !dms_d1_weapon_object_pair(target[4])) continue;
+            scale=DMS_D1_SPHERE_FULL;
+            if (target[4]==2U) {
+                if (target[5]>=r->resources->robots || target[5]>=30U) {
+                    r->report->section="weapon FVI object radius profile";
+                    r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+                    return 0;
+                }
+                if (r->fvi->attack_type[target[5]])
+                    scale=DMS_D1_SPHERE_THREE_QUARTERS;
+            }
+            if (!dms_d1_sphere_radius(signed32(mover+66U),DMS_D1_SPHERE_FULL,
+                                      signed32(target+66U),scale,&radius)) {
+                r->report->section="weapon FVI object radius profile";
+                r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+                return 0;
+            }
+            for (j=0U;j<3U;++j) c[j]=signed32(target+18U+4U*j);
+            if (!dms_d1_vector_sphere(a,b,c,radius,&result)) {
+                r->report->section="weapon FVI object sphere profile";
+                r->status=DMS_D1_STRUCTURE_UNSUPPORTED;
+                return 0;
+            }
+        }
+        if (r->report->offset!=end) goto io;
+    }
+    if (visited) {
+        if (fseek(r->file,(long)end,SEEK_SET)!=0) goto io;
+        r->report->offset=end;
+        r->report->section="objects";
+    }
+    return 1;
+io:
+    r->report->section="weapon FVI object scan";
+    r->status=DMS_D1_STRUCTURE_IO;
+    return 0;
+}
+
 static int counted(Reader *r, const char *name, unsigned long min,
     unsigned long max, unsigned long width, RecordKind kind)
 {
@@ -1075,7 +1191,7 @@ static int counted(Reader *r, const char *name, unsigned long min,
             }
         }
         if (r->resources && !explosion_targets(r, start, spawn, deletion)) return 0;
-        if (!player_sphere_candidates(r,start)) return 0;
+        if (!player_sphere_candidates(r,start) || !weapon_sphere_candidates(r,start)) return 0;
     }
     if (kind == WALL) {
         for (i = 0UL; i < count; ++i) {
@@ -1595,6 +1711,7 @@ static DmsD1StructureStatus check(const char *path,
     r.integrated = integrated ? set : NULL;
     r.fvi = set ? &set->fvi : NULL;
     r.sphere_active = 0U;
+    memset(r.weapon_movers,0,sizeof(r.weapon_movers));
     r.geometry = geometry;
     r.positions = positions;
     memset(&r.ai, 0, sizeof(r.ai));

@@ -385,9 +385,12 @@ radius reductions, finite movement range, strict tangent, coarse
 fixed root and the original numeric return. The [player weapon relation](docs/file-formats/D1_PLAYER_WEAPON_RELATION.md)
 now qualifies the ordered parent slot/signature filter and the exact
 proximity deadline with the advanced maximum-frame clock before
-including unrelated weapons in the same full-radius test. Other movers,
-all-frame coverage, recursive traversal, hit selection and response
-remain open.
+including unrelated weapons in the same full-radius test. The
+[moving weapon diagnostic](docs/file-formats/D1_WEAPON_MOVER_SPHERE_CONTACT.md)
+adds the full ordered parent/sibling relation and initial same-segment
+sphere prerequisites for a restricted zero-drag saved-velocity subset.
+Other movement profiles, all-frame coverage, recursive traversal,
+hit selection and response remain open.
 
 **Next steps, in proposed order:**
 

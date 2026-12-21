@@ -6579,6 +6579,63 @@ Originalspieltest, keine produktive Schreibfreigabe. Andere
 bewegte Objekte, kürzere Frames, rekursive Portale und Reaktionen
 bleiben offen.
 
+### PR #251 – Das bewegte Geschoss und seine Kollisionspartner
+
+[PR #251](https://github.com/ixylon88/DescentMaster-Revival/pull/251),
+[technischer Vertrag mit Quellstellen und Blob-IDs](../file-formats/D1_WEAPON_MOVER_SPHERE_CONTACT.md).
+Bei der ersten Kollision betrachten wir jetzt statt des Spielers ein
+Geschoss als bewegtes Objekt. Wir behalten bewusst die historische
+Richtung bei: FVI übergibt den Kandidaten zuerst, das bewegte Objekt
+als zweites Argument. Eine direkte Elternbeziehung des Kandidaten
+beendet die Suche sofort, selbst wenn dessen Proximity-Zeitgrenze
+bereits überschritten ist. In umgekehrter Richtung gilt keine
+Altersgrenze. Sind es zwei Geschosse, genügt bei nicht bereits
+entschiedener direkter Beziehung die gleiche Elternsignatur — weder
+Elternnummer noch Waffen-ID müssen gleich sein. Ist eines Proximity,
+entfällt genau dieser Geschwister-Ausschluss. Die optionale Korrektur
+bleibt separat in [Descent-Win64 #138](https://github.com/ixylon88/Descent-Win64/issues/138).
+
+![Bewegtes Geschoss: Reihenfolge, Prüfbereich und Kugelpartner](figures/d1-weapon-mover-sphere.svg)
+
+Ein Geschoss darf auch mit Trümmern kollidieren, nicht aber mit
+Powerups. Die Paarmatrix schaltet Roboter, Geisel, Spieler, Geschoss,
+Trümmer, Kontrollzentrum und Clutter frei. Für einen Roboter mit
+Angriffstyp ungleich null gilt als Kandidat der auf drei Viertel
+reduzierte Radius. Beide anderen Radien bleiben unverändert.
+
+Der erste enge Einstieg trennt Bewegungsphysik und Waffen-Controller:
+gespeicherte lineare Reibung null, Lebenszeit mindestens 13107,
+gültiger Mittelpunkt, nicht zur Löschung markiert und tatsächliche
+Geschwindigkeit. CT_NONE lässt den Vektor unangetastet. CT_WEAPON
+wird nur ohne Homing, ohne Fusion, ohne Ressourcen-Schub und mit
+geprüfter schneller Betragsnäherung ab 2Q betrachtet. So scheiden
+langsame phasenabhängige Löschung und Geschwindigkeitsänderung in
+diesem Controller aus. Mit Q=65536 und F=13107 gilt für jede Achse
+d = floor(v F / Q), anschließend b = a + d. Die größte zulässige
+Zielkoordinate und die um eine Rohwerteinheit darüberliegende
+Grenze sind getrennt geprüft. Das ist eine bedingte Momentaufnahme,
+keine Behauptung über den tatsächlich nächsten Frame.
+
+Der C89-Reader markiert geeignete Mover in 44 Byte und scannt
+die zuvor qualifizierten Objekte auf demselben begrenzten Stream:
+je ein 264-Byte-Objekt, maximal 350 mal 351 Datensätze zusätzlich.
+Kein zweiter Datei-Handle und kein vollständiges Objektarray.
+Die vier neuen Diagnosen unterscheiden Zieladdition, Beziehung,
+Radiensumme und Kugelrechnung. Frühere Diagnosen haben Vorrang.
+
+Lokal GCC/UBSan: 204 Objekt-, 1494 PIG-, 445 Struktur- und 113
+Read-Scope-Prüfungen; 24.168 vorherige Spieler- und 24.480 neue
+geordnete Paarvergleiche (269 asymmetrische Paarungen, 103 abgelaufene
+terminale Zweige), 256 Paarmatrix-Vergleiche, 11 exakt gepinnte
+Quellblobs. 47 neue Streaming-Fälle, vollständige Streaming-Suite,
+245 Installationsbeobachtungen sowie PIG-Differenzprüfung, Guarded
+Review, Recovery Pair, Stage Preparation und Installation Review
+grün. Native V2/V3- und kohärente Recovery-Holds in bestehender CI
+ergänzt; CI gesondert im PR. Keine privaten Referenzdaten und kein
+Originalspieltest. Keine Schreibfreigabe. Andere Controller,
+Reibung, Homing, Fusion, Reihenfolge der bewegten Objekte, Wände,
+rekursive Portale und Reaktionen bleiben offen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
