@@ -8247,6 +8247,156 @@ Als Nächstes: Cloak-Positionsspeicher, zeitliche Drift der
 vermuteten Spielerposition und die daraus abgeleitete globale
 Position für den Reaktor.
 
+## Tarnung: Acht gemeinsame Gedächtnisse und zwei Zielpositionen (PR #265)
+
+Die Engine führt zwei deutlich verschiedene Arten von Uhren:
+die eigentliche Spieler-Tarnzeit (Ablauf strikt nach 30Q)
+und acht KI-Schätzungszeitstempel. Beim normalen Aufnehmen
+eines Tarn-Powerups wird die Spielerzeit gesetzt und
+jede der acht KI-Schätzungen auf die aktuelle Position
+und GameTime zurückgeführt. Die Awareness-Ereignisse der
+Stufen 2,3,4 (PR #264), getroffene Reaktoren und weitere
+erreichte Kollisionen aktualisieren die Schätzungen ebenfalls,
+ohne den Beginn der Spieler-Tarnzeit zu ändern.
+
+Die Daten sind nicht pro Roboter vorhanden. Für Objektindex i
+gilt im erreichbaren Indexbereich
+
+    k = i & 7 = i mod 8.
+
+Objekt 5, 13 und 21 teilen sich also Speicher 5, auch wenn
+sie weit voneinander entfernt sind. Von 350 möglichen Slots
+ordnen sich je 44 den ersten sechs Speicherplätzen und je 43
+den letzten zwei zu. Das ist eine Kapazitätsrechnung, keine
+Anzahl gleichzeitig existierender Roboter.
+
+![Objekte 5, 13 und 21 teilen denselben Slot; FVI-Strahlziel und Dot-Richtung schauen nach einer isolierten Drift in entgegengesetzte Richtungen.](figures/d1-cloak-belief.svg)
+
+Bei einem erreichten Cloak-Sichtaufruf nach einer Zeitdifferenz
+delta = GameTime - last_time > 2Q (strikt) wird der Zeitstempel
+auf GameTime gesetzt und die Schätzungsposition fortgeschrieben.
+Die Engine generiert drei 15-Bit-Zufallswerte, zieht jeweils
+16384 ab und setzt das niederwertigste Bit der x-Komponente,
+um den Nullvektor auszuschließen. Die Quick-Normalisierung
+verwendet wieder die Approximation aus der Vektorarithmetik:
+
+    h = floor(b/4) + floor(c/8)
+    M = a + h + floor(h/2)       (a>=b>=c: sortierte Beträge)
+    u_j = trunc(Q * v_j / M)
+    P'_j = P_j + floor(u_j * 8*delta/Q).
+
+Die Schrittweite ist nominell acht Welteinheiten pro
+verstrichener Sekunde, in einzelnen Sprüngen – nicht eine
+kontinuierliche Bewegung der Schätzung. Der erste Sprung
+bei 2Q+1 beträgt auf der x-Achse 1048584 Roh-Einheiten,
+also 16,000122 Welteinheiten. Weil die Norm schnell
+approximiert und ganzzahlig gerundet wird, ist die
+euklidische Schrittweite richtungs-/eingangsabhängig:
+bei drei gleich großen positiven Zufallsrohkomponenten
+(16383,16383,16383) beträgt sie 17,738007 Einheiten.
+Der mathematisch mögliche kleine Rohvektor (1,1,1)
+hat sogar Quick-Norm 1 und liefert den Schritt
+(1048584,1048584,1048584), euklidisch 27,713024
+Einheiten. Keine Aussage über Häufigkeit solcher
+Zufallstripel. Die Schätzung wird auch nicht auf
+gültige Positionen in der Mine begrenzt.
+
+Besonders bemerkenswert ist die Reihenfolge: Am Anfang
+eines erreichten do_ai_frame wird die alte Schätzung P
+in die globale Believed_player_pos (B) kopiert. Die
+erste Sichtberechnung eines getarnten Spielers kann
+danach die gespeicherte Schätzung zu P' aktualisieren.
+Für den Richtungsvektor vec_to_player wird nun P'
+verwendet. Der Sichtstrahl der aufgerufenen FVI-Funktion
+endet aber bei B, also bei der alten Position. Auch
+das Basisziel beim Feueraufruf stammt aus B. Beispiel:
+P=+16 auf der x-Achse, Alter 4 s und Zufallsrichtung -x
+ergeben P'=-16. Bei Roboterursprung 0 und Vorwärtsachse
++x zeigt die Prüfung der Orientierung nach -x (Dot=-1),
+der Strahl nach +x. Der Aufruf eines zweiten Roboters
+mit demselben Speicherindex kann dann B bereits aus P'
+kopieren. Die Reihenfolge und der Zeitpunkt erreichter
+KI-Aufrufe sind relevant. Sichtberechnung wird innerhalb
+des Aufrufs zwischengespeichert, und weitere Produzenten
+von B bzw. die FVI-Geometrie bleiben separat zu beachten.
+Im Cloak-Zweig wird previous_visibility nicht geschrieben,
+time_player_seen bei nichtnull Sichtklasse jedoch schon:
+dieser Zeitpunkt beweist keine tatsächliche visuelle
+Beobachtung des Spielers.
+
+![Altersprüfung mit Sprung bei 7,5 Sekunden und bedingt unterschiedliche Reaktorzielwahl bei gleichen Speicherbytes.](figures/d1-cloak-gate-restore.svg)
+
+Die Feuerprüfung für einen getarnten Spieler verwendet
+das Alter d des gemeinsamen Speicherplatzes, nicht die
+Spieler-Tarnzeit. Bis einschließlich 7,5 Sekunden wird
+dieses Gate ohne Zufallsziehung passiert. Danach bleibt
+nur r <= floor(d/60) zulässig (d in Roh-Einheiten,
+r ein 15-Bit-Wert). Direkt nach der Grenze passieren
+8193 von 32768 Werten; bei 15 Sekunden 16385, bei
+20 Sekunden 21846, bei 30 Sekunden alle. Bei gleichverteilten
+Einzelwerten fallen die Anteile folglich sprunghaft von
+100 auf etwa 25 Prozent, steigen dann wieder auf 100.
+Ein unmittelbar vorher erreichter Drift kann die Altersuhr
+auf null setzen und die Prüfung dadurch ganz umgehen.
+Das ist lediglich der Anteil der dieses Gate passierenden
+Werte; es ist keine Wahrscheinlichkeit, dass ein Roboter
+tatsächlich schießt.
+
+Auch der Reaktor verwendet im erreichten getarnten
+Feuerzweig B, das vom zuletzt erreichten Schreiber stammt.
+Roboter- und Reaktorsteuerung liegen im aufsteigenden
+Objektslot-Durchlauf. Beim inaktiven Reaktor wird für
+die Sichtprüfung sogar die tatsächliche Spielerposition
+zur Distanz-/Richtungsberechnung genutzt, der FVI-Strahl
+endet aber bei B (Einzelspielerpfad). B gehört weder
+zur gespeicherten AI-Tabelle noch wird es beim untersuchten
+Restore aus dieser rekonstruiert. Die 128 Tabellenbytes
+mit acht Schätzungen beginnen relativ zum AI-Block bei
++104408. Der Spieler und die acht lokalen Schätzungen
+haben gespeicherte Zeitstempel, B ist nicht gespeichert.
+Unter der Bedingung, dass ein getarnter Reaktor vor einem
+neuen B-Schreiber zur Zielwahl gelangt, kann ein frischer
+Prozess mit B=0 anders reagieren als ein laufender
+mit altem B. Im abstrakten Zwei-Kanonen-Modell mit
+nach außen zeigenden Kanonen bei +1 und -1 wählen
+B=0,+100,-100 entsprechend keine Kanone, Kanone 0,
+Kanone 1. Keine Original-Reaktorgeometrie und kein
+beobachteter Ladefehler.
+
+**Konsequenz für unseren Editor:** Die bestehende
+Tarnzeit-Verlängerung ist absichtlich eine Änderung
+am Spielerbit und am Spielerzeitstempel, keine Simulation
+eines Powerup-Pickups. Selbst wenn beide den Spielerbeginn
+auf t=20 s setzen, unterscheiden sich die KI-Daten:
+bei T=8 s und P=16 driftet die alte Schätzung im
+nächsten erreichten Slot-Aufruf mit positiver axialer
+Richtung um 96 auf 112, während ein echter Pickup
+bei tatsächlicher Position 100 die Schätzung auf 100
+gesetzt hätte. Das ist eine bewusst beibehaltene
+semantische Grenze, keine neue Fehlermeldung. Der
+erweiterte C89-Regressionstest prüft am synthetischen
+128-Byte-Tail, dass die unabhängige Edit-Integritätskontrolle
+eine Spieler-Verlängerung mit unveränderter KI-Historie
+akzeptiert und eine zusätzliche pickupartige Änderung
+als außerhalb des Intents ablehnt.
+
+[Technische Details und Aufrufanleitung](../file-formats/D1_CLOAK_BELIEF_HISTORY.md),
+[synthetische Zeugen](../../modern/tools/verify_d1_cloak_belief.py),
+[PR #265](https://github.com/ixylon88/DescentMaster-Revival/pull/265).
+Lokal: 14 gepinnte Quellblobs samt Arbeitsdateien abgeglichen,
+350 Slots, 122.500 Alias-Paare, 7.401 begrenzte Drift-Vergleiche,
+240 geordnete Besuchspaare, 393.216 mögliche Gate-Zufallswerte
+für zwölf Alterswerte, exakte Vektor-/Sicht-/Reaktor- und
+Renewal-Zeugen; 62.342 Rechenoperationen mit bestehenden
+C89-Arithmetikprimitiven verglichen. 56 Edit-Integritätschecks
+(einschließlich drei neuer) und 25 Timingchecks bestanden,
+Python-only-Zeuge ebenfalls. Python 3.12.16, GCC 14.2.0 mit
+UBSan, striktes C89. Keine Originalspiel-/Port-Laufzeit,
+echten Spielstände oder Produktionsänderung.
+Nächster Schritt: Waffen-Zielberechnung der Roboter,
+Schwierigkeitsstreuung und beabsichtigtes versus tatsächlich
+erreichtes Vorhalten bei Spielerbewegung.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

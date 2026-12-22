@@ -103,6 +103,39 @@ static void restore_copy_tests(void)
     if (f) fclose(f);
 }
 
+/* The cloak renewal contract edits the player flag and timestamp only.
+   Use an opaque 128-byte tail imitating the eight cloak records at a
+   synthetic offset; this is deliberately not a full DGSS layout. */
+static void cloak_renewal_history(void)
+{
+    DmsD1EditIntent r;
+    unsigned int at = SIZE - 128U, i;
+    memset(original, 0, SIZE);
+    memcpy(original, "DGSS\x07\0\0\0", 8U);
+    original[BASE-2U] = 20U;       /* GameTime = 20 s */
+    for (i = 0U; i < 8U; ++i) {
+        original[at+16U*i+2U] = 8U;  /* prior estimate timestamp */
+        original[at+16U*i+6U] = 16U; /* prior estimate x */
+    }
+    memcpy(wanted, original, SIZE);
+    memset(&r, 0, sizeof(r));
+    r.groups = DMS_D1_EDIT_STATS | DMS_D1_EDIT_PRIMARY |
+        DMS_D1_EDIT_AMMO | DMS_D1_EDIT_EFFECTS;
+    r.cloak = DMS_D1_EDIT_RENEW;
+    wanted[BASE+29U] = 8U;         /* player cloak flag */
+    wanted[BASE+86U] = 20U;        /* player cloak start = GameTime */
+    check(diff() == 2U && plan_is(&r, 2U, DMS_D1_INTEGRITY_OK),
+        "cloak renewal permits only player flag and timestamp");
+    check(output_is(&r, wanted, SIZE, DMS_D1_INTEGRITY_OK),
+        "cloak renewal preserves entire opaque AI history");
+    for (i = 0U; i < 8U; ++i) {
+        wanted[at+16U*i+2U] = 20U;
+        wanted[at+16U*i+6U] = 100U;
+    }
+    check(output_is(&r, wanted, SIZE, DMS_D1_INTEGRITY_OUTPUT),
+        "pickup-style history refresh is outside renewal intent");
+}
+
 int main(void)
 {
     DmsD1EditIntent r, bad;
@@ -210,6 +243,7 @@ int main(void)
     check(dms_d1_verify_edit_plan(NULL, &r, plan, n) == DMS_D1_INTEGRITY_ARGUMENT, "null stream");
     check(dms_d1_verify_edit_output(NULL, NULL, &r) == DMS_D1_INTEGRITY_ARGUMENT, "null streams");
     restore_copy_tests();
+    cloak_renewal_history();
     printf("%u checks, %u failures\n", checks, failures);
     return failures != 0;
 }

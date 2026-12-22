@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="725" viewBox="0 0 1120 725" role="img" aria-labelledby="title description">
+  <title id="title">Gemeinsame Cloak-Speicher und zwei Zielrichtungen im selben KI-Aufruf</title>
+  <desc id="description">Objekt 5, 13 und 21 teilen Speicher 5. Ein beispielhafter negativer Drift verschiebt die Positionsschätzung von plus sechzehn zu minus sechzehn, während das globale Strahlziel unverändert bleibt.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#466582"/></marker>
+    <marker id="green" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#357b52"/></marker>
+    <marker id="amber" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#bd8c29"/></marker>
+    <style>
+      text {font-family:"DejaVu Sans",sans-serif; fill:#152f45;font-size:17px}
+      .heading{font-weight:700;font-size:25px}
+      .sub{font-weight:700;font-size:20px}
+      .small{font-size:15px}
+      .center{text-anchor:middle}
+      .group{fill:#fbfcfe;stroke:#d2dce5;stroke-width:1.5}
+      .blue{fill:#dceeff;stroke:#5f8cae;stroke-width:1.6}
+      .yellow{fill:#fff0c8;stroke:#bd8c29;stroke-width:1.6}
+      .grey{fill:#f1f3f5;stroke:#a8b3bd;stroke-width:1.5}
+      .green{fill:#e2f5e8;stroke:#70a582;stroke-width:1.6}
+      .edge{fill:none;stroke:#466582;stroke-width:2.5;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="725" fill="white"/>
+  <rect x="22" y="16" width="1076" height="313" rx="14" class="group"/>
+  <text x="42" y="52" class="heading">1 · Acht gemeinsame Positionsschätzungen</text>
+  <text x="42" y="82" class="small">Index = Objektindex mod 8 – unabhängig von Raum, Entfernung, Robotertyp und Signatur</text>
+  <g class="center">
+    <rect x="182" y="104" width="204" height="56" rx="9" class="blue"/>
+    <rect x="458" y="104" width="204" height="56" rx="9" class="blue"/>
+    <rect x="734" y="104" width="204" height="56" rx="9" class="blue"/>
+    <text x="284" y="128" class="sub">Roboter 5</text><text x="284" y="148" class="small">5 mod 8 = 5</text>
+    <text x="560" y="128" class="sub">Roboter 13</text><text x="560" y="148" class="small">13 mod 8 = 5</text>
+    <text x="836" y="128" class="sub">Roboter 21</text><text x="836" y="148" class="small">21 mod 8 = 5</text>
+    <path d="M284 162V178H750V203" class="edge"/>
+    <path d="M560 162V187H750V203" class="edge"/>
+    <path d="M836 162V195H750V203" class="edge"/>
+    <rect x="48" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="177" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="306" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="435" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="564" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="693" y="207" width="112" height="62" rx="8" class="yellow"/>
+    <rect x="822" y="207" width="112" height="62" rx="8" class="grey"/>
+    <rect x="951" y="207" width="112" height="62" rx="8" class="grey"/>
+    <text x="104" y="244" class="sub">0</text><text x="233" y="244" class="sub">1</text>
+    <text x="362" y="244" class="sub">2</text><text x="491" y="244" class="sub">3</text>
+    <text x="620" y="244" class="sub">4</text><text x="749" y="232" class="sub">5</text>
+    <text x="749" y="253" class="small">T, P</text><text x="878" y="244" class="sub">6</text><text x="1007" y="244" class="sub">7</text>
+    <text x="560" y="303" class="small">Ändert ein Roboter den Zeitstempel T und die Schätzung P, lesen andere später denselben Wert.</text>
+  </g>
+  <rect x="22" y="345" width="1076" height="360" rx="14" class="group"/>
+  <text x="42" y="382" class="heading">2 · Strahlziel und Richtungsvektor können auseinanderfallen</text>
+  <rect x="42" y="400" width="1036" height="46" rx="8" fill="#eaf2fa"/>
+  <text x="560" y="419" class="small center">KI-Aufruf: T = 0 s, t = 4 s, alte Schätzung P = +16, Zufallsrichtung −x</text>
+  <text x="560" y="438" class="small center">B wird zuerst aus P kopiert. Der anschließende Drift ist −32 Einheiten.</text>
+  <path d="M125 535H995" fill="none" stroke="#a8b3bd" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <text x="1015" y="540" class="small">x</text>
+  <path d="M560 498V549" stroke="#152f45" stroke-width="2.2"/>
+  <circle cx="560" cy="535" r="13" class="blue"/>
+  <text x="560" y="487" class="sub center">Roboter O</text>
+  <text x="560" y="567" class="small center">0</text>
+  <circle cx="255" cy="535" r="9" class="green"/>
+  <circle cx="865" cy="535" r="9" class="yellow"/>
+  <path d="M544 535H269" fill="none" stroke="#357b52" stroke-width="4" marker-end="url(#green)"/>
+  <path d="M576 535H851" fill="none" stroke="#bd8c29" stroke-width="4" marker-end="url(#amber)"/>
+  <text x="255" y="495" class="sub center">P′ = −16</text><text x="865" y="495" class="sub center">B = +16</text>
+  <text x="255" y="567" class="small center">Neue Schätzung im Slot</text>
+  <text x="865" y="567" class="small center">Alte globale Schätzung</text>
+  <rect x="55" y="594" width="483" height="66" rx="10" class="green"/>
+  <rect x="582" y="594" width="483" height="66" rx="10" class="yellow"/>
+  <text x="296" y="619" class="sub center">Dot verwendet Richtung nach −x</text>
+  <text x="296" y="644" class="small center">Vorwärts +x → Dot −1</text>
+  <text x="823" y="619" class="sub center">FVI-Strahl endet bei +16</text>
+  <text x="823" y="644" class="small center">Auch Basisziel des Feueraufrufs</text>
+  <text x="560" y="687" class="small center">Isolierter erreichter Aufruf ohne weiteren B-Schreiber; keine simulierte Geometrie oder Schusszusage.</text>
+</svg>
