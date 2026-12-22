@@ -8127,6 +8127,126 @@ oder Installationsdaten; keine Produktionsänderung.
 Nächster Schritt: AI-lokale Awareness-Ereignisse und
 verlorengehende Ereignishistorie am Restore-Übergang.
 
+## Awareness: Wie Roboter Ereignisse bemerken (PR #264)
+
+Die hörbaren Geräusche und die interne Aufmerksamkeitsverteilung
+sind zwei unterschiedliche Systeme. Descent führt eine bis zu
+64 Einträge umfassende symbolische Ereignistabelle. Ein Ereignis
+enthält Segment, Kategorie und dreidimensionale Position. Für die
+Verteilung verwendet die Engine aber nur Segment und Kategorie,
+nicht die Position, Lautstärke oder Entfernung in Welteinheiten.
+
+| Stufe | Beispiel |
+|---:|---|
+| 1 | Ein Roboter feuert |
+| 2 | Eine nicht stumm markierte Spielerwaffe schlägt an einer Wand ein; auch heftiger Spielerschiff-Wandstoß |
+| 3 | Spieler kollidiert mit Roboter |
+| 4 | Spielerwaffe trifft Roboter; auch Aufladeton der Fusion |
+
+Die letzte Zeile ist besonders interessant: Ein Fusion-Aufladeton
+erzeugt unter den entsprechenden Bedingungen das gleiche
+symbolische Ereignis wie eine Kollision mit einem Roboter.
+Stufe 4 ist folglich kein Nachweis eines erlittenen Treffers.
+
+![Vier Segmentübergänge mit einmaliger Abschwächung und zwei möglichen Fortschreibungen desselben gespeicherten Zustands.](figures/d1-awareness-history.svg)
+
+Wir können das Verfahren als Rechnung im Segmentgraphen
+ausdrücken. Sei d(s,v) die kürzeste gerichtete Weglänge entlang
+nichtnegativer Child-Kanten, gemessen in Übergängen. Das einzelne
+Ereignis (s,t) erzeugt folgende Funktion:
+
+    F(s,t,v) = t         für d = 0
+               min(t,3)  für 1 <= d <= 4
+               0         sonst
+
+Der Quelltext arbeitet rekursiv ab Ebene 1. Ebene 5 wird noch
+beschrieben, verzweigt aber nicht mehr. Nur Stufe 4 wird beim
+ersten Schritt um eins reduziert. Es handelt sich nicht um
+eine Abnahme mit jeder weiteren Entfernung. Die Funktion fragt
+keine Tür-/Wandflags ab; auch eine geschlossene Tür mit gültiger
+Child-Kante unterbricht diese Verteilung nicht. Sichtprüfung,
+Wegsuche und Audio sind davon getrennt. Bei mehreren bereits
+zugelassenen Ereignissen erhält jedes Segment das Maximum aller
+Einzelwerte. Es gibt keinen additiven Lautstärkeeffekt.
+Da die Rekursion keine besuchten Segmente markiert, besucht sie
+auf Zyklen Knoten wiederholt; bei bis zu sechs Nachbarn sind
+höchstens 1+6+36+216+1296=1555 Aufrufe je Ereignis möglich,
+also 99.520 bei 64 Ereignissen (abstrakte obere Schranke, kein
+gemessener Level).
+
+Neben der lokalen Awareness existiert die globale Unruhe
+(Overall_agitation, A), im regulären Wertebereich 0 bis 100.
+Ein 15-Bit-Zufallswert u erhöht sie, wenn
+floor(u*(t+4)/32768)>4. Für t=1,2,3,4 ergeben sich exakt
+0, 5461, 9362, 12288 erfolgreiche Werte von 32768 möglichen
+Werten. Bei gleichverteilten Einzelziehungen wären das etwa
+0, 16,67, 28,57 und 37,5 Prozent. Die Unruhe beeinflusst
+unter anderem die Sichtkegelschwelle (Abzug A/128 vom Dot)
+und die Wegsuche. Bei Vulcan-ID 11 können Stufen 2 und 4
+bei freier Queue nur für r<=3276 (3277 von 32768 Werten)
+aufgenommen werden. Die Aktualisierung aller acht Cloak-
+Positions-/Zeit-Einträge erfolgt für Typen 2,3,4 aber schon
+vor Kapazitäts- und Zufallsprüfung, unabhängig vom Cloak-Flag.
+Bei voller Queue wird nichts mehr eingetragen; falls die
+Ausführung den Assert übersteht, kann trotzdem auch die
+globale Unruhe zunehmen. Eine aufgenommene Meldung, die lokale
+Awareness und die Unruhe sind also drei verschiedene Dinge.
+
+Jeder erreichte globale Verteilungsschritt übernimmt eine
+Stufe nur bei strikter Erhöhung und setzt den lokalen Timer
+auf drei Sekunden (3Q). Eine gleich starke Meldung verlängert
+ihn nicht. Beim erreichten Abklingblock: Bei positivem FrameTime-Schritt
+und Ablauf des Timers fällt die Stufe um eins, der Timer wird
+auf 2Q gesetzt und der zeitliche Überhang verworfen. Auch
+ein großer Schritt reduziert nur um eine Stufe. FrameTime
+wird nur an erreichten Stellen verrechnet; übersprungene KI-
+Schritte und weitere lokale Entscheidungen sind separat zu
+betrachten. Erreicht Stufe 4 die Zustandsübergangstabelle,
+wird sie nach der Auswahl sofort auf 3 mit Timer 3Q reduziert.
+
+**Die nicht gespeicherte Vorgeschichte:** Overall_agitation
+und die 350 lokalen AI-Records (Awareness +0, Timer +24)
+sowie die Cloak-Records werden gespeichert. Die Ereignisqueue
+und ihr Zähler, das neu berechnete Segmentfeld und die abgeleitete
+Believed_player_pos dagegen nicht. Der Zähler ist beim Prozessstart
+null und wird bei der globalen Verteilung geleert, jedoch weder
+von der untersuchten Level-/AI-Initialisierung noch von
+ai_restore_state zurückgesetzt. Es gibt sogar einen konkreten
+Produzenten *nach* der globalen Verteilung: den Fusion-Aufladeton
+im normalen GameLoop. Dann kann eine Meldung zu Beginn des nächsten
+Frames noch ausstehen.
+
+Bei einem frischen Prozess ohne neue Produzenten geht eine beim
+Save noch ausstehende Meldung verloren. Wird dagegen im laufenden
+Prozess mit noch gefüllter Queue geladen und bis zur nächsten
+Verteilung keine Queue-Verarbeitung erreicht, kann ein altes
+Prozessereignis mit seinem numerischen Segmentindex auf den
+neu geladenen Level wirken. Ein Segmentindex ist keine
+levelübergreifende Identität. Figürlich: derselbe geladene
+lokale Zustand (1,1 s) wird im isolierten nächsten globalen
+Verteilungsschritt ohne Queue zu (1,1 s), mit Typ 4 im selben
+Segment zu (4,3 s). Kein realer Ladefehler wurde damit
+nachgewiesen; erst ein gezielter Spieltest könnte die Bedingungen
+und Wirkung im tatsächlichen Spiel bestätigen.
+
+Der vorhandene C89-Prüfer validiert die aktive Awareness-Stufe
+0..4, rekonstruiert aber zu Recht keine fehlende Ereignishistorie.
+Keine zusätzliche Schreibfreigabe, Veränderung am Port oder neue
+Timer-Grenze. [Technische Detailreferenz](../file-formats/D1_AWARENESS_EVENT_HISTORY.md),
+[synthetische Zeugen](../../modern/tools/verify_d1_awareness_history.py),
+[PR #264](https://github.com/ixylon88/DescentMaster-Revival/pull/264).
+Lokal: 11 gepinnte Quellblobs samt Arbeitsdateien abgeglichen,
+20.480 Einzelereignisfälle und 409.600 geordnete Ereignispaare
+(beide Reihenfolgen) gegen unabhängige kürzeste Graphdistanzen;
+exakte Zufallswerteverteilungen, 1.152 Gate-/Queue-/Unruhefälle,
+800 lokale Zeit-/Erhöhungsfälle, 98 C89-Record-Prüfungen und
+66 bestehende C89-KI-Unitchecks bestanden. Python 3.12.16,
+striktes C89, GCC 14.2.0 mit UBSan. Keine Originalspiel- oder
+Port-Laufzeit und keine privaten Spielstände getestet.
+Als Nächstes: Cloak-Positionsspeicher, zeitliche Drift der
+vermuteten Spielerposition und die daraus abgeleitete globale
+Position für den Reaktor.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
