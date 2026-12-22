@@ -7566,6 +7566,152 @@ Als Nächstes zeitliche Snapshot-Felder von abgeleiteten
 Cache-Zuständen getrennt qualifizieren; keine Erfindung
 fehlender Laufzeithistorie.
 
+### PR #260 – Was vom Engine-Zustand beim Laden übrig bleibt
+
+Ein Spielstand ist ein selektiver Dump, kein vollständiger
+Prozess-Snapshot. Im regulären In-Level-Load des registrierten
+DOS-Quellstands liest STATE.C zunächst GameTime, startet
+den Level und überschreibt erst danach die initialisierten
+Spielerdaten, Auswahl und Objektzustände. Beim StartLevel
+werden die aktuelle Fusion-Ladung und die Auto-Fire-Zeit
+genullt; anschließend setzt STATE.C vier weitere Feuer-
+und Sound-Zeitfelder auf GameTime. Quellen:
+[STATE.C 871–914](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L871-L914),
+[1025–1043](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L1025-L1043),
+[GAMESEQ.C 1630–1674](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C#L1630-L1674).
+reset_time stellt nur die Timer-Basis neu ein, nicht
+GameTime. Die Spielenergie im gespeicherten Player-Record
+wird nach dem Levelstart übernommen.
+
+![Beim Laden erhaltene, neu gesetzte und nicht rekonstruierbare Laufzeitzustände; Unterschiede zwischen Schiffsladung und Bolzen sowie die Sprungstelle des Fusion-Multiplikators.](figures/d1-restore-temporal-state.svg)
+
+**Fusion: drei verschiedene Werte.** Energie des Schiffs,
+noch nicht abgefeuerte Fusion-Ladung und der bereits im
+flugfähigen Geschoss befindliche Schadensmultiplikator
+sind nicht identisch. Beim Beginn der Ladung (C=0)
+kostet ihre erreichte Aktualisierung 2Q Energie,
+zusätzlich zu F=FrameTime für jeden Ladungsdurchlauf,
+während C um F zunimmt (Q=65536).
+[GAME.C 4048–4112](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L4048-L4112).
+Wird bei synthetischen 100 Energie eine Spielsekunde
+(64 Schritte mit F=1024, keine anderen Änderungen)
+geladen, bleiben 97 Energie und C=Q. Nach Restore
+bleiben die 97 Energie, aber C=0 und kein geplanter
+Fusion-Auto-Fire. Ein späterer erneuter, tatsächlich
+erreichter Ladebeginn kostet deshalb erneut 2Q
+(zusätzlich zum Zeitanteil). Es gibt keine Rückzahlung
+für den verworfenen Ladezustand.
+
+Ein älteres, bereits erfolgreich erzeugtes Fusion-Geschoss
+besitzt dagegen einen eigenen Multiplikator (+174 im
+aktiven Weapon-Record). Bei erfolgreicher Erzeugung
+mit Spieler als direktem Parent gilt im gepinnten
+Singleplayer-Pfad
+([LASER.C 253–274](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L253-L274)):
+
+| Rohladung C | Rohmultiplikator m |
+|---|---|
+| C ≤ 0 | Q |
+| 0 < C ≤ 4Q | Q + floor(C/2) |
+| C > 4Q | 4Q |
+
+Überraschung: Die bei 4Q endende lineare Strecke
+erreicht m=3Q, dann kommt ein Sprung auf 4Q, sobald
+C um eine einzige Rohwerteinheit zunimmt.
+Exakt: C=262143/262144/262145 liefert
+m=196607/196608/262144. Die Skizze verbindet die
+16.16-Stufen nur zur anschaulichen Darstellung.
+Beispielsweise wird in einem erreichten, arithmetisch
+qualifizierten Schadenspfad ein Ausgangswert 5Q
+durch diesen Faktor zu 15Q bzw. 20Q. Keine Annahme,
+dass reale Ladevorgänge jeden Rohwert erreichen
+oder dass der Ausgangsschaden einer echten Waffe 5Q
+beträgt. Der Multiplikator des bestehenden Bolzens
+wird mit dem aktiven Objektrecord gespeichert und
+nicht aus der neu initialisierten Ladung berechnet.
+Eine Inferenz der Ladung aus der Schiffsenergie oder
+alten Geschossen wäre weder eindeutig noch erforderlich.
+
+**Zwei verschiedene Zeitbegriffe.** Primär- und
+Sekundärfeuer besitzen absolute Feuerzeitpunkte A,
+die der Loader auf die geladene Zeit T setzt.
+Bei erreichter, gewöhnlicher Spielerprüfung ist die
+Zeitsperre 0 < A-t < kQ (k=2 bzw. 5).
+Mit A=T und t≥T kann diese Sperre nicht greifen,
+bis andere Aktualisierungen erfolgen. Das ist keine
+Garantie, dass gefeuert wird; Eingabe, Munition,
+Energie, Ressourcen und tatsächlicher Resume-Zeitpunkt
+bleiben separat. Der Reaktor verwendet dagegen eine
+persistierte relative Restwartezeit R. Im erreichten
+aktiven Zweig entscheidet R<0 über den Eintritt in
+die Feuerlogik; R≥0 wird um FrameTime verringert.
+Bei R=0 muss also zunächst ein weiterer positiver
+Zeitschritt verstreichen, bei R=F zwei. Quellen:
+[GAME.C 2269–2308](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L2269-L2308),
+[CNTRLCEN.C 286–340](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/CNTRLCEN.C#L286-L340).
+Den Reaktor-Timer durch eine absolute GameTime
+zu ersetzen würde seine Semantik verwechseln.
+
+**Homing-Warnung: abgeleitet, gespeichert, wieder
+verworfen.** Die Warndistanz im Player-Record
+(+110) ist eine während des vorherigen Objektpasses
+akkumulierte minimale Quick-Distanz, nicht eine
+exakte Neuberechnung aller später gespeicherten
+Positionen. Sie wird beim Laden übernommen und
+vor der nächsten regulären Bewegung auf -1 gesetzt.
+Die Perioden der Piep-Warnung hängen aber außerdem
+von den nicht gespeicherten Zeitpunkten des letzten
+Piepens je Renderseite ab. Mit D≥0 lautet die
+Schwelle für das Zeitintervall
+H(D)=floor(clamp(floor(D/128),Q/8,Q)/2);
+die Prüfung ist strikt GameTime-last_beep>H(D).
+An den Grenzwerten liegt die Schwelle bei 1/16 s
+bzw. 1/2 s. Bei D=64Q und T gleich können die
+nicht gespeicherten letzten Pieptöne T und T-Q/2
+das Piep-Prädikat zu nein bzw. ja machen.
+Keine Simulation der Tonausgabe.
+[LASER.C 955–965](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L955-L965),
+[GAUGES.C 806–828](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAUGES.C#L806-L828).
+Weitere nicht serialisierte Phasen betreffen den
+Flare-Timer, alternierende Raketenrohre und Spreadfire.
+Auch die Feuerzähler werden nicht automatisch durch
+die select_weapon-Aufrufe beim Laden genullt: Die
+Auswahl ist bereits vorher direkt gelesen worden;
+der Reset im Selektor gehört dem Zweig bei
+geänderter Auswahl. Keine Garantie über einen
+konkreten alten Zählerstand oder einen daraus
+folgenden Schuss.
+
+**Folgerung für den Editor:** Beim Laden erhaltene
+Zustände, aus vorhandenen Informationen neu
+initialisierte Felder und nicht gespeicherte
+Prozesshistorie sind unterschiedliche Kategorien.
+Auch bei exakt passender Installation kann keine
+komplette ursprüngliche Laufzeitfolge garantiert
+werden. Nicht automatisch aus Energie, GameTime
+oder Zielpositionen unbekannte Werte konstruieren;
+die bestehende Schreibfreigabe bleibt unverändert.
+
+[Technischer Vertrag, Quellen und Reproduktion](../file-formats/D1_RESTORE_TEMPORAL_STATE.md),
+[synthetischer Zeuge](../../modern/tools/verify_d1_restore_temporal_state.py),
+[PR #260](https://github.com/ixylon88/DescentMaster-Revival/pull/260).
+Lokal: 18 gepinnte Quellblobs samt Arbeitsdateien
+abgeglichen; 388 Byte synthetische Feldauszüge,
+262.144 positive lineare Rohladungen, 10 Randfälle,
+60 positive/nichtnegative Schadensprodukte mit
+frisch kompiliertem C89-Kern verglichen, 72 absolute
+Spieler-Zeitvergleiche, sechs Reaktor-Randwerte,
+42 Warnzeitvergleiche und paarweise Beispiele
+für nicht gespeicherte Historie. Bestehende
+Normal-/Festkomma-Tests: 112 Prüfungen, null Fehler.
+GCC 14.2.0 mit UBSan, Python 3.12.16; reiner
+Python-Lauf ebenfalls bestanden. Keine echte
+DGSS-Datei, kein Originalspiel-/Port-Lauf; keine
+Produktionsänderung. Nächster Schritt: weitere
+laufzeitabhängige Objektfelder und ihre
+Restore-Interpretation (z. B. Kontakt- und
+Erzeugerzustand) abgrenzen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

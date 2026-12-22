@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+  <title id="title">D1: Spielstand und Laufzeitzustand beim Laden</title>
+  <desc id="desc">Die gespeicherten Werte werden übernommen, gewisse Feuerzeiten und Fusion-Ladezustände werden initialisiert, andere Phasen bleiben nicht aus der Datei rekonstruierbar. Der gespeicherte Fusion-Multiplikator hat eine Sprungstelle.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 8 4 0 8Z" fill="#45576a"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#162b40;font-size:16px}
+      .head{font-size:24px;font-weight:bold}
+      .bold{font-size:17px;font-weight:bold}
+      .sub{font-size:14px;fill:#374b60}
+      .small{font-size:13px;fill:#374b60}
+      .edge{stroke:#45576a;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .step{fill:#e9f2fb;stroke:#7ca6c8;stroke-width:1.6}
+      .green{fill:#e4f4e9;stroke:#80b596;stroke-width:1.6}
+      .reset{fill:#fff6d8;stroke:#ba962e;stroke-width:1.6}
+      .gray{fill:#eef1f4;stroke:#a8b5c2;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="648" rx="18" fill="#fff" stroke="#c6d3df"/>
+  <text x="30" y="38" class="head">Was überlebt das Laden – und was nicht?</text>
+  <text x="30" y="64" class="sub">Normaler D1-In-Level-Restore · T = gespeicherte GameTime · Q = 65536</text>
+  <rect x="30" y="85" width="280" height="58" rx="10" class="step"/>
+  <text x="50" y="109" class="bold">GameTime lesen</text>
+  <text x="50" y="130" class="sub">T vor Level-Initialisierung</text>
+  <path class="edge" d="M310 114 H357"/>
+  <rect x="360" y="85" width="280" height="58" rx="10" class="step"/>
+  <text x="380" y="109" class="bold">Level initialisieren</text>
+  <text x="380" y="130" class="sub">Fusion-Ladung wird null</text>
+  <path class="edge" d="M640 114 H687"/>
+  <rect x="690" y="85" width="280" height="58" rx="10" class="step"/>
+  <text x="710" y="109" class="bold">Spielstand übernehmen</text>
+  <text x="710" y="130" class="sub">Explizite Timer neu setzen</text>
+  <path class="edge" d="M830 143 V165 H170 V181"/>
+  <path class="edge" d="M500 165 V181"/>
+  <path class="edge" d="M830 165 V181"/>
+  <rect x="30" y="183" width="280" height="152" rx="12" class="green"/>
+  <text x="48" y="208" class="bold">1 · Übernommen</text>
+  <text x="48" y="233">Energie, Munition</text>
+  <text x="48" y="256">Homing-Warndistanz</text>
+  <text x="48" y="279">Geschoss-Multiplikator</text>
+  <text x="48" y="302">Reaktor-Restwartezeit</text>
+  <text x="48" y="322" class="small">Warndistanz später neu ermittelt</text>
+  <rect x="360" y="183" width="280" height="152" rx="12" class="reset"/>
+  <text x="378" y="208" class="bold">2 · Neu gesetzt</text>
+  <text x="378" y="233">Fusion-Ladung = 0</text>
+  <text x="378" y="256">Fusion-Autofeuer = 0</text>
+  <text x="378" y="279">Primär-/Sekundärzeit = T</text>
+  <text x="378" y="302">Laser zuletzt / Fusion-Ton = T</text>
+  <text x="378" y="322" class="small">Keine Rückzahlung der Energie</text>
+  <rect x="690" y="183" width="280" height="152" rx="12" class="gray"/>
+  <text x="708" y="208" class="bold">3 · Nicht rekonstruierbar</text>
+  <text x="708" y="233">Flare-Feuerzeit</text>
+  <text x="708" y="256">Wechsel der Raketenrohre</text>
+  <text x="708" y="279">Spreadfire-Musterphase</text>
+  <text x="708" y="302">Letzte Warnpiep-Zeit je Seite</text>
+  <text x="708" y="322" class="small">Kein entsprechender DGSS-Wert</text>
+  <rect x="30" y="358" width="440" height="258" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="385" class="bold">Fusion: zwei verschiedene Zustände</text>
+  <rect x="48" y="401" width="404" height="55" rx="9" class="step"/>
+  <text x="62" y="423" class="bold">Vor dem Speichern</text>
+  <text x="62" y="445" class="sub">Energie 97Q · Ladung Q · älterer Bolzen 2Q</text>
+  <path class="edge" d="M250 456 V473"/>
+  <rect x="48" y="475" width="404" height="59" rx="9" class="green"/>
+  <text x="62" y="497" class="bold">Nach dem Laden</text>
+  <text x="62" y="520" class="sub">Energie 97Q · Ladung 0 · älterer Bolzen 2Q</text>
+  <text x="48" y="558" class="sub">Nur der nächste erreichte Ladebeginn</text>
+  <text x="48" y="579" class="sub">kostet erneut 2Q (plus FrameTime).</text>
+  <text x="48" y="600" class="small">Synthetische Werte, keine Spielmessung.</text>
+  <rect x="490" y="358" width="480" height="258" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="508" y="385" class="bold">Multiplikator bei Erzeugung eines Bolzens</text>
+  <!-- Axes: x=570+55*C/Q, y=586-42*m/Q. -->
+  <path d="M570 405 V586 H930" fill="none" stroke="#45576a" stroke-width="1.8"/>
+  <g stroke="#d3dfe9" stroke-width="1" stroke-dasharray="4 4">
+    <path d="M570 544 H920 M570 502 H920 M570 460 H920 M570 418 H920"/>
+    <path d="M790 418 V586"/>
+  </g>
+  <g class="small" text-anchor="end">
+    <text x="558" y="548">1</text><text x="558" y="506">2</text><text x="558" y="464">3</text><text x="558" y="422">4</text>
+  </g>
+  <g class="small" text-anchor="middle">
+    <text x="570" y="603">0</text><text x="625" y="603">1</text><text x="680" y="603">2</text><text x="735" y="603">3</text><text x="790" y="603">4</text><text x="845" y="603">5</text><text x="900" y="603">6</text>
+  </g>
+  <path d="M570 544 L790 460 M790 418 H920" stroke="#2865a2" stroke-width="3" fill="none"/>
+  <circle cx="790" cy="460" r="5" fill="#2865a2"/>
+  <circle cx="790" cy="418" r="5" fill="#f7fafc" stroke="#2865a2" stroke-width="2.5"/>
+  <path d="M801 456 V425" stroke="#b78516" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="810" y="447" class="small">Sprung +1</text>
+  <text x="508" y="405" class="small">m/Q</text>
+  <text x="913" y="580" class="small">C/Q</text>
+  <text x="30" y="637" class="small">Quellen: STATE.C, GAMESEQ.C, GAME.C, LASER.C, CNTRLCEN.C, GAUGES.C · gepinnter DOS-Quellstand</text>
+</svg>
