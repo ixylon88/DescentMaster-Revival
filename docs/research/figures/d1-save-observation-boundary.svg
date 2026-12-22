@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="716" viewBox="0 0 1000 716" role="img" aria-labelledby="title desc">
+  <title id="title">D1: Beobachtungsgrenze beim Speichern</title>
+  <desc id="desc">Alt+F2 unterbricht ReadControls vor dem nächsten Zeitinkrement und der Löschrunde. Das Vorschaubild zählt eine Renderphase zusätzlich. Die Tabelle enthält auch markierte Objekte und innere freie Plätze.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 8 4 0 8Z" fill="#45576a"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#162b40;font-size:17px}
+      .head{font-size:24px;font-weight:bold}
+      .sub{font-size:15px;fill:#374b60}
+      .bold{font-weight:bold;font-size:18px}
+      .small{font-size:14px}
+      .edge{stroke:#45576a;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .step{fill:#e9f2fb;stroke:#7ca6c8;stroke-width:1.6}
+      .gray{fill:#eef1f4;stroke:#a8b5c2;stroke-width:1.6}
+      .save{fill:#fff6d8;stroke:#ba962e;stroke-width:1.6}
+      .green{fill:#e4f4e9;stroke:#80b596;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="714" rx="18" fill="#fff" stroke="#c6d3df"/>
+  <text x="30" y="40" class="head">Speichern mitten in der Eingabephase</text>
+  <text x="30" y="67" class="sub">Normaler Singleplayer-Pfad · T = GameTime · F = FrameTime · N = FrameCount vor Thumbnail</text>
+  <text x="40" y="104" class="bold">Spielschleife</text>
+  <text x="535" y="104" class="bold">Alt+F2: Save-Writer</text>
+  <rect x="30" y="120" width="400" height="62" rx="10" class="step"/>
+  <text x="50" y="145" class="bold">Normales Rendern, Zeit bestimmen</text>
+  <text x="50" y="168" class="sub">Vor der Eingabe; GameTime = T</text>
+  <path class="edge" d="M230 182 V202"/>
+  <rect x="30" y="204" width="400" height="82" rx="10" class="step"/>
+  <text x="50" y="230" class="bold">ReadControls: Sekundärfeuer</text>
+  <text x="50" y="253" class="sub">Neue Rakete: creation_time = T</text>
+  <text x="50" y="274" class="sub">Noch nicht im aktuellen Objektpass bewegt</text>
+  <path class="edge" d="M430 245 H519"/>
+  <rect x="520" y="121" width="450" height="215" rx="12" class="save"/>
+  <text x="540" y="148" class="bold">Timer pausiert</text>
+  <rect x="540" y="161" width="410" height="55" rx="8" fill="#fff" stroke="#ba962e"/>
+  <text x="555" y="183" class="bold">Thumbnail rendern (wenn Canvas da)</text>
+  <text x="555" y="204" class="sub">FrameCount: N → N+1 · GameTime bleibt T</text>
+  <path class="edge" d="M745 216 V230"/>
+  <rect x="540" y="232" width="410" height="89" rx="8" fill="#fff" stroke="#ba962e"/>
+  <text x="555" y="254" class="bold">GameTime, Spieler, Morph-Auflösung</text>
+  <text x="555" y="277" class="sub">Objekttabelle: alle Slots bis Highest</text>
+  <text x="555" y="301" class="sub">Danach weitere Welt-, KI- und Map-Daten</text>
+  <path class="edge" d="M745 336 V356 H230 V377"/>
+  <text x="475" y="349" class="small">Rückkehr zur Eingabe, Timer weiter</text>
+  <rect x="30" y="379" width="400" height="58" rx="10" class="step"/>
+  <text x="50" y="404" class="bold">GameTime: T → T+F</text>
+  <text x="50" y="426" class="sub">Später Homing-Distanz zurücksetzen</text>
+  <path class="edge" d="M230 437 V455"/>
+  <rect x="30" y="457" width="400" height="60" rx="10" class="green"/>
+  <text x="50" y="483" class="bold">Löschrunde (vor Bewegung)</text>
+  <text x="50" y="505" class="sub">Markierte Nichtspieler-Objekte entfernen</text>
+  <path class="edge" d="M230 517 V535"/>
+  <rect x="30" y="537" width="400" height="60" rx="10" class="step"/>
+  <text x="50" y="563" class="bold">Objekte: Controller, dann Physik</text>
+  <text x="50" y="585" class="sub">Neue Todesmarkierungen können bleiben</text>
+  <path class="edge" d="M230 597 V615"/>
+  <rect x="30" y="617" width="400" height="58" rx="10" class="step"/>
+  <text x="50" y="652" class="bold">Primärfeuer (später im Frame)</text>
+  <rect x="520" y="379" width="450" height="296" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.6"/>
+  <text x="540" y="405" class="bold">Was in der gespeicherten Tabelle steht</text>
+  <text x="540" y="430" class="sub">Synthetische Auswahl; kein echter Spielstand</text>
+  <rect x="540" y="445" width="410" height="51" rx="8" class="green"/>
+  <text x="555" y="466" class="bold">Typ 5 · Flag 0x02 frei</text>
+  <text x="555" y="486" class="sub">Bewegung grundsätzlich möglich</text>
+  <rect x="540" y="504" width="410" height="51" rx="8" class="save"/>
+  <text x="555" y="525" class="bold">Typ 5 · Flag 0x02 an · lifeleft = −1</text>
+  <text x="555" y="545" class="sub">Noch belegt, zur Löschung vorgemerkt</text>
+  <rect x="540" y="563" width="410" height="51" rx="8" class="gray"/>
+  <text x="555" y="584" class="bold">Typ 255 · innerer freier Platz</text>
+  <text x="555" y="604" class="sub">Andere Bytes können alte Werte enthalten</text>
+  <text x="540" y="640" class="sub">Vormarkierung ≠ freier Slot</text>
+  <text x="540" y="660" class="sub">Außerhalb des höchsten Index: kein Record</text>
+  <text x="30" y="700" class="small">Quellen: GAME.C, STATE.C, RENDER.C, OBJECT.C, LASER.C · gepinnter DOS-Quellstand</text>
+</svg>
