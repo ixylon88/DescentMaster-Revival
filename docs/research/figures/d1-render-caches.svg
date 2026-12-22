@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="730" viewBox="0 0 1000 730" role="img" aria-labelledby="title desc">
+  <title id="title">D1: Renderliste für Homing und Warnreferenzen beim Speichern</title>
+  <desc id="desc">Beim 51. qualifizierten Render-Aufruf bleiben die ersten 25 erhalten und der 26. bis 50. entfällt. Beim 76. werden die Aufrufe 51 bis 75 verdrängt. Ein Roboter bei gleicher relativer Weltposition wird beim 320 mal 200 Canvas wegen der skalierten x-Koordinate nicht gewarnt, beim 100 mal 50 Thumbnail dagegen schon, sofern der Warnpfad erreicht wird.</desc>
+  <defs>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#162b40;font-size:16px}
+      .head{font-size:23px;font-weight:bold}
+      .bold{font-size:18px;font-weight:bold}
+      .sub{font-size:14px;fill:#374b60}
+      .small{font-size:13px;fill:#374b60}
+      .num{font-size:20px;font-weight:bold}
+      .blue{fill:#e9f2fb;stroke:#7ca6c8;stroke-width:1.6}
+      .green{fill:#e4f4e9;stroke:#80b596;stroke-width:1.6}
+      .gray{fill:#eef1f4;stroke:#a8b5c2;stroke-width:1.6}
+      .yellow{fill:#fff6d8;stroke:#ba962e;stroke-width:1.6}
+    </style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 7 3.5 0 7Z" fill="#45576a"/></marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="728" rx="18" fill="#fff" stroke="#c6d3df"/>
+  <text x="30" y="40" class="head">Der Renderer liefert Daten für die Spielmechanik</text>
+  <rect x="30" y="59" width="940" height="256" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="85" class="bold">Homing-Kandidaten · 50 Speicherplätze, kein Ringpuffer</text>
+  <text x="48" y="107" class="sub">Nummern bezeichnen qualifizierte Render-Aufrufe, keine Objektslots. Balken schematisch.</text>
+  <g text-anchor="middle">
+    <text x="918" y="107" class="small">Anzahl</text>
+    <text x="142" y="148">50 Aufrufe</text>
+    <text x="142" y="193">51 Aufrufe</text>
+    <text x="142" y="238">75 Aufrufe</text>
+    <text x="142" y="283">76 Aufrufe</text>
+    <g>
+      <rect x="231" y="124" width="315" height="36" rx="6" class="green"/>
+      <text x="388" y="147">1–25</text>
+      <rect x="550" y="124" width="315" height="36" rx="6" class="blue"/>
+      <text x="707" y="147">26–50</text>
+      <text x="918" y="147" class="bold">50</text>
+      <rect x="231" y="169" width="315" height="36" rx="6" class="green"/>
+      <text x="388" y="192">1–25</text>
+      <rect x="550" y="169" width="46" height="36" rx="6" class="yellow"/>
+      <text x="573" y="192">51</text>
+      <rect x="600" y="169" width="265" height="36" rx="6" class="gray" stroke-dasharray="4 3"/>
+      <text x="732" y="192" class="sub">26–50 nicht mehr im Cache</text>
+      <text x="918" y="192" class="bold">26</text>
+      <rect x="231" y="214" width="315" height="36" rx="6" class="green"/>
+      <text x="388" y="237">1–25</text>
+      <rect x="550" y="214" width="315" height="36" rx="6" class="blue"/>
+      <text x="707" y="237">51–75</text>
+      <text x="918" y="237" class="bold">50</text>
+      <rect x="231" y="259" width="315" height="36" rx="6" class="green"/>
+      <text x="388" y="282">1–25</text>
+      <rect x="550" y="259" width="46" height="36" rx="6" class="yellow"/>
+      <text x="573" y="282">76</text>
+      <rect x="600" y="259" width="265" height="36" rx="6" class="gray" stroke-dasharray="4 3"/>
+      <text x="732" y="282" class="sub">51–75 nicht mehr im Cache</text>
+      <text x="918" y="282" class="bold">26</text>
+    </g>
+  </g>
+  <rect x="30" y="331" width="940" height="356" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="357" class="bold">Laserwarnung · dieselbe Weltposition, andere Canvas-Skalierung</text>
+  <text x="48" y="379" class="sub">Identitätsorientierung, Standardzoom 9/16, 320×200 Screen; relativer Mittelpunkt (6Q, 0, 20Q).</text>
+  <g>
+    <rect x="48" y="397" width="442" height="245" rx="9" fill="#fff" stroke="#ccd9e5"/>
+    <rect x="510" y="397" width="442" height="245" rx="9" fill="#fff" stroke="#ccd9e5"/>
+    <text x="269" y="423" class="bold" text-anchor="middle">320 × 200 Canvas</text>
+    <text x="731" y="423" class="bold" text-anchor="middle">100 × 50 Thumbnail</text>
+    <!-- Both top views: z upward, scaled x horizontal. 18 px/Q,
+         same scale in each panel. Center starts at x270 / x732.
+         z=11.25Q, mapped to y=459.625 from y=594 (12px/Q vertically).
+         x=4Q boundary = 72px. -->
+    <g stroke="#90a5b8" fill="none" stroke-width="1.6">
+      <path d="M111 594 H425 M269 598 V438" marker-end="url(#arrow)"/>
+      <path d="M573 594 H887 M731 598 V438" marker-end="url(#arrow)"/>
+    </g>
+    <rect x="197" y="440" width="144" height="154" fill="#e4f4e9" opacity=".8"/>
+    <rect x="659" y="440" width="144" height="154" fill="#e4f4e9" opacity=".8"/>
+    <g stroke="#549172" stroke-width="1.6" stroke-dasharray="5 4">
+      <path d="M197 440 V594 M341 440 V594 M659 440 V594 M803 440 V594"/>
+    </g>
+    <g stroke="#90a5b8" stroke-dasharray="3 4">
+      <path d="M269 459 H350 M731 459 H796"/>
+    </g>
+    <g>
+      <circle cx="350" cy="459" r="7" fill="#c99529" stroke="#6b531b"/>
+      <circle cx="796" cy="459" r="7" fill="#519b74" stroke="#285b40"/>
+      <text x="358" y="481" class="small">x=294906</text>
+      <text x="788" y="481" class="small" text-anchor="end">x=235926</text>
+      <text x="187" y="470" class="small" text-anchor="end">z=737280</text>
+      <text x="649" y="470" class="small" text-anchor="end">z=737280</text>
+    </g>
+    <g class="small" text-anchor="middle">
+      <text x="197" y="612">−4Q</text><text x="269" y="612">0</text><text x="341" y="612">4Q</text>
+      <text x="659" y="612">−4Q</text><text x="731" y="612">0</text><text x="803" y="612">4Q</text>
+    </g>
+    <text x="130" y="452" class="small">z &gt; 0</text><text x="592" y="452" class="small">z &gt; 0</text>
+    <text x="423" y="585" class="small">x</text><text x="885" y="585" class="small">x</text>
+    <rect x="129" y="617" width="280" height="21" rx="5" class="yellow"/>
+    <rect x="591" y="617" width="280" height="21" rx="5" class="green"/>
+    <text x="269" y="632" class="small" text-anchor="middle">Keine neue Warnreferenz</text>
+    <text x="731" y="632" class="small" text-anchor="middle">Warnreferenz wird geschrieben</text>
+  </g>
+  <text x="48" y="663" class="sub">Grün: |x| &lt; 4Q, y=0, z&gt;0 · skalierte Kamerakoordinaten, keine Bildschirmpixel. Q=65536.</text>
+  <text x="48" y="681" class="small">Bedingt auf erreichten Polygon-Roboter-Renderpfad und nichtleeren Schussindex. Kein Sichtbarkeitsnachweis.</text>
+  <text x="30" y="711" class="small">Quellen: RENDER.C, LASER.C, OBJECT.C, STATE.C, 3D/SETUP.ASM, 3D/MATRIX.ASM, 3D/POINTS.ASM · Rechenzeuge</text>
+</svg>

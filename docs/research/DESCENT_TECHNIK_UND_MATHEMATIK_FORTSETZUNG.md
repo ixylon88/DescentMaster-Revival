@@ -7958,6 +7958,175 @@ Originalspiel-/Port-Lauf; keine Produktionsänderung.
 Nächster Schritt: renderabgeleitete Ziel-/Gefahrencaches
 und ihre Gültigkeit an der Save/Restore-Grenze.
 
+### PR #263 – Wenn das Rendering die Zielsuche und Roboterwarnung beeinflusst
+
+Zwei verschiedene Informationen entstehen im Renderer:
+eine flüchtige Liste der Zielkandidaten und ein dauerhaft
+im Roboterrecord gespeicherter Hinweis auf das letzte
+potenziell gefährliche Geschoss. Es sind weder dieselben
+Daten noch dieselben Identitätsprüfungen.
+
+**Die Homing-Liste ist kein Ringpuffer.** Bei jedem regulären
+render_mine beginnt der Zähler bei null. Bei einem erreichten
+do_render_object-Aufruf für einen Roboter oder Spieler wird
+dessen Slot in eine Tabelle von 50 Shorts eingetragen – noch
+vor dem eigentlichen Render-Aufruf und seinen weiteren
+Abbrüchen. Die Liste beweist also nicht, dass die Pixel des
+Objekts tatsächlich sichtbar waren. Bei vollem Puffer wird
+der Zähler halbiert, aber kein Eintrag verschoben. Unter
+der Voraussetzung, dass der dortige Int3-Diagnosepunkt
+die weitere Ausführung zulässt, bleiben demnach die ersten
+25 qualifizierten Aufrufe des Renderdurchlaufs erhalten.
+Der 51. Aufruf überschreibt den 26., die Aufrufe 26 bis 50
+sind nicht länger Teil der aktiven Liste. Beim 76. Aufruf
+verfallen die Aufrufe 51 bis 75 entsprechend. Das passt nicht
+zur Idee der jüngsten 50 (auch nicht zur Bemerkung im
+ursprünglichen Quelltext). Für n>50 qualifizierte Aufrufe
+bleibt der erste Block von 25 plus die letzten
+
+    r = 1 + ((n - 51) mod 25)
+
+Aufrufe aktiv. Ein neuer normaler Mine-Render beginnt von vorn.
+
+![Schematische Homing-Kandidatenliste vor und nach Halbierung sowie dieselbe relative Roboterposition in zwei skalierten Kamerakoordinatensystemen.](figures/d1-render-caches.svg)
+
+Bei einer initialen Homing-Zielsuche des lokalen Spielers
+im Einzelspielermodus wird diese Liste rückwärts besucht.
+Der Roh-Dot muss strikt über 3Q/4 und über dem bisherigen
+Maximum liegen, und die erforderliche Sichtprüfung muss
+positiv sein. Bei gleichem Maximum gewinnt daher der zuletzt
+in der verbliebenen Liste eingetragene Kandidat. Im Beispiel
+ist der beste Dot beim 26. Aufruf gespeichert, beim 51.
+Aufruf fällt genau dieser Eintrag heraus: Ein schlechterer
+Dot kann nun gewinnen, obwohl kein geometrisches Ziel verändert
+wurde. Die Liste kennt keine Signaturen; der Verbraucher
+überspringt den lokalen Spieler und derzeit getarnte Roboter,
+prüft aber nicht explizit, ob ein ehemals gerenderter Slot
+immer noch ein Roboter oder Spieler ist oder zur Löschung
+markiert wurde. Keine Aussage über die erfolgreiche konkrete
+Sichtprüfung eines veralteten Slots.
+
+Die spätere vollständige Suche bei verlorenem Ziel (#254
+bis #258) hat eine andere Ordnung: Sie besucht die tatsächliche
+Objekttabelle aufsteigend, filtert Typen und hat eine strikte
+250Q-Distanzgrenze, welche die beschriebene initiale Suche
+nicht hat. Bei gleichem zulässigem Dot gewinnt bei dieser
+vollständigen Suche der kleinere Slot. Zwei axiale Kandidaten
+bei 100Q und 300Q haben rechnerisch denselben Dot Q. Bei
+passender Listenreihenfolge und Sichtprüfung kann zunächst
+der fernere gewinnen, während er in der vollständigen Suche
+an der Distanzgrenze scheitert. Beides sind bedingte Zeugen,
+keine Behauptung über konkrete Levelgeometrie.
+Quellen: [RENDER.C 828–839](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L828-L839),
+[RENDER.C 2010–2016](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L2010-L2016),
+[LASER.C 534–605](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L534-L605),
+[LASER.C 611–715](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L611-L715).
+
+**Der Renderer warnt Roboter.** Der erfolgreiche lokale
+Laser_player_fire_spread_delay-Pfad setzt einen globalen
+Schussindex (weitere erfolgreiche Aufrufe überschreiben ihn).
+ReadControls setzt ihn auf -1. Der erreichte Renderpfad
+eines Polygon-Roboters prüft bei vorhandenem Schussindex
+den rotierten Mittelpunkt in skalierten Kamerakoordinaten
+vor der perspektivischen Projektion. Für Q=65536 gilt im
+begrenzten arithmetischen Bereich:
+
+    z > 0 und |x| < 4Q und |y| < 4Q
+
+Das ist keine feste Pixelzone und kein konstanter Winkel:
+Es findet keine Division durch z statt. Bei Erfolg schreibt
+der Renderer Slot und aktuelle Signatur des bezeichneten
+Geschosses in den Roboterrecord. Bei Fehlschlag bleibt die
+alte Referenz stehen. Im aktiven AI-Union liegen die
+Signatur bei +182 und der signed short Index bei +186.
+Die flüchtige Renderliste und der globale Schussindex selbst
+werden nicht aus der DGSS-Datei wiederhergestellt.
+Quellen: [OBJECT.C 737–762](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L737-L762),
+[OBJECT.C 839–875](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L839-L875),
+[LASER.C 808–831](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L808-L831),
+[AISTRUCT.H 207–223](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AISTRUCT.H#L207-L223).
+
+**Ein Screenshot könnte tatsächlich die spätere KI beeinflussen.**
+Der bei #259 bereits belegte zusätzliche Thumbnail-Render
+erfolgt vor dem Schreiben des Objektdumps. Die View-Matrix
+berücksichtigt die Größe des aktuellen Canvas und den
+Bildschirm-Aspekt. Beispiel: 320×200 Screen mit Aspekt
+78643 (roh 16.16), Identitätsorientierung und Standardzoom
+0x9000=9/16. Für einen gewählten 320×200 Canvas erhalten
+wir x-Skala 49151, im 100×50 Thumbnail dagegen 39321.
+Die y-Skala bleibt Q, z-Skala 36864. Der gewählte relative
+Mittelpunkt (6Q,0,20Q) wird wie folgt abgebildet:
+
+| Canvas | Roh-x | Roh-z | Warnzone bei y=0 |
+|---|---:|---:|---|
+| 320×200 | 294906 | 737280 | außerhalb |
+| 100×50 | 235926 | 737280 | innerhalb |
+
+Die Warngrenze liegt unverändert bei 262144. Beide Punkte
+liegen innerhalb der seitlichen Clip-Grenzen, aber ein
+tatsächlich erreichter Roboterrender bleibt Voraussetzung.
+Dies ist ein exakt berechneter Fall mit ausdrücklich
+gewählten Canvas-Größen, keine allgemeine Aussage über die
+Original-Viewportgröße in jedem Cockpitmodus.
+Da der Sekundärschuss im normalen ReadControls-Ablauf
+vor der Save-Taste möglich ist, kann bei vorhandenem
+Schussindex der Thumbnail-Render unter den genannten
+Voraussetzungen die gespeicherte Danger-Referenz selbst
+beeinflussen. Ohne Canvas (fehlgeschlagene Zuweisung), ohne
+Schussindex oder ohne erreichten Roboterrender passiert
+diese Aktualisierung nicht. Die gespeicherten Bildpixel
+sind nicht die Quelle der Warnreferenz beim Laden!
+Quellen: [3D/SETUP.ASM 139–175](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/SETUP.ASM#L139-L175),
+[3D/MATRIX.ASM 77–147](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/MATRIX.ASM#L77-L147),
+[3D/POINTS.ASM 91–142](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/3D/POINTS.ASM#L91-L142),
+[STATE.C 622–655](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L622-L655),
+[STATE.C 688–710](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L688-L710),
+[GAME.C 2901–2957](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L2901-L2957).
+
+**Der spätere AI-Verbraucher.** Beim erreichten
+ai_move_relative_to_player genügt die alte Slotnummer nicht:
+Der gegenwärtige Typ muss OBJ_WEAPON und die Signatur
+identisch sein. Danach gibt es drei strikte Kriterien:
+Dot zur Waffe größer als der FOV-Wert des Roboters,
+Dot der Waffenrichtung zum Roboter größer als 7Q/8,
+Quick-Distanz kleiner als 80Q. Beim Polygon-Geschoss
+ist die Orientierung die Waffenrichtung, sonst die
+quick-normalisierte Geschwindigkeit. Ein axiales Beispiel
+mit entgegengesetzter Orientierung und Geschwindigkeit
+ergibt Q bzw. -Q und somit unterschiedliche Entscheidungen
+bei ansonsten erfüllten Voraussetzungen.
+
+Interessant ist hier auch die Rückkehr aus dem Unterprogramm:
+Selbst wenn bei passender Identität die drei Prüfungen
+fehlschlagen, kehrt die Funktion zurück und behält die
+Referenz. Der gewöhnliche Bewegungsblock *dieser Funktion*
+wird nicht erreicht (keine Aussage, dass ein Roboter
+überhaupt stillsteht). Bei fehlender/nicht passender
+Identität kann der Nicht-Nahkampf-evade-only-Zweig ebenfalls
+vor dem Löschen zurückkehren; ansonsten wird der Index
+auf -1 gesetzt, nicht die Signatur. Keine neue Grenze am
+gespeicherten Objektpräfix; auch nach dem Laden sind
+veraltete Indizes im Rahmen der Array-Kapazität zulässig.
+[AI.C 1610–1689](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1610-L1689).
+
+[Technische Details und Reproduktion](../file-formats/D1_RENDERED_TARGET_AND_DANGER_CACHES.md),
+[synthetischer Zeuge](../../modern/tools/verify_d1_render_caches.py),
+[PR #263](https://github.com/ixylon88/DescentMaster-Revival/pull/263).
+Lokal: 16 gepinnte Quellblobs samt Arbeitsdateien abgeglichen,
+351 Cache-Präfixe, 24.576 geordnete Kandidatenreduktionen,
+3.855 gepaarte Canvas-Punkte (126 unterschiedliche
+Warnprädikate, keine empirische Spielhäufigkeit), acht
+exakte Rohgrenzen, 144 lokale Danger-Entscheidungen und
+vier gespeicherte Referenz-/Typ-/Signaturfälle. 23.188
+Rechenoperationen mit bestehenden C89-Arithmetikprimitiven
+verglichen; 28 C89-Record-Prüfungen und 12.883 bestehende
+Objekttests ohne Fehler. Striktes C89, GCC 14.2.0 mit UBSan,
+Python 3.12.16; Python-only-Zeuge ebenfalls bestanden.
+Keine Originalspiel-/Port-Laufzeit, keine echte DGSS-Datei
+oder Installationsdaten; keine Produktionsänderung.
+Nächster Schritt: AI-lokale Awareness-Ereignisse und
+verlorengehende Ereignishistorie am Restore-Übergang.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
