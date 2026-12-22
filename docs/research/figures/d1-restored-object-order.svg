@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="648" viewBox="0 0 1000 648" role="img" aria-labelledby="title desc">
+  <title id="title">D1: Rekonstruierte Segmentlisten und Kollisionen bei gleichen Rohdistanzen</title>
+  <desc id="desc">Vor dem Laden hat die historische Kette zwei, sieben, fünf, null als Reihenfolge. Nach monotoner Wiederverkettung sieben, fünf, zwei, null. Die FVI überspringt sieben und null und wählt bei gleichen Minimaldistanzen jeweils das zuerst besuchte Objekt. Ein Festkomma-Plateau zeigt gleiches Ergebnis für 442 unterschiedliche Roh-Abstände zur Bewegungsachse.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 8 4 0 8Z" fill="#45576a"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#162b40;font-size:16px}
+      .head{font-size:24px;font-weight:bold}
+      .bold{font-size:18px;font-weight:bold}
+      .sub{font-size:14px;fill:#374b60}
+      .small{font-size:13px;fill:#374b60}
+      .edge{stroke:#45576a;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .step{fill:#e9f2fb;stroke:#7ca6c8;stroke-width:1.6}
+      .green{fill:#e4f4e9;stroke:#80b596;stroke-width:1.6}
+      .gray{fill:#eef1f4;stroke:#a8b5c2;stroke-width:1.6}
+      .yellow{fill:#fff6d8;stroke:#ba962e;stroke-width:1.6}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="646" rx="18" fill="#fff" stroke="#c6d3df"/>
+  <text x="30" y="40" class="head">Gleiche Objektpositionen, andere Trefferreihenfolge</text>
+  <text x="30" y="66" class="sub">Lokale FVI-Abfrage · zwei qualifizierte Kandidaten mit gleichem minimalen Rohabstand d=214272</text>
+  <rect x="30" y="83" width="940" height="259" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="110" class="bold">Vor dem Laden: historische Verkettung</text>
+  <text x="48" y="135" class="sub">Segmentkopf</text>
+  <path class="edge" d="M145 154 H176"/>
+  <g>
+    <rect x="180" y="130" width="130" height="54" rx="9" class="green"/>
+    <text x="245" y="151" text-anchor="middle" class="bold">Slot 2</text>
+    <text x="245" y="173" text-anchor="middle" class="sub">1. Treffer</text>
+    <path class="edge" d="M310 157 H335"/>
+    <rect x="337" y="130" width="130" height="54" rx="9" class="gray"/>
+    <text x="402" y="151" text-anchor="middle" class="bold">Slot 7</text>
+    <text x="402" y="173" text-anchor="middle" class="sub">Markiert → Skip</text>
+    <path class="edge" d="M467 157 H492"/>
+    <rect x="494" y="130" width="130" height="54" rx="9" class="step"/>
+    <text x="559" y="151" text-anchor="middle" class="bold">Slot 5</text>
+    <text x="559" y="173" text-anchor="middle" class="sub">Gleichstand</text>
+    <path class="edge" d="M624 157 H649"/>
+    <rect x="651" y="130" width="130" height="54" rx="9" class="gray"/>
+    <text x="716" y="151" text-anchor="middle" class="bold">Slot 0</text>
+    <text x="716" y="173" text-anchor="middle" class="sub">Selbst → Skip</text>
+  </g>
+  <rect x="807" y="130" width="143" height="54" rx="9" class="green"/>
+  <text x="878" y="151" class="bold" text-anchor="middle">Gewinner 2</text>
+  <text x="878" y="173" class="sub" text-anchor="middle">d=214272</text>
+  <path d="M48 204 H950" stroke="#ccd9e5"/>
+  <text x="48" y="228" class="bold">Nach dem Laden: aufsteigend einfügen, am Kopf beginnen</text>
+  <text x="48" y="253" class="sub">Segmentkopf</text>
+  <path class="edge" d="M145 272 H176"/>
+  <rect x="180" y="248" width="130" height="54" rx="9" class="gray"/>
+  <text x="245" y="269" class="bold" text-anchor="middle">Slot 7</text>
+  <text x="245" y="291" class="sub" text-anchor="middle">Markiert → Skip</text>
+  <path class="edge" d="M310 275 H335"/>
+  <rect x="337" y="248" width="130" height="54" rx="9" class="green"/>
+  <text x="402" y="269" class="bold" text-anchor="middle">Slot 5</text>
+  <text x="402" y="291" class="sub" text-anchor="middle">1. Treffer</text>
+  <path class="edge" d="M467 275 H492"/>
+  <rect x="494" y="248" width="130" height="54" rx="9" class="step"/>
+  <text x="559" y="269" class="bold" text-anchor="middle">Slot 2</text>
+  <text x="559" y="291" class="sub" text-anchor="middle">Gleichstand</text>
+  <path class="edge" d="M624 275 H649"/>
+  <rect x="651" y="248" width="130" height="54" rx="9" class="gray"/>
+  <text x="716" y="269" class="bold" text-anchor="middle">Slot 0</text>
+  <text x="716" y="291" class="sub" text-anchor="middle">Selbst → Skip</text>
+  <rect x="807" y="248" width="143" height="54" rx="9" class="green"/>
+  <text x="878" y="269" class="bold" text-anchor="middle">Gewinner 5</text>
+  <text x="878" y="291" class="sub" text-anchor="middle">d=214272</text>
+  <text x="48" y="326" class="sub">Bewegungsdurchlauf bleibt dagegen aufsteigend (0, 2, 4, 5), sofern keine weiteren Mutationen erfolgen.</text>
+  <rect x="30" y="361" width="940" height="246" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="387" class="bold">Warum selbst verschiedene geometrische Abstände gleich werden können</text>
+  <text x="48" y="411" class="sub">A=(0,0,0), B=(10Q,0,0), S=(5Q,y,0), kombinierter Radius 2Q. Q=65536.</text>
+  <!-- Axis is piecewise zoomed around the plateau; point samples exact. -->
+  <path d="M160 430 V563 H922" fill="none" stroke="#45576a" stroke-width="1.6"/>
+  <g stroke="#ccd9e5" stroke-dasharray="4 4"><path d="M160 447 H922 M160 490 H922 M160 533 H922"/></g>
+  <g class="small" text-anchor="end">
+    <text x="148" y="451">214528</text><text x="148" y="494">214272</text><text x="148" y="537">214016</text>
+  </g>
+  <text x="48" y="430" class="small">Roh-d</text>
+  <path d="M180 533 H210 M288 490 H762 M840 447 H914" fill="none" stroke="#2865a2" stroke-width="3"/>
+  <circle cx="210" cy="533" r="4" fill="#2865a2"/>
+  <circle cx="288" cy="490" r="4" fill="#2865a2"/>
+  <circle cx="762" cy="490" r="4" fill="#2865a2"/>
+  <circle cx="840" cy="447" r="4" fill="#2865a2"/>
+  <path d="M210 537 V563 M288 494 V563 M762 494 V563 M840 451 V563" fill="none" stroke="#8095a8" stroke-dasharray="3 4"/>
+  <rect x="375" y="461" width="300" height="25" rx="7" class="yellow"/>
+  <text x="525" y="479" class="sub" text-anchor="middle">442 Rohwerte → gleicher Trefferwert</text>
+  <g class="small" text-anchor="middle">
+    <text x="210" y="579">65493</text><text x="288" y="579">65494</text><text x="762" y="579">65935</text><text x="840" y="579">65936</text>
+  </g>
+  <text x="540" y="599" class="small" text-anchor="middle">Roh-|y|; Randabstände zur Lesbarkeit gespreizt · keine Spielmessung</text>
+  <text x="30" y="631" class="small">Quellen: STATE.C, OBJECT.C, FVI.C, FIX.ASM, PHYSICS.C · gepinnter DOS-Quellstand · synthetischer Rechenzeuge</text>
+</svg>
