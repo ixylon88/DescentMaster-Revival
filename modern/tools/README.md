@@ -4208,3 +4208,31 @@ gun cases and eight repetition traces, 184 raw additions in each
 run (second compares against existing C89 helpers).
 No original game, AI animation, collision, RNG, private resources
 or live boss sequence is executed.
+
+### D1 robot joint animation, completion and cloak timing
+
+PR #268; [source contract](../../docs/file-formats/D1_ROBOT_ANIMATION_STATES.md).
+Separate original source checkout pinned to
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; 11 exact source
+blobs and working files verified. Python 3.12.16, optional
+GCC 14.2.0 strict C89/UBSan arithmetic cross-check.
+
+```sh
+B=$(mktemp -d)
+src=/path/to/pinned/descent-source
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC modern/core/dms_d1_normal.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/math.so"
+python3 modern/tools/verify_d1_robot_animation.py --source "$src"
+python3 modern/tools/verify_d1_robot_animation.py --source "$src" --library "$B/math.so"
+for name in states quantization cloak; do
+    inkscape "docs/research/figures/d1-robot-animation-$name.svg" --export-filename="$B/robot-animation-$name.png"
+done
+```
+
+Expect 131071 raw signed angle differences, 1500 single-component
+step cases, 16 scale cases, four paired constant-F time traces,
+one stale-target trace, 447 synthetic group assignments, 1020
+completion masks, 12 distance/zero-gun boundary cases, 60 cloak
+cases and 4484 arithmetic checks (4454 multiply, 30 add; second
+run compares against existing C89 helpers).
+No original resource rows, full AI frames, renderer or actual saves
+are executed. The SVGs are independent synthetic illustrations.

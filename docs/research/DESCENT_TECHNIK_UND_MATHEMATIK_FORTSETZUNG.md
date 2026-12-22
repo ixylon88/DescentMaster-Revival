@@ -8717,6 +8717,204 @@ zwischen Ziel- und erreichtem Zustand einschließlich des
 Tarnungsflags, der Animationsdistanz und den strikten
 Timergrenzen genauer untersuchen.
 
+## PR #268 – Gelenkregler, Animationsabschluss und Tarnungsflag
+
+Die Steuerung trennt die aktuell im Objekt gespeicherten
+Winkel, die Ziel- und Geschwindigkeitsarrays des lokalen
+KI-Reglers sowie die logischen Zustandslabels. Keines davon
+ist bloß eine redundante Kopie der anderen. Untersucht wird
+die veröffentlichte Registered-Quelle am unveränderten Pin
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`.
+
+### Ein Gelenkbaum, mehrere Gruppen, ein Abschluss-Latch
+
+Bei der Erzeugung der Animationslisten (ROBOT.C:274–317)
+gehört jedes Nichtwurzel-Gelenk zunächst zur Restgruppe n
+(n ist die Geschützzahl). Die Geschütze beanspruchen ihr
+jeweiliges Gelenk und die Vorfahren bis ausschließlich
+Wurzel; ein später behandeltes Geschütz gewinnt bei
+gemeinsamem Vorfahren. Das Beispiel zeigt die synthetischen
+Elternindizes (0,0,1,1,0) und Geschützgelenke (2,3).
+
+![Gelenkgruppen, globale Zielpose und gemeinsamer Abschluss-Latch](figures/d1-robot-animation-states.svg)
+
+AI.C:317,1039–1166 übersetzt den globalen Zielzustand in
+eine Ressourcenpose für sämtliche Gruppen: NONE/REST/ERR
+in REST, SEARCH/LOCK in ALERT, FLINCH, FIRE und RECOIL
+in die gleichnamigen Posen. Die lokalen Zielzustandslabels
+wählen hier keine separaten Ressourcenposen.
+
+Der gemeinsame Abschluss-Latch beginnt wahr. Nur eine
+Abweichung in Geschützgruppe 0 setzt ihn auf falsch.
+Ist er wahr, übernehmen auch alle anderen Gruppen ihr
+Zielzustandslabel als erreicht, selbst wenn deren Winkel
+noch nicht passen. Danach wird lokal RECOIL zu FIRE bzw.
+FLINCH zu LOCK fortgeschaltet; der globale aktuelle
+Zustand übernimmt den globalen Zielzustand. Ist Gruppe 0
+noch nicht angekommen, werden auch bereits passende andere
+Gruppen nicht fortgeschaltet. Selbst eine leere Gruppe 0
+lässt den Latch wahr.
+
+Dies ist eine **Inkonsistenz zwischen physischer Pose und
+logischem Abschlusslabel**, wenn man das Label als vollständige
+Pose interpretiert. Die Beschränkung auf Gruppe 0 steht
+ausdrücklich im Quellcode: Ob sie ein beabsichtigter Shortcut
+oder ein Fehler gegenüber der gewünschten Abschlusssemantik
+ist, bleibt ohne weitere historische Evidenz offen. Bei
+mindestens einem Geschütz liefert die Setup-Routine stets 1,
+auch bei bereits passenden Winkeln; ohne Geschütze 0.
+
+### Richtungsabhängige Quantisierung des 16-Bit-Winkels
+
+Q=65536 rohe Winkeleinheiten ergeben eine volle Drehung.
+Die Setup-Phase wählt den kürzeren Bogen; bei beiden
+Halbdrehungsdifferenzen ±32768 wird die negative Rate
+gewählt. Die Schrittroutine verwendet dagegen bei den
+beiden Grenzfällen entgegengesetzte Residuenrepräsentationen,
+deren Beträge übereinstimmen. Die Bewegungsrichtung folgt
+der gespeicherten Rate, nicht dem Residuum.
+
+Die normale Grundrate beträgt Q/16=4096 Winkeleinheiten/s
+(22,5 Grad/s), für FLINCH und RECOIL bei Fernkämpfern
+vierfach, beim Nahkampftyp für sämtliche Zustände 24-fach
+(Initialwerte der Skalierungsvariablen). Der gespeicherte
+vorzeichenbehaftete Reglerwert v ist bereits durch 16
+geteilt, also im Normalfall ±256. AI.C:1173–1234 berechnet
+für rohe FrameTime F:
+
+**u = 16 · floor(v · F / Q).**
+
+Die vorzeichenbehaftete 16.16-Multiplikation rundet vor
+der Rückskalierung nach unten. Beispiel F=1092: positive
+Rate ergibt +64, negative Rate −80 Winkeleinheiten pro
+Aufruf. Diese Rundungsasymmetrie ist kein Überlauf. Bei
+nichtverschwindendem Residuum wird u im 16-Bit-Winkelring
+addiert; ist dessen Betrag strikt größer als der
+Restwinkel, wird direkt auf das gespeicherte Ziel gesetzt.
+Gleichheit führt bereits durch Addition zum Ziel.
+Die Wurzel wird nicht fortgeschaltet.
+
+![Zeitvergleich und veralteter Gelenkregler](figures/d1-robot-animation-quantization.svg)
+
+Bei einer synthetischen Drehung um ±90 Grad, konstanter
+roher F=floor(Q/nominale Frequenz), ununterbrochenen
+Simulationsaufrufen und unverändertem Ziel:
+
+| Nominale Hz | F | Schritt + / − | Aufrufe + / − | Sekunden + / − |
+|---:|---:|---:|---:|---:|
+| 30 | 2184 | 128 / −144 | 128 / 114 | 4,265625 / 3,799072 |
+| 60 | 1092 | 64 / −80 | 256 / 205 | 4,265625 / 3,415833 |
+| 120 | 546 | 32 / −48 | 512 / 342 | 4,265625 / 2,849304 |
+| 150 | 436 | 16 / −32 | 1024 / 512 | 6,812500 / 3,406250 |
+
+Ideal wären ohne Quantisierung vier Sekunden in beiden
+Richtungen. Klassifikation: **vorzeichen- und zeitabhängiges
+Quantisierungsartefakt**; keine Behauptung über konkrete
+gemessene Render-FPS, Spielschwierigkeit oder die Bewegung
+eines bestimmten Originalroboters.
+
+### Veralteter Regler bei zufälliger Zielgleichheit
+
+Die Setup-Phase aktualisiert Ziel und Rate ausschließlich
+bei Abweichung des aktuellen Winkels von der neu
+angeforderten Ressourcenpose. Treffen sich neue Pose und
+aktueller Winkel zufällig, bleibt ein älteres, abweichendes
+Reglerziel erhalten. Synthetischer Zeuge bei F=1092:
+Winkel 0, altes Ziel 8192, Rate +256. Erster Schritt
+auf 64, neue Pose fordert exakt 64; die Setup-Phase
+behält den alten Regler, der nächste Schritt führt auf
+128. Erst die folgende Setup-Phase setzt das Ziel 64,
+Rate −256, mit Snap zurück auf 64. Das Abschlusslabel
+kann bereits bei der zufälligen Gleichheit übernommen
+werden. **Veralteter Reglerzustand relativ zur Sollpose**
+ist als lokaler Quellbefund modelliert, nicht als
+beobachteter Fehler eines bestimmten Roboters im DOS-Spiel.
+
+### Phasenlage, Animation und Feuern
+
+Unterhalb des geglaubten Quick-Abstands 100Q erreicht
+der normale KI-Aufruf die Animation. Ab einschließlich
+100Q setzt er den globalen aktuellen Zustand direkt auf den
+Zielzustand, markiert object_animates falsch und verändert
+dabei weder Gelenkwinkel noch lokale Abschlusslabels.
+Die nahe Variante ohne Geschütze liefert ebenfalls falsch,
+aber ohne jene globale Labelkopie.
+
+Der anfängliche Geschützpunkt wird vor Setup und
+Gelenkschritt berechnet (AI.C:2806–2814 gegenüber
+2963–2973); die spätere Schussentscheidung kann daher
+den zuvor ermittelten Punkt erhalten, obwohl die aktuelle
+Pose vorgerückt ist. Der spätere FIRE-Zweig setzt die
+lokalen Geschütz-Ziellabels; der strikt negative Timer
+kann den globalen FIRE-Zustand unabhängig von den
+Gelenken erzwingen. Die volle Sicht verlangt das
+erreichte Geschütz-FIRE-Label nicht, der alternative
+Homing-Zweig dagegen bei aktiver Animation schon.
+Siehe die [Feueruhr](../file-formats/D1_ROBOT_FIRE_CLOCK.md).
+Dies sind Phasen- und Zustandsbefunde, keine gemessenen
+Feuerursprungsabweichungen.
+
+### Tarnung Typ 2: Logik-/Kommentarwiderspruch
+
+ROBOT.H:121 benennt Typ 2
+RI_CLOAKED_EXCEPT_FIRING. Nur Typ 1 beginnt bei
+Initialisierung mit gesetztem Tarnungsflag. In der
+erreichten normalen KI-Phase direkt nach der
+Timerfortschaltung bestimmt AI.C:2787–2791 jedoch:
+Bei N<Q/2 setzt Typ 2 das Flag auf 1, sonst auf 0.
+OBJECT.C:663–669 bestätigt, dass ein Nichtnull-Flag
+tatsächlich den getarnten Renderpfad auswählt.
+
+![Strikte Halbsekundenschwelle und tatsächliches Tarnungsflag](figures/d1-robot-animation-cloak.svg)
+
+Der gewöhnliche Nicht-Boss-Roboter dieses Typs ist
+also bei weniger als einer halben Sekunde bis zur
+Feuergelegenheit (auch bei null/überfälligem Timer)
+als getarnt markiert, ab exakt einer halben Sekunde
+als sichtbar – entgegen der Bezeichnung und dem
+Kommentar. Ein späterer Reset der Uhr ändert das
+zuvor gesetzte Flag in dieser Phase nicht erneut;
+bei übersprungenem KI-Aufruf bleibt das bisherige
+Flag stehen. **Expliziter Logik-/Kommentarwiderspruch**;
+eine umgekehrte beabsichtigte Bedingung ist plausibel,
+aber Vorkommen dieses Typs in konkreten Originalressourcen
+und beobachtete Darstellung sind noch nicht nachgewiesen.
+Boss-Tarnung und Typ 1 sind davon getrennt.
+
+### Bedeutung für den Spielstand und Prüfzeugnisse
+
+Die 184-Byte-ai_local-Struktur enthält ab +44 zehn
+Zielwinkeltripel, ab +104 zehn Ratentripel (je sechs Byte),
+ab +164 und +174 je zehn Ziel- bzw. Abschlusslabels.
+Die aktuellen Winkel stehen in polyobj_info; globaler
+Ziel-/Istzustand und das Tarnungsflag im statischen
+KI-Zustand. Objekt und vollständiges lokales KI-Array
+werden persistiert. Eine gültige physische Pose darf nicht
+aus Abschlusslabels abgeleitet werden. Die bestehende
+ressourcenabhängige Gelenkindexgrenze (PR #110) bleibt
+getrennt; keine neue Ablehnung, keine automatische
+Korrektur oder Produktions-Schreibfreigabe.
+
+[Technische Details und gepinnte Quellen](../file-formats/D1_ROBOT_ANIMATION_STATES.md),
+[synthetische Zeugen](../../modern/tools/verify_d1_robot_animation.py),
+[PR #268](https://github.com/ixylon88/DescentMaster-Revival/pull/268).
+Lokal bestanden: elf gepinnte Quellblobs samt Arbeitsdateien,
+131.071 rohe Winkeldifferenzen, 1.500 begrenzte Komponentenschritte,
+16 Skalierungsfälle, vier paarweise konstante-F-Zeitvergleiche,
+der veraltete Zielregler-Zeuge, 447 synthetische Gruppenbelegungen,
+1.020 Abschlussmasken, zwölf Distanz-/Nullgeschützfälle,
+60 Tarnungsfälle. 4.484 Rechenprüfungen (4.454 Multiplikationen
+und 30 Additionen), im zweiten Lauf mit bestehendem C89-Kern
+verglichen; beide Läufe bestanden (Python 3.12.16, GCC 14.2.0
+streng C89 mit UBSan). Drei eigenständige SVGs gerendert
+und visuell geprüft. Keine originalen Ressourcengelenklisten,
+Spielstände oder Originalspiel-/Port-Laufzeit verwendet.
+
+Nächster Schritt: Die Awareness-Zustandsübergangstabelle
+und ihren Einfluss auf die beiden globalen Zustandslabels
+untersuchen, insbesondere FLINCH/RECOIL, erzwungene Zustände
+und die Reihenfolge der späteren lokalen Labelzuweisungen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
