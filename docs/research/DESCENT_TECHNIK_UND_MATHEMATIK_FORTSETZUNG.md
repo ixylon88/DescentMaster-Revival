@@ -7712,6 +7712,124 @@ laufzeitabhängige Objektfelder und ihre
 Restore-Interpretation (z. B. Kontakt- und
 Erzeugerzustand) abgrenzen.
 
+### PR #261 – Die Reihenfolge der Objekte ist Teil der Laufzeitgeschichte
+
+Beim Laden werden nicht nur Timer und einzelne Zustände neu
+initialisiert (#259/#260). Selbst bei unveränderten Objektpositionen,
+Slotnummern und Segmentzuordnungen kann sich ändern, **welches
+Objekt eine lokale Kollisionsabfrage zuerst auswählt**. Dazu müssen
+drei verschiedene Reihenfolgen unterschieden werden:
+
+- **Objekttabelle:** Der normale Bewegungsdurchlauf besucht die
+  belegten, nicht zur Löschung markierten Slots nach dem
+  Löschdurchlauf aufsteigend, vorbehaltlich weiterer Mutationen.
+  Bestehende belegte Slotnummern werden beim Laden nicht umsortiert.
+- **Segmentliste:** Die Laufzeit verkettet Objekte beim Erzeugen
+  bzw. erneuten Betreten eines Segments am Kopf. Die gespeicherten
+  next/prev-Felder werden vom Loader verworfen, die Segmentköpfe
+  geleert und alle belegten Slots aufsteigend wieder am jeweiligen
+  Kopf eingefügt. Die Liste ist unmittelbar danach also absteigend
+  nach Slotnummer sortiert, einschließlich noch zur Löschung
+  markierter Objekte. Letztere bleiben belegt, werden aber von der
+  FVI-Kandidatenprüfung übersprungen.
+- **Freiliste:** Wie #177 gezeigt hat, wird die historische
+  Freigabereihenfolge (LIFO) nicht wiederhergestellt. Bei den
+  belegten Slots 0, 2, 4, 5, 7 kann vor dem Laden Slot 3 als
+  nächster freier Platz bereitstehen, unmittelbar nach dem Laden
+  Slot 1. Das kann später auch die Reihenfolge der neu erzeugten
+  Objekte im Bewegungsdurchlauf beeinflussen.
+
+Quellen:
+[STATE.C 926–970](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L926-L970),
+[OBJECT.C 1185–1234](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1185-L1234),
+[OBJECT.C 2034–2069](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2034-L2069)
+und [Slotlebenszyklus #177](../file-formats/D1_EXPLOSION_TARGET_UNION.md#slot-identity-signature-reconstruction-and-index-only-explosion-targets-pr-177).
+Keine dieser Ordnungen beschreibt die gesonderte Verkettung
+angehängter Objekte.
+
+![Historische und rekonstruierte Segmentliste; bei gleichem minimalen Rohabstand wechselt der erste Treffer. Die Festkomma-Wurzel bildet 442 Rohwerte auf denselben Trefferabstand ab.](figures/d1-restored-object-order.svg)
+
+**Warum der Gleichstand relevant ist.** Der lokale FVI-Durchlauf
+akzeptiert einen qualifizierten, von null verschiedenen Rohabstand
+nur dann als neue Bestdistanz, wenn er *strikt kleiner* ist als die
+bis dahin beste Distanz. Bei gleichem minimalen Abstand behält er
+also den zuerst gefundenen Kandidaten. Der Rohabstand des Minimums
+bleibt bei einer Permutation gleich; die Identität des getroffenen
+Objekts kann sich bei einem Gleichstand ändern. Das ist zunächst
+nur die lokale Objektprüfung, noch keine Aussage über den endgültigen
+Treffer nach Wandprüfung und Portalrekursion. Bei einem tatsächlich
+resultierenden HIT_OBJECT übergibt die Physik den gewählten
+Objektindex an collide_two_objects und kann unter bestimmten
+Bedingungen erneut mit einer Ignore-Liste suchen.
+[FVI.C 1056–1093](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1056-L1093),
+[PHYSICS.C 961–999](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L961-L999).
+
+**Ein unerwarteter Gleichstand:** Die Abstände müssen geometrisch
+nicht einmal gleich sein. Mit Q=65536 betrachten wir eine axiale
+Bewegung vom Ursprung bis (10Q,0,0), Kugelmittelpunkt (5Q,y,0)
+und kombiniertem Radius 2Q. Für den gewählten inneren Zweig
+der Kugelrechnung (#249) gilt bei nichtnegativem y:
+
+    n = 4Q - floor(y*y / Q)
+    k = nearest_integer_sqrt(n)
+    d = 5Q - 256*k
+
+Wegen der groben historischen Festkomma-Wurzel gilt k=443 genau
+für 442 ganzzahlige y-Werte von 65494 bis 65935 einschließlich.
+Für alle folgt d=214272; unmittelbar benachbarte Rohwerte liefern
+d=214016 bzw. 214528. In kontinuierlicher Geometrie dagegen wächst
+die Eintrittsdistanz bei diesen y-Werten strikt mit |y|.
+[FVI.C 666–723](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L666-L723),
+[FIX.ASM 1163–1250](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.ASM#L1163-L1250).
+
+Zwei synthetische, kollisionsberechtigte Ziele (Spieler vs.
+Nicht-Nahkampfroboter) genügen als Rechenzeuge:
+
+| Slot | Mittelpunkt (Spieleinheiten) | Roh-Trefferabstand |
+|---:|---|---:|
+| 2 | (5,+1,0) | 214272 |
+| 5 | (5,-65935/65536,0) | 214272 |
+
+Slot 2 liegt geometrisch näher am Eintrittspunkt. Vor dem Laden
+sei die Segmentliste 2→7→5→0, nach dem Laden 7→5→2→0.
+Slot 7 ist zur Löschung markiert und Slot 0 das bewegte Objekt;
+beide werden in diesem lokalen Durchlauf übersprungen. Vorher
+gewinnt Slot 2, nachher Slot 5 – bei demselben Rohabstand.
+Slot 4 liegt derweil in einem anderen Segment. Das ist ein
+synthetischer, isolierter Kontaktzeuge, kein beobachteter
+Spielverlauf oder Nachweis der Erreichbarkeit in einem echten Level.
+Auch zwei unterschiedliche Überlappungen können beide den
+historischen Rohwert 1 und den Startpunkt zurückliefern.
+
+**Folgerung für den Editor:** Die gespeicherten Segmentlinks sind
+historische Daten, die das Original neu aufbaut. Sie sollten weder
+zur künstlichen Schreibfreigabebedingung für die wiederaufgebaute
+Reihenfolge werden noch beim Editieren ungefragt normalisiert
+werden. Die bestehenden Prüfungen der aktiven Segmentreferenzen
+und die Erhaltung unberührter Bytes bleiben maßgeblich. Eine
+vollständig identische Fortsetzung der Engine-Historie ist davon
+zu unterscheiden. Kein neues Produktionsprädikat, keine Änderung
+an Descent-Win64.
+
+[Technische Details, Quellen und Reproduktion](../file-formats/D1_RESTORED_OBJECT_ORDER.md),
+[synthetischer Zeuge](../../modern/tools/verify_d1_restored_object_order.py),
+[PR #261](https://github.com/ixylon88/DescentMaster-Revival/pull/261).
+Lokal: 15 gepinnte Quellblobs samt Arbeitsdateien abgeglichen;
+acht synthetische Objektrecords und Anzahl (2116 Byte, kein
+vollständiges DGSS); 448 Vergleiche mit dem bestehenden C89-
+Kugelkern (darunter sämtliche 442 Plateauwerte und die beiden
+unmittelbaren Grenzen); 6000 paarweise verglichene lokale
+Reduktionen mit drei Slots, fünf Rohdistanzen und acht
+Berechtigungsmasken. In 228 dieser konstruierten Vergleiche
+wechselte der Gewinner, ausschließlich bei gleichem Minimum;
+alle Minimaldistanzen blieben gleich. Das ist keine empirische
+Häufigkeit im Spiel. Bestehende Normal-/Festkomma-Tests:
+112 Prüfungen, null Fehler. GCC 14.2.0 mit UBSan, Python
+3.12.16; reiner Python-Lauf ebenfalls bestanden. Keine echte
+DGSS-Datei, kein Originalspiel-/Port-Lauf. Nächster Schritt:
+gespeicherte Attachment-Ketten und sonstige Objektbuchhaltung
+beim Laden von den wiederaufgebauten Segmentlisten abgrenzen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
