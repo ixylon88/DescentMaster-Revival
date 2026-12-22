@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="500" viewBox="0 0 1040 500">
+ <defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker>
+ </defs>
+ <rect width="1040" height="500" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+  <text x="35" y="40" font-weight="bold" font-size="24">Salven: kurze Intervalle und eine längere Pause</text>
+  <text x="35" y="67" font-size="15" fill="#475569">Synthetische Ressourcen: R = 3, W = 0,5 s · ständig erreichte Feuergelegenheiten</text>
+  <rect x="35" y="90" width="970" height="154" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="119" font-size="17" font-weight="bold">Nominale Zeitfolge · S = min(0,125 s, W/2)</text>
+  <g stroke="#334155" stroke-width="1.8" fill="none" marker-end="url(#arrow)">
+   <path d="M105 165 H215"/><path d="M223 165 H333"/><path d="M341 165 H810"/>
+  </g>
+  <g fill="#dbeafe" stroke="#2563eb" stroke-width="2">
+   <circle cx="105" cy="165" r="10"/><circle cx="224" cy="165" r="10"/><circle cx="343" cy="165" r="10"/><circle cx="819" cy="165" r="10"/>
+  </g>
+  <g font-size="14" text-anchor="middle">
+   <text x="165" y="150" font-weight="bold">0,125 s</text>
+   <text x="284" y="150" font-weight="bold">0,125 s</text>
+   <text x="581" y="150" font-weight="bold">0,5 s</text>
+   <text x="105" y="193">C = 1</text><text x="224" y="193">C = 2</text><text x="343" y="193">C = 0</text><text x="819" y="193">C = 1</text>
+  </g>
+  <text x="55" y="224" font-size="14" fill="#475569">C = Salvenzähler nach der Gelegenheit; Punkte sind keine garantierten Projektilerzeugungen.</text>
+  <rect x="35" y="260" width="970" height="201" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="289" font-size="17" font-weight="bold">Quantisierte Besuchsintervalle: ein zusätzlicher Takt ist möglich</text>
+  <g font-size="14" fill="#475569">
+   <text x="60" y="320">Nominal</text><text x="60" y="350">30 Hz</text><text x="60" y="380">60 Hz</text><text x="60" y="410">120 Hz</text>
+  </g>
+  <!-- 800 pixels per second. Fixed raw frames floor(Q/h). -->
+  <g fill="#93c5fd">
+   <rect x="155" y="307" width="100" height="16" rx="3"/><rect x="255" y="307" width="100" height="16" rx="3"/>
+   <rect x="155" y="337" width="106.64" height="16" rx="3"/><rect x="261.64" y="337" width="106.64" height="16" rx="3"/>
+   <rect x="155" y="367" width="106.64" height="16" rx="3"/><rect x="261.64" y="367" width="106.64" height="16" rx="3"/>
+   <rect x="155" y="397" width="106.64" height="16" rx="3"/><rect x="261.64" y="397" width="106.64" height="16" rx="3"/>
+  </g>
+  <g fill="#bfdbfe">
+   <rect x="355" y="307" width="400" height="16" rx="3"/>
+   <rect x="368.28" y="337" width="426.56" height="16" rx="3"/>
+   <rect x="368.28" y="367" width="413.23" height="16" rx="3"/>
+   <rect x="368.28" y="397" width="406.56" height="16" rx="3"/>
+  </g>
+  <g stroke="#fff" stroke-width="1"><path d="M255 307 V323 M355 307 V323 M261.64 337 V353 M368.28 337 V353 M261.64 367 V383 M368.28 367 V383 M261.64 397 V413 M368.28 397 V413"/></g>
+  <g font-size="14" font-weight="bold">
+   <text x="770" y="320">0,7500 s</text><text x="810" y="350">0,7998 s</text><text x="797" y="380">0,7831 s</text><text x="790" y="410">0,7748 s</text>
+  </g>
+  <text x="55" y="445" font-size="14" fill="#475569">Bei konstantem F = floor(65536 / h): ceil(w/F) Besuche, danach wird der Timer neu gesetzt.</text>
+  <text x="35" y="485" font-size="13" fill="#475569">Reines Zeitmodell · keine Messung der tatsächlichen KI-Feuerrate in einem Level.</text>
+ </g>
+</svg>

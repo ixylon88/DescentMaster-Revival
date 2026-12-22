@@ -8527,6 +8527,196 @@ von Feuerabsicht zu Schussversuch, Feuertimer/Rapidfire,
 Geschützwechsel und möglichen Awareness-/Boss-Effekten
 getrennt vom Ergebnis der Waffenerzeugung untersuchen.
 
+## Roboterschüsse: Fehlerklassifikation, Salven und Schussversuche (PR #267)
+
+### Nachtrag zur Zielberechnung aus PR #266
+
+Die dort bereits belegte Unerreichbarkeit des Vorhaltealgorithmus
+wird nun ausdrücklich als **Logikfehler im veröffentlichten
+D1-Originalquelltext** klassifiziert. Es liegen zwei getrennte Fehler vor:
+
+| Befund | Klassifikation |
+|---|---|
+| Subtraktion des Zielpunkts von sich selbst | Logikfehler: Der Bewegungsvektor ist zwangsläufig null. |
+| Absolutbetrag des booleschen Vergleichs anstelle des Betrags der Komponente | Separater, durch den ersten verdeckter Logikfehler. |
+| Unerreichbare Vorhalteformel | Konsequenz des ersten Fehlers. |
+| Vierte Zufallsziehung | Kompatibilitätsrelevantes Originalverhalten; nicht entfernen. |
+
+Schon ein hypothetischer negativer Komponentenwert x=−Q zeigt die
+zweite Abweichung: abs(x < Q)=1, während abs(x) < Q falsch ist.
+Bei x=0 liefern beide Tests wahr. Genau das maskiert den zweiten
+Fehler. Sieben Komponenten-Zeugen, darunter −2Q, −Q und deren
+positive Gegenstücke, bestätigen die Abweichung. Eine Korrektur
+beider Fehler ist noch keine validierte Vorhalteformel. Die
+Klassifikation stammt aus der gepinnten Quelle, nicht aus Tests
+sämtlicher historischer Spiel-Binaries.
+
+[Descent-Win64 #150](https://github.com/ixylon88/Descent-Win64/issues/150)
+hält die Referenzprüfung und eine mögliche optionale Korrektur fest.
+Der Originalmodus, die Zufallsfolge und das gemeinsam genutzte
+Robotergedächtnis bleiben unverändert.
+
+### Die innere Uhr des Roboters
+
+Ein lokaler Countdown N steuert die Feuergelegenheit. Ein weiterer
+gespeicherter Wert C zählt Salvengelegenheiten; im Roboterdatensatz
+stehen pro Schwierigkeit das Warteintervall W und das Burstlimit R.
+Nach jedem erreichten `set_next_fire_time` gilt zunächst C:=C+1.
+Wenn C danach kleiner als R ist, folgt eine kurze Pause
+S=min(Q/8, floor(W/2)); andernfalls wird C auf null und die
+Wartezeit auf W gesetzt. Für R=0 oder R=1 ergibt die begrenzte
+Rekurrenz bei C=0 nur die volle Wartezeit. R=3 bedeutet zwei
+kurze Intervalle und eine volle Pause. Lunacy kann die effektiven
+Ressourcenzeilen verändern (PR #236); der Spieler-Rapidfire-Cheat
+ist ein anderer Mechanismus.
+
+![Salve aus zwei kurzen Intervallen und einer längeren Pause mit quantisierter Besuchsdauer](figures/d1-robot-fire-cadence.svg)
+
+Im aufgerufenen frühen KI-Abschnitt wird bei N>−8Q genau ein
+FrameTime F abgezogen. −8Q ist dabei keine harte Begrenzung:
+N=−8Q+1 kann bei F=1092 bis −8Q−1091 sinken und danach
+bei unverändertem Zustand dort bleiben. Ein früher Skip-AI-
+Rücksprung findet **vor** diesem Update statt – die Zeit vergeht
+global, aber der betreffende relative Timer wird hier nicht
+heruntergezählt. Nicht alle späteren Rücksprünge haben diese
+Eigenschaft.
+
+Auch die Schwelle null wird nicht überall gleich behandelt:
+Die Prüfung zum Beenden des Zuckens am Anfang verwendet N<0
+vor dem Tick und die spätere erzwungene FIRE-Zustandsänderung
+ebenfalls N<0. Die übliche Geschützpunktauswahl nutzt dagegen N≤0.
+
+### Warum selbst dieser Countdown eine Taktabhängigkeit hat
+
+Als bewusst idealisiertes Beispiel nehmen wir R=3, W=0,5 s,
+also 0,125 + 0,125 + 0,5 = 0,75 s pro Salvenzyklus.
+Wenn jeder Besuch nach Ablauf des Countdown sofort eine
+Feuergelegenheit erhält, braucht ein Intervall w genau
+ceil(w/F) Besuche bei konstantem ganzzahligem F; der
+abgelaufene negative Rest wird beim Neustart nicht mitgenommen.
+
+| Nominale Besuchshäufigkeit | Raw-FrameTime | Besuche für die drei Intervalle | Zykluszeit (s) |
+|---:|---:|---|---:|
+| 30 Hz | 2184 | 4 / 4 / 16 | 0,799805 |
+| 60 Hz | 1092 | 8 / 8 / 31 | 0,783142 |
+| 120 Hz | 546 | 16 / 16 / 61 | 0,774811 |
+
+Schon 15*2184=32760 liegt acht Rohwerteinheiten unter Q/2.
+Damit ist in diesem konstanten 30-Hz-Modell ein weiterer
+Besuch notwendig. Dies ist ein reproduzierbarer Quantisierungseffekt
+des angenommenen Ablaufs, keine Messung realer FPS oder
+tatsächlicher Roboterschüsse im Spiel. Die volle KI kann
+Gelegenheiten aus zahlreichen anderen Gründen verzögern.
+
+### Schussversuch statt Schusszählung
+
+Bei voller Sicht ist entweder keine Animation aktiv oder N≤0;
+zusätzlich gilt der Skalarprodukt-Schwellwert 7Q/8. Die
+Sicht-2-Variante verlangt den erreichten einzelnen FIRE-
+Animationszustand des Geschützes nicht: Diese frühere Bedingung
+steht nur noch auskommentiert im Code. Bei fehlendem
+Geschützpunkt (Nullsentinel) entsteht dort unmittelbar kein
+Schussversuch, aber Rückstoß-Zielzustand und Geschützwechsel
+können dennoch erfolgen.
+
+Der alternative Homing-Pfad bei Sicht ungleich 2 verwendet
+eine andere Kombination: Animation entweder inaktiv oder
+Geschütz-FIRE-Zustand erreicht, N≤0, Quick-Abstand zur zuletzt
+bereitgestellten Trefferposition strikt größer als 40Q.
+Er wiederholt den Nullpunkt-Sentineltest der sichtbaren Variante
+nicht. Die Sicht-2-Variante hat Vorrang – ihre fehlende
+Feuervoraussetzung führt nicht automatisch zum Homing-Zweig.
+
+![Vier Rückkehrfälle der Waffenroutine und zwei voneinander unabhängige Geschützschritte](figures/d1-robot-fire-transitions.svg)
+
+Nach einem tatsächlich erreichten Aufruf unterscheiden sich
+vier Fälle: Frühe Sperre (keine neue Uhr), Tarnungs-Veto
+(Uhr neu gesetzt, aber kein Startversuch), fehlgeschlagene
+und erfolgreiche Erzeugung (beide mit Awareness-Aufruf und
+Uhr-Reset). Der Awareness-Aufruf beweist nicht, dass die
+Queue das Ereignis tatsächlich aufgenommen hat. Der
+übergeordnete Dispatcher kann in allen vier Rückkehrfällen
+den Rückstoß-Zielzustand setzen und das Geschütz weiterschalten.
+Kontaktangriff und Proximity-Ablage sind weitere Pfade mit
+eigenen Voraussetzungen; beide können eine Uhr neu setzen,
+ohne dass daraus zwingend erfolgreicher Schaden folgt.
+Die Bombenablage verwendet 5Q statt der Salvenrekurrenz.
+
+### Zwei unabhängige Geschützwechsel
+
+Im Homing-Alternativzweig wird selbst bei fehlender
+Feuerberechtigung der aktuelle Index weitergeschaltet
+(ein gesondertes Multiplayer-Veto kann den Schritt
+überspringen). Am Ende des KI-Aufrufs folgt bei Sicht=0
+noch ein zweiter, unabhängiger Wechsel.
+
+Werden genau beide Schritte immer wieder erreicht, gilt
+g'=(g+2) mod n für n Geschütze. Bei n=2 bleibt der Index
+unverändert, bei n=3 ergibt sich 0→2→1→0, bei n=4
+0→2→0. Allgemein beträgt die Periode n/ggT(n,2).
+Dass in diesem begrenzten Modell bei geradem n nicht alle
+Geschütze erreicht werden, ist ein Befund über die zwei
+Fortschaltungen, kein Nachweis dauerhaft ungenutzter
+Geschütze eines konkreten Roboters.
+
+### Boss: Schussversuche und Teleportation beeinflussen einander
+
+Der Boss erhält nach dem erreichten Waffenerzeugungsversuch
+eine zusätzliche Veränderung: Last_teleport_time sinkt um
+I/2 (I ist das aktuelle Teleportintervall), wodurch sein
+rechnerisches Alter um I/2 wächst. Ob ein Projektil entsteht,
+ändert diese Rechnung nicht. Bei fehlgeschlagener
+Teleport-Timingbedingung kann im getarnten Bosszweig ein
+Treffer den letzten Zeitpunkt um I/4 zurücksetzen.
+Die eigentliche Teleportation benötigt weitere Bedingungen
+(z. B. das mittlere Tarnungsfenster) und vergleicht das
+Alter strikt mit I. Bei tatsächlich erfolgter Teleportation
+wird die letzte Teleportzeit auf GameTime und der lokale
+Feuertimer auf null gesetzt, nicht aber der Salvenzähler
+durch diese Routine. So ist eine Rückkopplung zwischen
+beiden Uhren möglich, ohne einen erfolgreichen Schuss
+oder Teleport zu garantieren.
+
+Beispiel: GameTime=14Q, Last_teleport_time=10Q, I=8Q.
+Ein fehlgeschlagener Boss-Schussversuch verschiebt den
+letzten Zeitpunkt auf 6Q. Das Alter ist nun genau 8Q
+und damit noch nicht strikt größer als I; ein weiterer
+Rohwert Zeit überschreitet die Schwelle, falls die anderen
+Voraussetzungen erfüllt sind.
+
+### Bedeutung für den Spielstand
+
+Das lokale KI-Array wird trotz seines alten Header-Kommentars
+in voller Länge geschrieben und gelesen. Salvenzähler,
+relativer Feuertimer, Geschützindex, Skip-Zähler und
+Boss-Zeitpunkte repräsentieren unterschiedliche Historien.
+Ein negativer Timer, ein ohne Schuss fortgeschaltetes
+Geschütz oder ein nullgesetzter Timer nach einem Teleport
+ist allein kein Korruptionsnachweis. Der Salvenzähler darf
+nicht als Anzahl erfolgreich erzeugter Projektile interpretiert,
+der Geschützindex nicht daraus zurückgerechnet werden.
+Keine neue Schreibfreigabe oder Produktionsvalidierung.
+
+[Technische Details und Quellen](../file-formats/D1_ROBOT_FIRE_CLOCK.md),
+[synthetische Zeugen](../../modern/tools/verify_d1_robot_fire.py),
+[PR #267](https://github.com/ixylon88/DescentMaster-Revival/pull/267).
+Lokal: zehn gepinnte Quellblobs samt Arbeitsdateien,
+sieben Vorzeichen-Zeugen, 146.304 begrenzte Timer-Reset-Fälle,
+81 Salvenzyklen, 42 Tick-Fälle, drei konstante-F-Zeitvergleiche,
+2.592 Dispatcher-Fälle, acht Rückkehr-Fälle,
+432 kombinierte Geschützfortschaltungen samt acht
+Wiederholungsfolgen. 184 Rohwertadditionen mit dem
+bestehenden C89-Kern verglichen. Python-only ebenfalls
+bestanden; Python 3.12.16 und GCC 14.2.0 mit UBSan.
+Zwei SVGs als PNG gerendert und visuell geprüft.
+Keine Originalspiel-/Port-Laufzeit, keine echten
+Schüsse, KI-Animation, Kollisions- oder Teleportversuche.
+
+Nächster Schritt: Die KI-Animation und den Unterschied
+zwischen Ziel- und erreichtem Zustand einschließlich des
+Tarnungsflags, der Animationsdistanz und den strikten
+Timergrenzen genauer untersuchen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

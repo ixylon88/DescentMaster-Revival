@@ -4182,3 +4182,29 @@ Expect 163840 component offsets, 32768 branch draws (16383 direct,
 and 279549 arithmetic checks in each run, with C89 differential
 checking in the second. Both figures are independent illustrations;
 no original game, RNG, model animation or FVI execution is tested.
+
+### D1 robot firing clocks and gun rotation
+
+PR #267; [source contract](../../docs/file-formats/D1_ROBOT_FIRE_CLOCK.md).
+Source checkout pinned to `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`;
+ten verified source blobs and working files. Python 3.12.16, GCC
+14.2.0 with strict C89 and UBSan for the optional arithmetic cross-check.
+
+```sh
+B=$(mktemp -d)
+src=/path/to/pinned/descent-source
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC modern/core/dms_d1_normal.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/math.so"
+python3 modern/tools/verify_d1_robot_fire.py --source "$src"
+python3 modern/tools/verify_d1_robot_fire.py --source "$src" --library "$B/math.so"
+for name in cadence transitions; do
+    inkscape "docs/research/figures/d1-robot-fire-$name.svg" --export-filename="$B/robot-fire-$name.png"
+done
+```
+
+Expect 7 signed component cases, 146304 timer resets, 81 burst
+cycles, 42 tick cases, three constant-F timing cases, 2592
+dispatcher cases, eight called-routine outcomes, 432 combined
+gun cases and eight repetition traces, 184 raw additions in each
+run (second compares against existing C89 helpers).
+No original game, AI animation, collision, RNG, private resources
+or live boss sequence is executed.
