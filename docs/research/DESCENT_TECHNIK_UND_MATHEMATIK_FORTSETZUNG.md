@@ -7830,6 +7830,134 @@ DGSS-Datei, kein Originalspiel-/Port-Lauf. Nächster Schritt:
 gespeicherte Attachment-Ketten und sonstige Objektbuchhaltung
 beim Laden von den wiederaufgebauten Segmentlisten abgrenzen.
 
+### PR #262 – Angehängte Feuerbälle und der vergessene Trümmerzähler
+
+Wir haben bei #261 gesehen, dass der Loader die Segmentlisten
+neu aufbaut. Das gilt aber **nicht für jede Verkettung**.
+Ein Roboter kann beispielsweise mehrere Feuerbälle tragen.
+Der Kopf dieser Attachment-Liste (+16), die aktivierende Flagge
+OF_ATTACHED (Bit 0x10 bei +13) und die drei Indizes parent,
+prev und next im Explosionsunion (+168/+170/+172) bleiben
+beim Laden erhalten. Der zeitgesteuerte Löschindex (+166)
+ist davon wiederum unabhängig.
+
+![Rekonstruierte Segmentlisten, unveränderte Attachment-Kette und Trümmerzähler mit der bleibenden Differenz zwischen Bestand und Zähler.](figures/d1-restored-attachments-and-debris.svg)
+
+**Attachment bedeutet hier keine räumliche Parent-Transformation.**
+Die kleinen Treffer-/Explosionsfeuerbälle werden mit einer
+eigenen Weltposition und eigenem Segment erzeugt, normalerweise
+als MT_NONE. Ihr ursprünglicher Einschlagsort bzw. die berechnete
+Position am Objekt bleibt ihnen erhalten, auch wenn der Parent
+sich danach bewegt. Beim Sammeln der unabhängig zu rendernden
+Objekte überspringt der Renderer die angehängten Feuerbälle.
+Erreicht der Parent do_render_object, ruft die Engine zuerst
+render_object für den Parent und danach direkt für jedes
+angehängte Objekt in der erhaltenen Kettenreihenfolge auf.
+Es handelt sich um eine Render-Zuordnung, nicht um eine
+moderne Szenengraph-Hierarchie. Die eigentliche Bitmap-/Rod-
+Geometrie beruht auf der Weltposition des jeweils gezeichneten
+Objekts. Die Feuerbälle haben auch eigene Restlebenszeiten;
+eine Markierung zur Löschung löst die Kette noch nicht,
+und ein abgelaufener Feuerball kann beim Draw-Aufruf
+bereits nichts mehr zeichnen. Es ist keine Aussage über
+tatsächlich sichtbare Pixel oder eine vollständige Renderliste.
+
+Im synthetischen Beispiel ist der Roboter in Slot 2,
+die Attachment-Liste lautet 5→3→7, Slot 5 befindet sich in
+einem anderen Segment und Slot 7 ist zur Löschung markiert.
+Die Segmentverkettung kann durch das Laden umgeordnet werden,
+die Attachment-Reihenfolge bleibt 5→3→7. Beim normalen
+Entfernen eines Kindes wird diese Kette repariert, seine
+prev/next-Indizes werden auf -1 gesetzt und OF_ATTACHED wird
+gelöscht. Der alte attach_parent bleibt dagegen stehen:
+Ein gutes Beispiel für eine inaktive, nicht mehr interpretierte
+Union-Referenz. Wird der Parent regulär gelöscht, werden seine
+Kinder abgehängt, nicht pauschal mitgelöscht; ihre jeweils eigene
+Lebenszeit/Pending-Markierung entscheidet weiter. Die bestehende
+C89-Arbeitsweise für aktive und inaktive Referenzen bleibt
+richtig; eine künstliche Gleichheit der Segmentnummern ist
+hier nicht gerechtfertigt.
+
+Quellen:
+[STATE.C 926–970](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L926-L970),
+[OBJECT.C 2247–2307](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2247-L2307),
+[RENDER.C 864–873](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L864-L873),
+[RENDER.C 1563–1571](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L1563-L1571),
+[FIREBALL.C 147–169](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L147-L169).
+
+**Ein Zähler, den die Engine beim Laden vergisst.**
+Bei Trümmern (OBJ_DEBRIS, Typ 8) ist die Detail-Einstellung
+nicht nur grafisch. Sie bestimmt, ob weitere Trümmerobjekte
+überhaupt erzeugt werden dürfen. Die normale Erzeugungsprüfung
+verwendet den vorzeichenbehafteten globalen Debris_object_count
+(C), die Limits M lauten 2, 4, 7, 10, 15. Nur eine erfolgreiche
+Erzeugung erhöht C; die tatsächliche Löschung eines belegten
+Trümmer-Slots vermindert C, auch wenn er bereits markiert
+oder nicht mehr CT_DEBRIS-gesteuert ist.
+Beim Restore ruft die Engine reset_objects(1) auf, welches
+C=0 setzt. Danach liest sie aber die vorhandenen Trümmer
+aus der Datei zurück, ohne den Zähler zu erhöhen. Auch der
+anschließende Neuaufbau der Freiliste zählt die Trümmer nicht nach.
+
+Sei S die Zahl der beim Laden tatsächlich vorhandenen
+Trümmer-Slots einschließlich der zur Löschung markierten,
+N der gegenwärtige Bestand, a die später erfolgreich
+erzeugten und d die tatsächlich entfernten Trümmer.
+Bis zu einem weiteren Reset oder anderen Änderungen von
+Typ bzw. Zähler gilt:
+
+    N = S + a - d
+    C = a - d
+    N - C = S
+
+Die nominale Erzeugungsbedingung C < M ist damit äquivalent
+zu N < M+S. Bei M=4, S=3 und einem vorgemerkten Löschfall
+bleiben nach dessen Löschung zwei Trümmer übrig, aber
+C=-1! Fünf weitere sonst erfolgreiche Erzeugungen sind
+zulässig, dann gibt es sieben statt vier Trümmer bei C=4.
+Selbst nach Entfernung aller Trümmer ist C=-3; die
+Differenz bleibt bestehen. Eine spätere Änderung des Detail-
+Limits wirkt unabhängig darauf. Die Zahl der verfügbaren
+Objektslots und sonstige Erzeugungsvoraussetzungen gelten
+natürlich weiterhin. Dies ist ein nach Quelltext abgeleiteter
+bedingter Defektzeuge, keine Messung oder zugesicherte
+Anzahl von Teilen einer bestimmten Explosion im Spiel.
+Auch für den Editor ist wichtig: Der aktuell ausgewählte
+Detailgrad ist keine gültige obere Grenze für die Anzahl
+gespeicherter Trümmer. Die ursprüngliche Engine kann solche
+Bestände selbst hervorrufen. Keine automatische Normalisierung
+und keine neue Produktionsprüfung. Eine Rekonstruktion des
+Zählers aus sämtlichen belegten Typ-8-Slots wäre als
+bewusste Korrektur im Port denkbar, hier wurde der Port weder
+geändert noch getestet.
+
+Quellen:
+[OBJECT.C 1394–1409](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1394-L1409),
+[OBJECT.C 1485–1488](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1485-L1488),
+[OBJECT.C 1533–1556](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1533-L1556),
+[OBJECT.C 2126–2143](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2126-L2143),
+[OBJECT.C 1052–1067](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1052-L1067),
+[MENU.C 417–445](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MENU.C#L417-L445).
+
+[Technische Details und Reproduktion](../file-formats/D1_RESTORED_ATTACHMENTS_AND_DEBRIS.md),
+[synthetischer Zeuge](../../modern/tools/verify_d1_restored_attachments.py),
+[PR #262](https://github.com/ixylon88/DescentMaster-Revival/pull/262).
+Lokal: zehn gepinnte Quellblobs samt Arbeitsdateien abgeglichen,
+zehn synthetische Objektrecords und Anzahl (2644 Byte, kein
+vollständiges DGSS), 48 Restore-Fälle, 384 Abhängungs-
+Teilmengen und 48 Parent-Löschungen, sechs absichtlich
+fehlerhafte aktive Ketten; insgesamt 534 Prüfungen mit dem
+bereits vorhandenen C89-Referenzprüfer. Quotenmodell:
+325.101 begrenzte Zustände und 646.112 erfolgreiche
+elementare Übergänge; keine empirische Spielhäufigkeit.
+Bestehender C89-Objekttest: 12.883 Prüfungen, null Fehler.
+Striktes C89, GCC 14.2.0 mit UBSan, Python 3.12.16;
+Python-only-Zeuge ebenfalls bestanden (Negativfälle im
+Bibliothekslauf geprüft). Kein echter Spielstand, kein
+Originalspiel-/Port-Lauf; keine Produktionsänderung.
+Nächster Schritt: renderabgeleitete Ziel-/Gefahrencaches
+und ihre Gültigkeit an der Save/Restore-Grenze.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

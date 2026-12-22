@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" role="img" aria-labelledby="title desc">
+  <title id="title">D1: Attachment-Kette bleibt bestehen, Trümmerzähler driftet</title>
+  <desc id="desc">Die rekonstruierte Segmentliste und die erhaltene Attachment-Kette bilden getrennte Strukturen. Drei geladene Trümmer einschließlich eines ausstehenden Löschfalls setzen bei Limit vier den Zähler auf null statt drei; nach Löschung und Neuanlage sind sieben statt vier zulässig, sofern alle weiteren Bedingungen erfüllt sind.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 7 3.5 0 7Z" fill="#45576a"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,Arial,sans-serif;fill:#162b40;font-size:16px}
+      .head{font-size:23px;font-weight:bold}
+      .bold{font-size:18px;font-weight:bold}
+      .sub{font-size:14px;fill:#374b60}
+      .small{font-size:13px;fill:#374b60}
+      .edge{stroke:#45576a;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .step{fill:#e9f2fb;stroke:#7ca6c8;stroke-width:1.6}
+      .green{fill:#e4f4e9;stroke:#80b596;stroke-width:1.6}
+      .gray{fill:#eef1f4;stroke:#a8b5c2;stroke-width:1.6}
+      .yellow{fill:#fff6d8;stroke:#ba962e;stroke-width:1.6}
+      .num{font-size:20px;font-weight:bold}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="678" rx="18" fill="#fff" stroke="#c6d3df"/>
+  <text x="30" y="40" class="head">Was die Engine tatsächlich wiederherstellt</text>
+  <rect x="30" y="60" width="940" height="245" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="87" class="bold">Zwei Verkettungen derselben Objekte</text>
+  <text x="48" y="112" class="sub">Segmentlisten nach dem Laden (Slotnummern, vollständig)</text>
+  <g text-anchor="middle">
+    <text x="49" y="151" class="small" text-anchor="start">Seg. 0</text>
+    <rect x="106" y="124" width="79" height="46" rx="8" class="gray"/><text x="145" y="143">9</text><text x="145" y="160" class="small">Trümmer</text>
+    <path class="edge" d="M185 147 H202"/>
+    <rect x="204" y="124" width="79" height="46" rx="8" class="gray"/><text x="243" y="143">7</text><text x="243" y="160" class="small">markiert</text>
+    <path class="edge" d="M283 147 H300"/>
+    <rect x="302" y="124" width="79" height="46" rx="8" class="gray"/><text x="341" y="143">6</text><text x="341" y="160" class="small">Trümmer</text>
+    <path class="edge" d="M381 147 H398"/>
+    <rect x="400" y="124" width="79" height="46" rx="8" class="gray"/><text x="439" y="143">4</text><text x="439" y="160" class="small">markiert</text>
+    <path class="edge" d="M479 147 H496"/>
+    <rect x="498" y="124" width="79" height="46" rx="8" class="step"/><text x="537" y="143">3</text><text x="537" y="160" class="small">Feuerball</text>
+    <path class="edge" d="M577 147 H594"/>
+    <rect x="596" y="124" width="79" height="46" rx="8" class="step"/><text x="635" y="143">2</text><text x="635" y="160" class="small">Roboter</text>
+    <path class="edge" d="M675 147 H692"/>
+    <rect x="694" y="124" width="79" height="46" rx="8" class="gray"/><text x="733" y="143">0</text><text x="733" y="160" class="small">Spieler</text>
+    <text x="803" y="151" class="small" text-anchor="start">Seg. 1</text>
+    <rect x="861" y="124" width="79" height="46" rx="8" class="step"/><text x="900" y="143">5</text><text x="900" y="160" class="small">Feuerball</text>
+  </g>
+  <path d="M48 182 H950" stroke="#ccd9e5"/>
+  <text x="48" y="207" class="sub">Attachment-Kette vor und nach Laden (vollständig)</text>
+  <g text-anchor="middle">
+    <rect x="55" y="219" width="150" height="52" rx="8" class="step"/><text x="130" y="240" class="bold">Slot 2</text><text x="130" y="260" class="small">Parent / Roboter</text>
+    <path class="edge" d="M205 245 H245"/>
+    <rect x="247" y="219" width="150" height="52" rx="8" class="green"/><text x="322" y="240" class="bold">Slot 5</text><text x="322" y="260" class="small">Segment 1</text>
+    <path class="edge" d="M397 245 H437"/>
+    <rect x="439" y="219" width="150" height="52" rx="8" class="green"/><text x="514" y="240" class="bold">Slot 3</text><text x="514" y="260" class="small">Segment 0</text>
+    <path class="edge" d="M589 245 H629"/>
+    <rect x="631" y="219" width="150" height="52" rx="8" class="gray"/><text x="706" y="240" class="bold">Slot 7</text><text x="706" y="260" class="small">markiert</text>
+    <text x="865" y="238" class="sub">Bei Parent-Aufruf:</text><text x="865" y="258" class="bold">2 → 5 → 3 → 7</text>
+  </g>
+  <text x="48" y="292" class="sub">Keine räumliche Parent-Transformation: Jeder Feuerball behält seine Weltposition und Lebensdauer.</text>
+  <rect x="30" y="322" width="940" height="316" rx="12" fill="#f7fafc" stroke="#91a7bb" stroke-width="1.5"/>
+  <text x="48" y="350" class="bold">Trümmer: Zähler und tatsächlicher Bestand entwickeln sich auseinander</text>
+  <text x="48" y="373" class="sub">Beispiel: Detail-Limit M=4 · N = belegte Trümmer-Slots · C = interner Zähler · S=3 beim Laden</text>
+  <g text-anchor="middle">
+    <text x="433" y="404" class="bold">Ohne Laden</text>
+    <text x="777" y="404" class="bold">Nach Laden</text>
+    <text x="381" y="426" class="sub">N</text><text x="485" y="426" class="sub">C</text>
+    <text x="725" y="426" class="sub">N</text><text x="829" y="426" class="sub">C</text>
+  </g>
+  <g stroke="#d3dfe9"><path d="M48 434 H950 M48 474 H950 M48 514 H950 M48 554 H950 M48 594 H950"/></g>
+  <g>
+    <text x="48" y="459">Ausgangszustand</text>
+    <text x="48" y="499">Markiertes Objekt gelöscht</text>
+    <text x="48" y="539">Bis zur Quote aufgefüllt</text>
+    <text x="48" y="579">Alle Trümmer gelöscht</text>
+  </g>
+  <g text-anchor="middle" class="num">
+    <rect x="347" y="439" width="68" height="30" rx="6" class="step"/><text x="381" y="461">3</text>
+    <rect x="451" y="439" width="68" height="30" rx="6" class="step"/><text x="485" y="461">3</text>
+    <rect x="691" y="439" width="68" height="30" rx="6" class="step"/><text x="725" y="461">3</text>
+    <rect x="795" y="439" width="68" height="30" rx="6" class="yellow"/><text x="829" y="461">0</text>
+    <text x="381" y="501">2</text><text x="485" y="501">2</text>
+    <text x="725" y="501">2</text><rect x="795" y="479" width="68" height="30" rx="6" class="yellow"/><text x="829" y="501">−1</text>
+    <rect x="347" y="519" width="68" height="30" rx="6" class="green"/><text x="381" y="541">4</text><text x="485" y="541">4</text>
+    <rect x="691" y="519" width="68" height="30" rx="6" class="yellow"/><text x="725" y="541">7</text><text x="829" y="541">4</text>
+    <text x="381" y="581">0</text><text x="485" y="581">0</text>
+    <text x="725" y="581">0</text><rect x="795" y="559" width="68" height="30" rx="6" class="yellow"/><text x="829" y="581">−3</text>
+  </g>
+  <rect x="48" y="601" width="904" height="27" rx="7" class="yellow"/>
+  <text x="500" y="620" class="sub" text-anchor="middle">N − C = S = 3; Erzeugungsprüfung C &lt; M entspricht N &lt; M + S. Andere Grenzen bleiben bestehen.</text>
+  <text x="30" y="660" class="small">Quellen: STATE.C, OBJECT.C, RENDER.C, FIREBALL.C, MENU.C · gepinnter DOS-Quellstand · Modell, keine Spielmessung</text>
+</svg>
