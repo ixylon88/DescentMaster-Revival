@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="765" viewBox="0 0 1120 765" role="img" aria-labelledby="title desc">
+  <title id="title">Awareness: Vier Übergänge und flüchtige Ereignisse</title>
+  <desc id="desc">Ein Ereignis der Stufe 4 erreicht den Ausgangsraum und vier Nachbarn in einer Kette, auch über eine geschlossene Tür. Danach endet die Verteilung. Derselbe gespeicherte KI-Zustand kann bei leerer oder noch gefüllter Prozesswarteschlange unterschiedlich fortgesetzt werden.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#466582"/></marker>
+    <style>
+      text { font-family: "DejaVu Sans", sans-serif; fill:#152f45; font-size:17px }
+      .heading {font-weight:700;font-size:26px}
+      .sub {font-weight:700;font-size:20px}
+      .small {font-size:15px}
+      .tiny {font-size:14px}
+      .center {text-anchor:middle}
+      .edge {fill:none;stroke:#466582;stroke-width:2.5;marker-end:url(#arrow)}
+      .node {stroke:#5f8cae;stroke-width:1.6;fill:#dceeff}
+      .quiet {stroke:#a8b3bd;stroke-width:1.6;fill:#f1f3f5}
+      .event {stroke:#bd8c29;stroke-width:1.8;fill:#fff0c8}
+      .group {fill:#fbfcfe;stroke:#d2dce5;stroke-width:1.5}
+      .result {fill:#e2f5e8;stroke:#70a582;stroke-width:1.6}
+      .level {font-weight:700;font-size:31px}
+    </style>
+  </defs>
+  <rect width="1120" height="765" fill="#ffffff"/>
+  <rect x="22" y="16" width="1076" height="344" rx="14" class="group"/>
+  <text x="43" y="52" class="heading">1 · Ein Ereignis breitet sich im Segmentgraphen aus</text>
+  <text x="43" y="82" class="small">Stufe 4 am Ursprung; danach Stufe 3 bis zu vier Kanten entfernt. Keine Lautstärkerechnung.</text>
+  <g class="center">
+    <text x="115" y="128" class="small">Distanz 0</text>
+    <text x="290" y="128" class="small">1</text>
+    <text x="465" y="128" class="small">2</text>
+    <text x="640" y="128" class="small">3</text>
+    <text x="815" y="128" class="small">4</text>
+    <text x="990" y="128" class="small">5</text>
+    <rect x="58" y="145" width="114" height="107" rx="12" class="event"/>
+    <rect x="233" y="145" width="114" height="107" rx="12" class="node"/>
+    <rect x="408" y="145" width="114" height="107" rx="12" class="node"/>
+    <rect x="583" y="145" width="114" height="107" rx="12" class="node"/>
+    <rect x="758" y="145" width="114" height="107" rx="12" class="node"/>
+    <rect x="933" y="145" width="114" height="107" rx="12" class="quiet" stroke-dasharray="6 4"/>
+    <text x="115" y="175">Segment A</text><text x="115" y="222" class="level">4</text>
+    <text x="290" y="175">Segment B</text><text x="290" y="222" class="level">3</text>
+    <text x="465" y="175">Segment C</text><text x="465" y="222" class="level">3</text>
+    <text x="640" y="175">Segment D</text><text x="640" y="222" class="level">3</text>
+    <text x="815" y="175">Segment E</text><text x="815" y="222" class="level">3</text>
+    <text x="990" y="175">Segment F</text><text x="990" y="222" class="level">0</text>
+  </g>
+  <path d="M174 199H229" class="edge"/><path d="M349 199H404" class="edge"/><path d="M524 199H579" class="edge"/><path d="M699 199H754" class="edge"/>
+  <path d="M874 199H929" fill="none" stroke="#8c9daa" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <path d="M893 189l15 20m0-20l-15 20" fill="none" stroke="#7e8d9a" stroke-width="3"/>
+  <path d="M374 181v36" stroke="#a36a24" stroke-width="5"/>
+  <path d="M374 220v49" stroke="#a36a24" stroke-width="1.5" fill="none"/>
+  <text x="374" y="291" class="tiny center">Geschlossene Tür: Child-Kante bleibt</text>
+  <text x="901" y="291" class="tiny center">Keine weitere Rekursion</text>
+  <rect x="42" y="308" width="1036" height="35" rx="8" fill="#eaf2fa"/>
+  <text x="560" y="331" class="small center">Mehrere zugelassene Ereignisse: pro Segment nur das Maximum, keine Addition.</text>
+
+  <rect x="22" y="376" width="1076" height="369" rx="14" class="group"/>
+  <text x="43" y="412" class="heading">2 · Dieselben gespeicherten Bytes, andere Fortschreibung</text>
+  <rect x="43" y="434" width="1034" height="61" rx="9" class="node"/>
+  <text x="560" y="459" class="sub center">DGSS: Roboter in Segment A · Awareness = 1 · Timer = 1 s</text>
+  <text x="560" y="481" class="tiny center">Queue-Count, Queue-Einträge und Segmentfeld sind nicht gespeichert.</text>
+  <path d="M560 495V507H297V525" class="edge"/><path d="M560 507H823V525" class="edge"/>
+  <rect x="59" y="528" width="476" height="65" rx="10" class="quiet"/>
+  <text x="297" y="551" class="sub center">Frischer Prozess</text>
+  <text x="297" y="575" class="small center">Keine ausstehenden Ereignisse</text>
+  <rect x="585" y="528" width="476" height="65" rx="10" class="event"/>
+  <text x="823" y="551" class="sub center">Laden im laufenden Prozess</text>
+  <text x="823" y="575" class="small center">Bedingt: noch ein Typ-4-Ereignis in A</text>
+  <path d="M297 595V613" class="edge"/><path d="M823 595V613" class="edge"/>
+  <rect x="59" y="617" width="476" height="63" rx="10" class="result"/>
+  <rect x="585" y="617" width="476" height="63" rx="10" class="result"/>
+  <text x="297" y="643" class="sub center">Awareness = 1 · Timer = 1 s</text>
+  <text x="297" y="665" class="small center">Keine Erhöhung</text>
+  <text x="823" y="643" class="sub center">Awareness = 4 · Timer = 3 s</text>
+  <text x="823" y="665" class="small center">Erhöhung durch altes Prozessereignis</text>
+  <text x="560" y="710" class="small center">Isolierter nächster globaler Verteilungsschritt; keine weiteren Ereignisse oder lokalen KI-Änderungen.</text>
+  <text x="560" y="731" class="tiny center">Schematischer Quelltext-Zeuge, kein im Originalspiel gemessener Ablauf.</text>
+</svg>
