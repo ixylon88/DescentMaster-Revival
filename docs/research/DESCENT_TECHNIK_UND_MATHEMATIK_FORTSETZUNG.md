@@ -7112,6 +7112,167 @@ Orientierungs-Normalisierungszeuge (165.906 Wurzel- und
 Weder Produktionscode noch Schreibfreigabe verändert;
 kein Originalspiel- oder privater Spielstandtest. CI separat.
 
+### Homing: Welche Grenzfälle erreicht die lokale Rechnung? (PR #257)
+
+[PR #257](https://github.com/ixylon88/DescentMaster-Revival/pull/257)
+verbindet die drei Untersuchungen zu Retention (#254),
+Geschwindigkeitskorrektur (#255) und Matrixbildung (#256)
+anhand der tatsächlich vorangestellten lokalen Bedingungen.
+Die mathematische Möglichkeit eines Zwischenergebnisses,
+seine Erreichbarkeit aus einem vorgegebenen Zustand im
+Controller und seine Erreichbarkeit aus einem vollständigen
+Spielverlauf sind drei verschiedene Beweisstufen. Wir
+untersuchen hier die zweite, nicht die dritte.
+
+Vorausgesetzt wird ein belegtes, nicht bereits zur Löschung
+markiertes, endliches, nicht-Flare Polygon-Homing-Objekt
+mit synthetischer Ressourcen-Höchstgeschwindigkeit 8Q
+(Q=65536), gewöhnlicher FrameTime F und gültigem, nicht
+getarntem, sichtbarem Ziel. Die nichtnumerischen Bedingungen
+werden vorgegeben, keine Sichtbarkeitsabfrage simuliert.
+Die beiden Phasenbedingungen aus PR #254 sind unabhängig:
+Signatur für langsame Löschung, Objektslot für die Nachsuche.
+Weder eine echte Waffenressource noch Spielhistorie,
+Geometrie, Physik oder Explosion wird nachgebildet.
+
+**Erste Einsicht: Ein Nullvektor ist nicht der andere.**
+Bei f=(0,0,Q), v=(0,0,-8Q) und Zielversatz (0,0,32Q)
+steht das Ziel vor der Rakete, während sie rückwärts fliegt.
+Der Retention-Dot ist Q (bestanden), der Dot zwischen
+Geschwindigkeits- und Zielrichtung dagegen -Q. Die
+Einfachaddition der normierten Richtungen für Polygonobjekte
+ergibt exakt null. Damit wird die skalierte Geschwindigkeit
+null; doch bei der anschließenden Ausrichtung erhalten
+wir b=f+0=f, also gerade **keinen** Nullvektor im Matrixaufbau.
+Die axiale Basis bleibt in diesem Beispiel erhalten.
+Die Doppeladdition für Nichtpolygon-Ressourcen führt dagegen
+zu v=(0,0,8Q), ohne den Polygon-Matrixaufruf.
+[`LASER.C` 491–528](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L491-L528),
+[911–1008](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L911-L1008),
+Blob `4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647`.
+
+Für f=t=(0,0,Q) gilt allgemeiner: Die normalisierte
+alte Geschwindigkeit hat u.z>=-Q. Also ist (u+t).z>=0.
+Quick-Division und nichtnegative Skalierung ändern diese
+Vorzeichenbedingung nicht; dadurch ist b.z>=Q.
+In dieser eingeschränkten Achsengeometrie ist der
+direkte Orientierungsnullfall aus PR #256 ausgeschlossen.
+Das ist kein globaler Ausschluss für beliebige Richtungen.
+Ein hypothetischer späterer Besuch mit weiterhin v=0
+kann auf der Signaturphase 0 vor dem Lenken löschen; bei
+den drei anderen Phasen und sonst erfüllten Bedingungen
+kann erneut Geschwindigkeit aufgebaut werden (4368 roh
+bei F=1092 und Höchstgeschwindigkeit 8Q).
+Die Wandantwort kann Flugrichtung getrennt von Orientierung
+ändern ([PHYSICS.C 938–946](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L938-L946));
+ein tatsächliches Rückwärtsfliegen einer bestimmten
+Originalwaffe ist daraus nicht abgeleitet.
+
+![Gegenläufige Flugrichtung, Nahpol-Intervallgrenzen und Lebenszeitprüfung](figures/d1-homing-branch-reachability.svg)
+
+**Zweite Einsicht: Der Nahpol-Sonderfall lässt sich bereits
+mit einer exakt orthonormalen Ausgangsmatrix erzeugen.**
+Wir starten exakt aufwärts f=(0,Q,0),
+rechts=(Q,0,0), oben=(0,0,-Q),
+mit v=(24,8Q,24) und Zielversatz (96,32Q,96).
+Alter 8193, Lebenszeit vor Alterung Q. Die Winkelprüfung
+liefert immer 65534, oberhalb sämtlicher gewöhnlicher
+Retention-Grenzen. Der Geschwindigkeits-Dot 65532 setzt
+keinen zusätzlichen Lebenszeitabzug in Gang. Nach der
+Lenkung lautet der Geschwindigkeitsvektor stets
+(16,524292,16), noch vor der späteren Begrenzung.
+
+| Rohe FrameTime F | b (roh) | Neuer Vorwärtsvektor | Länge rechts |
+|---:|---|---|---:|
+| 1023 | (1,131008,1) | (0,Q,0) | 1 |
+| 1024 | (2,131072,2) | (1,Q,1) | sqrt(2) |
+| 1025 | (2,131136,2) | (0,Q,0) | 1 |
+| 1092 | (2,135424,2) | (0,Q,0) | 1 |
+| 1093 | (2,135488,2) | (0,Q,0) | 1 |
+
+Bei F=1024 führt schon die Quick-Normalisierung zu
+(1,Q,1). Die gewöhnliche Normierung erhält diese Werte.
+Der Rechtsvektor (Q,0,-Q) hat die Länge sqrt(2) statt 1,
+oben=(-Q,2,-Q). Bei einem Rohwert mehr oder weniger ist
+die Basis hingegen exakt orthonormal. Die vollständige
+Prüfung aller 12.672 gewöhnlichen F-Werte für dieses
+Eingabepaar zeigt vier zusammenhängende Intervalle:
+
+| F einschließlich Grenzen | Anzahl | Rechtslänge |
+|---|---:|---:|
+| 436–1023 | 588 | 1 |
+| 1024 | 1 | sqrt(2) |
+| 1025–1535 | 511 | 1 |
+| 1536–13107 | 11.572 | sqrt(2) |
+
+Bei einem zweiten Ausgangspaar v=(32,8Q,32) und
+Zielversatz (128,32Q,128) entsteht dieselbe verlängerte
+Rechtsachse sogar bei beiden 60-Hz-nahen Werten
+1092 und 1093. Der Retention-Dot 65533 besteht.
+Die beabsichtigte Zeittaktung allein schließt den
+Effekt also nicht aus. Die spätere Rotationsphysik
+kehrt bei Rotationsgeschwindigkeit UND Rotationsthrust
+gleich null bereits vor ihrer Matrixkorrektur zurück:
+[PHYSICS.C 455–468](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L455-L468),
+[548](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L548),
+Blob `604b1fbc8448004ef84a8854af2d1d0951a66397`.
+Eine automatische Reparatur bei jedem Objektbesuch
+ist daher nicht gegeben. Die tatsächliche Erreichbarkeit
+aus realem Spielverlauf, Ressourcenbelegung und anschließende
+Speicherung bleiben zu prüfen.
+
+**Dritte Einsicht: Der Zeitpunkt des Lebenszeitabzugs ist
+entscheidend.** Die äußere Objektfunktion zieht zuerst F
+ab, danach prüft der Waffencontroller auf negative Zeit.
+Nach dem Lenken und ggf. zusätzlichem Abzug 4F wird noch
+die Orientierung berechnet. Erst nach Rückkehr prüft
+die äußere Objektfunktion erneut auf negative Zeit, noch
+vor der normalen Bewegung. Bei F=1092 und dem obigen
+Gegenrichtungsbeispiel gilt:
+
+| Lebenszeit L vor Alterung | Rest | Erreichter Fall |
+|---:|---:|---|
+| 1091 | -1 | Keine Lenkung |
+| 1092 | -4368 | Lenkung und Matrix, danach abgelaufen |
+| 5459 | -1 | Lenkung und Matrix, danach abgelaufen |
+| 5460 | 0 | Bewegungsprüfung erreicht |
+| 5461 | 1 | Bewegungsprüfung erreicht |
+
+Null ist nicht negativ. Andere Löschgründe bleiben
+separat; aus der bloßen Existenz zweier Explosionsaufrufstellen
+wird keine Aussage über tatsächlich ausgeführte Explosionen
+abgeleitet. Quellen:
+[OBJECT.C 1901–1952, 1988–2005](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1901-L2005),
+Blob `abecf7abceb472073d56a69375a301185520a731`;
+[LASER.C 911–1008](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L911-L1008).
+Auch die Altersgrenze 8192 ist noch geradeaus; bei 8193
+wird unter den übrigen Voraussetzungen gelenkt.
+
+**Folgerung für unseren Editor:** Weder exakt parallele
+Flug- und Blickrichtung noch pauschal normierte
+Matrixspalten können ohne producer- und kontextbezogene
+Qualifikation als notwendige Speicherstandbedingungen
+vorausgesetzt werden. Die Nahpol-Aussage ist stärker
+als in #256 (gesamte lokale Kette statt direkter
+Matrixeingabe), jedoch noch keine echte Spielstandmessung.
+
+[Technischer Vertrag, Rohwerte, Reproduktion](../file-formats/D1_HOMING_BRANCH_REACHABILITY.md),
+[Rechenzeuge](../../modern/tools/verify_d1_homing_branch_reachability.py).
+Lokal: 577.138 Vergleiche der Einzeloperationen gegen
+frisch kompilierten C89-Kern (GCC 14.2/UBSan, Python 3.12.16),
+24.278 unabhängige Integerwurzel-Modellprüfungen,
+12.672 rohe F-Werte des festen Nahpol-Paars und exakte
+Gegenrichtungs-, Phasen-, Alters- und Lebenszeitgrenzen.
+14 Originalquellblobs samt Arbeitsdateien abgeglichen.
+Reiner Python-Lauf, vorheriger Retention-Zeuge (12.672
+C89-Grenzvergleiche und sechs Fehleraufrufe) und der
+Matrixzeuge aus #256 (112.529 C89-Einzelvergleiche,
+15.214 Wurzel-Modellprüfungen) ebenfalls bestanden.
+Win64-Timing-Testplan [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+verknüpft #254–256. Keine Änderung am Produktionskern,
+Port oder Schreib-Gate, kein Originalspiel-/Privatdatentest,
+CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
