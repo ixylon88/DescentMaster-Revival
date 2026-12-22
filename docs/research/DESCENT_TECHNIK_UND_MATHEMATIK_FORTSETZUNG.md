@@ -7459,6 +7459,113 @@ Keine Originalspiel-, Originaldaten- oder Privatsnapshot-
 Prüfung; keine Änderung am Produktionskern oder am Port,
 CI separat.
 
+### PR #259 – Die Beobachtungsgrenze des Spielstands
+
+Erstmals legen wir die untersuchten Raketen- und Physikzustände
+an die tatsächliche Speicherphase des Originalspiels an. Wann
+sieht der Editor das Ergebnis, und wann nur einen vorläufigen
+Zustand? Der reguläre registrierte Singleplayer-Pfad mit Alt+F2
+ist in [GAME.C 2908–2957](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L2908-L2957),
+[3568–3577](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L3568-L3577)
+und [3954–4050](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L3954-L4050)
+erkennbar. Das Speichern erfolgt **mitten in ReadControls**,
+nach Sekundärfeuer und vor dem Inkrement von GameTime,
+der Löschrunde und dem Objektpass. Das Primärfeuer des
+aktuellen Durchlaufs erfolgt erst später. Ein gerade erfolgreich
+erzeugter Sekundärflugkörper kann somit bereits mit
+creation_time=GameTime und initialer Lebenszeit gespeichert
+sein, ohne die erste Bewegung ausgeführt zu haben.
+Die Homing-Warnentfernung im Spielerrecord wird erst nach
+dieser Speichergrenze auf -1 zurückgesetzt und durch die
+nachfolgenden Controller aktualisiert.
+
+![Beobachtungsgrenze beim Speichern: die Spielschleife links wird für den Save-Writer rechts unterbrochen; markierte und innere freie Slots werden mitgeschrieben.](figures/d1-save-observation-boundary.svg)
+
+**Das überraschende Detail – sogar beim Speichern ändern
+sich Renderzustände.** Der reguläre Save-Writer erzeugt bei
+verfügbarem Canvas das Vorschaubild mit render_frame(0)
+([STATE.C 593–710](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L593-L710)).
+Dieser Aufruf erhöht FrameCount um eins
+([RENDER.C 1677–1764](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L1677-L1764)),
+ohne das GameTime-Inkrement des Spielschleifendurchlaufs
+auszuführen. Falls kein Canvas angelegt werden kann, schreibt
+der Writer statt dieses Renderns ein Nullbild. Auch die Liste
+gerenderter Roboter und Spieler wird durch den Renderpfad
+neu aufgebaut; sie dient der Zielsuche bei der Erzeugung
+von Spielerraketen. Der Renderpfad kann zudem Automap-
+Besuchsbits setzen, die erst später geschrieben werden.
+Keine konkrete Veränderung eines realen Levels oder Ziels
+gemessen. Der Writer löst Morph-Zwischenzustände sogar
+direkt im lebenden Objektarray auf, bevor er dieses schreibt.
+
+Sei N unmittelbar vor dem Thumbnail der Renderzähler und
+d=1 bei regulärem abgeschlossenem Thumbnail-Rendern,
+sonst d=0 beim Nullbild. Für die nächst erreichten
+Controllerprüfungen (ohne weitere Renderaufrufe) gilt:
+
+- Langsame Waffe: ((N+d) XOR Signatur) AND 3 = 0.
+- Suche bei verlorenem Homing-Ziel:
+  ((N+d) XOR Objektslot) AND 3 = 0.
+
+Beide sind nur die jeweilige Phasenbedingung, nicht die
+vollständige Aktion; insbesondere löscht der frühere
+Langsamkeitsguard bei erfüllten übrigen Bedingungen sofort
+und eine folgende Homing-Suche findet dann nicht statt.
+Bei N mod 4=3, Signatur mod 4=3, Slot mod 4=0
+wechselt das Paar der Phasenbedingungen von (ja, nein)
+zu (nein, ja). GameTime ist in beiden Speicherfällen
+identisch. Weder FrameCount noch FrameTime sind als solche
+im untersuchten Writer enthalten. Der Editor darf also
+nicht aus der gespeicherten Spielzeit eine eindeutige
+Homing-Phase rekonstruieren.
+
+**Ein totes Geschoss ist nicht automatisch ein freier
+Objektplatz.** Die Löschrunde liegt am Anfang von
+object_move_all, nicht an dessen Ende
+([OBJECT.C 1831–1859](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1831-L1859),
+[2034–2069](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2034-L2069)).
+Eine Waffe kann durch Restlebenszeit oder Homing-Abzug
+zur Löschung markiert werden
+([OBJECT.C 1918–1953, 1988–2003](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1988-L2003)).
+Die nächste Speichermöglichkeit liegt noch vor der
+nächsten Löschrunde. Wenn sie bis dahin nicht anders
+gelöscht/ersetzt wurde, hat sie weiterhin Typ 5, eine
+Signatur und gesetztes OF_SHOULD_BE_DEAD (Maske 0x02).
+Erst obj_delete ändert den Typ auf 255 und die Signatur
+auf -1; ein innerer Loch-Slot kann dennoch alte Bytes
+enthalten. Ein Slot oberhalb Highest_object_index
+wird gar nicht geschrieben. Der Writer schreibt alle
+Slots bis einschließlich dieses Index ungefiltert.
+Der Leser verknüpft auch die noch belegten markierten Slots
+neu; er rekonstruiert keine vollständige Laufzeithistorie.
+
+Der Editor muss die belegte, aber zur Löschung vorgemerkte
+Waffe, die noch unmarkierte Waffe mit Restlebenszeit null
+und den freien Slot unterscheiden. Negative Restlebenszeit
+bei einer markierten Waffe ist für sich genommen kein
+Korruptionsnachweis. Aus einem möglicherweise nicht
+mehr ausgeführten Controller folgt aber keine allgemeine
+Freigabe der restlichen strukturellen Daten.
+
+[Technischer Vertrag, Quellen und Reproduktion](../file-formats/D1_SAVE_OBSERVATION_BOUNDARY.md),
+[synthetischer Zeuge](../../modern/tools/verify_d1_save_observation_boundary.py),
+[PR #259](https://github.com/ixylon88/DescentMaster-Revival/pull/259).
+Lokal: 14 gepinnte Quellblobs samt Arbeitsdateien abgeglichen;
+sieben synthetische Slots (1852 Bytes mit Count), darunter
+zwei vorgemerkte Lebenszeitwerte -1, ein Nullwert, ein
+Loch und ein neu erzeugtes Sekundärgeschoss; 128
+Phasenpaare geprüft, bei 48 von 64 Ausgangstripeln ändert
+sich mindestens eine bedingte Phasenentscheidung. 128
+Vergleiche mit frisch kompiliertem C89-Trackingprädikat
+und zwei C89-Identitätsvergleiche (PENDING/FREE);
+bestehende Objekt-Tests 12.883 Prüfungen, null Fehler.
+GCC 14.2.0 mit UBSan, Python 3.12.16; auch der reine
+Python-Lauf bestanden. Keine echte Speicherdatei,
+Originalspiel- oder Port-Ausführung, keine Produktionsänderung.
+Als Nächstes zeitliche Snapshot-Felder von abgeleiteten
+Cache-Zuständen getrennt qualifizieren; keine Erfindung
+fehlender Laufzeithistorie.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
