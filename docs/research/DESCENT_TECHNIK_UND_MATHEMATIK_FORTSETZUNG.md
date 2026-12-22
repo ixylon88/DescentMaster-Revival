@@ -8915,6 +8915,137 @@ und ihren Einfluss auf die beiden globalen Zustandslabels
 untersuchen, insbesondere FLINCH/RECOIL, erzwungene Zustände
 und die Reihenfolge der späteren lokalen Labelzuweisungen.
 
+## PR #269 – Die Zustandsübergangstabelle der Roboter
+
+Die in PR #268 getrennten globalen Zustandslabels und lokalen
+Gelenk-/Geschützlabels haben noch eine weitere Steuerungsebene:
+Die Awareness-Tabelle bestimmt einen **neuen Zielzustand**, nicht
+unmittelbar die Bewegung, die tatsächlichen Gelenkwinkel oder
+einen Schuss. Die drei Eingaben sind Awareness A, aktueller
+Zustand C und bisheriger Zielzustand G.
+
+![Vier Awareness-Ebenen, jeweils 7 × 7 Zustandsübergänge](figures/d1-robot-state-table.svg)
+
+A=0 überspringt die Tabelle. Für A=1 bis 4 gibt es je sieben
+aktuelle und sieben Zielzustände. Die 196 Felder wurden direkt
+aus dem gepinnten Registered-D1-Quelltext extrahiert und mit
+einer unabhängig formulierten reduzierten Regel verglichen.
+Alle 28 Eingaben mit G=NONE liefern ERR; der Aufrufer ersetzt
+ERR durch REST. Bei A=4 ergeben alle übrigen 42 Felder FLIN.
+Bemerkenswert: Kein Feld liefert NONE oder SEARCH. SEARCH
+entsteht beispielsweise erst im späteren NONE-Dispatcher,
+bei der Initialisierung oder in einer separaten Chase-Regel.
+Häufigkeiten innerhalb der Tabelle sind keine
+Wahrscheinlichkeiten für den Spielverlauf.
+
+### Awareness ist keine Ereignischronik
+
+Die Namen der Stufen (1: Schuss in der Nähe, 2: Wandtreffer in
+der Nähe, 3: Zusammenstoß mit Spieler, 4: Waffentreffer am
+Roboter) beschreiben die ursprünglichen Ereignisarten, nicht
+zwangsläufig die Ursache des aktuellen Speicherwertes.
+
+* Bei erreichter später Sichtprüfung reicht volle Sicht
+  (V=2), um A=0 auf A=3 anzuheben – ohne Zusammenstoß und
+  **ohne den Timer zu setzen**.
+* Im Fluchtmodus genügt schon Sichtbarkeit V=1 oder V=2,
+  um aus A=0 ein A=4 zu machen, ohne Waffentreffer.
+  Das Platzieren einer Mine ist davon getrennt.
+* Die lokale Feueranforderung kann A=1 und T=3 s auch
+  bei bereits vorhandenem A=1 neu setzen; der globale
+  Ereignistransport erneuert dagegen nur bei einer höheren
+  Awareness-Stufe.
+* A=4 wird nach der Tabellenabfrage auf A=3 zurückgeführt,
+  T wird auf drei Sekunden gesetzt – selbst dann, wenn
+  die Abfrage ERR statt FLIN lieferte.
+
+Der Timer ist daher keine selbständige Aussage, ob ein
+Roboter aufmerksam ist. Beispiel: A=T=0, V=2, C=G=LOCK
+an der späten Prüfstelle ergibt A=3 bei T=0. Bei der nächsten
+erreichten Alterung kann daraus A=2 und T=2 s werden.
+Der historische Kommentar in AISTRUCT.H:239, der Timer 0
+mit fehlender Awareness gleichsetzt, ist somit zu eng;
+Kandidat für eine ergänzende historische Kommentarkorrektur.
+
+### Die Reihenfolge entscheidet
+
+![Ausgewählte Phasen eines KI-Besuchs und vorzeitige Ausstiege](figures/d1-robot-state-order.svg)
+
+Der erste SKIP_AI_COUNT-Ausstieg erfolgt vor der Alterung.
+Dagegen erfolgt die distanzabhängige Zeitscheibe **nach**
+Alterung, Animationsphase und Boss-Sonderbehandlung. Bei
+A<3 gelten die strikten Distanzgrenzen >100, >150 und >250
+mit Zeitgrenzen von <=0,5, <=1 und <=2 Sekunden; die
+Stationsausnahme (Rückweg zum Verstecksegment) hebt nur
+die ersten beiden auf. A>=3 umgeht diese Zeitscheibe.
+Der später erst durch Sicht angehobene Awareness-Wert
+macht einen bereits übersprungenen Besuch nicht rückwirkend
+vollständig. Beim Durchlaufen der Zeitscheibe wird der
+Verarbeitungszeitmesser objektabhängig versetzt.
+
+Ein Festkomma-Zeuge mit F=1092 (ca. 1/60 s) zeigt den
+Unterschied von genau einem rohen Timertick: A=4 und
+C=G=LOCK. Bei T=F altert A vor der Tabellenphase auf 3;
+das Ziel bleibt LOCK. Bei T=F+1 erreicht A=4 die Tabelle;
+das Ziel wird FLIN, A=3 und T=3 s. Dies ist ein isoliertes
+Modell bei erreichtem Pfad, keine vollständige Spielsimulation.
+
+Auch der Boss-Sonderfall ist eine Frage der Reihenfolge:
+Bossklasse 1 und 2 ersetzen vorhandene FLIN-Labels
+vor der späteren Tabelle durch FIRE. Eine spätere
+A=4-Tabellenabfrage kann trotzdem erneut FLIN als Ziel
+schreiben. Das belegt keine tatsächlich abgespielte
+Zusammenzuck-Animation. Die Geschützlabels werden erst
+nach der Tabelle auf FIRE gesetzt (nur echte Geschütze,
+nicht die Restgruppe). Ist N<0 und G=FIRE, kann C ohne
+vollständige Animation ebenfalls auf FIRE gesetzt werden.
+Andererseits kann der noch spätere REST-Dispatcher bei
+N<=0, V!=0 und C=G=REST erstmals G=FIRE schreiben:
+Die Geschützlabels müssen dann noch nicht FIRE sein.
+Alle drei Ebenen können also legitim voneinander abweichen.
+
+### Eine statische Grenzabweichung
+
+Die historische Debug-Abfrage lässt mit AIS_MAX=8 den
+Wert 7 als aktuellen oder Zielzustand zu, obwohl die
+jeweilige Tabellenachse nur sieben Einträge (0–6) besitzt.
+Die beiden vorzeichenbehafteten Indizes haben dort zudem
+keine explizite untere Grenze. ERR=7 ist ein Rückgabesentinel
+und wird im normalen Tabellenpfad vor Speicherung ersetzt.
+Das ist eine statisch belegte unzureichende Indexabsicherung,
+kein Nachweis eines regulär erzeugten fehlerhaften Spielstands.
+Der bestehende C89-Kern weist aktive rohe Zustandswerte ab
+7 und Awareness-Werte ab 5 bereits zurück. Keine zusätzliche
+Schreibfreigabe, keine neue Verwerfung, keine Engine-Änderung.
+
+### Quellen, Reproduktion und Umfang
+
+[PR #269](https://github.com/ixylon88/DescentMaster-Revival/pull/269),
+[technischer Vertrag mit exakten Quellen und reduzierten Regeln](../file-formats/D1_ROBOT_STATE_TRANSITIONS.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-robot-state-transition-table-and-phase-ordering).
+Originalquelle gepinnt auf `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`:
+[AI.C:480–534](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L480-L534),
+[AI.C:2920–3045](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2920-L3045),
+[AI.C:3182–3218](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3182-L3218),
+[AI.C:3384–3533](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3384-L3533).
+
+Lokal bestanden: acht geprüfte Quellblobs samt Arbeitsdateien,
+196 Tabellenfelder, 52.920 Kombinationen des erreichten
+Endabschnitts im Vergleich der beiden Tabellenformulierungen,
+explizite Zeugen der Phasenreihenfolge, 810 Zeitscheiben-
+und 1.260 Feueranforderungs-Grenzfälle. Zweiter Lauf zusätzlich
+65.536 rohe C/G-Bytepaare und 512 aktive/inaktive Awareness-
+Bytefälle mit dem vorhandenen C89-Prüfer; Eingaben unverändert.
+Python 3.12.16; GCC 14.2.0 mit strengem C89 und UBSan.
+Zwei SVGs gerendert und visuell geprüft. Keine Ausführung der
+historischen Gesamt-KI, keine Originalressourcen, keine
+Spielstände und kein Port-Laufzeittest.
+
+Nächster Schritt: Die Verhaltensklassen AIB und die dynamischen
+Bewegungsmodi AIM getrennt von den hier untersuchten
+Zustandslabels AIS analysieren – insbesondere Flucht,
+Verfolgung, Stationsrückkehr, Versteck und Pfadwechsel.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

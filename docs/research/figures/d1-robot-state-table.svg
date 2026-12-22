@@ -1,0 +1,481 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850">
+<rect width="1200" height="850" rx="18" fill="#f8fafc"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+<text x="30" y="40" font-size="28" font-weight="700" text-anchor="start">Die KI-Zustandsübergangstabelle: 4 × 7 × 7</text>
+<text x="30" y="67" font-size="17" font-weight="400" text-anchor="start">Zeile = aktueller Zustand · Spalte = Zielzustand · Zelle = neuer Zielzustand</text>
+<rect x="30" y="90" width="550" height="315" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="48" y="118" font-size="20" font-weight="700" text-anchor="start">1 – Schuss in der Nähe</text>
+<text x="159" y="151" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="95" y="178" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="216" y="151" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="95" y="210" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="273" y="151" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="95" y="242" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="330" y="151" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="95" y="274" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="387" y="151" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="95" y="306" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="444" y="151" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="95" y="338" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="501" y="151" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<text x="95" y="370" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="160" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="180" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="160" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="180" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="160" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="180" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="160" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="180" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="192" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="212" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="192" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="212" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="192" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="212" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="192" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="212" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="224" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="244" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="224" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="244" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="224" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="244" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="224" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="244" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="256" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="276" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="256" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="276" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="256" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="276" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="256" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="276" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="288" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="308" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="288" width="52" height="29" rx="4" fill="#e0e7ff" stroke="#dae2ec"/>
+<text x="216" y="308" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<rect x="247" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="387" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="418" y="288" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="308" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="288" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="308" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="320" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="340" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="320" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="216" y="340" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="247" y="320" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="273" y="340" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="304" y="320" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="330" y="340" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="361" y="320" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="340" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="320" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="340" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="320" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="340" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="352" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="372" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="352" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="372" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="352" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="372" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="352" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="501" y="372" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="610" y="90" width="550" height="315" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="628" y="118" font-size="20" font-weight="700" text-anchor="start">2 – Treffer in der Nähe</text>
+<text x="739" y="151" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="675" y="178" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="796" y="151" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="675" y="210" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="853" y="151" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="675" y="242" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="910" y="151" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="675" y="274" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="967" y="151" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="675" y="306" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="1024" y="151" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="675" y="338" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="1081" y="151" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<text x="675" y="370" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="160" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="180" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="160" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="180" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="160" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="180" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="160" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="180" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="160" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="1081" y="180" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="192" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="212" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="192" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="212" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="192" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="212" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="192" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="212" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="192" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="1081" y="212" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="224" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="244" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="224" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="244" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="224" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="244" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="224" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="244" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="224" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="1081" y="244" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="256" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="276" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="256" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="276" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="256" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="276" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="256" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="276" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="256" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="1081" y="276" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="288" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="308" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="288" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="967" y="308" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="998" y="288" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="308" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="288" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="308" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="320" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="340" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="320" width="52" height="29" rx="4" fill="#e0e7ff" stroke="#dae2ec"/>
+<text x="796" y="340" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<rect x="827" y="320" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="340" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="320" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="340" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="320" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="967" y="340" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="998" y="320" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="340" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="320" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="1081" y="340" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="352" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="372" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="796" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="827" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="853" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="884" y="352" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="910" y="372" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="941" y="352" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="372" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="352" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1024" y="372" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="1055" y="352" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="1081" y="372" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="30" y="425" width="550" height="315" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="48" y="453" font-size="20" font-weight="700" text-anchor="start">3 – Zusammenstoß / Sicht</text>
+<text x="159" y="486" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="95" y="513" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="216" y="486" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="95" y="545" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="273" y="486" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="95" y="577" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="330" y="486" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="95" y="609" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="387" y="486" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="95" y="641" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="444" y="486" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="95" y="673" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="501" y="486" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<text x="95" y="705" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="495" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="515" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="495" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="515" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="495" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="515" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="495" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="515" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="495" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="515" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="495" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="515" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="527" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="547" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="527" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="547" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="527" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="547" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="527" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="547" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="527" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="547" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="527" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="547" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="559" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="579" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="559" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="579" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="559" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="579" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="559" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="579" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="559" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="579" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="559" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="579" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="591" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="611" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="591" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="611" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="591" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="611" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="591" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="611" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="591" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="611" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="591" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="611" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="623" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="643" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="216" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="247" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="273" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="304" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="330" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="361" y="623" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="387" y="643" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="418" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="444" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="475" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="501" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="133" y="655" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="675" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="655" width="52" height="29" rx="4" fill="#e0e7ff" stroke="#dae2ec"/>
+<text x="216" y="675" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<rect x="247" y="655" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="675" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="655" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="675" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="655" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="387" y="675" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="418" y="655" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="675" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="655" width="52" height="29" rx="4" fill="#ddd6fe" stroke="#dae2ec"/>
+<text x="501" y="675" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="133" y="687" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="159" y="707" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="190" y="687" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="216" y="707" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="247" y="687" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="273" y="707" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="304" y="687" width="52" height="29" rx="4" fill="#dbeafe" stroke="#dae2ec"/>
+<text x="330" y="707" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<rect x="361" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="387" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="418" y="687" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="444" y="707" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="475" y="687" width="52" height="29" rx="4" fill="#bbf7d0" stroke="#dae2ec"/>
+<text x="501" y="707" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<rect x="610" y="425" width="550" height="315" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="628" y="453" font-size="20" font-weight="700" text-anchor="start">4 – Robotertreffer-Awareness</text>
+<text x="739" y="486" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="675" y="513" font-size="16" font-weight="700" text-anchor="middle">N</text>
+<text x="796" y="486" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="675" y="545" font-size="16" font-weight="700" text-anchor="middle">R</text>
+<text x="853" y="486" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="675" y="577" font-size="16" font-weight="700" text-anchor="middle">S</text>
+<text x="910" y="486" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="675" y="609" font-size="16" font-weight="700" text-anchor="middle">L</text>
+<text x="967" y="486" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="675" y="641" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<text x="1024" y="486" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="675" y="673" font-size="16" font-weight="700" text-anchor="middle">Fi</text>
+<text x="1081" y="486" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<text x="675" y="705" font-size="16" font-weight="700" text-anchor="middle">Re</text>
+<rect x="713" y="495" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="515" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="495" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="515" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="527" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="547" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="527" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="547" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="559" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="579" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="559" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="579" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="591" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="611" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="591" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="611" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="623" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="643" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="623" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="643" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="655" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="675" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="655" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="675" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="713" y="687" width="52" height="29" rx="4" fill="#e2e8f0" stroke="#dae2ec"/>
+<text x="739" y="707" font-size="16" font-weight="700" text-anchor="middle">!</text>
+<rect x="770" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="796" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="827" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="853" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="884" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="910" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="941" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="967" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="998" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1024" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="1055" y="687" width="52" height="29" rx="4" fill="#fde5ab" stroke="#dae2ec"/>
+<text x="1081" y="707" font-size="16" font-weight="700" text-anchor="middle">Fl</text>
+<rect x="30" y="772" width="32" height="28" rx="5" fill="#e0e7ff" stroke="#cbd5e1"/>
+<text x="46" y="792" font-size="15" font-weight="700" text-anchor="middle">R</text>
+<text x="69" y="791" font-size="14" font-weight="400" text-anchor="start">Ruhe</text>
+<rect x="220" y="772" width="32" height="28" rx="5" fill="#dbeafe" stroke="#cbd5e1"/>
+<text x="236" y="792" font-size="15" font-weight="700" text-anchor="middle">L</text>
+<text x="259" y="791" font-size="14" font-weight="400" text-anchor="start">Fixieren</text>
+<rect x="410" y="772" width="32" height="28" rx="5" fill="#fde5ab" stroke="#cbd5e1"/>
+<text x="426" y="792" font-size="15" font-weight="700" text-anchor="middle">Fl</text>
+<text x="449" y="791" font-size="14" font-weight="400" text-anchor="start">Zusammenzucken</text>
+<rect x="600" y="772" width="32" height="28" rx="5" fill="#bbf7d0" stroke="#cbd5e1"/>
+<text x="616" y="792" font-size="15" font-weight="700" text-anchor="middle">Fi</text>
+<text x="639" y="791" font-size="14" font-weight="400" text-anchor="start">Feuer</text>
+<rect x="790" y="772" width="32" height="28" rx="5" fill="#ddd6fe" stroke="#cbd5e1"/>
+<text x="806" y="792" font-size="15" font-weight="700" text-anchor="middle">Re</text>
+<text x="829" y="791" font-size="14" font-weight="400" text-anchor="start">Rückstoß</text>
+<rect x="980" y="772" width="32" height="28" rx="5" fill="#e2e8f0" stroke="#cbd5e1"/>
+<text x="996" y="792" font-size="15" font-weight="700" text-anchor="middle">!</text>
+<text x="1019" y="791" font-size="14" font-weight="400" text-anchor="start">Fehler → Ruhe</text>
+<text x="30" y="825" font-size="16" font-weight="400" text-anchor="start">N = NONE, S = SEARCH. Beide kommen als Eingaben vor, aber niemals als Tabellenausgabe.</text>
+</g></svg>
