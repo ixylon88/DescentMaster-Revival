@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="654" viewBox="0 0 1080 654">
+  <title>Homing: bedingte Erreichbarkeit von Grenzfällen</title>
+  <desc>Vergleich der gegenläufigen Geschwindigkeit mit der Blickrichtung, drei benachbarte FrameTime-Werte nahe dem Pol und vier Intervalle der exakten Berechnung. Keine Spielverlaufsprüfung.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334e68"/></marker>
+    <style>text{font-family:Arial,sans-serif;fill:#20354b}.h{font-size:27px;font-weight:bold}.sub{font-size:17px;font-weight:bold}.body{font-size:15px}.small{font-size:13px}.num{font-size:22px;font-weight:bold}.a{fill:#eaf3ff;stroke:#9db6d2}.g{fill:#eaf7ed;stroke:#95bea2}.y{fill:#fff4d6;stroke:#d9af66}.line{stroke:#334e68;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1080" height="654" fill="#fff"/>
+  <text x="25" y="34" class="h">Homing: Welche Grenzfälle erreicht die lokale Rechnung?</text>
+  <text x="25" y="57" class="body">Synthetische Zustände; Zielidentität, Sichtbarkeit und Spielverlauf nicht nachgewiesen.</text>
+  <rect x="25" y="76" width="1030" height="158" rx="14" class="a"/>
+  <text x="43" y="103" class="sub">A · Gegenläufige Flugrichtung, aber Ziel vor der Rakete</text>
+  <line x1="185" y1="164" x2="285" y2="164" class="line"/>
+  <text x="199" y="150" class="body">f, Ziel +z</text>
+  <line x1="185" y1="164" x2="80" y2="164" class="line"/>
+  <text x="75" y="150" class="body">v: −z</text>
+  <circle cx="185" cy="164" r="6" fill="#326eb3"/>
+  <text x="57" y="209" class="body">Retention-Dot = Q: bestanden</text>
+  <path d="M325 165 H374" class="line"/>
+  <rect x="385" y="124" width="292" height="86" rx="10" class="g"/>
+  <text x="402" y="150" class="sub">Lenkung: u + t = 0</text>
+  <text x="402" y="174" class="body">v nach Skalierung = 0</text>
+  <text x="402" y="194" class="body">zusätzlicher Zeitabzug = 4F</text>
+  <path d="M685 165 H727" class="line"/>
+  <rect x="737" y="124" width="298" height="86" rx="10" class="g"/>
+  <text x="754" y="150" class="sub">Orientierung: b = f + 0</text>
+  <text x="754" y="174" class="body">Kein Nullvektor im Matrixaufbau</text>
+  <text x="754" y="194" class="body">Alte axiale Basis rekonstruiert</text>
+  <rect x="25" y="250" width="1030" height="280" rx="14" class="a"/>
+  <text x="43" y="278" class="sub">B · Nahpol: exakt senkrechter Start, Ziel-Dot 65534</text>
+  <text x="43" y="300" class="body">f=(0,Q,0), v nach Lenkung=(16,524292,16); Q=65536</text>
+  <g>
+    <rect x="45" y="316" width="313" height="116" rx="10" class="g"/>
+    <text x="61" y="341" class="sub">F = 1023</text>
+    <text x="61" y="365" class="body">b=(1,131008,1)</text>
+    <text x="61" y="386" class="body">f neu=(0,Q,0)</text>
+    <text x="61" y="414" class="num">Länge rechts = 1</text>
+    <rect x="382" y="316" width="313" height="116" rx="10" class="y"/>
+    <text x="398" y="341" class="sub">F = 1024</text>
+    <text x="398" y="365" class="body">b=(2,131072,2)</text>
+    <text x="398" y="386" class="body">f neu=(1,Q,1)</text>
+    <text x="398" y="414" class="num">Länge rechts = √2</text>
+    <rect x="719" y="316" width="316" height="116" rx="10" class="g"/>
+    <text x="735" y="341" class="sub">F = 1025</text>
+    <text x="735" y="365" class="body">b=(2,131136,2)</text>
+    <text x="735" y="386" class="body">f neu=(0,Q,0)</text>
+    <text x="735" y="414" class="num">Länge rechts = 1</text>
+  </g>
+  <text x="43" y="458" class="body">Alle 12.672 rohen F-Werte desselben Eingabepaars (Intervallgrenzen inklusiv):</text>
+  <g>
+    <rect x="45" y="470" width="239" height="44" rx="7" class="g"/><text x="164" y="488" text-anchor="middle" class="body">436–1023</text><text x="164" y="505" text-anchor="middle" class="small">588 · Länge 1</text>
+    <rect x="294" y="470" width="239" height="44" rx="7" class="y"/><text x="413" y="488" text-anchor="middle" class="body">1024</text><text x="413" y="505" text-anchor="middle" class="small">1 · Länge √2</text>
+    <rect x="543" y="470" width="239" height="44" rx="7" class="g"/><text x="662" y="488" text-anchor="middle" class="body">1025–1535</text><text x="662" y="505" text-anchor="middle" class="small">511 · Länge 1</text>
+    <rect x="792" y="470" width="243" height="44" rx="7" class="y"/><text x="913" y="488" text-anchor="middle" class="body">1536–13107</text><text x="913" y="505" text-anchor="middle" class="small">11.572 · Länge √2</text>
+  </g>
+  <rect x="25" y="546" width="1030" height="84" rx="14" class="y"/>
+  <text x="43" y="573" class="sub">C · Lebenszeitgrenze (Gegenrichtungsbeispiel)</text>
+  <text x="43" y="598" class="body">L − F &lt; 0 → keine Lenkung</text>
+  <text x="346" y="598" class="body">sonst Lenkung + Matrix → L − 5F &lt; 0?</text>
+  <text x="733" y="598" class="body">Ja: keine normale Physik</text>
+  <text x="43" y="618" class="small">L − 5F = 0: nicht abgelaufen. Andere Löschgründe und Explosionsnebenwirkungen separat.</text>
+</svg>
