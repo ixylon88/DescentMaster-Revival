@@ -6984,6 +6984,134 @@ ebenfalls bestanden. Kein C89-Produktionspfad geändert,
 keine neue Validierung oder Schreibfreigabe. Keine
 Originalspiel-/Privatdatenprüfung; CI separat.
 
+### Die Homing-Ausrichtung: Geschwindigkeit, Zeit und Matrix (PR #256)
+
+[PR #256](https://github.com/ixylon88/DescentMaster-Revival/pull/256)
+schließt unmittelbar an die Lenk- und Retention-Rechenzeugen von
+PR #254 und #255 an. Flugrichtung und sichtbare Blickrichtung sind
+verschiedene Zustände. Die vorherige Beschreibung der Ausrichtung
+zur Geschwindigkeit wird hier präzisiert: Nicht nur deren Richtung,
+sondern auch deren Betrag geht in den Matrixaufbau ein.
+
+**Überraschung im Quelltext.** Der an die Ausrichtungsroutine
+übergebene Vektor wird im Kommentar als normalisiert beschrieben,
+aber der Controller skaliert ihn zuvor mit der Geschwindigkeit.
+Zwischen dieser Skalierung und dem Aufruf findet keine weitere
+Normierung statt. Das gilt im Zweig mit bereits ausgewähltem Ziel
+und Polygon-Rendertyp aus der Waffenressource, vor späterer
+Geschwindigkeitsbegrenzung und Physik.
+[LASER.C 967–1008](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L967-L1008),
+[889–906](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L889-L906),
+Blob `4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647`.
+
+Sei Q=65536, F die rohe FrameTime, f der bisherige
+Vorwärtsvektor und v die bereits skalierte Geschwindigkeit.
+Komponentenweise wird zunächst berechnet:
+
+    b_i = f_i + floor(v_i * 8F / Q).
+
+Danach erfolgt die Quick-Normalisierung von b und der Neuaufbau
+der Orientierungsmatrix nur anhand des neuen Vorwärtsvektors.
+Für ideal euklidisch normierte Richtungen und den Winkel theta
+zwischen f und v ist der Drehwinkel anschaulich
+
+    phi = atan2(w * sin(theta), 1 + w * cos(theta)),
+    w = 8 * Delta t * Geschwindigkeitsbetrag.
+
+Die Formel illustriert den Einfluss von Zeit und Betrag, ersetzt
+aber nicht die diskrete Festkommarechnung. Bei F=1092 (~60 Hz),
+f=(0,0,Q) und v=(sQ,0,0) ergibt der Rechenzeuge:
+
+| Betrag s | b.x, b.z (roh) | Drehwinkel |
+|---:|---|---:|
+| 1 | 8736, 65536 | 7,592506° |
+| 8 | 69888, 65536 | 46,840714° |
+| 20 | 174720, 65536 | 69,440169° |
+
+Der Betrag 1 ist ein illustrativer Einheitsvektor, keine
+Behauptung über eine im Spiel erreichbare Waffengeschwindigkeit.
+Eine Portierung, die hier nur die normierte Richtung einsetzt,
+ändert das Ergebnis der blendenden Vektoraddition.
+
+![Einfluss von Betrag und Zeit, getrennte Winkel zur Zielrichtung und Sonderfälle der Matrix](figures/d1-homing-visual-orientation.svg)
+
+**Gekoppelte Richtungs- und Ausrichtungsrechnung.** Wir verwenden
+wie in PR #255 die Einfachaddition mit festem Zielversatz,
+diesmal in der x/z-Ebene, und führen zusätzlich pro Besuch
+den Matrixaufbau aus. Anfangs v=(0,0,8Q), f=(0,0,Q),
+Zielversatz (Q,0,0), Höchstgeschwindigkeit 8Q. Gleiches
+Zeitintervall: 4369 rohe Zeiteinheiten (~0,067 s).
+
+| Nominale Rate | Besuche | Restwinkel Flugrichtung | Restwinkel Blickrichtung |
+|---:|---:|---:|---:|
+| 15 Hz | 1 | 45,000000° | 52,901039° |
+| 30 Hz | 2 | 22,833467° | 34,613483° |
+| 60 Hz | 4 | 5,375858° | 16,357668° |
+| 120 Hz | 8 | 0,324950° | 6,233604° |
+| 150 Hz | 10 | 0,080372° | 4,752751° |
+
+Die sichtbare Ausrichtung hinkt in diesem Modell der
+Flugrichtung hinterher; selbst bei konstant gehaltenem
+Geschwindigkeitsvektor ergeben die verschiedenen Zeitpartitionen
+unterschiedliche Blickrichtungen. Die Ausrichtung ist nicht
+bloß optischer Natur: Die Retention-Prüfung verwendet den
+Vorwärtsvektor der Orientierung, nicht den Geschwindigkeitsvektor
+([LASER.C 514–524](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L514-L524)).
+Eine veränderte Orientierung kann daher auch spätere
+Zieleignung beeinflussen. Die Zielauswahl, Bewegung des Ziels,
+Positionsfortschreibung, Kollision, Alterung und spätere Physik
+sind in diesem konditionalen Modell nicht simuliert.
+
+**Matrix und Sonderfälle.** Die bereits schnell normierte
+Richtung wird nochmals gewöhnlich normiert (DOS-Integerwurzel).
+Für den dadurch erhaltenen Vorwärtsvektor z verwendet der
+Nur-Vorwärts-Matrixaufbau außerhalb der exakt senkrechten
+Richtung den normalisierten Rechtsvektor (z.z,0,-z.x)
+und berechnet oben=z×rechts ohne abschließende eigenständige
+Normierung. Die alten Rechts- und Obenvektoren werden nicht
+übergeben; die vorherige Rollorientierung wird nicht erhalten.
+[VECMAT.ASM 585–657](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L585-L657),
+[1079–1133](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L1079-L1133),
+Blob `7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4`;
+[FIX.ASM 1163–1323](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.ASM#L1163-L1323),
+Blob `b7d5498fdd115669902d87ad84b7833f72abf0ac`.
+
+Zwei konstruktive Grenzbeispiele:
+
+- Bei f=(0,0,Q) und v=(0,0,-8Q) ist b.z=Q-64F.
+  Für F=1023, 1024, 1025 ergibt sich +64, 0, -64.
+  Die beiden Nichtnullfälle erzeugen entgegengesetzte
+  Vorwärtsrichtungen; im Nullfall wird vor den Matrixschreibungen
+  abgebrochen, also keine neue Basis rekonstruiert. Ob dieser
+  Zustand im Controller tatsächlich erreichbar ist, bleibt offen.
+- Bei direkter Übergabe von q=(1,Q,1) an den Nur-Vorwärts-Aufbau
+  ist die gerundete horizontale Länge des Rechtsvektor-Saates
+  (1,0,-1) genau 1. Er liefert daher rechts=(Q,0,-Q),
+  oben=(-Q,2,-Q), z=(1,Q,1). Rechts hat Länge sqrt(2)
+  statt 1. Exakt senkrecht wählt die Routine einen eigenen
+  Achsenfall mit Einheitsvektoren. Die numerische Empfindlichkeit
+  nahe der Senkrechten ist ein konditionaler Festkommabefund,
+  keine nachgewiesene Spielstandkorruption.
+
+Damit ist auch für diese Matrix kein bedingungsloses
+Orthonormalitätskriterium gerechtfertigt, ohne erreichbare
+Zustände und den jeweiligen Konstruktionspfad zu berücksichtigen.
+
+[Technische Details, Rohwerte, Reproduktion](../file-formats/D1_HOMING_VISUAL_ORIENTATION.md),
+[Rechenzeuge](../../modern/tools/verify_d1_homing_visual_orientation.py).
+Lokal: 15 isolierte und fünf gekoppelte Zeitpartitionsergebnisse,
+drei Betragsbeispiele, drei Gegenrichtungszeiten, beide
+senkrechten Richtungen, Null und Nahpol sowie 5000 beschränkte
+Vektorbesuche. 112.529 Vergleiche der Einzeloperationen gegen
+frisch kompilierten C89-Kern (GCC 14.2/UBSan, Python 3.12.16),
+15.214 unabhängige Integerwurzel-Modellvergleiche und 14
+geprüfte Originalquellblobs samt Arbeitsdateien.
+Der reine Python-Lauf und der vorhandene
+Orientierungs-Normalisierungszeuge (165.906 Wurzel- und
+12.022 Basis-Modellfälle) sind ebenfalls bestanden.
+Weder Produktionscode noch Schreibfreigabe verändert;
+kein Originalspiel- oder privater Spielstandtest. CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
