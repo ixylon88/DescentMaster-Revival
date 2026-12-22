@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650">
+ <defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker>
+  <marker id="gray" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker>
+ </defs>
+ <rect width="1040" height="650" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+  <text x="35" y="40" font-size="24" font-weight="bold">Zielberechnung: zwei Zweige, dieselbe Richtung</text>
+  <text x="35" y="68" font-size="15" fill="#475569">D1 Registered · nach den früheren Feuerprüfungen · Q = 65 536</text>
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)">
+   <path d="M475 144 V164"/>
+   <path d="M330 220 H176 V355"/>
+   <path d="M620 220 H722 V260"/>
+   <path d="M722 323 V350"/>
+   <path d="M176 415 V464 H475 V480"/>
+   <path d="M722 430 V464 H475 V480"/>
+   <path d="M475 545 V564"/>
+  </g>
+  <path d="M860 390 H909 V465" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" fill="none" marker-end="url(#gray)"/>
+  <rect x="260" y="85" width="430" height="59" rx="12" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="475" y="109" font-size="17" font-weight="bold" text-anchor="middle">Ziel T = B + Streuung</text>
+  <text x="475" y="131" font-size="14" text-anchor="middle">3 Zufallswerte für x, y, z</text>
+  <path d="M475 164 L620 220 L475 276 L330 220 Z" fill="#fef3c7" stroke="#b48b38" stroke-width="1.5"/>
+  <text x="475" y="206" text-anchor="middle" font-size="15" font-weight="bold">4. Zufallswert</text>
+  <text x="475" y="227" text-anchor="middle" font-size="16">r &gt; 16 384?</text>
+  <text x="475" y="247" text-anchor="middle" font-size="12">0 … 32 767</text>
+  <text x="194" y="205" font-size="14" font-weight="bold">Ja · 16 383 Werte</text>
+  <text x="644" y="205" font-size="14" font-weight="bold">Nein · 16 385 Werte</text>
+  <rect x="55" y="355" width="242" height="60" rx="11" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="176" y="379" font-size="16" font-weight="bold" text-anchor="middle">Direktes Zielen</text>
+  <text x="176" y="400" font-size="14" text-anchor="middle">T − G</text>
+  <rect x="590" y="260" width="264" height="63" rx="11" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="722" y="282" font-size="16" font-weight="bold" text-anchor="middle">Vorhalteversuch</text>
+  <text x="722" y="305" font-size="15" text-anchor="middle">T − T = (0, 0, 0)</text>
+  <path d="M722 350 L860 390 L722 430 L584 390 Z" fill="#fef3c7" stroke="#b48b38" stroke-width="1.5"/>
+  <text x="722" y="387" text-anchor="middle" font-size="14" font-weight="bold">Alle 3 Tests wahr?</text>
+  <text x="722" y="405" text-anchor="middle" font-size="13">abs(0 &lt; Q) = 1</text>
+  <text x="734" y="452" font-size="14" font-weight="bold" fill="#166534">Immer ja</text>
+  <text x="870" y="382" font-size="13" fill="#64748b">Nie</text>
+  <rect x="815" y="465" width="190" height="82" rx="10" fill="#e2e8f0" stroke="#64748b" stroke-dasharray="6 4"/>
+  <text x="910" y="486" text-anchor="middle" font-size="14" font-weight="bold" fill="#475569">Unerreichbar</text>
+  <text x="910" y="506" text-anchor="middle" font-size="12" fill="#475569">Waffengeschwindigkeit</text>
+  <text x="910" y="522" text-anchor="middle" font-size="12" fill="#475569">× FrameTime</text>
+  <text x="910" y="538" text-anchor="middle" font-size="12" fill="#475569">Vorhalteformel</text>
+  <rect x="290" y="480" width="370" height="65" rx="12" fill="#dcfce7" stroke="#79bd93"/>
+  <text x="475" y="505" text-anchor="middle" font-size="17" font-weight="bold">Quick-Normalisierung von T − G</text>
+  <text x="475" y="529" text-anchor="middle" font-size="14">G = Weltposition des Geschützes</text>
+  <rect x="290" y="565" width="370" height="48" rx="11" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="475" y="595" text-anchor="middle" font-size="15" font-weight="bold">Startversuch (kein Trefferbeweis)</text>
+  <text x="35" y="636" font-size="13" fill="#475569">Die vierte Zufallsziehung bleibt erhalten – auch auf höchster Schwierigkeit.</text>
+ </g>
+</svg>

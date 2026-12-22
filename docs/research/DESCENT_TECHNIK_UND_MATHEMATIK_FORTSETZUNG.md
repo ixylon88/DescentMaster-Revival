@@ -8397,6 +8397,136 @@ Nächster Schritt: Waffen-Zielberechnung der Roboter,
 Schwierigkeitsstreuung und beabsichtigtes versus tatsächlich
 erreichtes Vorhalten bei Spielerbewegung.
 
+## Roboterschüsse: Streuung, Geschützposition und unerreichbares Vorhalten (PR #266)
+
+Nach der Untersuchung des gemeinsamen Robotergedächtnisses betrachten
+wir den Moment, in dem ein Roboter eine Schussrichtung berechnet.
+Eine wichtige Unterscheidung: Nicht unbedingt die tatsächliche
+Spielerposition, sondern `Believed_player_pos` ist der Ausgangspunkt.
+Und auch diese Zielberechnung allein garantiert noch keinen Schuss.
+
+### Geschützposition und räumliche Streuung
+
+Das Geschütz sitzt in der Regel nicht im Objektzentrum; es kann zu
+einem animierten Submodell gehören. `calc_gun_point` beginnt beim
+lokalen Geschützpunkt, durchläuft die Elternkette mit transponierten
+Animationsmatrizen und addiert die jeweiligen Submodell-Offsets.
+Am Ende kommen die Objektorientierung (transponiert) und die
+Weltposition des Roboters hinzu. Der resultierende Punkt G ist
+der Ausgangspunkt der eigentlichen Zielrichtung.
+
+![Seitliches Geschütz und abstandsabhängige Winkelstreuung](figures/d1-robot-aim-geometry.svg)
+
+Sei Q=65536, B die geschätzte Position, D=0…4 die Schwierigkeit
+und k=4−D. Je Raumachse verwendet der Code einen Zufallswert
+r_i aus 0…32767. Im 16.16-Rohwert ist der gestreute Zielpunkt
+
+    T_i = B_i + 4 k (r_i − 16384)
+
+Die Streuung liegt also in einem achsenparallelen Quader
+und nicht in einem Winkelkegel. Dabei besteht eine kleine echte
+Asymmetrie der diskreten Zahlenwerte: Die negative Grenze beträgt
+−kQ, die positive k(Q−4). Für gleichverteilte Einzelwerte
+wäre der Mittelwert −2k Rohwerteinheiten; eine tatsächliche
+Gleichverteilung oder Unabhängigkeit des DOS-Zufallsgenerators
+wird hier nicht behauptet.
+
+| Schwierigkeit D | kleinster Offset (raw) | größter Offset (raw) | nominale räumliche Halbbreite |
+|---:|---:|---:|---:|
+| 0 | −262144 | 262128 | 4 |
+| 1 | −196608 | 196596 | 3 |
+| 2 | −131072 | 131064 | 2 |
+| 3 | −65536 | 65532 | 1 |
+| 4 | 0 | 0 | 0 |
+
+Beispiel: B=(L,0,0), G=(0,0,0), ein seitlicher Offset −4.
+Der ideale Winkel atan2(−4,L) beträgt bei L=10 rund −21,80°,
+bei L=40 nur −5,71°, bei L=100 −2,29°. Es sind mathematische
+Beispiele, keine gemessenen Trefferquoten. Bei G=(0,2,0),
+B=(10,0,0) und ohne Streuung liefert der verwendete
+Quick-Normalisierer die Richtung (60963,−12192,0) roh;
+vom Zentrum aus wäre sie (65536,0,0). Der seitliche Strahl
+parallel zur Blickrichtung würde dagegen am Ziel vorbeigehen.
+
+### Was aus dem geplanten Vorhalten wurde
+
+Der Kommentar in AI.C beschreibt zwei etwa gleich häufige
+Zweige: direkt auf den Spieler schießen oder seine Bewegung
+vorhersagen. Die vierte Zufallsziehung wählt tatsächlich
+zwischen zwei Codepfaden. Aber im zweiten wird der gestreute
+Zielpunkt **von sich selbst abgezogen**:
+
+    delta = T − T = (0,0,0)
+
+Zusätzlich steht das `abs` in den drei nachfolgenden
+Bedingungen um einen booleschen Vergleich statt um die
+Vektorkomponente. Weil alle drei Komponenten null sind,
+ist jede Bedingung wahr (abs(0 < Q)=1). Daher wird auch auf
+diesem Pfad die direkte Zielrichtung berechnet. Der Zweig
+mit Waffengeschwindigkeit und FrameTime ist unerreichbar.
+
+![Zwei Zufallspfade, dieselbe Zielrichtung und unerreichbare Vorhalteformel](figures/d1-robot-aim-branches.svg)
+
+Alle 32.768 möglichen vierten Zufallswerte geprüft:
+16.383 ergeben den direkten Zweig, 16.385 den Rückfallzweig,
+kein einziger erreicht die Vorhalteformel. Beide geben
+für dieselben ersten drei Zufallswerte exakt denselben
+Quick-normalisierten Vektor T−G aus. Auch auf der höchsten
+Schwierigkeit werden die vier Werte gezogen, obwohl
+die Zielstreuung null ist. Ein Wegoptimieren der vierten
+Ziehung würde den späteren Zufallsablauf verändern.
+
+Das ist ein Befund über die veröffentlichte D1-Quelle,
+kein Beweis für identisches Verhalten aller DOS-Binaries,
+D2 oder Ports. Der Spieler kann sich natürlich zwischen
+Aufrufen bewegen; zielsuchende Projektile können ihre
+Richtung später ändern. Das gesamte Kampfverhalten ist
+dadurch nicht als framerateunabhängig nachgewiesen.
+
+### Berechnete Richtung ≠ erzeugtes Projektil
+
+Beim gewöhnlichen Waffenpfad wird der ausgewählte Geschützpunkt
+u. a. bei abgelaufenem Waffentimer und Abstand unter 200Q
+berechnet. Die eigentliche Feuerentscheidung enthält weitere
+Voraussetzungen. Danach untersucht `Laser_create_new_easy`
+den Weg vom Objektzentrum zur eigenen Geschützposition mit
+FVI (Radius null, Transparenz-/Objektprüfung).
+Liegt ein anderes Hindernis vor oder fehlt ein gültiges
+Ergebnis-Segment, bricht der Starthelfer mit −1 ab.
+Andernfalls wird der ermittelte Punkt mit Segment an die
+Waffenerzeugung übergeben.
+
+Bemerkenswert: Der aufrufende KI-Code prüft das Ergebnis
+der Waffenerzeugung nicht, bevor er ein Awareness-Ereignis
+meldet, den nächsten Feuertimer setzt und bei Bossen den
+Teleport-Zeitpunkt vorzieht. Ob tatsächlich ein neues
+Waffenobjekt entstand, ist somit separat zu betrachten.
+
+Für den Editor bleiben Pose, Ressourcen, ausgewähltes
+Geschütz, KI-Schätzung und temporärer Ablauf verschiedene
+Evidenzquellen; der Spielstand ist kein Schussprotokoll.
+Keine implizite Korrektur des Vorhaltens, der Zufallsfolge
+oder des gemeinsamen Robotergedächtnisses. Keine
+Änderungen an Descent-Win64.
+
+[Technische Details und gepinnte Quellen](../file-formats/D1_ROBOT_AIM.md),
+[synthetische Zeugen](../../modern/tools/verify_d1_robot_aim.py),
+[PR #266](https://github.com/ixylon88/DescentMaster-Revival/pull/266).
+Lokal: acht Quellblobs samt Arbeitsdateien abgeglichen,
+163.840 Komponentenwerte, sämtliche 32.768 vierten
+Zufallswerte, 7.160 weitere begrenzte Vergleiche,
+geometrische Rohwert-Zeugen; 279.549 Rechenoperationen
+mit den bestehenden C89-Hilfsfunktionen verglichen.
+Python-only ebenfalls bestanden; Python 3.12.16,
+GCC 14.2.0 (striktes C89, UBSan). Beide SVGs als PNG
+gerendert und visuell geprüft. Keine Originalspiel-Laufzeit,
+keine tatsächlichen Schüsse, keine Produktionsänderung.
+
+Nächster Schritt: Die Feuerentscheidung und der Übergang
+von Feuerabsicht zu Schussversuch, Feuertimer/Rapidfire,
+Geschützwechsel und möglichen Awareness-/Boss-Effekten
+getrennt vom Ergebnis der Waffenerzeugung untersuchen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
