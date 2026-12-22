@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650">
+  <title>Homing-Lenkung: mehr Korrekturen bei gleicher Spielzeit</title>
+  <desc>Geometrisches Beispiel der Addition von einem oder zwei Zielvektoren; zwei Diagramme zeigen die Winkelabweichung am Ende der gleichen Spielzeit und den zusätzlichen Lebenszeitabzug für zehn geprüfte synthetische Festkommafälle.</desc>
+  <defs>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:16px} .head{font-size:27px;font-weight:700} .sub{font-size:19px;font-weight:700} .small,.small text{font-size:14px} .center{text-anchor:middle} .axis{stroke:#64748b;stroke-width:1.5} .grid{stroke:#cbd5e1;stroke-width:1} .box{stroke:#aebdcb;stroke-width:1.5} .blue{stroke:#286bad;fill:none;stroke-width:3} .green{stroke:#17834f;fill:none;stroke-width:3}</style>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#43556c"/></marker>
+    <marker id="blueArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#286bad"/></marker>
+    <marker id="greenArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7z" fill="#17834f"/></marker>
+  </defs>
+  <rect width="1040" height="650" rx="18" fill="#fff"/>
+  <text x="30" y="39" class="head">Homing-Lenkung: mehr Besuche, mehr Korrekturen</text>
+  <text x="30" y="67">Synthetisches Beispiel · gleiche rohe Zeit 4369 / 65536 s ≈ 0,067 s</text>
+  <rect x="30" y="86" width="480" height="188" rx="14" class="box" fill="#edf5ff"/>
+  <rect x="530" y="86" width="480" height="188" rx="14" class="box" fill="#edf8f1"/>
+  <text x="50" y="115" class="sub">Ein Zielvektor (k = 1)</text>
+  <text x="550" y="115" class="sub">Zwei Zielvektoren (k = 2)</text>
+  <g stroke="#43556c" fill="none" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M85 235V157"/><path d="M85 235H163"/>
+    <path d="M585 235V157"/><path d="M585 235H663"/>
+  </g>
+  <g stroke="#9ba9b7" fill="none" stroke-dasharray="4 4">
+    <path d="M85 157H163V235"/><path d="M585 157H741V235"/>
+    <path d="M663 235H741"/>
+  </g>
+  <path d="M85 235L163 157" class="blue" marker-end="url(#blueArrow)"/>
+  <path d="M585 235L741 157" class="green" marker-end="url(#greenArrow)"/>
+  <g class="small">
+    <text x="62" y="151">u</text><text x="169" y="249">t</text>
+    <text x="562" y="151">u</text><text x="669" y="249">t</text>
+    <text x="182" y="152">u + t</text><text x="751" y="152">u + 2t</text>
+  </g>
+  <text x="244" y="186" class="sub">45,000°</text>
+  <text x="244" y="209" class="small">Restwinkel, 1. Besuch</text>
+  <text x="812" y="186" class="sub">26,565°</text>
+  <text x="812" y="209" class="small">Restwinkel, 1. Besuch</text>
+  <rect x="30" y="290" width="480" height="280" rx="14" class="box" fill="#edf5ff"/>
+  <rect x="530" y="290" width="480" height="280" rx="14" class="box" fill="#edf8f1"/>
+  <text x="50" y="319" class="sub">Winkelabweichung vom Ziel</text>
+  <text x="550" y="319" class="sub">Zusätzlicher Lebenszeitabzug</text>
+  <text x="50" y="340" class="small">Grad · nach identischer Spielzeit</text>
+  <text x="550" y="340" class="small">Sekunden · ohne normalen Zeitabzug</text>
+  <g class="grid">
+    <path d="M105 354H485 M105 410.67H485 M105 467.33H485"/>
+    <path d="M605 354H985 M605 410.67H985 M605 467.33H985"/>
+  </g>
+  <path class="axis" fill="none" d="M105 354V524H485 M605 354V524H985"/>
+  <g class="small" text-anchor="end">
+    <text x="96" y="359">45°</text><text x="96" y="416">30°</text><text x="96" y="473">15°</text><text x="96" y="529">0°</text>
+    <text x="596" y="359">0,27</text><text x="596" y="416">0,18</text><text x="596" y="473">0,09</text><text x="596" y="529">0</text>
+  </g>
+  <path class="blue" d="M105 354L147.22 437.74 231.67 503.69 400.56 522.77 485 523.70"/>
+  <path class="green" d="M105 423.64L147.22 492.17 231.67 520.61 400.56 523.96 485 524"/>
+  <path class="blue" d="M605 356.11L647.22 356.11 731.67 417.15 900.56 470.56 985 481.26"/>
+  <path class="green" d="M605 356.11L647.22 387.03 731.67 455.52 900.56 489.73 985 496.60"/>
+  <g fill="#286bad">
+    <circle cx="105" cy="354" r="4"/><circle cx="147.22" cy="437.74" r="4"/><circle cx="231.67" cy="503.69" r="4"/><circle cx="400.56" cy="522.77" r="4"/><circle cx="485" cy="523.70" r="4"/>
+    <circle cx="605" cy="356.11" r="4"/><circle cx="647.22" cy="356.11" r="4"/><circle cx="731.67" cy="417.15" r="4"/><circle cx="900.56" cy="470.56" r="4"/><circle cx="985" cy="481.26" r="4"/>
+  </g>
+  <g stroke="#17834f" fill="#fff" stroke-width="2">
+    <circle cx="105" cy="423.64" r="4"/><circle cx="147.22" cy="492.17" r="4"/><circle cx="231.67" cy="520.61" r="4"/><circle cx="400.56" cy="523.96" r="4"/><circle cx="485" cy="524" r="4"/>
+    <circle cx="605" cy="356.11" r="4"/><circle cx="647.22" cy="387.03" r="4"/><circle cx="731.67" cy="455.52" r="4"/><circle cx="900.56" cy="489.73" r="4"/><circle cx="985" cy="496.60" r="4"/>
+  </g>
+  <g class="small">
+    <text x="220" y="492">5,376°</text><text x="352" y="507">0,325°</text>
+    <text x="735" y="407">0,170 s</text><text x="852" y="449">0,085 s</text>
+  </g>
+  <g class="small center">
+    <text x="105" y="545">15</text><text x="147.22" y="545">30</text><text x="231.67" y="545">60</text><text x="400.56" y="545">120</text><text x="485" y="545">150</text>
+    <text x="605" y="545">15</text><text x="647.22" y="545">30</text><text x="731.67" y="545">60</text><text x="900.56" y="545">120</text><text x="985" y="545">150</text>
+    <text x="295" y="564">Nominale Simulationsrate (Hz)</text><text x="795" y="564">Nominale Simulationsrate (Hz)</text>
+  </g>
+  <path d="M40 592H78" class="blue"/><circle cx="59" cy="592" r="4" fill="#286bad"/><text x="88" y="597">k=1 · eine Addition</text>
+  <path d="M330 592H368" class="green"/><circle cx="349" cy="592" r="4" stroke="#17834f" fill="#fff" stroke-width="2"/><text x="378" y="597">k=2 · zwei Additionen</text>
+  <text x="40" y="624" class="small">Bedingter Rechenzeuge mit konstantem Zielversatz, ohne Zielsuche, Bewegung, Kollision oder normalen Lebenszeitabzug.</text>
+</svg>
