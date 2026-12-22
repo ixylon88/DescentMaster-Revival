@@ -59,6 +59,20 @@ projectile from it follows.
 
 ![Reached and unreachable aim paths](../research/figures/d1-robot-aim-branches.svg)
 
+### Explicit defect classification (follow-up PR #267)
+
+The self-subtraction is a logic defect relative to the documented
+intention to lead a moving player. The absolute-value call on the
+Boolean comparison is a distinct, latent logic defect: for a
+hypothetical component of −Q, the actual test is true and the
+intended symmetric magnitude test is false. The first defect masks
+the second because it forces all components to zero. The
+unreachable branch is the consequence, while the fourth RNG draw
+is compatibility-relevant original behavior, not a defect to remove.
+See the [subsequent bounded witnesses and firing-clock analysis](D1_ROBOT_FIRE_CLOCK.md)
+and [Descent-Win64 #150](https://github.com/ixylon88/Descent-Win64/issues/150).
+No original behavior is changed and no executable-wide claim is made.
+
 ## Scatter is a spatial offset, not a fixed cone
 
 | D | k | Minimum raw | Maximum raw | Mean raw if r uniform |
