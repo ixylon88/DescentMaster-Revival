@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="706" viewBox="0 0 1080 706">
+  <title>Homing: Startgeschwindigkeit und Geschwindigkeit nach einem Abpraller</title>
+  <desc>Vier Startgeschwindigkeiten, dann drei massstäbliche eindimensionale Hin- und Rückwege mit gleicher reflektierter Geschwindigkeit und verschiedener endgültiger Geschwindigkeit.</desc>
+  <defs>
+    <marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#326eb3"/></marker>
+    <marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#b46b15"/></marker>
+    <marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#197c4f"/></marker>
+    <style>text{font-family:Arial,sans-serif;fill:#20354b}.h{font-size:27px;font-weight:bold}.sub{font-size:18px;font-weight:bold}.b{font-size:15px}.small{font-size:13px}.num{font-size:23px;font-weight:bold}.a{fill:#eaf3ff;stroke:#9db6d2}.g{fill:#eaf7ed;stroke:#95bea2}.y{fill:#fff4d6;stroke:#d9af66}.out{stroke:#326eb3;stroke-width:3;marker-end:url(#blue);fill:none}.back{stroke:#b46b15;stroke-width:3;marker-end:url(#orange);fill:none}.net{stroke:#197c4f;stroke-width:3;marker-end:url(#green);fill:none}.wall{stroke:#64748b;stroke-width:4}.start{stroke:#8196aa;stroke-width:1.4;stroke-dasharray:4 4}</style>
+  </defs>
+  <rect width="1080" height="706" fill="#fff"/>
+  <text x="25" y="34" class="h">Homing: Vom Start bis zur Geschwindigkeit nach der Kollision</text>
+  <text x="25" y="58" class="b">Synthetische Festkomma-Rechenzeugen, keine Originalressourcen oder FVI-Messungen.</text>
+  <rect x="25" y="75" width="1030" height="169" rx="14" class="a"/>
+  <text x="43" y="103" class="sub">A · Start bei synthetischer Ressourcen-Geschwindigkeit 32</text>
+  <g>
+    <rect x="45" y="117" width="239" height="67" rx="9" fill="#fff" stroke="#9db6d2"/>
+    <text x="57" y="140" class="b">Gewöhnlich · ohne T</text><text x="57" y="170" class="num">32</text>
+    <rect x="294" y="117" width="239" height="67" rx="9" fill="#fff" stroke="#9db6d2"/>
+    <text x="306" y="140" class="b">Gewöhnlich · T ≠ 0</text><text x="306" y="170" class="num">16</text><text x="371" y="170" class="small">÷2</text>
+    <rect x="543" y="117" width="239" height="67" rx="9" fill="#fff" stroke="#9db6d2"/>
+    <text x="555" y="140" class="b">Smart-Kind · ohne T</text><text x="555" y="170" class="num">8</text><text x="598" y="170" class="small">÷4</text>
+    <rect x="792" y="117" width="243" height="67" rx="9" fill="#fff" stroke="#9db6d2"/>
+    <text x="804" y="140" class="b">Smart-Kind · T ≠ 0</text><text x="804" y="170" class="num">4</text><text x="850" y="170" class="small">÷4, dann ÷2</text>
+  </g>
+  <text x="43" y="207" class="b">T ≠ 0 erzeugt einen gespeicherten Schub, setzt beim Start aber nicht PF_USES_THRUST.</text>
+  <text x="43" y="229" class="small">Nur Proximity übernimmt einen durch den elterlichen Vorwärts-Dot vorzeichenbehafteten Geschwindigkeitsbetrag.</text>
+  <rect x="25" y="260" width="1030" height="392" rx="14" class="g"/>
+  <text x="43" y="287" class="sub">B · Ein Smart-Kind, ein axialer Abpraller, drei verschiedene Endgeschwindigkeiten</text>
+  <text x="43" y="310" class="b">Start v=+8; F=1024 = 1/64 s. Beabsichtigte Strecke A=8192 roh. Blickrichtung bleibt +z.</text>
+  <text x="340" y="333" class="small" text-anchor="middle">Start (0)</text>
+  <text x="660" y="333" class="small" text-anchor="middle">A</text>
+  <text x="805" y="333" class="small" text-anchor="middle">Ende des Physikbesuchs</text>
+  <line x1="340" y1="339" x2="340" y2="612" class="start"/>
+  <line x1="660" y1="339" x2="660" y2="612" class="start"/>
+  <!-- Raw displacement h=2048: wall x=420, endpoint x=180; A is 320 px. -->
+  <text x="43" y="360" class="sub">Früh</text><text x="43" y="381" class="small">h=A/4</text>
+  <line x1="420" y1="344" x2="420" y2="413" class="wall"/>
+  <path d="M340 356 H420" class="out"/><path d="M420 382 H180" class="back"/>
+  <path d="M340 405 H180" class="net"/>
+  <rect x="704" y="345" width="331" height="67" rx="9" fill="#fff" stroke="#95bea2"/>
+  <text x="719" y="368" class="b">reflektiert −8 · Gesamtweg −A/2</text>
+  <text x="719" y="397" class="num">final v = −4</text>
+  <line x1="43" y1="426" x2="1035" y2="426" stroke="#bdd5c5"/>
+  <!-- h=4096: wall x=500, endpoint x=340 -->
+  <text x="43" y="454" class="sub">Mitte</text><text x="43" y="475" class="small">h=A/2</text>
+  <line x1="500" y1="438" x2="500" y2="507" class="wall"/>
+  <path d="M340 450 H500" class="out"/><path d="M500 476 H340" class="back"/>
+  <circle cx="340" cy="499" r="5" fill="#197c4f"/>
+  <rect x="704" y="439" width="331" height="67" rx="9" fill="#fff" stroke="#95bea2"/>
+  <text x="719" y="462" class="b">reflektiert −8 · Gesamtweg 0</text>
+  <text x="719" y="491" class="num">final v = 0</text>
+  <line x1="43" y1="520" x2="1035" y2="520" stroke="#bdd5c5"/>
+  <!-- h=6144: wall x=580, endpoint x=500 -->
+  <text x="43" y="548" class="sub">Spät</text><text x="43" y="569" class="small">h=3A/4</text>
+  <line x1="580" y1="532" x2="580" y2="601" class="wall"/>
+  <path d="M340 544 H580" class="out"/><path d="M580 570 H500" class="back"/>
+  <path d="M340 593 H500" class="net"/>
+  <rect x="704" y="533" width="331" height="67" rx="9" fill="#fff" stroke="#95bea2"/>
+  <text x="719" y="556" class="b">reflektiert −8 · Gesamtweg +A/2</text>
+  <text x="719" y="585" class="num">final v = +4</text>
+  <line x1="43" y1="632" x2="75" y2="632" class="out"/><text x="83" y="637" class="small">Hinweg</text>
+  <line x1="190" y1="632" x2="222" y2="632" class="back"/><text x="230" y="637" class="small">reflektierter Rückweg</text>
+  <line x1="392" y1="632" x2="424" y2="632" class="net"/><text x="432" y="637" class="small">Nettoverschiebung</text>
+  <line x1="591" y1="622" x2="591" y2="641" class="wall"/><text x="601" y="637" class="small">Wandkontakt (Mittelpunkt)</text>
+  <text x="25" y="676" class="b">Endgeschwindigkeit = Nettoverschiebung × Festkomma-Reziprokwert des ursprünglichen F.</text>
+  <text x="25" y="695" class="small">Vorausgesetzt sind ein lebender abprallender Körper, ein gültiger Kontakt und ein freier Rückweg.</text>
+</svg>

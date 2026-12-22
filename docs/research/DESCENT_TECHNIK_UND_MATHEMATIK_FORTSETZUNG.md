@@ -7273,6 +7273,192 @@ verknüpft #254–256. Keine Änderung am Produktionskern,
 Port oder Schreib-Gate, kein Originalspiel-/Privatdatentest,
 CI separat.
 
+### Homing: Von der Erzeugung bis zur Geschwindigkeit nach der Kollision (PR #258)
+
+[PR #258](https://github.com/ixylon88/DescentMaster-Revival/pull/258)
+schließt die lokale Erzeugungsrechnung und eine nachfolgende
+bedingte Wandantwort an #254–257 an. Es geht darum, warum
+die auf einen gespeicherten Zustand angewandte intuitive
+Erwartung „Rakete zeigt in Flugrichtung“ nicht ausreicht.
+Wir verwenden synthetische Waffenressourcen und gelieferte
+Schnittbefunde, keine Originalspielverläufe.
+
+**Beim Abschuss.** Der gewöhnliche Homing-Abschuss des
+Spielers verwendet den Vorwärtsvektor ohne Streuung. Die
+Geschwindigkeit wird aus dem vom Aufrufer gelieferten
+Vektor skaliert, nicht aus einer erneut normierten Richtung.
+Für Polygon- oder Homing-Ressourcen wird die Matrix mit
+diesem Vektor und dem Obenvektor des unmittelbaren
+Elternobjekts aufgebaut, selbst wenn die Besitzerzuordnung
+auf ein weiter oben liegendes Objekt verweist.
+[`LASER.C` 309–325](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L309-L325),
+[373–400](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L373-L400),
+[801–853](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L801-L853),
+Blob `4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647`.
+Der Up-Hint-Matrixaufbau ist ein eigener Pfad. Wenn der
+Zusatzvektor problematisch ist, gelangt er zum Nur-Vorwärts-
+Aufbau aus #256. Im Original-Assembler ist die geringere
+Präzision nahe senkrechter Richtung sogar schon als
+Quellkommentar erwähnt:
+[VECMAT.ASM 984–1088](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L984-L1088),
+Blob `7ed3dec53c4d4954391b3f9eaf030dfcf2ee0bd4`.
+Das ist ein historischer Quellhinweis, keine Messung der
+von uns konstruierten Nahpol-Zustände.
+
+Nur für Proximity übernimmt der Start einen skalaren
+Anteil der Elterngeschwindigkeit: den Quick-Betrag, mit
+negativem Vorzeichen bei negativem Dot zur Eltern-
+Blickrichtung. Es ist nicht die Projektion selbst;
+auch rein seitliche Bewegung gibt den positiven Betrag.
+Andere Waffen übernehmen diesen Betrag nicht. Smart-Kinder
+starten mit einem Viertel der Ressourcen-Geschwindigkeit,
+und nichtnull Ressourcen-Schub halbiert den Skalar nochmals.
+
+| Synthetisches S=32, d=+z | Startgeschwindigkeit | Gespeicherter Schub bei T=3 bzw. 0 |
+|---|---:|---:|
+| Gewöhnlich, T=0 | 32 | 0 |
+| Gewöhnlich, T=3 | 16 | 3 |
+| Smart-Kind, T=0 | 8 | 0 |
+| Smart-Kind, T=3 | 4 | 3 |
+
+Die Werte sind Beispieldaten, keine Messung der PIG-Tabelle.
+Bei nichtnull Ressourcen-Schub entsteht der gespeicherte
+Schub aus dem bereits skalierten Geschwindigkeitsvektor
+und dem Festkommaquotienten T/Startskalar. Bei der Erzeugung
+werden die Physikflags zunächst null gesetzt; für die
+qualifizierten booleschen Ressourcenfelder werden nur die
+erreichten Persistenz-, Bounce- und Flare-Stick-Bits
+eingetragen, nicht PF_USES_THRUST (0x40), auch wenn ein
+Schubvektor gespeichert wurde.
+[OBJECT.C 1417–1475](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1417-L1475),
+Blob `abecf7abceb472073d56a69375a301185520a731`;
+[LASER.C 278–295](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L278-L295),
+[396–400](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L396-L400).
+Ressourcen-Schub, gespeicherter Schub und angewendeter Schub
+sind also drei verschiedene Dinge. Beim synthetischen
+Geschwindigkeitsbetrag 16, Masse 1, Drag 1/8, gespeichertem
+Schub 3 und F=1024 wird ohne das Flag daraus 14, mit
+dem Flag 16,625. #253 setzte das Flag separat voraus;
+diese Beispiele dürfen nicht als tatsächlich erreichte
+Beschleunigung eines neu erzeugten Geschosses ausgelegt
+werden. [PHYSICS.C 641–680](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L641-L680),
+Blob `604b1fbc8448004ef84a8854af2d1d0951a66397`.
+
+**Lokaler Erzeugungszeuge eines Smart-Kindes.** Das Kind
+normiert den vorgegebenen Zielversatz schnell, addiert
+ein Viertel des unabhängig schnell normierten Zufallsvektors
+und normiert erneut. Wir geben die Zufallsrückgaben
+(16384,16384,32704) vor. Der Vektor vor der ersten
+Normierung ist (1,0,16320), danach (4,0,Q), Q=65536.
+Mit axialem Zielversatz (0,0,32Q) entsteht die Summe
+(1,0,81920), aus der Quick-Normalisierung exakt +z.
+Der axiale Oben-Hinweis erzeugt eine Einheitsmatrix.
+Mit synthetischer Höchstgeschwindigkeit 32Q, Schub und
+Drag null entsteht somit v=(0,0,8Q), Bounce-Bit 0x04,
+keine Rotation. Die Zufallsfolge, Ressourcenbelegung und
+Geometrie sind vorgegeben, nicht als realer Verlauf
+bewiesen.
+[AI.C 1693–1700](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1693-L1700),
+Blob `85a092e4844ff0f3ff17405438052a91883ce876`;
+[LASER.C 1235–1265](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L1235-L1265).
+Im anfänglichen Geradeausintervall bleibt das Bounce-Bit
+erhalten. Erst bei Alter>8192 und erfüllten vorherigen
+Waffencontroller-Bedingungen wird es für die Smart-Kinder
+noch **vor** der Zielprüfung entfernt, auch bei erfolgloser
+Zielsuche.
+[LASER.C 945–956](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L945-L956).
+
+![Startskalierung und maßstäbliche Hin-, Rück- und Nettowege dreier axialer Wandkontakte](figures/d1-homing-launch-wall-motion.svg)
+
+**Wandabpraller: Nicht die momentane, sondern die mittlere
+Geschwindigkeit entscheidet über den Endwert.** Nehmen
+wir den erzeugten axialen Zustand in der Geradeausphase
+ohne zuvor veränderte Geschwindigkeit, F=1024 (1/64 s),
+ausreichende Lebenszeit, keine Rotation, keine
+Geschwindigkeitsbegrenzung und keine Drag-/Schubänderung.
+Die beabsichtigte Rohstrecke beträgt A=8192.
+Wir setzen einen gültigen Wandkontakt des Mittelpunkts
+auf der axialen Strecke bei Rohabstand h voraus und
+einen anschließend freien Rückweg. Der Wandnormalenvektor
+lautet (0,0,-Q). Der Wandcallback kehrt bei PF_BOUNCE ohne
+die gewöhnliche Trefferverarbeitung zurück; damit erreicht
+der lebende Körper die Reflexionsrechnung.
+[COLLIDE.C 862–881](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C#L862-L881),
+Blob `a1f69c859ffda308c8f0b5a688f857d7c70c600c`.
+Die Reflexion ergibt in diesen axialen Festkommaoperationen
+exakt -8Q. Die Orientierung ist unverändert. Aber die
+verbleibende Zeit R wird mit der tatsächlich erreichten
+Strecke bestimmt:
+
+    R = floor(F*(A-h)/A) = floor((8192-h)/8)
+    Nettoweg = h - 8R
+    End-v = floor(Nettoweg * trunc(Q*Q/F) / Q)
+          = 64 * Nettoweg   (F=1024).
+
+[PHYSICS.C 838–891](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L838-L891),
+[903–957](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L903-L957),
+[1027–1050](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L1027-L1050):
+Die Engine setzt nach den Versuchen (wenn nicht als gestoppt
+markiert) die Geschwindigkeit aus der gesamten realisierten
+Verschiebung und ursprünglichen FrameTime neu. Nicht aus
+dem letzten Reflexionsvektor oder der Restzeit.
+
+| Kontakt h (roh) | Restzeit R | Momentan reflektiert (roh) | Nettoweg (roh) | End-v (roh) |
+|---:|---:|---:|---:|---:|
+| 2048 | 768 | -524288 | -4096 | -262144 |
+| 4095 | 512 | -524288 | -1 | -64 |
+| 4096 | 512 | -524288 | 0 | 0 |
+| 4097 | 511 | -524288 | 9 | 576 |
+| 6144 | 256 | -524288 | 4096 | 262144 |
+
+Dasselbe reflektierte v=-8 ergibt bei einem frühen,
+mittigen und späten Kontakt also End-v=-4, 0, +4.
+Bei allen drei ist die Blickrichtung unverändert +z.
+Wir haben alle 8191 möglichen inneren Rohkontaktabstände
+des einen axialen Beispiels überprüft: 4095 negative,
+einen Nullfall, 4095 positive Endwerte. Keine Aussage über
+die Häufigkeit in echten Levels. Bei den Nachbarn von
+h=4096 treten -64 bzw. +576 auf, da R abgeschnitten wird.
+Schon ohne Kollision entsteht bei F=1092/1093 aus
+v=524288 der Endwert 524287 durch die zwei Festkomma-
+Operationen; bei F=1024 sind sie exakt.
+
+Dies reicht als lokaler Erzeugungs- und Bewegungszeuge
+dafür, dass ein Smart-Kind in einer bedingten axialen
+Wandreaktion die Nullgeschwindigkeit oder Rückwärtsbewegung
+erhalten kann, ohne dass die Orientierung geändert wurde.
+Nicht abprallende, nicht-Flare Waffen werden im gewöhnlichen
+Wandtrefferverarbeitungspfad dagegen zur Löschung markiert
+([COLLIDE.C 928–971](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C#L928-L971)).
+Ein tatsächlicher Treffer einer bestimmten Polygon-Homing-
+Waffe oder ihre Erreichbarkeit der Nahpol-Paare von #257
+ist damit nicht bewiesen. Die Smart-ID und der Polygon-
+Ressourcentyp bleiben getrennte Bedingungen. Ein Folge-
+besuch mit kleiner Geschwindigkeit muss wieder den
+Signaturphasentest aus #257 passieren.
+
+**Folgerung:** Gespeicherte Flugrichtung, reflektierte
+Momentangeschwindigkeit, Blickrichtung und gegebenenfalls
+Schub dürfen weder als gleich noch als feste Startinvariante
+vorausgesetzt werden. Für die spätere Validierung wird
+der tatsächlich erreichte Erzeugungs-/Kollisionspfad
+wichtig; keine Schreibfreigabe aus dieser Betrachtung.
+
+[Technischer Vertrag, Rohwerte, Reproduktion](../file-formats/D1_HOMING_LAUNCH_AND_WALL_MOTION.md),
+[Rechenzeuge](../../modern/tools/verify_d1_homing_launch_wall_motion.py).
+Lokal: 73.980 Einzeloperationsvergleiche mit frisch
+kompiliertem C89-Kern (GCC 14.2/UBSan, Python 3.12.16),
+drei unabhängige Integerwurzel-Modellprüfungen, 8191
+axiale Kontaktabstände, Startreduktionen, 16 boolesche
+Flagvarianten, Proximity-Vergleiche, Schub-Flag-Witness,
+Smart-Erzeugungszeuge und drei kollisionsfreie Zeitwerte.
+15 Originalquellblobs samt Arbeitsdateien abgeglichen.
+Reiner Python-Lauf und #257 (577.138 C89-Vergleiche,
+24.278 Wurzel-Modellprüfungen, 12.672 F-Werte) bestanden.
+Keine Originalspiel-, Originaldaten- oder Privatsnapshot-
+Prüfung; keine Änderung am Produktionskern oder am Port,
+CI separat.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
