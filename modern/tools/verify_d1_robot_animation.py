@@ -223,7 +223,7 @@ def cloak_witness(a):
         flag=prior if skip else int(t<Q//2)
         assert (t,flag)==((before,prior) if skip else (after,int(after<Q//2)))
         count+=1
-    print(f"{count} cloak boundary cases; before/at threshold visible flag 0, below threshold flag 1")
+    print(f"{count} cloak boundary cases; at/above threshold visible flag 0, below threshold flag 1")
 
 
 def main():

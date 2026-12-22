@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="580" viewBox="0 0 1040 580">
+ <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+ <rect width="1040" height="580" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#17283c">
+  <text x="35" y="40" font-size="24" font-weight="bold">Gelenkgruppen und der gemeinsame Abschlusszustand</text>
+  <text x="35" y="67" font-size="15" fill="#475569">Synthetischer Baum · zwei Geschütze · keine Originalmodelle</text>
+  <rect x="35" y="90" width="390" height="421" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <rect x="445" y="90" width="560" height="421" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="122" font-size="17" font-weight="bold">Gruppenzuordnung</text>
+  <g stroke="#94a3b8" stroke-width="2.1" fill="none"><path d="M230 173 V211 H150 V246 M230 211 H328 V246 M150 290 V328 H102 V364 M150 328 H230 V364"/></g>
+  <rect x="178" y="145" width="104" height="38" rx="9" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="230" y="169" font-size="14" font-weight="bold" text-anchor="middle">0: Wurzel</text>
+  <rect x="97" y="246" width="106" height="44" rx="9" fill="#fef3c7" stroke="#b48b38"/>
+  <text x="150" y="265" font-size="14" text-anchor="middle" font-weight="bold">1: geteilt</text>
+  <text x="150" y="281" font-size="12" text-anchor="middle">Gruppe 1</text>
+  <rect x="275" y="246" width="106" height="44" rx="9" fill="#e2e8f0" stroke="#94a3b8"/>
+  <text x="328" y="265" font-size="14" text-anchor="middle" font-weight="bold">4: Rest</text>
+  <text x="328" y="281" font-size="12" text-anchor="middle">Gruppe 2</text>
+  <rect x="50" y="364" width="104" height="57" rx="9" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="102" y="385" font-size="14" text-anchor="middle" font-weight="bold">2: Gun 0</text>
+  <text x="102" y="406" font-size="12" text-anchor="middle">Gruppe 0</text>
+  <rect x="178" y="364" width="104" height="57" rx="9" fill="#fef3c7" stroke="#b48b38"/>
+  <text x="230" y="385" font-size="14" text-anchor="middle" font-weight="bold">3: Gun 1</text>
+  <text x="230" y="406" font-size="12" text-anchor="middle">Gruppe 1</text>
+  <text x="55" y="453" font-size="13" fill="#475569">Gemeinsamer Vorfahr 1 fällt an Gun 1,</text>
+  <text x="55" y="474" font-size="13" fill="#475569">weil dieser zuletzt verarbeitet wird.</text>
+  <text x="465" y="122" font-size="17" font-weight="bold">Erreicht? Nur Gruppe 0 entscheidet.</text>
+  <rect x="465" y="144" width="515" height="55" rx="10" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="722" y="166" text-anchor="middle" font-size="15" font-weight="bold">Globale Zielpose für sämtliche Gruppen</text>
+  <text x="722" y="185" text-anchor="middle" font-size="13">Lokale Zustandslabels wählen nicht die Pose.</text>
+  <path d="M722 199 V216" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <g font-size="14">
+   <rect x="470" y="224" width="151" height="66" rx="9" fill="#dcfce7" stroke="#79bd93"/>
+   <text x="545" y="248" text-anchor="middle" font-weight="bold">Gruppe 0</text><text x="545" y="270" text-anchor="middle">Winkel erreicht</text>
+   <rect x="641" y="224" width="151" height="66" rx="9" fill="#fef3c7" stroke="#b48b38"/>
+   <text x="716" y="248" text-anchor="middle" font-weight="bold">Gruppe 1</text><text x="716" y="270" text-anchor="middle">Winkel offen</text>
+   <rect x="812" y="224" width="163" height="66" rx="9" fill="#fef3c7" stroke="#b48b38"/>
+   <text x="893" y="248" text-anchor="middle" font-weight="bold">Restgruppe</text><text x="893" y="270" text-anchor="middle">Winkel offen</text>
+  </g>
+  <path d="M545 290 V311 H722 V330" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M716 290 V311 M893 290 V311" stroke="#94a3b8" stroke-dasharray="5 5" stroke-width="2"/>
+  <rect x="540" y="331" width="364" height="54" rx="10" fill="#dcfce7" stroke="#79bd93"/>
+  <text x="722" y="352" text-anchor="middle" font-size="15" font-weight="bold">at_goal bleibt wahr</text>
+  <text x="722" y="372" text-anchor="middle" font-size="13">Alle drei Labels und globaler Zustand übernommen</text>
+  <path d="M722 385 V402" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="540" y="403" width="364" height="54" rx="10" fill="#dbeafe" stroke="#93b9ec"/>
+  <text x="722" y="425" text-anchor="middle" font-size="15" font-weight="bold">Danach: Gelenkschritt</text>
+  <text x="722" y="445" text-anchor="middle" font-size="13">Offene Winkel bewegen sich weiter</text>
+  <text x="465" y="485" font-size="13" fill="#475569">Gestrichelt: keine Wirkung auf den Abschluss-Latch.</text>
+  <text x="35" y="550" font-size="15" font-weight="bold">Zustandslabel erreicht ≠ sämtliche physische Winkel erreicht.</text>
+  <text x="35" y="570" font-size="12" fill="#475569">Umgekehrt blockiert ein offener Winkel in Gruppe 0 alle Label-Übernahmen dieser Phase.</text>
+ </g>
+</svg>

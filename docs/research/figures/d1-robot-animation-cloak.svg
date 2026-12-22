@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="385" viewBox="0 0 1040 385">
+ <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+ <rect width="1040" height="385" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#17283c">
+  <text x="35" y="40" font-size="24" font-weight="bold">Tarnung Typ 2: Name und Bedingung widersprechen sich</text>
+  <text x="35" y="67" font-size="15" fill="#475569">Nicht-Boss · RI_CLOAKED_EXCEPT_FIRING · erreichte Flag-Phase nach dem Timerupdate</text>
+  <rect x="35" y="90" width="970" height="227" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="120" font-size="17" font-weight="bold">Der relative Feuertimer N läuft rückwärts</text>
+  <path d="M878 159 H170" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <text x="170" y="147" font-size="13" fill="#475569">überfällig</text>
+  <text x="750" y="147" font-size="13" fill="#475569">länger warten</text>
+  <rect x="170" y="178" width="350" height="75" rx="9" fill="#dbeafe" stroke="#93b9ec"/>
+  <rect x="520" y="178" width="358" height="75" rx="9" fill="#dcfce7" stroke="#79bd93"/>
+  <text x="345" y="202" text-anchor="middle" font-size="16" font-weight="bold">CLOAKED = 1</text><text x="345" y="227" text-anchor="middle" font-size="15">Getarnter Renderpfad</text>
+  <text x="699" y="202" text-anchor="middle" font-size="16" font-weight="bold">CLOAKED = 0</text><text x="699" y="227" text-anchor="middle" font-size="15">Normaler Renderpfad</text>
+  <path d="M520 171 V273" stroke="#334155" stroke-width="2"/>
+  <circle cx="520" cy="215" r="5" fill="#166534"/>
+  <text x="520" y="289" font-size="14" font-weight="bold" text-anchor="middle">N = 0,5 s: 0</text>
+  <text x="345" y="277" font-size="14" text-anchor="middle">N &lt; 0,5 s</text>
+  <text x="699" y="277" font-size="14" text-anchor="middle">N ≥ 0,5 s</text>
+  <text x="55" y="304" font-size="13" fill="#475569">Bei Skip-AI bleibt der vorherige Flagwert erhalten; ein späterer Timer-Reset setzt das Flag hier nicht neu.</text>
+  <text x="35" y="346" font-size="15" font-weight="bold">Der Code tarnt kurz vor der Feuergelegenheit, statt die Tarnung dann aufzuheben.</text>
+  <text x="35" y="368" font-size="13" fill="#475569">Quellbefund – nicht nachgewiesen, ob und wo Typ 2 in tatsächlichen D1-Ressourcen vorkommt.</text>
+ </g>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="560" viewBox="0 0 1040 560">
+ <rect width="1040" height="560" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#17283c">
+  <text x="35" y="40" font-size="24" font-weight="bold">Eine Richtung dreht schneller als die andere</text>
+  <text x="35" y="67" font-size="15" fill="#475569">Ein synthetischer 90°-Gelenkschritt · normale Rate · konstante rohe FrameTime</text>
+  <rect x="35" y="90" width="970" height="266" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="120" font-size="17" font-weight="bold">Zeit bis zum Zielwinkel (Sekunden)</text>
+  <rect x="615" y="108" width="14" height="14" fill="#60a5fa" rx="2"/><text x="636" y="120" font-size="13">+90°</text>
+  <rect x="706" y="108" width="14" height="14" fill="#22a67a" rx="2"/><text x="727" y="120" font-size="13">−90°</text>
+  <!-- 100 px/s -->
+  <g stroke="#e2e8f0" stroke-width="1"><path d="M155 140 V316 M255 140 V316 M355 140 V316 M455 140 V316 M555 140 V316 M655 140 V316 M755 140 V316 M855 140 V316"/></g>
+  <path d="M555 140 V316" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <g font-size="14" fill="#475569"><text x="65" y="162">30 Hz</text><text x="65" y="204">60 Hz</text><text x="65" y="246">120 Hz</text><text x="65" y="288">150 Hz</text></g>
+  <g fill="#60a5fa"><rect x="155" y="146" width="426.56" height="13" rx="3"/><rect x="155" y="188" width="426.56" height="13" rx="3"/><rect x="155" y="230" width="426.56" height="13" rx="3"/><rect x="155" y="272" width="681.25" height="13" rx="3"/></g>
+  <g fill="#22a67a"><rect x="155" y="163" width="379.91" height="13" rx="3"/><rect x="155" y="205" width="341.58" height="13" rx="3"/><rect x="155" y="247" width="284.93" height="13" rx="3"/><rect x="155" y="289" width="340.63" height="13" rx="3"/></g>
+  <g font-size="13" font-weight="bold">
+   <text x="590" y="158">4,266</text><text x="543" y="175">3,799</text>
+   <text x="590" y="200">4,266</text><text x="505" y="217">3,416</text>
+   <text x="590" y="242">4,266</text><text x="448" y="259">2,849</text>
+   <text x="844" y="284">6,813</text><text x="504" y="301">3,406</text>
+  </g>
+  <g font-size="12" fill="#475569" text-anchor="middle"><text x="155" y="332">0</text><text x="255" y="332">1</text><text x="355" y="332">2</text><text x="455" y="332">3</text><text x="555" y="332">4 (ideal)</text><text x="655" y="332">5</text><text x="755" y="332">6</text><text x="855" y="332">7</text></g>
+  <rect x="35" y="372" width="970" height="149" rx="14" fill="#fff" stroke="#cbd5e1"/>
+  <text x="55" y="401" font-size="17" font-weight="bold">Sonderfall: neuer Zielwinkel trifft zufällig den aktuellen Winkel</text>
+  <g stroke="#334155" stroke-width="2" fill="none"><path d="M158 451 H301 M408 451 H552 M659 451 H803"/></g>
+  <g font-size="14" text-anchor="middle">
+   <rect x="55" y="426" width="103" height="50" rx="9" fill="#dbeafe" stroke="#93b9ec"/><text x="106" y="447" font-weight="bold">0</text><text x="106" y="466" font-size="12">altes Ziel 8192</text>
+   <rect x="301" y="426" width="107" height="50" rx="9" fill="#dcfce7" stroke="#79bd93"/><text x="355" y="447" font-weight="bold">64</text><text x="355" y="466" font-size="12">neues Ziel 64</text>
+   <rect x="552" y="426" width="107" height="50" rx="9" fill="#fef3c7" stroke="#b48b38"/><text x="606" y="447" font-weight="bold">128</text><text x="606" y="466" font-size="12">altes Ziel aktiv</text>
+   <rect x="803" y="426" width="153" height="50" rx="9" fill="#dcfce7" stroke="#79bd93"/><text x="880" y="447" font-weight="bold">64</text><text x="880" y="466" font-size="12">Korrektur zum Ziel</text>
+  </g>
+  <text x="181" y="440" font-size="13">+64</text><text x="428" y="440" font-size="13">+64 (alt)</text><text x="687" y="440" font-size="13">−80, Snap</text>
+  <text x="55" y="503" font-size="13" fill="#475569">Bei Gleichheit werden Ziel und Rate nicht neu gespeichert. Der alte Regler bewegt das Gelenk erneut.</text>
+  <text x="35" y="545" font-size="13" fill="#475569">16 × floor(v × F / 65536), bei F=1092: +64 bzw. −80 raw. Keine Messung am Originalspiel.</text>
+ </g>
+</svg>
