@@ -4236,3 +4236,32 @@ cases and 4484 arithmetic checks (4454 multiply, 30 add; second
 run compares against existing C89 helpers).
 No original resource rows, full AI frames, renderer or actual saves
 are executed. The SVGs are independent synthetic illustrations.
+
+### D1 robot state transition table and phase ordering
+
+PR #269; [source contract](../../docs/file-formats/D1_ROBOT_STATE_TRANSITIONS.md).
+Separate original source checkout pinned to
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; eight exact
+source blobs and working files verified. Python 3.12.16 and
+optional GCC 14.2.0 strict C89/UBSan validation comparison.
+
+```sh
+B=$(mktemp -d)
+src=/path/to/pinned/descent-source
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC modern/core/dms_d1_ai.c -o "$B/ai.so"
+python3 modern/tools/verify_d1_robot_transitions.py --source "$src"
+python3 modern/tools/verify_d1_robot_transitions.py --source "$src" --ai-library "$B/ai.so" --figure-dir docs/research/figures
+for name in table order; do
+    inkscape "docs/research/figures/d1-robot-state-$name.svg" --export-width=900 --export-filename="$B/robot-state-$name.png"
+done
+```
+
+Expect 196 extracted table cells against reduced rules, 52,920
+reached-tail lookup comparisons, explicit phase witnesses,
+810 time-slice and 1,260 firing-request boundaries. Second run
+additionally compares all 65,536 state byte pairs and 512
+active/inactive awareness encodings with the existing C89
+validator and checks unchanged records. The table SVG is
+generated from the extracted cells; the order SVG is a
+standalone explanatory illustration. These are bounded models,
+not full original AI, physics, RNG, renderer or live save tests.
