@@ -4156,3 +4156,29 @@ observations; summary differential 768/32/28, previously listed.
 The optional ctypes division comparisons run locally, scalar-frame
 oracle and streaming/native regressions run in the existing workflows.
 No private reference/game-load run or production write authorization.
+
+### D1 robot aim, scatter and unreachable leading
+
+PR #266; [source contract and reproducible commands](../../docs/file-formats/D1_ROBOT_AIM.md).
+The read-only witness requires a separate original source checkout pinned to
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; it checks eight committed
+and working-file blob hashes before modeling the reached aim.
+Python 3.12.16; optional GCC 14.2.0 strict C89/UBSan shared arithmetic
+library, built from existing normal/PIG/resources sources.
+
+```sh
+B=$(mktemp -d)
+src=/path/to/pinned/descent-source
+cc -std=c89 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -shared -fPIC modern/core/dms_d1_normal.c modern/core/dms_d1_pig.c modern/core/dms_d1_resources.c -o "$B/math.so"
+python3 modern/tools/verify_d1_robot_aim.py --source "$src"
+python3 modern/tools/verify_d1_robot_aim.py --source "$src" --library "$B/math.so"
+for name in branches geometry; do
+    inkscape "docs/research/figures/d1-robot-aim-$name.svg" --export-filename="$B/robot-aim-$name.png"
+done
+```
+
+Expect 163840 component offsets, 32768 branch draws (16383 direct,
+16385 fallback, no leading), 7160 additional bounded comparisons
+and 279549 arithmetic checks in each run, with C89 differential
+checking in the second. Both figures are independent illustrations;
+no original game, RNG, model animation or FVI execution is tested.
