@@ -6,6 +6,7 @@ from fractions import Fraction
 from itertools import product
 from pathlib import Path
 import re
+import random
 import subprocess
 import tempfile
 
@@ -190,6 +191,16 @@ def checks(lib):
         run_far(player,goal,maximum,f,mode,game,r)
         n+=1
     print(f"{n} strict distance/time/mode/GM_MULTI/draw-boundary cases")
+    rng=random.Random(274)
+    for _ in range(10000):
+        run_far(220*Q,rng.randrange(2*Q,50*Q+1),rng.randrange(0,200*Q+1),
+                rng.randrange(0,Q//5+1),rng.choice((FOLLOW,HIDE)),0,rng.randrange(RANGE))
+    print("10000 seeded raw arithmetic cases (including odd speed and quantization)")
+    for f in (Q-1,Q,Q+1):
+        for r in (0,32767):
+            output=run_far(201*Q,2*Q,4*Q,f,FOLLOW,0,r)
+            assert output[:2]==(1,int(f<Q))
+    print("6 travel=goal boundary comparisons (including saturation with a draw)")
     # Real arithmetic inputs yielding every q in [0,Q) exactly: max=4Q,
     # goal=2Q, F=q. Selected F may exceed historical FrameTime bounds;
     # the fixture exhausts the arithmetic domain, not reachable game frames.

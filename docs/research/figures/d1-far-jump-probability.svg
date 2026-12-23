@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510">
+ <defs>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#172b44}.head{font-size:26px;font-weight:bold}.label{font-size:19px;font-weight:bold}.small{font-size:16px}.axis{stroke:#475569;stroke-width:2}.grid{stroke:#cbd5e1;stroke-width:1}</style>
+ </defs>
+ <rect width="1000" height="510" rx="18" fill="#f8fafc"/>
+ <text x="35" y="40" class="head">Der Zufallsvergleich verschiebt die Wahrscheinlichkeit</text>
+ <text x="35" y="72" class="small">Erreichter Fernzweig, Zielabstand ≥ 2 Einheiten, berechenbare Strecke &lt; Zielabstand.</text>
+ <rect x="83" y="105" width="530" height="318" fill="#fff" stroke="#cbd5e1"/>
+ <g class="grid"><path d="M83 343.5H613 M83 264H613 M83 184.5H613 M215.5 105V423 M348 105V423 M480.5 105V423"/></g>
+ <path d="M83 105V423H613" class="axis" fill="none"/>
+ <g class="small" text-anchor="end"><text x="76" y="428">0%</text><text x="76" y="348.5">25%</text><text x="76" y="269">50%</text><text x="76" y="189.5">75%</text><text x="76" y="110">100%</text></g>
+ <g class="small" text-anchor="middle"><text x="83" y="444">0%</text><text x="215.5" y="444">25%</text><text x="348" y="444">50%</text><text x="480.5" y="444">75%</text><text x="613" y="444">100%</text></g>
+ <text x="348" y="474" text-anchor="middle" class="small">Berechneter Streckenanteil q/Q</text>
+ <text x="26" y="264" transform="rotate(-90 26 264)" text-anchor="middle" class="small">Wahrscheinlichkeit des Helferaufrufs</text>
+ <path d="M83 423L613 105" stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
+ <path d="M83 423L215.5 105H613" stroke="#2563eb" stroke-width="4" fill="none"/>
+ <path d="M215.5 105V423" stroke="#2563eb" stroke-dasharray="4 5" fill="none"/>
+ <circle cx="136" cy="295.8" r="6" fill="#2563eb"/>
+ <circle cx="136" cy="391.2" r="5" fill="#94a3b8"/>
+ <text x="150" y="290" class="small">10% → 40%</text>
+ <text x="235" y="131" class="label">Sättigung ab 25%</text>
+ <rect x="641" y="109" width="323" height="130" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+ <text x="659" y="137" class="label">15-Bit-Zufall r</text>
+ <text x="659" y="164" class="small">r: 0 … 32.767</text>
+ <text x="659" y="191" class="small">r &gt;&gt; 1: 0 … 16.383</text>
+ <text x="659" y="218" class="small">Erfolg genau dann, wenn r &lt; 2q.</text>
+ <rect x="641" y="251" width="323" height="142" rx="10" fill="#fef3c7" stroke="#d97706"/>
+ <text x="659" y="279" class="label">Folge</text>
+ <text x="659" y="310" class="small">q/Q ist der berechnete Anteil.</text>
+ <text x="659" y="337" class="small">p = min(1, 4q/Q)</text>
+ <text x="659" y="364" class="small">Bei Sättigung weiterhin ein Draw.</text>
+ <path d="M654 422H691" stroke="#2563eb" stroke-width="4"/><text x="701" y="428" class="small">Historischer Vergleich</text>
+ <path d="M654 450H691" stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 5"/><text x="701" y="456" class="small">Referenz p = q/Q</text>
+ <text x="35" y="497" class="small">Gleichverteilte Draws vorausgesetzt; q diskret. D &lt; 2 bzw. T ≥ D sind separate sichere Zweige ohne Draw.</text>
+</svg>
