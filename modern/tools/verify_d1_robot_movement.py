@@ -300,7 +300,7 @@ def tests(lib):
         assert check(c)==check(case(action=2,fast=3,shield=shield))
         n+=1
     print(f"{n} object-flags/player-cloak/strength cases; cloak cannot suppress boost in this controller")
-    for v in ((9*Q,8*Q-16,0),(9*Q,8*Q,0),(9*Q,8*Q+16,0)):
+    for v in ((9*Q,8*Q-64,0),(9*Q,8*Q,0),(9*Q,8*Q+16,0)):
         result=check(case(action=1,velocity=v,limit=100*Q))
         print("approach dot",a.dot(a.direction(v)[0],X),"velocity",result[:3])
     v=check(case(action=3,velocity=(-40*Q,0,0),limit=10*Q))
@@ -310,6 +310,18 @@ def tests(lib):
         f=Q//hz
         _,k=phase(f,0,0)
         print(f"nominal {hz}Hz, raw F={f}: {16<<k} frames/direction = {(16<<k)/hz:.6f}s (one frame/visit assumption)")
+        # Fixed perpendicular facing and goal, no physics or orientation
+        # updates. Identical total elapsed raw time, different visit counts.
+        v=(0,8*Q,0)
+        base,rem=divmod(Q,hz)
+        for i in range(hz):
+            assert a.dot(a.direction(v)[0],Z)==0
+            v=check(case(action=1,frame=i,f=base+(i<rem),velocity=v,
+                         goal=X,forward=Z,limit=100*Q))[:3]
+        print(f"  equal one-second turn-damping witness: raw velocity {v}")
+    for fov,fast,shield in ((Q,3,5*Q),(Q-1,3,5*Q),(Q-1,3,0),(Q-1,3,20*Q),(Q-1,0,5*Q)):
+        v=check(case(action=2,fov=fov,fast=fast,shield=shield))
+        print(f"  evasion raw FOV={fov}, fast={fast}, shields={shield}: {v[:3]}")
     for g in (X,Y,Z,(Q//2,Q//2,Q//2)):
         for d in range(4):
             w=rotation(g,d)
