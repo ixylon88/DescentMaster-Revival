@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="450" viewBox="0 0 1000 450">
+  <rect x="0" y="0" width="1000" height="450" rx="14" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#182c46">
+    <text x="30" y="39" font-size="26" font-weight="bold">Warum die Breitensuche das gefundene Ziel verwerfen kann</text>
+    <text x="30" y="68" font-size="17">Gesucht: 0 → 2. Tiefengrenze: 2 Segmentübergänge. Seitenreihenfolge: 1 vor 2.</text>
+    <rect x="30" y="90" width="515" height="282" rx="12" fill="white" stroke="#cbd5e1"/>
+    <path d="M139 211 L246 154 L431 154" stroke="#2563eb" stroke-width="6" fill="none"/>
+    <path d="M139 211 L246 290" stroke="#16a34a" stroke-dasharray="9 7" stroke-width="4" fill="none"/>
+    <g font-size="17" font-weight="bold" text-anchor="middle">
+      <rect x="60" y="182" width="80" height="59" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="100" y="205">0</text><text x="100" y="227" font-size="13">Start</text>
+      <rect x="245" y="123" width="93" height="62" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="291" y="147">1</text><text x="291" y="170" font-size="13">Tiefe 1</text>
+      <rect x="245" y="259" width="93" height="62" rx="9" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+      <text x="291" y="284">2</text><text x="291" y="307" font-size="13">Ziel, Tiefe 1</text>
+      <rect x="430" y="123" width="95" height="62" rx="9" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+      <text x="478" y="147">3</text><text x="478" y="170" font-size="13">Tiefe 2</text>
+    </g>
+    <line x1="62" y1="346" x2="95" y2="346" stroke="#2563eb" stroke-width="5"/><text x="104" y="351" font-size="15">tatsächlicher Pfad</text>
+    <line x1="282" y1="346" x2="315" y2="346" stroke="#16a34a" stroke-width="4" stroke-dasharray="7 5"/><text x="325" y="351" font-size="15">gewünschter Pfad</text>
+    <rect x="566" y="90" width="404" height="282" rx="12" fill="white" stroke="#cbd5e1"/>
+    <g font-size="16">
+      <text x="586" y="119" font-size="18" font-weight="bold">Warteschlange und Zielvariable</text>
+      <rect x="586" y="134" width="362" height="54" rx="8" fill="#dbeafe"/><text x="598" y="155">0 expandiert: Warteschlange [1, 2]</text><text x="598" y="176">Ziel = 2 (bereits entdeckt!)</text>
+      <rect x="586" y="200" width="362" height="71" rx="8" fill="#fef3c7"/><text x="598" y="222">1 entdeckt 3 bei Tiefe 2</text><text x="598" y="244" font-weight="bold">Ziel wird 3; Schleife läuft weiter.</text><text x="598" y="263" font-size="14">Auch weitere Treffer können es ersetzen.</text>
+      <rect x="586" y="283" width="362" height="69" rx="8" fill="#dbeafe"/><text x="598" y="305">2 wird nicht mehr als Ziel erkannt.</text><text x="598" y="327" font-weight="bold">Rückgabe 0 → 1 → 3; Erfolgscode 0.</text>
+    </g>
+    <text x="30" y="410" font-size="17" font-weight="bold">Kontrollfall:</text><text x="170" y="410" font-size="17">Bei Tiefengrenze 3 erreicht dieselbe Suche das gewünschte Ziel 0 → 2.</text>
+    <text x="30" y="434" font-size="14">Synthetischer Graph; keine reale Levelgeometrie. KI-12: Zielüberschreibung trotz kürzerem erreichbarem Ziel.</text>
+  </g>
+</svg>

@@ -9734,6 +9734,221 @@ Snapshot-Vertrag. Weitere Editor-Meilensteine und
 produktive Schreibfreigabe bleiben davon getrennt
 (siehe Haupt-README).
 
+## PR #275 – Pfaderzeugung, Türen und Rückkopplung aus der Physik
+
+### Breitensuche statt geometrischer kürzester Weg
+
+Die Engine behandelt die Segmente als Graph: Jede der sechs
+Seiten hat einen möglichen Nachbarn. Ein Übergang ist zulässig,
+wenn WID_FLY_FLAG gesetzt ist oder das Objekt die Tür nach
+der zusätzlichen Planungsprüfung öffnen kann. Ein FIFO speichert
+Eltern-/Kind-Paare und die Anzahl der Segmentübergänge.
+Der Start wird als besucht markiert, jede neue Entdeckung
+bekommt einen Elternknoten. Anschließend wird die Kette rückwärts
+verfolgt und die Punktliste umgedreht. Damit sind die Elternwege
+nach Kantenanzahl kürzeste Wege, nicht nach geometrischer
+Länge, Türwartezeit oder Kollisionsfreiheit. Der erste Punkt
+ist die Segmentmitte, nicht die Position des Roboters.
+Tiefe d bedeutet d+1 Mittelpunkte. Anders als der Kommentar
+behauptet, bedeutet max_depth=-1 die feste Standardgrenze 30.
+end_seg=-2 sucht ohne konkretes Ziel; bei nicht erreichbarem
+Ziel und nichtleerer Queue wird der zuletzt entdeckte Knoten
+als Ersatzziel gewählt, nicht der räumlich nächste.
+
+Fliehende Roboter erzwingen Zufallsreihenfolge und überschreiben
+avoid_seg mit dem tatsächlichen Spielersegment. Ein zu meidendes
+Segment wird als besucht markiert, außer es ist Start oder
+angefordertes Ziel. Zufallssuche verwendet einmalig sechs Draws
+für eine Seitenpermutation, die in allen expandierten Segmenten
+gleich bleibt. Sie vertauscht für i=0…5 die Position i mit
+j=floor(6r/32768). Das ist kein Fisher-Yates-Algorithmus:
+Alle 720 Permutationen sind möglich, aber unter unabhängigen
+gleichverteilten 15-Bit-Werten liegt die Wahrscheinlichkeit
+je Permutation zwischen 0,0685871 und 0,3407914 Prozent,
+statt einheitlich 0,1388889 Prozent. Die Identität erhält
+0,1628944 Prozent. Die exakten gewichteten 6^6 Möglichkeiten
+und Rohwertgrenzen sind reproduziert. Das ist eine Eigenschaft
+der Auswahl, kein Beweis, dass Gleichverteilung beabsichtigt
+war oder die historische CRT unabhängige Draws erzeugt.
+
+### Drei getrennte historische Fehlerbefunde
+
+| ID | Klassifikation | Befund |
+|---|---|---|
+| KI-10 | Ungeschützter Queue-Zugriff | Gleicher Start/Ziel oder kein zulässiger Nachbar: Zugriff auf Queue[-1], noch vor einer negativen Indexprüfung. |
+| KI-11 | Fehlende Wall-Sentinelprüfung | ConsoleObject-Zweig der Türplanung liest Walls[-1], wenn die Seite keinen Wall-Datensatz hat. Der Spieler-Pfaderzeuger ist EDITOR-Code; kein nachgewiesener Retail-KI-Absturz. |
+| KI-12 | Zielüberschreibung | Erreichen der Tiefengrenze kann das bereits entdeckte, sogar nähere angeforderte Ziel ersetzen. |
+
+KI-12 ist besonders anschaulich: Start 0 hat Nachbarn 1
+und Ziel 2; 1 hat zusätzlich Nachbarn 3. Bei Tiefengrenze 2
+steht Ziel 2 bereits in der Queue, wenn die Expansion von 1
+den Knoten 3 entdeckt. Die Zielvariable wird 3; der Sprung
+zur Schleifenmarke startet die Expansion desselben Knotens
+erneut (kein unmittelbarer Abbruch). Weitere Entdeckungen
+auf der Grenztiefe können das Ziel erneut ersetzen.
+Die Rückgabe lautet 0→1→3 mit Erfolgscode 0. Bei Grenze 3
+lautet sie erwartungsgemäß 0→2. Die bewusst vorgesehenen
+Teilpfade bei unerreichbarem Ziel sind davon zu unterscheiden.
+
+![Überschriebenes Ziel trotz Breitensuche](figures/d1-path-depth-fallback.svg)
+
+KI-10 und KI-11 wurden in vier getrennten Prozessen
+mit UBSan als Index -1 nachgewiesen (zwei Queue-Fälle,
+direkter Console-Helfer und vollständiger Console-Pfadaufruf).
+Keine Aussage über das zufällige Ergebnis eines ungeschützten
+historischen Speicherzugriffs. KI-12 ist durch die tatsächlich
+extrahierte Pfadroutine bestätigt. Keine Behauptung, dass
+Descent-Win64 diese Fehler derzeit besitzt.
+
+### Zusätzliche Pfadpunkte
+
+Das Safety-Flag fügt zu d+1 Mittelpunkten d Übergangspunkte
+hinzu. A ist die Mitte des Quellsegments, C die Seitenmitte.
+Der Rohwert des zusätzlichen Punktes P ist komponentenweise
+C−trunc((A−C)/16). P liegt in der idealisierten Geometrie
+ein kleines Stück hinter C und erhält bereits das Zielsegment.
+Damit entstehen 2d+1 Punkte; doppelte Segmentnummern sind
+legitim. Dies knüpft an die echten Rückspeicherungsbefunde
+in PR #195 an. Das Flag garantiert aber weder einen freien
+Schiffsradius noch eine FVI-Kollisionsprüfung. Die Tests dieses
+Schritts verwenden synthetische Mittelpunkte.
+
+![Mittelpunkte und zusätzlicher Übergangspunkt](figures/d1-path-safety-points.svg)
+
+Die Platzprüfung erfolgt erst nach dem Schreiben von n
+Basispunkten und prüft offset+2n+2>2500. Bei Überschreitung
+wird ein globaler Pfadreset ausgelöst und -1 zurückgegeben.
+Die generischen, Spielerziel- und Stations-Wrapper ignorieren
+den Rückgabestatus; der Zufallspfad-Wrapper wiederholt bei -1
+mit reduzierter Tiefe und nominell freier Vermeidung (Flucht
+überschreibt diese erneut). Die früheren Pool-/Cursorbefunde
+KI-05/06 bleiben eigenständig. Keine vollständige Simulation
+der Wrapper und des globalen Allocators in diesem Schritt.
+
+### Türen: geplant, durchfliegbar, tatsächlich geöffnet
+
+| Situation | Planbar für gewöhnlichen Roboter | Planbar für Brain/Fluchtroboter |
+|---|---|---|
+| Freier Übergang, Illusionswand, zerstörte sprengbare Wand | Ja | Ja |
+| Tür mit OPENED-Bit | Ja | Ja |
+| Noch nicht durchfliegbare Tür, unverschlossen, KEY_NONE=1 | Nein | Ja |
+| Noch nicht durchfliegbare Tür, verschlossen oder Schlüssel erforderlich | Nein | Nein |
+
+Die physikalische Durchfliegbarkeit gilt unabhängig von der
+zusätzlichen Planungsberechtigung. Bei letzteren Türen
+dürfen Brain (ID 7) und AIB_RUN_FROM auch eine noch nicht
+durchfliegbare Tür als Pfadkante verwenden. Der eigentliche
+Türöffner in der Roboter-Wand-Kollision prüft zusätzlich
+exakt den Zustand CLOSED. Es genügt nicht, dass die Tür
+in der Pfadsuche als zu öffnen gilt. Der lokale Türscan prüft
+CLOSED ebenfalls und nimmt die erste zulässige Seite in
+0…5; Brain nutzt sie als GOALSIDE. Erst Kollision und
+Türanimation machen den Übergang tatsächlich durchfliegbar.
+Die Spieler-Ausnahme in der historischen Planung prüft
+Schlüssel und Schloss nicht und enthält KI-11.
+Der Name create_n_segment_path_to_door ist irreführend:
+Die Funktion ruft lediglich create_n_segment_path auf.
+Sie sucht nicht zielgerichtet nach einer Tür. Spezialsteuerung
+und Animation sind vom allgemeinen Pfadvertrag zu trennen.
+
+### Wiederholungen und die dritte Uhr
+
+Die Physik zählt Bewegungspässe mit nichtverschwindendem
+Versatz, zählt eine Proximity-Waffen-Kollision wieder ab
+und schreibt bei CT_AI und count>0 den Wert count−1 in
+retry_count (keine Addition; bei count=0 bleibt der alte
+Wert). Die KI des überlebenden Objekts läuft vor seiner
+Physik; das Feedback kann somit erst bei einem späteren
+erreichten KI-Aufruf konsumiert werden.
+
+Für R=retry_count, C=consecutive_retries gilt im erreichten
+Singleplayer-Zweig bei R≠0: C'=C+R, R'=0. Wenn C'>3,
+wird die modusspezifische Wiederherstellung aufgerufen und
+C'=0 gesetzt. Bei R=0 oder Multiplayer wird C halbiert
+(ganzzahlige Division), ohne R zu verbrauchen. Geprüft sind
+reguläre Rohwerte 0…3; beide Felder sind signed byte.
+Die innere Multiplayer-Prüfung bei FOLLOW_PATH ist unerreichbar
+(schon in #270 dokumentiert).
+
+| Modus | Maßnahme ab C'>3 |
+|---|---|
+| CHASE | Spielerpfad, Tiefe 4+agitation/8+difficulty |
+| STILL | Pfad fortsetzen, außer STILL/STATION-Verhalten |
+| FOLLOW_PATH | Pfad fortsetzen |
+| RUN_FROM | Zur Segmentmitte, Geschwindigkeit null, Zufallspfad Tiefe 5, Fluchtmodus wiederherstellen |
+| HIDE | Zur Mitte, Geschwindigkeit null, bei agitation>50−4*difficulty Spielerpfad, sonst Zufallspfad Tiefe 5 |
+| OPEN_DOOR | Türpfad-Wrapper (Zufallspfad Tiefe 5) |
+| Andere Release-Modi | Keine Maßnahme, Zähler trotzdem null |
+
+**FPS-Bezug:** Der Retry-Block steht vor der späteren
+distanzabhängigen KI-Zeitscheibe aus #274; frühere Returns
+können ihn dennoch umgehen. Ohne neue Retries gilt
+3→1→0 in genau zwei erreichten Aufrufen, nicht in zwei
+Sekunden. Wenn jedes Simulations-Tick den Block erreicht,
+entsprechen 30/60/120 Hz etwa 66,7/33,3/16,7 ms.
+Das sind bedingte Modellzeiten, keine DOS-Messungen und
+keine Gleichsetzung von Render-FPS, Physikticks und
+erreichten KI-Aufrufen. Die alte Zahl wird bei count=0
+nicht überschrieben; auch das zählt für die zeitliche Analyse.
+
+attempt_to_resume_path geht einen Index gegen PATH_DIR
+zurück, falls dieser innerhalb des Pfades liegt; sonst Zentrum
+ansteuern und Stationspfad Tiefe 15 anfordern, auch bei
+Nicht-Stationsverhalten. Bei STATION setzt zuvor ein
+Zufallstest r>8192 mit 24.575 von 32.768 möglichen Draws
+(~74,997 % bei Gleichverteilung) die Heimat auf das aktuelle
+Segment und den Modus auf STILL. Ein folgender Pfadaufbau
+kann den Modus erneut ändern. Gespeicherte Heimatpositionen
+dürfen sich also im Spiel ändern.
+
+### Quellen, Prüfungen und Snapshot-Folgen
+
+| Prüfung | Resultat |
+|---|---:|
+| Gepinnte Quellblobs / Arbeitsdateien | 15 korrekt |
+| Wand-/Türprädikate | 207.360 bestanden |
+| Integrierte BFS-Türfälle / erster Türindex | 96 / 1 bestanden |
+| Shuffle-Spuren / obere Bucketkanten | 46.656 / 36 bestanden |
+| Reziproke Graphen / explizite Grenzfälle | 5.932 / 7 bestanden |
+| Erreichte Retry-Dispatches / Physikfeedback | 115.200 / 40 bestanden |
+| Resume-Grenzen / Stationsdraws | 96 / 32.768 bestanden |
+| Isolierte erwartete Sanitizer-Fehler | 4/4 bestätigt |
+
+68 Fälle mit leerer Queue wurden aus den regulären
+Graphvergleichen ausgeschlossen und gesondert durch die
+expliziten UB-Zeugen abgedeckt. Python 3.12.16, GCC 14.2.0,
+C89/UBSan/bounds; temporär extrahierte Fragmente,
+unabhängiges Python-Modell und gewichtete Shuffle-Zählung.
+Synthetische Daten, kontrollierte Stubs für Transparenz,
+Geometrie, Türöffnung, Reset, Bewegung und Neuberechnung.
+Keine neue Originalspiel-/Port-Ausführung, keine privaten
+Spielstände, keine produktive Validatoränderung.
+Beide SVGs gerendert und visuell geprüft.
+
+Ein gespeicherter Pfad ist ein historischer Plan, keine
+Garantie, dass Türen jetzt offen sind, das Ziel erreicht wird
+oder die Station ihre anfängliche Heimatposition behält.
+Ressourcenreferenzen und Pfadbesitz müssen gültig sein;
+eine inzwischen geschlossene Tür ist für sich allein kein
+Korruptionsbeleg. Keine Wiederherstellung der RNG-Historie.
+
+[PR #275](https://github.com/ixylon88/DescentMaster-Revival/pull/275),
+[technischer Vertrag](../file-formats/D1_PATH_CONSTRUCTION.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-path-construction-and-door-policy).
+[AIPATH.C:247–446](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L247-L446),
+[AI.C:1983–2034](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1983-L2034),
+[WALL.C:203–260](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L203-L260),
+[COLLIDE.C:479–492](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C#L479-L492),
+[AI.C:2835–2887](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2835-L2887),
+[PHYSICS.C:1018–1025](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/PHYSICS.C#L1018-L1025).
+Win64 [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+für KI-10–12 und [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+für Retry-Besuchszeit; keine Änderung am Port.
+
+Nächster Schritt: Spezial-KI (Brain und Bosse); danach
+Robotererzeugung/Matcens und abschließende Konsistenzprüfung
+für den vereinbarten Snapshot-Vertrag.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
