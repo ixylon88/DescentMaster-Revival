@@ -9046,6 +9046,168 @@ Bewegungsmodi AIM getrennt von den hier untersuchten
 Zustandslabels AIS analysieren – insbesondere Flucht,
 Verfolgung, Stationsrückkehr, Versteck und Pfadwechsel.
 
+## PR #270 – Verhaltensklassen und dynamische Bewegungsmodi
+
+Die Zustandsübergangstabelle aus PR #269 steuert nur die
+aktuellen und gewünschten AIS-Labels. Für die Roboter gibt
+es außerdem die Verhaltensklasse AIB (im Objekt gespeichert)
+und den dynamischen Bewegungsmodus AIM (im lokalen
+KI-Datensatz gespeichert). Sechs AIB-Werte stehen acht
+definierten AIM-Werten gegenüber. Bei der Initialisierung
+werden sie wie folgt zugeordnet:
+
+![Drei unterschiedliche Klassifikationen und die fehlerhafte Trefferreaktion](figures/d1-robot-mode-layers.svg)
+
+AIB=STILL und STATION beginnen beide im selben AIM=STILL.
+AIB=NORMAL beginnt in CHASE, HIDE in HIDE, RUN_FROM in
+RUN_FROM und FOLLOW_PATH in FOLLOW_PATH. WANDER (1) und
+FOLLOW_PATH_2 (6) haben keine eigenen Fälle im Haupt-Switch;
+bei erreichtem Default wird CHASE gewählt. OPEN_DOOR (7)
+ist insbesondere für Gehirnroboter vorgesehen. Ein Modus
+ist kein Animationstag, und STILL ist keine Bewegungssperre.
+
+### Ein echter Implementierungsfehler
+
+Der historische direkte Treffer-Handler (AI.C:1791–1806)
+schaltet auf Basis der **Verhaltensklasse**, verwendet
+aber als zwei Fallkonstanten die Bewegungsmodi AIM_HIDE=5
+und AIM_STILL=0. Gültige Verhaltensklassen liegen bei
+128 bis 133. Die beiden Zahlenbereiche sind disjunkt.
+Somit sind die vorgesehenen direkten Reaktionen
+(SUBMODE=GOHIDE bzw. AIM=CHASE) für alle legitimen AIB-Werte
+unerreichbar. Kollision und Waffentreffer können den
+Handler aufrufen; das separate globale Awareness-System
+und weitere KI-Übergänge funktionieren davon unabhängig.
+Das erklärt nicht, dass Roboter überhaupt nicht reagieren.
+**Klassifikation: statischer und isoliert ausgeführter
+Enum-Domänenfehler**, nicht lediglich ein falscher Kommentar.
+
+Das originale Funktionsfragment wurde aus dem gepinnten
+Quelltext in einen temporären minimalen C89-Testkontext
+übernommen. Von 61.440 Kombinationen hatten 1.440 einen
+gültigen AIB-Wert. In diesen blieben Modus und Submodus
+sämtlich unverändert; Änderungen ergaben sich nur bei
+unzulässigen AIB-Rohwerten 0 und 5. Ein etwaiger optionaler
+Port-Fix müsste seine Absicht (AIB oder AIM) bewusst wählen.
+Original und Port bleiben in diesem PR unverändert.
+
+Ein weiterer historischer Kommentar ist zu präzisieren:
+init_ai_object mit Argument −1 lässt das Verhalten
+gegebenenfalls unverändert, setzt jedoch den Bewegungsmodus
+auf STILL. Zusätzlich befindet sich der Multiplayer-Zweig
+im FOLLOW_PATH-Retry-Fall innerhalb eines Blocks, der
+Multiplayer bereits ausschließt. Beide sind als separate
+Befunde im technischen Vertrag festgehalten.
+
+### Wie sich die Roboter tatsächlich zwischen Modi bewegen
+
+![Ausgewählte Bewegungsübergänge und ihre Voraussetzungen](figures/d1-robot-mode-transitions.svg)
+
+Chase kann bei Verlust voller Sicht einen Pfad zum Spieler
+anfragen, bei fehlender Sicht und größerer Distanz (>80
+Einheiten) einen zufälligen Weg oder eine Stationsrückkehr.
+Der Acht-Sekunden-Timeout gilt strikt >8 s; Pfaderzeugung
+setzt aber selbst time_player_seen auf GameTime. Ein Roboter
+mit STATION-Verhalten hat also keinen unveränderlichen
+Bewegungsmodus. Unter bestimmten Bedingungen kann die
+Wiederaufnahme eines verlorenen Pfads sogar das eigene
+Heimsegment auf das aktuelle Segment umsetzen. Ein sichtbarer
+Nahkämpfer im STILL-Modus kann seine Verhaltensklasse auf
+NORMAL umstellen und relative Bewegung anfordern, ohne
+dabei unmittelbar den Modus zu ändern.
+
+Die frühen Awareness-Übergänge bei A>=3 sind auf NORMAL,
+HIDE und STATION (außer Gehirnroboter) beschränkt. Der
+spätere FOLLOW_PATH-Fall kann schon bei voller Sicht wieder
+CHASE setzen, sofern er unter anderem kein Flucht- oder
+Patrouillenverhalten hat und kein Nahkämpfer ist. Das
+Erzeugen eines Pfades ist eine komplexere Operation:
+Spieler-/Stationspfad setzt den Modus auf FOLLOW_PATH
+und A=0, lässt den Awareness-Timer aber bestehen.
+Der zufällige Pfaderzeuger tut dies mit A nicht, setzt
+SUBMODE=−1 und ebenfalls den Modus FOLLOW_PATH. Daher
+setzen die Flucht-Aufrufer den Modus anschließend bewusst
+wieder auf RUN_FROM. Ein vermeintlich redundanter
+Schreibzugriff ist hier notwendig.
+
+### Präzisierung zu PR #269: Awareness der Flucht
+
+Die dort untersuchte lokale Anhebung A=0→4 bei Sichtbarkeit
+ist tatsächlich vorhanden. Die normale, danach erreichte
+Pfadverfolgung überschreibt bei Sicht jedoch die Awareness
+auf **A=1, T=1 s**, selbst wenn vorher eine stärkere
+Awareness vorhanden war. Der frühere isolierte Zeuge für
+A=4→FLIN bleibt korrekt, sofern A=4 tatsächlich die Tabelle
+erreicht; er ist keine Aussage über den gewöhnlichen
+vollständigen Fluchtbesuch. Beispielsweise können kurze
+oder entfernte Pfade und frühere Rückgaben die
+überschreibende Stelle auslassen. Ferne HIDE-Pfade setzen
+den Modus sogar ohne tatsächlich erfolgten Sprung auf STILL.
+Diese Präzisierung wird bewusst hier ergänzt statt PR #269
+nachträglich still umzuschreiben.
+
+### Ein Pfadindex außerhalb seines gültigen Bereichs
+
+![Pfadumkehr und der verfrühte Zugriff beim nächsten Besuch](figures/d1-robot-path-end.svg)
+
+In der normalen Nahpunkt-Schleife erhöht der Controller
+zunächst den Cursor um die Laufrichtung (+1 oder −1).
+Ist er am Ende einer Patrouillenstrecke angelangt, prüft
+er die direkte Erreichbarkeit des entgegengesetzten Endes.
+Bei Wandtreffer dreht er die Laufrichtung um, korrigiert
+aber nicht den bereits weitergeschalteten Cursor.
+Bei vier Punkten stehen somit (Index 4, Richtung −1) oder
+(Index −1, Richtung +1) am Rückgabepunkt. Die separate
+Fernsprung-Routine hat andere Endpunktregeln.
+
+Besonders kritisch: AIPATH.C:878–879 greift beim nächsten
+erreichten Pfadbesuch zunächst auf den Punkt mit diesem
+Index zu, **bevor** 952–959 den Cursor nachträglich begrenzt.
+Der Index ist nicht mehr dem Eigentümerpfad zugehörig und
+kann bei einem am Poolanfang liegenden Rückweg sogar vor
+dem Pool liegen. Der Originalwriter speichert Objektzustände
+direkt; solche temporären Werte sind damit ein plausibler
+Originalzustand, nicht notwendigerweise eine beschädigte
+Datei. Ein tatsächlicher historischer Save-/Reload-Zeuge
+wurde nicht erhoben. Der vorhandene C89-Prüfer verwirft
+die beiden auswärtigen Cursor zu Recht als nicht sicher
+validierbar. **Keine Lockerung des Prüfers und kein
+stillschweigendes Reparieren des Spielstands.** Diese
+Abweichung muss für die spätere produktive Freigabe
+differenziert weiter qualifiziert werden.
+
+### Ergebnisse und Quellen
+
+[PR #270](https://github.com/ixylon88/DescentMaster-Revival/pull/270),
+[technischer Vertrag](../file-formats/D1_ROBOT_MOVEMENT_MODES.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-robot-behavior-and-movement-modes).
+Originalquelle gepinnt auf `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`:
+[AI.C:584–676](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L584-L676),
+[AI.C:1791–1806](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1791-L1806),
+[AI.C:2830–3382](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2830-L3382),
+[AIPATH.C:547–740](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L547-L740),
+[AIPATH.C:847–1051](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L847-L1051).
+
+Lokal bestanden: sieben Quellblobs samt Arbeitsdateien,
+256 original extrahierte Mapper-Aufrufe, 16.384 Init-Fragmente,
+61.440 Trefferfälle (1.440 gültige Verhaltensfälle sämtlich
+unverändert), 232 Umkehrfragmente, 30 Flucht-Awareness-Fragmente.
+Begrenzte Modelle: 480 Awareness-/Chase-, 576 FOLLOW_PATH-
+Endabschnitts- und 1.944 Chase-Grenzfälle. Zweiter Lauf
+zusätzlich vorhandene C89-Prüfung aller 256 AIB-Bytes,
+3.072 AIM-Bytefälle aktiver/inaktiver Slots (alle 48
+definierten AIB/AIM-Paare akzeptiert), 116 gültige und
+auswärtige Cursorfälle. Python 3.12.16, GCC 14.2.0, strenges
+C89 mit UBSan. Drei SVGs gerendert und visuell geprüft.
+Keine vollständige historische KI, FVI, tatsächliche
+Spielstände, Reloads, Originalressourcen oder Port-Läufe.
+
+Nächster Schritt: Die Pfad-Cursor-Grenzabweichung vertiefen,
+einschließlich der unterschiedlichen Nah-/Fern-Endpunktregeln,
+des vorzeitigen Punktzugriffs und des sicheren Snapshot-Vertrags.
+Danach die eigentliche Bewegungsmathematik der Roboter
+(Annäherung, Ausweichen, Kreisen und Flucht).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
