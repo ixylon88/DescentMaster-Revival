@@ -51,3 +51,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 robot state transitions and phase ordering](D1_ROBOT_STATE_TRANSITIONS.md) — awareness, goal/current labels, time slicing and boundary witnesses.
 - [D1 robot behavior, movement modes and path boundary states](D1_ROBOT_MOVEMENT_MODES.md) — enum defect, path helper side effects and transient cursor reversal.
 - [D1 path cursor and pool lifecycle](D1_PATH_CURSOR_LIFECYCLE.md) — omitted allocation frontier, read-before-clamp, endpoint asymmetry and snapshot limits.
+- [D1 relative robot movement and evasion](D1_ROBOT_RELATIVE_MOVEMENT.md) — distance bands, world-axis rotations, soft speed reduction, cloak-bit defect and cadence.

@@ -4332,3 +4332,36 @@ Four minimum frontiers are 17, one is 8. This does not reconstruct
 the historic frontier, repeat resource validation or run the game.
 No invalid physical array access, full AI dispatcher, multiplayer,
 FVI, randomness, full path creation or original-game reload executed.
+
+### D1 relative robot movement
+
+PR #273; [technical reference](../../docs/file-formats/D1_ROBOT_RELATIVE_MOVEMENT.md).
+Eight exact pinned source blobs at
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; Python 3.12.16 and
+GCC 14.2.0 (64-bit host longs, 32-bit ints), C89/UBSan.
+Compiled original movement kernels/controller and CHASE distance
+fragment with minimal stubs and independent Python raw oracle.
+The historical negative signed left-shifts are translated at
+extraction time to negations of bounded positive shifts (two
+occurrences); the intentional type-limits warning for the original
+ineffective cloak condition is suppressed. No unsafe overflow,
+real weapon/robot resources or historical source stored in the repo.
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_robot_movement.py --source "$src"
+B=$(mktemp -d)
+for name in d1-robot-distance-bands d1-robot-circle-projection; do
+    inkscape "docs/research/figures/$name.svg" --export-width=900 --export-filename="$B/$name.png"
+done
+```
+
+Expect 6,480 movement comparisons, 24,576 phase comparisons,
+288 no-threat and 1,536 threat dispatch cases, 700 distance
+radius cases, 2,560 cloak/strength cases, strict dot threshold
+49153/49152/49151, soft limit witness -1979184, equal one-second
+damping outcomes raw X=139776/69888/34944 at 30/60/120 visits,
+five boost witnesses and 16 permutation identities. This validates
+bounded arithmetic and reached fragments only, not a game
+simulation or exact execution of historical assembly. No new
+DOS/port run, private save, original resource or write permission.

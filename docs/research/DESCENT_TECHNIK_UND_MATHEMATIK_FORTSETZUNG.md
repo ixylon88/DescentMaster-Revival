@@ -9387,6 +9387,219 @@ Nächster Schritt: Die eigentliche Bewegungsmathematik der KI
 (Annäherung, Ausweichen, Kreisen und Flucht), danach die
 zeitliche Verteilung der Fernsprünge.
 
+## PR #273 – Bewegungsmathematik: Annähern, Ausweichen und Flucht
+
+Der Modus CHASE ist kein einfacher Verfolgungsalgorithmus.
+Er enthält eine Entscheidung anhand des gelieferten Abstands
+zur angenommenen Spielerposition, der Waffengefahr und bei
+Nahkämpfern des Feuertimers. Der gewöhnliche Schussroboter
+hält einen Bereich zwischen D und 2D an, statt stets direkt
+auf den Spieler zuzufliegen. D setzt sich aus dem
+schwierigkeitsabhängigen Ressourcenwert circle_distance,
+der Spielergröße und (Objektindex mod 16)/2 zusammen.
+Die Distanzverschiebung beträgt folglich 0 bis 7,5 Einheiten.
+Bei Nahkämpfern fehlt sie (AI.C:3090–3098).
+
+![Kampfabstandsbereiche der Schussroboter](figures/d1-robot-distance-bands.svg)
+
+Innerhalb von D erfolgt Rückzug, ab D bis ausschließlich 2D
+die sogenannte Kreisbewegung, ab 2D Annäherung. Der
+Nahkämpfer (attack_type=1) zieht sich bei Abstand <30
+und next_fire > firing_wait/4 oder bei tot markiertem
+Spieler zurück bzw. kreist; im anderen Fall nähert er sich.
+Bei gleichverteiltem 15-Bit-Zufallswert wären 8.192 von
+32.768 Werten Kreisbewegung und 24.576 Rückzug mit
+seitlichem Zusatz. Das sind 25/75 % der bedingten Ziehungen,
+keine garantierten Zeitanteile. Im normalen Distanzzweig
+ist dazu kein Zufallswert erforderlich.
+
+Die bereits in PR #263 untersuchte Waffengefahr hat
+Vorrang: Bei passender Slot-/Signaturidentität kehrt die
+relative Bewegungsroutine sogar dann zurück, wenn sie
+den Laser nicht als auf den Roboter zukommend einstuft.
+Der eigentliche Test kombiniert Sichtkegel, Abstand <80
+und Richtungsskalarprodukt >7/8 (schnell normalisierte
+Vektoren); er prognostiziert keinen Kollisionszeitpunkt.
+Bei erfülltem Test wird ai_evaded gesetzt und die
+Kreisroutine aufgerufen; selbst evade_speed=0, also kein
+Impuls, verhindert diese Flag-Zuweisung nicht.
+
+### Annäherung: schnelle Richtungsanpassung und weiche Begrenzung
+
+Es seien v die Geschwindigkeit, g die (schnell)
+normalisierte Zielrichtung, f die Vorwärtsrichtung des
+Roboters, Δt das Zeitintervall und d die Schwierigkeit 0..4.
+Die Engine berechnet zunächst den Dot-Wert zwischen
+schnell normalisierter **Geschwindigkeit und eigener
+Vorwärtsrichtung**, nicht zwischen Geschwindigkeit und g.
+Bei Dot <3/4 halbiert sie v und addiert 32 Δt · g;
+ansonsten addiert sie 16(d+5) Δt · g. Die zweite Formel
+entspricht 80 bis 144 Beschleunigungseinheiten (idealisiert;
+im tatsächlichen C-Code wird nach fixmul nochmals ganzzahlig
+multipliziert/dividiert). Gleichheit gehört zum zweiten Zweig.
+Der Dot-Wert ist wegen der schnellen Norm keine exakte
+Winkelmessung: Die isolierten Rohwerte 49153, 49152 und
+49151 demonstrieren die strikte Schwelle.
+
+Die im vorherigen Forschungsbericht besprochene
+Geschwindigkeitsbegrenzung ist auch hier **kein echtes
+Maximum**: Wird die schnelle Norm nach der Änderung größer
+als max_speed, werden alle drei Komponenten einmal mit 3/4
+multipliziert. Die Geschwindigkeit kann danach weiterhin
+zu hoch sein. Bei Nahkämpfern verdoppelt die Annäherung
+lediglich die Schwelle; im Rückzug bzw. Kreisen bleibt die
+einfache Schwelle bestehen. Beispiel Rückzug, v=−40
+in X-Richtung, max_speed=10, F=1092: Die resultierende
+Geschwindigkeit ist nach der Reduktion immer noch ungefähr
+−30,2 Einheiten/s. Physik, Reibung und Kollision folgen
+separat; der Controller allein ist noch keine Flugbahn.
+
+### Das vermeintliche Kreisen
+
+Die eigentliche Eleganz (und Eigenart) besteht darin,
+dass die Programmierer vier feste 90°-Rotationen in
+Weltachsen benutzen, statt in jedem Aufruf einen
+Tangentialvektor zu konstruieren.
+
+| Phase | Rotation Rg bei g=(x,y,z) | Skalarprodukt g·Rg |
+|---|---|---|
+| 0 | (z,y,−x) | y² |
+| 1 | (−z,y,x) | y² |
+| 2 | (−y,x,z) | z² |
+| 3 | (y,−x,z) | z² |
+
+Die Beträge bleiben erhalten; die gekreuzten Terme im
+Skalarprodukt heben sich auf. In idealer Rechnung ist
+der neue Impuls 32 Δt · Rg. Er ist nur dann tangential,
+wenn die unveränderte Achsenkomponente null ist. Sonst
+hat er sogar eine Komponente **zum Spieler hin**. Beispiel
+g=(0,6; 0,8; 0), Phase 0: 64 % des Einheitsimpulses
+liegen in Zielrichtung. Liegt g genau auf der Y-Achse,
+ist Rg in beiden Y-Rotationen sogar mit g identisch.
+Die folgende Skizze erklärt diesen geometrischen Umstand;
+sie behauptet keine tatsächliche Kreisbahn.
+
+![Weltachsenrotation und radialer Beschleunigungsanteil](figures/d1-robot-circle-projection.svg)
+
+Beim Ausweichen vor einem Laser kann der Impuls zusätzlich
+skaliert werden: fast_flag=0 überspringt die Routine,
+−1 ist die normale Bewegung, positive Werte ermöglichen
+eine Verstärkung bei ausreichendem Dot zur Zielrichtung.
+Der Faktor ist fast_flag + clamp(Schild/Stärke,0,1).
+Ein geschwächter Roboter erhält also immer noch den
+fast_flag-Anteil. Und bei fehlendem Boost wird die
+normale Bewegung trotzdem ausgeführt – der Kommentar
+verspricht mehr als der Kontrollfluss garantiert.
+
+**KI-07 – historischer Logikfehler (Tarnungsbit):**
+Die Boost-Bedingung in AI.C:1518 fragt das Tarnungsbit
+0x0800 (2048) in ConsoleObject->flags ab. OBJECT.H:410
+definiert dieses Feld aber als unsigned byte (0..255).
+0x0800 kann in diesem Byte niemals gesetzt sein. Die
+negierte Abfrage ist immer wahr; die wirkliche Tarnung
+liegt im separaten Spieler-Powerup-Flagfeld (PLAYER.H:192,
+218). Alle 256 möglichen Objektflagbytes, zwei unabhängige
+Spieler-Tarnzustände und fünf Schildwerte wurden geprüft.
+Die Originalroutine benutzt den übergebenen Spielerzustand
+nicht. Dieser konkrete historisch nachgewiesene
+Bit-/Feldfehler bedeutet nicht, dass Tarnung generell
+wirkungslos ist: Wahrnehmung, geglaubte Spielerposition
+und vorherige KI-Entscheidungen bleiben getrennt.
+
+### Rückzug und zeitliche Phasen
+
+Der Rückzug subtrahiert 16 Δt · g von v. Bei Nahkämpfern
+addiert die Routine zusätzlich 32 Δt mal eine der vier
+**lokalen** Orientierungsrichtungen +u, −u, +r, −r.
+Im Gegensatz zur normalen Kreisroutine werden hier also
+die Roboterachsen verwendet. Auch diese müssen nicht
+senkrecht zur Richtung g stehen.
+
+**KI-08 – historische Portabilitätsschwäche:** In zwei
+Rückzugsfällen steht im Original die linke Verschiebung
+eines negativen FrameTime-Werts (AI.C:1562,1564).
+Diese hat für positives FrameTime im modernen C keine
+definierte Semantik. Im isolierten Test werden beide
+Ausdrücke ausdrücklich durch die Negation der
+darstellbaren positiven Verschiebung ersetzt, um die
+historische Zweierkomplement-Arithmetik zu modellieren.
+Kein Nachweis einer falschen DOS-Ausgabe oder Portfehler.
+
+Die Kreis-Phasenwahl berechnet aus dem rohen
+FrameTime-Wert F zunächst k zwischen 0 und 3:
+Bei F < Q/16 gilt k=3; ab Q/16 k=2, ab Q/8 k=1 und
+ab Q/4 k=0 (Q=65536). Für nichtüberlaufende, nichtnegative
+Zählerstände t und Objektindex n ist die Phase
+
+    floor((t + 13(k+1)n) / (16 · 2^k)) mod 4.
+
+Der Zähler t ist FrameCount, historisch ein Renderzähler.
+Die Phase bleibt 16·2^k Zählerinkremente bestehen.
+Beim Rückzug mit seitlichem Zusatz sind es 32 Inkremente
+je Phase, mit einem XOR-abhängig vom Slot vertauschten
+Phasenlabel. Bei einem Renderzähler-Inkrement pro
+Controllerbesuch ergeben sich folgende Modellwerte:
+
+| Frequenz | Dauer einer Kreisphase (k=3) | Dauer einer Rückzugsphase |
+|---:|---:|---:|
+| 30 Hz | 4,267 s | 1,067 s |
+| 60 Hz | 2,133 s | 0,533 s |
+| 120 Hz | 1,067 s | 0,267 s |
+
+Die Anpassung der Phasenbreite sättigt bei k=3.
+Hinzu kommt die Halbierung der Geschwindigkeit
+pro Aufruf bei schlecht ausgerichteter Annäherung.
+Bei konstant vorgegebener Orientierung Z, Zielrichtung X,
+Startgeschwindigkeit 8Y ohne Physik und großer
+Geschwindigkeitsschwelle, bleibt der Dot stets null.
+Nach identischer roher Gesamtzeit Q sind bei
+30/60/120 Aufrufen die X-Geschwindigkeiten
+139.776 / 69.888 / 34.944 Rohwerte
+(≈2,133 / 1,066 / 0,533 Einheiten/s);
+Y und Z sind jeweils null. Dies sind kontrollierte
+Fragment-Zeugen, keine Spielbeobachtung. Die Abhängigkeit
+von Aufruffrequenz und Renderzähler ist damit
+nachgewiesen; tatsächliche DOS-/Port-Besuche und
+Spielphysik müssen separat untersucht werden.
+
+### Prüfungen und Quellen
+
+| Prüfung | Resultat |
+|---|---:|
+| Gepinnte Quellblobs / Arbeitsdateien | 8 korrekt |
+| Bewegungs-Kernel / Phasenwahl | 6.480 / 24.576 bestanden |
+| Entscheidungen ohne/mit Waffengefahr | 288 / 1.536 bestanden |
+| Distanzradius / Tarnbit und Schildfaktor | 700 / 2.560 bestanden |
+| Gleiche Rohzeit, unterschiedliche Besuchszahlen | 210 Aufrufe korrekt |
+| Norm-/Projektionsidentitäten | 16/16 |
+
+Die originalen Fragmente wurden aus dem gepinnten Checkout
+extrahiert und unter C89 mit UBSan sowie einem unabhängigen
+Python-Rohwertmodell geprüft; es sind kontrollierte
+Datensatz-/Arithmetik-/Zufallswert-Stubs, nicht die
+historische VECMAT-Assembly oder vollständige Simulation.
+Kein neuer Spielstand, Originalspiel- oder Port-Lauf.
+Keine Produktionscode- oder Validatoränderung.
+
+[PR #273](https://github.com/ixylon88/DescentMaster-Revival/pull/273),
+[technischer Vertrag](../file-formats/D1_ROBOT_RELATIVE_MOVEMENT.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-relative-robot-movement).
+Gepinnte [AI.C:1404–1689](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1404-L1689),
+[VECMAT.ASM:428–463](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/VECMAT/VECMAT.ASM#L428-L463),
+[GAME.H:207–210](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.H#L207-L210).
+KI-07 und KI-08 sind getrennt von den vorherigen KI-01 bis
+KI-06; die Zeitabhängigkeit und Weltachsenrotation sind
+dokumentierte Originalsemantik, keine ohne weitere Evidenz
+behauptete Fehlabsicht. Für Descent-Win64 sind die
+historische KI-Prüfung [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+und die Timing-Prüfung [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+die getrennten Anknüpfungspunkte. Python 3.12.16, GCC 14.2.0.
+Zwei eigenständig erstellte SVGs.
+
+Nächster Schritt: Die Fernsprung-Wahrscheinlichkeit der
+Pfadbewegung mit exakten Festkommaschwellen, RNG-Bereich
+und tatsächlicher Zeit-/Besuchsabhängigkeit untersuchen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
