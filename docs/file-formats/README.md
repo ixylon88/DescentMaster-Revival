@@ -50,3 +50,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native schema-2 return from the rotation gap](D1_RECOVERY_RETURN_V2.md)
 - [D1 robot state transitions and phase ordering](D1_ROBOT_STATE_TRANSITIONS.md) — awareness, goal/current labels, time slicing and boundary witnesses.
 - [D1 robot behavior, movement modes and path boundary states](D1_ROBOT_MOVEMENT_MODES.md) — enum defect, path helper side effects and transient cursor reversal.
+- [D1 path cursor and pool lifecycle](D1_PATH_CURSOR_LIFECYCLE.md) — omitted allocation frontier, read-before-clamp, endpoint asymmetry and snapshot limits.

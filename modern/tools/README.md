@@ -4296,3 +4296,39 @@ witnesses. Optional existing validator cross-check: 256 behavior
 encodings, 3,072 active/inactive mode cases, 116 cursor records.
 Three independently authored SVGs. No full original AI or FVI,
 actual save/restore, private resources, RNG, or live game.
+
+### D1 path cursor and pool lifecycle
+
+PR #271; [source contract](../../docs/file-formats/D1_PATH_CURSOR_LIFECYCLE.md).
+Pinned historical commit `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`;
+six source blob IDs/working files checked. Python 3.12.16 and
+GCC 14.2.0; strict C89 with UBSan, release-only compaction
+(`NDEBUG`); the original unbraced clamp requires disabling the
+dangling-else warning. Extract original fragments at runtime and
+adapt the historical qsort callback to the host prototype.
+No proprietary source or data is copied into the repository.
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_path_cursor_lifecycle.py --source "$src"
+# Optional: supply the five private DGSS v7 return snapshots independently.
+python3 modern/tools/verify_d1_path_cursor_lifecycle.py --source "$src" --saves /path/to/private/saves/*.SG9
+B=$(mktemp -d)
+for name in d1-path-pool-restore d1-path-cursor-read; do
+    inkscape "docs/research/figures/$name.svg" --export-width=900 --export-filename="$B/$name.png"
+done
+```
+
+Expect synthetic AI stream roundtrip (104,588 bytes), omitted
+frontier, global reset, end guard and compaction PASS, four
+foreign-but-physical in-bounds stale-distance cases and 1,856
+far cursor cases (station replan stub). With the five previously
+confirmed original-game return saves (#193), optional read-only
+inventory finds unique 403-segment layout candidates, 240 live
+AI observations, 230 pathless, 10 owned paths, 76 owned point
+observations, no out-of-span cursor, invalid direction, overlap,
+pathless station FOLLOW_PATH or holes below minimum frontier.
+Four minimum frontiers are 17, one is 8. This does not reconstruct
+the historic frontier, repeat resource validation or run the game.
+No invalid physical array access, full AI dispatcher, multiplayer,
+FVI, randomness, full path creation or original-game reload executed.

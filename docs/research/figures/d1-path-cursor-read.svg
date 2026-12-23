@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510">
+ <defs>
+  <marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#172b44}.head{font-size:26px;font-weight:bold}.label{font-size:18px;font-weight:bold}.small{font-size:16px}.line{stroke:#334155;stroke-width:2.5;fill:none;marker-end:url(#a)}</style>
+ </defs>
+ <rect width="1000" height="510" rx="18" fill="#f8fafc"/>
+ <text x="35" y="40" class="head">Zu spät korrigiert: der Wegpunkt-Cursor</text>
+ <text x="35" y="73" class="small">Pfadstart s = 10, Länge L = 4, Cursor i = 4. Alle gezeichneten Plätze liegen im globalen Pool.</text>
+ <g fill="#bfdbfe" stroke="#2563eb" stroke-width="2">
+  <rect x="200" y="95" width="110" height="75" rx="7"/><rect x="320" y="95" width="110" height="75" rx="7"/>
+  <rect x="440" y="95" width="110" height="75" rx="7"/><rect x="560" y="95" width="110" height="75" rx="7"/>
+ </g>
+ <rect x="80" y="95" width="110" height="75" rx="7" fill="#e2e8f0" stroke="#64748b"/>
+ <rect x="680" y="95" width="110" height="75" rx="7" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+ <g class="label" text-anchor="middle"><text x="135" y="126">9</text><text x="255" y="126">10</text><text x="375" y="126">11</text><text x="495" y="126">12</text><text x="615" y="126">13</text><text x="735" y="126">14</text></g>
+ <g class="small" text-anchor="middle"><text x="135" y="151">fremd</text><text x="255" y="151">i = 0</text><text x="375" y="151">i = 1</text><text x="495" y="151">i = 2</text><text x="615" y="151">i = 3</text><text x="735" y="151">i = 4</text></g>
+ <path d="M200 178V190H670V178" fill="none" stroke="#2563eb" stroke-width="2"/>
+ <text x="435" y="211" class="label" text-anchor="middle">Eigener Pfad</text>
+ <rect x="680" y="225" width="285" height="62" rx="9" fill="#fee2e2" stroke="#b91c1c"/>
+ <text x="822" y="250" class="label" text-anchor="middle">1. Fremden Punkt lesen</text>
+ <text x="822" y="273" class="small" text-anchor="middle">Punkt, Segment, Distanz</text>
+ <path d="M735 170V225" class="line"/>
+ <rect x="346" y="225" width="315" height="62" rx="9" fill="#dcfce7" stroke="#15803d"/>
+ <text x="503" y="250" class="label" text-anchor="middle">2. Nah: Cursor auf 3 klemmen</text>
+ <text x="503" y="273" class="small" text-anchor="middle">Nur Punkt 13 neu lesen</text>
+ <path d="M680 257H661" class="line"/>
+ <rect x="35" y="225" width="290" height="62" rx="9" fill="#fef3c7" stroke="#b45309"/>
+ <text x="180" y="250" class="label" text-anchor="middle">3. Erster Schleifentest</text>
+ <text x="180" y="273" class="small" text-anchor="middle">Alte Distanz &lt; Schwelle?</text>
+ <path d="M346 257H325" class="line"/>
+ <rect x="35" y="315" width="610" height="129" rx="10" fill="#fff" stroke="#64748b"/>
+ <text x="55" y="344" class="label">Bei Stillstand: Schwelle = 2 Einheiten</text>
+ <text x="55" y="376" class="small">Fremd: 1, eigener Punkt: 10 → verfrüht weiterschalten</text>
+ <text x="55" y="406" class="small">Fremd: 10, eigener Punkt: 1 → Weiterschalten unterbleibt</text>
+ <path d="M180 287V315" class="line"/>
+ <rect x="680" y="315" width="285" height="129" rx="10" fill="#fee2e2" stroke="#b91c1c"/>
+ <text x="822" y="344" class="label" text-anchor="middle">Fernzweig (&gt; 200)</text>
+ <text x="822" y="374" class="small" text-anchor="middle">Einzelspieler: ggf. Sprung</text>
+ <text x="822" y="396" class="small" text-anchor="middle">zum fremden Punkt</text>
+ <text x="822" y="422" class="small" text-anchor="middle">Rückkehr vor Korrektur</text>
+ <path d="M822 287V315" class="line"/>
+ <text x="35" y="483" class="small">Analog am anderen Ende (i = −1). Außerhalb des gesamten Pools: ungültiger Arrayzugriff.</text>
+</svg>

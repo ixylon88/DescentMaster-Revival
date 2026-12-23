@@ -9208,6 +9208,131 @@ des vorzeitigen Punktzugriffs und des sicheren Snapshot-Vertrags.
 Danach die eigentliche Bewegungsmathematik der Roboter
 (Annäherung, Ausweichen, Kreisen und Flucht).
 
+## PR #271 – Wegpunkt-Cursor und die vergessene Belegungsgrenze
+
+Über den in PR #270 gefundenen Cursorfehler hinaus zeigt die
+Untersuchung eine eigenständige Lücke der historischen
+Persistenz: Jeder Roboter besitzt einen relativen Wegpunktindex
+i, einen Start s und eine Länge L im gemeinsamen Pool mit
+2.500 Einträgen. Der globale Zeiger auf die nächste freie
+Position F gehört aber **nicht** zum Spielstand. Die reguläre
+Levelinitialisierung setzt F auf 0, bevor der Ladepfad die
+Objekte, lokalen KI-Zustände und den gesamten Pool restauriert.
+Weder F noch der Zeitpunkt der letzten Garbage Collection wird
+mitgespeichert. Dies ist ein Fehler der historischen
+Persistenz, keine notwendige Korruption der Datei.
+
+![Wegpunktspeicher über Speichern und Laden](figures/d1-path-pool-restore.svg)
+
+Die Endprüfung in ai_follow_path (L > 0 und s + L > F)
+verwirft alle Pfade, falls sie vor einer neuen Allokation oder
+Kompaktierung mit F = 0 erreicht wird. Sie setzt dabei lediglich
+Start und Länge jedes CT_AI-Objekts zurück; relative Indizes,
+Richtungen, Modi und Poolbytes bleiben unverändert. Der aufrufende
+Roboter ohne hinreichend langen Pfad wechselt anschließend nach
+STILL oder fordert im Fluchtmodus einen neuen Pfad an. Damit
+kann ein Ladezyklus den Cursorfehler verdecken. Eine
+zwischenzeitliche Allokation kann jedoch den restaurierten Pool
+überschreiben, und der Endtest prüft den Cursor nicht. Bei einer
+Kompaktierung werden gültige, disjunkte Pfade zusammengeschoben
+und F neu berechnet, ohne Cursor zu korrigieren. Der größte
+referenzierte Endindex ist nur eine Untergrenze der historischen
+Belegung, auch scheinbar plausible unbenutzte Bytes beweisen
+keinen Pfadeigentümer.
+
+### Erst lesen, dann korrigieren
+
+Für einen eigenen Pfad gilt 0 ≤ i < L; s+i kann dennoch
+innerhalb des gesamten Pools liegen, obwohl i bereits falsch
+ist. Die Engine liest zuerst Punkt, Segment und Distanz aus
+s+i und begrenzt erst danach den Cursor. Im gewöhnlichen
+Nahzweig liest sie den korrigierten Punkt erneut, **nicht
+aber die Distanz oder Segmentnummer**. Die Distanz steuert
+den ersten Schleifentest mit der Schwelle
+2 · fixmul(Geschwindigkeit, FrameTime) + 2Q (Q = 65536).
+
+![Fremder Punkt und verspätete Cursorprüfung](figures/d1-path-cursor-read.svg)
+
+Beispiel: s = 10, L = 4, i = 4. Distanz zum fremden Punkt
+14 = 1 Einheit, zum richtigen Punkt 13 = 10 Einheiten.
+Bei Stillstand beträgt die Schwelle 2: Der korrigierte Index
+wird fälschlich weitergeschaltet. Umgekehrt unterbleibt
+die erste Weiterschaltung bei fremder Distanz 10 und richtiger
+Distanz 1. Das gilt auch am unteren Rand i = −1. Ein
+absoluter Index außerhalb des Pools führt zu einem ungültigen
+Arrayzugriff; solchen Zugriff haben wir nicht ausgeführt.
+Im Fluchtzweig kann vor der Korrektur zusätzlich der Pfadsuffix
+gelesen bzw. ein neuer Pfad angefordert werden.
+
+Der Fernzweig (Spielerabstand > 200 Einheiten, Einzelspieler)
+verzweigt vor der Korrektur und kann zum fremden Punkt springen,
+falls der Distanz-/Zeit-/Zufallstest die Bewegung auslöst.
+Er kehrt auch ohne Sprung vor der Korrektur zurück.
+Bei kollisionsbedingter Umkehr im Nahzweig bleibt der Cursor
+j = i + Richtung am Rand ggf. −1 oder L. Der normale
+Fernzweig klemmt dagegen j ≤ 0 auf 0 bzw. j ≥ L auf L−1
+und kehrt die Richtung um. Insbesondere kehrt er bereits
+bei j = 0 um, also beim Erreichen des ersten Punktes
+von i = 1 aus. Station-Roboter fordern an beiden Fernrändern
+einen neuen Rückweg an und verlassen die Routine vor der
+Positionszuweisung. Die weiteren Modi sind separat zu
+betrachten; insbesondere die Fernwahrscheinlichkeit ist
+noch nicht untersucht.
+
+Eine zweite eigenständige **historische Zugriffsschwachstelle**
+liegt in der Stations-KI: In AIM_FOLLOW_PATH wird der letzte
+Punkt s+L−1 bereits vor ai_follow_path abgefragt. Für den
+normalen Reset-Sentinel s=−1, L=0 ergibt das −2. Der Reset
+ändert den lokalen Modus nicht; falls eine solche Station
+die Abfrage erreicht, kann der Zugriff außerhalb des Pools
+stattfinden. Auch die Endpunktabfrage nach einer
+Stations-Neuplanung im Nahzweig setzt stillschweigend einen
+neuen Pfad voraus. Dies sind Quellcodebefunde, keine
+nachgewiesenen Originalspielabstürze.
+
+### Prüfungen und Folge für den Editor
+
+| Untersuchung | Ergebnis |
+|---|---:|
+| Originalquellblobs samt Arbeitsdateien | 6 korrekt |
+| AI-Stream-Rundlauf, Reset, Endprüfung, Kompaktierung | bestanden |
+| Sicher isolierte Fremdpunkt-/Distanzfälle | 4/4 |
+| Fern-Cursorfälle inklusive Stationsaufruf-Stubs | 1.856/1.856 |
+| Private, bereits im Originalspiel reload-bestätigte Rückspeicherungen | 5 |
+| Aktive KI-Slot-Beobachtungen / pfadlos / mit Pfad | 240 / 230 / 10 |
+| Summierte unterschiedliche belegte Punkte je Datei | 76 |
+| Cursor-/Richtungsverletzungen, Überschneidungen, pfadlose Stations-FOLLOW_PATH-Fälle | jeweils 0 |
+
+Vier Dateien haben die rechnerische Mindestbelegungsgrenze
+17, eine 8, ohne Lücken davor. Es handelt sich um wiederholte
+Zustandsbeobachtungen, nicht 240 unterschiedliche Roboter.
+Die Dateien sind unverändert; die Layout-Prüfung mit eindeutig
+403 Segmenten ersetzt keine erneute Ressourcenvalidierung.
+Die früheren tatsächlichen Reloads wurden bereits in PR #193
+festgehalten. Kein neuer Originalspiel-/Port-Lauf; die
+isolierten C89/UBSan-Fragmente benutzen kontrollierte
+Datensatz- und Distanz-Stubs, keine vollständige Simulation.
+
+Wir bewahren den konservativen Snapshot-Vertrag: Bei aktivem
+Pfad wird ein außerhalb des eigenen Intervalls liegender
+Cursor zurückgewiesen, auch wenn ihn die Originalengine selbst
+erzeugen kann. Legitime pfadlose Zustände bleiben erlaubt.
+Keine stillschweigende Reparatur, keine erfundene historische
+Belegungsgrenze, keine Gleichsetzung einer gültigen Datei mit
+garantiert sicherer zukünftiger Engine-Ausführung. Keine Änderung
+an Produktionsvalidator, Schreibfreigabe oder Descent-Win64.
+
+[PR #271](https://github.com/ixylon88/DescentMaster-Revival/pull/271),
+[technischer Vertrag mit exakten Originalquellen](../file-formats/D1_PATH_CURSOR_LIFECYCLE.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-path-cursor-and-pool-lifecycle).
+Python 3.12.16, GCC 14.2.0, C89/UBSan mit Release-Kompaktierung.
+Zwei SVG-Abbildungen dokumentieren Belegungsgrenze und
+Lese-/Korrekturreihenfolge.
+
+Nächster Schritt: Die eigentliche Bewegungsmathematik der KI
+(Annäherung, Ausweichen, Kreisen und Flucht), danach die
+zeitliche Verteilung der Fernsprünge.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
