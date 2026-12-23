@@ -9329,6 +9329,60 @@ Python 3.12.16, GCC 14.2.0, C89/UBSan mit Release-Kompaktierung.
 Zwei SVG-Abbildungen dokumentieren Belegungsgrenze und
 Lese-/Korrekturreihenfolge.
 
+### Fehlerklassifikation der beiden Untersuchungen (#270 und #271)
+
+Die folgenden Befunde werden ausdrücklich als Fehler der
+untersuchten historischen D1-Implementierung klassifiziert.
+Die Unterscheidung ist wichtig: Ein nachgewiesener
+Quellcodefehler ist nicht automatisch ein nachgewiesener
+Absturz des DOS-Spiels, ein Fehler des Spielstands oder
+ein Fehler des modernen Ports.
+
+| Kennung | Fehlerklasse | Befund und Evidenz |
+|---|---|---|
+| KI-01 | Logikfehler (Enum-Domäne) | #270, AI.C:1791–1806: Der direkte Trefferhandler prüft AIB gegen AIM-Konstanten. Alle 1.440 getesteten Fälle mit gültigem Verhalten bleiben unverändert. Der separate Awareness-Mechanismus bleibt wirksam. |
+| KI-02 | Index-/Zustandsfehler | #270, AIPATH.C:963–1051: Bei blockierter Patrouillen-Umkehr bleiben −1 bzw. L als Cursor stehen; auch HIDE kann nach dem Weiterschalten auswärts zurückkehren. Reproduzierbare Umkehrfragmente; kein tatsächlicher Save mit einem solchen Cursor nachgewiesen. |
+| KI-03 | Zugriff vor Validierung | #270–271, AIPATH.C:878–966: Lesen von Punkt/Segment vor Cursorprüfung; Fremdpunkt innerhalb des Pools oder ungültiger Zugriff außerhalb. Der Fernzweig kann vor der Prüfung zurückkehren, der Fluchtzweig den Pfadsuffix lesen. Physisch gültige Fremdpunktfälle isoliert geprüft; kein Zugriff außerhalb des Pools ausgeführt. |
+| KI-04 | Logikfehler (inkonsistente Zwischenergebnisse) | #271, AIPATH.C:952–966: Nur der korrigierte Punkt wird erneut gelesen; der erste Schleifentest verwendet die alte Distanz. Vier isolierte Gegenbeispiele an beiden Pfadenden. Die ebenfalls alte Segmentnummer steuert diesen Nah-Schleifentest nicht. |
+| KI-05 | Ungeprüfter Endpunktzugriff | #271, AI.C:3233–3235, AIPATH.C:969–1051: Stations-KI liest den Endpunkt vor dem Follower bzw. nach einer Neuplanung ungesichert. Der normale pfadlose Sentinel erzeugt bei erreichter Abfrage den Index −2. Quellcodebefund, kein beobachteter Absturz. |
+| KI-06 | Persistenzfehler / unvollständiger KI-Snapshot | #271, AI.C:3771–3815 und STATE.C:898–1065: Belegungsgrenze und letzte GC-Frame-Nummer fehlen. Rekonstruierter Pool mit initialer Grenze 0 kann zum globalen Pfadreset führen; vorherige Allokation/GC ändert die Situation. Isolierter Byte-Rundlauf, Reset und Kompaktierung geprüft. Keine Aussage über eine korrupte Datei. |
+
+Davon getrennt dokumentieren wir die in #270 beobachteten
+**Kommentar- und Kontrollflussfehler**: Der Kommentar zur
+Initialisierung mit Argument −1 widerspricht dem tatsächlichen
+Reset des Modus auf STILL; ein gewöhnlicher Aufrufer mit −1
+wurde nicht ermittelt. Die Multiplayer-Abfrage im
+FOLLOW_PATH-Retry-Zweig ist wegen der umgebenden
+Einzelspielerbedingung unerreichbar. Der HIDE-Kommentar im
+Fernzweig verspricht Warten bis zur Ankunft, obwohl STILL
+auch ohne Sprung gesetzt werden kann. Dies ist zunächst
+ein Kommentar-/Semantikwiderspruch, nicht der Nachweis,
+welche der beiden Varianten beabsichtigt war.
+
+Die Nah-/Fern-Endpunktasymmetrie (insbesondere Umkehr
+bereits bei j=0 im Fernzweig), die Weiterverwendung des
+bisherigen Zielpunkts nach erfolgreicher Nah-Umrundung und
+die nicht direkt dispatchten, aber definierten Moduswerte
+WANDER/FOLLOW_PATH_2 bleiben separat dokumentierte
+Originalsemantiken bzw. offene Absichtsfragen. Sie werden
+nicht ohne weitere Evidenz als zusätzliche Laufzeitfehler
+gezählt.
+
+**Relevanz für Descent-Win64:** Das eigene
+[Issue #156](https://github.com/ixylon88/Descent-Win64/issues/156)
+bündelt KI-01 bis KI-06 mit Prüfaufträgen, Grenzfällen und
+einer getrennten Restore-/Formatprüfung (Port-Issue #4).
+Der aktuelle Port wurde dafür nicht ausgeführt oder
+verändert. Definiertes Originalverhalten soll erhalten
+bleiben, ungültige Speicherzugriffe gehören nicht zur
+Kompatibilitätsanforderung. Notwendige Speichersicherheit
+ist von spielverändernden, optionalen und standardmäßig
+deaktivierten Extensions zu trennen. Keine implizite
+Spielstandreparatur und keine Änderung des C89-Validators.
+Die fünf bereits früher reload-bestätigten Rückspeicherungen
+liefern auch hier keinen Beleg für einen konkreten Absturz
+oder einen auswärtigen gespeicherten Cursor.
+
 Nächster Schritt: Die eigentliche Bewegungsmathematik der KI
 (Annäherung, Ausweichen, Kreisen und Flucht), danach die
 zeitliche Verteilung der Fernsprünge.

@@ -241,6 +241,15 @@ multiplayer test and far HIDE comment are separate findings.
 
 ## Reproduction and limits
 
+The [explicit historical defect classification](D1_PATH_CURSOR_LIFECYCLE.md#explicit-historical-defect-classification-prs-270271)
+in PR #271 groups the direct-hit enum mismatch (KI-01) and cursor
+invariant defect (KI-02) with the subsequent read-order, stale-distance,
+station endpoint and persistence findings (KI-03–06). The associated
+[Descent-Win64 issue #156](https://github.com/ixylon88/Descent-Win64/issues/156)
+is an audit request, not an observed port failure. Historical comments,
+unused mode labels and endpoint asymmetry are not interchangeable with
+confirmed runtime defects.
+
 [Tool instructions](../../modern/tools/README.md#d1-robot-behavior-and-movement-modes).
 Seven pinned source blobs, working-file IDs; compiled extracted
 mapper/init/hit/endpoint/flee fragments in temporary C89 stubs with

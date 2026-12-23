@@ -159,3 +159,38 @@ observations, not 240 distinct robots. The unique layout candidates
 have 403 segments. Equal file bytes checked after reading. The layout
 probe alone does not establish resource identity or repeat prior
 full validation; no new original-game reload or port test took place.
+
+## Explicit historical defect classification (PRs #270–271)
+
+The following identifiers are scoped to this research increment, not
+global defect IDs. See the [German research continuation](../research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md#fehlerklassifikation-der-beiden-untersuchungen-270-und-271)
+and [movement-mode reference](D1_ROBOT_MOVEMENT_MODES.md) for context.
+The pinned line references and reproduction commands above and in #270
+are the evidence; this addendum introduces no new runtime tests.
+
+| ID | Classification | Historical defect |
+|---|---|---|
+| KI-01 | Logic / enum domain | Direct hit handler switches on behavior (AIB) with movement-mode (AIM) cases; both are dead for legitimate behavior. |
+| KI-02 | Cursor/state invariant | Near blocked reversal leaves an out-of-owner cursor; HIDE can return after advancing out of span. |
+| KI-03 | Unsafe read order | Raw waypoint/segment and possible flee suffix read before cursor validation; far branch can return before correction. |
+| KI-04 | Logic / stale intermediate | Corrected near point paired with old distance in initial advance test. |
+| KI-05 | Missing endpoint guard | Station FOLLOW_PATH pre-read and post-replan endpoint read assume an established nonempty path. |
+| KI-06 | Persistence omission | Allocation frontier and last-GC frame not restored with the owned spans and pool; valid saved paths may be reset or overwritten depending on subsequent operations. |
+
+Historical comment/control-flow defects are separately recorded in #270:
+the argument −1 initialization comment, the unreachable nested
+multiplayer retry check, and the distant HIDE comment. The latter is a
+comment/behavior contradiction without proof of which semantic was
+intended. Neither the near/far index asymmetry, stale goal after a
+successful near wrap, nor the unused direct dispatcher labels alone
+establish a further unintended gameplay defect.
+
+[Descent-Win64 issue #156](https://github.com/ixylon88/Descent-Win64/issues/156)
+tracks the six runtime/persistence findings for a future port audit
+with safety, deterministic regression cases, original defined semantics,
+and optional behavior-altering Extensions distinguished. This is not a
+claim that the modern port reproduces the defects. Invalid physical
+memory access is not a compatibility requirement. Original DGSS
+format compatibility is separately tracked by port issue #4.
+No port code, editor validation gate or original save byte layout
+changes are made here.
