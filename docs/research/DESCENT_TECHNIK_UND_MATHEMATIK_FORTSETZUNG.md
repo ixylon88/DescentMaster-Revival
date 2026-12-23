@@ -9600,6 +9600,140 @@ Nächster Schritt: Die Fernsprung-Wahrscheinlichkeit der
 Pfadbewegung mit exakten Festkommaschwellen, RNG-Bereich
 und tatsächlicher Zeit-/Besuchsabhängigkeit untersuchen.
 
+## PR #274 – Fernsprünge, Zufallswahrscheinlichkeit und zwei unterschiedliche Uhren
+
+Die Pfadverfolgung benutzt für entfernte Roboter eine diskrete
+Positionsänderung anstelle der nahen Bewegungsberechnung.
+Der Fernzweig wird nur nach den früheren Pfadprüfungen, bei
+Spieler-/Viewer-Abstand strikt über 200 Einheiten und ohne
+GM_MULTI ausgewählt. Der Abstand zum Pfadziel wird mit
+der Quick-Norm bestimmt. Sei Q=65.536, F=FrameTime,
+M die ressourcenabhängige Maximalgeschwindigkeit,
+D der Zielabstand (jeweils 16.16-Rohwerte). Für D<2Q
+oder T=fixmul(F,M/2)>=D erfolgt der Helferaufruf ohne
+Zufallswert. Andernfalls gilt q=fixdiv(T,D)=floor(QT/D)
+und der Vergleich ist (r >> 1)<q.
+
+### KI-09 – Fehler in der Wahrscheinlichkeitsdomäne
+
+GAME.C dokumentiert die historische Annahme eines
+15-Bit-Zufallswerts r=0…32.767. Durch die Rechtsverschiebung
+sind nur 16.384 verschiedene Vergleichswerte erreichbar,
+jeweils mit zwei Urbildern. Exakt 2 min(q,16.384)
+der 32.768 möglichen Eingabewerte erfüllen den Vergleich.
+Bei Gleichverteilung folgt die bedingte Wahrscheinlichkeit
+p=min(1,4q/Q). Bis zur Sättigung ist sie viermal so groß
+wie der bereits quantisierte Streckenanteil q/Q.
+Bereits ab q=16.384 (25 Prozent) erfolgt jeder Helferaufruf,
+aber der Zufallswert wird weiterhin verbraucht; auch q=0
+verbraucht einen Wert. Das ist eine Fehlskalierung gegenüber
+dem berechneten Verhältnis, kein Beleg für die Intention
+der Programmierer oder eine spezifische Korrekturpolitik.
+
+![Fernsprung-Wahrscheinlichkeit](figures/d1-far-jump-probability.svg)
+
+Der Helferaufruf garantiert keine tatsächliche Verschiebung:
+Zunächst wird der Pfadcursor fortgeschaltet; an einer
+Stationsgrenze kann eine Pfadneuberechnung ohne Sprung
+folgen. Sonst wird die Zielposition direkt zugewiesen,
+das Segment gesucht und gegebenenfalls umgehängt.
+Bei erfolgloser Suche erfolgt die Rücksetzung auf die
+Mitte des bisherigen Segments. Im Release-Zweig findet
+hier keine Wegkollisionsprüfung statt; Geschwindigkeit
+wird durch den Helfer nicht geändert. AIM_HIDE wird
+nach diesem Fernzweig auch ohne Helferaufruf zu AIM_STILL,
+sofern der Modus noch AIM_HIDE ist. Die vorangehende
+gültige Cursor-/Poolzuordnung aus PR #271 bleibt Voraussetzung.
+
+### Zeitabhängigkeit – FrameTime versus KI-Besuchszeit
+
+Die bekannte Zeitaufteilung aus der Zustandsübergangsforschung
+wird nun mit der Sprungwahrscheinlichkeit verbunden:
+SKIP_AI_COUNT kann bereits die Timeraddition verhindern.
+Bei erreichter Timeraktualisierung addiert die Engine F
+nur solange der alte Wert S=time_since_processed <256Q ist.
+Für niedrige Awareness gelten, abhängig von Distanz und
+Stationsrückkehr, strikte Schwellen von 0,5, 1 oder 2 Sekunden.
+Die äußere KI-Distanz B (gegebenenfalls zur vermuteten
+Spielerposition) ist nicht zwingend der Spieler-/Viewer-Abstand
+P des Pfadfolgers. Bei erreichtem Rumpf wird S durch
+-trunc((Objektslot & 3)*F/2) ersetzt. Negative Phasenwerte
+sind somit legitime gespeicherte Werte. Der Fernzweig
+benutzt trotzdem aktuelles F statt des angesammelten S.
+
+Bei konstantem F>0, Slotrest k und aktiver Zeitschwelle W
+sind nach diesem Reset m=floor((W+floor(kF/2))/F)+1
+erreichte Tick-Additionen erforderlich; ohne Ausdünnung m=1.
+Unter unabhängigen gleichverteilten Draws, festen Eingaben
+und unverändertem Ziel bis zum ersten Helferaufruf
+beträgt dessen erwartete Wartezeit mF/(Qp) Sekunden.
+
+Beispiel: M=20Q, D=10Q, k=0, konstantes F=floor(Q/Hz),
+niedrige Awareness, kein Stationsrückweg, B=P fest,
+keine früheren Returns. Hier q=F exakt.
+
+| Nominelle Hz | p pro erreichter Prüfung | ohne Ausdünnung | 200<B<=250 | B>250 |
+|---:|---:|---:|---:|---:|
+| 30 | 13,330078 % | 0,25 s | 7,75 s | 15,25 s |
+| 60 | 6,665039 % | 0,25 s | 15,25 s | 30,25 s |
+| 120 | 3,332520 % | 0,25 s | 30,25 s | 60,25 s |
+
+![Erwartungswerte bei zwei unterschiedlichen Uhren](figures/d1-far-jump-cadence.svg)
+
+Selbst ohne Zeitausdünnung ist die Wahrscheinlichkeit
+mindestens eines Helferaufrufs im gleichen Zeitintervall
+nicht exakt invariant: Sie beträgt 1-prod(1-p_i).
+Für dieselben M,D und insgesamt 4.096 Rohzeit-Einheiten
+(1/16 s) ergeben 1/2/4/8 gleichlange Besuche
+0,25 / 0,234375 / 0,227523804 / 0,224300120.
+Dies sind bedingte Modellrechnungen, keine gemessenen
+DOS-/Port-Wartezeiten oder tatsächlichen Sprungweiten.
+Die Besuchs- und Renderabhängigkeit ist getrennt von
+KI-09 als Originalsemantik dokumentiert; nicht stillschweigend
+im Originalmodus korrigieren. Für den Editor weder
+historischen RNG-Zustand noch nächste Bewegungsbahn
+aus dem Snapshot ableiten.
+
+### Reproduktion und Anknüpfungspunkte
+
+| Prüfung | Resultat |
+|---|---:|
+| Gepinnte Quellblobs / Arbeitsdateien | 8 korrekt |
+| Distanz-/Modus-/Draw-Grenzen | 19.200 bestanden |
+| Rohwertarithmetik / T=D | 10.000 / 6 bestanden |
+| Schwellenkanten (alle 65.536 q-Werte) | 163.838 bestanden |
+| Vollständiger Draw-Bereich an zehn Schwellen | 327.680 bestanden |
+| Tatsächliches Move-Helferfragment | 48 bestanden |
+| Erreichte Clock-/Gate-/Reset-Fälle | 18.000 bestanden |
+| Aufeinanderfolgende Besuche in 96 Zeitplänen | 4.314 bestanden |
+
+Python 3.12.16, GCC 14.2.0, C89/UBSan, unabhängiges
+Python-Rohwertmodell. Originalfragmente werden privat
+aus dem gepinnten Checkout extrahiert; feste Arithmetik,
+Zufallswerte, Geometriesuche und Neuberechnung sind
+kontrollierte Stubs. Keine Messung der historischen CRT
+oder vollständige Engine-Simulation; keine Originaldaten,
+Spielstandtests, Produktionscode- oder Validatoränderung.
+Beide neu erstellten SVGs gerendert und visuell geprüft.
+
+[PR #274](https://github.com/ixylon88/DescentMaster-Revival/pull/274),
+[technischer Vertrag](../file-formats/D1_ROBOT_FAR_JUMPS.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-far-path-jump-probability).
+[AIPATH.C:765–912](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L765-L912),
+[AI.C:3021–3046](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3021-L3046),
+[GAME.C:2161–2166](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L2161-L2166).
+Descent-Win64: [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+für KI-09, [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+für das Verhältnis von Render-, Simulations- und KI-Aufrufen.
+
+Nächste vorgeschlagene größere KI-Forschungspakete (kein
+fester PR-Plan): Pfaderzeugung, Türen und Wiederholungslogik;
+Spezial-KI (Brain/Bosse); Robotererzeugung/Matcens;
+abschließende Konsistenzprüfung der Befunde für den
+Snapshot-Vertrag. Weitere Editor-Meilensteine und
+produktive Schreibfreigabe bleiben davon getrennt
+(siehe Haupt-README).
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

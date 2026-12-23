@@ -52,3 +52,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 robot behavior, movement modes and path boundary states](D1_ROBOT_MOVEMENT_MODES.md) — enum defect, path helper side effects and transient cursor reversal.
 - [D1 path cursor and pool lifecycle](D1_PATH_CURSOR_LIFECYCLE.md) — omitted allocation frontier, read-before-clamp, endpoint asymmetry and snapshot limits.
 - [D1 relative robot movement and evasion](D1_ROBOT_RELATIVE_MOVEMENT.md) — distance bands, world-axis rotations, soft speed reduction, cloak-bit defect and cadence.
+- [D1 far-path jump probability and AI visit clock](D1_ROBOT_FAR_JUMPS.md) — probability-domain mismatch, exact draw counts, position helper and time-slice cadence.

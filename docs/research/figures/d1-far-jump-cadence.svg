@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510">
+ <style>text{font-family:DejaVu Sans,sans-serif;fill:#172b44}.head{font-size:26px;font-weight:bold}.label{font-size:19px;font-weight:bold}.small{font-size:16px}.grid{stroke:#cbd5e1;stroke-width:1}</style>
+ <rect width="1000" height="510" rx="18" fill="#f8fafc"/>
+ <text x="35" y="40" class="head">Fernsprünge: FrameTime und KI-Besuchszeit sind nicht dasselbe</text>
+ <text x="35" y="72" class="small">Modell: Maximaltempo 20, Zielabstand 10, Slotphase 0, fester FrameTime-Rohwert, erster Helferaufruf.</text>
+ <rect x="140" y="105" width="765" height="275" fill="#fff" stroke="#cbd5e1"/>
+ <g class="grid"><path d="M140 105V380 M263.4 105V380 M386.8 105V380 M510.2 105V380 M633.5 105V380 M756.9 105V380 M880.3 105V380"/></g>
+ <g class="small" text-anchor="middle"><text x="140" y="401">0</text><text x="263.4" y="401">10</text><text x="386.8" y="401">20</text><text x="510.2" y="401">30</text><text x="633.5" y="401">40</text><text x="756.9" y="401">50</text><text x="880.3" y="401">60 s</text></g>
+ <g class="label" text-anchor="end"><text x="125" y="153">30 Hz</text><text x="125" y="242">60 Hz</text><text x="125" y="331">120 Hz</text></g>
+ <g fill="#60a5fa">
+  <rect x="140" y="117" width="95.625" height="25" rx="3"/><rect x="140" y="206" width="188.17" height="25" rx="3"/><rect x="140" y="295" width="373.26" height="25" rx="3"/>
+ </g>
+ <g fill="#d97706">
+  <rect x="140" y="147" width="188.17" height="25" rx="3"/><rect x="140" y="236" width="373.26" height="25" rx="3"/><rect x="140" y="325" width="743.44" height="25" rx="3"/>
+ </g>
+ <g class="small"><text x="244" y="136">7,75</text><text x="337" y="166">15,25</text><text x="337" y="225">15,25</text><text x="523" y="255">30,25</text><text x="523" y="314">30,25</text><text x="891" y="344">60,25</text></g>
+ <rect x="35" y="421" width="20" height="20" rx="3" fill="#60a5fa"/><text x="65" y="437" class="small">200 &lt; Abstand ≤ 250: 1-s-Zeitscheibe</text>
+ <rect x="522" y="421" width="20" height="20" rx="3" fill="#d97706"/><text x="552" y="437" class="small">Abstand &gt; 250: 2-s-Zeitscheibe</text>
+ <text x="35" y="466" class="label">Ohne Zeitscheibe: jeweils 0,25 s im selben Modell.</text>
+ <text x="35" y="493" class="small">Erwartungswerte bei unveränderter Geometrie, niedriger Awareness und unabhängigen gleichverteilten Draws.</text>
+</svg>

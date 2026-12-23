@@ -4365,3 +4365,38 @@ five boost witnesses and 16 permutation identities. This validates
 bounded arithmetic and reached fragments only, not a game
 simulation or exact execution of historical assembly. No new
 DOS/port run, private save, original resource or write permission.
+
+### D1 far-path jump probability
+
+PR #274; [technical reference](../../docs/file-formats/D1_ROBOT_FAR_JUMPS.md).
+Eight exact source blobs pinned to
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; Python 3.12.16,
+GCC 14.2.0 strict C89/UBSan, host 64-bit long and 32-bit int.
+Extract original far branch, movement helper, positive fixed arithmetic
+stubs and reached time-slice/clock fragments at runtime. The historical
+15-bit RNG assumption is documented in GAME.C; use supplied draws,
+not host or historical CRT. Geometry and replan are explicit stubs.
+No unsafe cursor access, full AI execution or private data.
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_robot_far_jumps.py --source "$src"
+B=$(mktemp -d)
+for name in d1-far-jump-probability d1-far-jump-cadence; do
+    inkscape "docs/research/figures/$name.svg" --export-width=900 --export-filename="$B/$name.png"
+done
+```
+
+Expect 19,200 gate/draw/mode boundaries, 10,000 seeded raw arithmetic,
+six travel=goal boundary, 163,838 threshold-edge inputs covering all
+65,536 q values, 327,680 exhaustive draw calls at ten thresholds,
+48 move-helper, 18,000 reached clock/gate/reset cases and 4,314
+successive clock visits in 96 schedules. Exact count is
+`2*min(q,16384)` at stochastic threshold q; saturation still consumes
+a draw. The equal-clock example yields E[wait] 0.25 s without thinning;
+for 30/60/120 nominal Hz, one-second gate 7.75/15.25/30.25 s,
+two-second gate 15.25/30.25/60.25 s. Four equal-total-time trial
+partitions yield .25/.234375/.227523804/.224300120 at-least-one
+probabilities. These are geometric/independent-draw models with frozen
+inputs; no measured DOS/port RNG, cadence, gameplay or resource
+validation. Full-arithmetic-domain F values need not be reachable.
