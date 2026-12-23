@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="380" viewBox="0 0 1000 380">
+  <rect width="1000" height="380" rx="14" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#182c46">
+    <text x="30" y="40" font-size="27" font-weight="bold">Safety-Flag: Pfadpunkte an Segmentübergängen</text>
+    <text x="30" y="70" font-size="17">Schematischer Schnitt; zusätzliche Punkte ersetzen keine Kollisionsprüfung.</text>
+    <rect x="49" y="99" width="450" height="169" rx="8" fill="#dbeafe" stroke="#94a3b8"/>
+    <rect x="499" y="99" width="450" height="169" rx="8" fill="#dcfce7" stroke="#94a3b8"/>
+    <line x1="499" y1="99" x2="499" y2="268" stroke="#475569" stroke-width="3" stroke-dasharray="8 5"/>
+    <text x="72" y="126" font-size="18" font-weight="bold">Quellsegment</text><text x="744" y="126" font-size="18" font-weight="bold">Zielsegment</text>
+    <path d="M130 182 L499 182 L522.0625 182 L860 182" stroke="#2563eb" fill="none" stroke-width="4"/>
+    <circle cx="130" cy="182" r="8" fill="#2563eb"/><circle cx="499" cy="182" r="6" fill="white" stroke="#475569" stroke-width="2"/>
+    <circle cx="522.0625" cy="182" r="8" fill="#d97706"/><circle cx="860" cy="182" r="8" fill="#2563eb"/>
+    <text x="130" y="212" font-size="17" text-anchor="middle" font-weight="bold">A</text><text x="130" y="235" font-size="14" text-anchor="middle">Segmentmitte</text>
+    <path d="M499 182 L463 145 L355 145" fill="none" stroke="#475569" stroke-width="1.6"/><text x="347" y="140" font-size="16" text-anchor="end">C: Seitenmitte</text>
+    <path d="M522 190 L555 250 L563 250" fill="none" stroke="#d97706" stroke-width="2"/><text x="573" y="255" font-size="16" font-weight="bold">P: neuer Pfadpunkt</text>
+    <text x="860" y="212" font-size="17" text-anchor="middle" font-weight="bold">B</text><text x="860" y="235" font-size="14" text-anchor="middle">Segmentmitte</text>
+    <text x="30" y="306" font-size="20" font-weight="bold">P = C − trunc((A − C) / 16)</text>
+    <text x="30" y="335" font-size="16">Komponentenweises Abschneiden Richtung null; P erhält bereits die Kennung des Zielsegments.</text>
+    <text x="30" y="359" font-size="16">d Übergänge → d+1 Mittelpunkte → 2d+1 Punkte mit Safety-Flag.</text>
+  </g>
+</svg>

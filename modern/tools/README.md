@@ -4400,3 +4400,35 @@ partitions yield .25/.234375/.227523804/.224300120 at-least-one
 probabilities. These are geometric/independent-draw models with frozen
 inputs; no measured DOS/port RNG, cadence, gameplay or resource
 validation. Full-arithmetic-domain F values need not be reachable.
+
+### D1 path construction and door policy
+
+PR #275; [technical reference](../../docs/file-formats/D1_PATH_CONSTRUCTION.md).
+15 pinned source blobs at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1.
+Run with Python 3.12.16 and GCC 14.2.0 (strict C89, release fragments,
+UBSan/bounds; generated C temporary, not committed).
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_path_construction.py --source "$src"
+B=$(mktemp -d)
+for name in d1-path-depth-fallback d1-path-safety-points; do
+    inkscape "docs/research/figures/$name.svg" --export-width=900 --export-filename="$B/$name.png"
+done
+```
+
+Expect 207,360 door predicate cases, 96 integrated BFS door
+cases and first-side witness; 46,656 shuffle index traces
+plus 36 bucket upper edges, 720 reachable weighted permutations;
+5,932 seeded reciprocal graphs and seven explicit depth/pool
+witnesses (68 empty graphs excluded); 115,200 bounded reached
+retry dispatch cases, 40 physics feedback cases, 96 cursor
+resume boundaries and 32,768 station draws (24,575 station
+relocations). Four expected isolated nonzero sanitizer exits
+(index -1) constitute positive defect evidence, then PASS.
+Test models use supplied 15-bit draws, substructure stubs,
+synthetic center coordinates and independent Python oracle.
+The shuffle declaration is made void in the temporary harness
+because the original implicit int result is unused. Transparency,
+geometry centers, wall activation, reset and replan side effects
+are stubs. No full resource, save, DOS or port gameplay test.

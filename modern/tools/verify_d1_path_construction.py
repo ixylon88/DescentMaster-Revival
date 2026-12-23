@@ -27,6 +27,7 @@ BLOBS = {
     "MAIN/OBJECT.C": "abecf7abceb472073d56a69375a301185520a731",
     "INCLUDES/TYPES.H": "199eee1cbe8e84537dfed07fa6077fe330fb2611",
     "MAIN/GAME.C": "a8b96b8c0dab275761f8e181b8dd225f85a4e19d",
+    "MAIN/GAMESEG.C": "8d58e7ec4decb4ea60e936fcca00799379361b96",
 }
 R = 32768
 Q = 65536
@@ -101,9 +102,6 @@ static void ai_reset_all_paths(void) { ++resets; }
 static void compute_segment_center(vms_vector *v,segment *s) {
     v->x=(int)(s-Segments)*1200;v->y=(int)(s-Segments)*-160;v->z=0;
 }
-static int find_connect_side(segment *dest,segment *src) {
-    int i;for(i=0;i<6;++i)if(src->children[i]==dest-Segments)return i;return -1;
-}
 static void compute_center_point_on_side(vms_vector *v,segment *s,int side) {
     vms_vector a,b;compute_segment_center(&a,s);compute_segment_center(&b,&Segments[s->children[side]]);
     v->x=(a.x+b.x)/2;v->y=(a.y+b.y)/2;v->z=0;
@@ -116,6 +114,7 @@ static void create_path_to_station(object *o,int d) { (void)o;action(100+d); }
 """
     # The historical shuffle has implicit int and no return; use void in the harness.
     fragments = [
+        block(src["MAIN/GAMESEG.C"],"int find_connect_side("),
         block(wall, "int wall_is_doorway ("),
         block(ai,"int ai_door_is_openable("),
         block(ai,"int openable_doors_in_segment("),
@@ -234,7 +233,10 @@ int main(int argc,char **argv) {
     subprocess.run(flags+[str(cfile),"-o",str(exe)],check=True)
     lib=d/"probe.so"
     subprocess.run(flags+["-shared","-fPIC",str(cfile),"-o",str(lib)],check=True)
-    return C.CDLL(str(lib)),exe
+    dll=C.CDLL(str(lib))
+    for name in ("door","door_path","shuffle","path_run","retry","feedback","resume"):
+        getattr(dll,name).restype=None
+    return dll,exe
 
 
 def intarr(values):
@@ -388,6 +390,10 @@ def paths(lib):
     # Exact pool safety check equality accepted, one above rejected.
     assert path_case(lib,g,0,2,3,0,1,-1,0,0,r,2495)
     assert path_case(lib,g,0,2,3,0,1,-1,0,0,r,2496)
+    chain=graph(41,[(i,i+1) for i in range(40)])
+    assert path_model(chain,0,40,-1,0,-1,0,0,r)[0]==list(range(31))
+    assert path_case(lib,chain,0,40,-1,0,1,-1,0,0,r)
+    assert path_case(lib,chain,0,-2,30,0,0,-1,0,0,r)
     rng=random.Random(274275)
     count=0;skips=0
     for _ in range(6000):
@@ -404,7 +410,7 @@ def paths(lib):
         ok=path_case(lib,g,start,target,rng.choice([-1,1,2,3,5,12,30]),rng.randrange(2),rng.randrange(2),
             rng.randrange(-1,n),rng.randrange(2),rng.randrange(n),[rng.randrange(R) for _ in range(6)])
         count+=ok;skips+=not ok
-    print(f"{count:,} seeded reciprocal-graph cases + 5 explicit depth/pool witnesses; {skips} empty-queue cases excluded")
+    print(f"{count:,} seeded reciprocal-graph cases + 7 explicit depth/pool witnesses; {skips} empty-queue cases excluded")
     print("depth witness: requested 0->2, limit 2, actual 0->1->3; limit 3 reaches 2")
 
 
