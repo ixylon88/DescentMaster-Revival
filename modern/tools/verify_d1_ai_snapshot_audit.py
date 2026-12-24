@@ -43,6 +43,11 @@ def source_contract(source):
                   'MAIN/PLAYER.H': 'a5c8dd4d9a9d9036637b49c754f66189bec873dd'})
     paths.update({p: BLOBS[p] for p in ('MAIN/AI.H', 'MAIN/GAME.H', 'INCLUDES/TYPES.H')})
     paths['MAIN/ROBOT.H'] = '348df42c7122178906a5cd9ca2f56ad3f080a4d8'
+    paths.update({'FIX/FIX.H': '3cca4c8960b76939d38432c3f37b9b36dadb03eb',
+                  'FIX/FIX.ASM': 'b7d5498fdd115669902d87ad84b7833f72abf0ac',
+                  'MAIN/MULTIBOT.C': 'bb9ff32f666d6fa76dc0291c140409427b46903d',
+                  'MAIN/COLLIDE.C': 'a1f69c859ffda308c8f0b5a688f857d7c70c600c',
+                  'MAIN/NEWDEMO.C': 'ecff1f0507afcccff234a7bbd27192a05df81df4'})
     for p, sha in paths.items():
         assert git('rev-parse', 'HEAD:'+p) == git('hash-object', p) == sha
     ai = strip((source/'MAIN/AI.C').read_text(encoding='latin1'))
@@ -161,6 +166,60 @@ def source_contract(source):
     dead_fields = git('grep', '-l', '-E', 'last_see_time|last_attack_time|wait_time', 'HEAD', '--', 'MAIN').splitlines()
     assert set(dead_fields) == {'HEAD:MAIN/AI.C', 'HEAD:MAIN/AISTRUCT.H'}
     assert not re.search(r'(?:last_see_time|last_attack_time|->wait_time|\.wait_time)\b', ac)
+    assert '#defineBOSS_CLOAK_DURATION(F1_0*7)' in ac
+    assert '#defineBOSS_DEATH_DURATION(F1_0*6)' in ac
+    assert '#defineBOSS_DEATH_SOUND_DURATION0x2ae14' in ac
+    boss = block(ac,'voiddo_boss_stuff(')
+    assert boss.index('if(Last_teleport_time>GameTime)Last_teleport_time=GameTime;') < boss.index('if(Last_gate_time>GameTime)Last_gate_time=GameTime;') < boss.index('if(!Boss_dying)')
+    assert 'if(objp->ctype.ai_info.CLOAKED==1)' in boss
+    assert 'if((GameTime-Boss_cloak_start_time>BOSS_CLOAK_DURATION/3)&&(Boss_cloak_end_time-GameTime>BOSS_CLOAK_DURATION/3)&&(GameTime-Last_teleport_time>Boss_teleport_interval)){if(ai_multiplayer_awareness(objp,98))teleport_boss(objp);}elseif(Boss_hit_this_frame){Boss_hit_this_frame=0;Last_teleport_time-=Boss_teleport_interval/4;}' in boss
+    assert 'if(GameTime>Boss_cloak_end_time)objp->ctype.ai_info.CLOAKED=0;' in boss
+    assert 'if((GameTime-Boss_cloak_end_time>Boss_cloak_interval)||Boss_hit_this_frame){if(ai_multiplayer_awareness(objp,95))' in boss
+    assert 'Boss_cloak_start_time=GameTime;Boss_cloak_end_time=GameTime+Boss_cloak_duration;' in boss
+    assert 'if(robptr->boss_flag)Last_teleport_time-=Boss_teleport_interval/2;' in ac
+    assert 'Last_teleport_time=GameTime;' in block(ac,'voidteleport_boss(')
+    super_boss = block(ac,'voiddo_super_boss_stuff(')
+    assert super_boss.index('do_boss_stuff(objp);') < super_boss.index('if(GameTime-Last_gate_time>Gate_interval/2)') < super_boss.index('if(GameTime-Last_gate_time>Gate_interval)')
+    assert 'Boss_dying' not in super_boss
+    assert 'if(ai_multiplayer_awareness(objp,99))' in super_boss
+    creation = block(ac,'intcreate_gated_robot(')
+    assert creation.count('Last_gate_time=GameTime-3*Gate_interval/4;return0;') == 3
+    assert 'Last_gate_time=GameTime;' in creation
+    net = compact('MAIN/MULTIBOT.C')
+    assert 'Boss_cloak_start_time=GameTime;Boss_cloak_end_time=GameTime+Boss_cloak_duration;' in net
+    assert 'Last_teleport_time=GameTime;' in net
+    assert 'gate_in_robot(secondary,segnum)' in net
+    collision = block(compact('MAIN/COLLIDE.C'), 'voidcollide_robot_and_weapon(')
+    assert collision.index('Boss_hit_this_frame=1;') < collision.index('PF_PERSISTENT')
+    dying = block(ac,'voiddo_boss_dying_frame(')
+    assert 'boss_roll_val=fixdiv(GameTime-Boss_dying_start_time,BOSS_DEATH_DURATION);' in dying
+    assert 'fix_sincos(fixmul(boss_roll_val,boss_roll_val),' in dying
+    assert 'fix_sincos(boss_roll_val-F1_0/8,' in dying
+    for axis,divisor in zip('xyz',(9,5,7)):
+        assert dying.index('fix_sincos(') < dying.index(f'objp->mtype.phys_info.rotvel.{axis}=(GameTime-Boss_dying_start_time)/{divisor};')
+    assert 'if(Boss_dying_start_time+BOSS_DEATH_DURATION-BOSS_DEATH_SOUND_DURATION<GameTime)' in dying
+    assert 'if(Boss_dying_start_time+BOSS_DEATH_DURATION<GameTime)' in dying
+    fixed = compact('FIX/FIX.H')
+    assert '"imuledx"' in fixed and '"shrdeax,edx,16"' in fixed
+    assert '"saredx,16"' in fixed and '"shleax,16"' in fixed and '"idivebx"' in fixed
+    asm = (source/'FIX/FIX.ASM').read_text(encoding='latin1')
+    code = asm[asm.index('fix_sincos:'):asm.index('fix_acos:')]
+    assert re.search(r'mov\s+dl,\s*ah',code) and re.search(r'mov\s+cl,\s*al',code)
+    assert 'sin_table+2[edx]' in code and 'cos_table+2[edx]' in code
+    # Sine prefix is contiguous with the cosine table; both index+1
+    # reads remain in the declared words. Only lengths/bounds, no table
+    # contents are exported.
+    prefix = asm[asm.index('sin_table\t'):asm.index('cos_table\t')]
+    cosine = asm[asm.index('cos_table\t'):asm.index('asin_table\t')]
+    words = lambda text: [int(x) for x in re.findall(r'\bdw\s+(-?\d+)\b',text)]
+    assert len(words(prefix)) == 64 and len(words(cosine)) == 257
+    assert all(-16384 <= x <= 16384 for x in words(prefix+cosine))
+    assert '#defineCLOAK_FADEOUT_DURATION_PLAYERF2_0' in oc and '#defineCLOAK_FADEOUT_DURATION_ROBOTF1_0' in oc
+    pulse = block(oc,'draw_cloaked_object(object*obj,')
+    assert 'staticintcloak_delta=0,cloak_dir=1;staticfixcloak_timer=0;' in pulse
+    assert 'cloak_timer-=FrameTime;while(cloak_timer<0){cloak_timer+=Cloak_fadeout_duration/12;cloak_delta+=cloak_dir;if(cloak_delta==0||cloak_delta==4)cloak_dir=-cloak_dir;}' in pulse
+    assert 'draw_cloaked_object(obj,light,&engine_glow_value,Boss_cloak_start_time,Boss_cloak_end_time,alt_textures);' in oc
+    assert '(GameTime>Boss_cloak_start_time)&&(GameTime<Boss_cloak_end_time)' in compact('MAIN/NEWDEMO.C')
     print(len(paths), 'pinned source blobs; identical 18-field AI save/restore order; consumer/producer order anchors', flush=True)
 
 
@@ -541,6 +600,178 @@ def timestamp_matrix(library):
     print(count, 'signed-byte counter / selected resource reset cases',flush=True)
 
 
+def boss_clock_matrix(library):
+    """Signed phase oracle; historical assembly angles are low bits."""
+    lib = C.CDLL(str(library))
+    L,I,N = C.c_long,C.c_int,C.c_uint
+    class Clocks(C.Structure):
+        _fields_ = [(name,L) for name in ('start','end','teleport','ti','ci','duration','gate','gi','hit')] + [('cloaked',I),('events',N)]
+        def values(self):
+            return tuple(getattr(self,k) for k,_ in self._fields_)
+    class Death(C.Structure):
+        _fields_ = [('elapsed',L),('roll',L),('rotvel',L*3),('angles',N*3),
+                    ('square',I),('late',I),('terminal',I)]
+        def values(self):
+            return (self.elapsed,self.roll,tuple(self.rotvel),tuple(self.angles),
+                    self.square,self.late,self.terminal)
+    class Pulse(C.Structure):
+        _fields_ = [('timer',L),('delta',I),('dir',I),('advances',N)]
+        def values(self):
+            return self.timer,self.delta,self.dir,self.advances
+    def function(name,args):
+        f = getattr(lib,'dms_d1_'+name)
+        f.argtypes,f.restype = args,I
+        return f
+    common = function('boss_common',[C.POINTER(Clocks),L,I,I,I,C.POINTER(Clocks)])
+    fire = function('boss_fire_adjust',[L,L,C.POINTER(L)])
+    gate = function('boss_gate_clock',[L,L,L,I,C.POINTER(N)])
+    fail = function('boss_gate_failure',[L,L,C.POINTER(L)])
+    death = function('boss_death_clock',[L,L,C.POINTER(Death)])
+    pulse = function('ai_cloak_pulse',[C.POINTER(Pulse),L,I,C.POINTER(Pulse)])
+    lo,hi = -(1<<31),(1<<31)-1
+    m = 7*U//3
+    inside = lambda x: lo <= x <= hi
+    clip = lambda x: max(lo,min(hi,x))
+    def trunc(x,d):
+        return (-1 if x<0 else 1)*(abs(x)//d)
+    def bound(x):
+        if not inside(x): raise OverflowError
+        return x
+
+    result = Clocks()
+    sentinel = (11,22,33,44,55,66,77,88,99,-7,123)
+    def common_case(b,now,dying,teleport_ok,cloak_ok):
+        start,end,t,ti,ci,duration,g,gi,hit,cloaked,_ = b.values()
+        events = (1 if t>now else 0)|(2 if g>now else 0)
+        t,g = min(t,now),min(g,now)
+        try:
+            if dying: events |= 128
+            elif cloaked == 1:
+                if bound(now-start)>m and bound(end-now)>m and bound(now-t)>ti:
+                    events |= 4
+                    if teleport_ok: t,events = now,events|8
+                elif hit:
+                    t,hit,events = bound(t-trunc(ti,4)),0,events|16
+                if now>end: cloaked,events = 0,events|64
+            elif (bound(now-end)>ci or hit) and cloak_ok:
+                start,end,hit,cloaked,events = now,bound(now+duration),0,1,events|32
+            expected = (start,end,t,ti,ci,duration,g,gi,hit,cloaked,events)
+        except OverflowError:
+            expected = None
+        for (k,_),x in zip(result._fields_,sentinel): setattr(result,k,x)
+        ok = common(C.byref(b),now,dying,teleport_ok,cloak_ok,C.byref(result))
+        assert bool(ok) == (expected is not None)
+        assert result.values() == (sentinel if expected is None else expected)
+
+    count = 0
+    for now in (lo,lo+1,-1,0,8*U,hi-1,hi):
+        profiles = [(clip(now-m+a),clip(now+m+b),clip(now-8*U+c),8*U,10*U,7*U,clip(now+1),5*U)
+                    for a,b,c in product((-1,0,1),repeat=3)]
+        profiles += [(lo,hi,lo,8*U,10*U,7*U,lo,5*U),
+                     (hi,lo,hi,lo,hi,hi,hi,hi),
+                     (now,hi,lo,hi,lo,lo,hi,lo)]
+        profiles += [(now,now,clip(now-1),ti,ci,dur,clip(now+1),5*U)
+                     for ti,ci,dur in ((lo,0,1),(hi,1,-1),(-3,-1,lo),(3,hi,hi))]
+        for fields,hit,cloaked,dying,teleport_ok,cloak_ok in product(
+                profiles,(-1,0,1),(-1,0,1,2),range(2),range(2),range(2)):
+            common_case(Clocks(*fields,hit,cloaked,0),now,dying,teleport_ok,cloak_ok)
+            count += 1
+    print(count, 'boss common phase / signed edge / authority cases',flush=True)
+    count = 0
+    for now in range(7*U+1):
+        b = Clocks(0,7*U,-8*U-1,8*U,10*U,7*U,0,5*U,0,1,0)
+        assert common(C.byref(b),now,0,1,1,C.byref(result))
+        assert bool(result.events&8) == (m < now < 7*U-m)
+        count += 1
+    for duration in (2*m,2*m+1,2*m+2,2*m+3,7*U):
+        for now in (m,m+1,duration-m-1,duration-m):
+            b = Clocks(0,duration,-8*U-1,8*U,10*U,duration,0,5*U,0,1,0)
+            common_case(b,now,0,1,1)
+            assert bool(result.events&8) == (m < now < duration-m)
+            count += 1
+    print(count, 'cloak middle-window raw-time cases (default complete)',flush=True)
+
+    clock = (lo,lo+1,-1,0,1,5*U,hi-1,hi)
+    intervals = (lo,-715827883,-715827882,-7,-1,0,1,5,7,5*U,715827882,715827883,hi)
+    value, flags = L(),N()
+    counts = [0,0,0]
+    for last,interval in product(clock,intervals):
+        expected = last-trunc(interval,2)
+        assert bool(fire(last,interval,C.byref(value))) == inside(expected)
+        if inside(expected): assert value.value == expected
+        counts[0] += 1
+        for now,permit in product(clock,range(2)):
+            age = now-last
+            assert bool(gate(now,last,interval,permit,C.byref(flags))) == inside(age)
+            if inside(age): assert flags.value == ((2 if age>trunc(interval,2) else 1)|(4 if age>interval and permit else 0))
+            counts[1] += 1
+    for now,interval in product(clock,intervals):
+        expected = now-trunc(3*interval,4)
+        valid = inside(3*interval) and inside(expected)
+        assert bool(fail(now,interval,C.byref(value))) == valid
+        if valid: assert value.value == expected
+        counts[2] += 1
+    for interval in (1,2,3,4,5,7,3*U,4*U,5*U,5*U+1):
+        assert fail(0,interval,C.byref(value))
+        last = value.value
+        edge=(interval+3)//4
+        for now in (edge-1,edge,edge+1):
+            assert gate(now,last,interval,1,C.byref(flags))
+            assert bool(flags.value&4) == (now>edge)
+    print(*counts,'fire adjustment / gate consumer / failure cases; 30 strict retry witnesses',flush=True)
+
+    d = Death()
+    def death_case(now,start):
+        e,deadline = now-start,start+6*U
+        valid = inside(e) and inside(deadline)
+        assert bool(death(now,start,C.byref(d))) == valid
+        if valid:
+            roll = trunc(e,6)
+            square = roll*roll//U
+            expected = (e,roll,tuple(trunc(e,n) for n in (9,5,7)),
+                        (square%U,roll%U,(roll-U//8)%U),
+                        inside(square),now>deadline-0x2ae14,now>deadline)
+            assert d.values() == expected
+    count = 0
+    times = (lo,lo+1,-71179704,-71179703,-1,0,1,217580,217581,6*U,6*U+1,
+             71179703,71179704,hi-6*U,hi-6*U+1,hi)
+    for now,start in product(times,repeat=2):
+        death_case(now,start); count += 1
+    for now in range(6*U+2):
+        death_case(now,0); count += 1
+    # Sample every low-16 input roll phase at three magnitudes including
+    # the large discarded square. Both signs, all sampled roll residues.
+    for high in (0,181,5460):
+        for low in range(U):
+            e=6*(high*U+low)
+            if inside(e):
+                death_case(e,0); death_case(-e,0); count += 2
+    print(count,'death elapsed/deadline/overwritten-angle cases',flush=True)
+
+    p = Pulse()
+    count = 0
+    phases = ((0,1),(1,1),(2,1),(3,1),(4,-1),(3,-1),(2,-1),(1,-1))
+    for f,robot,timer,(delta,dr) in product(range(U//5+1),range(2),(0,10921),phases):
+        step = U//12 if robot else 2*U//12
+        n = max(0,(f-timer+step-1)//step)
+        phase = delta if dr==1 else 8-delta
+        want_delta,want_dir = phases[(phase+n)%8]
+        assert pulse(C.byref(Pulse(timer,delta,dr,0)),f,robot,C.byref(p))
+        assert p.values() == (timer-f+n*step,want_delta,want_dir,n)
+        count += 1
+    print(count,'shared render-pulse cases; all raw frame values',flush=True)
+    for renders in (0,1,2,4):
+        p = Pulse(0,0,1,0)
+        advances = 0
+        for tick in range(60):
+            f=(tick+1)*U//60-tick*U//60
+            for _ in range(renders):
+                assert pulse(C.byref(p),f,1,C.byref(p))
+                advances += p.advances
+        assert advances == (renders*U+U//12-1)//(U//12)
+        print(f'60 fixed simulation ticks, {renders} middle-phase robot draws/tick: {advances} pulse steps',flush=True)
+
+
 def replay(source, folder, cc):
     for name, opts in (
         ('save_observation_boundary', ('--library','object.so')),
@@ -569,6 +800,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument('--source', type=Path)
+    selection.add_argument('--synthetic-only', action='store_true',
+                           help='build and run all independent arithmetic and synthetic checks without a historical checkout')
     selection.add_argument('--structure-exe', type=Path, help='CI: run synthetic matrices with an existing build; no historical source required')
     parser.add_argument('--cc', default='gcc')
     parser.add_argument('--replay', action='store_true', help='also replay 18 earlier source probes')
@@ -578,15 +811,19 @@ def main():
     source = args.source.resolve() if args.source else None
     if source:
         source_contract(source)
+    elif args.synthetic_only:
+        print('Synthetic-only mode: historical source pins and replays are not checked', flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        exe = build(args.cc, folder) if source else args.structure_exe.resolve()
+        built = source is not None or args.synthetic_only
+        exe = build(args.cc, folder) if built else args.structure_exe.resolve()
         matrix(exe, folder)
         consumer_matrix(exe, folder)
-        if source:
+        if built:
             clock_matrix(folder/'ai.so')
             timestamp_matrix(folder/'ai.so')
-        if source:  # CI separately runs the full streaming-positions suite.
+            boss_clock_matrix(folder/'ai.so')
+        if built:  # CI separately runs the full streaming-positions suite.
             for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
                 test(exe)
         if args.replay:

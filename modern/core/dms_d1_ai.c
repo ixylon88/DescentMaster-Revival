@@ -373,3 +373,164 @@ int dms_d1_ai_fire_reset(int counter, int limit, long wait,
     }
     return 1;
 }
+
+
+static int i32(long x)
+{
+    return x >= MIN32 && x <= MAX32;
+}
+
+/* Raw x86 signed division with positive divisor >=2. Do not negate
+   MIN32 or use implementation-dependent negative C89 rounding. */
+static long trunc_div(long x, unsigned long divisor)
+{
+    if (x >= 0L) return (long)((unsigned long)x / divisor);
+    return -(long)(((unsigned long)(-(x+1L)) + 1UL) / divisor);
+}
+
+int dms_d1_boss_common(const DmsD1BossClocks *before, long now,
+    int dying, int permit_teleport, int permit_cloak, DmsD1BossClocks *out)
+{
+    DmsD1BossClocks next = *before;
+    long age, remaining;
+    int middle = 0;
+    if (!i32(now) || !i32(next.cloak_start) || !i32(next.cloak_end) ||
+        !i32(next.last_teleport) || !i32(next.teleport_interval) ||
+        !i32(next.cloak_interval) || !i32(next.cloak_duration) ||
+        !i32(next.last_gate) || !i32(next.gate_interval) || !i32(next.hit) ||
+        next.cloaked < -128 || next.cloaked > 127 ||
+        (dying != 0 && dying != 1) ||
+        (permit_teleport != 0 && permit_teleport != 1) ||
+        (permit_cloak != 0 && permit_cloak != 1)) return 0;
+    next.events = 0U;
+    if (next.last_teleport > now) {
+        next.last_teleport = now;
+        next.events |= DMS_D1_BOSS_CLAMP_TELEPORT;
+    }
+    if (next.last_gate > now) {
+        next.last_gate = now;
+        next.events |= DMS_D1_BOSS_CLAMP_GATE;
+    }
+    if (dying) next.events |= DMS_D1_BOSS_DYING;
+    else if (next.cloaked == 1) {
+        /* Respect the original short-circuit order. In particular a
+           false first/second condition never reaches the later subtraction. */
+        if (!sub32(now, next.cloak_start, &age)) return 0;
+        if (age > 152917L) {
+            if (!sub32(next.cloak_end, now, &remaining)) return 0;
+            if (remaining > 152917L) {
+                if (!sub32(now, next.last_teleport, &age)) return 0;
+                middle = age > next.teleport_interval;
+            }
+        }
+        if (middle) {
+            next.events |= DMS_D1_BOSS_TELEPORT_TIME;
+            if (permit_teleport) {
+                next.last_teleport = now;
+                next.events |= DMS_D1_BOSS_TELEPORT;
+            }
+        } else if (next.hit) {
+            if (!sub32(next.last_teleport, trunc_div(next.teleport_interval,4UL),
+                       &next.last_teleport)) return 0;
+            next.hit = 0L;
+            next.events |= DMS_D1_BOSS_HIT_ADVANCE;
+        }
+        if (now > next.cloak_end) {
+            next.cloaked = 0;
+            next.events |= DMS_D1_BOSS_CLOAK_END;
+        }
+    } else {
+        /* Left operand of || is evaluated even with a set hit latch. */
+        if (!sub32(now, next.cloak_end, &age)) return 0;
+        if ((age > next.cloak_interval || next.hit) && permit_cloak) {
+            if (!add32(now, next.cloak_duration, &next.cloak_end)) return 0;
+            next.hit = 0L;
+            next.cloak_start = now;
+            next.cloaked = 1;
+            next.events |= DMS_D1_BOSS_CLOAK_BEGIN;
+        }
+    }
+    *out = next;
+    return 1;
+}
+
+int dms_d1_boss_fire_adjust(long last, long interval, long *out)
+{
+    if (!i32(interval)) return 0;
+    return sub32(last, trunc_div(interval,2UL), out);
+}
+
+int dms_d1_boss_gate_clock(long now, long last, long interval,
+    int permit, unsigned int *events)
+{
+    long age;
+    unsigned int flags;
+    if (!i32(interval) || (permit != 0 && permit != 1) ||
+        !sub32(now, last, &age)) return 0;
+    flags = age > trunc_div(interval,2UL) ?
+        DMS_D1_BOSS_GATE_RESTART : DMS_D1_BOSS_GATE_STOP;
+    if (age > interval && permit) flags |= DMS_D1_BOSS_GATE_REQUEST;
+    *events = flags;
+    return 1;
+}
+
+int dms_d1_boss_gate_failure(long now, long interval, long *out)
+{
+    /* ceil(INT32_MIN/3) .. floor(INT32_MAX/3) */
+    if (interval < -715827882L || interval > 715827882L) return 0;
+    return sub32(now, trunc_div(3L*interval,4UL), out);
+}
+
+int dms_d1_boss_death_clock(long now, long start, DmsD1BossDeathClock *out)
+{
+    DmsD1BossDeathClock next;
+    long deadline, sound;
+    unsigned long mag, low, high;
+    if (!sub32(now, start, &next.elapsed) ||
+        !add32(start,393216L,&deadline) ||
+        !sub32(deadline,175636L,&sound)) return 0;
+    next.roll = trunc_div(next.elapsed,6UL);
+    /* Historical IMUL/SHRD keeps low 32 bits of floor(roll^2/Q).
+       Sincos uses AX only. Split the magnitude to get the same low
+       16 bits without a 64-bit type, oversized signed product or wrap. */
+    mag = (unsigned long)(next.roll < 0L ? -next.roll : next.roll);
+    low = mag & 65535UL;
+    high = mag >> 16;
+    next.angles[0] = (unsigned int)(((low*low >> 16) +
+                         2UL*high*low) & 65535UL);
+    next.angles[1] = (unsigned int)((unsigned long)next.roll & 65535UL);
+    next.angles[2] = (unsigned int)((unsigned long)(next.roll-8192L) & 65535UL);
+    next.roll_square_i32 = mag <= 11863283UL;
+    next.rotvel[0] = trunc_div(next.elapsed,9UL);
+    next.rotvel[1] = trunc_div(next.elapsed,5UL);
+    next.rotvel[2] = trunc_div(next.elapsed,7UL);
+    next.late = now > sound;
+    next.terminal = now > deadline;
+    *out = next;
+    return 1;
+}
+
+int dms_d1_ai_cloak_pulse(const DmsD1CloakPulse *before, long frame,
+    int robot, DmsD1CloakPulse *out)
+{
+    DmsD1CloakPulse next = *before;
+    long period;
+    if (next.timer < 0L || next.timer > 10921L ||
+        next.delta < 0 || next.delta > 4 ||
+        (next.dir != -1 && next.dir != 1) ||
+        (next.delta == 0 && next.dir != 1) ||
+        (next.delta == 4 && next.dir != -1) ||
+        frame < 0L || frame > DMS_D1_AI_FRAME_MAX ||
+        (robot != 0 && robot != 1)) return 0;
+    period = robot ? 5461L : 10922L;
+    next.advances = 0U;
+    next.timer -= frame;
+    while (next.timer < 0L) {
+        next.timer += period;
+        next.delta += next.dir;
+        if (next.delta == 0 || next.delta == 4) next.dir = -next.dir;
+        ++next.advances;
+    }
+    *out = next;
+    return 1;
+}

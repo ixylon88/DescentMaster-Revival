@@ -11128,6 +11128,143 @@ qualifizieren. GameTime-Lebensdauer, Vektoroperationen der
 gemeinsamen Tarndrift und tatsächliche Dispatch-Qualifikation
 bleiben separat. Descent-Win64 wurde nicht verändert.
 
+## KI-Nachprüfung: Boss-Zeitgeber und geteilter visueller Tarnungspuls (PR #282)
+
+Nach #281 folgt die signed32-Arithmetik der gekoppelten Boss-Uhren.
+Der begonnene Draft wurde im neuen Chat fortgeführt. Die neun Zeitwörter
+und vier Flags (52 Bytes) im AI-Endblock sind globale Snapshot-Daten;
+die Tarnung des Objekts, die Renderstatics, Netzwerkberechtigung und
+erfolgreiche Positions-/Effektoperationen sind davon zu unterscheiden.
+
+![Boss-Tarnfenster, Zeitstempel-Rückkopplung und geteilte visuelle Pulsfrequenz](figures/d1-boss-clock-arithmetic.svg)
+
+### 1. Was der Zeitstempel tatsächlich steuert
+
+Mit Q = 65 536, G = GameTime, S/E = Tarnungsbeginn/-ende und T/A =
+letzter Teleport-/Gate-Zeitstempel setzt der gemeinsame Boss-Aufruf
+zunächst T ← min(T,G), A ← min(A,G), **auch im Todeszweig**.
+Das macht G−T noch nicht immer darstellbar (G=0, T=−2³¹).
+Die Originalquelle kommentiert einen früheren Fehler nach 32 767 s;
+daraus folgt keine allgemeine Wrap-Sicherheit.
+
+Die aktive Tarnungsbedingung lautet exakt CLOAKED=1. Für den Teleport
+werden in dieser Reihenfolge die drei strikten Vergleiche ausgewertet:
+G−S > M, E−G > M, G−T > I. M = floor(7Q/3) = 152 917 basiert
+auf der **Konstante** sieben Sekunden, nicht auf der gespeicherten
+Tarnungsdauer D. Bei D=7Q sind die zulässigen ganzzahligen Rohalter
+152 918 bis 305 834, bei D≤2M+1 existiert kein ganzzahliges mittleres
+Fenster. Erlaubnis 98 und die tatsächliche Ausführung sind zusätzliche
+Voraussetzungen. Jede erreichte Differenz muss darstellbar sein;
+übersprungene Differenzen brauchen dies in dieser Phase nicht.
+
+Ist die Zeitbedingung falsch und das Treffer-Latch gesetzt, wird dieses
+gelöscht und T ← T−trunc(I/4) geschrieben. Bei wahrer Zeitbedingung
+und verweigerter Berechtigung geschieht diese Anpassung gerade nicht.
+Der erreichte Waffenschuss-Tail des Bosses zieht unabhängig davon I/2
+(trunc) von T ab. Das kann bei positivem Intervall die nächste
+Teleportberechtigung vorziehen; die Arithmetik ist am jeweiligen
+Erzeuger zu qualifizieren. Kein Latch wird aus einer vermeintlichen
+Schadenshistorie rekonstruiert. Selbst G=E beendet die Tarnung noch nicht.
+Für den anderen CLOAKED-Zweig muss G−E berechnet werden, selbst wenn
+das Treffer-Latch danach den OR-Ausdruck wahr machen würde. Nach
+Berechtigung 95 entsteht E=G+D (geprüft); ohne sie keine Addition.
+
+### 2. Verstärkung: der nächste Versuch nach einem Fehlschlag
+
+Der Super-Boss ruft erst den gemeinsamen Boss-Code auf; nach den
+Master-/Entfernungs-/Sichtgates folgt kein eigener Todesfilter.
+Mit J als Gate-Intervall gilt: Effekt-Startanforderung nach G−A >
+trunc(J/2); Gate-Anforderung nach G−A > J und Erlaubnis 99.
+Die drei fehlgeschlagenen Erzeuger setzen A=G−trunc(3J/4), Erfolg
+setzt A=G. Die Multiplikation 3J muss **vor** Division darstellbar sein,
+also −715 827 882 ≤ J ≤ 715 827 882; anschließend die Subtraktion.
+Für J>0 und ohne weitere Schreiber ist nach einem Fehlschlag bei G₀
+der nächste Zeit-Guard erst bei G−G₀ > ceil(J/4) erfüllt. Bei J=5 roh
+ist das die erste rohe Zeiteinheit nach 2, nicht schon Gleichheit.
+Das verfeinert die früheren abgesicherten Gate-Phasen aus #276/#277.
+
+### 3. Todessequenz: eine alte Rechnung, die trotzdem ausgeführt wird
+
+Sei e=G−Todesbeginn, K=Todesbeginn+6Q. Die vorhandene Prüfung dieser
+beiden signed32-Ausdrücke qualifiziert auch K−175636. Der strikte
+Sound-Zeitvergleich liegt relativ bei e>217580 (ca. 3,32 s), der
+terminale bei e>393216 (6 s). Die eigentliche Soundflag-/Zufalls- und
+Callbacklogik bleibt getrennt. Die effektiven drei Rotationskomponenten
+sind trunc(e/9), trunc(e/5), trunc(e/7), aber davor werden drei historische
+Trig-Aufrufe ausgeführt. Mit r=trunc(e/6) passt floor(r²/Q) mathematisch
+nur für |r|≤11 863 283 in signed32. IMUL/SHRD bewahrt im historischen
+x86-Stand die niedrigen 32 Bits; die Trig-Funktion nutzt nur die unteren
+16 Bits, also die Phasenreste floor(r²/Q) mod Q, r mod Q und
+(r−Q/8) mod Q. Zerlegen wir |r|=hQ+l, ist der erste Rest
+(floor(l²/Q)+2hl) mod Q. So lässt sich das im unabhängigen C89-Modell
+auch ohne 64-Bit-Typ prüfen. Der mathematische Bereichsrand ist **kein
+behaupteter x86-Trap**. Die alte Rechnung wird nicht einfach aufgrund
+der späteren Überschreibung ignoriert; es werden keine historischen
+Trig-Tabellen kopiert. Kein neuer globaler Ablehnungsgrund.
+
+### 4. Wieder eine FPS-Abhängigkeit, diesmal rein visuell
+
+In OBJECT.C:565–583 gehören Timer, Delta und Richtung zu **einem**
+statischen Zustand der Zeichenroutine. Der Originalkommentar weist
+explizit auf die geänderte Pulsfrequenz bei mehreren sichtbaren
+getarnten Objekten hin. Bei jedem erreichten mittleren Tarnungs-Draw
+wird F abgezogen. Solange der Timer negativ ist, kommt p hinzu, Delta
+wird um die Richtung geändert; an 0 und 4 dreht sie um. Spieler und
+Roboter teilen den Rest, aber verwenden p=10922 bzw. 5461. Der
+gespeicherte Zustand enthält diese Renderhistorie gerade nicht.
+Mit Rest t gilt n=max(0,ceil((F−t)/p)); t′=t−F+np. Die acht Phasen
+sind 0↑,1↑,2↑,3↑,4↓,3↓,2↓,1↓. Bei F≤13107 kann ein Roboteraufruf
+bis zu drei Schritte bewirken.
+
+In einem Modell mit 60 Simulationstakten und exakt einer Sekunde
+Rohzeit (1092/1093), Startrest 0 und nur bereits erreichten mittleren
+Roboter-Tarnungsaufrufen erhalten wir:
+
+| Draws je Takt | 0 | 1 | 2 | 4 |
+|---|---:|---:|---:|---:|
+| Pulsschritte | 0 | 13 | 25 | 49 |
+
+Die Simulation bleibt identisch. Die Anzahl der erreichten Draws,
+sichtbare Objektanzahl und Reihenfolge können die Darstellung ändern.
+Dieses Modell ist keine gemessene DOS-/Win64-Frequenz und kein
+nachgewiesener Portfehler. Vorherige Fade-Rechnungen und die tatsächliche
+Render-Dispatch-Qualifikation sind weiterhin offen.
+
+### 5. Nachweis und Fortsetzung
+
+Im fortgesetzten Workspace neu ausgeführt: Python 3.12.16/GCC 14.2.0,
+striktes C89, UBSan; 15 768 Checks ohne Fehler (147 KI, 27 neu).
+22 848 Common-Phasenfälle; 458 773 Fensterfälle (alle Rohzeiten des
+Standardfensters); 104 Feuer-, 1 664 Gate-, 104 Fehler-Zeitfälle und
+30 Retry-Zeugen; 786 690 Todes-/Phasenrestfälle, 419 456 Pulsfälle mit
+allen F-Rohwerten sowie vier Einsekunden-Spuren. Die bisherigen
+#280/#281-Matrizen und 21+3+37+51 integrierten Fälle, separater CI-Modus
+und komplette Streaming-Positions-Suite bestanden lokal erneut.
+Der neue `--synthetic-only`-Modus baut und prüft unabhängig vom alten
+Quellcheckout. Die 23 erwarteten Original-Blob-IDs wurden am gepinnten
+GitHub-Stand abgeglichen; neue Quellenstellen wurden gelesen. Der
+vollständige lokale Original-Checkout fehlt nach dem Chatwechsel;
+`--source SOURCE --replay` einschließlich der 18 früheren Replays und
+MAIN-Baumsuche wurde **nicht** erneut ausgeführt. SVG gerendert und
+betrachtet. Keine Privatdaten, Originalspiel-, DOS-, Windows- oder
+Portläufe. Keine Aktivierung der Rechenmodelle in den Produktionspfaden.
+
+[PR #282](https://github.com/ixylon88/DescentMaster-Revival/pull/282),
+[technischer Vertrag mit exakten Quellenstellen](../file-formats/D1_BOSS_CLOCK_ARITHMETIC.md),
+[Werkzeuganleitung](../../modern/tools/README.md#boss-clock-arithmetic-and-render-pulse-pr-282).
+Die Originalquellen bleiben der gepinnte Stand
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`, insbesondere
+[AI.C:2480–2592](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2480-L2592),
+[AI.C:2115–2208](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2115-L2208),
+[AI.C:2409–2438](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2409-L2438),
+[FIX.H:107–118](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.H#L107-L118),
+[FIX.ASM:967–1000](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/FIX/FIX.ASM#L967-L1000),
+[OBJECT.C:521–593](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L521-L593).
+
+**Nächster Schritt:** GameTime-Lebensdauer und die verbleibende
+Vektorarithmetik der geteilten Tarndrift; danach die tatsächliche
+Dispatch-Qualifikation anstelle globaler pauschaler Datei-Invarianten.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

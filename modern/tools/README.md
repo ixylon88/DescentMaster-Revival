@@ -4649,3 +4649,36 @@ inkscape docs/research/figures/d1-ai-awareness-timestamps.svg --export-filename=
 ```
 
 No actual game or port run, Windows/DOS execution locally, or private input.
+
+### Boss clock arithmetic and render pulse (PR #282)
+
+See [contract](../../docs/file-formats/D1_BOSS_CLOCK_ARITHMETIC.md).
+Same runner; the new source-independent mode builds the full independent
+C89 test set and invokes the integer oracles and synthetic matrices.
+Python 3.12.16, GCC 14.2.0, strict C89/UBSan, Linux:
+
+```sh
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --synthetic-only
+# With the separate pinned historical source tree (not rerun after chat switch):
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --source SOURCE --replay
+inkscape docs/research/figures/d1-boss-clock-arithmetic.svg --export-filename=/tmp/dms282-boss.png --export-width=1120
+```
+
+23 source pins, five added (FIX/FIX.H, FIX/FIX.ASM, MAIN/MULTIBOT.C,
+MAIN/COLLIDE.C, MAIN/NEWDEMO.C); exact SHA values in the source-contract
+runner. All 23 remote blob IDs checked at the pinned revision, new source
+anchors inspected. The previous historical local checkout was unavailable;
+full source-mode checks including committed MAIN search/18 replays were
+not rerun. No historical source/data committed.
+
+Synthetic mode: 15768 C89 checks including 147 AI checks (27 new),
+22848 common phases, 458773 middle-window cases, 104 fire adjustments,
+1664 gate consumers, 104 failed creation clocks, 30 retry witnesses,
+786690 death arithmetic/phase cases, 419456 shared render-pulse cases.
+The four isolated traces give 0/13/25/49 steps for 0/1/2/4 reached robot
+draws per tick at exactly 60 simulation ticks summing to one second.
+Earlier clock/awareness oracles and synthetic 21+3+37+51 integration
+cases passed. The documented #279 separate CI-mode/full streaming self-test
+recipe also passed locally. The diagram was rendered and inspected.
+No original game, DOS, Windows, port, or private-data test. Independent
+phase helpers do not change production admission or writing.
