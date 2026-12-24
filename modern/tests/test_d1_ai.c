@@ -121,6 +121,59 @@ static void consumer_tests(void)
     check(!dms_d1_ai_consumer_object(obj), "other control union ignored");
 }
 
+static void clock_tests(void)
+{
+    DmsD1AiClockStep t;
+    long d = 0L, scale = 17L, value = 0L;
+    const long lo = -2147483647L - 1L, hi = 2147483647L;
+    check(dms_d1_ai_clock_step(lo, hi, 13107L, 3U, &t) &&
+        t.next_fire == lo && t.since_processed == hi &&
+        t.reset_if_reached == -19660L, "guard retains extreme clocks");
+    check(dms_d1_ai_clock_step(-524287L, 16777215L, 13107L, 1U, &t) &&
+        t.next_fire == -537394L && t.since_processed == 16790322L &&
+        t.reset_if_reached == -6553L, "guard overshoot, not saturation");
+    check(dms_d1_ai_clock_step(-524288L, 16777216L, 13107L, 2U, &t) &&
+        t.next_fire == -524288L && t.since_processed == 16777216L &&
+        t.reset_if_reached == -13107L, "strict guards");
+    check(dms_d1_ai_clock_step(hi, lo, 1L, 0U, &t) &&
+        t.next_fire == hi-1L && t.since_processed == lo+1L &&
+        t.reset_if_reached == 0L, "extreme clocks in safe directions");
+    check(!dms_d1_ai_clock_step(0L, 0L, -1L, 0U, &t) &&
+        !dms_d1_ai_clock_step(0L, 0L, 13108L, 0U, &t) &&
+        !dms_d1_ai_clock_step(0L, 0L, 0L, 350U, &t), "outside profile");
+    check(dms_d1_ai_cloak_step(lo, 1L, &d, &scale) == DMS_D1_AI_CLOAK_DIFF_INVALID &&
+        dms_d1_ai_cloak_step(hi, -1L, &d, &scale) == DMS_D1_AI_CLOAK_DIFF_INVALID,
+        "signed clock difference overflow in both directions");
+    check(dms_d1_ai_cloak_step(0L, 1L, &d, &scale) == DMS_D1_AI_CLOAK_NO_DRIFT &&
+        d == -1L && scale == 17L, "future timestamp, no drift");
+    check(dms_d1_ai_cloak_step(131072L, 0L, &d, &scale) == DMS_D1_AI_CLOAK_NO_DRIFT &&
+        scale == 17L, "strict two-second boundary");
+    check(dms_d1_ai_cloak_step(131073L, 0L, &d, &scale) == DMS_D1_AI_CLOAK_DRIFT &&
+        scale == 1048584L, "first drift value");
+    check(dms_d1_ai_cloak_step(268435455L, 0L, &d, &scale) == DMS_D1_AI_CLOAK_DRIFT &&
+        scale == 2147483640L, "last representable scale");
+    check(dms_d1_ai_cloak_step(268435456L, 0L, &d, &scale) == DMS_D1_AI_CLOAK_SCALE_INVALID &&
+        d == 268435456L && scale == 2147483640L, "difference valid, scale invalid");
+    check(dms_d1_ai_agitation_fov(100L, 0L, &value) && value == -51200L,
+        "ordinary agitation changes threshold");
+    check(!dms_d1_ai_agitation_fov(-1L, 0L, &value) &&
+        !dms_d1_ai_agitation_fov(4194304L, 0L, &value), "signed shift domain");
+    check(dms_d1_ai_agitation_fov(4194303L, 0L, &value) &&
+        value == -2147483136L &&
+        !dms_d1_ai_agitation_fov(4194303L, -513L, &value), "shift versus subtraction");
+    check(!dms_d1_ai_agitation_draw(70L, 0U, &value) &&
+        !dms_d1_ai_agitation_draw(71L, 32768U, &value), "product phase and draw bounds");
+    check(dms_d1_ai_agitation_draw(65578L, 32767U, &value) &&
+        value == 2147483646L &&
+        !dms_d1_ai_agitation_draw(65579L, 32767U, &value), "product universal boundary");
+    check(dms_d1_ai_agitation_draw(hi, 0U, &value) && value == 0L,
+        "a concrete zero draw is safe beyond universal boundary");
+    check(dms_d1_ai_agitation_cap(hi, 0, &value) && value == 100L &&
+        !dms_d1_ai_agitation_cap(hi, 1, &value), "increment precedes cap");
+    check(dms_d1_ai_agitation_cap(-1L, 0, &value) && value == -1L,
+        "cap is upper-only");
+}
+
 int main(void)
 {
     DmsD1AiReferences refs;
@@ -219,6 +272,7 @@ int main(void)
     check(!dms_d1_ai_step_required(&refs, 20U), "single point has no edge");
     proof_tests();
     consumer_tests();
+    clock_tests();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

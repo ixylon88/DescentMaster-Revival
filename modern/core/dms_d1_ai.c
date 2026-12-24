@@ -218,3 +218,56 @@ unsigned int dms_d1_ai_proof_count(DmsD1AiPathProof *proof)
         if (marked(covered, i) && marked(proof->exceptions, i)) ++count;
     return count;
 }
+
+
+int dms_d1_ai_clock_step(long next_fire, long since_processed, long frame,
+    unsigned int object_slot, DmsD1AiClockStep *out)
+{
+    DmsD1AiClockStep step;
+    if (frame < 0L || frame > DMS_D1_AI_FRAME_MAX ||
+        object_slot >= DMS_D1_AI_OBJECTS ||
+        next_fire < MIN32 || next_fire > MAX32 ||
+        since_processed < MIN32 || since_processed > MAX32) return 0;
+    step.next_fire = next_fire;
+    step.since_processed = since_processed;
+    if (next_fire > -524288L && !sub32(next_fire, frame, &step.next_fire))
+        return 0;
+    if (since_processed < 16777216L &&
+        !add32(since_processed, frame, &step.since_processed)) return 0;
+    /* Divide nonnegative magnitude first: explicit truncation toward zero. */
+    step.reset_if_reached = -((long)(object_slot & 3U) * frame / 2L);
+    *out = step;
+    return 1;
+}
+
+int dms_d1_ai_cloak_step(long now, long last, long *delta, long *scale)
+{
+    if (!sub32(now, last, delta)) return DMS_D1_AI_CLOAK_DIFF_INVALID;
+    if (*delta <= 131072L) return DMS_D1_AI_CLOAK_NO_DRIFT;
+    if (*delta > MAX32 / 8L) return DMS_D1_AI_CLOAK_SCALE_INVALID;
+    *scale = *delta * 8L;
+    return DMS_D1_AI_CLOAK_DRIFT;
+}
+
+int dms_d1_ai_agitation_fov(long agitation, long fov, long *threshold)
+{
+    if (agitation < 0L || agitation > MAX32 / 512L) return 0;
+    return sub32(fov, agitation * 512L, threshold);
+}
+
+int dms_d1_ai_agitation_draw(long agitation, unsigned int draw, long *product)
+{
+    if (agitation <= 70L || agitation > MAX32 || draw > 32767U) return 0;
+    if (draw && agitation - 40L > MAX32 / (long)draw) return 0;
+    *product = (agitation - 40L) * (long)draw;
+    return 1;
+}
+
+int dms_d1_ai_agitation_cap(long agitation, int increment, long *out)
+{
+    long value;
+    if ((increment != 0 && increment != 1) ||
+        !add32(agitation, (long)increment, &value)) return 0;
+    *out = value > 100L ? 100L : value;
+    return 1;
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only cross-layer D1 AI snapshot contract regression on synthetic data."""
 import argparse
+import ctypes as C
 from pathlib import Path
 import re
 import struct
@@ -37,6 +38,8 @@ def source_contract(source):
                   'MAIN/ROBOT.C': 'd26a561ffb0b267f6afe396164fdf1284b27958f'})
     paths.update({p: BLOBS[p] for p in ('MAIN/OBJECT.C', 'MAIN/OBJECT.H', 'MAIN/GAMESAVE.C', 'MAIN/SEGMENT.H')})
     paths['MAIN/LASER.C'] = '4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647'
+    paths.update({'MAIN/GAME.C': 'a8b96b8c0dab275761f8e181b8dd225f85a4e19d',
+                  'MAIN/PLAYER.H': 'a5c8dd4d9a9d9036637b49c754f66189bec873dd'})
     for p, sha in paths.items():
         assert git('rev-parse', 'HEAD:'+p) == git('hash-object', p) == sha
     ai = strip((source/'MAIN/AI.C').read_text(encoding='latin1'))
@@ -87,6 +90,33 @@ def source_contract(source):
     reset = block(path, 'voidai_reset_all_paths(')
     assert 'hide_index=-1;' in reset and 'path_length=0;' in reset and 'mode=' not in reset
     assert 'create_path_to_station(objp,15);if(aip->hide_segment!=Point_segs[aip->hide_index+aip->path_length-1].segnum)' in path
+    game = compact('MAIN/GAME.C')
+    assert 'if(Game_turbo_mode)FrameTime*=2;' in game
+    assert 'if(FrameTime<F1_0/150)FrameTime=F1_0/150;' in game
+    assert 'if(FrameTime>F1_0/5)FrameTime=F1_0/5;' in game
+    assert game.index('FrameTime*=2;') < game.index('if(FrameTime>F1_0/5)')
+    assert 'if(fixed_frametime)FrameTime=fixed_frametime;' in game
+    assert 'GameTime+=FrameTime;' in game
+    visit = block(ac, 'voiddo_ai_frame(')
+    assert 'if(aip->SKIP_AI_COUNT){aip->SKIP_AI_COUNT--;return;}' in visit
+    n = 'if(ailp->next_fire>-F1_0*8)ailp->next_fire-=FrameTime;'
+    t = 'if(ailp->time_since_processed<F1_0*256)ailp->time_since_processed+=FrameTime;'
+    reset = 'ailp->time_since_processed=-((objnum&0x03)*FrameTime)/2;'
+    assert visit.index('if(aip->SKIP_AI_COUNT)') < visit.index(n) < visit.index(t) < visit.index(reset)
+    vis = block(ac, 'voidcompute_vis_and_vec(')
+    assert '#defineMAX_AI_CLOAK_INFO8' in ac
+    assert 'if(!*flag){if(Players[Player_num].flags&PLAYER_FLAGS_CLOAKED)' in vis
+    assert 'cloak_index=(objp-Objects)%MAX_AI_CLOAK_INFO;' in vis
+    assert 'delta_time=GameTime-Ai_cloak_info[cloak_index].last_time;' in vis
+    assert 'if(delta_time>F1_0*2)' in vis and '8*delta_time' in vis
+    assert 'Ai_cloak_info[cloak_index].last_time=GameTime;' in vis
+    assert 'GameTime-cloak_time>CLOAK_TIME_MAX/4' in ac
+    assert 'fixdiv(GameTime-cloak_time,CLOAK_TIME_MAX)/2' in ac
+    assert '#defineCLOAK_TIME_MAX(F1_0*30)' in compact('MAIN/PLAYER.H')
+    assert 'dot>field_of_view-(Overall_agitation<<9)' in ac
+    assert 'if(Overall_agitation>70){if((dist_to_player<F1_0*200)&&(rand()<FrameTime/4)){if(rand()*(Overall_agitation-40)>F1_0*5)' in visit
+    assert '#defineOVERALL_AGITATION_MAX100' in ac
+    assert 'Overall_agitation++;if(Overall_agitation>OVERALL_AGITATION_MAX)Overall_agitation=OVERALL_AGITATION_MAX;' in ac
     print(len(paths), 'pinned source blobs; identical 18-field AI save/restore order; consumer/producer order anchors', flush=True)
 
 
@@ -274,6 +304,73 @@ def consumer_matrix(exe, folder):
     print(count, 'consumer cases; existing danger rejects, conditional observations only',flush=True)
 
 
+def clock_matrix(library):
+    """Independent unbounded-integer oracle; never execute unsafe engine code."""
+    lib = C.CDLL(str(library))
+    class Step(C.Structure):
+        _fields_ = [(name,C.c_long) for name in ('next_fire','since_processed','reset_if_reached')]
+    L, P, I, N = C.c_long, C.POINTER(C.c_long), C.c_int, C.c_uint
+    def function(name, args):
+        f = getattr(lib, 'dms_d1_ai_'+name)
+        f.argtypes, f.restype = args, I
+        return f
+    step = function('clock_step', [L,L,L,N,C.POINTER(Step)])
+    cloak = function('cloak_step', [L,L,P,P])
+    fov = function('agitation_fov', [L,L,P])
+    draw = function('agitation_draw', [L,N,P])
+    cap = function('agitation_cap', [L,I,P])
+    lo, hi = -(1<<31), (1<<31)-1
+    inside = lambda x: lo <= x <= hi
+    clocks = (lo, -8*U-1, -8*U, -8*U+1, -1, 0, 1, 256*U-1, 256*U, 256*U+1, hi)
+    result, d, scale, value = Step(), L(), L(), L()
+    count = 0
+    # Every integer frame in the enlarged ordinary profile and all four
+    # reset phases. Rotate the two inputs: each boundary visits both fields.
+    for frame in range(U//5+1):
+        for phase in range(4):
+            for i,n in enumerate(clocks):
+                t = clocks[(i+phase)%len(clocks)]
+                assert step(n,t,frame,phase,C.byref(result))
+                assert (result.next_fire,result.since_processed,result.reset_if_reached) == (
+                    n-frame if n > -8*U else n,
+                    t+frame if t < 256*U else t, -(phase*frame//2))
+                count += 1
+    print(count, 'clock/phase cases, every raw frame in 0..13107',flush=True)
+    ages = (lo,lo+1,-1,0,1,2*U-1,2*U,2*U+1,hi//8,hi//8+1,hi-1,hi)
+    count = 0
+    for now in ages:
+        for last in ages:
+            delta = now-last
+            d.value, scale.value = 123, 456
+            expected = 0 if not inside(delta) else 1 if delta <= 2*U else 2 if inside(8*delta) else 3
+            assert cloak(now,last,C.byref(d),C.byref(scale)) == expected
+            assert d.value == (delta if expected else 123)
+            assert scale.value == (8*delta if expected == 2 else 456)
+            count += 1
+    print(count, 'shared timestamp pairs',flush=True)
+    agitations = (lo,-1,0,70,71,100,hi//32767+40,hi//32767+41,hi//512,hi//512+1,hi)
+    count = 0
+    for a in agitations:
+        for field in (lo,lo+1,-U,-513,-512,-1,0,1,U,hi):
+            threshold = field-a*512
+            valid = 0 <= a*512 <= hi and inside(threshold)
+            assert bool(fov(a,field,C.byref(value))) == valid
+            if valid: assert value.value == threshold
+            count += 1
+        for r in range(32768):
+            product = r*(a-40)
+            valid = a > 70 and inside(product)
+            assert bool(draw(a,r,C.byref(value))) == valid
+            if valid: assert value.value == product
+            count += 1
+        for increment in (0,1):
+            valid = inside(a+increment)
+            assert bool(cap(a,increment,C.byref(value))) == valid
+            if valid: assert value.value == min(100,a+increment)
+            count += 1
+    print(count, 'agitation/FOV/draw/cap cases; all 15-bit draws at selected boundaries',flush=True)
+
+
 def replay(source, folder, cc):
     for name, opts in (
         ('save_observation_boundary', ('--library','object.so')),
@@ -316,6 +413,8 @@ def main():
         exe = build(args.cc, folder) if source else args.structure_exe.resolve()
         matrix(exe, folder)
         consumer_matrix(exe, folder)
+        if source:
+            clock_matrix(folder/'ai.so')
         if source:  # CI separately runs the full streaming-positions suite.
             for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
                 test(exe)
