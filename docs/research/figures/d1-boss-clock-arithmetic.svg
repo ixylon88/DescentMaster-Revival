@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="726" viewBox="0 0 1120 726" role="img" aria-labelledby="title desc">
+  <title id="title">Boss-Zeitgeber und geteilter visueller Tarnungspuls</title>
+  <desc id="desc">Strenges mittleres Zeitfenster bei sieben Sekunden Dauer, Rückkopplung von Treffer und Feuer auf den Teleport-Zeitstempel sowie Pulse pro Sekunde bei unveränderten 60 Simulationstakten und unterschiedlicher Anzahl von Zeichenaufrufen.</desc>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#172f46;font-size:17px}.head{font-size:23px;font-weight:bold}.small{font-size:15px}.bold{font-weight:bold}.axis{stroke:#587087;stroke-width:2}.dash{stroke:#667d8c;stroke-width:2;stroke-dasharray:6 5}.line{stroke:#305f83;stroke-width:2;fill:none}.card{stroke:#b7c8d6;stroke-width:1.5;}</style>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 Z" fill="#305f83"/></marker></defs>
+  <rect x="1" y="1" width="1118" height="724" rx="17" fill="#f7fafc" stroke="#c2d0da"/>
+  <text x="38" y="40" class="head">1 · Zwei gekoppelte Uhren: Tarnung und Teleport</text>
+  <rect x="38" y="64" width="1044" height="236" class="card" rx="12" fill="#fff"/>
+  <text x="60" y="95" class="bold">Beispiel: D = 7 s, Q = 65 536</text>
+  <rect x="88" y="120" width="304" height="48" rx="5" fill="#e6edf2"/>
+  <rect x="392" y="120" width="304" height="48" rx="5" fill="#d5f1df" stroke="#29965c"/>
+  <rect x="696" y="120" width="304" height="48" rx="5" fill="#e6edf2"/>
+  <text x="240" y="150" text-anchor="middle">zu früh</text><text x="544" y="150" text-anchor="middle" class="bold">Zeitfenster offen</text><text x="848" y="150" text-anchor="middle">zu spät</text>
+  <line x1="88" y1="175" x2="1022" y2="175" class="axis" marker-end="url(#arrow)"/>
+  <g class="small"><text x="88" y="199" text-anchor="middle">0</text><text x="392" y="199" text-anchor="middle">M = 152917</text><text x="696" y="199" text-anchor="middle">D − M = 305835</text><text x="1000" y="199" text-anchor="middle">7Q</text></g>
+  <line x1="392" y1="111" x2="392" y2="181" class="dash"/><line x1="696" y1="111" x2="696" y2="181" class="dash"/>
+  <text x="544" y="222" text-anchor="middle" class="small">Streng: Rohalter 152918 … 305834 · zusätzlich: G − T &gt; I und Berechtigung</text>
+  <rect x="70" y="241" width="250" height="40" rx="9" fill="#fff1c8" stroke="#d7b85b"/><text x="195" y="267" text-anchor="middle">Treffer: T − trunc(I/4)</text>
+  <rect x="354" y="241" width="250" height="40" rx="9" fill="#fff1c8" stroke="#d7b85b"/><text x="479" y="267" text-anchor="middle">Feuer: T − trunc(I/2)</text>
+  <path d="M604 261 H675" class="line" marker-end="url(#arrow)"/><path d="M320 261 H334 V288 H650 V270 H675" class="line" marker-end="url(#arrow)"/>
+  <rect x="687" y="241" width="348" height="40" rx="9" fill="#dcefff" stroke="#7aa9cf"/><text x="861" y="267" text-anchor="middle">T kleiner → Alter G − T größer</text>
+  <text x="38" y="339" class="head">2 · Derselbe Tarnungspuls für alle erreichten Zeichenaufrufe</text>
+  <rect x="38" y="357" width="1044" height="331" class="card" rx="12" fill="#fff"/>
+  <rect x="60" y="382" width="268" height="58" rx="9" fill="#e3edf5" stroke="#9ab4c9"/><text x="194" y="405" text-anchor="middle" class="bold">60 Simulationstakte</text><text x="194" y="427" text-anchor="middle" class="small">Summe FrameTime = Q (1 s)</text>
+  <path d="M328 411 H391" class="line" marker-end="url(#arrow)"/>
+  <rect x="400" y="382" width="265" height="58" rx="9" fill="#fff1c8" stroke="#d7b85b"/><text x="532" y="405" text-anchor="middle" class="bold">0, 1, 2 oder 4 Draws/Takt</text><text x="532" y="427" text-anchor="middle" class="small">mittlere Roboter-Tarnphase</text>
+  <path d="M665 411 H728" class="line" marker-end="url(#arrow)"/>
+  <rect x="737" y="382" width="321" height="58" rx="9" fill="#dcefff" stroke="#7aa9cf"/><text x="897" y="405" text-anchor="middle" class="bold">Geteilte Statics</text><text x="897" y="427" text-anchor="middle" class="small">timer − F; Schrittweite p = 5461</text>
+  <text x="64" y="471" class="bold">Pulsschritte in einer simulierten Sekunde</text>
+  <line x1="300" y1="487" x2="300" y2="624" class="axis"/>
+  <g class="small"><text x="281" y="506" text-anchor="end">0 Draws</text><text x="281" y="540" text-anchor="end">1 Draw</text><text x="281" y="574" text-anchor="end">2 Draws</text><text x="281" y="608" text-anchor="end">4 Draws</text></g>
+  <circle cx="300" cy="500" r="3" fill="#305f83"/><text x="313" y="506" class="bold">0</text>
+  <rect x="300" y="522" width="169" height="25" rx="4" fill="#7cb0d5"/><text x="481" y="541" class="bold">13</text>
+  <rect x="300" y="556" width="325" height="25" rx="4" fill="#7cb0d5"/><text x="637" y="575" class="bold">25</text>
+  <rect x="300" y="590" width="637" height="25" rx="4" fill="#7cb0d5"/><text x="949" y="609" class="bold">49</text>
+  <text x="64" y="651" class="small">Start: timer=0, delta=0, dir=+1. Jeder erreichte Draw verbraucht F erneut;</text><text x="64" y="673" class="small">isoliertes Rechenmodell, kein Messwert aus DOS oder Win64.</text>
+</svg>

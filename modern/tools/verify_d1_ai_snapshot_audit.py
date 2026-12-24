@@ -800,6 +800,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument('--source', type=Path)
+    selection.add_argument('--synthetic-only', action='store_true',
+                           help='build and run all independent arithmetic and synthetic checks without a historical checkout')
     selection.add_argument('--structure-exe', type=Path, help='CI: run synthetic matrices with an existing build; no historical source required')
     parser.add_argument('--cc', default='gcc')
     parser.add_argument('--replay', action='store_true', help='also replay 18 earlier source probes')
@@ -809,16 +811,19 @@ def main():
     source = args.source.resolve() if args.source else None
     if source:
         source_contract(source)
+    elif args.synthetic_only:
+        print('Synthetic-only mode: historical source pins and replays are not checked', flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        exe = build(args.cc, folder) if source else args.structure_exe.resolve()
+        built = source is not None or args.synthetic_only
+        exe = build(args.cc, folder) if built else args.structure_exe.resolve()
         matrix(exe, folder)
         consumer_matrix(exe, folder)
-        if source:
+        if built:
             clock_matrix(folder/'ai.so')
             timestamp_matrix(folder/'ai.so')
             boss_clock_matrix(folder/'ai.so')
-        if source:  # CI separately runs the full streaming-positions suite.
+        if built:  # CI separately runs the full streaming-positions suite.
             for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
                 test(exe)
         if args.replay:
