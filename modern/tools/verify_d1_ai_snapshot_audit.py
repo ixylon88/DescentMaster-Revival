@@ -2,6 +2,7 @@
 """Read-only cross-layer D1 AI snapshot contract regression on synthetic data."""
 import argparse
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -37,7 +38,6 @@ def source_contract(source):
     for p, sha in paths.items():
         assert git('rev-parse', 'HEAD:'+p) == git('hash-object', p) == sha
     ai = strip((source/'MAIN/AI.C').read_text(encoding='latin1'))
-    import re
     saved = re.findall(r'fwrite\(\s*&?(\w+)', block(ai, 'int ai_save_state('))
     restored = re.findall(r'fread\(\s*&?(\w+)', block(ai, 'int ai_restore_state('))
     assert saved == restored == [
@@ -100,6 +100,13 @@ def matrix(exe, folder):
     change('active direction', [(robot+162,'B',(0,))], 'objects')
     change('pathless sentinel', [(robot+172,'h',(-1,)), (robot+162,'B',(0,)),
                                  (robot+176,'H',(10,))])
+    # These are observations of today's incomplete candidate decision,
+    # not assertions that an arbitrary continuation in the engine is safe.
+    change('pathless station following mode', [(robot+158,'B',(0x85,)),
+                                               (robot+172,'h',(-1,)), (local+3,'B',(2,))])
+    change('stale non-door side', [(robot+164,'B',(255,))])
+    change('cached danger sentinel', [(robot+186,'h',(-1,))])
+    change('cached danger physical slot beyond saved prefix', [(robot+186,'h',(349,))])
     change('zero length', [(robot+174,'H',(0,)), (robot+162,'B',(0,))])
     change('stale unused contents', [(robot+264+159,'B',(255,)), (local+184,'B',(255,)),
                                       (points+4*16,'i',(-1,))])
@@ -133,7 +140,7 @@ def matrix(exe, folder):
         if section == 'end of file':
             assert (code,line) == (3,'candidate=1 pending=3 structure=0 spatial=1'), (name,code,line)
         else:
-            assert code == 1, (name,code,line)
+            assert (code,line) == (1,'candidate=2 pending=3 structure=7 spatial=0'), (name,code,line)
         assert s.read_bytes() == data and p.read_bytes() == assets and l.read_bytes() == rdl
         print(name, ':', section, ';', line, flush=True)
 
