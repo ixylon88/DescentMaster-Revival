@@ -602,6 +602,27 @@ static void homing_dot_checks(void)
         59918UL < got, "same target fails retention dot at 60 Hz");
 }
 
+/* Compare every possible raw danger slot encoding against the
+   independent signed-domain definition, without dereferencing a target. */
+static void danger_domain_checks(void)
+{
+    unsigned char record[264] = {0};
+    long n;
+    int ok = 1;
+    record[4] = 2U; record[10] = 1U;
+    put16(record + 16U, 65535U);
+    for (n = -32768L; n <= 32767L; ++n) {
+        put16(record + 186U, (unsigned int)((unsigned long)n & 65535UL));
+        if (!!dms_d1_object_record(&refs, 1U, 0U, record) != (n >= -1L && n < 350L))
+            ok = 0;
+    }
+    ++checks;
+    if (!ok) {
+        ++failures;
+        fprintf(stderr, "FAIL: all 65536 signed danger slot encodings\n");
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 1) {
@@ -612,6 +633,7 @@ int main(int argc, char **argv)
     identity_checks();
     schedule_checks();
     consumer_checks();
+    danger_domain_checks();
     weapon_relation_checks();
     weapon_pair_relation_checks();
     target_checks();

@@ -2,6 +2,7 @@
 #define DMS_D1_STRUCTURE_H
 
 #include "dms_read_access.h"
+#include "dms_d1_ai.h"
 
 /* Structural check only; success is never permission to write. */
 typedef enum DmsD1StructureStatus {
@@ -77,6 +78,8 @@ typedef struct DmsD1LocationReport {
     unsigned int ai_portal_witness;
     unsigned long first_object_alternative_offset, first_ai_alternative_offset;
     unsigned int first_object_alternative_segment, first_ai_alternative_segment;
+    /* Conditional AI reference observations, independent of spatial policy. */
+    DmsD1AiConsumerReport ai_consumers;
 } DmsD1LocationReport;
 
 DmsD1StructureStatus dms_locate_d1_positions(const char *path,

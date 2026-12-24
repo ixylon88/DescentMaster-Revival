@@ -28,6 +28,7 @@ typedef struct PositionContext {
     DmsD1PositionReport *report;
     DmsD1LocationReport *locations;
     DmsD1AiPathProof proof;
+    unsigned char ai_consumer_facts[DMS_D1_AI_OBJECTS];
 } PositionContext;
 
 typedef struct Reader {
@@ -707,8 +708,11 @@ static int check_record(Reader *r, RecordKind kind, const unsigned char *p,
                 return reference_error(r);
             if (index == r->player_object &&
                 (!player_rotation(r, p) || !player_linear(r, p, &sweep))) return 0;
-            if (r->positions && r->positions->locations)
+            if (r->positions && r->positions->locations) {
                 dms_d1_ai_proof_owner(&r->positions->proof, (unsigned int)index, p);
+                r->positions->ai_consumer_facts[(unsigned int)index] =
+                    (unsigned char)dms_d1_ai_consumer_object(p);
+            }
             if (r->resources && !dms_d1_resource_object(r->resources, p)) {
                 r->status = DMS_D1_STRUCTURE_RESOURCE;
                 return 0;
@@ -1599,6 +1603,8 @@ static int ai_state(Reader *r)
     for (i = 0U; i < DMS_D1_AI_OBJECTS; ++i) {
         if (!take(r, record, DMS_D1_AI_LOCAL_BYTES)) return 0;
         if (!dms_d1_ai_local(&r->ai, i, record)) return reference_error(r);
+        if (proof) dms_d1_ai_consumer_local(&r->positions->locations->ai_consumers,
+            i, r->positions->ai_consumer_facts[i], record);
     }
     r->report->section = "AI path points";
     for (i = 0U; i < DMS_D1_AI_POINTS; ++i) {
@@ -1942,6 +1948,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
             ctx->report = positions;
             ctx->locations = locations;
             memset(&ctx->proof, 0, sizeof(ctx->proof));
+            memset(ctx->ai_consumer_facts, 0, sizeof(ctx->ai_consumer_facts));
         }
         status = check(path, metadata.segments, report, 1, set, integrated, geometry, ctx, access);
     }
@@ -1956,7 +1963,7 @@ static DmsD1StructureStatus check_geometry(const char *path,
     if (status != DMS_D1_STRUCTURE_OK) {
         if (positions) memset(positions, 0, sizeof(*positions));
         if (locations) memset(locations, 0, sizeof(*locations));
-    }
+    } else if (locations) locations->ai_consumers.checked = 1;
     return status;
 }
 

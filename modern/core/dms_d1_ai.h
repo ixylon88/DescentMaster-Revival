@@ -26,6 +26,30 @@ int dms_d1_ai_point_required(const DmsD1AiReferences *refs, unsigned int index);
 /* True only when a referenced path spans the preceding point and index. */
 int dms_d1_ai_step_required(const DmsD1AiReferences *refs, unsigned int index);
 
+/* Read-only snapshot observations, not proof of dispatch reachability.
+   Collect the object facts once, then qualify them with its saved local
+   mode. The station-outside count is a subset of station_pathless. */
+#define DMS_D1_AI_DOOR_SIDE        1U
+#define DMS_D1_AI_STATION_PATHLESS 2U
+#define DMS_D1_AI_STATION_OUTSIDE  4U
+
+typedef struct DmsD1AiConsumerObservation {
+    unsigned int count, first_slot; /* first_slot meaningful only if count > 0 */
+} DmsD1AiConsumerObservation;
+
+typedef struct DmsD1AiConsumerReport {
+    int checked; /* entire in-level reference/location pass completed */
+    DmsD1AiConsumerObservation door_side;
+    DmsD1AiConsumerObservation station_pathless, station_outside;
+} DmsD1AiConsumerReport;
+
+/* Caller has already applied dms_d1_ai_object/local. No dereference of
+   any referenced object, side or point is performed by these helpers. */
+unsigned int dms_d1_ai_consumer_object(const unsigned char record[264]);
+void dms_d1_ai_consumer_local(DmsD1AiConsumerReport *report,
+    unsigned int slot, unsigned int facts,
+    const unsigned char record[DMS_D1_AI_LOCAL_BYTES]);
+
 /* Optional streaming constructor proof. Store only owner spans and
    bitsets, never a copy of the 40,000-byte point pool. Zero-initialize. */
 typedef struct DmsD1AiPathProof {
