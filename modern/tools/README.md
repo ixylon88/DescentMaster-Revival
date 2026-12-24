@@ -4463,3 +4463,40 @@ network and gate creation are synthetic stubs. The gate stub
 updates time only on success to isolate scheduler; actual
 failure cooldown is not modeled yet. No original CRT, save
 or original-game/port run. All comparisons PASS.
+
+### D1 robot creation and materializer clocks
+
+PR #277; [technical reference](../../docs/file-formats/D1_ROBOT_CREATION.md).
+25 pinned source blobs at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1.
+Python 3.12.16, GCC 14.2.0 (strict C89, release fragments,
+NETWORK, UBSan/bounds). Host with 8-bit signed char, 32-bit int,
+at least 64-bit long and the checked two's-complement byte
+conversion. All source functions are temporarily extracted
+from the independently supplied tree; no original code/assets committed.
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_robot_creation.py --source "$src"
+B=$(mktemp -d)
+for name in d1-materializer-states d1-materializer-redraw-clock; do
+    inkscape "docs/research/figures/$name.svg" --export-width=850 --export-filename="$B/$name.png"
+done
+```
+
+Expect 7,200 gate creation/cooldown and placement cases;
+74,120 materializer dispatch/state comparisons; 50 signed
+creator-tag witnesses; 180 activation cases plus two namespace
+witnesses; 2,700 morph slot/hierarchy cases; 32,768 supplied
+two-type draws; 163,840 per-visit threshold draws; four
+continuous state witnesses. Expected near-center phase-0
+model mean 2.218239734 / 2.156408864 / 2.111672597 s for
+raw F=2184/1092/546. PASS. Compiler warns about the original
+creator assignment's unparenthesized arithmetic operand;
+source untouched. Original implicit-int do_morph_frame is
+declared void in the temporary harness (unused result).
+Positive and bounded negative fixed multiplication models
+assembly high bits. Supplied geometry, quick distance,
+allocation, AI/path, audio/effect/network and morph point
+callbacks isolate controller semantics; no actual geometry,
+full morph point arithmetic, historical CRT, save, DOS or
+port test.

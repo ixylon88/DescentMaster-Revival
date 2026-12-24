@@ -10179,6 +10179,293 @@ Matcens, Morphing, Fehlversuche und Zeit-/Kapazitätsgrenzen);
 anschließend die abschließende Konsistenzprüfung der
 vereinbarten KI-Snapshot-Verträge.
 
+## PR #277 – Robotererzeugung, Matcens und Morph-Lebenszyklus
+
+Nach dem Boss-Scheduler aus #276 folgt nun die tatsächliche
+Robotererzeugung. Besonders interessant ist, dass normale
+Materialisierungszentren nicht bloß eine zeitversetzte Version
+des Boss-Gatings sind: Sie haben eigene Aktivierungen, Energie,
+eine zweiteilige Zustandsmaschine und zwei voneinander getrennte
+laufende Zeitgrößen. Einige als Fehler identifizierte Details
+sind in den Zähler- und Indexdomänen verborgen.
+
+### Boss-Gating: Was passiert nach dem Aufruf?
+
+Der übergebene negative Segmentindex wählt einen Eintrag der
+beim Levelstart aufgebauten Gate-Liste. Erst dann zählt die
+Engine alle noch als OBJ_ROBOT vorhandenen Objekte mit
+`matcen_creator = -1`. Auch zum Löschen markierte Roboter
+werden mitgezählt, solange ihr Typ besteht. Die Sperre gilt
+bei Anzahl > 2d+3; bei Gleichheit ist eine weitere Erzeugung
+zulässig. Auf den fünf Schwierigkeitsgraden sind damit nach
+dieser einzelnen Kapazitätsregel 4 bis 12 Boss-Roboter möglich.
+
+Der neue Punkt liegt auf einem von acht Wegen: Vom
+Segmentzentrum in Richtung einer zufällig gewählten Ecke,
+mit Skalierung r/65536 aus 0 bis knapp 1/2. Das ist keine
+Gleichverteilung im Volumen. Ein einzelner Test prüft im
+Segment verlinkte Spieler, Roboter und Reaktoren auf
+Quick-Distance < Summe der Radien. Berührung bei Gleichheit
+besteht den Test. Andere Objekttypen nicht berücksichtigt;
+keine erneute Positionssuche trotz des historischen Kommentars.
+Der allgemeine Objekterzeuger prüft die Lage des Mittelpunkts,
+nicht die vollständige Wandfreiheit des Radius.
+
+**Die tatsächliche fehlgeschlagene Erzeugung verändert die
+Gate-Uhr.** #276 hatte dies bewusst noch nicht modelliert.
+Bei zu vielen Boss-Robotern, erkannter Objektüberschneidung
+oder fehlgeschlagener Allokation gilt jeweils
+
+Last_gate_time = T − floor(3G/4).
+
+Weil die nächste Visite strikt GameTime−Last_gate_time > G
+verlangt, wird ein erneuter Versuch zeitlich erst nach
+ceil(G/4) Rohwerten möglich (streng größer), also bei
+Defaultintervallen nach 1,25 bis 0,75 Sekunden statt nach
+5 bis 3 Sekunden. Distanz, Sichtbarkeit und Autorität bleiben
+zusätzliche Bedingungen.
+
+Bei Erfolg werden Größe, Masse, Widerstand, Schilde,
+Levelling und KI aus den Ressourcen initialisiert.
+Robotertyp 10 erhält RUN_FROM, alle anderen gültigen Typen
+NORMAL. Gegatete Roboter bekommen den Erzeugertag −1;
+der Effekt, der Sound und Morph werden angefordert.
+Die beiden Spieler-Roboterstatistiken steigen **erst nach
+erfolgreicher Allokation**. Der Boss-Zweig verlangt weder
+den initialen Sechs-Segment-Pfad noch die explizite
+Ausrichtung zum Spieler wie der normale Matcen-Zweig.
+
+### Materialisierungszentrum: zwei Nummernsysteme
+
+Ein RDL-Matcen-Deskriptor ist nicht dasselbe wie ein Eintrag
+in der Station-Tabelle. Station enthält bis zu 50 unterschiedliche
+Spezialsegmente, RobotCenters bis zu 20 reine
+Materialisierungsdeskriptoren. Der Verweis vom Deskriptor zur
+Station ist fuelcen_num. Die historisch abweichenden
+RDL-segnum-Felder aus der Geometrieuntersuchung bleiben
+unverändert.
+
+Bei Initialisierung erhalten die tatsächlichen Roboterstationen
+drei Aktivierungen (Lives). Ein Trigger ignoriert bereits
+exakt mit 1 aktivierte Stationen und solche ohne Leben.
+Andernfalls: Lives−1, Capacity=d+3, Timer=1000 s,
+Disable_time=30−2d s und Enabled=1. Das Flag wird dabei nicht
+zurückgesetzt! Ein Lichtobjekt wird auf halbem Weg vom
+Mittelpunkt zur Ecke 0 angefordert (Lebenszeit wie die
+Aktivierung, Intensität 8). Ein fehlgeschlagenes Lichtobjekt
+macht die Aktivierung nicht rückgängig.
+
+### Drei weitere historische Fehler
+
+| ID | Klassifikation | Ergebnis |
+|---|---|---|
+| KI-16 | Vorzeichen-/Typdomänenfehler | Der Matcen-Erzeugertag verwendet das oberste Bit eines **vorzeichenbehafteten** byte. Bei der späteren XOR-Abfrage bleibt die Vorzeichenerweiterung erhalten; der Vergleich zur positiven Stationsnummer kann nicht greifen. |
+| KI-17 | Indexdomänenfehler | disable_matcens iteriert bis Num_robot_centers, schreibt aber Station[i], statt die tatsächliche Station über Typ/Deskriptor zu bestimmen. |
+| KI-18 | Statistik-/Transaktionsfehler | create_morph_robot erhöht die beiden Roboterzähler vor obj_create. Bei Fehlschlag fehlen Roboter und Rückbuchung, der globale Quotenvergleich zählt den nicht erzeugten Roboter trotzdem. |
+
+KI-16 lässt sich für Station 5 konkret nachvollziehen:
+Das Byte 0x85 bedeutet als signed char −123; bei der
+32-Bit-Operation XOR 0x80 entsteht −251, nicht 5.
+Alle 50 potenziellen Stationsindizes wurden separat geprüft.
+Damit ist die beabsichtigte lokale Grenze >d+3 für
+ordnungsgemäß gekennzeichnete Matcen-Roboter faktisch
+ausgehebelt. Die globale Grenze, Energie und Leben gelten
+weiterhin. Boss-Gating verwendet dagegen −1 gezielt als
+eigene Kennzeichnung.
+
+Ein synthetischer gültiger Stationsmix für KI-17: fünf
+Stationen, RobotCenters verweist auf Station 1 und 4.
+Die Initialisierung behandelt beide korrekt. disable_matcens
+behandelt 0 und 1 und lässt 4 aktiviert. StartLevel ruft
+diese Routine auf, also auch bei neuem Schiff. Keine
+bestimmte reale Karte oder Portfehlfunktion behauptet.
+
+KI-18 ist besonders folgenreich. Bei zehn Originalrobotern
+lautet die globale Grenze 25 (Originalzahl + 15).
+Ist der Spielerzähler 24 und misslingt die Allokation,
+steigt der Zähler auf 25, obwohl kein Roboter entstanden
+ist. Die nächste Visite bleibt damit selbst dann gesperrt,
+wenn wieder ein Objektslot verfügbar ist. Der durchgängige
+Test prüft genau diese Abfolge im künstlichen Zustand.
+Die bereits zuvor abgezogene Energie bleibt ebenfalls
+verbraucht; das ist zunächst eine beobachtete
+Fehlversuchssemantik, nicht automatisch ein eigener Fehler.
+
+### Zwei Phasen und zwei Uhren
+
+Die normale Spielschleife führt zunächst die Objektbewegung
+(einschließlich der KI der vorhandenen Objekte) aus, dann die
+Stationsvisiten. Bei ausgesetzten Robotern wird robotmaker_proc
+gar nicht aufgerufen. Ist die Station aktiviert, läuft ihr
+Disable_time auch dann ab, wenn später Autorität, Capacity,
+Ressourcenmaske oder globale Roboterquote die Erzeugung
+verhindern. Der eigentliche Timer der Phase läuft dagegen
+erst nach diesen Prüfungen weiter.
+
+![Materialisierungsablauf](figures/d1-materializer-states.svg)
+
+| Phase | Aufgabe |
+|---|---|
+| 0 | Strikte Wartezeitprüfung; ein Spieler/Roboter irgendwo im Segment blockiert und löst den entsprechenden Kollisionshandler aus. Bei freiem Segment Effekt anfordern, Flag=1, Timer=0. |
+| 1 | Strikt mehr als die halbe Cliplänge warten; Energie abziehen, Flag=0, Timer=0, Robotertyp wählen, Objekterzeugung anfordern. |
+
+Der Typ wird aus den gesetzten Bits der 32-Bit-Maske
+in aufsteigender Reihenfolge gewählt. Bei nur einem Typ
+wird hierfür kein Zufallswert gezogen; ansonsten ist
+die Indexabbildung floor(r*N/32768). Kein Validieren eines
+unbekannten Robotertyps nur anhand der Maskenbreite.
+
+Vier weitere Besonderheiten wurden als Zustands- bzw.
+Reihenfolgebefunde (nicht als zusätzliche bewiesene Fehler)
+geprüft:
+
+- Die Visite, in der Disable_time auf null fällt, setzt
+  Enabled=0, kann jedoch noch einen Roboter erzeugen.
+- Bei einer unterbrochenen Phase 1 bleibt das Flag erhalten:
+  ein erneuter Trigger setzt Timer auf 1000 s und kann
+  ohne neuen Effektauftrag die wartende Erzeugung fortsetzen.
+- Auch ein fehlgeschlagenes Effektobjekt führt zu Phase 1.
+- Zwischen Effekt und Erzeugung kann ein anderer Spieler oder
+  Roboter ins Segment gelangen. Phase 1 wiederholt die
+  Belegungsprüfung nicht. Es wurde ein künstlicher
+  Erzeugungsauftrag trotz dieses neuen Objekts nachgewiesen,
+  keine tatsächliche Kollision auf einer Originalkarte.
+
+### Schon wieder ein Zusammenhang mit der Framerate!
+
+Im Singleplayer wird die Wartezeitschwelle in Phase 0
+**bei jeder erreichten Visite neu ausgewürfelt**:
+
+top_time = Quick-Distance/64 + 2r + 2Q,
+
+mit Q=65536 und r aus 0..32767. Übersteigt der Ausdruck 5Q,
+wird stattdessen 5Q+r2 mit einem neuen Draw benutzt.
+Die untere Fallback-Bedingung <2Q wird bei nichtnegativer
+Distanz und darstellbarer Arithmetik nicht erreicht.
+Im Multiplayer ist die Schwelle konstant 5Q.
+
+Im Modell mit Distanz null, anfangs Timer=0, konstantem F
+(FrameTime im Rohformat), einem freien Segment und
+unabhängigen gleichverteilten gelieferten Ziehungen gilt
+pro erreichter Visite k:
+
+p_k = min(1, max(0, ceil((kF−2Q)/2) / 32768)).
+
+Bei genau 2 s ist die Wahrscheinlichkeit null; bei 2Q+1
+ist bereits ein Zufallswert erfolgreich. Die
+Überlebenswahrscheinlichkeit S_k (noch kein Effekt)
+ist das Produkt der Faktoren (1−p_j) für j=1..k.
+Die erwartete Wartezeit in Sekunden lautet F/Q mal der
+Summe aller S_k ab k=0.
+
+| Nominelle Simulationsrate | F roh | Erwartete Zeit bis zum Effekt |
+|---:|---:|---:|
+| 30 Hz | 2184 | 2,218239734 s |
+| 60 Hz | 1092 | 2,156408864 s |
+| 120 Hz | 546 | 2,111672597 s |
+
+![Erwartete Zusatzwartezeit](figures/d1-materializer-redraw-clock.svg)
+
+Mehr Visiten pro gegebener Zeit bedeuten mehr
+Erfolgsmöglichkeiten. Das ist diesmal **keine einfache
+FrameTime-Skalierung** wie bei den Boss-Feuerbällen:
+Bei jedem Tick wird eine neue Schwelle gezogen. Ein einmal
+pro Phase gesetzter Zufallsdeadline hätte ein anderes
+Verhalten und würde auch andere RNG-Folgen erzeugen.
+
+Die Zahlen sind keine tatsächlich gemessenen DOS-FPS,
+keine Portmessung und keine gesamte Robotererzeugungszeit.
+Die Unabhängigkeit und Gleichverteilung der gelieferten
+Draws sind Modellannahmen; die reale CRT-Folge wurde
+nicht nachgewiesen. Das Modell untersucht den wiederholten
+Wartezustand ab Timer=0, nicht den ersten durch den
+Trigger auf Timer=1000 s gesetzten Zustand. Für den Port
+bleibt insbesondere der feste Simulationstakt entscheidend.
+
+### Morphing: Was ist tatsächlich transient?
+
+Bei erfolgreicher normaler Erzeugung kommen gegenüber
+dem Boss noch der Sechs-Segment-Pfad und die Ausrichtung
+zum Spieler hinzu. Der Fluchttyp 10 erhält danach erneut
+AIM_RUN_FROM_OBJECT. Beide Erzeuger verwenden morph_start.
+
+Die historischen fünf Morph-Slots sind kein Roboterlimit:
+Ist kein Slot frei, bleibt der gerade erzeugte Roboter
+ein CT_AI/RT_POLYOBJ-Objekt. Morphing speichert Steuer-,
+Bewegungs- und gesamten Physikzustand, schaltet in CT_MORPH /
+RT_MORPH/MT_PHYSICS und setzt die Drehgeschwindigkeit
+auf (0x4000, 0x2000, 0x1000). Die Wurzel wird zuerst
+aktiviert, bei Fertigstellung ihre Kinder. Da die Schleife
+aufsteigend über Submodelle läuft, kann ein Kind mit
+höherer Nummer in derselben Visite schon fortschreiten;
+ein Kind mit kleinerer Nummer wartet bis zur nächsten.
+Die tatsächliche Punktinterpolation wurde bereits in #151
+untersucht. Hier wurden Slots und Reihenfolge mit
+ersetzten Punktoperationen getestet.
+
+Beim Abschluss wird die gesamte zuvor gespeicherte Physik
+wiederhergestellt (auch die Geschwindigkeit), der Slot
+freigegeben. Die Objekt-Dispatchroutine fällt vom
+Morph-Aufruf bewusst in den KI-Zweig durch; die
+Schussroutine hat dagegen eine CT_MORPH-Sperre.
+Morphing ist also nicht einfach eine komplett KI-freie
+Zeitspanne.
+
+Der Spielstandschreiber finalisiert RT_MORPH-Objekte
+bereits im laufenden Objektbestand vor dem Schreiben;
+ohne Morphdatensatz markiert er ein Objekt zum Löschen
+und neutralisiert Bewegung und Steuerung. Die
+transienten Punktarrays fehlen im Snapshot (siehe #111
+und #151). Im Unterschied dazu sind alle normalen
+Stationsphasendaten im 40-Byte-Station-Record enthalten;
+der Deskriptor hat 16 Bytes. Eine abgeschaltete Station
+mit Flag=1 oder verbrauchter Capacity und noch positiver
+Disable_time ist daher nicht von sich aus korrupt.
+Roboterzähler sind keine exakten Bestandszähler.
+Keine neue Editorvalidierung oder Schreibfreigabe.
+
+### Nachweise und Ausblick
+
+| Prüfung | Resultat |
+|---|---:|
+| Gepinnte Quellblobs / Arbeitsdateien | 25 korrekt |
+| Boss-Gate Erzeugung, Platzierung und Fehluhr | 7.200 bestanden |
+| Stationsdispatch und Phasenzustände | 74.120 bestanden |
+| Signed-Tag-Zeugen über alle Stationen | 50 bestanden |
+| Aktivierung / Init- und Disable-Zeugen | 180 / 2 bestanden |
+| Morph-Slots und Kindreihenfolge | 2.700 bestanden |
+| Exhaustive Typdraws / Schwellendraws | 32.768 / 163.840 bestanden |
+| Durchgängige Zustandssequenzen | 4 bestanden |
+
+Python 3.12.16, GCC 14.2.0, C89/UBSan/bounds; temporär
+extrahierte historische Release-Routinen mit NETWORK gegen
+unabhängige Python-Modelle; zweierkomplementäre
+Byte-Konvertierung auf dem Host nachgeprüft.
+Synthetische Lage, Quick-Distance, Allokation, AI-/Pfad-,
+Audio-/Effekt-/Netz- und Morph-Punktoperationen.
+Kein echter Level-, DOS-, CRT-, Save- oder Portlauf.
+Beide SVGs gerendert und visuell geprüft.
+
+[PR #277](https://github.com/ixylon88/DescentMaster-Revival/pull/277),
+[technischer Vertrag](../file-formats/D1_ROBOT_CREATION.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-robot-creation-and-materializer-clocks).
+[AI.C:2090–2208](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2090-L2208),
+[FUELCEN.C:444–484](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L444-L484),
+[FUELCEN.C:528–784](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L528-L784),
+[FUELCEN.C:1281–1327](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FUELCEN.C#L1281-L1327),
+[MORPH.C:325–453](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/MORPH.C#L325-L453),
+[STATE.C:685–742](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L685-L742).
+Win64 [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+für KI-16–18, [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+für die getrennten Stationstimer, RNG-Visiten und Morph-Besuchszeit.
+Keine Portänderung; keine neue Produktionsfreigabe.
+
+Nächster Schritt: abschließende Konsistenzprüfung der
+vereinbarten KI-Snapshot-Verträge über Pfade, Ressourcen,
+Steuerung, gemeinsame Gedächtnisse, Zeit und Erzeuger;
+keine weiteren semantischen Sperren bloß aus
+historischen Zustandsauffälligkeiten ableiten.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

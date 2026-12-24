@@ -55,3 +55,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 far-path jump probability and AI visit clock](D1_ROBOT_FAR_JUMPS.md) — probability-domain mismatch, exact draw counts, position helper and time-slice cadence.
 - [D1 path construction, door policy and physics retries](D1_PATH_CONSTRUCTION.md) — BFS stop semantics, safety points, door eligibility and reached retry clock.
 - [D1 Brain and boss special AI](D1_SPECIAL_AI.md) — dispatch, teleport candidates, cloak/death and gate timing, snapshot boundaries.
+- [D1 robot creation and materialization centers](D1_ROBOT_CREATION.md) — boss gate retry, signed creator tags, center phases and cadence, morph lifecycle.
