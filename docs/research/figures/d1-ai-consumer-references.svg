@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="745" viewBox="0 0 1160 745" role="img" aria-labelledby="title desc">
+  <title id="title">Drei KI-Referenzverbraucher: gespeicherte Werte sind keine erreichte Ausführung</title>
+  <desc id="desc">Gefahrenslot hat eine bestehende physische Indexprüfung. Bei Türseite und Stationspfad wird nur eine mögliche problematische Kombination aus Objekt und lokalem Modus beobachtet. Ein pfadloser Endpunkt kann physisch im Pool liegen und trotzdem keinen Besitzer haben.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#43556b"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,sans-serif;fill:#203248}
+      .heading{font-size:25px;font-weight:bold}
+      .sub{font-size:18px;font-weight:bold}
+      .body{font-size:16px}
+      .small{font-size:14px}
+      .center{text-anchor:middle}
+      .line{stroke:#43556b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1158" height="743" rx="18" fill="#fafcfe" stroke="#bac8d7"/>
+  <text x="30" y="42" class="heading">Descent I · Drei Referenzen, drei unterschiedliche Verträge</text>
+  <text x="30" y="71" class="body">Ein gespeicherter Wert kann überholt sein. Erst seine Verwendung bestimmt die notwendige Prüfung.</text>
+
+  <rect x="30" y="98" width="1100" height="110" rx="12" fill="#eef2f6" stroke="#9eafbf"/>
+  <text x="50" y="126" class="sub">Im Save</text>
+  <rect x="50" y="140" width="335" height="48" rx="7" fill="#fff" stroke="#98aabc"/>
+  <rect x="412" y="140" width="335" height="48" rx="7" fill="#fff" stroke="#98aabc"/>
+  <rect x="774" y="140" width="336" height="48" rx="7" fill="#fff" stroke="#98aabc"/>
+  <text x="217" y="170" class="body center">Gefahrenslot (+186, i16)</text>
+  <text x="579" y="170" class="body center">GOALSIDE (+164), Modus (+3)</text>
+  <text x="942" y="170" class="body center">Start, Länge, Verhalten, Modus</text>
+
+  <path d="M217 208V232" class="line"/>
+  <path d="M579 208V232" class="line"/>
+  <path d="M942 208V232" class="line"/>
+
+  <rect x="30" y="235" width="355" height="195" rx="12" fill="#dff1e3" stroke="#78a485"/>
+  <text x="50" y="264" class="sub">Gefahrencache</text>
+  <text x="50" y="290" class="body">−1 oder physischer Slot 0–349</text>
+  <text x="50" y="314" class="small">Bereits im Objektvalidator erzwungen.</text>
+  <rect x="50" y="336" width="315" height="69" rx="8" fill="#fff" stroke="#78a485"/>
+  <text x="64" y="360" class="small">Auch oberhalb gespeicherter Slots gültig.</text>
+  <text x="64" y="382" class="small">Signaturwechsel ≠ ungültiger Index.</text>
+
+  <rect x="402" y="235" width="355" height="195" rx="12" fill="#fff1d2" stroke="#c39b4a"/>
+  <text x="422" y="264" class="sub">Gespeichert: OPEN_DOOR</text>
+  <text x="422" y="290" class="body">Seitenindex 0–5, falls erreicht</text>
+  <text x="422" y="314" class="small">Frühere Phasen können neu planen.</text>
+  <rect x="422" y="336" width="315" height="69" rx="8" fill="#fff" stroke="#c39b4a"/>
+  <text x="436" y="360" class="small">Nur Modus 7 und Seite außerhalb 0–5</text>
+  <text x="436" y="382" class="small">werden als Paar beobachtet.</text>
+
+  <rect x="774" y="235" width="356" height="195" rx="12" fill="#fff1d2" stroke="#c39b4a"/>
+  <text x="794" y="264" class="sub">STATION + FOLLOW_PATH</text>
+  <text x="794" y="290" class="body">Fehlender Pfad nach Reset möglich</text>
+  <text x="794" y="314" class="small">Endpunkt e = s + L − 1 (signed)</text>
+  <rect x="794" y="336" width="316" height="69" rx="8" fill="#fff" stroke="#c39b4a"/>
+  <text x="808" y="360" class="small">Pfadlos: kein gültiger Besitzer;</text>
+  <text x="808" y="382" class="small">e zusätzlich außerhalb [0, 2500)?</text>
+
+  <path d="M217 430V455" class="line"/>
+  <path d="M579 430V455" class="line"/>
+  <path d="M942 430V455" class="line"/>
+
+  <rect x="30" y="458" width="355" height="95" rx="12" fill="#dff1e3" stroke="#78a485"/>
+  <text x="50" y="488" class="sub">Bestehende Teilprüfung</text>
+  <text x="50" y="513" class="body">Physisch ungültiger Slot:</text>
+  <text x="50" y="536" class="body">unverändert Referenzfehler.</text>
+  <rect x="402" y="458" width="728" height="95" rx="12" fill="#dbeafe" stroke="#739ac9"/>
+  <text x="422" y="488" class="sub">Neue lesende Beobachtungen</text>
+  <text x="422" y="513" class="body">Anzahl und erster physischer Objektslot · keine dereferenzierten Zielwerte</text>
+  <text x="422" y="536" class="small">Keine Vorhersage, dass die Engine diesen Zweig tatsächlich erreicht.</text>
+
+  <path d="M217 553V575H579V588" class="line"/>
+  <path d="M766 553V575H579" stroke="#43556b" stroke-width="2" fill="none"/>
+  <rect x="30" y="591" width="1100" height="122" rx="12" fill="#fff1d2" stroke="#c39b4a"/>
+  <text x="50" y="621" class="sub">Unveränderte Kandidatenentscheidung</text>
+  <text x="50" y="647" class="body">INCOMPLETE, pending = 3 für bestandene Teilprüfungen. Bestehende Holds bleiben unabhängig.</text>
+  <text x="50" y="672" class="body">Beobachtete Tür- und Stationspaare sind weder ein hinreichender Absturznachweis noch eine Freigabe.</text>
+  <text x="50" y="696" class="small" font-weight="bold">Nächster Schritt: tatsächliche Rechenphasen und Zeitgrenzen, nicht pauschale Timerregeln.</text>
+</svg>

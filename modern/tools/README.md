@@ -4528,3 +4528,58 @@ boss/index/morph cases, followed by 18 replays. All passed locally;
 expected isolated-source diagnostic cases retain their earlier
 classification. An accepted incomplete snapshot never authorizes a
 write. No original-game runtime or private data test was performed.
+
+#### Conditional consumer follow-up (PR #279)
+
+See [contract](../../docs/file-formats/D1_AI_CONSUMER_REFERENCES.md).
+The same runner now checks 12 pinned blobs (up from seven) and the
+producer/consumer ordering, including the omitted level-reader
+danger-cache field and the station reset. It exercises the existing
+danger-domain predicate over all 65,536 encodings and checks all
+2,048 side/mode combinations; the 51 new cross-layer cases include
+44 incomplete candidates, six structural failures and one independent
+spatial hold. No raw consumer is executed on invalid data.
+The full source mode and 18 replays passed with Python 3.12.16,
+GCC 14.2.0: 15,698 C89 checks in total, the previous 21+3+37 fixtures
+and the 51 additional cases.
+
+CI uses the existing independently compiled structure executable
+without requiring historical sources:
+
+```sh
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --structure-exe /tmp/dms-d1-structure-tests
+```
+
+This runs both synthetic matrices and the factory resource cases.
+The workflow already runs the full streaming-positions suite separately.
+To reproduce the local CI-mode and full streaming-suite run using
+the same temporary UBSan build (from the repository root):
+
+```sh
+PYTHONPATH=modern/tools python3 - <<'PY'
+from pathlib import Path
+import tempfile
+from verify_d1_ai_snapshot_audit import build, run, ROOT
+import sys
+with tempfile.TemporaryDirectory() as temp:
+    exe = build('gcc', Path(temp))
+    run([sys.executable, ROOT/'modern/tools/verify_d1_ai_snapshot_audit.py',
+         '--structure-exe', exe], cwd=ROOT)
+    run([sys.executable, ROOT/'modern/tools/verify_d1_streaming_positions.py',
+         exe, '--self-test'], cwd=ROOT)
+PY
+```
+
+For read-only inspection using explicitly selected matching resources:
+
+```sh
+/tmp/dms-d1-structure-tests --inspect-ai-consumers SAVE PIG RDL
+```
+
+An optional final HOG entry is supported by the same integrated candidate
+API. The first output line is unchanged from integrated-candidate status;
+the second reports checked and count:first_slot for the door pair,
+pathless station pair and outside-endpoint subset. Exit 3 continues to
+mean INCOMPLETE, not success for writes. Other holds/failures exit 1.
+No new reject based on an observation, no guessed repair. No private
+reference or original-game run in this increment.

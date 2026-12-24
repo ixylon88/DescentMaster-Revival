@@ -1,7 +1,7 @@
 # Descent – Technik und Mathematik der Engine: Fortsetzung
 
 Fortlaufender, bebilderter Forschungsbericht und Projektübergabe
-für DescentMaster-Revival. Stand: 17. Dezember 2026.
+für DescentMaster-Revival. Stand: 24. Dezember 2026.
 
 ## Leseweg
 
@@ -33,6 +33,9 @@ reproduzierbare Prüfungen.
   Detailreferenzen, lokale Aufrufe und Grenzen.
 - [Issue #54](https://github.com/ixylon88/DescentMaster-Revival/issues/54):
   vollständige DGSS-v7-Validierung vor Schreibfreigabe.
+- [KI-Referenzverbraucher](../file-formats/D1_AI_CONSUMER_REFERENCES.md):
+  bestehende Gefahrenslot-Grenze, lesende Tür-/Stationsdiagnostik;
+  nächster Schwerpunkt phasenabhängige Zeit-/Festkommaarithmetik.
 - Vor der Fortsetzung GitHub-Stand von dev, offene PRs und CI prüfen.
   Die geplante vollständige Validierung ist keine bereits erteilte
   Schreibfreigabe. Keine Aussage über ungetestete Originalspiel-,
@@ -10602,6 +10605,160 @@ Keine Änderung an Port, Originalquellen oder produktivem Editor.
 
 Nächster Schritt: die bedingten KI-Referenzverbraucher und
 ihre sichere, sentinelbewusste Abgrenzung qualifizieren.
+
+## PR #279 – Bedingte KI-Referenzen: physischer Index und tatsächlich erreichte Verwendung
+
+Der abschließende Audit #278 hatte drei Referenzverbraucher als
+Priorität vor der weiteren Arithmetik genannt. Heute geht es um
+die Abgrenzung zwischen **gespeichertem Zustand**, **Indexdomäne**
+und **tatsächlich erreichtem Zweig**.
+
+![Drei unterschiedliche Verträge für KI-Referenzen](figures/d1-ai-consumer-references.svg)
+
+### 1. Gefahrencache – eine Korrektur des letzten Audits
+
+Die vorige Vertragsmatrix hatte die engere KI-Hilfsfunktion
+untersucht. Dabei war eine wichtige bereits vorhandene Prüfung
+übersehen worden: `dms_d1_object_record` überprüft den
+Gefahrenindex an Objekt+186 schon im gemeinsamen Objektvalidator.
+Die Aussage, dass diese Indexgrenze noch ungesichert sei, wird
+hiermit ausdrücklich korrigiert. Die vorherige technische
+Matrix erhält den Korrekturvermerk; die historische Chronik bleibt
+erhalten.
+
+Die tatsächliche Speichergrenze ist −1 (kein gespeicherter
+Gefahrenzeiger) oder ein physischer Slot 0–349. Damit darf die
+Erinnerung oberhalb des im Save gespeicherten Hochwasserstands
+liegen, auf einen inzwischen anders belegten Slot zeigen oder
+eine alte Signatur enthalten. Die Engine prüft erst nach der
+Adressbildung die Waffenart und Signatur. Ein Signaturwechsel
+ist also **kein** ungültiger Index. Die Prüfung wird nicht
+doppelt implementiert.
+
+Neue Tests vergleichen sämtliche 65 536 möglichen i16-Encodings
+mit der bereits vorhandenen Funktion, bei einem gespeicherten
+Objekt. Der frische dynamische Objekterzeuger nullt das Objekt;
+der gepackte Level-Reader und die KI-Initialisierung setzen die
+Cache-Nummer dagegen nicht ausdrücklich zurück. Die Null ist
+mithin kein defekter Sentinel. Der Renderproduzent verwendet
+den erfolgreichen Laser-Objektslot des Spielers. Es bleibt
+bewusst offen, welche alten Cache-Werte bei jedem historischen
+Levelwechsel erhalten sein können.
+
+### 2. Türseite – warum der gespeicherte Modus nicht genügt
+
+GOALSIDE liegt als signed byte an Objekt+164, der lokale Modus
+an Zustand+3. Der tatsächlich erreichte OPEN_DOOR-Zweig benutzt
+die Seite 0–5 zur Mittelpunktberechnung. Interessant ist der
+Brain-Sonderzweig unmittelbar vorher:
+
+- Befindet sich der Brain im selben Segment wie der Spieler,
+  weicht er aus; dieser Teil schreibt weder den Modus noch
+  GOALSIDE selbst neu. Der gespeicherte Seitenwert kann also
+  weiterbenutzt werden.
+- Im anderen Segment sucht ein nicht stiller Brain nach einer
+  Tür, die er öffnen kann. Ein Treffer setzt Modus **und**
+  einen gültigen Seitenindex neu. Findet er keine, kann die
+  Türpfaderzeugung stattdessen FOLLOW_PATH einstellen.
+- Frühe Rückgaben, Retry-Verarbeitung, Awareness und
+  Zeitscheiben können den späteren Bewegungsschalter ändern
+  oder überspringen. Der Debug-Assert für den Brain ist kein
+  zusätzlicher Release-Indexnachweis.
+
+Wir beobachten deshalb genau den gespeicherten Fall Modus 7
+und Seitenwert außerhalb 0–5. Ein beiläufiger alter Seitenwert
+bei einem anderen Modus ist kein solcher Befund. Selbst bei
+einem beobachteten Paar behaupten wir noch nicht, dass die
+Adresse benutzt wurde; ebenso wenig ist ein gültiger Seitenindex
+ein Nachweis für eine aktuell öffnungsfähige Tür.
+
+### 3. Stations-Endpunkt – physisch vorhanden heißt nicht im Besitz
+
+Der schon dokumentierte KI-05 liest bei STATION/FOLLOW_PATH den
+letzten Pfadpunkt, bevor der Follower seine eigene Pfadprüfung
+erreichen kann. Auch nach einer Stations-Neuplanung gibt es
+eine solche Abfrage. Der historische globale Pfadreset löscht
+jedoch nur Start und Länge. Der lokale Modus bleibt stehen!
+Das ist gerade ein Grund, den normalen pfadlosen Sentinel
+nicht global zu verbieten.
+
+Für einen tatsächlich erreichten Zugriff lautet die Rechnung
+e = s + L − 1. Die **Besitzfrage** und die **physische
+Indexfrage** sind unabhängig:
+
+| Speicherzustand | Beobachtung |
+|---|---|
+| Nichtleere, gültige Spanne | Endpunkt liegt im gespeicherten Intervall; historische Belegungsgrenze und spätere Neuplanung bleiben offen. |
+| Pfadlos, e im Pool | Es existiert trotzdem kein zugehöriger Pfad-Endpunkt. Ein physisch vorhandener Punkt wäre kein Besitznachweis. |
+| Pfadlos, e außerhalb des Pools | Zusätzlich keine gültige physische Adresse. |
+
+Der neue C89-Code berechnet die signed-i16-Summe in long,
+ohne den Punkt zu lesen. Er zählt STATION mit FOLLOW_PATH und
+fehlendem Pfad sowie als Teilmenge die physisch außerhalb
+liegenden Endpunkt-Ausdrücke. Unbenutzte Slots werden wie
+bisher ignoriert; ein pfadloser stiller Roboter oder ein
+gewöhnlicher Nicht-Stations-Follower erzeugt keine solche
+Stationsbeobachtung. Es ist eine Präzisierung von KI-05/06,
+kein neuer historischer Fehler oder neuer allgemeiner Defekt.
+
+### 4. Wie die Beobachtungen in den vorhandenen Validator kommen
+
+Die optionale Lageprüfung merkt sich nur ein Faktenbyte pro
+physischem Objektslot (350 Bytes zusätzlich im vorhandenen
+dynamischen Lagekontext). Beim ohnehin folgenden Lesen der
+lokalen Zustände verknüpft sie diese Fakten mit dem gespeicherten
+Modus. Der Ergebnisbericht enthält für die Türbeobachtung,
+die pfadlose Stationskombination und deren physisch außerhalb
+liegende Teilmenge jeweils Anzahl und ersten Slot. Schlägt
+eine spätere Struktur- oder Ressourcenprüfung fehl, werden
+die Beobachtungen zusammen mit dem Lagebericht gelöscht.
+Ein erfolgreich abgeschlossener Lagebericht mit unabhängigem
+Spatial-Hold behält sie dagegen.
+
+Weder bestehende Indexregeln noch Kandidatenentscheidung,
+Quell-/Stage-Prüfung, Aktivierungslogik oder gespeicherte Bytes
+werden verändert. Auch ein synthetischer gespeicherter
+Tür-/Stationsbefund kann heute korrekt INCOMPLETE ergeben:
+pending=3 bleibt gesetzt, weil erreichte Verbrauchsbedingungen
+und restliche Semantik noch nicht vollständig qualifiziert sind.
+Wir führen keinen pauschalen neuen Ablehnungsgrund ein.
+
+### 5. Prüfungen und Fortsetzung
+
+Python 3.12.16, GCC 14.2.0, striktes C89 und UBSan.
+12 historische Quellen-Blobs und ihre Arbeitsfassungen geprüft,
+65 536 Gefahrenslot-Encodings und 2 048 Seiten-/Moduskombinationen
+abgedeckt. 15 698 C89-Prüfungen ohne Fehler. 51 neue synthetische
+Kandidatenfälle: 44 weiterhin INCOMPLETE, sechs bestehende
+Strukturfehler (darunter vier ungültige Gefahrenslots), ein
+unabhängiger Spatial-Hold mit erhaltener Beobachtung. Die
+früheren 21+3+37 Fälle, die 18 Quellen-/Modelltests und der
+vollständige Streaming-Positions-Test bestanden lokal erneut.
+Die beiden synthetischen Matrizen werden zusätzlich im vorhandenen
+CI-Workflow ohne historischen Checkout ausgeführt. Die Prüfeingaben
+sind byteidentisch erhalten geblieben. SVG gerendert und betrachtet.
+Keine ungültigen Referenzen der drei neu betrachteten Verbraucher
+im Originalcode ausgeführt; die früheren erwarteten isolierten
+Diagnosen bleiben wie dokumentiert. Keine privaten Spielstände,
+Originalspiel-, DOS-, Win32- oder Portläufe.
+
+[PR #279](https://github.com/ixylon88/DescentMaster-Revival/pull/279),
+[technischer Vertrag](../file-formats/D1_AI_CONSUMER_REFERENCES.md),
+[Werkzeuganleitung](../../modern/tools/README.md#conditional-consumer-follow-up-pr-279).
+Quellen:
+[AI.C:1618–1666](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1618-L1666),
+[AI.C:3050–3088](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3050-L3088),
+[AI.C:3231–3257](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3231-L3257),
+[AI.C:3362–3382](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3362-L3382),
+[AIPATH.C:969–990](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L969-L990),
+[AIPATH.C:1239–1251](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L1239-L1251).
+Keine Portänderung; die bisherigen Win64-Issues bleiben gültig.
+
+Nächster Schritt: die phasenabhängige Zeit- und
+Festkommaarithmetik, insbesondere next_fire, time_since_processed,
+die geteilte Cloak-Zeitdifferenz und Overall_agitation. FrameTime
+und tatsächliche KI-Visiten bleiben getrennt. Es werden keine
+pauschalen Nichtnegativitätsregeln für Timer abgeleitet.
 
 ## Nächste Forschungsarbeit zu Issue #54
 

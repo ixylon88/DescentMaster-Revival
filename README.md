@@ -399,6 +399,9 @@ consolidates movement, paths, shared memory, timing and robot producers.
 Current structural acceptance is not semantic or installation-identity
 qualification; the candidate remains incomplete. The audit prioritizes
 conditional AI reference consumers before remaining frame-dependent arithmetic.
+The [consumer-reference follow-up](docs/file-formats/D1_AI_CONSUMER_REFERENCES.md)
+confirms the existing danger-cache bound and reports conditional door/station
+pairs without new rejection rules; next is phase-dependent clock arithmetic.
 
 **Next steps, in proposed order:**
 
