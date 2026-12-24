@@ -4500,3 +4500,31 @@ allocation, AI/path, audio/effect/network and morph point
 callbacks isolate controller semantics; no actual geometry,
 full morph point arithmetic, historical CRT, save, DOS or
 port test.
+
+### D1 AI snapshot contract audit
+
+PR #278; [technical audit](../../docs/file-formats/D1_AI_SNAPSHOT_AUDIT.md).
+The runner builds only the existing independent C89 code, reuses synthetic
+fixtures and invokes prior source/model probes. Requires Python 3.10+,
+GCC with UBSan, Git, and a separate pinned historical source tree at
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`
+([source reference](https://github.com/videogamepreservation/descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1)).
+The runner tests the revision and seven Git blob IDs against working files;
+each replay independently verifies its own inputs. No private save or
+original game assets required. On the tested Linux host:
+
+```sh
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --source /path/to/pinned/descent --replay
+```
+
+Omit `--replay` for the C89/unit/fixture and source-layout checks only.
+`--cc` selects the local compiler (default GCC). The strict C89,
+-pedantic, -Wall/-Wextra/-Werror, UBSan builds and all generated files
+live in temporary storage. Earlier extracted-source probes retain their
+own compiler flags and documented scope. Python 3.12.16, GCC 14.2.0:
+15,686 core checks, 21 cross-layer snapshots (13 incomplete, eight
+rejected), three factory mask cases and 37 reused integrated spatial/
+boss/index/morph cases, followed by 18 replays. All passed locally;
+expected isolated-source diagnostic cases retain their earlier
+classification. An accepted incomplete snapshot never authorizes a
+write. No original-game runtime or private data test was performed.

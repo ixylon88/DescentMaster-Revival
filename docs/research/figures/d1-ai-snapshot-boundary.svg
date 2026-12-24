@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="735" viewBox="0 0 1160 735" role="img" aria-labelledby="title desc">
+  <title id="title">KI-Snapshot: gespeicherte Daten, Kontext und Prüfgrenze</title>
+  <desc id="desc">Die feste KI-Sektion umfasst 104588 Bytes. Gespeicherte Objekte, externe Ressourcen und fehlende Laufzeithistorie haben unterschiedliche Rollen. Die Prüfung endet beim unvollständigen Kandidaten, nicht bei einer Schreibfreigabe.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#43556b"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,sans-serif;fill:#203248}
+      .heading{font-size:26px;font-weight:bold}
+      .sub{font-size:19px;font-weight:bold}
+      .body{font-size:16px}
+      .small{font-size:14px}
+      .center{text-anchor:middle}
+      .line{stroke:#43556b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1158" height="733" rx="18" fill="#fafcfe" stroke="#bac8d7"/>
+  <text x="30" y="42" class="heading">Descent I · Ein Snapshot ist kein vollständiger Replay</text>
+  <text x="30" y="72" class="body">Gespeicherte Bytebereiche, ausgewählte Installation und rekonstruierter Laufzeitzustand</text>
+
+  <rect x="30" y="100" width="1100" height="202" rx="12" fill="#eef2f6" stroke="#9eafbf"/>
+  <text x="52" y="130" class="sub">Im Spielstand: KI-Block, 104 588 Bytes (nicht maßstäblich)</text>
+  <g stroke="#98aabc">
+    <rect x="52" y="153" width="134" height="86" rx="8" fill="#fff"/>
+    <rect x="195" y="153" width="245" height="86" rx="8" fill="#fff"/>
+    <rect x="449" y="153" width="235" height="86" rx="8" fill="#fff"/>
+    <rect x="693" y="153" width="190" height="86" rx="8" fill="#fff"/>
+    <rect x="892" y="153" width="216" height="86" rx="8" fill="#fff"/>
+  </g>
+  <g class="center">
+    <text x="119" y="179" class="body">Header</text><text x="119" y="205" class="small">8 Bytes</text>
+    <text x="317" y="179" class="body">350 lokale Zustände</text><text x="317" y="205" class="small">350 × 184 = 64 400</text>
+    <text x="566" y="179" class="body">2 500 Pfadpunkte</text><text x="566" y="205" class="small">2 500 × 16 = 40 000</text>
+    <text x="788" y="179" class="body">8 Tarn-Erinnerungen</text><text x="788" y="205" class="small">8 × 16 = 128</text>
+    <text x="1000" y="179" class="body">Boss-Zeit / Flags</text><text x="1000" y="205" class="small">13 × 4 = 52</text>
+  </g>
+  <text x="52" y="266" class="body">Separat gespeichert: 30 Bytes ai_static je CT_AI-Objekt, Stationen und Matcen-Deskriptoren.</text>
+  <text x="52" y="288" class="small">Die lokalen Datensätze folgen den physischen Objektslots; die acht Tarn-Erinnerungen werden geteilt.</text>
+
+  <rect x="30" y="324" width="530" height="106" rx="12" fill="#dbeafe" stroke="#739ac9"/>
+  <text x="50" y="354" class="sub">Explizit ausgewählte Installation</text>
+  <text x="50" y="379" class="body">PIG-Roboterdaten, RDL-Topologie und Ressourcen</text>
+  <text x="50" y="404" class="small">Gegenwärtiger Prüfkontext, kein Herkunftsnachweis.</text>
+  <rect x="590" y="324" width="540" height="106" rx="12" fill="#fff1d2" stroke="#c39b4a" stroke-dasharray="6 4"/>
+  <text x="610" y="354" class="sub">Nicht vollständig persistiert</text>
+  <text x="610" y="379" class="body">Pfadfrontier, GC-Frame, RNG, Awareness-Events, Caches</text>
+  <text x="610" y="404" class="small">Keine Rekonstruktion aus plausiblen Restbytes.</text>
+
+  <path d="M295 430V456" class="line"/>
+  <path d="M580 302V448H568V456" class="line"/>
+  <rect x="30" y="459" width="1100" height="97" rx="12" fill="#dff1e3" stroke="#78a485"/>
+  <text x="52" y="488" class="sub">Heute geprüft: aktive Indizes, Pfadspanne, Geometrie, Ressourcen</text>
+  <text x="52" y="514" class="body">Reserve und Sentinels respektieren · unabhängige räumliche / zeitliche Holds · keine erfundene Invariante</text>
+  <text x="52" y="538" class="small">Eine formal gültige Pfadspanne beweist weder aktuelle Begehbarkeit noch Sicherheit jeder künftigen KI-Visite.</text>
+
+  <path d="M580 556V582" class="line"/>
+  <rect x="30" y="585" width="1100" height="117" rx="12" fill="#fff1d2" stroke="#c39b4a"/>
+  <text x="52" y="614" class="sub">Ergebnis: INCOMPLETE (pending = 1 | 2)</text>
+  <text x="52" y="640" class="body">Offen: Installationsidentität und restliche Semantik, bedingte Referenzzugriffe, Arithmetik je Visite.</text>
+  <text x="52" y="666" class="body">Danach: vollständige Quell- und Stage-Prüfung, Aktivierung und Originalspieltests.</text>
+  <text x="52" y="690" class="small" font-weight="bold">Keine produktive Schreibfreigabe durch diesen Audit.</text>
+</svg>

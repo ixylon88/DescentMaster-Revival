@@ -394,6 +394,12 @@ followed by saved thrust and contractive drag at the exact maximum
 ordinary frame. Other controller/movement profiles, all-frame
 weapon coverage, recursive traversal, hit selection and response remain open.
 
+The [AI snapshot contract audit](docs/file-formats/D1_AI_SNAPSHOT_AUDIT.md)
+consolidates movement, paths, shared memory, timing and robot producers.
+Current structural acceptance is not semantic or installation-identity
+qualification; the candidate remains incomplete. The audit prioritizes
+conditional AI reference consumers before remaining frame-dependent arithmetic.
+
 **Next steps, in proposed order:**
 
 1. Qualify remaining semantic predicates within the

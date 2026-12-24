@@ -10466,6 +10466,143 @@ Steuerung, gemeinsame Gedächtnisse, Zeit und Erzeuger;
 keine weiteren semantischen Sperren bloß aus
 historischen Zustandsauffälligkeiten ableiten.
 
+## PR #278 – Konsistenzprüfung der KI-Snapshot-Verträge
+
+Nachdem die gewöhnliche Roboter-KI, Sondergegner, Pfaderzeugung
+und Materialisierer einzeln untersucht wurden, folgt hier bewusst
+kein weiterer neuer Produktionsfilter. Die entscheidende Frage
+lautet nun: **Welche der Erkenntnisse sind bereits durch den
+unabhängigen Editor nachgewiesen, und welche folgen lediglich
+aus dem Verhalten einer bestimmten Engine-Visite?**
+
+![KI-Snapshot, externe Daten und Grenze des heutigen Validators](figures/d1-ai-snapshot-boundary.svg)
+
+### Gespeicherte Größen und nicht gespeicherte Geschichte
+
+Die 18 aufeinanderfolgenden Schreib- und Leseoperationen der
+historischen KI-Routinen stimmen in ihrer Reihenfolge überein.
+Der Datenblock umfasst genau
+
+`8 + 350 · 184 + 2500 · 16 + 8 · 16 + 13 · 4 = 104588 Bytes`.
+
+| Teil | Bytes | Bezug |
+|---|---:|---|
+| Zwei globale Werte | 8 | Initialisierungsflag und Agitation |
+| Lokale Zustände | 64 400 | Je ein Datensatz pro physischem Objektslot |
+| Pfadpunkte | 40 000 | Vollständiger Pool, auch nicht referenzierte Plätze |
+| Tarn-Gedächtnis | 128 | Acht **gemeinsam** benutzte Einträge |
+| Bosszustand | 52 | Zeitpunkte, Intervalle und Flags |
+
+Die 30 Bytes des ai_static gehören hingegen zum jeweiligen
+Objekt; Stationen und Matcen-Deskriptoren liegen in eigenen
+Abschnitten. Die tatsächlich gewählte Installation stellt u. a.
+Roboterdefinitionen, Modelle und die Leveltopologie bereit.
+Aus dem Save folgen weder historische Installationsidentität noch
+die frühere Pfad-Belegungsgrenze. Letztere fehlt samt letzter
+GC-Frame-Nummer (KI-06); die Arrays selbst sind dagegen erhalten.
+Render-Caches, Awareness-Ereignisse und RNG-Historie sind
+gleichfalls kein vollständig gespeicherter Replay-Zustand.
+
+### Was bedeutet ein bestandener Test heute?
+
+| Teilgebiet | Bereits geprüft | Grenze der Aussage |
+|---|---|---|
+| Steuerung | Aktive Verhaltens-, Modus-, Awareness- und Zustandsindizes; physischer Waffenindex | Kein Zwang, dass Modus und Verhalten der ursprünglichen Initialisierung entsprechen |
+| Pfade | Aktive Spanne, Cursor, Richtung, referenzierte Segmente; Topologie und Lage mit Geometrie | Kein Rückschluss auf Belegungsgrenze, einzigartige Besitzer oder offene Türen |
+| Ressourcen | Roboteridentität, Modelle, Ressourcenabhängigkeiten, Matcen-Masken und Bindungen | Keine Vorhersage des nächsten erzeugten Roboters oder jeder Platzierung |
+| Gedächtnis und Zeit | Awareness-Wertebereich, begrenzte Boss-Todesarithmetik | Geteilte Tarn-Erinnerungen sind keine Sollpositionen; viele lokale und globale Rechenoperationen bleiben offen |
+| Erzeugung | Ressourcenabhängigkeiten; temporärer Morphzustand in belegtem Slot unzulässig | Historische Zähler, Creator-Tags, Wartephase und Quoten nicht pauschal gleichsetzen |
+
+Die Tests machen den Unterschied zwischen Referenz- und
+Geometrieprüfung anschaulich: Ein Pfad von Segment 0 nach Segment 2
+einer dreigliedrigen Kette kann gültige Segmentnummern und richtige
+Punktlagen haben, ist aber keine benachbarte Kante. Erst mit der
+Geometrie wird die direkte Verbindung abgelehnt. Umgekehrt
+bestehen pfadlose Sentinels, alte Bytes in einem freien Slot,
+überlappende referenzierte Poolspannen und gemeinsame Zeitwerte
+die vorhandenen Teilprüfungen. Das ist eine Beobachtung des
+heutigen Validators, ausdrücklich **keine** Aussage, dass jede
+folgende Garbage Collection oder KI-Visite damit sicher wäre.
+
+Die integrierte Kandidatenprüfung liefert in den erfolgreichen
+synthetischen Fällen exakt `candidate=1 pending=3 structure=0 spatial=1`.
+Die beiden Bits für Identität und Semantik bleiben gesetzt.
+Bei den acht gezielt abgelehnten Fällen bleibt ebenfalls
+`pending=3`; der Referenzfehler führt zu `candidate=2`.
+Kein einziger Kandidat erhält eine produktive Schreibfreigabe.
+
+### Historische Fehler sind nicht automatisch korrupte Dateien
+
+KI-01 bis KI-18 bleiben ausdrücklich als historische Befunde
+dokumentiert. Die Prüfung aktiver Pfadspannen deckt einen
+Teil von KI-02/03 ab, aber weder spätere fehlerhafte Umkehr
+noch KI-05 (Stations-Endpunkt bei fehlendem Pfad). KI-06 ist
+eine Persistenzauslassung. KI-04 und KI-07–18 bezeichnen
+unterschiedliche Ausführungs-, Wahrscheinlichkeits-, Portabilitäts-,
+Platzierungs- und Zählerfehler; KI-11 betrifft weiterhin
+den EDITOR-Zweig. Aus ihnen folgen keine neuen pauschalen
+Bytegleichheiten oder Sperren. Besonders wichtig bleibt
+die Trennung zwischen **FrameTime**, KI-Besuchszeit und
+Wahrscheinlichkeit je Besuch. Die früheren FPS-Befunde
+werden nicht auf bloße Eigenschaften des Saveformats reduziert.
+
+### Jetzt zuerst: tatsächlich benutzte Referenzen
+
+Die nächste produktive Qualifikation sollte zunächst drei
+Verbrauchergruppen auseinanderhalten:
+
+- Die gespeicherte Gefahrenerinnerung eines Roboters verweist
+  auf einen physischen Objektslot. Sie darf historisch stale
+  sein; der gespeicherte Objekthochwasserstand und eine
+  passende Signatur sind nicht ihre Indexgrenze.
+- GOALSIDE ist erst im tatsächlich erreichten OPEN_DOOR-Zweig
+  als Seitenindex relevant; vorherige Zustandswechsel und
+  Rückgaben sind zu berücksichtigen. Keine pauschale Sperre
+  aufgrund eines unbenutzten Bytes.
+- Der bereits dokumentierte Stations-Endpunkt (KI-05) braucht
+  eine Prüfung der wirklich erreichten Abfrage; der normale
+  pfadlose Sentinel darf nicht global verboten werden.
+
+Danach sind die tatsächlichen Rechenphasen zu qualifizieren:
+Countdown gegen Zeitstempel, geteilte Tarn-Zeit und Drift,
+Agitation, Boss- und Materialisiereruhren. Dabei bleiben
+signed-32-Grenzen, FrameTime und tatsächliche Besuchsfrequenz
+getrennte Größen. Erst anschließend die Integrations- und
+echten Originalspieltests; keine Abkürzung zur Schreibfreigabe.
+
+### Reproduzierbare Evidenz
+
+Python 3.12.16, GCC 14.2.0, striktes C89 mit UBSan:
+15 686 bestehende C89-Prüfungen (Struktur, nativer Lesescope,
+KI, Objekte, PIG, Ressourcen, Lageentscheidung), **alle bestanden**.
+21 neue dreistufige synthetische Fälle (13 unvollständige Kandidaten,
+8 Ablehnungen), 3 reine Ressourcen-Maskenfälle und 37 wiederholte
+synthetische Portal-, Boss-, Index- und Morphprüfungen.
+Alle verglichenen Eingaben blieben byteidentisch. Anschließend
+18 frühere Quellen-/Modelltests erneut vollständig ausgeführt
+und bestanden; die historisch erwarteten isolierten Diagnosen
+bleiben als solche klassifiziert. Die neue SVG wurde gerendert
+und geprüft. Kein privater Save, kein Originalspiel-,
+DOS-, Win32- oder Portlauf.
+
+[PR #278](https://github.com/ixylon88/DescentMaster-Revival/pull/278),
+[technische Vertragsmatrix](../file-formats/D1_AI_SNAPSHOT_AUDIT.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-ai-snapshot-contract-audit).
+Historische Quelle:
+[AI.C:3771–3815](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3771-L3815)
+(Save/Restore),
+[AI.C:1618–1666](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1618-L1666)
+(Gefahrencache),
+[AI.C:3362–3382](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3362-L3382)
+(Türzweig).
+Win64 [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+und [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+bleiben die Referenzen für die bereits erfassten Befunde.
+Keine Änderung an Port, Originalquellen oder produktivem Editor.
+
+Nächster Schritt: die bedingten KI-Referenzverbraucher und
+ihre sichere, sentinelbewusste Abgrenzung qualifizieren.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
