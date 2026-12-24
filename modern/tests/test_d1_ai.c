@@ -243,6 +243,103 @@ static void timestamp_tests(void)
         counter == 1 && fire == 8191L, "odd wait truncated before short reset");
 }
 
+static void boss_clock_tests(void)
+{
+    const long lo = -2147483647L-1L, hi = 2147483647L;
+    DmsD1BossClocks b, v;
+    DmsD1BossDeathClock d;
+    DmsD1CloakPulse pulse, next;
+    unsigned int flags;
+    long x;
+    memset(&b, 0, sizeof(b));
+    b.last_teleport = b.last_gate = 1L; b.hit = 1L; b.cloaked = 1;
+    check(dms_d1_boss_common(&b,0L,1,1,1,&v) &&
+        v.last_teleport == 0L && v.last_gate == 0L && v.hit == 1L &&
+        v.events == (DMS_D1_BOSS_CLAMP_TELEPORT|DMS_D1_BOSS_CLAMP_GATE|DMS_D1_BOSS_DYING),
+        "future clamps even during death");
+    b.last_teleport = lo; b.last_gate = -1L;
+    b.cloak_start = -1L; b.cloak_end = hi; b.hit = 0L;
+    check(dms_d1_boss_common(&b,-1L,0,1,1,&v) && v.events == 0U,
+        "first false guard skips overflowing remaining time");
+    b.cloak_start = hi-152918L; b.cloak_end = hi;
+    check(dms_d1_boss_common(&b,hi,0,1,1,&v) && v.events == 0U,
+        "second false guard skips overflowing teleport age");
+    b.cloak_start = -152918L; b.cloak_end = 152918L;
+    check(!dms_d1_boss_common(&b,0L,0,1,1,&v),
+        "reached teleport subtraction cannot use future clamps as proof");
+    b.last_teleport = -524289L; b.teleport_interval = 524288L; b.hit = 1L;
+    check(dms_d1_boss_common(&b,0L,0,0,1,&v) &&
+        v.events == DMS_D1_BOSS_TELEPORT_TIME && v.hit == 1L &&
+        v.last_teleport == b.last_teleport, "ownership denial not hit fallback");
+    check(dms_d1_boss_common(&b,0L,0,1,1,&v) &&
+        v.events == (DMS_D1_BOSS_TELEPORT_TIME|DMS_D1_BOSS_TELEPORT) &&
+        v.last_teleport == 0L && v.hit == 1L, "teleport leaves hit latch");
+    b.last_teleport = -524288L;
+    check(dms_d1_boss_common(&b,0L,0,1,1,&v) &&
+        v.events == DMS_D1_BOSS_HIT_ADVANCE && v.hit == 0L &&
+        v.last_teleport == -655360L, "strict teleport age and hit quarter advance");
+    b.last_teleport = lo; b.cloak_start = 0L;
+    check(!dms_d1_boss_common(&b,0L,0,1,1,&v), "reached hit adjustment underflow");
+    b.hit = 0L; b.cloaked = 1; b.cloak_end = 0L;
+    check(dms_d1_boss_common(&b,0L,0,1,1,&v) && v.cloaked == 1 &&
+        dms_d1_boss_common(&b,1L,0,1,1,&v) && v.cloaked == 0 &&
+        v.events == DMS_D1_BOSS_CLOAK_END, "strict uncloak comparison");
+    b.cloaked = 2; b.hit = 1L; b.cloak_end = lo;
+    check(!dms_d1_boss_common(&b,0L,0,1,0,&v), "left operand evaluated before hit OR");
+    b.cloak_end = 0L; b.cloak_duration = 1L; b.cloak_interval = hi;
+    check(dms_d1_boss_common(&b,hi-1L,0,1,1,&v) &&
+        v.cloak_end == hi && v.cloaked == 1 && v.hit == 0L &&
+        v.events == DMS_D1_BOSS_CLOAK_BEGIN, "non-one cloak byte enters start path");
+    check(!dms_d1_boss_common(&b,hi,0,1,1,&v) &&
+        dms_d1_boss_common(&b,hi,0,1,0,&v) && v.hit == 1L &&
+        v.cloak_end == 0L, "authority gates overflowing deadline");
+    check(dms_d1_boss_fire_adjust(0L,-3L,&x) && x == 1L &&
+        !dms_d1_boss_fire_adjust(lo,2L,&x), "half interval truncation and underflow");
+    check(dms_d1_boss_gate_clock(3L,0L,6L,1,&flags) && flags == DMS_D1_BOSS_GATE_STOP &&
+        dms_d1_boss_gate_clock(6L,0L,6L,1,&flags) && flags == DMS_D1_BOSS_GATE_RESTART &&
+        dms_d1_boss_gate_clock(7L,0L,6L,1,&flags) &&
+        flags == (DMS_D1_BOSS_GATE_RESTART|DMS_D1_BOSS_GATE_REQUEST), "gate strict half/full boundaries");
+    check(!dms_d1_boss_gate_clock(0L,lo,0L,1,&flags), "gate subtraction overflow");
+    check(dms_d1_boss_gate_failure(0L,715827882L,&x) && x == -536870911L &&
+        !dms_d1_boss_gate_failure(0L,715827883L,&x) &&
+        dms_d1_boss_gate_failure(0L,-715827882L,&x) && x == 536870911L &&
+        !dms_d1_boss_gate_failure(0L,-715827883L,&x), "tripling before division");
+    check(!dms_d1_boss_gate_failure(lo,2L,&x) &&
+        !dms_d1_boss_gate_failure(hi,-2L,&x), "failure timestamp subtraction");
+    check(dms_d1_boss_gate_failure(0L,5L,&x) && x == -3L &&
+        dms_d1_boss_gate_clock(2L,x,5L,1,&flags) && flags == DMS_D1_BOSS_GATE_RESTART &&
+        dms_d1_boss_gate_clock(3L,x,5L,1,&flags) && flags == 6U,
+        "first retry one raw tick after ceil(interval/4)");
+    check(dms_d1_boss_death_clock(217580L,0L,&d) && !d.late && !d.terminal &&
+        dms_d1_boss_death_clock(217581L,0L,&d) && d.late && !d.terminal,
+        "sound timing strict raw deadline");
+    check(dms_d1_boss_death_clock(393216L,0L,&d) && !d.terminal &&
+        dms_d1_boss_death_clock(393217L,0L,&d) && d.terminal,
+        "terminal timing strict raw deadline");
+    check(dms_d1_boss_death_clock(-1L,0L,&d) && d.roll == 0L &&
+        d.rotvel[0] == 0L && d.rotvel[1] == 0L && d.rotvel[2] == 0L,
+        "signed division truncates toward zero");
+    check(dms_d1_boss_death_clock(71179703L,0L,&d) && d.roll_square_i32 &&
+        dms_d1_boss_death_clock(71179704L,0L,&d) && !d.roll_square_i32,
+        "strict mathematical roll square crossing is not an x86 trap");
+    check(dms_d1_boss_death_clock(lo,0L,&d) && d.roll == -357913941L &&
+        !d.roll_square_i32 && d.rotvel[1] == -429496729L,
+        "existing guard permits extreme negative age; angles are low bits");
+    check(!dms_d1_boss_death_clock(hi,-1L,&d) &&
+        !dms_d1_boss_death_clock(0L,hi-393215L,&d),
+        "same two signed boundaries as existing reader");
+    pulse.timer = 0L; pulse.delta = 0; pulse.dir = 1; pulse.advances = 0U;
+    check(dms_d1_ai_cloak_pulse(&pulse,13107L,1,&next) &&
+        next.timer == 3276L && next.delta == 3 && next.advances == 3U,
+        "robot pulse can advance three steps in one draw");
+    check(dms_d1_ai_cloak_pulse(&pulse,1L,0,&next) &&
+        next.timer == 10921L && next.delta == 1 &&
+        dms_d1_ai_cloak_pulse(&next,5461L,1,&next) &&
+        next.timer == 5460L && next.delta == 1 && next.advances == 0U,
+        "player and robot share residual");
+    check(!dms_d1_ai_cloak_pulse(&pulse,13108L,1,&next), "outside frame profile");
+}
+
 int main(void)
 {
     DmsD1AiReferences refs;
@@ -343,6 +440,7 @@ int main(void)
     consumer_tests();
     clock_tests();
     timestamp_tests();
+    boss_clock_tests();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

@@ -136,4 +136,55 @@ int dms_d1_ai_chase_clock(long now, long seen, int *expired);
 int dms_d1_ai_fire_reset(int counter, int limit, long wait,
     int *next_counter, long *next_fire);
 
+/* Boss reached-phase arithmetic. Time fields and hit are raw signed
+   i32. Dying/permission arguments are already evaluated Boolean gates.
+   Teleport event models the call reaching its timer assignment, not
+   destination validity, relocation or successful audio. */
+#define DMS_D1_BOSS_CLAMP_TELEPORT  1U
+#define DMS_D1_BOSS_CLAMP_GATE      2U
+#define DMS_D1_BOSS_TELEPORT_TIME   4U
+#define DMS_D1_BOSS_TELEPORT        8U
+#define DMS_D1_BOSS_HIT_ADVANCE    16U
+#define DMS_D1_BOSS_CLOAK_BEGIN    32U
+#define DMS_D1_BOSS_CLOAK_END      64U
+#define DMS_D1_BOSS_DYING         128U
+typedef struct DmsD1BossClocks {
+    long cloak_start, cloak_end, last_teleport, teleport_interval;
+    long cloak_interval, cloak_duration, last_gate, gate_interval, hit;
+    int cloaked; /* signed byte; logic tests exactly 1 */
+    unsigned int events;
+} DmsD1BossClocks;
+int dms_d1_boss_common(const DmsD1BossClocks *before, long now,
+    int dying, int permit_teleport, int permit_cloak, DmsD1BossClocks *out);
+int dms_d1_boss_fire_adjust(long last, long interval, long *out);
+
+/* Reached super-boss gate consumer AFTER common boss routine, master
+   and distance/visibility gates; no additional dying predicate. */
+#define DMS_D1_BOSS_GATE_STOP     1U
+#define DMS_D1_BOSS_GATE_RESTART  2U
+#define DMS_D1_BOSS_GATE_REQUEST  4U
+int dms_d1_boss_gate_clock(long now, long last, long interval,
+    int permit, unsigned int *events);
+/* Reached creation failure: 3*interval must fit BEFORE division. */
+int dms_d1_boss_gate_failure(long now, long interval, long *out);
+
+typedef struct DmsD1BossDeathClock {
+    long elapsed, roll, rotvel[3];
+    unsigned int angles[3]; /* low 16-bit phase inputs of overwritten trig calls */
+    int roll_square_i32; /* strict mathematical range, not x86 failure */
+    int late, terminal; /* strict deadline comparisons, not callback success */
+} DmsD1BossDeathClock;
+int dms_d1_boss_death_clock(long now, long start, DmsD1BossDeathClock *out);
+
+/* Research-only, shared render pulse, reached middle cloak phase.
+   Previous state starts at (timer=0,delta=0,dir=1). Draws for player
+   and robot share the static state but use different periods. */
+typedef struct DmsD1CloakPulse {
+    long timer;
+    int delta, dir;
+    unsigned int advances;
+} DmsD1CloakPulse;
+int dms_d1_ai_cloak_pulse(const DmsD1CloakPulse *before, long frame,
+    int robot, DmsD1CloakPulse *out);
+
 #endif
