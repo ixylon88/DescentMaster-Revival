@@ -4614,3 +4614,38 @@ inkscape docs/research/figures/d1-ai-phase-clocks.svg --export-filename=/tmp/dms
 ```
 
 No private input, actual game runtime, DOS or Windows test.
+
+### AI awareness and perception timestamps (PR #281)
+
+See [contract](../../docs/file-formats/D1_AI_AWARENESS_TIMESTAMPS.md).
+Use the same pinned source and source-mode command as #280:
+
+```sh
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --source SOURCE --replay
+```
+
+18 source blobs now checked, including the four added pins:
+AI.H 30a83719971fb9d778b126e0336b6e14640c4825,
+GAME.H 1007a8648b8c7b3a0b1c7a73af07629632cf2602,
+ROBOT.H 348df42c7122178906a5cd9ca2f56ad3f080a4d8,
+INCLUDES/TYPES.H 199eee1cbe8e84537dfed07fa6077fe330fb2611.
+The runner also searches the committed MAIN tree for dormant timer
+names (matching blobs are pinned); source expressions and ordering
+are checked. Python 3.12.16, GCC 14.2.0, strict C89 and UBSan.
+15,741 total C89 checks, 120 AI checks (24 added); 524,320
+awareness cases over every raw frame in the profile, three isolated
+expiry traces, 25,920 fresh visibility cases, 720,896 all-draw
+deadline edges, 100 chase pairs and 229,376 signed-byte reset cases.
+The prior #280 matrix and 21+3+37+51 fixtures and 18 replays
+passed again. The C89 unit tests are included in existing CI;
+the larger oracle requires source mode. The same documented
+CI-mode and complete streaming-positions recipe from #279 applies;
+both passed locally. These are pure reached-phase predicates, not production admission.
+
+Render the explanatory SVG (Inkscape 1.4):
+
+```sh
+inkscape docs/research/figures/d1-ai-awareness-timestamps.svg --export-filename=/tmp/dms-ai-awareness-timestamps.png --export-width=1200
+```
+
+No actual game or port run, Windows/DOS execution locally, or private input.

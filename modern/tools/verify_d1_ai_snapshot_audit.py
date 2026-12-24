@@ -3,6 +3,7 @@
 import argparse
 import ctypes as C
 from pathlib import Path
+from itertools import product
 import re
 import struct
 import subprocess
@@ -40,6 +41,8 @@ def source_contract(source):
     paths['MAIN/LASER.C'] = '4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647'
     paths.update({'MAIN/GAME.C': 'a8b96b8c0dab275761f8e181b8dd225f85a4e19d',
                   'MAIN/PLAYER.H': 'a5c8dd4d9a9d9036637b49c754f66189bec873dd'})
+    paths.update({p: BLOBS[p] for p in ('MAIN/AI.H', 'MAIN/GAME.H', 'INCLUDES/TYPES.H')})
+    paths['MAIN/ROBOT.H'] = '348df42c7122178906a5cd9ca2f56ad3f080a4d8'
     for p, sha in paths.items():
         assert git('rev-parse', 'HEAD:'+p) == git('hash-object', p) == sha
     ai = strip((source/'MAIN/AI.C').read_text(encoding='latin1'))
@@ -117,6 +120,47 @@ def source_contract(source):
     assert 'if(Overall_agitation>70){if((dist_to_player<F1_0*200)&&(rand()<FrameTime/4)){if(rand()*(Overall_agitation-40)>F1_0*5)' in visit
     assert '#defineOVERALL_AGITATION_MAX100' in ac
     assert 'Overall_agitation++;if(Overall_agitation>OVERALL_AGITATION_MAX)Overall_agitation=OVERALL_AGITATION_MAX;' in ac
+    assert '#defineNDL5' in compact('MAIN/GAME.H')
+    assert 'typedefsignedcharbyte;' in compact('INCLUDES/TYPES.H')
+    assert 'byterapidfire_count[NDL];' in compact('MAIN/ROBOT.H')
+    assert 'byterapidfire_count;' in compact('MAIN/AISTRUCT.H')
+    assert '#definePLAYER_AWARENESS_INITIAL_TIME(3*F1_0)' in compact('MAIN/AI.H')
+    decay = block(visit, 'if(ailp->player_awareness_type){if(ailp->player_awareness_time>0)')
+    assert decay == ('if(ailp->player_awareness_type){if(ailp->player_awareness_time>0){'
+                     'ailp->player_awareness_time-=FrameTime;if(ailp->player_awareness_time<=0){'
+                     'ailp->player_awareness_time=F1_0*2;ailp->player_awareness_type--;}}'
+                     'else{ailp->player_awareness_type--;ailp->player_awareness_time=F1_0*2;}}')
+    assert decay+'elseaip->GOAL_STATE=AIS_REST;' in visit
+    assert visit.index(decay) < visit.index(reset)
+    assert 'if(player_visibility==2)if(ailp->player_awareness_type==0)ailp->player_awareness_type=PA_PLAYER_COLLISION;' in visit
+    assert 'if(ailp->player_awareness_type==PA_WEAPON_ROBOT_COLLISION){ailp->player_awareness_type--;ailp->player_awareness_time=F1_0*3;}' in visit
+    assert 'New_awareness[Objects[i].segnum]>Ai_local_info[i].player_awareness_type' in ac
+    assert 'Ai_local_info[i].player_awareness_time=PLAYER_AWARENESS_INITIAL_TIME;' in ac
+    assert 'if(ailp->player_awareness_type<=PA_NEARBY_ROBOT_FIRED){ailp->player_awareness_type=PA_NEARBY_ROBOT_FIRED;ailp->player_awareness_time=PLAYER_AWARENESS_INITIAL_TIME;}' in ac
+    assert 'if(player_visibility){ailp->player_awareness_type=1;ailp->player_awareness_time=F1_0;}' in path
+    assert 'if((ailp->next_misc_sound_time<GameTime)&&(ailp->next_fire<F1_0)&&(dist<F1_0*20))' in vis
+    assert 'ailp->next_misc_sound_time=GameTime+(rand()+F1_0)*(7-Difficulty_level)/1;' in vis
+    trans = vis.index('if(!Player_exploded&&(ailp->previous_visibility!=*player_visibility)&&(*player_visibility==2))')
+    first = vis.index('if(ailp->time_player_seen+F1_0/2<GameTime)', trans)
+    reacquire = vis.index('ailp->next_misc_sound_time=GameTime+F1_0+rand()*4;', first)
+    attack = vis.index('elseif(ailp->time_player_sound_attacked+F1_0/4<GameTime)', reacquire)
+    periodic = vis.index('if((*player_visibility==2)&&(ailp->next_misc_sound_time<GameTime))', attack)
+    assert periodic < vis.index('ailp->next_misc_sound_time=GameTime+(rand()+F1_0)*(7-Difficulty_level)/2;', periodic)
+    assert periodic < vis.index('ailp->previous_visibility=*player_visibility;', periodic) < vis.index('*flag=1;if(*player_visibility){ailp->time_player_seen=GameTime;}')
+    for fun in ('voidcreate_path_to_player(', 'voidcreate_path_to_station('):
+        ctor = block(path, fun)
+        assert ctor.index('ailp->time_player_seen=GameTime;') < ctor.index('if(end_seg==-1)') < ctor.index('create_path_points(')
+    assert '#defineCHASE_TIME_LENGTH(F1_0*8)' in ac
+    chase = block(visit, 'caseAIM_CHASE_OBJECT:{')
+    assert chase.index('compute_vis_and_vec(') < chase.index('GameTime-ailp->time_player_seen>CHASE_TIME_LENGTH')
+    fire = block(ac, 'voidset_next_fire_time(')
+    assert 'ailp->rapidfire_count++;if(ailp->rapidfire_count<robptr->rapidfire_count[Difficulty_level]){ailp->next_fire=min(F1_0/8,robptr->firing_wait[Difficulty_level]/2);}else{ailp->rapidfire_count=0;ailp->next_fire=robptr->firing_wait[Difficulty_level];}' in fire
+    assert 'Ai_local_info[objp-Objects].next_fire=0;' in ac and 'ailp->next_fire=F1_0*5;' in ac
+    # Search committed MAIN tree; only these two pinned blobs mention old
+    # field names, and stripped AI.C contains no active member use.
+    dead_fields = git('grep', '-l', '-E', 'last_see_time|last_attack_time|wait_time', 'HEAD', '--', 'MAIN').splitlines()
+    assert set(dead_fields) == {'HEAD:MAIN/AI.C', 'HEAD:MAIN/AISTRUCT.H'}
+    assert not re.search(r'(?:last_see_time|last_attack_time|->wait_time|\.wait_time)\b', ac)
     print(len(paths), 'pinned source blobs; identical 18-field AI save/restore order; consumer/producer order anchors', flush=True)
 
 
@@ -371,6 +415,132 @@ def clock_matrix(library):
     print(count, 'agitation/FOV/draw/cap cases; all 15-bit draws at selected boundaries',flush=True)
 
 
+def timestamp_matrix(library):
+    """Unbounded integer oracle of named phases, not an engine simulator."""
+    lib = C.CDLL(str(library))
+    L, I, N = C.c_long, C.c_int, C.c_uint
+    class Awareness(C.Structure):
+        _fields_ = [('time',L),('type',N),('rest_goal',I)]
+    class Visibility(C.Structure):
+        _fields_ = [('seen',L),('attacked',L),('misc',L),
+                    ('previous_visibility',I),('sounds',N),('draws',N)]
+        def values(self):
+            return tuple(getattr(self,k) for k,_ in self._fields_)
+    def function(name, args):
+        f = getattr(lib, 'dms_d1_ai_'+name)
+        f.argtypes, f.restype = args, I
+        return f
+    awareness = function('awareness_clock',[N,L,L,C.POINTER(Awareness)])
+    visibility = function('visibility_clock',[C.POINTER(Visibility),L,I,I,I,I,N,N,C.POINTER(Visibility)])
+    chase = function('chase_clock',[L,L,C.POINTER(I)])
+    fire = function('fire_reset',[I,I,L,C.POINTER(I),C.POINTER(L)])
+    lo, hi = -(1<<31), (1<<31)-1
+    inside = lambda x: lo <= x <= hi
+    a = Awareness()
+    count = 0
+    for frame in range(U//5+1):
+        for kind in range(5):
+            for time in (lo,-1,0,1,frame,frame+1,2*U,hi):
+                assert awareness(kind,time,frame,C.byref(a))
+                expected = ((time,0,1) if not kind else
+                            (2*U,kind-1,0) if time <= frame else
+                            (time-frame,kind,0))
+                assert (a.time,a.type,a.rest_goal) == expected
+                count += 1
+    print(count, 'awareness clock cases; all ordinary-profile raw frames',flush=True)
+    for frame in (2184,1092,546):
+        kind,time,visits = 4,3*U,0
+        while kind:
+            assert awareness(kind,time,frame,C.byref(a))
+            assert not a.rest_goal
+            kind,time = a.type,a.time
+            visits += 1
+        expected = (3*U+frame-1)//frame+3*((2*U+frame-1)//frame)
+        assert visits == expected and time == 2*U
+        assert awareness(kind,time,frame,C.byref(a)) and a.rest_goal
+        print(f'F={frame}: isolated 4->0 expiry after {visits} decay visits ({visits*frame/U:.9f} s); next visit sets REST',flush=True)
+
+    result = Visibility()
+    sentinel = (11,22,33,-7,123,456)
+    def checked(b, now, v, cloak, exploded, close, difficulty, draw):
+        seen, attacked, misc, prev, _, _ = b.values()
+        sounds, draws = 0, 0
+        try:
+            def bound(x):
+                if not inside(x): raise OverflowError
+                return x
+            if cloak:
+                if misc < now and close:
+                    misc = bound(now+(U+draw)*(7-difficulty))
+                    sounds, draws = 1, 1
+            else:
+                if not exploded and v == 2 and prev != 2:
+                    if prev == 0:
+                        if now > bound(seen+U//2):
+                            misc = bound(now+U+4*draw)
+                            attacked, sounds, draws = now, 2, 1
+                    elif now > bound(attacked+U//4):
+                        attacked, sounds = now, 4
+                if v == 2 and now > misc:
+                    assert draws == 0  # positive new deadline precludes second draw
+                    misc = bound(now+((U+draw)*(7-difficulty))//2)
+                    sounds, draws = sounds|8, 1
+                prev = v
+            if v: seen = now
+            expected = (seen,attacked,misc,prev,sounds,draws)
+        except OverflowError:
+            expected = None
+        for (k,_),x in zip(result._fields_,sentinel):
+            setattr(result,k,x)
+        ok = visibility(C.byref(b),now,v,cloak,exploded,close,difficulty,draw,C.byref(result))
+        assert bool(ok) == (expected is not None)
+        assert result.values() == (sentinel if expected is None else expected)
+
+    count = 0
+    for now in (lo,0,8*U,hi-2*U,hi):
+        clip = lambda x: max(lo,min(hi,x))
+        profiles = [(lo,lo,lo),(hi,hi,hi),(0,0,0)]
+        profiles += [(clip(now-U//2+eps),clip(now-U//4+eps),clip(now-1))
+                     for eps in (-1,0,1)]
+        profiles += [(lo,lo,clip(now+eps)) for eps in (-1,0,1)]
+        for (seen,attacked,misc),prev,v,cloak,exploded,close,difficulty,draw in product(
+                profiles,(-128,-1,0,1,2,127),range(3),range(2),range(2),range(2),
+                (0,4),(0,32767)):
+            checked(Visibility(seen,attacked,misc,prev,0,0),now,v,cloak,exploded,close,difficulty,draw)
+            count += 1
+    print(count, 'fresh visibility branch/order cases',flush=True)
+
+    count = 0
+    for phase in ('see','cloak','periodic'):
+        for difficulty in (range(5) if phase != 'see' else (0,)):
+            for draw in range(32768):
+                if phase == 'see':
+                    delay,prev,cloak = U+4*draw,0,0
+                elif phase == 'cloak':
+                    delay,prev,cloak = (U+draw)*(7-difficulty),1,1
+                else:
+                    delay,prev,cloak = ((U+draw)*(7-difficulty))//2,2,0
+                for now in (hi-delay,hi-delay+1):
+                    checked(Visibility(0,0,0,prev,0,0),now,2,cloak,0,1,difficulty,draw)
+                    count += 1
+    print(count, 'all-draw deadline edge cases (three producers)',flush=True)
+    c, t = I(), L()
+    count = 0
+    for now,seen in product((lo,lo+1,-1,0,1,8*U-1,8*U,8*U+1,hi-1,hi),repeat=2):
+        age = now-seen
+        assert bool(chase(now,seen,C.byref(c))) == inside(age)
+        if inside(age): assert c.value == (age > 8*U)
+        count += 1
+    print(count, 'chase timestamp pairs',flush=True)
+    count = 0
+    for counter,limit,wait in product(range(-128,128),range(128),(0,1,2,U//4-1,U//4,U//4+1,hi)):
+        assert bool(fire(counter,limit,wait,C.byref(c),C.byref(t))) == (counter != 127)
+        if counter != 127:
+            assert (c.value,t.value) == ((counter+1,min(U//8,wait//2)) if counter+1 < limit else (0,wait))
+        count += 1
+    print(count, 'signed-byte counter / selected resource reset cases',flush=True)
+
+
 def replay(source, folder, cc):
     for name, opts in (
         ('save_observation_boundary', ('--library','object.so')),
@@ -415,6 +585,7 @@ def main():
         consumer_matrix(exe, folder)
         if source:
             clock_matrix(folder/'ai.so')
+            timestamp_matrix(folder/'ai.so')
         if source:  # CI separately runs the full streaming-positions suite.
             for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
                 test(exe)

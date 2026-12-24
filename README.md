@@ -404,8 +404,10 @@ confirms the existing danger-cache bound and reports conditional door/station
 pairs without new rejection rules. The [phase-dependent clock arithmetic](docs/file-formats/D1_AI_TIME_ARITHMETIC.md)
 proves the two guarded local updates for the ordinary frame profile and
 separates shared cloak subtraction, drift scale and agitation consumers.
-These are research-only reached-phase predicates; next are the remaining
-awareness, absolute visibility/sound and boss/producer clocks.
+The [awareness and perception timestamp follow-up](docs/file-formats/D1_AI_AWARENESS_TIMESTAMPS.md)
+separates awareness decay, timestamp producers, sound-attempt ordering and
+portable burst resets. These remain research-only reached-phase predicates;
+next are boss and global time arithmetic.
 
 **Next steps, in proposed order:**
 

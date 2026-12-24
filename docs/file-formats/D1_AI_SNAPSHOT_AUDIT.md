@@ -141,7 +141,9 @@ The audit does not assert that the port exhibits these defects.
    independently. No blanket nonnegative-timer rule. PR #280 proves
    the guarded local steps and models shared age and agitation in
    [reached phases](D1_AI_TIME_ARITHMETIC.md); remaining clocks and
-   branch qualification are still open.
+   branch qualification are still open. PR #281 adds the
+   [awareness, perception and fire-producer phases](D1_AI_AWARENESS_TIMESTAMPS.md)
+   without new structural rejection or candidate acceptance.
 3. **Finish integration.** Reassess the existing independent spatial,
    resource identity, controller and timing holds together. Validate
    source, independent byte intent and staged output in a held

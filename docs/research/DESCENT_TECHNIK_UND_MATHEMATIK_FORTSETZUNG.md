@@ -10918,6 +10918,216 @@ GameTime-Lebensdauer, Vektoroperationen der geteilten Drift und
 tatsächliche Dispatch-Qualifikation bleiben ebenfalls offen.
 Keine Änderung an Descent-Win64 und keine vorschnelle Schreibfreigabe.
 
+## KI-Nachprüfung: Awareness-Abbau, Wahrnehmungs- und Sound-Zeitstempel (PR #281)
+
+Nach der Arithmetik der ersten lokalen Uhren aus #280 folgt nun
+die übrige lokale Zeitlogik. Dabei sind mehrere Felder gerade
+**keine** zuverlässigen historischen Zeitstempel im Sinne ihrer
+Namen. Ein gespeicherter Zustand darf nicht anhand einer
+vermeintlich alten Historie umgeschrieben werden.
+
+![Phasenabhängigkeit von Awareness-Abbau und Sound-Zeitstempeln](figures/d1-ai-awareness-timestamps.svg)
+
+### 1. Awareness: Typ und Uhr sind nicht identisch
+
+Sei A der Awareness-Typ (aktiver Bereich 0 bis 4), T die relative
+Awareness-Zeit, F die aktuelle FrameTime und Q = 65 536. Der
+erreichte Block AI.C:2920–2934 (nach früheren Returns, vor der
+späteren Distanz-Zeitscheibe) hat folgende Übergänge:
+
+| Eintritt | Erreichtes Ergebnis | REST-Anforderung in diesem Block |
+|---|---|---|
+| A = 0, beliebiges T | A = 0, T bleibt | ja |
+| A > 0, T > F | A bleibt, T ← T−F | nein |
+| A > 0, 0 < T ≤ F | A ← A−1, T ← 2Q | nein |
+| A > 0, T ≤ 0 | A ← A−1, T ← 2Q | nein, keine Subtraktion |
+
+Die Arithmetik ist für alle signed-i32-T und F von 0 bis 13 107
+darstellbar, denn nur positives T wird vermindert; das kleinste
+Zwischenergebnis beträgt 1−13 107 = −13 106. Pro erreichter Phase
+sinkt der Typ höchstens um eins. Ein eventueller negativer Rest
+geht verloren, die zwei Sekunden werden neu gesetzt. Wenn A eben
+auf null gesunken ist, fordert dieser Block **noch nicht** REST
+an; erst ein weiterer erreichter Abbau mit A=0 tut das. T=2Q
+bleibt dabei erhalten.
+
+Dazu kommen mehrere von der Abnahme unabhängige Erzeuger:
+Neuinitialisierung setzt A und T auf null; die globale
+Awareness-Verteilung schreibt T=3Q nur bei einem **stärkeren**
+Ereignistyp; im Nähe-/Feuer-Zweig wird bei A≤1 auf 1 mit 3Q
+gesetzt; ein normal erreichter Fluchtpfad mit Sicht setzt A=1
+und T=Q (vgl. #270). Interessant ist der spätere Vollsicht-Zweig:
+Bei A=0 setzt er A **auf 3, ohne T zu überschreiben**. Nach dem
+vorigen Abbau ist daher z. B. A=3,T=2Q möglich. Der besondere
+Waffen-Roboter-Kollisionstransitionszweig benutzt Typ 4 für die
+Tabelle und setzt anschließend A=3,T=3Q.
+Weder T≥0 als globale Validierungsregel noch A=0 genau dann,
+wenn T=0, lässt sich herleiten.
+
+### 2. Die erneute FPS-Abhängigkeit
+
+Im bewusst isolierten Modell starten wir mit A=4,T=3Q,
+führen jede Abnahmephase aus und lassen alle anderen Produzenten
+und den Typ-4-Transitionszweig weg. Die Anzahl der Visiten bis
+A=0 ist dann ceil(3Q/F) + 3 × ceil(2Q/F). Bei F entsprechend
+ungefähr 30, 60 und 120 Visiten pro Sekunde:
+
+| F roh | Abnahmevisiten bis A=0 | Summe der FrameTimes |
+|---:|---:|---:|
+| 2184 | 274 | 9,131103516 s |
+| 1092 | 544 | 9,064453125 s |
+| 546 | 1084 | 9,031127930 s |
+
+Der Sollwert von neun Sekunden wird in diskreten Visiten
+erreicht; der verbleibende Zeitrest beim Ablauf geht verloren.
+Die Restanforderung folgt im Modell erst in der nächsten
+erreichten Null-Typ-Phase. Tatsächliche Visiten, Rücksprünge,
+frühere Returns und neue Awareness-Events können das vollkommen
+verändern. Dies ist ein reproduzierbarer Quellen-/Modellbefund,
+keine Behauptung über eine tatsächliche Dauer im Originalspiel
+oder einen Win64-Fehler.
+
+### 3. Absolute Zeitwerte und die Reihenfolge der Sound-Aufrufe
+
+G = GameTime, S = time_player_seen, B =
+time_player_sound_attacked und M = next_misc_sound_time.
+In compute_vis_and_vec werden die folgenden Phasen nur beim ersten
+Aufruf der Sichtberechnung einer Visite ausgeführt. Wir geben die
+bereits berechnete Sicht V vor, nicht das geometrische Ergebnis.
+
+Im ungetarnten Zweig bei nicht explodiertem Spieler, V=2 und
+verändertem vorherigem Sichtwert P:
+
+- P=0: S+Q/2 < G. Beim erfüllten Test wird ein See-Sound
+  aufgerufen, B=G und M=G+Q+4r gesetzt.
+- Andernfalls: B+Q/4 < G. Beim erfüllten Test wird der Attack-Sound
+  aufgerufen und B=G gesetzt, **M aber nicht verändert**.
+
+Erst danach folgt der separate periodische Attack-Test
+V=2 und M<G, mit M=G+floor((Q+r)(7−D)/2). Wiedererkennung
+hat M bereits in die Zukunft gesetzt und verhindert damit bei
+darstellbarer Arithmetik den periodischen Aufruf. Der
+Übergangs-Attack hingegen lässt bei vorher überfälligem M einen
+zweiten Attack-Sound-Aufruf in derselben Sichtphase zu; dafür
+wird nur ein Zufallswert verwendet. Die periodische Prüfung
+liegt außerdem nicht im Exploded-Guard des Übergangs. Wir sprechen
+von **Aufrufversuchen**, nicht garantierter hörbarer Wiedergabe.
+
+Bei getarntem Spieler prüfen die geschätzte Distanz und
+next_fire zusätzlich M<G (Distanz <20Q, next_fire<Q); der
+See-Sound setzt M=G+(Q+r)(7−D). P und B werden in diesem
+Zweig nicht aktualisiert; bei V≠0 wird jedoch auch dort S=G
+gesetzt – ein Schätzkontakt kann den Wert auffrischen.
+
+Hier ist D die effektive Schwierigkeit 0..4, r eine 15-Bit-
+Ziehung 0..32 767. Alle drei Offsets sind positiv:
+
+| Erzeuger | Kleinster/größter Offset roh |
+|---|---:|
+| Wiedererkennung Q+4r | 65 536 bis 196 604 |
+| Tarnung (Q+r)(7−D) | 196 608 bis 688 121 |
+| Periodisch floor((Q+r)(7−D)/2) | 98 304 bis 344 060 |
+
+Für den konkret erreichten Offset J muss G≤INT32_MAX−J gelten.
+Beim Wiedererkennungsausdruck wird erst G+Q addiert; beide
+Offsets sind positiv, sodass der Endbound auch diesen
+Zwischenschritt abdeckt. Die Eingangsvergleiche S+Q/2 und
+B+Q/4 sind dagegen separat zu prüfen, sofern der jeweilige
+Zweig tatsächlich erreicht wird. Eine nachfolgende Überschreibung
+oder ein falscher Vergleich macht einen bereits berechneten
+Zwischenwert nicht rückwirkend darstellbar. Umgekehrt braucht
+ein übersprungener Vergleich keinen solchen Bound.
+Das ist eine bedingte Rechenvoraussetzung, kein nachgewiesener
+normaler Gameplay-Fehler.
+
+### 4. Die Verfolgungsuhr kann auch ohne erfolgreiche Pfaderzeugung
+aktualisiert werden
+
+Der CHASE-Zweig (AI.C:3136) testet nach der Sichtberechnung
+streng GameTime−S > 8Q. Die Differenz muss dabei selbst
+darstellbar sein. Bei aktueller, nicht nuller Sicht ist S
+bereits aufgefrischt und die Differenz null. Neben der
+Init-Routine aktualisieren auch create_path_to_player und
+create_path_to_station den Zeitwert (AIPATH.C:598,659).
+Bemerkenswerterweise steht diese Zuweisung **vor** der
+Prüfung des Zielsegment-Sentinels und dem eigentlichen
+Pfadkonstruktor. Sie kann mithin sogar bei einem Pfadversuch
+ohne erzeugten Pfad erfolgen. Der historische Kommentar nennt
+hier ausdrücklich die Vermeidung zu häufiger Pfadresets.
+Das erklärt den Charakter von S als gemischtem Wahrnehmungs-/
+Pfad-Drosselungswert und nicht als Beweis tatsächlicher Sicht.
+
+Weitere drei mitgespeicherte Zeitwerte sind im gepinnten
+MAIN-Quellbaum ruhend: last_see_time (+8) und last_attack_time
+(+12) stehen im Struct, aber es findet sich kein aktiver
+Verbraucher; wait_time (+16) kommt nur in auskommentierten
+Zuweisungen/Abnahmen vor. Trotz des historischen Sound-Kommentars
+sind dies nicht die aktiven Sound-Uhren dieses Stands. Sie
+verbleiben im vollständigen Dump unverändert.
+
+### 5. Erzeuger der nächsten Schusszeit
+
+Der aus #267 bekannte Burst-Reset ist jetzt als unabhängige
+C89-Rechnung nachgebildet. Erst wird C (lokaler signed byte)
+inkrementiert, dann bei C+1<R der kürzere Timer
+min(Q/8,floor(W/2)) gesetzt, andernfalls C=0,N=W.
+W und R sind die effektiven, nichtnegativen Ressourcenzeilen.
+Wichtig ist die Byte-Grenze: Die Rechnung 127+1 passt
+in den promovierten Integer, die anschließende Speicherung
+in signed char dagegen nicht portabel. C=127 ist daher
+außerhalb unseres Nachweises, **kein** behaupteter signed32-
+Überlauf und keine neue Dateiablehnung. Für C von −128
+bis 126 passen die Inkremente; negative gespeicherte Werte
+werden dadurch nicht als inhaltlich gültig deklariert.
+Teleport setzt die Schussuhr auf null, der Proximity-Bombenversuch
+auf 5Q, ohne dort die Burst-Rekurrenz auszuführen. Die
+Schussuhr ist eine relative Überschreibung und kein Zähler
+erfolgreicher Geschosse (vgl. #267).
+
+### 6. Nachweis und nächster Schritt
+
+Python 3.12.16/GCC 14.2.0, striktes C89, UBSan. 18
+Quellen-Blobs und Arbeitsfassungen geprüft, zusätzlich
+die Suche nach den ruhenden Feldern im gepinnten MAIN-Baum.
+15 741 C89-Prüfungen ohne Fehler, 120 KI-Prüfungen
+(darunter 24 neue). Unabhängiger Python-Integer-Oracle:
+524 320 Awareness-Fälle über alle F-Rohwerte und fünf Typen,
+drei isolierte Ablaufspuren; 25 920 frische
+Sicht-/Reihenfolgefälle, 720 896 Deadline-Randfälle mit
+allen 15-Bit-Ziehungen der drei Erzeuger, 100 Chase-Zeitpaare
+und 229 376 Burst-Reset-Fälle (sämtliche signed-byte-C,
+alle nichtnegativen signed-byte-R und sieben Wartezeiten).
+Die #280-Matrix, früheren 21+3+37+51 integrierten Fälle
+und alle 18 Replays bestanden erneut. Separater CI-Modus und
+vollständiger Streaming-Positions-Test lokal bestanden; SVG
+gerendert und betrachtet. Keine Ausführung unqualifizierter
+historischer Rechnungen. Keine privaten
+Spielstände, Originalspiel-, DOS-, Windows- oder Portläufe
+lokal. Die Funktionen sind weiterhin **reine Rechenmodelle
+explizit erreichter Phasen**, keine automatische Akzeptanz,
+Ablehnungsregel oder Produktionsschreibfreigabe.
+
+[PR #281](https://github.com/ixylon88/DescentMaster-Revival/pull/281),
+[technischer Vertrag mit Quellenstellen](../file-formats/D1_AI_AWARENESS_TIMESTAMPS.md),
+[Werkzeuganleitung](../../modern/tools/README.md#ai-awareness-and-perception-timestamps-pr-281).
+Quellen im gepinnten 1.5-Stand
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[AI.C:2920–2934](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2920-L2934),
+[AI.C:3385–3409](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3385-L3409),
+[AI.C:1830–1901](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1830-L1901),
+[AI.C:3096–3145](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3096-L3145),
+[AIPATH.C:588–614](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L588-L614),
+[AIPATH.C:650–676](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AIPATH.C#L650-L676),
+[AI.C:1237–1247](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1237-L1247),
+[AI.C:3640–3648](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3640-L3648).
+
+**Nächster Schritt:** die Boss-Uhren für Tarnung, Teleport,
+Gate und Tod einschließlich der gegenseitigen Erzeuger/
+Verbraucher-Rückkopplungen als signed32-Rechenphasen
+qualifizieren. GameTime-Lebensdauer, Vektoroperationen der
+gemeinsamen Tarndrift und tatsächliche Dispatch-Qualifikation
+bleiben separat. Descent-Win64 wurde nicht verändert.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

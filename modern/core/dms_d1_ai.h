@@ -99,4 +99,41 @@ int dms_d1_ai_agitation_draw(long agitation, unsigned int draw, long *product);
 /* Successful awareness-event phase; increment is the second-draw result. */
 int dms_d1_ai_agitation_cap(long agitation, int increment, long *out);
 
+/* Reached awareness decay only. rest_goal means that the type was
+   already zero on entry, not that it became zero during this phase. */
+typedef struct DmsD1AiAwarenessStep {
+    long time;
+    unsigned int type;
+    int rest_goal;
+} DmsD1AiAwarenessStep;
+int dms_d1_ai_awareness_clock(unsigned int type, long time, long frame,
+    DmsD1AiAwarenessStep *out);
+
+/* One fresh (not memoized) visibility query, after geometry is supplied.
+   Bit flags identify attempted sound calls, not successful playback. */
+#define DMS_D1_AI_SOUND_CLOAK       1U
+#define DMS_D1_AI_SOUND_SEE         2U
+#define DMS_D1_AI_SOUND_TRANSITION  4U
+#define DMS_D1_AI_SOUND_PERIODIC    8U
+typedef struct DmsD1AiVisibilityClock {
+    long seen, attacked, misc;
+    int previous_visibility;
+    unsigned int sounds, draws;
+} DmsD1AiVisibilityClock;
+/* cloak_close_ready supplies (next_fire < Q && distance < 20Q).
+   The draw is a supplied 15-bit value, consumed at most once.
+   On unqualified arithmetic out remains unchanged. */
+int dms_d1_ai_visibility_clock(const DmsD1AiVisibilityClock *before,
+    long now, int visibility, int cloaked, int exploded,
+    int cloak_close_ready, unsigned int difficulty, unsigned int draw,
+    DmsD1AiVisibilityClock *out);
+/* Reached chase test, after any visibility/path timestamp refresh. */
+int dms_d1_ai_chase_clock(long now, long seen, int *expired);
+
+/* Reached burst reset, with selected nonnegative resource wait/limit.
+   Counter is signed byte; 127+1 cannot be represented in that byte.
+   Other producers (bomb/teleport) do not invoke this recurrence. */
+int dms_d1_ai_fire_reset(int counter, int limit, long wait,
+    int *next_counter, long *next_fire);
+
 #endif

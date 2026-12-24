@@ -271,3 +271,105 @@ int dms_d1_ai_agitation_cap(long agitation, int increment, long *out)
     *out = value > 100L ? 100L : value;
     return 1;
 }
+
+
+int dms_d1_ai_awareness_clock(unsigned int type, long time, long frame,
+    DmsD1AiAwarenessStep *out)
+{
+    DmsD1AiAwarenessStep next;
+    if (type > 4U || time < MIN32 || time > MAX32 ||
+        frame < 0L || frame > DMS_D1_AI_FRAME_MAX) return 0;
+    next.type = type;
+    next.time = time;
+    next.rest_goal = type == 0U;
+    if (type) {
+        if (time > 0L && !sub32(time, frame, &next.time)) return 0;
+        if (next.time <= 0L) {
+            --next.type;
+            next.time = 131072L;
+        }
+    }
+    *out = next;
+    return 1;
+}
+
+int dms_d1_ai_visibility_clock(const DmsD1AiVisibilityClock *before,
+    long now, int visibility, int cloaked, int exploded,
+    int cloak_close_ready, unsigned int difficulty, unsigned int draw,
+    DmsD1AiVisibilityClock *out)
+{
+    DmsD1AiVisibilityClock next = *before;
+    long limit, delay;
+    if (now < MIN32 || now > MAX32 ||
+        next.seen < MIN32 || next.seen > MAX32 ||
+        next.attacked < MIN32 || next.attacked > MAX32 ||
+        next.misc < MIN32 || next.misc > MAX32 ||
+        next.previous_visibility < -128 || next.previous_visibility > 127 ||
+        visibility < 0 || visibility > 2 || difficulty > 4U || draw > 32767U ||
+        (cloaked != 0 && cloaked != 1) || (exploded != 0 && exploded != 1) ||
+        (cloak_close_ready != 0 && cloak_close_ready != 1)) return 0;
+    next.sounds = 0U;
+    next.draws = 0U;
+    /* This product is nonnegative and at most 98303*7. */
+    delay = (65536L + (long)draw) * (7L - (long)difficulty);
+    if (cloaked) {
+        if (next.misc < now && cloak_close_ready) {
+            if (!add32(now, delay, &next.misc)) return 0;
+            next.sounds = DMS_D1_AI_SOUND_CLOAK;
+            next.draws = 1U;
+        }
+    } else {
+        if (!exploded && next.previous_visibility != 2 && visibility == 2) {
+            if (next.previous_visibility == 0) {
+                if (!add32(next.seen, 32768L, &limit)) return 0;
+                if (limit < now) {
+                    if (!add32(now, 65536L, &next.misc) ||
+                        !add32(next.misc, 4L*(long)draw, &next.misc)) return 0;
+                    next.attacked = now;
+                    next.sounds |= DMS_D1_AI_SOUND_SEE;
+                    next.draws = 1U;
+                }
+            } else {
+                if (!add32(next.attacked, 16384L, &limit)) return 0;
+                if (limit < now) {
+                    next.attacked = now;
+                    next.sounds |= DMS_D1_AI_SOUND_TRANSITION;
+                }
+            }
+        }
+        /* Read the deadline after the transition branch's possible write. */
+        if (visibility == 2 && next.misc < now) {
+            if (!add32(now, delay/2L, &next.misc)) return 0;
+            next.sounds |= DMS_D1_AI_SOUND_PERIODIC;
+            next.draws = 1U;
+        }
+        next.previous_visibility = visibility;
+    }
+    if (visibility) next.seen = now;
+    *out = next;
+    return 1;
+}
+
+int dms_d1_ai_chase_clock(long now, long seen, int *expired)
+{
+    long age;
+    if (!sub32(now, seen, &age)) return 0;
+    *expired = age > 524288L;
+    return 1;
+}
+
+int dms_d1_ai_fire_reset(int counter, int limit, long wait,
+    int *next_counter, long *next_fire)
+{
+    if (counter < -128 || counter > 126 || limit < 0 || limit > 127 ||
+        wait < 0L || wait > MAX32) return 0;
+    ++counter;
+    if (counter < limit) {
+        *next_counter = counter;
+        *next_fire = wait/2L < 8192L ? wait/2L : 8192L;
+    } else {
+        *next_counter = 0;
+        *next_fire = wait;
+    }
+    return 1;
+}

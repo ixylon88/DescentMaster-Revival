@@ -174,6 +174,75 @@ static void clock_tests(void)
         "cap is upper-only");
 }
 
+static void timestamp_tests(void)
+{
+    const long lo = -2147483647L-1L, hi = 2147483647L;
+    DmsD1AiAwarenessStep a;
+    DmsD1AiVisibilityClock b, v;
+    int expired = -1, counter;
+    long fire;
+    check(dms_d1_ai_awareness_clock(0U, lo, 13107L, &a) &&
+        a.type == 0U && a.time == lo && a.rest_goal, "zero awareness ignores stale time");
+    check(dms_d1_ai_awareness_clock(1U, 1L, 13107L, &a) &&
+        a.type == 0U && a.time == 131072L && !a.rest_goal,
+        "decay to zero does not set rest in same phase");
+    check(dms_d1_ai_awareness_clock(0U, a.time, 13107L, &a) &&
+        a.type == 0U && a.time == 131072L && a.rest_goal, "next zero-type phase");
+    check(dms_d1_ai_awareness_clock(4U, 13108L, 13107L, &a) &&
+        a.type == 4U && a.time == 1L && !a.rest_goal, "positive countdown");
+    check(dms_d1_ai_awareness_clock(4U, 13107L, 13107L, &a) &&
+        a.type == 3U && a.time == 131072L, "exact zero resets full interval");
+    check(dms_d1_ai_awareness_clock(3U, lo, 0L, &a) &&
+        a.type == 2U && a.time == 131072L, "nonpositive time decrements type without subtraction");
+    check(!dms_d1_ai_awareness_clock(5U, 0L, 0L, &a) &&
+        !dms_d1_ai_awareness_clock(1U, 0L, -1L, &a), "awareness phase domain");
+    b.seen = 0L; b.attacked = 0L; b.misc = 0L;
+    b.previous_visibility = 0; b.sounds = b.draws = 0U;
+    check(dms_d1_ai_visibility_clock(&b, 32768L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.sounds == DMS_D1_AI_SOUND_PERIODIC && v.draws == 1U && v.attacked == 0L,
+        "exact half-second boundary: only overdue periodic");
+    check(dms_d1_ai_visibility_clock(&b, 32769L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.sounds == DMS_D1_AI_SOUND_SEE && v.draws == 1U &&
+        v.seen == 32769L && v.attacked == 32769L && v.misc == 98305L,
+        "reacquisition overwrites deadline before periodic check");
+    b.previous_visibility = 1;
+    check(dms_d1_ai_visibility_clock(&b, 16385L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.sounds == (DMS_D1_AI_SOUND_TRANSITION | DMS_D1_AI_SOUND_PERIODIC) &&
+        v.draws == 1U && v.attacked == 16385L, "two distinct attack attempts");
+    check(dms_d1_ai_visibility_clock(&b, 16385L, 2, 0, 1, 0, 4U, 0U, &v) &&
+        v.sounds == DMS_D1_AI_SOUND_PERIODIC && v.attacked == 0L,
+        "exploded guard belongs only to transition branch");
+    check(dms_d1_ai_visibility_clock(&b, 1L, 2, 1, 1, 1, 0U, 32767U, &v) &&
+        v.previous_visibility == 1 && v.seen == 1L && v.attacked == 0L &&
+        v.misc == 688122L && v.sounds == DMS_D1_AI_SOUND_CLOAK,
+        "cloaked query preserves previous visibility, refreshes seen");
+    check(dms_d1_ai_visibility_clock(&b, 0L, 2, 1, 0, 1, 0U, 32767U, &v) &&
+        v.sounds == 0U && v.draws == 0U, "strict deadline equality");
+    b.previous_visibility = 0; b.seen = hi;
+    check(!dms_d1_ai_visibility_clock(&b, 1L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.sounds == 0U, "reached seen addition invalid; no output");
+    check(dms_d1_ai_visibility_clock(&b, 1L, 0, 0, 0, 0, 4U, 0U, &v) &&
+        v.seen == hi && v.sounds == 0U, "unreached addition irrelevant");
+    b.misc = lo; b.previous_visibility = 2;
+    check(dms_d1_ai_visibility_clock(&b, hi-98304L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.misc == hi, "periodic exact upper deadline");
+    check(!dms_d1_ai_visibility_clock(&b, hi-98303L, 2, 0, 0, 0, 4U, 0U, &v) &&
+        v.misc == hi, "periodic one past upper deadline");
+    check(dms_d1_ai_chase_clock(524288L, 0L, &expired) && !expired &&
+        dms_d1_ai_chase_clock(524289L, 0L, &expired) && expired, "strict chase age");
+    check(!dms_d1_ai_chase_clock(hi, -1L, &expired) &&
+        !dms_d1_ai_chase_clock(lo, 1L, &expired), "chase difference both directions");
+    check(dms_d1_ai_chase_clock(0L, 1L, &expired) && !expired, "future seen value");
+    check(dms_d1_ai_fire_reset(-128, 0, hi, &counter, &fire) &&
+        counter == -127 && fire == 8192L, "negative byte reached portable increment");
+    check(dms_d1_ai_fire_reset(126, 127, hi, &counter, &fire) &&
+        counter == 0 && fire == hi, "last portable increment before reset");
+    check(!dms_d1_ai_fire_reset(127, 127, 0L, &counter, &fire),
+        "unqualified signed-byte narrowing before compare");
+    check(dms_d1_ai_fire_reset(0, 2, 16383L, &counter, &fire) &&
+        counter == 1 && fire == 8191L, "odd wait truncated before short reset");
+}
+
 int main(void)
 {
     DmsD1AiReferences refs;
@@ -273,6 +342,7 @@ int main(void)
     proof_tests();
     consumer_tests();
     clock_tests();
+    timestamp_tests();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
