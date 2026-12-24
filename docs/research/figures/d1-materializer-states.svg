@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570">
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#334155"/></marker></defs>
+  <rect width="1000" height="570" rx="14" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#182c46">
+    <text x="30" y="40" font-size="26" font-weight="bold">Materialisierung: zwei Phasen, getrennte Zeitbedingungen</text>
+    <rect x="30" y="65" width="940" height="90" rx="12" fill="white" stroke="#cbd5e1"/>
+    <text x="50" y="94" font-size="18" font-weight="bold">Trigger: 3 Aktivierungen pro Levelinitialisierung</text>
+    <text x="50" y="123" font-size="16">Lives − 1 · Capacity = d+3 · Timer = 1000 s · Disable_time = 30−2d s</text>
+    <text x="50" y="144" font-size="14">Flag bleibt erhalten (1 setzt Phase 1 fort); ein Fehlschlag des Lichtobjekts macht die Aktivierung nicht rückgängig.</text>
+    <g fill="none" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)">
+      <path d="M250 155 V187"/>
+      <path d="M440 235 H560"/>
+      <path d="M750 281 V323"/>
+      <path d="M560 375 H440"/>
+      <path d="M250 323 V282"/>
+    </g>
+    <text x="264" y="176" font-size="13" fill="#334155">Flag = 0</text>
+    <rect x="55" y="187" width="385" height="94" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="75" y="212" font-size="18" font-weight="bold">Phase 0 · Warten</text>
+    <text x="75" y="238" font-size="15">Timer += F; neue Zufallsschwelle je Visite</text>
+    <text x="75" y="260" font-size="15">Erster Spieler / Roboter im Segment blockiert.</text>
+    <rect x="560" y="187" width="385" height="94" rx="10" fill="#fef3c7" stroke="#d97706"/>
+    <text x="580" y="212" font-size="18" font-weight="bold">Effekt starten</text>
+    <text x="580" y="238" font-size="15">Vclip- und Soundauftrag; Flag = 1</text>
+    <text x="580" y="260" font-size="15">Timer = 0, auch ohne Effektobjekt.</text>
+    <text x="500" y="223" font-size="13" text-anchor="middle" fill="#334155">frei</text>
+    <rect x="560" y="323" width="385" height="104" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="580" y="349" font-size="18" font-weight="bold">Phase 1 · Auf Erzeugung warten</text>
+    <text x="580" y="375" font-size="15">Timer += F; strikt größer als halbe Cliplänge</text>
+    <text x="580" y="397" font-size="15">Capacity − 1, Flag = 0, Timer = 0;</text>
+    <text x="580" y="417" font-size="15">kein erneuter Belegungstest.</text>
+    <rect x="55" y="323" width="385" height="104" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="75" y="349" font-size="18" font-weight="bold">Roboter anfordern</text>
+    <text x="75" y="375" font-size="15">Zähler steigen vor erfolgreicher Allokation.</text>
+    <text x="75" y="397" font-size="15">Bei Erfolg: KI, Pfad, Blick zum Spieler, Morph.</text>
+    <text x="75" y="417" font-size="15">Bei Fehlschlag: Kapazität &amp; Zähler bleiben.</text>
+    <rect x="30" y="450" width="940" height="90" rx="12" fill="#e2e8f0" stroke="#64748b"/>
+    <text x="50" y="478" font-size="18" font-weight="bold">Disable_time läuft unabhängig von der Phasenuhr.</text>
+    <text x="50" y="504" font-size="15">Bei Ablauf setzt die Visite Enabled = 0, arbeitet aber noch weiter. Weitere Visiten kehren früh zurück.</text>
+    <text x="50" y="524" font-size="15">Phase und Timer können erhalten bleiben; erneuter Trigger setzt Timer hoch, nicht Flag.</text>
+    <text x="30" y="559" font-size="13">Vereinfachter Singleplayer-Ablauf; globale Quoten, Ressourcenmaske und Roboter-Suspension können die Phasenuhr stoppen.</text>
+  </g>
+</svg>
