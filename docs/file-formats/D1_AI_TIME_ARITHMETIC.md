@@ -166,9 +166,10 @@ than running original expressions on unqualified input.
 
 See [tool instructions](../../modern/tools/README.md#ai-phase-arithmetic-pr-280).
 There are no private saves, original-game runtime, Win32/DOS builds
-or port experiments in this increment. Later absolute sound/visibility
-times, awareness expiry, firing-time producers and boss clocks, shared
-vector arithmetic, and actual reached-frame qualification remain open.
+or port experiments in this increment. [PR #281](D1_AI_AWARENESS_TIMESTAMPS.md) follows up on absolute
+sound/visibility times, awareness expiry and firing-time producers.
+Boss clocks, shared vector arithmetic and actual reached-frame
+qualification remain open.
 The experimental editor remains incomplete.
 
 ## Sources

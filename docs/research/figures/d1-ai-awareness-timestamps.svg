@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <title>Descent I: Awareness-Abbau und die Reihenfolge der Sound-Zeitstempel</title>
+  <desc>Isolierter Abbau der Awareness mit zeitlichem Reset ohne Rest-Übertrag. Bei der frischen Sichtberechnung verändert der erste Soundzweig die nachfolgende Deadline-Prüfung unterschiedlich; getarnte Sicht und Pfadanforderungen können den Wahrnehmungszeitstempel aktualisieren.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker>
+    <style>
+      text {font-family:"DejaVu Sans",sans-serif;fill:#15263a;font-size:17px}
+      .headline {font-size:28px;font-weight:bold}
+      .section {font-size:21px;font-weight:bold}
+      .small {font-size:14px}
+      .bold {font-weight:bold}
+      .neutral {fill:#f1f5f9;stroke:#9caaba;stroke-width:1.5}
+      .blue {fill:#e2eefc;stroke:#5280af;stroke-width:1.5}
+      .green {fill:#e5f4e9;stroke:#4a9461;stroke-width:1.5}
+      .yellow {fill:#fff4d6;stroke:#b88c33;stroke-width:1.5}
+      .line {stroke:#334155;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1200" height="800" rx="14" fill="#fff"/>
+  <text x="35" y="46" class="headline">D1-KI: Awareness und Wahrnehmung sind getrennte Uhren</text>
+  <text x="35" y="76">Q = 65 536 (eine Sekunde), G = GameTime, F = FrameTime, T = relative Awareness-Zeit</text>
+  <text x="35" y="115" class="section">1 · Isolierter Awareness-Abbau – keine intervenierenden Produzenten</text>
+  <rect x="35" y="155" width="168" height="73" rx="12" class="blue"/>
+  <rect x="260" y="155" width="168" height="73" rx="12" class="blue"/>
+  <rect x="485" y="155" width="168" height="73" rx="12" class="blue"/>
+  <rect x="710" y="155" width="168" height="73" rx="12" class="blue"/>
+  <rect x="935" y="155" width="230" height="73" rx="12" class="green"/>
+  <text x="119" y="183" text-anchor="middle" class="bold">A = 4</text><text x="119" y="207" text-anchor="middle">T = 3Q</text>
+  <text x="344" y="183" text-anchor="middle" class="bold">A = 3</text><text x="344" y="207" text-anchor="middle">T = 2Q</text>
+  <text x="569" y="183" text-anchor="middle" class="bold">A = 2</text><text x="569" y="207" text-anchor="middle">T = 2Q</text>
+  <text x="794" y="183" text-anchor="middle" class="bold">A = 1</text><text x="794" y="207" text-anchor="middle">T = 2Q</text>
+  <text x="1050" y="183" text-anchor="middle" class="bold">A = 0, T = 2Q</text><text x="1050" y="207" text-anchor="middle">noch kein REST</text>
+  <path d="M203 191 H254" class="line"/><path d="M428 191 H479" class="line"/><path d="M653 191 H704" class="line"/><path d="M878 191 H929" class="line"/>
+  <text x="231" y="145" text-anchor="middle" class="small">3Q</text>
+  <text x="456" y="145" text-anchor="middle" class="small">2Q</text>
+  <text x="681" y="145" text-anchor="middle" class="small">2Q</text>
+  <text x="906" y="145" text-anchor="middle" class="small">2Q</text>
+  <text x="35" y="255" class="small">Nominale Intervalle über den Pfeilen. Übergang bei T ≤ 0; voller 2Q-Reset statt Rest-Übertrag.</text>
+  <rect x="35" y="273" width="540" height="78" rx="12" class="neutral"/>
+  <text x="305" y="299" text-anchor="middle" class="bold">Nächster erreichter Abbau bei A = 0</text>
+  <text x="305" y="325" text-anchor="middle">REST anfordern, T unverändert</text>
+  <rect x="595" y="273" width="570" height="78" rx="12" class="yellow"/>
+  <text x="880" y="299" text-anchor="middle" class="bold">Oder: späterer voller Sichtkontakt</text>
+  <text x="880" y="325" text-anchor="middle">A ← 3, T kann 2Q bleiben (kein Reset)</text>
+  <text x="35" y="374" class="small">30 / 60 / 120 Hz idealisiert: 9,131 / 9,064 / 9,031 s bis A = 0. Kein realer Gameplay-Zeitnachweis.</text>
+  <text x="35" y="416" class="section">2 · Frische ungetarnte Sichtberechnung: V = 2, vorheriger Sichtwert P, Spieler nicht explodiert</text>
+  <rect x="35" y="439" width="550" height="62" rx="12" class="yellow"/>
+  <rect x="615" y="439" width="550" height="62" rx="12" class="yellow"/>
+  <text x="310" y="466" text-anchor="middle" class="bold">P = 0 und S + Q/2 &lt; G</text><text x="310" y="488" text-anchor="middle" class="small">Wiedererkennung</text>
+  <text x="890" y="466" text-anchor="middle" class="bold">P ≠ 0,2 und B + Q/4 &lt; G</text><text x="890" y="488" text-anchor="middle" class="small">Wechsel in vollen Sichtwinkel</text>
+  <path d="M310 501 V518" class="line"/><path d="M890 501 V518" class="line"/>
+  <rect x="35" y="524" width="550" height="66" rx="12" class="blue"/>
+  <rect x="615" y="524" width="550" height="66" rx="12" class="blue"/>
+  <text x="310" y="551" text-anchor="middle" class="bold">See-Sound, B ← G</text>
+  <text x="310" y="574" text-anchor="middle">M ← G + Q + 4r (neue Zukunftsdeadline)</text>
+  <text x="890" y="551" text-anchor="middle" class="bold">Attack-Sound, B ← G</text>
+  <text x="890" y="574" text-anchor="middle">M bleibt unverändert</text>
+  <path d="M310 590 V606" class="line"/><path d="M890 590 V606" class="line"/>
+  <rect x="35" y="612" width="550" height="66" rx="12" class="neutral"/>
+  <rect x="615" y="612" width="550" height="66" rx="12" class="green"/>
+  <text x="310" y="638" text-anchor="middle" class="bold">Folgetest M &lt; G: nein</text>
+  <text x="310" y="660" text-anchor="middle">Kein periodischer Sound in dieser Phase</text>
+  <text x="890" y="638" text-anchor="middle" class="bold">Folgetest M &lt; G: eventuell ja</text>
+  <text x="890" y="660" text-anchor="middle">Zweiter Attack-Aufruf, wenn M überfällig</text>
+  <text x="35" y="703" class="small">S = time_player_seen, B = time_player_sound_attacked, M = next_misc_sound_time, r = 15-Bit-Ziehung.</text>
+  <text x="35" y="727" class="small">Nur die Übergangsprüfung hat den Player_exploded-Guard. Bei beiden Szenarien: P ← V; bei V ≠ 0: S ← G.</text>
+  <rect x="35" y="745" width="1130" height="40" rx="9" class="blue"/>
+  <text x="600" y="771" text-anchor="middle" class="small">Auch getarnte Schätzsicht (V ≠ 0) und ein Pfadversuch können S auffrischen – nicht gleichbedeutend mit echtem Sichtkontakt.</text>
+</svg>
