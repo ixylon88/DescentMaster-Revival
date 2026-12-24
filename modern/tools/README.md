@@ -4432,3 +4432,34 @@ The shuffle declaration is made void in the temporary harness
 because the original implicit int result is unused. Transparency,
 geometry centers, wall activation, reset and replan side effects
 are stubs. No full resource, save, DOS or port gameplay test.
+
+### D1 Brain and boss special AI
+
+PR #276; [technical reference](../../docs/file-formats/D1_SPECIAL_AI.md).
+16 pinned source blobs at f6fb1c30a06725b403dfa7db4b251ecea1c3efc1.
+Python 3.12.16, GCC 14.2.0 (strict C89, release fragments,
+NETWORK with supplied authority/master, UBSan/bounds).
+Temporary extraction only; no original code/assets committed.
+
+```sh
+src=/path/to/pinned/descent-source
+python3 modern/tools/verify_d1_special_ai.py --source "$src"
+B=$(mktemp -d)
+for name in d1-boss-destinations d1-boss-clock; do
+    inkscape "docs/research/figures/$name.svg" --export-width=900 --export-filename="$B/$name.png"
+done
+```
+
+Expect 2,880 Brain special-dispatch and 4,536 resource boss
+dispatcher cases; 3,000 bounded graph comparisons plus four
+explicit witnesses, ten fit/jump cases, 196,608 exact teleport
+index draws, 27,968 bounded time/authority dispatch cases,
+six death-start cases, 196,608 exhaustive early/late explosion
+draw cases. The logical 100-slot destination capacity
+witness uses a 106-slot physical buffer and canaries; observes
+101 logical entries without an out-of-allocation write.
+Geometry/collision, movement, visibility, rendering/audio,
+network and gate creation are synthetic stubs. The gate stub
+updates time only on success to isolate scheduler; actual
+failure cooldown is not modeled yet. No original CRT, save
+or original-game/port run. All comparisons PASS.

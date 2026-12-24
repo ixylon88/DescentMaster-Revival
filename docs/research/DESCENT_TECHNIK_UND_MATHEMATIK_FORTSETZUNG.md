@@ -9949,6 +9949,236 @@ Nächster Schritt: Spezial-KI (Brain und Bosse); danach
 Robotererzeugung/Matcens und abschließende Konsistenzprüfung
 für den vereinbarten Snapshot-Vertrag.
 
+## PR #276 – Spezial-KI: Brain, Boss-Teleport, Tarnung und Tod
+
+Nach der allgemeinen Pfaderzeugung werden jetzt die besonderen
+KI-Zweige der Registered-Version betrachtet. Die Spezialfälle
+sind keine unabhängigen neuen Instanzen einer KI: Sie greifen in
+denselben Objekt-, Timer- und Levelzustand ein.
+
+### Brain und Boss-Dispatch
+
+Der Brain ist durch Roboter-ID 7 identifiziert, die Bosse dagegen
+durch das Ressourcenfeld `boss_flag` (0 gewöhnlich, 1 Boss,
+2 Superboss). Beide Boss-Typen setzen FLIN auf FIRE. Der normale
+Boss teilt die Distanz vor seinem Aufruf durch vier und
+multipliziert sie anschließend wieder mit vier; dabei können bis
+zu drei Rohwerteinheiten verloren gehen. Der Superboss erhält
+separat Distanz/4 und Sichtbarkeit. Bei getarntem Spieler nimmt
+dieser Zweig die tatsächliche Spielerdistanz, setzt aber die
+Sichtbarkeit auf null. Die interne strikte Gate-Grenze von 150
+Einheiten entspricht deshalb an dieser Aufrufstelle 600
+Quick-Distance-Einheiten; Sichtbarkeit bzw. Mehrspielerbetrieb
+können die Distanzbedingung überstimmen.
+
+Wichtig für die Zeitachse: Die Sonderroutine der Bosse liegt
+**vor** der späteren distanzabhängigen Besuchsdrosselung, die
+Brain-Sonderroutine **danach**. Frühere Rücksprünge können
+beide verhindern.
+
+| Situation des Brain | Sonderaktion |
+|---|---|
+| Spieler im gleichen Segment | Autorität 97 anfordern, Sichtbarkeit bestimmen, vom Spieler wegbewegen. |
+| Anderes Segment, nicht STILL, zulässige geschlossene Tür vorhanden | Erste zulässige Seite als GOALSIDE, Modus OPEN_DOOR. |
+| Anderes Segment, nicht STILL, keine Tür, nicht FOLLOW_PATH | Autorität 50, Zufallspfad der Tiefe 8 + Schwierigkeit. |
+| FOLLOW_PATH, keine Tür im anderen Segment | Pfad weiterverfolgen. |
+| STILL, anderes Segment, Sichtbarkeit ungleich null | Autorität 50 und Zufallspfad; kein vorheriger lokaler Türscan. |
+
+Auch partielle Sichtbarkeit (1) genügt. Nach erfolgreicher
+Sonderbehandlung folgt weiterhin der allgemeine Modus-Dispatch;
+verweigerte Autorität beendet dagegen die gesamte KI-Visite.
+OPEN_DOOR (Autorität 62) steuert zum Seitenmittelpunkt, öffnet
+aber nicht selbst die Tür: Diese Rückkopplung erfolgt über die
+Kollisionslogik aus PR #275.
+
+### Kandidatenlisten und tatsächliche Teleportposition
+
+Bei Levelinitialisierung werden zwei Listen aus demselben
+Segmentgraphen erzeugt: Teleport (mit Größenprüfung) und
+Roboter-Gating (ohne Größenprüfung). Die Suche folgt ausschließlich
+flyable-Verbindungen. Ein Segment, in das der Boss nicht passt,
+bleibt dabei ein zulässiger Suchzwischenknoten. Der Start wird
+unbedingt eingetragen. Für andere Teleportkandidaten wird
+vorübergehend 75 % des eigentlichen Radius geprüft: einmal
+der Mittelpunkt und bis zu acht Mittelpunkte zwischen
+Segmentzentrum und Ecke; die ursprüngliche Position, Größe
+und Segmentzuordnung werden danach wiederhergestellt.
+
+Drei historische Befunde werden ausdrücklich getrennt klassifiziert:
+
+| ID | Befund | Klassifikation |
+|---|---|---|
+| KI-13 | Der bereits in Liste und Queue eingetragene Start ist nicht als besucht markiert. Er kann über eine Rückkante erneut eingetragen werden. | Doppelte Entdeckung / verzerrte Verteilung. |
+| KI-14 | Am Limit von 100 Einträgen wird tail=head gesetzt, aber die Seitenschleife läuft weiter. Ein zweites zulässiges Kind kann Eintrag 101 schreiben. | Logische Kapazitätsüberschreitung. |
+| KI-15 | Die Liste akzeptiert reduzierte Größe und außermittige Position; der Teleport benutzt dagegen den vollen Radius und den Mittelpunkt ohne erneute Wand- oder Belegungsprüfung. | Inkonsistenter Vertrag zwischen Prüfung und Platzierung. |
+
+Der synthetische Graph 0–1–2 zeigt dies besonders anschaulich:
+Segment 1 passt nicht, Segment 2 passt im Modell am
+Zwischenpunkt; die Teleportliste lautet **[0, 0, 2]**.
+Bei gleichverteilten gelieferten 15-Bit-Zufallswerten erhält
+das Startsegment damit ungefähr das doppelte Gewicht eines
+einfach eingetragenen Segments. Die Indexabbildung
+`floor(r*N/32768)` unterscheidet Bucketgrößen höchstens um eins.
+Die tatsächliche CRT-Zufallsfolge ist nicht gemessen.
+
+Für KI-14 zeigt ein begrenztes Modell mit 100 Graphknoten
+einen 101. Eintrag. Der Test verwendet bewusst 106 reale
+Speicherplätze und Schutzwerte; kein Zugriff außerhalb der
+tatsächlichen Testallokation. Die separate Ringqueue-Kapazität
+von 256 wurde nicht unter maximaler Frontierlast getestet.
+Für KI-15 wurde ein synthetisches Platzprädikat verwendet,
+kein realer Level und keine beobachtete Wandkollision.
+Der ursprüngliche Fehler ist damit nicht automatisch ein
+gegenwärtiger Fehler des Ports.
+
+![Teleportliste und Platzierung](figures/d1-boss-destinations.svg)
+
+Der eigentliche Teleport setzt die Position auf den gewählten
+Segmentmittelpunkt, verknüpft das Objekt mit diesem Segment,
+setzt Last_teleport_time auf GameTime, richtet den Boss zum
+tatsächlichen Spieler aus und setzt next_fire auf null.
+Die Geschwindigkeit wird dabei nicht zurückgesetzt.
+
+### Tarnung, Treffer und Superboss-Gating
+
+Standardwerte (16.16; Q=65536): Tarnung 7 s, Pause 10 s,
+Teleportintervall 8 s. Zukunftswerte von Last_teleport_time
+und Last_gate_time werden auf GameTime begrenzt; das ist
+keine allgemeine Reparatur eines Überlaufs.
+
+Beim exakt gesetzten Cloak-Byte 1 liegt das Teleportfenster
+zwischen den beiden strikten Grenzen: Seit Beginn müssen
+mehr als floor(7Q/3) Rohwerte vergangen sein und bis Ende
+ebenso viele verbleiben. Bei Standarddauer entspricht das
+den Rohwerten 152918 bis einschließlich 305834.
+Gespeicherte abweichende Dauern skalieren diese Randabstände
+nicht, weil 7Q/3 konstant im Code steht. Zusätzlich müssen
+Teleportintervall und Autorität 98 erfüllt sein. Ist die
+Zeitbedingung nicht erfüllt und liegt der Treffermerker vor,
+wird dieser gelöscht und Last_teleport_time um ein Viertel
+des Intervalls zurückgesetzt. Bei wahrer Zeitbedingung,
+aber verweigerter Autorität erfolgt diese Korrektur nicht.
+Eine Fernwaffenabgabe kann den Zeitstempel außerdem um
+ein halbes Intervall zurücksetzen (Fire-Clock-Untersuchung).
+Enttarnung erfolgt strikt nach dem Ende. Im ungetarnten
+Zustand löst die abgelaufene Pause oder ein Treffermerker,
+mit Autorität 95, die nächste Tarnung aus.
+
+Der Treffermerker wird bereits vor bestimmten Rücksprüngen
+der Kollisionsroutine gesetzt. Er beweist für sich keinen
+konkreten Schadensereignisverlauf; er wird auch nicht in
+jeder Visite gelöscht. Boss_been_hit wird im untersuchten
+Quellstand initialisiert, geschrieben und gespeichert, aber
+von keiner aktiven Steuerbedingung gelesen.
+
+Der Superboss führt erst die gemeinsame Boss-Routine aus.
+Danach entscheiden Master-/Distanz-/Sichtbarkeitsprüfung,
+Gate-Uhr und Autorität 99 über den Erzeugungsauftrag.
+Der Standard-Gate-Abstand ist 5−d/2 Sekunden (5 bis 3);
+der Effekt wird bei mehr als dem halben Intervall angefordert,
+die eigentliche Erzeugung bei mehr als dem ganzen.
+Die 21 Zufallslistenplätze verteilen sich auf 13 verschiedene
+Robotertypen, nicht gleichverteilt über eindeutige Typen.
+Bemerkenswert: Nach dem gemeinsamen Aufruf gibt es keine
+zusätzliche Boss_dying-Sperre. Der Scheduler kann damit
+auch während des Sterbens bzw. noch im terminalen Aufruf
+einen Gate-Auftrag prüfen. Das ist zunächst ein historischer
+Reihenfolgebefund, kein als Fehler eingestuftes Verhalten.
+Die tatsächliche Robotererzeugung, Fehlversuche und Morphing
+werden separat untersucht.
+
+### Sterbesequenz und zeitabhängige Zufallsrate
+
+Der Beginn speichert GameTime und setzt Boss_dying; das
+Sound-Flag wird hier nicht erneut initialisiert. Drei
+berechnete Sinus-/Kosinuswerte für die Drehung werden
+anschließend vollständig durch trunc(E/9), trunc(E/5)
+und trunc(E/7) ersetzt (E = verstrichene Rohzeit).
+Die vorausgehende Festkommaarithmetik läuft trotzdem;
+nur darstellbare Zwischenwerte wurden getestet.
+
+Nach strikt mehr als 6Q−0x2ae14 (ca. 3,32 s) wird erstmals
+der Todessound angefordert; in genau dieser Visite gibt es
+keinen Feuerball-Zufallstest. Früh gilt r < 8F, spät
+r < 16F, F = FrameTime als Rohwert, r aus 0..32767.
+Nur bei Erfolg wird ein weiterer Draw für die Größe geholt.
+Früh wird (Q/2+r2)*8 mit Soundflag 1, spät (Q+r2)*8
+mit Soundflag 0 weitergegeben. Erst bei E > 6Q folgen
+Reaktorzerstörung (NULL), Explosionsauftrag mit Q/4 und
+terminaler Soundauftrag. Das Objekt verliert dabei seine
+aktive Steuerung; keine fortgesetzte gewöhnliche KI-Visite.
+
+![Boss-Zeitfenster und Sterbezeit](figures/d1-boss-clock.svg)
+
+Unter der Modellannahme eines erreichten Boss-Aufrufs pro
+Tick und gleichverteilter gelieferter 15-Bit-Werte haben die
+beiden Tests die Wahrscheinlichkeiten min(1,8F/32768)
+und min(1,16F/32768). Abseits der Umschalt- und Endgrenzen
+ergibt sich für konstantes F:
+
+| Nominelle Hz | F roh | Frühe Wahrscheinlichkeit | Späte Wahrscheinlichkeit | Frühe Aufträge/s | Späte Aufträge/s |
+|---:|---:|---:|---:|---:|---:|
+| 30 | 2184 | 53,3203 % | 100 % | 16 | 30,007326 |
+| 60 | 1092 | 26,6602 % | 53,3203 % | 16 | 32 |
+| 120 | 546 | 13,3301 % | 26,6602 % | 16 | 32 |
+
+Die frühe Rate sättigt unter 16, die späte unter 32
+erreichten Aufrufen pro Sekunde. Das ist erneut ein
+konkreter Framerate-/Simulationszeit-Zusammenhang:
+FrameTime skaliert den Zufallstest, bis die
+Wahrscheinlichkeit 1 erreicht. Die angegebenen Raten sind
+Erwartungswerte für **Helper-Aufträge**, keine Anzahl
+gerenderter Explosionen und keine Spielmessung. Die
+Soundstartvisite und terminale Grenze sind ausgeschlossen.
+Bei gleichbleibender Simulationsrate sollte ein Port
+die Renderfrequenz hiervon trennen.
+
+### Snapshot, Quellen und Prüfung
+
+Der bekannte 52-Byte-Boss-Tail (neun fix, vier int)
+enthält weder Kandidatenlisten noch deren Anzahl.
+StartNewLevelSub erzeugt die Listen im anfänglichen
+Levelzustand, bevor gespeicherte Wände, Objekte und AI
+darübergelegt werden. Die spätere Bossposition muss
+nicht Mitglied einer aus Snapshot-Wänden abgeleiteten Liste
+sein. Auch die gespeicherten Timer müssen nicht den
+Defaultwerten entsprechen. Kein neues Validierungsprädikat
+und keine produktive Schreibfreigabe.
+
+| Prüfung | Resultat |
+|---|---:|
+| Gepinnte Quellblobs / Arbeitsdateien | 16 korrekt |
+| Brain-Sonderdispatch | 2.880 bestanden |
+| Boss-Dispatch | 4.536 bestanden |
+| Begrenzte Graphen / explizite Zeugen | 3.000 / 4 bestanden |
+| Platzierungs-/Teleportfälle / Indexdraws | 10 / 196.608 bestanden |
+| Timer-/Steuerfälle / Todesbeginn | 27.968 / 6 bestanden |
+| Exhaustive Feuerball-Draws bei drei Tickgrößen | 196.608 bestanden |
+
+Python 3.12.16, GCC 14.2.0, C89/UBSan/bounds; temporär
+extrahierte historische Release-Fragmente mit NETWORK und
+expliziten Autoritäts-/Master-Stubs gegen unabhängige
+Python-Modelle. Synthetische Graphen und Platzprädikate,
+keine tatsächliche Level-27-Geometrie, keine neue private
+Spielstandprobe, keine Spiel-, Audio- oder Portausführung.
+Beide SVGs gerendert und visuell geprüft.
+
+[PR #276](https://github.com/ixylon88/DescentMaster-Revival/pull/276),
+[technischer Vertrag](../file-formats/D1_SPECIAL_AI.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-brain-and-boss-special-ai).
+[AI.C:2237–2592](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2237-L2592),
+[AI.C:2982–3085](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2982-L3085),
+[AI.C:3362–3375](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3362-L3375),
+[AI.C:3771–3815](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3771-L3815).
+Win64 [#156](https://github.com/ixylon88/Descent-Win64/issues/156)
+für KI-13–15 und [#141](https://github.com/ixylon88/Descent-Win64/issues/141)
+für Boss-/Brain-Besuchstakt und Feuerballrate; keine Portänderung.
+
+Nächster Schritt: tatsächliche Robotererzeugung (Boss-Gate,
+Matcens, Morphing, Fehlversuche und Zeit-/Kapazitätsgrenzen);
+anschließend die abschließende Konsistenzprüfung der
+vereinbarten KI-Snapshot-Verträge.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

@@ -25,6 +25,9 @@ BLOBS = {
     "MAIN/WALL.H":"a2520988bda01a011d64565356276f25c4c0969e",
     "MAIN/PLAYER.H":"a5c8dd4d9a9d9036637b49c754f66189bec873dd",
     "MAIN/FIREBALL.C":"8dcc41ebacbeb04e8ae41509917326d725779b84",
+    "MAIN/GAMESEQ.C":"5084cffcd0a6dea4f9fb9cd0ab578efd24684c1f",
+    "MAIN/OBJECT.C":"abecf7abceb472073d56a69375a301185520a731",
+    "FIX/FIX.INC":"3a3517d114e8f76c163c2bf08857df04e57abf3d",
 }
 # All signed arithmetic exercised below is restricted to representable 32-bit intermediates.
 Q=65536
@@ -49,6 +52,11 @@ def source(root):
     assert re.search(r"#define\s+MAX_BOSS_TELEPORT_SEGS\s+100",src["MAIN/AI.H"])
     assert re.search(r"#define\s+ROBOT_BRAIN\s+7",src["MAIN/AI.H"])
     assert re.search(r"#define\s+GM_MULTI\s+38",src["MAIN/GAME.H"])
+    assert "init_ai_objects();" in block(src["MAIN/GAMESEQ.C"],"StartNewLevelSub(int level_num, int page_in_textures)")
+    persist=block(ai,"int ai_save_state(")
+    assert "Boss_teleport_segs" not in persist and "Boss_gate_segs" not in persist
+    assert "Boss_hit_this_frame" in persist and "Boss_been_hit" in persist
+    assert "hitobj->control_type = CT_NONE;" in block(src["MAIN/FIREBALL.C"],"void explode_object(")
     print(f"{len(BLOBS)} pinned source blobs and working file hashes",flush=True)
     return src
 
@@ -165,7 +173,7 @@ static void init(int n) {
  for(j=0;j<8;++j){Vertices[j].x=0;Vertices[j].y=2*(j+1);Vertices[j].z=0;}
  draws=na=traps=fit_calls=relinks=fit_size=0;memset(draw_values,0,sizeof(draw_values));
  Game_mode=0;allow=master=1;gate_ok=1;vis=0;local_door=-1;Difficulty_level=0;Players[0].flags=0;
- GameTime=20*F1_0;FrameTime=1092;Boss_cloak_start_time=0;Boss_cloak_end_time=0;
+ GameTime=20*F1_0;FrameTime=1092;Boss_cloak_start_time=0;Boss_cloak_end_time=0;Boss_dying_start_time=0;
  Last_teleport_time=Last_gate_time=0;Boss_teleport_interval=8*F1_0;Boss_cloak_interval=10*F1_0;Boss_cloak_duration=7*F1_0;Gate_interval=5*F1_0;
  Boss_dying=Boss_hit_this_frame=Boss_dying_sound_playing=Boss_been_hit=0;
  Num_boss_teleport_segs=1;Boss_teleport_segs[0]=1;Num_boss_gate_segs=1;Boss_gate_segs[0]=1;
@@ -222,6 +230,11 @@ void fit_and_jump(int k,int *out) {
  teleport_boss(Objects);out[3]=Objects[0].pos.x;out[4]=Objects[0].pos.y;out[5]=Objects[0].size;
  out[6]=object_intersects_wall(Objects);out[7]=Ai_local_info[0].next_fire;out[8]=Last_teleport_time;
 }
+void death_start(int flag,int sound,int *out) {
+ init(2);Robot_info[17].boss_flag=flag;Boss_dying_sound_playing=sound;
+ start_boss_death_sequence(Objects);
+ out[0]=Boss_dying;out[1]=Boss_dying_start_time;out[2]=Boss_dying_sound_playing;
+}
 void select_seg(int count,int raw,int *out) {
  int j;init(100);Num_boss_teleport_segs=count;for(j=0;j<count;++j)Boss_teleport_segs[j]=(short)j;
  draw_values[0]=raw;teleport_boss(Objects);out[0]=Objects[0].segnum;out[1]=draws;
@@ -233,7 +246,7 @@ void select_seg(int count,int raw,int *out) {
     lib=d/"probe.so"
     subprocess.run([cc,"-std=c89","-pedantic-errors","-g","-O0","-shared","-fPIC","-fsanitize=undefined,bounds","-fno-sanitize-recover=all",str(path),"-o",str(lib)],check=True)
     dll=C.CDLL(str(lib))
-    for f in ("brain","dispatch","timing","lists","fit_and_jump","select_seg"):getattr(dll,f).restype=None
+    for f in ("brain","dispatch","timing","lists","fit_and_jump","select_seg","death_start"):getattr(dll,f).restype=None
     return dll
 
 def array(x):return (C.c_int*len(x))(*x)
@@ -386,7 +399,14 @@ def timing(lib):
     for age,dist,vis,game,auth,master,ok in product((0,5*Q//2,5*Q//2+1,5*Q,5*Q+1),(150*Q-1,150*Q),range(2),(0,2),range(2),range(2),range(2)):
         a=[t,0,0,t,t,t-age,8*Q,7*Q,0,0,0,0,1092,32767,0,game,auth,master,5*Q,ok,1,dist,vis]
         case(lib,a);n+=1
-    print(f"{n} cloak/teleport/death/gate dispatch comparisons with strict raw time edges")
+    for flag,sound in product(range(3),range(2)):
+        assert call(lib.death_start,(flag,sound),3)==[int(flag!=0),t if flag else 0,sound]
+    print(f"{n} cloak/teleport/death/gate dispatch comparisons with strict raw time edges; 6 death-start cases")
+    for F,late in product((2184,1092,546),range(2)):
+        for r in range(R):
+            a=[t,0,0,t,t,t,8*Q,7*Q,0,1,1,t-(DEATH-SOUND+late),F,r,R-1-r,0,1,1,5*Q,1,0,0,0]
+            case(lib,a)
+    print(f"{6*R} exhaustive early/late explosion draw cases at three tick sizes")
     for F in (2184,1092,546):
         print(f"F={F}: early {min(R,8*F)}/{R}, late {min(R,16*F)}/{R}; rates {min(R,8*F)*Q/(R*F):.6f}, {min(R,16*F)*Q/(R*F):.6f} per second")
 
