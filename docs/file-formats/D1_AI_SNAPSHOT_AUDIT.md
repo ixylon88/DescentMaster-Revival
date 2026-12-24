@@ -138,7 +138,10 @@ The audit does not assert that the port exhibits these defects.
    AI.C:1024; ordinary initialization/cap 100 does not establish a
    bound for arbitrary restored arithmetic. Qualify actual signed
    intermediates, frame and visit bounds, boss and producer clocks
-   independently. No blanket nonnegative-timer rule.
+   independently. No blanket nonnegative-timer rule. PR #280 proves
+   the guarded local steps and models shared age and agitation in
+   [reached phases](D1_AI_TIME_ARITHMETIC.md); remaining clocks and
+   branch qualification are still open.
 3. **Finish integration.** Reassess the existing independent spatial,
    resource identity, controller and timing holds together. Validate
    source, independent byte intent and staged output in a held
