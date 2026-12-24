@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760">
+  <title>Descent I: Zeit- und Agitationsarithmetik nach erreichter KI-Phase</title>
+  <desc>Lokale Timer werden nur bei einer KI-Visite in entgegengesetzte Richtungen verändert. Der gemeinsame Tarnungsspeicher besitzt eine getrennte Grenze für Differenz und Drift. Agitation hat verschiedene arithmetische Voraussetzungen je Verbraucher.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker>
+    <style>
+      text { font-family: "DejaVu Sans", sans-serif; fill:#15263a; font-size:17px }
+      .headline {font-size:29px;font-weight:bold}
+      .section {font-size:21px;font-weight:bold}
+      .small {font-size:14px}
+      .bold {font-weight:bold}
+      .neutral {fill:#f1f5f9;stroke:#9caaba;stroke-width:1.5}
+      .blue {fill:#e2eefc;stroke:#5280af;stroke-width:1.5}
+      .green {fill:#e5f4e9;stroke:#4a9461;stroke-width:1.5}
+      .yellow {fill:#fff4d6;stroke:#b88c33;stroke-width:1.5}
+      .red {fill:#fce5e3;stroke:#bd605a;stroke-width:1.5}
+      .line {stroke:#334155;stroke-width:1.8;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1160" height="760" rx="14" fill="#fff"/>
+  <text x="35" y="46" class="headline">D1-KI: Nicht jeder Zeitwert wird in jedem Frame benutzt</text>
+  <text x="35" y="75">Q = 65 536, F = FrameTime (roh), gewöhnlicher Modellbereich: 0 bis 13 107</text>
+  <text x="35" y="113" class="section">1 · Lokale relative Uhren – erst bei erreichter Visite</text>
+  <rect x="35" y="132" width="265" height="70" rx="12" class="neutral"/>
+  <text x="167" y="159" text-anchor="middle" class="bold">Physischer Slot</text><text x="167" y="183" text-anchor="middle">SKIP_AI_COUNT?</text>
+  <path d="M300 167 H340" class="line"/>
+  <text x="321" y="156" text-anchor="middle" class="small">nein</text>
+  <rect x="345" y="132" width="397" height="70" rx="12" class="green"/>
+  <text x="543" y="158" text-anchor="middle" class="bold">N &gt; −8Q: N − F</text><text x="543" y="182" text-anchor="middle">S &lt; 256Q: S + F</text>
+  <path d="M742 167 H780" class="line"/>
+  <rect x="785" y="132" width="340" height="70" rx="12" class="blue"/>
+  <text x="955" y="158" text-anchor="middle" class="bold">Wenn teure Phase erreicht:</text><text x="955" y="182" text-anchor="middle">S ← −⌊(Slot mod 4) F / 2⌋</text>
+  <path d="M167 202 V232 H332" stroke="#64748b" stroke-dasharray="6 5" stroke-width="1.7" fill="none" marker-end="url(#arrow)"/>
+  <text x="177" y="222" class="small">ja</text>
+  <text x="345" y="238" class="small">Übersprungen: keine dieser Aktualisierungen.</text>
+  <text x="547" y="258" text-anchor="middle" class="small">N = next_fire, S = time_since_processed; die Guards sind keine Sättigung.</text>
+  <text x="35" y="303" class="section">2 · Acht gemeinsame Tarnungseinträge – Sichtberechnung</text>
+  <rect x="35" y="323" width="345" height="62" rx="12" class="blue"/>
+  <text x="207" y="350" text-anchor="middle" class="bold">Slot = Objektindex mod 8</text><text x="207" y="370" text-anchor="middle" class="small">d = GameTime − last_time</text>
+  <path d="M380 354 H420" class="line"/>
+  <rect x="425" y="323" width="365" height="62" rx="12" class="yellow"/>
+  <text x="607" y="349" text-anchor="middle" class="bold">Differenz in signed i32?</text><text x="607" y="370" text-anchor="middle" class="small">Falls nein: Rechenphase nicht qualifiziert.</text>
+  <path d="M607 385 V402 H215 V417" class="line"/>
+  <path d="M607 402 H945 V417" class="line"/>
+  <path d="M580 402 V417" class="line"/>
+  <text x="619" y="398" class="small">ja</text>
+  <rect x="35" y="422" width="360" height="85" rx="10" class="neutral"/>
+  <rect x="400" y="422" width="360" height="85" rx="10" class="green"/>
+  <rect x="765" y="422" width="360" height="85" rx="10" class="red"/>
+  <text x="215" y="448" text-anchor="middle" class="bold">d ≤ 131 072</text>
+  <text x="215" y="473" text-anchor="middle">Keine Drift</text><text x="215" y="492" text-anchor="middle" class="small">auch negatives d</text>
+  <text x="580" y="448" text-anchor="middle" class="bold">131 072 &lt; d ≤ 268 435 455</text>
+  <text x="580" y="473" text-anchor="middle">8d darstellbar</text><text x="580" y="492" text-anchor="middle" class="small">Vektoroperationen separat</text>
+  <text x="945" y="448" text-anchor="middle" class="bold">d ≥ 268 435 456</text>
+  <text x="945" y="473" text-anchor="middle">8d nicht darstellbar</text><text x="945" y="492" text-anchor="middle" class="small">nur für erreichten Drift relevant</text>
+  <text x="35" y="530" class="small">Schematische Bereiche (nicht maßstäblich). Der Schuss-Verbraucher braucht die Differenz, nicht 8d.</text>
+  <text x="35" y="570" class="section">3 · Agitation A – drei unabhängige Verbraucher</text>
+  <rect x="35" y="589" width="360" height="112" rx="11" class="blue"/>
+  <rect x="400" y="589" width="360" height="112" rx="11" class="blue"/>
+  <rect x="765" y="589" width="360" height="112" rx="11" class="blue"/>
+  <text x="215" y="615" text-anchor="middle" class="bold">Sichtwinkel</text>
+  <text x="215" y="641" text-anchor="middle">0 ≤ A ≤ 4 194 303</text>
+  <text x="215" y="664" text-anchor="middle" class="small">UND FOV − 512A darstellbar</text>
+  <text x="215" y="685" text-anchor="middle" class="small">nach freier Sichtlinie</text>
+  <text x="580" y="615" text-anchor="middle" class="bold">Zufalls-Pfad</text>
+  <text x="580" y="641" text-anchor="middle">A ≤ 65 578 für alle r</text>
+  <text x="580" y="664" text-anchor="middle" class="small">r · (A − 40), nach A &gt; 70</text>
+  <text x="580" y="685" text-anchor="middle" class="small">UND Distanz / erster Draw / Modus</text>
+  <text x="945" y="615" text-anchor="middle" class="bold">Awareness-Ereignis</text>
+  <text x="945" y="641" text-anchor="middle">A + 1 vor Begrenzung auf 100</text>
+  <text x="945" y="664" text-anchor="middle" class="small">Nur bei ausgewähltem Inkrement</text>
+  <text x="945" y="685" text-anchor="middle" class="small">UND akzeptiertem Ereignis</text>
+  <text x="35" y="735" class="small">Rechenbedingungen, keine universelle Spielstandvalidierung · Weder FPS noch die tatsächlich erreichte Phase sind aus dem Dump bewiesen.</text>
+</svg>

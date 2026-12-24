@@ -4583,3 +4583,34 @@ pathless station pair and outside-endpoint subset. Exit 3 continues to
 mean INCOMPLETE, not success for writes. Other holds/failures exit 1.
 No new reject based on an observation, no guessed repair. No private
 reference or original-game run in this increment.
+
+### AI phase arithmetic (PR #280)
+
+See [contract](../../docs/file-formats/D1_AI_TIME_ARITHMETIC.md). The
+same runner and invocation as the AI snapshot audit now pin 14 source
+blobs (GAME.C a8b96b8c0dab275761f8e181b8dd225f85a4e19d and
+PLAYER.H a5c8dd4d9a9d9036637b49c754f66189bec873dd added).
+The ctypes oracle checks the independent C89 helpers using Python
+unbounded integer arithmetic; it does not run invalid original-engine
+operations. Use the existing historical checkout and GCC:
+
+```sh
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --source SOURCE --replay
+```
+
+Local Python 3.12.16 and GCC 14.2.0, strict C89 and UBSan: 15717
+C89 checks (96 AI checks, 19 added), 576752 clock/phase cases,
+144 shared timestamp pairs, 360580 agitation/FOV/draw/cap cases;
+all earlier integrated 21+3+37+51 fixtures and 18 replays passed.
+CI's existing C89 AI unit-test build includes the 19 new assertions;
+the larger oracle requires local source mode. CI synthetic-candidate
+mode is unchanged; no production reader/writer invokes the models.
+For the complete local CI-mode and streaming-suite reproduction,
+use the existing recipe in the conditional-consumer follow-up above;
+both passed locally. Render the research diagram with:
+
+```sh
+inkscape docs/research/figures/d1-ai-phase-clocks.svg --export-filename=/tmp/dms-ai-phase-clocks.png --export-width=1160
+```
+
+No private input, actual game runtime, DOS or Windows test.

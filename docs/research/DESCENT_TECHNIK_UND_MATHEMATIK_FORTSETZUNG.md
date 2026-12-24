@@ -10760,6 +10760,164 @@ die geteilte Cloak-Zeitdifferenz und Overall_agitation. FrameTime
 und tatsächliche KI-Visiten bleiben getrennt. Es werden keine
 pauschalen Nichtnegativitätsregeln für Timer abgeleitet.
 
+## KI-Nachprüfung: relative Uhren, geteilte Tarnungszeit und Agitation (PR #280)
+
+Wir haben nun den nächsten Schritt der Snapshot-Nachprüfung erreicht:
+Das Vorzeichen eines gespeicherten Wertes ist nicht automatisch ein
+Fehler. Entscheidend sind die **jeweils erreichte Rechenphase**, die
+historische Einheit und der tatsächlich ausgeführte Zwischenschritt.
+
+![Lokale Uhren, gemeinsam genutzte Tarnungszeit und die drei Verbraucher der Agitation](figures/d1-ai-phase-clocks.svg)
+
+### 1. Zwei relative Uhren, zwei Richtungen
+
+Sei Q = 65 536 (eine Sekunde in 16.16), N der Schuss-Timer,
+S die Zeit seit der letzten Verarbeitung und F die aktuelle
+FrameTime in Roheinheiten. GAME.C:1288–1289 begrenzt die gewöhnliche
+FrameTime auf 436 bis 13 107; Turbo verdoppelt vorher, Debug-Override
+und Arcade-Abwandlung folgen. Für den mathematischen Nachweis
+erweitern wir den Bereich nach unten auf null.
+
+| Bei erreichter KI-Visite | Vorbedingung | Rechnung |
+|---|---|---|
+| Schuss-Timer N | N > −8Q | N − F |
+| Verarbeitungszeit S | S < 256Q | S + F |
+
+Ohne erfüllte Vorbedingung bleibt der Wert erhalten.
+Die überraschende Eigenschaft: **Beide Schritte sind für jeden
+signed-i32-Eingabewert im gewählten F-Bereich darstellbar.**
+Beim Schuss-Timer ist der kleinste veränderbare Wert −524 287;
+nach dem größten F bleiben −537 394. Bei S ist der größte
+veränderbare Wert 16 777 215; danach höchstens 16 790 322.
+In der jeweils anderen Richtung verhindert F ≥ 0 den Überlauf.
+Ein Durchschreiten des Schwellwerts um höchstens F−1 ist legal –
+die Bedingungen sind ausdrücklich keine Sättigungsoperationen.
+Auch sehr große oder kleine gespeicherte Werte sind dadurch nicht
+als inhaltlich plausibel bewiesen.
+
+SKIP_AI_COUNT kann die ganze Visite überspringen, andere Returns
+liegen bereits nach der Aktualisierung. Erst nach der Distanz-/
+Zeitscheibe folgt bei erreichter teurer Phase der Reset
+S = −⌊(Slot mod 4) × F / 2⌋. Bei F = 13 107 ergibt sich:
+
+| Slot mod 4 | S nach erreichtem Reset |
+|---:|---:|
+| 0 | 0 |
+| 1 | −6 553 |
+| 2 | −13 107 |
+| 3 | −19 660 |
+
+Das ist kein zufälliger negativer Rest, sondern gerade die
+beabsichtigte Entzerrung der KI-Arbeit über mehrere Frames. Ein
+Reset wird nicht aus einem bloßen Besuch abgeleitet. Die C89-Fassung
+dividiert zuerst den nichtnegativen Betrag; dadurch ist die
+historische Rundung gegen null unabhängig vom Host reproduzierbar.
+
+### 2. Die gemeinsame Tarnungsuhr
+
+Für die erste Sichtberechnung einer Visite mit getarntem Spieler
+verwendet der Roboter einen von acht gemeinsamen Einträgen
+(Objektindex modulo acht). Die gespeicherte Zeit ist die letzte
+Aktualisierung **dieses Eintrags**, nicht der Anfang der
+Spielertarnung. Ein anderer Roboter, eine gemeinsame
+Auffrischung oder eine frühere Phase können ihn ändern.
+
+d = GameTime − last_time ist zuerst als signed-i32-Differenz
+zu prüfen, unabhängig vom nachfolgenden Guard.
+
+- d ≤ 131 072 (2 Sekunden): keine Drift, auch für negatives d.
+- 131 072 < d ≤ 268 435 455: der positive Driftfaktor 8d ist
+  darstellbar; die nachfolgende Vektorberechnung bleibt separat.
+- d ≥ 268 435 456 (4096 Sekunden): die Differenz kann gültig
+  sein, der Faktor 8d jedoch nicht mehr.
+
+Der letzte darstellbare Driftfaktor beträgt 2 147 483 640.
+Hier liegen zwei verschiedene arithmetische Grenzen vor, die wir
+nicht vermischen dürfen. Der Schuss-Verbraucher liest ebenfalls d
+und benutzt oberhalb von 7,5 Sekunden den Quotienten mit 30 Sekunden
+für eine Zufallsentscheidung. Er braucht aber gerade **nicht**
+den Driftfaktor 8d. Keine universelle Ablehnung eines Zeitstempels.
+
+### 3. Agitation: derselbe Wert, verschiedene Rechenbedingungen
+
+A ist ein gewöhnlicher signed-i32-Integer. Die Initialisierung mit
+null und die spätere ereignisabhängige Begrenzung auf 100 sagen
+nicht, dass zwischen Wiederherstellung und Verbrauch ein solcher
+Bewusstseins-Event tatsächlich auftritt.
+
+| Erreichter Verbraucher | Arithmetische Bedingung |
+|---|---|
+| Sichtwinkel nach freier Sichtlinie | 0 ≤ A ≤ 4 194 303 für portable Verschiebung um neun Bits; anschließend FOV − 512A separat darstellbar |
+| Zufallspfad (A > 70, Modus, Distanz, erster Draw) | r × (A−40) darstellbar; für alle 15-Bit-Draws genügt A ≤ 65 578 |
+| Erfolgreiches Awareness-Ereignis | im Inkrementzweig A < INT32_MAX; erst danach obere Begrenzung auf 100 |
+
+Bei A = 4 194 303 ist der Verschiebungsbetrag darstellbar,
+die anschließende Subtraktion mit FOV = −513 jedoch nicht mehr.
+Bei A = 65 578 und r = 32 767 beträgt das Produkt
+2 147 483 646. Ein konkretes r = 0 wäre auch oberhalb dieses
+universellen Bounds arithmetisch unproblematisch.
+Eine negative Agitation liegt außerhalb des portablen
+nichtnegativen Verschiebungsnachweises; der historische
+Maschineneffekt wird hier nicht behauptet. Die obere Begrenzung
+repariert weder ein zuvor nicht darstellbares Inkrement noch
+erzwingt sie Nichtnegativität. Klassifikation: bedingte
+arithmetische Voraussetzungen, **kein nachgewiesener normaler
+Spielablauffehler** und keine neue globale Dateivalidierungsregel.
+
+### 4. Wieder eine FPS-Abhängigkeit
+
+In der Zufallspfad-Anforderung steht vor dem zweiten Draw
+der erste Test r < floor(F/4). Mit F = 2184, 1092, 546
+(ca. 30, 60, 120 FPS) sind das jeweils 546, 273, 136 von
+32 768 möglichen Draws pro erreichter Visite.
+Ein solcher Test pro Visite ist nicht einfach eine konstante
+zeitliche Wahrscheinlichkeit: tatsächliche Visiten, Returns,
+Distanz-Zeitscheiben, die Quantisierung in 16.16 und geteilte
+Zeitstempeländerungen sind zusätzliche Einflussgrößen. Ebenso
+ändert sich die vierphasige Entzerrung mit F. Wir halten
+die FPS-Abhängigkeit als Quellenbefund fest, nicht als
+beobachteten Gameplay- oder Win64-Fehler.
+
+### 5. Nachweis und Fortsetzung
+
+Der C89-Rechenkern hat unabhängige, explizit phasenbezogene
+Funktionen; sie werden noch nicht in Strukturprüfung,
+Kandidatenfreigabe oder Produktionsschreibpfad aufgerufen.
+Für die tatsächliche nächste Phase fehlen Informationen.
+Der mathematische Nachweis der beiden lokalen Guards deckt alle
+32-Bit-Rohwerte ab; die Tests prüfen die ausgewählten Grenzen
+und alle F-Rohwerte. Python 3.12.16/GCC 14.2.0, striktes C89,
+UBSan, 14 geprüfte Quellen-Blobs (Read/Write-Reihenfolge
+unverändert), 15 717 C89-Checks ohne Fehler, darunter 19 neue.
+576 752 Uhr-/Resetphasen-Fälle, 144 geteilte Zeitstempelpaare
+und 360 580 Agitationsfälle mit allen 15-Bit-Draws an elf
+ausgewählten Agitationswerten. Vorherige 21+3+37+51
+integrierte Fälle und alle 18 Replays bestanden erneut, ebenso
+CI-Modus und vollständiger Streaming-Positions-Test im lokalen
+C89/UBSan-Build. SVG gerendert und betrachtet.
+Keine direkte Ausführung unqualifizierter historischer
+Rechnungen in den neuen Fällen. Keine privaten Spielstände,
+Originalspiel-, DOS-, Windows- oder Portläufe.
+
+[PR #280](https://github.com/ixylon88/DescentMaster-Revival/pull/280),
+[technischer Vertrag mit Quellenstellen](../file-formats/D1_AI_TIME_ARITHMETIC.md),
+[Werkzeuganleitung](../../modern/tools/README.md#ai-phase-arithmetic-pr-280).
+Quellen sind der bisherige fest gepinnte 1.5-Checkout
+f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[GAME.C:1256–1323](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L1256-L1323),
+[AI.C:2778–2827](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2778-L2827),
+[AI.C:3030–3046](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3030-L3046),
+[AI.C:1830–1843](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1830-L1843),
+[AI.C:1018–1033](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1018-L1033),
+[AI.C:3592–3597](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3592-L3597).
+
+**Nächster Schritt:** die übrigen relativen/absoluten Zeitfelder,
+insbesondere Awareness-Ablauf, Wahrnehmungs- und Sound-Zeitstempel
+sowie die Erzeuger der nächsten Schusszeit; Boss-Uhren separat.
+GameTime-Lebensdauer, Vektoroperationen der geteilten Drift und
+tatsächliche Dispatch-Qualifikation bleiben ebenfalls offen.
+Keine Änderung an Descent-Win64 und keine vorschnelle Schreibfreigabe.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

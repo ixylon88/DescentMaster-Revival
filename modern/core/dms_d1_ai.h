@@ -74,4 +74,29 @@ unsigned int dms_d1_ai_proof_count(DmsD1AiPathProof *proof);
 int dms_d1_ai_center(const long points[], unsigned int count, long out[3]);
 int dms_d1_ai_portal_point(const long previous[3], const long center[3], long out[3]);
 
+/* Research-only, reached-phase arithmetic. Inputs are signed i32 raw
+   values (16.16 except agitation). No snapshot acceptance follows from
+   these predicates. The caller supplies the actual phase and frame. */
+#define DMS_D1_AI_FRAME_MAX 13107L
+#define DMS_D1_AI_CLOAK_DIFF_INVALID  0
+#define DMS_D1_AI_CLOAK_NO_DRIFT      1
+#define DMS_D1_AI_CLOAK_DRIFT         2
+#define DMS_D1_AI_CLOAK_SCALE_INVALID 3
+
+typedef struct DmsD1AiClockStep {
+    long next_fire, since_processed, reset_if_reached;
+} DmsD1AiClockStep;
+
+int dms_d1_ai_clock_step(long next_fire, long since_processed, long frame,
+    unsigned int object_slot, DmsD1AiClockStep *out);
+/* delta is written only if subtraction is valid; scale only on DRIFT.
+   Does not qualify later vector arithmetic or firing. */
+int dms_d1_ai_cloak_step(long now, long last, long *delta, long *scale);
+/* FOV: only after successful geometric visibility; no dot-product proof. */
+int dms_d1_ai_agitation_fov(long agitation, long fov, long *threshold);
+/* Random product: only after the >70 and first-draw/other guards. */
+int dms_d1_ai_agitation_draw(long agitation, unsigned int draw, long *product);
+/* Successful awareness-event phase; increment is the second-draw result. */
+int dms_d1_ai_agitation_cap(long agitation, int increment, long *out);
+
 #endif

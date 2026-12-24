@@ -401,7 +401,11 @@ qualification; the candidate remains incomplete. The audit prioritizes
 conditional AI reference consumers before remaining frame-dependent arithmetic.
 The [consumer-reference follow-up](docs/file-formats/D1_AI_CONSUMER_REFERENCES.md)
 confirms the existing danger-cache bound and reports conditional door/station
-pairs without new rejection rules; next is phase-dependent clock arithmetic.
+pairs without new rejection rules. The [phase-dependent clock arithmetic](docs/file-formats/D1_AI_TIME_ARITHMETIC.md)
+proves the two guarded local updates for the ordinary frame profile and
+separates shared cloak subtraction, drift scale and agitation consumers.
+These are research-only reached-phase predicates; next are the remaining
+awareness, absolute visibility/sound and boss/producer clocks.
 
 **Next steps, in proposed order:**
 

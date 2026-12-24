@@ -58,3 +58,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 robot creation and materialization centers](D1_ROBOT_CREATION.md) — boss gate retry, signed creator tags, center phases and cadence, morph lifecycle.
 - [D1 AI snapshot contract audit](D1_AI_SNAPSHOT_AUDIT.md) — current checks, historical defects, incomplete candidates and remaining prerequisites.
 - [D1 AI consumer references](D1_AI_CONSUMER_REFERENCES.md) — existing danger bounds and conditional door/station observations, distinct from reached dispatch.
+- [D1 AI phase arithmetic](D1_AI_TIME_ARITHMETIC.md) — guarded local clocks, shared cloak age and consumer-specific agitation bounds; research-only.
