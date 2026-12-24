@@ -35,6 +35,8 @@ def source_contract(source):
                                    'MAIN/FUELCEN.C', 'MAIN/GAMESEG.C')}
     paths.update({'MAIN/AIPATH.C': '1ebce952cdc89715a76c9d689d4a3dbf346c93cf',
                   'MAIN/ROBOT.C': 'd26a561ffb0b267f6afe396164fdf1284b27958f'})
+    paths.update({p: BLOBS[p] for p in ('MAIN/OBJECT.C', 'MAIN/OBJECT.H', 'MAIN/GAMESAVE.C', 'MAIN/SEGMENT.H')})
+    paths['MAIN/LASER.C'] = '4e43db3c9cc0cc5d7ba10f8bcd734d33b46ba647'
     for p, sha in paths.items():
         assert git('rev-parse', 'HEAD:'+p) == git('hash-object', p) == sha
     ai = strip((source/'MAIN/AI.C').read_text(encoding='latin1'))
@@ -47,7 +49,45 @@ def source_contract(source):
         'Boss_cloak_duration', 'Last_gate_time', 'Gate_interval',
         'Boss_dying_start_time', 'Boss_dying', 'Boss_dying_sound_playing',
         'Boss_hit_this_frame', 'Boss_been_hit']
-    print('7 pinned source blobs; identical 18-field AI save/restore order', flush=True)
+    def compact(path):
+        return re.sub(r'\s+', '', strip((source/path).read_text(encoding='latin1')))
+    ac = compact('MAIN/AI.C')
+    path = compact('MAIN/AIPATH.C')
+    oc = compact('MAIN/OBJECT.C')
+    gs = compact('MAIN/GAMESAVE.C')
+    assert '#defineMAX_OBJECTS350' in compact('MAIN/OBJECT.H')
+    assert '#defineMAX_POINT_SEGS2500' in compact('MAIN/AISTRUCT.H')
+    assert '#defineMAX_SIDES_PER_SEGMENT6' in compact('MAIN/SEGMENT.H')
+    danger = ac.index('dobjp=&Objects[objp->ctype.ai_info.danger_laser_num];')
+    assert ac.rindex('if(objp->ctype.ai_info.danger_laser_num!=-1)', 0, danger) < danger
+    assert danger < ac.index('dobjp->type==OBJ_WEAPON', danger)
+    assert 'objp->ctype.ai_info.danger_laser_num=-1;' in ac
+    assert 'objp->ctype.ai_info.danger_laser_num=Player_fired_laser_this_frame;' in oc
+    assert 'Player_fired_laser_this_frame=objnum;' in compact('MAIN/LASER.C')
+    assert 'memset(obj,0,sizeof(object));' in oc
+    rdl = block(gs, 'read_object(object*obj,CFILE*f,intversion)')
+    init = block(ac, 'voidinit_ai_object(')
+    assert 'danger_laser_num' not in rdl and 'danger_laser_num' not in init
+    assert 'memset(' not in rdl and 'memset(' not in init
+    assert 'ailp->mode=AIM_OPEN_DOOR;aip->GOALSIDE=r;' in ac
+    brain = ac[ac.index('switch(obj->id){caseROBOT_BRAIN:'):ac.index('switch(ailp->mode){caseAIM_CHASE_OBJECT:{')]
+    same = block(brain, 'if(ConsoleObject->segnum==obj->segnum)')
+    assert 'GOALSIDE' not in same and 'ailp->mode=' not in same
+    assert 'r=openable_doors_in_segment(obj);if(r!=-1)' in brain
+    assert 'create_n_segment_path_to_door(obj,8+Difficulty_level,-1);' in brain
+    doors = block(ac, 'intopenable_doors_in_segment(')
+    assert 'for(i=0;i<MAX_SIDES_PER_SEGMENT;i++)' in doors and 'returni;' in doors and 'return-1;' in doors
+    assert 'ailp->mode=AIM_FOLLOW_PATH;' in block(path, 'voidcreate_n_segment_path(')
+    side = ac.index('compute_center_point_on_side(&center_point,&Segments[obj->segnum],aip->GOALSIDE);')
+    assert ac.rindex('if(!ai_multiplayer_awareness(obj,62))return;',0,side) < side
+    assert 'Side_to_verts[side][v]' in compact('MAIN/GAMESEG.C')
+    station = ac.index('Point_segs[aip->hide_index+aip->path_length-1].segnum==aip->hide_segment')
+    assert ac.rindex('if(aip->behavior==AIB_STATION)',0,station) < station
+    assert station < ac.index('ai_follow_path(obj,player_visibility);',station)
+    reset = block(path, 'voidai_reset_all_paths(')
+    assert 'hide_index=-1;' in reset and 'path_length=0;' in reset and 'mode=' not in reset
+    assert 'create_path_to_station(objp,15);if(aip->hide_segment!=Point_segs[aip->hide_index+aip->path_length-1].segnum)' in path
+    print(len(paths), 'pinned source blobs; identical 18-field AI save/restore order; consumer/producer order anchors', flush=True)
 
 
 def build(cc, folder):
@@ -157,6 +197,83 @@ def matrix(exe, folder):
     print(len(cases), 'three-layer snapshot cases + 3 factory resource cases', flush=True)
 
 
+def consumer_matrix(exe, folder):
+    """Observe saved facts, not reachability; never run the original consumers."""
+    save, _, rdl, _, _, _ = fixture(3)
+    pig = valid_pig()
+    s, p, l = (folder/n for n in ('consumer.sg0','consumer.pig','consumer.rdl'))
+    _, objects, _, _, _, _, boss = locate(save, 3)
+    robot = objects+264
+    local = boss-8*16-2500*16-350*184+184
+    p.write_bytes(pig); l.write_bytes(rdl)
+    # count:first slot for door, pathless station, outside subset.
+    none = ((0,0),)*3
+    door = ((1,1),(0,0),(0,0))
+    unowned = ((0,0),(1,1),(0,0))
+    outside = ((0,0),(1,1),(1,1))
+    count = 0
+
+    def case(name, edits, expected, fail=False, copy=False, truncate=False, spatial_hold=False):
+        nonlocal count
+        data = bytearray(save)
+        if copy:
+            data[robot+264:robot+528] = data[robot:robot+264]
+        for offset, fmt, value in edits:
+            struct.pack_into('<'+fmt, data, offset, value)
+        if truncate:
+            data = data[:-1]
+        s.write_bytes(data)
+        q = subprocess.run([str(exe),'--inspect-ai-consumers',str(s),str(p),str(l)],
+                           capture_output=True,text=True)
+        assert not q.stderr, (name,q.stderr)
+        lines = q.stdout.splitlines()
+        assert len(lines)==2, (name,q.stdout)
+        if fail:
+            assert q.returncode==1 and lines[0].startswith('candidate=2 pending=3'), (name,lines)
+        elif spatial_hold:
+            assert q.returncode==1 and lines[0]=='candidate=3 pending=3 structure=0 spatial=2', (name,lines)
+        else:
+            assert q.returncode==3 and lines[0]=='candidate=1 pending=3 structure=0 spatial=1', (name,lines)
+        want = 'checked='+str(int(not fail))+' '+ ' '.join(
+            f'{key}={n}:{first}' for key,(n,first) in zip(
+                ('door','station_pathless','station_outside'),expected))
+        assert lines[1]==want, (name,lines[1],want)
+        assert s.read_bytes()==data and p.read_bytes()==pig and l.read_bytes()==rdl
+        count += 1
+        print(name, ':', lines[1], flush=True)
+
+    for value in (-32768,-2,-1,0,2,349,350,32767):
+        case(f'danger domain {value}', [(robot+186,'h',value)],
+             none, fail=value < -1 or value >=350)
+    for value in (-128,-1,0,5,6,127):
+        for mode in (0,7):
+            case(f'door side {value} mode {mode}', [(robot+164,'b',value),(local+3,'B',mode)],
+                 door if mode==7 and not 0<=value<6 else none)
+    for start,length,expected in ((-1,0,outside),(-1,1,outside),(-1,2,unowned),
+                                  (-1,2501,unowned),(-1,2502,outside),(-1,-1,outside),
+                                  (0,0,outside),(1,0,unowned),(2500,0,unowned),
+                                  (2501,0,outside),(5,1,none),(5,2,none)):
+        for mode in (0,2):
+            case(f'station span {start},{length} mode {mode}',
+                 [(robot+158,'B',0x85),(robot+172,'h',start),(robot+174,'h',length),(local+3,'B',mode)],
+                 expected if mode==2 else none)
+    case('nonstation pathless follower',[(robot+172,'h',-1),(robot+174,'h',0),(local+3,'B',2)],none)
+    case('unused stale slot and local mode',
+         [(robot+264+186,'h',350),(robot+264+164,'b',-1),(local+184+3,'B',7)],none)
+    case('two distinct active slot observations',
+         [(robot+164,'b',-1),(robot+264+164,'b',-1),(local+3,'B',7),
+          (local+184+3,'B',7)],((2,1),(0,0),(0,0)),copy=True)
+    case('separate station and door observations',
+         [(robot+158,'B',0x85),(robot+172,'h',-1),(robot+174,'h',0),(local+3,'B',2),
+          (robot+264+164,'b',-1),(local+184+3,'B',7)],((1,2),(1,1),(1,1)),copy=True)
+    case('observations cleared on later truncation',[(robot+164,'b',-1),(local+3,'B',7)],none,fail=True,truncate=True)
+    case('observations cleared on later bad local mode',
+         [(robot+164,'b',-1),(local+3,'B',7),(local+184+3,'B',8)],none,fail=True,copy=True)
+    case('location hold does not erase completed AI observations',
+         [(robot+164,'b',-1),(local+3,'B',7),(objects+18,'i',3*U//2)],door,spatial_hold=True)
+    print(count, 'consumer cases; existing danger rejects, conditional observations only',flush=True)
+
+
 def replay(source, folder, cc):
     for name, opts in (
         ('save_observation_boundary', ('--library','object.so')),
@@ -183,18 +300,25 @@ def replay(source, folder, cc):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--source', type=Path)
+    selection.add_argument('--structure-exe', type=Path, help='CI: run synthetic matrices with an existing build; no historical source required')
     parser.add_argument('--cc', default='gcc')
     parser.add_argument('--replay', action='store_true', help='also replay 18 earlier source probes')
     args = parser.parse_args()
-    source = args.source.resolve()
-    source_contract(source)
+    if args.replay and not args.source:
+        parser.error('--replay requires --source')
+    source = args.source.resolve() if args.source else None
+    if source:
+        source_contract(source)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        exe = build(args.cc, folder)
+        exe = build(args.cc, folder) if source else args.structure_exe.resolve()
         matrix(exe, folder)
-        for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
-            test(exe)
+        consumer_matrix(exe, folder)
+        if source:  # CI separately runs the full streaming-positions suite.
+            for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
+                test(exe)
         if args.replay:
             replay(source,folder,args.cc)
     print('AI snapshot audit passed; no production write authorization')

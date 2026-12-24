@@ -562,19 +562,28 @@ int main(int argc, char **argv)
         if ((argc == 7 || argc == 8) && strcmp(argv[1], "--review-lives") == 0)
             return review_lives_cli(argc, argv);
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--validate-candidate") == 0 ||
-            strcmp(argv[1], "--validate-integrated-candidate") == 0)) {
+            strcmp(argv[1], "--validate-integrated-candidate") == 0 ||
+            strcmp(argv[1], "--inspect-ai-consumers") == 0)) {
             DmsD1ResourcePaths resources;
             DmsD1ValidationReport v;
             DmsD1CandidateStatus result;
             resources.pig_path = argv[3];
             resources.level_path = argv[4];
             resources.level_entry = argc == 6 ? argv[5] : NULL;
-            if (strcmp(argv[1], "--validate-integrated-candidate") == 0)
+            if (strcmp(argv[1], "--validate-candidate") != 0)
                 result = dms_d1_validate_integrated_candidate(argv[2], &resources, &v);
             else result = dms_d1_validate_candidate(argv[2], &resources, &v);
             printf("candidate=%u pending=%u structure=%u spatial=%u\n",
                 (unsigned int)result, v.pending, (unsigned int)v.structure_status,
                 (unsigned int)v.spatial);
+            if (strcmp(argv[1], "--inspect-ai-consumers") == 0) {
+                const DmsD1AiConsumerReport *a = &v.locations.ai_consumers;
+                printf("checked=%d door=%u:%u station_pathless=%u:%u station_outside=%u:%u\n",
+                    a->checked,
+                    a->door_side.count, a->door_side.first_slot,
+                    a->station_pathless.count, a->station_pathless.first_slot,
+                    a->station_outside.count, a->station_outside.first_slot);
+            }
             return result == DMS_D1_CANDIDATE_INCOMPLETE ? 3 : 1;
         }
         if ((argc == 5 || argc == 6) && (strcmp(argv[1], "--check-positions") == 0 ||

@@ -63,7 +63,7 @@ The stronger layers use the actual resource/geometry context.
 | [Construction, doors and retries](D1_PATH_CONSTRUCTION.md) | Geometry layer checks each referenced successive point pair: equal segment or reciprocal neighboring segments; spatial layer checks location or exact all-owner portal witness. | Not a current-open-door reachability proof, shortest path proof or live BFS execution. The all-owner witness is a location exception, not an ownership proof. Conditional endpoint and door-side consumers remain open. |
 | [Aiming](D1_ROBOT_AIM.md), [fire](D1_ROBOT_FIRE_CLOCK.md), [animation](D1_ROBOT_ANIMATION_STATES.md) | Physical gun/state bounds above; integrated robot identity, model/joint and resource graph checks. | Actual gun count is a different domain: ROBOT.C:169–193 maps a gun >= n_guns to zero. Do not equate physical slot and declared gun count. Joint completion, angular steps, clocks, aim and gun count transition arithmetic not collectively established. |
 | [Awareness](D1_AWARENESS_EVENT_HISTORY.md), [cloak memory](D1_CLOAK_BELIEF_HISTORY.md) | Local awareness byte range; all eight cloak records consumed. | No per-robot cloak record, no requirement that remembered positions equal the player or belong to an individual robot's current segment. Clock delta and random drift arithmetic open; omitted event queue stays omitted. |
-| [Rendered danger caches](D1_RENDERED_TARGET_AND_DANGER_CACHES.md), [relative movement](D1_ROBOT_RELATIVE_MOVEMENT.md) | Relevant object/resource structure predicates, not the AI danger-cache index or next movement arithmetic. | A saved cached slot may be stale despite valid type/signature checks later; bound the physical reference before dereference. Render candidate list is not saved. |
+| [Rendered danger caches](D1_RENDERED_TARGET_AND_DANGER_CACHES.md), [relative movement](D1_ROBOT_RELATIVE_MOVEMENT.md) | Object/resource structure predicates, including physical danger-cache index in the shared object validator (correction below). | A saved cached slot may be stale despite valid type/signature checks later; next movement arithmetic and actual visit remain open. Render candidate list is not saved. |
 | [Far jumps](D1_ROBOT_FAR_JUMPS.md) | Current active path span/cursor, point segments and spatial checks. | Next-visit probability depends on FrameTime, speed, scheduling and random draw; it is not an extra snapshot invariant. |
 | [Brain and boss](D1_SPECIAL_AI.md) | Resource-defined CT_AI boss flags 0,1,2, reject unsupported flag; if an active resource boss exists and dying is nonzero, bounded GameTime−dying_start and dying_start+6Q (Q=65536), signed 32-bit. | No resource boss means historical boss tail values may be stale. Death rotation and cloak/gate/teleport time arithmetic and placement list generation remain open. |
 | [Robot producers](D1_ROBOT_CREATION.md) | Integrated mask: declared/physical robot IDs, all 13 distinct super-boss gate types, recursive paging closure, morph clip/sound (also zero mask); geometry binds station/descriptor identities. Occupied CT_MORPH or RT_MORPH rejected; stale unused slots exempt. | Not phase/Timer/Disable_time/Capacity simulation, no creator-tag count equality, no requirement for nonempty mask, no saved morph-context reconstruction, no guarantee every future placement/allocation succeeds. |
@@ -111,10 +111,12 @@ The audit does not assert that the port exhibits these defects.
 1. **Bound active consumers before arithmetic.** At
    [AI.C:1618–1666](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1618-L1666)
    the danger slot is used before the type/signature condition.
-   The signed cache slot at object +186 is not currently validated
-   by the AI reference helper. Qualify sentinel −1 or the physical
-   object-array domain 0–349; do not demand a matching signature or
-   saved high-water prefix. That cache is allowed to be stale.
+   **Correction in [PR #279](D1_AI_CONSUMER_REFERENCES.md):** the
+   narrow AI helper does not check the signed slot at object +186,
+   but the shared object helper already enforces sentinel −1 or the
+   physical array domain 0–349. Do not demand a matching signature
+   or saved high-water prefix. This is now exhaustively tested;
+   no duplicate check is needed.
    At [AI.C:3362–3382](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L3362-L3382),
    reached OPEN_DOOR uses GOALSIDE (+164), a signed byte, as a side
    index (0–5) when computing a center. The stored mode alone does
@@ -124,6 +126,8 @@ The audit does not assert that the port exhibits these defects.
    endpoint with the same reached-branch discipline. Treat nonproved
    cases as open rather than globally invalid. Other segment fields
    need actual-consumer analysis, not universal target equality.
+   PR #279 adds conditional saved-mode diagnostics for the two
+   consumers, but deliberately no new rejection rule.
 2. **Bound arithmetic in its real phase.** Nine i32 local times at
    local +8..+40 mix relative clocks and absolute timestamps.
    In [AI.C:2778–2783](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L2778-L2783)

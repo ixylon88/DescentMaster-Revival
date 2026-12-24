@@ -56,6 +56,51 @@ int dms_d1_ai_local(const DmsD1AiReferences *refs, unsigned int index,
     return !marked(refs->objects, index) || (record[3] <= 7U && record[0] <= 4U);
 }
 
+/* Decode signed i16 without implementation-defined signed conversion or
+   16-bit int overflow. The endpoint must be calculated in a wider type. */
+static long signed16(unsigned int raw)
+{
+    return raw < 32768U ? (long)raw : (long)raw - 65536L;
+}
+
+unsigned int dms_d1_ai_consumer_object(const unsigned char record[264])
+{
+    unsigned int facts = 0U, start, length;
+    long endpoint;
+    if (record[4] == 255U || record[10] != 1U) return 0U;
+    /* The danger slot is already bounded by dms_d1_object_record. */
+    if (record[164] >= 6U) facts |= DMS_D1_AI_DOOR_SIDE;
+    start = le16(record + 172U);
+    length = le16(record + 174U);
+    if (record[158] == 0x85U && (start == 65535U || length == 0U)) {
+        facts |= DMS_D1_AI_STATION_PATHLESS;
+        endpoint = signed16(start) + signed16(length) - 1L;
+        if (endpoint < 0L || endpoint >= (long)DMS_D1_AI_POINTS)
+            facts |= DMS_D1_AI_STATION_OUTSIDE;
+    }
+    return facts;
+}
+
+static void observe(DmsD1AiConsumerObservation *observation, unsigned int slot)
+{
+    if (!observation->count) observation->first_slot = slot;
+    ++observation->count;
+}
+
+void dms_d1_ai_consumer_local(DmsD1AiConsumerReport *report,
+    unsigned int slot, unsigned int facts,
+    const unsigned char record[DMS_D1_AI_LOCAL_BYTES])
+{
+    if (!report || slot >= DMS_D1_AI_OBJECTS) return;
+    if (record[3] == 7U && (facts & DMS_D1_AI_DOOR_SIDE))
+        observe(&report->door_side, slot);
+    if (record[3] == 2U && (facts & DMS_D1_AI_STATION_PATHLESS)) {
+        observe(&report->station_pathless, slot);
+        if (facts & DMS_D1_AI_STATION_OUTSIDE)
+            observe(&report->station_outside, slot);
+    }
+}
+
 /* Unreferenced pool entries may contain stale data. Referenced points
    have a signed i32 segment index; nonzero high bytes are invalid. */
 int dms_d1_ai_point(const DmsD1AiReferences *refs, unsigned int index,

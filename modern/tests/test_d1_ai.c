@@ -62,6 +62,65 @@ static void proof_tests(void)
     }
 }
 
+static void consumer_tests(void)
+{
+    DmsD1AiConsumerReport report;
+    unsigned char obj[264] = {0}, local[DMS_D1_AI_LOCAL_BYTES] = {0};
+    unsigned int side, mode, f;
+    int ok = 1;
+    obj[4] = 2U; obj[10] = 1U; obj[158] = 0x81U;
+    for (side = 0U; side < 256U; ++side) {
+        obj[164] = (unsigned char)side;
+        f = dms_d1_ai_consumer_object(obj);
+        for (mode = 0U; mode < 8U; ++mode) {
+            memset(&report, 0, sizeof(report));
+            local[3] = (unsigned char)mode;
+            dms_d1_ai_consumer_local(&report, 4U, f, local);
+            if (report.door_side.count != (unsigned int)(side >= 6U && mode == 7U))
+                ok = 0;
+        }
+    }
+    check(ok, "all 2048 side/mode combinations");
+    obj[164] = 0U; obj[158] = 0x85U;
+    put16(obj + 172U, 65535U); put16(obj + 174U, 0U);
+    check(dms_d1_ai_consumer_object(obj) ==
+        (DMS_D1_AI_STATION_PATHLESS | DMS_D1_AI_STATION_OUTSIDE),
+        "reset station endpoint physically outside");
+    put16(obj + 174U, 2U);
+    check(dms_d1_ai_consumer_object(obj) == DMS_D1_AI_STATION_PATHLESS,
+        "sentinel plus stale length is not owner even at physical index zero");
+    put16(obj + 174U, 65535U);
+    check(dms_d1_ai_consumer_object(obj) ==
+        (DMS_D1_AI_STATION_PATHLESS | DMS_D1_AI_STATION_OUTSIDE),
+        "signed stale length");
+    put16(obj + 172U, 1U); put16(obj + 174U, 0U);
+    check(dms_d1_ai_consumer_object(obj) == DMS_D1_AI_STATION_PATHLESS,
+        "zero length with physically in-range endpoint");
+    put16(obj + 172U, 2499U); put16(obj + 174U, 1U);
+    check(dms_d1_ai_consumer_object(obj) == 0U, "single owned point");
+    put16(obj + 172U, 32767U); put16(obj + 174U, 0U);
+    check(dms_d1_ai_consumer_object(obj) ==
+        (DMS_D1_AI_STATION_PATHLESS | DMS_D1_AI_STATION_OUTSIDE),
+        "wide endpoint calculation");
+    memset(&report, 0, sizeof(report));
+    local[3] = 0U;
+    f = dms_d1_ai_consumer_object(obj);
+    dms_d1_ai_consumer_local(&report, 1U, f, local);
+    check(!report.station_pathless.count && !report.station_outside.count,
+        "station outside following mode not reported");
+    local[3] = 2U;
+    dms_d1_ai_consumer_local(&report, 2U, f, local);
+    dms_d1_ai_consumer_local(&report, 349U, f, local);
+    dms_d1_ai_consumer_local(&report, 350U, f, local);
+    check(report.station_pathless.count == 2U && report.station_outside.count == 2U &&
+        report.station_pathless.first_slot == 2U && report.station_outside.first_slot == 2U,
+        "count and first physical slot; ignore out-of-range observer");
+    obj[4] = 255U; obj[164] = 255U; put16(obj+186U, 350U);
+    check(!dms_d1_ai_consumer_object(obj), "unused object can have arbitrary facts");
+    obj[4] = 2U; obj[10] = 9U;
+    check(!dms_d1_ai_consumer_object(obj), "other control union ignored");
+}
+
 int main(void)
 {
     DmsD1AiReferences refs;
@@ -159,6 +218,7 @@ int main(void)
     check(dms_d1_ai_object(&refs, 8U, obj), "single point path");
     check(!dms_d1_ai_step_required(&refs, 20U), "single point has no edge");
     proof_tests();
+    consumer_tests();
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

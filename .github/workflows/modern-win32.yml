@@ -116,6 +116,7 @@ jobs:
             -o /tmp/dms-d1-position-policy-tests
           /tmp/dms-d1-position-policy-tests
           python3 modern/tools/verify_d1_streaming_positions.py /tmp/dms-d1-structure-tests --self-test
+          python3 modern/tools/verify_d1_ai_snapshot_audit.py --structure-exe /tmp/dms-d1-structure-tests
           cc -std=c89 -pedantic -Wall -Wextra -Werror \
             modern/core/dms_d1_ai.c modern/tests/test_d1_ai.c \
             -o /tmp/dms-d1-ai-tests
