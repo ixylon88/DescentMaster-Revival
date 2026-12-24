@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+  <rect width="1000" height="470" rx="14" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#182c46">
+    <text x="30" y="41" font-size="27" font-weight="bold">Zwei Zeitachsen der Boss-KI</text>
+    <text x="30" y="72" font-size="16">Defaultwerte; Entscheidungen werden nur bei einem erreichten Boss-Aufruf getroffen.</text>
+    <rect x="30" y="92" width="940" height="166" rx="12" fill="white" stroke="#cbd5e1"/>
+    <text x="50" y="119" font-size="19" font-weight="bold">Tarnung (7 s, gespeicherte Dauer)</text>
+    <g>
+      <rect x="110" y="147" width="260" height="38" fill="#e2e8f0"/>
+      <rect x="370" y="147" width="260" height="38" fill="#dcfce7" stroke="#16a34a" stroke-dasharray="5 4"/>
+      <rect x="630" y="147" width="260" height="38" fill="#e2e8f0"/>
+      <g font-size="15" font-weight="bold" text-anchor="middle">
+        <text x="240" y="171">kein Teleport</text><text x="500" y="171">Teleport-Zeitfenster</text><text x="760" y="171">kein Teleport</text>
+      </g>
+      <g font-size="15" text-anchor="middle">
+        <text x="110" y="208">0 s</text><text x="370" y="208">7/3 s</text><text x="630" y="208">14/3 s</text><text x="890" y="208">7 s</text>
+      </g>
+      <text x="50" y="239" font-size="15">Strikte innere Grenzen; zusätzlich Teleportintervall und Autorität. Enttarnung erst nach Ende.</text>
+    </g>
+    <rect x="30" y="278" width="940" height="160" rx="12" fill="white" stroke="#cbd5e1"/>
+    <text x="50" y="307" font-size="19" font-weight="bold">Sterben (6 s, feste Dauer)</text>
+    <rect x="110" y="335" width="432" height="38" fill="#dbeafe"/>
+    <rect x="542" y="335" width="348" height="38" fill="#fef3c7"/>
+    <text x="326" y="359" text-anchor="middle" font-size="15" font-weight="bold">kleine Feuerbälle: r &lt; 8F</text>
+    <text x="716" y="359" text-anchor="middle" font-size="15" font-weight="bold">spät: r &lt; 16F</text>
+    <g font-size="15" text-anchor="middle">
+      <text x="110" y="394">0 s</text><text x="542" y="394">≈ 3,32 s</text><text x="890" y="394">6 s</text>
+    </g>
+    <text x="50" y="424" font-size="15">Erster Sound-Aufruf ohne Zufallstest; erst E &gt; 6 s: Reaktorzerstörung und Explosionsauftrag.</text>
+    <text x="30" y="458" font-size="13">F = FrameTime (16.16-Rohwert); Schwellen mit strikt &gt;, nicht kontinuierliche Spielmessung.</text>
+  </g>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+  <rect width="1000" height="470" rx="14" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#182c46">
+    <text x="30" y="41" font-size="26" font-weight="bold">Boss-Teleport: Kandidatenliste ist keine Landegarantie</text>
+    <rect x="30" y="65" width="940" height="166" rx="12" fill="white" stroke="#cbd5e1"/>
+    <text x="50" y="92" font-size="18" font-weight="bold">Erreichbarkeit und Platzprüfung sind getrennt</text>
+    <path d="M239 149 H402 M585 149 H752" stroke="#2563eb" stroke-width="4" fill="none"/>
+    <g font-size="16" font-weight="bold" text-anchor="middle">
+      <rect x="70" y="112" width="170" height="74" rx="9" fill="#dbeafe" stroke="#2563eb"/>
+      <text x="155" y="138">0 · Start</text><text x="155" y="163" font-size="14">noch unmarkiert</text>
+      <rect x="402" y="112" width="183" height="74" rx="9" fill="#e2e8f0" stroke="#64748b"/>
+      <text x="493" y="138">1 · passt nicht</text><text x="493" y="163" font-size="14">trotzdem expandiert</text>
+      <rect x="752" y="112" width="168" height="74" rx="9" fill="#dcfce7" stroke="#16a34a"/>
+      <text x="836" y="138">2 · passt</text><text x="836" y="163" font-size="14">am Zwischenpunkt</text>
+    </g>
+    <text x="50" y="213" font-size="16" font-weight="bold">Beispiel: Liste [0, 0, 2] — Start doppelt, Segment 1 fehlt, Segment 2 bleibt erreichbar.</text>
+    <rect x="30" y="249" width="456" height="171" rx="12" fill="white" stroke="#cbd5e1"/>
+    <rect x="514" y="249" width="456" height="171" rx="12" fill="white" stroke="#cbd5e1"/>
+    <text x="50" y="277" font-size="18" font-weight="bold">Listentest: Radius 75 %</text>
+    <text x="534" y="277" font-size="18" font-weight="bold">Teleport: voller Radius</text>
+    <rect x="70" y="300" width="376" height="102" rx="8" fill="#dbeafe" stroke="#64748b"/>
+    <rect x="554" y="300" width="376" height="102" rx="8" fill="#dbeafe" stroke="#64748b"/>
+    <circle cx="258" cy="351" r="5" fill="#64748b"/>
+    <circle cx="326" cy="328" r="27" stroke="#16a34a" fill="#86efac" fill-opacity=".72"/>
+    <circle cx="742" cy="342" r="36" stroke="#d97706" fill="#fde68a" fill-opacity=".85"/>
+    <circle cx="326" cy="328" r="4" fill="#16a34a"/><circle cx="742" cy="342" r="4" fill="#d97706"/>
+    <text x="85" y="393" font-size="14">Zwischenpunkt im Modell akzeptiert</text>
+    <text x="569" y="393" font-size="14">Mitte im Modell verworfen</text>
+    <text x="30" y="452" font-size="15">Schematisch, keine echte Levelgeometrie: Der Teleport wiederholt weder Wand- noch Belegungstest.</text>
+  </g>
+</svg>
