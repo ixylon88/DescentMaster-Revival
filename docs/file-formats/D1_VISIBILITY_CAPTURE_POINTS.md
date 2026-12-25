@@ -8,6 +8,8 @@ It extends the [observation-v1 contract](D1_VISIBILITY_OBSERVATIONS.md),
 [restored context](D1_RESTORED_VISIBILITY_CONTEXT.md).
 No runtime observation, new gameplay fix or native-save change is implied.
 
+Follow-up: [first implemented Win64 caller observer and executed synthetic engine case](D1_VISIBILITY_CALLER_OBSERVER.md). This earlier plan remains the reference for the unimplemented inner FVI and DOS capture sites.
+
 ## Reference contexts and alignment
 
 - DOS: [Registered D1 source](https://github.com/ixylon88/Descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN),
