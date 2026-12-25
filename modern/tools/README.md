@@ -4815,3 +4815,28 @@ verifier: PASS, 64 ordered anchors, 14 abstract checks. SVG rendered
 and visually inspected. Obtain original sources separately; no sources,
 private game data or runtime traces bundled. No original runtime, current
 port implementation audit, local full C89 rerun or save authorization.
+
+### D1 visibility capture points
+
+[Source-qualified measurement plan](../../docs/file-formats/D1_VISIBILITY_CAPTURE_POINTS.md).
+Python 3.12.16; source revisions DOS
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`, Win64
+`4aeaec9d1e4cc07ff8a14881414dd2e1468e0a88`. Obtain exact
+files separately, preserving original line endings; the verifier lists
+all required relative paths and Git blob IDs. Both source-root arguments
+are required together (full checkout roots or detached files with
+identical relative paths). No proprietary game data needed.
+
+```sh
+python3 modern/tools/verify_d1_visibility_capture_plan.py
+python3 modern/tools/verify_d1_visibility_capture_plan.py --dos-source-files DOS_ROOT --win64-source-files WIN64_ROOT
+python3 modern/tools/verify_d1_visibility_observations.py --self-test
+inkscape docs/research/figures/d1-visibility-capture-points.svg --export-filename=/tmp/d1-visibility-capture-points.png
+```
+
+Local PASS: 10 synthetic capture-policy checks; both detached source
+roots: 14 pinned blobs, 84 source anchors (39 DOS, 45 Win64);
+49 observation-v1 regression controls. Inkscape 1.4 rendering and visual
+inspection. The no-root invocation deliberately skips source checks.
+Finite synthetic observation handling, not a live logger, DOS/Win64 build,
+engine run, non-interference proof or save-format change.

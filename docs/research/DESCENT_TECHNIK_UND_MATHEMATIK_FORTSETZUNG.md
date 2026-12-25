@@ -12084,6 +12084,166 @@ Auswirkungen der Beobachtung selbst (Render- und Timing-Seiteneffekte)
 abgrenzen. Erst danach echte vergleichende Läufe vorsehen.
 
 
+## PR #289 – Konkrete Beobachtungspunkte für Laufzeitvergleiche
+
+[PR #289](https://github.com/ixylon88/DescentMaster-Revival/pull/289)
+verortet die Beobachtungen aus #288 nun in beiden tatsächlichen
+Quellcodebeständen. Als Referenz dienen DOS
+[`f6fb1c30`](https://github.com/ixylon88/Descent/tree/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN)
+und Win64
+[`4aeaec9d`](https://github.com/ixylon88/Descent-Win64/tree/4aeaec9d1e4cc07ff8a14881414dd2e1468e0a88/src).
+Die englische [Detailreferenz](../file-formats/D1_VISIBILITY_CAPTURE_POINTS.md)
+enthält den konkreten Messstellenplan samt Quellenbereichen und
+vorgeschlagenen Akzeptanzkriterien. Noch kein eingebauter Tracer.
+
+![Zwei getrennte Laufzeitpfade mit gemeinsamen Fallankern, belegten Wächtern, tatsächlichen FVI-Pässen und getrennten Verbrauchern](figures/d1-visibility-capture-points.svg)
+
+### 1. Wann und wo wird beobachtet?
+
+DOS rendert gegebenenfalls vor der neuen FrameTime, verarbeitet Eingaben,
+erhöht GameTime und verarbeitet Wände/Trigger; danach erfolgt ein
+gemischter Objektlauf. Win64 arbeitet dagegen mit dem festen 60-Hz-
+Simulationstick (1092 bzw. 1093 Einheiten) und eigenen Roboter-,
+Reaktor-, Projektil- und Generatorphasen. Der logische Vergleichsanker
+ist daher ausdrücklich kein Gleichsetzen beider FrameCount-Werte.
+GameTime, Delta und Render-/Homing-Zähler bleiben getrennt. Win64-
+Zeitwerte außerhalb des signed-32-Bit-Bereichs werden nicht gekürzt;
+in v1 bleiben sie unbekannt, die native Beobachtung bleibt separat.
+
+| Grenze | DOS | Win64 |
+|---|---|---|
+| T0/T1 | GAME.C:3969–4047; OBJECT.C:1901–1952, 2034–2062 | flight_simulation.cpp:184–360; d1_robot_contact.cpp:220–275 |
+| R0/D0 | RENDER.C:827–839, 1763, 2016; FVI.C:1151–1169 | d1_homing.cpp:102–127; d1_doors.cpp:253–298; d1_doorway.cpp:21–38 |
+| A0/A1 | AI.C:2703–2778, 1829–1905, 993–1016 | d1_robot_ai.cpp:243–409; d1_collision.cpp:550–557 |
+| A2/H0/H1 | AI.C:1016–1036; LASER.C:458–729, 827, 956 | d1_collision.cpp:517–535; d1_homing.cpp:96–172 |
+| F0–F6 | FVI.C:881–1001 und 1022–1310 | d1_collision.cpp:386–466 und 573–632 |
+
+Ein tatsächlich ausgeführter Wächter belegt einen ausgelassenen
+Aufruf; ein fehlendes Protokoll nicht. Wiederverwendete
+DOS-Sichtinformation (Memo-Flag) ist kein zweiter FVI-Aufruf.
+Bei der DOS-Waffenmündungs-Korrektur ist die Richtung schon vor
+dem Ausweichen des Strahlbeginns berechnet; Win64 wählt einen
+separaten Mündungs-Sweep und berechnet die Richtung später.
+Zielschätzung und effektives Strahlenende sind getrennt zu beobachten.
+
+Die Win64-Kontaktliste enthält den Piloten an Index 0, bei Nahkämpfern
+weitere Nahkampfroboter, den Reaktor und nichtfeindliche Schüsse für
+Sicht; danach wird sie für die Bewegung verkürzt. DOS durchläuft
+stattdessen die Objektverkettungen der Segmente. Kontaktindex und
+Objektslot sind nicht automatisch dieselbe Identität. Die Renderliste
+für die Zielsuche bleibt von KI-Sicht und physischem Kontakt getrennt;
+der genaue Win64-Produzentenhook bleibt noch zu qualifizieren.
+
+### 2. Rohwert, Herkunft und Verbrauch
+
+Für einen erreichten FVI-Aufruf beobachten wir den tatsächlich
+übergebenen Strahl, die geordneten Kandidaten und nur die wirklich
+ausgewerteten Tür-/Transparenzentscheidungen. Die DOS-WID-Maske
+ist kein aus dem Win64-Boolean rekonstruierbarer Wert.
+Erster Pass und Radius-0-Wiederholung teilen den Aufrufanker,
+haben aber getrennte Ergebnisherkunft. Der endgültige Rückgabepfad
+ist nicht die Liste aller besuchten Segmente.
+
+Die Roboter-KI benutzt eine Viertel-Einheiten-Abfrage mit
+Objektprüfung und entscheidet anhand des Treffertyps (gegebenenfalls
+Spielerobjekt), danach anhand des Sichtwinkels. Die Homing-Abfrage
+nutzt dagegen Radius 0x10 ohne Objektprüfung. Die Wahl des
+Startziels und die spätere lokale Zielverfolgung bzw. Ersatzsuche
+werden einzeln erfasst. Unbeschriebene oder nicht eindeutig
+zuordenbare Felder bleiben unbekannt; sie dürfen nicht extra
+gelesen, initialisiert oder mit Null erfunden werden.
+Zusätzliche Diagnosemetadaten wie verbrauchte Felder, Rückgabepfad
+und Rekursionstiefe sind noch kein Schema-v1-Formatwechsel.
+
+### 3. Vier kleine geplante Laufzeitfälle
+
+- A: geschlossene und geöffnete Tür, je tatsächlich erreichte
+  Sichtabfrage eines identifizierten Roboters; Strahl, Gate und Label.
+- B: beobachteter KI-Wächter und später tatsächlich ausgeführter
+  Aufruf; unterscheide übersprungen, wiederverwendet und unbekannt.
+- C: Homing-Startziel, Halten und erneute Zielsuche nach natürlichem
+  Verlust; Reihenfolge, Identität, Dot, echte Sichtabfrage und Lenkziel.
+- D: getrennte physische Spielerbewegung mit angeforderter
+  Segmentliste; vergleiche Besuchsfolge und bekannten Rückgabepfad
+  unabhängig von den Sichtabfragedatensätzen.
+
+Diese Fälle zunächst innerhalb jeder Implementierung unverändert
+und nach Wiederherstellung vergleichen. Erst danach DOS und Win64
+mit gemeinsamem Fall, Ressourcen und explizitem Regelprofil.
+Nicht nachträglich Positionen angleichen, keine Abfrage wiederholen,
+um scheinbar vergleichbare Daten zu erhalten.
+
+### 4. FVI-07: der falsche Kopierindex
+
+Ein weiterer belegter historischer Logikfehler steckt in
+[FVI.C:1177–1207](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1177-L1207):
+Beim Kopieren des Pfades eines ausgewählten rekursiven Treffers
+prüft die Schleife den unveränderten Index der Besuchssuche statt
+des fortschreitenden Kopierindex. Ist der Wächter von Anfang an
+falsch, wird auch ein gültiger Kindpfad ausgelassen; ist er wahr,
+begrenzt nur die Zielkapazität die Kopie statt der logischen Länge
+der Quelle. Das kann den initialisierten logischen Präfix verlassen.
+Ein physischer Array-Überlauf oder tatsächlich beobachteter Absturz
+ist daraus nicht bewiesen. Die benachbarte NONE-Verzweigung prüft
+den richtigen fortschreitenden Index.
+
+Win64
+[d1_collision.cpp:433–445](https://github.com/ixylon88/Descent-Win64/blob/4aeaec9d1e4cc07ff8a14881414dd2e1468e0a88/src/core/d1_collision.cpp#L433-L445)
+behält absichtlich den historischen Wächter bei, begrenzt die Kopie
+aber durch die tatsächliche Vektorlänge. Das Auslassen kann
+also eine Kompatibilitätsregel bleiben, ohne den uninitialisierten
+Teil zu kopieren. Eine vollständige Korrektur ist eine eigene
+Regelprofil-/Patchentscheidung. Verfolgt als
+[DOS #49](https://github.com/ixylon88/Descent/issues/49) für
+`patch15a` sowie im
+[Win64-Audit #178](https://github.com/ixylon88/Descent-Win64/issues/178).
+Die bisherigen DOS-Issues geprüft; kein Duplikat.
+
+Weitere tatsächliche Win64-Quellqualifikationen im gleichen Audit:
+FVI-03 prüft den fehlgeschlagenen Geradenlöser, FVI-04 übernimmt
+den vollständigen Treffer, FVI-06 leert den angeforderten Pfad.
+FVI-05 behält beim Retry den ersten Typ mit teilweise ersetzten
+Feldern; FVI-01/02 behalten historische Kontaktarithmetik.
+Bei Türen bleiben DW-01 (übernommene Wartezeit) und DW-04
+(übersprungener Nachfolger) bewusst erhalten, die Kapazitätsgrenze
+wird geprüft. Siehe [Win64 #182](https://github.com/ixylon88/Descent-Win64/issues/182).
+Keine dieser Port-Quellbeobachtungen ist bereits ein ausgeführter
+Port-Regressionsnachweis.
+
+### 5. Die Beobachtung darf das Spiel nicht verändern
+
+Der vorgeschlagene Beobachter kopiert nur bereits berechnete
+und initialisierte Werte in vorab begrenzten Speicher. Keine
+zusätzlichen FVI-, Geometrie-, Textur-, Render-, Zufalls- oder AI-Aufrufe;
+keine I/O-Operationen im heißen Pfad. Verlorene Einträge werden als
+unbekannt bzw. nachweislicher Präfix markiert. Nicht die Simulation
+anhalten, wenn der Diagnosespeicher voll ist.
+
+Bei DOS kann selbst die zusätzliche Rechenzeit das nächste FrameTime
+verändern. Zukünftig müssen gleiche Eingaben ohne Beobachter,
+mit deaktiviertem und aktiviertem Beobachter sowie bei absichtlich
+begrenztem Speicher verglichen werden. Native Zeitverläufe und
+ein separater expliziter Replay-Versuch sind zu unterscheiden.
+Der heutige Test ist noch kein Beweis zeitneutraler Instrumentierung.
+
+Lokal mit Python 3.12.16 geprüft: 14 exakt gepinnte Git-Blobs,
+84 Quellanker (39 DOS, 45 Win64), 10 synthetische Kontrollen
+der Erfassungsregeln, 49 bestehende Vergleicher-/Schemakontrollen.
+[Werkzeug und Reproduktion](../../modern/tools/README.md#d1-visibility-capture-points).
+SVG mit Inkscape 1.4 gerendert und visuell geprüft.
+Keine tatsächliche Engineausführung, kein neuer Save-Test,
+keine Schreibfreigabe. CI wird gesondert beurteilt.
+
+**Nächster Schritt:** kleinsten tatsächlichen Aufrufbeobachter
+für einen gewöhnlichen Einzelspieler-Fall spezifizieren/integrieren,
+zunächst an Wächter, Aufrufgrenze und Verbraucher. Danach die
+Renderlisten-Publikation, Zeitzuordnung und rekursive innere
+FVI-Instrumentierung qualifizieren. Die Vergleichsflüge
+[Win64 #97](https://github.com/ixylon88/Descent-Win64/issues/97)
+und Wiederherstellungsvergleiche
+[#177](https://github.com/ixylon88/Descent-Win64/issues/177)
+bleiben getrennte Experimente.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
