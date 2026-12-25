@@ -43,7 +43,7 @@ def nonnegative(value):
 
 
 def label(value):
-    return type(value) is str and 0 < len(value) <= 96 and all(
+    return type(value) is str and value != "unknown" and 0 < len(value) <= 96 and all(
         c.isascii() and (c.isalnum() or c in "._:-") for c in value)
 
 
@@ -75,7 +75,8 @@ def check_identity(value, path):
 
 
 def check_visit(value, path):
-    record(value, ("segment", "side", "mask", "gate"), path)
+    record(value, ("pass", "segment", "side", "mask", "gate"), path)
+    require(one_of(value["pass"], {"first", "retry", "unknown"}), path + ".pass")
     nullable(value["segment"], sint, path + ".segment")
     nullable(value["side"], lambda v: sint(v) and 0 <= v < 6, path + ".side")
     nullable(value["mask"], sint, path + ".mask")
@@ -190,7 +191,7 @@ def compare(left, right):
             return
         ea, eb = a["entries"], b["entries"]
         for i, (va, vb) in enumerate(zip(ea, eb)):
-            fields(f"{path}[{i}]", va, vb, ("segment", "side", "mask", "gate"))
+            fields(f"{path}[{i}]", va, vb, ("pass", "segment", "side", "mask", "gate"))
         if len(ea) != len(eb):
             shorter = a if len(ea) < len(eb) else b
             (different if shorter["coverage"] == "complete" else unknown).append(path + ".length")
@@ -280,8 +281,8 @@ def fixture():
         "query": {"p0": [0, 0, 0], "p1": [0, 0, 65536], "start_segment": 1,
                   "radius": 16384, "flags": 3},
         "visits": {"coverage": "complete", "entries": [
-            {"segment": 1, "side": 3, "mask": 6, "gate": "pass"},
-            {"segment": 2, "side": 0, "mask": 7, "gate": "pass"}]},
+            {"pass": "first", "segment": 1, "side": 3, "mask": 6, "gate": "pass"},
+            {"pass": "first", "segment": 2, "side": 0, "mask": 7, "gate": "pass"}]},
         "result": {k: {"value": v, "origin": "first"} for k, v in zip(
             RESULT_VALUES, ("object", 0, 2, -1, -1, [0, 0, 65536], [0, 0, 0]))},
         "ai_label": 2,
@@ -326,6 +327,10 @@ def self_test():
     case(lambda t: event(t)["query"].update(p0=[1, 0, 0]), "different", diff=".p0")
     case(lambda t: event(t).update(query=None), "incomplete", missing=".query.p0")
     case(lambda t: event(t)["visits"]["entries"].reverse(), "different", diff=".segment")
+    case(lambda t: event(t)["visits"]["entries"][0].update({"pass": "retry"}),
+         "different", diff=".pass")
+    case(lambda t: event(t)["visits"]["entries"][0].update({"pass": "unknown"}),
+         "incomplete", missing=".pass")
     case(lambda t: event(t)["visits"]["entries"][0].update(mask=2, gate="block"), "different", diff=".mask")
     case(lambda t: event(t)["visits"]["entries"].pop(), "different", diff=".length")
     case(lambda t: event(t)["visits"].update(coverage="prefix"), "incomplete", missing=".tail")
@@ -394,6 +399,7 @@ def self_test():
         lambda t: event(t).update(reach="skipped"),
         lambda t: event(t)["query"].update(radius=True),
         lambda t: event(t)["visits"]["entries"][0].update(side=6),
+        lambda t: event(t)["visits"]["entries"][0].update({"pass": "live"}),
         lambda t: event(t)["result"]["point"].update(value=None),
         lambda t: event(t)["result"]["hit_type"].update(value="no-hit"),
         lambda t: event(t)["source"].update(status="unverified-status"),

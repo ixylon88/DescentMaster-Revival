@@ -4788,3 +4788,30 @@ gate cases, seven identity observations, one tie label, four ledger
 witnesses). SVG rendered and visually inspected. No original runtime
 execution, private saves, port execution, new local C89 regression
 or production write authorization. CI reported independently.
+
+### D1 visibility observation records
+
+See [contract and retrospective audit ledger](../../docs/file-formats/D1_VISIBILITY_OBSERVATIONS.md).
+The comparator checks supplied bounded JSON observation-v1 records,
+not DGSS files or native save format. Python 3.12.16, Inkscape 1.4:
+
+```sh
+python3 modern/tools/verify_d1_visibility_observations.py --self-test
+python3 modern/tools/verify_d1_visibility_observations.py --example > example.json
+python3 modern/tools/verify_d1_visibility_observations.py --compare example.json example.json
+# Historical finding source recheck (detached files, tested)
+python3 modern/tools/verify_d1_retrospective_findings.py --source-files SOURCE_FILES
+# Full pinned checkout (not run in PR #288)
+python3 modern/tools/verify_d1_retrospective_findings.py --source SOURCE
+inkscape docs/research/figures/d1-visibility-observation-comparison.svg --export-filename=/tmp/d1-visibility-observation-comparison.png
+```
+
+Local PASS: 49 synthetic comparison/schema controls; generated JSON
+compared via the actual file-reader CLI, observed-equal. Status different,
+incomplete or incomparable is a valid report (exit 0); invalid JSON/schema
+returns 2. Source revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`,
+seven exact MAIN source paths and Git blob IDs in the retrospective
+verifier: PASS, 64 ordered anchors, 14 abstract checks. SVG rendered
+and visually inspected. Obtain original sources separately; no sources,
+private game data or runtime traces bundled. No original runtime, current
+port implementation audit, local full C89 rerun or save authorization.
