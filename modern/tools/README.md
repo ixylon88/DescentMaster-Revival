@@ -4760,3 +4760,31 @@ source regions, initialized robot row and selected field write sets.
 Both SVGs rendered and inspected. No general physics replay, full local
 C89 regression rerun, game or port execution, private inputs or change
 in production write eligibility. CI reported separately.
+
+### Restored visibility context
+
+See [contract](../../docs/file-formats/D1_RESTORED_VISIBILITY_CONTEXT.md).
+This independent read-only evidence checker supplements #286's FVI
+diagnostics and the restored-object-order tool. It verifies source
+anchors, classifies supplied possible WID masks and supplied identity
+observations, and checks abstract door-list bookkeeping. It does not
+simulate the game or process save files. Python 3.12.16, Inkscape 1.4:
+
+```sh
+# Exact selected MAIN files under this root (tested)
+python3 modern/tools/verify_d1_restored_visibility_context.py --source-files SOURCE_FILES
+# Full pinned checkout (not run in PR #287)
+python3 modern/tools/verify_d1_restored_visibility_context.py --source SOURCE
+inkscape docs/research/figures/d1-restored-visibility-context.svg --export-filename=/tmp/d1-restored-visibility-context.png
+```
+
+Source revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`;
+the verifier lists nine required file paths and Git blob SHA-1 IDs.
+Acquire exact original sources separately; no resources or source
+copies bundled. Expected result:
+`PASS: 9 pinned source blobs, 114 ordered source anchors, 78 abstract evidence witnesses`.
+Detached-source run passed locally (63 mask subsets, three explicit
+gate cases, seven identity observations, one tie label, four ledger
+witnesses). SVG rendered and visually inspected. No original runtime
+execution, private saves, port execution, new local C89 regression
+or production write authorization. CI reported independently.

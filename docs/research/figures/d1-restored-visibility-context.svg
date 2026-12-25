@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#334155"/></marker>
+    <style>
+      text { font-family: sans-serif; fill:#15243a; font-size:17px }
+      .heading { font-size:25px; font-weight:bold }
+      .label { font-size:20px; font-weight:bold }
+      .small { font-size:15px }
+      .box { stroke:#64748b; stroke-width:1.6 }
+      .arrow { stroke:#334155; stroke-width:2.2; fill:none; marker-end:url(#arrow) }
+      .dash { stroke-dasharray:6 6 }
+    </style>
+  </defs>
+  <rect width="1160" height="760" fill="#f8fafc"/>
+  <text x="34" y="46" class="heading">Sichtabfrage nach dem Laden: drei Beobachtungszeitpunkte</text>
+  <rect x="34" y="76" width="332" height="234" rx="14" class="box" fill="#e2e8f0"/>
+  <text x="54" y="111" class="label">S · Spielstand</text>
+  <text x="54" y="145">Objekt-Slots, Signaturen, Segmente</text>
+  <text x="54" y="178">Wände, aktive Türen, Trigger</text>
+  <text x="54" y="211">Seitentexturen und Wandnummern</text>
+  <text x="54" y="254" class="small">Gespeichert: Links vor dem Laden</text>
+  <text x="54" y="277" class="small">Nicht gespeichert: Render-Historie</text>
+  <rect x="414" y="76" width="332" height="234" rx="14" class="box" fill="#dbeafe"/>
+  <text x="434" y="111" class="label">R · Wiederhergestellt</text>
+  <text x="434" y="145">Basislevel + Seiten-Overlay</text>
+  <text x="434" y="178">Neu verknüpfte Objektketten</text>
+  <text x="434" y="211">Objekte, Wände, Türen geladen</text>
+  <text x="434" y="254" class="small">Geometrie und Bitmap-Flags:</text>
+  <text x="434" y="277" class="small">passende Spielressourcen nötig</text>
+  <rect x="794" y="76" width="332" height="234" rx="14" class="box" fill="#dcfce7"/>
+  <text x="814" y="111" class="label">Q · Erreichte FVI-Abfrage</text>
+  <text x="814" y="145">Aktuelle Objektidentität</text>
+  <text x="814" y="178">Aktuelle Segmentkette</text>
+  <text x="814" y="211">Aktuelle Seitenmaske (WID)</text>
+  <text x="814" y="254" class="small">Nur tatsächlicher Aufruf belegt</text>
+  <text x="814" y="277" class="small">Verlauf und Ergebnis vollständig.</text>
+  <path class="arrow" d="M366 191 H407"/>
+  <path class="arrow dash" d="M746 191 H787"/>
+  <text x="34" y="353" class="label">Normaler erreichter Frame: Beobachtungen können sich ändern</text>
+  <rect x="34" y="377" width="235" height="86" rx="11" fill="#e2e8f0" class="box"/>
+  <text x="151" y="407" text-anchor="middle" class="label">Rendern (optional)</text>
+  <text x="151" y="433" text-anchor="middle" class="small">Liste enthält Slot, keine Signatur</text>
+  <rect x="307" y="377" width="260" height="86" rx="11" fill="#fef3c7" class="box"/>
+  <text x="437" y="407" text-anchor="middle" class="label">Effekte · Türen</text>
+  <text x="437" y="433" text-anchor="middle" class="small">Trigger / Texturänderung</text>
+  <rect x="605" y="377" width="235" height="86" rx="11" fill="#fef3c7" class="box"/>
+  <text x="722" y="407" text-anchor="middle" class="label">Objektphase</text>
+  <text x="722" y="433" text-anchor="middle" class="small">Löschen · Bewegung · lokale KI</text>
+  <rect x="878" y="377" width="248" height="86" rx="11" fill="#dbeafe" class="box"/>
+  <text x="1002" y="407" text-anchor="middle" class="label">Globale KI</text>
+  <text x="1002" y="433" text-anchor="middle" class="small">nach Materialisierern</text>
+  <path class="arrow" d="M269 420 H299"/><path class="arrow" d="M567 420 H597"/><path class="arrow" d="M840 420 H870"/>
+  <text x="34" y="506" class="label">Zwei unabhängige Beispiele bei gleichen gespeicherten Zuordnungen</text>
+  <rect x="34" y="530" width="530" height="177" rx="12" fill="#fff" class="box"/>
+  <text x="54" y="560" class="label">Tür: Sichtgate kann wechseln</text>
+  <rect x="54" y="580" width="195" height="54" rx="9" fill="#dcfce7" class="box"/>
+  <text x="151" y="602" text-anchor="middle">Geöffnet-Flag: 7</text><text x="151" y="622" text-anchor="middle" class="small">Durchsicht erlaubt</text>
+  <path class="arrow" d="M249 607 H336"/>
+  <rect x="345" y="580" width="195" height="54" rx="9" fill="#fee2e2" class="box"/>
+  <text x="442" y="602" text-anchor="middle">Flag aus, opak: 2</text><text x="442" y="622" text-anchor="middle" class="small">Durchsicht blockiert</text>
+  <text x="54" y="668" class="small">Voraussetzung: erreichte Fläche und aktueller Zustand.</text>
+  <text x="54" y="690" class="small">Kein Nachweis einer vollständigen FVI-Strecke.</text>
+  <rect x="596" y="530" width="530" height="177" rx="12" fill="#fff" class="box"/>
+  <text x="616" y="560" class="label">Renderkandidat: Slot ist nicht Identität</text>
+  <rect x="616" y="580" width="195" height="54" rx="9" fill="#dbeafe" class="box"/>
+  <text x="713" y="602" text-anchor="middle">Slot 5 · Signatur 17</text><text x="713" y="622" text-anchor="middle" class="small">beobachtetes Objekt</text>
+  <path d="M811 607 H898" class="arrow dash"/>
+  <rect x="907" y="580" width="195" height="54" rx="9" fill="#fef3c7" class="box"/>
+  <text x="1004" y="602" text-anchor="middle">Slot 5 · Signatur 18</text><text x="1004" y="622" text-anchor="middle" class="small">anderes Objekt</text>
+  <text x="616" y="668" class="small">Fehlende frühere Signatur = unbekannte Historie,</text>
+  <text x="616" y="690" class="small">nicht automatisch ein defekter Spielstand.</text>
+  <text x="34" y="739" class="small">Gestrichelte Pfeile: Verlauf/Identität ohne passende Laufzeitbeobachtung nicht belegbar.</text>
+</svg>
