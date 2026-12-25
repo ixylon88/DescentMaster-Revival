@@ -11541,6 +11541,206 @@ effektiven Strahlursprünge, Segment-/Portalbedingungen und renderabhängigen
 Objektidentitäten separat qualifizieren; erst dann Verknüpfung mit
 dem gespeicherten Zustand.
 
+## Geometrische Voraussetzungen der KI-Sichtabfragen (PR #286)
+
+[PR #286](https://github.com/ixylon88/DescentMaster-Revival/pull/286)
+setzt den zustandsabhängigen Dispatch aus #285 fort. Wir verwenden die
+vorhandenen mathematischen Bausteine aus #174/#176 (Masken und Portale)
+sowie #247–#251 (Flächen-, Kanten- und Kugelkontakte, Beziehungen) weiter.
+Neu ist ihre Verknüpfung mit der **tatsächlich erreichten KI-Abfrage**
+und der Herkunft der zurückgegebenen Trefferfelder. Es ist bewusst
+keine vollständige FVI- oder Spielsimulation.
+
+### 1. Was der Roboter tatsächlich abfragt
+
+![Sichtabfrage mit getrenntem Ursprung, Ziel, Richtung und Treffer-Datensatz](figures/d1-fvi-query-provenance.svg)
+
+Quelle: [AI.C:993–1035](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L993-L1035),
+1831–1861. Mit Q=65536 übergibt die KI einen ausgewählten Ursprung
+(Gun oder Zentrum), dessen Startsegment, die **geteilte**
+Believed_player_pos als Endpunkt, Radius Q/4=16384,
+den eigenen Slot, keine Ignore-Liste und CHECK_OBJS | TRANSWALL.
+Bei Tarnung ist die Richtungsberechnung aus der lokalen Cloak-Schätzung
+nicht zwangsläufig auf denselben Endpunkt gerichtet. Bei der bereits
+erfassten Gun-Rückfalllogik (KI-19, [DOS #33](https://github.com/ixylon88/Descent/issues/33))
+kann sich außerdem der Ursprung ändern, ohne dass der zuvor gebildete
+Vektor neu berechnet wird.
+
+| Abfrage | Radius (roh) | Objekte | Wand / Ergebnis |
+| --- | ---: | --- | --- |
+| Roboter-Sicht | 16384 | ja | TRANSWALL; kein Treffer oder Treffer des echten Spielers, danach FOV |
+| Allgemeine Objekt-Sicht | 16 | bei Homing/Explosion nein | TRANSWALL; HIT_NONE genügt |
+| Roboter-Mündung | 0 | ja | TRANSWALL; HIT_NONE und aufgelöstes Segment |
+| Spielerphysik | gespeicherte Größe | ja | andere Flags, Segmentliste |
+
+Quellen: LASER.C:419–483, PHYSICS.C:728–740, FVI.C:1055–1095.
+Die Roboter-Wandpaarung ist aktiv, also entfällt der Radius nicht
+wie beim früheren Feuerballbeispiel. Die Wand-Radiusnullsetzung
+bei entsprechend deaktiviertem Paar erfolgt erst nach Objektprüfung.
+
+### 2. Segmentzuordnung ist keine Sichtbarkeitsprüfung
+
+GAMESEG.C:915–1020 sucht vom Startsegment über negative
+Seitenabstände und mögliche Kinder; danach gegebenenfalls über alle
+Segmente. Die Suche prüft nicht die Passierbarkeit einer Tür.
+Bei geringem Stack kann sie sogar ein Segment ohne Punktprüfung
+zurückgeben. FVI prüft daraufhin in FVI.C:895–908 erneut die
+Center-Maske mit Radius null. Scheitert diese Prüfung, folgt
+HIT_BAD_P0; die eigentliche Abfrage hat noch nicht begonnen.
+
+Für inward-Normale und signierten Abstand d gelten wie bisher
+die Center- und Face-Schwellen:
+
+    Center: d < -250
+    Face:   d - r < -250
+
+Bei r=16384 wird ein Face-Bit folglich erst bei d<16134 gesetzt.
+Bei d=16134 nicht. Ein zugelassenes Zentrum kann also bereits einen
+Radiuskandidaten erzeugen. Das Endface bestimmt die Auswahl, ein
+zusätzlich gesetztes Startface den Sonderpfad. Der Sonderpfad-Schalter
+ist bemerkenswerterweise global (FVI.C:559–616, PHYSICS.C:597):
+Ein zuvor erreichter Physikaufruf setzt ihn aus dem dortigen Objekttyp,
+der KI-Aufruf selbst nicht. Das ist zunächst eine Reihenfolgeabhängigkeit
+des Quelltexts, keine gemessene FPS-Auswirkung.
+
+Bei einem erreichten geometrischen Kontakt genügt WID_FLY; oder
+genau WID=6 mit TRANSWALL. Letzteres prüft **nicht** das individuelle
+Texelpixel. Erst bei TRANSPOINT ohne TRANSWALL wird insbesondere
+die UV-/Bitmap-Abfrage erreicht (FVI.C:1149–1187,1432–1462;
+WALL.C:175–260). Die rekursive Suche behält die ursprünglichen
+Endpunkte. Die frühere 100er-Besuchsgrenze ([DOS #7](https://github.com/ixylon88/Descent/issues/7))
+bleibt eine bedingte Quellenfrage, keine bereits realisierte
+Fehlerhäufigkeit. Auch die Root-Kind-Sentinel-Besonderheit aus #176
+bleibt unverändert.
+
+### 3. Welche Objekte können überhaupt blockieren?
+
+FVI.C:1055–1092 prüft vor den Wänden die verketteten Live-Slots des
+jeweils besuchten Segments. Selbstobjekt, zum Löschen markierte Slots,
+Ignore-Liste und geordnete Waffenverwandtschaft können einen Kandidaten
+ausschließen, ebenso die Kollisionsmatrix. Besonders interessant:
+Bei Roboter gegen Roboter werden die Kugeln nur geprüft, wenn **beide**
+Roboter-Ressourcen attack_type ungleich null haben. Ein Fernkampfroboter
+ignoriert daher bei dieser Objektprüfung andere Roboter, auch wenn sie
+zwischen ihm und dem Spieler liegen. Die initiale Matrix schaltet für
+Roboter Wand, Roboter, Spieler, Waffe und Kontrollzentrum frei
+(COLLIDE.C:1978–2033). Eine sichtbare Grafik ist keine Garantie für
+einen erreichten Kollisionskandidaten.
+
+Für einen Nahkampf-Quellroboter wird der Query-Radius auf drei Viertel
+reduziert, für einen Nahkampf-Zielroboter dessen gespeicherte Größe
+ebenfalls separat auf drei Viertel. Erst dann addiert FVI die beiden
+Radien (FVI.C:1067–1082,835–849). Nicht die gespeicherten
+Größen beider Objekte addieren! Die ursprünglichen
+Festkomma-Zwischenprodukte bleiben gesonderte Voraussetzungen.
+
+### 4. Zwei exakte geometrische Fehlerzeugen
+
+![Eintritt am Start und erst hinter dem endlichen Strahlende](figures/d1-fvi-finite-sphere-witnesses.svg)
+
+PR #249 hat die numerische Mehrdeutigkeit der Kugelprüfung bereits
+untersucht. In #286 qualifizieren wir die Folgen in einem engeren
+analytischen Spezialfall, ohne die damalige allgemeine Geometrie zu
+duplizieren. Alle Längen sind hier ganzzahlig in Welteinheiten:
+A=(0,0), B=(M,0), Kugelmittelpunkt S=(s,h), effektiver Radius R,
+wobei h<R und k²=R²−h² eine exakte ganzzahlige Wurzel besitzt.
+
+    t = s − k
+    Vorprüfung: s <= M + R
+    Q = 65536
+    Wurzeloperand = k² Q → fix_sqrt liefert kQ
+
+Der Abstand zum nächsten Punkt der **endlichen** Strecke ist unabhängig
+davon h² + max(0,s−M)² im Quadrat (für s>=0). Damit können wir die
+geometrische Existenz eines Kontakts ohne historische
+Normalisierungs-/Rundungsunsicherheit prüfen.
+
+- FVI-01: M=2, s=1, h=0, R=1. Eintritt t=0, der weitere Weg
+  verläuft durch die Kugel. FVI schreibt den korrekten Startpunkt,
+  gibt aber 0 zurück. Der Aufrufer verwirft 0 als „kein Treffer“.
+- FVI-02: M=2, s=6, h=4, R=5. Vorprüfung 6<=7 gilt;
+  k=3, t=3>M=2. Kleinster quadrierter Abstand 32>25.
+  Die endliche Strecke liegt vollständig außerhalb. Historisch wird
+  trotzdem der Startpunkt und der Rohwert 1 zurückgegeben.
+  Dies ist kein Rundungsproblem.
+
+Beide Zweige waren in #249 dokumentiert; nun existieren konkrete
+exakte Zeugen und getrennte DOS-Issues. Keine Behauptung, dass gerade
+diese Ressourcen-/Levelgeometrie im Originalspiel vorkommt.
+Tangentengrenze, echte Startüberlappung und Wegbewegung müssen bei
+einer Korrektur gesondert behandelt werden.
+
+### 5. Herkunft des Trefferergebnisses
+
+Die KI akzeptiert HIT_NONE oder HIT_OBJECT mit dem echten
+Spielerslot. Sie prüft dabei nicht hit_seg. Erst dann folgt
+dot > field_of_view − (Overall_agitation << 9); Gleichheit ergibt 1,
+strikt größer 2, nicht akzeptierter Treffer 0 (AI.C:1016–1035).
+Hit_pos kann später in den Homing-Feuerzweig eingehen (2679–2684).
+Ein HIT_NONE mit ungelöstem Segment ist historisch möglich; das
+Sichtlabel ist daher weder ein Pixelnachweis noch ein
+vollständiger räumlicher Beweis.
+
+Die FVI-Resultatstruktur enthält getrennt Typ, Punkt, Segment,
+Wandseite, Wandseitensegment, Normale, Objekt und Segmentliste.
+Das Segment der Wandseite ist nicht notwendigerweise das Segment
+des Trefferpunkts. Bei der Tiefensuche bleibt das strikte
+Distanzminimum maßgeblich; ein späterer weiter entfernter Treffer
+darf den Datensatz des Siegers nicht teilweise austauschen.
+Ein Radius-null-Retry hat ebenfalls getrennte Herkunft der Felder.
+
+| Befund | Quelle / Einordnung | DOS |
+| --- | --- | --- |
+| FVI-01 | FVI.C:676–724,1082–1092: Startkontakt liefert Null; präzisiert #249. | [#34](https://github.com/ixylon88/Descent/issues/34) |
+| FVI-02 | FVI.C:682–720: Nachende-Eintritt liefert Startpunkt-Sentinel; präzisiert #249. | [#35](https://github.com/ixylon88/Descent/issues/35) |
+| FVI-03 | FVI.C:530–557,568–616: gescheiterte Geradenparameter werden trotzdem konsumiert (bereits #248). Exakt parallel bzw. antiparallel erzeugt Kreuzprodukt null. | [#38](https://github.com/ixylon88/Descent/issues/38) |
+| FVI-04 | FVI.C:1166–1212,1228–1260,988–1001: verliert rekursiver Wandtreffer B, werden Normale und Objektindex gerettet, nicht aber Wandseite und Wandseitensegment. Der nähere Punkt A kann somit andere Seitenidentität tragen. Bedingter Quellenbefund, konkrete erreichbare Mine offen. | [#36](https://github.com/ixylon88/Descent/issues/36) |
+| FVI-05 | FVI.C:918–944,988–1001: Radius-null-Retry kann Punkt/Segment ersetzen, der alte Typ bleibt; globale Metadaten und Besuchsliste werden nicht vollständig isoliert. Frühere Typ-Beobachtung aus #174, hier Datensatzvertrag. Konkrete abweichende erste/zweite Suche nicht als Originalspieltest belegt. | [#39](https://github.com/ixylon88/Descent/issues/39) |
+| FVI-06 | FVI.C:895–908, PHYSICS.C:553–565,728–773: HIT_BAD_P0 lässt angeforderte Segmentliste und Anzahl ungesetzt, die Spielerphysik kann sie anschließend konsumieren. Vorausgehende Positionsreparatur kann den Fall verhindern; kein beobachteter Absturz. | [#37](https://github.com/ixylon88/Descent/issues/37) |
+
+FVI-03 besitzt einen synthetischen geometrischen Zeugen:
+rechteckige Fläche x=0, y/z in [0,4], Start (Q/8,−1 Rohwert,Q),
+Ende (Q/8,−1 Rohwert,2Q), Radius Q/4. Center-Toleranz wird erfüllt,
+x-Face-Bit an beiden Enden gesetzt, Projektion liegt außerhalb der
+Kante y=0 parallel zur Bewegung. Der Linienlöser meldet Fehlschlag,
+ohne Parameter zu setzen. Eine Ausführung unbestimmter Werte ist
+kein Bestandteil der Prüfung.
+
+Alle sechs DOS-Issues sind mit bug und erwartetem Fix-PR gegen
+patch15a dokumentiert und mit dem
+[Win64-Audit #178](https://github.com/ixylon88/Descent-Win64/issues/178#issuecomment-8072735335)
+wechselseitig verbunden. Das sind sechs getrennte Vertragsfehler,
+nicht sechs beobachtete Spielabstürze. Die früheren DOS-Issues #7 und
+#33 bleiben eigenständig und erhielten die neuen Forschungslinks.
+Keine aktuelle Win64-Fehlerdiagnose ohne Untersuchung des Ports.
+
+### 6. Nachweis und nächster Schritt
+
+Python 3.12.16: 4745 endliche Diagnoseprüfungen, davon 16 exakte
+Wurzelprüfungen, 4099 Kontrollfälle, 136 Startkontakt- und 389
+Nachende-Zeugen, 2 explizite Geometriebeispiele, 45 AI-Labels,
+48 WID-Labels, 4 Roboterpaar-, 3 Parallelkanten- und 3 abstrakte
+Datensatzprüfungen. Standalone und Detached-Source-Modus PASS.
+Elf gepinnte Git-Blobs aus der historischen Revision
+`f6fb1c30a06725b403dfa7db4b251ecea1c3efc1` lokal abgeglichen,
+30 geordnete Quellenabschnitte, initiale Roboter-Kollisionszeile und
+ausgewählte Feldschreibmengen geprüft. Beide SVG gerendert und betrachtet.
+Keine vollständige historische Checkout-Prüfung, keine erneute lokale
+C89-Gesamtregression, keine Originalspiel- oder Portausführung,
+keine privaten Save-Daten. CI separat. Keine produktive Änderung
+oder neue Schreibfreigabe. Die Zeugen für Resultat-Herkunft sind
+bewusst bereits qualifizierte abstrakte Ergebnisse, keine vollständigen
+geometrischen Traversierungen.
+
+[Technischer Vertrag](../file-formats/D1_AI_FVI_VISIBILITY_CONTRACT.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-ai-fvi-visibility-contract).
+
+**Nächster Schritt:** die räumlich und zeitlich qualifizierte Sichtabfrage
+an die tatsächliche Identität und Historie von Objekt-Slots, Ressourcen,
+Türzuständen und rekonstruierten Segmentketten koppeln. Dabei trennen wir
+unbekannte Laufzeithistorie von einer tatsächlich ungültigen
+Referenz im Spielstand.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
