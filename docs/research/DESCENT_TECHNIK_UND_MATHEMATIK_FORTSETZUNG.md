@@ -11398,6 +11398,149 @@ Dispatch-Qualifikation (inkl. Erreichbarkeit der getrennten
 Sicht-/Render- und Vektorverbraucher) vor weiteren
 Snapshot-Schlussfolgerungen.
 
+## Zustandsabhängige Erreichbarkeit von KI, Sicht und Rendern (PR #285)
+
+[PR #285](https://github.com/ixylon88/DescentMaster-Revival/pull/285) knüpft
+an die Zeit- und Vektorgrenzen aus PR #283 an. Nicht jedes mathematisch
+auffällige gespeicherte Feld wird im nächsten Schritt tatsächlich verwendet.
+Umgekehrt kann eine vermeintlich reine Anzeigephase Zustand für spätere
+Verbraucher erzeugen. Das ist zunächst eine Frage der Erreichbarkeit,
+nicht der vollständigen Simulation.
+
+![Die getrennten Render-, Objekt-, lokalen KI- und Awareness-Pfade](figures/d1-dispatch-reachability.svg)
+
+### 1. Die verschiedenen Phasen
+
+In MAIN/GAME.C:3969–4046 liegt der optionale Renderaufruf vor der neuen
+FrameTime und dem GameTime-Inkrement. Eine bereits laufende Fluchtsequenz
+kehrt vor dem normalen Objektbesuch zurück; Demo-Wiedergabe hat ihren
+eigenen Pfad. Entsteht im normalen Objektbesuch eine Fluchtsequenz,
+werden Fuelcen und globale Awareness anschließend ebenfalls übersprungen.
+
+Die normale Objektschleife (OBJECT.C:2034–2069) prüft den jeweiligen Slot
+erst bei dessen Besuch; gelöschte oder zuvor als tot markierte Slots
+werden nicht besucht. Der höchste Slotindex kann sich im Durchlauf
+ändern. Ein neu erzeugter Roboter bekommt also nicht automatisch eine
+lokale KI-Runde im selben Frame.
+
+| Erreichter Zustand | Morph | Lokale KI | Bewegungsdispatch | Globale Awareness, falls Phase erreicht |
+| --- | --- | --- | --- | --- |
+| CT_AI, ungesperrt, intern Skip | nein | Eintritt mit frühem return | bei gültigem Zustand möglich | stärkere Nachricht möglich |
+| CT_AI, Roboter suspendiert | nein | nein | nein | weiterhin möglich |
+| CT_MORPH, suspendiert, Morph beendet | ja | nein | nein | bei neuem CT_AI möglich |
+| CT_MORPH, Kontext fehlt, ungesperrt | markiert tot | trotzdem Eintritt (KI-21) | Tot-Guard, sofern normale Rückkehr | eigener späterer CT_AI-Test |
+| Demo oder frühes Endlevel | kein normaler Besuch | nein | nein | kein normaler Pass |
+
+Die lokale Lifetime-Regel steht vor dem Control-Switch, die Prüfung auf
+Ablauf erst danach. CT_MORPH fällt absichtlich in CT_AI durch;
+SUSP_ROBOTS kehrt erst nach Morph aus der Objektfunktion zurück.
+Ein return *innerhalb* do_ai_frame ist dagegen keine Rückkehr aus
+object_move_one. Der spätere globale Pass verarbeitet Nachrichten und
+prüft CT_AI und streng stärkere Awareness im dann vorliegenden Zustand
+(AI.C:3637–3649, 3732–3742). Er prüft nicht erneut Skip, Suspension
+oder Tot-Flag. Das sind getrennte Verbraucher.
+
+### 2. Die Sichtabfrage im lokalen KI-Besuch
+
+Skip-COUNT kehrt vor den lokalen Uhren zurück (AI.C:2703–2725).
+Die Auswahl einer Gun-Position (bei next_fire <= 0, Distanz < 200Q,
+Gun-Anzahl > 0 und Fernangriff) ist noch keine Sichtabfrage.
+Agitation und Pfaderzeugung, die Materializer-Abkürzung mit dem
+vorgegebenen Sichtwert 1 sowie ein besonderer Multiplayer-Return beim
+toten Spieler können die späteren Phasen umgehen (2775–2949).
+Die Awareness-Abnahme liegt vor Boss und Zeitscheibe.
+
+Mit Q=65536, D der *am Gate* verwendeten Distanz, S der seit Verarbeitung
+vergangenen Zeit nach früheren Produzenten, L niedriger Awareness und E
+der Kombination STATION + FOLLOW_PATH + nicht am Hide-Segment gilt
+für die normale, nicht debug-umgangene Zeitscheibe (3023–3046):
+
+```
+skip = L und (
+    (D > 250Q und S <= 2Q)
+    oder (nicht E und (
+        (D > 150Q und S <= Q)
+        oder (D > 100Q und S <= Q/2)
+    ))
+)
+```
+
+Die Ausnahme für Station-Roboter hebt **nicht** das äußerste Limit auf.
+An den exakten Distanzschwellen gilt >, an den Zeitschwellen <=.
+Der Superboss berechnet die Sicht bereits vorher (3001); daher kann er
+trotz späterem Skip bereits die geteilte Tarnschätzung, Sounds oder
+time_player_seen beeinflusst haben. Beim gewöhnlichen Boss existiert
+dieser obligatorische Aufruf nicht.
+
+Die 17 direkten Aufrufstellen von compute_vis_and_vec sind im
+[technischen Vertrag](../file-formats/D1_DISPATCH_REACHABILITY.md#visibility-memo-inventory)
+vollständig inventarisiert: Superboss, Brain, CHASE, RUN_FROM, FOLLOW_PATH,
+HIDE, STILL, gemeinsames Ende (3388) und spätere aktuelle Zustände.
+Ein frischer Aufruf kann vor einem frühen Return liegen; sobald der
+gemeinsame Endaufruf erreicht ist, sind spätere Aufrufe nur noch memoized.
+Der Flag wird pro lokalem Besuch initialisiert. Somit gibt es bei regulärer
+Rückkehr **höchstens eine frische Sichtberechnung pro KI-Besuch**,
+nicht unbedingt eine pro Objekt oder Frame. Das sagt noch nichts über
+FVI-Erfolg oder geometrisch tatsächlich erreichbare Sicht aus.
+
+### 3. Rendern und FPS
+
+Die Kandidatenliste (RENDER.C:809–872) wird vor der eigentlichen
+render_object-Entscheidung ergänzt. Viewer, RT_NONE oder ein Self-Link
+können daher einen Kandidaten ohne eigentlichen Draw ergeben.
+Polygone und Morphs nutzen unterschiedliche Draw-Verbraucher;
+die Gefahrenerkennung beim Roboterpolygon ist keine KI-FVI-Prüfung
+(OBJECT.C:737–762, 839–900). Auch Texture-Override und Cloak-Phase sind
+getrennte Bedingungen (640–675, 532–593).
+
+Ein erfolgreicher In-Level-Thumbnail-Render beim Speichern (STATE.C:647)
+erfolgt vor GameTime-Serialisierung und vor dem Abschließen der Morphs.
+Render_frame erhöht FrameCount auch im Endlevel (RENDER.C:1686–1690,
+1756–1764). Bei gleicher Simulationszeit können daher 0, 1, 2 Renderaufrufe
+oder ein zusätzlicher Thumbnail-Aufruf unterschiedliche Phasen
+(objnum XOR FrameCount) & 3 für die KI ergeben (AI.C:2777, 3505).
+Dies ist eine belegte historische Kopplung, keine FPS-Messung oder
+pauschale Behauptung über Win64. Sie ergänzt
+[Win64 #141](https://github.com/ixylon88/Descent-Win64/issues/141#issuecomment-8072059969).
+
+### 4. Neue eigenständige historische Befunde
+
+| Befund | Quelle / Einordnung | DOS / Win64 |
+| --- | --- | --- |
+| KI-19: inkonsistenter Ursprung | AI.C:993–1035, 1854–1861. Bei außerhalb der Mine liegendem Gun-Ursprung ändert sich der Ray-Ursprung, die zuvor normalisierte Richtung für Dot/FOV bleibt. Axiales Modell: Gun=2Q, Zentrum=0, Ziel=Q; die Richtungen haben entgegengesetzte Vorzeichen. Kein Beleg einer konkreten Mine oder FVI-Reproduktion. | [#33](https://github.com/ixylon88/Descent/issues/33) / [#156](https://github.com/ixylon88/Descent-Win64/issues/156#issuecomment-8072062355) |
+| KI-20: fehlender Morphkontext beim Zeichnen | MORPH.C:152–168, 455–469, 544–564; Release-Assert ist laut LIB/ERROR.H:93–101 und MISC/ERROR.C:119–125 keine Laufzeitbarriere. Bedingter ungültiger Zugriff; kein beobachteter Absturz. | [#31](https://github.com/ixylon88/Descent/issues/31) / [#176](https://github.com/ixylon88/Descent-Win64/issues/176) |
+| KI-21: terminaler Morph besucht noch KI | MORPH.C:326–339, OBJECT.C:1939–1950. Kein Datensatz markiert tot, doch ohne Suspension gelangt der Dispatch noch zur lokalen KI. Folgen hängen vom Zustand ab; normales Morph-Fallthrough bleibt beabsichtigt. | [#32](https://github.com/ixylon88/Descent/issues/32) / [#176](https://github.com/ixylon88/Descent-Win64/issues/176) |
+| KI-22: Sentinellesen im Debug-Renderer | RENDER.C:886–900, 1158, 1837–1844; SEGMENT.H:150–151. Nur bei abgeschaltetem window_check im alternativen Debug-Pfad kann der negative Kindindex vor der Türprüfung gelesen werden. NDEBUG setzt window_check fest auf 1. Kein belegter Retail-Spielbug und keine beobachtete Debug-Reproduktion. | [#30](https://github.com/ixylon88/Descent/issues/30) / [#176](https://github.com/ixylon88/Descent-Win64/issues/176#issuecomment-8072060866) |
+
+Alle DOS-Issues tragen bug und nennen die gezielte Qualifikation für
+patch15a. KI-22 ist Debug-Wartung, kein bestätigter 1.5a-Retail-Blocker.
+Die Win64-Links sind Auditaufgaben, keine Diagnose des aktuellen Ports.
+Keine Änderung an den historischen Branches oder am Spielstandformat.
+
+### 5. Nachweis und nächster Schritt
+
+Python 3.12.16: 470 endliche Diagnoseprüfungen (396 Grenzwertkombinationen,
+12 Memo-Prüfungen, 32 äußere Phasenprüfungen, 8 Objekt- und 5 Renderzeugen,
+16 Renderphasen und 1 Richtungszeuge), zehn ausgewählte historische
+Blob-Dateien lokal anhand des gepinnten Git-Trees verifiziert, alle 17
+Sichtaufrufstellen und ausgewählte geordnete Quellanker geprüft.
+Separater Standalone-Modus bestanden; SVG gerendert und betrachtet.
+Das Werkzeug ist keine Engine-Simulation und testet qualifizierte
+Operanden bzw. ausgewählte abstrakte Fälle, nicht alle erreichbaren
+Spielzustände. Kein vollständiger historischer Checkout, keine erneute
+C89-Gesamtregression, keine DOS/Win64-Originalausführung oder privaten
+Spielstände in diesem Schritt. Kein Produktionscode und keine neue
+Schreibfreigabe. CI wird getrennt ausgewiesen.
+
+[Technischer Vertrag](../file-formats/D1_DISPATCH_REACHABILITY.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-state-dependent-dispatch-reachability).
+Pinnung: Originalrevision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`.
+
+**Nächster Schritt:** die tatsächlich erreichten Geometrie-/FVI-Verbraucher,
+effektiven Strahlursprünge, Segment-/Portalbedingungen und renderabhängigen
+Objektidentitäten separat qualifizieren; erst dann Verknüpfung mit
+dem gespeicherten Zustand.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

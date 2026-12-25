@@ -4710,3 +4710,27 @@ local historical checkout, `--source SOURCE` and 18 earlier source
 replays were unavailable/not rerun. No historical source/data committed.
 No actual game, port, Windows/DOS or private-input execution; C89
 research predicates never grant new production write authorization.
+
+### D1 state-dependent dispatch reachability
+
+See [contract](../../docs/file-formats/D1_DISPATCH_REACHABILITY.md).
+Standalone Python 3.12.16 source/order and finite diagnostic checks:
+
+```sh
+python3 modern/tools/verify_d1_dispatch_reachability.py
+# Optional: exact historical source files, paths relative to root
+python3 modern/tools/verify_d1_dispatch_reachability.py --source-files SOURCE_FILES
+# Optional: full pinned historical Git checkout (not run in PR #285)
+python3 modern/tools/verify_d1_dispatch_reachability.py --source SOURCE
+inkscape docs/research/figures/d1-dispatch-reachability.svg --export-filename=/tmp/d1-dispatch-reachability.png
+```
+
+Source revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`. The ten
+required exact blob paths/hashes are in the verifier. Detached-source
+mode and standalone mode passed locally: 470 finite diagnostic checks,
+ten source hashes (matched to the pinned historical Git tree), 17 direct
+local memo call sites, selected ordered source anchors. Rendered and
+inspected SVG. The verifier is deliberately independent of the C89
+production and research checks. No full C89 regression rerun, game
+execution, private saves, port execution or source replay; no new
+write authorization. Source checks never compile historical files.
