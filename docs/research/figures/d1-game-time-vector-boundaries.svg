@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="570" viewBox="0 0 1160 570">
+  <title>Getrennte Zeitgeber und Vektorgrenzen</title>
+  <desc>Spieluhr, Spielerstatistik und Hardware-Zeitgeber sind getrennt. Auch nach qualifizierter Zeitrechnung bleiben Vektorgrenzen zu prüfen.</desc>
+  <rect width="1160" height="570" rx="14" fill="#f7fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="32" y="40" font-weight="bold" font-size="25">GameTime: Lebensdauer und bedingte Tarndrift</text>
+    <g font-size="15">
+      <rect x="32" y="64" width="348" height="92" rx="9" fill="#e1eff9" stroke="#4686b4"/>
+      <text x="48" y="90" font-weight="bold">Hardware-Referenz</text>
+      <text x="48" y="113">PIT-Stempel → FrameTime</text>
+      <text x="48" y="137">reset_time(): nur Referenzstempel</text>
+      <rect x="406" y="64" width="348" height="92" rx="9" fill="#e5f4e8" stroke="#438457"/>
+      <text x="422" y="90" font-weight="bold">Spieluhr G (DGSS)</text>
+      <text x="422" y="113">G → G + F; Restore ersetzt G</text>
+      <text x="422" y="137">Levelstart ist kein G-Reset</text>
+      <rect x="780" y="64" width="348" height="92" rx="9" fill="#f4ead9" stroke="#ac813d"/>
+      <text x="796" y="90" font-weight="bold">Spielerstatistik</text>
+      <text x="796" y="113">vor neuer F-Berechnung</text>
+      <text x="796" y="137">Sekunden und Stunden getrennt</text>
+      <text x="32" y="190" font-weight="bold" font-size="18">Mathematische Grenze ab G = 0 (akkumulierte Simulationszeit)</text>
+      <line x1="48" y1="226" x2="1092" y2="226" stroke="#233f54" stroke-width="2"/>
+      <line x1="48" y1="217" x2="48" y2="235" stroke="#233f54" stroke-width="2"/>
+      <line x1="570" y1="208" x2="570" y2="240" stroke="#ae4c40" stroke-width="3"/>
+      <line x1="1092" y1="217" x2="1092" y2="235" stroke="#233f54" stroke-width="2"/>
+      <path d="M48 226 H568" stroke="#438457" stroke-width="6"/>
+      <path d="M573 226 H1092" stroke="#aab4bf" stroke-width="4" stroke-dasharray="8 5"/>
+      <text x="48" y="257">0 s</text>
+      <text x="570" y="257" text-anchor="middle" fill="#9b3930" font-weight="bold">32768 s · 9 h 6 min 8 s</text>
+      <text x="1092" y="257" text-anchor="end">65536 s</text>
+      <text x="570" y="279" text-anchor="middle">Vorzeichengrenze; rechts nur Bitmusterillustration, kein Laufzeitnachweis</text>
+      <text x="32" y="327" font-size="18" font-weight="bold">Erreichte lokale Tarndrift: getrennte Rechenbedingungen</text>
+      <g text-anchor="middle">
+        <rect x="32" y="346" width="190" height="78" rx="8" fill="#e1eff9" stroke="#4686b4"/>
+        <text x="127" y="373" font-weight="bold">Zeit</text><text x="127" y="396">d = G − T; s = 8d</text>
+        <rect x="262" y="346" width="190" height="78" rx="8" fill="#e5f4e8" stroke="#438457"/>
+        <text x="357" y="373" font-weight="bold">Normierter Draw</text><text x="357" y="396">−Q ≤ u ≤ Q</text>
+        <rect x="492" y="346" width="190" height="78" rx="8" fill="#f4ead9" stroke="#ac813d"/>
+        <text x="587" y="373" font-weight="bold">Position</text><text x="587" y="396">P′ = P + ⌊us/Q⌋</text>
+        <rect x="722" y="346" width="190" height="78" rx="8" fill="#f4ead9" stroke="#ac813d"/>
+        <text x="817" y="373" font-weight="bold">Subtraktion</text><text x="817" y="396">D = P′ − O</text>
+        <rect x="952" y="346" width="176" height="78" rx="8" fill="#f4ead9" stroke="#ac813d"/>
+        <text x="1040" y="373" font-weight="bold">Quick-Norm</text><text x="1040" y="396">abs und Summe</text>
+      </g>
+      <g stroke="#526879" fill="#526879" stroke-width="2">
+        <path d="M222 385h32m0 0-7-5m7 5-7 5"/>
+        <path d="M452 385h32m0 0-7-5m7 5-7 5"/>
+        <path d="M682 385h32m0 0-7-5m7 5-7 5"/>
+        <path d="M912 385h32m0 0-7-5m7 5-7 5"/>
+      </g>
+      <rect x="32" y="447" width="1096" height="91" rx="8" fill="#fff" stroke="#bfcbd4"/>
+      <text x="48" y="473" font-weight="bold">Exakter Sicherheitsabstand für alle Draws pro Komponente: L+s ≤ P ≤ H−s</text>
+      <text x="48" y="496">Bei s = 2 147 483 640 verbleiben nur [−8, 7] Rohwerteinheiten. Ein konkreter Draw kann außerhalb sicher sein.</text>
+      <text x="48" y="519">Ohne Drift bleiben Subtraktion und Quick-Norm trotzdem erreicht. Kein globales Snapshot-Ausschlusskriterium.</text>
+    </g>
+  </g>
+</svg>

@@ -823,6 +823,8 @@ def main():
             clock_matrix(folder/'ai.so')
             timestamp_matrix(folder/'ai.so')
             boss_clock_matrix(folder/'ai.so')
+            from verify_d1_clock_vector_boundaries import matrix as clock_vector_matrix
+            clock_vector_matrix(folder/'ai.so', folder/'math.so')
         if built:  # CI separately runs the full streaming-positions suite.
             for test in (portal_self_test,boss_self_test,ai_index_self_test,morph_state_self_test):
                 test(exe)

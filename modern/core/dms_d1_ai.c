@@ -140,6 +140,24 @@ static int sub32(long a, long b, long *out)
     return 1;
 }
 
+int dms_d1_game_time_step(long now, long frame, long *out)
+{
+    if (!out || frame < 0L || frame > DMS_D1_AI_FRAME_MAX) return 0;
+    return add32(now, frame, out);
+}
+
+int dms_d1_ai_relative_vector(const long target[3], const long origin[3],
+    long out[3])
+{
+    long result[3];
+    unsigned int j;
+    if (!target || !origin || !out) return 0;
+    for (j = 0U; j < 3U; ++j)
+        if (!sub32(target[j], origin[j], &result[j])) return 0;
+    for (j = 0U; j < 3U; ++j) out[j] = result[j];
+    return 1;
+}
+
 int dms_d1_ai_center(const long points[], unsigned int count, long out[3])
 {
     unsigned int i, j;
