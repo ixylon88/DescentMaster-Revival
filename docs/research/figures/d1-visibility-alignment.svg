@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660" role="img" aria-labelledby="title desc">
+  <title id="title">Eindeutige Zuordnung der Sichtbeobachtungen</title>
+  <desc id="desc">Ein externer Versuchsplan bindet beobachtete Eingaben und Zeugen für Objektlebenszeiten an gemeinsame Anker. Native DOS- und Win64-Zähler sind keine Anker. Fehlende Beobachtungen bleiben unbekannt.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9Z" fill="#435469"/></marker>
+    <style>text{font-family:sans-serif;fill:#15283d;font-size:17px}.title{font-size:25px;font-weight:bold}.b{font-weight:bold}.small{font-size:14px}.arrow{fill:none;stroke:#435469;stroke-width:2;marker-end:url(#arrow)}.trace{fill:none;stroke:#5077a0;stroke-width:2;stroke-dasharray:6 5;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect x="1" y="1" width="998" height="658" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="34" y="40" class="title">Identität und Zeit: gemeinsamer Plan, native Beobachtungen</text>
+  <rect x="142" y="61" width="716" height="94" rx="10" fill="#e2e8f0" stroke="#9ba9b9"/>
+  <text x="500" y="85" text-anchor="middle" class="b">Externer Versuchsplan</text>
+  <text x="500" y="108" text-anchor="middle">Fall · Ressourcen · Startzustand · Profil · Schritt / Anker</text>
+  <text x="500" y="132" text-anchor="middle" class="small">Erwartete Eingaben und ggf. festes dt; vorab zugewiesene logische Identität</text>
+  <path class="trace" d="M340 155 V187"/>
+  <path class="trace" d="M660 155 V187"/>
+  <rect x="34" y="188" width="446" height="135" rx="10" fill="#edf5ff" stroke="#7ea1c4"/>
+  <rect x="520" y="188" width="446" height="135" rx="10" fill="#edf5ff" stroke="#7ea1c4"/>
+  <text x="257" y="213" class="b" text-anchor="middle">DOS · native Lebenszeit</text>
+  <text x="743" y="213" class="b" text-anchor="middle">Win64 · native Lebenszeit</text>
+  <text x="55" y="244">Slot 7 · Signatur 37 · Generation D</text>
+  <text x="541" y="244">Slot 21 · Generation W · keine Signatur</text>
+  <text x="55" y="269">FrameCount: 900 · dt: 1092</text>
+  <text x="541" y="269">Updatezähler: 12 · dt: 1092</text>
+  <text x="55" y="298" class="small">Eigene Epoche, Eingabe- und Kontextnachweise</text>
+  <text x="541" y="298" class="small">Eigene Epoche, Eingabe- und Kontextnachweise</text>
+  <path class="arrow" d="M257 323 V346"/>
+  <path class="arrow" d="M743 323 V346"/>
+  <rect x="34" y="347" width="446" height="63" rx="10" fill="#dcfce7" stroke="#71aa82"/>
+  <rect x="520" y="347" width="446" height="63" rx="10" fill="#dcfce7" stroke="#71aa82"/>
+  <text x="257" y="371" text-anchor="middle" class="b">Bezeugte Zuordnung → robot-A</text>
+  <text x="743" y="371" text-anchor="middle" class="b">Bezeugte Zuordnung → robot-A</text>
+  <text x="257" y="393" text-anchor="middle" class="small">Nicht aus Slot oder Signatur abgeleitet</text>
+  <text x="743" y="393" text-anchor="middle" class="small">Nicht aus Slot oder Zähler abgeleitet</text>
+  <path class="arrow" d="M257 410 V434 H443 V451"/>
+  <path class="arrow" d="M743 410 V434 H557 V451"/>
+  <rect x="142" y="453" width="716" height="112" rx="10" fill="#fff" stroke="#9ba9b9"/>
+  <text x="500" y="480" text-anchor="middle" class="b">Vergleich an vorab geplanten Ankern</text>
+  <rect x="168" y="496" width="207" height="49" rx="7" fill="#dcfce7"/>
+  <rect x="395" y="496" width="210" height="49" rx="7" fill="#dcfce7"/>
+  <rect x="625" y="496" width="207" height="49" rx="7" fill="#fef3c7"/>
+  <text x="271" y="516" text-anchor="middle" class="b">Schritt 0</text>
+  <text x="271" y="536" text-anchor="middle" class="small">Intervallwächter beobachtet</text>
+  <text x="500" y="516" text-anchor="middle" class="b">Schritt 1</text>
+  <text x="500" y="536" text-anchor="middle" class="small">Aufruf beobachtet</text>
+  <text x="729" y="516" text-anchor="middle" class="b">Schritt 2</text>
+  <text x="729" y="536" text-anchor="middle" class="small">Beidseitig unbekannt</text>
+  <text x="500" y="592" text-anchor="middle" class="b">Native Werte bleiben erhalten; Unbeobachtetes bleibt unbekannt.</text>
+  <text x="500" y="620" text-anchor="middle" class="small">Synthetische Zahlen und Identitäten · keine tatsächliche DOS-/Win64-Messung</text>
+</svg>
