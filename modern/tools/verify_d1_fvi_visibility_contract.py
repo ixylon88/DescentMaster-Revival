@@ -245,7 +245,7 @@ def check_cases():
     check("parallel edge", x >= -250 and y >= -250 and x-radius < -250,
           "center vs radius face")
     check("parallel edge", y * 4 < 0, "outside projected rectangle")
-    edge, move = (0, 0, Q), (0, 0, Q)
+    edge, move = (0, 0, -Q), (0, 0, Q)
     cross = tuple(edge[(i+1)%3]*move[(i+2)%3] - edge[(i+2)%3]*move[(i+1)%3]
                   for i in range(3))
     check("parallel edge", cross == (0, 0, 0), cross)

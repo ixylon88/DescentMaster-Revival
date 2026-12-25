@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760" role="img" aria-labelledby="title desc">
+  <title id="title">FVI-Sichtabfrage und Herkunft des Trefferergebnisses</title>
+  <desc id="desc">Der Roboter liefert getrennte Ursprungs-, Segment-, Ziel- und Richtungswerte. FVI prüft zuerst den Start, danach Objektkette und Wand-/Portalgeometrie. Ein Treffer enthält mehrere Felder, und sein Rückgabetyp genügt der KI nicht für eine geometrische Garantie. Zwei Fälle zeigen vermischte Ergebnisse.</desc>
+  <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#16283b;font-size:15px;text-anchor:middle}.title{font-size:24px;font-weight:bold}.head{font-size:18px;font-weight:bold}.small{font-size:13px}.em{font-weight:bold}.blue{fill:#e2f0ff;stroke:#577ca2}.green{fill:#e2f4e3;stroke:#739d74}.yellow{fill:#fff1c8;stroke:#a38b4c}.gray{fill:#eef0f3;stroke:#a8b2bc}.red{fill:#ffe6df;stroke:#bb725c}.box{stroke-width:1.5}.line{fill:none;stroke:#43556b;stroke-width:2;marker-end:url(#arr)}.dash{stroke-dasharray:6 5}</style>
+  <rect width="1160" height="760" fill="#fff"/>
+  <text class="title" x="580" y="34">Von der KI-Sichtabfrage zum Treffer-Datensatz</text>
+  <rect class="box blue" x="35" y="62" width="260" height="85" rx="12"/><text class="em" x="165" y="86">Effektiver Ursprung A</text><text x="165" y="109">Gun oder Roboterzentrum</text><text class="small" x="165" y="130">startseg: gesonderte Suche</text>
+  <rect class="box blue" x="320" y="62" width="260" height="85" rx="12"/><text class="em" x="450" y="86">Geteiltes Ziel B</text><text x="450" y="109">Believed_player_pos</text><text class="small" x="450" y="130">nicht zwangsläufig echter Spieler</text>
+  <rect class="box blue" x="605" y="62" width="260" height="85" rx="12"/><text class="em" x="735" y="86">Query-Radius Q/4</text><text x="735" y="109">CHECK_OBJS + TRANSWALL</text><text class="small" x="735" y="130">Kollisionsmatrix und Ressourcen</text>
+  <rect class="box gray" x="890" y="62" width="235" height="85" rx="12"/><text class="em" x="1007" y="86">Richtungsvektor</text><text x="1007" y="109">für FOV getrennt</text><text class="small" x="1007" y="130">Cloak / KI-19 beachten</text>
+  <path class="line" d="M165 147V172H450V190"/><path class="line" d="M450 147V190"/><path class="line" d="M735 147V172H450V190"/>
+  <path class="box yellow" d="M450 190L600 228L450 266L300 228Z"/><text x="450" y="224">Startzentrum gültig?</text><text class="small" x="450" y="243">Radius null</text>
+  <path class="line" d="M450 266V289"/><text class="small" x="474" y="283">ja</text>
+  <path class="line dash" d="M300 228H165V289"/><text class="small" x="254" y="216">nein</text>
+  <rect class="box red" x="35" y="289" width="260" height="70" rx="12"/><text class="em" x="165" y="314">HIT_BAD_P0</text><text x="165" y="336">Liste nicht gesetzt (FVI-06)</text>
+  <rect class="box green" x="320" y="289" width="260" height="70" rx="12"/><text class="em" x="450" y="313">Objektkette + Kugeln</text><text x="450" y="335">erst danach Wandmasken</text><text class="small" x="450" y="352">Radius / Filter / Identitäten</text>
+  <path class="line" d="M580 324H605"/>
+  <rect class="box green" x="605" y="289" width="260" height="70" rx="12"/><text class="em" x="735" y="313">Fläche + Portal</text><text x="735" y="335">geometrischer Kontakt + WID</text><text class="small" x="735" y="352">rekursive Kandidaten</text>
+  <path class="line" d="M865 324H890"/>
+  <rect class="box blue" x="890" y="289" width="235" height="70" rx="12"/><text class="em" x="1007" y="313">Treffer-Datensatz</text><text x="1007" y="335">Typ, Punkt, Segment</text><text class="small" x="1007" y="352">Seite, Normale, Objekt, Liste</text>
+  <path class="line dash" d="M1125 105H1140V429H1125"/>
+  <path class="line" d="M1007 359V389"/>
+  <rect class="box blue" x="890" y="389" width="235" height="81" rx="12"/><text class="em" x="1007" y="415">KI: Typ + Spieler-ID</text><text x="1007" y="437">dann Dot &gt; FOV?</text><text class="small" x="1007" y="457">1/2 sichtbar, sonst 0</text>
+  <rect class="box gray" x="35" y="391" width="260" height="79" rx="12"/><text class="em" x="165" y="416">Sicht = Label</text><text x="165" y="438">kein Nachweis von Pixel,</text><text x="165" y="458">Endsegment oder Schuss</text>
+  <text class="head" x="580" y="508">Zwei bedingte Quellenbefunde zur Herkunft (keine echte Minengeometrie)</text>
+  <rect class="box gray" x="35" y="526" width="530" height="189" rx="12"/>
+  <text class="em" x="300" y="552">FVI-04 · Fernerer rekursiver Wandtreffer B wird verworfen</text>
+  <rect class="box green" x="55" y="571" width="220" height="57" rx="8"/><text x="165" y="595">A: Punkt + Normale</text><text class="small" x="165" y="615">näher / bleibt erhalten</text>
+  <rect class="box red" x="325" y="571" width="220" height="57" rx="8"/><text x="435" y="595">B: Seite + Seitensegment</text><text class="small" x="435" y="615">Globalwerte nicht restauriert</text>
+  <path class="line" d="M165 628V653H300V663"/><path class="line" d="M435 628V653H300V663"/>
+  <rect class="box red" x="122" y="663" width="356" height="34" rx="8"/><text x="300" y="685">Gemischter zurückgegebener Datensatz</text>
+  <rect class="box gray" x="595" y="526" width="530" height="189" rx="12"/>
+  <text class="em" x="860" y="552">FVI-05 · Radius-null-Wiederholung</text>
+  <rect class="box green" x="615" y="571" width="220" height="57" rx="8"/><text x="725" y="595">Erste Suche: Typ</text><text class="small" x="725" y="615">alter Typ bleibt erhalten</text>
+  <rect class="box red" x="885" y="571" width="220" height="57" rx="8"/><text x="995" y="595">Retry: Punkt + Segment</text><text class="small" x="995" y="615">falls Segment aufgelöst</text>
+  <path class="line" d="M725 628V653H860V663"/><path class="line" d="M995 628V653H860V663"/>
+  <rect class="box red" x="682" y="663" width="356" height="34" rx="8"/><text x="860" y="685">Herkunft nicht einheitlich gesichert</text>
+  <text class="small" x="580" y="744">Vorausgesetzt sind gültige Referenzen, darstellbare Arithmetik und erreichte Quellpfade.</text>
+</svg>

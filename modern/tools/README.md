@@ -4734,3 +4734,29 @@ inspected SVG. The verifier is deliberately independent of the C89
 production and research checks. No full C89 regression rerun, game
 execution, private saves, port execution or source replay; no new
 write authorization. Source checks never compile historical files.
+
+### D1 AI FVI visibility contract
+
+See [contract](../../docs/file-formats/D1_AI_FVI_VISIBILITY_CONTRACT.md).
+This independent, read-only diagnostic supplements the existing general
+FVI, face, sphere, relation and dispatch tools; it does not replace them
+or reconstruct the engine. Python 3.12.16:
+
+```sh
+python3 modern/tools/verify_d1_fvi_visibility_contract.py
+# Exact selected historical files relative to the root (tested)
+python3 modern/tools/verify_d1_fvi_visibility_contract.py --source-files SOURCE_FILES
+# Full pinned historical Git checkout (not run in PR #286)
+python3 modern/tools/verify_d1_fvi_visibility_contract.py --source SOURCE
+inkscape docs/research/figures/d1-fvi-query-provenance.svg --export-filename=/tmp/d1-fvi-query-provenance.png
+inkscape docs/research/figures/d1-fvi-finite-sphere-witnesses.svg --export-filename=/tmp/d1-fvi-finite-sphere-witnesses.png
+```
+
+Source revision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; exact
+eleven blob paths/hashes are in the verifier. Both standalone and
+detached-source modes passed locally: 4745 finite checks (136 exact
+start-contact, 389 exact after-end witnesses among them), 30 ordered
+source regions, initialized robot row and selected field write sets.
+Both SVGs rendered and inspected. No general physics replay, full local
+C89 regression rerun, game or port execution, private inputs or change
+in production write eligibility. CI reported separately.
