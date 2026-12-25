@@ -4840,3 +4840,24 @@ roots: 14 pinned blobs, 84 source anchors (39 DOS, 45 Win64);
 inspection. The no-root invocation deliberately skips source checks.
 Finite synthetic observation handling, not a live logger, DOS/Win64 build,
 engine run, non-interference proof or save-format change.
+
+### Minimal Win64 caller observer (first implemented slice)
+
+[Research contract and observed results](../../docs/file-formats/D1_VISIBILITY_CALLER_OBSERVER.md).
+The executable fixture lives in Descent-Win64
+[PR #185](https://github.com/ixylon88/Descent-Win64/pull/185)
+at head `dce6440e3acd5841f3133166b3e6ed836d382244`; no duplicate
+implementation or source files in this repository.
+[Exact build/test instructions](https://github.com/ixylon88/Descent-Win64/blob/dce6440e3acd5841f3133166b3e6ed836d382244/docs/robot-sight-capture.md).
+Local GCC 14.2.0: portable core fixture PASS; CMake CTest registration
+`robot-sight-capture` awaits separately reported CI. Detached subset
+source-header checks PASS. The existing DMR comparator remains unchanged.
+
+```sh
+python3 modern/tools/verify_d1_visibility_observations.py --self-test
+inkscape docs/research/figures/d1-visibility-minimal-caller-observer.svg --export-filename=/tmp/d1-visibility-minimal-caller-observer.png
+```
+
+Local PASS: 49 observation-v1 controls; Inkscape 1.4 render/inspection.
+No local DOS or real-mission run, save-format change, complete
+v1 export or global non-interference claim.

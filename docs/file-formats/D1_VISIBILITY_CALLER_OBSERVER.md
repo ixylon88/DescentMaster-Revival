@@ -96,7 +96,7 @@ PR head above. The dedicated source fixture and CMake CTest
   no accidental continuation after reset checked.
 - Source-header checker: 84 staged entries in the detached subset,
   3 methods passed. Existing DMR observation-v1 comparator: 49
-  synthetic controls passed. CI is evaluated independently in each PR.
+  synthetic controls passed. CI is evaluated independently in each PR. Win64 [run 51845043973](https://github.com/ixylon88/Descent-Win64/actions/runs/51845043973) completed with failure: both jobs had empty step lists and empty available logs. No build/test execution or cause was established there. Implementation PR remains draft pending CI clarification.
 
 Reproduction: [Win64 developer diagnostic notes](https://github.com/ixylon88/Descent-Win64/blob/dce6440e3acd5841f3133166b3e6ed836d382244/docs/robot-sight-capture.md).
 No private inputs are needed for this fixture. Standard CTest

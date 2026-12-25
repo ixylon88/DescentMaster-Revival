@@ -12244,6 +12244,128 @@ und Wiederherstellungsvergleiche
 [#177](https://github.com/ixylon88/Descent-Win64/issues/177)
 bleiben getrennte Experimente.
 
+## PR #290 – Minimaler Laufzeitbeobachter: erste tatsächlich ausgeführte KI-Erfassung
+
+[PR #290](https://github.com/ixylon88/DescentMaster-Revival/pull/290)
+setzt den Messstellenplan aus #289 erstmals an einem realen
+Simulationspfad um. Die bewusst kleine Implementierung liegt im
+eigenständigen
+[Win64-PR #185](https://github.com/ixylon88/Descent-Win64/pull/185)
+(Teststand `dce6440e3acd5841f3133166b3e6ed836d382244`,
+Basis `4aeaec9d1e4cc07ff8a14881414dd2e1468e0a88`).
+[Technische Detailreferenz](../file-formats/D1_VISIBILITY_CALLER_OBSERVER.md).
+
+![Minimaler seitlicher Beobachtungspfad mit getrennten Wächtern, tatsächlichem Aufruf und Verbraucher; Überlauf stoppt nur die Diagnose](figures/d1-visibility-minimal-caller-observer.svg)
+
+### 1. Was der Beobachter wirklich tut
+
+Ein standardmäßig inaktiver, fest begrenzter Puffer beobachtet einen
+explizit gewählten gewöhnlichen Level-Roboter (maximal 64 Einträge).
+Der diagnostische native Slot ist noch keine implementierungsübergreifende
+Identität. Kein Benutzerschalter, kein Exportformat und keine neue
+Spielstandseigenschaft. Nach dem expliziten Start werden nur tatsächlich
+belegte Werte kopiert. Frühe Wächter (z. B. Intervall, deaktivierte KI,
+Animationsvorschau) liefern ohne Routine-Sichtaufruf einen Guard-Datensatz.
+Bei erreicht und abgeschlossen geloggtem Aufruf werden realer Ursprung,
+Endpunkt, Startsegment, Kontaktanzahl und Nahkampfargument beobachtet.
+Danach werden die wirklich in der KI verwendeten Werte festgehalten:
+geschätztes Ziel, Richtung, Dot, Schwelle, vorherige und neue Sichtklasse,
+unmittelbare Zielpose.
+
+Wenn der Routine-Aufruf durch den Pilot-/Distanzwächter kurzgeschlossen
+wird, kann die KI dennoch einen Sichtwert konsumieren. In diesem Fall
+bleibt der Aufrufdatensatz leer, der Verbraucher ist aber beobachtet.
+Eine Vorschau kann eine andere Sichtabfrage enthalten; die Erfassung
+macht keine Aussage darüber. Boss-, Reaktor-, Homing-, Mündungs- und
+innere FVI-Aufrufe bleiben ausdrücklich außerhalb dieses ersten Fensters.
+
+### 2. Speichergrenze und Nichtbeeinflussung
+
+| Status | Bedeutung |
+|---|---|
+| Idle | Standard: kein gestartetes Fenster. |
+| Recording | Einträge bis zur gewählten Grenze. |
+| Stopped | Bewusst abgeschlossen. |
+| Overflow | Ein weiterer Eintrag passt nicht mehr; Präfix bleibt, nur Aufnahme stoppt. |
+| Interrupted | Reset oder Neubindung beendet die aktive Aufnahme. |
+
+Ein exakt gefüllter Speicher bedeutet noch keinen Verlust. Erst der
+nächste nicht mehr aufnehmbare Eintrag markiert Overflow. Der Präfix
+bleibt lesbar; fehlende Aufrufe sind unbekannt, nicht übersprungen.
+Die Erfassung liest keine Uhr, ruft weder Geometrie, Textur-/Wandprüfung,
+RNG noch Simulation zusätzlich auf und schreibt keine Spieldateien.
+
+### 3. Tatsächlich ausgeführter Test (synthetische Szene)
+
+Mit einer erfundenen viersegmentigen Testgeometrie wurden im
+portablen Win64-Kern je 32 gewöhnliche Roboter-/Projektilschritte unter
+vier Bedingungen ausgeführt: standardmäßig aus, explizit beendet,
+aktiv und absichtlich kapazitätsbegrenzt. An jedem Schritt stimmten
+die öffentlich beobachtbaren Bewegungszustände von Roboter und Pilot,
+KI/Pfad, Gelenke, Schild-/Kontakt-/Waffenergebnisse und die Zahl der
+tatsächlichen Wand-Callbacks überein. 30 Intervallwächter wurden
+beobachtet; beim nativen Waffenzählerstand 30 erfolgte der erste
+erreichte Sichtaufruf (und war blockiert).
+
+Eine zweite kleine Szene lieferte tatsächlich für offene Sicht
+die Sichtklasse 2, für blockierte Sicht 0. Frühe Wächter ohne
+Verbraucher wurden getrennt vom Pilot-Kurzschluss mit Verbraucher
+Label 0 erfasst. Auch Slotfilter, ungültige/wiederholte Starts,
+Kapazitätsgrenze und Reset/Neubindung wurden geprüft.
+
+Das ist weder ein ausgeführter DOS-Lauf noch ein Reallevel-Test,
+kein vollständiger RNG-Vergleich, kein Vergleich mit einem aus
+dem Quelltext herauskompilierten Beobachter und insbesondere kein
+Beweis zeitneutraler Messung. Die DOS-FPS-Rückwirkung bleibt offen.
+Bewusst keine alte Diagnosesicherung als heutiges Testergebnis
+verwendet.
+
+### 4. Grenze zu Beobachtungsversion 1
+
+Aus `clear = true` darf kein FVI-HIT_NONE erfunden werden: die
+Routine akzeptiert auch einen Treffer auf den Pilotenkontakt.
+`clear = false` ist wiederum nicht automatisch ein Wandtreffer.
+Die inneren FVI-Pässe, Hit-Felder samt Herkunft, Türmasken und
+Kontaktidentitäten sind noch nicht erfasst. Der native Waffenzähler
+ist nicht DOS FrameCount und nicht der vereinbarte externe
+Tick. Ein früher Wächter ist ein belegtes skipped, eine fehlende
+Aufzeichnung unknown. Die Kurzschluss-Verbraucherinformation
+gehört als separate Diagnosemetadaten erhalten, denn v1 akzeptiert
+bei skipped keinen Verbraucherpayload.
+
+Keine v1-Formatänderung, keine native Speicherformatänderung und
+keine neue historische Fehlerbehauptung. Die bestehenden Audits
+[Win64 #97](https://github.com/ixylon88/Descent-Win64/issues/97),
+[#177](https://github.com/ixylon88/Descent-Win64/issues/177) und
+[#178](https://github.com/ixylon88/Descent-Win64/issues/178)
+werden fortgeführt.
+
+### 5. Reproduktion und Ausblick
+
+Lokaler GCC 14.2.0 mit C++17 und strengem Warnungsprofil:
+portablen Kern und neues Ressourcen-unabhängiges Testprogramm
+gebaut und ausgeführt; PASS. 80 abgelegte Basisdateien auf Git-Blob-
+Identität geprüft, alle zehn geänderten Port-Dateien gegen den
+endgültigen PR-Kopf verifiziert. Quellheader-Prüfung bestand
+in der abgetrennten Teilmenge (84 indexierte Dateien, drei
+Testmethoden); 49 bisherige v1-Schemakontrollen bestanden separat.
+Die
+[Win64-Anleitung](https://github.com/ixylon88/Descent-Win64/blob/dce6440e3acd5841f3133166b3e6ed836d382244/docs/robot-sight-capture.md)
+enthält den genauen Compiler-Aufruf und den neuen CTest
+`robot-sight-capture`. Win64-[CI-Lauf 51845043973](https://github.com/ixylon88/Descent-Win64/actions/runs/51845043973)
+meldet beide Jobs als fehlgeschlagen, ohne protokollierte Schritte
+oder verfügbare Logs. Ursache nicht belegt; Implementierungs-PR bleibt Entwurf.
+SVG mit Inkscape 1.4 gerendert
+und überprüft. Kein lokaler CMake-/Windows-Build, keine realen
+Spieldaten oder Tests der DOS-Referenz.
+
+**Nächster Schritt:** den äußeren Fall-/Profil-/Ressourcenkontext,
+logische Identitäten und native Zeitwerte verbindlich zuordnen
+und eine unabhängige Projektion auf die vorhandenen v1-Felder
+aufbauen. Danach tatsächliche innere FVI-Aufrufgrenzen und die
+DOS-Seite qualifizieren, ohne die noch unbekannten Werte zu
+erraten.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
