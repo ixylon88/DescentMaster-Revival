@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="630" viewBox="0 0 1040 630" role="img" aria-labelledby="title desc">
+  <title id="title">Einmalige Aufnahme der Versuchsanker am tatsächlichen KI-Aufruf</title>
+  <desc id="desc">Die drei tatsächlichen nativen Aufrufe werden separat gespeichert. Ein vom Treiber übergebener Versuchsanker gilt genau für einen Durchlauf. Der mittlere Aufruf bleibt ohne Anker. Reset beziehungsweise Neubindung beendet die bisherige Aufnahme.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9Z" fill="#435469"/></marker>
+    <style>text{font-family:sans-serif;fill:#15283d;font-size:17px}.title{font-size:25px;font-weight:bold}.b{font-weight:bold}.small{font-size:14px}.arrow{fill:none;stroke:#435469;stroke-width:2;marker-end:url(#arrow)}.trace{fill:none;stroke:#5077a0;stroke-width:2;stroke-dasharray:6 5;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect x="1" y="1" width="1038" height="628" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="34" y="40" class="title">Versuchsanker am tatsächlichen Aufruf übernehmen</text>
+  <rect x="34" y="63" width="972" height="60" rx="10" fill="#e2e8f0" stroke="#9ba9b9"/>
+  <text x="520" y="87" text-anchor="middle" class="b">Aufnahme-Epoche 1 · native Generation 2 · Slot 1</text>
+  <text x="520" y="110" text-anchor="middle" class="small">Öffentlicher, erfundener Korridor; tatsächliche Ausführung des portablen Win64-Kerns</text>
+  <text x="35" y="150" class="b">Externer Treiber</text>
+  <rect x="34" y="164" width="304" height="64" rx="8" fill="#dbeafe" stroke="#8ba6c6"/>
+  <rect x="368" y="164" width="304" height="64" rx="8" fill="#fef3c7" stroke="#c59f4f"/>
+  <rect x="702" y="164" width="304" height="64" rx="8" fill="#dbeafe" stroke="#8ba6c6"/>
+  <text x="186" y="190" text-anchor="middle" class="b">Anker Schritt 17</text>
+  <text x="186" y="211" text-anchor="middle" class="small">Nachweis der Eingabe</text>
+  <text x="520" y="190" text-anchor="middle" class="b">Kein Stempel</text>
+  <text x="520" y="211" text-anchor="middle" class="small">Nicht aus Zähler ableiten</text>
+  <text x="854" y="190" text-anchor="middle" class="b">Anker Schritt 18</text>
+  <text x="854" y="211" text-anchor="middle" class="small">Nachweis der Eingabe</text>
+  <path class="arrow" d="M186 228 V260"/><path class="trace" d="M520 228 V260"/><path class="arrow" d="M854 228 V260"/>
+  <rect x="34" y="262" width="304" height="104" rx="9" fill="#e0f2fe" stroke="#76a4bf"/>
+  <rect x="368" y="262" width="304" height="104" rx="9" fill="#e0f2fe" stroke="#76a4bf"/>
+  <rect x="702" y="262" width="304" height="104" rx="9" fill="#e0f2fe" stroke="#76a4bf"/>
+  <text x="186" y="287" class="b" text-anchor="middle">MoveRobots → UpdateRobot</text>
+  <text x="520" y="287" class="b" text-anchor="middle">MoveRobots → UpdateRobot</text>
+  <text x="854" y="287" class="b" text-anchor="middle">MoveRobots → UpdateRobot</text>
+  <text x="186" y="315" text-anchor="middle">Zähler 0 · dt 1092</text>
+  <text x="520" y="315" text-anchor="middle">Zähler 1 · dt 1092</text>
+  <text x="854" y="315" text-anchor="middle">Zähler 2 · dt 1092</text>
+  <text x="186" y="344" class="small" text-anchor="middle">Aufruf erreicht · Schritt 17</text>
+  <text x="520" y="344" class="small" text-anchor="middle">Aufruf erreicht · Schritt null</text>
+  <text x="854" y="344" class="small" text-anchor="middle">Aufruf erreicht · Schritt 18</text>
+  <path class="arrow" d="M186 366 V392"/><path class="arrow" d="M520 366 V392"/><path class="arrow" d="M854 366 V392"/>
+  <rect x="34" y="394" width="972" height="61" rx="9" fill="#e2e8f0" stroke="#9ba9b9"/>
+  <text x="520" y="419" class="b" text-anchor="middle">Native JSON-Zeilen: unveränderte Beobachtung, ohne logische Identität</text>
+  <text x="520" y="441" class="small" text-anchor="middle">Export erst nach Ende der Aufnahme; externe Bindung und Kontext werden getrennt geprüft</text>
+  <path class="arrow" d="M520 455 V480"/>
+  <rect x="34" y="482" width="304" height="60" rx="9" fill="#dcfce7" stroke="#71aa82"/>
+  <rect x="368" y="482" width="304" height="60" rx="9" fill="#fef3c7" stroke="#c59f4f"/>
+  <rect x="702" y="482" width="304" height="60" rx="9" fill="#dcfce7" stroke="#71aa82"/>
+  <text x="186" y="506" class="b" text-anchor="middle">Schritt 17 zugeordnet</text>
+  <text x="186" y="527" class="small" text-anchor="middle">robot-A</text>
+  <text x="520" y="506" class="b" text-anchor="middle">Zeile 1: ungelöst</text>
+  <text x="520" y="527" class="small" text-anchor="middle">Schritt 19: fehlt im Planvergleich</text>
+  <text x="854" y="506" class="b" text-anchor="middle">Schritt 18 zugeordnet</text>
+  <text x="854" y="527" class="small" text-anchor="middle">robot-A</text>
+  <rect x="34" y="560" width="972" height="43" rx="8" fill="#fee2e2" stroke="#c99797"/>
+  <text x="520" y="587" class="b" text-anchor="middle">Reset / Neubindung: alte Aufnahme endet, neue Generation ist getrennt</text>
+</svg>
