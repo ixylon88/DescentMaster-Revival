@@ -121,6 +121,43 @@ static void consumer_tests(void)
     check(!dms_d1_ai_consumer_object(obj), "other control union ignored");
 }
 
+static void clock_vector_boundary_tests(void)
+{
+    const long lo = -2147483647L-1L, hi = 2147483647L;
+    long val = 77L, t[3] = {0L, 0L, 0L}, o[3] = {0L, 0L, 0L};
+    long v[3] = {77L, 77L, 77L};
+    check(dms_d1_game_time_step(hi-13107L, 13107L, &val) && val == hi,
+        "clock reaches exact signed endpoint");
+    check(!dms_d1_game_time_step(hi-13106L, 13107L, &val) && val == hi,
+        "clock overflow does not write");
+    check(dms_d1_game_time_step(hi, 0L, &val) && val == hi,
+        "zero frame at endpoint");
+    check(!dms_d1_game_time_step(hi, 1L, &val) && val == hi,
+        "first positive tick over endpoint");
+    check(dms_d1_game_time_step(lo, 1L, &val) && val == lo+1L,
+        "negative signed time not rejected per se");
+    check(!dms_d1_game_time_step(0L, -1L, &val) &&
+        !dms_d1_game_time_step(0L, 13108L, &val) &&
+        !dms_d1_game_time_step(0L, 0L, 0) && val == lo+1L,
+        "clock call domain");
+    t[0] = lo; t[1] = hi; t[2] = 9L;
+    check(dms_d1_ai_relative_vector(t, o, v) &&
+        v[0] == lo && v[1] == hi && v[2] == 9L,
+        "subtraction endpoints, not norm proof");
+    o[2] = lo;
+    check(!dms_d1_ai_relative_vector(t, o, v) &&
+        v[0] == lo && v[1] == hi && v[2] == 9L,
+        "late component overflow leaves entire result intact");
+    o[2] = 0L; o[0] = 1L;
+    check(!dms_d1_ai_relative_vector(t, o, v), "negative difference overflow");
+    o[0] = 0L; o[1] = -1L;
+    check(!dms_d1_ai_relative_vector(t, o, v), "positive difference overflow");
+    o[1] = 0L; o[2] = 9L;
+    check(dms_d1_ai_relative_vector(t, o, t) &&
+        t[0] == lo && t[1] == hi && t[2] == 0L,
+        "relative vector allows output alias");
+}
+
 static void clock_tests(void)
 {
     DmsD1AiClockStep t;
@@ -439,6 +476,7 @@ int main(void)
     proof_tests();
     consumer_tests();
     clock_tests();
+    clock_vector_boundary_tests();
     timestamp_tests();
     boss_clock_tests();
     printf("%d checks, %d failures\n", checks, failures);

@@ -11265,6 +11265,139 @@ Die Originalquellen bleiben der gepinnte Stand
 Vektorarithmetik der geteilten Tarndrift; danach die tatsächliche
 Dispatch-Qualifikation anstelle globaler pauschaler Datei-Invarianten.
 
+## KI-Nachprüfung: Lebensdauer von GameTime und Vektorgrenzen der Tarndrift
+
+Anknüpfend an #282 trennen wir die Reichweite der Spieluhr von der
+Reichweite ihrer Verbraucher und der davon ausgelösten Rechenoperationen.
+Das ist ein lesender Forschungsnachweis, kein neuer Schreib-Gate.
+
+![Getrennte Uhren, Zeitgrenze und Vektorbedingungen](figures/d1-game-time-vector-boundaries.svg)
+
+### 1. Drei Uhren und ihre Lebensdauer
+
+- `GameTime` ist ein globaler signed 16.16-Wert (MGLOBAL.C:188,
+  FIX.H:72), beim Programmstart null. GAME.C:3995 addiert im
+  erreichten Schleifenabschnitt die neu berechnete FrameTime.
+- `reset_time()` (GAME.C:1248–1252) setzt nur den Referenzstempel
+  des Hardware-Zeitgebers; kein Zurücksetzen von GameTime beim
+  Levelstart (GAMESEQ.C:1630–1674). DGSS liest/schreibt den Rohwert
+  separat (STATE.C:668/872, Offset 0x13b9); auch Demo-Wiedergabe
+  kann ihn ersetzen (NEWDEMO.C:1974).
+- Spielerstatistik (GAMESEQ.C:479–489, 533–574, 686–702) wird
+  getrennt initialisiert, verwendet innerhalb dieser Schleife die
+  **vorherige** FrameTime und transportiert bei über 3600Q in
+  Stundenfelder. Sie ist nicht die Spieluhr.
+- GAME.C:3954–4038: Statistik und erste Cloak-Prüfung, optionales
+  Rendern, neue Frame-Berechnung, Todes-/Kontroll-/Inputphase,
+  G+=F, dann Endlevel-/Demo-/Objekt-Dispatch. Auch eine erreichte
+  Endlevel-Sequenz hat die Inkrementphase bereits durchlaufen.
+  Die Reihenfolge und der Restore erschweren pauschale FPS-Aussagen.
+
+Lexikalisch wurden sämtliche 320 C-/H-Dateien unter MAIN am
+gepinnten Git-Stand abgefragt und ihre Blob-IDs gegen den Baum geprüft.
+29 enthalten das Symbol; nach Ausschluss von logischem UND bleiben
+sechs direkte Zuweisungs-/Adresskandidaten: MGLOBAL.C:188,
+GAME.C:3995, TEMPGAME.C:3323, STATE.C:668/872, NEWDEMO.C:1974.
+Das erste STATE-Vorkommen ist ein Schreiben *in die Datei*.
+TEMPGAME.OBJ gehört nicht zur DESCENT_OBJS-Liste (MAKEFILE:23–35,
+274–275). Dies ist keine Alias-/Ganzprogrammanalyse.
+
+### 2. Mathematische Zeitgrenze
+
+Setze Q=65536, L=−2147483648, H=2147483647. Für 0≤F≤13107
+ist das erreichte G+F genau dann darstellbar, wenn G≤H−F.
+Bei Start null liegt die erste Vorzeichengrenze nach 32768
+akkumulierten Simulationssekunden (9 h 6 min 8 s).
+
+| Exakte Takte pro Sekunde | Erster Grenztakt |
+|---:|---:|
+| 30 | 983 040 |
+| 60 | 1 966 080 |
+| 120 | 3 932 160 |
+
+Die Partitionen summieren sich pro Sekunde exakt zu Q; die
+kleinste positive Restreserve hängt von der Taktfolge ab.
+Eine positive Deadline G+J kann schon vorher die Grenze
+überschreiten, z.B. bei J=7Q für die Standard-Boss-Tarndauer.
+Die 32-Bit-Modulo-Illustration H+1 → L, volle Wortperiode
+65536 s, ist weder ein Nachweis des historischen signed
+C-Überlaufverhaltens noch eine Portmessung.
+
+Der separate PIT-Stempel (BIOS/TIMER.ASM:262–282, 291–309)
+reduziert im begrenzten nichtnegativen Bereich das obere Wort
+vor unsigned DIV durch 1193180. Die Low-Word-Illustration
+für zwei Stempel H−100 und L+99 ist +200; die mathematische
+signed Differenz −4294967096 ist dagegen nicht darstellbar.
+GAME.C:1256–1323 subtrahiert *vor* der normalen Klammer
+436..13107. Ein Low-Word-Wert 200 würde erst danach auf 436
+geklammert. Auch eine jüngste Boss-Zeit H−1 bei G=L hat
+eine Low-Word-Altersillustration 2, aber umgekehrte signed
+Ordnung (Future-Clamp). Alter, absolute Zeitordnung und
+Hardware-Frame-Erzeugung getrennt prüfen.
+
+### 3. Die Vektorarithmetik nach qualifizierter Zeit
+
+KI-Zugriff AI.C:1693–1700, 1829–1853 und
+VECMAT.ASM:262–280, 370–379, 428–468, 568–581, 631–656.
+Bei d=G−T>2Q muss s=8d darstellbar sein. Die drei
+15-Bit-Draws ergeben einen Vektor mit ungeradem x (nie null);
+die sortierten Beträge a≥b≥c liefern h=⌊b/4⌋+⌊c/8⌋
+und m=a+h+⌊h/2⌋ ∈ [1,25598]. Die Normierung
+u_i=trunc(Q v_i/m) liegt in [−Q,Q]. Damit gilt für
+e_i=⌊u_i s/Q⌋ stets −s≤e_i≤s; die Multiplikation ist bei
+qualifiziertem s darstellbar, die Addition P'_i=P_i+e_i
+aber separat zu prüfen.
+
+Für **alle** Draws gilt komponentenweise exakt der sichere
+Abstand L+s≤P_i≤H−s: die beiden Extremrichtungen sind
+für jede Komponente erreichbar. Bei maximalem s=2147483640
+bleiben nur die Rohwerte [−8,7]. Ein bestimmter Draw kann
+außerhalb sicher sein; das ist kein globaler Datei-Filter.
+Die historische Reihenfolge schreibt T vor den Vektoroperationen.
+
+Auch ohne Drift wird D=P'−O berechnet. Jede Subtraktion muss
+passen, abs(D_i) darf nicht L negieren, und die Quick-Summe
+muss ≤H sein. Bei D=0 entfällt die Division.
+
+| P | O | Erster unqualifizierter Schritt |
+|---|---|---|
+| (H,0,0) | (−1,0,0) | Differenz |
+| (L,0,0) | (0,0,0) | Betrag |
+| (H,H,0) | (0,0,0) | Quick-Summe |
+| P | P | keiner; Nullvektor |
+
+Selbst gleiche Zeitwerte können durch konkrete Zufallswerte
+und Ursprünge verschiedene Ergebnisse liefern. FVI, Sichtbarkeit,
+Dot/FOV und der eigentliche Dispatch bleiben gesondert offen.
+
+### 4. Nachweis und nächster Schritt
+
+Python 3.12.16/GCC 14.2.0, striktes C89/UBSan:
+15 779 C89-Checks ohne Fehler, davon 158 KI (11 neu).
+78 863 Uhrprüfungen einschließlich aller F-Rohwerte und
+6 030 Vektorfälle (1 417 Alters-, 899 Skalen-, 460 Positions-,
+1 925 Differenz-, 792 Quick-Norm-Grenzfälle und 537
+qualifizierte Fälle); 2 103 Additionen, 4 281 Divisionen,
+2 658 Multiplikationen, 2 221 Quick-Normen gegen den
+Integer-Oracle. Frühere synthetische Matrizen, separater
+CI-Modus und vollständiger Streaming-Self-Test bestanden.
+SVG gerendert und betrachtet. Zwölf ausgewählte Original-Blob-Dateien
+lokal abgleichbar und tatsächlich gehasht, die 320-Dateien-Suche via
+GitHub; kein vollständiger lokaler Original-Checkout oder erneute
+Ausführung der 18 früheren Source-Replays. Keine Privatdaten,
+DOS-/Windows-/Port- oder tatsächlichen Spieltests. Keine Änderung
+der Schreibzulassung; kein pauschaler negativer GameTime-Filter
+oder automatische Rebase-Strategie.
+
+[Technischer Vertrag mit Quellenstellen](../file-formats/D1_GAME_TIME_VECTOR_BOUNDARIES.md),
+[Werkzeuganleitung](../../modern/tools/README.md#game-time-lifetime-and-cloak-vector-boundaries).
+Pinnung: Originalrevision `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`.
+
+**Nächster Schritt:** die tatsächliche, zustandsabhängige
+Dispatch-Qualifikation (inkl. Erreichbarkeit der getrennten
+Sicht-/Render- und Vektorverbraucher) vor weiteren
+Snapshot-Schlussfolgerungen.
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten

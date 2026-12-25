@@ -83,6 +83,14 @@ int dms_d1_ai_portal_point(const long previous[3], const long center[3], long ou
 #define DMS_D1_AI_CLOAK_DRIFT         2
 #define DMS_D1_AI_CLOAK_SCALE_INVALID 3
 
+/* Reached GameTime increment with the ordinary bounded FrameTime.
+   No reset, wrap emulation or snapshot policy; output unchanged on failure. */
+int dms_d1_game_time_step(long now, long frame, long *out);
+/* Reached local target minus origin, before absolute values and quick norm.
+   Output unchanged on failure; input/output aliasing is supported. */
+int dms_d1_ai_relative_vector(const long target[3], const long origin[3],
+    long out[3]);
+
 typedef struct DmsD1AiClockStep {
     long next_fire, since_processed, reset_if_reached;
 } DmsD1AiClockStep;

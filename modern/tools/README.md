@@ -4682,3 +4682,31 @@ cases passed. The documented #279 separate CI-mode/full streaming self-test
 recipe also passed locally. The diagram was rendered and inspected.
 No original game, DOS, Windows, port, or private-data test. Independent
 phase helpers do not change production admission or writing.
+
+### Game time lifetime and cloak vector boundaries
+
+See [contract](../../docs/file-formats/D1_GAME_TIME_VECTOR_BOUNDARIES.md).
+Standalone and integrated synthetic-only modes use strict C89 and UBSan
+on Linux (GCC 14.2.0, Python 3.12.16):
+
+```sh
+python3 modern/tools/verify_d1_clock_vector_boundaries.py
+python3 modern/tools/verify_d1_ai_snapshot_audit.py --synthetic-only
+# Optional: 12 detached historical files; hash check only
+python3 modern/tools/verify_d1_clock_vector_boundaries.py --source-files SOURCE_FILES
+# Optional: pinned historical Git checkout; hash checks and 320-file committed scan
+python3 modern/tools/verify_d1_clock_vector_boundaries.py --source SOURCE
+inkscape docs/research/figures/d1-game-time-vector-boundaries.svg --export-filename=/tmp/dms-clock-vector.png --export-width=1160
+```
+
+15779 C89 checks total (158 AI, 11 added); 78863 clock checks,
+6030 vector cases (1417 age / 899 scale / 460 position / 1925 relative
+difference / 792 quick magnitude unqualified, 537 qualified). Previous
+synthetic oracles, separate CI-mode recipe and complete streaming
+self-test also passed, SVG rendered and inspected. Twelve detached
+source files verified locally against the pinned raw Git blobs;
+320 MAIN C/H files scanned remotely against the pinned tree. The full
+local historical checkout, `--source SOURCE` and 18 earlier source
+replays were unavailable/not rerun. No historical source/data committed.
+No actual game, port, Windows/DOS or private-input execution; C89
+research predicates never grant new production write authorization.
