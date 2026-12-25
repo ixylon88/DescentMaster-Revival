@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#334155"/></marker>
+    <style>text{font-family:sans-serif;fill:#16263b;font-size:17px}.heading{font-size:25px;font-weight:bold}.label{font-size:20px;font-weight:bold}.small{font-size:15px}.box{stroke:#64748b;stroke-width:1.6}.arrow{stroke:#334155;stroke-width:2.2;fill:none;marker-end:url(#arrow)}.dash{stroke-dasharray:6 6}</style>
+  </defs>
+  <rect width="1160" height="760" fill="#f8fafc"/>
+  <text x="34" y="46" class="heading">Vergleich beobachteter Sichtabfragen – kein rekonstruierter Spielverlauf</text>
+  <rect x="34" y="75" width="1092" height="85" rx="13" class="box" fill="#dbeafe"/>
+  <text x="580" y="106" text-anchor="middle" class="label">Gemeinsamer Vergleichskontext</text>
+  <text x="580" y="137" text-anchor="middle">Fall · Beobachtungsplan · Regelprofil · Ressourcendigest (vom Beobachter bestätigt)</text>
+  <rect x="34" y="195" width="530" height="90" rx="12" class="box" fill="#e2e8f0"/>
+  <text x="54" y="224" class="label">A · ununterbrochener Lauf</text>
+  <text x="54" y="253">Tick 7 · Anker P: Roboter-Sichtabfrage erreicht</text>
+  <rect x="596" y="195" width="530" height="90" rx="12" class="box" fill="#e2e8f0"/>
+  <text x="616" y="224" class="label">B · wiederhergestellter Lauf</text>
+  <text x="616" y="253">Tick 7 · Anker P: Roboter-Sichtabfrage erreicht</text>
+  <path class="arrow" d="M299 160 V187"/><path class="arrow" d="M861 160 V187"/>
+  <rect x="34" y="311" width="530" height="152" rx="12" class="box" fill="#fff"/>
+  <text x="54" y="341" class="label">Beobachtung A</text>
+  <text x="54" y="371">Slot 2 · Signatur 10 · logische ID A</text>
+  <text x="54" y="399">Erster Pass: Segment 1, Seite 3, WID 6</text>
+  <text x="54" y="427">Rückgabepunkt bekannt · Herkunft: erster Pass</text>
+  <rect x="596" y="311" width="530" height="152" rx="12" class="box" fill="#fff"/>
+  <text x="616" y="341" class="label">Beobachtung B</text>
+  <text x="616" y="371">Slot 2 · Signatur 10 · logische ID unbekannt</text>
+  <text x="616" y="399">Erster Pass: Segment 1, Seite 3, WID 2</text>
+  <text x="616" y="427">Rückgabepunkt bekannt · Herkunft: unbekannt</text>
+  <path class="arrow" d="M299 285 V303"/><path class="arrow" d="M861 285 V303"/>
+  <path class="arrow" d="M299 463 V490 H570"/><path class="arrow" d="M861 463 V490 H590"/>
+  <rect x="34" y="511" width="1092" height="96" rx="12" class="box" fill="#fef3c7"/>
+  <text x="54" y="542" class="label">Bekannte Abweichung bleibt bestehen</text>
+  <text x="54" y="572">WID 6 ≠ 2</text>
+  <text x="225" y="572">Slot/Signatur gleich ≠ Identitätsnachweis</text>
+  <text x="697" y="572">Herkunft unbekannt ≠ gleicher Ursprung</text>
+  <text x="34" y="645" class="label">Vier mögliche Vergleichsbefunde</text>
+  <rect x="34" y="665" width="250" height="58" rx="10" fill="#dcfce7" class="box"/>
+  <text x="159" y="691" text-anchor="middle" class="label">Beobachtet gleich</text><text x="159" y="711" text-anchor="middle" class="small">nur betrachtete Felder</text>
+  <rect x="315" y="665" width="250" height="58" rx="10" fill="#fee2e2" class="box"/>
+  <text x="440" y="691" text-anchor="middle" class="label">Abweichend</text><text x="440" y="711" text-anchor="middle" class="small">bekannter Unterschied</text>
+  <rect x="596" y="665" width="250" height="58" rx="10" fill="#fef3c7" class="box"/>
+  <text x="721" y="691" text-anchor="middle" class="label">Unvollständig</text><text x="721" y="711" text-anchor="middle" class="small">fehlender Nachweis</text>
+  <rect x="876" y="665" width="250" height="58" rx="10" fill="#e2e8f0" class="box"/>
+  <text x="1001" y="691" text-anchor="middle" class="label">Nicht vergleichbar</text><text x="1001" y="711" text-anchor="middle" class="small">Kontext verschieden</text>
+  <text x="34" y="745" class="small">Synthetisches Beispiel. Ein fehlender Anker ist keine belegte Abbruchentscheidung; Rohdaten sind keine Spielstandsvalidierung.</text>
+</svg>

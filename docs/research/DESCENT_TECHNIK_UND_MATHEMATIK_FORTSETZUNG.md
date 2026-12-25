@@ -11908,6 +11908,182 @@ Geometrie- und FVI-Forschung nutzen, nicht eine zweite Engine aus
 einem Spielstand rekonstruieren.
 
 
+## PR #288 – Beobachtungsdatensätze für FVI und KI; Nachprüfung des historischen Fehlerbestands
+
+[PR #288](https://github.com/ixylon88/DescentMaster-Revival/pull/288)
+macht aus der Unterscheidung zwischen gespeichertem Zustand,
+rekonstruiertem Zustand und tatsächlich erreichter Sichtabfrage
+(#287) einen begrenzten, rein lesenden Vergleichsvertrag.
+
+![Zwei vergleichbare Beobachtungen eines erreichten Sichtaufrufs mit abweichender Wandmaske, unbekannter Objektidentität und unabhängig unbekannter Rückgabefeld-Herkunft](figures/d1-visibility-observation-comparison.svg)
+
+### 1. Vergleichsplan statt erratener Historie
+
+Ein Beobachtungsdatensatz der Version 1 enthält einen ausdrücklich
+benannten Fall, Beobachtungsplan, Regelprofil und den vom Beobachter
+vorgegebenen SHA-256-Digest des unabhängig abgeglichenen Ressourcenmanifests.
+Erst bei übereinstimmendem Kontext werden die Aufrufe verglichen.
+Die Implementierungskennung darf dabei unterschiedlich sein. Dies ist
+kein neues native-Save-Schema, kein DGSS-Parser und keine Engine-Simulation;
+Win64 [#177](https://github.com/ixylon88/Descent-Win64/issues/177#issuecomment-8074461947)
+kann den Vergleichsvertrag später für fortgesetzte und wiederhergestellte
+Läufe verwenden. Auch #97 (Vergleichsflüge) und #141 (Zeitabhängigkeiten)
+bleiben unabhängig.
+
+Der Schlüssel (t,a) besteht aus einem extern abgestimmten logischen
+Tick t und einem vorab festgelegten eindeutigen Beobachtungsanker a.
+Er ist nicht GameTime, FrameCount oder eine automatisch gleichgesetzte
+Aufrufnummer. Ein belegter Abbruch mit Wächter-Label ist etwas anderes
+als ein nicht aufgezeichneter Aufruf. Daher unterscheiden wir:
+
+- reached: der Aufruf wurde beobachtet;
+- skipped: ein konkret beobachteter Wächter verhinderte den Aufruf;
+- unknown oder fehlender Datensatz: keine hinreichende Historie.
+
+GameTime, FrameTime und FrameCount bleiben eigene Rohwerte.
+Ein fehlender Schlüssel bedeutet nicht etwa, dass der Roboter
+den Spieler definitiv nicht gesehen hat.
+
+### 2. Vom Aufruf zum Ergebnis mit unabhängiger Herkunft
+
+Für jeden erreichten Aufruf halten wir die beobachteten
+Quell-/Kandidaten-Slots, Signaturen, Typen, aktuellen Referenzstatus
+und eine unabhängig zugeordnete logische Objekt-ID fest. Die ID
+darf nicht aus Slotgleichheit geraten werden. Bekannt leer,
+vorgemerkt oder ungültig sind eigenständige Referenzbeobachtungen;
+fehlende frühere Identität ist kein ungültiger Spielstand.
+Auch bei einem fehlenden Gegenstück wird eine tatsächlich
+aufgezeichnete Referenzauffälligkeit berichtet.
+
+Die Aufrufparameter p0, p1, Startsegment, Radius und Flags
+bleiben exakte rohe Integer. Die Folge der erfassten Segment-/
+Seitenbeobachtungen enthält Pass (erster, Retry oder unbekannt),
+gerichtete Seite, WID und Gateentscheidung. Sie ist entweder
+als vollständig bestätigt oder nur als beobachtetes Präfix markiert.
+Eine vollständig beobachtete kürzere Folge ist ein Längenunterschied;
+ein abgeschnittenes Präfix lässt den Rest offen. Die Folge ist weder
+automatisch die endgültige zurückgegebene Segmentliste noch der
+Nachweis einer geometrisch vollständigen FVI-Strecke.
+
+Jedes rohe Ergebnisfeld bekommt eigenständig den Wert und die
+bekannte Herkunft (first/retry/live/unknown), etwa HIT_OBJECT,
+Trefferslot, Treffersegment, Wandseite, Seitensegment, Punkt, Normale.
+Der tatsächlich beobachtete AI-Label 0/1/2 steht separat. Das ist
+wichtig, weil #286 bereits gezeigt hat, dass die FVI-Felder nicht
+immer alle denselben Herkunftsdatensatz besitzen. Auch inaktive
+oder alte Rohfelder werden als Rohbeobachtung verglichen, nicht
+als sicher konsumierte Semantik.
+
+Quellen an der gepinnten Revision f6fb1c30a06725b403dfa7db4b251ecea1c3efc1:
+[AI.C 1010–1035](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1010-L1035),
+[FVI.C 895–1001](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L895-L1001),
+[FVI.C 1055–1208](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1055-L1208),
+[LASER.C 458–483](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L458-L483).
+
+Sind D die Menge bekannter Unterschiede und U die Menge unbekannter
+oder nicht abgeglichener Beobachtungen, dann gilt bei passendem Kontext:
+
+- D nicht leer: different, auch wenn U ebenfalls nicht leer ist.
+- D leer, U nicht leer: incomplete.
+- D und U leer, nichtleere bestätigte Beobachtung: observed-equal.
+
+Bei unpassendem Kontext steht incomparable. Dies ist keine
+Wahrscheinlichkeitsaussage und kein Nachweis vollständiger
+Spieläquivalenz. Ein bekannter WID-Wechsel von 6 auf 2 bleibt
+beispielsweise ein Unterschied, obwohl die Herkunft des
+Rückgabepunkts nicht aufgezeichnet wurde. Der Reader erzwingt
+ein begrenztes striktes JSON-Schema und trennt Schemafehler
+von beobachteten ungültigen Referenzen.
+
+### 3. Nachprüfung der bereits dokumentierten historischen Befunde
+
+Beide Forschungsbände wurden auf dokumentierte Quellfehler,
+Grenzbedingungen und Kompatibilitätsfragen abgeglichen.
+Zum Start lagen 39 DOS-Issues mit Label bug vor (4, 5, 7,
+9–44). Für alle 36 neueren Einzelbefunde #9–44 sind passende
+wechselseitige Win64-Verweise in Issue-Texten bzw. Kommentaren
+über #150, #156, #175, #176, #178 und #182 vorhanden.
+Der Grate-Fehler DOS #5 hat bereits den 1.5a-Fix und Win64
+#114/#96; DOS #7 bleibt ausdrücklich eine bedingte Untersuchung,
+mit Win64 #178 verknüpft. DOS #4 (doppelte PIG-Soundtabelle)
+war bereits als Vermutung erfasst, die passende Win64-Aufgabe
+fehlte jedoch. Kein Anspruch auf lückenlose Neuprüfung des
+gesamten ursprünglichen Codes; die Stichprobe besteht aus den
+belegten und prüfenswerten dokumentierten Forschungsbefunden
+sowie gezielten Quellnachprüfungen.
+
+Vier bislang nicht einzeln erfasste Logikfehler sind nun in
+Descent mit eigenständigen bug-Issues und gezieltem Fix-PR
+gegen patch15a nachgeführt.
+
+| Befund | Quelle und Wirkung | DOS |
+| --- | --- | --- |
+| EXP-01 (#173) | Die radiale Wandexplosion hat keinen Parent. Der Robotertypfilter setzt dennoch einen Parent voraus, bevor er Entfernung/Sicht prüft. FIREBALL.C 152–195, 1259–1274. Bereits früher auch mit DOS-Instruktionen statisch belegt, kein Laufzeitnachweis. | [#45](https://github.com/ixylon88/Descent/issues/45) |
+| EXP-02 (#168) | Negativer Waffen-Lebenswert erreicht zuerst den radialen Effekt im Controller und nach normaler Rückkehr nochmals im äußeren Objektupdate – vor dessen Löschwächter. LASER.C 911–920, OBJECT.C 1917–1996, FIREBALL.C 274–303. | [#48](https://github.com/ixylon88/Descent/issues/48) |
+| EXP-03 (#167) | Verschwinde-Effekt bei L ≤ 0, allgemeine Entfernung bei L < 0: genau null und anschließender positiver Zeitschritt können zwei Effektanforderungen erzeugen, falls das Objekt erhalten bleibt. POWERUP.C 194–216, OBJECT.C 1917–1996. | [#47](https://github.com/ixylon88/Descent/issues/47) |
+| DW-05 (#126) | Die Zugangsroutine der aktiven Türliste setzt ihre Kapazitäts-/Reservebedingung nicht vor dem Anlegen durch. WALL.H 108, WALL.C 462–466, 561–565, 619–635. Kein Nachweis einer vollen Liste im üblichen Kampagnenablauf. | [#46](https://github.com/ixylon88/Descent/issues/46) |
+
+EXP-02 betrifft zwei Effektanforderungen innerhalb desselben
+Updates, EXP-03 dagegen den Gleichstandsgrenzfall zweier
+aufeinanderfolgender Updates. Die Zahl der Anforderungen ist
+nicht die Zahl erfolgreich erzeugter Fireballs oder abgespielter
+Sounds. DW-05 betrifft den sicheren Zugang zur Liste und ist
+unabhängig von falscher Timerzuordnung und beiden
+Iterationsfehlern aus #287. Alle vier sind Quellenbefunde mit
+jeweils bedingter Ausführung, keine beobachteten Abstürze.
+Die neueren Türfehler und DOS-Referenz bleiben unverändert.
+
+Win64: [#183](https://github.com/ixylon88/Descent-Win64/issues/183#issuecomment-8074463554)
+für Explosions-/Lebensdauerfehler, [#182](https://github.com/ixylon88/Descent-Win64/issues/182#issuecomment-8074464490)
+für Kapazitätszulassung von Türen. Alle DOS-Tickets sind
+mit dem Forschungs-PR und den jeweiligen Audits verbunden.
+
+Prüfenswerte, aber nicht als bewiesener Retail-Fehler
+eingestufte Altbefunde wurden ebenfalls nachvollziehbar
+nachgetragen: [#184](https://github.com/ixylon88/Descent-Win64/issues/184)
+für PIG-Doppelstruktur (DOS #4 bleibt vorläufig), Initialisierung
+der Morph-Punktquellen, initialisierte LOD-Ersatztexturanzahl
+und abweichende Roboterei-Radiuswahl (letzteres bereits in
+Win64 #103 ausdrücklich übernommen). #183 enthält außerdem
+Typdomäne der generischen Ablaufsuche, Smart-Kind-Ancestry,
+fehlende Identitätskontinuität verzögerter Zielreferenzen,
+achsenabhängige Rotationsdämpfung und nicht gespeicherte
+Wandexplosionshistorie. Die Referenzunterschiede persistenter
+Treffer/Elternbeziehungen sind in
+[#138](https://github.com/ixylon88/Descent-Win64/issues/138#issuecomment-8074469371),
+die nur lokale Homing-Neuzuweisung aus #180 in
+[#141](https://github.com/ixylon88/Descent-Win64/issues/141#issuecomment-8074466179)
+ergänzt. D2-Bombenzähler bleibt im dafür vorgesehenen #67,
+nicht im D1-Patch. Asymmetrien, FPS-Eigenheiten,
+Kommentarabweichungen und bloße arithmetische Holds
+werden nicht automatisch als neue DOS-Bugs gewertet.
+Aktueller Win64-Port muss in den Audits erst untersucht werden.
+
+### 4. Reproduktion und nächster Schritt
+
+Python 3.12.16: 49 synthetische Vergleiche und Schemagrenztests
+des Beobachtungs-Comparators bestanden. Generiertes synthetisches
+JSON tatsächlich über den Datei-Reader verglichen: observed-equal.
+Zusätzlich: sieben exakt gepinnte Git-Quellblobs, 64 geordnete
+Quellenanker und 14 abstrakte Nachprüfungen der historischen
+Befunde (Detached-Source-Modus). Frühere DOS-Binary-Belege
+sind historische Berichte; sie wurden hier nicht erneut ausgeführt.
+Inkscape 1.4: SVG gerendert und betrachtet.
+[Technischer Vertrag und Audit-Ledger](../file-formats/D1_VISIBILITY_OBSERVATIONS.md),
+[Werkzeuganleitung](../../modern/tools/README.md#d1-visibility-observation-records).
+Keine realen Laufzeitdaten, keine private Referenzdatei, kein neuer
+lokaler C89-Gesamttest, kein produktiver Editor-Eingriff und keine
+neue Schreibfreigabe. CI wird unabhängig geprüft.
+
+**Nächster Schritt:** kleine explizite Beobachtungspläne für
+einzelne wiedererreichbare KI-/FVI-Aufrufe erarbeiten und die
+Capture-Punkte für DOS-Referenz und Win64 getrennt spezifizieren.
+Vor einer Instrumentierung die semantische Zuordnung von
+Rückgabefeldern und tatsächlich konsumierten Werten sowie die
+Auswirkungen der Beobachtung selbst (Render- und Timing-Seiteneffekte)
+abgrenzen. Erst danach echte vergleichende Läufe vorsehen.
+
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
