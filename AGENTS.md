@@ -75,6 +75,51 @@ autoritative Detailreferenz; der Bericht ergänzt sie als verständliche,
 chronologische Darstellung. Bei reinen nichttechnischen Änderungen
 genügt ein Vermerk, falls kein neuer Forschungsbefund entsteht.
 
+## Historische DOS-Fehler und projektübergreifende Nachverfolgung
+
+Erfasse **jeden neu belegten, eigenständigen Fehler oder Logikfehler im
+historischen Descent-DOS-Quelltext** im selben Forschungsschritt
+projektübergreifend, bevor der Forschungs-PR übergeben wird:
+
+1. **[Descent](https://github.com/ixylon88/Descent)**: ein eigenes Bug-Issue
+   pro eigenständigem historischen Fehler, mit Kennzeichnung `bug`.
+   Die angestrebte Korrektur gehört als gezielter Patch und separater
+   Fix-PR gegen `patch15a` in die inoffizielle DOS-Version 1.5a.
+   Halte `historical` (Originalquellen) und `dev` (reproduzierbare
+   1.5-Referenz) unverändert von Verhaltenskorrekturen. Beachte den
+   [DOS-Patch-Workflow](https://github.com/ixylon88/Descent/blob/patch15a/docs/development.md#patch-workflow).
+   Kennzeichne ausschließlich andere Targets betreffende Befunde
+   (z. B. EDITOR) und begründe, falls eine Korrektur für 1.5a nicht
+   relevant ist oder eine gesonderte Kompatibilitätsentscheidung erfordert.
+2. **[Descent-Win64](https://github.com/ixylon88/Descent-Win64)**: erfasse
+   denselben Befund als Audit-/Regressionsaufgabe. Nutze ein bestehendes
+   fachlich passendes Audit-Issue und ergänze es um den konkreten Fall
+   oder lege andernfalls ein neues an. Prüfe die tatsächliche
+   Port-Implementierung, bevor ein aktueller Win64-Bug behauptet wird.
+   Unterscheide Verhaltenskompatibilität, sichere definierte Arithmetik
+   und gegebenenfalls ausdrücklich gewählte optionale Extensions.
+
+Prüfe in **beiden** Repositories zuerst existierende Issues, um Duplikate
+zu vermeiden. Jedes DOS-Bug-Issue erhält die eindeutige historische
+Befund-ID (falls vorhanden), die genaue gepinnte Quellenrevision und
+Quellenstellen, einen Link zum Forschungs-PR in DescentMaster-Revival,
+die belegte Fehlerursache und erwartete Wirkung, sowie reproduzierbare
+Regressions-/Akzeptanzkriterien. Verlinke das zugehörige Win64-Audit
+und ergänze dort den Rückverweis auf das DOS-Bug-Issue. Führe die
+Issue-Links auch im Forschungs-PR und bei neuen technischen Befunden
+im fortlaufenden Forschungsbericht. Repo-Texte für Issues und PRs
+sind auf Englisch, ohne persönliche Angaben oder geschützte Spieldaten.
+
+Trenne **belegte Quellfehler**, bedingte Rechen-/Zugriffsgrenzen,
+Vermutungen, Kommentarabweichungen, definierte historische Eigenheiten
+(z. B. FPS-Abhängigkeiten) und tatsächlich beobachtete Laufzeitfehler.
+Erfinde keinen DOS-Absturz oder Port-Fehler aus einem Modell; dokumentiere
+synthetische, instrumentierte und echte Originalläufe separat. Noch
+unbestätigte Befunde bei Bedarf als ausdrücklich gekennzeichnete
+Untersuchung/Audit verfolgen, nicht als bestätigten Bug. Ein Bug-Issue
+ist keine Implementierungs- oder Release-Freigabe; teste und entscheide
+Verhaltensänderungen sowie Dateiformatkompatibilität separat.
+
 ## Architektur und Datensicherheit
 
 - Die unabhängige Implementierung verwendet einen gemeinsamen,
