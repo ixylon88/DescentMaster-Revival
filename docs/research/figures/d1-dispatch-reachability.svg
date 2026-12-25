@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="780" viewBox="0 0 1180 780" role="img" aria-labelledby="title desc">
+  <title id="title">D1: getrennte Render-, KI- und Awareness-Phasen</title>
+  <desc id="desc">Ein normaler Frame kann vor der Spielzeit rendern; Endlevel und Demo können die Objektschleife umgehen. Morph vor Sperre, lokale KI vor Bewegung; globale Awareness später. Superboss darf vor Zeitscheibe Sicht berechnen. Ein Save-Thumbnail ist ein unabhängiger Renderaufruf.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#16283b;font-size:16px;text-anchor:middle}.h{font-size:25px;font-weight:bold}.b{font-weight:bold}.small{font-size:14px}.box{stroke:#44647e;stroke-width:1.6;rx:12}.blue{fill:#e2f0ff}.green{fill:#e2f4e3}.yellow{fill:#fff1c8}.gray{fill:#eef0f3}.red{fill:#ffe6df}.line{fill:none;stroke:#43556b;stroke-width:2;marker-end:url(#arrow)}.dash{stroke-dasharray:6 5}</style>
+  <rect width="1180" height="780" fill="#fff"/>
+  <text class="h" x="590" y="37">Ein Spielschritt ist nicht ein Renderdurchlauf</text>
+  <text class="b" x="192" y="77">Renderpfad</text><text class="b" x="590" y="77">Simulation / Objektbesuch</text><text class="b" x="982" y="77">Lokale KI</text>
+  <rect rx="12" class="box blue" x="42" y="98" width="300" height="60"/><text x="192" y="124">RenderFlag / Save-Thumbnail</text><text class="small" x="192" y="146">eigener render_frame-Aufruf</text>
+  <rect rx="12" class="box blue" x="42" y="197" width="300" height="72"/><text x="192" y="223">Renderkandidaten → Zeichnen</text><text class="small" x="192" y="244">Viewer / RT_NONE: kein Zeichnen</text><text class="small" x="192" y="261">FrameCount + 1 auch im Endlevel</text>
+  <path class="line" d="M192 158V197"/>
+  <rect rx="12" class="box green" x="440" y="98" width="300" height="60"/><text x="590" y="124">FrameTime / GameTime</text><text class="small" x="590" y="146">nach optionalem Frame-Render</text>
+  <path class="line dash" d="M342 128H440"/><text class="small" x="391" y="115">nur Frame</text>
+  <path class="line" d="M590 158V186"/>
+  <path class="yellow box" d="M590 186L740 226L590 266L440 226Z"/><text x="590" y="222">Endlevel / Demo?</text><text class="small" x="590" y="242">vor Objektbesuch</text>
+  <path class="line" d="M590 266V305"/><text class="small" x="612" y="290">nein</text>
+  <path class="line dash" d="M440 226H398V296H342"/><text class="small" x="386" y="216">ja</text>
+  <rect rx="12" class="box gray" x="42" y="280" width="300" height="52"/><text x="192" y="312">Keine normale Objektschleife</text>
+  <rect rx="12" class="box blue" x="440" y="305" width="300" height="63"/><text x="590" y="330">Aktiver Slot, nicht tot</text><text class="small" x="590" y="351">Lebenszeit, Morph falls CT_MORPH</text>
+  <path class="line" d="M590 368V392"/>
+  <path class="yellow box" d="M590 392L740 430L590 468L440 430Z"/><text x="590" y="427">Roboter suspendiert?</text><text class="small" x="590" y="447">nach Morph</text>
+  <path class="line" d="M740 430H786V127H832"/><text class="small" x="763" y="418">nein</text>
+  <rect rx="12" class="box blue" x="832" y="99" width="300" height="57"/><text x="982" y="123">KI-Aufruf: zuerst Skip-Prüfung</text><text class="small" x="982" y="144">lokale Uhren, Ursprung, Awareness</text>
+  <path class="line" d="M982 156V188"/>
+  <rect rx="12" class="box green" x="832" y="188" width="300" height="55"/><text x="982" y="211">Superboss: Sichtabfrage vorab</text><text class="small" x="982" y="231">gewöhnlicher Boss: anderer Pfad</text>
+  <path class="line" d="M982 243V262"/>
+  <path class="yellow box" d="M982 262L1132 299L982 336L832 299Z"/><text x="982" y="295">Zeitfilter aktiv?</text><text class="small" x="982" y="315">Distanz / Zeit / Awareness</text>
+  <path class="line" d="M982 336V360"/><text class="small" x="1003" y="352">nein</text>
+  <rect rx="12" class="box blue" x="832" y="360" width="300" height="66"/><text x="982" y="385">Modus → gemeinsames Ende</text><text class="small" x="982" y="406">max. eine frische Sicht pro Besuch</text>
+  <path class="line" d="M982 426V482"/>
+  <path class="line" d="M832 509H740"/><rect rx="12" class="box gray" x="832" y="482" width="300" height="54"/><text x="982" y="505">Rückkehr zur Objektfunktion</text><text class="small" x="982" y="525">auch nach KI-internem return</text>
+  <path class="line dash" d="M1132 299H1153V509H1132"/><path class="line dash" d="M1132 127H1153V299"/><text class="small" x="1147" y="115">Skip</text><text class="small" x="1148" y="288">ja</text>
+  <rect rx="12" class="box green" x="440" y="482" width="300" height="60"/><text x="590" y="507">Ablauf / Tot / NONE prüfen</text><text class="small" x="590" y="528">erst dann Bewegungsdispatch</text>
+  <path class="line dash" d="M440 430H388V568H440"/><text class="small" x="407" y="418">ja</text>
+  <rect rx="12" class="box gray" x="440" y="568" width="300" height="48"/><text x="590" y="598">Nächster Slot / Schleifenende</text>
+  <path class="line" d="M590 542V568"/>
+  <path class="line" d="M590 616V638"/>
+  <rect rx="12" class="box green" x="440" y="638" width="300" height="66"/><text x="590" y="664">Falls kein Endlevel: Fuelcen</text><text x="590" y="687">danach globale Awareness</text>
+  <rect rx="12" class="box red" x="42" y="380" width="300" height="130"/><text class="b" x="192" y="407">Wichtig</text><text x="192" y="431">Kandidat ≠ gezeichnetes Pixel</text><text x="192" y="455">KI-Aufruf ≠ frische Sicht</text><text x="192" y="479">lokaler Skip ≠ globale Sperre</text>
+  <text class="small" x="590" y="749">Vereinfachte Erreichbarkeit bei gültigen Referenzen und normaler Funktionsrückkehr; keine vollständige Simulation.</text>
+</svg>
