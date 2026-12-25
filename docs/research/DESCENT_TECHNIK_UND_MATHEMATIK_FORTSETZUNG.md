@@ -11741,6 +11741,173 @@ Türzuständen und rekonstruierten Segmentketten koppeln. Dabei trennen wir
 unbekannte Laufzeithistorie von einer tatsächlich ungültigen
 Referenz im Spielstand.
 
+## PR #287 – Wiederhergestellte Sichtabfragen: Objektidentität, Segmentketten, Türen und Ressourcen
+
+[PR #287](https://github.com/ixylon88/DescentMaster-Revival/pull/287)
+verbindet die zuvor isoliert untersuchten FVI-Kontakte (#286) mit dem
+tatsächlichen Laufzeitkontext. Die drei Beobachtungen des Bildes sind
+nicht austauschbar.
+
+![Spielstand, rekonstruierter Zustand und tatsächlich erreichte Sichtabfrage im laufenden Frame; Beispiele einer wechselnden Türmaske und eines wiederverwendeten Objekt-Slots](figures/d1-restored-visibility-context.svg)
+
+### 1. Was der Spielstand wirklich wiederherstellt
+
+Der Save schreibt Objekt-, Wand-, aktive Tür- und Triggerlisten sowie
+pro Segmentseite die drei Werte wall_num, tmap_num und tmap_num2.
+Der Restore lädt zunächst das Basislevel, dann den Spieler, verwirft
+die ursprünglichen Segmentköpfe sowie Objekt-next/prev, verknüpft
+belegte Slots aufsteigend am jeweiligen Listenkopf neu und übernimmt
+anschließend Wände, Türen, Trigger, das Seiten-Overlay und den
+KI-Zustand. Geometrie und Levelressourcen bleiben daher vom
+Spielstand abhängig **und** müssen unabhängig passend aufgelöst
+werden. Die Reihenfolge direkt nach dem Laden ist absteigend je
+Segment. Quellen:
+[STATE.C 707–733](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L707-L733),
+[899–1034](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L899-L1034),
+[OBJECT.C 1185–1203](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1185-L1203).
+
+Seien S der gespeicherte Zustand, R der rekonstruierte Zustand und
+Q der bei einer tatsächlich erreichten Abfrage vorliegende Zustand.
+S → R ist für die genannten Felder belegbar, R → Q im Allgemeinen
+ohne Verlauf nicht. In einem normalen erreichten Spielframe liegt
+das optionale Rendern vor den Effekten, Wand- und Triggerupdates;
+danach folgen die Objektphase mit lokaler KI, Materialisierer und
+globale KI ([GAME.C 3969–4046](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L3969-L4046)).
+Die in #285 beschriebenen Phasenwächter gelten unverändert.
+Eine frühere Objektaktualisierung desselben Frames kann eine spätere
+Abfrage bereits beeinflussen. Gültige statische Referenzen sind
+notwendig, aber kein Beweis einer bestimmten Laufzeitbeobachtung.
+
+### 2. Die Tür als gerichtete und zeitabhängige Sichtgrenze
+
+Zuerst muss die FVI-Geometrie überhaupt eine Kandidatenfläche
+erreichen. Erst an dieser Fläche entscheidet der aktuelle gerichtete
+WID-Wert darüber, ob die Abfrage hindurch darf. Für die Roboter-KI
+mit FQ_TRANSWALL ist die Durchlassmenge P = {3,5,6,7}; die Menge
+der blockierenden gültigen Werte B = {2,8}. Es gilt für einen
+bereits qualifizierten, nichtleeren Satz möglicher Werte M:
+
+- M vollständig in P: Durchlass des lokalen Gates belegt.
+- M vollständig in B: lokales Gate blockiert.
+- M schneidet beide Mengen: ohne weitere Evidenz unbekannt.
+
+Ein echtes Ergebnis der gesamten Sichtabfrage folgt daraus noch nicht.
+Beispielsweise wird das Öffnen mit WID 6 auch ohne Bitmap-Flag-Test
+zur Durchsicht zugelassen. Bei einer aktiven Illusion (3 oder 7)
+ist die unbekannte Texturtransparenz für diesen Durchlass ebenfalls
+nicht entscheidend. Eine geschlossene Tür ohne Geöffnet-Flag
+hat dagegen bei unbekanntem Bitmap-Flag M={2,6}. Sie darf weder
+automatisch als opak gelten noch als transparent.
+Beim Schließen kann das Geöffnet-Flag während der Wandphase erlöschen;
+bei opaker aktueller Textur erfolgt dann ein Wechsel von 7 zu 2,
+noch bevor die lokale KI ihre Sicht prüft.
+
+Primärtextur bei (tmap_num2 & 0x3fff) = 0, sonst die maskierte
+Sekundärtextur mit Supertransparenz-Flag; kein Texeltest im AI-Gate.
+Die beiden Richtungen separat auflösen. Eine ungültige Referenz
+bleibt eine eigene Diagnose, auch wenn ein vorgezogener Gate-Zweig
+den fraglichen Wert nicht liest. Quellen:
+[WALL.H 149–211](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.H#L149-L211),
+[WALL.C 175–259](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L175-L259),
+[732–754](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L732-L754),
+[FVI.C 1149–1165](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1149-L1165).
+
+### 3. Derselbe Slot ist noch lange nicht dasselbe Objekt
+
+Das Gleichstandsbeispiel aus der früheren Objektordnungsforschung
+bekommt damit eine semantische Wirkung: Spieler P auf Slot 2 und
+zulässiges Hindernis B auf Slot 5 melden an derselben Stelle
+denselben positiven Kontaktdistanzwert. Bei Kette P→B bleibt P
+der lokale Gewinner; bei der rekonstruierten Kette B→P bleibt B
+der Gewinner. Die KI akzeptiert HIT_NONE oder den Treffer auf den
+gegenwärtigen Spielerslot; die FOV-Prüfung danach ergibt 1 bzw. 2.
+Der fremde Treffer ergibt 0. Das Beispiel setzt schon qualifizierte
+Kontakte voraus und macht keine Aussage über andere Wand- oder
+rekursive Kandidaten. Quellen
+[FVI.C 1055–1092](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1055-L1092),
+[AI.C 1010–1035](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/AI.C#L1010-L1035).
+
+Beim renderbasierten Homing im Singleplayer landet dagegen nur
+der Slot eines gerenderten Roboters/Spielers in der Liste, nicht
+die Signatur. Im späteren Verbrauch wird der aktuelle Slot gelesen.
+Das Objekt kann inzwischen gelöscht worden sein; beim Löschen
+wird sein Typ OBJ_NONE und die Signatur -1. Der aktuelle Typ bzw.
+die alte Signatur wird im Auswahlzweig nicht allgemein qualifiziert.
+Der dortige FVI-Aufruf benutzt Radius 0x10 und FQ_TRANSWALL ohne
+Objektprüfung – anders als die Roboter-KI. Quellen:
+[RENDER.C 828–839](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L828-L839),
+[2010–2016](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/RENDER.C#L2010-L2016),
+[OBJECT.C 1549–1556](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1549-L1556),
+[LASER.C 565–598](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L565-L598),
+[458–483](https://github.com/videogamepreservation/descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/LASER.C#L458-L483).
+
+Beispiel mit beobachteter Signatur 17: Signatur 18 im gleichen
+Slot bedeutet eine andere Identität; bekannter freier Slot bedeutet
+abwesend; fehlende frühere Beobachtung bedeutet unbekannt, nicht
+ungültig. Zeitlinie und Ressourcenkontext müssen zusammengehören.
+Dass eine Homing-Auswahl tatsächlich ein bereits ausgetauschtes
+Objekt wählt, hängt von der erreichten Abfrage, Liste, Dot-Wert und
+FVI ab; kein Originallauf wurde behauptet.
+
+### 4. Fünf eigenständige historische Logikfehler
+
+Beim Abgleich der live konsumierten Türzustände ergeben sich die
+folgenden getrennten Fehler. Band 1 (#121–126) hatte bereits die
+Türzeit pro Teil, die vorübergehende Vorder-/Rückwandasymmetrie und
+die Reserve hinter der aktiven Liste dokumentiert. Diese älteren
+Erkenntnisse bleiben unverändert; hier werden die konkreten
+Verbrauchs-/Eigentumsfehler eingeordnet und verfolgt.
+
+| Befund | Zusammenhang | DOS |
+| --- | --- | --- |
+| DW-01 | Beim Öffnen → Warten wird nicht die Uhr des aktiven Eintrags gelöscht, sondern die Uhr hinter der aktiven Liste. Die Warteuhr beginnt mit der Öffnungszeit. WALL.C 601–635, 963–968. | [#44](https://github.com/ixylon88/Descent/issues/44) |
+| DW-02 | Bei zwei gekoppelten Türteilen wird die Hindernisprüfung zweimal für das erste Segmentpaar vorgenommen. Das zweite allein blockierte Teil bleibt unberücksichtigt. WALL.C 668–694. | [#41](https://github.com/ixylon88/Descent/issues/41) |
+| DW-03 | Abschluss innerhalb der Teile-Schleife kann die aktive Liste verdichten. Der noch gültige Arrayplatz gehört nun einem anderen Eintrag; Teile werden womöglich ausgelassen oder einem anderen Eintrag zugerechnet. WALL.C 530–565, 581–637, 696–759. | [#43](https://github.com/ixylon88/Descent/issues/43) |
+| DW-04 | Abschluss von A schiebt B auf die alte Position von A, doch die äußere Schleife fährt mit dem nachfolgenden Index fort. B wird in diesem Frame nicht aktualisiert, auch wenn A nur ein Türteil hat. WALL.C 948–970. | [#42](https://github.com/ixylon88/Descent/issues/42) |
+| VIS-01 | Renderliste und Homing-Verbrauch vergleichen keine Identität der aufgezeichneten und aktuellen Objektinstanz und prüfen nicht allgemein den aktuellen Kandidatentyp. Bedingter Lebensdauer-/Auswahlfehler. | [#40](https://github.com/ixylon88/Descent/issues/40) |
+
+DW-03 ist die Eigentumsfrage innerhalb einer Teile-Schleife,
+DW-04 die eigenständige Fortschrittsfrage der äußeren Schleife.
+DW-01 ist kein Vorschlag, beim Schließen in jedem Frame die
+aktive Zeit auf null zu setzen. Die pro Teil fortgeschriebene
+Zeit und zeitweilig unterschiedlichen Vorder-/Rückwandzustände
+werden nicht ohne weitere Kompatibilitätsentscheidung zu
+zusätzlichen Bugs erklärt. Die gewöhnlichen Quelltextzeugen
+sind keine beobachteten Abstürze. Alle fünf Bugs sind als
+Einzel-Issues mit Label bug, erwartetem Fix-PR gegen patch15a
+und wechselseitigen Verweisen angelegt:
+[Win64 #182](https://github.com/ixylon88/Descent-Win64/issues/182#issuecomment-8073383730)
+für DW-01–04,
+[Win64 #178](https://github.com/ixylon88/Descent-Win64/issues/178#issuecomment-8073382831)
+für VIS-01. Historische und reproduzierbare DOS-Referenz bleiben
+unverändert; aktuelles Win64 erst untersuchen, bevor ein Fehler
+im Port behauptet wird.
+
+### 5. Nachweis und nächster Schritt
+
+Python 3.12.16: neun exakte Original-Git-Blobs, 114 geordnete
+Quellenanker und 78 abstrakte Nachweise: 63 nichtleere Mengen
+gültiger WID-Werte, drei explizite Gate-Beispiele, sieben
+Identitätsfälle, ein Gleichstandslabel und vier Türlisten-Zeugen.
+Detached-Source-Modus PASS; ein kompletter historischer Checkout
+wurde nicht getestet. Inkscape 1.4: SVG gerendert und betrachtet.
+Quellenstände/Hashes und Aufruf in der
+[Werkzeuganleitung](../../modern/tools/README.md#restored-visibility-context);
+[technischer Vertrag](../file-formats/D1_RESTORED_VISIBILITY_CONTEXT.md).
+Kein Originalspiel- oder Portlauf, kein neuer lokaler C89-Gesamttest,
+keine privaten Spielstände, keine produktive Änderung und keine
+neue Schreibfreigabe. Die Prüfungen sind bewusst abstrakte
+Evidenzreduktionen, kein Nachbau des Spiels.
+
+**Nächster Schritt:** begrenzte, vergleichbare Beobachtungsdatensätze
+mit Abfrage-/Frame-Identität, aktuellem Objekt und Signatur,
+tatsächlich besuchten Segmenten/Seiten, Masken sowie Resultatfeldern
+qualifizieren. Ein fehlender Verlauf bleibt unbekannt; nur belegte
+Verletzungen aktiver Referenzen sind Fehler. Dabei die bestehende
+Geometrie- und FVI-Forschung nutzen, nicht eine zweite Engine aus
+einem Spielstand rekonstruieren.
+
+
 ## Nächste Forschungsarbeit zu Issue #54
 
 1. Die verbleibenden semantischen Voraussetzungen im vereinbarten
