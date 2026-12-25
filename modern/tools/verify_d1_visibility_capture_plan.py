@@ -105,6 +105,23 @@ WIN = {
         (129, 150, "Guide(bolt,dt"),
         (152, 172, "TrackPlayer"),
     )),
+    "src/core/d1_robot_contact.cpp": ("590b336b11b4dc8b2c13afa11c5b9b6abe431f19", (
+        (220, 232, "for (std::size_t i = 0; i < robots_.size(); ++i)"),
+        (234, 241, "contacts.push_back"),
+        (249, 253, "contacts.push_back"),
+        (254, 263, "UpdateRobot(i,dt,contacts,ship,mass)"),
+        (263, 275, "bodies_[i].position = body.position"),
+    )),
+    "src/scene/projectile_walls.cpp": ("d07f7f4a18760aa5ea557c902ce508a30f32a7f1", (
+        (196, 199, "Passes(segment, side, nullptr"),
+        (201, 205, "Passes(segment, side, &mine"),
+    )),
+    "src/core/d1_doors.cpp": ("7aa8b3e37300209df4c70a2ef8b9068445181785", (
+        (200, 206, "active_.size()>=50"),
+        (253, 263, "for (const auto& s : door.sides)"),
+        (267, 286, "state.phase.fill(DoorPhase::Waiting)"),
+        (288, 298, "active_.erase"),
+    )),
     "src/core/d1_doorway.cpp": ("6f288343912c869a5a3f49929292a1cd08c2dc78", (
         (21, 38, "D1WallType::Illusion"),
         (21, 38, "D1DoorState::Opening"),
