@@ -73,3 +73,11 @@ zuerst den datenfreien Starttest und dann den kontrollierten
 Level-1-Versuch mit dem Originalspiel durchführen. Erst bei einem
 vollständigen Messdatensatz werden die inneren Besuche und
 Feldherkünfte vertieft.
+
+## Statische Fortsetzung während der ausstehenden DOS-Läufe
+
+Der nächste unabhängige Quellpfad ist
+[Durchlässigkeit einzelner Wandtexel und der geometrische Kontaktpunkt](D1_FVI_TEXEL_KONTAKTPUNKT.md).
+Er qualifiziert FVI-08 (Kugelmitte statt Flächenkontakt bei FQ_TRANSPOINT)
+und ergänzt die Probleme der inneren Trefferdaten um die Herkunft der UV-Koordinaten.
+Die tatsächliche DOS-Referenzmessung bleibt unverändert offen.
