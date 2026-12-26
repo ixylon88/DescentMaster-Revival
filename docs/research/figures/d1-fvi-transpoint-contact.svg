@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" role="img" aria-labelledby="title desc">
+  <title id="title">Kugelmittelpunkt und Wandkontakt liefern verschiedene Texel</title>
+  <desc id="desc">Schräge Wand im x-z-Schnitt, Kugelmittelpunkt C, normaler Kontakt H, vertikale Projektion S auf die Wand. Im UV-Raster liegen H bei 29,32 und C bei 32,32.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#43546b"/></marker>
+  </defs>
+  <rect width="1000" height="510" rx="14" fill="#f7fafc"/>
+  <g font-family="sans-serif" fill="#183249">
+    <text x="34" y="46" font-size="25" font-weight="bold">FVI-08 · Mittelpunkt ist nicht Kontaktpunkt</text>
+    <rect x="30" y="70" width="530" height="400" rx="13" fill="#fff" stroke="#bccad7"/>
+    <text x="48" y="101" font-size="19" font-weight="bold">Schnitt durch die schräge Wand (x,z)</text>
+    <path d="M95 374 V135 M95 374 H510" stroke="#43546b" stroke-width="2" marker-end="url(#arrow)" fill="none"/>
+    <text x="75" y="130" font-size="17">z</text><text x="515" y="380" font-size="17">x</text>
+    <path d="M115 183 L481 458" stroke="#879bad" stroke-width="7" stroke-linecap="round"/>
+    <path d="M298 220 L298 320" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+    <path d="M298 220 L250 284" stroke="#237648" stroke-width="3" marker-end="url(#arrow)"/>
+    <circle cx="298" cy="220" r="80" fill="#e2effd" fill-opacity=".72" stroke="#3981b9" stroke-width="2"/>
+    <path d="M298 220 L250 284" stroke="#237648" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M298 220 L298 320" stroke="#b45309" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+    <circle cx="298" cy="220" r="5" fill="#24689e"/>
+    <circle cx="250" cy="284" r="6" fill="#237648"/>
+    <circle cx="298" cy="320" r="6" fill="#b45309"/>
+    <path d="M298 126 V206" stroke="#43546b" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="310" y="143" font-size="16">Bewegung</text>
+    <text x="309" y="208" font-size="18" font-weight="bold">C</text>
+    <text x="225" y="303" font-size="18" font-weight="bold" fill="#237648">H</text>
+    <text x="314" y="316" font-size="18" font-weight="bold" fill="#b45309">S</text>
+    <text x="56" y="426" font-size="15" fill="#43546b">H = C − r n: normaler Kontakt</text>
+    <text x="56" y="449" font-size="15" fill="#43546b">S: gleiche x-Koordinate wie C (z fällt weg)</text>
+    <rect x="580" y="70" width="390" height="400" rx="13" fill="#fff" stroke="#bccad7"/>
+    <text x="600" y="101" font-size="19" font-weight="bold">Ausschnitt aus dem UV-Raster</text>
+    <text x="600" y="131" font-size="15" fill="#43546b">Zeile v = 32 · Beispiel: ein Loch</text>
+    <g stroke="#c1cbd4" stroke-width="1">
+      <path d="M622 166 H922 V286 H622 Z" fill="#e8edf2"/>
+      <path d="M622 206 H922 M622 246 H922 M672 166 V286 M722 166 V286 M772 166 V286 M822 166 V286 M872 166 V286" fill="none"/>
+      <rect x="672" y="206" width="50" height="40" fill="#c6ead5" stroke="#237648" stroke-width="2"/>
+      <rect x="822" y="206" width="50" height="40" fill="#ffe4c4" stroke="#b45309" stroke-width="2"/>
+    </g>
+    <g font-size="14" text-anchor="middle" fill="#526476">
+      <text x="647" y="158">28</text><text x="697" y="158">29</text><text x="747" y="158">30</text><text x="797" y="158">31</text><text x="847" y="158">32</text><text x="897" y="158">33</text>
+      <text x="608" y="231">32</text>
+    </g>
+    <text x="697" y="231" font-size="17" font-weight="bold" text-anchor="middle" fill="#237648">255</text>
+    <text x="847" y="231" font-size="17" font-weight="bold" text-anchor="middle" fill="#b45309">42</text>
+    <path d="M697 246 V306" stroke="#237648" stroke-width="2"/>
+    <path d="M847 246 V306" stroke="#b45309" stroke-width="2"/>
+    <text x="697" y="327" font-size="16" text-anchor="middle" fill="#237648" font-weight="bold">H: durch</text>
+    <text x="847" y="327" font-size="16" text-anchor="middle" fill="#b45309" font-weight="bold">C: blockiert</text>
+    <text x="600" y="380" font-size="16">Index 255 = transparent</text>
+    <text x="600" y="405" font-size="16">Index 42 = opak</text>
+    <text x="600" y="439" font-size="14" fill="#43546b">Synthetische Daten; kein Originallevel.</text>
+  </g>
+</svg>
