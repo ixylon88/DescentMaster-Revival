@@ -106,3 +106,7 @@ Als Nächstes lohnt die Zuordnung dieser geometrischen Referenz zur
 tatsächlichen FVI-Ergebnis- und Reaktionslogik: welche Trefferzeiten,
 Normalen und Kontaktidentitäten die Physik verwendet und welche
 historischen Sonderfälle absichtlich beibehalten werden müssten.
+
+**Fortsetzung:** [historische Kollisionsreaktion und verbleibende Frame-Zeit](D1_HISTORISCHE_KOLLISIONSREAKTION.md).
+Die offenen historischen Laufzeitvergleiche werden in
+[Research-Issue #301](https://github.com/ixylon88/DescentMaster-Revival/issues/301) gebündelt.

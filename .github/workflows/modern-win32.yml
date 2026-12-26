@@ -195,6 +195,7 @@ jobs:
           python3 modern/tools/verify_d1_ordinary_contacts.py /tmp/dms-d1-point.so
           python3 modern/tools/verify_d1_fvi_folded_face.py --self-test
           python3 modern/tools/verify_d1_swept_triangle_reference.py --self-test
+          python3 modern/tools/verify_d1_wall_response.py
           python3 modern/tools/verify_d1_saved_points.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/inspect_d1_corner_masks.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/verify_d1_archive_positions.py --self-test
