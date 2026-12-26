@@ -99,3 +99,5 @@ insbesondere Impulsaustausch, Persistenz, Objektlöschung, Ignore-Liste
 und Retry-Budget. Schon jetzt zeigt die aktivierte Erkennung
 Geisel/Waffe mit leerem Kollisionshandler, warum geometrischer Treffer
 und tatsächliche Schadensreaktion nicht gleichgesetzt werden dürfen.
+
+Die [Objekt-Objekt-Fortsetzung](D1_OBJEKT_OBJEKT_IMPULS.md) behandelt die Impulsformel, Empfängerregeln, persistente Treffer, Punktezuordnung und das Retry-Budget.
