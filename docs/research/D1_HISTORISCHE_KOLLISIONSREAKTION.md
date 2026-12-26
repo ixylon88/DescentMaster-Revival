@@ -116,3 +116,7 @@ Kein neu belegter eigenständiger DOS-Bug, keine Verhaltensänderung
 oder Schreibfreigabe. Nächster Schritt: tatsächliche
 objekt- und ressourcenabhängige Callbackpfade, insbesondere
 Wandmaterial, Türreaktionen, Objektkollision und Retry-Entscheidung.
+
+Die folgende [objekt- und materialabhängige Fortsetzung](D1_OBJEKT_MATERIAL_KOLLISION.md)
+behandelt die Wand-Callbacks und zwei neu belegte DOS-Identitätsfehler
+getrennt von den ausstehenden Objekt-Objekt-Impulsen.
