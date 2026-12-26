@@ -131,3 +131,6 @@ einen kleinen originalquellennahen DOS-Messzeugen planen,
 der unbeschriebene Daten nicht liest und die Entscheidungen nicht
 verändert. Erst später echte Laufzeitvergleiche und das
 logische Speicherverfahren.
+
+**Fortsetzung:** [DOS-FVI: konkrete Messstellen, Ziel-ABI
+und begrenzter Messzeuge](D1_DOS_FVI_MESSSTELLEN_ABI.md).
