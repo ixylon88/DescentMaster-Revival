@@ -72,3 +72,5 @@ sowie den qualifizierten Diagnoseexport ausarbeiten; anschließend
 innere FVI-Aufrufgrenzen, die DOS-Seite und tatsächliche vergleichbare
 Versuche. Keine Schreibfreigabe für Spielstände.
 
+**Fortsetzung:** [Tatsächlich erfasste Lebenszeit- und Versuchsanker
+mit nativem Diagnoseexport](D1_SICHTBEOBACHTUNG_PRODUZENT.md).
