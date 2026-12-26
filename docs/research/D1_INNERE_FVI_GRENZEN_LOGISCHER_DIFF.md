@@ -116,3 +116,5 @@ bewiesen. Forschungsbericht als verlinkte kleine Fortsetzung.
 Als Nächstes: Feldgültigkeit und verschachtelte begrenzte
 Messdatensätze für die spätere native Erfassung definieren, dann
 die tatsächlichen DOS-Aufruf-/Ausgabepfade zuordnen.
+
+**Fortsetzung:** [Feldgültigkeit und verschachtelte FVI-Messdatensätze](D1_FVI_FELDGUELTIGKEIT_MESSBAUM.md).

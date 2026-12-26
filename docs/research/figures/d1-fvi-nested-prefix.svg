@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="620" viewBox="0 0 1080 620" role="img" aria-labelledby="title description">
+  <title id="title">Verschachtelter tatsächlicher Wandtreffer und unvollständiges Messpräfix</title>
+  <desc id="description">Der Win64-Test Physical wall path enthält Fall, Query, first pass und drei verschachtelte Besuche der Räume null, eins und zwei. Ein künstlicher Schnitt nach Ereignis zwölf lässt alle Besuche und den Fall offen. Der vollständige Lauf beobachtet den finalen Pfad null, zwei getrennt von der besuchten Kette null, eins, zwei.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435b74"/></marker></defs>
+  <rect x="1" y="1" width="1078" height="618" rx="18" fill="#f5f7fa" stroke="#bccadc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#152941">
+    <text x="30" y="39" font-size="25" font-weight="bold">Messbereiche schließen nur an beobachteten Grenzen</text>
+    <text x="30" y="65" font-size="15">Tatsächlicher Win64-Wandtreffer physical_wall_path · lokale Ereignisnummern</text>
+    <!-- event 0..26 plots as 286 + 26 * n -->
+    <g font-size="13" text-anchor="middle" fill="#435b74">
+      <text x="286" y="99">0</text><text x="442" y="99">6</text><text x="572" y="99">11</text>
+      <text x="624" y="99">13</text><text x="702" y="99">16</text><text x="780" y="99">19</text>
+      <text x="858" y="99">22</text><text x="962" y="99">26</text>
+    </g>
+    <line x1="286" y1="108" x2="974" y2="108" stroke="#435b74" stroke-width="2" marker-end="url(#arrow)"/>
+    <g stroke="#c3cfda" stroke-width="1" stroke-dasharray="3 5">
+      <path d="M286 111V363M442 111V363M572 111V363M702 111V363M780 111V363M858 111V363M962 111V363"/>
+    </g>
+    <g font-size="15" font-weight="bold">
+      <text x="30" y="144">Fall · Scope 0</text>
+      <text x="48" y="183">Query · Scope 1</text>
+      <text x="66" y="222">1. Pass · Scope 2</text>
+      <text x="84" y="261">Raum 0 · Scope 3</text>
+      <text x="102" y="300">Raum 1 · Scope 4</text>
+      <text x="120" y="339">Raum 2 · Scope 5</text>
+    </g>
+    <g stroke="#91acd3" stroke-width="1.5" fill="#dceafa">
+      <rect x="286" y="121" width="676" height="32" rx="8"/>
+      <rect x="286" y="160" width="650" height="32" rx="8"/>
+      <rect x="312" y="199" width="572" height="32" rx="8"/>
+      <rect x="312" y="238" width="546" height="32" rx="8"/>
+      <rect x="442" y="277" width="338" height="32" rx="8"/>
+      <rect x="572" y="316" width="130" height="32" rx="8"/>
+    </g>
+    <!-- highlight observed prefix with solid preceding cut; lost/unknown suffix remains dashed overlay -->
+    <rect x="624" y="112" width="394" height="249" fill="#f5f7fa" fill-opacity="0.76" stroke="none"/>
+    <g stroke="#7d8da0" stroke-width="1.5" stroke-dasharray="5 4" fill="none">
+      <rect x="624" y="121" width="338" height="32" rx="5"/>
+      <rect x="624" y="160" width="312" height="32" rx="5"/>
+      <rect x="624" y="199" width="260" height="32" rx="5"/>
+      <rect x="624" y="238" width="234" height="32" rx="5"/>
+      <rect x="624" y="277" width="156" height="32" rx="5"/>
+      <rect x="624" y="316" width="78" height="32" rx="5"/>
+    </g>
+    <line x1="624" y1="110" x2="624" y2="375" stroke="#a26416" stroke-width="3" stroke-dasharray="7 5"/>
+    <rect x="426" y="374" width="396" height="54" rx="10" fill="#fff1cd" stroke="#d4ab53"/>
+    <text x="624" y="396" text-anchor="middle" font-size="16" font-weight="bold">Künstlicher Schnitt vor Ereignis 13</text>
+    <text x="624" y="416" text-anchor="middle" font-size="14">Alle sechs Bereiche bleiben im Präfix offen.</text>
+    <g font-size="14" fill="#435b74">
+      <text x="286" y="365">← beobachtetes Präfix</text>
+      <text x="646" y="365">unbekannter Suffix des Präfixes →</text>
+    </g>
+    <rect x="30" y="454" width="495" height="111" rx="12" fill="#dceafa" stroke="#91acd3"/>
+    <text x="277.5" y="482" text-anchor="middle" font-size="18" font-weight="bold">Vollständiger Lauf: Besuche</text>
+    <text x="277.5" y="516" text-anchor="middle" font-size="22" font-weight="bold">0 → 1 → 2</text>
+    <text x="277.5" y="544" text-anchor="middle" font-size="15">tatsächliche Rekursionsstruktur</text>
+    <rect x="555" y="454" width="495" height="111" rx="12" fill="#d9f5e5" stroke="#8fc8ad"/>
+    <text x="802.5" y="482" text-anchor="middle" font-size="18" font-weight="bold">Vollständiger Lauf: Ergebnis</text>
+    <text x="802.5" y="516" text-anchor="middle" font-size="22" font-weight="bold">[0, 2]</text>
+    <text x="802.5" y="544" text-anchor="middle" font-size="15">separat beobachteter Rückgabepfad</text>
+    <text x="540" y="595" font-size="15" text-anchor="middle" font-weight="bold">Ein fehlendes Messende ist kein Spielabbruch und kein leerer Pfad.</text>
+  </g>
+</svg>

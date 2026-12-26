@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="620" viewBox="0 0 1060 620" role="img" aria-labelledby="title description">
+  <title id="title">Feldgültigkeit hängt von tatsächlichen Schreib- und Herkunftszeugen ab</title>
+  <desc id="description">Drei unabhängige Eigenschaften sind Verfügbarkeit, fachliche Bedeutung und Herkunft. DOS Bad-P0 schreibt Null in hit_object ohne Objektkontakt und schreibt den angeforderten Listenzähler nicht. Der tatsächlich ausgeführte Win64 Objektkontakt mit Index null ist dagegen ein legitimer Kontakt. Ein normaler DOS-Aufruf ohne Listenflag schreibt den Zähler, aber nicht die Liste.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435b74"/></marker></defs>
+  <rect x="1" y="1" width="1058" height="618" rx="18" fill="#f5f7fa" stroke="#bccadc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#152941">
+    <text x="32" y="39" font-size="25" font-weight="bold">Ein Rohwert allein beweist keine fachliche Gültigkeit</text>
+    <g>
+      <rect x="32" y="65" width="316" height="101" rx="12" fill="#e1e6ef" stroke="#9eafc3"/>
+      <text x="190" y="91" text-anchor="middle" font-size="18" font-weight="bold">Verfügbarkeit</text>
+      <text x="190" y="119" text-anchor="middle" font-size="15">beobachtet / nicht beschrieben</text>
+      <text x="190" y="142" text-anchor="middle" font-size="15">oder nicht erfasst</text>
+      <rect x="372" y="65" width="316" height="101" rx="12" fill="#fff1cd" stroke="#d4ab53"/>
+      <text x="530" y="91" text-anchor="middle" font-size="18" font-weight="bold">Bedeutung</text>
+      <text x="530" y="119" text-anchor="middle" font-size="15">anwendbar / inaktiv / ungeklärt</text>
+      <text x="530" y="142" text-anchor="middle" font-size="15">oder nur behauptet</text>
+      <rect x="712" y="65" width="316" height="101" rx="12" fill="#dceafa" stroke="#91acd3"/>
+      <text x="870" y="91" text-anchor="middle" font-size="18" font-weight="bold">Herkunft</text>
+      <text x="870" y="119" text-anchor="middle" font-size="15">Abfrage · Pass · Besuch</text>
+      <text x="870" y="142" text-anchor="middle" font-size="15">belegter Operand / unbekannt</text>
+    </g>
+    <g stroke="#435b74" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M190 166V187H405V205"/><path d="M530 166V205"/><path d="M870 166V187H655V205"/>
+    </g>
+    <rect x="110" y="205" width="840" height="59" rx="12" fill="#d9f5e5" stroke="#8fc8ad"/>
+    <text x="530" y="230" font-weight="bold" font-size="18" text-anchor="middle">Feldweiser Zeuge an der tatsächlichen Grenze</text>
+    <text x="530" y="250" font-size="14" text-anchor="middle">Keine unbeschriebenen Bytes lesen oder mit Null ergänzen.</text>
+    <text x="32" y="296" font-size="18" font-weight="bold">Drei konkrete Fälle</text>
+    <rect x="32" y="312" width="480" height="111" rx="12" fill="#fbe3e1" stroke="#df9c98"/>
+    <text x="272" y="338" font-size="17" font-weight="bold" text-anchor="middle">DOS · BAD_P0 (Quellvertrag)</text>
+    <text x="272" y="366" font-size="16" text-anchor="middle">hit_object = 0 geschrieben → inaktiv</text>
+    <text x="272" y="390" font-size="16" text-anchor="middle">n_segs nicht beschrieben → unbekannt</text>
+    <text x="272" y="410" font-size="13" text-anchor="middle">Keine tatsächlichen DOS-Messwerte behauptet.</text>
+    <rect x="548" y="312" width="480" height="111" rx="12" fill="#d9f5e5" stroke="#8fc8ad"/>
+    <text x="788" y="338" font-size="17" font-weight="bold" text-anchor="middle">Win64 · tatsächlicher Object-Treffer</text>
+    <text x="788" y="366" font-size="16" text-anchor="middle">object = 0 → Pilotkontakt gemeldet</text>
+    <text x="788" y="390" font-size="16" text-anchor="middle">segment = −1 → noch nicht aufgelöst</text>
+    <text x="788" y="410" font-size="13" text-anchor="middle">Spätere Raumzuordnung 1 tatsächlich erfasst.</text>
+    <rect x="32" y="443" width="996" height="124" rx="12" fill="#eef2f6" stroke="#a9b5c5"/>
+    <text x="530" y="469" font-size="17" font-weight="bold" text-anchor="middle">DOS · Normalpfad ohne FQ_GET_SEGLIST (Quellvertrag)</text>
+    <rect x="62" y="486" width="448" height="58" rx="8" fill="#fff1cd"/>
+    <rect x="550" y="486" width="448" height="58" rx="8" fill="#e1e6ef"/>
+    <g font-size="16" text-anchor="middle">
+      <text x="286" y="510" font-weight="bold">n_segs</text><text x="286" y="532">wird geschrieben, aber nicht angefordert</text>
+      <text x="774" y="510" font-weight="bold">seglist</text><text x="774" y="532">wird nicht beschrieben</text>
+    </g>
+    <text x="530" y="596" font-size="16" font-weight="bold" text-anchor="middle">Zähler ≠ gültiger logischer Präfix. Null ≠ unbekannt.</text>
+  </g>
+</svg>
