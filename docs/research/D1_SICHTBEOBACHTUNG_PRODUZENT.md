@@ -72,3 +72,6 @@ Keine reale Mission, Windows-Paketierung, DOS-Lauf oder vollständige
 Nichtbeeinflussung von Zeit-/RNG-Zuständen behauptet. Als Nächstes
 die tatsächlich angewendeten produktiven Eingaben und native
 Spielzeit qualifizieren und die inneren FVI-Aufrufgrenzen erfassen.
+
+**Fortsetzung:** [Produktive Eingaben, Zeit und differenzieller
+Speicherzustand](D1_EINGABEN_ZEIT_UND_SPEICHERZUSTAND.md).
