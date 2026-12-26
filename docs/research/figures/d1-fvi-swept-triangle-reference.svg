@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="535" viewBox="0 0 1060 535" role="img" aria-labelledby="titre descr">
+  <title id="titre">Endliche Kugelbewegung: tatsächlicher Kantentreffer und isolierte Tangentialberührung</title>
+  <desc id="descr">Links der senkrechte Schnitt der echten Kantengeometrie. Der historische Mittelpunkt hat Höhe fünf Achtel, der geometrische Mittelpunkt Höhe ein Halb; der seitliche Abstand ist drei Achtel und der Radius fünf Achtel. Rechts die exakte quadratische Differenz g(t) gleich (1-3t) im Quadrat; nur bei t gleich ein Drittel berührt die Kugel den Eckpunkt.</desc>
+  <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#43546b"/></marker></defs>
+  <rect width="1060" height="535" rx="14" fill="#f7fafc"/>
+  <g font-family="sans-serif" fill="#183249">
+    <text x="26" y="42" font-size="24" font-weight="bold">Geometrische Referenz · Zeitpunkt statt bloßer Trefferentscheidung</text>
+    <rect x="26" y="63" width="495" height="430" rx="12" stroke="#bccad7" fill="#fff"/>
+    <text x="44" y="96" font-size="19" font-weight="bold">1 · Ein echter, aber späterer Kantentreffer</text>
+    <text x="44" y="119" font-size="14" fill="#43546b">Schnitt senkrecht zur Kante AB · Radius r = 5/8</text>
+    <g transform="translate(22.5 38) scale(.9)">
+    <path d="M300 358 H493" stroke="#879bad" stroke-width="8" stroke-linecap="round"/>
+    <path d="M300 358 L225 258" stroke="#237648" stroke-width="3"/>
+    <circle cx="225" cy="233" r="125" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="7 5"/>
+    <circle cx="225" cy="258" r="125" fill="#e1edf9" fill-opacity="0.62" stroke="#3981b9" stroke-width="2.5"/>
+    <path d="M300 358 L225 233" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="M300 358 L225 258" stroke="#237648" stroke-width="3"/>
+    <path d="M225 138 V219" stroke="#43546b" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M225 358 V258" stroke="#43546b" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="M225 358 H300" stroke="#43546b" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <circle cx="225" cy="233" r="5" fill="#b45309"/>
+    <circle cx="225" cy="258" r="5" fill="#237648"/>
+    <circle cx="300" cy="358" r="6" fill="#183249"/>
+    <text x="235" y="225" font-size="14" font-weight="bold" fill="#b45309">t = 11/16 · historisch</text>
+    <text x="235" y="280" font-size="14" font-weight="bold" fill="#237648">t = 3/4 · geometrisch</text>
+    <text x="192" y="314" font-size="14">1/2</text>
+    <text x="249" y="349" font-size="14">3/8</text>
+    <text x="306" y="381" font-size="15" font-weight="bold">X = Kante AB</text>
+    </g>
+    <rect x="45" y="407" width="455" height="65" rx="8" fill="#e6f4eb"/>
+    <text x="57" y="431" font-size="15" font-weight="bold" fill="#237648">Bei t = 3/4 gilt der Satz des Pythagoras:</text>
+    <text x="57" y="455" font-size="16">|P − X|² = (3/8)² + (1/2)² = (5/8)²</text>
+
+    <rect x="539" y="63" width="494" height="430" rx="12" stroke="#bccad7" fill="#fff"/>
+    <text x="557" y="96" font-size="19" font-weight="bold">2 · Isolierte Berührung am Eckpunkt</text>
+    <text x="557" y="119" font-size="14" fill="#43546b">g(t) = Abstand² − Radius² = (1 − 3t)²</text>
+    <path d="M598 145 V399 H987" stroke="#43546b" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+    <path d="M598 163 H976 M598 340 H976" stroke="#d4dfe8" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="574" y="168" font-size="14">4</text><text x="574" y="345" font-size="14">1</text><text x="574" y="404" font-size="14">0</text>
+    <path d="M598 340 Q787 517 976 163" fill="none" stroke="#3981b9" stroke-width="3"/>
+    <path d="M724 399 V152" stroke="#237648" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <circle cx="598" cy="340" r="4.5" fill="#3981b9"/>
+    <circle cx="724" cy="399" r="6" fill="#237648"/>
+    <circle cx="976" cy="163" r="4.5" fill="#3981b9"/>
+    <text x="606" y="328" font-size="14" fill="#43546b">Start frei</text>
+    <text x="891" y="151" font-size="14" fill="#43546b">Ende frei</text>
+    <text x="592" y="419" font-size="14">0</text>
+    <text x="710" y="419" font-size="14" font-weight="bold" fill="#237648">1/3</text>
+    <text x="970" y="419" font-size="14">1</text>
+    <text x="988" y="400" font-size="14">t</text>
+    <text x="743" y="419" font-size="15" font-weight="bold" fill="#237648">einzige Berührung</text>
+    <rect x="557" y="439" width="458" height="34" rx="8" fill="#e6f4eb"/>
+    <text x="570" y="461" font-size="15" fill="#237648">Präfixminimum erkennt g(1/3) = 0 exakt.</text>
+    <text x="27" y="518" font-size="14" fill="#43546b">Synthetische Mathematik, keine Originalspiel-Messung. Geschlossene zweiseitige Dreiecke; keine Reaktions- oder Materialregel.</text>
+  </g>
+</svg>
