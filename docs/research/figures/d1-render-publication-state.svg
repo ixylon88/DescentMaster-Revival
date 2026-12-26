@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" role="img" aria-labelledby="title desc">
+  <title id="title">Zwei spielrelevante Verbraucher der Renderveröffentlichung</title>
+  <desc id="desc">Bei 51 gemeldeten Slots bleiben in der auf 50 Einträge beschränkten Liste nach Halbierung 26 Einträge. Die separate Gezeichnet-Menge enthält weiterhin 51 Slots. Slot 49 bleibt für die Warnungslogik sichtbar, fehlt jedoch in der geordneten Homing-Liste.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9Z" fill="#435469"/></marker>
+    <style>text{font-family:sans-serif;fill:#15283d;font-size:17px}.title{font-size:25px;font-weight:bold}.b{font-weight:bold}.small{font-size:14px}.arrow{fill:none;stroke:#435469;stroke-width:2;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect x="1" y="1" width="998" height="538" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="34" y="39" class="title">Eine Renderveröffentlichung, zwei verschiedene Zustände</text>
+  <rect x="128" y="65" width="744" height="63" rx="10" fill="#e2e8f0" stroke="#9ba9b9"/>
+  <text x="500" y="91" class="b" text-anchor="middle">51 gemeldete Roboter-Slots</text>
+  <text x="500" y="113" class="small" text-anchor="middle">Erfundene Folge 0, 1, …, 49, 50 · tatsächliches RenderedRobots-API</text>
+  <path class="arrow" d="M500 128 V149 H260 V171"/><path class="arrow" d="M500 149 H740 V171"/>
+  <rect x="33" y="172" width="454" height="115" rx="10" fill="#dbeafe" stroke="#8ba6c6"/>
+  <text x="260" y="199" class="b" text-anchor="middle">Geordnete Liste (Kapazität 50)</text>
+  <text x="260" y="223" text-anchor="middle">Beim 51. Eintrag: 50 → 25 + 1</text>
+  <rect x="59" y="245" width="188" height="22" rx="4" fill="#74a8de"/>
+  <rect x="251" y="245" width="189" height="22" rx="4" fill="#fef3c7"/>
+  <rect x="443" y="245" width="11" height="22" rx="2" fill="#74a8de"/>
+  <text x="152" y="261" text-anchor="middle" class="small">0–24</text>
+  <text x="345" y="261" text-anchor="middle" class="small">25–49 entfallen</text>
+  <text x="449" y="240" text-anchor="middle" class="small">50</text>
+  <rect x="513" y="172" width="454" height="115" rx="10" fill="#dbeafe" stroke="#8ba6c6"/>
+  <text x="740" y="199" class="b" text-anchor="middle">Gezeichnet-Menge (350 Bits)</text>
+  <text x="740" y="223" text-anchor="middle">Jede Meldung setzt ein separates Bit.</text>
+  <rect x="539" y="245" width="402" height="22" rx="4" fill="#74a8de"/>
+  <text x="740" y="261" class="small" text-anchor="middle">0–50 bleiben enthalten</text>
+  <path class="arrow" d="M260 287 V316"/><path class="arrow" d="M740 287 V316"/>
+  <rect x="33" y="317" width="454" height="79" rx="10" fill="#dcfce7" stroke="#71aa82"/>
+  <rect x="513" y="317" width="454" height="79" rx="10" fill="#dcfce7" stroke="#71aa82"/>
+  <text x="260" y="344" class="b" text-anchor="middle">26 Einträge → Homing-Suchreihenfolge</text>
+  <text x="260" y="371" text-anchor="middle">Slot 49 nicht in der Liste.</text>
+  <text x="740" y="344" class="b" text-anchor="middle">51 gesetzte Bits → Roboterwarnung</text>
+  <text x="740" y="371" text-anchor="middle">Slot 49 weiterhin als gezeichnet gemeldet.</text>
+  <rect x="33" y="423" width="934" height="73" rx="10" fill="#fef3c7" stroke="#c59f4f"/>
+  <text x="500" y="450" class="b" text-anchor="middle">Beim differenziellen Speichern beide Zustände getrennt behandeln.</text>
+  <text x="500" y="475" class="small" text-anchor="middle">Die Gezeichnet-Menge ist nicht aus der gekürzten Liste rekonstruierbar; kein Grafik-Screenshot.</text>
+</svg>
