@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="535" viewBox="0 0 1060 535" role="img" aria-labelledby="title desc">
+  <title id="title">FVI-09: Die scheinbare Kollision einer Kugel an einer gefalteten Wand</title>
+  <desc id="desc">Draufsicht: H liegt außerhalb von ABC nahe der Diagonale AC. Schnitt senkrecht zur Diagonale: der historische Mittelpunkt liegt auf der Radius-Versatzebene; der tatsächliche Endpunkt ist weiter unten. Die Kugel am Endpunkt berührt weder die ebene noch die geneigte Wand.</desc>
+  <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#43546b"/></marker></defs>
+  <rect width="1060" height="535" rx="14" fill="#f7fafc"/>
+  <g font-family="sans-serif" fill="#183249">
+    <text x="26" y="42" font-size="24" font-weight="bold">FVI-09 · Ein geometrisch freier Kugelweg wird blockiert</text>
+    <rect x="26" y="63" width="395" height="423" rx="12" stroke="#bccad7" fill="#fff"/>
+    <text x="44" y="96" font-size="19" font-weight="bold">1 · Draufsicht auf die Seite</text>
+    <path d="M80 384 L360 384 L360 104 Z" fill="#e1edf9" stroke="#3774ad" stroke-width="2"/>
+    <path d="M80 384 L360 104 L80 104 Z" fill="#dbf0e2" stroke="#287850" stroke-width="2"/>
+    <path d="M80 384 L360 104" stroke="#43546b" stroke-width="2.5"/>
+    <g font-size="15" font-weight="bold"><text x="62" y="402">A</text><text x="362" y="402">B</text><text x="365" y="108">C</text><text x="62" y="108">D</text></g>
+    <text x="245" y="344" font-size="16" fill="#24689e">ABC · eben</text>
+    <text x="95" y="142" font-size="16" fill="#237648">CDA · geneigt</text>
+    <path d="M185 244 L202.5 261.5" stroke="#b45309" stroke-width="3"/>
+    <circle cx="185" cy="244" r="6" fill="#b45309"/>
+    <circle cx="202.5" cy="261.5" r="5" fill="#43546b"/>
+    <text x="136" y="233" font-size="15" font-weight="bold" fill="#b45309">H</text>
+    <text x="213" y="269" font-size="15" font-weight="bold">X</text>
+    <text x="48" y="430" font-size="15">H liegt außerhalb von ABC.</text>
+    <text x="48" y="454" font-size="15">X liegt auf der gemeinsamen Kante AC.</text>
+
+    <rect x="439" y="63" width="594" height="423" rx="12" stroke="#bccad7" fill="#fff"/>
+    <text x="459" y="96" font-size="19" font-weight="bold">2 · Schnitt senkrecht zur Diagonale</text>
+    <path d="M488 337 H700 L985 437.76" stroke="#879bad" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M488 237 H970" stroke="#b45309" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="485" y="223" font-size="14" fill="#b45309">Radius-Versatzebene</text>
+    <circle cx="770.71" cy="249.5" r="100" fill="#dceefc" fill-opacity="0.74" stroke="#3981b9" stroke-width="2.5"/>
+    <path d="M770.71 135 V230" stroke="#43546b" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="783" y="149" font-size="15">Bewegung</text>
+    <path d="M700 337 L770.71 237" stroke="#b45309" stroke-width="2" stroke-dasharray="7 4"/>
+    <path d="M700 337 H770.71 V237" stroke="#b45309" stroke-width="1.6" fill="none"/>
+    <path d="M700 337 L770.71 249.5" stroke="#237648" stroke-width="2.8"/>
+    <circle cx="700" cy="337" r="5" fill="#43546b"/>
+    <circle cx="770.71" cy="337" r="5" fill="#b45309"/>
+    <circle cx="770.71" cy="237" r="5.5" fill="#b45309"/>
+    <circle cx="770.71" cy="249.5" r="5.5" fill="#237648"/>
+    <text x="680" y="359" font-size="15" font-weight="bold">X</text>
+    <text x="782" y="337" font-size="15" font-weight="bold" fill="#b45309">H</text>
+    <text x="784" y="230" font-size="15" font-weight="bold" fill="#b45309">C: falscher Treffer</text>
+    <text x="784" y="269" font-size="15" font-weight="bold" fill="#237648">Endpunkt</text>
+    <text x="489" y="362" font-size="15" fill="#43546b">ABC</text>
+    <text x="927" y="454" font-size="15" fill="#43546b">CDA</text>
+    <text x="464" y="399" font-size="15" fill="#237648">Abstand zum ebenen Dreieck ≥ 9/16</text>
+    <text x="464" y="424" font-size="15" fill="#237648">Abstand zum geneigten Dreieck ≥ √(9/32)</text>
+    <text x="464" y="449" font-size="15" font-weight="bold">beide &gt; Kugelradius 1/2</text>
+    <text x="27" y="516" font-size="14" fill="#43546b">Synthetische Zwei-Raum-Geometrie. Zeichnung zeigt den Endpunkt und den zuvor gemeldeten falschen Mittelpunkt C; kein Originallevel.</text>
+  </g>
+</svg>

@@ -85,3 +85,10 @@ im Originalspiel hieraus nicht ableitbar.
 Als Nächstes lohnt die getrennte Qualifikation der UV- und
 Kontaktsemantik bei triangulierten Seiten und bei Kanten-/Punkttreffern,
 bevor der Messzeuge um konkrete Texel-Felder erweitert wird.
+
+## Fortsetzung: gefaltete Seiten und Kanten
+
+[PR #299 – Gefaltete Wand und falscher Kantentreffer (FVI-09)](D1_FVI_GEFALTETE_WAND_KANTENTREFFER.md)
+trennt die beiden UV-Dreiecke und belegt einen vollständig freien
+Kugelweg, für den die historische gewöhnliche Kantenprüfung dennoch
+einen Wandtreffer liefert. Dieser Fehler ist von FVI-08 unabhängig.
