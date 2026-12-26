@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="570" viewBox="0 0 1040 570" role="img" aria-labelledby="tit desc">
+  <title id="tit">Kantennormale und historische Kollisionsreaktion</title>
+  <desc id="desc">Ein Kugelquerschnitt an der Wandkante zeigt die radiale Normale nach links oben und die Flächennormale senkrecht. Rechts werden die resultierenden Geschwindigkeitsvektoren verglichen. Darunter folgt der Weg der Messdaten vom FVI-Ergebnis über Restzeit, Callback und Reaktion bis zur Ganzframe-Geschwindigkeit und den späten Positionskorrekturen.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#43546b"/></marker>
+    <marker id="green" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#247a4b"/></marker>
+    <marker id="blue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#2869a4"/></marker>
+  </defs>
+  <rect width="1040" height="570" rx="14" fill="#f7fafc"/>
+  <g font-family="sans-serif" fill="#183249">
+    <text x="25" y="36" font-size="24" font-weight="bold">Geometrischer Kontakt und Reaktion sind getrennte Entscheidungen</text>
+    <rect x="25" y="55" width="480" height="300" rx="12" fill="#fff" stroke="#bccad7"/>
+    <text x="43" y="83" font-size="18" font-weight="bold">1 · Zwei unterschiedliche Normalen</text>
+    <text x="43" y="105" font-size="14">Schnitt senkrecht zur Kante · r = 5/8</text>
+    <g transform="translate(15 35) scale(.9)">
+    <path d="M254 275H454" stroke="#899bad" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="194" cy="195" r="100" fill="#e1edf9" fill-opacity=".72" stroke="#3981b9" stroke-width="2"/>
+    <circle cx="254" cy="275" r="5" fill="#263e53"/>
+    <circle cx="194" cy="195" r="5" fill="#263e53"/>
+    <path d="M254 275L194 195" stroke="#247a4b" stroke-width="3" marker-end="url(#green)"/>
+    <path d="M254 275V165" stroke="#2869a4" stroke-width="3" marker-end="url(#blue)"/>
+    <path d="M194 195V275H254" fill="none" stroke="#91a2b3" stroke-dasharray="5 5"/>
+    <text x="119" y="177" fill="#247a4b" font-size="14">radial</text>
+    <text x="267" y="158" fill="#2869a4" font-size="14">Dreieck</text>
+    <text x="202" y="245" font-size="13">1/2</text>
+    <text x="206" y="265" font-size="13">3/8</text>
+    <text x="267" y="318" font-size="14">Kante · Oberfläche</text>
+    </g>
+    <rect x="522" y="55" width="493" height="300" rx="12" fill="#fff" stroke="#bccad7"/>
+    <text x="541" y="83" font-size="18" font-weight="bold">2 · Reaktion auf dieselbe Eingangsrichtung</text>
+    <text x="541" y="108" font-size="14">v = (0, 0, −1), normierte Einheiten</text>
+    <rect x="541" y="125" width="455" height="88" rx="8" fill="#e5effc"/>
+    <text x="556" y="148" font-size="15" font-weight="bold" fill="#2869a4">Historische Flächennormale (0, 0, 1)</text>
+    <text x="556" y="173" font-size="15">Gleiten: (0, 0, 0)</text>
+    <text x="556" y="195" font-size="15">Abprallen: (0, 0, 1)</text>
+    <rect x="541" y="226" width="455" height="109" rx="8" fill="#e5f4e9"/>
+    <text x="556" y="250" font-size="15" font-weight="bold" fill="#247a4b">Geometrische Kantennormale (0, −3/5, 4/5)</text>
+    <text x="556" y="277" font-size="15">Gleiten: (0, −12/25, −9/25)</text>
+    <text x="556" y="302" font-size="15">Abprallen: (0, −24/25, 7/25)</text>
+    <text x="556" y="324" font-size="12">Exakte reelle Modelle, keine DOS-Messwerte</text>
+    <text x="25" y="388" font-size="18" font-weight="bold">3 · Zeit- und Zustandsgrenzen einer Bewegung</text>
+    <g font-size="13" text-anchor="middle">
+      <g fill="#e7edf4" stroke="#9eafbf"><rect x="25" y="405" width="169" height="65" rx="8"/><rect x="844" y="405" width="171" height="65" rx="8"/></g>
+      <rect x="222" y="405" width="178" height="65" rx="8" fill="#fff2d6" stroke="#cead63"/>
+      <rect x="429" y="405" width="176" height="65" rx="8" fill="#e5f4e9" stroke="#79a889"/>
+      <rect x="634" y="405" width="181" height="65" rx="8" fill="#e5effc" stroke="#91aed0"/>
+      <g stroke="#43546b" stroke-width="2" marker-end="url(#arrow)"><path d="M195 437H219"/><path d="M401 437H426"/><path d="M606 437H631"/><path d="M816 437H841"/></g>
+      <text x="109" y="429" font-weight="bold">FVI-Rückgabe</text><text x="109" y="448">Punkt · Seite · Normale</text>
+      <text x="311" y="429" font-weight="bold">Restzeit &amp; Callback</text><text x="311" y="448">Akzeptierter Weg, Wirkung</text>
+      <text x="517" y="429" font-weight="bold">Reaktion</text><text x="517" y="448">w' · mögliche Wiederholung</text>
+      <text x="724" y="429" font-weight="bold">Ganzframe-Weg</text><text x="724" y="448">gespeichertes v</text>
+      <text x="929" y="429" font-weight="bold">Späte Korrektur</text><text x="929" y="448">endgültiger Ort</text>
+    </g>
+    <path d="M517 471V494H109V473" stroke="#43546b" stroke-width="1.7" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+    <text x="315" y="513" text-anchor="middle" font-size="13">Bei erreichter Wiederholung: neuer Sweep mit Restzeit</text>
+    <text x="27" y="549" font-size="14" fill="#43546b">Historisches Verhalten und mathematische Referenz unterscheiden; tatsächlicher DOS-Messlauf steht aus.</text>
+  </g>
+</svg>

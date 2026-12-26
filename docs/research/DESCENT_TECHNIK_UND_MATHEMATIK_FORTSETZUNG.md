@@ -12448,3 +12448,10 @@ verbleiben privat; veröffentlichte Werkzeuge müssen Eingabepfade
 parametrisieren. Neue Befunde, Diagramme und belegte Testergebnisse
 werden im selben technischen PR hier ergänzt und mit ihren
 Detailreferenzen verknüpft.
+
+
+### PR #302 – Historische Kollisionsreaktion und verbleibende Laufzeitvergleiche
+
+[Research-Issue #301](https://github.com/ixylon88/DescentMaster-Revival/issues/301) bündelt die ausstehenden historischen Laufzeitvergleiche. Der lokale DOS-Messzeuge [DOS #50](https://github.com/ixylon88/Descent/issues/50) bleibt der erste begrenzte Messschritt; die bestehenden Einzelbugs und Win64-Audits bleiben eigenständig.
+
+Die seit PR #291 verlinkten Fortsetzungen werden vollständig bewahrt. Der jüngste Stand der unabhängigen Geometrie ist [PR #300](D1_FVI_GEOMETRISCHE_REFERENZ.md). Die neue [bebilderte Fortsetzung zur historischen Kollisionsreaktion](D1_HISTORISCHE_KOLLISIONSREAKTION.md) und [technische Detailreferenz](../file-formats/D1_WALL_RESPONSE_BOUNDARIES.md) unterscheiden Dreiecks- und radiale Kantennormale, Trefferzeit und historisch geschätzte Restzeit, Handler-Zustand, unmittelbare Reaktionsgeschwindigkeit sowie Ganzframe-Rekonstruktion und späte Positionskorrekturen. 102401 vorgegebene axiale Kontaktpositionen mit je drei Reaktionsvarianten geprüft; sieben historische und ein aktueller Win64-Quellblob verifiziert. Modell- und Quellbefunde, keine DOS-/Win64-Laufzeitmessung. [PR #302](https://github.com/ixylon88/DescentMaster-Revival/pull/302) · [Win64 #178](https://github.com/ixylon88/Descent-Win64/issues/178) · [DOS #52](https://github.com/ixylon88/Descent/issues/52).
