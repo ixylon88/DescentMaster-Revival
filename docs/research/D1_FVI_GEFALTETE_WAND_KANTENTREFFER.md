@@ -106,3 +106,10 @@ vorgemerkt. Als Nächstes lohnt die geometrisch korrekte begrenzte
 Kugel-Kanten-/Eckpunkt-Rechnung als unabhängige Referenz für
 spätere Regressionstests, bevor wir irgendeine Verhaltensänderung
 für 1.5a oder Win64 festlegen.
+
+## Fortsetzung: unabhängige mathematische Referenz
+
+[PR #300 – Endliche Kugelbewegung gegen Fläche, Kante und Ecke](D1_FVI_GEOMETRISCHE_REFERENZ.md)
+verifiziert FVI-09 durch zwei unabhängige exakte Distanzformulierungen,
+unterscheidet den falschen Treffer von tatsächlich späteren Treffern
+und erfasst auch isolierte Tangentialkontakte.
