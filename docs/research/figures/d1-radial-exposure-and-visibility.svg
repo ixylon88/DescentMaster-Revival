@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" viewBox="0 0 1120 760" role="img" aria-labelledby="title desc">
+  <title id="title">Radialabfall, Gitterdurchgang und Rotationsinput</title>
+  <desc id="desc">Schaden und Kraft fallen linear mit dem schnellen Abstand ab. Transparente Wandklassifikation erlaubt die Explosionssicht, ein Projektil kann am festen Texel enden. Der Feuerball hat effektiv Radius null. Bei eigener Explosion wird der Rotationsinput in zwei Koordinaten doppelt abgeschwächt.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#47627b"/></marker>
+    <marker id="greenarrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#277151"/></marker>
+  </defs>
+  <rect width="1120" height="760" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="34" y="43" font-size="25" font-weight="bold">Explosionswirkung: Abstand, Sicht und Eigentümer</text>
+    <text x="34" y="71" font-size="15" fill="#4a6074">Statischer DOS-Quellvertrag · idealisierte Beispiele · keine beobachteten Retail-Treffer</text>
+    <rect x="30" y="91" width="535" height="331" rx="13" fill="#fff" stroke="#b3c5d6"/>
+    <text x="50" y="124" font-size="19" font-weight="bold">Linearer Abfall im schnellen Abstand</text>
+    <text x="50" y="147" font-size="14">Spielertod: Radius 40, Schaden 50, Kraft 150</text>
+    <g stroke="#cdd8e2" stroke-width="1">
+      <path d="M93 184 H480 M93 255 H480 M93 325 H480"/>
+      <path d="M93 184 V325 M286 184 V325 M480 184 V325"/>
+    </g>
+    <path d="M93 184 V325 H503" fill="none" stroke="#54697c" stroke-width="1.7" marker-end="url(#arrow)"/>
+    <path d="M93 184 L286 254.5 L480 325" stroke="#446d9b" stroke-width="3" fill="none"/>
+    <circle cx="286" cy="254.5" r="5" fill="#446d9b"/>
+    <circle cx="480" cy="325" r="5" fill="white" stroke="#446d9b" stroke-width="2"/>
+    <g font-size="13">
+      <text x="87" y="188" text-anchor="end">100 %</text><text x="87" y="259" text-anchor="end">50 %</text><text x="87" y="329" text-anchor="end">0 %</text>
+      <text x="93" y="346" text-anchor="middle">0</text><text x="286" y="346" text-anchor="middle">20</text><text x="480" y="346" text-anchor="middle">40</text>
+      <text x="296" y="370" text-anchor="middle">Schneller Abstand d</text>
+      <text x="302" y="235" font-weight="bold">25 Schaden</text><text x="302" y="252" font-weight="bold">75 Kraft</text>
+      <text x="515" y="280" text-anchor="end" fill="#4a6074">d = R ausgeschlossen</text>
+    </g>
+    <text x="50" y="399" font-size="14" fill="#4a6074">Nur bei freier Explosionssicht; keine zusätzliche Wanddämpfung.</text>
+    <rect x="585" y="91" width="505" height="331" rx="13" fill="#fff" stroke="#b3c5d6"/>
+    <text x="605" y="124" font-size="19" font-weight="bold">Gitter: ganze Wand oder Texel?</text>
+    <rect x="838" y="143" width="22" height="211" rx="5" fill="#dbe4ed" stroke="#a5b6c8"/>
+    <g fill="#65798c"><rect x="838" y="151" width="22" height="28"/><rect x="838" y="190" width="22" height="33"/><rect x="838" y="238" width="22" height="32"/><rect x="838" y="281" width="22" height="35"/><rect x="838" y="327" width="22" height="25"/></g>
+    <circle cx="657" cy="205" r="27" fill="#f5d6a5" stroke="#c68e46" stroke-width="2"/>
+    <path d="M687 205 H979" stroke="#277151" stroke-width="3" stroke-dasharray="9 5" marker-end="url(#greenarrow)"/>
+    <circle cx="1010" cy="205" r="25" fill="#deeee4" stroke="#80ab93" stroke-width="2"/>
+    <text x="605" y="168" font-size="14" font-weight="bold">Explosion · FQ_TRANSWALL</text>
+    <text x="871" y="188" font-size="13" fill="#277151">Sicht frei</text>
+    <rect x="629" y="281" width="53" height="20" rx="10" fill="#d6e5f4" stroke="#7097b8"/>
+    <path d="M685 291 H828" stroke="#47627b" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M827 282 L839 300 M839 282 L827 300" stroke="#b44848" stroke-width="3"/>
+    <text x="605" y="261" font-size="14" font-weight="bold">Projektil · FQ_TRANSPOINT</text>
+    <text x="871" y="295" font-size="13" fill="#a33b3b">Festes Texel blockiert</text>
+    <text x="849" y="375" text-anchor="middle" font-size="13" font-weight="bold">WID_TRANSPARENT_WALL (6)</text>
+    <text x="605" y="399" font-size="14" fill="#4a6074">Feuerball: Radius angefordert 16, effektiv 0 (Rohwerte).</text>
+    <rect x="30" y="442" width="1060" height="288" rx="13" fill="#fff" stroke="#b3c5d6"/>
+    <text x="50" y="477" font-size="19" font-weight="bold">EXP-04 · Fehlende Klammerung bei eigenem Explosionsurheber</text>
+    <text x="50" y="504" font-size="15">Beispiel: J = (8, 8, 8) · vollständiger translatorischer Eingangsimpuls in allen Fällen</text>
+    <g font-size="15" font-weight="bold" text-anchor="middle">
+      <rect x="50" y="529" width="320" height="131" rx="9" fill="#e1edf6"/>
+      <rect x="400" y="529" width="320" height="131" rx="9" fill="#ffe5e5" stroke="#d7a3a3"/>
+      <rect x="750" y="529" width="320" height="131" rx="9" fill="#e1edf6"/>
+      <text x="210" y="557">Kein Urheber</text><text x="560" y="557">Eigener Urheber</text><text x="910" y="557">Fremder Urheber</text>
+    </g>
+    <g font-size="17" text-anchor="middle">
+      <text x="210" y="592">J/2 = (4, 4, 4)</text><text x="560" y="592" font-weight="bold">(4, 2, 2)</text><text x="910" y="592">J/4 = (2, 2, 2)</text>
+      <text x="210" y="627" font-size="14">symmetrischer Input</text>
+      <text x="560" y="627" font-size="14" fill="#a33b3b">Y und Z doppelt halbiert</text>
+      <text x="910" y="627" font-size="14">symmetrischer Input</text>
+    </g>
+    <text x="50" y="688" font-size="15" font-weight="bold">Das sind Rotationsinputs in Weltkoordinaten, keine fertigen Winkelgeschwindigkeiten.</text>
+    <text x="50" y="712" font-size="14" fill="#4a6074">Win64 bildet diesen historischen Sonderfall bewusst nach; eine Korrektur ist eine Kompatibilitätsentscheidung.</text>
+  </g>
+</svg>
