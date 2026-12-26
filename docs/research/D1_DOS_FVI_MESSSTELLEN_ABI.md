@@ -137,3 +137,5 @@ und Präfixvollständigkeit sind eigene Nachweise. Erst danach
 wäre ein Vergleich mit dem Win64-Entwurf sinnvoll.
 Dieser Schritt beweist keinen zusätzlichen eigenständigen
 Spielbug, keinen DOS-Absturz und keine Laufzeitgleichheit.
+
+**Fortsetzung:** [Ein erster isolierter KI-Sichtbarkeits-Messzeuge](D1_DOS_AI_MESSZEUGE_VORBEREITUNG.md).

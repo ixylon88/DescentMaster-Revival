@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="592" viewBox="0 0 1000 592" role="img" aria-labelledby="t d">
+<title id="t">Isolierter DOS-Messbuild</title>
+<desc id="d">Gepinnte DOS-Quellen und Referenzpatches bilden eine unveränderte Referenz. Drei Module werden getrennt instrumentiert und mit unveränderten Objekten in eine eigene EXE gelinkt. Die Zielkompilierung steht aus.</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 5 L0 10Z" fill="#43556b"/></marker></defs>
+<rect x="1" y="1" width="998" height="590" rx="18" fill="#fff" stroke="#bdcbd7"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#182c40">
+<text x="35" y="42" font-size="24" font-weight="bold">Ein Referenzbuild, eine isolierte Messvariante</text>
+<text x="35" y="68" font-size="14" fill="#46596d">Quelltext-Overlay erstellt und geprüft; Watcom-Build und DOS-Lauf stehen aus.</text>
+<rect x="34" y="96" width="932" height="76" rx="12" fill="#eef1f4" stroke="#a9b5c3"/>
+<text x="500" y="123" font-size="17" text-anchor="middle" font-weight="bold">Historische Quellen + zwei gepinnte Referenzpatches</text>
+<text x="500" y="149" font-size="14" text-anchor="middle">Exakte Git-Blobs, normalisierte private Kopie – Original bleibt unangetastet</text>
+<g stroke="#43556b" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M500 172 V189 H252 V210"/><path d="M500 189 H748 V210"/><path d="M252 287 V309"/><path d="M748 287 V309"/><path d="M252 387 V410"/><path d="M748 387 V410"/><path d="M468 348 H532"/><path d="M748 478 V510"/></g>
+<rect x="34" y="210" width="434" height="77" rx="12" fill="#e1ecf5" stroke="#839eb6"/>
+<rect x="532" y="210" width="434" height="77" rx="12" fill="#e1ecf5" stroke="#839eb6"/>
+<g text-anchor="middle" font-size="15">
+<text x="251" y="238" font-weight="bold">Unveränderte DOS-Referenz</text><text x="251" y="261">regulärer reproduzierbarer Build</text>
+<text x="749" y="238" font-weight="bold">Separates Quelltext-Overlay</text><text x="749" y="261">AI, FVI, GAME + Messmodul</text>
+<rect x="34" y="309" width="434" height="78" rx="12" fill="#edf1f4" stroke="#a9b5c3"/>
+<rect x="532" y="309" width="434" height="78" rx="12" fill="#fff1cd" stroke="#b48b37"/>
+<text x="251" y="337" font-weight="bold">Originale Objekte und Bibliotheken</text><text x="251" y="361">nur lesen, Hashes prüfen</text>
+<text x="749" y="337" font-weight="bold">Watcom-ABI-Prüfung + getrenntes Linken</text><text x="749" y="361">geplant, noch nicht ausgeführt</text>
+<rect x="34" y="410" width="434" height="68" rx="12" fill="#d9eedd" stroke="#75a182"/>
+<rect x="532" y="410" width="434" height="68" rx="12" fill="#fff1cd" stroke="#b48b37"/>
+<text x="251" y="438" font-size="18" font-weight="bold">DESCREF.EXE</text><text x="251" y="459">Baseline, nicht überschreiben</text>
+<text x="749" y="438" font-size="18" font-weight="bold">DESCWIT.EXE</text><text x="749" y="459">separate Messvariante (geplant)</text>
+<rect x="532" y="510" width="434" height="51" rx="10" fill="#e1ecf5" stroke="#839eb6"/>
+<text x="749" y="532" font-weight="bold">D1WIT.TSV erst beim Programmende</text><text x="749" y="550" font-size="12">privater Versuch; keine Spielassets im Forschungsrepo</text>
+<text x="251" y="526" font-size="15" font-weight="bold">Original und Variante getrennt ausführen.</text><text x="251" y="549" font-size="13">Identitäten und Zeitwerte erst danach vergleichen.</text>
+</g></g></svg>
