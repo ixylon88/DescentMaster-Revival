@@ -22,7 +22,7 @@ enum status { IDLE, RECORDING, COMPLETE, FULL, TOO_DEEP, INVALID };
 enum kind { OPEN = 1, CLOSE, FINISH, QUERY, POINT, IDENTITY, RESET,
     BAD_START, PASS, MASKS, OBJECT_WIN, FACE, PORTAL, VISIT,
     CHILD_DECISION, WALL_WIN, RESTORE, SUB_RESULT, RETRY_COPY,
-    PUBLIC_RESULT, CALLER_RESULT, GLOBAL_WRITE };
+    PUBLIC_RESULT, CALLER_RESULT, GLOBAL_WRITE, CONTEXT, FALLBACK };
 enum scope_type { CALLER = 1, WRAPPER, FIRST_PASS, RETRY_PASS, VISIT_SCOPE };
 
 struct event {
@@ -108,7 +108,7 @@ static void observe(struct witness *w, word kind, word mask, const sword *v)
 {
     if (w->state != RECORDING)
         return;
-    if (!w->depth || kind < QUERY || kind > GLOBAL_WRITE) {
+    if (!w->depth || kind < QUERY || kind > FALLBACK) {
         w->state = INVALID;
         return;
     }
