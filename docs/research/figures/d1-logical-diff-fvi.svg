@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title description">
+  <title id="title">Logischer Diff der konkreten Spieldaten</title>
+  <desc id="description">Konkrete Datenbasis und semantische Änderungen werden in einer frischen Instanz zusammengeführt. Anschließend erfolgt der Vergleich mit der ununterbrochenen Simulation. Temporäre FVI-Daten gehören in den Diagnosepfad, nicht automatisch in den Diff.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435b74"/></marker></defs>
+  <rect x="1" y="1" width="998" height="558" rx="18" fill="#f5f7fa" stroke="#bccadc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#152941">
+    <text x="32" y="39" font-size="25" font-weight="bold">Der Diff beschreibt logische Abweichungen zur Basis</text>
+    <rect x="32" y="65" width="450" height="138" rx="12" fill="#e1e6ef" stroke="#9eafc3"/>
+    <text x="257" y="94" text-anchor="middle" font-size="18" font-weight="bold">Konkrete initialisierte Spieldaten B</text>
+    <g text-anchor="middle" font-size="16"><text x="257" y="123">Level · Mission · Ressourcenidentität</text><text x="257" y="148">definierte Initialisierung und Regeln</text><text x="257" y="175">unveränderte Werte nicht duplizieren</text></g>
+    <rect x="518" y="65" width="450" height="138" rx="12" fill="#dceafa" stroke="#91acd3"/>
+    <text x="743" y="94" text-anchor="middle" font-size="18" font-weight="bold">Logischer Diff D(B,S)</text>
+    <g text-anchor="middle" font-size="16"><text x="743" y="123">Geänderte / entfernte / neue Identitäten</text><text x="743" y="148">Timer, Eingaben, relevante Reihenfolge</text><text x="743" y="175">keine Festlegung eines Schemas</text></g>
+    <g stroke="#435b74" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M257 203V229H420V244"/><path d="M743 203V229H580V244"/></g>
+    <rect x="225" y="244" width="550" height="74" rx="12" fill="#fff1cd" stroke="#d4ab53"/>
+    <text x="500" y="271" font-weight="bold" text-anchor="middle" font-size="18">Frische Instanz: Apply(B,D)</text>
+    <text x="500" y="297" text-anchor="middle" font-size="16">vollständigen logischen Zustand rekonstruieren</text>
+    <path d="M500 318V344" stroke="#435b74" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="118" y="344" width="764" height="76" rx="12" fill="#d9f5e5" stroke="#8fc8ad"/>
+    <text x="500" y="371" text-anchor="middle" font-size="18" font-weight="bold">Gegen ununterbrochene Fortsetzung prüfen</text>
+    <text x="500" y="397" text-anchor="middle" font-size="16">gleiche Eingaben → gleiche relevante Zustände und Wirkungen</text>
+    <rect x="32" y="443" width="936" height="87" rx="12" fill="#edf0f5" stroke="#a9b5c5" stroke-dasharray="6 4"/>
+    <text x="500" y="470" font-weight="bold" text-anchor="middle" font-size="17">Separater Diagnosepfad: abgeschlossene FVI-Abfrage</text>
+    <text x="500" y="496" text-anchor="middle" font-size="15">Masken · Rekursionsbesuche · Retry-Provenienz: nicht automatisch Speicherzustand</text>
+    <text x="500" y="516" text-anchor="middle" font-size="14">Entscheidend sind die erhaltenen Eingaben und später konsumierten Zustände.</text>
+  </g>
+</svg>

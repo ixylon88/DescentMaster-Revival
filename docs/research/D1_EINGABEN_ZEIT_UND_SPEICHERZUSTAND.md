@@ -120,3 +120,6 @@ Win64-Integration bleibt bis nach der Arbeit an reproduzierbaren
 Builds zurückgestellt. Als Nächstes innere FVI-Aufruf- und
 Ergebnisgrenzen qualifizieren und später mit den echten Step-/Input-
 Stempeln verbinden.
+
+**Fortsetzung:** [Innere FVI-Aufrufgrenzen und logischer
+Diff](D1_INNERE_FVI_GRENZEN_LOGISCHER_DIFF.md).

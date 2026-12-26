@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600" role="img" aria-labelledby="title description">
+  <title id="title">Der tatsächlich ausgeführte Retry ersetzt nur einen Teil des Treffers</title>
+  <desc id="description">Ein künstlicher Raum reicht von minus zwanzig bis zwanzig. Der erste Pass mit Radius sechzig meldet einen Wandtreffer außerhalb. Der zweite Pass mit Radius null meldet kein Hindernis. Der finale Treffer kombiniert Wandtyp der ersten und Punkt der zweiten Abfrage.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#435b74"/></marker></defs>
+  <rect x="1" y="1" width="998" height="598" rx="18" fill="#f5f7fa" stroke="#bccadc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#152941">
+    <text x="32" y="38" font-size="24" font-weight="bold">Ein Retry kann die Herkunft der Ergebnisfelder mischen</text>
+    <text x="32" y="65" font-size="15">Künstlicher axialer Test · absichtlich großer Radius · tatsächlicher portabler Kern</text>
+    <rect x="318" y="86" width="430" height="112" rx="12" fill="#ddeafa" stroke="#8da9cd"/>
+    <text x="533" y="109" font-size="15" font-weight="bold" text-anchor="middle">Raum 0 · zulässiger Mittelpunkt</text>
+    <line x1="103" y1="146" x2="882" y2="146" stroke="#435b74" stroke-width="2" marker-end="url(#arrow)"/>
+    <g stroke="#435b74" stroke-width="2"><path d="M103 136V156M318 136V156M533 136V156M640.5 136V156M748 136V156"/></g>
+    <g text-anchor="middle" font-size="15"><text x="103" y="174">−40</text><text x="318" y="174">−20</text><text x="533" y="174">0</text><text x="640.5" y="174">10</text><text x="748" y="174">20</text><text x="900" y="151">z</text></g>
+    <circle cx="103" cy="146" r="7" fill="#b84e48"/><circle cx="533" cy="146" r="7" fill="#435b74"/><circle cx="640.5" cy="146" r="7" fill="#2c9060"/>
+    <text x="103" y="115" text-anchor="middle" font-size="14" font-weight="bold" fill="#992f2f">Erster Punkt</text>
+    <text x="640.5" y="133" text-anchor="middle" font-size="14" font-weight="bold" fill="#1b6946">Ziel</text>
+    <rect x="32" y="224" width="451" height="116" rx="12" fill="#fbe3e1" stroke="#df9c98"/>
+    <text x="257" y="251" text-anchor="middle" font-weight="bold" font-size="18">Pass 1 · Radius 60</text>
+    <g text-anchor="middle" font-size="16"><text x="257" y="278">Wall · Punkt z = −40 · Raum −1</text><text x="257" y="304">Normale (0, 0, −Q), Seite 4</text><text x="257" y="326">Kein gültiger Trefferpunktraum</text></g>
+    <rect x="517" y="224" width="451" height="116" rx="12" fill="#d9f5e5" stroke="#8fc8ad"/>
+    <text x="742" y="251" text-anchor="middle" font-weight="bold" font-size="18">Pass 2 · Radius 0</text>
+    <g text-anchor="middle" font-size="16"><text x="742" y="278">None · Punkt z = 10 · Raum 0</text><text x="742" y="304">Kein Hindernis auf der Punktstrecke</text><text x="742" y="326">Tatsächlich abgeschlossener Retry</text></g>
+    <g stroke="#435b74" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M257 340V390H351V411"/><path d="M742 340V390H649V411"/></g>
+    <rect x="90" y="411" width="820" height="120" rx="13" fill="#fff1cd" stroke="#d4ab53"/>
+    <text x="500" y="438" font-size="19" font-weight="bold" text-anchor="middle">Finaler WallHit</text>
+    <rect x="110" y="452" width="370" height="58" rx="8" fill="#fbe3e1"/><rect x="520" y="452" width="370" height="58" rx="8" fill="#d9f5e5"/>
+    <g font-size="16" text-anchor="middle"><text x="295" y="476" font-weight="bold">Wall · Normale · Seite 4</text><text x="295" y="498">beibehalten aus Pass 1</text><text x="705" y="476" font-weight="bold">Punkt z = 10 · Raum 0</text><text x="705" y="498">übernommen aus Pass 2</text></g>
+    <text x="500" y="562" font-size="16" text-anchor="middle" font-weight="bold">Nicht aus dem Endtyp auf den Retry schließen.</text>
+    <text x="500" y="582" font-size="13" text-anchor="middle">Q = 65 536 · Weltkoordinaten der Skizze, Rohwerte im Testvertrag · FVI-05</text>
+  </g>
+</svg>
