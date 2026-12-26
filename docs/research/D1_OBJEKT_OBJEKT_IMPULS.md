@@ -123,3 +123,7 @@ Waffenablauf ([DOS #48](https://github.com/ixylon88/Descent/issues/48))
 als eigenständiger Fehler erhalten. Der ursprüngliche DOS-Messzeuge
 [#50](https://github.com/ixylon88/Descent/issues/50) bleibt Voraussetzung
 für die tatsächlichen Laufzeitvergleiche.
+
+Die statische Fortsetzung zur [radialen Explosion und Sicht](D1_RADIALE_EXPLOSION_UND_SICHT.md)
+liegt in PR #305 vor. Die lokale Nachprüfung des Prüfers und des SVGs
+aus #304 erfolgte dort.
