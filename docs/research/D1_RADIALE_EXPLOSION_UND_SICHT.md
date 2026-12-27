@@ -132,3 +132,6 @@ Explosionswrapper kann den Kindselektor auch bei fehlgeschlagener
 Feuerballallokation anfordern; die Anforderung ist nicht gleich der
 tatsächlich erfolgreichen Kinderschöpfung. Die tatsächlichen Vergleiche
 bleiben in #301 offen, erster lokaler DOS-Messzeuge #50.
+
+Die statische Fortsetzung zur [Smart-Kind-Erzeugung und
+Zielidentität](D1_SMART_KINDER_LAUFZEIT.md) liegt in PR #306 vor.
