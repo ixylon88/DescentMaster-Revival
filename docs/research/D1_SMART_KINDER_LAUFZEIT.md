@@ -138,3 +138,5 @@ Als Nächstes: **verzögerte Explosionen, Zielobjektlöschung,
 angehängte Effekte, Trümmer und Gegenstandsfreigabe**. Wir
 trennen Geburt, Identitätsübergänge und Ereignisreihenfolge,
 auch mit Blick auf das differentielle logische Speichern.
+
+Weiter: [Verzögerte Explosionen und Objektlebenszyklus](D1_VERZOEGERTE_EXPLOSIONEN_UND_OBJEKTLEBENSZYKLUS.md).

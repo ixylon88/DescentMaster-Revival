@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="670" viewBox="0 0 1040 670">
+  <title>Getrennte Lebenszyklen verzögerter Explosionen</title>
+  <desc>Der tödliche Treffer startet einen Viertelsekundentimer. Nach Ablauf werden sekundäre Explosion, Inhalte und Trümmer in dieser Reihenfolge versucht. Nach halber Cliplänge wird der Rumpf zur Löschung behandelt. Zwei Allokationsfehler haben unterschiedliche Folgen.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+  <rect x="0" y="0" width="1040" height="670" rx="18" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="40" y="40" font-size="24" font-weight="bold">Vom tödlichen Treffer zur tatsächlichen Objektfreigabe</text>
+    <text x="40" y="68" font-size="15">Normaler Einzelspielerpfad · horizontale Reihenfolge, Zeit nicht maßstabsgetreu</text>
+    <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M211 132 H262"/><path d="M460 132 H515"/><path d="M735 132 H785"/>
+      <path d="M624 173 V211"/><path d="M624 268 V297"/><path d="M624 352 V382"/>
+      <path d="M735 409 H785"/><path d="M886 457 V491"/>
+      <path d="M361 173 V236 H253" stroke-dasharray="6 5"/>
+      <path d="M735 409 H753 V521 H785" stroke-dasharray="6 5"/>
+    </g>
+    <g stroke-width="1.5">
+      <rect x="40" y="91" width="171" height="82" rx="10" fill="#dbeafe" stroke="#76a5da"/>
+      <rect x="262" y="91" width="198" height="82" rx="10" fill="#fef3c7" stroke="#daa940"/>
+      <rect x="515" y="91" width="220" height="82" rx="10" fill="#dbeafe" stroke="#76a5da"/>
+      <rect x="785" y="91" width="215" height="82" rx="10" fill="#dbeafe" stroke="#76a5da"/>
+      <rect x="40" y="211" width="213" height="90" rx="10" fill="#fee2e2" stroke="#e98c91"/>
+      <rect x="515" y="211" width="220" height="57" rx="10" fill="#dcfce7" stroke="#6caf89"/>
+      <rect x="515" y="297" width="220" height="55" rx="10" fill="#dcfce7" stroke="#6caf89"/>
+      <rect x="515" y="382" width="220" height="55" rx="10" fill="#fef3c7" stroke="#daa940"/>
+      <rect x="785" y="382" width="215" height="75" rx="10" fill="#dbeafe" stroke="#76a5da"/>
+      <rect x="785" y="491" width="215" height="80" rx="10" fill="#e2e8f0" stroke="#93a4b9"/>
+      <rect x="40" y="588" width="960" height="56" rx="10" fill="#fff" stroke="#93a4b9"/>
+    </g>
+    <g font-size="15" font-weight="bold" text-anchor="middle">
+      <text x="125" y="119">Tödlicher Treffer</text><text x="125" y="143" font-weight="normal">Ziel noch vorhanden</text>
+      <text x="361" y="116">Unsichtbarer Timer</text><text x="361" y="137" font-weight="normal">D = 0,25 s</text><text x="361" y="157" font-weight="normal">KI aus, Rumpf bleibt</text>
+      <text x="625" y="116">Timer abgelaufen</text><text x="625" y="139" font-weight="normal">Sekundärclip versuchen</text><text x="625" y="158" font-weight="normal">am aktuellen Zielpunkt</text>
+      <text x="892" y="116">Sichtbarer Feuerball</text><text x="892" y="138" font-weight="normal">eigene Cliplänge L</text><text x="892" y="158" font-weight="normal">kann weiterleben</text>
+      <text x="146" y="237">Timer nicht anlegbar</text><text x="146" y="260" font-weight="normal">Sofort Rumpf behandeln;</text><text x="146" y="280" font-weight="normal">keine normale Freisetzung</text>
+      <text x="625" y="235">Inhalte freisetzen</text><text x="625" y="254" font-weight="normal">Auswahl, einzelne Versuche</text>
+      <text x="625" y="320">Trümmer erzeugen</text><text x="625" y="340" font-weight="normal">Rumpfmaske setzen</text>
+      <text x="625" y="405">Sekundärclip angelegt?</text><text x="625" y="424" font-weight="normal">erst jetzt verzweigen</text>
+      <text x="892" y="407">Ja: bei L/2</text><text x="892" y="430" font-weight="normal">Rumpf behandeln</text>
+      <text x="892" y="515">Rumpf behandeln</text><text x="892" y="536" font-weight="normal">Totmodell / verstecken /</text><text x="892" y="555" font-weight="normal">zur Löschung markieren</text>
+      <text x="520" y="611">Markieren ≠ Slot freigeben</text><text x="520" y="632" font-weight="normal">Der nächste Objektpass räumt regulär markierte Nichtspielerobjekte auf.</text>
+    </g>
+    <g font-size="13" fill="#475569">
+      <text x="270" y="226">Allokation scheitert</text>
+      <text x="761" y="487" text-anchor="end">Nein: sofort</text>
+    </g>
+  </g>
+</svg>
