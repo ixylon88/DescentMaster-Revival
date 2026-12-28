@@ -1,6 +1,6 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "3cc180609c4f3c17d262fc6ff8d24cb970ef2af5",
+  "revision": "8309129d015ae51b42f73cb651f504e14bbfeeee",
   "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
@@ -52,7 +52,7 @@
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "afb737dbfc0c00e8f212af7bb3a3c60dc0599d6f"
+      "sha": "53ae90af599904f851b351e88c81c9fba35ac898"
     },
     {
       "path": "src/app/wall_action_report.h",
@@ -148,7 +148,7 @@
     },
     {
       "path": "src/core/d1_fusion.h",
-      "sha": "565bcef21cb132e03050d66ba3407072a68b3009"
+      "sha": "89312afd3b52cb9039a3b628693164130fa08922"
     },
     {
       "path": "src/core/d1_homing.cpp",
@@ -172,7 +172,7 @@
     },
     {
       "path": "src/core/d1_laser.h",
-      "sha": "42a471d9687eefe251cdca46d596c8a64b2561f6"
+      "sha": "6131af76725f3a39cf5620073dd383912afb72ab"
     },
     {
       "path": "src/core/d1_matcen.cpp",
@@ -336,11 +336,11 @@
     },
     {
       "path": "src/core/flight_checkpoint.cpp",
-      "sha": "7879477975008d7951b17be7a0ca4e1a1425753f"
+      "sha": "e0482894d27eb1c939f9e3d2feacc786fc0dbc30"
     },
     {
       "path": "src/core/flight_checkpoint.h",
-      "sha": "67ff2c1d9bf5e98caa522bb177174837caed27c3"
+      "sha": "f0b4f738a277c3576691ac25a82cfc7bf04513dc"
     },
     {
       "path": "src/core/flight_physics.cpp",
