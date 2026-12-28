@@ -930,10 +930,10 @@ struct MultiDoorRun {
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
     std::shared_ptr<descent::app::DoorActionReport> actions;
 
-    MultiDoorRun(bool mixed,bool bind) :
+    MultiDoorRun(bool mixed,bool bind,FlightState start={}) :
         world(multi_world()),
         doors(std::make_shared<D1Doors>(multi_definitions(mixed),*world)),
-        flight({}, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors)
+        flight(start, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors)
     {
         if (bind) {
             movement=descent::scene::ObserveShipMovement(flight);
@@ -947,13 +947,13 @@ struct MultiDoorRun {
             require(doors->Trigger(static_cast<int>(id),4),"multi-door setup failed");
     }
 
-    void tick(unsigned n)
+    void tick(unsigned n, FlightAxes axes={})
     {
         // Explicit common presentation-queue intervention, not observation.
         // Clear all previous opening/closing events before comparing projections.
         if (n==330) doors->ClearSounds();
         const auto before=flight.Ticks();
-        flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
         require(before==n-1 && flight.Ticks()==n,"multi: not exactly one tick");
     }
 
@@ -1090,6 +1090,103 @@ void multi_print(const MultiCase& c,unsigned n,const MultiDoorSample& sample)
     std::cout<<std::endl;
 }
 
+using descent::physics::HitType;
+using descent::physics::WallHit;
+using descent::physics::CollisionObject;
+using descent::math::FixedVector;
+
+struct PortalQuery {
+    WallHit point, sphere;
+    bool object, robot, reactor;
+    std::vector<int> path;
+};
+
+using PortalQueries = std::array<PortalQuery,6>;
+
+bool same(const WallHit& a,const WallHit& b)
+{
+    return a.type==b.type && a.position==b.position && a.normal==b.normal &&
+           a.segment==b.segment && a.side_segment==b.side_segment &&
+           a.side==b.side && a.object==b.object;
+}
+
+bool same(const PortalQueries& a,const PortalQueries& b)
+{
+    for (unsigned i=0;i<a.size();++i)
+        if (!same(a[i].point,b[i].point) || !same(a[i].sphere,b[i].sphere) ||
+            a[i].object!=b[i].object || a[i].robot!=b[i].robot ||
+            a[i].reactor!=b[i].reactor || a[i].path!=b[i].path) return false;
+    return true;
+}
+
+PortalQueries read_portals(const MultiDoorRun& run)
+{
+    PortalQueries result;
+    for (unsigned id=0;id<3;++id) {
+        for (unsigned reverse=0;reverse<2;++reverse) {
+            const int from=static_cast<int>(id+reverse);
+            const int to=static_cast<int>(id+1-reverse);
+            const auto start=run.world->Center(from), target=run.world->Center(to);
+            const auto* masks=&run.doors->Permissions();
+            const std::vector<CollisionObject> contacts{{target,5*one,to,true}};
+            auto& out=result[2*id+reverse];
+            out.point=run.world->TraceSight(start,from,target,masks);
+            out.object=run.world->ObjectVisible(start,from,target,masks,nullptr);
+            out.robot=run.world->RobotSight(start,from,target,contacts,false,masks,nullptr);
+            out.reactor=run.world->ReactorSight(start,from,target,contacts,masks,nullptr);
+            out.sphere=run.world->Sweep(start,from,target,5*one,masks,&out.path);
+        }
+    }
+    return result;
+}
+
+void portal_oracle(const MultiDoorSample& sample,const PortalQueries& q)
+{
+    // The full sample mask was independently calculated by multi_oracle.
+    // Axis-aligned adjacent-room centers isolate exactly one reciprocal
+    // doorway; no texture/transwall adapter, other objects, or AI scheduling.
+    for (unsigned id=0;id<3;++id) {
+        const auto plane=(20+40*static_cast<int>(id))*one;
+        const bool open=sample.permissions[id][4];
+        for (unsigned reverse=0;reverse<2;++reverse) {
+            const int from=static_cast<int>(id+reverse),to=static_cast<int>(id+1-reverse);
+            const int side=reverse?5:4;
+            const auto& out=q[2*id+reverse];
+            const auto target=FixedVector{0,0,40*to*one};
+            const auto normal=FixedVector{0,0,reverse?one:-one};
+            require(out.object==open && out.robot==open && out.reactor==open,
+                    "portal: actual object/robot/reactor queries disagree");
+            if (open) {
+                require(out.point.type==HitType::None && out.sphere.type==HitType::None &&
+                        out.point.position==target && out.sphere.position==target &&
+                        out.point.segment==to && out.sphere.segment==to &&
+                        out.path==std::vector<int>{from,to},"portal: reached open target/path");
+            } else {
+                require(out.point.type==HitType::Wall && out.sphere.type==HitType::Wall &&
+                        out.point.position==FixedVector{0,0,plane} &&
+                        out.sphere.position==FixedVector{0,0,plane+(reverse?5*one:-5*one)} &&
+                        out.point.normal==normal && out.sphere.normal==normal &&
+                        out.point.segment==from && out.sphere.segment==from &&
+                        out.point.side_segment==from && out.sphere.side_segment==from &&
+                        out.point.side==side && out.sphere.side==side &&
+                        out.path==std::vector<int>{from},"portal: blocked plane/radius/path");
+            }
+        }
+    }
+}
+
+void portal_print(const MultiCase& c,unsigned n,const PortalQueries& q)
+{
+    std::cout<<multi_label(c)<<" portal tick "<<n;
+    for (unsigned id=0;id<3;++id) {
+        const auto& out=q[2*id];
+        std::cout<<" "<<static_cast<char>('A'+id)<<":"
+                 <<(out.point.type==HitType::None?"clear":"wall")<<"/"
+                 <<out.object<<out.robot<<out.reactor<<"/sphere-z="<<out.sphere.position[2];
+    }
+    std::cout<<std::endl;
+}
+
 void multi_noninterference()
 {
     std::vector<MultiCase> cases;
@@ -1115,12 +1212,37 @@ void multi_noninterference()
         require(prev.active==3 && run.report().activations==3,"multi: setup not reached");
         std::vector<MultiDoorSample> samples;
         std::vector<DoorReportSample> reports;
+        std::vector<PortalQueries> queries;
         for (unsigned n=1;n<=multi_ticks;++n) {
             run.tick(n);
             const auto sample=read_multi(run);
             const auto report=run.report();
             require(same(sample,read_multi(run)) && same(report,run.report()),"multi: repeat read");
             multi_oracle(c,n,sample,report,initial.state);
+            if (c.mixed) {
+                const auto q=read_portals(run);
+                portal_oracle(sample,q);
+                require(same(q,read_portals(run)) && same(sample,read_multi(run)) &&
+                        same(report,run.report()),"portal: query changed projection or result");
+                if (n==360 || n==361 || n==362) portal_print(c,n,q);
+                if (n==361 && c.order==DoorOrder{1,0,2}) {
+                    auto altered=q; altered[0].point.type=HitType::Invalid;
+                    require(!same(altered,q),"portal: missed point hit type");
+                    altered=q; ++altered[0].sphere.position[2];
+                    require(!same(altered,q),"portal: missed sphere hit position");
+                    altered=q; altered[0].object=!altered[0].object;
+                    require(!same(altered,q),"portal: missed object sight");
+                    altered=q; altered[0].robot=!altered[0].robot;
+                    require(!same(altered,q),"portal: missed robot sight");
+                    altered=q; altered[0].reactor=!altered[0].reactor;
+                    require(!same(altered,q),"portal: missed reactor sight");
+                    altered=q; altered[0].path.clear();
+                    require(!same(altered,q),"portal: missed movement path");
+                    altered=q; ++altered[1].point.segment;
+                    require(!same(altered,q),"portal: missed reverse query");
+                }
+                queries.push_back(q);
+            }
             for (unsigned id=0;id<3;++id) {
                 if (c.skipped(id,n)) {
                     require(same(sample.status[id],prev.status[id]) &&
@@ -1178,6 +1300,10 @@ void multi_noninterference()
                     same(reports[target-1],bound.report()) &&
                     same(samples[target-1],read_multi(plain)),
                     multi_label(c)+": independent prefix differs at "+std::to_string(target));
+            if (c.mixed)
+                require(same(queries[target-1],read_portals(bound)) &&
+                        same(queries[target-1],read_portals(plain)),
+                        "portal: independent endpoint query mismatch");
         }
         if (equal_reference.empty()) {
             equal_reference=samples; equal_reports=reports;
@@ -1206,10 +1332,105 @@ void multi_noninterference()
     require(middle_outcomes==std::array<unsigned,3>{2,2,2} &&
             shared_prefix==105 && shared_reports==105 && mixed_shared==42 && mixed_masks==2,
             "multi: missing permutation control");
+    std::cout<<"portal: 2520 directed-query-set prefix comparisons, seven local mutations passed"<<std::endl;
     std::cout<<"multi: six equal permutations, three middle identities; "<<shared_prefix
              <<" matching cross-history state/report endpoints before divergence; "<<mixed_shared
              <<" matching mixed endpoints, "<<mixed_masks
              <<" different mixed masks at tick 361; five mutations passed"<<std::endl;
+}
+
+void moving_portal_consumers()
+{
+    const std::array<DoorOrder,3> orders{{{1,0,2},{0,1,2},{0,2,1}}};
+    FlightState start{};
+    // Start just shy of the radius-offset wall; no overlap during door advance.
+    start.position={0,0,15*one-256};
+    constexpr unsigned end_tick=362;
+    for (const auto& order:orders) {
+        MultiDoorRun run(true,true,start);
+        const auto initial=read_multi(run);
+        const auto initial_report=run.report();
+        run.setup(order);
+        const auto label=std::string{char('A'+order[0]),char('A'+order[1]),char('A'+order[2])};
+        std::vector<MultiDoorSample> samples;
+        std::vector<DoorReportSample> reports;
+        for (unsigned n=1;n<=end_tick;++n) {
+            FlightAxes axes{};
+            if (n==361) axes.forward=1;
+            run.tick(n,axes);
+            const auto sample=read_multi(run);
+            const auto report=run.report();
+            require(same(sample,read_multi(run)) && same(report,run.report()),"move: repeat read");
+            if (n<=360) {
+                require(sample.state.ship.position==start.position &&
+                        sample.state.ship.velocity==start.velocity && !report.contacts &&
+                        !report.rejected && report.activations==3 &&
+                        !run.world->SpherePokes(sample.state.ship.position,0,4,5*one),
+                        "move: early motion/contact or obstruction");
+            }
+            if (n==361 || n==362)
+                require(run.world->SpherePokes(sample.state.ship.position,0,4,5*one)==(order[0]==1),
+                        "move: actual post-movement obstruction predicate");
+            if (n>=360)
+                std::cout<<"moving "<<label<<" tick "<<n<<" z "<<sample.state.ship.position[2]
+                         <<" vz "<<sample.state.ship.velocity[2]<<" A-time "<<sample.status[0].time
+                         <<" A-phase "<<static_cast<int>(sample.status[0].phase[0])
+                         <<" A-permission "<<sample.permissions[0][4]<<" contacts "<<report.contacts
+                         <<" rejected "<<report.rejected<<" activations "<<report.activations<<std::endl;
+            samples.push_back(sample); reports.push_back(report);
+        }
+        const auto& hit=samples[360]; const auto& next=samples[361];
+        const auto report=reports[360], next_report=reports[361];
+        require(hit.state.ship.segment==0 && next.state.ship.segment==0 &&
+                hit.active==2 && next.active==2 && !report.rejected && !next_report.rejected,
+                "move: unexpected segment/rejection/active count");
+        if (order[0]==1) {
+            require(hit.permissions[0][4] && hit.permissions[1][5] &&
+                    hit.state.ship.position[2]==987150 && hit.state.ship.velocity[2]==262023 &&
+                    hit.status[0].time==64444 && hit.status[0].frame==3 &&
+                    hit.status[0].phase[0]==DoorPhase::Closing &&
+                    report.contacts==0 && report.activations==3 && hit.cues.empty(),
+                    "move: reached clear radius-offset boundary");
+            require(next.state.ship.position[2]==991226 && next.state.ship.velocity[2]==244619 &&
+                    same(hit.status[0],next.status[0]) &&
+                    next.permissions[0][4] && next.permissions[1][5] &&
+                    same(report,next_report) && next.cues.empty(),
+                    "move: subsequent real ship obstruction must freeze closing");
+        } else {
+            require(!hit.permissions[0][4] && !hit.permissions[1][5] &&
+                    hit.state.ship.position[2]==15*one && hit.state.ship.velocity[2]==15363 &&
+                    hit.status[0].time==65536 && hit.status[0].frame==2 &&
+                    hit.status[0].phase[0]==DoorPhase::Opening &&
+                    hit.status[0].phase[1]==DoorPhase::Opening &&
+                    report.contacts==1 && report.activations==4 && hit.cues.size()==1 &&
+                    same(hit.cues[0],DoorSound{{0,4,16,1},15,true}),
+                    "move: reached blocked boundary and renewed activation");
+            require(next.state.ship.position[2]==983278 && next.state.ship.velocity[2]==14283 &&
+                    next.status[0].time==66628 && next.status[0].frame==3 &&
+                    next.status[0].phase[0]==DoorPhase::Opening &&
+                    !next.permissions[0][4] && !next.permissions[1][5] &&
+                    same(report,next_report) && next.cues.size()==1 &&
+                    same(hit.cues[0],next.cues[0]),
+                    "move: reopened timer but portal still blocked");
+        }
+        for (unsigned target=1;target<=end_tick;++target) {
+            MultiDoorRun bound(true,true,start),plain(true,false,start);
+            bound.setup(order); plain.setup(order);
+            for (unsigned n=1;n<=target;++n) {
+                FlightAxes axes{}; if (n==361) axes.forward=1;
+                bound.tick(n,axes); plain.tick(n,axes);
+            }
+            require(same(samples[target-1],read_multi(bound)) &&
+                    same(reports[target-1],bound.report()) &&
+                    same(samples[target-1],read_multi(plain)),
+                    "move: independent prefix mismatch");
+        }
+        run.flight.Reset();
+        require(same(initial,read_multi(run)) && same(initial_report,run.report()),
+                "move: reset mismatch");
+        std::cout<<"moving "<<label<<": "<<end_tick
+                 <<" bound and unbound prefixes, repeat reads, reset passed"<<std::endl;
+    }
 }
 
 } // namespace
@@ -1223,6 +1444,7 @@ int main()
         door_noninterference();
         closing_noninterference();
         multi_noninterference();
+        moving_portal_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {

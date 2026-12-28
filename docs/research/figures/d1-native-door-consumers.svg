@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+  <title id="title">Türmasken und Rückkopplung durch Schiffsbewegung</title>
+  <desc id="desc">Stationäre Abfragen in beiden Richtungen bei Tick 361 und ein separater Flugversuch mit Schub in Tick 361. BAC führt zu anschließender Schließblockade, ABC und ACB zum Wandkontakt mit Öffnungsumkehr.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8" fill="#43576b"/></marker></defs>
+  <rect width="1000" height="650" rx="18" fill="#f7fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#203044">
+    <text x="30" y="39" font-size="24" font-weight="bold">Türzustand → Geometrie → Schiffsbewegung → Türzustand</text>
+    <rect x="28" y="58" width="944" height="210" rx="12" fill="#fff" stroke="#b9c9d6"/>
+    <text x="48" y="87" font-size="17" font-weight="bold">Stationärer Versuch · direkte native Abfragen (Tick 361)</text>
+    <text x="48" y="112" font-size="13">Drei Portale, jeweils beide Richtungen; Punkt, Sicht und Kugel-Sweep</text>
+    <g font-size="15" font-weight="bold" text-anchor="middle">
+      <text x="250" y="143">A</text><text x="370" y="143">B</text><text x="490" y="143">C</text>
+    </g>
+    <g font-size="15" font-weight="bold">
+      <text x="62" y="173">BAC</text><text x="62" y="210">ABC</text><text x="62" y="247">ACB</text>
+    </g>
+    <g fill="#e1f4e7" stroke="#238341">
+      <rect x="200" y="153" width="100" height="27" rx="5"/><rect x="440" y="190" width="100" height="27" rx="5"/>
+    </g>
+    <g fill="#fae5e3" stroke="#bc514b">
+      <rect x="320" y="153" width="100" height="27" rx="5"/><rect x="440" y="153" width="100" height="27" rx="5"/>
+      <rect x="200" y="190" width="100" height="27" rx="5"/><rect x="320" y="190" width="100" height="27" rx="5"/>
+      <rect x="200" y="227" width="100" height="27" rx="5"/><rect x="320" y="227" width="100" height="27" rx="5"/><rect x="440" y="227" width="100" height="27" rx="5"/>
+    </g>
+    <g text-anchor="middle" font-size="13">
+      <g fill="#195d2d"><text x="250" y="172">frei</text><text x="490" y="209">frei</text></g>
+      <g fill="#943b34"><text x="370" y="172">Wand</text><text x="490" y="172">Wand</text><text x="250" y="209">Wand</text><text x="370" y="209">Wand</text><text x="250" y="246">Wand</text><text x="370" y="246">Wand</text><text x="490" y="246">Wand</text></g>
+    </g>
+    <g font-size="14">
+      <text x="580" y="158" font-weight="bold">Tatsächliche Abfrageergebnisse</text>
+      <text x="580" y="184">360: alle 101</text><text x="580" y="207">361: 100 / 001 / 000</text><text x="580" y="230">362: alle 000 (stationär)</text>
+    </g>
+    <rect x="28" y="286" width="944" height="335" rx="12" fill="#fff" stroke="#b9c9d6"/>
+    <text x="48" y="316" font-size="17" font-weight="bold">Separater Flugversuch · identischer Schub nur in Tick 361</text>
+    <text x="48" y="339" font-size="13">Alle drei starten bei z=982784; Radiuskontaktgrenze 983040 (16.16-Rohwerte)</text>
+    <g text-anchor="middle" font-size="15" font-weight="bold">
+      <text x="205" y="368">360 · stationär</text><text x="500" y="368">361 · Schub</text><text x="795" y="368">362 · neutral</text>
+    </g>
+    <g stroke="#43576b" marker-end="url(#arrow)" fill="none" stroke-width="2">
+      <path d="M335 424H361"/><path d="M630 424H656"/><path d="M335 532H361"/><path d="M630 532H656"/>
+    </g>
+    <g stroke="#91b5a0" fill="#f0faf3">
+      <rect x="75" y="383" width="260" height="86" rx="8"/><rect x="370" y="383" width="260" height="86" rx="8"/><rect x="665" y="383" width="260" height="86" rx="8"/>
+    </g>
+    <g stroke="#d3a29e" fill="#fff3f1">
+      <rect x="75" y="491" width="260" height="86" rx="8"/><rect x="370" y="491" width="260" height="86" rx="8"/><rect x="665" y="491" width="260" height="86" rx="8"/>
+    </g>
+    <g font-size="13">
+      <text x="90" y="405" font-weight="bold" fill="#195d2d">BAC · A frei</text><text x="90" y="426">A-Zeit 63352, Closing</text><text x="90" y="447">z=982784, kein Kontakt</text>
+      <text x="385" y="405" font-weight="bold" fill="#195d2d">A frei · Bewegung</text><text x="385" y="426">A-Zeit 64444, Closing</text><text x="385" y="447">z=987150, kein Kontakt</text>
+      <text x="680" y="405" font-weight="bold" fill="#195d2d">Schließblockade</text><text x="680" y="426">A-Zeit bleibt 64444, frei</text><text x="680" y="447">z=991226, kein Kontakt</text>
+      <text x="90" y="513" font-weight="bold" fill="#943b34">ABC / ACB · A frei</text><text x="90" y="534">A-Zeit 64444, Closing</text><text x="90" y="555">z=982784, kein Kontakt</text>
+      <text x="385" y="513" font-weight="bold" fill="#943b34">A gesperrt · Kontakt</text><text x="385" y="534">A-Zeit 65536, Opening</text><text x="385" y="555">z=983040, 1 Wandkontakt</text>
+      <text x="680" y="513" font-weight="bold" fill="#943b34">Öffnung läuft weiter</text><text x="680" y="534">A-Zeit 66628, gesperrt</text><text x="680" y="555">z=983278, kein neuer Kontakt</text>
+    </g>
+    <text x="48" y="602" font-size="13" fill="#43576b">Alle Flugläufe bleiben in Segment 0. Kein vollständiger KI-/Renderdurchlauf, kein Restore.</text>
+    <text x="30" y="640" font-size="12" fill="#536b7d">Win64 0.0.116 / Paket 33 · künstliche Geometrie · kumulative Kontaktwerte in der technischen Auswertung</text>
+  </g>
+</svg>

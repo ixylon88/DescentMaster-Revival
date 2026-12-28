@@ -8,6 +8,12 @@ DW-04 behavior, and a counterexample to reconstructing the active
 door sequence solely from the previously observed public projection.
 No production behavior or save-format change.
 
+> The manifest below describes the original #318 experiment and is preserved at
+> [the merged #318 revision](https://github.com/ixylon88/DescentMaster-Revival/blob/12d6a78b3c54a1b9ae3b477477ce2d4b162509db/docs/file-formats/D1_NATIVE_TICK_EVIDENCE.json).
+> The current manifest and observer have advanced; see
+> [direct geometric and movement consumers](D1_NATIVE_DOOR_CONSUMER_OBSERVER.md)
+> for the re-pinned reproduction and observed feedback.
+
 ## Source and context
 
 DMR base 1bb525dde9120a0d0cdb2460bd87068782814440.
