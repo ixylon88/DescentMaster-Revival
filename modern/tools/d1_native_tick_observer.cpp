@@ -926,14 +926,30 @@ std::vector<DoorDefinition> multi_definitions(bool mixed)
 
 // The synthetic guard has no weapon or animation resource. It can execute
 // normal awareness/decision code, but cannot move or fire in this fixture.
-enum class RobotFixture { None, Near, NearBoundary, Distant, Disabled };
+enum class RobotFixture {
+    None, Near, NearBoundary, Distant, Disabled,
+    NormalRoute, StationRoute, NormalIsolated, StationIsolated
+};
+bool path_fixture(RobotFixture fixture)
+{
+    return fixture==RobotFixture::NormalRoute || fixture==RobotFixture::StationRoute ||
+           fixture==RobotFixture::NormalIsolated || fixture==RobotFixture::StationIsolated;
+}
+bool route_fixture(RobotFixture fixture)
+{
+    return fixture==RobotFixture::NormalRoute || fixture==RobotFixture::StationRoute;
+}
+bool station_fixture(RobotFixture fixture)
+{
+    return fixture==RobotFixture::StationRoute || fixture==RobotFixture::StationIsolated;
+}
 using namespace descent::gameplay;
 
 FlightState robot_pilot(RobotFixture fixture)
 {
     FlightState ship{};
-    ship.segment=1;
-    ship.position={0,0,(fixture==RobotFixture::Distant?120:40)*one};
+    ship.segment=route_fixture(fixture)?2:1;
+    ship.position={0,0,(fixture==RobotFixture::Distant?120:40*ship.segment)*one};
     return ship;
 }
 
@@ -949,10 +965,12 @@ std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     definitions.fill(definition);
     auto laser=std::make_shared<D1Laser>(definitions,std::array<descent::math::FixedVector,8>{},world,pickups,doors);
     HomingRobot guard;
-    guard.segment=0; guard.position=world->Center(0);
+    guard.segment=route_fixture(fixture)?1:0; guard.position=world->Center(guard.segment);
     guard.radius=2*one; guard.strength=100*one;
     guard.death_clip=0; guard.death_time=one/2;
-    guard.behavior=RobotBehavior::Still;
+    guard.behavior=path_fixture(fixture)?
+        (station_fixture(fixture)?RobotBehavior::Station:RobotBehavior::Normal):RobotBehavior::Still;
+    if (station_fixture(fixture)) guard.station_segment=guard.segment;
     RobotSkill skill; skill.turn_time=one;
     // At 120 units use the strict FOV boundary to isolate nonurgent
     // geometric observations (visibility 1) from acquisition/urgency.
@@ -1880,6 +1898,198 @@ void alert_and_slot_consumers()
 }
 
 
+// Observe an actual public action callback, independently of the retained
+// route snapshot. Never invoke the private planner or force an AI mode.
+struct PathEvents final : RobotActionObserver {
+    unsigned plans=0,unexpected=0;
+    void OnPursuitPath(std::size_t slot) noexcept override { ++plans; if (slot) ++unexpected; }
+    void OnEvasion(std::size_t,std::uint64_t) noexcept override { ++unexpected; }
+    void OnRobotDoorOpened(int) noexcept override { ++unexpected; }
+    void OnShipContact(int) noexcept override { ++unexpected; }
+    void OnClawHit(int) noexcept override { ++unexpected; }
+    void OnCloakDrift() noexcept override { ++unexpected; }
+    void OnCloakReveal() noexcept override { ++unexpected; }
+    void OnRobotShot(int,bool) noexcept override { ++unexpected; }
+    void OnPlayerHit() noexcept override { ++unexpected; }
+    void OnRobotHit(int) noexcept override { ++unexpected; }
+    void OnRobotMovement(std::size_t,descent::physics::MovementResult) noexcept override {}
+    void OnRobotSlotsReset() noexcept override { plans=unexpected=0; }
+};
+
+void path_stimulus(MultiDoorRun& run,RobotFixture fixture,unsigned n)
+{
+    // Both behaviors receive the same explicit contact alert to ensure
+    // Station is pursuing. No physical hit and no post-construction AI writes.
+    const bool route=route_fixture(fixture);
+    if (n==100) run.laser->AlertRobots(route?1:0,RobotAlert::Contact);
+    if (n==(route?352u:404u)) {
+        const auto id=route?1:0;
+        require(run.doors->Status(id).phase[0]==DoorPhase::Closed,"path: reopen requires retired door");
+        require(run.doors->Trigger(id,4),"path: explicit reopen");
+    }
+    run.tick(n);
+}
+
+void path_consumers()
+{
+    const DoorOrder order{0,1,2};
+    constexpr unsigned end=500;
+    unsigned mutations=0,states=0,reports_compared=0,plan_events=0;
+    for (const auto fixture:{RobotFixture::NormalRoute,RobotFixture::StationRoute,
+                            RobotFixture::NormalIsolated,RobotFixture::StationIsolated}) {
+        const bool route=route_fixture(fixture),station=station_fixture(fixture);
+        const bool keep=route && station;
+        const unsigned first=route?40:80,loss=route?331:361,reopen=route?352:404,
+            regained=route?391:483;
+        const int room=route?1:0;
+        const std::string name=std::string(station?"station":"normal")+(route?"-route":"-isolated");
+        MultiDoorRun run(true,true,robot_pilot(fixture),fixture);
+        auto events=std::make_shared<PathEvents>();
+        run.laser->SetRobotActionObserver(events);
+        const auto initial=read_guard(run);
+        const auto initial_report=run.report();
+        run.setup(order);
+        std::vector<GuardSample> samples;
+        std::vector<DoorReportSample> reports;
+        auto previous=initial;
+        // Independent expected route for a linear corridor: the goal room
+        // is cut off; only the start or the other immediate neighbour is
+        // reachable. No BFS duplicate of the production planner.
+        RobotPath expected;
+        expected.count=route?3:1;
+        expected.submode=0;
+        expected.segments[0]=room;
+        expected.points[0]={0,0,40*room*one};
+        if (route) {
+            expected.segments[1]=expected.segments[2]=0;
+            // z=20, approached from centre z=40. Insert point
+            // 20 - (40-20)/16 = 18.75, on destination side.
+            expected.points[1]={0,0,one*75/4};
+        }
+        for (unsigned n=1;n<=end;++n) {
+            path_stimulus(run,fixture,n);
+            const auto s=read_guard(run);
+            const auto report=run.report();
+            const auto& a=s.ai;
+            const auto where=name+" tick "+std::to_string(n);
+            const bool clear=(n>=first && n<loss) || n>=regained;
+            require(s.geometric_clear==clear &&
+                s.doors.permissions[room][4]==clear &&
+                s.doors.permissions[room+1][5]==clear &&
+                a.visibility==(clear?2:0) && a.previous_visibility==a.visibility,
+                "path: portal/sight oracle "+where);
+            require(s.doors.state.tick==n && s.doors.state.time==closing_clock(n) &&
+                same(Sample{0,0,s.doors.state.ship},Sample{0,0,initial.doors.state.ship}) &&
+                s.motion.position==initial.motion.position && s.motion.segment==room &&
+                s.motion.velocity==initial.motion.velocity && s.shields==initial.shields &&
+                s.pilot_shields==initial.pilot_shields && s.energy==initial.energy &&
+                !s.bolts && !s.exploding && !a.skip && !a.since_check &&
+                report.contacts==0 && report.rejected==0 && report.activations==(n<reopen?3:4),
+                "path: unrelated motion or action "+where);
+            const auto expected_memory=clear || n==loss?8*one:
+                n<first?0:8*one-(closing_clock(n)-closing_clock(loss));
+            require(a.memory==expected_memory &&
+                a.last_seen==(n<first?FixedVector{}:initial.doors.state.ship.position),
+                "path: retained observation clock "+where);
+            require(events->plans==(n<loss?0u:1u) && !events->unexpected,
+                "path: actual planner callback count "+where);
+            // During the single live branch, inspect actual slots, count
+            // and cursor separately from the retained storage. Inactive
+            // bytes are projected for equality, not treated as an active
+            // traversal obligation or a proposed save-file layout.
+            if (n<loss) {
+                require(a.pursuit==PursuitMode::Direct && !a.path.count && !a.path.index,
+                    "path: premature transition "+where);
+            } else {
+                const auto mode=n==loss?PursuitMode::Follow:
+                    keep?(n<regained?PursuitMode::Follow:PursuitMode::Direct):
+                    n<=regained?PursuitMode::Still:PursuitMode::Direct;
+                const int points=n==loss || keep?expected.count:0;
+                const int cursor=n>loss && keep?1:0;
+                const bool pursuing=n==loss || keep || n>regained;
+                require(a.pursuit==mode && a.pursuing==pursuing &&
+                    a.path.count==points && a.path.index==cursor &&
+                    a.path.direction==1 && a.path.submode==0 &&
+                    a.path.segments==expected.segments && a.path.points==expected.points,
+                    "path: mode/route/cursor oracle "+where);
+                if (n==loss) {
+                    require(a.intent==RobotIntent::FollowPath && a.stimulus==RobotAlert::None,
+                        "path: creation did not acknowledge lost sight "+where);
+                    if (route) require(s.doors.permissions[0][4] && !s.doors.permissions[1][4],
+                        "path: fallback neighbour not unique");
+                    else require(!s.doors.permissions[0][4],
+                        "path: isolated fixture not reached");
+                }
+            }
+            if (keep && n>=361 && n<regained)
+                require(!s.doors.permissions[0][4] && !s.doors.permissions[1][4] &&
+                    a.path.count==3 && a.path.index==1,"path: previously planned edge now closed");
+            if (n==regained && keep) require(a.stimulus==RobotAlert::Shot,
+                "path: direct reacquisition of retained route");
+            if (n==regained && !keep) require(a.stimulus==RobotAlert::Contact,
+                "path: reacquisition from still");
+            require(same(s,read_guard(run)) && same(report,run.report()),
+                "path: repeat read "+where);
+            if (n==loss && keep) {
+                auto changed=s; changed.ai.path.count=0;
+                require(!same(s,changed),"path: missed count"); ++mutations;
+                changed=s; ++changed.ai.path.points[1][2];
+                require(!same(s,changed),"path: missed portal point"); ++mutations;
+                changed=s; changed.ai.path.segments[1]=1;
+                require(!same(s,changed),"path: missed point segment"); ++mutations;
+                changed=s; changed.ai.path.direction=-1;
+                require(!same(s,changed),"path: missed direction"); ++mutations;
+            }
+            if (n==loss+1 && keep) {
+                auto changed=s; changed.ai.path.index=0;
+                require(!same(s,changed),"path: missed cursor"); ++mutations;
+            }
+            if (n==regained && keep) {
+                auto changed=s; changed.ai.pursuit=PursuitMode::Follow;
+                require(!same(s,changed),"path: missed inactive route mode"); ++mutations;
+            }
+            if (n==1 || n==100 || n==loss-1 || n==loss || n==loss+1 ||
+                n==361 || n==362 || n==reopen || n==regained || n==regained+1 || n==end ||
+                a.pursuit!=previous.ai.pursuit || a.visibility!=previous.ai.visibility) {
+                std::cout<<"path "<<name<<" tick "<<n<<" geo "<<s.geometric_clear<<" vis "<<a.visibility
+                    <<" mode "<<int(a.pursuit)<<" pursuing "<<a.pursuing<<" alert "<<int(a.stimulus)
+                    <<" memory "<<a.memory<<" count "<<a.path.count<<" cursor "<<a.path.index
+                    <<" events "<<events->plans<<" positions";
+                for (int i=0;i<a.path.count;++i)
+                    std::cout<<" "<<a.path.segments[i]<<":"<<a.path.points[i][2];
+                std::cout<<" pos "<<s.motion.position[2]<<" facing "<<s.motion.orientation[2][2]<<std::endl;
+            }
+            previous=s; samples.push_back(s); reports.push_back(report);
+        }
+        for (unsigned target=1;target<=end;++target) {
+            MultiDoorRun bound(true,true,robot_pilot(fixture),fixture),
+                         plain(true,false,robot_pilot(fixture),fixture);
+            auto count=std::make_shared<PathEvents>();
+            bound.laser->SetRobotActionObserver(count);
+            bound.setup(order); plain.setup(order);
+            for (unsigned n=1;n<=target;++n) {
+                path_stimulus(bound,fixture,n); path_stimulus(plain,fixture,n);
+            }
+            require(same(samples[target-1],read_guard(bound)) &&
+                same(reports[target-1],bound.report()) &&
+                same(samples[target-1],read_guard(plain)) &&
+                count->plans==(target<loss?0u:1u) && !count->unexpected,
+                "path: independent prefix mismatch "+name);
+        }
+        ++plan_events;
+        run.flight.Reset();
+        require(same(initial,read_guard(run)) && same(initial_report,run.report()) &&
+            !events->plans && !events->unexpected,"path: reset");
+        states+=2*end; reports_compared+=end;
+        std::cout<<"path "<<name<<": "<<end
+            <<" bound and unbound prefixes, one plan action, reset passed"<<std::endl;
+    }
+    require(mutations==6 && states==4000 && reports_compared==2000 && plan_events==4,
+        "path: totals");
+    std::cout<<"path totals: "<<plan_events<<" plan callbacks, "<<states
+        <<" state, "<<reports_compared<<" report prefix comparisons, "<<mutations<<" mutations"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -1894,6 +2104,7 @@ int main()
         moving_portal_consumers();
         scheduled_guard_consumers();
         alert_and_slot_consumers();
+        path_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
