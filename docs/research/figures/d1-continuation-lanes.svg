@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="580" viewBox="0 0 1000 580" font-family="DejaVu Sans, sans-serif">
+ <title>Vier kontrollierte Fortsetzungsläufe</title>
+ <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#426478"/></marker></defs>
+ <rect width="1000" height="580" rx="14" fill="#f3f6f8"/>
+ <g fill="#173448" text-anchor="middle">
+  <text x="500" y="36" font-size="25" font-weight="bold">Vier kontrollierte Fortsetzungsläufe</text>
+  <rect x="255" y="54" width="490" height="55" rx="8" fill="#deebf3" stroke="#7195ad"/>
+  <text x="500" y="77" font-size="17" font-weight="bold">Gleicher Fall vor der Erfassung (P0)</text>
+  <text x="500" y="97" font-size="14">Build · Ressourcen · logische Eingabe · Versuchsphase</text>
+ </g>
+ <g fill="none" stroke="#426478" stroke-width="2.3" marker-end="url(#a)"><path d="M400 109V126H132V145"/><path d="M470 109V132H378V145"/><path d="M630 109V126H868V145" stroke-dasharray="6 5"/><path d="M570 109V132H623V145" stroke-dasharray="6 5"/></g>
+ <g fill="#fff" stroke="#7195ad" stroke-width="1.5">
+  <rect x="20" y="145" width="224" height="145" rx="9"/>
+  <rect x="266" y="145" width="224" height="145" rx="9"/>
+  <rect x="511" y="145" width="224" height="145" rx="9"/>
+  <rect x="756" y="145" width="224" height="145" rx="9"/>
+ </g>
+ <g fill="#173448" text-anchor="middle" font-size="15">
+  <text x="132" y="175" font-weight="bold" font-size="21">A · Kontrolle</text><text x="132" y="202">Gleiche Menüwirkung</text><text x="132" y="224">ohne Capture</text><text x="132" y="259">Weiterlaufen</text>
+  <text x="378" y="175" font-weight="bold" font-size="21">B · Save-through</text><text x="378" y="202">Snapshot erfassen</text><text x="378" y="224">ohne Restore</text><text x="378" y="259">Weiterlaufen</text>
+  <text x="623" y="175" font-weight="bold" font-size="21">C · Kalt</text><text x="623" y="202">Isolierter Kandidat</text><text x="623" y="224">frische Umgebung</text><text x="623" y="259">Restore</text>
+  <text x="868" y="175" font-weight="bold" font-size="21">D · Warm</text><text x="868" y="202">Isolierter Kandidat</text><text x="868" y="224">andere alte Historie</text><text x="868" y="259">Restore</text>
+ </g>
+ <g stroke="#b1742b" stroke-width="2.5" fill="none"><path d="M378 290V324H868V290"/><path d="M623 324V290"/></g>
+ <rect x="412" y="308" width="416" height="33" rx="8" fill="#fff0d6" stroke="#b1742b"/>
+ <text x="620" y="330" fill="#714619" font-size="15" font-weight="bold" text-anchor="middle">B: derselbe unveränderliche Snapshot</text>
+ <g fill="#deebf3" stroke="#7595ab"><rect x="20" y="367" width="960" height="43" rx="8"/></g>
+ <text x="500" y="394" text-anchor="middle" fill="#173448" font-size="17" font-weight="bold">Ab T0: gleiche geplante Fortsetzung, tatsächlich erreichte Anker vergleichen</text>
+ <g fill="#fff" stroke="#7195ad"><rect x="20" y="431" width="310" height="97" rx="8"/><rect x="345" y="431" width="310" height="97" rx="8"/><rect x="670" y="431" width="310" height="97" rx="8"/></g>
+ <g fill="#173448" text-anchor="middle" font-size="15">
+  <text x="175" y="456" font-size="20" font-weight="bold">A ↔ B</text><text x="175" y="481">Wirkung der Erfassung</text><text x="175" y="506">Capture verändert den Lauf?</text>
+  <text x="500" y="456" font-size="20" font-weight="bold">B ↔ C</text><text x="500" y="481">Wirkung der Rekonstruktion</text><text x="500" y="506">Fortsetzung nach Restore anders?</text>
+  <text x="825" y="456" font-size="20" font-weight="bold">C ↔ D</text><text x="825" y="481">Abhängigkeit von alter Welt</text><text x="825" y="506">Nicht gespeicherter Altzustand?</text>
+  <text x="500" y="557" font-size="15">Kontrollierte Kontraste, keine Garantie kausaler Vollständigkeit.</text>
+ </g>
+</svg>
