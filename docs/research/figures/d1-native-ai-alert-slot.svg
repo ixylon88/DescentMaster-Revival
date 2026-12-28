@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="664" viewBox="0 0 1040 664" role="img" aria-labelledby="title desc">
+  <title id="title">Objekt-Slotabhängige Sichtprüfung und Alarmstärke</title>
+  <desc id="desc">Die Slots 0 und 4 beziehungsweise 1 und 5 erkennen die geschlossene Tür bei Tick 372, Slots 2 und 6 bei 381, Slots 3 und 7 bei 383. Schwacher Alarm verändert den Alarmzeitgeber, aber erzwingt keinen Besuch. Kontakt erzwingt Besuche bis 539, lokaler Treffer bis 540.</desc>
+  <rect width="1040" height="664" rx="18" fill="#f7fafc"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#203044">
+    <text x="30" y="39" font-size="24" font-weight="bold">Die KI-Prüfung hängt von Objekt-Slot und Alarm ab</text>
+    <rect x="28" y="58" width="984" height="255" rx="12" fill="#fff" stroke="#b9c9d6"/>
+    <text x="48" y="86" font-size="17" font-weight="bold">Kein Alarm · Tür A schließt bei Tick 361 (ABC)</text>
+    <text x="48" y="109" font-size="13">Sichtklasse 1 bleibt bis zum ersten bestätigten Besuch erhalten; danach Klasse 0.</text>
+    <g font-size="13" text-anchor="middle" font-weight="bold">
+      <text x="280" y="141">361</text><text x="580" y="141">372</text><text x="826" y="141">381</text><text x="880" y="141">383</text>
+    </g>
+    <g stroke="#c7d3de" stroke-dasharray="4 4">
+      <path d="M280 151V273"/><path d="M580 151V273"/><path d="M826 151V273"/><path d="M880 151V273"/>
+    </g>
+    <g font-size="13" font-weight="bold"><text x="48" y="169">0 / 4 · Reset 0</text><text x="48" y="201">1 / 5 · −546</text><text x="48" y="233">2 / 6 · −1092</text><text x="48" y="265">3 / 7 · −1638</text></g>
+    <g fill="#fff0ca" stroke="#c9a153">
+      <rect x="280" y="154" width="300" height="22" rx="5"/><rect x="280" y="186" width="300" height="22" rx="5"/><rect x="280" y="218" width="546" height="22" rx="5"/><rect x="280" y="250" width="600" height="22" rx="5"/>
+    </g>
+    <g fill="#faeae8" stroke="#c6a9a6">
+      <rect x="580" y="154" width="354" height="22" rx="5"/><rect x="580" y="186" width="354" height="22" rx="5"/><rect x="826" y="218" width="108" height="22" rx="5"/><rect x="880" y="250" width="54" height="22" rx="5"/>
+    </g>
+    <g fill="#825b12" font-size="12" text-anchor="middle">
+      <text x="430" y="169">Sicht 1 · alte Beobachtung</text><text x="430" y="201">Sicht 1 · alte Beobachtung</text><text x="553" y="233">Sicht 1 · alte Beobachtung</text><text x="580" y="265">Sicht 1 · alte Beobachtung</text>
+    </g>
+    <g fill="#943b34" font-size="12" text-anchor="middle"><text x="757" y="169">0</text><text x="757" y="201">0</text><text x="880" y="233">0</text><text x="907" y="265">0</text></g>
+    <text x="48" y="296" font-size="13" fill="#43576b">Resetwert bei erstem Besuch (31); weitere Rohresets hängen von dt und der Modulo-Klasse ab.</text>
+    <rect x="28" y="329" width="984" height="306" rx="12" fill="#fff" stroke="#b9c9d6"/>
+    <text x="48" y="357" font-size="17" font-weight="bold">Alarm vor Tick 361 · gleiche gesperrte Geometrie</text>
+    <text x="48" y="380" font-size="13">Öffentlicher Alarm-Eingang, kein tatsächlicher Schuss oder physischer Treffer.</text>
+    <g font-size="13" font-weight="bold" text-anchor="middle"><text x="370" y="408">361</text><text x="573" y="408">539</text><text x="741" y="408">540</text><text x="910" y="408">541</text></g>
+    <g font-size="13" font-weight="bold"><text x="48" y="440">Schuss / Wand (1/2)</text><text x="48" y="480">Kontakt (3)</text><text x="48" y="520">Lokaler Treffer (4)</text><text x="48" y="560">Treffer aus Nachbarraum</text></g>
+    <g fill="#f1f3f5" stroke="#b8c5d0"><rect x="300" y="421" width="671" height="29" rx="5"/><rect x="665" y="461" width="306" height="29" rx="5"/><rect x="833" y="501" width="138" height="29" rx="5"/><rect x="665" y="541" width="306" height="29" rx="5"/></g>
+    <g fill="#e1f4e7" stroke="#91b5a0"><rect x="300" y="461" width="365" height="29" rx="5"/><rect x="300" y="501" width="533" height="29" rx="5"/><rect x="300" y="541" width="365" height="29" rx="5"/></g>
+    <g text-anchor="middle" font-size="12">
+      <text x="635" y="440" fill="#43576b">gewöhnliche Zeitverteilung, kein sofortiger Besuch</text>
+      <text x="482" y="480" fill="#195d2d">Stufe 3 · jeder Tick erreicht</text><text x="818" y="480" fill="#43576b">ab 540: Stufe 2 · Pause</text>
+      <text x="565" y="520" fill="#195d2d">4 → 3 · voller 3-s-Timer neu gesetzt</text><text x="902" y="520" fill="#43576b">ab 541 Pause</text>
+      <text x="482" y="560" fill="#195d2d">Stufe 3 · kein lokaler Hit-Reset</text><text x="818" y="560" fill="#43576b">ab 540: Stufe 2 · Pause</text>
+    </g>
+    <text x="48" y="596" font-size="13" fill="#43576b">Gleiche / geringere Alarmstärke verlängert den laufenden Timer nicht.</text>
+    <text x="48" y="617" font-size="13" fill="#43576b">Zeitgeber werden vor der Besuchsentscheidung heruntergezählt; Darstellung unten nicht maßstabsgetreu.</text>
+    <text x="30" y="653" font-size="12" fill="#536b7d">Win64 0.0.116 / Paket 34 · künstlicher Still-Wächter, jeweils ein Live-Slot · kein Restore/DOS-Lauf</text>
+  </g>
+</svg>
