@@ -939,7 +939,7 @@ FlightState robot_pilot(RobotFixture fixture)
 
 std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
-    const std::shared_ptr<D1Pickups>& pickups)
+    const std::shared_ptr<D1Pickups>& pickups,unsigned slot)
 {
     if (fixture==RobotFixture::None) return {};
     LaserDefinition definition;
@@ -958,7 +958,9 @@ std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     // geometric observations (visibility 1) from acquisition/urgency.
     skill.field_of_view=(fixture==RobotFixture::Distant || fixture==RobotFixture::NearBoundary)?one:one/2;
     guard.skills.fill(skill);
-    laser->BindRobots({guard});
+    HomingTargets targets(slot+1);
+    targets[slot]=guard;
+    laser->BindRobots(std::move(targets));
     laser->SetRobotControls({fixture!=RobotFixture::Disabled,false,nullptr});
     return laser;
 }
@@ -972,11 +974,11 @@ struct MultiDoorRun {
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
     std::shared_ptr<descent::app::DoorActionReport> actions;
 
-    MultiDoorRun(bool mixed,bool bind,FlightState start={},RobotFixture fixture=RobotFixture::None) :
+    MultiDoorRun(bool mixed,bool bind,FlightState start={},RobotFixture fixture=RobotFixture::None,unsigned slot=0) :
         world(multi_world(fixture==RobotFixture::Distant)),
         doors(std::make_shared<D1Doors>(multi_definitions(mixed),*world)),
         pickups(fixture==RobotFixture::None?nullptr:std::make_shared<D1Pickups>(std::vector<PickupDefinition>{})),
-        laser(guard_laser(fixture,world,doors,pickups)),
+        laser(guard_laser(fixture,world,doors,pickups,slot)),
         flight(start, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors,
                nullptr,nullptr,nullptr,pickups,laser)
     {
@@ -1486,23 +1488,25 @@ struct GuardSample {
     descent::math::Fixed shields,energy,pilot_shields;
     bool visible,exploding,geometric_clear;
     std::size_t bolts;
+    unsigned slot;
 };
 
-GuardSample read_guard(const MultiDoorRun& run)
+GuardSample read_guard(const MultiDoorRun& run,unsigned slot=0)
 {
-    require(run.laser && run.laser->RobotSlots()==1,"guard: slot identity");
+    require(run.laser && run.laser->RobotSlots()==slot+1 && run.laser->RobotVisible(slot),"guard: slot identity");
+    for (unsigned hole=0;hole<slot;++hole) require(!run.laser->RobotVisible(hole),"guard: occupied placeholder");
     const auto& player=run.pickups->Player();
     require(!player.dead && !player.ghost && !player.endlevel && !player.flags &&
             !run.laser->CloakSearch().Active() && run.laser->Rendered().Count()==0,
             "guard: unexpected pilot/renderer/cloak state");
     const auto& ship=run.flight.State();
-    const auto& robot=run.laser->RobotMotion(0);
+    const auto& robot=run.laser->RobotMotion(slot);
     const std::vector<CollisionObject> contacts{{ship.position,5*one,ship.segment,true}};
     const bool clear=run.world->RobotSight(robot.position,robot.segment,ship.position,
         contacts,false,&run.doors->Permissions(),nullptr);
-    return {read_multi(run),robot,run.laser->Awareness(0),
-            run.laser->Joints(0),run.laser->RobotShields(0),player.energy,player.shields,
-            run.laser->RobotVisible(0),run.laser->RobotExploding(0),clear,run.laser->Bolts().size()};
+    return {read_multi(run),robot,run.laser->Awareness(slot),
+            run.laser->Joints(slot),run.laser->RobotShields(slot),player.energy,player.shields,
+            run.laser->RobotVisible(slot),run.laser->RobotExploding(slot),clear,run.laser->Bolts().size(),slot};
 }
 
 bool same(const RobotAwareness& a,const RobotAwareness& b)
@@ -1525,7 +1529,7 @@ bool same(const GuardSample& a,const GuardSample& b)
         a.joints.rates==b.joints.rates && a.joints.current==b.joints.current &&
         a.joints.goal==b.joints.goal && a.shields==b.shields && a.energy==b.energy &&
         a.pilot_shields==b.pilot_shields && a.visible==b.visible &&
-        a.exploding==b.exploding && a.geometric_clear==b.geometric_clear && a.bolts==b.bolts;
+        a.exploding==b.exploding && a.geometric_clear==b.geometric_clear && a.bolts==b.bolts && a.slot==b.slot;
 }
 
 void print_guard(const char* label,const MultiCase& c,unsigned n,const GuardSample& s)
@@ -1693,6 +1697,189 @@ void scheduled_guard_consumers()
 }
 
 
+// Slot number is a sparse storage identity, not a renumbered robot index.
+// Public alert ingress is explicit stimulus, not an actual collision or shot.
+struct AlertFixture {
+    const char* name;
+    unsigned slot;
+    RobotAlert event;
+    int event_room;
+    bool repeats;
+    bool bac;
+    unsigned ticks;
+};
+
+void schedule_stimulus(MultiDoorRun& run,const AlertFixture& scenario,unsigned n)
+{
+    if (n==361 && scenario.event!=RobotAlert::None)
+        run.laser->AlertRobots(scenario.event_room,scenario.event);
+    if (scenario.repeats && n==400) run.laser->AlertRobots(0,RobotAlert::Contact);
+    if (scenario.repeats && n==401) run.laser->AlertRobots(0,RobotAlert::Wall);
+    run.tick(n);
+}
+
+void alert_and_slot_consumers()
+{
+    const MultiCase abc{"mixed-",true,{0,1,2},{401,351,403},{{{0,0},{0,0},{351,401}}}};
+    const MultiCase bac{"mixed-",true,{1,0,2},{402,351,401},{{{351,0},{0,0},{0,0}}}};
+    const auto start=robot_pilot(RobotFixture::Distant);
+    std::vector<AlertFixture> scenarios;
+    for (unsigned slot=0;slot<8;++slot)
+        scenarios.push_back({"no-alert",slot,RobotAlert::None,0,false,false,420});
+    scenarios.insert(scenarios.end(),{
+        {"shot",0,RobotAlert::Shot,0,false,false,560},
+        {"wall",0,RobotAlert::Wall,0,false,false,560},
+        {"contact",0,RobotAlert::Contact,0,false,false,560},
+        {"hit-local",0,RobotAlert::Hit,0,false,false,560},
+        {"hit-neighbour",0,RobotAlert::Hit,1,false,false,560},
+        {"repeat-contact",0,RobotAlert::Contact,0,true,false,560},
+        {"contact-clear",0,RobotAlert::Contact,0,false,true,560},
+        {"contact-slot3",3,RobotAlert::Contact,0,false,false,560}
+    });
+    std::array<std::vector<unsigned>,4> visit_classes;
+    std::array<std::vector<descent::math::Fixed>,4> reset_classes;
+    unsigned mutation_count=0,total_visits=0,total_state=0,total_reports=0;
+    for (const auto& scenario:scenarios) {
+        const auto& c=scenario.bac?bac:abc;
+        MultiDoorRun run(true,true,start,RobotFixture::Distant,scenario.slot);
+        const auto initial=read_guard(run,scenario.slot);
+        const auto initial_report=run.report();
+        run.setup(c.order);
+        std::vector<GuardSample> samples;
+        std::vector<DoorReportSample> reports;
+        std::vector<unsigned> visit_ticks;
+        std::vector<descent::math::Fixed> reset_values;
+        // Independent absolute deadline formulation of the visit clock:
+        // a visit due only when T(n)>T(k)+skew(k)+Q/2, or after a strong alert.
+        unsigned last_visit=0,last_acquired=0;
+        Timestamp skew=0,alarm_deadline=0;
+        int level=0,visibility=0;
+        RobotIntent intent=RobotIntent::Idle;
+        for (unsigned n=1;n<=scenario.ticks;++n) {
+            const auto time=closing_clock(n),previous=closing_clock(n-1);
+            // Level at delivery in this simple topology. A Hit in the
+            // adjacent room is a Contact by the time it reaches slot room 0.
+            int delivered=0;
+            if (n==361) delivered=static_cast<int>(scenario.event)-
+                (scenario.event==RobotAlert::Hit && scenario.event_room==1?1:0);
+            if (scenario.repeats && n==400) delivered=int(RobotAlert::Contact);
+            if (scenario.repeats && n==401) delivered=int(RobotAlert::Wall);
+            if (delivered>level) { level=delivered; alarm_deadline=previous+3*one; }
+            if (level && time>=alarm_deadline) { --level; alarm_deadline=time+2*one; }
+            const bool urgent=level>=int(RobotAlert::Contact);
+            const bool visit=urgent || time>closing_clock(last_visit)+skew+one/2;
+            schedule_stimulus(run,scenario,n);
+            const auto sample=read_guard(run,scenario.slot);
+            const auto report=run.report();
+            multi_oracle(c,n,sample.doors,report,initial.doors.state);
+            require(same(sample,read_guard(run,scenario.slot)) && same(report,run.report()),"alert-slot: repeat read");
+            require(sample.geometric_clear==sample.doors.permissions[0][4] &&
+                sample.motion.position==initial.motion.position &&
+                sample.motion.velocity==initial.motion.velocity && sample.motion.segment==0 &&
+                !run.laser->RobotBlocksDoor(DoorSide{0,4,16,1}) &&
+                sample.shields==initial.shields && sample.pilot_shields==initial.pilot_shields &&
+                sample.energy==initial.energy && sample.visible && !sample.exploding && !sample.bolts,
+                "alert-slot: unrelated motion or obstruction");
+            if (visit) {
+                last_visit=n;
+                skew=static_cast<Timestamp>(scenario.slot&3u)*(time-previous)/2;
+                visit_ticks.push_back(n);
+                reset_values.push_back(static_cast<descent::math::Fixed>(-skew));
+                visibility=sample.geometric_clear?1:0;
+                intent=visibility?RobotIntent::Watch:RobotIntent::Idle;
+                if (visibility && level) last_acquired=n;
+                // Local Hit is consumed by the ordinary reached AI branch,
+                // rearming the now-Contact timer at the completed visit.
+                if (level==int(RobotAlert::Hit)) {
+                    level=int(RobotAlert::Contact); alarm_deadline=time+3*one;
+                }
+            }
+            const auto& ai=sample.ai;
+            const auto elapsed=time-closing_clock(last_visit)-skew;
+            const auto memory=last_acquired?std::max<Timestamp>(0,8*one-(time-closing_clock(last_acquired))):0;
+            const auto alert=level?alarm_deadline-time:(alarm_deadline?2*one:0);
+            require(ai.since_check==elapsed && ai.visibility==visibility &&
+                ai.previous_visibility==visibility && ai.intent==intent &&
+                ai.memory==memory && ai.last_seen==(last_acquired?start.position:FixedVector{}) &&
+                int(ai.stimulus)==level && ai.alert==alert &&
+                ai.next_fire==std::max<Timestamp>(-8*one,-time),
+                std::string("alert-slot deadline oracle: ")+scenario.name+" slot "+std::to_string(scenario.slot)+" tick "+std::to_string(n));
+            require(ai.pursuit==PursuitMode::Direct && !ai.pursuing && !ai.path.count &&
+                !ai.path.index && !ai.skip && !ai.danger_shot && !ai.gun && !ai.rapid,
+                "alert-slot: unexpected path or weapon action");
+            if (n==31 || n==63 || n==95 || n==341 || n==349 || n==351 ||
+                n==360 || n==361 || n==362 || n==371 || n==372 || n==381 || n==383 ||
+                n==399 || n==400 || n==401 || n==539 || n==540 || n==541 || n==542 || n==560)
+                std::cout<<"alert-slot "<<scenario.name<<" slot "<<scenario.slot<<" tick "<<n
+                    <<" geometry "<<sample.geometric_clear<<" visibility "<<ai.visibility
+                    <<" visit "<<visit<<" since "<<ai.since_check<<" stimulus "<<int(ai.stimulus)
+                    <<" alert "<<ai.alert<<" memory "<<ai.memory<<" next-fire "<<ai.next_fire<<std::endl;
+            if (scenario.slot==2 && scenario.event==RobotAlert::None && n==31) {
+                auto changed=sample; changed.slot=6;
+                require(!same(sample,changed),"alert-slot: missed stable slot"); ++mutation_count;
+                changed=sample; changed.ai.since_check=0;
+                require(!same(sample,changed),"alert-slot: missed negative reset"); ++mutation_count;
+            }
+            if (scenario.event==RobotAlert::Hit && scenario.event_room==0 && n==361) {
+                auto changed=sample; changed.ai.stimulus=RobotAlert::Hit;
+                require(!same(sample,changed),"alert-slot: missed consumed Hit"); ++mutation_count;
+                changed=sample; changed.ai.alert-=time-previous;
+                require(!same(sample,changed),"alert-slot: missed rearm"); ++mutation_count;
+            }
+            if (scenario.repeats && n==400) {
+                auto changed=sample; changed.ai.alert=3*one-(time-previous);
+                require(!same(sample,changed),"alert-slot: missed same-level timer retention"); ++mutation_count;
+            }
+            samples.push_back(sample); reports.push_back(report);
+        }
+        if (scenario.event==RobotAlert::None) {
+            const auto klass=scenario.slot&3u;
+            if (scenario.slot<4) { visit_classes[klass]=visit_ticks; reset_classes[klass]=reset_values; }
+            else require(visit_classes[klass]==visit_ticks && reset_classes[klass]==reset_values,
+                "alert-slot: modulo-four visit class mismatch");
+            const auto likely_next=klass<2?372u:klass==2?381u:383u;
+            require(samples[likely_next-2].ai.visibility==1 && samples[likely_next-1].ai.visibility==0,
+                "alert-slot: staggered blocked observation not reached");
+            require(visit_ticks.front()==31,"alert-slot: first check not shared");
+        } else {
+            const bool strong=scenario.event>=RobotAlert::Contact;
+            require(samples[359].ai.visibility==1 &&
+                samples[360].ai.visibility==(strong && !scenario.bac?0:1),
+                "alert-slot: matched blocked event contrast");
+            if (strong) {
+                const unsigned expiry=scenario.event==RobotAlert::Hit && scenario.event_room==0?541:540;
+                require(samples[expiry-2].ai.stimulus==RobotAlert::Contact &&
+                    samples[expiry-1].ai.stimulus==RobotAlert::Wall &&
+                    samples[expiry-1].ai.alert==2*one,
+                    "alert-slot: urgency expiry not reached");
+            }
+            if (scenario.bac) require(samples[360].ai.memory==8*one && samples[361].ai.memory==8*one-1092,
+                "alert-slot: common strong alert/door order memory contrast");
+        }
+        for (unsigned target=1;target<=scenario.ticks;++target) {
+            MultiDoorRun bound(true,true,start,RobotFixture::Distant,scenario.slot),
+                plain(true,false,start,RobotFixture::Distant,scenario.slot);
+            bound.setup(c.order); plain.setup(c.order);
+            for (unsigned n=1;n<=target;++n) { schedule_stimulus(bound,scenario,n); schedule_stimulus(plain,scenario,n); }
+            require(same(samples[target-1],read_guard(bound,scenario.slot)) &&
+                same(reports[target-1],bound.report()) &&
+                same(samples[target-1],read_guard(plain,scenario.slot)),
+                "alert-slot: independent prefix mismatch");
+        }
+        run.flight.Reset();
+        require(same(initial,read_guard(run,scenario.slot)) && same(initial_report,run.report()),"alert-slot: reset");
+        total_visits+=static_cast<unsigned>(visit_ticks.size());
+        total_state+=2*scenario.ticks; total_reports+=scenario.ticks;
+        std::cout<<"alert-slot "<<scenario.name<<" slot "<<scenario.slot<<": "<<visit_ticks.size()
+            <<" visit anchors, "<<scenario.ticks<<" bound and unbound prefixes, reset passed"<<std::endl;
+    }
+    require(mutation_count==5 && total_state==15680 && total_reports==7840,
+        "alert-slot: totals");
+    std::cout<<"alert-slot totals: "<<total_visits<<" visit anchors, "<<total_state
+        <<" state, "<<total_reports<<" report prefix comparisons, "<<mutation_count<<" mutations"<<std::endl;
+}
+
+
 } // namespace
 
 int main()
@@ -1706,6 +1893,7 @@ int main()
         multi_noninterference();
         moving_portal_consumers();
         scheduled_guard_consumers();
+        alert_and_slot_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
