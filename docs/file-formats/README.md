@@ -68,3 +68,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native ordinary tick external witness](D1_NATIVE_TICK_OBSERVER.md) — actual portable Win64 core, geometry-free prefix controls through existing public interfaces, exact evidence pins and local compile instructions.
 
 - [D1 native corridor external witness](D1_NATIVE_CORRIDOR_OBSERVER.md) — open portal traversal, end/side wall contact, report-bound/unbound comparisons and whole-tick committed velocity.
+
+- [D1 native automatic door external witness](D1_NATIVE_DOOR_OBSERVER.md) — actual contact, paired permission, passage, carried timer, phase/cue separation and locked control; no restoration.

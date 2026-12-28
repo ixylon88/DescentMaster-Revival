@@ -3,8 +3,10 @@
 #include "core/flight_simulation.h"
 #include "collision_fixtures.h"
 #include "scene/movement_report.h"
+#include "app/wall_action_report.h"
 
 #include <array>
+#include <utility>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -357,6 +359,309 @@ void corridor_noninterference()
     }
 }
 
+using descent::physics::D1Doors;
+using descent::physics::D1Collision;
+using descent::physics::DoorDefinition;
+using descent::physics::DoorSide;
+using descent::physics::DoorStatus;
+using descent::physics::DoorPhase;
+using descent::physics::DoorSound;
+using descent::physics::DoorwayPermissions;
+
+constexpr unsigned door_count=420;
+
+std::shared_ptr<D1Collision> door_world()
+{
+    collision_fixture::Corridor corridor(3);
+    // Mark both faces of the same portal as walls. D1Doors owns passage.
+    corridor.segments[0].walls[4]=corridor.segments[1].walls[5]=true;
+    return corridor.Build();
+}
+
+DoorDefinition automatic_door(bool locked)
+{
+    const auto flags=static_cast<std::uint8_t>(locked ? 24 : 16);
+    DoorDefinition definition{};
+    definition.sides={DoorSide{0,4,flags,1},DoorSide{1,5,flags,1}};
+    definition.duration=one;
+    definition.frames=6;
+    definition.open_sound=15;
+    definition.close_sound=16;
+    return definition;
+}
+
+FlightState door_start()
+{
+    FlightState start{};
+    start.position={0,0,14*one};
+    start.velocity={0,0,8*one};
+    return start;
+}
+
+struct DoorRun {
+    const std::shared_ptr<D1Collision> world;
+    const std::shared_ptr<D1Doors> doors;
+    FlightSimulation flight;
+    std::shared_ptr<descent::scene::ShipMovementReport> movement;
+    std::shared_ptr<descent::app::DoorActionReport> actions;
+
+    DoorRun(bool locked, bool bind) :
+        world(door_world()),
+        doors(std::make_shared<D1Doors>(std::vector<DoorDefinition>{automatic_door(locked)},*world)),
+        flight(door_start(),{3*one,one/16,12*one,one/4,0},world,5*one,false,doors)
+    {
+        if (bind) {
+            movement=descent::scene::ObserveShipMovement(flight);
+            actions=descent::app::ObserveDoors(*doors);
+        }
+    }
+};
+
+struct DoorSample {
+    Sample state;
+    DoorStatus status;
+    DoorwayPermissions permissions;
+    std::size_t active;
+    std::vector<DoorSound> cues;
+};
+
+struct DoorReportSample {
+    std::uint64_t contacts, rejected, activations;
+};
+
+DoorSample read_door(const DoorRun& run)
+{
+    require(run.doors->Count()==1,"unexpected door count");
+    return {read(run.flight),run.doors->Status(0),run.doors->Permissions(),
+            run.doors->ActiveCount(),run.doors->Sounds()};
+}
+
+DoorReportSample read_door_report(const DoorRun& run)
+{
+    require(run.movement && run.actions,"no report is not a zero-valued report");
+    return {run.movement->WallContacts(),run.movement->RejectedMoves(),run.actions->Activations()};
+}
+
+bool same(const DoorStatus& a,const DoorStatus& b)
+{
+    return a.phase==b.phase && a.flags==b.flags && a.time==b.time &&
+           a.hit_points==b.hit_points && a.frame==b.frame && a.front==b.front;
+}
+
+bool same(const DoorSound& a,const DoorSound& b)
+{
+    return a.face.segment==b.face.segment && a.face.side==b.face.side &&
+           a.face.flags==b.face.flags && a.face.keys==b.face.keys &&
+           a.id==b.id && a.opening==b.opening;
+}
+
+bool same(const DoorSample& a,const DoorSample& b)
+{
+    if (!same(a.state,b.state) || !same(a.status,b.status) ||
+        a.permissions!=b.permissions || a.active!=b.active || a.cues.size()!=b.cues.size()) return false;
+    for (std::size_t i=0;i<a.cues.size();++i)
+        if (!same(a.cues[i],b.cues[i])) return false;
+    return true;
+}
+
+bool same(const DoorReportSample& a,const DoorReportSample& b)
+{
+    return a.contacts==b.contacts && a.rejected==b.rejected && a.activations==b.activations;
+}
+
+bool passable(const DoorSample& sample)
+{
+    require(sample.permissions.size()==3,"wrong permission table size");
+    const bool front=sample.permissions[0][4], back=sample.permissions[1][5];
+    require(front==back,"paired permissions differ in this ordinary door fixture");
+    require(front==bool(sample.status.flags[0]&2) && back==bool(sample.status.flags[1]&2),
+            "opened bit and permission disagree");
+    return front;
+}
+
+void door_tick(DoorRun& run,unsigned n)
+{
+    FlightAxes input{};
+    input.forward=n<=75;
+    const auto before=run.flight.Ticks();
+    run.flight.Advance(input,elapsed_at(n)-elapsed_at(n-1));
+    require(before==n-1 && run.flight.Ticks()==n,"door: not exactly one tick");
+}
+
+void door_noninterference()
+{
+    for (const bool locked : {false,true}) {
+        const std::string label=locked ? "locked" : "automatic";
+        DoorRun observed(locked,true);
+        const auto initial=read_door(observed);
+        const auto initial_report=read_door_report(observed);
+        auto previous=initial;
+        auto previous_report=initial_report;
+        std::array<DoorSample,door_count> states{};
+        std::array<DoorReportSample,door_count> reports{};
+        unsigned first_contact=0, opening=0, opens=0, crosses=0, waits=0;
+        unsigned closing=0, close_cue=0, blocks=0, retires=0;
+        const auto clip=one/6; // Independent fixed-point frame length, truncated.
+        require(initial.status.phase[0]==DoorPhase::Closed && initial.status.phase[1]==DoorPhase::Closed &&
+                !passable(initial) && !initial.active && initial.cues.empty() &&
+                !initial_report.contacts && !initial_report.rejected && !initial_report.activations,
+                "unexpected initial door state");
+        for (unsigned n=1;n<=door_count;++n) {
+            door_tick(observed,n);
+            const auto sample=read_door(observed);
+            const auto totals=read_door_report(observed);
+            states[n-1]=sample;
+            reports[n-1]=totals;
+            require(same(sample,read_door(observed)) && same(totals,read_door_report(observed)),
+                    "repeat read changed door observation");
+            require(sample.state.time==Timestamp(n)*one/60,"door clock");
+            require(totals.contacts>=previous_report.contacts && totals.activations>=previous_report.activations &&
+                    !totals.rejected,"nonmonotone report or rejected flight");
+            const bool clear=passable(sample), was_clear=passable(previous);
+            if (!first_contact && totals.contacts>previous_report.contacts) first_contact=n;
+            if (sample.status.phase[0]==DoorPhase::Opening && previous.status.phase[0]==DoorPhase::Closed) {
+                require(!opening && sample.status.phase[1]==DoorPhase::Opening &&
+                        sample.status.time==0 && !clear && sample.active==1 && totals.activations==1 &&
+                        sample.cues.size()==1 && sample.cues[0].id==15 && sample.cues[0].opening,
+                        "first activation must start a single opening at time zero");
+                opening=n;
+            }
+            if (clear && !was_clear) {
+                require(!opens && sample.status.phase[0]==DoorPhase::Opening &&
+                        previous.status.time<4*clip && sample.status.time>=4*clip &&
+                        previous.status.frame==3 && sample.status.frame==4,
+                        "opening threshold mismatch");
+                opens=n;
+                std::cout << "door first passable: tick " << n << ", time "
+                          << previous.status.time << " -> " << sample.status.time
+                          << ", frame " << previous.status.frame << " -> " << sample.status.frame << std::endl;
+            }
+            if (sample.state.ship.segment!=previous.state.ship.segment) {
+                require(!crosses && clear && previous.state.ship.segment==0 &&
+                        sample.state.ship.segment==1,"unexpected segment crossing");
+                crosses=n;
+                std::cout << "door crosses: tick " << n << ", z "
+                          << previous.state.ship.position[2] << " -> " << sample.state.ship.position[2] << std::endl;
+            }
+            if (sample.status.phase[0]==DoorPhase::Waiting && previous.status.phase[0]==DoorPhase::Opening) {
+                require(!waits && sample.status.phase[1]==DoorPhase::Waiting && sample.status.frame==5 &&
+                        clear && sample.status.time>=5*clip && sample.active==1,
+                        "carried opening time missing");
+                waits=n;
+                std::cout << "door waiting: tick " << n << ", retained time " << sample.status.time << std::endl;
+            }
+            if (sample.status.phase[0]==DoorPhase::Closing && previous.status.phase[0]==DoorPhase::Waiting) {
+                require(!closing && sample.status.phase[1]==DoorPhase::Waiting &&
+                        sample.status.time==0 && previous.status.time<=5*one &&
+                        previous.status.time+sample.state.time-previous.state.time>5*one &&
+                        sample.cues.size()==1 && clear,"closing boundary or split phase mismatch");
+                closing=n;
+                std::cout << "door starts closing: tick " << n << ", previous time " << previous.status.time
+                          << ", phase Closing/Waiting, no close cue yet" << std::endl;
+            }
+            if (sample.cues.size()>previous.cues.size() && sample.cues.size()==2) {
+                require(!close_cue && closing && n==closing+1 &&
+                        sample.status.phase[0]==DoorPhase::Closing && sample.status.phase[1]==DoorPhase::Closing &&
+                        sample.cues[1].id==16 && !sample.cues[1].opening,
+                        "closing cue or phase synchronization mismatch");
+                close_cue=n;
+            }
+            if (!clear && was_clear) {
+                require(!blocks && sample.status.phase[0]==DoorPhase::Closing &&
+                        previous.status.time<3*clip && sample.status.time>=3*clip &&
+                        previous.status.frame==3 && sample.status.frame==2,"closing threshold mismatch");
+                blocks=n;
+                std::cout << "door blocks again: tick " << n << ", time "
+                          << previous.status.time << " -> " << sample.status.time
+                          << ", frame " << previous.status.frame << " -> " << sample.status.frame << std::endl;
+            }
+            if (sample.status.phase[0]==DoorPhase::Closed && previous.status.phase[0]==DoorPhase::Closing) {
+                require(!retires && sample.status.phase[1]==DoorPhase::Closed && !sample.active &&
+                        sample.status.frame==0 && !clear,"door did not retire closed");
+                retires=n;
+                std::cout << "door retires: tick " << n << ", inactive time " << sample.status.time << std::endl;
+            }
+            if (locked)
+                require(same(sample.status,initial.status) && sample.permissions==initial.permissions &&
+                        sample.state.ship.segment==0 && !sample.active && sample.cues.empty() &&
+                        !totals.activations,"locked contact changed door or admitted passage");
+            previous=sample;
+            previous_report=totals;
+        }
+        require(first_contact>0,"door was never challenged by a wall contact");
+        if (!locked) {
+            require(first_contact==opening && opening<opens && opens<=crosses && crosses<closing &&
+                    opens<waits && waits<closing && closing<close_cue && close_cue<blocks &&
+                    blocks<retires && retires<door_count && previous.status.phase[0]==DoorPhase::Closed &&
+                    previous.state.ship.segment==1 && previous.cues.size()==2 && previous_report.activations==1,
+                    "ordinary automatic door sequence not reached");
+            for (const auto& cue : previous.cues)
+                require(cue.face.segment==0 && cue.face.side==4 && cue.face.flags==16 && cue.face.keys==1,
+                        "door cue owner or definition identity");
+        } else {
+            require(!opening && !opens && !crosses && !waits && !closing && !close_cue && !blocks && !retires,
+                    "locked control reached an ordinary-door transition");
+        }
+        std::cout << label << ": first contact " << first_contact << ", opening " << opening
+                  << ", passable " << opens << ", crossing " << crosses << ", waiting " << waits
+                  << ", closing " << closing << ", cue " << close_cue << ", blocked " << blocks << ", retired " << retires
+                  << ", contacts " << previous_report.contacts << ", activations " << previous_report.activations << std::endl;
+
+        for (unsigned target=1;target<=door_count;++target) {
+            DoorRun bound(locked,true),plain(locked,false);
+            for (unsigned n=1;n<=target;++n) {
+                door_tick(bound,n);
+                door_tick(plain,n);
+            }
+            const auto comparison=label+", tick "+std::to_string(target);
+            require(same(states[target-1],read_door(bound)) &&
+                    same(reports[target-1],read_door_report(bound)),"bound door prefix differs: "+comparison);
+            require(same(states[target-1],read_door(plain)),"unbound door prefix differs: "+comparison);
+        }
+
+        // Mutation of local projected values proves the comparator does not
+        // ignore the owner fields. Never mutate engine memory or drain a cue.
+        auto altered=previous;
+        altered.status.phase[1]=DoorPhase::Opening;
+        require(!same(altered,previous),"phase mutation missed");
+        altered=previous; altered.status.flags[1]^=2;
+        require(!same(altered,previous),"flag mutation missed");
+        altered=previous; ++altered.status.time;
+        require(!same(altered,previous),"time mutation missed");
+        altered=previous; ++altered.status.frame;
+        require(!same(altered,previous),"frame mutation missed");
+        altered=previous; altered.status.front^=1;
+        require(!same(altered,previous),"front mutation missed");
+        altered=previous; ++altered.status.hit_points;
+        require(!same(altered,previous),"hit point mutation missed");
+        altered=previous; altered.permissions[1][5]=!altered.permissions[1][5];
+        require(!same(altered,previous),"permission mutation missed");
+        altered=previous; ++altered.active;
+        require(!same(altered,previous),"active-count mutation missed");
+        altered=previous; altered.cues.clear();
+        if (!locked) {
+            require(!same(altered,previous),"pending cue mutation missed");
+            altered=previous; std::swap(altered.cues[0],altered.cues[1]);
+            require(!same(altered,previous),"cue order mutation missed");
+        } else {
+            altered.cues.push_back({{0,4,24,1},15,true});
+            require(!same(altered,previous),"spurious cue mutation missed");
+        }
+        auto altered_report=previous_report; ++altered_report.activations;
+        require(!same(altered_report,previous_report),"activation mutation missed");
+        altered_report=previous_report; ++altered_report.contacts;
+        require(!same(altered_report,previous_report),"contact mutation missed");
+        altered_report=previous_report; ++altered_report.rejected;
+        require(!same(altered_report,previous_report),"rejection mutation missed");
+        observed.flight.Reset();
+        require(same(read_door(observed),initial) && same(read_door_report(observed),initial_report),
+                "door reset did not restore initial sampled state, cues and report");
+        std::cout << label << ": " << door_count << " bound and " << door_count
+                  << " unbound prefix comparisons, repeat-read, "
+                  << (locked ? 12 : 13) << " mutation controls and reset passed" << std::endl;
+    }
+}
+
 } // namespace
 
 int main()
@@ -365,6 +670,7 @@ int main()
         scheduler_controls();
         noninterference();
         corridor_noninterference();
+        door_noninterference();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {

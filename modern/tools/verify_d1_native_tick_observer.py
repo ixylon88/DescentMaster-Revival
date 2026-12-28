@@ -30,14 +30,15 @@ def validate_manifest(manifest):
         raise ValueError("duplicate blob path")
     for entry in manifest["blobs"]:
         path = entry["path"]
-        if not (path in {"CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h"}
+        if not (path in {"CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h", "src/app/wall_action_report.h"}
                 or re.fullmatch(r"src/core/[a-zA-Z0-9_]+\.(?:cpp|h)", path)):
             raise ValueError("unexpected evidence path: " + path)
         if not re.fullmatch(r"[a-f0-9]{40}", entry["sha"]):
             raise ValueError("invalid Git blob ID")
     cpp = sorted(p for p in paths if p.endswith(".cpp"))
     if cpp != manifest["sources"] or not {
-            "CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h"
+            "CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h",
+            "src/app/wall_action_report.h"
             }.issubset(paths):
         raise ValueError("compile graph does not match manifest")
     return paths

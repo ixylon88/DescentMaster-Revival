@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" role="img" aria-labelledby="title desc">
+  <title id="title">Automatische Tür: beobachtete Tick-Endpunkte</title>
+  <desc id="desc">Diskrete, nicht maßstäbliche Meilensteine: Kontakt 4, Freigabe 44, Warten 54, Schiffspassage 56, Schließbeginn 305 mit unterschiedlichen Phasen, Schließton 306, Sperre 335, inaktiv 355.</desc>
+  <rect x="1" y="1" width="998" height="508" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="26" y="39" font-size="24" font-weight="bold">Automatische Tür: gemessene Tick-Endpunkte</text>
+    <text x="26" y="66" font-size="15" fill="#475569">Diskrete Meilensteine · Abstände nicht zeitproportional · 60 Ticks/s</text>
+    <g font-size="15" font-weight="bold" text-anchor="middle">
+      <text x="206" y="105">4</text><text x="310" y="105">44</text><text x="414" y="105">54</text><text x="518" y="105">56</text><text x="622" y="105">305</text><text x="726" y="105">306</text><text x="830" y="105">335</text><text x="934" y="105">355</text>
+    </g>
+    <g stroke="#cbd5e1" stroke-dasharray="3 5">
+      <path d="M206 116V344 M310 116V344 M414 116V344 M518 116V344 M622 116V344 M726 116V344 M830 116V344 M934 116V344"/>
+    </g>
+    <g font-size="14" text-anchor="end" font-weight="bold">
+      <text x="143" y="151">Vorderseite</text><text x="143" y="198">Rückseite</text><text x="143" y="245">Durchgang</text><text x="143" y="292">Schiff</text><text x="143" y="337">Tonereignisse</text>
+    </g>
+    <g stroke="#fff" stroke-width="1">
+      <rect x="154" y="128" width="208" height="34" rx="5" fill="#dbeafe"/><rect x="362" y="128" width="208" height="34" rx="5" fill="#fef3c7"/><rect x="570" y="128" width="312" height="34" rx="5" fill="#fce7d7"/><rect x="882" y="128" width="104" height="34" rx="5" fill="#e2e8f0"/>
+      <rect x="154" y="175" width="208" height="34" rx="5" fill="#dbeafe"/><rect x="362" y="175" width="312" height="34" rx="5" fill="#fef3c7"/><rect x="674" y="175" width="208" height="34" rx="5" fill="#fce7d7"/><rect x="882" y="175" width="104" height="34" rx="5" fill="#e2e8f0"/>
+      <rect x="154" y="222" width="104" height="34" rx="5" fill="#f2d5d5"/><rect x="258" y="222" width="520" height="34" rx="5" fill="#bbf7d0"/><rect x="778" y="222" width="208" height="34" rx="5" fill="#f2d5d5"/>
+      <rect x="154" y="269" width="312" height="34" rx="5" fill="#e0e7ff"/><rect x="466" y="269" width="520" height="34" rx="5" fill="#d1fae5"/>
+      <rect x="154" y="316" width="520" height="34" rx="5" fill="#e0e7ff"/><rect x="674" y="316" width="312" height="34" rx="5" fill="#d1fae5"/>
+    </g>
+    <g text-anchor="middle" font-size="14">
+      <text x="258" y="150">Opening</text><text x="466" y="150">Waiting</text><text x="726" y="150">Closing</text><text x="934" y="150">Closed</text>
+      <text x="258" y="197">Opening</text><text x="518" y="197">Waiting</text><text x="778" y="197">Closing</text><text x="934" y="197">Closed</text>
+      <text x="206" y="244">gesperrt</text><text x="518" y="244">beidseitig freigegeben</text><text x="882" y="244">gesperrt</text>
+      <text x="310" y="291">Segment 0</text><text x="726" y="291">Segment 1</text>
+      <text x="414" y="338">1 · Öffnen</text><text x="830" y="338">2 · Öffnen, Schließen</text>
+    </g>
+    <rect x="571" y="129" width="102" height="79" rx="5" fill="none" stroke="#b45309" stroke-width="3"/>
+    <rect x="26" y="375" width="458" height="108" rx="8" fill="#fff" stroke="#cbd5e1"/>
+    <rect x="500" y="375" width="474" height="108" rx="8" fill="#fff" stroke="#cbd5e1"/>
+    <g font-size="14">
+      <text x="43" y="399" font-weight="bold">Zeitwert ≠ Phase ≠ Durchgang</text>
+      <text x="43" y="424">Tick 54: Wartephase mit Rohzeit 54613</text>
+      <text x="43" y="446">Tick 305: Vorderseite Closing, Rückseite Waiting</text>
+      <text x="43" y="468">Tick 355: inaktiv, Restzeitwert 54613</text>
+      <text x="517" y="399" font-weight="bold">Verriegelter Kontrollfall</text>
+      <text x="517" y="424">Auch Kontakt bei Tick 4; 22 Kontakte insgesamt</text>
+      <text x="517" y="446">Keine Aktivierung, kein Ton, keine Passage</text>
+      <text x="517" y="468">420 Ticks · Segment 0 · beide Seiten gesperrt</text>
+    </g>
+  </g>
+</svg>

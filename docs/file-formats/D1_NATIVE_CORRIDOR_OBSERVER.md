@@ -5,6 +5,11 @@ Continuation of [the first external tick witness](D1_NATIVE_TICK_OBSERVER.md)
 artificial corridor and the existing diagnostic accumulator. It is not
 a change to collision behavior or the save format.
 
+The exact evidence manifest and executable proof below describe the merged
+[PR #315](https://github.com/ixylon88/DescentMaster-Revival/pull/315) at
+b597f7712d3d0788a60c8be58c949f80b2e2b5b3. The current manifest and
+runner have since been extended; see [the moving-door witness](D1_NATIVE_DOOR_OBSERVER.md).
+
 ## Source and context
 
 DMR base
