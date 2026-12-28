@@ -1,5 +1,10 @@
 # D1 native ordinary tick: external read-only witness
 
+**Scope note:** This records the #314 geometry-free experiment. The same
+runner and manifest have since been extended in the [corridor witness](D1_NATIVE_CORRIDOR_OBSERVER.md);
+use the #314 merge commit bc0cb16dbcc0eba8263a842b3c0e7dcd1cabe625
+for the exact earlier 77-blob/360-prefix run.
+
 Follow-up to [the continuation protocol](D1_CONTINUATION_PROTOCOL.md)
 (PR #313), tracking [DMR #301](https://github.com/ixylon88/DescentMaster-Revival/issues/301),
 [Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177) and
