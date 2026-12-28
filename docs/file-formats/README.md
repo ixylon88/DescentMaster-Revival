@@ -70,3 +70,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native corridor external witness](D1_NATIVE_CORRIDOR_OBSERVER.md) — open portal traversal, end/side wall contact, report-bound/unbound comparisons and whole-tick committed velocity.
 
 - [D1 native automatic door external witness](D1_NATIVE_DOOR_OBSERVER.md) — actual contact, paired permission, passage, carried timer, phase/cue separation and locked control; no restoration.
+
+- [D1 native closing obstruction and reversal witness](D1_NATIVE_DOOR_OBSTRUCTION_OBSERVER.md) — pre-movement geometry, frozen elapsed/phase/cues, back-side contact and complementary elapsed time; separate cue-consumption control.
