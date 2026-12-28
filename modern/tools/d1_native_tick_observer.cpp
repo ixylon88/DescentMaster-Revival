@@ -2722,7 +2722,8 @@ RadialState read_radial(const FlightSimulation& flight,const D1Laser& laser,cons
 {
     const auto& p=pickups.Player();
     require(laser.RobotSlots()==radial_slots,"radial: stable slot prefix");
-    RadialState s{read(flight),p.shields,p.energy,p.flags,p.score,p.total_kills,laser.RobotKills(),
+    require(!flight.Finished() && flight.Exit()==MineExit::None,"radial: unexpected level transition");
+    RadialState s{{flight.Ticks(),flight.GameTime(),flight.State()},p.shields,p.energy,p.flags,p.score,p.total_kills,laser.RobotKills(),
         p.dead,p.ghost,p.endlevel,laser.Palette(),{},laser.Bolts(),laser.Impacts(),laser.MuzzleLights()};
     for (unsigned i=0;i<radial_slots;++i)
         s.robots[i]={laser.RobotShields(i),laser.RobotMotion(i),laser.Awareness(i),laser.Joints(i),
@@ -2741,6 +2742,7 @@ bool same(const RadialState& a,const RadialState& b)
     for (std::size_t i=0;i<a.lights.size();++i) if (!same(a.lights[i],b.lights[i])) return false;
     return true;
 }
+using descent::physics::DeathStage;
 struct RadialDispatch {
     LaserBolt bolt;
     ImpactSurface surface;
@@ -2750,13 +2752,20 @@ struct RadialDispatch {
     std::array<FixedVector,radial_slots> robot_velocity;
     std::array<bool,radial_slots> visible;
     unsigned kills,level_kills,effects;
+    std::uint32_t flags;
+    bool dead,ghost;
+    std::array<int,3> palette;
+    DeathStage stage;
+    Fixed elapsed,remaining;
 };
 bool same(const RadialDispatch& a,const RadialDispatch& b)
 {
     return same(a.bolt,b.bolt) && a.surface==b.surface && a.shields==b.shields &&
         a.ship_velocity==b.ship_velocity && a.robot_shields==b.robot_shields &&
         a.robot_velocity==b.robot_velocity && a.visible==b.visible &&
-        a.kills==b.kills && a.level_kills==b.level_kills && a.effects==b.effects;
+        a.kills==b.kills && a.level_kills==b.level_kills && a.effects==b.effects &&
+        a.flags==b.flags && a.dead==b.dead && a.ghost==b.ghost && a.palette==b.palette &&
+        a.stage==b.stage && a.elapsed==b.elapsed && a.remaining==b.remaining;
 }
 struct RadialEvents final : ProjectileObserver, RobotActionObserver {
     const FlightSimulation& flight;
@@ -2772,6 +2781,9 @@ struct RadialEvents final : ProjectileObserver, RobotActionObserver {
         d.bolt=b; d.surface=s; d.shields=pickups.Player().shields;
         d.ship_velocity=flight.State().velocity; d.kills=pickups.Player().total_kills;
         d.level_kills=laser.RobotKills(); d.effects=static_cast<unsigned>(laser.Impacts().size());
+        d.flags=pickups.Player().flags; d.dead=pickups.Player().dead; d.ghost=pickups.Player().ghost;
+        d.palette=laser.Palette(); d.stage=flight.Death().Stage(); d.elapsed=flight.Death().Elapsed();
+        d.remaining=pickups.InvulnerabilityRemaining();
         for (unsigned i=0;i<radial_slots;++i) {
             d.robot_shields[i]=laser.RobotShields(i); d.robot_velocity[i]=laser.RobotMotion(i).velocity;
             d.visible[i]=laser.RobotVisible(i);
@@ -2817,8 +2829,8 @@ struct RadialRun {
     FlightSimulation flight;
     std::shared_ptr<RadialEvents> events;
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
-    RadialRun(RadialCase c,bool bind): world(radial_world(c)),
-        pickups(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{})),
+    RadialRun(RadialCase c,bool bind,PlayerResources initial={}): world(radial_world(c)),
+        pickups(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},initial)),
         laser(radial_laser(c,world,pickups)),
         flight(robot_pilot(RobotFixture::FireClear),{3*one,one/16,12*one,one/4,0},
             world,5*one,false,nullptr,nullptr,nullptr,nullptr,pickups,laser) {
@@ -2973,6 +2985,138 @@ void radial_consumers()
         <<mutations<<" mutations, "<<clip_controls<<" no-clip controls"<<std::endl;
 }
 
+struct PilotRadialState {
+    RadialState radial;
+    DeathStage stage;
+    Fixed elapsed,explosion_age,remaining;
+    FixedVector eye;
+    int segment;
+    unsigned lives,flashes,debris;
+    Timestamp invulnerable_time;
+};
+PilotRadialState read_pilot(const RadialRun& run)
+{
+    const auto& d=run.flight.Death();
+    return {run.state(),d.Stage(),d.Elapsed(),d.ExplosionAge(),run.pickups->InvulnerabilityRemaining(),
+        d.Eye(),d.Segment(),run.pickups->Player().lives,static_cast<unsigned>(d.Effects().Flashes().size()),
+        static_cast<unsigned>(d.Effects().Debris().size()),run.pickups->Player().invulnerable_time};
+}
+bool same(const PilotRadialState& a,const PilotRadialState& b)
+{
+    return same(a.radial,b.radial) && a.stage==b.stage && a.elapsed==b.elapsed &&
+        a.explosion_age==b.explosion_age && a.remaining==b.remaining && a.eye==b.eye &&
+        a.segment==b.segment && a.lives==b.lives && a.flashes==b.flashes &&
+        a.debris==b.debris && a.invulnerable_time==b.invulnerable_time;
+}
+void pilot_radial_consumers()
+{
+    constexpr unsigned end=16;
+    constexpr Fixed damage=25*one/4;
+    constexpr Fixed push=static_cast<Fixed>(Timestamp(damage)*(one/3)/one);
+    struct Case { const char* name; Fixed shields; bool invulnerable; Timestamp start; };
+    const std::array<Case,7> cases{{
+        {"zero-final",2*damage,false,0},
+        {"negative-final",2*damage-1,false,0},
+        {"zero-first",damage,false,0},
+        {"negative-first",damage-1,false,0},
+        {"protected-zero",0,true,0},
+        {"expiry-equal",0,true,closing_clock(1)-timed_powerup_duration},
+        {"expiry-past",0,true,closing_clock(1)-timed_powerup_duration-1}
+    }};
+    unsigned states=0,reports=0,mutations=0;
+    for (const auto& c:cases) {
+        PlayerResources initial; initial.shields=c.shields;
+        initial.flags=c.invulnerable?invulnerable_flag:0;
+        initial.invulnerable_time=c.start;
+        RadialRun observed(RadialCase::Closed,true,initial);
+        const auto initial_state=read_pilot(observed); const auto initial_report=observed.report();
+        std::vector<PilotRadialState> samples; std::vector<RadialReport> measured;
+        for (unsigned n=1;n<=end;++n) {
+            observed.tick(n);
+            const auto curr=read_pilot(observed); const auto report=observed.report();
+            require(same(curr,read_pilot(observed)) && same(report,observed.report()),"pilot radial: repeated read");
+            require(report.count==2 && report.hit_count==7 && report.shots==1 &&
+                !report.unexpected && !report.wall && !report.rejected && curr.radial.bolts.empty(),
+                "pilot radial: dispatch identities and no other contact");
+            Fixed shields=c.shields;
+            unsigned hits=0;
+            for (unsigned k=0;k<2;++k) {
+                if (!c.invulnerable && shields>=0) { shields-=damage; ++hits; }
+                const auto& d=report.dispatch[k];
+                const auto rem=c.invulnerable?std::max<Timestamp>(-1,timed_powerup_duration+c.start-closing_clock(1)):-1;
+                require(d.surface==ImpactSurface::None && d.bolt.owner_robot==0 && d.bolt.life==-1 &&
+                    same(d.bolt,report.dispatch[0].bolt) && d.bolt.position==FixedVector{0,0,3*one/2} &&
+                    d.shields==shields && d.dead==(shields<0) && !d.ghost && d.flags==initial.flags &&
+                    d.ship_velocity==FixedVector{0,0,static_cast<Fixed>((k+1)*push)} &&
+                    d.stage==DeathStage::Flying && d.elapsed==0 && d.remaining==rem &&
+                    d.palette==std::array<int,3>{std::min(30,static_cast<int>(24*hits)),
+                        -static_cast<int>(3*hits),-static_cast<int>(3*hits)},
+                    "pilot radial: phase, damage, impulse, palette and timer boundary");
+            }
+            const auto rem=c.invulnerable?std::max<Timestamp>(-1,timed_powerup_duration+c.start-closing_clock(n)):-1;
+            const bool dead=shields<0;
+            require(curr.radial.shields==shields && curr.radial.dead==dead && !curr.radial.ghost &&
+                curr.radial.flags==(rem>=0?invulnerable_flag:0) && curr.remaining==rem &&
+                curr.invulnerable_time==c.start && curr.lives==initial.lives && !curr.radial.endlevel &&
+                curr.radial.kills==2 && curr.radial.score==0 && curr.stage==(dead?DeathStage::Tumbling:DeathStage::Flying) &&
+                curr.elapsed==(dead?closing_clock(n)-closing_clock(1):0) && !curr.explosion_age &&
+                !curr.flashes && !curr.debris,"pilot radial: endpoint stage, expiry, shield persistence and lives");
+            if (dead) {
+                require(observed.world->Contains(curr.eye,curr.segment) &&
+                    observed.world->TraceSight(curr.radial.ship.ship.position,curr.radial.ship.ship.segment,
+                        curr.eye,nullptr).type==HitType::None,"pilot radial: clear death camera");
+            } else require(curr.segment==-1 && curr.eye==FixedVector{},"pilot radial: no death camera");
+            if (n==1) {
+                require(curr.radial.ship.ship.position==initial_state.radial.ship.ship.position &&
+                    curr.radial.ship.ship.velocity==FixedVector{0,0,2*push} &&
+                    curr.radial.palette==report.dispatch[1].palette,"pilot radial: birth tick endpoint");
+                if (dead) require(curr.radial.ship.ship.rotational_velocity==FixedVector{one/2,one,2*one/3},
+                    "pilot radial: initialize death rotation after blast");
+                auto changed=curr; ++changed.elapsed;
+                require(!same(curr,changed),"pilot radial: elapsed mutation"); ++mutations;
+                changed=curr; changed.stage=dead?DeathStage::Flying:DeathStage::Tumbling;
+                require(!same(curr,changed),"pilot radial: stage mutation"); ++mutations;
+                changed=curr; ++changed.remaining;
+                require(!same(curr,changed),"pilot radial: remaining mutation"); ++mutations;
+                auto altered=report; altered.dispatch[0].dead=!altered.dispatch[0].dead;
+                require(!same(report,altered),"pilot radial: intermediate death mutation"); ++mutations;
+                altered=report; altered.dispatch[1].flags^=invulnerable_flag;
+                require(!same(report,altered),"pilot radial: intermediate flag mutation"); ++mutations;
+                altered=report; ++altered.dispatch[1].palette[0];
+                require(!same(report,altered),"pilot radial: palette mutation"); ++mutations;
+                altered=report; ++altered.dispatch[1].remaining;
+                require(!same(report,altered),"pilot radial: intermediate timer mutation"); ++mutations;
+                altered=report; ++altered.dispatch[1].ship_velocity[2];
+                require(!same(report,altered),"pilot radial: post-lethal impulse mutation"); ++mutations;
+                altered=report; altered.dispatch[1].stage=DeathStage::Tumbling;
+                require(!same(report,altered),"pilot radial: phase mutation"); ++mutations;
+            }
+            if (n==1 || n==2 || n==end) {
+                std::cout<<"pilot radial "<<c.name<<" tick "<<n<<" shields "<<curr.radial.shields
+                    <<" flags "<<curr.radial.flags<<" remaining "<<curr.remaining<<" stage "
+                    <<static_cast<int>(curr.stage)<<" elapsed "<<curr.elapsed<<" lives "<<curr.lives;
+                if (n==1) for (const auto& d:report.dispatch)
+                    std::cout<<" dispatch "<<d.shields<<"/"<<d.dead<<"/"<<d.ship_velocity[2]
+                        <<"/"<<d.palette[0]<<","<<d.palette[1]<<","<<d.palette[2]<<"/"<<d.remaining;
+                std::cout<<std::endl;
+            }
+            samples.push_back(curr); measured.push_back(report);
+        }
+        for (unsigned n=1;n<=end;++n) {
+            RadialRun bound(RadialCase::Closed,true,initial),plain(RadialCase::Closed,false,initial);
+            for (unsigned k=1;k<=n;++k) { bound.tick(k); plain.tick(k); }
+            require(same(samples[n-1],read_pilot(bound)) && same(samples[n-1],read_pilot(plain)) &&
+                same(measured[n-1],bound.report()),"pilot radial: independent prefix");
+        }
+        observed.flight.Reset();
+        require(same(initial_state,read_pilot(observed)) && same(initial_report,observed.report()),"pilot radial: reset");
+        states+=2*end; reports+=end;
+    }
+    require(states==224 && reports==112 && mutations==63,"pilot radial: totals");
+    std::cout<<"pilot radial totals: "<<states<<" state, "<<reports<<" report prefix comparisons, "
+        <<mutations<<" mutations"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -2991,6 +3135,7 @@ int main()
         fire_consumers();
         contact_consumers();
         radial_consumers();
+        pilot_radial_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
