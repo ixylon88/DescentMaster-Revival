@@ -1,0 +1,383 @@
+{
+  "scope": "Pinned inputs for the historical v7 / proposed Win64 logical continuation synthesis. Export paths are group/path; no source or game data is embedded.",
+  "sources": [
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/README.md",
+      "blob": "a197d96fa3c212a7bf829b603a50da9879f607c5"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_READ_SCOPE.md",
+      "blob": "6142439586e87d90b77c6285ef78a2821509f54d"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_AI_CONSUMER_REFERENCES.md",
+      "blob": "fb8e574f09590d42e2ca8cae8147d228ccfc01de"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_OVERRIDE_VALIDATION.md",
+      "blob": "fcd15d082eea12448c2d87e03323ff5f6c762c3f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RESOURCE_CONTEXT_PROFILE.md",
+      "blob": "433f45aa66fdffcaebb32ffef05f2ff41bb907a6"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_SAVE_OBSERVATION_BOUNDARY.md",
+      "blob": "2c7ef2f94312b3cd097ff39dc1420659277c3fc7"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RESTORE_TEMPORAL_STATE.md",
+      "blob": "dfc1e2956c412697d7247ed998ad50ecd9626b7b"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RESTORED_OBJECT_ORDER.md",
+      "blob": "d8549de48fff3fa47da3ec7e0e01bc3d562122ba"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RESTORED_ATTACHMENTS_AND_DEBRIS.md",
+      "blob": "89b26e4414e929e6feb425c9481d8e09770b294b"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RENDERED_TARGET_AND_DANGER_CACHES.md",
+      "blob": "20920c1845c1d5df7efe0e6cbfa2b07e5ca4c6af"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_AWARENESS_EVENT_HISTORY.md",
+      "blob": "6bc6917733842afae8ed1219a00ac43e893c42c7"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_CLOAK_BELIEF_HISTORY.md",
+      "blob": "5842d577c53531bb79422c841a3c754cbbfd6424"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_ROBOT_FIRE_CLOCK.md",
+      "blob": "3908fb8504b70641482fe64d64933ef568d974c1"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_ROBOT_ANIMATION_STATES.md",
+      "blob": "932e320c327e694c0e4d7047fb6d17c39e8228b3"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_ROBOT_STATE_TRANSITIONS.md",
+      "blob": "aa9d8482eebd07b0eeda12d8e3cf13b6dc0701d1"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_PATH_CURSOR_LIFECYCLE.md",
+      "blob": "c6b16fe933ec38062285824b2fec35b0b1aa20d6"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_ROBOT_CREATION.md",
+      "blob": "145e8faf01e9ca205fb8e7058cf88b3b5331db30"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_AI_SNAPSHOT_AUDIT.md",
+      "blob": "0887ccef592b3ce86e29adb11fdb1c897680eff4"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_AI_TIME_ARITHMETIC.md",
+      "blob": "b06d77b91cfaf90742de3766974e612e95ccc5d7"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_BOSS_CLOCK_ARITHMETIC.md",
+      "blob": "fe02fbc83bbaa40bc9a12b07d5d27532ca0c622b"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_DISPATCH_REACHABILITY.md",
+      "blob": "1ee8c19d21d3156903b585746ef7ec14ee3afd3f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_RESTORED_VISIBILITY_CONTEXT.md",
+      "blob": "fd65b5a653c2248c6cdafba81843693ee9d241ff"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_AI_FVI_VISIBILITY_CONTRACT.md",
+      "blob": "e818979d4339135bc8be417d36fa661d400a8a42"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_HOMING_LAUNCH_AND_WALL_MOTION.md",
+      "blob": "6c9c12479bb430da6a3fc02679e5cb9bfd240636"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_HOMING_RETENTION_WINDOW.md",
+      "blob": "ad8a87dd3db7241271ef84ff66853fbd1940d1de"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_DELAYED_EFFECT_LIFECYCLE.md",
+      "blob": "7c9a925798b4ca4893f9e5a241adbd4f9eaeb337"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_MULTIPLAYER_DROP_CONTRACTS.md",
+      "blob": "1150bb1a38c30a8484d8cc61d3d4b7ef9b350658"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_SINGLE_PLAYER_TRANSITION_CONTRACTS.md",
+      "blob": "b9dcd699fda6b23bdd8a4e59bdd6853b1359f2d0"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_WORLD_STATE_RESTORE_CONTRACTS.md",
+      "blob": "3fe628186e42c50691f9abef5f965e56b960655c"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_PLAYER_RESTORE_CONTRACTS.md",
+      "blob": "bf9d1cbcc6bd81aa98a0b52e5e81cce53bfc2662"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_SMART_RUNTIME_CONTRACTS.md",
+      "blob": "099d63e93b7bb803a6e537e75d8e808625c6d11c"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_OBJECT_CONTACT_IMPULSES.md",
+      "blob": "c2b0558720d1acfb9b863ab4aa9fd8195f55b482"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "b4700911a2d154984ca1e8971a8c1790c9037f63",
+      "path": "docs/file-formats/D1_WALL_MATERIAL_CALLBACKS.md",
+      "blob": "0cb7823ebd33875e9ad433655eeefab1e3ce4d45"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "ea8851c5017eb2a060605445e12e2b98d4f0ce8d",
+      "path": "docs/savegames.md",
+      "blob": "2b5030337eb913d8cfe47480978873e928e462a8"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "docs/savegames.md",
+      "blob": "10d4210030906203fdb21363a1245f1528042352"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/flight_simulation.h",
+      "blob": "ad9e7fb75e935197c1fda90cca68a070c358b336"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_progression.h",
+      "blob": "dc5db0afaf32118e861fa71d50952a9bafa09006"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_pickups.h",
+      "blob": "d58bb45262accf45c67dfde3987b8fa5f68958a0"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_laser.h",
+      "blob": "587957e48d099882cd1d7949241f04916e01d26d"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_fusion.h",
+      "blob": "565bcef21cb132e03050d66ba3407072a68b3009"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_robot_ai.h",
+      "blob": "9fc2257e17a158b3c8fd549d8c8669284dfaeb59"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_robot_boss.h",
+      "blob": "8417929d1228c92380fc4234254f1e7133fe4ad9"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_matcen.h",
+      "blob": "92b878cb04ad5f46aee1be03e3dcbaefa7238782"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_doors.h",
+      "blob": "330c328471581421ba40348abec9cd37b3201818"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_triggers.h",
+      "blob": "344a98279e51162a8eac8a29119195e385d5445f"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_effects.h",
+      "blob": "722bd99ad20d9e2fd041776bf158b95bfb840e1d"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_reactor.h",
+      "blob": "7039d59134b286056c57819bde58e36358aa9a15"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_death.h",
+      "blob": "1c586b520b28a7e09d3655d19cbc33b692eb1a86"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_endlevel.h",
+      "blob": "c0aecc2bdaa19a987888be6eebe3748598d22b6d"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_homing.h",
+      "blob": "3d3351b598fbead23b3e4122c925572d0aed2ad4"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_random.h",
+      "blob": "4e90ff9055b0da77512b0d8283ba208e0198855c"
+    },
+    {
+      "group": "curwin",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/scene/automap.h",
+      "blob": "dae954eb4a76512b6bae6b40439d4767eea5477a"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/STATE.C",
+      "blob": "49acde87f394f336ab9167b3970d701ad7494204"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/AI.C",
+      "blob": "85a092e4844ff0f3ff17405438052a91883ce876"
+    }
+  ]
+}

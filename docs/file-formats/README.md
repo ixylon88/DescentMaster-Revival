@@ -60,3 +60,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 AI consumer references](D1_AI_CONSUMER_REFERENCES.md) — existing danger bounds and conditional door/station observations, distinct from reached dispatch.
 - [D1 AI phase arithmetic](D1_AI_TIME_ARITHMETIC.md) — guarded local clocks, shared cloak age and consumer-specific agitation bounds; research-only.
 - [D1 AI awareness and perception timestamps](D1_AI_AWARENESS_TIMESTAMPS.md) — relative decay, absolute sound/visibility clocks, chase age and portable burst resets; research-only.
+
+- [D1 persistence consolidation](D1_PERSISTENCE_CONSOLIDATION.md) — historical v7 owners and restore versus proposed Win64 logical continuation; [matrix](D1_PERSISTENCE_MATRIX.md) and data-free verifier, not a save-schema or write-admission change.

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="590" viewBox="0 0 1000 590" role="img">
+<title>Vorgeschlagene Wiederaufbauphasen und unabhängige Kandidatenprüfung</title>
+<defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#53677e"/></marker></defs>
+<rect width="1000" height="590" rx="18" fill="#f8fafc"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#1e293b" text-anchor="middle">
+<text x="500" y="35" font-size="24" font-weight="700">Wiederaufbau: erst Besitzer, dann Beziehungen</text>
+<rect x="37" y="58" width="442" height="82" rx="13" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="258" y="89" font-size="19" font-weight="700">0 · Kontext und Zulassung prüfen</text><text x="258" y="114" font-size="16">Basis, Regeln, Phase, Formatidentität</text>
+<rect x="37" y="158" width="442" height="82" rx="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="258" y="190" font-size="19" font-weight="700">1 · Kandidat und Werte</text><text x="258" y="214" font-size="16">Eigentümer, Uhren, Ressourcen, RNG</text>
+<rect x="37" y="258" width="442" height="82" rx="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="258" y="290" font-size="19" font-weight="700">2 · Identitäten und Belegung</text><text x="258" y="314" font-size="16">Stabile Zuordnung statt bloßer Slotnummer</text>
+<rect x="521" y="258" width="442" height="82" rx="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="742" y="290" font-size="19" font-weight="700">3 · Beziehungen und Reihenfolge</text><text x="742" y="314" font-size="16">Referenzen, Aktionen, Beobachtungen</text>
+<rect x="521" y="158" width="442" height="82" rx="13" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="742" y="190" font-size="19" font-weight="700">4 · Abgeleitete Werte</text><text x="742" y="214" font-size="16">Nur bei nachgewiesener Gleichwertigkeit</text>
+<rect x="521" y="58" width="442" height="82" rx="13" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<text x="742" y="89" font-size="19" font-weight="700">5 · Feedback- und Host-Policy</text><text x="742" y="114" font-size="16">Nicht erneut ausführen, was erledigt ist</text>
+<path d="M258 140V155" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/><path d="M258 240V255" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/><path d="M479 299H518" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/><path d="M742 258V243" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/><path d="M742 158V143" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M963 99H983V368H500V389" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/>
+<path d="M500 389L720 442L500 495L280 442Z" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="500" y="435" font-size="18" font-weight="700">Kandidat vollständig</text><text x="500" y="458" font-size="18" font-weight="700">validiert?</text>
+<path d="M280 442H150V504" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/><path d="M720 442H850V504" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arr)"/>
+<text x="210" y="430" font-size="16" font-weight="700">Nein</text><text x="790" y="430" font-size="16" font-weight="700">Ja</text>
+<rect x="25" y="508" width="300" height="54" rx="12" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="175" y="540" font-size="16" font-weight="700">Laufenden Zustand bewahren</text>
+<rect x="675" y="508" width="300" height="54" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="825" y="540" font-size="16" font-weight="700">Aktivieren und Tick freigeben</text>
+<text x="500" y="581" font-size="13" fill="#475569">Vorgeschlagene Validierungsphasen; keine historisch ausgeführte Ladefolge.</text>
+</g></svg>
