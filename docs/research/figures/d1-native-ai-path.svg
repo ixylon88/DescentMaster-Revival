@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
+  <title id="title">Nativer KI-Pfad bei Sichtverlust – Normal und Station</title>
+  <desc id="desc">Roboter in Raum 1, Spieler in 2. Tür B sperrt; die Route geht rückwärts in Raum 0. Beide bekommen drei Punkte. Normal verwirft die Route, Station behält sie sogar nach Rückkehr zu Direct. Isoliert entsteht eine Einpunkt-Route.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L7 3 L0 6 Z" fill="#28705b"/></marker>
+    <style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:15px}.head{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.small{font-size:12px}.bold{font-weight:700}.panel{fill:#fff;stroke:#c3d0db}.blue{fill:#dcebf8;stroke:#8daecb}.green{fill:#dff2e7;stroke:#94c5ad}.grey{fill:#eff2f5;stroke:#bdc8d1}.yellow{fill:#fff0cb;stroke:#d9b866}.red{fill:#fbe6e4;stroke:#dea09b}.muted{fill:#4a6074}</style>
+  </defs>
+  <rect width="1040" height="650" rx="18" fill="#f3f6f9"/>
+  <text x="26" y="34" class="head">Pfad vorhanden ≠ Pfad aktiv verfolgt</text>
+  <rect x="26" y="50" width="988" height="235" rx="12" class="panel"/>
+  <text x="45" y="77" class="sub">Tick 331 · B schließt, A ist noch passierbar</text>
+  <g>
+    <rect x="70" y="102" width="265" height="105" rx="7" class="green"/>
+    <rect x="335" y="102" width="265" height="105" rx="7" class="blue"/>
+    <rect x="600" y="102" width="265" height="105" rx="7" class="grey"/>
+    <text x="202" y="123" text-anchor="middle" class="bold">Raum 0</text>
+    <text x="467" y="123" text-anchor="middle" class="bold">Raum 1</text>
+    <text x="733" y="123" text-anchor="middle" class="bold">Raum 2</text>
+    <path d="M335 102 V141 M335 170 V207" stroke="#358b66" stroke-width="5"/>
+    <path d="M600 102 V207" stroke="#ba494a" stroke-width="8"/>
+    <path d="M467 156 L327 156 L202 156" fill="none" stroke="#28705b" stroke-width="3" marker-end="url(#arrow)"/>
+    <circle cx="467" cy="156" r="13" fill="#386e9b"/><circle cx="327" cy="156" r="7" fill="#28705b"/><circle cx="202" cy="156" r="7" fill="#28705b"/>
+    <path d="M722 146 L744 156 L722 166 Z" fill="#465f78"/>
+    <text x="467" y="184" text-anchor="middle" class="small">Roboter · z=40</text>
+    <text x="202" y="184" text-anchor="middle" class="small">z=0</text>
+    <text x="305" y="198" text-anchor="end" class="small">z=18,75</text>
+    <text x="733" y="184" text-anchor="middle" class="small">Spieler · z=80</text>
+    <text x="335" y="226" text-anchor="middle" class="bold" fill="#28705b">A frei</text>
+    <text x="600" y="226" text-anchor="middle" class="bold" fill="#a93838">B gesperrt</text>
+    <text x="886" y="139" class="small">Ein Callback</text><text x="886" y="158" class="small">Länge 3</text><text x="886" y="177" class="small">Index 0</text>
+  </g>
+  <text x="45" y="259" class="small muted">Planung zum unerreichbaren Spieler ergibt einen erreichbaren Rückweg. Kein physischer Wegpunktdurchlauf.</text>
+  <rect x="26" y="297" width="988" height="240" rx="12" class="panel"/>
+  <text x="45" y="324" class="sub">Zwei Controller · gleicher Pfad am Erzeugungstick</text>
+  <text x="283" y="350" class="small" text-anchor="middle">331</text>
+  <text x="443" y="350" class="small" text-anchor="middle">332</text>
+  <text x="598" y="350" class="small" text-anchor="middle">361 · A zu</text>
+  <text x="753" y="350" class="small" text-anchor="middle">391 · B frei</text>
+  <text x="909" y="350" class="small" text-anchor="middle">392–500</text>
+  <text x="47" y="388" class="bold">Normal</text>
+  <text x="47" y="444" class="bold">Station</text>
+  <g text-anchor="middle">
+    <rect x="214" y="363" width="138" height="45" rx="6" class="yellow"/><text x="283" y="382" class="bold">Follow</text><text x="283" y="398" class="small">3 / 0</text>
+    <rect x="369" y="363" width="300" height="45" rx="6" class="grey"/><text x="519" y="382" class="bold">Still</text><text x="519" y="398" class="small">0 / 0 · logisch verworfen</text>
+    <rect x="684" y="363" width="138" height="45" rx="6" class="grey"/><text x="753" y="382" class="bold">Still</text><text x="753" y="398" class="small">Sicht 2 · Contact</text>
+    <rect x="839" y="363" width="139" height="45" rx="6" class="blue"/><text x="909" y="382" class="bold">Direct</text><text x="909" y="398" class="small">0 / 0</text>
+    <rect x="214" y="419" width="138" height="45" rx="6" class="yellow"/><text x="283" y="438" class="bold">Follow</text><text x="283" y="454" class="small">3 / 0</text>
+    <rect x="369" y="419" width="300" height="45" rx="6" class="green"/><text x="519" y="438" class="bold">Follow</text><text x="519" y="454" class="small">3 / 1 · auch nach Sperre A</text>
+    <rect x="684" y="419" width="294" height="45" rx="6" class="blue"/><text x="831" y="438" class="bold">Direct</text><text x="831" y="454" class="small">3 / 1 · Route bleibt gespeichert</text>
+  </g>
+  <text x="45" y="490" class="small muted">Zahlen: Pfadlänge / Cursor. Bei Sicht 2 wechselt Station sofort, Normal erst im folgenden Tick.</text>
+  <text x="45" y="513" class="small muted">Logisches Verwerfen bedeutet nicht, dass die zugrunde liegenden Arraywerte überschrieben werden.</text>
+  <rect x="26" y="549" width="988" height="75" rx="12" class="panel"/>
+  <text x="45" y="575" class="sub">Isoliert · kein erreichbarer Nachbar (KI-10)</text>
+  <text x="45" y="599" class="small">361: 1 Punkt (eigener Mittelpunkt) → 362: Still / Länge 0 → 483: Sicht 2 → 484: Direct, beide Typen.</text>
+  <text x="26" y="642" class="small muted">Win64 0.0.116 / Paket 34 · künstlicher Korridor, Translationsgeschwindigkeit null · kein DOS- oder Restore-Lauf</text>
+</svg>
