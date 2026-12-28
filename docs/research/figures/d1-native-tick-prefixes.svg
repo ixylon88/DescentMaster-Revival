@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500" font-family="DejaVu Sans, sans-serif">
+ <title>Lesender Beobachter und unabhängige Präfixkontrollen</title>
+ <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#426478"/></marker></defs>
+ <rect width="1000" height="500" rx="14" fill="#f3f6f8"/>
+ <g fill="#173448" text-anchor="middle">
+  <text x="500" y="35" font-size="24" font-weight="bold">Lesender Beobachter: unabhängige Präfixe</text>
+  <text x="500" y="62" font-size="15">Gleicher künstlicher Start · gleiche Eingaben · gleiche ganzzahlige Zeitintervalle</text>
+ </g>
+ <rect x="22" y="84" width="956" height="111" rx="9" fill="#deebf3" stroke="#7195ad"/>
+ <text x="43" y="110" font-size="17" font-weight="bold" fill="#173448">Mit Beobachtung: ein Lauf</text>
+ <g fill="#fff" stroke="#7195ad"><rect x="50" y="127" width="130" height="42" rx="7"/><rect x="256" y="127" width="130" height="42" rx="7"/><rect x="462" y="127" width="130" height="42" rx="7"/><rect x="810" y="127" width="143" height="42" rx="7"/></g>
+ <g font-size="16" text-anchor="middle" fill="#173448" font-weight="bold"><text x="115" y="153">Start</text><text x="321" y="153">Tick 1</text><text x="527" y="153">Tick 2</text><text x="881" y="153">Tick 120</text><text x="700" y="153">…</text></g>
+ <g stroke="#426478" stroke-width="2.2" fill="none" marker-end="url(#a)"><path d="M180 148H255"/><path d="M386 148H461"/><path d="M592 148H676"/><path d="M725 148H809"/></g>
+ <g fill="#2c6548" text-anchor="middle" font-size="13"><text x="321" y="187">Kopie 1</text><text x="527" y="187">Kopie 2</text><text x="881" y="187">Kopie 120</text></g>
+ <text x="34" y="227" font-size="17" font-weight="bold" fill="#173448">Ohne Zwischenkopien</text>
+ <g font-size="15" fill="#173448"><text x="43" y="264">Präfix 1</text><text x="43" y="314">Präfix 2</text><text x="43" y="364">Präfix 120</text></g>
+ <g stroke="#7195ad" fill="#fff"><rect x="150" y="243" width="85" height="31" rx="5"/><rect x="150" y="293" width="85" height="31" rx="5"/><rect x="150" y="343" width="85" height="31" rx="5"/></g>
+ <g fill="#173448" font-size="14" text-anchor="middle"><text x="192" y="264">Start</text><text x="192" y="314">Start</text><text x="192" y="364">Start</text></g>
+ <g stroke="#426478" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M235 259H258"/><path d="M235 309H464"/><path d="M235 359H810"/></g>
+ <g fill="#e1f1e8" stroke="#52836a"><rect x="258" y="243" width="126" height="31" rx="5"/><rect x="464" y="293" width="126" height="31" rx="5"/><rect x="810" y="343" width="143" height="31" rx="5"/></g>
+ <g fill="#2c6548" font-size="14" text-anchor="middle" font-weight="bold"><text x="321" y="264">Endpunkt 1</text><text x="527" y="314">Endpunkt 2</text><text x="881" y="364">Endpunkt 120</text></g>
+ <g stroke="#52836a" stroke-width="1.8" stroke-dasharray="5 5" fill="none" marker-end="url(#a)"><path d="M321 241V199"/><path d="M527 291V199"/><path d="M881 341V199"/></g>
+ <rect x="22" y="403" width="956" height="69" rx="9" fill="#e1f1e8" stroke="#52836a"/>
+ <g fill="#23513a" text-anchor="middle"><text x="500" y="428" font-size="17" font-weight="bold">360 Vergleiche: 3 Eingabefolgen × 120 Präfixe</text><text x="500" y="452" font-size="15">Gleichheit der ausgewählten Werte an jedem Endpunkt – keine Aussage über verborgene Zustände.</text></g>
+</svg>

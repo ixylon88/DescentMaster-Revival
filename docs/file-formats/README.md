@@ -64,3 +64,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 persistence consolidation](D1_PERSISTENCE_CONSOLIDATION.md) — historical v7 owners and restore versus proposed Win64 logical continuation; [matrix](D1_PERSISTENCE_MATRIX.md) and data-free verifier, not a save-schema or write-admission change.
 
 - [D1 first continuation tick protocol](D1_CONTINUATION_PROTOCOL.md) — [projection and case index](D1_CONTINUATION_PROJECTIONS.md), independent data-free comparison and known dependency closure; no native save admission.
+
+- [D1 native ordinary tick external witness](D1_NATIVE_TICK_OBSERVER.md) — actual portable Win64 core, geometry-free prefix controls through existing public interfaces, exact evidence pins and local compile instructions.
