@@ -83,3 +83,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native AI path creation, retention and reacquisition](D1_NATIVE_AI_PATH_OBSERVER.md) — actual path callbacks, unreachable goal fallback, isolated start, active versus retained route, Normal/Station reacquisition and cursor state.
 - [D1 native AI firing, muzzle and KI-23](D1_NATIVE_AI_FIRE_OBSERVER.md) — actual shot callbacks, translated valid-origin sentinel defect, blocked muzzle versus sight, burst timing, birth-tick projectile and effects.
 - [D1 native projectile contact observer](D1_NATIVE_PROJECTILE_CONTACT_OBSERVER.md) — actual player and wall contacts, persistence, impulse, strict expiry boundary and EXP-02 double dispatch.
+- [D1 native radial recipient observer](D1_NATIVE_RADIAL_RECIPIENT_OBSERVER.md) — EXP-02 double damage/push, recipient type/distance/visibility filters, zero shields, delayed hull removal and clip-suppression controls.
