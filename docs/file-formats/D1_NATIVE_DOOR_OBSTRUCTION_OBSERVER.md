@@ -6,6 +6,10 @@ Continuation of [the native door witness](D1_NATIVE_DOOR_OBSERVER.md)
 executed, not merely a model of its door timer. No production source,
 game data, save schema or restoration path is changed.
 
+The next study, [active-door ordering](D1_NATIVE_MULTI_DOOR_OBSERVER.md),
+measures multiple ordinary simultaneous doors and the historical skip
+after retirement; the single-door cases below remain unchanged.
+
 ## Source and context
 
 DMR base 1274043d57ba90cb6df3aa8118d3317baa61a080.

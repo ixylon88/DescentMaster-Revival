@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="735" viewBox="0 0 1040 735" role="img" aria-labelledby="title desc">
+  <title id="title">Aktive Türreihenfolge: gleicher beobachteter Zustand, unterschiedlicher Folgetick</title>
+  <desc id="desc">Drei unabhängige Türen in vier künstlichen Korridorsegmenten. Bei Tick 350 sind alle beobachteten Zustände gleich; bei Tick 351 bleibt die mittlere Tür der Aktivierungsreihenfolge übrig. Bei verschiedenen Cliplängen ändert die Reihenfolge sogar die Durchgangsmasken bei Tick 361.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0L7 3.5 0 7Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1038" height="733" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="26" y="39" font-size="24" font-weight="bold">Aktive Türreihenfolge: gleicher Zustand, anderer Folgetick</text>
+    <text x="26" y="66" font-size="15" fill="#475569">Unabhängige gewöhnliche Türen · künstliche Geometrie · keine gekoppelten Türteile</text>
+    <rect x="26" y="83" width="988" height="116" rx="9" fill="#fff" stroke="#cbd5e1"/>
+    <g fill="#e2e8f0" stroke="#64748b" stroke-width="1.5">
+      <rect x="60" y="116" width="230" height="50"/><rect x="290" y="116" width="230" height="50"/>
+      <rect x="520" y="116" width="230" height="50"/><rect x="750" y="116" width="230" height="50"/>
+    </g>
+    <circle cx="175" cy="141" r="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <g font-size="14" text-anchor="middle" fill="#475569">
+      <text x="175" y="190">Segment 0 · Schiff ruht</text><text x="405" y="190">Segment 1</text>
+      <text x="635" y="190">Segment 2</text><text x="865" y="190">Segment 3</text>
+    </g>
+    <g fill="#dbeafe" stroke="#2563eb" stroke-width="2">
+      <rect x="283" y="116" width="14" height="50"/><rect x="513" y="116" width="14" height="50"/><rect x="743" y="116" width="14" height="50"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold" font-size="14">
+      <text x="290" y="106">A · z=20</text><text x="520" y="106">B · z=60</text><text x="750" y="106">C · z=100</text>
+    </g>
+
+    <text x="26" y="228" font-size="19" font-weight="bold">Gleiche Clips: drei mögliche Folgezustände</text>
+    <rect x="26" y="242" width="988" height="55" rx="8" fill="#dbeafe" stroke="#9eb8db"/>
+    <text x="43" y="263" font-size="15" font-weight="bold">Tick 350 · alle sechs Aktivierungsverläufe identisch in der gemessenen Projektion</text>
+    <text x="43" y="283" font-size="14">A/B/C: Zeit 53521, Frame 1, Closing · alle gesperrt · aktive Anzahl 3 · leere Ton-Queue</text>
+
+    <g font-size="13" font-weight="bold" fill="#475569">
+      <text x="38" y="322">Aktivierungsfolge</text><text x="244" y="322">Beispielverarbeitung · Tick 351</text>
+      <text x="628" y="322">Verbleibend</text><text x="828" y="322">Tick 352</text>
+    </g>
+    <g stroke="#cbd5e1" fill="#fff">
+      <rect x="26" y="332" width="988" height="51" rx="6"/><rect x="26" y="390" width="988" height="51" rx="6"/>
+      <rect x="26" y="448" width="988" height="51" rx="6"/>
+    </g>
+    <g font-size="14" font-weight="bold">
+      <text x="38" y="361">ABC / CBA</text><text x="38" y="419">ACB / BCA</text><text x="38" y="477">BAC / CAB</text>
+    </g>
+    <g fill="#e2e8f0" stroke="#94a3b8">
+      <rect x="244" y="342" width="112" height="31" rx="5"/><rect x="480" y="342" width="112" height="31" rx="5"/>
+      <rect x="244" y="400" width="112" height="31" rx="5"/><rect x="480" y="400" width="112" height="31" rx="5"/>
+      <rect x="244" y="458" width="112" height="31" rx="5"/><rect x="480" y="458" width="112" height="31" rx="5"/>
+    </g>
+    <g fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-dasharray="4 3">
+      <rect x="362" y="342" width="112" height="31" rx="5"/><rect x="362" y="400" width="112" height="31" rx="5"/>
+      <rect x="362" y="458" width="112" height="31" rx="5"/>
+    </g>
+    <g text-anchor="middle" font-size="12">
+      <text x="300" y="362">A entfernt</text><text x="418" y="362" font-weight="bold">B übersprungen</text><text x="536" y="362">C entfernt</text>
+      <text x="300" y="420">A entfernt</text><text x="418" y="420" font-weight="bold">C übersprungen</text><text x="536" y="420">B entfernt</text>
+      <text x="300" y="478">B entfernt</text><text x="418" y="478" font-weight="bold">A übersprungen</text><text x="536" y="478">C entfernt</text>
+    </g>
+    <g stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)">
+      <path d="M596 358H621"/><path d="M596 416H621"/><path d="M596 474H621"/>
+    </g>
+    <g font-size="14" font-weight="bold" fill="#92400e">
+      <text x="628" y="353">B · Closing</text><text x="628" y="411">C · Closing</text><text x="628" y="469">A · Closing</text>
+    </g>
+    <g font-size="12"><text x="628" y="371">Zeit 53521</text><text x="628" y="429">Zeit 53521</text><text x="628" y="487">Zeit 53521</text></g>
+    <rect x="818" y="342" width="179" height="147" rx="8" fill="#d1fae5" stroke="#76b69c"/>
+    <g font-size="15" text-anchor="middle">
+      <text x="907" y="400" font-weight="bold">Wieder gleich</text><text x="907" y="424">A/B/C inaktiv</text><text x="907" y="446">Zeit je 54613</text>
+    </g>
+
+    <text x="26" y="529" font-size="19" font-weight="bold">Gemischte Clips: B kurz, A und C doppelt so lang</text>
+    <g font-size="13" font-weight="bold" fill="#475569">
+      <text x="38" y="551">Reihenfolge</text><text x="228" y="551">Tick 351 · B entfernt</text>
+      <text x="557" y="551">Tick 361 · A / B / C</text><text x="861" y="551">Letzte Tür</text>
+    </g>
+    <g fill="#fff" stroke="#cbd5e1">
+      <rect x="26" y="560" width="988" height="36" rx="5"/><rect x="26" y="602" width="988" height="36" rx="5"/><rect x="26" y="644" width="988" height="36" rx="5"/>
+    </g>
+    <g font-size="14">
+      <text x="38" y="583" font-weight="bold">BAC · Anfang</text><text x="228" y="583">A übersprungen</text><text x="861" y="583">402</text>
+      <text x="38" y="625" font-weight="bold">ABC · Mitte</text><text x="228" y="625">C übersprungen</text><text x="861" y="625">403</text>
+      <text x="38" y="667" font-weight="bold">ACB · Ende</text><text x="228" y="667">kein Nachfolger</text><text x="861" y="667">402</text>
+    </g>
+    <g stroke="#cbd5e1">
+      <rect x="557" y="566" width="78" height="24" rx="4" fill="#bbf7d0"/><rect x="642" y="566" width="78" height="24" rx="4" fill="#f2d5d5"/><rect x="727" y="566" width="78" height="24" rx="4" fill="#f2d5d5"/>
+      <rect x="557" y="608" width="78" height="24" rx="4" fill="#f2d5d5"/><rect x="642" y="608" width="78" height="24" rx="4" fill="#f2d5d5"/><rect x="727" y="608" width="78" height="24" rx="4" fill="#bbf7d0"/>
+      <rect x="557" y="650" width="78" height="24" rx="4" fill="#f2d5d5"/><rect x="642" y="650" width="78" height="24" rx="4" fill="#f2d5d5"/><rect x="727" y="650" width="78" height="24" rx="4" fill="#f2d5d5"/>
+    </g>
+    <g text-anchor="middle" font-size="12">
+      <text x="596" y="582">frei</text><text x="681" y="582">gesperrt</text><text x="766" y="582">gesperrt</text>
+      <text x="596" y="624">gesperrt</text><text x="681" y="624">gesperrt</text><text x="766" y="624">frei</text>
+      <text x="596" y="666">gesperrt</text><text x="681" y="666">gesperrt</text><text x="766" y="666">gesperrt</text>
+    </g>
+    <text x="26" y="710" font-size="14" fill="#475569">Ein fehlender Schritt (1092) verändert den Timer und auch die Durchgangsberechtigung. Kein Sichttest.</text>
+  </g>
+</svg>

@@ -896,6 +896,322 @@ void closing_noninterference()
     }
 }
 
+// Three ordinary, independent doors, never a linked multi-part door.
+using DoorOrder = std::array<unsigned,3>;
+constexpr unsigned multi_ticks=420;
+
+std::shared_ptr<D1Collision> multi_world()
+{
+    collision_fixture::Corridor corridor(4);
+    for (unsigned id=0;id<3;++id)
+        corridor.segments[id].walls[4]=corridor.segments[id+1].walls[5]=true;
+    return corridor.Build();
+}
+
+std::vector<DoorDefinition> multi_definitions(bool mixed)
+{
+    std::vector<DoorDefinition> result;
+    for (unsigned id=0;id<3;++id) {
+        auto def=automatic_door(false);
+        def.sides={DoorSide{static_cast<int>(id),4,16,1},
+                   DoorSide{static_cast<int>(id+1),5,16,1}};
+        def.duration=mixed && id!=1?2*one:one;
+        def.open_sound=15+2*static_cast<int>(id);
+        def.close_sound=def.open_sound+1;
+        result.push_back(def);
+    }
+    return result;
+}
+
+struct MultiDoorRun {
+    const std::shared_ptr<D1Collision> world;
+    const std::shared_ptr<D1Doors> doors;
+    FlightSimulation flight;
+    std::shared_ptr<descent::scene::ShipMovementReport> movement;
+    std::shared_ptr<descent::app::DoorActionReport> actions;
+
+    MultiDoorRun(bool mixed,bool bind) :
+        world(multi_world()),
+        doors(std::make_shared<D1Doors>(multi_definitions(mixed),*world)),
+        flight({}, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors)
+    {
+        if (bind) {
+            movement=descent::scene::ObserveShipMovement(flight);
+            actions=descent::app::ObserveDoors(*doors);
+        }
+    }
+
+    void setup(const DoorOrder& order)
+    {
+        for (const auto id:order)
+            require(doors->Trigger(static_cast<int>(id),4),"multi-door setup failed");
+    }
+
+    void tick(unsigned n)
+    {
+        // Explicit common presentation-queue intervention, not observation.
+        // Clear all previous opening/closing events before comparing projections.
+        if (n==330) doors->ClearSounds();
+        const auto before=flight.Ticks();
+        flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        require(before==n-1 && flight.Ticks()==n,"multi: not exactly one tick");
+    }
+
+    DoorReportSample report() const
+    {
+        require(movement && actions,"multi: report not bound");
+        return {movement->WallContacts(),movement->RejectedMoves(),actions->Activations()};
+    }
+};
+
+struct MultiDoorSample {
+    Sample state;
+    std::array<DoorStatus,3> status;
+    DoorwayPermissions permissions;
+    std::size_t active;
+    std::vector<DoorSound> cues;
+};
+
+MultiDoorSample read_multi(const MultiDoorRun& run)
+{
+    require(run.doors->Count()==3,"multi: unexpected door count");
+    return {read(run.flight),{run.doors->Status(0),run.doors->Status(1),run.doors->Status(2)},
+            run.doors->Permissions(),run.doors->ActiveCount(),run.doors->Sounds()};
+}
+
+bool same(const MultiDoorSample& a,const MultiDoorSample& b)
+{
+    if (!same(a.state,b.state) || a.permissions!=b.permissions ||
+        a.active!=b.active || a.cues.size()!=b.cues.size()) return false;
+    for (unsigned id=0;id<3;++id) if (!same(a.status[id],b.status[id])) return false;
+    for (std::size_t i=0;i<a.cues.size();++i) if (!same(a.cues[i],b.cues[i])) return false;
+    return true;
+}
+
+struct MultiCase {
+    const char* name;
+    bool mixed;
+    DoorOrder order;
+    std::array<unsigned,3> retire; // Stable definition identities A, B, C.
+    std::array<std::array<unsigned,2>,3> skip;
+
+    bool skipped(unsigned id,unsigned n) const
+    {
+        return skip[id][0]==n || skip[id][1]==n;
+    }
+};
+
+MultiCase equal_case(const DoorOrder& order)
+{
+    MultiCase result{"equal",false,order,{351,351,351},{}};
+    result.retire[order[1]]=352;
+    result.skip[order[1]][0]=351;
+    return result;
+}
+
+std::string multi_label(const MultiCase& c)
+{
+    std::string label=c.name;
+    for (const auto id:c.order) label+=static_cast<char>('A'+id);
+    return label;
+}
+
+// Per-door arithmetic oracle with explicit expected missed ticks. It does
+// not implement the production active vector or a compaction algorithm.
+void multi_oracle(const MultiCase& c,unsigned n,const MultiDoorSample& sample,
+                  const DoorReportSample& report,const Sample& initial)
+{
+    require(sample.state.tick==n && sample.state.time==closing_clock(n) &&
+            sample.state.ship.position==initial.ship.position &&
+            sample.state.ship.velocity==initial.ship.velocity &&
+            sample.state.ship.orientation==initial.ship.orientation &&
+            sample.state.ship.rotational_velocity==initial.ship.rotational_velocity &&
+            sample.state.ship.turnroll==initial.ship.turnroll &&
+            sample.state.ship.segment==initial.ship.segment,
+            "multi: unexpected clock or ship movement");
+    require(report.contacts==0 && report.rejected==0 && report.activations==3,
+            "multi: unexpected contact or activation total");
+    DoorwayPermissions expected_permissions(4);
+    std::size_t active=0;
+    for (unsigned id=0;id<3;++id) {
+        const auto q=(c.mixed && id!=1?2*one:one)/6;
+        auto elapsed=closing_clock(n);
+        auto front=DoorPhase::Opening, back=front;
+        int frame=static_cast<int>(elapsed/q);
+        bool clear=frame>3, live=true;
+        if (frame>=5) { front=back=DoorPhase::Waiting; frame=5; }
+        if (n>=301) {
+            const auto capped=std::min(n,c.retire[id]);
+            elapsed=closing_clock(capped)-closing_clock(301);
+            for (const auto skipped:c.skip[id])
+                if (skipped && capped>=skipped)
+                    elapsed-=closing_clock(skipped)-closing_clock(skipped-1);
+            frame=5-static_cast<int>(elapsed/q);
+            front=DoorPhase::Closing;
+            back=n==301?DoorPhase::Waiting:DoorPhase::Closing;
+            clear=frame>=3;
+            if (n>=c.retire[id]) {
+                require(frame<=0,"multi: oracle retirement threshold");
+                front=back=DoorPhase::Closed; frame=0; live=false;
+            } else require(frame>0,"multi: oracle early retirement");
+        }
+        const auto& status=sample.status[id];
+        require(status.time==elapsed && status.phase[0]==front && status.phase[1]==back &&
+                status.frame==frame && status.front==0 && status.hit_points==0 &&
+                status.flags[0]==(clear?18:16) && status.flags[1]==(clear?18:16),
+                multi_label(c)+": per-door arithmetic differs at "+std::to_string(n)+
+                " door "+std::to_string(id));
+        expected_permissions[id][4]=expected_permissions[id+1][5]=clear;
+        active+=live?1u:0u;
+    }
+    require(sample.active==active && sample.permissions==expected_permissions,
+            "multi: active count or full permission table");
+    std::vector<DoorSound> expected;
+    if (n<330) {
+        for (const auto id:c.order)
+            expected.push_back({{static_cast<int>(id),4,16,1},15+2*static_cast<int>(id),true});
+        if (n>=302)
+            for (const auto id:c.order)
+                expected.push_back({{static_cast<int>(id),4,16,1},16+2*static_cast<int>(id),false});
+    }
+    require(sample.cues.size()==expected.size(),"multi: unexpected cue count");
+    for (std::size_t i=0;i<expected.size();++i)
+        require(same(sample.cues[i],expected[i]),"multi: activation-order cue identity");
+}
+
+void multi_print(const MultiCase& c,unsigned n,const MultiDoorSample& sample)
+{
+    std::cout<<multi_label(c)<<" tick "<<n<<" raw times";
+    for (const auto& status:sample.status) std::cout<<" "<<status.time;
+    std::cout<<" frames";
+    for (const auto& status:sample.status) std::cout<<" "<<status.frame;
+    std::cout<<" active "<<sample.active<<" permission ";
+    for (unsigned id=0;id<3;++id) std::cout<<sample.permissions[id][4];
+    std::cout<<std::endl;
+}
+
+void multi_noninterference()
+{
+    std::vector<MultiCase> cases;
+    DoorOrder order{0,1,2};
+    do { cases.push_back(equal_case(order)); }
+    while (std::next_permutation(order.begin(),order.end()));
+    // Short B completes first. Place it at index 0, 1 and 2, respectively.
+    cases.push_back({"mixed-",true,{1,0,2},{402,351,401},{{{351,0},{0,0},{0,0}}}});
+    cases.push_back({"mixed-",true,{0,1,2},{401,351,403},{{{0,0},{0,0},{351,401}}}});
+    cases.push_back({"mixed-",true,{0,2,1},{401,351,402},{{{0,0},{0,0},{401,0}}}});
+    std::vector<MultiDoorSample> equal_reference;
+    std::vector<DoorReportSample> equal_reports;
+    std::vector<MultiDoorSample> mixed_reference;
+    std::vector<DoorReportSample> mixed_reports;
+    std::array<unsigned,3> middle_outcomes{};
+    unsigned shared_prefix=0, shared_reports=0, mixed_shared=0, mixed_masks=0;
+    for (const auto& c:cases) {
+        MultiDoorRun run(c.mixed,true);
+        const auto initial=read_multi(run);
+        const auto initial_report=run.report();
+        run.setup(c.order);
+        auto prev=read_multi(run);
+        require(prev.active==3 && run.report().activations==3,"multi: setup not reached");
+        std::vector<MultiDoorSample> samples;
+        std::vector<DoorReportSample> reports;
+        for (unsigned n=1;n<=multi_ticks;++n) {
+            run.tick(n);
+            const auto sample=read_multi(run);
+            const auto report=run.report();
+            require(same(sample,read_multi(run)) && same(report,run.report()),"multi: repeat read");
+            multi_oracle(c,n,sample,report,initial.state);
+            for (unsigned id=0;id<3;++id) {
+                if (c.skipped(id,n)) {
+                    require(same(sample.status[id],prev.status[id]) &&
+                            sample.permissions[id][4]==prev.permissions[id][4],
+                            "multi: missed tick did not retain status");
+                }
+            }
+            if (!c.mixed && !equal_reference.empty()) {
+                // All six insertion permutations have the same complete
+                // observed state before the next dispatch; not merely the
+                // same multiset of statuses or the same count.
+                if (n>=330 && n<=350) {
+                    require(same(sample,equal_reference[n-1]) &&
+                            same(report,equal_reports[n-1]),"multi: projected histories not equal");
+                    ++shared_prefix; ++shared_reports;
+                }
+                if (n==351) {
+                    const bool same_middle=c.order[1]==1; // ABC reference
+                    require(same(sample,equal_reference[n-1])==same_middle &&
+                            same(report,equal_reports[n-1]),"multi: successor identity not observable");
+                }
+                if (n>=352)
+                    require(same(sample,equal_reference[n-1]) &&
+                            same(report,equal_reports[n-1]),"multi: equal cases did not reconverge");
+            }
+            if (c.mixed && !mixed_reference.empty()) {
+                if (n>=330 && n<=350) {
+                    require(same(sample,mixed_reference[n-1]) &&
+                            same(report,mixed_reports[n-1]),"multi: mixed input histories not projection-equal");
+                    ++mixed_shared;
+                }
+                if (n==361) {
+                    require(sample.permissions!=mixed_reference[n-1].permissions &&
+                            same(report,mixed_reports[n-1]),"multi: missed tick did not change permission");
+                    ++mixed_masks;
+                }
+            }
+            if (!c.mixed && n==351) {
+                const auto skipped=c.order[1];
+                require(sample.active==1 && sample.status[skipped].phase[0]==DoorPhase::Closing,
+                        "multi: wrong surviving door");
+                ++middle_outcomes[skipped];
+            }
+            if (n==350 || n==351 || n==352 ||
+                (c.mixed && (n==361 || n==362 || n==400 || n==401 || n==402 || n==403)))
+                multi_print(c,n,sample);
+            samples.push_back(sample); reports.push_back(report);
+            prev=sample;
+        }
+        for (unsigned target=1;target<=multi_ticks;++target) {
+            MultiDoorRun bound(c.mixed,true),plain(c.mixed,false);
+            bound.setup(c.order); plain.setup(c.order);
+            for (unsigned n=1;n<=target;++n) { bound.tick(n); plain.tick(n); }
+            require(same(samples[target-1],read_multi(bound)) &&
+                    same(reports[target-1],bound.report()) &&
+                    same(samples[target-1],read_multi(plain)),
+                    multi_label(c)+": independent prefix differs at "+std::to_string(target));
+        }
+        if (equal_reference.empty()) {
+            equal_reference=samples; equal_reports=reports;
+            // Deliberately mutate only local samples, not the native run.
+            auto changed=samples[350];
+            std::swap(changed.status[0],changed.status[1]);
+            require(!same(changed,samples[350]),"multi: comparator lost stable door identity");
+            changed=samples[350]; ++changed.status[2].time;
+            require(!same(changed,samples[350]),"multi: comparator missed third-door timer");
+            changed=samples[350]; changed.permissions[2][4]=!changed.permissions[2][4];
+            require(!same(changed,samples[350]),"multi: comparator missed later portal");
+            changed=samples[350]; ++changed.active;
+            require(!same(changed,samples[350]),"multi: comparator missed active count");
+            changed=samples[301]; std::swap(changed.cues[0],changed.cues[2]);
+            require(!same(changed,samples[301]),"multi: comparator missed cue order");
+        }
+        if (c.mixed && mixed_reference.empty()) {
+            mixed_reference=samples; mixed_reports=reports;
+        }
+        run.flight.Reset();
+        require(same(initial,read_multi(run)) && same(initial_report,run.report()),
+                "multi: reset did not return to pre-trigger state");
+        std::cout<<multi_label(c)<<": "<<multi_ticks<<" bound and "<<multi_ticks
+                 <<" unbound prefix comparisons, repeat-read and reset passed"<<std::endl;
+    }
+    require(middle_outcomes==std::array<unsigned,3>{2,2,2} &&
+            shared_prefix==105 && shared_reports==105 && mixed_shared==42 && mixed_masks==2,
+            "multi: missing permutation control");
+    std::cout<<"multi: six equal permutations, three middle identities; "<<shared_prefix
+             <<" matching cross-history state/report endpoints before divergence; "<<mixed_shared
+             <<" matching mixed endpoints, "<<mixed_masks
+             <<" different mixed masks at tick 361; five mutations passed"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -906,6 +1222,7 @@ int main()
         corridor_noninterference();
         door_noninterference();
         closing_noninterference();
+        multi_noninterference();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
