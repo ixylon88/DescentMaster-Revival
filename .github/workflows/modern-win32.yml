@@ -204,6 +204,7 @@ jobs:
           python3 modern/tools/verify_d1_multiplayer_drop_contracts.py
           python3 modern/tools/verify_d1_single_player_transitions.py
           python3 modern/tools/verify_d1_world_state_restore.py
+          python3 modern/tools/verify_d1_player_restore_contracts.py
           python3 modern/tools/verify_d1_saved_points.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/inspect_d1_corner_masks.py /tmp/dms-d1-point.so --self-test
           python3 modern/tools/verify_d1_archive_positions.py --self-test
