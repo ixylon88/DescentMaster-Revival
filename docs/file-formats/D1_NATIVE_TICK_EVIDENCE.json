@@ -1,7 +1,7 @@
 {
   "repository": "ixylon88/Descent-Win64",
   "revision": "168901a8c828b7778c2eca6bf529c2859a42b497",
-  "scope": "Portable DescentCore source graph and quoted-include dependencies; no engine binaries or assets",
+  "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture and movement report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
     "src/core/d1_collision.cpp",
@@ -72,20 +72,20 @@
       "sha": "695e150c64873b5270354603ac370eaea13dc0be"
     },
     {
-      "path": "src/core/d1_death_effects.cpp",
-      "sha": "668e1caf000ea829973aab86b7f09d080d96ff6d"
-    },
-    {
-      "path": "src/core/d1_death_effects.h",
-      "sha": "a69bdc7dfacd8b2a1eb9159065d48364de3507e2"
-    },
-    {
       "path": "src/core/d1_death.cpp",
       "sha": "5dbbba5629703c2d35558d907c22c10d2d8d8603"
     },
     {
       "path": "src/core/d1_death.h",
       "sha": "1c586b520b28a7e09d3655d19cbc33b692eb1a86"
+    },
+    {
+      "path": "src/core/d1_death_effects.cpp",
+      "sha": "668e1caf000ea829973aab86b7f09d080d96ff6d"
+    },
+    {
+      "path": "src/core/d1_death_effects.h",
+      "sha": "a69bdc7dfacd8b2a1eb9159065d48364de3507e2"
     },
     {
       "path": "src/core/d1_doors.cpp",
@@ -354,6 +354,14 @@
     {
       "path": "src/core/ship_movement.h",
       "sha": "9ecae8a2c8da88f0e03526934a514c379b240b3c"
+    },
+    {
+      "path": "src/scene/movement_report.h",
+      "sha": "41198d24c019f9e8b012766834a8b8e530d521d7"
+    },
+    {
+      "path": "tests/collision_fixtures.h",
+      "sha": "85f59a58d791c275d4e591fe2d4fd99549f386ed"
     }
   ]
 }
