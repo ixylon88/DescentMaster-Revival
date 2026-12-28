@@ -30,12 +30,15 @@ def validate_manifest(manifest):
         raise ValueError("duplicate blob path")
     for entry in manifest["blobs"]:
         path = entry["path"]
-        if not (path == "CMakeLists.txt" or re.fullmatch(r"src/core/[a-zA-Z0-9_]+\.(?:cpp|h)", path)):
+        if not (path in {"CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h"}
+                or re.fullmatch(r"src/core/[a-zA-Z0-9_]+\.(?:cpp|h)", path)):
             raise ValueError("unexpected evidence path: " + path)
         if not re.fullmatch(r"[a-f0-9]{40}", entry["sha"]):
             raise ValueError("invalid Git blob ID")
     cpp = sorted(p for p in paths if p.endswith(".cpp"))
-    if cpp != manifest["sources"] or "CMakeLists.txt" not in paths:
+    if cpp != manifest["sources"] or not {
+            "CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h"
+            }.issubset(paths):
         raise ValueError("compile graph does not match manifest")
     return paths
 
@@ -78,7 +81,7 @@ def run():
         print(f"{len(manifest['blobs'])} exact Win64 blobs verified; {len(manifest['sources'])} core sources", flush=True)
         if args.check_only:
             return
-        flags = ["-std=c++17", "-O2", "-I", str(copied / "src")]
+        flags = ["-std=c++17", "-O2", "-I", str(copied / "src"), "-I", str(copied / "tests")]
         if args.sanitize:
             flags += ["-fsanitize=undefined", "-fno-sanitize-recover=all"]
         subprocess.run([args.cxx, "--version"], check=True)
