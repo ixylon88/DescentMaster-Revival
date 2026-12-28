@@ -7,6 +7,13 @@ RobotSight tests did not dispatch an AI decision. This experiment
 uses the actual ordinary FlightSimulation tick with a bound D1Laser,
 D1Pickups and a live ordinary robot. No production modification.
 
+> This report refers to the package-33 checkpoint boundary and manifest at
+> [the merged #320 revision](https://github.com/ixylon88/DescentMaster-Revival/blob/d6ad632d55e7f3be24186e8ccf229450e5aa9ef5/docs/file-formats/D1_NATIVE_TICK_EVIDENCE.json).
+> The subsequent package-34 scope and retested observer are documented in
+> [the alert and slot witness](D1_NATIVE_AI_ALERT_SLOT_OBSERVER.md).
+> Moving doors are now supported by the limited Win64 checkpoint; active AI
+> robots remain excluded.
+
 ## Evidence and reached phase
 
 DMR base bdea31d7db37be0d1b9c7d2815e75a30ba323215 (dev identical at
