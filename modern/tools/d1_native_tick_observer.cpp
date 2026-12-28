@@ -5,6 +5,7 @@
 #include "scene/movement_report.h"
 #include "app/wall_action_report.h"
 
+#include <algorithm>
 #include <array>
 #include <utility>
 #include <cstdint>
@@ -405,10 +406,12 @@ struct DoorRun {
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
     std::shared_ptr<descent::app::DoorActionReport> actions;
 
-    DoorRun(bool locked, bool bind) :
+    DoorRun(bool locked, bool bind) : DoorRun(locked,bind,door_start()) {}
+
+    DoorRun(bool locked, bool bind, FlightState start) :
         world(door_world()),
         doors(std::make_shared<D1Doors>(std::vector<DoorDefinition>{automatic_door(locked)},*world)),
-        flight(door_start(),{3*one,one/16,12*one,one/4,0},world,5*one,false,doors)
+        flight(start,{3*one,one/16,12*one,one/4,0},world,5*one,false,doors)
     {
         if (bind) {
             movement=descent::scene::ObserveShipMovement(flight);
@@ -662,6 +665,237 @@ void door_noninterference()
     }
 }
 
+enum class ClosingCase { EarlyObstruction, LateObstruction, ReverseFull, ReverseDrained };
+
+bool reversal_case(ClosingCase scenario)
+{
+    return scenario==ClosingCase::ReverseFull || scenario==ClosingCase::ReverseDrained;
+}
+
+FlightState closing_start(ClosingCase scenario)
+{
+    FlightState start{};
+    start.position={0,0,(reversal_case(scenario)?30:14)*one};
+    start.segment=reversal_case(scenario)?1:0;
+    return start;
+}
+
+void closing_setup(DoorRun& run)
+{
+    require(run.doors->Trigger(0,4),"fixture trigger not admitted");
+}
+
+void closing_tick(DoorRun& run,ClosingCase scenario,unsigned n)
+{
+    FlightAxes input{};
+    if (reversal_case(scenario)) {
+        if (n>=332 && n<=345) input.forward=-1;
+        if (scenario==ClosingCase::ReverseDrained && n==60) run.doors->ClearSounds();
+    } else {
+        const unsigned pulse=scenario==ClosingCase::EarlyObstruction?100:304;
+        if (n>=pulse && n<pulse+4) input.forward=1;
+        if (n>=330 && n<336) input.forward=-1;
+    }
+    const auto before=run.flight.Ticks();
+    run.flight.Advance(input,elapsed_at(n)-elapsed_at(n-1));
+    require(before==n-1 && run.flight.Ticks()==n,"closing: not exactly one tick");
+}
+
+// Raw clock oracle, independent of the public door elapsed field.
+constexpr Timestamp closing_clock(unsigned n) { return Timestamp(n)*one/60; }
+
+struct ClosingMilestones {
+    const char* label;
+    unsigned freeze_first,freeze_last,cue,blocked,retired;
+};
+
+ClosingMilestones milestones(ClosingCase scenario)
+{
+    switch (scenario) {
+        case ClosingCase::EarlyObstruction: return {"early obstruction",302,342,343,372,392};
+        case ClosingCase::LateObstruction: return {"late obstruction",310,341,302,363,383};
+        case ClosingCase::ReverseFull: return {"back contact/full cue queue",0,0,302,331,0};
+        case ClosingCase::ReverseDrained: return {"back contact/drained cue queue",0,0,302,331,0};
+    }
+    throw std::logic_error("unknown closing fixture");
+}
+
+bool same_except_cues(DoorSample a,DoorSample b)
+{
+    a.cues.clear(); b.cues.clear(); // Local copies, not the native queue.
+    return same(a,b);
+}
+
+bool expected_poke(const DoorSample& sample)
+{
+    // One planar portal z=20, radius five and raw plane tolerance 250.
+    // The test ship stays in one of these two local segments.
+    const auto z=sample.state.ship.position[2];
+    return sample.state.ship.segment==0 ? z>15*one+250 : z<25*one-250;
+}
+
+void closing_oracle(const DoorRun& run,ClosingCase scenario,const ClosingMilestones& m,
+                    unsigned n,const DoorSample& prev,const DoorSample& curr,
+                    const DoorReportSample& previous_report,const DoorReportSample& report)
+{
+    const bool reverse=reversal_case(scenario);
+    const int segment=reverse?1:0;
+    require(curr.state.tick==n && curr.state.time==closing_clock(n) &&
+            curr.state.ship.segment==segment && !report.rejected,"closing: clock, segment or rejection");
+    require(curr.state.ship.position[0]==0 && curr.state.ship.position[1]==0,
+            "closing: left axial geometry");
+    const bool native_poke=run.world->SpherePokes(curr.state.ship.position,segment,reverse?5:4,5*one);
+    require(native_poke==expected_poke(curr),"closing: independent planar obstruction predicate");
+    const auto q=one/6;
+    const auto t=closing_clock(n);
+    auto elapsed=t;
+    auto front=DoorPhase::Opening, back=front;
+    int frame=static_cast<int>(t/q);
+    bool clear=frame>3, active=true;
+    unsigned owner=0;
+    if (n>=50 && n<=300) {
+        front=back=DoorPhase::Waiting; frame=5; clear=true;
+    } else if (n>=301) {
+        const auto cap=m.retired?std::min(n,m.retired):n;
+        elapsed=closing_clock(cap)-closing_clock(301);
+        if (m.freeze_first && n>=m.freeze_first)
+            elapsed-=closing_clock(std::min(n,m.freeze_last))-closing_clock(m.freeze_first-1);
+        frame=5-static_cast<int>(elapsed/q);
+        front=DoorPhase::Closing;
+        back=n<m.cue?DoorPhase::Waiting:DoorPhase::Closing;
+        clear=frame>=3;
+        if (m.retired && n>=m.retired) {
+            front=back=DoorPhase::Closed; frame=0; active=false;
+        }
+        if (reverse && n>=345) {
+            // Door advancement precedes the contact on tick 345.
+            // Retain the current closing image on the contact tick; then
+            // integrate the complementary clock on later opening ticks.
+            const auto closed_time=closing_clock(345)-closing_clock(301);
+            elapsed=one-closed_time+t-closing_clock(345);
+            owner=1;
+            frame=n==345?5-static_cast<int>(closed_time/q):static_cast<int>(elapsed/q);
+            front=back=n>=379?DoorPhase::Waiting:DoorPhase::Opening;
+            frame=std::min(frame,5);
+            clear=frame>3;
+        }
+    }
+    require(curr.status.phase[0]==front && curr.status.phase[1]==back &&
+            curr.status.time==elapsed && curr.status.frame==frame &&
+            curr.status.front==owner && curr.status.hit_points==0 &&
+            curr.active==std::size_t(active) && passable(curr)==clear,
+            "closing: independent phase/time/frame/permission/owner oracle at "+std::to_string(n));
+    require(curr.status.flags[0]==(clear?18:16) && curr.status.flags[1]==(clear?18:16),
+            "closing: flags");
+    const unsigned contacts=reverse?(n>=346?2u:n>=345?1u:0u):0u;
+    const unsigned activations=reverse && n>=345?2u:1u;
+    require(report.contacts==contacts && report.activations==activations,
+            "closing: reached wall contact and activation counts");
+    // Only the pre-movement geometry can block this tick's closing owner.
+    const bool was_closing=prev.status.phase[prev.status.front]==DoorPhase::Closing;
+    const bool frozen=m.freeze_first && n>=m.freeze_first && n<=m.freeze_last;
+    if (was_closing) {
+        require(expected_poke(prev)==frozen,"closing: pre-movement predicate/interval");
+        if (frozen) {
+            require(same(prev.status,curr.status) && prev.permissions==curr.permissions &&
+                    prev.active==curr.active && prev.cues.size()==curr.cues.size() &&
+                    same(previous_report,report),"blocked closing changed owner or report");
+            for (std::size_t i=0;i<prev.cues.size();++i)
+                require(same(prev.cues[i],curr.cues[i]),"blocked closing changed a pending cue");
+        }
+    }
+    const bool drained=scenario==ClosingCase::ReverseDrained;
+    std::vector<DoorSound> expected;
+    if (!drained || n<60) expected.push_back({{0,4,16,1},15,true});
+    if (n>=m.cue) expected.push_back({{0,4,16,1},16,false});
+    if (drained && n>=345) expected.push_back({{1,5,16,1},15,true});
+    require(curr.cues.size()==expected.size(),"closing: bounded cue count");
+    for (std::size_t i=0;i<expected.size();++i)
+        require(same(curr.cues[i],expected[i]),"closing: ordered cue identity");
+}
+
+void closing_noninterference()
+{
+    std::vector<DoorSample> full_queue_states;
+    std::vector<DoorReportSample> full_queue_reports;
+    for (const auto scenario : {ClosingCase::EarlyObstruction, ClosingCase::LateObstruction,
+                                ClosingCase::ReverseFull, ClosingCase::ReverseDrained}) {
+        const auto m=milestones(scenario);
+        DoorRun run(false,true,closing_start(scenario));
+        const auto initial=read_door(run);
+        const auto initial_report=read_door_report(run);
+        closing_setup(run);
+        auto prev=read_door(run); auto pr=read_door_report(run);
+        require(prev.active==1 && prev.status.time==0 && prev.status.phase[0]==DoorPhase::Opening &&
+                prev.status.phase[1]==DoorPhase::Opening && !passable(prev) &&
+                prev.cues.size()==1 && pr.activations==1 && !pr.contacts && !pr.rejected,
+                "closing: trigger setup");
+        std::vector<DoorSample> states;
+        std::vector<DoorReportSample> reports;
+        unsigned frozen_count=0, poke_entry=0,poke_exit=0;
+        for (unsigned n=1;n<=door_count;++n) {
+            closing_tick(run,scenario,n);
+            const auto curr=read_door(run); const auto r=read_door_report(run);
+            require(same(curr,read_door(run)) && same(r,read_door_report(run)),
+                    "closing: repeat read");
+            closing_oracle(run,scenario,m,n,prev,curr,pr,r);
+            if (m.freeze_first && n>=m.freeze_first && n<=m.freeze_last) ++frozen_count;
+            if (expected_poke(curr) && !expected_poke(prev)) {
+                require(!poke_entry,"multiple obstruction entries"); poke_entry=n;
+            }
+            if (!expected_poke(curr) && expected_poke(prev)) {
+                require(!poke_exit,"multiple obstruction exits"); poke_exit=n;
+            }
+            if (scenario==ClosingCase::ReverseDrained) {
+                require(same_except_cues(curr,full_queue_states.at(n-1)) &&
+                        same(r,full_queue_reports.at(n-1)),"cue consumption changed other projected state");
+            }
+            if (n==301 || n==m.freeze_first || n==m.freeze_last || n==m.cue ||
+                    n==m.blocked || n==m.retired || (reversal_case(scenario) && (n==345 || n==369 || n==379))) {
+                std::cout<<m.label<<" tick "<<n<<" raw time "<<curr.status.time
+                         <<" previous "<<prev.status.time<<" raw z "<<curr.state.ship.position[2]
+                         <<" phase "<<int(curr.status.phase[0])<<"/"<<int(curr.status.phase[1])
+                         <<" frame "<<curr.status.frame<<" front "<<curr.status.front
+                         <<" permission "<<passable(curr)<<" cues "<<curr.cues.size()
+                         <<" contacts "<<r.contacts<<" activations "<<r.activations<<std::endl;
+            }
+            states.push_back(curr); reports.push_back(r); prev=curr; pr=r;
+        }
+        if (m.freeze_first) {
+            require(frozen_count==m.freeze_last-m.freeze_first+1 && poke_entry>0 &&
+                    poke_exit==m.freeze_last && poke_entry<m.freeze_first &&
+                    !pr.contacts && pr.activations==1 && !prev.active,
+                    "obstruction interval or actual retirement not reached");
+            if (scenario==ClosingCase::EarlyObstruction) require(poke_entry<301,"early entry not reached");
+            else require(poke_entry+1==m.freeze_first && states[m.freeze_first-1].status.time>0,
+                         "mid-close entry not reached");
+        } else {
+            require(!poke_entry && !poke_exit && !frozen_count && pr.contacts==2 &&
+                    pr.activations==2 && prev.active==1,"reversal without obstruction not reached");
+        }
+        for (unsigned target=1;target<=door_count;++target) {
+            DoorRun bound(false,true,closing_start(scenario)), plain(false,false,closing_start(scenario));
+            closing_setup(bound); closing_setup(plain);
+            for (unsigned n=1;n<=target;++n) {
+                closing_tick(bound,scenario,n); closing_tick(plain,scenario,n);
+            }
+            require(same(states[target-1],read_door(bound)) &&
+                    same(reports[target-1],read_door_report(bound)) &&
+                    same(states[target-1],read_door(plain)),
+                    std::string(m.label)+": independent prefix differs at "+std::to_string(target));
+        }
+        if (scenario==ClosingCase::ReverseFull) {
+            full_queue_states=states; full_queue_reports=reports;
+        }
+        run.flight.Reset();
+        require(same(initial,read_door(run)) && same(initial_report,read_door_report(run)),
+                "closing: public reset did not restore pre-trigger epoch");
+        std::cout<<m.label<<": "<<frozen_count<<" frozen ticks, poke entry "<<poke_entry
+                 <<", exit "<<poke_exit<<", "<<door_count<<" bound and "<<door_count
+                 <<" unbound prefix comparisons, repeat-read and reset passed"<<std::endl;
+    }
+}
+
 } // namespace
 
 int main()
@@ -671,6 +905,7 @@ int main()
         noninterference();
         corridor_noninterference();
         door_noninterference();
+        closing_noninterference();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
