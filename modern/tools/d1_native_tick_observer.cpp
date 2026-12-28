@@ -900,11 +900,12 @@ void closing_noninterference()
 using DoorOrder = std::array<unsigned,3>;
 constexpr unsigned multi_ticks=420;
 
-std::shared_ptr<D1Collision> multi_world()
+std::shared_ptr<D1Collision> multi_world(bool distant=false)
 {
     collision_fixture::Corridor corridor(4);
     for (unsigned id=0;id<3;++id)
         corridor.segments[id].walls[4]=corridor.segments[id+1].walls[5]=true;
+    if (distant) for (auto& vertex:corridor.vertices) vertex[2]*=3;
     return corridor.Build();
 }
 
@@ -923,17 +924,61 @@ std::vector<DoorDefinition> multi_definitions(bool mixed)
     return result;
 }
 
+// The synthetic guard has no weapon or animation resource. It can execute
+// normal awareness/decision code, but cannot move or fire in this fixture.
+enum class RobotFixture { None, Near, NearBoundary, Distant, Disabled };
+using namespace descent::gameplay;
+
+FlightState robot_pilot(RobotFixture fixture)
+{
+    FlightState ship{};
+    ship.segment=1;
+    ship.position={0,0,(fixture==RobotFixture::Distant?120:40)*one};
+    return ship;
+}
+
+std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
+    const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
+    const std::shared_ptr<D1Pickups>& pickups)
+{
+    if (fixture==RobotFixture::None) return {};
+    LaserDefinition definition;
+    definition.wait=one/4; definition.radius=one/4; definition.length=one;
+    definition.lifetime=one; definition.speed.fill(20*one);
+    std::array<LaserDefinition,4> definitions;
+    definitions.fill(definition);
+    auto laser=std::make_shared<D1Laser>(definitions,std::array<descent::math::FixedVector,8>{},world,pickups,doors);
+    HomingRobot guard;
+    guard.segment=0; guard.position=world->Center(0);
+    guard.radius=2*one; guard.strength=100*one;
+    guard.death_clip=0; guard.death_time=one/2;
+    guard.behavior=RobotBehavior::Still;
+    RobotSkill skill; skill.turn_time=one;
+    // At 120 units use the strict FOV boundary to isolate nonurgent
+    // geometric observations (visibility 1) from acquisition/urgency.
+    skill.field_of_view=(fixture==RobotFixture::Distant || fixture==RobotFixture::NearBoundary)?one:one/2;
+    guard.skills.fill(skill);
+    laser->BindRobots({guard});
+    laser->SetRobotControls({fixture!=RobotFixture::Disabled,false,nullptr});
+    return laser;
+}
+
 struct MultiDoorRun {
     const std::shared_ptr<D1Collision> world;
     const std::shared_ptr<D1Doors> doors;
+    const std::shared_ptr<D1Pickups> pickups;
+    const std::shared_ptr<D1Laser> laser;
     FlightSimulation flight;
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
     std::shared_ptr<descent::app::DoorActionReport> actions;
 
-    MultiDoorRun(bool mixed,bool bind,FlightState start={}) :
-        world(multi_world()),
+    MultiDoorRun(bool mixed,bool bind,FlightState start={},RobotFixture fixture=RobotFixture::None) :
+        world(multi_world(fixture==RobotFixture::Distant)),
         doors(std::make_shared<D1Doors>(multi_definitions(mixed),*world)),
-        flight(start, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors)
+        pickups(fixture==RobotFixture::None?nullptr:std::make_shared<D1Pickups>(std::vector<PickupDefinition>{})),
+        laser(guard_laser(fixture,world,doors,pickups)),
+        flight(start, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors,
+               nullptr,nullptr,nullptr,pickups,laser)
     {
         if (bind) {
             movement=descent::scene::ObserveShipMovement(flight);
@@ -1433,6 +1478,221 @@ void moving_portal_consumers()
     }
 }
 
+struct GuardSample {
+    MultiDoorSample doors;
+    FlightState motion;
+    RobotAwareness ai;
+    RobotJoints joints;
+    descent::math::Fixed shields,energy,pilot_shields;
+    bool visible,exploding,geometric_clear;
+    std::size_t bolts;
+};
+
+GuardSample read_guard(const MultiDoorRun& run)
+{
+    require(run.laser && run.laser->RobotSlots()==1,"guard: slot identity");
+    const auto& player=run.pickups->Player();
+    require(!player.dead && !player.ghost && !player.endlevel && !player.flags &&
+            !run.laser->CloakSearch().Active() && run.laser->Rendered().Count()==0,
+            "guard: unexpected pilot/renderer/cloak state");
+    const auto& ship=run.flight.State();
+    const auto& robot=run.laser->RobotMotion(0);
+    const std::vector<CollisionObject> contacts{{ship.position,5*one,ship.segment,true}};
+    const bool clear=run.world->RobotSight(robot.position,robot.segment,ship.position,
+        contacts,false,&run.doors->Permissions(),nullptr);
+    return {read_multi(run),robot,run.laser->Awareness(0),
+            run.laser->Joints(0),run.laser->RobotShields(0),player.energy,player.shields,
+            run.laser->RobotVisible(0),run.laser->RobotExploding(0),clear,run.laser->Bolts().size()};
+}
+
+bool same(const RobotAwareness& a,const RobotAwareness& b)
+{
+    return a.intent==b.intent && a.path.segments==b.path.segments &&
+        a.path.points==b.path.points && a.path.count==b.path.count &&
+        a.path.index==b.path.index && a.path.direction==b.path.direction &&
+        a.path.submode==b.path.submode && a.pursuit==b.pursuit &&
+        a.goal_side==b.goal_side && a.visibility==b.visibility &&
+        a.previous_visibility==b.previous_visibility && a.since_check==b.since_check &&
+        a.memory==b.memory && a.alert==b.alert && a.last_seen==b.last_seen &&
+        a.skip==b.skip && a.pursuing==b.pursuing && a.danger_shot==b.danger_shot &&
+        a.next_fire==b.next_fire && a.gun==b.gun && a.rapid==b.rapid && a.stimulus==b.stimulus;
+}
+
+bool same(const GuardSample& a,const GuardSample& b)
+{
+    return same(a.doors,b.doors) && same(Sample{0,0,a.motion},Sample{0,0,b.motion}) &&
+        same(a.ai,b.ai) && a.joints.angles==b.joints.angles && a.joints.goals==b.joints.goals &&
+        a.joints.rates==b.joints.rates && a.joints.current==b.joints.current &&
+        a.joints.goal==b.joints.goal && a.shields==b.shields && a.energy==b.energy &&
+        a.pilot_shields==b.pilot_shields && a.visible==b.visible &&
+        a.exploding==b.exploding && a.geometric_clear==b.geometric_clear && a.bolts==b.bolts;
+}
+
+void print_guard(const char* label,const MultiCase& c,unsigned n,const GuardSample& s)
+{
+    const auto& ai=s.ai;
+    std::cout<<"guard "<<label<<" "<<multi_label(c)<<" tick "<<n
+             <<" mask "<<s.doors.permissions[0][4]<<" geometry "<<s.geometric_clear<<" visibility "<<ai.visibility
+             <<"/"<<ai.previous_visibility<<" since "<<ai.since_check
+             <<" memory "<<ai.memory<<" alert "<<ai.alert<<" stimulus "<<int(ai.stimulus)
+             <<" intent "<<int(ai.intent)<<" joints "<<int(s.joints.current)<<"/"<<int(s.joints.goal)
+             <<" seen-z "<<ai.last_seen[2]<<" next-fire "<<ai.next_fire<<std::endl;
+}
+
+void scheduled_guard_consumers()
+{
+    const std::array<MultiCase,3> cases{{
+        {"mixed-",true,{1,0,2},{402,351,401},{{{351,0},{0,0},{0,0}}}},
+        {"mixed-",true,{0,1,2},{401,351,403},{{{0,0},{0,0},{351,401}}}},
+        {"mixed-",true,{0,2,1},{401,351,402},{{{0,0},{0,0},{401,0}}}}
+    }};
+    for (const auto fixture:{RobotFixture::Near,RobotFixture::NearBoundary,RobotFixture::Distant,RobotFixture::Disabled}) {
+        const auto label=fixture==RobotFixture::Near?"near":fixture==RobotFixture::NearBoundary?"near-boundary":fixture==RobotFixture::Distant?"distant":"disabled";
+        for (const auto& c:cases) {
+            if (fixture==RobotFixture::Disabled && c.order!=cases[0].order) continue;
+            const auto start=robot_pilot(fixture);
+            MultiDoorRun run(true,true,start,fixture);
+            const auto initial=read_guard(run);
+            const auto initial_report=run.report();
+            run.setup(c.order);
+            std::vector<GuardSample> samples;
+            std::vector<DoorReportSample> reports;
+            unsigned last_seen=0,visits=0;
+            unsigned mutations=0;
+            for (unsigned n=1;n<=multi_ticks;++n) {
+                run.tick(n);
+                const auto sample=read_guard(run);
+                const auto report=run.report();
+                require(same(sample,read_guard(run)) && same(report,run.report()),"guard: repeat read");
+                multi_oracle(c,n,sample.doors,report,initial.doors.state);
+                require(sample.motion.position==initial.motion.position &&
+                        sample.motion.velocity==initial.motion.velocity &&
+                        sample.motion.segment==0 &&
+                        !run.laser->RobotBlocksDoor(DoorSide{0,4,16,1}) &&
+                        sample.shields==initial.shields && sample.pilot_shields==initial.pilot_shields &&
+                        sample.energy==initial.energy && sample.visible && !sample.exploding && !sample.bolts,
+                        "guard: movement/contact/fire or obstruction contaminated fixture");
+                require(sample.geometric_clear==sample.doors.permissions[0][4],
+                        "guard: actual direct geometry differs from independent mask");
+                const auto& ai=sample.ai;
+                require(ai.pursuit==PursuitMode::Direct && !ai.pursuing && !ai.path.count &&
+                        !ai.path.index && !ai.skip && !ai.danger_shot && !ai.gun && !ai.rapid,
+                        "guard: unexpected path/skip or weapon action");
+                if (fixture==RobotFixture::Near) {
+                    if (sample.geometric_clear) last_seen=n;
+                    const auto memory=last_seen?8*one-(closing_clock(n)-closing_clock(last_seen)):0;
+                    require(ai.since_check==0 && ai.next_fire==-closing_clock(n) &&
+                            ai.visibility==(sample.geometric_clear?2:0) &&
+                            ai.previous_visibility==ai.visibility && ai.memory==memory &&
+                            ai.last_seen==(last_seen?start.position:FixedVector{}) &&
+                            ai.intent==(sample.geometric_clear?RobotIntent::Watch:RobotIntent::Idle),
+                            "guard: near sight/memory decision oracle");
+                    // The initial wake and closing anchors have Fire/Fire;
+                    // transient logical pose can change on alert decay.
+                    if (n==80 || n==360 || n==361 || n==362)
+                        require(sample.joints.current==RobotAction::Fire &&
+                                sample.joints.goal==RobotAction::Fire,
+                                "guard: near logical wake/closing pose");
+                    if (n==360 || n==361 || n==362) {
+                        require(ai.stimulus==RobotAlert::Contact &&
+                                ai.alert==(n==360?88473:n==361?87381:86289),
+                                "guard: near separate alert clock");
+                    }
+                    if (n==362 && c.order==cases[0].order) {
+                        auto changed=sample; changed.ai.visibility=2;
+                        require(!same(sample,changed),"guard: missed visibility"); ++mutations;
+                        changed=sample; changed.ai.previous_visibility=2;
+                        require(!same(sample,changed),"guard: missed previous visibility"); ++mutations;
+                        changed=sample; changed.ai.memory=522104;
+                        require(!same(sample,changed),"guard: missed memory"); ++mutations;
+                        changed=sample; changed.ai.last_seen={};
+                        require(!same(sample,changed),"guard: missed last seen"); ++mutations;
+                        changed=sample; changed.ai.intent=RobotIntent::Watch;
+                        require(!same(sample,changed),"guard: missed intent"); ++mutations;
+                        changed=sample; changed.joints.goal=RobotAction::Rest;
+                        require(!same(sample,changed),"guard: missed goal"); ++mutations;
+                    }
+                } else if (fixture==RobotFixture::NearBoundary) {
+                    require(ai.since_check==0 && ai.next_fire==-closing_clock(n) &&
+                            ai.visibility==(sample.geometric_clear?1:0) &&
+                            ai.previous_visibility==ai.visibility && !ai.memory &&
+                            ai.last_seen==FixedVector{} && ai.stimulus==RobotAlert::None && !ai.alert &&
+                            ai.intent==(sample.geometric_clear?RobotIntent::Watch:RobotIntent::Idle),
+                            "guard: near matched field-of-view control");
+                } else if (fixture==RobotFixture::Distant) {
+                    // Slot zero: strict > 0.5 s, and fixed 60 Hz. Each
+                    // visit is 31 ticks apart; no stimulus bypass exists.
+                    const unsigned last_visit=(n/31)*31;
+                    const bool visited=last_visit==n;
+                    if (visited) ++visits;
+                    const bool seen=last_visit && (visited?sample.geometric_clear:
+                        samples.at(last_visit-1).geometric_clear);
+                    require(ai.since_check==closing_clock(n)-closing_clock(last_visit) &&
+                            ai.next_fire==-closing_clock(n) && ai.visibility==(seen?1:0) &&
+                            ai.previous_visibility==ai.visibility && ai.memory==0 &&
+                            ai.last_seen==FixedVector{} && ai.stimulus==RobotAlert::None &&
+                            ai.alert==0 && ai.intent==(seen?RobotIntent::Watch:RobotIntent::Idle),
+                            "guard: distant retained observation/clock oracle");
+                    if (n==361 && c.order==cases[1].order) {
+                        auto changed=sample; changed.ai.since_check=0;
+                        require(!same(sample,changed),"guard: missed visit clock"); ++mutations;
+                        changed=sample; changed.ai.next_fire=0;
+                        require(!same(sample,changed),"guard: missed fire clock"); ++mutations;
+                        changed=sample; changed.geometric_clear=true;
+                        require(!same(sample,changed),"guard: missed actual geometry"); ++mutations;
+                    }
+                } else {
+                    require(same(ai,initial.ai) && sample.joints.current==initial.joints.current &&
+                            sample.joints.goal==initial.joints.goal,
+                            "guard: disabled AI did not remain inactive");
+                }
+                if (n==1 || n==31 || n==62 || n==80 || n==81 || n==93 || n==341 ||
+                    n==360 || n==361 || n==362 || n==363 || n==371 || n==372 || n==420)
+                    print_guard(label,c,n,sample);
+                samples.push_back(sample); reports.push_back(report);
+            }
+            if (fixture==RobotFixture::Near) {
+                require(last_seen==(c.order==cases[0].order?361u:360u) &&
+                        samples[79].ai.memory==8*one && samples[79].ai.stimulus==RobotAlert::Contact &&
+                        samples[361].ai.memory==(c.order==cases[0].order?523196:522104) &&
+                        samples[419].ai.memory==(c.order==cases[0].order?459844:458752),
+                        "guard: close transition or retained memory not reached");
+            }
+            if (fixture==RobotFixture::NearBoundary) {
+                require(samples[79].ai.visibility==1 &&
+                        samples[360].ai.visibility==(c.order==cases[0].order?1:0) &&
+                        samples[361].ai.visibility==0,
+                        "guard: matched near visibility transition not reached");
+            }
+            if (fixture==RobotFixture::Distant) {
+                require(visits==13 && samples[79].ai.visibility==0 && samples[92].ai.visibility==1 &&
+                        samples[360].ai.visibility==1 && samples[361].ai.visibility==1 &&
+                        samples[370].ai.since_check==one/2 && samples[370].ai.visibility==1 &&
+                        samples[371].ai.since_check==0 && samples[371].ai.visibility==0,
+                        "guard: strict time boundary not reached");
+            }
+            const unsigned expected_mutations=fixture==RobotFixture::Near && c.order==cases[0].order?6:
+                fixture==RobotFixture::Distant && c.order==cases[1].order?3:0;
+            require(mutations==expected_mutations,"guard: local mutation count");
+            for (unsigned target=1;target<=multi_ticks;++target) {
+                MultiDoorRun bound(true,true,start,fixture),plain(true,false,start,fixture);
+                bound.setup(c.order); plain.setup(c.order);
+                for (unsigned n=1;n<=target;++n) { bound.tick(n); plain.tick(n); }
+                require(same(samples[target-1],read_guard(bound)) &&
+                        same(reports[target-1],bound.report()) &&
+                        same(samples[target-1],read_guard(plain)),
+                        "guard: independent prefix mismatch");
+            }
+            run.flight.Reset();
+            require(same(initial,read_guard(run)) && same(initial_report,run.report()),"guard: reset");
+            std::cout<<"guard "<<label<<" "<<multi_label(c)<<": "<<multi_ticks
+                     <<" bound and unbound prefixes, "<<visits<<" distant visit anchors, "<<mutations
+                     <<" local mutations, repeat reads, reset passed"<<std::endl;
+        }
+    }
+}
+
+
 } // namespace
 
 int main()
@@ -1445,6 +1705,7 @@ int main()
         closing_noninterference();
         multi_noninterference();
         moving_portal_consumers();
+        scheduled_guard_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
