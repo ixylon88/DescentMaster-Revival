@@ -1,6 +1,6 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "2ae0d927d90aabe1115544387496e0088be4687f",
+  "revision": "3cc180609c4f3c17d262fc6ff8d24cb970ef2af5",
   "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
@@ -45,13 +45,14 @@
     "src/core/flight_checkpoint.cpp",
     "src/core/flight_physics.cpp",
     "src/core/flight_simulation.cpp",
+    "src/core/matcen_checkpoint.cpp",
     "src/core/pilot_controls.cpp",
     "src/core/ship_movement.cpp"
   ],
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "13203175fcee8751a0925cdcf3b2c9bf1b4cae4d"
+      "sha": "afb737dbfc0c00e8f212af7bb3a3c60dc0599d6f"
     },
     {
       "path": "src/app/wall_action_report.h",
@@ -171,7 +172,7 @@
     },
     {
       "path": "src/core/d1_laser.h",
-      "sha": "01a3e01ddcef6dbb000245fdc9d73ee13cbe05c3"
+      "sha": "42a471d9687eefe251cdca46d596c8a64b2561f6"
     },
     {
       "path": "src/core/d1_matcen.cpp",
@@ -179,7 +180,7 @@
     },
     {
       "path": "src/core/d1_matcen.h",
-      "sha": "92b878cb04ad5f46aee1be03e3dcbaefa7238782"
+      "sha": "53c3cbf95158e038d577bc7a3e0fba2b71da0017"
     },
     {
       "path": "src/core/d1_pickup_feedback.cpp",
@@ -255,7 +256,7 @@
     },
     {
       "path": "src/core/d1_robot_factory.cpp",
-      "sha": "4d55b3e378ebe705a79ea0aa384b011a853656fe"
+      "sha": "ae6ca975a84babc04c6b39923f5ba8bd377d23bc"
     },
     {
       "path": "src/core/d1_robot_fire.cpp",
@@ -335,11 +336,11 @@
     },
     {
       "path": "src/core/flight_checkpoint.cpp",
-      "sha": "ae7d061f617660969f5d1fd1d3a5ccf628ff99a1"
+      "sha": "7879477975008d7951b17be7a0ca4e1a1425753f"
     },
     {
       "path": "src/core/flight_checkpoint.h",
-      "sha": "e00eee317b3a1a5f901c4801930c188f4901d1b0"
+      "sha": "67ff2c1d9bf5e98caa522bb177174837caed27c3"
     },
     {
       "path": "src/core/flight_physics.cpp",
@@ -356,6 +357,10 @@
     {
       "path": "src/core/flight_simulation.h",
       "sha": "1657811d60ae9d7dd00302b8f379c27e06271cf4"
+    },
+    {
+      "path": "src/core/matcen_checkpoint.cpp",
+      "sha": "348b1b4a5cad334995e1bb23fe6a0ba9fe5cff21"
     },
     {
       "path": "src/core/pilot_controls.cpp",

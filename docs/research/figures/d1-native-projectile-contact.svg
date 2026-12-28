@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" role="img" aria-labelledby="title desc">
+<title id="title">Projektilkontakt und Lebensdauergrenze</title>
+<desc id="desc">Zwei lange Schussverläufe treffen in Tick zehn das Schiff, gewöhnlicher verschwindet, persistenter fliegt bis Tick 28 an die Wand. Zwei kurze radiale Schüsse mit Leben 1092 beziehungsweise 1091 erzeugen bei negativem Leben je zwei Effekte, bei exakt null ist Bewegung noch möglich.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 Z" fill="#46627d"/></marker>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:15px}.head{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.small{font-size:13px}.bold{font-weight:700}.panel{fill:#fff;stroke:#c3d0db}.blue{fill:#dcebf8;stroke:#8daecb}.green{fill:#dff2e7;stroke:#94c5ad}.grey{fill:#eff2f5;stroke:#bdc8d1}.yellow{fill:#fff0cb;stroke:#d9b866}.red{fill:#fbe6e4;stroke:#dea09b}.arrow{stroke:#46627d;stroke-width:2;fill:none;marker-end:url(#arrow)}</style></defs>
+<rect width="1040" height="620" rx="18" fill="#f3f6f9"/>
+<text x="26" y="34" class="head">Treffer, Weiterflug und EXP-02 · Ablauf an der Nullgrenze</text>
+<rect x="26" y="50" width="988" height="244" rx="12" class="panel"/>
+<text x="45" y="77" class="sub">Tatsächliche native Objekt- und Wandkontakte (Ticks)</text>
+<text x="45" y="106" class="bold">Gewöhnlich</text><text x="45" y="197" class="bold">Persistent</text>
+<rect x="188" y="90" width="130" height="62" rx="8" class="blue"/><text x="253" y="115" text-anchor="middle" class="bold">1 · Schuss</text><text x="253" y="136" text-anchor="middle" class="small">Owner 0</text>
+<path d="M318 121 H380" class="arrow"/>
+<rect x="386" y="90" width="213" height="62" rx="8" class="yellow"/><text x="492" y="115" text-anchor="middle" class="bold">10 · Spielertreffer</text><text x="492" y="136" text-anchor="middle" class="small">−1 Schild, Impuls, Clip 1</text>
+<path d="M599 121 H659" class="arrow"/><rect x="665" y="90" width="325" height="62" rx="8" class="grey"/><text x="827" y="115" text-anchor="middle" class="bold">10 · Projektil entfernt</text><text x="827" y="136" text-anchor="middle" class="small">kein allgemeiner Impact-Aufruf</text>
+<rect x="188" y="180" width="130" height="62" rx="8" class="blue"/><text x="253" y="205" text-anchor="middle" class="bold">1 · Schuss</text><text x="253" y="226" text-anchor="middle" class="small">Owner 0</text>
+<path d="M318 211 H380" class="arrow"/><rect x="386" y="180" width="213" height="62" rx="8" class="yellow"/><text x="492" y="205" text-anchor="middle" class="bold">10 · Spielertreffer</text><text x="492" y="226" text-anchor="middle" class="small">−1 Schild, last_hit = −2</text>
+<path d="M599 211 H659" class="arrow"/><rect x="665" y="180" width="325" height="62" rx="8" class="green"/><text x="827" y="205" text-anchor="middle" class="bold">28 · Wandkontakt → entfernt</text><text x="827" y="226" text-anchor="middle" class="small">1 Wall-Aufruf, kein weiterer Schildverlust</text>
+<text x="45" y="274" class="small">Kontrolle: Pilotensalve mit 2 Bolzen → Tick 15 zwei Wandaufrufe, je einer pro Bolzen.</text>
+<rect x="26" y="310" width="988" height="284" rx="12" class="panel"/>
+<text x="45" y="337" class="sub">Radiale Waffe: gleicher Besitzer, zwei Lebensdauerwerte (Q16.16 roh)</text>
+<text x="45" y="389" class="bold">1092</text><text x="45" y="490" class="bold">1091</text>
+<rect x="130" y="360" width="205" height="72" rx="8" class="blue"/><text x="232" y="386" text-anchor="middle" class="bold">Tick 1: 1092 − 1092</text><text x="232" y="413" text-anchor="middle">= 0</text>
+<path d="M335 396 H373" class="arrow"/><rect x="379" y="360" width="250" height="72" rx="8" class="green"/><text x="504" y="386" text-anchor="middle" class="bold">Weiterflug erlaubt</text><text x="504" y="413" text-anchor="middle">z = 100488</text>
+<path d="M629 396 H667" class="arrow"/><rect x="673" y="360" width="317" height="72" rx="8" class="red"/><text x="831" y="386" text-anchor="middle" class="bold">Tick 2: −1092</text><text x="831" y="413" text-anchor="middle">2 Aufrufe, 2 Effekte, 1 Bolzen</text>
+<rect x="130" y="461" width="205" height="72" rx="8" class="blue"/><text x="232" y="487" text-anchor="middle" class="bold">Tick 1: 1091 − 1092</text><text x="232" y="514" text-anchor="middle">= −1</text>
+<path d="M335 497 H373" class="arrow"/><rect x="379" y="461" width="250" height="72" rx="8" class="grey"/><text x="504" y="487" text-anchor="middle" class="bold">Keine Bewegung</text><text x="504" y="514" text-anchor="middle">z = 98304</text>
+<path d="M629 497 H667" class="arrow"/><rect x="673" y="461" width="317" height="72" rx="8" class="red"/><text x="831" y="487" text-anchor="middle" class="bold">Tick 1: sofort abgelaufen</text><text x="831" y="514" text-anchor="middle">2 Aufrufe, 2 Effekte, 1 Bolzen</text>
+<text x="45" y="571" class="small">In beiden Ablaufversuchen keine Ziele im kleinen Explosionsradius; doppelter Schaden ist nicht gemessen.</text>
+</svg>

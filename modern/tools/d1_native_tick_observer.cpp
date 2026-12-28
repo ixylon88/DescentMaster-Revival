@@ -973,14 +973,20 @@ FlightState robot_pilot(RobotFixture fixture)
     return ship;
 }
 
+enum class ContactCase { None, Direct, Persistent, Wall, Expiry, BeforeZero };
+
 std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
-    const std::shared_ptr<D1Pickups>& pickups,unsigned slot)
+    const std::shared_ptr<D1Pickups>& pickups,unsigned slot,ContactCase contact=ContactCase::None)
 {
     if (fixture==RobotFixture::None) return {};
     LaserDefinition definition;
     definition.wait=one/4; definition.radius=one/4; definition.length=one;
     definition.lifetime=one; definition.speed.fill(20*one);
+    if (contact==ContactCase::Wall) {
+        definition.impact_clip=4; definition.impact_size=one;
+        definition.strength.fill(one);
+    }
     std::array<LaserDefinition,4> definitions;
     definitions.fill(definition);
     auto laser=std::make_shared<D1Laser>(definitions,std::array<descent::math::FixedVector,8>{},world,pickups,doors,fire_fixture(fixture)?4:1);
@@ -1008,6 +1014,17 @@ std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
         weapon.projectile.speed.fill(2*one);
         weapon.projectile.strength.fill(one);
         weapon.projectile.lifetime=one/16;
+        if (contact==ContactCase::Direct || contact==ContactCase::Persistent) {
+            skill.burst=1; skill.firing_wait=2*one;
+            weapon.projectile.speed.fill(40*one); weapon.projectile.lifetime=one;
+            weapon.persistent=contact==ContactCase::Persistent;
+        }
+        if (contact==ContactCase::Expiry || contact==ContactCase::BeforeZero) {
+            skill.burst=1; skill.firing_wait=2*one;
+            weapon.projectile.lifetime=one/60-(contact==ContactCase::BeforeZero?1:0);
+            weapon.projectile.impact_clip=4; weapon.projectile.impact_size=one;
+            weapon.projectile.damage_radius=one/8;
+        }
         weapon.flash_clip=3; weapon.flash_size=one;
         weapons.emplace(0,weapon);
     }
@@ -1029,11 +1046,11 @@ struct MultiDoorRun {
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
     std::shared_ptr<descent::app::DoorActionReport> actions;
 
-    MultiDoorRun(bool mixed,bool bind,FlightState start={},RobotFixture fixture=RobotFixture::None,unsigned slot=0) :
+    MultiDoorRun(bool mixed,bool bind,FlightState start={},RobotFixture fixture=RobotFixture::None,unsigned slot=0,ContactCase contact=ContactCase::None) :
         world(multi_world(fixture==RobotFixture::Distant)),
         doors(std::make_shared<D1Doors>(multi_definitions(mixed),*world)),
         pickups(fixture==RobotFixture::None?nullptr:std::make_shared<D1Pickups>(std::vector<PickupDefinition>{})),
-        laser(guard_laser(fixture,world,doors,pickups,slot)),
+        laser(guard_laser(fixture,world,doors,pickups,slot,contact)),
         flight(start, {3*one,one/16,12*one,one/4,0}, world,5*one,false,doors,
                nullptr,nullptr,nullptr,pickups,laser)
     {
@@ -2131,7 +2148,8 @@ void path_consumers()
 // Actual native robot shot callback and public projectile/effect projection.
 // No mutation of world, AI counters, gun cursor or projectile after setup.
 struct FireEvents final : RobotActionObserver {
-    unsigned shots=0,unexpected=0;
+    unsigned shots=0,unexpected=0,player_hits=0;
+    bool allow_player_hit=false;
     void OnRobotShot(int slot,bool cloaked) noexcept override { ++shots; if (slot || cloaked) ++unexpected; }
     void OnEvasion(std::size_t,std::uint64_t) noexcept override { ++unexpected; }
     void OnRobotDoorOpened(int) noexcept override { ++unexpected; }
@@ -2139,11 +2157,11 @@ struct FireEvents final : RobotActionObserver {
     void OnClawHit(int) noexcept override { ++unexpected; }
     void OnCloakDrift() noexcept override { ++unexpected; }
     void OnCloakReveal() noexcept override { ++unexpected; }
-    void OnPlayerHit() noexcept override { ++unexpected; }
+    void OnPlayerHit() noexcept override { ++player_hits; if (!allow_player_hit) ++unexpected; }
     void OnRobotHit(int) noexcept override { ++unexpected; }
     void OnPursuitPath(std::size_t) noexcept override { ++unexpected; }
     void OnRobotMovement(std::size_t,descent::physics::MovementResult) noexcept override { ++unexpected; }
-    void OnRobotSlotsReset() noexcept override { shots=unexpected=0; }
+    void OnRobotSlotsReset() noexcept override { shots=unexpected=player_hits=0; }
 };
 
 const char* fire_name(RobotFixture f)
@@ -2394,6 +2412,228 @@ void fire_consumers()
         <<" state, "<<total_reports<<" report prefix comparisons, "<<mutations<<" mutations"<<std::endl;
 }
 
+// Contact callbacks copy values synchronously; do not retain a bolt reference.
+// Fixed capacity avoids allocation inside noexcept callbacks.
+struct ContactEvents final : ProjectileObserver {
+    struct Impact { LaserBolt bolt; ImpactSurface surface; };
+    std::array<Impact,16> impacts{};
+    unsigned count=0,salvos=0,unexpected=0;
+    void OnPrimaryFire(unsigned n) noexcept override { salvos+=n; }
+    void OnBlockedMuzzle() noexcept override { ++unexpected; }
+    void OnGuidance(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnImpact(const LaserBolt& b,ImpactSurface s) noexcept override {
+        if (count<impacts.size()) impacts[count++]={b,s}; else ++unexpected;
+    }
+    void OnChildSpawned(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnBounce(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnMineDrop(int) noexcept override { ++unexpected; }
+    void OnRobotSlotsReset() noexcept override {}
+    void OnProjectilesReset() noexcept override { count=salvos=unexpected=0; }
+};
+struct ContactReport {
+    DoorReportSample doors;
+    ContactEvents shots;
+    unsigned enemy,player_hits,unexpected;
+};
+bool same(const ContactReport& a,const ContactReport& b)
+{
+    if (!same(a.doors,b.doors) || a.enemy!=b.enemy || a.player_hits!=b.player_hits ||
+        a.unexpected!=b.unexpected || a.shots.count!=b.shots.count ||
+        a.shots.salvos!=b.shots.salvos || a.shots.unexpected!=b.shots.unexpected) return false;
+    for (unsigned i=0;i<a.shots.count;++i)
+        if (a.shots.impacts[i].surface!=b.shots.impacts[i].surface ||
+            !same(a.shots.impacts[i].bolt,b.shots.impacts[i].bolt)) return false;
+    return true;
+}
+struct ContactSample {
+    FireSample fire;
+    std::array<int,3> palette;
+    std::int32_t score;
+    unsigned kills;
+};
+ContactSample contact_sample(const MultiDoorRun& run)
+{
+    const auto& p=run.pickups->Player();
+    return {read_fire(run),run.laser->Palette(),p.score,p.total_kills};
+}
+bool same(const ContactSample& a,const ContactSample& b)
+{
+    return same(a.fire,b.fire) && a.palette==b.palette && a.score==b.score && a.kills==b.kills;
+}
+bool enemy_case(ContactCase c) { return c!=ContactCase::Wall && c!=ContactCase::None; }
+const char* contact_name(ContactCase c)
+{
+    switch(c) {
+        case ContactCase::Direct:return "enemy-direct";
+        case ContactCase::Persistent:return "enemy-persistent";
+        case ContactCase::Wall:return "wall";
+        case ContactCase::Expiry:return "zero-life";
+        case ContactCase::BeforeZero:return "negative-life";
+        default:throw std::runtime_error("invalid contact case");
+    }
+}
+struct ContactRun {
+    MultiDoorRun run;
+    std::shared_ptr<ContactEvents> shots;
+    std::shared_ptr<FireEvents> enemy;
+    ContactCase scenario;
+    ContactRun(ContactCase c,bool bind):run(true,bind,robot_pilot(RobotFixture::FireClear),
+        enemy_case(c)?RobotFixture::FireClear:RobotFixture::FireDisabled,0,c),scenario(c) {
+        if (bind) {
+            shots=std::make_shared<ContactEvents>(); enemy=std::make_shared<FireEvents>();
+            enemy->allow_player_hit=true;
+            run.laser->SetProjectileObserver(shots); run.laser->SetRobotActionObserver(enemy);
+        }
+    }
+    void tick(unsigned n) {
+        FlightAxes axes{}; axes.fire=!enemy_case(scenario) && n==1; run.tick(n,axes);
+    }
+    ContactReport report() const { return {run.report(),*shots,enemy->shots,enemy->player_hits,enemy->unexpected}; }
+};
+void contact_consumers()
+{
+    constexpr unsigned end=60;
+    unsigned states=0,reports=0,mutations=0;
+    for (auto c:{ContactCase::Direct,ContactCase::Persistent,ContactCase::Wall,ContactCase::Expiry,ContactCase::BeforeZero}) {
+        ContactRun observed(c,true);
+        const auto initial=contact_sample(observed.run); const auto initial_report=observed.report();
+        std::vector<ContactSample> samples;
+        std::vector<ContactReport> measured;
+        for (unsigned n=1;n<=end;++n) {
+            observed.tick(n);
+            const auto curr=contact_sample(observed.run); const auto report=observed.report();
+            const auto& f=curr.fire; const auto& ship=f.guard.doors.state.ship;
+            require(same(curr,contact_sample(observed.run)) && same(report,observed.report()),"contact: repeat read");
+            require(!report.unexpected && !report.shots.unexpected && !curr.score && !curr.kills &&
+                f.guard.shields==100*one,"contact: unrelated damage/credit/action");
+            require(report.enemy==(enemy_case(c)?1u:0u) && report.shots.salvos==(enemy_case(c)?0u:1u),
+                "contact: one launch");
+            if (n<=4 || (n>1 && (report.player_hits!=measured.back().player_hits ||
+                report.shots.count!=measured.back().shots.count || f.bolts.size()!=samples.back().fire.bolts.size())) || n==end) {
+                std::cout<<"contact "<<contact_name(c)<<" tick "<<n<<" hits "<<report.player_hits
+                    <<" impacts "<<report.shots.count<<" bolts "<<f.bolts.size()
+                    <<" shields "<<f.guard.pilot_shields<<" ship-z "<<ship.position[2]<<" vz "<<ship.velocity[2];
+                for (const auto& b:f.bolts) std::cout<<" bolt z "<<b.position[2]<<" v "<<b.velocity[2]<<" life "<<b.life<<" last "<<b.last_hit;
+                for (const auto& e:f.impacts) std::cout<<" effect "<<e.clip<<":"<<e.position[2]<<":"<<e.age;
+                std::cout<<std::endl;
+            }
+            // Independent event anchors and interval arithmetic, separate
+            // from the bound/unbound comparisons. In particular a direct
+            // player hit does not go through the general Impact callback.
+            const auto time=closing_clock(n);
+            const auto dt=time-closing_clock(n-1);
+            const unsigned hit_tick=10;
+            const bool long_flight=c==ContactCase::Direct || c==ContactCase::Persistent;
+            const unsigned retire=c==ContactCase::Direct?10:c==ContactCase::Persistent?28:
+                c==ContactCase::Wall?15:c==ContactCase::Expiry?2:1;
+            const unsigned expected_hits=long_flight && n>=hit_tick?1:0;
+            const unsigned expected_dispatches=n<retire || c==ContactCase::Direct?0:
+                c==ContactCase::Persistent?1:2;
+            const unsigned expected_bolts=n>=retire?0:c==ContactCase::Wall?2:1;
+            require(report.player_hits==expected_hits && report.shots.count==expected_dispatches &&
+                f.bolts.size()==expected_bolts &&
+                f.guard.pilot_shields==(100-expected_hits)*one,"contact: terminal dispatch/damage anchor");
+            require(f.impacts.size()==(enemy_case(c)?1:0)+expected_hits+
+                (c==ContactCase::Persistent?0:expected_dispatches),"contact: stored effects");
+            if (enemy_case(c)) {
+                const auto& flash=f.impacts.front();
+                require(flash.clip==3 && flash.position==FixedVector{0,0,one} &&
+                    flash.age==time,"contact: retained muzzle flash");
+            }
+            if (expected_hits) {
+                const auto& effect=f.impacts[1];
+                require(effect.clip==D1Laser::player_hit_clip && effect.position==FixedVector{0,0,8*one+1} &&
+                    effect.age==time-closing_clock(hit_tick) && effect.size==5*one,
+                    "contact: player flash position/age");
+            }
+            for (const auto& b:f.bolts) {
+                require(b.owner_robot==(enemy_case(c)?0:-1) && b.segment==0 &&
+                    b.radius==one/4 && b.shields==one &&
+                    b.last_hit==(c==ContactCase::Persistent && n>=hit_tick?-2:-1),
+                    "contact: owner/last target");
+                const auto lifetime=c==ContactCase::Expiry?one/60:one;
+                require(b.life==lifetime-time+(c==ContactCase::Wall?closing_clock(1):0),
+                    "contact: exact live lifetime");
+            }
+            if (long_flight && n==hit_tick) {
+                const auto& prev=samples.back().fire.bolts.front();
+                const Timestamp v=c==ContactCase::Persistent?40*one:prev.velocity[2];
+                // 2*m_weapon*m_ship/(m_weapon+m_ship)=3/2;
+                // quarter force, then Q16.16 reciprocal of ship mass 3.
+                const Timestamp quarter=(v*3/2)/4;
+                const Timestamp expected_v=quarter*(one/3)/one;
+                require(ship.position[2]==13*one && ship.velocity[2]==expected_v &&
+                    ship.velocity[0]==0 && ship.velocity[1]==0,
+                    "contact: same-tick impulse without ship translation");
+                auto changed=curr; ++changed.fire.guard.pilot_shields;
+                require(!same(curr,changed),"contact: missed shield mutation"); ++mutations;
+                changed=curr; ++changed.fire.impacts[1].age;
+                require(!same(curr,changed),"contact: missed effect age mutation"); ++mutations;
+                auto altered=report; --altered.player_hits;
+                require(!same(report,altered),"contact: missed hit count mutation"); ++mutations;
+            }
+            if (c==ContactCase::Persistent && n==hit_tick)
+                require(f.bolts.front().position[2]==535184 && f.bolts.front().life==54614,
+                    "contact: persistent contact consumes residual motion");
+            if (n==retire && c!=ContactCase::Direct) {
+                for (unsigned k=0;k<report.shots.count;++k) {
+                    const auto& event=report.shots.impacts[k];
+                    const bool wall=c==ContactCase::Wall || c==ContactCase::Persistent;
+                    require(event.surface==(wall?ImpactSurface::Wall:ImpactSurface::None) &&
+                        event.bolt.owner_robot==(enemy_case(c)?0:-1),
+                        "contact: callback cause/owner");
+                    if (wall) {
+                        const auto& prior=samples.back().fire.bolts[k];
+                        require(event.bolt.position==prior.position && event.bolt.life==prior.life-dt &&
+                            event.bolt.slot==prior.slot && event.bolt.life>0,
+                            "contact: wall callback carries pre-contact bolt, not hit point");
+                        if (c==ContactCase::Wall) {
+                            const auto& effect=f.impacts[k];
+                            require(effect.clip==4 && effect.position==FixedVector{0,0,20*one-one/4} &&
+                                effect.age==0 && effect.size==one,
+                                "contact: actual wall point");
+                        }
+                    } else {
+                        const auto z=c==ContactCase::Expiry?100488:98304;
+                        require(event.bolt.position==FixedVector{0,0,z} &&
+                            event.bolt.life==(c==ContactCase::Expiry?-1092:-1) &&
+                            same(event.bolt,report.shots.impacts[0].bolt),
+                            "contact: expiry has two dispatches with same bolt identity");
+                        const auto& effect=f.impacts[k+1];
+                        require(effect.position==event.bolt.position && effect.clip==4 &&
+                            effect.age==0 && effect.size==one,
+                            "contact: two allocated effects at expiry");
+                    }
+                }
+                if (c==ContactCase::Expiry)
+                    require(f.impacts[1].slot!=f.impacts[2].slot,"contact: distinct expiry allocations");
+                auto altered=report; altered.shots.impacts[0].surface=
+                    report.shots.impacts[0].surface==ImpactSurface::Wall?ImpactSurface::None:ImpactSurface::Wall;
+                require(!same(report,altered),"contact: missed dispatch cause"); ++mutations;
+                altered=report; ++altered.shots.impacts[0].bolt.life;
+                require(!same(report,altered),"contact: missed dispatch lifetime"); ++mutations;
+            }
+            if (c==ContactCase::Expiry && n==1)
+                require(f.bolts[0].life==0 && f.bolts[0].position[2]==100488,
+                    "contact: equality still moves, no dispatch");
+            samples.push_back(curr); measured.push_back(report);
+        }
+        for (unsigned n=1;n<=end;++n) {
+            ContactRun bound(c,true),plain(c,false);
+            for (unsigned k=1;k<=n;++k) { bound.tick(k); plain.tick(k); }
+            require(same(samples[n-1],contact_sample(bound.run)) &&
+                same(samples[n-1],contact_sample(plain.run)) &&
+                same(measured[n-1],bound.report()),"contact: prefix");
+        }
+        observed.run.flight.Reset();
+        require(same(initial,contact_sample(observed.run)) && same(initial_report,observed.report()),"contact: reset");
+        states+=2*end; reports+=end;
+    }
+    require(states==600 && reports==300 && mutations==14,"contact: totals");
+    std::cout<<"contact totals: "<<states<<" state, "<<reports<<" report prefix comparisons, "
+        <<mutations<<" mutations"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -2410,6 +2650,7 @@ int main()
         alert_and_slot_consumers();
         path_consumers();
         fire_consumers();
+        contact_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
