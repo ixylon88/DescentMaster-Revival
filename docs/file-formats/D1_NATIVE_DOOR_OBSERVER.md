@@ -5,6 +5,12 @@ Continuation of [the corridor witness](D1_NATIVE_CORRIDOR_OBSERVER.md)
 This is an external, data-free experiment, not a change to an engine,
 a save format or a restoration algorithm.
 
+The one-tick split phase measured here is specific to unobstructed
+closing. [The next witness](D1_NATIVE_DOOR_OBSTRUCTION_OBSERVER.md)
+reaches a much longer split when the doorway is obstructed, as well
+as actual back-side contact reversal. The existing observations
+remain unchanged.
+
 ## Source and context
 
 DMR base b597f7712d3d0788a60c8be58c949f80b2e2b5b3.
