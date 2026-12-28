@@ -89,3 +89,5 @@ Nächster sinnvoller Schritt: netzwerkabhängige Freisetzung,
 Zufallsreihenfolge und Segment-/Tür-Auswahl getrennt vom
 Einzelspielerpfad untersuchen; danach Bezug zu Wiederherstellung und
 Objektidentitäten in den vorgesehenen Laufzeitvergleichen herstellen.
+
+Weiter: [Mehrspieler: Gegenstandsfreisetzung, Segmentwahl und Zufallszustand](D1_MEHRSPIELER_GEGENSTANDSFREIGABE.md).
