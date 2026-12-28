@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="490" viewBox="0 0 1000 490" role="img">
+<title>Logischer DIFF und vergleichbare Fortsetzung</title>
+<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#53677e"/></marker></defs>
+<rect width="1000" height="490" rx="18" fill="#f8fafc"/>
+<g font-family="DejaVu Sans,sans-serif" text-anchor="middle" fill="#1e293b">
+<text x="500" y="36" font-size="24" font-weight="700">Dieselbe geprüfte Basis, dieselbe nächste Entscheidung</text>
+<rect x="30" y="60" width="285" height="112" rx="13" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<text x="172" y="87" font-size="18" font-weight="700">Basis B</text><text x="172" y="113" font-size="17">Mission, Level, Ressourcen</text><text x="172" y="139" font-size="17">und Regelidentität</text>
+<rect x="355" y="60" width="290" height="112" rx="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="500" y="87" font-size="18" font-weight="700">Laufzustand X</text><text x="500" y="113" font-size="17">Schlüssel entfernt; Tür bewegt</text><text x="500" y="139" font-size="17">neuer Gegenstand; Zeitgeber</text>
+<rect x="685" y="60" width="285" height="112" rx="13" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="827" y="87" font-size="18" font-weight="700">Logischer Unterschied Δ</text><text x="827" y="113" font-size="17">Entfernung, Änderung, Geburt</text><text x="827" y="139" font-size="17">Identität und Reihenfolge</text>
+<path d="M315 116H350" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M645 116H680" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M172 172V199H770V238" stroke-dasharray="6 4" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M827 172V238" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M500 172V226H225V238" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="30" y="242" width="390" height="83" rx="13" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="225" y="274" font-weight="700" font-size="19">Ununterbrochener Lauf</text><text x="225" y="300" font-size="17">Nächster Tick mit Eingaben I</text>
+<rect x="580" y="242" width="390" height="83" rx="13" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="775" y="274" font-weight="700" font-size="19">Isoliert wiederhergestellte Mine</text><text x="775" y="300" font-size="17">Nächster Tick mit denselben Eingaben I</text>
+<path d="M225 325V351H410V370" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/><path d="M775 325V351H590V370" fill="none" stroke="#53677e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="140" y="374" width="720" height="85" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="500" y="403" font-size="20" font-weight="700">Vergleichen — nicht nur dasselbe Bild</text><text x="500" y="430" font-size="17">Identität, Aktion, Zeitgeber, Reihenfolge, Zufallsentscheidung</text><text x="500" y="450" font-size="14">unter denselben Regeln und tatsächlichen Beobachtungen</text>
+<text x="500" y="479" font-size="13" fill="#475569">Konzeptionelle Skizze, noch keine Speicherformat- oder Laufzeitimplementierung.</text>
+</g></svg>
