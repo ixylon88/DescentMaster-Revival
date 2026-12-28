@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="690" viewBox="0 0 1040 690" role="img" aria-labelledby="title desc">
+  <title id="title">Türblockade und Richtungsumkehr am nativen Tick-Ende</title>
+  <desc id="desc">Die blockierende Schiffskugel ragt in die offene Portalebene. Bei früher Blockade friert die Schließzeit auf 0, bei später auf 8738. Ein späterer Wandkontakt von der Rückseite kehrt die Schließzeit 48060 in Öffnungszeit 17476 um.</desc>
+  <rect x="1" y="1" width="1038" height="688" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0L8 4 0 8Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="26" y="38" font-size="24" font-weight="bold">Türblockade und tatsächliche Richtungsumkehr</text>
+    <text x="26" y="65" font-size="15" fill="#475569">Künstlicher Korridor · 60 Ticks/s · ausgewählte, nicht maßstäbliche Endpunkte</text>
+    <rect x="26" y="84" width="480" height="173" rx="9" fill="#fff" stroke="#cbd5e1"/>
+    <rect x="522" y="84" width="492" height="173" rx="9" fill="#fff" stroke="#cbd5e1"/>
+    <g font-size="16" font-weight="bold">
+      <text x="44" y="109">1 · Geometrische Blockade</text>
+      <text x="540" y="109">2 · Wandkontakt bei gesperrtem Portal</text>
+    </g>
+    <!-- Two top-view cross sections; the same endpoint geometry is shown schematically. -->
+    <g stroke="#64748b" stroke-width="2" fill="none">
+      <path d="M48 138H481 M48 209H481"/>
+      <path d="M544 138H990 M544 209H990"/>
+    </g>
+    <g stroke="#94a3b8" stroke-dasharray="4 5" stroke-width="2">
+      <path d="M265 138V209"/><path d="M767 138V209"/>
+    </g>
+    <circle cx="248" cy="174" r="31" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <path d="M267 144V204" stroke="#d97706" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="M200 174H174" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M767 138V209" stroke="#dc6666" stroke-width="7"/>
+    <circle cx="801" cy="174" r="31" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <path d="M891 174H842" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+    <g font-size="12" text-anchor="middle" fill="#475569">
+      <text x="123" y="159">Segment 0</text><text x="397" y="159">Segment 1</text>
+      <text x="620" y="159">Segment 0</text><text x="930" y="159">Segment 1</text>
+      <text x="265" y="231">z=20 · Portal offen</text><text x="767" y="231">z=20 · Portal gesperrt</text>
+      <text x="265" y="247">Abfrage vor Bewegung</text><text x="767" y="247">Kontakt nach Wandfortschreibung</text>
+    </g>
+    <text x="26" y="286" font-size="18" font-weight="bold">Blockade: Spielzeit läuft, Türzeit steht</text>
+    <g font-size="14" font-weight="bold">
+      <text x="26" y="324">Früh</text><text x="26" y="397">Spät</text>
+    </g>
+    <g stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)">
+      <path d="M254 326H279"/><path d="M590 326H615"/>
+      <path d="M254 399H279"/><path d="M590 399H615"/>
+    </g>
+    <g>
+      <rect x="85" y="301" width="169" height="54" rx="6" fill="#fef3c7" stroke="#e2c36d"/>
+      <rect x="280" y="301" width="310" height="54" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+      <rect x="616" y="301" width="398" height="54" rx="6" fill="#d1fae5" stroke="#76b69c"/>
+      <rect x="85" y="374" width="169" height="54" rx="6" fill="#dbeafe" stroke="#9eb8db"/>
+      <rect x="280" y="374" width="310" height="54" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+      <rect x="616" y="374" width="398" height="54" rx="6" fill="#d1fae5" stroke="#76b69c"/>
+    </g>
+    <g font-size="13" text-anchor="middle">
+      <text x="169" y="321">301 · Closing/Waiting</text><text x="169" y="341">Türzeit = 0</text>
+      <text x="435" y="321" font-weight="bold">302–342 · 41 eingefrorene Ticks</text><text x="435" y="341">Closing/Waiting · Zeit 0 · kein Schließton</text>
+      <text x="815" y="321" font-weight="bold">343 · Closing/Closing · Tonanforderung</text><text x="815" y="341">372 gesperrt · 392 inaktiv</text>
+      <text x="169" y="394">302 · Closing/Closing</text><text x="169" y="414">Schließton</text>
+      <text x="435" y="394" font-weight="bold">310–341 · 32 eingefrorene Ticks</text><text x="435" y="414">Closing/Closing · Zeit 8738</text>
+      <text x="815" y="394" font-weight="bold">342 · Fortsetzung ohne neuen Ton</text><text x="815" y="414">363 gesperrt · 383 inaktiv</text>
+    </g>
+    <text x="26" y="465" font-size="18" font-weight="bold">Umkehr: Timer komplementieren, aktive Front wechseln</text>
+    <g stroke="#475569" stroke-width="1.7" marker-end="url(#arrow)">
+      <path d="M232 524H253"/><path d="M430 524H451"/><path d="M758 524H779"/>
+    </g>
+    <rect x="26" y="486" width="206" height="80" rx="7" fill="#fce7d7" stroke="#e8b48c"/>
+    <rect x="254" y="486" width="176" height="80" rx="7" fill="#fce7d7" stroke="#e8b48c"/>
+    <rect x="452" y="486" width="306" height="80" rx="7" fill="#dbeafe" stroke="#7ea2da"/>
+    <rect x="780" y="486" width="234" height="80" rx="7" fill="#d1fae5" stroke="#76b69c"/>
+    <g font-size="14" text-anchor="middle">
+      <text x="129" y="507" font-weight="bold">344 · Closing</text>
+      <text x="129" y="528">Zeit 46967</text><text x="129" y="548">Front (0,4)</text>
+      <text x="342" y="507" font-weight="bold">345 · Wandphase</text>
+      <text x="342" y="528">46967 + 1093</text><text x="342" y="548">= 48060</text>
+      <text x="605" y="507" font-weight="bold">345 · Kontakt → Opening</text>
+      <text x="605" y="528">65536 − 48060 = 17476</text><text x="605" y="548">Front (1,5) · noch gesperrt</text>
+      <text x="897" y="507" font-weight="bold">369 · Freigabe</text>
+      <text x="897" y="528">Frame 4 · Zeit 43690</text><text x="897" y="548">Schiff in Segment 1</text>
+    </g>
+    <rect x="26" y="583" width="988" height="80" rx="8" fill="#fff" stroke="#cbd5e1"/>
+    <g font-size="14">
+      <text x="43" y="606" font-weight="bold">Tonanforderung und Aktivierung sind getrennt</text>
+      <text x="43" y="629">Volle Queue: Öffnen, Schließen · erneutes Öffnen aktiviert die Tür, kein drittes Queue-Element.</text>
+      <text x="43" y="650">Vor Tick 60 geleert: Schließen, Öffnen von (1,5) · alle anderen beobachteten Werte identisch.</text>
+    </g>
+  </g>
+</svg>
