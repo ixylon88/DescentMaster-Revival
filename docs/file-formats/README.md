@@ -62,3 +62,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 AI awareness and perception timestamps](D1_AI_AWARENESS_TIMESTAMPS.md) — relative decay, absolute sound/visibility clocks, chase age and portable burst resets; research-only.
 
 - [D1 persistence consolidation](D1_PERSISTENCE_CONSOLIDATION.md) — historical v7 owners and restore versus proposed Win64 logical continuation; [matrix](D1_PERSISTENCE_MATRIX.md) and data-free verifier, not a save-schema or write-admission change.
+
+- [D1 first continuation tick protocol](D1_CONTINUATION_PROTOCOL.md) — [projection and case index](D1_CONTINUATION_PROJECTIONS.md), independent data-free comparison and known dependency closure; no native save admission.
