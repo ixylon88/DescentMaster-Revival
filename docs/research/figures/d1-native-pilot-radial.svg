@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" role="img" aria-labelledby="title desc">
+<title id="title">Schildgrenze und Todesphase bei zwei radialen Treffern</title>
+<desc id="desc">Rohwerte für vier ungeschützte und einen geschützten Schildzustand, beide Impulse, sofortiges Todesflag, spätere Todessteuerung und unerreichbarer historischer Blau-Blitz.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 Z" fill="#46627d"/></marker></defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:15px}.head{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.small{font-size:13px}.bold{font-weight:700}.panel{fill:#fff;stroke:#c3d0db}.blue{fill:#dcebf8;stroke:#8daecb}.green{fill:#dff2e7;stroke:#94c5ad}.grey{fill:#eff2f5;stroke:#bdc8d1}.yellow{fill:#fff0cb;stroke:#d9b866}.red{fill:#fbe6e4;stroke:#dea09b}.arrow{stroke:#46627d;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+<rect width="1040" height="640" rx="18" fill="#f3f6f9"/>
+<text x="26" y="34" class="head">EXP-02 · Pilotenwirkung und Todesgrenze</text>
+<rect x="26" y="50" width="988" height="286" rx="12" class="panel"/>
+<text x="45" y="77" class="sub">Schildrohwerte (Q = 65536), je Blast D = 409600</text>
+<text x="55" y="107" class="bold">Start</text><text x="330" y="107" class="bold" text-anchor="middle">Aufruf 1</text><text x="550" y="107" class="bold" text-anchor="middle">Aufruf 2</text><text x="775" y="107" class="bold">Ergebnis</text>
+<g><rect x="45" y="120" width="950" height="32" rx="5" class="green"/><text x="55" y="141">819200</text><text x="330" y="141" text-anchor="middle">409600</text><text x="550" y="141" text-anchor="middle">0</text><text x="775" y="141">Lebt</text></g>
+<g><rect x="45" y="157" width="950" height="32" rx="5" class="red"/><text x="55" y="178">819199</text><text x="330" y="178" text-anchor="middle">409599</text><text x="550" y="178" text-anchor="middle">−1</text><text x="775" y="178">Tod im 2. Aufruf</text></g>
+<g><rect x="45" y="194" width="950" height="32" rx="5" class="red"/><text x="55" y="215">409600</text><text x="330" y="215" text-anchor="middle">0</text><text x="550" y="215" text-anchor="middle">−409600</text><text x="775" y="215">Tod im 2. Aufruf</text></g>
+<g><rect x="45" y="231" width="950" height="32" rx="5" class="red"/><text x="55" y="252">409599</text><text x="330" y="252" text-anchor="middle">−1</text><text x="550" y="252" text-anchor="middle">−1</text><text x="775" y="252">Tod im 1. Aufruf</text></g>
+<g><rect x="45" y="268" width="950" height="32" rx="5" class="blue"/><text x="55" y="289">0 · unverwundbar</text><text x="330" y="289" text-anchor="middle">0</text><text x="550" y="289" text-anchor="middle">0</text><text x="775" y="289">Lebt, kein Farbblitz</text></g>
+<text x="45" y="321" class="small">In allen Fällen: z-Geschwindigkeit 0 → 136531 → 273062; auch nach tödlichem Treffer und bei Schutz.</text>
+<rect x="26" y="350" width="988" height="134" rx="12" class="panel"/>
+<text x="45" y="377" class="sub">Tödlicher Treffer: Flag wird vor der Todessteuerung gesetzt</text>
+<rect x="45" y="392" width="265" height="65" rx="8" class="red"/><text x="177" y="415" class="bold" text-anchor="middle">Callback: Schild &lt; 0</text><text x="177" y="438" class="small" text-anchor="middle">dead = true, noch Flying</text>
+<path d="M310 424 H369" class="arrow"/><rect x="375" y="392" width="270" height="65" rx="8" class="yellow"/><text x="510" y="415" text-anchor="middle" class="bold">Tick 1 Ende</text><text x="510" y="438" text-anchor="middle" class="small">Tumbling, elapsed = 0</text>
+<path d="M645 424 H704" class="arrow"/><rect x="710" y="392" width="285" height="65" rx="8" class="grey"/><text x="852" y="415" text-anchor="middle" class="bold">Tick 16 Ende</text><text x="852" y="438" text-anchor="middle" class="small">0,25 s vergangen, 3 Leben</text>
+<rect x="26" y="498" width="988" height="116" rx="12" class="panel"/>
+<text x="45" y="525" class="sub">DMG-01 · historische tote Verzweigung</text>
+<rect x="45" y="539" width="232" height="41" rx="7" class="yellow"/><text x="161" y="565" text-anchor="middle">Unverwundbar?</text>
+<path d="M277 559 H358" class="arrow"/><text x="318" y="550" class="small" text-anchor="middle">Ja</text>
+<rect x="364" y="539" width="210" height="41" rx="7" class="green"/><text x="469" y="565" text-anchor="middle">Sofort zurück</text>
+<path d="M574 559 H654" stroke="#a1aab2" stroke-width="2" stroke-dasharray="6 5"/><rect x="660" y="539" width="335" height="41" rx="7" class="grey" stroke-dasharray="5 3"/><text x="827" y="565" text-anchor="middle">Blauer Blitz: unerreichbar</text>
+<text x="45" y="601" class="small">Win64: keine tote Blau-Verzweigung; gemessene Schutzwirkung entspricht dem erreichbaren DOS-Quellpfad.</text>
+</svg>
