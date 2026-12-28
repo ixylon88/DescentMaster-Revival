@@ -1,0 +1,359 @@
+{
+  "repository": "ixylon88/Descent-Win64",
+  "revision": "168901a8c828b7778c2eca6bf529c2859a42b497",
+  "scope": "Portable DescentCore source graph and quoted-include dependencies; no engine binaries or assets",
+  "sources": [
+    "src/core/d1_bonus.cpp",
+    "src/core/d1_collision.cpp",
+    "src/core/d1_death.cpp",
+    "src/core/d1_death_effects.cpp",
+    "src/core/d1_doors.cpp",
+    "src/core/d1_doorway.cpp",
+    "src/core/d1_drops.cpp",
+    "src/core/d1_effects.cpp",
+    "src/core/d1_endlevel.cpp",
+    "src/core/d1_explosion.cpp",
+    "src/core/d1_fusion.cpp",
+    "src/core/d1_homing.cpp",
+    "src/core/d1_inventory.cpp",
+    "src/core/d1_laser.cpp",
+    "src/core/d1_matcen.cpp",
+    "src/core/d1_pickup_feedback.cpp",
+    "src/core/d1_pickups.cpp",
+    "src/core/d1_powerup_animation.cpp",
+    "src/core/d1_progression.cpp",
+    "src/core/d1_proximity.cpp",
+    "src/core/d1_reactor.cpp",
+    "src/core/d1_robot_ai.cpp",
+    "src/core/d1_robot_boss.cpp",
+    "src/core/d1_robot_cloak.cpp",
+    "src/core/d1_robot_contact.cpp",
+    "src/core/d1_robot_evasion.cpp",
+    "src/core/d1_robot_factory.cpp",
+    "src/core/d1_robot_fire.cpp",
+    "src/core/d1_robot_flee.cpp",
+    "src/core/d1_robot_hits.cpp",
+    "src/core/d1_robot_joints.cpp",
+    "src/core/d1_robot_offspring.cpp",
+    "src/core/d1_robot_path.cpp",
+    "src/core/d1_smart.cpp",
+    "src/core/d1_triggers.cpp",
+    "src/core/fixed_math.cpp",
+    "src/core/fixed_vector.cpp",
+    "src/core/flight_alignment.cpp",
+    "src/core/flight_physics.cpp",
+    "src/core/flight_simulation.cpp",
+    "src/core/pilot_controls.cpp",
+    "src/core/ship_movement.cpp"
+  ],
+  "blobs": [
+    {
+      "path": "CMakeLists.txt",
+      "sha": "03ed5e0751ac6a856319bef8eae593a3b1774eb6"
+    },
+    {
+      "path": "src/core/d1_acos_table.h",
+      "sha": "33f290432ca90ae994f83d4fa9e25a5b5ece474d"
+    },
+    {
+      "path": "src/core/d1_bonus.cpp",
+      "sha": "44b45a3fc59b2af304f0f35dca73a37196a4f0e1"
+    },
+    {
+      "path": "src/core/d1_bonus.h",
+      "sha": "6887f743fc762fb8a3b6f4feb10d3b54f6435ede"
+    },
+    {
+      "path": "src/core/d1_collision.cpp",
+      "sha": "98c8033c6906f5e5f02b2b11d3760aca21d0a050"
+    },
+    {
+      "path": "src/core/d1_collision.h",
+      "sha": "695e150c64873b5270354603ac370eaea13dc0be"
+    },
+    {
+      "path": "src/core/d1_death_effects.cpp",
+      "sha": "668e1caf000ea829973aab86b7f09d080d96ff6d"
+    },
+    {
+      "path": "src/core/d1_death_effects.h",
+      "sha": "a69bdc7dfacd8b2a1eb9159065d48364de3507e2"
+    },
+    {
+      "path": "src/core/d1_death.cpp",
+      "sha": "5dbbba5629703c2d35558d907c22c10d2d8d8603"
+    },
+    {
+      "path": "src/core/d1_death.h",
+      "sha": "1c586b520b28a7e09d3655d19cbc33b692eb1a86"
+    },
+    {
+      "path": "src/core/d1_doors.cpp",
+      "sha": "22e57c88889b2acfcbcaaa739cca6834b2662fbb"
+    },
+    {
+      "path": "src/core/d1_doors.h",
+      "sha": "330c328471581421ba40348abec9cd37b3201818"
+    },
+    {
+      "path": "src/core/d1_doorway.cpp",
+      "sha": "6f288343912c869a5a3f49929292a1cd08c2dc78"
+    },
+    {
+      "path": "src/core/d1_doorway.h",
+      "sha": "c5d178cd8ab392003e39166066657a2309fffcb2"
+    },
+    {
+      "path": "src/core/d1_drops.cpp",
+      "sha": "fb40828c547524247057ba162ab786876cd9fac9"
+    },
+    {
+      "path": "src/core/d1_effects.cpp",
+      "sha": "dd7a00a88b679899c5d1b104f766e5170ab66625"
+    },
+    {
+      "path": "src/core/d1_effects.h",
+      "sha": "722bd99ad20d9e2fd041776bf158b95bfb840e1d"
+    },
+    {
+      "path": "src/core/d1_endlevel.cpp",
+      "sha": "6c79cbca208c8d1612e28fd13821126a068d9246"
+    },
+    {
+      "path": "src/core/d1_endlevel.h",
+      "sha": "c0aecc2bdaa19a987888be6eebe3748598d22b6d"
+    },
+    {
+      "path": "src/core/d1_explosion.cpp",
+      "sha": "b279f1cdb44f49d06a12f5078475729a32d29179"
+    },
+    {
+      "path": "src/core/d1_explosion.h",
+      "sha": "503ab8a0cfaafc7a226578d2980ebdc87597001d"
+    },
+    {
+      "path": "src/core/d1_flash.h",
+      "sha": "41b8148a716b3b452faf2275c9ad312f1c8d6e2c"
+    },
+    {
+      "path": "src/core/d1_fusion.cpp",
+      "sha": "b973b51273124f99b829cbbad6c195c8ee27584a"
+    },
+    {
+      "path": "src/core/d1_fusion.h",
+      "sha": "565bcef21cb132e03050d66ba3407072a68b3009"
+    },
+    {
+      "path": "src/core/d1_homing.cpp",
+      "sha": "ed597bfae13f918387524f09ee2bb453603d8ece"
+    },
+    {
+      "path": "src/core/d1_homing.h",
+      "sha": "3d3351b598fbead23b3e4122c925572d0aed2ad4"
+    },
+    {
+      "path": "src/core/d1_inventory.cpp",
+      "sha": "a6200703b495e04b627491635db446781cc23535"
+    },
+    {
+      "path": "src/core/d1_inventory.h",
+      "sha": "f32c07da2251976ba6d43afd64ed3399bde3dfd1"
+    },
+    {
+      "path": "src/core/d1_laser.cpp",
+      "sha": "ed472e21858b0ceb68f4ae64f5ae531de361041a"
+    },
+    {
+      "path": "src/core/d1_laser.h",
+      "sha": "35b3ea64cabcfeddb0da8088b2e03b3be4548b3e"
+    },
+    {
+      "path": "src/core/d1_matcen.cpp",
+      "sha": "e54e0bfce8eed5b603ba0c5f4f5e141b434d0c8e"
+    },
+    {
+      "path": "src/core/d1_matcen.h",
+      "sha": "92b878cb04ad5f46aee1be03e3dcbaefa7238782"
+    },
+    {
+      "path": "src/core/d1_pickup_feedback.cpp",
+      "sha": "8b6e912b1a8e00ef8642b0180362a0107191dc65"
+    },
+    {
+      "path": "src/core/d1_pickups.cpp",
+      "sha": "b58f2bea60862dd1932161c7c4a72509866232d0"
+    },
+    {
+      "path": "src/core/d1_pickups.h",
+      "sha": "d58bb45262accf45c67dfde3987b8fa5f68958a0"
+    },
+    {
+      "path": "src/core/d1_powerup_animation.cpp",
+      "sha": "c2be68c6ab30536d643f566631b939ed6ba087e8"
+    },
+    {
+      "path": "src/core/d1_powerup_animation.h",
+      "sha": "1b81cf9adaf949ea4f932fa1b581ef50a586de74"
+    },
+    {
+      "path": "src/core/d1_progression.cpp",
+      "sha": "71d15301f07cbc6dbd20be5f8af8210eca6b04e9"
+    },
+    {
+      "path": "src/core/d1_progression.h",
+      "sha": "dc5db0afaf32118e861fa71d50952a9bafa09006"
+    },
+    {
+      "path": "src/core/d1_proximity.cpp",
+      "sha": "ed76936fe53233400b7eefcf2f5172f118c639d7"
+    },
+    {
+      "path": "src/core/d1_random.h",
+      "sha": "4e90ff9055b0da77512b0d8283ba208e0198855c"
+    },
+    {
+      "path": "src/core/d1_reactor.cpp",
+      "sha": "7e4369717366a47a9a0ea0c365ca4e546f31a5b9"
+    },
+    {
+      "path": "src/core/d1_reactor.h",
+      "sha": "7039d59134b286056c57819bde58e36358aa9a15"
+    },
+    {
+      "path": "src/core/d1_robot_ai.cpp",
+      "sha": "691488c4a58cfcfa3f6e20c7e0bb9c126f668666"
+    },
+    {
+      "path": "src/core/d1_robot_ai.h",
+      "sha": "9fc2257e17a158b3c8fd549d8c8669284dfaeb59"
+    },
+    {
+      "path": "src/core/d1_robot_boss.cpp",
+      "sha": "dec2fb016f989aef6025166e66e6672e6f8b8a84"
+    },
+    {
+      "path": "src/core/d1_robot_boss.h",
+      "sha": "8417929d1228c92380fc4234254f1e7133fe4ad9"
+    },
+    {
+      "path": "src/core/d1_robot_cloak.cpp",
+      "sha": "626fa7fa4db8646586e499e0dbed9cde4ec0da96"
+    },
+    {
+      "path": "src/core/d1_robot_contact.cpp",
+      "sha": "7b4d49d1594d478b97906e4754514a7190fcff82"
+    },
+    {
+      "path": "src/core/d1_robot_evasion.cpp",
+      "sha": "7961b4023989d5d2a0637166942a06122a622ee9"
+    },
+    {
+      "path": "src/core/d1_robot_factory.cpp",
+      "sha": "4d55b3e378ebe705a79ea0aa384b011a853656fe"
+    },
+    {
+      "path": "src/core/d1_robot_fire.cpp",
+      "sha": "adb33b11f3c17be6a5173b8e9abc91aa19048d0b"
+    },
+    {
+      "path": "src/core/d1_robot_flee.cpp",
+      "sha": "b3c7d2d325faa49496ccdce370e4672536d2ce70"
+    },
+    {
+      "path": "src/core/d1_robot_hits.cpp",
+      "sha": "c6c9887479e06ff3aa01b5e891811819ac052254"
+    },
+    {
+      "path": "src/core/d1_robot_joints.cpp",
+      "sha": "fb0938dde1ca790ed77831d2230aa5f867961bab"
+    },
+    {
+      "path": "src/core/d1_robot_joints.h",
+      "sha": "bb1b27c71dda9799df5fd1b9c0811039cd71fb83"
+    },
+    {
+      "path": "src/core/d1_robot_offspring.cpp",
+      "sha": "8cb2d6866e6be5f076c98177b1502484270082e3"
+    },
+    {
+      "path": "src/core/d1_robot_offspring.h",
+      "sha": "7046d12100b2dc71f87af63cd2cac878956baa74"
+    },
+    {
+      "path": "src/core/d1_robot_path.cpp",
+      "sha": "ff124670ba959cdb5830e53c1ce29025e7295d47"
+    },
+    {
+      "path": "src/core/d1_sine_table.h",
+      "sha": "631db762bacf6e826ea372e556d750cc47969740"
+    },
+    {
+      "path": "src/core/d1_smart.cpp",
+      "sha": "42f56e716b47b171618da8c687caf9d20297ff86"
+    },
+    {
+      "path": "src/core/d1_triggers.cpp",
+      "sha": "5a540180c9cd055b8791312dc83242d1503903f0"
+    },
+    {
+      "path": "src/core/d1_triggers.h",
+      "sha": "344a98279e51162a8eac8a29119195e385d5445f"
+    },
+    {
+      "path": "src/core/fixed_math.cpp",
+      "sha": "00554fa155416c9183ba90adc075ea83abeb18e7"
+    },
+    {
+      "path": "src/core/fixed_math.h",
+      "sha": "7cc4cddd17197cab171267545ed0aa797bb7c921"
+    },
+    {
+      "path": "src/core/fixed_vector.cpp",
+      "sha": "7aed203e8d97da058c2d2cb9e6201fe5bf5b8060"
+    },
+    {
+      "path": "src/core/fixed_vector.h",
+      "sha": "0ef4ef819289c8c82c0eb41999b8d9986dba3376"
+    },
+    {
+      "path": "src/core/flight_alignment.cpp",
+      "sha": "78bd29b87bcb92172db456bf5fbc176c11452a4d"
+    },
+    {
+      "path": "src/core/flight_alignment.h",
+      "sha": "75bac4290e3867e6ab97e27dc951df6ed6ecd1a4"
+    },
+    {
+      "path": "src/core/flight_physics.cpp",
+      "sha": "d42ef7c248dd72f27e46a524b41cf15ce9ad3f33"
+    },
+    {
+      "path": "src/core/flight_physics.h",
+      "sha": "5d6a1e653c3d2c3c49a1e658195061fc5e8c0762"
+    },
+    {
+      "path": "src/core/flight_simulation.cpp",
+      "sha": "bd0fbade4aa6d5fefe96cf71a5a3bd0dde14013a"
+    },
+    {
+      "path": "src/core/flight_simulation.h",
+      "sha": "fef0a1509688cb0368af3c2a077e4b40d1ed1759"
+    },
+    {
+      "path": "src/core/pilot_controls.cpp",
+      "sha": "47e3c357dc2526a050af317381987c5534286f8f"
+    },
+    {
+      "path": "src/core/pilot_controls.h",
+      "sha": "8f555b7b35b12d8159105be79229e0ac279a8b5b"
+    },
+    {
+      "path": "src/core/ship_movement.cpp",
+      "sha": "3804d041a273b08ecbccad7e1d948950039ac927"
+    },
+    {
+      "path": "src/core/ship_movement.h",
+      "sha": "9ecae8a2c8da88f0e03526934a514c379b240b3c"
+    }
+  ]
+}
