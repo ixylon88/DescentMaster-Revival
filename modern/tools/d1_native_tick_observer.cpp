@@ -2650,7 +2650,7 @@ std::shared_ptr<D1Collision> radial_world(RadialCase c)
     if (c!=RadialCase::Open) corridor.segments[0].walls[4]=corridor.segments[1].walls[5]=true;
     return corridor.Build();
 }
-HomingTargets radial_targets()
+HomingTargets radial_targets(Fixed firing_wait=2*one)
 {
     HomingTargets t(radial_slots);
     auto make=[](FixedVector point,int segment,unsigned type,Fixed strength,bool movable) {
@@ -2664,7 +2664,7 @@ HomingTargets radial_targets()
     t[0]=make({0,0,-one},0,1,100*one,true);
     auto& owner=*t[0]; owner.radius=2*one; owner.behavior=RobotBehavior::Still;
     RobotSkill skill; skill.field_of_view=one/2; skill.turn_time=one;
-    skill.firing_wait=2*one; skill.burst=1; owner.skills.fill(skill);
+    skill.firing_wait=firing_wait; skill.burst=1; owner.skills.fill(skill);
     auto guns=std::make_shared<RobotGuns>(); guns->weapon=0; guns->count=1; guns->points[0]={0,0,2*one}; owner.guns=guns;
     t[1]=make({4*one,0,z},0,1,100*one,true);  // same type, not source
     t[2]=make({-4*one,0,z},0,2,100*one,true); // durable, receives both pushes
@@ -2676,7 +2676,7 @@ HomingTargets radial_targets()
     return t;
 }
 std::shared_ptr<D1Laser> radial_laser(RadialCase c,const std::shared_ptr<D1Collision>& world,
-    const std::shared_ptr<D1Pickups>& pickups)
+    const std::shared_ptr<D1Pickups>& pickups,Fixed firing_wait=2*one)
 {
     LaserDefinition d; d.wait=one/4; d.radius=one/4; d.length=one;
     d.lifetime=one; d.speed.fill(20*one);
@@ -2688,7 +2688,7 @@ std::shared_ptr<D1Laser> radial_laser(RadialCase c,const std::shared_ptr<D1Colli
     enemy.projectile.impact_clip=c==RadialCase::NoClip?-1:4; enemy.projectile.impact_size=one;
     enemy.flash_clip=3; enemy.flash_size=one;
     RobotWeapons weapons; weapons.emplace(0,enemy);
-    laser->BindRobots(radial_targets(),std::move(weapons));
+    laser->BindRobots(radial_targets(firing_wait),std::move(weapons));
     return laser;
 }
 struct RadialRecipient {
@@ -2829,11 +2829,13 @@ struct RadialRun {
     FlightSimulation flight;
     std::shared_ptr<RadialEvents> events;
     std::shared_ptr<descent::scene::ShipMovementReport> movement;
-    RadialRun(RadialCase c,bool bind,PlayerResources initial={}): world(radial_world(c)),
-        pickups(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},initial)),
-        laser(radial_laser(c,world,pickups)),
+    RadialRun(RadialCase c,bool bind,PlayerResources initial={},DropTypes types={},
+              descent::physics::DeathEffectParameters effects={},Fixed firing_wait=2*one):
+        world(radial_world(c)),
+        pickups(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},initial,1,types)),
+        laser(radial_laser(c,world,pickups,firing_wait)),
         flight(robot_pilot(RobotFixture::FireClear),{3*one,one/16,12*one,one/4,0},
-            world,5*one,false,nullptr,nullptr,nullptr,nullptr,pickups,laser) {
+            world,5*one,false,nullptr,nullptr,nullptr,nullptr,pickups,laser,effects) {
         if (bind) {
             events=std::make_shared<RadialEvents>(flight,*laser,*pickups);
             laser->SetRobotActionObserver(events); laser->SetProjectileObserver(events);
@@ -3117,6 +3119,308 @@ void pilot_radial_consumers()
         <<mutations<<" mutations"<<std::endl;
 }
 
+
+// Observe the naturally reached pilot explosion, not a direct death-controller
+// or equipment-drop call. Separate scenario options are fixed at construction.
+struct DropSample {
+    descent::physics::CollisionObject sphere;
+    bool present;
+    PowerupDrop item;
+};
+bool same(const DropSample& a,const DropSample& b)
+{
+    return a.sphere.position==b.sphere.position && a.sphere.radius==b.sphere.radius &&
+        a.sphere.segment==b.sphere.segment && a.sphere.active==b.sphere.active &&
+        a.present==b.present && a.item.id==b.item.id && a.item.count==b.item.count &&
+        a.item.velocity==b.item.velocity && a.item.lifetime==b.item.lifetime &&
+        a.item.animation.time_left==b.item.animation.time_left &&
+        a.item.animation.frame==b.item.animation.frame;
+}
+using descent::physics::DeathFlash;
+using descent::physics::DebrisPiece;
+bool same(const DeathFlash& a,const DeathFlash& b)
+{
+    return a.position==b.position && a.radius==b.radius && a.segment==b.segment &&
+        a.left==b.left && a.attached==b.attached;
+}
+bool same(const DebrisPiece& a,const DebrisPiece& b)
+{
+    return a.position==b.position && a.radius==b.radius && a.segment==b.segment &&
+        a.index==b.index && a.velocity==b.velocity && a.orientation==b.orientation &&
+        a.left==b.left && a.robot_slot==b.robot_slot;
+}
+bool same_inventory(const WeaponInventory& a,const WeaponInventory& b)
+{
+    return a.primary_flags==b.primary_flags && a.secondary_flags==b.secondary_flags &&
+        a.laser_level==b.laser_level && a.primary_ammo==b.primary_ammo &&
+        a.secondary_ammo==b.secondary_ammo && a.primary==b.primary && a.secondary==b.secondary;
+}
+struct DeathRunState {
+    PilotRadialState pilot;
+    WeaponInventory inventory;
+    unsigned hostages;
+    std::vector<PickupResult> messages;
+    std::vector<DropSample> drops;
+    std::vector<DeathFlash> flashes;
+    std::vector<DebrisPiece> debris;
+};
+DeathRunState death_sample(const RadialRun& run)
+{
+    const auto& p=run.pickups->Player();
+    const auto& effects=run.flight.Death().Effects();
+    DeathRunState s{read_pilot(run),p.inventory,p.hostages_on_board,run.pickups->Messages(),{},
+        effects.Flashes(),effects.Debris()};
+    require(run.pickups->FirstDrop()==0,"death continuation: no placed pickups");
+    for (std::size_t i=0;i<run.pickups->Objects().size();++i)
+        s.drops.push_back({run.pickups->Objects()[i],run.pickups->Present(i),run.pickups->Drop(i)});
+    return s;
+}
+template<class T> bool equal_death_vector(const std::vector<T>& a,const std::vector<T>& b)
+{
+    if (a.size()!=b.size()) return false;
+    for (std::size_t i=0;i<a.size();++i) if (!same(a[i],b[i])) return false;
+    return true;
+}
+bool same(const DeathRunState& a,const DeathRunState& b)
+{
+    return same(a.pilot,b.pilot) && same_inventory(a.inventory,b.inventory) &&
+        a.hostages==b.hostages && a.messages==b.messages &&
+        equal_death_vector(a.drops,b.drops) && equal_death_vector(a.flashes,b.flashes) &&
+        equal_death_vector(a.debris,b.debris);
+}
+enum class DeathCase { Armed, AmmoOnly, Suppressed };
+const char* death_name(DeathCase c)
+{
+    return c==DeathCase::Armed?"armed":c==DeathCase::AmmoOnly?"ammo-only":"suppressed";
+}
+PlayerResources dying_pilot(DeathCase c)
+{
+    PlayerResources p;
+    p.shields=25*one/2-1; p.energy=70*one; p.flags=2|quad_lasers_flag;
+    p.lives=c==DeathCase::Suppressed?1:2; p.hostages_on_board=2; p.score=1234;
+    p.inventory.primary_flags=c==DeathCase::AmmoOnly?29:31; p.inventory.secondary_flags=31;
+    p.inventory.laser_level=3; p.inventory.primary_ammo[1]=200;
+    p.inventory.secondary_ammo={9,6,9,4,5};
+    return p;
+}
+DropTypes death_types()
+{
+    DropTypes t{};
+    for (unsigned id:{3u,10u,11u,12u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u})
+        t[id]={one/4,one/8,4,-1};
+    return t;
+}
+descent::physics::DeathEffectParameters death_parameters()
+{
+    descent::physics::DeathEffectParameters e;
+    e.flash_time=one/8; e.radii[0]=one/4; e.radii[1]=one/2;
+    return e;
+}
+struct DeathRun : RadialRun {
+    DeathRun(DeathCase c,bool bind):RadialRun(RadialCase::Closed,bind,dying_pilot(c),
+        death_types(),death_parameters(),30*one) {
+        flight.SetDeathRules({nullptr,c!=DeathCase::Suppressed});
+    }
+};
+std::vector<unsigned> death_ids(DeathCase c)
+{
+    if (c==DeathCase::Suppressed) return {};
+    std::vector<unsigned> ids{3,3,3,12};
+    if (c==DeathCase::Armed) ids.push_back(13);
+    for (unsigned id:{14u,15u,16u,17u,17u,20u,20u,20u,21u,21u,21u,19u,18u,18u})
+        ids.push_back(id);
+    if (c==DeathCase::AmmoOnly) for (unsigned i=0;i<3;++i) ids.push_back(22);
+    ids.push_back(11);
+    return ids;
+}
+void pilot_death_consumers()
+{
+    constexpr unsigned end=138, blast=122;
+    unsigned states=0,reports=0,mutations=0;
+    for (auto c:{DeathCase::Armed,DeathCase::AmmoOnly,DeathCase::Suppressed}) {
+        DeathRun observed(c,true);
+        const auto initial=death_sample(observed); const auto initial_report=observed.report();
+        const auto expected=death_ids(c);
+        std::vector<DeathRunState> samples; std::vector<RadialReport> measured;
+        for (unsigned n=1;n<=end;++n) {
+            observed.tick(n);
+            const auto curr=death_sample(observed); const auto report=observed.report();
+            const auto& p=curr.pilot; const auto& radial=p.radial;
+            require(same(curr,death_sample(observed)) && same(report,observed.report()),"death continuation: repeat read");
+            require(p.stage==(n<blast?DeathStage::Tumbling:DeathStage::Exploded) &&
+                p.elapsed==closing_clock(n)-closing_clock(1) &&
+                p.explosion_age==(n<blast?0:closing_clock(n)-closing_clock(blast)) &&
+                radial.dead && radial.ghost==(n>=blast) && radial.shields==-1 &&
+                p.lives==dying_pilot(c).lives && curr.hostages==2 &&
+                same_inventory(curr.inventory,initial.inventory) && radial.score==1234 &&
+                radial.energy==70*one && radial.flags==initial.pilot.radial.flags &&
+                report.count==2 && report.shots==1 && report.hit_count==7 &&
+                radial.kills==2 && radial.level_kills==2, "death continuation: exact transition and no extra damage/score");
+            require(observed.world->Contains(p.eye,p.segment) &&
+                observed.world->TraceSight(radial.ship.ship.position,radial.ship.ship.segment,p.eye,nullptr).type==HitType::None,
+                "death continuation: camera validity");
+            require(curr.drops.size()==(n<blast?0:expected.size()),"death continuation: drop count and one-shot gate");
+            if (n<blast) require(curr.debris.empty(),"death continuation: no breakup before blast");
+            if (n>=blast) {
+                require(radial.ship.ship.velocity==FixedVector{} &&
+                    radial.ship.ship.rotational_velocity==FixedVector{} &&
+                    radial.ship.ship.position==samples[blast-2].pilot.radial.ship.ship.position,
+                    "death continuation: ghost anchored");
+                require(std::count(curr.messages.begin(),curr.messages.end(),PickupResult{0,false,2,PickupKind::Hostage})==1,
+                    "death continuation: one hostage loss notification");
+                for (std::size_t i=0;i<curr.drops.size();++i) {
+                    const auto& d=curr.drops[i]; const auto id=expected[i];
+                    require(d.item.id==id && d.item.count==(id==13?200:1) &&
+                        d.present && d.sphere.active && d.sphere.radius==one/4 &&
+                        observed.world->Contains(d.sphere.position,d.sphere.segment),
+                        "death continuation: stable dropped item identity and geometry");
+                    if (id==11) {
+                        require(d.item.lifetime>0 && d.item.lifetime<PowerupDrop::immortal,
+                            "death continuation: finite concussion packet");
+                        if (n>blast) require(d.item.lifetime==samples.back().drops[i].item.lifetime-
+                            (closing_clock(n)-closing_clock(n-1)),"death continuation: packet countdown");
+                    } else require(d.item.lifetime==PowerupDrop::immortal,"death continuation: immortal equipment");
+                    if (n==blast) require(d.item.animation.frame==0 &&
+                        d.item.animation.time_left==one/8-(closing_clock(n)-closing_clock(n-1)),
+                        "death continuation: creation tick animation update");
+                }
+            }
+            if (n==blast) {
+                // A zero-shield, unmoving, other-type robot was already exposed
+                // to the original two blasts. At player breakup the geometry
+                // would also permit a positive historical player-owned blast.
+                const auto& target=radial.robots[7];
+                const auto& before=samples.back().pilot.radial.robots[7];
+                const auto origin=radial.ship.ship.position;
+                const auto distance=descent::math::QuickMagnitude(descent::math::Subtract(target.motion.position,origin));
+                require(origin==FixedVector{0,0,915163} &&
+                    target.motion.position==FixedVector{12*one,0,3*one/2} &&
+                    distance==915163-3*one/2+3*(12*one)/8 &&
+                    distance>0 && distance<40*one && target.visible && target.shields==0 &&
+                    before.shields==0 && !target.exploding && target.motion.velocity==before.motion.velocity &&
+                    observed.world->ObjectVisible(origin,radial.ship.ship.segment,target.motion.position,nullptr,nullptr),
+                    "death continuation: exposed zero-shield recipient survives player explosion");
+                require(curr.debris.size()==2 && curr.debris[0].index==0 && curr.debris[1].index==1,
+                    "death continuation: two fragments at blast");
+                const auto dt=closing_clock(n)-closing_clock(n-1);
+                for (std::size_t i=0;i<curr.debris.size();++i) {
+                    const auto& d=curr.debris[i];
+                    require(d.left==2*one-dt && d.radius==(i?one/2:one/4) && d.robot_slot==-1 &&
+                        d.position!=origin && observed.world->Contains(d.position,d.segment),
+                        "death continuation: birth tick debris motion");
+                }
+                if (!expected.empty()) require(std::any_of(curr.drops.begin(),curr.drops.end(),
+                    [&](const DropSample& d){return d.sphere.position!=origin;}),
+                    "death continuation: drops already move at blast endpoint");
+                std::cout<<"death "<<death_name(c)<<" exposed robot7 distance "<<distance
+                    <<" historical damage "<<50*one-Timestamp(distance)*50*one/(40*one)
+                    <<" shield "<<target.shields<<" unchanged velocity "<<target.motion.velocity[0]
+                    <<"/"<<target.motion.velocity[1]<<"/"<<target.motion.velocity[2]<<std::endl;
+                auto changed=curr; ++changed.hostages;
+                require(!same(curr,changed),"death continuation: hostage mutation"); ++mutations;
+                changed=curr; ++changed.inventory.secondary_ammo[0];
+                require(!same(curr,changed),"death continuation: inventory mutation"); ++mutations;
+                changed=curr; ++changed.debris[0].left;
+                require(!same(curr,changed),"death continuation: debris lifetime mutation"); ++mutations;
+                changed=curr; ++changed.debris[0].velocity[0];
+                require(!same(curr,changed),"death continuation: debris velocity mutation"); ++mutations;
+                changed=curr; changed.messages.clear();
+                require(!same(curr,changed),"death continuation: loss notification mutation"); ++mutations;
+                if (!expected.empty()) {
+                    changed=curr; ++changed.drops[0].item.count;
+                    require(!same(curr,changed),"death continuation: cargo mutation"); ++mutations;
+                    changed=curr; ++changed.drops[0].sphere.position[0];
+                    require(!same(curr,changed),"death continuation: drop motion mutation"); ++mutations;
+                    changed=curr; ++changed.drops[0].item.animation.time_left;
+                    require(!same(curr,changed),"death continuation: drop animation mutation"); ++mutations;
+                }
+            }
+            if (n==1 || n==121 || n==blast || n==blast+1 || n==end) {
+                std::cout<<"death "<<death_name(c)<<" tick "<<n<<" elapsed "<<p.elapsed<<" age "<<p.explosion_age
+                    <<" ghost "<<radial.ghost<<" drops "<<curr.drops.size()<<" debris "<<curr.debris.size()
+                    <<" flashes "<<curr.flashes.size()<<" lives "<<p.lives<<" ship-z "<<radial.ship.ship.position[2]
+                    <<" robot7 "<<radial.robots[7].shields<<" kills "<<radial.kills<<" score "<<radial.score
+                    <<" callbacks "<<report.count<<"/"<<report.hit_count<<"/"<<report.shots
+                    <<" other "<<report.unexpected<<"/"<<report.wall<<"/"<<report.rejected<<std::endl;
+            }
+            samples.push_back(curr); measured.push_back(report);
+        }
+        // Public continuation is a separate action, never used to advance a
+        // prefix. The final normal flight is compared before this action.
+        // Audio queues are consumptive, so use a separate disposable run;
+        // never drain the bound/unbound state-comparison runs.
+        DeathRun sound_run(c,false);
+        unsigned explosion_cues=0,fireball_cues=0;
+        for (unsigned n=1;n<=end;++n) {
+            sound_run.tick(n);
+            for (const auto& sound:sound_run.laser->TakeCombatSounds(sound_run.flight.State())) {
+                if (sound.cue==CombatCue::ShipExplosion) {
+                    require(n==blast && sound.id==CombatSound::ship_explosion &&
+                        sound.position==sound_run.flight.State().position &&
+                        sound.segment==sound_run.flight.State().segment,
+                        "death continuation: one positional explosion cue at transition");
+                    ++explosion_cues;
+                }
+                if (sound.cue==CombatCue::ShipFireball) {
+                    require(n<blast && sound.id==CombatSound::ship_fireball,
+                        "death continuation: tumble cue precedes explosion");
+                    ++fireball_cues;
+                }
+            }
+        }
+        require(explosion_cues==1 && fireball_cues>0 &&
+            same(samples.back(),death_sample(sound_run)),
+            "death continuation: independent sound drain witness");
+        std::cout<<"death "<<death_name(c)<<" audio cues "<<fireball_cues<<"/"<<explosion_cues<<std::endl;
+        const auto continued=[&](DeathRun& run) {
+            const auto before=death_sample(run);
+            require(run.flight.ContinueAfterDeath() && !run.flight.ContinueAfterDeath(),
+                "death continuation: exactly one accepted continuation");
+            const auto& p=run.pickups->Player();
+            require(static_cast<unsigned>(p.lives)+1==before.pilot.lives && p.score==1234 && !p.hostages_on_board &&
+                run.flight.Ticks()==end,"death continuation: life decrement and clock");
+            if (c==DeathCase::Suppressed) {
+                require(run.flight.Finished() && run.flight.Exit()==MineExit::GameOver &&
+                    run.flight.Death().Stage()==DeathStage::GameOver,"death continuation: last life");
+            } else {
+                const auto after=death_sample(run);
+                require(!run.flight.Finished() && after.pilot.stage==DeathStage::Flying &&
+                    !p.dead && !p.ghost && p.energy==100*one && p.shields==100*one && p.flags==2 &&
+                    same_inventory(p.inventory,NewShipInventory(1)) &&
+                    same(Sample{0,0,after.pilot.radial.ship.ship},Sample{0,0,initial.pilot.radial.ship.ship}) &&
+                    after.flashes.empty() && after.debris.empty() &&
+                    equal_death_vector(before.drops,after.drops) &&
+                    after.pilot.radial.kills==before.pilot.radial.kills,
+                    "death continuation: new ship and retained world drops");
+            }
+        };
+        for (unsigned n=1;n<=end;++n) {
+            DeathRun bound(c,true),plain(c,false);
+            for (unsigned k=1;k<=n;++k) { bound.tick(k); plain.tick(k); }
+            require(same(samples[n-1],death_sample(bound)) && same(samples[n-1],death_sample(plain)) &&
+                same(measured[n-1],bound.report()),"death continuation: independent prefix");
+            if (n==121) {
+                const auto before=death_sample(plain);
+                require(!plain.flight.ContinueAfterDeath() && same(before,death_sample(plain)),
+                    "death continuation: reject premature continue");
+            }
+            if (n==end) {
+                continued(bound); continued(plain);
+                if (c!=DeathCase::Suppressed) require(same(death_sample(bound),death_sample(plain)),
+                    "death continuation: independent respawn");
+            }
+        }
+        continued(observed);
+        observed.flight.Reset();
+        require(same(initial,death_sample(observed)) && same(initial_report,observed.report()),
+            "death continuation: full reset after terminal action");
+        states+=2*end; reports+=end;
+    }
+    require(states==828 && reports==414 && mutations==21,"death continuation: totals");
+    std::cout<<"death continuation totals: "<<states<<" state, "<<reports<<" report prefix comparisons, "
+        <<mutations<<" mutations"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -3136,6 +3440,7 @@ int main()
         contact_consumers();
         radial_consumers();
         pilot_radial_consumers();
+        pilot_death_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
