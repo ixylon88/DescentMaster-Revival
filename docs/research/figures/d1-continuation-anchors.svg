@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="530" viewBox="0 0 1000 530" font-family="DejaVu Sans, sans-serif">
+ <title>Beobachtungsanker und unvollständiges Präfix</title>
+ <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#426478"/></marker></defs>
+ <rect width="1000" height="530" rx="14" fill="#f3f6f8"/>
+ <g fill="#173448" text-anchor="middle">
+ <text x="500" y="37" font-size="24" font-weight="bold">Beobachtungsanker und erstes bekanntes Delta</text>
+ <text x="500" y="65" font-size="15">Ein geplanter Anker wird nur dann verglichen, wenn sein Status und seine Werte bekannt sind.</text>
+ </g>
+ <g fill="#fff" stroke="#7195ad" stroke-width="1.5">
+ <rect x="25" y="90" width="140" height="72" rx="8"/><rect x="187" y="90" width="140" height="72" rx="8"/><rect x="349" y="90" width="140" height="72" rx="8"/><rect x="511" y="90" width="140" height="72" rx="8"/><rect x="673" y="90" width="140" height="72" rx="8"/><rect x="835" y="90" width="140" height="72" rx="8"/>
+ </g>
+ <g stroke="#426478" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M165 126H186"/><path d="M327 126H348" stroke-dasharray="5 4"/><path d="M489 126H510"/><path d="M651 126H672"/><path d="M813 126H834"/><path d="M257 162V189H581V163"/></g>
+ <g fill="#173448" text-anchor="middle" font-size="14">
+ <text x="95" y="117" font-weight="bold" font-size="20">P0</text><text x="95" y="141">Vor Capture</text>
+ <text x="257" y="117" font-weight="bold" font-size="20">P1</text><text x="257" y="141">Nach Capture</text>
+ <text x="419" y="117" font-weight="bold" font-size="20">R0</text><text x="419" y="141">Kandidat</text>
+ <text x="581" y="117" font-weight="bold" font-size="20">T0</text><text x="581" y="141">Vor Tick</text>
+ <text x="743" y="117" font-weight="bold" font-size="20">D</text><text x="743" y="141">Entscheidung</text>
+ <text x="905" y="117" font-weight="bold" font-size="20">T1</text><text x="905" y="141">Commit</text>
+ <text x="419" y="211" font-size="14">Durchlauf ohne Restore umgeht R0; Anker je Kontrast planen.</text>
+ </g>
+ <text x="26" y="252" fill="#173448" font-weight="bold" font-size="20">Schematischer Vergleich (geplante Reihenfolge)</text>
+ <g font-size="15" text-anchor="middle" fill="#173448">
+ <text x="95" y="279">Anker 1</text><text x="257" y="279">Anker 2</text><text x="419" y="279">Anker 3</text><text x="581" y="279">Anker 4</text><text x="743" y="279">Anker 5</text><text x="905" y="279">Anker 6</text>
+ </g>
+ <g stroke-width="1.5">
+ <rect x="25" y="294" width="140" height="68" rx="8" fill="#e1f1e8" stroke="#52836a"/>
+ <rect x="187" y="294" width="140" height="68" rx="8" fill="#fff0d6" stroke="#b1742b"/>
+ <rect x="349" y="294" width="140" height="68" rx="8" fill="#e1f1e8" stroke="#52836a"/>
+ <rect x="511" y="294" width="140" height="68" rx="8" fill="#e1f1e8" stroke="#52836a"/>
+ <rect x="673" y="294" width="140" height="68" rx="8" fill="#fbe4e2" stroke="#b7524e"/>
+ <rect x="835" y="294" width="140" height="68" rx="8" fill="#fbe4e2" stroke="#b7524e"/>
+ </g>
+ <g text-anchor="middle" font-weight="bold" font-size="17">
+ <text x="95" y="334" fill="#2c6548">gleich</text><text x="257" y="334" fill="#714619">unbekannt</text><text x="419" y="334" fill="#2c6548">gleich</text><text x="581" y="334" fill="#2c6548">gleich</text><text x="743" y="334" fill="#9c3834">verschieden</text><text x="905" y="334" fill="#9c3834">verschieden</text>
+ </g>
+ <g fill="none" stroke-width="2" marker-end="url(#a)"><path d="M257 362V389" stroke="#b1742b"/><path d="M743 362V389" stroke="#b7524e"/></g>
+ <rect x="25" y="389" width="460" height="72" rx="8" fill="#fff0d6" stroke="#b1742b"/><rect x="515" y="389" width="460" height="72" rx="8" fill="#fbe4e2" stroke="#b7524e"/>
+ <g text-anchor="middle" font-size="16"><text x="255" y="415" font-weight="bold" fill="#714619">Früheste Abweichung nicht gesichert</text><text x="255" y="438" fill="#714619">Unbekannter früherer Anker bleibt offen.</text><text x="745" y="415" font-weight="bold" fill="#9c3834">Erste beobachtete Abweichung</text><text x="745" y="438" fill="#9c3834">Bekannter Unterschied bleibt gültig.</text></g>
+ <text x="500" y="497" text-anchor="middle" font-size="16" fill="#173448" font-weight="bold">Selbst ein vollständiges Präfix beweist nicht die erste Ursache.</text>
+</svg>

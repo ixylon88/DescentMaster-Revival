@@ -1,0 +1,229 @@
+{
+  "scope": "Pinned inputs for first continuation tick comparison research; export to group/path, no private source bytes embedded.",
+  "sources": [
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_PERSISTENCE_MATRIX.tsv",
+      "blob": "ccf09377edf8396d7a0916feb93218fe294a86df"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_PERSISTENCE_MATRIX.md",
+      "blob": "46a6a623a0c2840e74f6959fb74e765ab8a11cff"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_PERSISTENCE_CONSOLIDATION.md",
+      "blob": "9206da237eceb17bddbdfa445780ca93abb3d91b"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_PERSISTENCE_EVIDENCE.json",
+      "blob": "e9322cc9fa2b6c718d271b31bdc5a09ad6490c4f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_SAVE_OBSERVATION_BOUNDARY.md",
+      "blob": "2c7ef2f94312b3cd097ff39dc1420659277c3fc7"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_RESTORE_TEMPORAL_STATE.md",
+      "blob": "dfc1e2956c412697d7247ed998ad50ecd9626b7b"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_RESTORED_OBJECT_ORDER.md",
+      "blob": "d8549de48fff3fa47da3ec7e0e01bc3d562122ba"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_RENDERED_TARGET_AND_DANGER_CACHES.md",
+      "blob": "20920c1845c1d5df7efe0e6cbfa2b07e5ca4c6af"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_AWARENESS_EVENT_HISTORY.md",
+      "blob": "6bc6917733842afae8ed1219a00ac43e893c42c7"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_AI_SNAPSHOT_AUDIT.md",
+      "blob": "0887ccef592b3ce86e29adb11fdb1c897680eff4"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_RESTORED_VISIBILITY_CONTEXT.md",
+      "blob": "fd65b5a653c2248c6cdafba81843693ee9d241ff"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_VISIBILITY_OBSERVATIONS.md",
+      "blob": "442355344a5cd849ddfe216b89863ad001ce773f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_VISIBILITY_CAPTURE_POINTS.md",
+      "blob": "e10cd75f5551d7b2f04508eea6e02ad32a10c370"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_VISIBILITY_CALLER_OBSERVER.md",
+      "blob": "ba18b027e4d02360002b58a9fba2f5b6612d5443"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_DOS_AI_BOUNDARY_WITNESS.md",
+      "blob": "339f9d36c4c7f79c6fc31d7ff7ff855966b38b7f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_SINGLE_PLAYER_TRANSITION_CONTRACTS.md",
+      "blob": "b9dcd699fda6b23bdd8a4e59bdd6853b1359f2d0"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_WORLD_STATE_RESTORE_CONTRACTS.md",
+      "blob": "3fe628186e42c50691f9abef5f965e56b960655c"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_PLAYER_RESTORE_CONTRACTS.md",
+      "blob": "bf9d1cbcc6bd81aa98a0b52e5e81cce53bfc2662"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/D1_DISPATCH_REACHABILITY.md",
+      "blob": "1ee8c19d21d3156903b585746ef7ec14ee3afd3f"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "docs/file-formats/README.md",
+      "blob": "6dd5b8d5fb69a3e17263bf15394097c5603fe56e"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": "modern/tools/verify_d1_persistence_matrix.py",
+      "blob": "6b3763f15ac48943ab65f1bad0c6c5f2c0dceca2"
+    },
+    {
+      "group": "dmr",
+      "repo": "ixylon88/DescentMaster-Revival",
+      "ref": "5d59e1747ac29515a568343b65ef875e923bd296",
+      "path": ".github/workflows/modern-win32.yml",
+      "blob": "dc0b42ad05d28a217291f113dc19f8a3e42b4265"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/STATE.C",
+      "blob": "49acde87f394f336ab9167b3970d701ad7494204"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/GAME.C",
+      "blob": "a8b96b8c0dab275761f8e181b8dd225f85a4e19d"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/AI.C",
+      "blob": "85a092e4844ff0f3ff17405438052a91883ce876"
+    },
+    {
+      "group": "dos",
+      "repo": "ixylon88/Descent",
+      "ref": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+      "path": "MAIN/RENDER.C",
+      "blob": "83d8e3e4c33ca012fd803dc96d1255f62f14b2a7"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/flight_simulation.cpp",
+      "blob": "bd0fbade4aa6d5fefe96cf71a5a3bd0dde14013a"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/flight_simulation.h",
+      "blob": "ad9e7fb75e935197c1fda90cca68a070c358b336"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_homing.h",
+      "blob": "3d3351b598fbead23b3e4122c925572d0aed2ad4"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "src/core/d1_homing.cpp",
+      "blob": "e6533f42a05a56e0cfd3727ff371c2f863f16853"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "docs/savegames.md",
+      "blob": "10d4210030906203fdb21363a1245f1528042352"
+    },
+    {
+      "group": "win",
+      "repo": "ixylon88/Descent-Win64",
+      "ref": "10e32b25afccf04f0cf88a85c9c6053f11809013",
+      "path": "docs/flight-physics.md",
+      "blob": "b2c12f63e88d2ec8f2525ce8b7073f24305c3c80"
+    }
+  ]
+}

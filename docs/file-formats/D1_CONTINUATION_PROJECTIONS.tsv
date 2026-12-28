@@ -1,0 +1,87 @@
+id	mode	required_projection	first_discriminating_evidence
+CTX-01	CONTROL	Envelope/version recognized; rejection preserves candidate boundary	Failed admission leaves live session and slot intact
+CTX-02	CONTROL	Preview requested versus omitted; before/after semantic observation and map digest	Same menu/thumbnail request cannot publish new gameplay observations
+CTX-03	CONTEXT	Signed level, route, mission identity and admitted phase	Same baseline and branch; between-level is separate
+CTX-04	CONTEXT	Effective resource identity, loaded topology and rule-version digest	Changed effective resource means incomparable, not gameplay difference
+CTX-05	CONTEXT	Difficulty, cheat/turbo and rules profile	First initialization and rule consumer use validated profile
+CTX-06	CONTEXT	Active rule overlays and effective derived parameters	First firing/physics/AI call with appropriate rule profile
+CTX-07	CONTROL	Legacy metadata only; no inferred object identity	Metadata variation does not redirect an object reference
+CTX-08	CONTROL	Before/after external pilot progress, unlock and score state	Rejected or successful isolated candidate does not re-award external progress
+TIME-01	CLOCK	Raw time and canonical tick in declared clock domain; exact delta	Next actual reached advance with same logical input
+TIME-02	CLOCK	Independent render/frame cadence and previous resolved step	Next periodic eligibility; not inferred from GameTime
+TIME-03	DERIVED	Exact tick-to-time value and next delta under fixed rule	Compare uninterrupted time and first deadline consumer
+TIME-04	ORDERED	Partial elapsed remainder; latched controls; ordered resolved ticks; ramps and cruise	Compare first pending press, queued drops and multiple ticks per presentation
+TIME-05	CONTROL	Host/input queue disposition and no added load elapsed time	Compare matched effective input, not host timestamp equality
+PLY-01	VALUE	Active typed player record projection: resources, inventory, lives and score	First debit, damage, pickup or score change
+PLY-02	VALUE	Selected primary and secondary identity with active resource kind	First attempted relevant dispatch
+PLY-03	CLOCK	Active protection flags and age/start clocks in declared domain	Equality and one raw tick after expiry threshold
+PLY-04	IDENTITY	Player logical ID and typed live pose/motion; raw slot only diagnostic	First player reference resolution and movement
+PLY-05	IDENTITY	Placement tombstones, dynamic drop IDs, rescue count and timing	First collection or already-collected guard
+PLY-06	EVENT	Award state and ordered committed/owed effects	First score/rescue/kill credit, no duplicate
+PLY-07	GATE	Explicit support or rejection of current death/exit/respawn/briefing phase	Reject unsupported phase before candidate mutation
+OBJ-01	IDENTITY	Occupied, pending-removal and free identities; active range without stale tails	First sweep/admission; no hole equals pending object
+OBJ-02	IDENTITY	Stable ID/generation, status, birth/removal and mapped reference	First reuse, stale ref remains non-live or attribution as specified
+OBJ-03	VALUE	Active typed physical components and actual per-owner position/velocities	First reached controller/physics result
+OBJ-04	ORDERED	Dispatch order, free-list order, next identity allocation	Next claim/release and visit, not sorted storage order
+OBJ-05	ORDERED	Directional segment membership and actual ordered collision candidates	First equal-distance tie with both candidates reached
+OBJ-06	ORDERED	Attachment-chain order, owner ID and separate deferred-delete ID	First linked update/deletion/draw order
+OBJ-07	DERIVED	Occupied debris incl pending removal, configured limit, reconstructed count	First attempted admission before and after removal boundary
+OBJ-08	EVENT	Pending deletion flags and ordered actual sweep effects	First pending/expired object removal; not earlier replay
+OBJ-09	VALUE	Active renderer/model and animation state, no inactive tail	First active model/animation consumer
+OBJ-10	CONTROL	Inactive union/slot bytes not consumed; active coverage proof	No read or semantic inference from unused bytes
+WPN-01	CLOCK	Last/next primary and secondary clocks, pending request count	First dispatch decision and resource debit
+WPN-02	VALUE	Flare deadline, Spreadfire plane, alternating port	First eligible shot and actual origin
+WPN-03	EVENT	Fusion charge, pending release, active damage/pulse/sound phase	Release/cancel/reselect with exact fee and event state
+WPN-04	IDENTITY	Live weapon ID/type, owner attribution, age, lifetime, multiplier, pose	First contact/filter and owner resolution
+WPN-05	IDENTITY	Launch target vs retained target with qualified identity and age	First acquisition/retention branch and target
+WPN-06	CLOCK	Age, owner-exclusion boundary, previous hit identity and state	First Proximity/last-hit guard at and just beyond threshold
+WPN-07	ORDERED	Active projectile/impact slot order; Smart children and pending split	Next allocation and ordered target/draw outcomes
+WPN-08	IDENTITY	Stuck projectile identity and actual wall/side relation, lifetime	First release on moving wall; no duplicate impact
+AI-01	VALUE	Initialized flag and agitation value, not inferred sum	First reached awareness/AI guard
+AI-02	VALUE	Typed active AI owner, local behavior/mode, goal/current and timers	First reached AI visit/guard and local transition
+AI-03	ORDERED	Owned waypoint sequence, cursor, direction and actual segment references	First advance/reversal/empty-path branch
+AI-04	ORDERED	Allocation frontier, GC epoch and owned path intervals	First replan/GC and subsequent ownership integrity
+AI-05	VALUE	Active joint angles/goals/deltas, gun selection and recoil	First animation completion and gun-state decision
+AI-06	CLOCK	Separate relative and absolute AI clocks, active predicates/prior visibility	First fire/decay/sound guard with actual time values
+AI-07	EVENT	Ordered pending awareness events, count and delivery frontier	First delivery and non-replay; explicit empty queue if observed
+AI-08	CLOCK	Eight ordered shared cloak records with raw time and positions	First actual selected slot/drift draw
+AI-09	VALUE	Qualified remembered player/segment and reactor belief context	First reached consumer before fresh visibility
+AI-10	IDENTITY	Danger projectile slot/generation and current actionable threat	First matching identity and dodge guard
+AI-11	ORDERED	Visit/retry/skip phase; pending robot action and mode	First reached or explicitly skipped AI visit
+AI-12	CLOCK	Boss active owner and cloak/teleport/gate/death clocks and flags	First relevant gate/fire/death threshold
+AI-13	DERIVED	Destination order, membership, radius and rule inputs	First selected destination and RNG consumer
+AI-14	EVENT	Pending boss death/handoff and consumed cues, credited kill/children	First handoff, death flash or cue exactly once
+WALL-01	IDENTITY	Wall/owner side IDs and current type/flags/damage/phase	First wall lookup and passage branch
+WALL-02	ORDERED	Active door list, paired parts and raw phase times	First obstruction/reversal/advance and ordering
+WALL-03	EVENT	Ordered trigger links, flags/timers; consumed versus pending activation	First subsequent trigger dispatch or rejection
+WALL-04	VALUE	Side identity with wall reference, primary/secondary texture and orientation	First actual side/bitmap consumer
+WALL-05	DERIVED	Fly/render/render-past masks at actual reached side and effective texture	First geometry/AI passage consumer, not inferred from draw
+WALL-06	EVENT	Blast timer, spawn frontier, side ID and prior produced events	First birth around 3/4 second and ordered end texture
+WALL-07	EVENT	One-shot effect owner/destination, current clip frame/time and pending completion	First busy-gate or terminal transition, no replay
+WALL-08	CLOCK	Logical environmental animation phase and persistent emitter state	First frame advance and next logical cue, not backend buffer
+FAC-01	IDENTITY	Matcen/station IDs in separate namespaces and rule masks	First actual linked station/descriptor resolution
+FAC-02	CLOCK	Station type, lives/enable, phase, timer and capacity	First due/disabled guard and attempt
+FAC-03	EVENT	Pending form/birth phase, installed morph control/movement context	First next morph or birth; save-through did not finish morph
+FAC-04	IDENTITY	Producer identity, admitted children, living/dead/manufactured count	First cap check and producer attribution
+RCT-01	CLOCK	Destroyed flag, displayed seconds and raw countdown domain	First countdown update, not physical target existence
+RCT-02	ORDERED	Reactor link target list and current validity	First linked wall action in order
+RCT-03	IDENTITY	Qualified optional reactor/dead owner plus hit/seen/next-fire state	First reached target or relative-fire guard
+RCT-04	DERIVED	Gun positions/effective geometry from actual restored pose/resources	First reached fire query
+RCT-05	EVENT	Countdown source and phase, pending versus consumed actions/cues	First countdown effect or new exit/score action
+FX-01	EVENT	Delayed explosion owner/target, phase/timer and consumed state	First secondary birth/deletion, not replayed prior blast
+FX-02	IDENTITY	Carrier release state and live child/drop/debris identities	First release or pickup; no duplicate child
+FX-04	EVENT	Committed damage/impulses and pending effect obligations	First actual radial application versus remaining visual effect
+FX-03	GATE	Single-player versus optional multiplayer branch supported explicitly	Ordinary native experiment rejects unsupported networking
+OBS-01	ORDERED	Prior bounded ordered candidate list with logical IDs, epoch and provenance	First acquisition before new draw, reverse scan where applicable
+OBS-02	IDENTITY	Full drawn membership/stamp set and publication epoch independent of candidate order	First shot-warning eligibility; compare sets, not list truncation
+OBS-03	GATE	No live call frame or uncommitted recursive/physics scratch at supported boundary	Reject mid-call capture; nested observations use existing visibility-v1 scope
+OBS-04	IDENTITY	Explored segment set, stable side/segment namespace	First map visibility/publication, thumbnail cannot reveal new rooms
+OBS-05	DERIVED	Map edges, mesh/camera derivation inputs and resulting declared projection	First corresponding derived consumer; visual resources not logical oracle
+OBS-07	CONTROL	Backend handles/buffers external, no publication while rebuilding	No unintended observation/event during isolated creation
+OBS-06	CONTROL	Diagnostic scope and preview non-interference, no previous report replay	Before/after logical state independent of observer activation
+RNG-01	ORDERED	Per-stream identity, raw state, ordered actual draws and consumer IDs	First next draw including presentation-coupled consumer in DOS
+HUD-01	VALUE	Homing distance raw value and qualified warning state	Next actual eligible warning, stored distance may reset
+HUD-02	CLOCK	Page/relative warning age and last logical emission	First threshold/cue, not backend sound playback
+HUD-03	CHOICE	Explicit message/popup preserve or neutral policy and actual score independent	Resolved policy and proof no gameplay consumer; otherwise incomplete
+HUD-04	CHOICE	Visual palette/flash and cloak pulse policy, any shared RNG consumer	No discarded gameplay RNG draw; resolved policy required
+HUD-05	CHOICE	Persistent logical emitters versus already consumed sound/event report	Explicit restoration/neutral policy; no duplicate cue
