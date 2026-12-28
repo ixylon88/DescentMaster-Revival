@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
+<title id="title">Spielerexplosion, Ghost-Zustand und Ausrüstungsabgabe</title>
+<desc id="desc">Die Explosion erfolgt strikt nach zwei Sekunden, erzeugt Trümmer und Gegenstände, das Leben wird erst bei Fortsetzung abgezogen. Ein Roboterschiff im historischen Explosionsradius bleibt in Win64 unbeschädigt.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 Z" fill="#46627d"/></marker></defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:15px}.head{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.small{font-size:13px}.bold{font-weight:700}.panel{fill:#fff;stroke:#c3d0db}.blue{fill:#dcebf8;stroke:#8daecb}.green{fill:#dff2e7;stroke:#94c5ad}.grey{fill:#eff2f5;stroke:#bdc8d1}.yellow{fill:#fff0cb;stroke:#d9b866}.red{fill:#fbe6e4;stroke:#dea09b}.arrow{stroke:#46627d;stroke-width:2;fill:none;marker-end:url(#arrow)}</style>
+<rect width="1040" height="650" rx="18" fill="#f3f6f9"/>
+<text x="26" y="34" class="head">Spielertod · Explosion, Ghost und Fortsetzung</text>
+<rect x="26" y="50" width="988" height="173" rx="12" class="panel"/>
+<text x="45" y="77" class="sub">Tatsächliche native Phasen (Q = 65536)</text>
+<rect x="45" y="94" width="202" height="82" rx="8" class="red"/>
+<text x="146" y="117" text-anchor="middle" class="bold">Tick 1</text><text x="146" y="139" text-anchor="middle">Tödlicher Treffer</text><text x="146" y="159" text-anchor="middle" class="small">Tumbling, T = 0</text>
+<path d="M247 135 H285" class="arrow"/>
+<rect x="291" y="94" width="202" height="82" rx="8" class="yellow"/>
+<text x="392" y="117" text-anchor="middle" class="bold">Tick 121</text><text x="392" y="139" text-anchor="middle">Exakt T = 2Q</text><text x="392" y="159" text-anchor="middle" class="small">Noch kein Ghost</text>
+<path d="M493 135 H531" class="arrow"/>
+<rect x="537" y="94" width="202" height="82" rx="8" class="blue"/>
+<text x="638" y="117" text-anchor="middle" class="bold">Tick 122</text><text x="638" y="139" text-anchor="middle">T = 132164 &gt; 2Q</text><text x="638" y="159" text-anchor="middle" class="small">Ghost, Abgabe, Trümmer</text>
+<path d="M739 135 H777" class="arrow"/>
+<rect x="783" y="94" width="212" height="82" rx="8" class="green"/>
+<text x="889" y="117" text-anchor="middle" class="bold">Bestätigung</text><text x="889" y="139" text-anchor="middle">Leben −1</text><text x="889" y="159" text-anchor="middle" class="small">Neues Schiff / GameOver</text>
+<text x="45" y="203" class="small">Bis zur Bestätigung bleiben Leben, Geiselzahl, Inventar und Score im beobachteten Zustand erhalten.</text>
+<rect x="26" y="237" width="988" height="126" rx="12" class="panel"/>
+<text x="45" y="264" class="sub">Einmalige Abgabe im Explosionstick</text>
+<rect x="45" y="278" width="292" height="53" rx="7" class="blue"/><text x="191" y="298" text-anchor="middle" class="bold">Vulcan vorhanden · 20</text><text x="191" y="318" text-anchor="middle" class="small">Vulcan trägt 200 Schuss</text>
+<rect x="348" y="278" width="320" height="53" rx="7" class="blue"/><text x="508" y="298" text-anchor="middle" class="bold">Nur Munition · 22</text><text x="508" y="318" text-anchor="middle" class="small">3 Vulcan-Munitionsboxen</text>
+<rect x="679" y="278" width="316" height="53" rx="7" class="grey"/><text x="837" y="298" text-anchor="middle" class="bold">Abgabe deaktiviert · 0</text><text x="837" y="318" text-anchor="middle" class="small">Synthetische Kontrolle</text>
+<text x="45" y="348" class="small">Je 2 bewegte Trümmerteile; beim neuen Schiff bleiben alle abgelegten Gegenstände in der Welt.</text>
+<rect x="26" y="377" width="988" height="247" rx="12" class="panel"/>
+<text x="45" y="404" class="sub">Die historische radiale Spielerwirkung fehlt in Win64</text>
+<rect x="45" y="420" width="418" height="170" rx="8" class="grey"/>
+<circle cx="158" cy="505" r="70" fill="#fff0cb" stroke="#d9b866" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="158" cy="505" r="16" class="red"/><path d="M150 495L166 515M166 495L150 515" stroke="#b65a53" stroke-width="2"/>
+<rect x="190" y="476" width="17" height="17" rx="4" class="blue"/><path d="M170 500L188 489" class="arrow"/>
+<text x="250" y="452" class="bold">Geometrie (Skizze)</text><text x="250" y="478" class="small">Radius: 40Q</text><text x="250" y="500" class="small">Distanz: 1111771 roh</text><text x="250" y="522" class="small">Sicht frei, Roboter lebt</text><text x="250" y="544" class="small">Schild vor Blast = 0</text>
+<rect x="480" y="420" width="515" height="74" rx="8" class="yellow"/><text x="495" y="443" class="bold">DOS-Quellformel (bedingt, nicht gemessen)</text><text x="495" y="468">50Q − floor(d · 50Q / 40Q) = 1887087 roh</text>
+<rect x="480" y="506" width="515" height="84" rx="8" class="green"/><text x="495" y="530" class="bold">Win64-Beobachtung · 0 → 0 Schild</text><text x="495" y="554">Kein Impuls, kein weiterer Abschuss, Score gleich.</text><text x="495" y="577" class="small">Port-Audit #233, getrennt von EXP-02.</text>
+<text x="45" y="609" class="small">Historischer Wert setzt erfolgreiche Effektallokation und Sichtbarkeit voraus; kein ausgeführter DOS-Lauf.</text>
+</svg>
