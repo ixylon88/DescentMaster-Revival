@@ -1,7 +1,7 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "168901a8c828b7778c2eca6bf529c2859a42b497",
-  "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture and movement report; no engine binaries or assets",
+  "revision": "212bc8345cfb77edfb2eb236fd8de74a76585491",
+  "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
     "src/core/d1_collision.cpp",
@@ -49,7 +49,11 @@
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "03ed5e0751ac6a856319bef8eae593a3b1774eb6"
+      "sha": "cf65adc80c4439967c6a581fe1329c70e25c6b06"
+    },
+    {
+      "path": "src/app/wall_action_report.h",
+      "sha": "64ce767102f0224e3f25fa4bc1adccc83e6c9d68"
     },
     {
       "path": "src/core/d1_acos_table.h",
