@@ -2634,6 +2634,345 @@ void contact_consumers()
         <<mutations<<" mutations"<<std::endl;
 }
 
+// Radial expiry witnesses: fixed artificial recipients, no direct damage or
+// contact injection. The callback reads a bounded snapshot after each actual
+// Impact call, including the first call before the next dispatch.
+using descent::math::Fixed;
+enum class RadialCase { Closed, Open, Nonradial, NoClip };
+constexpr unsigned radial_slots=8;
+const char* radial_name(RadialCase c)
+{
+    return c==RadialCase::Closed?"closed":c==RadialCase::Open?"open":c==RadialCase::NoClip?"no-clip":"nonradial";
+}
+std::shared_ptr<D1Collision> radial_world(RadialCase c)
+{
+    collision_fixture::Corridor corridor(2);
+    if (c!=RadialCase::Open) corridor.segments[0].walls[4]=corridor.segments[1].walls[5]=true;
+    return corridor.Build();
+}
+HomingTargets radial_targets()
+{
+    HomingTargets t(radial_slots);
+    auto make=[](FixedVector point,int segment,unsigned type,Fixed strength,bool movable) {
+        HomingRobot r;
+        r.position=point; r.segment=segment; r.type_id=type; r.strength=strength;
+        r.radius=one/2; r.mass=2*one; r.drag=one/16;
+        r.movable=movable; r.death_clip=5; r.death_time=one/2; r.score_value=100;
+        return r;
+    };
+    constexpr Fixed z=3*one/2;
+    t[0]=make({0,0,-one},0,1,100*one,true);
+    auto& owner=*t[0]; owner.radius=2*one; owner.behavior=RobotBehavior::Still;
+    RobotSkill skill; skill.field_of_view=one/2; skill.turn_time=one;
+    skill.firing_wait=2*one; skill.burst=1; owner.skills.fill(skill);
+    auto guns=std::make_shared<RobotGuns>(); guns->weapon=0; guns->count=1; guns->points[0]={0,0,2*one}; owner.guns=guns;
+    t[1]=make({4*one,0,z},0,1,100*one,true);  // same type, not source
+    t[2]=make({-4*one,0,z},0,2,100*one,true); // durable, receives both pushes
+    t[3]=make({8*one,0,z},0,2,8*one,false);  // exact zero after first damage
+    t[4]=make({-8*one,0,z},0,2,4*one,true); // killed by first, still present for second push
+    t[5]=make({18*one,0,z-16*one},0,2,100*one,false); // quick distance exactly 24
+    t[6]=make({0,0,z+21*one},1,2,100*one,false); // inside range, portal-dependent
+    t[7]=make({12*one,0,z},0,2,12*one,false); // exact zero after second damage
+    return t;
+}
+std::shared_ptr<D1Laser> radial_laser(RadialCase c,const std::shared_ptr<D1Collision>& world,
+    const std::shared_ptr<D1Pickups>& pickups)
+{
+    LaserDefinition d; d.wait=one/4; d.radius=one/4; d.length=one;
+    d.lifetime=one; d.speed.fill(20*one);
+    std::array<LaserDefinition,4> definitions; definitions.fill(d);
+    auto laser=std::make_shared<D1Laser>(definitions,std::array<FixedVector,8>{},world,pickups,nullptr,4);
+    RobotWeapon enemy; enemy.projectile=d;
+    enemy.projectile.speed.fill(2*one); enemy.projectile.strength.fill(12*one);
+    enemy.projectile.lifetime=one/60-1; enemy.projectile.damage_radius=c==RadialCase::Nonradial?0:24*one;
+    enemy.projectile.impact_clip=c==RadialCase::NoClip?-1:4; enemy.projectile.impact_size=one;
+    enemy.flash_clip=3; enemy.flash_size=one;
+    RobotWeapons weapons; weapons.emplace(0,enemy);
+    laser->BindRobots(radial_targets(),std::move(weapons));
+    return laser;
+}
+struct RadialRecipient {
+    Fixed shields;
+    FlightState motion;
+    RobotAwareness ai;
+    RobotJoints joints;
+    bool visible,exploding;
+};
+bool same(const RadialRecipient& a,const RadialRecipient& b)
+{
+    return a.shields==b.shields && same(Sample{0,0,a.motion},Sample{0,0,b.motion}) && same(a.ai,b.ai) &&
+        a.joints.angles==b.joints.angles && a.joints.goals==b.joints.goals && a.joints.rates==b.joints.rates &&
+        a.joints.current==b.joints.current && a.joints.goal==b.joints.goal && a.visible==b.visible &&
+        a.exploding==b.exploding;
+}
+struct RadialState {
+    Sample ship;
+    Fixed shields,energy;
+    std::uint32_t flags;
+    std::int32_t score;
+    unsigned kills,level_kills;
+    bool dead,ghost,endlevel;
+    std::array<int,3> palette;
+    std::array<RadialRecipient,radial_slots> robots;
+    std::vector<LaserBolt> bolts;
+    std::vector<LaserImpact> impacts;
+    std::array<MuzzleLight,8> lights;
+};
+RadialState read_radial(const FlightSimulation& flight,const D1Laser& laser,const D1Pickups& pickups)
+{
+    const auto& p=pickups.Player();
+    require(laser.RobotSlots()==radial_slots,"radial: stable slot prefix");
+    RadialState s{read(flight),p.shields,p.energy,p.flags,p.score,p.total_kills,laser.RobotKills(),
+        p.dead,p.ghost,p.endlevel,laser.Palette(),{},laser.Bolts(),laser.Impacts(),laser.MuzzleLights()};
+    for (unsigned i=0;i<radial_slots;++i)
+        s.robots[i]={laser.RobotShields(i),laser.RobotMotion(i),laser.Awareness(i),laser.Joints(i),
+            laser.RobotVisible(i),laser.RobotExploding(i)};
+    return s;
+}
+bool same(const RadialState& a,const RadialState& b)
+{
+    if (!same(a.ship,b.ship) || a.shields!=b.shields || a.energy!=b.energy || a.flags!=b.flags ||
+        a.score!=b.score || a.kills!=b.kills || a.level_kills!=b.level_kills || a.dead!=b.dead ||
+        a.ghost!=b.ghost || a.endlevel!=b.endlevel || a.palette!=b.palette ||
+        a.bolts.size()!=b.bolts.size() || a.impacts.size()!=b.impacts.size()) return false;
+    for (unsigned i=0;i<radial_slots;++i) if (!same(a.robots[i],b.robots[i])) return false;
+    for (std::size_t i=0;i<a.bolts.size();++i) if (!same(a.bolts[i],b.bolts[i])) return false;
+    for (std::size_t i=0;i<a.impacts.size();++i) if (!same(a.impacts[i],b.impacts[i])) return false;
+    for (std::size_t i=0;i<a.lights.size();++i) if (!same(a.lights[i],b.lights[i])) return false;
+    return true;
+}
+struct RadialDispatch {
+    LaserBolt bolt;
+    ImpactSurface surface;
+    Fixed shields;
+    FixedVector ship_velocity;
+    std::array<Fixed,radial_slots> robot_shields;
+    std::array<FixedVector,radial_slots> robot_velocity;
+    std::array<bool,radial_slots> visible;
+    unsigned kills,level_kills,effects;
+};
+bool same(const RadialDispatch& a,const RadialDispatch& b)
+{
+    return same(a.bolt,b.bolt) && a.surface==b.surface && a.shields==b.shields &&
+        a.ship_velocity==b.ship_velocity && a.robot_shields==b.robot_shields &&
+        a.robot_velocity==b.robot_velocity && a.visible==b.visible &&
+        a.kills==b.kills && a.level_kills==b.level_kills && a.effects==b.effects;
+}
+struct RadialEvents final : ProjectileObserver, RobotActionObserver {
+    const FlightSimulation& flight;
+    const D1Laser& laser;
+    const D1Pickups& pickups;
+    std::array<RadialDispatch,2> dispatch{};
+    std::array<int,2*radial_slots> hits{};
+    unsigned count=0,hit_count=0,shots=0,unexpected=0;
+    RadialEvents(const FlightSimulation& f,const D1Laser& l,const D1Pickups& p):flight(f),laser(l),pickups(p){}
+    void OnImpact(const LaserBolt& b,ImpactSurface s) noexcept override {
+        if (count>=dispatch.size()) { ++unexpected; return; }
+        auto& d=dispatch[count++];
+        d.bolt=b; d.surface=s; d.shields=pickups.Player().shields;
+        d.ship_velocity=flight.State().velocity; d.kills=pickups.Player().total_kills;
+        d.level_kills=laser.RobotKills(); d.effects=static_cast<unsigned>(laser.Impacts().size());
+        for (unsigned i=0;i<radial_slots;++i) {
+            d.robot_shields[i]=laser.RobotShields(i); d.robot_velocity[i]=laser.RobotMotion(i).velocity;
+            d.visible[i]=laser.RobotVisible(i);
+        }
+    }
+    void OnRobotHit(int i) noexcept override { if (hit_count<hits.size()) hits[hit_count++]=i; else ++unexpected; }
+    void OnRobotShot(int i,bool cloaked) noexcept override { ++shots; if (i || cloaked) ++unexpected; }
+    void OnPrimaryFire(unsigned) noexcept override { ++unexpected; }
+    void OnBlockedMuzzle() noexcept override { ++unexpected; }
+    void OnGuidance(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnChildSpawned(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnBounce(const LaserBolt&) noexcept override { ++unexpected; }
+    void OnMineDrop(int) noexcept override { ++unexpected; }
+    void OnEvasion(std::size_t,std::uint64_t) noexcept override { ++unexpected; }
+    void OnPursuitPath(std::size_t) noexcept override { ++unexpected; }
+    void OnRobotDoorOpened(int) noexcept override { ++unexpected; }
+    void OnShipContact(int) noexcept override { ++unexpected; }
+    void OnClawHit(int) noexcept override { ++unexpected; }
+    void OnCloakDrift() noexcept override { ++unexpected; }
+    void OnCloakReveal() noexcept override { ++unexpected; }
+    void OnPlayerHit() noexcept override { ++unexpected; }
+    void OnRobotMovement(std::size_t,descent::physics::MovementResult) noexcept override { ++unexpected; }
+    void OnRobotSlotsReset() noexcept override { hit_count=shots=unexpected=0; }
+    void OnProjectilesReset() noexcept override { count=0; }
+};
+struct RadialReport {
+    std::array<RadialDispatch,2> dispatch;
+    std::array<int,2*radial_slots> hits;
+    unsigned count,hit_count,shots,unexpected,wall,rejected;
+};
+bool same(const RadialReport& a,const RadialReport& b)
+{
+    if (a.count!=b.count || a.hit_count!=b.hit_count || a.shots!=b.shots ||
+        a.unexpected!=b.unexpected || a.wall!=b.wall || a.rejected!=b.rejected) return false;
+    for (unsigned i=0;i<a.count;++i) if (!same(a.dispatch[i],b.dispatch[i])) return false;
+    for (unsigned i=0;i<a.hit_count;++i) if (a.hits[i]!=b.hits[i]) return false;
+    return true;
+}
+struct RadialRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Pickups> pickups;
+    std::shared_ptr<D1Laser> laser;
+    FlightSimulation flight;
+    std::shared_ptr<RadialEvents> events;
+    std::shared_ptr<descent::scene::ShipMovementReport> movement;
+    RadialRun(RadialCase c,bool bind): world(radial_world(c)),
+        pickups(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{})),
+        laser(radial_laser(c,world,pickups)),
+        flight(robot_pilot(RobotFixture::FireClear),{3*one,one/16,12*one,one/4,0},
+            world,5*one,false,nullptr,nullptr,nullptr,nullptr,pickups,laser) {
+        if (bind) {
+            events=std::make_shared<RadialEvents>(flight,*laser,*pickups);
+            laser->SetRobotActionObserver(events); laser->SetProjectileObserver(events);
+            movement=descent::scene::ObserveShipMovement(flight);
+        }
+    }
+    void tick(unsigned n) {
+        flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"radial: exactly one tick");
+    }
+    RadialState state() const { return read_radial(flight,*laser,*pickups); }
+    RadialReport report() const { return {events->dispatch,events->hits,events->count,
+        events->hit_count,events->shots,events->unexpected,
+        static_cast<unsigned>(movement->WallContacts()),static_cast<unsigned>(movement->RejectedMoves())}; }
+};
+void radial_consumers()
+{
+    constexpr unsigned end=38;
+    unsigned states=0,reports=0,mutations=0,clip_controls=0;
+    std::vector<RadialState> closed;
+    for (auto c:{RadialCase::Closed,RadialCase::Open,RadialCase::Nonradial,RadialCase::NoClip}) {
+        RadialRun observed(c,true);
+        const auto initial=observed.state(); const auto initial_report=observed.report();
+        std::vector<RadialState> samples; std::vector<RadialReport> measured;
+        for (unsigned n=1;n<=end;++n) {
+            observed.tick(n);
+            const auto curr=observed.state(); const auto report=observed.report();
+            require(same(curr,observed.state()) && same(report,observed.report()),"radial: repeated read");
+            require(!report.unexpected && !report.wall && !report.rejected && report.shots==1 &&
+                curr.bolts.empty() && !curr.dead && !curr.ghost && !curr.endlevel && curr.score==0,
+                "radial: unexpected action");
+            if (n==1) {
+                for (unsigned k=0;k<report.count;++k) {
+                    const auto& p=report.dispatch[k];
+                    std::cout<<"radial "<<radial_name(c)<<" dispatch "<<k+1<<" shield "<<p.shields
+                        <<" velocity "<<p.ship_velocity[2]<<" kills "<<p.kills<<" effects "<<p.effects;
+                    for (unsigned i=0;i<radial_slots;++i)
+                        std::cout<<" r"<<i<<":"<<p.robot_shields[i]<<"/"<<p.robot_velocity[i][0];
+                    std::cout<<std::endl;
+                }
+                std::cout<<"radial "<<radial_name(c)<<" hit order";
+                for (unsigned i=0;i<report.hit_count;++i) std::cout<<" "<<report.hits[i];
+                std::cout<<std::endl;
+            }
+            if (n==1 || n==14 || n==15 || n==16 || n==29 || n==30 || n==31 || n==end) {
+                std::cout<<"radial "<<radial_name(c)<<" tick "<<n<<" effects "<<curr.impacts.size()
+                    <<" shields "<<curr.shields<<" kills "<<curr.kills;
+                for (unsigned i:{3u,4u,7u}) std::cout<<" r"<<i<<" "<<curr.robots[i].visible<<"/"<<curr.robots[i].exploding;
+                std::cout<<" r4x "<<curr.robots[4].motion.position[0]<<std::endl;
+            }
+            // Independent analytic fixtures: all affected offsets are axial.
+            // Slot 5 has quick distance 18+3*16/8=24 exactly.
+            const bool radial=c!=RadialCase::Nonradial, show=radial && c!=RadialCase::NoClip;
+            const std::array<Fixed,radial_slots> start{100*one,100*one,100*one,8*one,4*one,100*one,100*one,12*one};
+            const std::array<Fixed,radial_slots> damage{0,0,10*one,8*one,8*one,0,
+                c==RadialCase::Open?3*one/2:0,6*one};
+            const auto peak=12*one;
+            const Timestamp player_distance=23*one/2;
+            const Timestamp player_damage=peak-player_distance*peak/(24*one);
+            const Timestamp push=player_damage*(one/3)/one;
+            const FixedVector origin{0,0,3*one/2};
+            require(observed.world->ObjectVisible(origin,0,initial.robots[6].motion.position,nullptr,nullptr)
+                ==(c==RadialCase::Open),"radial: independent portal visibility control");
+            require(report.count==(radial?2u:0u) && curr.kills==(radial?2u:0u) &&
+                curr.level_kills==curr.kills && curr.shields==100*one-(radial?2*player_damage:0),
+                "radial: dispatch/shield/kill count");
+            std::vector<int> expected;
+            for (unsigned k=0;k<report.count;++k) {
+                for (unsigned i:{2u,3u,4u,6u,7u})
+                    if (damage[i] && !(k && i==4)) expected.push_back(static_cast<int>(i));
+                const auto& d=report.dispatch[k];
+                require(d.surface==ImpactSurface::None && d.bolt.owner_robot==0 && d.bolt.life==-1 &&
+                    d.bolt.position==origin && same(d.bolt,report.dispatch[0].bolt) &&
+                    d.kills==k+1 && d.level_kills==k+1 && d.effects==1+(show?k+1:0) &&
+                    d.shields==100*one-(k+1)*player_damage && d.ship_velocity==FixedVector{0,0,static_cast<Fixed>((k+1)*push)},
+                    "radial: synchronous dispatch identity/impulse");
+                for (unsigned i=0;i<radial_slots;++i) {
+                    const auto h=start[i]-(i==4?1:k+1)*damage[i];
+                    const Fixed vx=i==2?-static_cast<Fixed>(k+1)*5*one:
+                        i==4?-static_cast<Fixed>(k+1)*4*one:0;
+                    require(d.robot_shields[i]==h && d.robot_velocity[i]==FixedVector{vx,0,0} && d.visible[i],
+                        "radial: per-dispatch recipient damage/push/visibility");
+                }
+            }
+            require(report.hit_count==expected.size() && std::equal(expected.begin(),expected.end(),report.hits.begin()),
+                "radial: exact damage callback order");
+            for (unsigned i=0;i<radial_slots;++i) {
+                const bool killed=radial && (i==3 || i==4);
+                require(curr.robots[i].shields==start[i]-(radial?(i==4?1:2)*damage[i]:0) &&
+                    curr.robots[i].visible==(!killed || n<30) &&
+                    curr.robots[i].exploding==(killed && n>=15),
+                    "radial: delayed death and exact zero alive");
+            }
+            const unsigned effect_count=1+(show?2:0)+(radial && n>=15?2:0);
+            require(curr.impacts.size()==effect_count && curr.impacts[0].clip==3 &&
+                curr.impacts[0].age==closing_clock(n),"radial: independent effect lifecycle");
+            if (show) for (unsigned k=1;k<=2;++k)
+                require(curr.impacts[k].position==origin && curr.impacts[k].clip==4 &&
+                    curr.impacts[k].age==closing_clock(n)-closing_clock(1),
+                    "radial: distinct blast effect");
+            if (show) require(curr.impacts[1].slot!=curr.impacts[2].slot,"radial: distinct stored blast identities");
+            if (radial && n>=15) {
+                for (unsigned k=effect_count-2;k<effect_count;++k)
+                    require(curr.impacts[k].clip==5 && curr.impacts[k].age==closing_clock(n)-closing_clock(15),
+                        "radial: death effect timing");
+            }
+            if (n==1) {
+                require(curr.ship.ship.position==initial.ship.ship.position &&
+                    curr.ship.ship.velocity==FixedVector{0,0,static_cast<Fixed>(radial?2*push:0)},
+                    "radial: first endpoint impulse not translation");
+                auto changed=curr; ++changed.shields;
+                require(!same(curr,changed),"radial: missed pilot shield"); ++mutations;
+                changed=curr; changed.robots[7].visible=!changed.robots[7].visible;
+                require(!same(curr,changed),"radial: missed hull visibility"); ++mutations;
+                changed=curr; ++changed.impacts[0].age;
+                require(!same(curr,changed),"radial: missed effect age"); ++mutations;
+                if (radial) {
+                    auto altered=report; altered.dispatch[0].bolt.owner_robot=-1;
+                    require(!same(report,altered),"radial: missed owner"); ++mutations;
+                    altered=report; ++altered.dispatch[0].robot_shields[3];
+                    require(!same(report,altered),"radial: missed intermediate zero"); ++mutations;
+                    altered=report; ++altered.dispatch[1].robot_velocity[4][0];
+                    require(!same(report,altered),"radial: missed dead hull impulse"); ++mutations;
+                    altered=report; std::swap(altered.hits[0],altered.hits[1]);
+                    require(!same(report,altered),"radial: missed ordered damage callbacks"); ++mutations;
+                }
+            }
+            if (c==RadialCase::NoClip) {
+                auto projected=curr,reference=closed[n-1];
+                projected.impacts.clear(); reference.impacts.clear();
+                require(same(projected,reference),"radial: absence of blast clip changed remaining projection");
+                ++clip_controls;
+            }
+            samples.push_back(curr); measured.push_back(report);
+        }
+        if (c==RadialCase::Closed) closed=samples;
+        for (unsigned n=1;n<=end;++n) {
+            RadialRun bound(c,true),plain(c,false);
+            for (unsigned k=1;k<=n;++k) { bound.tick(k); plain.tick(k); }
+            require(same(samples[n-1],bound.state()) && same(samples[n-1],plain.state()) &&
+                same(measured[n-1],bound.report()),"radial: independent prefix");
+        }
+        observed.flight.Reset();
+        require(same(initial,observed.state()) && same(initial_report,observed.report()),"radial: reset");
+        states+=2*end; reports+=end;
+    }
+    require(states==304 && reports==152 && mutations==24 && clip_controls==38,"radial: totals");
+    std::cout<<"radial totals: "<<states<<" state, "<<reports<<" report prefix comparisons, "
+        <<mutations<<" mutations, "<<clip_controls<<" no-clip controls"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -2651,6 +2990,7 @@ int main()
         path_consumers();
         fire_consumers();
         contact_consumers();
+        radial_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
