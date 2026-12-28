@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="660" viewBox="0 0 1040 660" role="img" aria-labelledby="title desc">
+<title id="title">Gültiger Nullpunkt, Mündungsprüfung und Geburtstick</title>
+<desc id="desc">Zwei gleich konfigurierte Situationen mit Spieler vierzehn Einheiten vor Roboter. Bei z=-2 liegt die Mündung im Weltursprung und der Schuss unterbleibt. Bei gemeinsamer Translation z+1 feuert der Roboter. Echte blockierte Mündung wechselt dagegen den Index. Der Zustand am Geburtstick enthält bereits Bewegung, Lebenszeitabzug und gealterte Effekte.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 Z" fill="#28705b"/></marker>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#22334a;font-size:15px}.head{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.small{font-size:12px}.bold{font-weight:700}.panel{fill:#fff;stroke:#c3d0db}.blue{fill:#dcebf8;stroke:#8daecb}.green{fill:#dff2e7;stroke:#94c5ad}.grey{fill:#eff2f5;stroke:#bdc8d1}.yellow{fill:#fff0cb;stroke:#d9b866}.red{fill:#fbe6e4;stroke:#dea09b}.muted{fill:#4a6074}</style></defs>
+<rect width="1040" height="660" rx="18" fill="#f3f6f9"/>
+<text x="26" y="34" class="head">KI-23 · Weltkoordinate 0 ist keine ungültige Mündung</text>
+<rect x="26" y="50" width="988" height="258" rx="12" class="panel"/>
+<text x="45" y="77" class="sub">Gleiche relative Geometrie, nur gemeinsam um +1 in z verschoben</text>
+<g>
+<rect x="45" y="95" width="467" height="178" rx="8" class="red"/>
+<rect x="528" y="95" width="467" height="178" rx="8" class="green"/>
+<text x="61" y="119" class="bold">Mündung im Ursprung</text>
+<text x="544" y="119" class="bold">Mündung bei z=1</text>
+<path d="M75 173 H475 M558 173 H958" stroke="#718397" stroke-width="2"/>
+<g fill="#386e9b"><circle cx="112" cy="173" r="13"/><circle cx="595" cy="173" r="13"/></g>
+<g fill="#465f78"><path d="M428 164 L448 173 L428 182 Z"/><path d="M911 164 L931 173 L911 182 Z"/></g>
+<g fill="#28705b"><circle cx="158" cy="173" r="5"/><circle cx="641" cy="173" r="5"/></g>
+<path d="M172 173 H425" stroke="#a84f4f" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M655 173 H906" stroke="#28705b" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="112" y="150" class="small" text-anchor="middle">Roboter −2</text>
+<text x="595" y="150" class="small" text-anchor="middle">Roboter −1</text>
+<text x="438" y="150" class="small" text-anchor="middle">Spieler 12</text>
+<text x="921" y="150" class="small" text-anchor="middle">Spieler 13</text>
+<text x="158" y="195" class="small" text-anchor="middle">z=0</text>
+<text x="641" y="195" class="small" text-anchor="middle">z=1</text>
+<text x="61" y="225">Sicht 2 · Mündung gültig · logisches Fire</text>
+<text x="544" y="225">Sicht 2 · Mündung gültig · logisches Fire</text>
+<text x="61" y="252" class="bold">0 Schüsse · Index 0 bleibt stehen</text>
+<text x="544" y="252" class="bold">9 echte Schüsse · Index wechselt</text>
+</g>
+<text x="45" y="293" class="small muted">Künstliche 120-Tick-Läufe, zwei Mündungen; rote Linie bedeutet unterbliebene Schussabgabe, nicht Sichtblockade.</text>
+<rect x="26" y="322" width="988" height="140" rx="12" class="panel"/>
+<text x="45" y="349" class="sub">Mündung tatsächlich blockiert oder Sicht verstellt</text>
+<rect x="45" y="367" width="300" height="68" rx="7" class="yellow"/>
+<rect x="363" y="367" width="300" height="68" rx="7" class="blue"/>
+<rect x="681" y="367" width="314" height="68" rx="7" class="green"/>
+<text x="195" y="388" text-anchor="middle" class="bold">Wand vor Mündung 0</text>
+<text x="195" y="408" text-anchor="middle" class="small">Tick 1: Index 1, kein Schuss</text>
+<text x="195" y="423" text-anchor="middle" class="small">Tick 2: Schuss aus Mündung 1</text>
+<text x="513" y="388" text-anchor="middle" class="bold">Kurze Mündung</text>
+<text x="513" y="408" text-anchor="middle" class="small">A zu: Raum 0, Sicht 0</text>
+<text x="513" y="423" text-anchor="middle" class="small">Tick 80: Schuss in Raum 0</text>
+<text x="838" y="388" text-anchor="middle" class="bold">Lange Testmündung über A</text>
+<text x="838" y="408" text-anchor="middle" class="small">A zu: ungültig</text>
+<text x="838" y="423" text-anchor="middle" class="small">Tick 80: Schuss in Raum 1</text>
+<rect x="26" y="476" width="988" height="155" rx="12" class="panel"/>
+<text x="45" y="503" class="sub">Erster Schuss · Geburt und Zustand nach Tick 1 unterscheiden</text>
+<rect x="45" y="521" width="295" height="80" rx="7" class="blue"/>
+<rect x="365" y="521" width="296" height="80" rx="7" class="green"/>
+<rect x="686" y="521" width="309" height="80" rx="7" class="grey"/>
+<path d="M342 561 H360 M663 561 H682" stroke="#28705b" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="192" y="543" class="bold" text-anchor="middle">Mündung / Geburt</text>
+<text x="192" y="563" class="small" text-anchor="middle">z=65536 / 98304 · life=4096</text>
+<text x="192" y="582" class="small" text-anchor="middle">Mündungslicht = 21845</text>
+<text x="513" y="543" class="bold" text-anchor="middle">Projektilphase (dt=1092)</text>
+<text x="513" y="563" class="small" text-anchor="middle">Bewegung +2184 · Lebenszeit −1092</text>
+<text x="513" y="582" class="small" text-anchor="middle">Geschwindigkeit rückgerechnet</text>
+<text x="840" y="543" class="bold" text-anchor="middle">Beobachteter Endpunkt</text>
+<text x="840" y="563" class="small" text-anchor="middle">z=100488 · life=3004 · v=131071</text>
+<text x="840" y="582" class="small" text-anchor="middle">Licht 20753 · Flash-Alter 1092</text>
+<text x="45" y="619" class="small muted">Rohwerte (Q=65536); kein Treffer, kurze Lebensdauer, Slot 0 später wiederverwendet.</text>
+<text x="26" y="650" class="small muted">Win64 0.0.116 / Paket 34 · künstlicher Aufbau · kein DOS- oder Restore-Lauf</text>
+</svg>

@@ -81,3 +81,4 @@ Descriptions based on reproducible observations and source references, not redis
 
 - [D1 native AI awareness urgency and object-slot scheduling](D1_NATIVE_AI_ALERT_SLOT_OBSERVER.md) — actual alert delivery, strong/weak time-gate bypass, expiry and local/adjacent Hit rearm distinction, eight sparse slots and matched door-order acquisition.
 - [D1 native AI path creation, retention and reacquisition](D1_NATIVE_AI_PATH_OBSERVER.md) — actual path callbacks, unreachable goal fallback, isolated start, active versus retained route, Normal/Station reacquisition and cursor state.
+- [D1 native AI firing, muzzle and KI-23](D1_NATIVE_AI_FIRE_OBSERVER.md) — actual shot callbacks, translated valid-origin sentinel defect, blocked muzzle versus sight, burst timing, birth-tick projectile and effects.

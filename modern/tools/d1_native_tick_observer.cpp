@@ -928,8 +928,25 @@ std::vector<DoorDefinition> multi_definitions(bool mixed)
 // normal awareness/decision code, but cannot move or fire in this fixture.
 enum class RobotFixture {
     None, Near, NearBoundary, Distant, Disabled,
-    NormalRoute, StationRoute, NormalIsolated, StationIsolated
+    NormalRoute, StationRoute, NormalIsolated, StationIsolated,
+    FireClear, FireZero, FireBlocked, FirePortalNear, FirePortalFar, FireDisabled
 };
+bool fire_fixture(RobotFixture fixture)
+{
+    return fixture==RobotFixture::FireClear || fixture==RobotFixture::FireZero ||
+           fixture==RobotFixture::FireBlocked || fixture==RobotFixture::FirePortalNear ||
+           fixture==RobotFixture::FirePortalFar || fixture==RobotFixture::FireDisabled;
+}
+bool fire_portal(RobotFixture fixture)
+{
+    return fixture==RobotFixture::FirePortalNear || fixture==RobotFixture::FirePortalFar;
+}
+descent::math::FixedVector fire_mount(RobotFixture fixture,unsigned gun)
+{
+    if (fixture==RobotFixture::FireBlocked && !gun) return {21*one,0,2*one};
+    if (fixture==RobotFixture::FirePortalFar) return {0,0,(21+static_cast<int>(gun))*one};
+    return {0,0,(2+2*static_cast<int>(gun))*one};
+}
 bool path_fixture(RobotFixture fixture)
 {
     return fixture==RobotFixture::NormalRoute || fixture==RobotFixture::StationRoute ||
@@ -950,6 +967,9 @@ FlightState robot_pilot(RobotFixture fixture)
     FlightState ship{};
     ship.segment=route_fixture(fixture)?2:1;
     ship.position={0,0,(fixture==RobotFixture::Distant?120:40*ship.segment)*one};
+    if (fire_fixture(fixture) && !fire_portal(fixture)) {
+        ship.segment=0; ship.position={0,0,(fixture==RobotFixture::FireZero?12:13)*one};
+    }
     return ship;
 }
 
@@ -963,7 +983,7 @@ std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     definition.lifetime=one; definition.speed.fill(20*one);
     std::array<LaserDefinition,4> definitions;
     definitions.fill(definition);
-    auto laser=std::make_shared<D1Laser>(definitions,std::array<descent::math::FixedVector,8>{},world,pickups,doors);
+    auto laser=std::make_shared<D1Laser>(definitions,std::array<descent::math::FixedVector,8>{},world,pickups,doors,fire_fixture(fixture)?4:1);
     HomingRobot guard;
     guard.segment=route_fixture(fixture)?1:0; guard.position=world->Center(guard.segment);
     guard.radius=2*one; guard.strength=100*one;
@@ -975,11 +995,28 @@ std::shared_ptr<D1Laser> guard_laser(RobotFixture fixture,
     // At 120 units use the strict FOV boundary to isolate nonurgent
     // geometric observations (visibility 1) from acquisition/urgency.
     skill.field_of_view=(fixture==RobotFixture::Distant || fixture==RobotFixture::NearBoundary)?one:one/2;
+    RobotWeapons weapons;
+    if (fire_fixture(fixture)) {
+        if (!fire_portal(fixture)) guard.position[2]=(fixture==RobotFixture::FireZero?-2:-1)*one;
+        skill.firing_wait=one/2; skill.burst=3;
+        auto mount=std::make_shared<RobotGuns>();
+        mount->count=2; mount->weapon=0;
+        for (unsigned gun=0;gun<2;++gun) mount->points[gun]=fire_mount(fixture,gun);
+        guard.guns=mount;
+        RobotWeapon weapon;
+        weapon.projectile=definition;
+        weapon.projectile.speed.fill(2*one);
+        weapon.projectile.strength.fill(one);
+        weapon.projectile.lifetime=one/16;
+        weapon.flash_clip=3; weapon.flash_size=one;
+        weapons.emplace(0,weapon);
+    }
     guard.skills.fill(skill);
     HomingTargets targets(slot+1);
     targets[slot]=guard;
-    laser->BindRobots(std::move(targets));
-    laser->SetRobotControls({fixture!=RobotFixture::Disabled,false,nullptr});
+    laser->BindRobots(std::move(targets),std::move(weapons));
+    laser->SetRobotControls({fixture!=RobotFixture::Disabled,
+        fire_fixture(fixture) && fixture!=RobotFixture::FireDisabled,nullptr});
     return laser;
 }
 
@@ -2090,6 +2127,273 @@ void path_consumers()
         <<" state, "<<reports_compared<<" report prefix comparisons, "<<mutations<<" mutations"<<std::endl;
 }
 
+
+// Actual native robot shot callback and public projectile/effect projection.
+// No mutation of world, AI counters, gun cursor or projectile after setup.
+struct FireEvents final : RobotActionObserver {
+    unsigned shots=0,unexpected=0;
+    void OnRobotShot(int slot,bool cloaked) noexcept override { ++shots; if (slot || cloaked) ++unexpected; }
+    void OnEvasion(std::size_t,std::uint64_t) noexcept override { ++unexpected; }
+    void OnRobotDoorOpened(int) noexcept override { ++unexpected; }
+    void OnShipContact(int) noexcept override { ++unexpected; }
+    void OnClawHit(int) noexcept override { ++unexpected; }
+    void OnCloakDrift() noexcept override { ++unexpected; }
+    void OnCloakReveal() noexcept override { ++unexpected; }
+    void OnPlayerHit() noexcept override { ++unexpected; }
+    void OnRobotHit(int) noexcept override { ++unexpected; }
+    void OnPursuitPath(std::size_t) noexcept override { ++unexpected; }
+    void OnRobotMovement(std::size_t,descent::physics::MovementResult) noexcept override { ++unexpected; }
+    void OnRobotSlotsReset() noexcept override { shots=unexpected=0; }
+};
+
+const char* fire_name(RobotFixture f)
+{
+    switch(f) {
+        case RobotFixture::FireClear:return "clear";
+        case RobotFixture::FireZero:return "origin";
+        case RobotFixture::FireBlocked:return "blocked-mount";
+        case RobotFixture::FirePortalNear:return "portal-sight";
+        case RobotFixture::FirePortalFar:return "portal-muzzle";
+        case RobotFixture::FireDisabled:return "fire-disabled";
+        default:throw std::runtime_error("not a fire fixture");
+    }
+}
+
+struct FireSample {
+    GuardSample guard;
+    std::vector<LaserBolt> bolts;
+    std::vector<LaserImpact> impacts;
+    std::array<MuzzleLight,8> lights;
+};
+
+FireSample read_fire(const MultiDoorRun& run)
+{
+    return {read_guard(run),run.laser->Bolts(),run.laser->Impacts(),run.laser->MuzzleLights()};
+}
+
+bool same(const LaserBolt& a,const LaserBolt& b)
+{
+    return a.position==b.position && a.velocity==b.velocity && a.orientation==b.orientation &&
+        a.life==b.life && a.radius==b.radius && a.segment==b.segment && a.level==b.level &&
+        a.weapon==b.weapon && a.damage_multiplier==b.damage_multiplier && a.slot==b.slot &&
+        a.goal==b.goal && a.tracking==b.tracking && a.age==b.age && a.bouncing==b.bouncing &&
+        a.last_hit==b.last_hit && a.shields==b.shields && a.owner_robot==b.owner_robot &&
+        a.pilot_distance==b.pilot_distance && a.silent==b.silent &&
+        a.stuck_segment==b.stuck_segment && a.stuck_side==b.stuck_side && a.pilot_shot==b.pilot_shot;
+}
+
+bool same(const LaserImpact& a,const LaserImpact& b)
+{
+    return a.position==b.position && a.age==b.age && a.size==b.size &&
+        a.segment==b.segment && a.clip==b.clip && a.slot==b.slot && a.velocity==b.velocity &&
+        a.drag==b.drag && a.move_time==b.move_time && a.attached_to==b.attached_to;
+}
+
+bool same(const MuzzleLight& a,const MuzzleLight& b)
+{
+    return a.position==b.position && a.segment==b.segment && a.remaining==b.remaining;
+}
+
+bool same(const FireSample& a,const FireSample& b)
+{
+    if (!same(a.guard,b.guard) || a.bolts.size()!=b.bolts.size() ||
+        a.impacts.size()!=b.impacts.size()) return false;
+    for (std::size_t i=0;i<a.bolts.size();++i) if (!same(a.bolts[i],b.bolts[i])) return false;
+    for (std::size_t i=0;i<a.impacts.size();++i) if (!same(a.impacts[i],b.impacts[i])) return false;
+    for (std::size_t i=0;i<a.lights.size();++i) if (!same(a.lights[i],b.lights[i])) return false;
+    return true;
+}
+
+struct ExpectedShot {
+    unsigned tick;
+    unsigned gun;
+    int room;
+    FixedVector muzzle;
+};
+
+void fire_consumers()
+{
+    const DoorOrder order{0,1,2};
+    constexpr unsigned end=120;
+    unsigned total_states=0,total_reports=0,total_shots=0,mutations=0;
+    for (const auto f:{RobotFixture::FireClear,RobotFixture::FireZero,RobotFixture::FireBlocked,
+                       RobotFixture::FirePortalNear,RobotFixture::FirePortalFar,RobotFixture::FireDisabled}) {
+        MultiDoorRun run(true,true,robot_pilot(f),f);
+        auto events=std::make_shared<FireEvents>();
+        run.laser->SetRobotActionObserver(events);
+        const auto initial=read_fire(run);
+        const auto initial_report=run.report();
+        run.setup(order);
+        std::vector<FireSample> samples;
+        std::vector<DoorReportSample> reports;
+        std::vector<ExpectedShot> births;
+        unsigned gun=0,rapid=0;
+        Timestamp deadline=0;  // absolute firing deadline, not decrementing clock
+        for (unsigned n=1;n<=end;++n) {
+            const auto time=closing_clock(n);
+            const auto prior=read_guard(run);
+            const bool clear=!fire_portal(f) || n>=80;
+            // Expected fixture geometry, independent of production FVI:
+            // a wall beyond x=20 blocks mount 0, and a long mount crosses
+            // A at z=20 only when its permission opens.
+            const int expected_room=(f==RobotFixture::FireBlocked && !gun) ||
+                (f==RobotFixture::FirePortalFar && !clear)?-1:
+                f==RobotFixture::FirePortalFar?1:0;
+            const auto mount=fire_mount(f,gun);
+            const auto muzzle=descent::math::Add(initial.guard.motion.position,mount); // identity orientation
+            const bool ready=f!=RobotFixture::FireDisabled && time>=deadline;
+            const bool shoot=ready && clear && expected_room>=0 && f!=RobotFixture::FireZero;
+            const unsigned selected=gun;
+            if (ready && (!clear || expected_room<0 || shoot)) gun^=1u;
+            if (shoot) {
+                births.push_back({n,selected,expected_room,muzzle});
+                if (++rapid==3) { rapid=0; deadline=time+one/2; }
+                else deadline=time+one/8;
+            }
+            run.tick(n);
+            const auto s=read_fire(run);
+            const auto report=run.report();
+            const auto& g=s.guard; const auto& a=g.ai;
+            const auto& ship=g.doors.state.ship;
+            const std::string where=std::string(fire_name(f))+" tick "+std::to_string(n);
+            const std::vector<CollisionObject> contacts{{ship.position,5*one,ship.segment,true}};
+            const auto projected=descent::math::Add(prior.motion.position,
+                descent::math::LocalToWorld(mount,prior.motion.orientation));
+            const auto room=run.world->RobotMuzzle(prior.motion.position,prior.motion.segment,projected,
+                contacts,&run.doors->Permissions(),nullptr);
+            // Direct candidate query at endpoint: actual AI uses this muzzle
+            // only when ready; during cooldown it observes from its body.
+            const bool muzzle_sight=room>=0 && run.world->RobotSight(projected,room,ship.position,
+                contacts,false,&run.doors->Permissions(),nullptr);
+            require(projected==muzzle && room==expected_room &&
+                muzzle_sight==(room>=0 && clear) && g.geometric_clear==clear &&
+                a.visibility==(clear?2:0) && a.previous_visibility==a.visibility,
+                "fire: geometry/sight oracle "+where);
+            require(g.doors.state.tick==n && g.doors.state.time==time &&
+                same(Sample{0,0,ship},Sample{0,0,initial.guard.doors.state.ship}) &&
+                same(Sample{0,0,g.motion},Sample{0,0,initial.guard.motion}) &&
+                g.shields==initial.guard.shields && g.pilot_shields==initial.guard.pilot_shields &&
+                g.energy==initial.guard.energy && !g.exploding && !a.skip && !a.since_check &&
+                !a.path.count && a.pursuit==PursuitMode::Direct &&
+                report.contacts==0 && report.rejected==0 && report.activations==3,
+                "fire: unrelated motion or damage "+where);
+            require(a.next_fire==deadline-time && a.gun==gun && a.rapid==rapid &&
+                events->shots==births.size() && !events->unexpected,
+                "fire: callback/cooldown/cursor oracle "+where);
+            if (shoot) require(g.joints.goal==RobotAction::Recoil,"fire: no recoil "+where);
+            if (f==RobotFixture::FireZero || f==RobotFixture::FireDisabled)
+                require(g.joints.goal==RobotAction::Fire && !events->shots,
+                    "fire: logical Fire is not an emission "+where);
+            // Each bolt lives for less than a burst gap; no actual contact.
+            // Age includes the birth tick. On the clear axial trajectory
+            // use an independent integer displacement/velocity recurrence.
+            // Every step reconstructs speed from rounded displacement,
+            // not a constant-speed integration or a floating comparison.
+            unsigned active=0,flashes=0;
+            std::array<MuzzleLight,8> lights{};
+            for (std::size_t i=0;i<births.size();++i) {
+                const auto& b=births[i];
+                const auto age=time-closing_clock(b.tick-1);
+                const auto life=one/16-age;
+                if (life>=0) {
+                    require(active<s.bolts.size(),"fire: missing projectile "+where);
+                    const auto& actual=s.bolts[active++];
+                    Timestamp z=b.muzzle[2]+one/2,velocity=2*one;
+                    for (unsigned k=b.tick;k<=n;++k) {
+                        const auto dt=closing_clock(k)-closing_clock(k-1);
+                        const auto displacement=velocity*dt/one;
+                        z+=displacement;
+                        velocity=displacement*(Timestamp(one)*one/dt)/one;
+                    }
+                    require(actual.position[0]==0 && actual.position[1]==0 &&
+                        actual.position[2]==z &&
+                        actual.velocity[0]==0 && actual.velocity[1]==0 &&
+                        actual.velocity[2]==velocity &&
+                        actual.life==life && actual.segment==b.room && actual.owner_robot==0 &&
+                        actual.Hostile() && actual.weapon==WeaponKind::Robot && actual.level==0 &&
+                        actual.radius==one/4 && actual.shields==one && actual.slot==0 &&
+                        actual.age==0 && actual.goal==-1 && actual.tracking==-1 && !actual.bouncing,
+                        "fire: projectile birth/motion oracle "+where);
+                }
+                if (age<2*one) {
+                    require(flashes<s.impacts.size(),"fire: missing flash "+where);
+                    const auto& flash=s.impacts[flashes++];
+                    require(flash.position==b.muzzle && flash.segment==b.room && flash.clip==3 &&
+                        flash.age==age && flash.size==one && flash.attached_to==-1,
+                        "fire: flash oracle "+where);
+                }
+                lights[i%8]={b.muzzle,b.room,
+                    static_cast<descent::math::Fixed>(std::max<Timestamp>(0,MuzzleLight::duration-age))};
+            }
+            require(active==s.bolts.size() && active==g.bolts && flashes==s.impacts.size(),
+                "fire: unexpected projectile or impact "+where);
+            for (unsigned i=0;i<lights.size();++i)
+                require(same(lights[i],s.lights[i]),"fire: light ring oracle "+where);
+            require(same(s,read_fire(run)) && same(report,run.report()),"fire: repeat read "+where);
+            if (f==RobotFixture::FireClear && n==1) {
+                auto changed=s; ++changed.bolts[0].position[2];
+                require(!same(s,changed),"fire: missed bolt position"); ++mutations;
+                changed=s; changed.bolts[0].owner_robot=-1;
+                require(!same(s,changed),"fire: missed owner"); ++mutations;
+                changed=s; --changed.bolts[0].life;
+                require(!same(s,changed),"fire: missed lifetime"); ++mutations;
+                changed=s; ++changed.impacts[0].age;
+                require(!same(s,changed),"fire: missed flash"); ++mutations;
+                changed=s; --changed.lights[0].remaining;
+                require(!same(s,changed),"fire: missed light"); ++mutations;
+            }
+            if (f==RobotFixture::FireZero && n==end) {
+                auto changed=s; changed.guard.ai.gun=1;
+                require(!same(s,changed),"fire: missed stuck cursor"); ++mutations;
+            }
+            if (n<=3 || n==79 || n==80 || n==81 || n==end || shoot) {
+                std::cout<<"fire "<<fire_name(f)<<" tick "<<n<<" body-clear "<<clear
+                    <<" muzzle-room "<<room<<" from "<<selected<<" muzzle "<<muzzle[0]<<","<<muzzle[2]
+                    <<" sight "<<a.visibility<<" current "<<int(g.joints.current)<<" goal "<<int(g.joints.goal)
+                    <<" next "<<a.next_fire<<" gun "<<a.gun<<" rapid "<<a.rapid<<" events "<<events->shots
+                    <<" bolts "<<s.bolts.size()<<" impacts "<<s.impacts.size();
+                if (!s.bolts.empty()) {
+                    const auto& b=s.bolts.back();
+                    std::cout<<" bolt z "<<b.position[2]<<" life "<<b.life<<" slot "<<b.slot<<" room "<<b.segment;
+                }
+                std::cout<<" light "<<s.lights[0].remaining<<std::endl;
+            }
+            samples.push_back(s); reports.push_back(report);
+        }
+        // Fixed independent anchor sequences, in addition to absolute-deadline
+        // checks. The translated comparison's mount/ship relative geometry is
+        // identical: the origin sentinel is the only differing admission.
+        std::vector<unsigned> ticks;
+        for (const auto& b:births) ticks.push_back(b.tick);
+        const std::vector<unsigned> expected=f==RobotFixture::FireClear?
+            std::vector<unsigned>{1,9,17,47,55,63,93,101,109}:
+            f==RobotFixture::FireBlocked?std::vector<unsigned>{2,11,20,51,60,69,100,109,118}:
+            fire_portal(f)?std::vector<unsigned>{80,88,96}:std::vector<unsigned>{};
+        require(ticks==expected,"fire: anchor sequence");
+        for (unsigned target=1;target<=end;++target) {
+            MultiDoorRun bound(true,true,robot_pilot(f),f),plain(true,false,robot_pilot(f),f);
+            auto count=std::make_shared<FireEvents>();
+            bound.laser->SetRobotActionObserver(count);
+            bound.setup(order); plain.setup(order);
+            for (unsigned n=1;n<=target;++n) { bound.tick(n); plain.tick(n); }
+            const auto count_at=std::count_if(ticks.begin(),ticks.end(),[&](unsigned tick){return tick<=target;});
+            require(same(samples[target-1],read_fire(bound)) &&
+                same(reports[target-1],bound.report()) &&
+                same(samples[target-1],read_fire(plain)) &&
+                count->shots==count_at && !count->unexpected,"fire: independent prefix mismatch");
+        }
+        run.flight.Reset();
+        require(same(initial,read_fire(run)) && same(initial_report,run.report()) &&
+            !events->shots && !events->unexpected,"fire: reset");
+        total_states+=2*end; total_reports+=end; total_shots+=births.size();
+        std::cout<<"fire "<<fire_name(f)<<": "<<end
+            <<" bound and unbound prefixes, "<<births.size()<<" actual shots, reset passed"<<std::endl;
+    }
+    require(total_states==1440 && total_reports==720 && total_shots==24 && mutations==6,"fire: totals");
+    std::cout<<"fire totals: "<<total_shots<<" actual shot callbacks, "<<total_states
+        <<" state, "<<total_reports<<" report prefix comparisons, "<<mutations<<" mutations"<<std::endl;
+}
+
 } // namespace
 
 int main()
@@ -2105,6 +2409,7 @@ int main()
         scheduled_guard_consumers();
         alert_and_slot_consumers();
         path_consumers();
+        fire_consumers();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
