@@ -80,3 +80,4 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native scheduled AI sight observer](D1_NATIVE_AI_SIGHT_OBSERVER.md) — actual ordinary robot decision, retained perception and memory, matched near/far time-slicing controls and disabled AI control; no restore.
 
 - [D1 native AI awareness urgency and object-slot scheduling](D1_NATIVE_AI_ALERT_SLOT_OBSERVER.md) — actual alert delivery, strong/weak time-gate bypass, expiry and local/adjacent Hit rearm distinction, eight sparse slots and matched door-order acquisition.
+- [D1 native AI path creation, retention and reacquisition](D1_NATIVE_AI_PATH_OBSERVER.md) — actual path callbacks, unreachable goal fallback, isolated start, active versus retained route, Normal/Station reacquisition and cursor state.
