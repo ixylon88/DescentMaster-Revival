@@ -72,3 +72,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native automatic door external witness](D1_NATIVE_DOOR_OBSERVER.md) — actual contact, paired permission, passage, carried timer, phase/cue separation and locked control; no restoration.
 
 - [D1 native closing obstruction and reversal witness](D1_NATIVE_DOOR_OBSTRUCTION_OBSERVER.md) — pre-movement geometry, frozen elapsed/phase/cues, back-side contact and complementary elapsed time; separate cue-consumption control.
+
+- [D1 native active-door order witness](D1_NATIVE_MULTI_DOOR_OBSERVER.md) — six equal-duration activation permutations, first/middle/tail retirement, projection equality followed by divergent stable identities and paired permission masks.
