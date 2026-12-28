@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="575" viewBox="0 0 1040 575" role="img" aria-labelledby="title desc">
+  <title id="title">Drei Zustandsübergänge im Einzelspieler</title>
+  <desc id="desc">Levelwechsel erzeugt eine neue Mine, Respawn behält die Mine, Restore konstruiert sie und überlagert gespeicherte Zustände. Speichern soll die laufende Mine unverändert lassen.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 9 4.5 0 9Z" fill="#435a76"/></marker></defs>
+  <rect x="1" y="1" width="1038" height="573" rx="18" fill="#fafbfc" stroke="#c8d3df"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#1e3348">
+    <text x="520" y="38" font-size="24" font-weight="bold" text-anchor="middle">Drei verschiedene Übergänge</text>
+    <rect x="365" y="59" width="310" height="65" rx="11" fill="#eef1f4" stroke="#98a7b6"/>
+    <text x="520" y="84" font-size="17" font-weight="bold" text-anchor="middle">Laufende Mine A</text>
+    <text x="520" y="108" font-size="14" text-anchor="middle">Objekte, Uhr, KI, ausstehende Ereignisse</text>
+    <g fill="none" stroke="#435a76" stroke-width="2.4" marker-end="url(#arrow)">
+      <path d="M520 124V136H185V158"/>
+      <path d="M520 124V158"/>
+      <path d="M520 136H855V158"/>
+      <path d="M185 222V245"/>
+      <path d="M520 222V245"/>
+      <path d="M855 222V245"/>
+    </g>
+    <g stroke="#c8a651" fill="#fff1cd">
+      <rect x="32" y="160" width="306" height="62" rx="10"/><rect x="367" y="160" width="306" height="62" rx="10"/><rect x="702" y="160" width="306" height="62" rx="10"/>
+    </g>
+    <g text-anchor="middle" font-size="16" font-weight="bold">
+      <text x="185" y="185">Levelwechsel</text><text x="520" y="185">Respawn</text><text x="855" y="185">Restore</text>
+    </g>
+    <g text-anchor="middle" font-size="13">
+      <text x="185" y="205">Inventar mitnehmen</text><text x="520" y="205">Reaktor intakt · Leben übrig</text><text x="855" y="205">Levelbasis + Snapshot</text>
+    </g>
+    <g stroke="#7eaacb" fill="#e1effa">
+      <rect x="32" y="248" width="306" height="152" rx="10"/>
+      <rect x="367" y="248" width="306" height="152" rx="10"/>
+      <rect x="702" y="248" width="306" height="152" rx="10"/>
+    </g>
+    <g font-size="16" font-weight="bold" text-anchor="middle">
+      <text x="185" y="274">Neue Mine B</text><text x="520" y="274">Dieselbe Mine A</text><text x="855" y="274">Wiederaufbau Mine A*</text>
+    </g>
+    <g font-size="14">
+      <text x="48" y="305">• neue Objektidentitäten</text><text x="48" y="329">• neue Levelzeit</text><text x="48" y="353">• neue Welt, Schlüssel weg</text><text x="48" y="377">• Levelbasis initialisieren</text>
+      <text x="383" y="305">• gleiche Spieler-Signatur</text><text x="383" y="329">• Minen und Pickups bleiben</text><text x="383" y="353">• übrige Transienten entfernen</text><text x="383" y="377">• KI-Pfade zurücksetzen</text>
+      <text x="718" y="305">• gespeicherte Signaturen</text><text x="718" y="329">• Welt und Spieler überlagern</text><text x="718" y="353">• historische Timerverluste</text><text x="718" y="377">• Reihenfolgen rekonstruieren</text>
+    </g>
+    <path d="M520 400V425" marker-end="url(#arrow)" fill="none" stroke="#435a76" stroke-width="2.4"/>
+    <rect x="32" y="429" width="976" height="110" rx="12" fill="#e9f5e9" stroke="#83af89"/>
+    <text x="520" y="455" font-size="17" text-anchor="middle" font-weight="bold">Win64-Ziel: Speichern ist kein Zustandsübergang der laufenden Mine</text>
+    <text x="520" y="482" font-size="14" text-anchor="middle">Stabile Identität + Änderungen + Löschungen + neue Objekte + Zeitgeber + Reihenfolge</text>
+    <text x="520" y="508" font-size="14" text-anchor="middle">Gleiche Simulation nach gleicher Pause – mit und ohne Aufnahme, auch bei aktivem Morph.</text>
+    <text x="520" y="559" font-size="12" text-anchor="middle" fill="#526477">* Wiederherstellung derselben gespeicherten Identitätsdomäne; keine Garantie identischer DOS-Folgeticks.</text>
+  </g>
+</svg>
