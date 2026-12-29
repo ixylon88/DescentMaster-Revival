@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760">
+  <title>Boss-Gate: Lebensdauer, Retry und Objektbudget</title>
+  <desc>Obere Leiste: maximal vier, sechs, acht, zehn, zwölf aktive Helfer, Retry nach einem Viertel des Intervalls. Zwei beobachtete Todeszeitleisten zeigen, dass der Gate-Versuch im Todesdelay oder während der sichtbaren Explosion gesperrt bleibt. Drittes Diagramm zeigt, dass im Win64-Port trotz freier Helferquote gespeicherte Slotidentitäten das Objektbudget blockieren können.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5 0 9Z" fill="#54677b"/></marker>
+    <style>
+      text{font-family:DejaVu Sans, sans-serif;fill:#1e293b;font-size:17px}
+      .title{font-weight:bold;font-size:28px}
+      .section{font-size:21px;font-weight:bold}
+      .small{font-size:14px}
+      .label{font-weight:bold;font-size:16px}
+      .num{font-size:24px;font-weight:bold}
+      .muted{fill:#4b6177}
+      .line{stroke:#54677b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1178" height="758" rx="18" fill="#f8fafc" stroke="#dbe3eb"/>
+  <text class="title" x="30" y="42">Boss-Gate: aktive Helfer, Retry und Slotbudget</text>
+  <text class="small muted" x="30" y="67">Native synthetische Messung · Descent-Win64 0.0.118-10 · 60 Hz</text>
+
+  <rect x="30" y="86" width="1120" height="139" rx="12" fill="#fff" stroke="#cbd5e1"/>
+  <text class="section" x="50" y="115">1 · Effektive Helferobergrenze</text>
+  <text class="small muted" x="50" y="139">Vor der Geburt: count &gt; 2d + 3 → sperren</text>
+  <g transform="translate(52 153)">
+    <g><rect width="118" height="51" rx="8" fill="#e1efff" stroke="#9cbfe9"/><text class="num" x="59" y="25" text-anchor="middle">4</text><text class="small" x="59" y="43" text-anchor="middle">d = 0</text></g>
+    <g transform="translate(130 0)"><rect width="118" height="51" rx="8" fill="#e1efff" stroke="#9cbfe9"/><text class="num" x="59" y="25" text-anchor="middle">6</text><text class="small" x="59" y="43" text-anchor="middle">d = 1</text></g>
+    <g transform="translate(260 0)"><rect width="118" height="51" rx="8" fill="#e1efff" stroke="#9cbfe9"/><text class="num" x="59" y="25" text-anchor="middle">8</text><text class="small" x="59" y="43" text-anchor="middle">d = 2</text></g>
+    <g transform="translate(390 0)"><rect width="118" height="51" rx="8" fill="#e1efff" stroke="#9cbfe9"/><text class="num" x="59" y="25" text-anchor="middle">10</text><text class="small" x="59" y="43" text-anchor="middle">d = 3</text></g>
+    <g transform="translate(520 0)"><rect width="118" height="51" rx="8" fill="#e1efff" stroke="#9cbfe9"/><text class="num" x="59" y="25" text-anchor="middle">12</text><text class="small" x="59" y="43" text-anchor="middle">d = 4</text></g>
+  </g>
+  <rect x="722" y="104" width="408" height="100" rx="10" fill="#fff4d6" stroke="#dec274"/>
+  <text class="label" x="740" y="129">Wiederholungsuhr</text>
+  <text x="740" y="154">I = 5 − d/2 Sekunden</text>
+  <text x="740" y="181">Erfolg &gt; I · Fehler &gt; I/4</text>
+
+  <rect x="30" y="242" width="1120" height="286" rx="12" fill="#fff" stroke="#cbd5e1"/>
+  <text class="section" x="50" y="273">2 · Abschuss ≠ Quotenfreigabe (d = 0)</text>
+  <text class="small muted" x="50" y="296">Beide Versuche: erste Cap-Abweisung Tick 1505; Zeitachse ab 1550, Ersatz bei 1657</text>
+  <!-- x=240+(tick-1550)*8 -->
+  <path d="M488 337V473" stroke="#a16207" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <path d="M1096 337V473" stroke="#15803d" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <text class="label" x="488" y="330" text-anchor="middle">1581: gesperrt</text>
+  <text class="label" x="1127" y="330" text-anchor="end">1657: Ersatz</text>
+
+  <text class="label" x="50" y="370">Lauf A</text>
+  <text class="small" x="50" y="390">Todestimer</text>
+  <rect x="240" y="346" width="208" height="31" rx="4" fill="#e1efff"/>
+  <rect x="448" y="346" width="112" height="31" fill="#ffe1a6" stroke="#c78b24"/>
+  <rect x="560" y="346" width="120" height="31" fill="#ffd7cc" stroke="#cb7962"/>
+  <rect x="680" y="346" width="416" height="31" fill="#dcf4df" stroke="#93c998"/>
+  <text class="small" x="344" y="367" text-anchor="middle">lebendig</text>
+  <text class="small" x="504" y="367" text-anchor="middle">Delay</text>
+  <text class="small" x="620" y="367" text-anchor="middle">Explosion</text>
+  <text class="small" x="888" y="367" text-anchor="middle">Rumpf entfernt, Quote frei</text>
+  <text class="small" x="448" y="397" text-anchor="middle">Kill 1576</text>
+  <text class="small" x="560" y="397" text-anchor="middle">1590</text>
+  <text class="small" x="680" y="397" text-anchor="middle">1605</text>
+
+  <text class="label" x="50" y="439">Lauf B</text>
+  <text class="small" x="50" y="459">Explosion</text>
+  <rect x="240" y="415" width="88" height="31" rx="4" fill="#e1efff"/>
+  <rect x="328" y="415" width="112" height="31" fill="#ffe1a6" stroke="#c78b24"/>
+  <rect x="440" y="415" width="120" height="31" fill="#ffd7cc" stroke="#cb7962"/>
+  <rect x="560" y="415" width="536" height="31" fill="#dcf4df" stroke="#93c998"/>
+  <text class="small" x="284" y="436" text-anchor="middle">lebend</text>
+  <text class="small" x="384" y="436" text-anchor="middle">Delay</text>
+  <text class="small" x="500" y="436" text-anchor="middle">Explosion</text>
+  <text class="small" x="828" y="436" text-anchor="middle">Rumpf entfernt, Quote frei</text>
+  <text class="small" x="328" y="467" text-anchor="middle">Kill 1561</text>
+  <text class="small" x="440" y="467" text-anchor="middle">1575</text>
+  <text class="small" x="560" y="467" text-anchor="middle">1590</text>
+  <rect x="50" y="484" width="1078" height="28" rx="5" fill="#f2f5f8"/>
+  <text class="small" x="62" y="503">Negative Schilde: Delay und Explosion zählen noch zur Quote. Der nächste Versuch wird nicht durch den Tod selbst ausgelöst.</text>
+
+  <rect x="30" y="546" width="1120" height="191" rx="12" fill="#fff" stroke="#cbd5e1"/>
+  <text class="section" x="50" y="577">3 · Win64-Audit #250: separates Budget verhindert eine Geburt</text>
+  <g transform="translate(50 600)">
+    <rect width="247" height="83" rx="10" fill="#e1efff" stroke="#9cbfe9"/>
+    <text class="label" x="123.5" y="26" text-anchor="middle">345 Präfix + 4 Geburten</text>
+    <text class="small" x="123.5" y="48" text-anchor="middle">349 logische Slots</text>
+    <text class="small" x="123.5" y="68" text-anchor="middle">ein Rumpf entfernt</text>
+    <path class="line" d="M247 41.5H280"/>
+    <rect x="280" width="206" height="83" rx="10" fill="#dcf4df" stroke="#93c998"/>
+    <text class="label" x="383" y="26" text-anchor="middle">3 / 4 aktive Helfer</text>
+    <text class="small" x="383" y="50" text-anchor="middle">Cap: frei</text>
+    <text class="small" x="383" y="69" text-anchor="middle">Position: frei</text>
+    <path class="line" d="M486 41.5H519"/>
+    <rect x="519" width="232" height="83" rx="10" fill="#fff4d6" stroke="#dec274"/>
+    <text class="label" x="635" y="26" text-anchor="middle">349 + Pilot = 350</text>
+    <text class="small" x="635" y="50" text-anchor="middle">Objektbudget: voll</text>
+    <text class="small" x="635" y="69" text-anchor="middle">keine temporären Effekte</text>
+    <path class="line" d="M751 41.5H784"/>
+    <rect x="784" width="294" height="83" rx="10" fill="#fee2e2" stroke="#dc9999"/>
+    <text class="label" x="931" y="26" text-anchor="middle">Keine Geburt trotz freier Quote</text>
+    <text class="small" x="931" y="50" text-anchor="middle">beobachtet: 1733 und 1809</text>
+    <text class="small" x="931" y="69" text-anchor="middle">Zeitgeber / RNG laufen weiter</text>
+  </g>
+  <text class="small muted" x="50" y="711">Audit, keine Änderung: logische Historie und physische Kapazität getrennt betrachten; kein nachgewiesener Kampagnenfehler.</text>
+</svg>
