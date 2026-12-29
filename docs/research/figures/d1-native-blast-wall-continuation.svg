@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="660" viewBox="0 0 1040 660" role="img" aria-labelledby="title desc">
+  <title id="title">Wandbild, Explosionsreihenfolge und Fortsetzung</title>
+  <desc id="desc">Wandbild bleibt bis Alter drei Viertel verschieden, bei gleicher Passage. Die Ordnung zweier gleich alter Explosionen beeinflusst hingegen Schiff und Schild bereits im ersten Feuerballtick 12.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 0 8 Z" fill="#466077"/></marker></defs>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#162c3c;font-size:15px}.h{font-size:23px;font-weight:bold}.b{font-size:17px;font-weight:bold}.s{font-size:14px}.line{stroke:#466077;stroke-width:2;fill:none;marker-end:url(#arrow)}.card{fill:#fff;stroke:#adbdcc;stroke-width:1.4}.blue{fill:#e2eefc;stroke:#819fbd}.green{fill:#e2f4e8;stroke:#76aa89}.yellow{fill:#fff2cf;stroke:#c6a557}.muted{fill:#526779}</style>
+  <rect width="1040" height="660" fill="#f7fafc" rx="14"/>
+  <text x="28" y="34" class="h">A · Gleiche Physik, verschiedenes Wandbild</text>
+  <text x="28" y="58" class="s muted">Künstliche Wand: 100 HP, 5 Bilder, gemeinsamer Ausgangspunkt nach Tick 1.</text>
+  <rect x="28" y="80" width="250" height="64" rx="9" class="yellow"/>
+  <text x="42" y="104" class="b">Gestufter Treffer</text><text x="42" y="127">80Q, dann 1 roh</text>
+  <rect x="28" y="157" width="250" height="64" rx="9" class="blue"/>
+  <text x="42" y="181" class="b">Direkter Treffer</text><text x="42" y="204">80Q+1 auf einmal</text>
+  <path d="M278 112 H319" class="line"/><path d="M278 189 H319" class="line"/>
+  <rect x="326" y="80" width="275" height="64" rx="9" class="yellow"/>
+  <text x="340" y="104" class="b">Bild 3 bleibt</text><text x="340" y="127">HP 1310719 · Passage offen</text>
+  <rect x="326" y="157" width="275" height="64" rx="9" class="blue"/>
+  <text x="340" y="181" class="b">Grundbild (-1) bleibt</text><text x="340" y="204">HP 1310719 · Passage offen</text>
+  <path d="M601 112 H626 V150 H650" class="line"/><path d="M601 189 H626 V150 H650" class="line"/>
+  <rect x="658" y="99" width="354" height="103" rx="9" class="green"/>
+  <text x="675" y="124" class="b">Erst bei Alter &gt; 3Q/4:</text><text x="675" y="149">Tick 47, Bild 4 in beiden Läufen</text><text x="675" y="173" class="s">Tick 46 liegt exakt bei 3Q/4.</text>
+  <rect x="28" y="238" width="984" height="45" rx="8" class="card"/>
+  <text x="42" y="265" class="b">Getrennt erhalten: Bildhistorie · Schadenszustand · Passage · Effektalter</text>
+  <line x1="28" y1="307" x2="1012" y2="307" stroke="#adbdcc"/>
+  <text x="28" y="343" class="h">B · Gleicher Anfang, andere Druckwelle</text>
+  <text x="28" y="368" class="s muted">Nur die Folge gleich alter Explosionen wurde vertauscht; alle beobachteten Anfangswerte stimmen überein.</text>
+  <rect x="28" y="389" width="285" height="75" rx="9" class="green"/>
+  <text x="43" y="413" class="b">Original: [1, 0]</text>
+  <text x="43" y="438">Erst fern, dann nah</text>
+  <rect x="28" y="476" width="285" height="75" rx="9" class="yellow"/>
+  <text x="43" y="500" class="b">Gegenprobe: [0, 1]</text>
+  <text x="43" y="525">Erst nah, dann fern</text>
+  <path d="M313 426 H347" class="line"/><path d="M313 513 H347" class="line"/>
+  <rect x="354" y="389" width="284" height="75" rx="9" class="green"/>
+  <text x="369" y="413" class="b">Tick 12: Segmente 2, 1</text>
+  <text x="369" y="438">Schild 6373066 · z 1841591</text>
+  <rect x="354" y="476" width="284" height="75" rx="9" class="yellow"/>
+  <text x="369" y="500" class="b">Tick 12: Segmente 1, 2</text>
+  <text x="369" y="525">Schild 6487543 · z 1836010</text>
+  <path d="M638 426 H672" class="line"/><path d="M638 513 H672" class="line"/>
+  <rect x="679" y="389" width="333" height="75" rx="9" class="green"/>
+  <text x="694" y="413" class="b">Tick 61: 64 Feuerbälle</text>
+  <text x="694" y="438">Schild 6200972 · z 1954784</text>
+  <rect x="679" y="476" width="333" height="75" rx="9" class="yellow"/>
+  <text x="694" y="500" class="b">Tick 61: 64 Feuerbälle</text>
+  <text x="694" y="525">Schild 6141464 · z 1917459</text>
+  <rect x="28" y="572" width="984" height="65" rx="8" class="card"/>
+  <text x="42" y="596" class="b">Ordnung bestimmt die Zuordnung der Zufallsziehungen zu Wandflächen.</text>
+  <text x="42" y="619" class="s">Richtiger Restore = kontinuierliche Referenz bis Tick 182. Schild und z in Q16.16 (Q = 65536).</text>
+</svg>
