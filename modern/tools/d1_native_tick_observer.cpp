@@ -4761,6 +4761,421 @@ void monitor_idle_restore()
     std::cout<<"monitor idle totals "<<comparisons<<" comparisons, "<<loads<<" loads, three direct long-clock reconstructions\n";
 }
 
+// Independent reactor fixture: a real open portal separates the ship and
+// control centre; the two ordered locked links lie beyond the centre.
+using descent::gameplay::ReactorTarget;
+using descent::gameplay::ReactorGuns;
+using descent::physics::D1Triggers;
+using descent::physics::D1WallType;
+using descent::physics::ReactorCountdown;
+using descent::physics::TriggerLink;
+using descent::physics::TriggerWall;
+using descent::physics::TriggerDefinition;
+struct ReactorEvents final : ReactorObserver {
+    unsigned volleys=0,shots=0,hits=0,sparks=0,rumbles=0,blocked=0;
+    int last_mount=-1;
+    void OnReactorVolley(int mount,unsigned n) noexcept override { ++volleys; shots+=n; last_mount=mount; }
+    void OnBlockedVolley(unsigned n) noexcept override { blocked+=n; }
+    void OnReactorHit() noexcept override { ++hits; }
+    void OnWreckFlash(bool sound) noexcept override { ++sparks; rumbles+=sound; }
+    void OnReactorReset() noexcept override { *this={}; }
+    bool empty() const { return !(volleys || shots || hits || sparks || rumbles || blocked) && last_mount==-1; }
+};
+struct ReactorRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Doors> doors;
+    std::shared_ptr<D1Triggers> triggers;
+    std::shared_ptr<D1Pickups> items;
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<ReactorEvents> events=std::make_shared<ReactorEvents>();
+    std::shared_ptr<descent::app::DoorActionReport> openings;
+    static auto mine() {
+        collision_fixture::Corridor corridor(4);
+        for (unsigned i:{1u,2u}) corridor.segments[i].walls[4]=corridor.segments[i+1].walls[5]=true;
+        return corridor.Build();
+    }
+    static auto walls() {
+        DoorDefinition a{{{{1,4,8,1},{2,5,8,1}}},one/2,4};
+        DoorDefinition b{{{{2,4,8,1},{3,5,8,1}}},one+one/4,7};
+        a.open_sound=61; b.open_sound=62;
+        return std::vector<DoorDefinition>{a,b};
+    }
+    static auto switchboard(const D1Collision& world) {
+        return std::make_shared<D1Triggers>(std::vector<TriggerDefinition>{{16,one/3,{}}},
+            std::vector<TriggerWall>{{1,4,1,-1,D1WallType::Door},{2,5,0,-1,D1WallType::Door},
+                {2,4,3,-1,D1WallType::Door},{3,5,2,-1,D1WallType::Door}},
+            world,std::vector<TriggerLink>{{3,5},{1,4}},1);
+    }
+    static auto weapon() {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=2*one; d.speed.fill(90*one); d.strength.fill(150*one);
+        d.impact_clip=1; d.impact_size=one;
+        return d;
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
+                         const std::shared_ptr<D1Pickups>& items,unsigned skill) {
+        std::array<LaserDefinition,4> levels; levels.fill(weapon());
+        std::array<FixedVector,8> mounts{};
+        mounts[0]={-one/2,0,0}; mounts[1]={one/2,0,0};
+        return std::make_shared<D1Laser>(levels,mounts,world,items,doors,skill);
+    }
+    static FlightState start() {
+        FlightState state;
+        state.position={3*one,0,8*one};
+        return state;
+    }
+    explicit ReactorRun(unsigned skill,bool wreck):world(mine()),doors(std::make_shared<D1Doors>(walls(),*world)),
+        triggers(switchboard(*world)),items(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},PlayerResources{},skill)),
+        gun(launcher(world,doors,items,skill)),flight(start(),{3*one,one/16,12*one,one/4,0},
+            world,one,false,doors,nullptr,triggers,nullptr,items,gun) {
+        RobotWeapon enemy{weapon(),2,one/2};
+        enemy.projectile.speed.fill(8*one); enemy.projectile.strength.fill(one);
+        enemy.projectile.length=0; enemy.projectile.flash_sound=75;
+        gun->BindRobots({},{{ReactorGuns::weapon,enemy}});
+        ReactorGuns mounts;
+        mounts.count=2;
+        mounts.points[0]={0,0,3*one}; mounts.directions[0]={0,0,one};
+        mounts.points[1]={0,0,-3*one}; mounts.directions[1]={0,0,-one};
+        gun->BindReactor({{3*one,0,36*one},2*one,1},2,wreck,mounts);
+        gun->SetReactorObserver(events); openings=descent::app::ObserveDoors(*doors);
+    }
+    void tick(unsigned n) {
+        FlightAxes axes{};
+        const auto skill=gun->Difficulty();
+        axes.fire=n==(skill==4?11u:13u) || n==(skill==4?52u:57u);
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"reactor: lost flight tick");
+    }
+    bool no_replay() const { return events->empty() && !openings->Activations(); }
+};
+bool same(const ReactorCountdown::Audio& a,const ReactorCountdown::Audio& b)
+{
+    return a.voice==b.voice && a.sirens==b.sirens && a.detonated==b.detonated;
+}
+bool same(const ReactorCountdown& a,const ReactorCountdown& b)
+{
+    return same(a.audio,b.audio) && a.destroyed==b.destroyed && a.timer==b.timer &&
+        a.seconds==b.seconds && a.white==b.white && a.flash_size==b.flash_size && a.random==b.random;
+}
+bool same(const ReactorTarget& a,const ReactorTarget& b)
+{
+    return a.shields==b.shields && a.strength==b.strength && a.body.active==b.body.active &&
+        a.body.position==b.body.position && a.body.radius==b.body.radius && a.body.segment==b.body.segment &&
+        a.wreck==b.wreck && a.fire.hit==b.fire.hit && a.fire.seen==b.fire.seen &&
+        a.fire.next==b.fire.next && a.fire.random==b.fire.random && a.random==b.random &&
+        a.guns.count==b.guns.count && a.guns.points==b.guns.points && a.guns.directions==b.guns.directions &&
+        a.shot_sound==b.shot_sound && a.up==b.up;
+}
+struct ReactorSample {
+    BufferedSample gameplay;
+    ReactorTarget target;
+    ReactorCountdown clock;
+    std::array<DoorStatus,2> walls;
+    DoorwayPermissions permissions;
+    std::size_t active;
+    std::vector<DoorSound> cues;
+    Fixed switch_timer;
+    unsigned switch_flags;
+    MineExit exit;
+    bool finished,death;
+};
+ReactorSample reactor_sample(const ReactorRun& r)
+{
+    const auto& f=r.flight;
+    return {{{f.Ticks(),f.GameTime(),f.State()},r.items->Player(),r.items->Palette(),
+        r.gun->Bolts(),r.gun->Impacts(),r.gun->MuzzleLights()},*r.gun->Reactor(),r.triggers->Reactor(),
+        {r.doors->Status(0),r.doors->Status(1)},r.doors->Permissions(),r.doors->ActiveCount(),
+        r.doors->Sounds(),r.triggers->State(0).time,r.triggers->State(0).flags,f.Exit(),f.Finished(),f.Death().Active()};
+}
+bool same(const ReactorSample& a,const ReactorSample& b)
+{
+    if (!same(a.gameplay,b.gameplay) || !same(a.target,b.target) || !same(a.clock,b.clock) ||
+        a.permissions!=b.permissions || a.active!=b.active || a.switch_timer!=b.switch_timer ||
+        a.switch_flags!=b.switch_flags || a.exit!=b.exit || a.finished!=b.finished || a.death!=b.death ||
+        a.cues.size()!=b.cues.size()) return false;
+    for (unsigned i=0;i<2;++i) if (!same(a.walls[i],b.walls[i])) return false;
+    for (unsigned i=0;i<a.cues.size();++i) if (!same(a.cues[i],b.cues[i])) return false;
+    return true;
+}
+using ReactorCue=std::array<int,4>; // channel, id, left/gain, right/gain
+using ReactorCues=std::vector<ReactorCue>;
+ReactorCues take_reactor_audio(ReactorRun& r)
+{
+    ReactorCues cues;
+    for (const auto& s:r.gun->TakeCombatSounds(r.flight.State())) cues.push_back({0,s.id,s.left,s.right});
+    r.gun->PlayReactorSounds([&](int id,Fixed left,Fixed right){cues.push_back({1,id,left,right});});
+    return cues;
+}
+ReactorCues take_countdown_audio(ReactorRun& r)
+{
+    ReactorCues cues;
+    r.triggers->PlayCountdown([&](int id,Fixed gain){cues.push_back({2,id,gain,gain});},
+        [&](int id,Fixed gain){cues.push_back({3,id,gain,gain});});
+    return cues;
+}
+struct CountdownOracle {
+    ReactorCountdown::Audio audio{};
+    std::uint32_t random=1;
+    Fixed timer=-1;
+    int seconds=0,white=0;
+    Fixed flash=0;
+    unsigned zero_tick=0,white64_tick=0;
+    void tick(unsigned n,unsigned birth,unsigned skill) {
+        const auto old=timer;
+        timer=static_cast<Fixed>(closing_clock(n)-closing_clock(birth-1)-1);
+        const auto limit=(50-5*static_cast<int>(skill))*one;
+        seconds=(limit-timer+one-1)/one;
+        if (timer>limit) seconds=limit/one-timer/one;
+        // The latest threshold reached determines the retained voice, not
+        // whether it has already been delivered to an external consumer.
+        audio.voice=timer>=limit?100:timer>=limit-9*one?100+seconds:
+            timer>=limit-51*one/4?113:timer>=one?114:0;
+        flash=0;
+        constexpr Fixed spacing=65*one/100;
+        const auto i=timer/spacing;
+        if (timer<limit && i>=8 && old<static_cast<Fixed>(i*spacing)) {
+            ++audio.sirens; flash=i*10;
+        }
+        audio.detonated=timer>=limit;
+        if (audio.detonated) {
+            if (!zero_tick) zero_tick=n;
+            white=static_cast<int>(16ll*(timer-limit)/one);
+            if (white==64 && !white64_tick) white64_tick=n;
+        }
+        // Independent two-draw affine composition, unsigned arithmetic.
+        random=static_cast<std::uint32_t>(std::uint64_t(random)*1103515245u*1103515245u+
+            std::uint64_t(12345u)*(1103515245u+1u));
+    }
+    void check(const ReactorRun& run) const {
+        const auto& c=run.triggers->Reactor();
+        require(c.destroyed && c.timer==timer && c.seconds==seconds && c.white==white &&
+            c.flash_size==flash && same(c.audio,audio) && c.random==random,"reactor: independent countdown clock");
+        if (flash) {
+            require(!run.gun->Impacts().empty(),"reactor: missing siren flash");
+            const auto& f=run.gun->Impacts().back();
+            require(f.segment==1 && f.position==run.world->Center(1) && f.age==0 &&
+                f.size==flash && f.clip==descent::physics::small_explosion_clip && f.attached_to==-1,
+                "reactor: siren's own centre flash");
+        }
+    }
+    ReactorCues pending(const ReactorCountdown::Audio& delivered) const {
+        ReactorCues result;
+        if (audio.voice!=delivered.voice && audio.voice) result.push_back({2,audio.voice,3*one,3*one});
+        if (audio.sirens>delivered.sirens) result.push_back({3,32,3*one,3*one});
+        if (audio.detonated && !delivered.detonated) result.push_back({3,33,one,one});
+        return result;
+    }
+};
+void reactor_live_restore()
+{
+    unsigned total_comparisons=0,total_loads=0,total_rejects=0,total_voices=0,total_sirens=0,total_blasts=0;
+    for (const unsigned skill:{4u,2u}) {
+        const bool wreck=skill==4;
+        auto fresh=[&](){return std::make_unique<ReactorRun>(skill,wreck);};
+        ReactorRun control(skill,wreck);
+        auto source=fresh();
+        unsigned boundary=0,comparisons=0,loads=0,rejected=0;
+        for (unsigned n=1;n<12;++n) {
+            control.tick(n); source->tick(n);
+            require(same(reactor_sample(control),reactor_sample(*source)),"reactor: initial prefix");
+            const auto& f=control.gun->Reactor()->fire;
+            if (f.seen && f.next<0) { boundary=n; break; }
+            require(take_reactor_audio(control)==take_reactor_audio(*source),"reactor: prefix audio");
+        }
+        require(boundary && !control.events->shots,"reactor: no imminent actual volley");
+        auto saved=source->flight.CaptureCheckpoint();
+        source.reset();
+        auto once=fresh(),repeat=fresh();
+        for (auto* run:{once.get(),repeat.get()}) {
+            run->flight.RestoreCheckpoint(saved); ++loads;
+            require(run->no_replay(),"reactor: prefix replay");
+        }
+        unsigned hit=0,zero_shield=0,finish=0,first_spark=0,first_voice=0,first_siren=0;
+        unsigned voices=0,sirens=0,blasts=0,alternative=0;
+        unsigned shots=0,hits=0,sparks=0,openings=0,delayed=0;
+        bool first_volley=false,rocked=false,opened=false;
+        CountdownOracle oracle;
+        ReactorCountdown::Audio delivered{};
+        std::vector<int> speech;
+        const auto initial_lives=control.items->Player().lives;
+        auto reload=[&](const descent::physics::FlightCheckpoint& cp) {
+            const auto before=reactor_sample(*repeat);
+            repeat.reset(); repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads;
+            require(same(before,reactor_sample(*repeat)) && repeat->no_replay(),"reactor: reconstruction or replay");
+            ++comparisons;
+        };
+        for (unsigned n=boundary;n<3700;++n) {
+            if (n>boundary) for (auto* run:{&control,once.get(),repeat.get()}) run->tick(n);
+            const auto expected=reactor_sample(control);
+            require(same(expected,reactor_sample(*once)) && same(expected,reactor_sample(*repeat)),
+                "reactor: divergent public state at "+std::to_string(n));
+            comparisons+=2;
+            const auto& r=*control.gun->Reactor(); const auto& c=control.triggers->Reactor();
+            if (!first_volley && control.events->shots) {
+                first_volley=true;
+                require(n==boundary+1 && control.events->last_mount==1 &&
+                    control.gun->Bolts().size()==1 && control.gun->Bolts()[0].owner_robot==LaserBolt::reactor_owner,
+                    "reactor: actual first hostile projectile");
+                std::cout<<"reactor "<<skill<<" volley tick "<<n<<" mount "<<control.events->last_mount
+                    <<" slot "<<control.gun->Bolts()[0].slot<<'\n';
+            }
+            if (!r.shields && !zero_shield) {
+                zero_shield=n;
+                require(r.body.active && !r.Destroyed() && !c.destroyed && !control.items->Player().score,
+                    "reactor: exact zero is live");
+                std::cout<<"reactor "<<skill<<" zero shields tick "<<n<<'\n';
+            }
+            if (r.Destroyed() && !hit) {
+                hit=n;
+                require(zero_shield && n>zero_shield && c.destroyed && r.body.active==wreck &&
+                    control.items->Player().score==ReactorTarget::points && control.openings->Activations()==2 &&
+                    control.doors->ActiveCount()==2 && control.doors->Status(1).front==1 &&
+                    control.doors->Sounds().size()==2 && control.doors->Sounds()[0].id==62 &&
+                    control.doors->Sounds()[1].id==61,"reactor: first destruction/ordered links");
+                std::cout<<"reactor "<<skill<<" destroyed tick "<<n<<" shields "<<r.shields<<" score "
+                    <<control.items->Player().score<<" timer "<<c.timer<<" door sounds 62/61\n";
+            }
+            if (!hit) require(!c.destroyed && c.timer==-1 && !c.audio.voice && !c.audio.sirens &&
+                !c.audio.detonated && !control.openings->Activations(),"reactor: premature countdown");
+            else {
+                oracle.tick(n,hit,skill); oracle.check(control);
+                rocked=rocked || control.flight.State().rotational_velocity!=FixedVector{};
+                if (n==hit+90) {
+                    const auto& masks=control.doors->Permissions();
+                    require(!control.doors->ActiveCount() && masks[1][4] && masks[2][5] && masks[2][4] && masks[3][5] &&
+                        control.doors->Status(0).frame==3 && control.doors->Status(1).frame==6,
+                        "reactor: linked doors did not reach their final frames and passage");
+                    opened=true;
+                }
+                require(control.items->Player().score==ReactorTarget::points && control.openings->Activations()==2 &&
+                    control.events->hits>=3 && !control.items->Player().total_kills,"reactor: repeated award or links");
+                if (!first_spark && control.events->sparks) {
+                    first_spark=n;
+                    require(wreck && std::any_of(control.gun->Impacts().begin(),control.gun->Impacts().end(),
+                        [](const auto& f){return f.attached_to==LaserImpact::reactor_attachment;}),
+                        "reactor: actual attached wreck effect");
+                    std::cout<<"reactor "<<skill<<" first spark "<<n<<" rng "<<r.random<<'\n';
+                }
+                if (!wreck) require(!control.events->sparks && !r.body.active,"reactor: ghost wreck");
+            }
+            // The repeat lane is replaced at every admissible boundary,
+            // including the ticks between a new cue and its later delivery.
+            const bool terminal=control.flight.Finished();
+            if (!terminal) {
+                auto cp=repeat->flight.CaptureCheckpoint();
+                require(cp.doors && cp.launcher.reactor && cp.triggers && cp.triggers->countdown &&
+                    same(expected,reactor_sample(*repeat)) && same(cp.triggers->countdown->delivered,delivered),
+                    "reactor: capture changed public state or cursor");
+                if (n==hit) {
+                    require(cp.doors->active==std::vector<std::size_t>{1,0},"reactor: link order not captured");
+                    auto candidate=fresh(); const auto blank=reactor_sample(*candidate);
+                    for (unsigned m=0;m<8;++m) {
+                        auto bad=cp;
+                        auto& cd=*bad.triggers->countdown; auto& rc=*bad.launcher.reactor;
+                        if (m==0) ++rc.position[0];
+                        if (m==1) ++rc.mounts;
+                        if (m==2) rc.shields=0;
+                        if (m==3) std::swap(cd.links[0],cd.links[1]);
+                        if (m==4) ++cd.timer;
+                        if (m==5) cd.delivered.voice=112;
+                        if (m==6) cd.delivered.sirens=1;
+                        if (m==7) cd.delivered.detonated=true;
+                        reject_checkpoint([&]{candidate->flight.RestoreCheckpoint(bad);},"reactor: invalid state admitted");
+                        require(same(blank,reactor_sample(*candidate)) && candidate->no_replay() &&
+                            take_reactor_audio(*candidate).empty() && take_countdown_audio(*candidate).empty(),
+                            "reactor: rejection changed fresh runtime");
+                        ++rejected;
+                    }
+                    candidate->flight.RestoreCheckpoint(cp); ++loads;
+                    require(same(expected,reactor_sample(*candidate)) && candidate->no_replay(),"reactor: valid retry");
+                    ++comparisons;
+                }
+                if (oracle.audio.voice==114 && !delivered.voice && !alternative) {
+                    auto alt=cp;
+                    // A valid different history: mark the first voice as
+                    // already played. All public world state stays equal.
+                    alt.triggers->countdown->delivered=oracle.audio;
+                    auto candidate=fresh(); candidate->flight.RestoreCheckpoint(alt); ++loads;
+                    require(same(expected,reactor_sample(*candidate)) && candidate->no_replay() &&
+                        take_countdown_audio(*candidate).empty() &&
+                        oracle.pending(delivered)==ReactorCues{{2,114,3*one,3*one}},"reactor: delivery cursor counterfactual");
+                    ++comparisons; ++alternative;
+                }
+                shots+=repeat->events->shots; hits+=repeat->events->hits;
+                sparks+=repeat->events->sparks; openings+=repeat->openings->Activations();
+                reload(cp);
+            }
+            const auto cues=take_reactor_audio(control);
+            require(cues==take_reactor_audio(*once) && cues==take_reactor_audio(*repeat),
+                "reactor: combat or reactor stereo cue mismatch");
+            if (n==hit) {
+                const auto a=std::find_if(cues.begin(),cues.end(),[](auto x){return x[1]==62;});
+                require(a!=cues.end() && std::distance(a,cues.end())>=4 && (a+1)->at(1)==61 &&
+                    (a+2)->at(1)==ReactorTarget::hit_sound && (a+3)->at(1)==ReactorTarget::death_sound,
+                    "reactor: actual cue order");
+            }
+            if (hit && !oracle.pending(delivered).empty() && n%5 && !terminal) ++delayed;
+            // Deliberately imitate an external consumer visiting every five
+            // ticks, independent of the simulation and capture cadence.
+            if (n%5==0 || terminal) {
+                const auto want=oracle.pending(delivered);
+                const auto got=take_countdown_audio(control);
+                require(want==got && got==take_countdown_audio(*once) && got==take_countdown_audio(*repeat),
+                    "reactor: pending/consumed countdown record");
+                for (const auto& cue:got) {
+                    if (cue[0]==2) {
+                        if (!first_voice) first_voice=n;
+                        speech.push_back(cue[1]); ++voices;
+                        std::cout<<"reactor "<<skill<<" voice "<<cue[1]<<" delivered "<<n<<" timer "<<c.timer<<'\n';
+                    }
+                    if (cue[0]==3 && cue[1]==32) {
+                        if (!first_siren) first_siren=n;
+                        ++sirens;
+                    }
+                    if (cue[0]==3 && cue[1]==33) {
+                        require(!speech.empty() && speech.back()==100,"reactor: blast before zero");
+                        ++blasts;
+                        std::cout<<"reactor "<<skill<<" detonation delivered "<<n<<" timer "<<c.timer<<'\n';
+                    }
+                }
+                delivered=oracle.audio;
+                if (!terminal && !got.empty()) {
+                    auto consumed=repeat->flight.CaptureCheckpoint();
+                    require(same(consumed.triggers->countdown->delivered,delivered),"reactor: consumed cursor");
+                    reload(consumed);
+                    require(take_countdown_audio(*repeat).empty() && take_reactor_audio(*repeat).empty(),
+                        "reactor: consumed cues replayed");
+                }
+            }
+            if (terminal) {
+                finish=n;
+                require(c.white>64 && oracle.white64_tick && control.flight.Exit()==MineExit::Failed &&
+                    control.items->Player().lives==initial_lives-1 && !control.items->Player().energy &&
+                    !control.items->Player().shields,"reactor: terminal whiteout");
+                reject_checkpoint([&]{(void)repeat->flight.CaptureCheckpoint();},"reactor: admitted terminal capture");
+                const auto end=reactor_sample(*repeat);
+                repeat->flight.Advance({},elapsed_at(n+1)-elapsed_at(n));
+                require(same(end,reactor_sample(*repeat)),"reactor: terminal repeated tick");
+                break;
+            }
+        }
+        require(first_volley && hit && zero_shield && finish && first_voice && first_siren && alternative==1 &&
+            bool(first_spark)==wreck && rocked && opened && delayed && shots==control.events->shots && hits==control.events->hits &&
+            sparks==control.events->sparks && openings==2 && rejected==8 && voices==12 && blasts==1 &&
+            sirens==oracle.audio.sirens && speech==std::vector<int>{114,113,109,108,107,106,105,104,103,102,101,100},
+            "reactor: incomplete continuation witness");
+        std::cout<<"reactor "<<skill<<" totals: start "<<boundary<<" destruction "<<hit<<" first voice "<<first_voice
+            <<" first siren "<<first_siren<<" zero "<<oracle.zero_tick<<" white64 "<<oracle.white64_tick<<" terminal "<<finish
+            <<"; "<<comparisons<<" comparisons, "<<loads<<" loads, "<<rejected<<" rejected, "<<voices<<" voices, "
+            <<sirens<<" sirens, "<<blasts<<" blast; delayed "<<delayed<<" ticks; "<<sparks<<" wreck sparks\n";
+        total_comparisons+=comparisons; total_loads+=loads; total_rejects+=rejected;
+        total_voices+=voices; total_sirens+=sirens; total_blasts+=blasts;
+    }
+    std::cout<<"reactor live totals "<<total_comparisons<<" comparisons, "<<total_loads<<" loads, "<<total_rejects
+        <<" rejected, "<<total_voices<<" voices, "<<total_sirens<<" sirens, "<<total_blasts<<" blasts\n";
+}
+
 } // namespace
 
 int main()
@@ -4792,6 +5207,7 @@ int main()
         flare_expiry_slot_restore();
         monitor_live_restore();
         monitor_idle_restore();
+        reactor_live_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
