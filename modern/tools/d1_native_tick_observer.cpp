@@ -4408,6 +4408,359 @@ void flare_expiry_slot_restore()
              <<reuse->gun->Bolts()[0].life<<"; "<<comparisons<<" comparisons, "<<loads<<" loads\n";
 }
 
+// Independent opaque monitor adapter. Geometry and projectile contact are
+// native; coverage is deliberately constant (no scene/UV/texture sampling).
+using descent::animation::D1Effects;
+using descent::animation::EffectDefinition;
+using descent::animation::EffectState;
+using descent::animation::Destruction;
+struct MonitorFace {
+    unsigned room,side;
+    std::uint16_t initial,final;
+};
+constexpr std::array<MonitorFace,3> monitor_faces{{
+    {0,4,0x8008,0x8002}, {1,5,0x8009,0x8003}, {1,4,0xc00a,0xc004}}};
+class MonitorAdapter final : public descent::physics::ProjectileWallTest {
+public:
+    explicit MonitorAdapter(std::shared_ptr<D1Effects> effects):effects_(std::move(effects)) {}
+    mutable unsigned accepted=0;
+    bool Allows(const D1Collision&,unsigned,unsigned,unsigned,FixedVector) const override { return false; }
+    const D1Effects* Effects() const noexcept override { return effects_.get(); }
+    std::uint16_t OriginalMonitor(unsigned room,unsigned side) const override {
+        for (auto f:monitor_faces) if (f.room==room && f.side==side) return f.initial;
+        return 0;
+    }
+    const Destruction* HitOverlay(const D1Collision&,unsigned room,unsigned side,FixedVector) const override {
+        const auto initial=OriginalMonitor(room,side);
+        if (!initial || effects_->Overlay(room,side,initial)!=initial) return nullptr;
+        const auto* d=effects_->BreakOverlay(room,side,initial);
+        if (d) ++accepted;
+        return d;
+    }
+    std::vector<Destruction> Destructions() const override {
+        std::vector<Destruction> result;
+        for (const auto f:monitor_faces) result.push_back(*effects_->Breakable(f.initial));
+        return result;
+    }
+private:
+    std::shared_ptr<D1Effects> effects_;
+};
+struct PhaseSample { unsigned frame; Fixed left; };
+PhaseSample phase_oracle(Timestamp age,Fixed period,unsigned initial,unsigned frames)
+{
+    // At an exact multiple of the period, the old frame still has time zero.
+    const auto steps=age?(age-1)/period:0;
+    return {static_cast<unsigned>((initial+steps)%frames),
+            static_cast<Fixed>(period-age+steps*period)};
+}
+struct MonitorRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Effects> effects;
+    std::shared_ptr<MonitorAdapter> adapter;
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{});
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<ContactEvents> shots=std::make_shared<ContactEvents>();
+    static auto mine() {
+        collision_fixture::Corridor corridor(3);
+        corridor.segments[0].walls[4]=corridor.segments[1].walls[5]=true;
+        corridor.segments[1].walls[4]=corridor.segments[2].walls[5]=true;
+        return corridor.Build();
+    }
+    static auto definitions() {
+        return std::vector<EffectDefinition>{
+            {one/8,2,{301,302,303,304},7,5,{},0},
+            {16000,0,{201,202},8,-1,{2,3,0,81,3*one},0},
+            {18000,1,{211,212},9,-1,{3,12,0,82,4*one},0},
+            {20000,0,{221,222},10,-1,{4,6,0,83,5*one},0},
+            {9137,1,{401,402,403},11,6,{},0}};
+    }
+    static auto textures() {
+        std::vector<std::uint16_t> result;
+        for (unsigned i=0;i<16;++i) result.push_back(static_cast<std::uint16_t>(100+i));
+        return result;
+    }
+    static FlightState start(bool back) {
+        FlightState state;
+        state.position={3*one,0,back?40*one:0};
+        if (back) {
+            state.segment=1;
+            state.orientation[0]={-one,0,0};
+            state.orientation[2]={0,0,-one};
+        }
+        return state;
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Pickups>& items,
+                         const std::shared_ptr<MonitorAdapter>& adapter) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=2*one; d.speed.fill(60*one); d.strength.fill(one); d.impact_clip=1; d.impact_size=one;
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        return std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,nullptr,1,adapter);
+    }
+    explicit MonitorRun(bool back=false):world(mine()),effects(std::make_shared<D1Effects>(definitions(),textures())),
+        adapter(std::make_shared<MonitorAdapter>(effects)),gun(launcher(world,items,adapter)),
+        flight(start(back),{3*one,one/16,12*one,one/4,0},world,one,false,nullptr,effects,nullptr,nullptr,items,gun) {
+        gun->SetProjectileObserver(shots);
+    }
+    void tick(unsigned n,bool fire=false) {
+        FlightAxes axes{}; axes.fire=fire;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"monitor: wrong tick");
+    }
+    std::uint16_t overlay(unsigned id) const {
+        const auto f=monitor_faces[id];
+        return effects->Overlay(f.room,f.side,f.initial);
+    }
+    bool hit(unsigned id) const {
+        const auto f=monitor_faces[id];
+        return adapter->HitOverlay(*world,f.room,f.side,world->SideCenter(f.room,f.side))!=nullptr;
+    }
+    bool no_replay() const {
+        return !adapter->accepted && !shots->count && !shots->salvos && !shots->unexpected;
+    }
+};
+struct MonitorSample {
+    BufferedSample flight;
+    std::array<EffectState,5> states;
+    std::array<std::uint16_t,3> overlays;
+    std::array<std::uint16_t,16> textures;
+    std::array<std::uint16_t,2> objects;
+};
+MonitorSample monitor_sample(const MonitorRun& run)
+{
+    MonitorSample s{{read(run.flight),run.items->Player(),run.items->Palette(),
+        run.gun->Bolts(),run.gun->Impacts(),run.gun->MuzzleLights()},{},{},{},{}};
+    for (unsigned i=0;i<s.states.size();++i) s.states[i]=run.effects->State(i);
+    for (unsigned i=0;i<s.overlays.size();++i) s.overlays[i]=run.overlay(i);
+    for (unsigned i=0;i<s.textures.size();++i) s.textures[i]=run.effects->Bitmap(i);
+    s.objects={run.effects->ObjectBitmap(5,0),run.effects->ObjectBitmap(6,0)};
+    return s;
+}
+bool same(const MonitorSample& a,const MonitorSample& b)
+{
+    if (!same(a.flight,b.flight) || a.overlays!=b.overlays || a.textures!=b.textures || a.objects!=b.objects)
+        return false;
+    for (unsigned i=0;i<a.states.size();++i) {
+        const auto& x=a.states[i]; const auto& y=b.states[i];
+        if (x.frame!=y.frame || x.time_left!=y.time_left || x.stopped!=y.stopped || x.segment!=y.segment ||
+            (x.segment>=0 && (x.side!=y.side || x.final_overlay!=y.final_overlay))) return false;
+    }
+    return true;
+}
+void monitor_phase(const D1Effects& effects,unsigned id,PhaseSample p)
+{
+    const auto& d=effects.Definitions()[id]; const auto& s=effects.State(id);
+    require(s.frame==p.frame && s.time_left==p.left,"monitor: independent frame/residue");
+    if (d.wall_texture>=0) require(effects.Bitmap(d.wall_texture)==d.bitmaps[p.frame],"monitor: wall bitmap");
+    if (d.object_texture>=0) require(effects.ObjectBitmap(d.object_texture,0)==d.bitmaps[p.frame],"monitor: object bitmap");
+}
+void monitor_ordinary_clocks(const MonitorRun& run,unsigned n)
+{
+    for (unsigned id=1;id<5;++id) {
+        const auto& d=run.effects->Definitions()[id];
+        monitor_phase(*run.effects,id,phase_oracle(closing_clock(n),d.frame_time,d.initial_frame,d.bitmaps.size()));
+        require(run.effects->State(id).segment<0 && !run.effects->State(id).stopped,"monitor: ordinary clip owner");
+    }
+}
+void monitor_live_restore()
+{
+    unsigned total_comparisons=0,total_loads=0,total_rejects=0,total_cues=0;
+    for (const bool back:{false,true}) {
+        const unsigned first=back?1:0,other=1-first;
+        auto fresh=[&](){return std::make_unique<MonitorRun>(back);};
+        MonitorRun control(back);
+        auto source=fresh();
+        unsigned hit=0,comparisons=0,loads=0,rejected=0,cues=0,repeated_breaks=0;
+        for (unsigned n=1;n<40;++n) {
+            control.tick(n,n==1); source->tick(n,n==1);
+            require(same(monitor_sample(control),monitor_sample(*source)),"monitor: source prefix");
+            monitor_ordinary_clocks(control,n);
+            if (control.adapter->accepted) { hit=n; break; }
+            const auto idle=source->flight.CaptureCheckpoint();
+            require(idle.effects && idle.effects->changed.empty() && idle.effects->completed.empty(),
+                    "monitor: unchanged loops enter delta");
+        }
+        require(hit && control.adapter->accepted==1 && control.shots->count==2 && control.gun->Bolts().empty() &&
+                control.gun->Impacts().size()==3 && control.overlay(first)==0x8007 &&
+                control.overlay(other)==monitor_faces[other].initial,"monitor: first physical hit missing");
+        auto saved=source->flight.CaptureCheckpoint();
+        require(saved.effects && saved.effects->changed.size()==1 && saved.effects->completed.empty() &&
+            saved.launcher.sounds.size()==1,"monitor: initial delta or pending cue");
+        source.reset();
+        auto once=fresh(),repeat=fresh();
+        for (auto* run:{once.get(),repeat.get()}) {
+            run->flight.RestoreCheckpoint(saved); ++loads;
+            require(run->no_replay(),"monitor: replayed initial contact");
+        }
+        for (unsigned n=hit;n<=hit+122;++n) {
+            if (n>hit) for (auto* run:{&control,once.get(),repeat.get()}) run->tick(n);
+            if (n==hit+4) {
+                for (auto* run:{&control,once.get(),repeat.get()})
+                    require(run->hit(other) && !run->hit(other),"monitor: busy second hit or repeated damage");
+            }
+            if (n==hit+31) {
+                for (auto* run:{&control,once.get(),repeat.get()})
+                    require(run->overlay(first)==monitor_faces[first].final &&
+                            run->effects->State(0).segment<0 && run->hit(2),"monitor: clip reuse after wrap");
+            }
+            const auto expected=monitor_sample(control);
+            require(same(expected,monitor_sample(*once)) && same(expected,monitor_sample(*repeat)),
+                    "monitor: divergent public state at "+std::to_string(n));
+            comparisons+=2;
+            monitor_ordinary_clocks(control,n);
+            const auto birth=n<hit+31?hit:hit+31;
+            const auto age=closing_clock(n)-closing_clock(birth);
+            const auto owner=n<=hit+30?static_cast<int>(first):n<=hit+61?2:-1;
+            const auto& s=control.effects->State(0);
+            monitor_phase(*control.effects,0,phase_oracle(age,one/8,0,4));
+            require(s.segment==(owner<0?-1:static_cast<int>(monitor_faces[static_cast<unsigned>(owner)].room)) &&
+                (owner<0 || (s.side==monitor_faces[static_cast<unsigned>(owner)].side &&
+                    s.final_overlay==monitor_faces[static_cast<unsigned>(owner)].final)),
+                    "monitor: independent active owner");
+            require(control.overlay(first)==(n<=hit+30?0x8007:monitor_faces[first].final) &&
+                control.overlay(other)==(n<hit+4?monitor_faces[other].initial:monitor_faces[other].final) &&
+                control.overlay(2)==(n<hit+31?monitor_faces[2].initial:n<=hit+61?0xc007:monitor_faces[2].final),
+                "monitor: wrong oriented destination");
+            if (n<hit+120) {
+                const auto& impacts=control.gun->Impacts();
+                require(impacts.size()==3 && impacts[0].clip==(back?12:3) &&
+                    impacts[0].size==(back?4:3)*one && impacts[0].segment==static_cast<int>(first),
+                    "monitor: unique actual monitor flash");
+                for (const auto& f:impacts) require(f.age==closing_clock(n)-closing_clock(hit) &&
+                    f.segment==static_cast<int>(first) && f.velocity==FixedVector{},"monitor: flash clock or room");
+                require(impacts[1].clip==1 && impacts[2].clip==1 && impacts[1].size==one &&
+                    impacts[2].size==one,"monitor: weapon flash distinction");
+            } else require(control.gun->Impacts().empty(),"monitor: persistent expired flash");
+            if (n==hit+4) {
+                const auto good=repeat->flight.CaptureCheckpoint();
+                require(good.effects->changed.size()==1 && good.effects->completed.size()==1,
+                        "monitor: busy second face needs completed delta");
+                auto candidate=fresh(); const auto empty=monitor_sample(*candidate);
+                for (unsigned m=0;m<7;++m) {
+                    auto bad=good;
+                    auto& state=bad.effects->changed[0].state;
+                    const auto f=monitor_faces[first];
+                    if (m==0) state.final_overlay&=0x3fff;
+                    if (m==1) state.final_overlay=monitor_faces[other].final;
+                    if (m==2) ++state.time_left;
+                    if (m==3) bad.effects->completed[{f.room,f.side}]=f.final;
+                    if (m==4) { bad.effects->changed.clear(); bad.launcher.sounds.clear(); } // live flash lacks a source
+                    if (m==5) bad.launcher.sounds[0].id=back?81:82;
+                    if (m==6) bad.effects->changed[0].clip=4;
+                    reject_checkpoint([&]{candidate->flight.RestoreCheckpoint(bad);},("monitor: invalid delta admitted: "+std::to_string(first)+"/"+std::to_string(m)).c_str());
+                    require(same(empty,monitor_sample(*candidate)) && candidate->no_replay() &&
+                        candidate->gun->TakeCombatSounds(candidate->flight.State()).empty(),"monitor: failed restore changed candidate");
+                    ++rejected;
+                }
+                candidate->flight.RestoreCheckpoint(good); ++loads;
+                require(same(expected,monitor_sample(*candidate)) && candidate->no_replay(),"monitor: valid retry");
+                ++comparisons;
+            }
+            if (n==hit+8) {
+                const auto a=control.gun->TakeCombatSounds(control.flight.State());
+                const auto b=once->gun->TakeCombatSounds(once->flight.State());
+                const auto c=repeat->gun->TakeCombatSounds(repeat->flight.State());
+                require(a.size()==1 && a[0].id==(back?82:81) && a[0].cue==CombatCue::Monitor &&
+                    a[0].segment==static_cast<int>(first) && same_flare_sounds(a,b) && same_flare_sounds(a,c) &&
+                    repeat->gun->TakeCombatSounds(repeat->flight.State()).empty(),"monitor: actual hit cue");
+                ++cues;
+            }
+            if (n==hit || n==hit+4 || n==hit+30 || n==hit+31 || n==hit+61 || n==hit+62 || n==hit+120)
+                std::cout<<"monitor "<<first<<" tick "<<n<<" overlays "<<control.overlay(0)<<'/'<<control.overlay(1)
+                    <<'/'<<control.overlay(2)<<" owner "<<s.segment<<'/'<<(s.segment<0?-1:static_cast<int>(s.side))
+                    <<" frame "<<s.frame<<" left "<<s.time_left<<" bitmap "<<control.effects->Bitmap(7)
+                    <<" flashes "<<control.gun->Impacts().size()<<'\n';
+            repeated_breaks+=repeat->adapter->accepted;
+            require(!once->shots->count && !repeat->shots->count && !once->shots->salvos &&
+                    !repeat->shots->salvos,"monitor: replayed projectile");
+            if (n<hit+122) {
+                const auto before=monitor_sample(*repeat);
+                const auto next=repeat->flight.CaptureCheckpoint();
+                require(same(before,monitor_sample(*repeat)),"monitor: capture changed runtime");
+                if (n==hit+30) require(next.effects->completed.size()==1 && next.effects->changed.size()==1 &&
+                    !next.effects->changed[0].state.time_left,"monitor: capture at exact zero");
+                if (n==hit+31) require(next.effects->completed.size()==2 && next.effects->changed.size()==1 &&
+                    next.effects->changed[0].state.segment==1 && next.effects->changed[0].state.side==4,
+                    "monitor: capture reused clip");
+                if (n>=hit+62) require(next.effects->completed.size()==3,"monitor: completed faces lost");
+                repeat.reset(); repeat=fresh(); repeat->flight.RestoreCheckpoint(next); ++loads;
+                require(same(before,monitor_sample(*repeat)) && repeat->no_replay(),"monitor: repeated restore");
+                ++comparisons;
+                if (n==hit+8) require(repeat->gun->TakeCombatSounds(repeat->flight.State()).empty(),
+                    "monitor: replayed consumed cue");
+            }
+        }
+        require(control.adapter->accepted==3 && once->adapter->accepted==2 && repeated_breaks==2 &&
+                !control.hit(0) && !control.hit(1) && !control.hit(2) && rejected==7 && cues==1,
+                "monitor: acceptance count or completed face");
+        repeat->flight.Reset();
+        auto reset=fresh();
+        require(same(monitor_sample(*reset),monitor_sample(*repeat)),"monitor: reset left material changes");
+        require(comparisons==369 && loads==125,"monitor: comparison totals");
+        std::cout<<"monitor "<<first<<" totals "<<comparisons<<" comparisons, "<<loads<<" loads, "
+                 <<rejected<<" rejected, "<<cues<<" cue\n";
+        total_comparisons+=comparisons; total_loads+=loads; total_rejects+=rejected; total_cues+=cues;
+    }
+    std::cout<<"monitor live totals "<<total_comparisons<<" comparisons, "<<total_loads<<" loads, "
+             <<total_rejects<<" rejected, "<<total_cues<<" cues\n";
+}
+void monitor_idle_restore()
+{
+    MonitorRun control;
+    auto source=std::make_unique<MonitorRun>();
+    unsigned comparisons=0,loads=0;
+    PhaseSample p{1,9137};
+    bool stopped=false;
+    for (unsigned n=1;n<=7;++n) {
+        control.tick(n); source->tick(n);
+        p=phase_oracle(closing_clock(n),9137,1,3);
+        require(same(monitor_sample(control),monitor_sample(*source)),"monitor idle: prefix difference");
+    }
+    const auto idle=source->flight.CaptureCheckpoint();
+    require(idle.effects && idle.effects->changed.empty() && idle.effects->completed.empty(),"monitor idle: base delta");
+    // Algebraic reconstruction across 2^32 raw units, not an actual 65,536 s run.
+    for (const auto tick:{65536u*60u-1,65536u*60u,65536u*60u+1}) {
+        const auto restored=source->effects->RestoredEffects(*idle.effects,tick,source->adapter.get());
+        for (unsigned id=0;id<5;++id) {
+            const auto& d=restored.Definitions()[id];
+            monitor_phase(restored,id,phase_oracle(closing_clock(tick),d.frame_time,d.initial_frame,d.bitmaps.size()));
+        }
+        std::cout<<"monitor idle clock "<<tick<<" raw "<<closing_clock(tick)
+                 <<" loop "<<restored.State(4).frame<<'/'<<restored.State(4).time_left<<'\n';
+    }
+    control.effects->Stop(4); source->effects->Stop(4); p.frame=0; stopped=true;
+    const auto saved=source->flight.CaptureCheckpoint();
+    require(saved.effects->changed.size()==1 && saved.effects->changed[0].clip==4 &&
+            saved.effects->changed[0].state.stopped,"monitor idle: stopped delta");
+    source.reset();
+    auto loaded=std::make_unique<MonitorRun>(); loaded->flight.RestoreCheckpoint(saved); ++loads;
+    for (unsigned n=7;n<=40;++n) {
+        if (n>7) {
+            control.tick(n); loaded->tick(n);
+            if (!stopped) {
+                p.left-=static_cast<Fixed>(closing_clock(n)-closing_clock(n-1));
+                while (p.left<0) { p.left+=9137; p.frame=(p.frame+1)%3; }
+            }
+        }
+        if (n==12) { control.effects->Restart(4); loaded->effects->Restart(4); stopped=false; }
+        monitor_phase(*control.effects,4,p);
+        require(control.effects->State(4).stopped==stopped && same(monitor_sample(control),monitor_sample(*loaded)),
+                "monitor idle: stopped/restarted clock");
+        ++comparisons;
+        if (n==7 || n==12 || n==13 || n==40) std::cout<<"monitor idle tick "<<n<<" stopped "<<stopped
+            <<" frame "<<p.frame<<" left "<<p.left<<" bitmap "<<control.effects->Bitmap(11)<<'\n';
+        if (n<40) {
+            const auto expected=monitor_sample(*loaded);
+            const auto next=loaded->flight.CaptureCheckpoint();
+            loaded.reset(); loaded=std::make_unique<MonitorRun>(); loaded->flight.RestoreCheckpoint(next); ++loads;
+            require(same(expected,monitor_sample(*loaded)) && loaded->no_replay(),"monitor idle: repeat restore");
+            ++comparisons;
+        }
+    }
+    require(comparisons==67 && loads==34,"monitor idle: totals");
+    std::cout<<"monitor idle totals "<<comparisons<<" comparisons, "<<loads<<" loads, three direct long-clock reconstructions\n";
+}
+
 } // namespace
 
 int main()
@@ -4437,6 +4790,8 @@ int main()
         wall_explosion_order_restore();
         flare_two_live_restore();
         flare_expiry_slot_restore();
+        monitor_live_restore();
+        monitor_idle_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
