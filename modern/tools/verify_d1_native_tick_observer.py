@@ -66,7 +66,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win-root", type=Path, required=True,
                         help="trusted Win64 checkout or complete source export at the recorded revision")
-    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss"), default="tick",
+    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss", "boss-lifecycle"), default="tick",
                         help="select the exact evidence series and its matching observer")
     parser.add_argument("--cxx", default="g++", help="GNU-compatible C++17 compiler")
     parser.add_argument("--jobs", type=int, default=4)
@@ -77,10 +77,12 @@ def run():
         parser.error("--jobs must be positive")
     manifests = {"tick": MANIFEST, "generated": MANIFEST.with_name("D1_NATIVE_GENERATED_EVIDENCE.json"),
                  "offspring": MANIFEST.with_name("D1_NATIVE_OFFSPRING_EVIDENCE.json"),
-                 "boss": MANIFEST.with_name("D1_NATIVE_OFFSPRING_EVIDENCE.json")}
+                 "boss": MANIFEST.with_name("D1_NATIVE_OFFSPRING_EVIDENCE.json"),
+                 "boss-lifecycle": MANIFEST.with_name("D1_NATIVE_BOSS_LIFECYCLE_EVIDENCE.json")}
     probes = {"tick": PROBE, "generated": PROBE.with_name("d1_native_generated_observer.cpp"),
               "offspring": PROBE.with_name("d1_native_offspring_observer.cpp"),
-              "boss": PROBE.with_name("d1_native_boss_gate_observer.cpp")}
+              "boss": PROBE.with_name("d1_native_boss_gate_observer.cpp"),
+              "boss-lifecycle": PROBE.with_name("d1_native_boss_lifecycle_observer.cpp")}
     manifest_path, probe_path = manifests[args.series], probes[args.series]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(manifest)
