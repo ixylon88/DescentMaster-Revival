@@ -1,6 +1,6 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "fc413a82a5bb7033458589d714df9eaafa4f3b25",
+  "revision": "cb79b180e65251968997988c437ab9aaa9ce9da1",
   "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
@@ -39,6 +39,7 @@
     "src/core/d1_smart.cpp",
     "src/core/d1_triggers.cpp",
     "src/core/door_checkpoint.cpp",
+    "src/core/effect_checkpoint.cpp",
     "src/core/fixed_math.cpp",
     "src/core/fixed_vector.cpp",
     "src/core/flight_alignment.cpp",
@@ -55,7 +56,7 @@
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "22ca2465a13185ab7d01d014654627ab63a2aca2"
+      "sha": "38fac96b8551ce8caa5440d8d22190198da0b40f"
     },
     {
       "path": "src/app/wall_action_report.h",
@@ -79,7 +80,7 @@
     },
     {
       "path": "src/core/d1_collision.h",
-      "sha": "695e150c64873b5270354603ac370eaea13dc0be"
+      "sha": "64397873cc7af149bce00c53ac884d6e5db8d907"
     },
     {
       "path": "src/core/d1_death.cpp",
@@ -119,11 +120,11 @@
     },
     {
       "path": "src/core/d1_effects.cpp",
-      "sha": "dd7a00a88b679899c5d1b104f766e5170ab66625"
+      "sha": "04831fcc06be810c70b4d2da62f135f23c19e1cc"
     },
     {
       "path": "src/core/d1_effects.h",
-      "sha": "722bd99ad20d9e2fd041776bf158b95bfb840e1d"
+      "sha": "f5e3c42aaedaf811feadf4b38773e5a1be24fa78"
     },
     {
       "path": "src/core/d1_endlevel.cpp",
@@ -175,7 +176,7 @@
     },
     {
       "path": "src/core/d1_laser.h",
-      "sha": "f9d53453704cc315a7e27b54e77f4298d91dbb3e"
+      "sha": "5bc545dd1432742a85b28477303e0cd3dcb7c807"
     },
     {
       "path": "src/core/d1_matcen.cpp",
@@ -314,6 +315,10 @@
       "sha": "c945d03c8c2986466b9e5e3d3ddcb7d07e455c3a"
     },
     {
+      "path": "src/core/effect_checkpoint.cpp",
+      "sha": "75df5a1799f239a2a2d2f5909c793bb11b9606e6"
+    },
+    {
       "path": "src/core/fixed_math.cpp",
       "sha": "00554fa155416c9183ba90adc075ea83abeb18e7"
     },
@@ -339,11 +344,11 @@
     },
     {
       "path": "src/core/flight_checkpoint.cpp",
-      "sha": "50e3840d47525d0a8714104a935bbe7fafff085c"
+      "sha": "7507c271d4b8e747ee6237c8d1139116ff908dcb"
     },
     {
       "path": "src/core/flight_checkpoint.h",
-      "sha": "26b77a86496b76f3406ed247f2029b608ed7ee65"
+      "sha": "53e98b994aecbb940eef90360e0f31294596c426"
     },
     {
       "path": "src/core/flight_physics.cpp",

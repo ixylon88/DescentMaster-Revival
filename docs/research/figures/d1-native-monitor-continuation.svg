@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650">
+ <title>Monitoranimation: Eigentümer, Zieltextur und strikte Ablaufgrenze</title>
+ <defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#35516a"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#17324b;font-size:17px} .head{font-size:23px;font-weight:bold}.label{font-weight:bold;font-size:19px}.sub{font-size:15px}.small{font-size:14px}.line{stroke:#35516a;stroke-width:2;fill:none;marker-end:url(#arrow)} .box{stroke:#8098aa;stroke-width:1.5;rx:12}</style>
+ </defs>
+ <rect width="1000" height="650" fill="#fff"/>
+ <text x="500" y="33" text-anchor="middle" class="head">Gleiche Animation – zwei verschiedene Zieltexturen</text>
+ <text x="500" y="57" text-anchor="middle" class="sub">Unabhängige native Treffer: je Tick 19, künstliche Textur-IDs</text>
+ <rect x="44" y="78" width="390" height="70" class="box" fill="#edf2f7"/>
+ <text x="239" y="104" text-anchor="middle" class="label">A · Raum 0, Seite 4</text><text x="239" y="130" text-anchor="middle">Original: 0x8008</text>
+ <rect x="566" y="78" width="390" height="70" class="box" fill="#edf2f7"/>
+ <text x="761" y="104" text-anchor="middle" class="label">B · Raum 1, Seite 5</text><text x="761" y="130" text-anchor="middle">Original: 0x8009</text>
+ <path class="line" d="M239 148V168H416V181"/><path class="line" d="M761 148V168H584V181"/>
+ <rect x="300" y="183" width="400" height="77" class="box" fill="#dbeaf8"/>
+ <text x="500" y="211" text-anchor="middle" class="label">Zwischenbild: 0x8007</text>
+ <text x="500" y="236" text-anchor="middle" class="sub">Clip 0 · 4 Bilder · je 8192 Rohzeiteinheiten</text>
+ <path class="line" d="M416 260V276H239V291"/><path class="line" d="M584 260V276H761V291"/>
+ <rect x="44" y="293" width="390" height="60" class="box" fill="#dff2e4"/><text x="239" y="318" text-anchor="middle" class="label">A → 0x8002</text><text x="239" y="340" text-anchor="middle" class="sub">Eigenes Ziel der Fläche A</text>
+ <rect x="566" y="293" width="390" height="60" class="box" fill="#dff2e4"/><text x="761" y="318" text-anchor="middle" class="label">B → 0x8003</text><text x="761" y="340" text-anchor="middle" class="sub">Eigenes Ziel der Fläche B</text>
+ <text x="500" y="380" text-anchor="middle" class="small">Die Zwischenbild-ID allein sagt nicht, welcher Übergang aktiv ist.</text>
+ <path d="M40 395H960" stroke="#c8d3dd" stroke-width="1.5"/>
+ <text x="500" y="425" text-anchor="middle" class="head">Wiederverwendung des belegten Clips</text>
+ <rect x="40" y="445" width="920" height="39" class="box" fill="#fff1cd"/>
+ <text x="500" y="470" text-anchor="middle" class="sub">Tick 23: zweite Fläche per Adapter zerstört → direkt ihr Endbild, erster Eigentümer bleibt aktiv</text>
+ <rect x="40" y="517" width="206" height="78" class="box" fill="#dbeaf8"/>
+ <text x="143" y="541" text-anchor="middle" class="label">Tick 49</text><text x="143" y="563" text-anchor="middle" class="sub">Frame 3, Rest = 0</text><text x="143" y="583" text-anchor="middle" class="small">A oder B noch aktiv</text>
+ <path class="line" d="M246 556H271"/>
+ <rect x="273" y="517" width="206" height="78" class="box" fill="#dff2e4"/>
+ <text x="376" y="541" text-anchor="middle" class="label">Tick 50</text><text x="376" y="563" text-anchor="middle" class="sub">Rest &lt; 0 → eigenes Ziel</text><text x="376" y="583" text-anchor="middle" class="small">C startet: 0xc007</text>
+ <path class="line" d="M479 556H504"/>
+ <rect x="506" y="517" width="206" height="78" class="box" fill="#dbeaf8"/>
+ <text x="609" y="541" text-anchor="middle" class="label">Tick 80</text><text x="609" y="563" text-anchor="middle" class="sub">Frame 3, Rest = 0</text><text x="609" y="583" text-anchor="middle" class="small">C noch aktiv</text>
+ <path class="line" d="M712 556H737"/>
+ <rect x="739" y="517" width="221" height="78" class="box" fill="#dff2e4"/>
+ <text x="849" y="541" text-anchor="middle" class="label">Tick 81</text><text x="849" y="563" text-anchor="middle" class="sub">C endet: 0xc004</text><text x="849" y="583" text-anchor="middle" class="small">Clip wieder frei</text>
+ <text x="500" y="625" text-anchor="middle" class="sub">Checkpoint: aktiver Eigentümer + Frame/Rest + orientiertes Ziel; fertige Flächen separat</text>
+</svg>
