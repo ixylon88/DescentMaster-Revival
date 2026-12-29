@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="754" viewBox="0 0 1180 754">
+  <title>Boss: Tarnung, Teleport, Helfer und Tod</title>
+  <desc>Drei synthetische Laufzeitzeugen: Die Treffer vormerkung bleibt beim gleichzeitigen Teleport, Gate und Schuss erhalten. Ein weit entfernter getarnter Spieler wird erst im Tick nach dem Teleport gateberechtigt. Im terminalen Todestick ist das Gate in Win64 gesperrt, während der historische Kontrollfluss noch weiterläuft.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5 0 9Z" fill="#54677b"/></marker>
+    <style>
+      text{font-family:DejaVu Sans,sans-serif;fill:#1e293b;font-size:17px}
+      .title{font-weight:bold;font-size:28px}.section{font-size:21px;font-weight:bold}
+      .small{font-size:14px}.label{font-weight:bold;font-size:16px}.muted{fill:#4b6177}
+      .line{stroke:#54677b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .panel{fill:#fff;stroke:#cbd5e1}.blue{fill:#e1efff;stroke:#9cbfe9}
+      .green{fill:#dcf4e9;stroke:#8abfa6}.amber{fill:#fff1d9;stroke:#d9b36b}
+      .red{fill:#fce5e5;stroke:#d9a0a0}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1178" height="752" rx="18" fill="#f8fafc" stroke="#dbe3eb"/>
+  <text class="title" x="30" y="42">Boss: Tarnung, Teleport, Helfer und Tod</text>
+  <text class="small muted" x="30" y="67">Native synthetische Win64-Messung · 0.0.118-12 · 60 Hz · Q = 65536</text>
+  <rect class="panel" x="30" y="86" width="1120" height="230" rx="12"/>
+  <text class="section" x="50" y="116">1 · Gleichzeitiger Teleport, Gate und Boss-Schuss (Tick 181)</text>
+  <text class="small muted" x="50" y="140">Vorgemerkter Treffer aus der vorherigen Projektilphase; eigenständige Gate-Uhr.</text>
+  <g transform="translate(50 158)">
+    <rect class="amber" width="195" height="76" rx="8"/>
+    <text class="label" x="97.5" y="22" text-anchor="middle">Treffer vorgemerkt</text><text class="small" x="97.5" y="46" text-anchor="middle">Latch = wahr</text><text class="small" x="97.5" y="64" text-anchor="middle">vor dem Tick</text>
+    <path class="line" d="M195 38H221"/>
+    <rect class="blue" x="222" width="185" height="76" rx="8"/>
+    <text class="label" x="314.5" y="22" text-anchor="middle">Teleport</text><text class="small" x="314.5" y="46" text-anchor="middle">Raum 5</text><text class="small" x="314.5" y="64" text-anchor="middle">Uhr = T(181)</text>
+    <path class="line" d="M407 38H433"/>
+    <rect class="green" x="434" width="185" height="76" rx="8"/>
+    <text class="label" x="526.5" y="22" text-anchor="middle">Gate-Erfolg</text><text class="small" x="526.5" y="46" text-anchor="middle">Helfer-ID 6</text><text class="small" x="526.5" y="64" text-anchor="middle">Gate-Uhr = T(181)</text>
+    <path class="line" d="M619 38H645"/>
+    <rect class="blue" x="646" width="185" height="76" rx="8"/>
+    <text class="label" x="738.5" y="22" text-anchor="middle">Boss-Schuss</text><text class="small" x="738.5" y="46" text-anchor="middle">Teleport −4Q</text><text class="small" x="738.5" y="64" text-anchor="middle">Latch bleibt wahr</text>
+    <path class="line" d="M831 38H857"/>
+    <rect class="amber" x="858" width="220" height="76" rx="8"/>
+    <text class="label" x="968" y="22" text-anchor="middle">Tick 182</text><text class="small" x="968" y="46" text-anchor="middle">Treffer verbraucht: −2Q</text><text class="small" x="968" y="64" text-anchor="middle">Latch = falsch</text>
+  </g>
+  <text x="50" y="264">Teleport-Uhr nach 182: T(181) − 6Q; Gate-Uhr unverändert T(181).</text>
+  <text class="small muted" x="50" y="291">Normaler Boss ohne Gate: exakt derselbe Treffer über einen frischen Restore erhalten.</text>
+  <rect class="panel" x="30" y="326" width="1120" height="154" rx="12"/>
+  <text class="section" x="50" y="356">2 · Eignung vor dem Teleport ermittelt</text>
+  <g transform="translate(50 372)">
+    <rect class="amber" width="330" height="65" rx="8"/>
+    <text class="label" x="165" y="25" text-anchor="middle">Tick 742 · alter Abstand 800Q</text>
+    <text class="small" x="165" y="47" text-anchor="middle">Spieler getarnt, keine Gate-Eignung</text>
+    <path class="line" d="M330 33H355"/>
+    <rect class="blue" x="356" width="326" height="65" rx="8"/>
+    <text class="label" x="519" y="25" text-anchor="middle">Teleport → Raum 11</text>
+    <text class="small" x="519" y="47" text-anchor="middle">neuer Abstand 440Q, noch kein Gate</text>
+    <path class="line" d="M682 33H707"/>
+    <rect class="green" x="708" width="370" height="65" rx="8"/>
+    <text class="label" x="893" y="25" text-anchor="middle">Tick 743 · erstes Gate</text>
+    <text class="small" x="893" y="47" text-anchor="middle">neue Abfrage erfüllt Abstandskriterium</text>
+  </g>
+  <text class="small muted" x="50" y="462">Ungetarnter Kontrollspieler: erstes Gate bereits bei 181 trotz derselben Anfangsdistanz.</text>
+  <rect class="panel" x="30" y="490" width="1120" height="238" rx="12"/>
+  <text class="section" x="50" y="520">3 · Eigener Boss-Tod und fälliger Gate-Versuch</text>
+  <text class="small muted" x="50" y="544">Beobachtete Folge im Grenzfall; Abstände schematisch, nicht maßstäblich.</text>
+  <path d="M120 596H1080" stroke="#54677b" stroke-width="2"/>
+  <g text-anchor="middle">
+    <g transform="translate(120 596)"><circle r="7" fill="#b45a57"/><text class="label" y="-14">182</text><text class="small" y="28">Kill</text></g>
+    <g transform="translate(310 596)"><circle r="7" fill="#277b54"/><text class="label" y="-14">362</text><text class="small" y="28">Gate-Geburt</text></g>
+    <g transform="translate(500 596)"><circle r="7" fill="#526f95"/><text class="label" y="-14">382</text><text class="small" y="28">Todesstimme</text></g>
+    <g transform="translate(733 596)"><circle r="9" fill="#b45a57"/><text class="label" y="-14">543</text><text class="small" y="28">Terminal: kein Gate</text></g>
+    <g transform="translate(917 596)"><circle r="7" fill="#526f95"/><text class="label" y="-14">557</text><text class="small" y="28">Zerfall</text></g>
+    <g transform="translate(1080 596)"><circle r="7" fill="#526f95"/><text class="label" y="-14">572</text><text class="small" y="28">Entfernung</text></g>
+  </g>
+  <rect class="green" x="50" y="646" width="526" height="62" rx="8"/>
+  <text class="label" x="66" y="669">Win64: terminaler Tick sperrt Gate</text><text class="small" x="66" y="691">Countdown startet; Gate-RNG bleibt unverändert.</text>
+  <rect class="amber" x="590" y="646" width="538" height="62" rx="8"/>
+  <text class="label" x="606" y="669">DOS: statischer Kontrollfluss läuft weiter</text><text class="small" x="606" y="691">Letzter Gate-Versuch möglich; Audit #252, kein DOS-Lauf.</text>
+</svg>
