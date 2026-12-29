@@ -1,6 +1,8 @@
 // Independent external research harness. Uses public Win64 interfaces only.
-// No engine modifications, assets, renderer, sound, restore or file format.
+// No engine modifications, assets, renderer, audio playback or file format.
+// The continuation cases exercise the public in-memory checkpoint only.
 #include "core/flight_simulation.h"
+#include "core/flight_checkpoint.h"
 #include "collision_fixtures.h"
 #include "scene/movement_report.h"
 #include "app/wall_action_report.h"
@@ -3584,6 +3586,257 @@ void visual_capacity_controls()
         <<" score "<<full.items->Player().score<<std::endl;
 }
 
+
+// Continuation, not prefix replay: the saved source is destroyed; new owners
+// are constructed from the same immutable synthetic fixture before loading.
+template<class F> void reject_checkpoint(F&& f,const char* message)
+{
+    bool rejected=false;
+    try { f(); } catch (const std::invalid_argument&) { rejected=true; }
+    require(rejected,message);
+}
+void ordered_door_restore()
+{
+    unsigned endpoints=0,loads=0,rejections=0,order_controls=0;
+    for (const DoorOrder order:{DoorOrder{0,1,2},DoorOrder{2,0,1}}) {
+        const auto start=robot_pilot(RobotFixture::Near);
+        MultiDoorRun uninterrupted(false,false,start,RobotFixture::Near);
+        auto source=std::make_unique<MultiDoorRun>(false,true,start,RobotFixture::Near);
+        uninterrupted.setup(order); source->setup(order);
+        for (unsigned n=1;n<=350;++n) { uninterrupted.tick(n); source->tick(n); }
+        const auto before=read_guard(*source);
+        const auto previous_report=source->report();
+        const auto saved=source->flight.CaptureCheckpoint();
+        require(same(before,read_guard(*source)) && same(previous_report,source->report()) &&
+                same(before,read_guard(uninterrupted)), "door restore: capture changes state");
+        require(saved.ticks==350 && saved.doors && saved.doors->active==
+                std::vector<std::size_t>(order.begin(),order.end()) &&
+                saved.doors->changed.size()==3 && saved.launcher.targets.size()==1,
+                "door restore: active identities or live robot missing");
+        source.reset();
+        auto fresh=[&](){return std::make_unique<MultiDoorRun>(false,true,start,RobotFixture::Near);};
+        auto once=fresh(), repeated=fresh();
+        const auto empty=read_guard(*once);
+        const auto empty_report=once->report();
+        auto bad=saved;
+        bad.remainder=1'000'000'000;
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(bad);},"door restore: accepted invalid remainder");
+        require(same(empty,read_guard(*once)) && same(empty_report,once->report()),"door restore: remainder contaminates candidate");
+        ++rejections;
+        bad=saved; bad.doors->active[1]=bad.doors->active[0];
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(bad);},"door restore: accepted duplicate active ID");
+        require(same(empty,read_guard(*once)) && same(empty_report,once->report()),"door restore: active duplicate contaminates candidate");
+        ++rejections;
+        bad=saved; bad.launcher.free_slots[1]=bad.launcher.free_slots[0];
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(bad);},"door restore: accepted duplicate pool slot");
+        require(same(empty,read_guard(*once)) && same(empty_report,once->report()),"door restore: slot duplicate contaminates candidate");
+        ++rejections;
+        bad=saved; ++bad.launcher.targets[0].slot;
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(bad);},"door restore: accepted mismatched robot slot");
+        require(same(empty,read_guard(*once)) && same(empty_report,once->report()),"door restore: wrong robot contaminates candidate");
+        ++rejections;
+        // The rejected candidate is usable for the original record.
+        once->flight.RestoreCheckpoint(saved); repeated->flight.RestoreCheckpoint(saved);
+        loads+=2;
+        require(same(empty_report,once->report()) && same(empty_report,repeated->report()),
+                "door restore: historical callbacks replayed");
+        // A different, valid permutation of the exact same three active IDs
+        // represents a distinct logical state even when all public door fields match.
+        auto alternate=fresh();
+        auto permuted=saved; std::swap(permuted.doors->active[0],permuted.doors->active[1]);
+        alternate->flight.RestoreCheckpoint(permuted); ++loads;
+        require(same(read_guard(*alternate),before),"door restore: permutation changed pre-tick public projection");
+        for (unsigned n=350;n<=356;++n) {
+            if (n>350) {
+                for (auto* run:{&uninterrupted,once.get(),repeated.get(),alternate.get()}) run->tick(n);
+            }
+            const auto expected=read_guard(uninterrupted);
+            require(same(expected,read_guard(*once)) && same(expected,read_guard(*repeated)),
+                    "door restore: public state differs at "+std::to_string(n));
+            endpoints+=2;
+            if (n==351) {
+                require(expected.doors.active==1 && expected.doors.status[order[1]].phase[0]==DoorPhase::Closing &&
+                    alternate->doors->ActiveCount()==1 && alternate->doors->Status(order[0]).phase[0]==DoorPhase::Closing &&
+                    !same(expected,read_guard(*alternate)),"door restore: active order not causally effective");
+                ++order_controls;
+                std::cout<<"door restore tick 351 survivor "<<order[1]<<" alternate "<<order[0]
+                         <<" robot visibility "<<expected.ai.visibility<<" alternate "<<alternate->laser->Awareness(0).visibility<<'\n';
+            }
+            if (n==352) require(expected.doors.active==0,"door restore: late retirement");
+            // Repeatedly replace the entire instance, including its observers.
+            if (n<356) {
+                const auto snapshot=read_guard(*repeated); const auto report=repeated->report();
+                const auto next=repeated->flight.CaptureCheckpoint();
+                require(same(snapshot,read_guard(*repeated)) && same(report,repeated->report()),
+                        "door restore: recapture changed state");
+                repeated.reset(); repeated=fresh();
+                repeated->flight.RestoreCheckpoint(next); ++loads;
+                require(same(expected,read_guard(*repeated)) && same(empty_report,repeated->report()),
+                        "door restore: repeated boundary or report");
+                ++endpoints;
+            }
+        }
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(saved);},"door restore: accepted non-fresh runtime");
+        ++rejections;
+    }
+    require(endpoints==40 && loads==18 && rejections==10 && order_controls==2,"door restore: totals");
+    std::cout<<"door restore totals: "<<endpoints<<" comparisons, "<<loads<<" loads, "
+             <<rejections<<" rejected, "<<order_controls<<" alternate orders\n";
+}
+bool same(const PlayerResources& a,const PlayerResources& b)
+{
+    const auto& x=a.inventory; const auto& y=b.inventory;
+    return a.energy==b.energy && a.shields==b.shields && a.flags==b.flags && a.lives==b.lives &&
+        a.dead==b.dead && a.ghost==b.ghost && a.endlevel==b.endlevel && a.cloak_time==b.cloak_time &&
+        a.invulnerable_time==b.invulnerable_time && a.signature==b.signature && a.total_kills==b.total_kills &&
+        a.score==b.score && a.hostages_on_board==b.hostages_on_board && x.primary_flags==y.primary_flags &&
+        x.secondary_flags==y.secondary_flags && x.laser_level==y.laser_level && x.primary_ammo==y.primary_ammo &&
+        x.secondary_ammo==y.secondary_ammo && x.primary==y.primary && x.secondary==y.secondary;
+}
+struct BufferedRun {
+    std::shared_ptr<D1Collision> world=collision_fixture::Corridor(2).Build();
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{});
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<ContactEvents> events;
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=2*one; d.speed.fill(2*one); d.strength.fill(one); d.flash_sound=10;
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        auto missile=d; missile.energy=0; missile.ammo_usage=1; missile.damage_radius=one;
+        missile.impact_clip=4; missile.impact_size=one; missile.flash_sound=12;
+        auto flare=d; flare.energy=one; flare.lifetime=4*one; flare.light=one; flare.flash_sound=13;
+        return std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,nullptr,1,nullptr,
+            std::nullopt,std::nullopt,std::nullopt,std::nullopt,missile,std::nullopt,std::nullopt,
+            std::nullopt,std::nullopt,flare);
+    }
+    explicit BufferedRun(bool bound):gun(launcher(world,items)),
+        flight({}, {3*one,one/16,12*one,one/4,0},world,one,false,nullptr,nullptr,nullptr,nullptr,items,gun) {
+        if (bound) { events=std::make_shared<ContactEvents>(); gun->SetProjectileObserver(events); }
+    }
+    void prefix() {
+        FlightAxes first{}; first.fire=true; first.pitch=1; first.heading=-1;
+        flight.Advance(first,20'000'000);
+        FlightAxes taps{}; taps.fire=true; taps.fire_secondary=true; taps.fire_flare=true;
+        flight.Advance(taps,2'000'000);
+        require(flight.Ticks()==1 && gun->Bolts().size()==2,"buffered: missing first live pair");
+    }
+};
+struct BufferedSample {
+    Sample pose;
+    PlayerResources pilot;
+    D1Flash palette;
+    std::vector<LaserBolt> bolts;
+    std::vector<LaserImpact> impacts;
+    std::array<MuzzleLight,8> lights;
+};
+BufferedSample read_buffered(const BufferedRun& r)
+{
+    return {read(r.flight),r.items->Player(),r.items->Palette(),r.gun->Bolts(),r.gun->Impacts(),r.gun->MuzzleLights()};
+}
+bool same(const BufferedSample& a,const BufferedSample& b)
+{
+    if (!same(a.pose,b.pose) || !same(a.pilot,b.pilot) || a.palette.Colors()!=b.palette.Colors() ||
+        a.bolts.size()!=b.bolts.size() || a.impacts.size()!=b.impacts.size()) return false;
+    for (std::size_t i=0;i<a.bolts.size();++i) if (!same(a.bolts[i],b.bolts[i])) return false;
+    for (std::size_t i=0;i<a.impacts.size();++i) if (!same(a.impacts[i],b.impacts[i])) return false;
+    for (std::size_t i=0;i<a.lights.size();++i) if (!same(a.lights[i],b.lights[i])) return false;
+    return true;
+}
+bool same(const CombatSound& a,const CombatSound& b)
+{
+    return a.id==b.id && a.segment==b.segment && a.position==b.position &&
+        a.left==b.left && a.right==b.right && a.cue==b.cue;
+}
+void buffered_restore()
+{
+    BufferedRun control(false);
+    auto source=std::make_unique<BufferedRun>(true);
+    control.prefix(); source->prefix();
+    const auto state=read_buffered(*source);
+    const auto saved=source->flight.CaptureCheckpoint();
+    require(same(state,read_buffered(*source)) && same(state,read_buffered(control)) &&
+        saved.ticks==1 && saved.remainder==320'000'000 && saved.fire && saved.secondary && saved.flare &&
+        saved.pitch!=0 && saved.heading!=0 && saved.launcher.bolts.size()==2,
+        "buffered: missing retained inputs or capture changed state");
+    source.reset();
+    auto once=std::make_unique<BufferedRun>(true);
+    auto repeated=std::make_unique<BufferedRun>(true);
+    auto stripped=std::make_unique<BufferedRun>(true);
+    once->flight.RestoreCheckpoint(saved); repeated->flight.RestoreCheckpoint(saved);
+    auto no_taps=saved; no_taps.fire=no_taps.secondary=no_taps.flare=false;
+    stripped->flight.RestoreCheckpoint(no_taps);
+    require(!once->events->salvos && !once->events->count && !repeated->events->salvos &&
+        same(state,read_buffered(*once)) && same(state,read_buffered(*repeated)) &&
+        same(state,read_buffered(*stripped)),"buffered: restore replay or pre-tick mismatch");
+    unsigned endpoints=2,loads=3;
+    auto compare=[&] {
+        const auto expected=read_buffered(control);
+        require(same(expected,read_buffered(*once)) && same(expected,read_buffered(*repeated)),
+                "buffered: restored projection mismatch");
+        endpoints+=2;
+    };
+    for (auto* r:{&control,once.get(),repeated.get(),stripped.get()}) r->flight.Advance({},11'333'333);
+    compare();
+    require(control.flight.Ticks()==1 && stripped->flight.Ticks()==1,
+            "buffered: one nanosecond early");
+    auto just_before=repeated->flight.CaptureCheckpoint();
+    require(just_before.remainder==999'999'980 && just_before.secondary && just_before.flare,
+            "buffered: exact pre-tick accumulator");
+    repeated.reset(); repeated=std::make_unique<BufferedRun>(true);
+    repeated->flight.RestoreCheckpoint(just_before); ++loads;
+    for (auto* r:{&control,once.get(),repeated.get(),stripped.get()}) r->flight.Advance({},1);
+    compare();
+    const auto after=read_buffered(control), without=read_buffered(*stripped);
+    std::cout<<"buffered restore tick 2 bolts "<<after.bolts.size()<<"/"<<without.bolts.size()
+             <<" ammo "<<after.pilot.inventory.secondary_ammo[0]<<"/"<<without.pilot.inventory.secondary_ammo[0]
+             <<" energy "<<after.pilot.energy<<"/"<<without.pilot.energy<<'\n';
+    require(after.pose.tick==2 && after.bolts.size()==4 && without.bolts.size()==2 &&
+        after.pilot.inventory.secondary_ammo[0]+1==without.pilot.inventory.secondary_ammo[0] &&
+        after.pilot.energy==without.pilot.energy-3*one/4 && !same(after,without),
+        "buffered: stripped taps did not affect next tick");
+    for (unsigned n=3;n<=30;++n) {
+        FlightAxes axes{}; axes.fire=n==20; axes.forward=n<=8;
+        for (auto* r:{&control,once.get(),repeated.get()}) r->flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(control.flight.Ticks()==n,"buffered: wrong continuation tick");
+        compare();
+        const auto next=repeated->flight.CaptureCheckpoint();
+        repeated.reset(); repeated=std::make_unique<BufferedRun>(true);
+        repeated->flight.RestoreCheckpoint(next); ++loads;
+        require(same(read_buffered(control),read_buffered(*repeated)) && !repeated->events->salvos &&
+                !repeated->events->count,"buffered: repeated load replay or mismatch");
+        ++endpoints;
+    }
+    const auto drain=[](BufferedRun& r){return r.gun->TakeCombatSounds(r.flight.State());};
+    auto a=drain(control),b=drain(*once),c=drain(*repeated);
+    require(!a.empty() && a.size()==b.size() && a.size()==c.size(),"buffered: missing pending cue sequence");
+    for (std::size_t i=0;i<a.size();++i) require(same(a[i],b[i]) && same(a[i],c[i]),"buffered: cue identity");
+    require(drain(control).empty() && drain(*once).empty() && drain(*repeated).empty(),"buffered: repeated cue");
+    compare();
+    require(endpoints==92 && loads==32,"buffered: totals");
+    std::cout<<"buffered restore totals: "<<endpoints<<" comparisons, "<<loads<<" loads, "<<a.size()<<" cues\n";
+}
+
+void capture_exclusion_controls()
+{
+    BufferedRun fresh(true);
+    const auto empty=read_buffered(fresh);
+    reject_checkpoint([&]{(void)fresh.flight.CaptureCheckpoint();},"capture exclusion: accepted before completed tick");
+    require(same(empty,read_buffered(fresh)) && !fresh.events->salvos && !fresh.events->count,
+            "capture exclusion: fresh capture changed runtime");
+    DeathRun death(DeathCase::Suppressed,false);
+    for (unsigned n=1;n<=122;++n) {
+        death.tick(n);
+        if (n!=1 && n!=122) continue;
+        const auto before=death_sample(death);
+        require(death.flight.Death().Active(),"capture exclusion: death not reached");
+        reject_checkpoint([&]{(void)death.flight.CaptureCheckpoint();},"capture exclusion: accepted death");
+        require(same(before,death_sample(death)),"capture exclusion: death capture changed runtime");
+    }
+    require(death.flight.Death().Exploded(),"capture exclusion: ghost not reached");
+    std::cout<<"capture exclusions: initial, tumbling, ghost rejected without changing projections\n";
+}
+
 } // namespace
 
 int main()
@@ -3606,6 +3859,9 @@ int main()
         pilot_death_consumers();
         death_capacity_controls();
         visual_capacity_controls();
+        ordered_door_restore();
+        buffered_restore();
+        capture_exclusion_controls();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
