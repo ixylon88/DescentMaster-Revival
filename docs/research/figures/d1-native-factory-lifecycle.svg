@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760" role="img" aria-labelledby="title desc">
+  <title id="title">Belegte Fabrik und Quotenfreigabe nach tatsächlichem Abschuss</title>
+  <desc id="desc">Eine belegte Fabrik halbiert den Timer, erteilt Schaden und stößt den Bewohner nur bei vorhandenem Ausgang weg. Ein tatsächlicher Abschuss lässt im selben Tick eine sechzehnte Geburt zu. Der reaktivierte Formationssentinel ist erreichbar, wird aber vom Restore abgewiesen.</desc>
+  <rect x="1" y="1" width="1158" height="758" rx="14" fill="#f8fafc" stroke="#c4cbd4"/>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 3.5L0 7Z" fill="#64748b"/></marker>
+  </defs>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="30" y="38" font-weight="bold" font-size="25">Fabrikzustände: drei voneinander getrennte Übergänge</text>
+    <text x="30" y="65" font-size="15" fill="#475569">Native 60-Hz-Simulation · Q = 65536 · synthetische Korridore</text>
+
+    <text x="30" y="103" font-size="19" font-weight="bold">Belegung verhindert den Gitterstart</text>
+    <rect x="30" y="119" width="247" height="92" rx="8" fill="#dbeafe" stroke="#9bb9e1"/>
+    <text x="46" y="144" font-size="13" font-weight="bold">Warteschwelle überschritten</text>
+    <text x="46" y="167" font-size="14">Timer = D/2, Kapazität 5</text>
+    <text x="46" y="189" font-size="14">Kein Gitter, keine Geburt</text>
+    <path d="M277 165H324" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M330 165L435 119L540 165L435 211Z" fill="#fef3c7" stroke="#d3a645" stroke-width="1.5"/>
+    <text x="435" y="159" text-anchor="middle" font-size="14" font-weight="bold">Fliegbarer</text>
+    <text x="435" y="180" text-anchor="middle" font-size="14" font-weight="bold">Ausgang?</text>
+    <path d="M540 165H571V141H604" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M540 165H571V224H604" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="579" y="135" font-size="12">Ja</text><text x="577" y="217" font-size="12">Nein</text>
+    <rect x="607" y="115" width="238" height="57" rx="8" fill="#dcfce7" stroke="#9acbb1"/>
+    <text x="623" y="137" font-size="14" font-weight="bold">Win64: Impuls ≠ 0</text>
+    <text x="623" y="157" font-size="13">Schaden und Treffer-Effekt</text>
+    <rect x="607" y="195" width="238" height="57" rx="8" fill="#dcfce7" stroke="#9acbb1"/>
+    <text x="623" y="217" font-size="14" font-weight="bold">Win64: Impuls = 0</text>
+    <text x="623" y="237" font-size="13">Schaden und Treffer-Effekt</text>
+    <rect x="864" y="195" width="265" height="57" rx="8" fill="#fee2e2" stroke="#d99c99"/>
+    <text x="879" y="217" font-size="14" font-weight="bold" fill="#a13633">DOS COL-06</text>
+    <text x="879" y="237" font-size="13">Richtung uninitialisiert (Quelle)</text>
+    <text x="30" y="278" font-size="14" fill="#475569">Pilot: 100Q → 96Q. Roboter: 2Q → Q → 0 → −Q; erst der dritte Treffer tötet.</text>
+
+    <path d="M30 297H1130" stroke="#c4cbd4"/>
+    <text x="30" y="328" font-size="19" font-weight="bold">Abschuss und neue Geburt im selben Tick</text>
+    <rect x="30" y="344" width="244" height="102" rx="8" fill="#dbeafe" stroke="#9bb9e1"/>
+    <text x="46" y="369" font-size="15" font-weight="bold">Vor dem Treffer</text>
+    <text x="46" y="394" font-size="14">15 Geburten − 0 Kills = 15</text>
+    <text x="46" y="419" font-size="14">Fabrik 15 wartet, Gitter weg</text>
+    <path d="M274 395H316" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="320" y="344" width="244" height="102" rx="8" fill="#fef3c7" stroke="#d3a645"/>
+    <text x="336" y="369" font-size="15" font-weight="bold">Projektilpass</text>
+    <text x="336" y="394" font-size="14">Slot 6: Schilde negativ</text>
+    <text x="336" y="419" font-size="14">15 − 1 = 14; Hull noch aktiv</text>
+    <path d="M564 395H606" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="610" y="344" width="249" height="102" rx="8" fill="#dcfce7" stroke="#9acbb1"/>
+    <text x="626" y="369" font-size="15" font-weight="bold">Stationspass</text>
+    <text x="626" y="394" font-size="14">Neue Geburt: Slot 21</text>
+    <text x="626" y="419" font-size="14">16 − 1 = 15; kein neues Gitter</text>
+    <rect x="879" y="344" width="250" height="102" rx="8" fill="#eef2f6" stroke="#b8c5d3"/>
+    <text x="895" y="369" font-size="15" font-weight="bold">Beobachtete Ticks</text>
+    <text x="895" y="394" font-size="14">Früh: 130 → 136</text>
+    <text x="895" y="419" font-size="14">Spät: 1563 → 1569</text>
+
+    <path d="M30 469H1130" stroke="#c4cbd4"/>
+    <text x="30" y="500" font-size="19" font-weight="bold">Wiederaktivierung: erreichbarer Zustand, aber Restore scheitert</text>
+    <rect x="30" y="516" width="260" height="118" rx="8" fill="#eef2f6" stroke="#bcc8d6"/>
+    <text x="46" y="541" font-size="15" font-weight="bold">Tick 1560 · ausgeschaltet</text>
+    <text x="46" y="566" font-size="14">forming = true, Timer = Q/2</text>
+    <text x="46" y="590" font-size="14">Neu laden: erfolgreich</text>
+    <text x="46" y="614" font-size="14">Kein Gitter</text>
+    <path d="M290 575H325" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="330" y="516" width="324" height="118" rx="8" fill="#dbeafe" stroke="#9bb9e1"/>
+    <text x="346" y="541" font-size="15" font-weight="bold">1561 / 1562 · reaktiviert</text>
+    <text x="346" y="566" font-size="14">forming = true, Timer = 1000Q</text>
+    <text x="346" y="590" font-size="14">15 Geburten, Quote voll</text>
+    <text x="346" y="614" font-size="14">Capture: erfolgreich</text>
+    <path d="M654 575H689" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="695" y="516" width="434" height="118" rx="8" fill="#fee2e2" stroke="#d99c99"/>
+    <text x="711" y="541" font-size="15" font-weight="bold" fill="#a13633">Restore: abgelehnt (Win64 #242)</text>
+    <text x="711" y="566" font-size="14">Validierung verlangt forming-Timer ≤ Q/2</text>
+    <text x="711" y="590" font-size="14">Kandidat unverändert; Live-Spiel läuft weiter</text>
+    <text x="711" y="614" font-size="14">Tick 1569: echter Abschuss → Geburt</text>
+
+    <rect x="30" y="656" width="1099" height="73" rx="8" fill="#fff" stroke="#bcc8d6"/>
+    <text x="46" y="680" font-size="15" font-weight="bold" fill="#a13633">Separater Win64-Checkpoint-Bug #243</text>
+    <text x="46" y="702" font-size="14">Pilot allein in Fabrik: Trefferflash vorhanden, keine Roboter → Capture meldet „Invalid wall effect.“</text>
+    <text x="46" y="721" font-size="13" fill="#475569">Beide Port-Bugs betreffen den Checkpoint, nicht den laufenden Spielablauf; COL-06 ist ein historischer Quellbefund.</text>
+    <text x="30" y="748" font-size="12" fill="#475569">Keine realen DOS-Spielbeobachtungen; keine Dateiformatfreigabe.</text>
+  </g>
+</svg>

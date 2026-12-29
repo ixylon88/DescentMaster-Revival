@@ -6275,6 +6275,279 @@ void factory_limit_restore()
     factory_limit_case(347,1,121);
 }
 
+// Occupancy, reactivation and quota release are distinct from the intact
+// factory-owner checkpoint domain. Only public activation and flight inputs
+// are used, including the actual primary projectile on the quota traces.
+enum class FactoryLifeMode { Quota, Robot, Pilot, SealedRobot, SealedPilot, PilotEmpty };
+struct FactoryLifeRun {
+    FactoryLifeMode mode;
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},PlayerResources{},factory_skill);
+    std::shared_ptr<D1Triggers> triggers;
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<FactoryEvents> events=std::make_shared<FactoryEvents>();
+    static bool sealed(FactoryLifeMode m) { return m==FactoryLifeMode::SealedRobot || m==FactoryLifeMode::SealedPilot; }
+    static bool robot(FactoryLifeMode m) { return m==FactoryLifeMode::Robot || m==FactoryLifeMode::SealedRobot; }
+    static int room(FactoryLifeMode m) { return m==FactoryLifeMode::Robot?1:0; }
+    static auto mine(FactoryLifeMode m) {
+        collision_fixture::Corridor c(m==FactoryLifeMode::Quota?18:7);
+        if(sealed(m)) { c.segments[0].children[4]=-1; c.segments[1].children[5]=-1; }
+        return c.Build();
+    }
+    static FlightState start(FactoryLifeMode m) {
+        auto s=FactoryRun::start();
+        if(m==FactoryLifeMode::SealedRobot) { s.segment=1; s.position={0,0,40*one}; }
+        if(!robot(m) && m!=FactoryLifeMode::Quota) s.position={};
+        return s;
+    }
+    static auto launcher(FactoryLifeMode m,const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=one/6; d.speed.fill(240*one); d.strength.fill(4*one); d.flash_sound=83;
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        auto gun=std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,nullptr,factory_skill);
+        HomingRobot type;
+        type.type_id=2; type.segment=0; type.position=world->Center(0); type.radius=one;
+        type.strength=2*one; type.death_time=one/2; type.death_clip=0; type.hit_clip=1;
+        type.movable=false; type.mass=4096*one; type.drag=0; type.score_value=123;
+        type.factory_model=std::make_shared<RobotMorph>(factory_model(2));
+        HomingTargets children(3); children[2]=type;
+        HomingTargets level(6);
+        if(robot(m)) {
+            type.segment=room(m); type.position=world->Center(type.segment);
+            type.position[0]=-6*one; type.strength=10*one; level[1]=type;
+            type.position[0]=6*one; type.strength=2*one; level[4]=type;
+        } else if(m!=FactoryLifeMode::Quota && m!=FactoryLifeMode::PilotEmpty) {
+            type.segment=6; type.position=world->Center(6); level[1]=type; // unrelated intact level owner
+        }
+        gun->BindRobots(std::move(level),{},std::move(children));
+        std::vector<Matcen> sites;
+        if(m==FactoryLifeMode::Quota) for(unsigned i=0;i<16;++i) sites.push_back({int(i+1),1u<<2});
+        else sites.push_back({room(m),1u<<2});
+        gun->BindMatcens(std::move(sites),factory_duration);
+        gun->SetRobotControls({true,false,nullptr});
+        return gun;
+    }
+    explicit FactoryLifeRun(FactoryLifeMode m):mode(m),world(mine(m)),triggers(FactoryRun::switchboard(*world)),
+        gun(launcher(m,world,items)),flight(start(m),{3*one,one/16,6*one,one/4,0},world,one,false,
+                                          nullptr,nullptr,triggers,nullptr,items,gun) {
+        gun->SetMatcenObserver(events);
+    }
+    void tick(unsigned n,unsigned fire=0,bool late=false) {
+        if(n==1) {
+            if(mode==FactoryLifeMode::Quota) for(int i=16;i>=1;--i) gun->TriggerMatcen(i);
+            else gun->TriggerMatcen(room(mode));
+        }
+        if(mode==FactoryLifeMode::Quota) {
+            if(n==2 || (late && (n==1561 || n==1562 || n==3121 || n==4681))) gun->TriggerMatcen(16);
+        } else if(n==2) gun->TriggerMatcen(room(mode)); // already enabled: no second life or reset
+        FlightAxes axes{}; axes.fire=n==fire;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"factory life: completed tick");
+    }
+};
+auto factory_kills(D1Laser& gun)
+{
+    std::vector<std::tuple<int,RobotKillCause,int,bool,std::int32_t,std::int32_t,int>> result;
+    for(const auto& k:gun.TakeRobotKills()) result.emplace_back(k.slot,k.cause,k.source_robot,k.credited,k.points,k.score,k.extra_lives);
+    return result;
+}
+void factory_life_compare(FactoryLifeRun& a,FactoryLifeRun& b,unsigned& comparisons)
+{
+    require(same(factory_sample(a),factory_sample(b)) && a.gun->RobotKills()==b.gun->RobotKills(),
+            "factory life: native trajectory differs");
+    require(a.events->log==b.events->log,"factory life: event order differs");
+    ++comparisons;
+}
+void factory_capture_excluded(FactoryLifeRun& r,const char* expected)
+{
+    const auto before=factory_sample(r); const auto count=r.gun->RobotKills(); const auto log=r.events->log;
+    bool rejected=false;
+    try { (void)r.flight.CaptureCheckpoint(); }
+    catch(const std::invalid_argument& ex) { rejected=std::string(ex.what())==expected; }
+    require(rejected && same(before,factory_sample(r)) && count==r.gun->RobotKills() && log==r.events->log,
+            "factory life: expected non-mutating capture rejection");
+}
+void factory_occupancy(FactoryLifeMode mode,unsigned end)
+{
+    auto fresh=[&](){return std::make_unique<FactoryLifeRun>(mode);};
+    auto control=fresh(),repeat=fresh();
+    const bool robot=FactoryLifeRun::robot(mode), sealed=FactoryLifeRun::sealed(mode);
+    const auto name=robot?(sealed?"sealed robot":"robot"):(sealed?"sealed pilot":"pilot");
+    FactoryLimitOracle rng(6,1);
+    unsigned comparisons=0,loads=0,excluded=0,blocks=0,death_tick=0;
+    Fixed timer=1000*one;
+    for(unsigned n=1;n<=end;++n) {
+        control->tick(n); repeat->tick(n);
+        factory_life_compare(*control,*repeat,comparisons);
+        const auto kills=factory_kills(*control->gun);
+        require(kills==factory_kills(*repeat->gun),"factory occupancy: kill event");
+        const auto cues=take_reactor_audio(*control);
+        require(cues==take_reactor_audio(*repeat) && factory_cues(*control->gun).empty() && factory_cues(*repeat->gun).empty(),
+                "factory occupancy: cue or unexpected grid");
+        const auto& site=control->gun->Matcens()[0];
+        auto events=control->events->log;
+        if(n==1 || (robot && !death_tick)) {
+            // Fixed axial pilot-to-center distance, one threshold draw per
+            // waiting tick; the initial pilot block has one exit or none.
+            const auto distance=robot?(sealed?40:25)*one:0;
+            timer+=Fixed(factory_time(n)-factory_time(n-1));
+            const Fixed delay=distance/64+2*one+2*rng.draw();
+            const bool block=timer>delay;
+            if(block) {timer=delay/2; if(!robot && !sealed) for(int j=0;j<3;++j) (void)rng.draw();}
+            std::vector<FactoryEvents::Event> expected;
+            if(n==1) expected.push_back({0,0,-1});
+            if(block) expected.push_back({2,0,-1});
+            require(events==expected && site.timer==timer && !site.forming && site.capacity==5 && site.lives==2 &&
+                site.remaining==26*one-Fixed(factory_time(n)),"factory occupancy: independent waiting transition");
+        }
+        for(const auto& event:events) if(event[0]==2) {
+            ++blocks;
+            if(robot && !death_tick) {
+                require(control->gun->RobotShields(1)==10*one && control->gun->RobotShields(4)==(2-int(blocks))*one,
+                        "factory occupancy: selected last active robot and exact damage");
+                if(blocks==3) {
+                    require(kills.size()==1 && kills[0]==std::make_tuple(4,RobotKillCause::Matcen,-1,false,0,0,0) &&
+                        control->gun->RobotKills()==1 && control->items->Player().total_kills==1 && control->items->Player().score==0,
+                        "factory occupancy: matcen kill and no score");
+                    death_tick=n;
+                }
+            }
+            if(n==1) {
+                const auto velocity=robot?control->gun->RobotMotion(4).velocity:control->flight.State().velocity;
+                require((velocity==FixedVector{})==sealed,"factory occupancy: zero vs nonzero impulse");
+                require(control->items->Player().shields==(robot?100:96)*one,"factory occupancy: pilot damage");
+                require(control->gun->Impacts().size()==1 && cues.size()==1,"factory occupancy: hit effect and cue");
+            }
+            std::cout<<"factory occupied "<<name<<" tick "<<n<<" block "<<blocks<<" timer "<<site.timer<<" shields "
+                <<(robot?control->gun->RobotShields(4):control->items->Player().shields)<<" kills "<<control->gun->RobotKills()<<'\n';
+        }
+        if(!death_tick) {
+            const auto cp=repeat->flight.CaptureCheckpoint();
+            if(robot || n==1) require(cp.launcher.factories.random==rng.random,"factory occupancy: saved RNG");
+            const auto expected=factory_sample(*repeat);
+            repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads; ++comparisons;
+            require(same(expected,factory_sample(*repeat)) && repeat->events->log.empty() &&
+                factory_cues(*repeat->gun).empty() && take_reactor_audio(*repeat).empty(),"factory occupancy: fresh restore");
+        } else if(n==death_tick || n==end) {
+            factory_capture_excluded(*repeat,"Unsupported launcher state for flight checkpoint."); ++excluded;
+        }
+        control->events->log.clear(); repeat->events->log.clear();
+    }
+    require(robot?(blocks>=3 && death_tick && excluded==2):(blocks==1 && !death_tick),"factory occupancy: incomplete itinerary");
+    std::cout<<"factory occupied totals "<<name<<": "<<comparisons<<" comparisons, "<<loads<<" loads, "
+        <<excluded<<" excluded captures\n";
+}
+void factory_pilot_only_capture()
+{
+    FactoryLifeRun live(FactoryLifeMode::PilotEmpty);
+    live.tick(1);
+    require(live.events->log==std::vector<FactoryEvents::Event>{{0,0,-1},{2,0,-1}} &&
+        live.items->Player().shields==96*one && live.gun->Impacts().size()==1,"factory pilot-only: actual hit");
+    factory_capture_excluded(live,"Invalid wall effect.");
+    std::cout<<"factory pilot-only occupied: one reachable capture rejection (Invalid wall effect.)\n";
+}
+void factory_quota_release(bool late)
+{
+    auto fresh=[](){return std::make_unique<FactoryLifeRun>(FactoryLifeMode::Quota);};
+    auto control=fresh(),repeat=fresh();
+    const unsigned fire=late?1563:130, end=late?4681:220;
+    unsigned comparisons=0,loads=0,excluded=0,invalid=0,kill_tick=0;
+    std::optional<descent::physics::FlightCheckpoint> good;
+    for(unsigned n=1;n<=end;++n) {
+        control->tick(n,fire,late); repeat->tick(n,fire,late);
+        factory_life_compare(*control,*repeat,comparisons);
+        const auto kills=factory_kills(*control->gun);
+        require(kills==factory_kills(*repeat->gun) && take_reactor_audio(*control)==take_reactor_audio(*repeat) &&
+            factory_cues(*control->gun)==factory_cues(*repeat->gun),"factory quota release: output sequence");
+        const auto& last=control->gun->Matcens().back();
+        unsigned expected_lives=late && n>=3121?0:late && n>=1561?1:2;
+        require(last.lives==expected_lives,"factory quota release: life counter");
+        std::vector<FactoryEvents::Event> expected;
+        if(n==1) {
+            for(int i=15;i>=0;--i) expected.push_back({0,i,-1});
+            for(int i=0;i<16;++i) expected.push_back({1,i,-1});
+        }
+        if(n==32) for(int i=0;i<15;++i) expected.push_back({3,i,6+i});
+        if(late && (n==1561 || n==3121)) expected.push_back({0,15,-1});
+        if(!kills.empty()) {
+            require(!kill_tick && n>fire && kills.size()==1 && kills[0]==std::make_tuple(6,RobotKillCause::Direct,-1,true,123,123,0),
+                "factory quota release: actual projectile kill");
+            kill_tick=n; expected.push_back({3,15,21});
+            require(control->gun->ChildrenCreated()==16 && control->gun->RobotKills()==1 &&
+                control->gun->RobotShields(6)<0 && control->gun->RobotVisible(6) &&
+                control->gun->RobotVisible(21) && control->gun->RobotTarget(21).segment==16 &&
+                control->gun->Morph(21) && last.capacity==4 && !last.forming && !last.timer,
+                "factory quota release: birth in same killing tick, old dying owner still present");
+            for(const auto& impact:control->gun->Impacts()) require(impact.clip!=Matcen::clip,"factory quota release: grid replay");
+            std::cout<<"factory quota release "<<(late?"reactivated":"enabled")<<" shot "<<fire<<" kill/birth "<<n
+                <<" slot 6 -> appended 21, children 16 kills 1 capacity 4\n";
+        }
+        require(control->events->log==expected,"factory quota release: independent event order");
+        require(control->gun->ChildrenCreated()==(n<32?0:kill_tick?16:15),"factory quota release: manufactured count");
+        if(n>=32 && !kill_tick) {
+            const auto activation=late && n>=1561?1561u:1u;
+            const auto remaining=std::max<std::int64_t>(0,26*one-std::int64_t(factory_time(n)-factory_time(activation-1)));
+            require(last.forming && last.capacity==5 && last.timer==(activation==1?one/2:1000*one) &&
+                last.remaining==remaining && last.enabled==(remaining>0),"factory quota release: frozen timer and deadline");
+        }
+        if(kill_tick) {
+            const auto activation=late && n>=3121?3121u:late?1561u:1u;
+            const auto remaining=std::max<std::int64_t>(0,26*one-std::int64_t(factory_time(n)-factory_time(activation-1)));
+            require(!last.forming && last.capacity==(activation==3121?5u:4u) && last.timer==(activation==3121?1000*one:0) &&
+                last.remaining==remaining && last.enabled==(remaining>0),"factory quota release: renewed frozen deadline");
+        }
+        const bool boundary=n<=34 || n==121 || n==fire || n==1559 || n==1560;
+        if(boundary && !kill_tick && (!late || n<=1560)) {
+            auto cp=repeat->flight.CaptureCheckpoint();
+            const auto sample=factory_sample(*repeat);
+            repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads; ++comparisons;
+            require(same(sample,factory_sample(*repeat)) && repeat->events->log.empty() &&
+                factory_cues(*repeat->gun).empty() && take_reactor_audio(*repeat).empty(),"factory quota release: fresh resume");
+            good=std::move(cp);
+        }
+        if(late && (n==1561 || n==1562)) {
+            // This is a genuine captured runtime state, not a damaged input.
+            const auto cp=repeat->flight.CaptureCheckpoint();
+            const auto& saved=cp.launcher.factories.changed.back().state;
+            require(factory_site(saved)==factory_site(last) && saved.forming && saved.timer==1000*one &&
+                cp.launcher.factories.robots.size()==15 && cp.launcher.impacts.empty(),"factory quota release: captured sentinel");
+            auto candidate=fresh(); const auto before=factory_sample(*candidate);
+            bool rejected=false;
+            try {candidate->flight.RestoreCheckpoint(cp);}
+            catch(const std::invalid_argument& ex) {rejected=std::string(ex.what())=="Invalid factory state.";}
+            require(rejected && same(before,factory_sample(*candidate)) && candidate->events->log.empty(),
+                "factory quota release: reachable state rejected without publishing");
+            ++invalid;
+            candidate->flight.RestoreCheckpoint(*good); ++loads; ++comparisons;
+            require(candidate->flight.Ticks()==1560 && candidate->gun->Matcens().back().timer==one/2,
+                "factory quota release: last valid boundary retry");
+            std::cout<<"factory quota reactivation tick "<<n<<" captured forming timer "<<saved.timer
+                <<" remaining "<<saved.remaining<<"; restore rejects Invalid factory state.\n";
+        }
+        if(kill_tick && (n==kill_tick || n==end)) {
+            factory_capture_excluded(*repeat,"Unsupported launcher state for flight checkpoint."); ++excluded;
+        }
+        control->events->log.clear();repeat->events->log.clear();
+    }
+    require(kill_tick && excluded==2 && invalid==(late?2u:0u) && !control->gun->RobotVisible(6) &&
+        control->gun->RobotVisible(21) && control->gun->RobotSlots()==22,"factory quota release: completed itinerary");
+    if(late) require(!control->gun->Matcens().back().lives && !control->gun->Matcens().back().enabled &&
+        control->gun->Matcens().back().remaining==0,"factory quota release: exhausted fourth activation");
+    std::cout<<"factory quota release totals "<<(late?"reactivated":"enabled")<<": "<<comparisons<<" comparisons, "
+        <<loads<<" loads, "<<excluded<<" excluded captures, "<<invalid<<" rejected reachable restores\n";
+}
+void factory_lifecycle_restore()
+{
+    factory_occupancy(FactoryLifeMode::Pilot,31);
+    factory_occupancy(FactoryLifeMode::SealedPilot,31);
+    factory_occupancy(FactoryLifeMode::Robot,200);
+    factory_occupancy(FactoryLifeMode::SealedRobot,200);
+    factory_pilot_only_capture();
+    factory_quota_release(false);
+    factory_quota_release(true);
+}
+
 } // namespace
 
 int main()
@@ -6311,6 +6584,7 @@ int main()
         switch_unpaired_restore();
         factory_live_restore();
         factory_limit_restore();
+        factory_lifecycle_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
