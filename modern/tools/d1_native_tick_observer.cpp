@@ -12,6 +12,7 @@
 #include <utility>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -4900,7 +4901,8 @@ bool same(const ReactorSample& a,const ReactorSample& b)
 }
 using ReactorCue=std::array<int,4>; // channel, id, left/gain, right/gain
 using ReactorCues=std::vector<ReactorCue>;
-ReactorCues take_reactor_audio(ReactorRun& r)
+template<class Run>
+ReactorCues take_reactor_audio(Run& r)
 {
     ReactorCues cues;
     for (const auto& s:r.gun->TakeCombatSounds(r.flight.State())) cues.push_back({0,s.id,s.left,s.right});
@@ -5176,6 +5178,358 @@ void reactor_live_restore()
         <<" rejected, "<<total_voices<<" voices, "<<total_sirens<<" sirens, "<<total_blasts<<" blasts\n";
 }
 
+// Independent directed crossings: two initially different visibility
+// baselines, a remote automatic locked door and an unpaired portal wall.
+using descent::physics::TriggerCheckpoint;
+struct SwitchEvents final : descent::physics::TriggerActionObserver {
+    unsigned activations=0,deferred=0;
+    void OnTriggerActivated() noexcept override { ++activations; }
+    void OnActionDeferred() noexcept override { ++deferred; }
+    void OnTriggersReset() noexcept override { activations=deferred=0; }
+};
+constexpr std::array<Fixed,7> switch_times{{3300,0,2*one/3,
+    std::numeric_limits<Fixed>::max(),one/2,-17,one}};
+constexpr std::array<unsigned,7> switch_flags{{1|16|32|128|512,16|512,16|32|512,
+    0x8000|16|32,16,16,16}};
+struct SwitchRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Doors> doors;
+    std::shared_ptr<D1Triggers> triggers;
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{});
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<SwitchEvents> actions=std::make_shared<SwitchEvents>();
+    std::shared_ptr<descent::app::DoorActionReport> openings;
+    static auto mine() {
+        collision_fixture::Corridor corridor(5);
+        // Only this door blocks physical passage. The switch portals are
+        // open in geometry regardless of their separate illusion flags.
+        corridor.segments[2].walls[4]=corridor.segments[3].walls[5]=true;
+        return corridor.Build();
+    }
+    static auto walls() {
+        DoorDefinition d{{{{2,4,24,2},{3,5,24,2}}},one/2,4};
+        d.open_sound=54; d.close_sound=55;
+        return std::vector<DoorDefinition>{d};
+    }
+    static auto switchboard(const D1Collision& world) {
+        std::vector<TriggerDefinition> defs;
+        for (unsigned i=0;i<switch_times.size();++i)
+            defs.push_back({static_cast<std::uint16_t>(switch_flags[i]),switch_times[i],{}});
+        // Link the higher wall IDs. The two illusion commands on 0 are
+        // deliberately simultaneous: reveal runs before hide. The unpaired
+        // portal target comes first, so later valid pairs must still change.
+        defs[0].links={{3,4},{2,4},{1,4}};
+        defs[1].links=defs[2].links={{2,4},{1,4}};
+        std::vector<TriggerWall> faces{
+            {1,5,1,1,D1WallType::Illusion,0},{0,4,0,0,D1WallType::Illusion,0},
+            {2,5,3,-1,D1WallType::Illusion,32},{1,4,2,2,D1WallType::Illusion,32},
+            {3,5,5,-1,D1WallType::Door,24},{2,4,4,-1,D1WallType::Door,24},
+            {3,4,-1,3,D1WallType::Illusion,0}};
+        return std::make_shared<D1Triggers>(defs,faces,world);
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
+                         const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=2*one; d.speed.fill(20*one); d.strength.fill(one);
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        return std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,doors);
+    }
+    static FlightState start(bool single) {
+        FlightState state;
+        state.position={3*one,0,(single?134:15)*one};
+        if (single) { state.segment=3; state.velocity={0,0,10*one}; }
+        return state;
+    }
+    explicit SwitchRun(bool single=false):world(mine()),doors(std::make_shared<D1Doors>(walls(),*world)),
+        triggers(switchboard(*world)),gun(launcher(world,doors,items)),
+        flight(start(single),{3*one,one/16,6*one,one/4,0},world,one,false,doors,nullptr,triggers,nullptr,items,gun) {
+        triggers->SetObserver(actions); openings=descent::app::ObserveDoors(*doors);
+    }
+    void tick(unsigned n,bool single=false) {
+        FlightAxes axes{};
+        if (single) axes.forward=n<=60?1:0;
+        else axes.forward=n<=125?1:n<=280?-1:n<=450?0:n<=600?1:0;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"trigger: lost tick");
+    }
+    bool no_replay() const { return !actions->activations && !actions->deferred && !openings->Activations(); }
+};
+struct SwitchSample {
+    BufferedSample gameplay;
+    std::array<unsigned,7> flags{},wall_flags{};
+    std::array<Fixed,7> times{};
+    DoorStatus door;
+    DoorwayPermissions masks;
+    std::size_t active;
+    std::vector<DoorSound> cues;
+};
+SwitchSample switch_sample(const SwitchRun& r)
+{
+    SwitchSample s{{read(r.flight),r.items->Player(),r.items->Palette(),
+        r.gun->Bolts(),r.gun->Impacts(),r.gun->MuzzleLights()},{},{},{},
+        r.doors->Status(0),r.doors->Permissions(),r.doors->ActiveCount(),r.doors->Sounds()};
+    for (unsigned i=0;i<7;++i) {
+        s.flags[i]=r.triggers->State(i).flags; s.times[i]=r.triggers->State(i).time;
+        s.wall_flags[i]=r.triggers->WallFlags(i);
+    }
+    return s;
+}
+bool same(const SwitchSample& a,const SwitchSample& b)
+{
+    if (!same(a.gameplay,b.gameplay) || a.flags!=b.flags || a.wall_flags!=b.wall_flags ||
+        a.times!=b.times || !same(a.door,b.door) || a.masks!=b.masks || a.active!=b.active ||
+        a.cues.size()!=b.cues.size()) return false;
+    for (unsigned i=0;i<a.cues.size();++i) if (!same(a.cues[i],b.cues[i])) return false;
+    return true;
+}
+// Independent search over completed boundaries, not the native TimerAt
+// closed form. The last subtraction occurs strictly after the zero boundary.
+Fixed trigger_timer(Fixed initial,std::uint64_t ticks)
+{
+    if (initial<0) return initial;
+    const auto t=[](std::uint64_t n){return n*one/60;};
+    if (t(ticks)<=static_cast<std::uint64_t>(initial))
+        return static_cast<Fixed>(initial-static_cast<Timestamp>(t(ticks)));
+    std::uint64_t lo=0,hi=ticks;
+    while (lo+1<hi) {
+        const auto m=lo+(hi-lo)/2;
+        if (t(m)>static_cast<std::uint64_t>(initial)) hi=m;
+        else lo=m;
+    }
+    return static_cast<Fixed>(initial-static_cast<Timestamp>(t(hi)));
+}
+void switch_timers(const D1Triggers& triggers,std::uint64_t n)
+{
+    for (unsigned i=0;i<switch_times.size();++i)
+        require(triggers.State(i).time==trigger_timer(switch_times[i],n),"trigger: independent residual timer");
+}
+struct SwitchOracle {
+    unsigned activations=0,deferred=0;
+    std::vector<std::size_t> cleared;
+    bool door_hidden=false,portal_hidden=true;
+    std::vector<std::pair<int,int>> route;
+    void cross(int from,int to) {
+        if (from==to) return;
+        route.emplace_back(from,to);
+        if (from==0 && to==1) {
+            ++activations; deferred+=2;
+            if (cleared.empty()) cleared={0,1};
+            door_hidden=portal_hidden=true;
+        } else if (from==1 && to==2) {
+            ++activations;
+            if (cleared.size()==2) cleared.push_back(2);
+            door_hidden=portal_hidden=false;
+        } else if (from==1 && to==0) {
+            ++activations; door_hidden=portal_hidden=false;
+        } else require(from==2 && to==1,"trigger: route left planned crossing fixture");
+    }
+    void check(const SwitchRun& run) const {
+        for (unsigned i=0;i<7;++i) {
+            const bool clear=std::find(cleared.begin(),cleared.end(),i)!=cleared.end();
+            require(run.triggers->State(i).flags==(clear?switch_flags[i]&~16u:switch_flags[i]),
+                "trigger: ON or other flag");
+        }
+        const unsigned p=portal_hidden?32:0,d=24|(door_hidden?32:0);
+        require(run.triggers->WallFlags(0)==0 && run.triggers->WallFlags(1)==0 &&
+            run.triggers->WallFlags(2)==p && run.triggers->WallFlags(3)==p &&
+            run.triggers->WallFlags(4)==d && run.triggers->WallFlags(5)==d &&
+            run.triggers->WallFlags(6)==0,"trigger: paired or unpaired flags");
+        const auto pass=run.doors->Permissions()[2][4];
+        require(run.doors->Permissions()[3][5]==pass &&
+            run.doors->Status(0).flags[0]==(d|(pass?2:0)) &&
+            run.doors->Status(0).flags[1]==(d|(pass?2:0)),
+            "trigger: independently owned passage bit");
+        require(run.actions->activations==activations && run.actions->deferred==deferred,
+            "trigger: actual dispatch or deferred count");
+    }
+    void delta(const TriggerCheckpoint& saved) const {
+        require(saved.count==7 && saved.walls==7 && !saved.countdown &&
+            saved.cleared==cleared && saved.illusions.size()==unsigned(!portal_hidden)+unsigned(door_hidden),
+            "trigger: minimal delta cardinality");
+        unsigned at=0;
+        if (!portal_hidden) {
+            const auto& c=saved.illusions[at++];
+            require(c.wall==2 && c.segment==2 && c.side==5 && !c.hidden,
+                "trigger: canonical portal pair identity");
+        }
+        if (door_hidden) {
+            const auto& c=saved.illusions[at];
+            require(c.wall==4 && c.segment==3 && c.side==5 && c.hidden,
+                "trigger: canonical remote door pair identity");
+        }
+    }
+};
+void switch_live_restore()
+{
+    auto fresh=[](){return std::make_unique<SwitchRun>();};
+    SwitchRun control;
+    auto source=fresh();
+    SwitchOracle oracle;
+    unsigned boundary=0,comparisons=0,loads=0,rejected=0;
+    for (unsigned n=1;n<80;++n) {
+        const auto previous=control.flight.State().segment;
+        control.tick(n); source->tick(n);
+        oracle.cross(previous,control.flight.State().segment); oracle.check(control);
+        switch_timers(*control.triggers,n);
+        require(same(switch_sample(control),switch_sample(*source)),"trigger: independent prefix");
+        if (oracle.activations) { boundary=n; break; }
+        require(take_reactor_audio(control)==take_reactor_audio(*source),"trigger: prefix cue");
+    }
+    require(boundary && oracle.route==std::vector<std::pair<int,int>>{{0,1}},
+        "trigger: no actual first crossing");
+    auto first=source->flight.CaptureCheckpoint();
+    require(first.triggers && first.doors,"trigger: missing first owners");
+    oracle.delta(*first.triggers);
+    source.reset();
+    auto once=fresh(),repeat=fresh();
+    for (auto* run:{once.get(),repeat.get()}) {
+        run->flight.RestoreCheckpoint(first); ++loads;
+        require(run->no_replay(),"trigger: replay on first load");
+    }
+    const auto initial=switch_sample(control);
+    auto candidate=fresh(); const auto blank=switch_sample(*candidate);
+    for (unsigned m=0;m<13;++m) {
+        auto bad=first;
+        auto& t=*bad.triggers;
+        if (m==0) bad.triggers.reset();
+        if (m==1) ++t.count;
+        if (m==2) t.cleared={0};
+        if (m==3) t.cleared={1};
+        if (m==4) t.cleared={1,0};
+        if (m==5) t.cleared={0,0};
+        if (m==6) t.cleared.push_back(4);
+        if (m==7) t.illusions[0]={5,2,4,true};
+        if (m==8) t.illusions[0]={0,1,5,true};
+        if (m==9) t.illusions.insert(t.illusions.begin(),{2,2,5,true});
+        if (m==10) t.illusions[0].hidden=false;
+        if (m==11) ++t.illusions[0].segment;
+        if (m==12) bad.launcher.free_slots.pop_back();
+        reject_checkpoint([&]{candidate->flight.RestoreCheckpoint(bad);},
+            ("trigger: invalid delta admitted "+std::to_string(m)).c_str());
+        require(same(blank,switch_sample(*candidate)) && candidate->no_replay() &&
+            take_reactor_audio(*candidate).empty(),"trigger: rejection changed owners");
+        ++rejected;
+    }
+    candidate->flight.RestoreCheckpoint(first); ++loads;
+    require(same(initial,switch_sample(*candidate)) && candidate->no_replay(),"trigger: valid retry");
+    ++comparisons;
+    unsigned actions=0,deferred=0,openings=0,open_cues=0,close_cues=0;
+    bool hidden_closed=false,hidden_open=false,visible_open=false;
+    for (unsigned n=boundary;n<=640;++n) {
+        const auto previous=control.flight.State().segment;
+        if (n>boundary) {
+            for (auto* run:{&control,once.get(),repeat.get()}) run->tick(n);
+            oracle.cross(previous,control.flight.State().segment);
+        }
+        oracle.check(control); switch_timers(*control.triggers,n);
+        const auto expected=switch_sample(control);
+        require(same(expected,switch_sample(*once)) && same(expected,switch_sample(*repeat)),
+            "trigger: divergent public state at "+std::to_string(n));
+        comparisons+=2;
+        const bool pass=control.doors->Permissions()[2][4];
+        hidden_closed|=oracle.door_hidden && !pass;
+        hidden_open|=oracle.door_hidden && pass;
+        visible_open|=!oracle.door_hidden && pass;
+        if (n==boundary || previous!=control.flight.State().segment)
+            std::cout<<"trigger crossing "<<n<<" "<<(n==boundary?0:previous)<<"->"<<control.flight.State().segment
+                <<" cleared "<<oracle.cleared.size()<<" door "<<oracle.door_hidden<<" portal "<<oracle.portal_hidden
+                <<" pass "<<pass<<" actions "<<oracle.activations<<" deferred "<<oracle.deferred<<'\n';
+        actions+=repeat->actions->activations; deferred+=repeat->actions->deferred;
+        openings+=repeat->openings->Activations();
+        auto reload=[&](const descent::physics::FlightCheckpoint& cp) {
+            require(cp.triggers && cp.doors,"trigger: missing checkpoint owners");
+            oracle.delta(*cp.triggers);
+            const auto before=switch_sample(*repeat);
+            repeat.reset(); repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads;
+            require(same(before,switch_sample(*repeat)) && repeat->no_replay(),"trigger: fresh restore or replay");
+            ++comparisons;
+        };
+        auto cp=repeat->flight.CaptureCheckpoint();
+        require(same(expected,switch_sample(*repeat)),"trigger: capture changed public state");
+        reload(cp);
+        const auto cues=take_reactor_audio(control);
+        require(cues==take_reactor_audio(*once) && cues==take_reactor_audio(*repeat),
+            "trigger: pending door cue mismatch");
+        if (!cues.empty()) {
+            require(cues.size()==1 && (cues[0][1]==54 || cues[0][1]==55),"trigger: unexpected cue");
+            if (cues[0][1]==54) ++open_cues; else ++close_cues;
+            std::cout<<"trigger cue "<<n<<" "<<cues[0][1]<<" pass "<<pass<<'\n';
+            reload(repeat->flight.CaptureCheckpoint());
+            require(take_reactor_audio(*repeat).empty(),"trigger: consumed door cue replayed");
+        }
+    }
+    require(oracle.route==std::vector<std::pair<int,int>>{{0,1},{1,2},{2,1},{1,0},{0,1},{1,2}} &&
+        hidden_closed && hidden_open && visible_open && oracle.activations==5 && oracle.deferred==4 &&
+        control.openings->Activations()==2 && actions==4 && deferred==2 && openings==1 &&
+        open_cues==2 && close_cues==1,"trigger: incomplete or unexpected crossing itinerary");
+    require(once->actions->activations==4 && once->actions->deferred==2 && once->openings->Activations()==1,
+        "trigger: once-only observer count");
+    // A changed timer or material copy outside the supported joint state
+    // must not be captured. Use separate disposable lanes, not control.
+    repeat->triggers->Advance(one/60+1);
+    // All the short timers are stopped; the INT_MAX clock still advances.
+    reject_checkpoint([&]{(void)repeat->flight.CaptureCheckpoint();},"trigger: invalid timer captured");
+    auto material=fresh(); material->flight.RestoreCheckpoint(first); ++loads;
+    material->doors->SetIllusionVisibility(2,4,true);
+    reject_checkpoint([&]{(void)material->flight.CaptureCheckpoint();},"trigger: inconsistent door copy captured");
+    repeat->flight.Reset();
+    auto reset=fresh();
+    require(same(switch_sample(*repeat),switch_sample(*reset)) && repeat->no_replay(),
+        "trigger: reset retained mutable state");
+    std::cout<<"trigger live totals: start "<<boundary<<"; "<<comparisons<<" comparisons, "<<loads
+        <<" loads, "<<rejected<<" rejected, "<<open_cues<<" open cues, "<<close_cues
+        <<" close cues, 2 excluded captures\n";
+}
+void switch_unpaired_restore()
+{
+    auto fresh=[](){return std::make_unique<SwitchRun>(true);};
+    SwitchRun control(true); auto source=fresh();
+    unsigned hit=0,comparisons=0,loads=0;
+    const auto idle=source->triggers->CaptureTriggers(0);
+    // Large clock reconstruction directly on the trigger owner, no long
+    // running flight is claimed. Binary-search oracle is independent.
+    constexpr std::uint64_t stop=32768u*60;
+    for (const auto n:{stop-1,stop,stop+1,2*stop,stop*1000}) {
+        const auto state=source->triggers->RestoredTriggers(idle,n,1);
+        switch_timers(state,n);
+        require(state.State(3).flags==switch_flags[3],"trigger: long clock changed unknown bit");
+        std::cout<<"trigger direct clock "<<n<<" INT_MAX residue "<<state.State(3).time<<'\n';
+    }
+    // A neutral final room suppresses the complete supplied route. This
+    // is a direct dispatch control, not a physical out-and-back flight.
+    auto dispatch=fresh();
+    const auto before=switch_sample(*dispatch);
+    dispatch->triggers->Crossed({3,4,3},3,3,dispatch->doors.get());
+    require(same(before,switch_sample(*dispatch)) && dispatch->no_replay(),"trigger: same-room dispatch");
+    for (unsigned n=1;n<60;++n) {
+        control.tick(n,true); source->tick(n,true);
+        require(same(switch_sample(control),switch_sample(*source)),"trigger: single-sided prefix");
+        switch_timers(*control.triggers,n);
+        if (control.flight.State().segment==4) { hit=n; break; }
+    }
+    require(hit && control.actions->activations==1 && !control.actions->deferred &&
+        control.triggers->State(3).flags==(switch_flags[3]&~16u),"trigger: missing opposite wall case not reached");
+    auto saved=source->flight.CaptureCheckpoint(); source.reset();
+    auto repeat=fresh(); repeat->flight.RestoreCheckpoint(saved); ++loads;
+    require(repeat->no_replay(),"trigger: single-sided restoration replay");
+    for (unsigned n=hit;n<=80;++n) {
+        if (n>hit) { control.tick(n,true); repeat->tick(n,true); }
+        require(same(switch_sample(control),switch_sample(*repeat)) &&
+            control.actions->activations==1 && !control.actions->deferred,"trigger: one-sided continuation");
+        switch_timers(*control.triggers,n); ++comparisons;
+        auto cp=repeat->flight.CaptureCheckpoint();
+        require(cp.triggers && cp.triggers->cleared==std::vector<std::size_t>{3} &&
+            cp.triggers->illusions.empty(),"trigger: one-sided delta or unrelated state");
+        const auto expected=switch_sample(*repeat);
+        repeat.reset(); repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads;
+        require(same(expected,switch_sample(*repeat)) && repeat->no_replay(),"trigger: one-sided fresh restore");
+        ++comparisons;
+    }
+    std::cout<<"trigger single-sided totals: crossing "<<hit<<"; "<<comparisons<<" comparisons, "<<loads
+        <<" loads, five direct clock reconstructions, one same-room dispatch control\n";
+}
+
 } // namespace
 
 int main()
@@ -5208,6 +5562,8 @@ int main()
         monitor_live_restore();
         monitor_idle_restore();
         reactor_live_restore();
+        switch_live_restore();
+        switch_unpaired_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {

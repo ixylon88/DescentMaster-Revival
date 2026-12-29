@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="725" viewBox="0 0 1040 725">
+<title>Wandtrigger: tatsächlich erneut öffnen trotz gelöschtem ON-Bit</title>
+<defs><style>text{font-family:DejaVu Sans,sans-serif;fill:#17324b;font-size:16px}.head{font-size:23px;font-weight:bold}.label{font-weight:bold;font-size:17px}.small{font-size:14px}.box{stroke:#8098aa;stroke-width:1.5}.edge{stroke:#35516a;stroke-width:2;fill:none;marker-end:url(#arrow)}</style><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#35516a"/></marker></defs>
+<rect width="1040" height="725" fill="white"/>
+<text x="520" y="34" text-anchor="middle" class="head">Wandtrigger: ON gelöscht, dennoch erneut ausgelöst</text>
+<text x="520" y="58" text-anchor="middle" class="small">Native synthetische Flugbahn · ferngesteuerte Tür getrennt vom Material</text>
+
+<rect x="40" y="80" width="180" height="60" rx="8" class="box" fill="#edf2f7"/><text x="130" y="115" text-anchor="middle" class="label">Raum 0</text>
+<rect x="235" y="80" width="180" height="60" rx="8" class="box" fill="#edf2f7"/><text x="325" y="115" text-anchor="middle" class="label">Raum 1</text>
+<rect x="430" y="80" width="180" height="60" rx="8" class="box" fill="#edf2f7"/><text x="520" y="115" text-anchor="middle" class="label">Raum 2</text>
+<rect x="625" y="80" width="180" height="60" rx="8" class="box" fill="#edf2f7"/><text x="715" y="115" text-anchor="middle" class="label">Raum 3</text>
+<rect x="820" y="80" width="180" height="60" rx="8" class="box" fill="#edf2f7"/><text x="910" y="115" text-anchor="middle" class="label">Raum 4</text>
+<line x1="227" x2="227" y1="76" y2="144" stroke="#35516a" stroke-width="3"/><text x="227" y="162" text-anchor="middle" class="small">A</text>
+<line x1="422" x2="422" y1="76" y2="144" stroke="#35516a" stroke-width="3"/><text x="422" y="162" text-anchor="middle" class="small">B</text>
+<line x1="617" x2="617" y1="76" y2="144" stroke="#35516a" stroke-width="3"/><text x="617" y="162" text-anchor="middle" class="small">Tür</text>
+<line x1="812" x2="812" y1="76" y2="144" stroke="#35516a" stroke-width="3"/><text x="812" y="162" text-anchor="middle" class="small">einseitig</text>
+<path d="M130 178H520" class="edge"/><path d="M520 195H130" class="edge"/><path d="M130 212H520" class="edge"/>
+<text x="550" y="184" class="small">Hin: A, B</text><text x="550" y="201" class="small">Zurück: B, A</text><text x="550" y="218" class="small">Erneut hin: A, B</text>
+<rect x="38" y="236" width="964" height="39" rx="7" fill="#dbeaf8"/>
+
+<text x="52" y="260" class="label">Tick</text>
+<text x="146" y="260" class="label">Ereignis</text>
+<text x="403" y="260" class="label">ON gelöscht</text>
+<text x="565" y="260" class="label">Tür versteckt</text>
+<text x="707" y="260" class="label">B versteckt</text>
+<text x="846" y="260" class="label">Durchlass</text>
+<rect x="38" y="275" width="964" height="35" rx="4" fill="#f1f5f8"/>
+<text x="52" y="298">21</text>
+<text x="146" y="298">A hin / Cue 54</text>
+<text x="403" y="298">0,1</text>
+<text x="565" y="298">ja</text>
+<text x="707" y="298">ja</text>
+<text x="846" y="298">nein</text>
+<rect x="38" y="310" width="964" height="35" rx="4" fill="#ffffff"/>
+<text x="52" y="333">104</text>
+<text x="146" y="333">B hin</text>
+<text x="403" y="333">0,1,2</text>
+<text x="565" y="333">nein</text>
+<text x="707" y="333">nein</text>
+<text x="846" y="333">ja</text>
+<rect x="38" y="345" width="964" height="35" rx="4" fill="#f1f5f8"/>
+<text x="52" y="368">174</text>
+<text x="146" y="368">B zurück / ohne Trigger</text>
+<text x="403" y="368">0,1,2</text>
+<text x="565" y="368">nein</text>
+<text x="707" y="368">nein</text>
+<text x="846" y="368">ja</text>
+<rect x="38" y="380" width="964" height="35" rx="4" fill="#ffffff"/>
+<text x="52" y="403">255</text>
+<text x="146" y="403">A zurück / ON=0</text>
+<text x="403" y="403">0,1,2</text>
+<text x="565" y="403">nein</text>
+<text x="707" y="403">nein</text>
+<text x="846" y="403">ja</text>
+<rect x="38" y="415" width="964" height="35" rx="4" fill="#f1f5f8"/>
+<text x="52" y="438">323</text>
+<text x="146" y="438">Tür / Schließ-Cue 55</text>
+<text x="403" y="438">0,1,2</text>
+<text x="565" y="438">nein</text>
+<text x="707" y="438">nein</text>
+<text x="846" y="438">ja</text>
+<rect x="38" y="450" width="964" height="35" rx="4" fill="#fff1cd"/>
+<text x="52" y="473" class="label">504</text>
+<text x="146" y="473" class="label">A hin / Cue 54 erneut</text>
+<text x="403" y="473">0,1,2</text>
+<text x="565" y="473">ja</text>
+<text x="707" y="473">ja</text>
+<text x="846" y="473">nein</text>
+<rect x="38" y="485" width="964" height="35" rx="4" fill="#f1f5f8"/>
+<text x="52" y="508">584</text>
+<text x="146" y="508">B hin / ON=0</text>
+<text x="403" y="508">0,1,2</text>
+<text x="565" y="508">nein</text>
+<text x="707" y="508">nein</text>
+<text x="846" y="508">ja</text>
+<rect x="38" y="540" width="465" height="111" rx="10" class="box" fill="#dbeaf8"/>
+<text x="270" y="565" text-anchor="middle" class="label">Nach A: kanonischer Material-DIFF</text>
+<text x="270" y="590" text-anchor="middle">Wall 4 · (3,5) · versteckt</text><text x="270" y="613" text-anchor="middle" class="small">B war bereits versteckt → kein B-DIFF</text><text x="270" y="635" text-anchor="middle" class="small">Türanimation und Durchlass separat</text>
+<rect x="537" y="540" width="465" height="111" rx="10" class="box" fill="#e1f3e7"/>
+<text x="769" y="565" text-anchor="middle" class="label">Nach B: kanonischer Material-DIFF</text>
+<text x="769" y="590" text-anchor="middle">Wall 2 · (2,5) · sichtbar</text><text x="769" y="613" text-anchor="middle" class="small">Türmaterial wieder Basis → kein Tür-DIFF</text><text x="769" y="635" text-anchor="middle" class="small">ON-IDs bleiben gelöscht; kein Replay beim Load</text>
+<text x="520" y="682" text-anchor="middle" class="small">A öffnet bei Tick 504 tatsächlich wieder; keine wiederholte Aktion durch Restore.</text>
+<text x="520" y="704" text-anchor="middle" class="small">Auch versteckt + passierbar in Zwischenticks erreicht. Keine Aussage über gerenderte Pixel.</text>
+</svg>
