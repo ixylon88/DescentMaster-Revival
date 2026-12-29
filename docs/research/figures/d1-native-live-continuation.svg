@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="610" viewBox="0 0 1000 610">
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+ <rect width="1000" height="610" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#182c45">
+  <text x="34" y="46" font-size="26" font-weight="bold">Fortsetzung: Reihenfolge und Tickrest</text>
+  <text x="34" y="74" font-size="16">Nativer synthetischer Zeuge · Win64 #238 · frische Laufzeitinstanzen</text>
+  <text x="34" y="122" font-size="21" font-weight="bold">A · Gleiche Einzelzustände, andere aktive Reihenfolge</text>
+  <text x="34" y="151" font-size="16">Tick 350: drei schliessende Türen</text>
+  <text x="665" y="151" font-size="16">Tick 351: verbleibende Tür</text>
+  <rect x="34" y="166" width="454" height="56" rx="11" fill="#dceeff" stroke="#487eb2"/>
+  <rect x="34" y="237" width="454" height="56" rx="11" fill="#fff3d4" stroke="#b8994d"/>
+  <g font-size="19" font-weight="bold"><text x="54" y="201">A → B → C · Original</text><text x="54" y="272">B → A → C · vertauscht</text></g>
+  <g stroke="#43556b" stroke-width="2.5" marker-end="url(#a)"><path d="M488 194H653"/><path d="M488 265H653"/></g>
+  <rect x="665" y="166" width="301" height="56" rx="11" fill="#dff4e3" stroke="#539b62"/>
+  <rect x="665" y="237" width="301" height="56" rx="11" fill="#fff3d4" stroke="#b8994d"/>
+  <g font-size="19" font-weight="bold"><text x="684" y="201">B bleibt aktiv</text><text x="684" y="272">A bleibt aktiv</text></g>
+  <text x="34" y="322" font-size="16">Die aktive Liste ist eigener logischer Zustand; Sortieren ändert das Ergebnis.</text>
+  <text x="34" y="370" font-size="21" font-weight="bold">B · Gepufferte Waffen-Taps und Zeitrest</text>
+  <rect x="34" y="394" width="282" height="110" rx="12" fill="#e1e9f1" stroke="#71859c"/>
+  <rect x="357" y="394" width="282" height="110" rx="12" fill="#fff3d4" stroke="#b8994d"/>
+  <rect x="680" y="394" width="286" height="110" rx="12" fill="#dff4e3" stroke="#539b62"/>
+  <g font-size="17" font-weight="bold"><text x="54" y="420">Capture · Tick 1</text><text x="377" y="420">+11.333.333 ns</text><text x="700" y="420">+1 ns · Tick 2</text></g>
+  <g font-size="16"><text x="54" y="447">Rest 320.000.000</text><text x="54" y="471">2 Bolzen, Taps gesetzt</text><text x="377" y="447">Rest 999.999.980</text><text x="377" y="471">Fresh Restore bei Tick 1</text><text x="700" y="447">Rest 40</text><text x="700" y="471">4 Bolzen, 1 Rakete weniger</text></g>
+  <g stroke="#43556b" stroke-width="2.5" marker-end="url(#a)"><path d="M316 449H352"/><path d="M639 449H675"/></g>
+  <rect x="34" y="526" width="932" height="56" rx="12" fill="#dceeff" stroke="#487eb2"/>
+  <text x="54" y="550" font-size="16" font-weight="bold">Referenz = korrekter Restore; Kontrollwert ohne Taps: nur 2 Bolzen, 6 Raketen.</text>
+  <text x="54" y="571" font-size="15">Rest in skalierten Einheiten ns × 60 · Tickgrenze 1.000.000.000</text>
+ </g>
+</svg>
