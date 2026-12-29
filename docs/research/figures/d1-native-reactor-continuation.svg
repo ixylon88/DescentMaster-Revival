@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="760" viewBox="0 0 1040 760">
+ <title>Reaktorfortsetzung: Simulationsereignis, Entnahmemarke und Countdown-Grenzen</title>
+ <defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#35516a"/></marker>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#17324b;font-size:17px} .head{font-size:23px;font-weight:bold}.label{font-weight:bold;font-size:18px}.sub{font-size:15px}.small{font-size:14px}.line{stroke:#35516a;stroke-width:2;fill:none;marker-end:url(#arrow)} .box{stroke:#8098aa;stroke-width:1.5}</style>
+ </defs>
+ <rect width="1040" height="760" fill="#fff"/>
+ <text x="520" y="33" text-anchor="middle" class="head">Reaktor: derselbe Spielzustand – zwei verschiedene Ausgabehistorien</text>
+ <text x="520" y="58" text-anchor="middle" class="sub">Künstlicher nativer Versuch · Schwierigkeit 4 (30 Sekunden)</text>
+ <rect x="38" y="77" width="288" height="83" rx="12" class="box" fill="#edf2f7"/>
+ <text x="182" y="102" text-anchor="middle" class="label">Tick 27 · Schild = 0</text>
+ <text x="182" y="126" text-anchor="middle" class="sub">Reaktor noch aktiv</text><text x="182" y="147" text-anchor="middle" class="small">Kein Countdown, kein Score</text>
+ <path class="line" d="M326 119H356"/>
+ <rect x="358" y="77" width="324" height="83" rx="12" class="box" fill="#fff1cd"/>
+ <text x="520" y="102" text-anchor="middle" class="label">Tick 68 · Schild &lt; 0</text>
+ <text x="520" y="126" text-anchor="middle" class="sub">5000 Punkte genau einmal</text><text x="520" y="147" text-anchor="middle" class="small">Türreihenfolge [1, 0] · Countdown startet</text>
+ <path class="line" d="M682 119H712"/>
+ <rect x="714" y="77" width="288" height="83" rx="12" class="box" fill="#dbeaf8"/>
+ <text x="858" y="102" text-anchor="middle" class="label">Tick 128 · Ansage bereit</text>
+ <text x="858" y="126" text-anchor="middle" class="sub">Audiozustand: Cue 114</text><text x="858" y="147" text-anchor="middle" class="small">Schiff, Uhr, Türen bleiben identisch</text>
+ <path d="M858 160V180H520V199" class="line"/>
+ <rect x="296" y="201" width="448" height="66" rx="12" class="box" fill="#dbeaf8"/>
+ <text x="520" y="226" text-anchor="middle" class="label">Checkpoint bei Tick 128</text>
+ <text x="520" y="249" text-anchor="middle" class="sub">Einziger variierter Wert: Liefercursor</text>
+ <path d="M434 267V284H260V303" class="line"/><path d="M606 267V284H780V303" class="line"/>
+ <rect x="40" y="305" width="440" height="87" rx="12" class="box" fill="#fff1cd"/>
+ <text x="260" y="330" text-anchor="middle" class="label">A · Cursor 0</text>
+ <text x="260" y="355" text-anchor="middle">Ansage steht noch aus</text>
+ <text x="260" y="377" text-anchor="middle" class="sub">Nächste Abfrage bei Tick 130 → Cue 114</text>
+ <rect x="560" y="305" width="440" height="87" rx="12" class="box" fill="#dff2e4"/>
+ <text x="780" y="330" text-anchor="middle" class="label">B · Cursor 114</text>
+ <text x="780" y="355" text-anchor="middle">Ansage bereits geliefert (valide Gegenprobe)</text>
+ <text x="780" y="377" text-anchor="middle" class="sub">Erneute Abfrage → kein Cue</text>
+ <text x="520" y="422" text-anchor="middle" class="small">Keine Wiederholung alter Türaktionen, Punkte oder Rotationsimpulse bei Restore.</text>
+ <path d="M40 443H1000" stroke="#c8d3dd" stroke-width="1.5"/>
+ <text x="520" y="475" text-anchor="middle" class="head">Erreichte Schwellen bis zur fehlgeschlagenen Flucht</text>
+ <text x="520" y="499" text-anchor="middle" class="sub">Die Ausgabe wird unabhängig vom Simulationstick alle fünf Ticks abgefragt.</text>
+ <rect x="40" y="517" width="960" height="40" rx="8" fill="#dbeaf8"/>
+ <text x="68" y="542" class="label">Grenze</text><text x="665" y="542" text-anchor="middle" class="label">Skill 4 · Tick</text><text x="895" y="542" text-anchor="middle" class="label">Skill 2 · Tick</text>
+ <g>
+  <rect x="40" y="559" width="960" height="38" fill="#edf2f7"/>
+  <text x="68" y="583">Null und Detonation bereit</text><text x="665" y="583" text-anchor="middle">1868</text><text x="895" y="583" text-anchor="middle">2473</text>
+  <rect x="40" y="598" width="960" height="38" fill="#fff1cd"/>
+  <text x="68" y="622">Null, dann Detonation geliefert</text><text x="665" y="622" text-anchor="middle">1870</text><text x="895" y="622" text-anchor="middle">2475</text>
+  <rect x="40" y="637" width="960" height="38" fill="#edf2f7"/>
+  <text x="68" y="661">Weiß = 64 · noch live</text><text x="665" y="661" text-anchor="middle">2108</text><text x="895" y="661" text-anchor="middle">2713</text>
+  <rect x="40" y="676" width="960" height="38" fill="#dff2e4"/>
+  <text x="68" y="700">Weiß &gt; 64 · ein Leben abgezogen</text><text x="665" y="700" text-anchor="middle">2111</text><text x="895" y="700" text-anchor="middle">2716</text>
+ </g>
+ <text x="520" y="742" text-anchor="middle" class="sub">Gemessene Ereignis- und Abrufzustände · kein Renderer- oder Audiowiedergabetest</text>
+</svg>
