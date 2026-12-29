@@ -1,6 +1,6 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "8309129d015ae51b42f73cb651f504e14bbfeeee",
+  "revision": "728f3254045dde1857e31f681301857dbff9d9aa",
   "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
@@ -47,12 +47,15 @@
     "src/core/flight_simulation.cpp",
     "src/core/matcen_checkpoint.cpp",
     "src/core/pilot_controls.cpp",
-    "src/core/ship_movement.cpp"
+    "src/core/reactor_checkpoint.cpp",
+    "src/core/robot_checkpoint.cpp",
+    "src/core/ship_movement.cpp",
+    "src/core/trigger_checkpoint.cpp"
   ],
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "53ae90af599904f851b351e88c81c9fba35ac898"
+      "sha": "8a847e80f354a786595b29437c811253d8448c25"
     },
     {
       "path": "src/app/wall_action_report.h",
@@ -100,7 +103,7 @@
     },
     {
       "path": "src/core/d1_doors.h",
-      "sha": "2cced31a82e4c6cd72fe8195ec152fe338976395"
+      "sha": "f65a4f4c510227b67aa626c31824a4fef2ab200d"
     },
     {
       "path": "src/core/d1_doorway.cpp",
@@ -168,11 +171,11 @@
     },
     {
       "path": "src/core/d1_laser.cpp",
-      "sha": "ed472e21858b0ceb68f4ae64f5ae531de361041a"
+      "sha": "e057a4540f242305740c5c5cf548c3e4a868d157"
     },
     {
       "path": "src/core/d1_laser.h",
-      "sha": "6131af76725f3a39cf5620073dd383912afb72ab"
+      "sha": "abaf4f5c1bd5884034fa35a718937f7a3a580b1b"
     },
     {
       "path": "src/core/d1_matcen.cpp",
@@ -300,15 +303,15 @@
     },
     {
       "path": "src/core/d1_triggers.cpp",
-      "sha": "5a540180c9cd055b8791312dc83242d1503903f0"
+      "sha": "0500c528692997380f1ea5f55ee6a21e8a4b85d3"
     },
     {
       "path": "src/core/d1_triggers.h",
-      "sha": "344a98279e51162a8eac8a29119195e385d5445f"
+      "sha": "b085c3727da1affe43cb820aa00aaeb4cdb25521"
     },
     {
       "path": "src/core/door_checkpoint.cpp",
-      "sha": "fd317222e2264fcb3a6f9883af88e9ba86ac4f68"
+      "sha": "1d8f25d084c0d0202d0413368c93f0b740f3f318"
     },
     {
       "path": "src/core/fixed_math.cpp",
@@ -336,11 +339,11 @@
     },
     {
       "path": "src/core/flight_checkpoint.cpp",
-      "sha": "e0482894d27eb1c939f9e3d2feacc786fc0dbc30"
+      "sha": "5fac76f4e5726d186875b16df260b9247e97a36f"
     },
     {
       "path": "src/core/flight_checkpoint.h",
-      "sha": "f0b4f738a277c3576691ac25a82cfc7bf04513dc"
+      "sha": "c2cd394b5ef3788799acdcde5ff025d7b0434dd3"
     },
     {
       "path": "src/core/flight_physics.cpp",
@@ -352,15 +355,15 @@
     },
     {
       "path": "src/core/flight_simulation.cpp",
-      "sha": "f87d4fcfa5f59e417f2ba72bc4d5d4f8c7faf6ad"
+      "sha": "01e398b57636632aac3a0e1758a11ea93083fbd8"
     },
     {
       "path": "src/core/flight_simulation.h",
-      "sha": "1657811d60ae9d7dd00302b8f379c27e06271cf4"
+      "sha": "8c99a2d3c37c32df1a443b39552db5a5604f9d43"
     },
     {
       "path": "src/core/matcen_checkpoint.cpp",
-      "sha": "348b1b4a5cad334995e1bb23fe6a0ba9fe5cff21"
+      "sha": "418eb9c8f3ae3d3ab8e683819140c4dfc843ad3e"
     },
     {
       "path": "src/core/pilot_controls.cpp",
@@ -371,12 +374,24 @@
       "sha": "8f555b7b35b12d8159105be79229e0ac279a8b5b"
     },
     {
+      "path": "src/core/reactor_checkpoint.cpp",
+      "sha": "e515f80fc741b3255ff97462d6c4dfc3edcc4c35"
+    },
+    {
+      "path": "src/core/robot_checkpoint.cpp",
+      "sha": "167618b9ebb03ddedcd4364d6392cd2e5a539f97"
+    },
+    {
       "path": "src/core/ship_movement.cpp",
       "sha": "3804d041a273b08ecbccad7e1d948950039ac927"
     },
     {
       "path": "src/core/ship_movement.h",
       "sha": "9ecae8a2c8da88f0e03526934a514c379b240b3c"
+    },
+    {
+      "path": "src/core/trigger_checkpoint.cpp",
+      "sha": "cd66cbca358a6d1a9230e107754047eba4f8e437"
     },
     {
       "path": "src/scene/movement_report.h",

@@ -3188,16 +3188,17 @@ bool same(const DeathRunState& a,const DeathRunState& b)
         equal_death_vector(a.drops,b.drops) && equal_death_vector(a.flashes,b.flashes) &&
         equal_death_vector(a.debris,b.debris);
 }
-enum class DeathCase { Armed, AmmoOnly, Suppressed };
+enum class DeathCase { Armed, AmmoOnly, Suppressed, ExtraLife };
+bool death_drops(DeathCase c) { return c==DeathCase::Armed || c==DeathCase::AmmoOnly; }
 const char* death_name(DeathCase c)
 {
-    return c==DeathCase::Armed?"armed":c==DeathCase::AmmoOnly?"ammo-only":"suppressed";
+    return c==DeathCase::Armed?"armed":c==DeathCase::AmmoOnly?"ammo-only":c==DeathCase::Suppressed?"suppressed":"extra-life";
 }
 PlayerResources dying_pilot(DeathCase c)
 {
     PlayerResources p;
     p.shields=25*one/2-1; p.energy=70*one; p.flags=2|quad_lasers_flag;
-    p.lives=c==DeathCase::Suppressed?1:2; p.hostages_on_board=2; p.score=1234;
+    p.lives=death_drops(c)?2:1; p.hostages_on_board=2; p.score=c==DeathCase::ExtraLife?49900:1234;
     p.inventory.primary_flags=c==DeathCase::AmmoOnly?29:31; p.inventory.secondary_flags=31;
     p.inventory.laser_level=3; p.inventory.primary_ammo[1]=200;
     p.inventory.secondary_ammo={9,6,9,4,5};
@@ -3219,12 +3220,12 @@ descent::physics::DeathEffectParameters death_parameters()
 struct DeathRun : RadialRun {
     DeathRun(DeathCase c,bool bind):RadialRun(RadialCase::Closed,bind,dying_pilot(c),
         death_types(),death_parameters(),30*one) {
-        flight.SetDeathRules({nullptr,c!=DeathCase::Suppressed});
+        flight.SetDeathRules({nullptr,death_drops(c)});
     }
 };
 std::vector<unsigned> death_ids(DeathCase c)
 {
-    if (c==DeathCase::Suppressed) return {};
+    if (!death_drops(c)) return {};
     std::vector<unsigned> ids{3,3,3,12};
     if (c==DeathCase::Armed) ids.push_back(13);
     for (unsigned id:{14u,15u,16u,17u,17u,20u,20u,20u,21u,21u,21u,19u,18u,18u})
@@ -3237,7 +3238,7 @@ void pilot_death_consumers()
 {
     constexpr unsigned end=138, blast=122;
     unsigned states=0,reports=0,mutations=0;
-    for (auto c:{DeathCase::Armed,DeathCase::AmmoOnly,DeathCase::Suppressed}) {
+    for (auto c:{DeathCase::Armed,DeathCase::AmmoOnly,DeathCase::Suppressed,DeathCase::ExtraLife}) {
         DeathRun observed(c,true);
         const auto initial=death_sample(observed); const auto initial_report=observed.report();
         const auto expected=death_ids(c);
@@ -3251,11 +3252,11 @@ void pilot_death_consumers()
                 p.elapsed==closing_clock(n)-closing_clock(1) &&
                 p.explosion_age==(n<blast?0:closing_clock(n)-closing_clock(blast)) &&
                 radial.dead && radial.ghost==(n>=blast) && radial.shields==-1 &&
-                p.lives==dying_pilot(c).lives && curr.hostages==2 &&
-                same_inventory(curr.inventory,initial.inventory) && radial.score==1234 &&
+                p.lives==dying_pilot(c).lives+(n>=blast && c==DeathCase::ExtraLife?1u:0u) && curr.hostages==2 &&
+                same_inventory(curr.inventory,initial.inventory) && radial.score==dying_pilot(c).score+(n>=blast?100:0) &&
                 radial.energy==70*one && radial.flags==initial.pilot.radial.flags &&
-                report.count==2 && report.shots==1 && report.hit_count==7 &&
-                radial.kills==2 && radial.level_kills==2, "death continuation: exact transition and no extra damage/score");
+                report.count==2 && report.shots==1 && report.hit_count==(n>=blast?12u:7u) &&
+                radial.kills==(n>=blast?3u:2u) && radial.level_kills==radial.kills, "death continuation: exact transition and player credit");
             require(observed.world->Contains(p.eye,p.segment) &&
                 observed.world->TraceSight(radial.ship.ship.position,radial.ship.ship.segment,p.eye,nullptr).type==HitType::None,
                 "death continuation: camera validity");
@@ -3287,8 +3288,8 @@ void pilot_death_consumers()
             }
             if (n==blast) {
                 // A zero-shield, unmoving, other-type robot was already exposed
-                // to the original two blasts. At player breakup the geometry
-                // would also permit a positive historical player-owned blast.
+                // to the original two blasts. The restored player-owned blast
+                // now reaches this recipient without the robot type exclusion.
                 const auto& target=radial.robots[7];
                 const auto& before=samples.back().pilot.radial.robots[7];
                 const auto origin=radial.ship.ship.position;
@@ -3296,10 +3297,20 @@ void pilot_death_consumers()
                 require(origin==FixedVector{0,0,915163} &&
                     target.motion.position==FixedVector{12*one,0,3*one/2} &&
                     distance==915163-3*one/2+3*(12*one)/8 &&
-                    distance>0 && distance<40*one && target.visible && target.shields==0 &&
+                    distance>0 && distance<40*one && target.visible && target.shields==-1887087 &&
                     before.shields==0 && !target.exploding && target.motion.velocity==before.motion.velocity &&
                     observed.world->ObjectVisible(origin,radial.ship.ship.segment,target.motion.position,nullptr,nullptr),
-                    "death continuation: exposed zero-shield recipient survives player explosion");
+                    "death continuation: exposed zero-shield recipient killed by player explosion");
+                require(radial.robots[0].shields<100*one && radial.robots[1].shields<100*one &&
+                    radial.robots[6].shields==100*one && radial.robots[0].motion.velocity!=FixedVector{} &&
+                    radial.robots[1].motion.velocity!=FixedVector{} &&
+                    radial.robots[6].motion.velocity==FixedVector{},
+                    "death continuation: player-owned range and type filter");
+                const std::array<int,12> hits{2,3,4,7,2,3,7,0,1,2,5,7};
+                require(std::equal(hits.begin(),hits.end(),report.hits.begin()),
+                    "death continuation: exact ordered robot damage callbacks");
+                if (c==DeathCase::ExtraLife) require(radial.score==50000 && p.lives==2,
+                    "death continuation: extra life credited during breakup");
                 require(curr.debris.size()==2 && curr.debris[0].index==0 && curr.debris[1].index==1,
                     "death continuation: two fragments at blast");
                 const auto dt=closing_clock(n)-closing_clock(n-1);
@@ -3314,7 +3325,7 @@ void pilot_death_consumers()
                     "death continuation: drops already move at blast endpoint");
                 std::cout<<"death "<<death_name(c)<<" exposed robot7 distance "<<distance
                     <<" historical damage "<<50*one-Timestamp(distance)*50*one/(40*one)
-                    <<" shield "<<target.shields<<" unchanged velocity "<<target.motion.velocity[0]
+                    <<" shield "<<target.shields<<" stationary velocity "<<target.motion.velocity[0]
                     <<"/"<<target.motion.velocity[1]<<"/"<<target.motion.velocity[2]<<std::endl;
                 auto changed=curr; ++changed.hostages;
                 require(!same(curr,changed),"death continuation: hostage mutation"); ++mutations;
@@ -3350,9 +3361,27 @@ void pilot_death_consumers()
         // Audio queues are consumptive, so use a separate disposable run;
         // never drain the bound/unbound state-comparison runs.
         DeathRun sound_run(c,false);
-        unsigned explosion_cues=0,fireball_cues=0;
+        unsigned explosion_cues=0,fireball_cues=0,kill_events=0;
         for (unsigned n=1;n<=end;++n) {
             sound_run.tick(n);
+            const auto kills=sound_run.laser->TakeRobotKills();
+            if (n==1) {
+                require(kills.size()==2 && kills[0].slot==4 && kills[1].slot==3,
+                    "death continuation: enemy kills order");
+                for (const auto& k:kills) require(k.cause==RobotKillCause::Blast &&
+                    k.source_robot==0 && !k.credited && !k.points && k.score==dying_pilot(c).score &&
+                    !k.extra_lives,"death continuation: enemy kill not credited");
+            } else if (n==blast) {
+                require(kills.size()==1 && kills[0].slot==7 && kills[0].cause==RobotKillCause::Blast &&
+                    kills[0].source_robot==-1 && kills[0].credited && kills[0].points==100 &&
+                    kills[0].score==dying_pilot(c).score+100 &&
+                    kills[0].extra_lives==(c==DeathCase::ExtraLife?1:0),
+                    "death continuation: player blast kill record");
+                std::cout<<"death "<<death_name(c)<<" credit slot "<<kills[0].slot<<" owner "
+                    <<kills[0].source_robot<<" points "<<kills[0].points<<" score "<<kills[0].score
+                    <<" extra lives "<<kills[0].extra_lives<<std::endl;
+            } else require(kills.empty(),"death continuation: no repeat kill");
+            kill_events+=static_cast<unsigned>(kills.size());
             for (const auto& sound:sound_run.laser->TakeCombatSounds(sound_run.flight.State())) {
                 if (sound.cue==CombatCue::ShipExplosion) {
                     require(n==blast && sound.id==CombatSound::ship_explosion &&
@@ -3368,7 +3397,7 @@ void pilot_death_consumers()
                 }
             }
         }
-        require(explosion_cues==1 && fireball_cues>0 &&
+        require(explosion_cues==1 && fireball_cues>0 && kill_events==3 &&
             same(samples.back(),death_sample(sound_run)),
             "death continuation: independent sound drain witness");
         std::cout<<"death "<<death_name(c)<<" audio cues "<<fireball_cues<<"/"<<explosion_cues<<std::endl;
@@ -3377,7 +3406,7 @@ void pilot_death_consumers()
             require(run.flight.ContinueAfterDeath() && !run.flight.ContinueAfterDeath(),
                 "death continuation: exactly one accepted continuation");
             const auto& p=run.pickups->Player();
-            require(static_cast<unsigned>(p.lives)+1==before.pilot.lives && p.score==1234 && !p.hostages_on_board &&
+            require(static_cast<unsigned>(p.lives)+1==before.pilot.lives && p.score==dying_pilot(c).score+100 && !p.hostages_on_board &&
                 run.flight.Ticks()==end,"death continuation: life decrement and clock");
             if (c==DeathCase::Suppressed) {
                 require(run.flight.Finished() && run.flight.Exit()==MineExit::GameOver &&
@@ -3416,9 +3445,143 @@ void pilot_death_consumers()
             "death continuation: full reset after terminal action");
         states+=2*end; reports+=end;
     }
-    require(states==828 && reports==414 && mutations==21,"death continuation: totals");
+    require(states==1104 && reports==552 && mutations==26,"death continuation: totals");
     std::cout<<"death continuation totals: "<<states<<" state, "<<reports<<" report prefix comparisons, "
         <<mutations<<" mutations"<<std::endl;
+}
+
+
+// Different capacity owners: a reserved logical slot gate at pilot breakup,
+// and bounded visual impact storage, which is not the historical object pool.
+void death_capacity_controls()
+{
+    unsigned cases=0;
+    for (unsigned reserved:{347u,348u,349u}) for (bool drop:{false,true}) {
+        const auto world=collision_fixture::Corridor(1).Build();
+        PlayerResources pilot; pilot.dead=true; pilot.shields=-1; pilot.flags=quad_lasers_flag;
+        DropTypes types{}; types[12]={one/4,one/8,4,-1};
+        auto items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},pilot,1,types);
+        LaserDefinition d; d.wait=one/4; d.radius=one/4; d.length=one;
+        d.lifetime=one; d.speed.fill(20*one);
+        std::array<LaserDefinition,4> definitions; definitions.fill(d);
+        auto gun=std::make_shared<D1Laser>(definitions,std::array<FixedVector,8>{},world,items);
+        // Sparse reserved level indices, NOT 348 live objects or a real DOS
+        // exhausted allocator. One eligible movable recipient, no AI/weapon.
+        HomingTargets targets(reserved);
+        HomingRobot target; target.position={0,0,8*one}; target.segment=0;
+        target.radius=one/2; target.strength=100*one; target.mass=2*one;
+        target.movable=true; target.type_id=1; target.score_value=100; target.death_clip=5; target.death_time=one/2;
+        targets[0]=target; gun->BindRobots(std::move(targets));
+        FlightSimulation flight({}, {3*one,one/16,12*one,one/4,0},world,one,false,
+            nullptr,nullptr,nullptr,nullptr,items,gun);
+        flight.SetDeathRules({nullptr,drop});
+        for (unsigned n=1;n<=120;++n) flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Death().Elapsed()==2*one && !items->Player().ghost &&
+            items->Objects().empty() && gun->RobotShields(0)==100*one,
+            "death capacity: opening boundary");
+        flight.Advance({},elapsed_at(121)-elapsed_at(120));
+        const auto occupied=reserved+1+(drop?1u:0u);
+        const bool admitted=occupied<D1Pickups::max_objects;
+        require(flight.Death().Exploded() && items->Player().ghost &&
+            items->Objects().size()==(drop?1u:0u) &&
+            gun->RobotShields(0)==(admitted?60:100)*one &&
+            (gun->RobotMotion(0).velocity!=FixedVector{})==admitted &&
+            !gun->RobotKills() && !items->Player().score,
+            "death capacity: allocation admission and recipient effect");
+        const auto cues=gun->TakeCombatSounds(flight.State());
+        require(std::count_if(cues.begin(),cues.end(),[](const auto& cue) {
+            return cue.cue==CombatCue::ShipExplosion;
+        })==1,"death capacity: independent explosion cue");
+        const auto shields=gun->RobotShields(0); const auto count=items->Objects().size();
+        flight.Advance({},elapsed_at(122)-elapsed_at(121));
+        require(gun->RobotShields(0)==shields && items->Objects().size()==count &&
+            gun->TakeCombatSounds(flight.State()).empty(),"death capacity: not retried");
+        std::cout<<"death capacity reserved "<<reserved<<" drop "<<drop<<" occupied estimate "<<occupied
+            <<" admitted "<<admitted<<" shield "<<shields<<" drops "<<count<<std::endl;
+        ++cases;
+    }
+    require(cases==6,"death capacity: totals");
+}
+struct ImpactPoolRun {
+    std::shared_ptr<D1Collision> world=collision_fixture::Corridor(1).Build();
+    std::shared_ptr<D1Pickups> items;
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    static PlayerResources pilot() {
+        PlayerResources p; p.flags=invulnerable_flag; p.inventory.secondary_ammo[0]=2; return p;
+    }
+    static std::shared_ptr<D1Laser> laser(bool visual,const std::shared_ptr<D1Collision>& world,
+                                        const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/60; d.radius=one/4; d.length=one;
+        d.lifetime=one; d.speed.fill(1024*one); d.strength.fill(one);
+        d.impact_clip=visual?4:-1; d.impact_size=one;
+        std::array<LaserDefinition,4> definitions; definitions.fill(d);
+        auto missile=d; missile.wait=one/4; missile.speed.fill(2*one);
+        missile.strength.fill(12*one); missile.damage_radius=10*one;
+        missile.lifetime=one/60-1; missile.ammo_usage=1; missile.impact_clip=5;
+        auto g=std::make_shared<D1Laser>(definitions,std::array<FixedVector,8>{},
+            world,items,nullptr,1,nullptr,std::nullopt,std::nullopt,std::nullopt,std::nullopt,missile);
+        HomingRobot target; target.position={0,0,8*one}; target.segment=0;
+        target.radius=one/2; target.strength=one; target.mass=2*one;
+        target.movable=false; target.type_id=1; target.score_value=100; target.death_clip=5; target.death_time=one/2;
+        g->BindRobots({target}); return g;
+    }
+    ImpactPoolRun(bool visual):items(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},pilot())),
+        gun(laser(visual,world,items)),flight(robot_pilot(RobotFixture::FireClear),
+            {3*one,one/16,12*one,one/4,0},world,one,false,nullptr,nullptr,nullptr,nullptr,items,gun) {}
+    void tick(unsigned n,bool primary,bool missile) {
+        FlightAxes axes{}; axes.fire=primary; axes.fire_secondary=missile;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+    }
+};
+void visual_capacity_controls()
+{
+    ImpactPoolRun full(true),empty(false);
+    // Primary impacts do not have a radial effect. Fill the actual visual
+    // pool through live wall contacts, with matched negative-clip control.
+    for (unsigned n=1;n<=75;++n) {
+        full.tick(n,true,false); empty.tick(n,true,false);
+        require(full.gun->Impacts().size()<=128 && empty.gun->Impacts().empty() &&
+            full.gun->RobotShields(0)==one && empty.gun->RobotShields(0)==one &&
+            same(Sample{n,full.flight.GameTime(),full.flight.State()},
+                 Sample{n,empty.flight.GameTime(),empty.flight.State()}),
+            "visual capacity: matched live primary filling");
+    }
+    // Stop firing for one tick, retire the pending primary pair.
+    full.tick(76,false,false); empty.tick(76,false,false);
+    require(full.gun->Bolts().empty() && empty.gun->Bolts().empty() &&
+        full.gun->Impacts().size()==128 && empty.gun->Impacts().empty(),
+        "visual capacity: full versus empty before secondary");
+    const auto prior=full.gun->Impacts();
+    full.tick(77,false,true); empty.tick(77,false,true);
+    const auto& impacts=full.gun->Impacts();
+    const auto& clear=empty.gun->Impacts();
+    require(impacts.size()==128 && clear.size()==2 && full.gun->Bolts().empty() &&
+        empty.gun->Bolts().empty() && full.gun->RobotShields(0)==empty.gun->RobotShields(0) &&
+        full.gun->RobotShields(0)<0 && full.gun->RobotKills()==1 && empty.gun->RobotKills()==1 &&
+        full.items->Player().score==100 && empty.items->Player().score==100 &&
+        full.items->Player().shields==100*one && empty.items->Player().shields==100*one &&
+        same(Sample{77,full.flight.GameTime(),full.flight.State()},
+             Sample{77,empty.flight.GameTime(),empty.flight.State()}),
+        "visual capacity: radial damage/credit independent of visual pool");
+    for (unsigned i=0;i<126;++i) {
+        auto expected=prior[i+2]; expected.age+=static_cast<Fixed>(closing_clock(77)-closing_clock(76));
+        require(same(impacts[i],expected),"visual capacity: oldest two evicted only");
+    }
+    for (unsigned i=0;i<2;++i) {
+        auto expected=clear[i]; expected.slot=prior[i].slot;
+        require(same(impacts[126+i],expected) && impacts[126+i].clip==5,
+            "visual capacity: exact recycled effect slot and identical new blast");
+    }
+    for (auto* run:{&full,&empty}) {
+        const auto kills=run->gun->TakeRobotKills();
+        require(kills.size()==1 && kills[0].slot==0 && kills[0].source_robot==-1 &&
+            kills[0].cause==RobotKillCause::Blast && kills[0].credited && kills[0].points==100,
+            "visual capacity: one credited kill record");
+    }
+    std::cout<<"visual capacity prior "<<prior.size()<<" new "<<impacts.size()<<"/"<<clear.size()
+        <<" evicted "<<prior[0].slot<<"/"<<prior[1].slot<<" shield "<<full.gun->RobotShields(0)
+        <<" score "<<full.items->Player().score<<std::endl;
 }
 
 } // namespace
@@ -3441,6 +3604,8 @@ int main()
         radial_consumers();
         pilot_radial_consumers();
         pilot_death_consumers();
+        death_capacity_controls();
+        visual_capacity_controls();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
