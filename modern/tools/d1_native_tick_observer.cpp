@@ -4108,6 +4108,306 @@ void wall_explosion_order_restore()
              <<"; "<<comparisons<<" comparisons, "<<loads<<" loads, "<<rejects<<" rejected, two sounds\n";
 }
 
+// Independent external fixture: two real flares hit a door beyond a thin
+// portal while both centres still belong to the preceding room.
+struct FlareRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Doors> doors;
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{});
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<ContactEvents> shots=std::make_shared<ContactEvents>();
+    std::shared_ptr<descent::app::DoorActionReport> openings;
+    static auto mine() {
+        collision_fixture::Corridor corridor(4);
+        for (unsigned i=8;i<12;++i) corridor.vertices[i][2]=20*one+one/8;
+        corridor.segments[1].walls[4]=corridor.segments[2].walls[5]=true;
+        corridor.segments[2].walls[4]=corridor.segments[3].walls[5]=true;
+        return corridor.Build();
+    }
+    static auto pairs() {
+        return std::vector<DoorDefinition>{
+            {{{{1,4,0,2},{2,5,0,2}}},one,6,false,false,0,31,32},
+            {{{{2,4,0,2},{3,5,0,2}}},one,6,false,false,0,33,34}};
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
+                         const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=2*one; d.speed.fill(20*one); d.strength.fill(one); d.flash_sound=10;
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        auto flare=d; flare.energy=one; flare.lifetime=4*one; flare.light=2*one;
+        flare.flash_sound=23; flare.wall_sound=18; flare.impact_clip=3; flare.impact_size=one;
+        flare.speed.fill(96*one);
+        return std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,doors,1,nullptr,
+            std::nullopt,std::nullopt,std::nullopt,std::nullopt,std::nullopt,std::nullopt,
+            std::nullopt,std::nullopt,std::nullopt,flare);
+    }
+    static FlightState start() {
+        FlightState state;
+        state.position={3*one,0,2*one};
+        return state;
+    }
+    FlareRun():world(mine()),doors(std::make_shared<D1Doors>(pairs(),*world)),
+        gun(launcher(world,doors,items)),
+        flight(start(),{3*one,one/16,12*one,one/4,0},world,one,false,doors,nullptr,nullptr,nullptr,items,gun) {
+        gun->SetProjectileObserver(shots); openings=descent::app::ObserveDoors(*doors);
+    }
+    void tick(unsigned n,bool flare=false,bool primary=false) {
+        FlightAxes axes{}; axes.fire_flare=flare; axes.fire=primary;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"flare continuation: wrong tick");
+    }
+    void open(bool far=false) {
+        require(doors->Trigger(far?3:2,5),"flare continuation: missing reverse trigger");
+    }
+    bool no_replay() const {
+        return !shots->count && !shots->salvos && !shots->unexpected && !openings->Activations();
+    }
+};
+WallBlastSample flare_sample(const FlareRun& run)
+{
+    WallBlastSample sample{{read(run.flight),run.items->Player(),run.items->Palette(),
+        run.gun->Bolts(),run.gun->Impacts(),run.gun->MuzzleLights()},{},run.doors->Permissions(),{}};
+    for (unsigned id=0;id<2;++id) {
+        sample.walls.push_back(run.doors->Status(id));
+        sample.release.push_back(run.doors->ReleasesAttachment(id+1,4));
+        sample.release.push_back(run.doors->ReleasesAttachment(id+2,5));
+    }
+    return sample;
+}
+Fixed flare_light_oracle(const LaserBolt& b,Timestamp time)
+{
+    // Independent integer calculation from historical LIGHTING.C (231-236,
+    // 311-315); no assumption of identical DOS and native slot allocation.
+    constexpr std::array<unsigned,16> phase{0x1234,0x3321,0x2468,0x1735,
+        0x0123,0x19af,0x3f03,0x232a,0x2123,0x39af,0x0f03,0x132a,0x3123,0x29af,0x1f03,0x032a};
+    return b.life<0 ? 0 : 2*(std::min(2*one,b.life)+
+        static_cast<Fixed>((static_cast<std::uint64_t>(time)^phase[b.slot%16])%16384));
+}
+void flare_lights(const FlareRun& run)
+{
+    for (const auto& b:run.gun->Bolts()) if (b.weapon==WeaponKind::Flare)
+        require(run.gun->ProjectileLight(b,run.flight.GameTime())==flare_light_oracle(b,run.flight.GameTime()),
+                "flare continuation: light does not match independent oracle");
+}
+bool same_flare_sounds(const std::vector<CombatSound>& a,const std::vector<CombatSound>& b)
+{
+    if (a.size()!=b.size()) return false;
+    for (unsigned i=0;i<a.size();++i) if (!same(a[i],b[i])) return false;
+    return true;
+}
+void flare_two_live_restore()
+{
+    auto fresh=[](){return std::make_unique<FlareRun>();};
+    FlareRun control;
+    auto source=fresh();
+    unsigned hit=0,comparisons=0,loads=0,rejected=0,cues=0,second_hit=0,repeated_hits=0,repeated_opens=0;
+    for (unsigned n=1;n<22;++n) {
+        for (auto* run:{&control,source.get()}) run->tick(n,n==1);
+        require(same(flare_sample(control),flare_sample(*source)),"flare continuation: separate prefix differs");
+        if (control.shots->count) { hit=n; break; }
+    }
+    require(hit>1 && control.shots->count==1 && control.gun->Bolts().size()==1 &&
+        control.gun->Bolts()[0].stuck_segment==1 && control.gun->Bolts()[0].segment==0,
+        "flare continuation: contact is not beyond centre segment");
+    const auto saved=source->flight.CaptureCheckpoint();
+    source.reset();
+    auto once=fresh(),repeat=fresh();
+    for (auto* run:{once.get(),repeat.get()}) {
+        run->flight.RestoreCheckpoint(saved); ++loads;
+        require(run->no_replay(),"flare continuation: contact replayed");
+    }
+    for (unsigned n=hit;n<=155;++n) {
+        if (n>hit) for (auto* run:{&control,once.get(),repeat.get()}) run->tick(n,n==22);
+        const auto expected=flare_sample(control);
+        require(same(expected,flare_sample(*once)) && same(expected,flare_sample(*repeat)),
+                "flare continuation: divergent state at "+std::to_string(n));
+        comparisons+=2;
+        for (auto* run:{&control,once.get(),repeat.get()}) flare_lights(*run);
+        const auto& bolts=control.gun->Bolts();
+        if (control.shots->count==2 && !second_hit) {
+            second_hit=n;
+            require(bolts.size()==2 && bolts[0].slot!=bolts[1].slot && bolts[0].life!=bolts[1].life &&
+                bolts[0].pilot_shot!=bolts[1].pilot_shot && control.gun->Impacts().size()==2 &&
+                control.gun->ProjectileLight(bolts[0],control.flight.GameTime())!=
+                    control.gun->ProjectileLight(bolts[1],control.flight.GameTime()),
+                "flare continuation: two identities and separate flashes missing");
+            const auto checkpoint=repeat->flight.CaptureCheckpoint();
+            const auto initial=fresh();
+            const auto empty=flare_sample(*initial);
+            for (unsigned m=0;m<5;++m) {
+                auto bad=checkpoint;
+                auto& b=bad.launcher.bolts[1];
+                if (m==0) b.stuck_segment=b.segment; // Centre is on the other side of a permanently open portal.
+                if (m==1) b.stuck_segment=-1; // An attached flare cannot yet have the long released lifetime.
+                if (m==2) b.stuck_side=-1;
+                if (m==3) b.velocity[2]=1;
+                if (m==4) b.slot=bad.launcher.bolts[0].slot;
+                reject_checkpoint([&]{initial->flight.RestoreCheckpoint(bad);},"flare continuation: impossible association accepted");
+                require(same(empty,flare_sample(*initial)) && initial->no_replay(),
+                        "flare continuation: rejected restore changed candidate");
+                ++rejected;
+            }
+            initial->flight.RestoreCheckpoint(checkpoint); ++loads;
+            require(same(expected,flare_sample(*initial)) && initial->no_replay(),"flare continuation: retry failed");
+            ++comparisons;
+        }
+        if (second_hit && n<=58) {
+            require(bolts.size()==2,"flare continuation: premature deletion");
+            for (const auto& b:bolts) require(b.segment==0 && b.stuck_segment==1 && b.stuck_side==4 &&
+                b.velocity==FixedVector{} && b.life>one/4,"flare continuation: unrelated door released flare");
+        }
+        if (n>=59 && n<=74) {
+            require(bolts.size()==2,"flare continuation: premature released expiry");
+            const auto expected_life=one/4-(closing_clock(n)-closing_clock(59));
+            for (const auto& b:bolts) require(b.stuck_segment==-1 && b.stuck_side==4 &&
+                b.life==expected_life && b.velocity==FixedVector{},"flare continuation: released timer or side");
+        }
+        if (n>=75) require(bolts.empty(),"flare continuation: survived negative lifetime");
+        // Contact flashes are independent owners. Their age starts at zero
+        // on the actual impact boundary, not on projectile birth or release.
+        unsigned effect_index=0;
+        for (const auto birth:{hit,second_hit}) {
+            if (!birth || n<birth || closing_clock(n)-closing_clock(birth)>=2*one) continue;
+            require(effect_index<control.gun->Impacts().size(),"flare continuation: lost contact flash");
+            const auto& effect=control.gun->Impacts()[effect_index++];
+            require(effect.clip==3 && effect.size==one && effect.segment==0 &&
+                effect.position[2]==1302528 && effect.age==closing_clock(n)-closing_clock(birth) &&
+                effect.velocity==FixedVector{} && effect.attached_to==-1,"flare continuation: flash age or ownership");
+        }
+        require(effect_index==control.gun->Impacts().size(),"flare continuation: extra contact flash");
+        if (n==hit || n==second_hit || n==45 || n==58 || n==59 || n==74 || n==75 || n==132 || n==153) {
+            std::cout<<"two flares tick "<<n<<" count "<<bolts.size()<<" flashes "<<control.gun->Impacts().size();
+            for (const auto& b:bolts) std::cout<<" slot "<<b.slot<<" shot "<<b.pilot_shot<<" centre "<<b.segment
+                <<" face "<<b.stuck_segment<<'/'<<b.stuck_side<<" z "<<b.position[2]<<" life "<<b.life
+                <<" light "<<control.gun->ProjectileLight(b,control.flight.GameTime());
+            std::cout<<'\n';
+        }
+        if (n==44 || n==60) {
+            const auto a=control.gun->TakeCombatSounds(control.flight.State());
+            const auto b=once->gun->TakeCombatSounds(once->flight.State());
+            const auto c=repeat->gun->TakeCombatSounds(repeat->flight.State());
+            require(same_flare_sounds(a,b) && same_flare_sounds(a,c) &&
+                a.size()==(n==44?4u:2u) && repeat->gun->TakeCombatSounds(repeat->flight.State()).empty(),
+                "flare continuation: pending/consumed cue sequence");
+            if (n==44) require(a[0].id==23 && a[1].id==CombatSound::locked &&
+                a[2].id==23 && a[3].id==CombatSound::locked,"flare continuation: launch/contact cues");
+            else require(a[0].id==33 && a[1].id==31 && a[0].Door() && a[1].Door(),
+                         "flare continuation: door cues");
+            cues+=static_cast<unsigned>(a.size());
+        }
+        if (n==44 || n==58) {
+            // Trigger after the completed boundary. This saves an opening
+            // door and two still-bound projectiles before their next update.
+            for (auto* run:{&control,once.get(),repeat.get()}) run->open(n==44);
+            const auto after=flare_sample(control);
+            require(same(after,flare_sample(*once)) && same(after,flare_sample(*repeat)) &&
+                after.release[n==44?2:0] && after.gameplay.bolts[0].stuck_segment==1 &&
+                after.gameplay.bolts[1].stuck_segment==1 &&
+                (n!=58 || !after.permissions[1][4]),"flare continuation: trigger boundary");
+            comparisons+=2;
+        }
+        repeated_hits+=repeat->shots->count;
+        repeated_opens+=static_cast<unsigned>(repeat->openings->Activations());
+        require(!repeat->shots->unexpected && !once->shots->unexpected,"flare continuation: unexpected callback");
+        if (n<155) {
+            const auto before=flare_sample(*repeat);
+            const auto next=repeat->flight.CaptureCheckpoint();
+            require(same(before,flare_sample(*repeat)),"flare continuation: capture changed state");
+            repeat.reset(); repeat=fresh(); repeat->flight.RestoreCheckpoint(next); ++loads;
+            require(same(before,flare_sample(*repeat)) && repeat->no_replay(),"flare continuation: repeat restore");
+            ++comparisons;
+            if (n==60) require(repeat->gun->TakeCombatSounds(repeat->flight.State()).empty(),
+                               "flare continuation: drained cue replay");
+        }
+    }
+    require(second_hit>hit && second_hit<44 && control.shots->count==2 && once->shots->count==1 &&
+        repeated_hits==1 && repeated_opens==2 && once->openings->Activations()==2 &&
+        rejected==5 && cues==6 && comparisons==436 && loads==146 && control.gun->Impacts().empty(),
+        "flare continuation: totals or callback coverage");
+    std::cout<<"two flare restore totals: "<<comparisons<<" comparisons, "<<loads<<" loads, "
+             <<rejected<<" rejected, "<<cues<<" cues, contacts "<<hit<<'/'<<second_hit<<'\n';
+}
+void flare_expiry_slot_restore()
+{
+    auto fresh=[](){return std::make_unique<FlareRun>();};
+    FlareRun normal,late;
+    auto source=fresh();
+    unsigned boundary=0,comparisons=0,loads=0;
+    for (unsigned n=1;n<=360;++n) {
+        for (auto* run:{&normal,&late,source.get()}) run->tick(n,n==1);
+        require(same(flare_sample(normal),flare_sample(*source)) &&
+                same(flare_sample(normal),flare_sample(late)),"flare expiry: prefix differs");
+        const auto& bolts=normal.gun->Bolts();
+        if (bolts.size()==1 && bolts[0].stuck_segment==1 && bolts[0].life>0 && bolts[0].life<=one/8) {
+            boundary=n; break;
+        }
+    }
+    require(boundary && normal.gun->Impacts().empty(),"flare expiry: missing dying flare");
+    const auto old=normal.gun->Bolts()[0];
+    const auto checkpoint=source->flight.CaptureCheckpoint();
+    source.reset();
+    auto last=fresh(),reuse=fresh();
+    for (auto* run:{last.get(),reuse.get()}) {
+        run->flight.RestoreCheckpoint(checkpoint); ++loads;
+        require(same(flare_sample(normal),flare_sample(*run)) && run->no_replay(),"flare expiry: restore");
+        ++comparisons;
+    }
+    late.open(); last->open();
+    auto opening=last->flight.CaptureCheckpoint();
+    last.reset(); last=fresh(); last->flight.RestoreCheckpoint(opening); ++loads;
+    require(same(flare_sample(late),flare_sample(*last)) && last->no_replay(),"flare expiry: pending short release");
+    ++comparisons;
+    unsigned expiry=0;
+    for (unsigned n=boundary+1;n<=boundary+12;++n) {
+        const auto remaining=old.life-(closing_clock(n)-closing_clock(boundary));
+        const bool fire=remaining<0;
+        normal.tick(n,false,fire); reuse->tick(n,false,fire);
+        late.tick(n); last->tick(n);
+        require(same(flare_sample(normal),flare_sample(*reuse)) &&
+                same(flare_sample(late),flare_sample(*last)),"flare expiry: continuation diverged");
+        comparisons+=2;
+        if (!fire) {
+            require(late.gun->Bolts().size()==1 && late.gun->Bolts()[0].life==remaining &&
+                late.gun->Bolts()[0].stuck_segment==-1 && normal.gun->Bolts()[0].life==remaining &&
+                normal.gun->Bolts()[0].stuck_segment==1,"flare expiry: short lifetime extended");
+            flare_lights(late); flare_lights(*last);
+        } else {
+            expiry=n;
+            require(late.gun->Bolts().empty() && normal.gun->Bolts().size()==2 &&
+                normal.gun->Bolts()[0].slot==old.slot &&
+                normal.gun->Bolts()[0].pilot_shot!=old.pilot_shot &&
+                normal.gun->Bolts()[0].weapon==WeaponKind::Laser &&
+                normal.gun->Bolts()[0].stuck_side==-1,"flare expiry: real slot handover not reached");
+            break;
+        }
+    }
+    require(expiry,"flare expiry: never expired");
+    const auto shot=normal.gun->Bolts()[0];
+    const auto reused=reuse->flight.CaptureCheckpoint();
+    reuse.reset(); reuse=fresh(); reuse->flight.RestoreCheckpoint(reused); ++loads;
+    require(same(flare_sample(normal),flare_sample(*reuse)) && reuse->no_replay(),"flare expiry: reused slot load");
+    ++comparisons;
+    reuse->open();
+    const auto after_open=flare_sample(*reuse);
+    auto opened=reuse->flight.CaptureCheckpoint();
+    reuse.reset(); reuse=fresh(); reuse->flight.RestoreCheckpoint(opened); ++loads;
+    require(reuse->no_replay() && same(after_open,flare_sample(*reuse)) &&
+        after_open.release[0] && after_open.release[1],"flare expiry: door event replay or changed state");
+    ++comparisons;
+    for (unsigned n=expiry+1;n<=expiry+12;++n) {
+        normal.tick(n); reuse->tick(n);
+        const auto& a=normal.gun->Bolts(); const auto& b=reuse->gun->Bolts();
+        require(a.size()==2 && b.size()==2 && same(a[0],b[0]) && same(a[1],b[1]) &&
+                b[0].stuck_side==-1,"flare expiry: old door changed replacement owner");
+        ++comparisons;
+    }
+    require(comparisons==31 && loads==5,"flare expiry: totals");
+    std::cout<<"flare expiry tick "<<boundary<<" life "<<old.life<<" old slot "<<old.slot<<" old shot "<<old.pilot_shot
+             <<" expiry "<<expiry<<" replacement shot "<<shot.pilot_shot<<" life "<<shot.life<<" after 12 "
+             <<reuse->gun->Bolts()[0].life<<"; "<<comparisons<<" comparisons, "<<loads<<" loads\n";
+}
+
 } // namespace
 
 int main()
@@ -4135,6 +4435,8 @@ int main()
         capture_exclusion_controls();
         wall_picture_history_restore();
         wall_explosion_order_restore();
+        flare_two_live_restore();
+        flare_expiry_slot_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
