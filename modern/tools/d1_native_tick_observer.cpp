@@ -5672,7 +5672,7 @@ struct FactorySample {
     std::array<Fixed,2> trigger_time{};
     std::array<unsigned,2> trigger_flags{};
 };
-FactorySample factory_sample(const FactoryRun& r)
+template<class Run> FactorySample factory_sample(const Run& r)
 {
     FactorySample s{{read(r.flight),r.items->Player(),r.items->Palette(),
         r.gun->Bolts(),r.gun->Impacts(),r.gun->MuzzleLights()},r.gun->Matcens(),r.gun->RobotSlots(),
@@ -6045,6 +6045,236 @@ void factory_live_restore()
         <<" new grid cue and one alternate append order\n";
 }
 
+// Separate allocation domains: generated slots, five morph contexts and
+// the shared logical object budget (including the independently aged grid).
+struct FactoryLimitRun {
+    unsigned prefix,stations;
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Pickups> items;
+    std::shared_ptr<D1Triggers> triggers;
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<FactoryEvents> events=std::make_shared<FactoryEvents>();
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Pickups>& items,
+                         unsigned prefix,unsigned stations) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=one/4; d.speed.fill(2*one); d.strength.fill(one);
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        auto gun=std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,nullptr,factory_skill);
+        HomingRobot type;
+        type.type_id=2; type.segment=0; type.position=world->Center(0); type.radius=one;
+        type.strength=102*one; type.death_time=one/2; type.death_clip=0; type.movable=false;
+        type.mass=3*one; type.drag=one/16;
+        type.factory_model=std::make_shared<RobotMorph>(factory_model(2));
+        HomingTargets children(3); children[2]=type;
+        gun->BindRobots(HomingTargets(prefix),{},std::move(children));
+        std::vector<Matcen> sites;
+        for(unsigned i=0;i<stations;++i) sites.push_back({int(i+1),1u<<2});
+        gun->BindMatcens(std::move(sites),factory_duration);
+        gun->SetRobotControls({true,false,nullptr});
+        return gun;
+    }
+    FactoryLimitRun(unsigned p,unsigned s):prefix(p),stations(s),
+        world(collision_fixture::Corridor(std::max(7u,s+2)).Build()),
+        items(std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},PlayerResources{},factory_skill)),
+        triggers(FactoryRun::switchboard(*world)),gun(launcher(world,items,p,s)),
+        flight(FactoryRun::start(),{3*one,one/16,6*one,one/4,0},world,one,false,nullptr,nullptr,triggers,nullptr,items,gun) {
+        gun->SetMatcenObserver(events);
+    }
+    void tick(unsigned n) {
+        // Explicit public activation input. Actual crossing was qualified in
+        // factory_live_restore; these synthetic rooms isolate allocation.
+        if(n==1) for(unsigned i=std::min(stations,6u);i>0;--i) gun->TriggerMatcen(int(i));
+        if(n==49 && stations>6) for(unsigned i=stations;i>6;--i) gun->TriggerMatcen(int(i));
+        flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n && flight.State().segment==0,"factory limits: fixed flight");
+    }
+};
+struct FactoryLimitOracle {
+    struct Clock { unsigned activation=0,grid=0,birth=0,attempt=0,capacity=0; Fixed timer=-1; };
+    std::vector<Clock> sites;
+    std::vector<FactoryBirth> births;
+    std::vector<FactoryEvents::Event> log;
+    std::vector<unsigned> morphing;
+    std::uint32_t random=1;
+    unsigned prefix;
+    explicit FactoryLimitOracle(unsigned p,unsigned n):sites(n),prefix(p) {}
+    Fixed draw() {
+        random=std::uint32_t((std::uint64_t(random)*1103515245+12345)%4294967296ULL);
+        return Fixed((random/65536)%32768);
+    }
+    void activate(unsigned n,unsigned first,unsigned end) {
+        for(unsigned i=end;i>first;--i) {
+            sites[i-1].activation=n; sites[i-1].capacity=5; log.push_back({0,int(i-1),-1});
+        }
+    }
+    void advance(unsigned n,const FactoryLimitRun& run) {
+        if(n==1) activate(n,0,std::min(6u,unsigned(sites.size())));
+        if(n==49 && sites.size()>6) activate(n,6,unsigned(sites.size()));
+        morphing.erase(std::remove_if(morphing.begin(),morphing.end(),[&](unsigned i){
+            return factory_morph_finish(births[i])==n;
+        }),morphing.end());
+        unsigned live_grids=0;
+        for(const auto& site:sites) if(site.grid && factory_time(n)-factory_time(site.grid)<2*one) ++live_grids;
+        for(unsigned i=0;i<sites.size();++i) {
+            auto& s=sites[i]; if(!s.activation) continue;
+            const auto time=factory_time(n)-factory_time(s.activation-1);
+            // The crossing deadline tick still executes, but quota freezes
+            // both the waiting and formation clocks before any random draw.
+            if(factory_time(n-1)-factory_time(s.activation-1)>=26*one || births.size()==15) continue;
+            if(s.grid && s.grid>s.attempt) {
+                s.timer=Fixed(factory_time(n)-factory_time(s.grid));
+                if(s.timer<=one/2) continue;
+                s.attempt=n; --s.capacity; s.timer=0;
+                if(prefix+1+births.size()+live_grids>=350) continue;
+                s.birth=n;
+                births.push_back({i,2,n,prefix+unsigned(births.size())});
+                log.push_back({3,int(i),int(births.back().slot)});
+                if(morphing.size()<5) morphing.push_back(unsigned(births.size()-1));
+            } else {
+                const Fixed distance=(40*Fixed(i+1)-15)*one;
+                Fixed delay=distance/64+2*one+2*draw();
+                if(delay>5*one) delay=5*one+draw();
+                if(delay<2*one) delay=3*one/2+2*draw();
+                s.timer=s.attempt?Fixed(factory_time(n)-factory_time(s.attempt)):Fixed(1000*one+time);
+                if(s.timer>delay) {
+                    require(!s.grid,"factory limits: unexpected second grid in bounded experiment");
+                    s.grid=n; s.timer=0; ++live_grids; log.push_back({1,int(i),-1});
+                }
+            }
+        }
+        require(run.events->log==log,"factory limits: independent event order at "+std::to_string(n));
+        require(run.gun->ChildrenCreated()==births.size() && run.gun->RobotSlots()==prefix+births.size() &&
+            !run.gun->RobotKills(),"factory limits: manufactured count");
+        for(unsigned i=0;i<sites.size();++i) {
+            const auto& s=sites[i]; const auto time=s.activation?factory_time(n)-factory_time(s.activation-1):0;
+            const Fixed remaining=s.activation?Fixed(26*one-std::min(time,std::uint64_t(26*one))):0;
+            const bool enabled=s.activation && time<26*one;
+            require(factory_site(run.gun->Matcens()[i])==std::make_tuple(int(i+1),1u<<2,enabled,
+                bool(s.grid && s.grid>s.attempt),s.activation?2u:3u,s.capacity,remaining,s.timer),
+                "factory limits: station clock "+std::to_string(i)+" tick "+std::to_string(n));
+        }
+        for(unsigned j=0;j<births.size();++j) {
+            const auto& b=births[j]; const auto* m=run.gun->Morph(b.slot);
+            const bool active=std::find(morphing.begin(),morphing.end(),j)!=morphing.end();
+            require(run.gun->RobotVisible(b.slot) && !run.gun->RobotExploding(b.slot) &&
+                run.gun->RobotTarget(b.slot).type_id==2 && run.gun->RobotTarget(b.slot).segment==int(b.station+1) &&
+                run.gun->RobotShields(b.slot)==102*one && bool(m)==active,"factory limits: intact slot or context");
+        }
+        unsigned j=0;
+        for(unsigned i=0;i<sites.size();++i) {
+            const auto g=sites[i].grid;
+            if(!g || factory_time(n)-factory_time(g)>=2*one) continue;
+            require(j<run.gun->Impacts().size(),"factory limits: missing grid");
+            const auto& e=run.gun->Impacts()[j++];
+            require(e.segment==int(i+1) && e.clip==Matcen::clip && e.slot==i &&
+                e.age==Fixed(factory_time(n)-factory_time(g)),"factory limits: independent grid age or slot");
+        }
+        require(j==run.gun->Impacts().size(),"factory limits: extra grid");
+    }
+    void checkpoint(const descent::physics::FlightCheckpoint& cp) const {
+        const auto& f=cp.launcher.factories;
+        require(f.count==sites.size() && f.random==random && f.robots.size()==births.size() &&
+                cp.launcher.level_slots==prefix,"factory limits: saved identity or RNG");
+        for(unsigned j=0;j<births.size();++j)
+            require(f.robots[j].station==births[j].station && f.robots[j].type==2 &&
+                (!f.robots[j].parts.empty())==(std::find(morphing.begin(),morphing.end(),j)!=morphing.end()),
+                "factory limits: saved context membership");
+    }
+};
+void factory_limit_case(unsigned prefix,unsigned stations,unsigned end)
+{
+    auto fresh=[&](){return std::make_unique<FactoryLimitRun>(prefix,stations);};
+    auto control=fresh(),once=fresh(),repeat=fresh();
+    FactoryLimitOracle oracle(prefix,stations);
+    unsigned comparisons=0,loads=0,rejected=0;
+    std::vector<FactoryEvents::Event> repeated;
+    for(unsigned n=1;n<=end;++n) {
+        control->tick(n); once->tick(n); repeat->tick(n); oracle.advance(n,*control);
+        const auto expected=factory_sample(*control);
+        require(same(expected,factory_sample(*once)) && same(expected,factory_sample(*repeat)),
+            "factory limits: trajectory "+std::to_string(n));
+        comparisons+=2;
+        const auto sound=factory_cues(*control->gun);
+        require(sound==factory_cues(*once->gun) && sound==factory_cues(*repeat->gun),"factory limits: fresh cue");
+        const auto& e=repeat->events->log;
+        // Drain the diagnostic observer even between sparse late loads.
+        repeated.insert(repeated.end(),e.begin(),e.end());
+        repeat->events->log.clear();
+        const bool boundary=n<=170 || n==1559 || n==1560 || n==1607 || n==1608 || n==end;
+        if(!boundary) continue;
+        const auto cp=repeat->flight.CaptureCheckpoint();
+        oracle.checkpoint(cp);
+        if(n==1) {
+            once=fresh(); once->flight.RestoreCheckpoint(cp); ++loads; ++comparisons;
+            require(same(expected,factory_sample(*once)) && once->events->log.empty() &&
+                factory_cues(*once->gun).empty(),"factory limits: one fresh load");
+        }
+        auto reject=[&](auto bad,const std::string& reason) {
+            auto candidate=fresh(); const auto before=factory_sample(*candidate);
+            bool failed=false;
+            try {candidate->flight.RestoreCheckpoint(bad);}
+            catch(const std::invalid_argument& ex) {failed=std::string(ex.what()).find(reason)!=std::string::npos;}
+            require(failed && same(before,factory_sample(*candidate)) && candidate->events->log.empty(),
+                "factory limits: rejected "+reason);
+            ++rejected;
+            candidate->flight.RestoreCheckpoint(cp); ++loads; ++comparisons;
+            require(same(expected,factory_sample(*candidate)) && candidate->events->log.empty(),"factory limits: retry");
+        };
+        if(stations==16 && n==32) {
+            auto bad=cp;
+            bad.launcher.factories.robots[5].parts=bad.launcher.factories.robots[0].parts;
+            reject(bad,"Too many active formations");
+        }
+        if(stations==16 && n==80) {
+            auto bad=cp;
+            bad.launcher.factories.robots.push_back(bad.launcher.factories.robots.back());
+            reject(bad,"production count");
+        }
+        if(n==1 || n==31 || n==32 || n==49 || n==79 || n==80 || n==121 || n==128 || n==169 ||
+           n==1559 || n==1560 || n==1607 || n==1608 || n==end) {
+            const auto& last=control->gun->Matcens().back();
+            std::cout<<"factory limit "<<stations<<" prefix "<<prefix<<" tick "<<n<<" births "<<oracle.births.size()<<" morphs "<<oracle.morphing.size()
+                <<" grids "<<control->gun->Impacts().size()<<" last "<<last.enabled<<","<<last.forming<<","<<last.capacity<<","
+                <<last.timer<<","<<last.remaining<<" rng "<<oracle.random<<'\n';
+        }
+        repeat=fresh(); repeat->flight.RestoreCheckpoint(cp); ++loads; ++comparisons;
+        require(same(expected,factory_sample(*repeat)) && repeat->events->log.empty() &&
+            factory_cues(*repeat->gun).empty(),"factory limits: repeated fresh load");
+        if(stations==16 && (n==32 || n==80)) {
+            const unsigned start=n==32?0:6;
+            for(unsigned i=start;i<start+5;++i) require(control->gun->Morph(prefix+i),"factory limits: first five contexts");
+            require(!control->gun->Morph(prefix+start+5),"factory limits: sixth birth without context");
+        }
+    }
+    if(stations==16) {
+        require(oracle.births.size()==15 && oracle.births[0].tick==32 && oracle.births[5].tick==32 &&
+            oracle.births[6].tick==80 && oracle.births[14].tick==80 &&
+            factory_morph_finish(oracle.births[0])==80 && control->gun->Impacts().empty() &&
+            !control->gun->Matcens().back().enabled && control->gun->Matcens().back().forming &&
+            control->gun->Matcens().back().timer==one/2 && control->gun->Matcens().back().capacity==5,
+            "factory limits: saturated itinerary");
+    } else if(prefix==348) {
+        require(oracle.births.empty() && oracle.sites[0].attempt==32 && control->gun->Impacts().empty() &&
+            control->gun->Matcens()[0].capacity==4,"factory limits: failed allocation debits capacity");
+    } else {
+        require(oracle.births.size()==1 && oracle.births[0].tick==32 && !control->gun->Morph(prefix) &&
+            control->gun->RobotVisible(prefix) && control->gun->Matcens()[0].capacity==4 &&
+            control->gun->Impacts().empty(),"factory limits: adjacent available allocation");
+    }
+    require(repeated==oracle.log,"factory limits: repeated observer event sequence");
+    require(once->events->log==std::vector<FactoryEvents::Event>(oracle.log.begin()+2*std::min(stations,6u),oracle.log.end()),
+        "factory limits: one-load event sequence");
+    std::cout<<"factory limits totals "<<stations<<" prefix "<<prefix<<": "<<comparisons<<" comparisons, "<<loads<<" loads, "
+        <<rejected<<" rejected\n";
+}
+void factory_limit_restore()
+{
+    factory_limit_case(6,16,1608);
+    factory_limit_case(348,1,121);
+    factory_limit_case(347,1,121);
+}
+
 } // namespace
 
 int main()
@@ -6080,6 +6310,7 @@ int main()
         switch_live_restore();
         switch_unpaired_restore();
         factory_live_restore();
+        factory_limit_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
