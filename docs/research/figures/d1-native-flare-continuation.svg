@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="680" viewBox="0 0 1040 680" role="img" aria-labelledby="title desc">
+  <title id="title">Haftende Fackeln: Raumzuordnung, Licht und Lebenszeit</title>
+  <desc id="desc">Zwei Fackeln mit Zentrum in Raum 0 berühren die Wand am Ende des sehr dünnen Raums 1. Erst deren Öffnung löst beide, unabhängig von Öffnung der ferneren Wand. Die Fackeln verfallen bei negativer Restlebenszeit, während Kontaktblitze verbleiben. Slot 0 wird nach natürlichem Ablauf von einem neuen Schuss übernommen.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 0 8 Z" fill="#466077"/></marker></defs>
+  <style>text{font-family:DejaVu Sans,sans-serif;fill:#162c3c;font-size:15px}.h{font-size:23px;font-weight:bold}.b{font-size:17px;font-weight:bold}.s{font-size:14px}.line{stroke:#466077;stroke-width:2;fill:none;marker-end:url(#arrow)}.card{fill:#fff;stroke:#adbdcc;stroke-width:1.4}.blue{fill:#e2eefc;stroke:#819fbd}.green{fill:#e2f4e8;stroke:#76aa89}.yellow{fill:#fff2cf;stroke:#c6a557}.muted{fill:#526779}</style>
+  <rect width="1040" height="680" fill="#f7fafc" rx="14"/>
+  <text x="28" y="34" class="h">A · Kontaktfläche ist nicht Positionsraum</text>
+  <text x="28" y="58" class="s muted">Schematischer Schnitt, dünner Raum zur Erklärung verbreitert. Zwei Treffer auf dieselbe Fläche.</text>
+  <rect x="28" y="78" width="370" height="142" rx="8" class="blue"/>
+  <rect x="398" y="78" width="95" height="142" class="yellow"/>
+  <rect x="493" y="78" width="259" height="142" class="blue"/>
+  <rect x="752" y="78" width="260" height="142" rx="8" class="blue"/>
+  <text x="45" y="104" class="b">Raum 0</text><text x="410" y="104" class="b">Raum 1</text>
+  <text x="513" y="104" class="b">Raum 2</text><text x="772" y="104" class="b">Raum 3</text>
+  <text x="410" y="125" class="s">1/8 tief</text>
+  <line x1="398" y1="111" x2="398" y2="207" stroke="#7993a9" stroke-dasharray="6 5" stroke-width="2"/>
+  <line x1="493" y1="112" x2="493" y2="209" stroke="#b67a23" stroke-width="7"/>
+  <line x1="752" y1="112" x2="752" y2="209" stroke="#748698" stroke-width="7"/>
+  <circle cx="371" cy="164" r="25" fill="#ffdb6c" stroke="#9e6400" stroke-width="2"/>
+  <circle cx="371" cy="164" r="5" fill="#9e6400"/>
+  <path d="M371 164 H487" stroke="#9e6400" stroke-width="2.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+  <text x="45" y="145" class="b">Fackeln: Slots 0 und 2</text><text x="45" y="170">Mittelpunkt in Raum 0</text><text x="45" y="192" class="s">z = 19,875; Radius 1/4</text>
+  <text x="512" y="153" class="b">Getroffene Wand</text><text x="512" y="175">1/4 ↔ 2/5</text><text x="772" y="153" class="b">Andere Tür</text><text x="772" y="175">2/4 ↔ 3/5</text>
+  <text x="28" y="247" class="h">B · Freigabe, Lebenszeit und Licht getrennt</text>
+  <rect x="28" y="266" width="230" height="82" rx="9" class="yellow"/>
+  <text x="42" y="290" class="b">Tick 45</text><text x="42" y="313">Andere Tür öffnet;</text><text x="42" y="334">Fackeln bleiben haften.</text>
+  <path d="M258 307 H279" class="line"/>
+  <rect x="286" y="266" width="230" height="82" rx="9" class="yellow"/>
+  <text x="300" y="290" class="b">Nach Tick 58</text><text x="300" y="313">Getroffene Tür öffnet;</text><text x="300" y="334">noch beide gebunden.</text>
+  <path d="M516 307 H537" class="line"/>
+  <rect x="544" y="266" width="230" height="82" rx="9" class="green"/>
+  <text x="558" y="290" class="b">Tick 59</text><text x="558" y="313">Gelöst, Leben 16384;</text><text x="558" y="334">Licht 54046 / 49062.</text>
+  <path d="M774 307 H795" class="line"/>
+  <rect x="802" y="266" width="210" height="82" rx="9" class="green"/>
+  <text x="816" y="290" class="b">Tick 74 / 75</text><text x="816" y="313">Leben null / gelöscht;</text><text x="816" y="334">beide Blitze bleiben.</text>
+  <rect x="28" y="365" width="984" height="73" rx="9" class="card"/>
+  <text x="42" y="389" class="b">Identische Position und Lebenszeit ≠ identische Lichtstärke</text>
+  <text x="42" y="412">Slot 0: Phase 0x1234 · Slot 2: Phase 0x2468. Kontaktblitze enden unabhängig bei Tick 132 / 153.</text>
+  <line x1="28" y1="460" x2="1012" y2="460" stroke="#adbdcc"/>
+  <text x="28" y="493" class="h">C · Ein alter Slot darf keine neue Identität beeinflussen</text>
+  <rect x="28" y="512" width="300" height="83" rx="9" class="yellow"/>
+  <text x="42" y="535" class="b">Tick 235 · alte Fackel</text><text x="42" y="558">Slot 0, Schuss 1, Leben 7278</text><text x="42" y="579" class="s">Freigabe verlängert nicht.</text>
+  <path d="M328 553 H351" class="line"/>
+  <rect x="358" y="512" width="300" height="83" rx="9" class="blue"/>
+  <text x="372" y="535" class="b">Tick 242 · neuer Laser</text><text x="372" y="558">Slot 0, Schuss 2, Leben 131072</text><text x="372" y="579" class="s">Keine alte Kontaktfläche.</text>
+  <path d="M658 553 H681" class="line"/>
+  <rect x="688" y="512" width="324" height="83" rx="9" class="green"/>
+  <text x="702" y="535" class="b">Alte Tür öffnen, weiterfliegen</text><text x="702" y="558">Nach 12 Ticks: Leben 117965</text><text x="702" y="579" class="s">Gleich wie bei geschlossener Tür.</text>
+  <rect x="28" y="615" width="984" height="43" rx="8" class="card"/>
+  <text x="42" y="641" class="b">Richtiges Restore: Kontaktfläche, Identität, Restleben, Lichtphase und Effekte.</text>
+</svg>
