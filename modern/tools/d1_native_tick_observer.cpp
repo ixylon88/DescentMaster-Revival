@@ -15,6 +15,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 namespace {
 using descent::math::one;
@@ -5530,6 +5531,520 @@ void switch_unpaired_restore()
         <<" loads, five direct clock reconstructions, one same-room dispatch control\n";
 }
 
+struct FactoryEvents final : MatcenObserver {
+    using Event=std::array<int,3>; // 0 activation, 1 grid, 2 blocked, 3 birth
+    std::vector<Event> log;
+    void OnMatcenActivated(std::size_t s) noexcept override { log.push_back({0,int(s),-1}); }
+    void OnMatcenGrid(std::size_t s) noexcept override { log.push_back({1,int(s),-1}); }
+    void OnMatcenBlocked(std::size_t s) noexcept override { log.push_back({2,int(s),-1}); }
+    void OnMatcenCreated(std::size_t s,int slot) noexcept override { log.push_back({3,int(s),slot}); }
+    void OnMatcensReset() noexcept override { log.clear(); }
+};
+constexpr unsigned factory_prefix=6;
+constexpr std::array<int,3> factory_rooms{{4,3,5}};
+constexpr std::array<unsigned,3> factory_masks{{(1u<<2)|(1u<<5),1u<<4,1u<<10}};
+constexpr Fixed factory_duration=one;
+constexpr unsigned factory_skill=2;
+using GridCues=std::vector<std::array<int,3>>;
+GridCues factory_cues(D1Laser& gun)
+{
+    GridCues result;
+    gun.PlayMatcenSounds([&](std::size_t id,Fixed left,Fixed right){result.push_back({int(id),left,right});});
+    return result;
+}
+// Axis-only targets permit an independent closed-form raw point oracle,
+// with a root half-box and two siblings plus a grandchild.
+Fixed factory_root(unsigned type) { return (type==5?3:type==10?1:2)*one; }
+RobotMorph factory_model(unsigned type)
+{
+    RobotMorph model;
+    model.radius=one; model.parts.resize(4);
+    model.parts[0].points={{{factory_root(type),0,0}},{{-factory_root(type),0,0}},{{0,0,0}}};
+    model.parts[1].parent=0;
+    model.parts[1].points={{{0,one,0}},{{0,0,0}}};
+    model.parts[2].parent=0;
+    model.parts[2].points={{{0,0,-one/2}}};
+    model.parts[3].parent=1;
+    model.parts[3].points={{{-one/2,0,0}}};
+    model.Prepare();
+    return model;
+}
+struct FactoryRun {
+    std::shared_ptr<D1Collision> world=collision_fixture::Corridor(7).Build();
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{},PlayerResources{},factory_skill);
+    std::shared_ptr<D1Triggers> triggers;
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<FactoryEvents> events=std::make_shared<FactoryEvents>();
+    std::shared_ptr<SwitchEvents> actions=std::make_shared<SwitchEvents>();
+    static auto switchboard(const D1Collision& world) {
+        // Link request order 1,0 differs from physical station update order 0,1.
+        std::vector<TriggerDefinition> defs{{16|64,one/2,{{3,0},{4,0}}},
+                                            {16|64,-1,{{5,0}}}};
+        std::vector<TriggerWall> walls{{0,4,-1,0,D1WallType::Illusion,0},
+                                       {1,4,-1,1,D1WallType::Illusion,0}};
+        return std::make_shared<D1Triggers>(defs,walls,world);
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=one/4; d.speed.fill(2*one); d.strength.fill(one); d.flash_sound=83;
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        auto gun=std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,nullptr,factory_skill);
+        HomingRobot guard;
+        guard.segment=6; guard.position=world->Center(6); guard.radius=one; guard.strength=100*one;
+        guard.death_time=one/2; guard.death_clip=0; guard.movable=false;
+        HomingTargets level(factory_prefix); level[2]=guard;
+        HomingTargets children(11);
+        for (auto id:{2u,4u,5u,10u}) {
+            HomingRobot type=guard;
+            type.type_id=id; type.segment=0; type.position=world->Center(0);
+            type.strength=(100+id)*one; type.movable=true; type.mass=3*one; type.drag=one/16;
+            RobotSkill skill; skill.turn_time=one; skill.max_speed=2*one;
+            type.skills.fill(skill);
+            type.factory_model=std::make_shared<RobotMorph>(factory_model(id));
+            children[id]=std::move(type);
+        }
+        gun->BindRobots(std::move(level),{},std::move(children));
+        std::vector<Matcen> sites;
+        for (unsigned i=0;i<factory_rooms.size();++i) sites.push_back({factory_rooms[i],factory_masks[i]});
+        gun->BindMatcens(std::move(sites),factory_duration);
+        gun->SetRobotControls({true,false,nullptr});
+        return gun;
+    }
+    static FlightState start() { FlightState s; s.position={0,0,15*one}; return s; }
+    FactoryRun():triggers(switchboard(*world)),gun(launcher(world,items)),
+        flight(start(),{3*one,one/16,6*one,one/4,0},world,one,false,nullptr,nullptr,triggers,nullptr,items,gun) {
+        gun->SetMatcenObserver(events); triggers->SetObserver(actions);
+    }
+    bool no_replay() const { return events->log.empty() && !actions->activations && !actions->deferred; }
+    void tick(unsigned n) {
+        FlightAxes axes{};
+        axes.forward=n<=125?1:n<=280?-1:0;
+        axes.fire=n==143;
+        flight.Advance(axes,elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"factory: lost tick");
+        // Explicit presentation-order input, not a rendered picture.
+        if (n==65 || n==145) {
+            gun->Rendered().Clear();
+            for(unsigned slot=unsigned(gun->RobotSlots());slot>factory_prefix;--slot)
+                gun->Rendered().Record(slot-1);
+            gun->Rendered().Record(2);
+        }
+    }
+};
+auto factory_site(const Matcen& s)
+{
+    return std::make_tuple(s.segment,s.types,s.enabled,s.forming,s.lives,s.capacity,s.remaining,s.timer);
+}
+bool same(const RobotMorph& a,const RobotMorph& b)
+{
+    if (a.radius!=b.radius || a.cloaked!=b.cloaked || a.parts.size()!=b.parts.size()) return false;
+    for (unsigned i=0;i<a.parts.size();++i) {
+        const auto& x=a.parts[i]; const auto& y=b.parts[i];
+        if (x.phase!=y.phase || x.parent!=y.parent || x.points.size()!=y.points.size()) return false;
+        for (unsigned j=0;j<x.points.size();++j) {
+            const auto& p=x.points[j]; const auto& q=y.points[j];
+            if (p.position!=q.position || p.target!=q.target || p.velocity!=q.velocity || p.remaining!=q.remaining) return false;
+        }
+    }
+    return true;
+}
+struct FactoryActor {
+    unsigned slot,type;
+    int origin;
+    FixedVector placement;
+    descent::math::FixedMatrix initial;
+    RobotBehavior behavior;
+    FlightState motion;
+    RobotAwareness ai;
+    RobotJoints joints;
+    Fixed radius,shields;
+    bool exploding;
+    std::optional<RobotMorph> morph;
+};
+struct FactorySample {
+    BufferedSample gameplay;
+    std::vector<Matcen> sites;
+    std::size_t slots,children;
+    std::vector<FactoryActor> actors;
+    std::vector<int> rendered;
+    std::array<bool,350> drawn{};
+    std::array<Fixed,2> trigger_time{};
+    std::array<unsigned,2> trigger_flags{};
+};
+FactorySample factory_sample(const FactoryRun& r)
+{
+    FactorySample s{{read(r.flight),r.items->Player(),r.items->Palette(),
+        r.gun->Bolts(),r.gun->Impacts(),r.gun->MuzzleLights()},r.gun->Matcens(),r.gun->RobotSlots(),
+        r.gun->ChildrenCreated(),{},{}};
+    for (unsigned i=0;i<s.slots;++i) {
+        if (!r.gun->RobotVisible(i)) continue;
+        const auto& t=r.gun->RobotTarget(i); const auto* morph=r.gun->Morph(i);
+        s.actors.push_back({i,t.type_id,t.segment,t.position,t.orientation,t.behavior,r.gun->RobotMotion(i),
+            r.gun->Awareness(i),r.gun->Joints(i),t.radius,r.gun->RobotShields(i),r.gun->RobotExploding(i),
+            morph?std::optional<RobotMorph>(*morph):std::nullopt});
+    }
+    for (unsigned i=0;i<r.gun->Rendered().Count();++i) s.rendered.push_back(r.gun->Rendered().Slot(i));
+    for (unsigned i=0;i<s.drawn.size();++i) s.drawn[i]=r.gun->Rendered().WasDrawn(i);
+    for (unsigned i=0;i<2;++i) {
+        s.trigger_time[i]=r.triggers->State(i).time;
+        s.trigger_flags[i]=r.triggers->State(i).flags;
+    }
+    return s;
+}
+bool same(const FactorySample& a,const FactorySample& b)
+{
+    if (!same(a.gameplay,b.gameplay) || a.slots!=b.slots || a.children!=b.children ||
+        a.sites.size()!=b.sites.size() || a.actors.size()!=b.actors.size() || a.rendered!=b.rendered ||
+        a.drawn!=b.drawn || a.trigger_time!=b.trigger_time || a.trigger_flags!=b.trigger_flags) return false;
+    for (unsigned i=0;i<a.sites.size();++i) if (factory_site(a.sites[i])!=factory_site(b.sites[i])) return false;
+    for (unsigned i=0;i<a.actors.size();++i) {
+        const auto& x=a.actors[i]; const auto& y=b.actors[i];
+        if (x.slot!=y.slot || x.type!=y.type || x.origin!=y.origin || x.placement!=y.placement ||
+            x.initial!=y.initial || x.behavior!=y.behavior || x.radius!=y.radius || x.shields!=y.shields ||
+            x.exploding!=y.exploding || !same(Sample{0,0,x.motion},Sample{0,0,y.motion}) ||
+            !same(x.ai,y.ai) || x.joints.angles!=y.joints.angles || x.joints.goals!=y.joints.goals ||
+            x.joints.rates!=y.joints.rates || x.joints.goal!=y.joints.goal || x.joints.current!=y.joints.current ||
+            bool(x.morph)!=bool(y.morph) || (x.morph && !same(*x.morph,*y.morph))) return false;
+    }
+    return true;
+}
+std::uint64_t factory_time(unsigned n) { return std::uint64_t(n)*one/60; }
+struct FactoryBirth { unsigned station,type,tick,slot; };
+struct FactoryOracle {
+    struct Clock { unsigned activation=0,grid=0,birth=0; unsigned capacity=0; Fixed timer=-1; };
+    std::array<Clock,3> clocks{};
+    std::vector<FactoryBirth> births;
+    std::vector<FactoryEvents::Event> log;
+    std::vector<std::pair<int,int>> route;
+    std::uint32_t random=1;
+    unsigned draw() {
+        random=static_cast<std::uint32_t>((std::uint64_t(random)*1103515245+12345)%4294967296ULL);
+        return (random/65536)%32768;
+    }
+    void advance(unsigned n,int previous,const FactoryRun& r) {
+        const auto& ship=r.flight.State();
+        require(!ship.position[0] && !ship.position[1],"factory: nonaxial oracle input");
+        if (previous!=ship.segment) {
+            route.emplace_back(previous,ship.segment);
+            if (previous==0 && ship.segment==1) {
+                for (auto i:{1u,0u}) {
+                    clocks[i].activation=n; clocks[i].capacity=factory_skill+3;
+                    log.push_back({0,int(i),-1});
+                }
+            } else if (previous==1 && ship.segment==2) {
+                clocks[2].activation=n; clocks[2].capacity=factory_skill+3;
+                log.push_back({0,2,-1});
+            } else require(previous==2 && ship.segment==1,"factory: unexpected room change");
+        }
+        for (unsigned i=0;i<clocks.size();++i) {
+            auto& c=clocks[i]; if (!c.activation) continue;
+            if (c.grid && !c.birth) {
+                // Initial grid tick has zero timer. The strict comparison is
+                // against elapsed cumulative raw time, not a second dt loop.
+                c.timer=Fixed(factory_time(n)-factory_time(c.grid));
+                if (c.timer>factory_duration/2) {
+                    const unsigned type=i==0?(draw()<16384?2u:5u):i==1?4u:10u;
+                    const auto slot=factory_prefix+unsigned(births.size());
+                    births.push_back({i,type,n,slot}); log.push_back({3,int(i),int(slot)});
+                    c.birth=n; --c.capacity; c.timer=0;
+                    std::cout<<"factory birth "<<n<<" station "<<i<<" slot "<<slot<<" type "<<type
+                             <<" random "<<random<<'\n';
+                }
+            } else {
+                const auto distance=std::abs(ship.position[2]-factory_rooms[i]*40*one);
+                Fixed threshold=distance/64+2*one+2*Fixed(draw());
+                if (threshold>5*one) threshold=5*one+Fixed(draw());
+                if (threshold<2*one) threshold=3*one/2+2*Fixed(draw());
+                const auto age=c.birth?factory_time(n)-factory_time(c.birth):1000*one+1;
+                c.timer=Fixed(age);
+                if (age>static_cast<unsigned>(threshold)) {
+                    require(!c.grid,"factory: fixture reached a second manufacturing cycle");
+                    c.grid=n; c.timer=0; log.push_back({1,int(i),-1});
+                    std::cout<<"factory grid "<<n<<" station "<<i<<" random "<<random<<'\n';
+                }
+            }
+        }
+        require(r.events->log==log,"factory: station request, grid or append order");
+        for (unsigned i=0;i<clocks.size();++i) {
+            const auto& c=clocks[i]; const auto& actual=r.gun->Matcens()[i];
+            const Fixed remaining=c.activation?Fixed((30-2*factory_skill)*one-
+                (factory_time(n)-factory_time(c.activation-1))):0;
+            require(factory_site(actual)==std::make_tuple(factory_rooms[i],factory_masks[i],bool(c.activation),
+                bool(c.grid && !c.birth),c.activation?2u:3u,c.capacity,remaining,c.timer),
+                "factory: independent station clock at "+std::to_string(n));
+        }
+        require(r.gun->RobotSlots()==factory_prefix+births.size() && r.gun->ChildrenCreated()==births.size() &&
+             r.gun->RobotKills()==0,"factory: manufactured identity count");
+        for (unsigned s=0;s<factory_prefix;++s) require(r.gun->RobotVisible(s)==(s==2),"factory: sparse immutable prefix");
+    }
+};
+// Compute each hierarchy start/finish tick from cumulative clock, not
+// RobotMorph::Advance; axis-only velocity permits exact position arithmetic.
+struct PartOracle {
+    unsigned start,finish;
+    std::vector<FixedVector> targets,initial;
+};
+std::array<PartOracle,4> factory_parts(const FactoryBirth& b)
+{
+    const Fixed x=factory_root(b.type);
+    std::array<PartOracle,4> parts{{
+        {b.tick+1,0,{{x,0,0},{-x,0,0},{0,0,0}},{{x/2,0,0},{-x/2,0,0},{0,0,0}}},
+        {0,0,{{0,one,0},{0,0,0}},{{0,0,0},{0,0,0}}},
+        {0,0,{{0,0,-one/2}},{{0,0,0}}},
+        {0,0,{{-one/2,0,0}},{{0,0,0}}}}};
+    constexpr unsigned parents[]={0,0,0,1};
+    for (unsigned i=0;i<parts.size();++i) {
+        auto& p=parts[i]; if (i) p.start=parts[parents[i]].finish;
+        Fixed longest=0;
+        for (unsigned j=0;j<p.targets.size();++j)
+            for(unsigned c=0;c<3;++c) longest=std::max(longest,std::abs(p.targets[j][c]-p.initial[j][c])/3);
+        p.finish=p.start;
+        while (factory_time(p.finish)-factory_time(p.start-1)<static_cast<unsigned>(longest)) ++p.finish;
+    }
+    return parts;
+}
+unsigned factory_morph_finish(const FactoryBirth& b) {
+    unsigned last=0;
+    for(const auto& part:factory_parts(b)) last=std::max(last,part.finish);
+    return last;
+}
+void factory_robot_oracle(const FactoryRun& r,const FactoryBirth& b,unsigned n)
+{
+    const auto& t=r.gun->RobotTarget(b.slot);
+    const auto& state=r.gun->RobotMotion(b.slot);
+    require(r.gun->RobotVisible(b.slot) && !r.gun->RobotExploding(b.slot) && t.type_id==b.type &&
+        t.segment==factory_rooms[b.station] && t.position==r.world->Center(t.segment) &&
+        t.radius==one && r.gun->RobotShields(b.slot)==Fixed((100+b.type)*one) &&
+        t.behavior==(b.type==10?RobotBehavior::RunFrom:RobotBehavior::Normal),
+        "factory: station, type, placement, hull or slot");
+    const auto plans=factory_parts(b);
+    const auto finish=factory_morph_finish(b);
+    const auto* morph=r.gun->Morph(b.slot);
+    require(bool(morph)==(n<finish),"factory: independent hierarchy completion tick");
+    if (n==b.tick)
+        require(state.position==t.position && state.segment==t.segment && state.orientation==t.orientation &&
+            state.velocity==FixedVector{} && state.rotational_velocity==RobotMorph::rotation &&
+            r.gun->Awareness(b.slot).pursuit==PursuitMode::Follow &&
+            r.gun->Awareness(b.slot).memory==8*one && r.gun->Awareness(b.slot).path.count>=2,
+            "factory: newborn already moved or missing initial route");
+    if (n==finish) std::cout<<"factory morph complete "<<n<<" slot "<<b.slot<<'\n';
+    if (!morph) return;
+    require(morph->parts.size()==plans.size(),"factory: hierarchy size");
+    constexpr unsigned parents[]={0,0,0,1};
+    for (unsigned i=0;i<plans.size();++i) {
+        const auto& plan=plans[i]; const auto& part=morph->parts[i];
+        const auto phase=n>=plan.finish?RobotMorph::Part::Complete:
+            (i && n<plan.start?RobotMorph::Part::Hidden:RobotMorph::Part::Growing);
+        require(part.phase==phase && part.parent==parents[i] && part.points.size()==plan.targets.size(),
+            "factory: hierarchy phase");
+        const auto age=n<plan.start?0u:unsigned(factory_time(n)-factory_time(plan.start-1));
+        for(unsigned j=0;j<part.points.size();++j) {
+            const auto& p=part.points[j];
+            Fixed total=0; FixedVector velocity{},position{};
+            for(unsigned k=0;k<3;++k) {
+                const Fixed d=plan.targets[j][k]-plan.initial[j][k];
+                total=std::max(total,std::abs(d)/3);
+                velocity[k]=d>0?3*one:d<0?-3*one:0;
+            }
+            const auto rem=std::max<std::int64_t>(0,std::int64_t(total)-age);
+            for(unsigned k=0;k<3;++k) position[k]=rem?plan.initial[j][k]+(velocity[k]/one)*Fixed(age):plan.targets[j][k];
+            require(p.target==plan.targets[j] && p.velocity==velocity && p.remaining==rem && p.position==position,
+                "factory: independent raw point at "+std::to_string(n)+" slot "+std::to_string(b.slot));
+        }
+    }
+}
+void factory_delta(const descent::physics::FlightCheckpoint& cp,const FactoryOracle& oracle,const FactoryRun& run,unsigned n)
+{
+    const auto& f=cp.launcher.factories;
+    require(f.count==3 && f.duration==factory_duration && f.random==oracle.random &&
+        f.robots.size()==oracle.births.size() && cp.launcher.level_slots==factory_prefix &&
+        cp.launcher.targets.size()==1 && cp.launcher.targets[0].slot==2,"factory: delta owner, count or RNG");
+    unsigned next=0;
+    for(unsigned i=0;i<oracle.clocks.size();++i) if(oracle.clocks[i].activation) {
+        require(next<f.changed.size() && f.changed[next].station==i &&
+            factory_site(f.changed[next].state)==factory_site(run.gun->Matcens()[i]),"factory: changed station identity");
+        ++next;
+    }
+    require(next==f.changed.size(),"factory: redundant station delta");
+    for(unsigned i=0;i<f.robots.size();++i) {
+        const auto& b=oracle.births[i]; const auto& r=f.robots[i];
+        require(r.station==b.station && r.type==b.type && r.initial_orientation==run.gun->RobotTarget(b.slot).orientation,
+            "factory: append order in delta");
+        const auto* morph=run.gun->Morph(b.slot);
+        require(r.parts.size()==(morph?morph->parts.size():0),"factory: omitted completed morph");
+        if(morph) for(unsigned j=0;j<r.parts.size();++j) {
+            const auto& p=r.parts[j]; const auto& source=morph->parts[j];
+            require(p.phase==source.phase && p.points.size()==
+                (source.phase==RobotMorph::Part::Growing?source.points.size():0),"factory: minimal point delta");
+            for(unsigned k=0;k<p.points.size();++k) require(p.points[k].position==source.points[k].position &&
+                p.points[k].remaining==source.points[k].remaining,"factory: growing point record");
+        }
+    }
+    unsigned grid=0;
+    for(unsigned i=0;i<oracle.clocks.size();++i) {
+        const auto t=oracle.clocks[i].grid;
+        if(!t || factory_time(n)-factory_time(t)>=2*one) continue;
+        require(grid<cp.launcher.impacts.size(),"factory: missing grid");
+        const auto& g=cp.launcher.impacts[grid++];
+        require(std::holds_alternative<std::size_t>(g.source) && std::get<std::size_t>(g.source)==i &&
+            g.age==Fixed(factory_time(n)-factory_time(t)) && g.slot==i,"factory: grid identity, age or effect order");
+    }
+    require(grid==cp.launcher.impacts.size(),"factory: unexpected impact in fixture");
+}
+void factory_live_restore()
+{
+    auto fresh=[](){return std::make_unique<FactoryRun>();};
+    FactoryRun control; auto source=fresh();
+    FactoryOracle oracle;
+    unsigned boundary=0,comparisons=0,loads=0,rejected=0,old_cues=0,new_cues=0;
+    for(unsigned n=1;n<80;++n) {
+        const auto old=control.flight.State().segment;
+        control.tick(n); source->tick(n);
+        oracle.advance(n,old,control);
+        require(same(factory_sample(control),factory_sample(*source)) &&
+            source->events->log==control.events->log,"factory: independent prefix");
+        if(!oracle.log.empty()){boundary=n;break;}
+        require(factory_cues(*control.gun).empty() && factory_cues(*source->gun).empty(),"factory: premature cue");
+    }
+    require(boundary==21 && oracle.log==std::vector<FactoryEvents::Event>{{0,1,-1},{0,0,-1},{1,0,-1},{1,1,-1}},
+        "factory: actual first crossing and ordered grids");
+    const auto first=source->flight.CaptureCheckpoint();
+    factory_delta(first,oracle,*source,boundary);
+    // Capture is non-destructive, but restoration intentionally discards
+    // old factory presentation cues according to the pinned port policy.
+    const auto cues=factory_cues(*source->gun);
+    require(cues==factory_cues(*control.gun) && cues.size()==2 && cues[0][0]==0 && cues[1][0]==1 &&
+        cues[0][1]>0 && cues[1][1]>0,"factory: initial pending cues");
+    old_cues+=unsigned(cues.size());
+    std::cout<<"factory initial cues "<<boundary<<" stations "<<cues[0][0]<<","<<cues[1][0]
+        <<" stereo "<<cues[0][1]<<","<<cues[0][2]<<"; "<<cues[1][1]<<","<<cues[1][2]<<'\n';
+    source.reset();
+    auto once=fresh(),repeat=fresh();
+    for(auto* r:{once.get(),repeat.get()}) {
+        r->flight.RestoreCheckpoint(first); ++loads;
+        require(r->no_replay() && factory_cues(*r->gun).empty(),"factory: old cue or event replay");
+    }
+    auto candidate=fresh(); const auto blank=factory_sample(*candidate);
+    auto reject=[&](const descent::physics::FlightCheckpoint& bad,const char* label) {
+        reject_checkpoint([&]{candidate->flight.RestoreCheckpoint(bad);},label);
+        require(same(blank,factory_sample(*candidate)) && candidate->no_replay() &&
+            factory_cues(*candidate->gun).empty(),"factory: failed restore changed candidate");
+        ++rejected;
+    };
+    for(unsigned m=0;m<8;++m) {
+        auto bad=first; auto& f=bad.launcher.factories;
+        if(m==0) ++f.count;
+        if(m==1) ++f.duration;
+        if(m==2) f.changed[1].station=0;
+        if(m==3) f.changed[0].state.types^=1u;
+        if(m==4) f.changed[0].state.capacity=0;
+        if(m==5) {bad.launcher.free_slots.push_back(bad.launcher.impacts[0].slot);
+                  bad.launcher.impacts.erase(bad.launcher.impacts.begin());}
+        if(m==6) ++bad.launcher.impacts[0].age;
+        if(m==7) bad.launcher.impacts[0].slot=bad.launcher.impacts[1].slot;
+        const auto label="factory: invalid grid "+std::to_string(m); reject(bad,label.c_str());
+    }
+    candidate->flight.RestoreCheckpoint(first);++loads;
+    require(same(factory_sample(*candidate),factory_sample(control)) && candidate->no_replay(),"factory: valid grid retry");
+    ++comparisons; candidate=fresh();
+    std::vector<FactoryEvents::Event> repeated_events;
+    bool alternative=false, moved_forming=false,reused=false, later_cue_control=false;
+    for(unsigned n=boundary;n<=195;++n) {
+        if(n>boundary) {
+            const auto old=control.flight.State().segment;
+            control.tick(n);once->tick(n);repeat->tick(n);
+            oracle.advance(n,old,control);
+        }
+        for(const auto& b:oracle.births) {
+            factory_robot_oracle(control,b,n);
+            if(control.gun->Morph(b.slot) && control.gun->RobotMotion(b.slot).position!=control.gun->RobotTarget(b.slot).position)
+                moved_forming=true;
+        }
+        const auto expected=factory_sample(control);
+        require(same(expected,factory_sample(*once)) && same(expected,factory_sample(*repeat)),
+            "factory: public divergence at "+std::to_string(n));
+        comparisons+=2;
+        const auto cp=repeat->flight.CaptureCheckpoint();
+        require(same(expected,factory_sample(*repeat)),"factory: capture changed live morph or state");
+        factory_delta(cp,oracle,*repeat,n);
+        if(n==52) {
+            require(oracle.births.size()==2 && cp.launcher.factories.robots[0].parts.size()==4,
+                "factory: two actual simultaneous births");
+            for(unsigned m=0;m<9;++m) {
+                auto bad=cp; auto& robots=bad.launcher.factories.robots; auto& r=robots[0];
+                if(m==0) r.station=2;
+                if(m==1) r.type=31;
+                if(m==2) r.type=10;
+                if(m==3) r.parts.pop_back();
+                if(m==4) r.parts[1].phase=RobotMorph::Part::Complete;
+                if(m==5) r.parts[0].points.pop_back();
+                if(m==6) ++r.parts[0].points[0].remaining;
+                if(m==7) r.parts[0].points[0].remaining=-1;
+                if(m==8) bad.launcher.rendered.Record(5);
+                const auto label="factory: invalid generated robot "+std::to_string(m);reject(bad,label.c_str());
+            }
+            candidate->flight.RestoreCheckpoint(cp); ++loads;
+            require(same(expected,factory_sample(*candidate)) && candidate->no_replay(),"factory: valid birth retry");
+            ++comparisons; candidate=fresh();
+            // The append order supplies slot identity. Reversing otherwise
+            // admissible records is not a checksum-authenticated history.
+            auto swapped=cp; std::swap(swapped.launcher.factories.robots[0],swapped.launcher.factories.robots[1]);
+            auto other=fresh(); other->flight.RestoreCheckpoint(swapped); ++loads;
+            require(other->gun->RobotTarget(6).type_id==control.gun->RobotTarget(7).type_id &&
+                other->gun->RobotTarget(7).type_id==control.gun->RobotTarget(6).type_id &&
+                !same(expected,factory_sample(*other)) && other->no_replay(),"factory: append order alternative");
+            ++comparisons; alternative=true;
+        }
+        const auto sound=factory_cues(*control.gun);
+        require(sound==factory_cues(*once->gun) && sound==factory_cues(*repeat->gun),"factory: new grid cue differs");
+        if(!sound.empty()) {
+            require(sound.size()==1 && sound[0][0]==2 && sound[0][1]>0,"factory: unexpected later cue");
+            new_cues+=unsigned(sound.size());
+            // cp was captured before consuming this newly pending cue.
+            auto late=fresh();late->flight.RestoreCheckpoint(cp);++loads;
+            require(same(expected,factory_sample(*late)) && late->no_replay() &&
+                factory_cues(*late->gun).empty(),"factory: later old cue policy");
+            ++comparisons; later_cue_control=true;
+            std::cout<<"factory new cue "<<n<<" station "<<sound[0][0]<<" stereo "<<sound[0][1]<<","<<sound[0][2]<<'\n';
+        }
+        const auto audio=take_reactor_audio(control);
+        require(audio==take_reactor_audio(*once) && audio==take_reactor_audio(*repeat),"factory: combat cue difference");
+        if(n==143) {
+            require(control.gun->Bolts().size()==2 && control.gun->Impacts().size()==1 &&
+                 control.gun->Impacts()[0].slot==2,"factory: first grids not retired before bolt birth");
+            const auto x=control.gun->Bolts()[0].slot,y=control.gun->Bolts()[1].slot;
+            require(x==1 && y==0,"factory: retired grid slots not reused in order");
+            std::cout<<"factory shared pool "<<n<<" bolt slots "<<x<<","<<y<<" grid slot 2\n";reused=true;
+        }
+        repeated_events.insert(repeated_events.end(),repeat->events->log.begin(),repeat->events->log.end());
+        const auto after=repeat->flight.CaptureCheckpoint();
+        const auto after_sound=factory_sample(*repeat);
+        // Model pointers belong to the baseline of the fresh run, not the
+        // departing factory robot. A weak pointer must expire on destruction.
+        std::weak_ptr<const RobotMorph> old_model;
+        if(repeat->gun->ChildrenCreated()) old_model=repeat->gun->RobotTarget(factory_prefix).factory_model;
+        repeat.reset();
+        require(old_model.expired(),"factory: discarded baseline retained its model");
+        repeat=fresh();repeat->flight.RestoreCheckpoint(after);++loads;
+        require(same(after_sound,factory_sample(*repeat)) && repeat->no_replay() &&
+            factory_cues(*repeat->gun).empty() && take_reactor_audio(*repeat).empty(),"factory: fresh restore or replay");
+        ++comparisons;
+    }
+    require(oracle.births.size()==3 && oracle.route==std::vector<std::pair<int,int>>{{0,1},{1,2},{2,1}} &&
+        oracle.births[0].tick==52 && oracle.births[1].tick==52 && oracle.births[2].tick==135 &&
+        control.gun->RobotSlots()==9 && !control.gun->Morph(6) && !control.gun->Morph(7) && !control.gun->Morph(8) &&
+        alternative && moved_forming && reused && later_cue_control && old_cues==2 && new_cues==1,
+        "factory: incomplete identity, motion or morph itinerary");
+    const auto future=std::vector<FactoryEvents::Event>(oracle.log.begin()+4,oracle.log.end());
+    require(once->events->log==future && repeated_events==future,"factory: restored observer event sequence");
+    repeat->flight.Reset();auto reset=fresh();
+    require(same(factory_sample(*repeat),factory_sample(*reset)) && repeat->no_replay(),"factory: reset retained append state");
+    std::cout<<"factory continuation totals: "<<comparisons<<" comparisons, "<<loads<<" loads, "<<rejected
+        <<" rejected, "<<old_cues<<" old grid cues deliberately discarded, "<<new_cues
+        <<" new grid cue and one alternate append order\n";
+}
+
 } // namespace
 
 int main()
@@ -5564,6 +6079,7 @@ int main()
         reactor_live_restore();
         switch_live_restore();
         switch_unpaired_restore();
+        factory_live_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
