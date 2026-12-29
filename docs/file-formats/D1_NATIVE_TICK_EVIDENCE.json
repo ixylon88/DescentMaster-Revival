@@ -1,6 +1,6 @@
 {
   "repository": "ixylon88/Descent-Win64",
-  "revision": "728f3254045dde1857e31f681301857dbff9d9aa",
+  "revision": "bd0cba9a7bf43fa0de0a5e895bbe72dfda54dd00",
   "scope": "Portable DescentCore source graph, quoted-include dependencies, existing corridor fixture, movement and door action report; no engine binaries or assets",
   "sources": [
     "src/core/d1_bonus.cpp",
@@ -55,7 +55,7 @@
   "blobs": [
     {
       "path": "CMakeLists.txt",
-      "sha": "8a847e80f354a786595b29437c811253d8448c25"
+      "sha": "6ca1f19965ae1789ed8ac1ff9bbfeb0a3436d6a2"
     },
     {
       "path": "src/app/wall_action_report.h",
@@ -99,11 +99,11 @@
     },
     {
       "path": "src/core/d1_doors.cpp",
-      "sha": "8d28799ff12ba5b6974d479060b5e3ff1d5e9a5f"
+      "sha": "129bb8b04c2ab4f22855420169781cc23e83d73b"
     },
     {
       "path": "src/core/d1_doors.h",
-      "sha": "f65a4f4c510227b67aa626c31824a4fef2ab200d"
+      "sha": "dd76bb356e5fc5af679c53deae72c2f9c1f1723e"
     },
     {
       "path": "src/core/d1_doorway.cpp",
@@ -171,11 +171,11 @@
     },
     {
       "path": "src/core/d1_laser.cpp",
-      "sha": "e057a4540f242305740c5c5cf548c3e4a868d157"
+      "sha": "ce7d55c0b368e03191aced3593f42b8b81b71dea"
     },
     {
       "path": "src/core/d1_laser.h",
-      "sha": "abaf4f5c1bd5884034fa35a718937f7a3a580b1b"
+      "sha": "9503bd6cf418f939fa472239f7686715af715ef7"
     },
     {
       "path": "src/core/d1_matcen.cpp",
@@ -311,7 +311,7 @@
     },
     {
       "path": "src/core/door_checkpoint.cpp",
-      "sha": "1d8f25d084c0d0202d0413368c93f0b740f3f318"
+      "sha": "c945d03c8c2986466b9e5e3d3ddcb7d07e455c3a"
     },
     {
       "path": "src/core/fixed_math.cpp",
@@ -339,11 +339,11 @@
     },
     {
       "path": "src/core/flight_checkpoint.cpp",
-      "sha": "5fac76f4e5726d186875b16df260b9247e97a36f"
+      "sha": "254052339ad51e0caef67bc38a43487b97882b54"
     },
     {
       "path": "src/core/flight_checkpoint.h",
-      "sha": "c2cd394b5ef3788799acdcde5ff025d7b0434dd3"
+      "sha": "26b77a86496b76f3406ed247f2029b608ed7ee65"
     },
     {
       "path": "src/core/flight_physics.cpp",
@@ -363,7 +363,7 @@
     },
     {
       "path": "src/core/matcen_checkpoint.cpp",
-      "sha": "418eb9c8f3ae3d3ab8e683819140c4dfc843ad3e"
+      "sha": "5952e496ca501a7c4766abc5928fc83821d99914"
     },
     {
       "path": "src/core/pilot_controls.cpp",
