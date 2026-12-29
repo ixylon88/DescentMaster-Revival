@@ -3837,6 +3837,277 @@ void capture_exclusion_controls()
     std::cout<<"capture exclusions: initial, tumbling, ghost rejected without changing projections\n";
 }
 
+
+// Independent continuation of a blast wall. Contact events are controlled
+// inputs at a completed boundary, not a reconstruction of weapon flight.
+struct WallBlastRun {
+    std::shared_ptr<D1Collision> world;
+    std::shared_ptr<D1Doors> doors;
+    std::shared_ptr<D1Pickups> items=std::make_shared<D1Pickups>(std::vector<PickupDefinition>{});
+    std::shared_ptr<D1Laser> gun;
+    FlightSimulation flight;
+    std::shared_ptr<ContactEvents> shots;
+    std::shared_ptr<descent::app::DoorActionReport> openings;
+    static auto mine(unsigned count) {
+        collision_fixture::Corridor corridor(3);
+        for (unsigned i=0;i<count;++i) corridor.segments[i].walls[4]=corridor.segments[i+1].walls[5]=true;
+        return corridor.Build();
+    }
+    static auto walls(unsigned count) {
+        std::vector<DoorDefinition> result;
+        for (unsigned i=0;i<count;++i) {
+            const auto room=static_cast<int>(i);
+            result.push_back({{{{room,4},{room+1,5}}},one,5,true,true,100*one});
+        }
+        return result;
+    }
+    static auto launcher(const std::shared_ptr<D1Collision>& world,const std::shared_ptr<D1Doors>& doors,
+                         const std::shared_ptr<D1Pickups>& items) {
+        LaserDefinition d; d.wait=one/4; d.energy=2*one; d.radius=one/4; d.length=one;
+        d.lifetime=one; d.speed.fill(20*one); d.strength.fill(one);
+        std::array<LaserDefinition,4> levels; levels.fill(d);
+        return std::make_shared<D1Laser>(levels,std::array<FixedVector,8>{},world,items,doors);
+    }
+    static FlightState start() {
+        FlightState state;
+        state.position={3*one,0,28*one}; state.segment=1;
+        return state;
+    }
+    explicit WallBlastRun(unsigned count,bool bound):world(mine(count)),
+        doors(std::make_shared<D1Doors>(walls(count),*world)),gun(launcher(world,doors,items)),
+        flight(start(),{3*one,one/16,12*one,one/4,0},world,one,false,doors,nullptr,nullptr,nullptr,items,gun) {
+        if (bound) {
+            shots=std::make_shared<ContactEvents>(); gun->SetProjectileObserver(shots);
+            openings=descent::app::ObserveDoors(*doors);
+        }
+    }
+    void tick(unsigned n) {
+        flight.Advance({},elapsed_at(n)-elapsed_at(n-1));
+        require(flight.Ticks()==n,"wall blast: wrong tick");
+    }
+    void damage(unsigned id,Fixed amount) {
+        require(doors->Contact(static_cast<int>(id+1),5,0,amount)==descent::physics::WallContactResult::Blastable,
+                "wall blast: missing contact");
+    }
+    bool no_replay() const {
+        return shots && openings && !shots->count && !shots->salvos && !shots->unexpected && !openings->Activations();
+    }
+};
+struct WallBlastSample {
+    BufferedSample gameplay;
+    std::vector<DoorStatus> walls;
+    DoorwayPermissions permissions;
+    std::vector<bool> release;
+};
+WallBlastSample wall_blast_sample(const WallBlastRun& run)
+{
+    WallBlastSample s{{read(run.flight),run.items->Player(),run.items->Palette(),
+        run.gun->Bolts(),run.gun->Impacts(),run.gun->MuzzleLights()},{},run.doors->Permissions(),{}};
+    for (unsigned id=0;id<run.doors->Count();++id) {
+        s.walls.push_back(run.doors->Status(id));
+        s.release.push_back(run.doors->ReleasesAttachment(id,4));
+        s.release.push_back(run.doors->ReleasesAttachment(id+1,5));
+    }
+    return s;
+}
+bool same(const WallBlastSample& a,const WallBlastSample& b)
+{
+    if (!same(a.gameplay,b.gameplay) || a.walls.size()!=b.walls.size() ||
+        a.permissions!=b.permissions || a.release!=b.release) return false;
+    for (unsigned id=0;id<a.walls.size();++id) if (!same(a.walls[id],b.walls[id])) return false;
+    return true;
+}
+bool same_wall_sounds(const std::vector<WallExplosion>& a,const std::vector<WallExplosion>& b)
+{
+    if (a.size()!=b.size()) return false;
+    for (unsigned i=0;i<a.size();++i)
+        if (a[i].left!=b[i].left || a[i].right!=b[i].right) return false;
+    return true;
+}
+// Integer arithmetic independent of the production Multiply/Size helpers.
+unsigned wall_count(Timestamp age)
+{
+    const auto t=std::min<Timestamp>(age,one);
+    return static_cast<unsigned>(32*(t*t/one)/one);
+}
+void wall_effect_oracle(const WallBlastRun& run,unsigned n,const std::vector<unsigned>& order)
+{
+    // All controlled break events happened after tick 1. The first
+    // wall timer update and the first sound are on tick 2.
+    const auto& effects=run.gun->Impacts();
+    unsigned at=0;
+    for (unsigned birth=2;birth<=std::min(n,61u);++birth) {
+        const auto age=closing_clock(n)-closing_clock(birth-1);
+        if (age>=2*one) continue;
+        const auto first=wall_count(closing_clock(birth-1)-closing_clock(1));
+        const auto last=wall_count(closing_clock(birth)-closing_clock(1));
+        for (const auto id:order) for (unsigned i=first;i<last;++i) {
+            require(at<effects.size(),"wall blast oracle: lost effect");
+            const auto& e=effects[at++];
+            require(e.segment==static_cast<int>(id+1) && e.clip==2 && e.age==age &&
+                    e.size==0x48000+static_cast<Fixed>((0x90000u*i)/32) &&
+                    e.velocity==FixedVector{} && e.attached_to==-1,
+                    "wall blast oracle: wrong ordered birth, size or age");
+        }
+    }
+    require(at==effects.size(),"wall blast oracle: extra effect");
+}
+void wall_picture_history_restore()
+{
+    auto fresh=[](){return std::make_unique<WallBlastRun>(1,true);};
+    WallBlastRun staged(1,false),direct(1,false);
+    auto source=fresh();
+    for (auto* run:{&staged,&direct,source.get()}) run->tick(1);
+    staged.damage(0,80*one); source->damage(0,80*one);
+    const auto partial=wall_blast_sample(*source);
+    const auto saved=source->flight.CaptureCheckpoint();
+    require(same(partial,wall_blast_sample(*source)) && same(partial,wall_blast_sample(staged)) &&
+            saved.doors && saved.doors->walls.size()==1 && !saved.doors->walls[0].elapsed &&
+            saved.doors->exploding.empty() && partial.walls[0].hit_points==20*one && partial.walls[0].frame==3 &&
+            !partial.permissions[0][4] && !partial.permissions[1][5] &&
+            !partial.release[0] && !partial.release[1],"wall picture: damaged but not broken");
+    source.reset();
+    auto loaded=fresh();
+    loaded->flight.RestoreCheckpoint(saved);
+    require(same(partial,wall_blast_sample(*loaded)) && loaded->no_replay(),"wall picture: partial restore");
+    unsigned loads=1,comparisons=1;
+    staged.damage(0,1); loaded->damage(0,1); direct.damage(0,80*one+1);
+    auto at_break=loaded->flight.CaptureCheckpoint();
+    require(at_break.doors->walls[0].elapsed==0 && at_break.doors->walls[0].held_frame==3 &&
+            at_break.doors->exploding==std::vector<std::size_t>{0},"wall picture: missing held frame");
+    require(staged.doors->Status(0).hit_points==direct.doors->Status(0).hit_points &&
+            staged.doors->Status(0).frame==3 && direct.doors->Status(0).frame==-1 &&
+            staged.doors->Status(0).front==1 && direct.doors->Status(0).front==1 &&
+            staged.doors->Permissions()==direct.doors->Permissions() &&
+            staged.doors->Permissions()[0][4] && staged.doors->Permissions()[1][5] &&
+            staged.doors->ReleasesAttachment(0,4) && staged.doors->ReleasesAttachment(1,5),
+            "wall picture: prior picture independent of break and passage");
+    loaded.reset(); loaded=fresh(); loaded->flight.RestoreCheckpoint(at_break); ++loads;
+    for (unsigned n=1;n<=182;++n) {
+        if (n>1) for (auto* run:{&staged,&direct,loaded.get()}) run->tick(n);
+        const auto expected=wall_blast_sample(staged),other=wall_blast_sample(direct);
+        require(same(expected,wall_blast_sample(*loaded)) && loaded->no_replay(),
+                "wall picture: restore differs at "+std::to_string(n));
+        ++comparisons;
+        require(same(expected.gameplay,other.gameplay) && expected.permissions==other.permissions &&
+            expected.release==other.release && expected.walls[0].hit_points==other.walls[0].hit_points &&
+            expected.walls[0].time==other.walls[0].time,"wall picture: cosmetic history affected gameplay");
+        const auto age=std::min<Timestamp>(one,closing_clock(n)-closing_clock(1));
+        require(expected.walls[0].time==age &&
+                expected.walls[0].frame==(age<=3*one/4?3:4) &&
+                other.walls[0].frame==(age<=3*one/4?-1:4),"wall picture: strict threshold");
+        wall_effect_oracle(staged,n,{0});
+        if (n==46 || n==47 || n==61 || n==120 || n==180) {
+            const auto checkpoint=loaded->flight.CaptureCheckpoint();
+            loaded.reset(); loaded=fresh(); loaded->flight.RestoreCheckpoint(checkpoint); ++loads;
+            require(same(expected,wall_blast_sample(*loaded)) && loaded->no_replay(),"wall picture: repeat restore");
+            ++comparisons;
+        }
+        if (n==1 || n==12 || n==46 || n==47 || n==61 || n==180)
+            std::cout<<"wall picture tick "<<n<<" age "<<age<<" HP "<<expected.walls[0].hit_points
+                     <<" frames "<<expected.walls[0].frame<<"/"<<other.walls[0].frame
+                     <<" effects "<<expected.gameplay.impacts.size()<<" shields "<<expected.gameplay.pilot.shields<<'\n';
+    }
+    require(staged.gun->Impacts().empty() && staged.items->Player().shields<100*one,
+            "wall picture: missing effects expiry or actual pressure damage");
+    const auto a=staged.gun->TakeWallSounds(),b=loaded->gun->TakeWallSounds(),c=direct.gun->TakeWallSounds();
+    require(a.size()==1 && same_wall_sounds(a,b) && same_wall_sounds(a,c) && loaded->gun->TakeWallSounds().empty(),
+            "wall picture: sound delivery");
+    require(loads==7 && comparisons==188,"wall picture: totals");
+    std::cout<<"wall picture totals: "<<comparisons<<" comparisons, "<<loads<<" loads, one sound\n";
+}
+void wall_explosion_order_restore()
+{
+    auto fresh=[](){return std::make_unique<WallBlastRun>(2,true);};
+    WallBlastRun control(2,false);
+    auto source=fresh();
+    for (auto* run:{&control,source.get()}) {
+        run->tick(1);
+        // Far wall first, then near wall. Both breaks have the same age.
+        run->damage(1,80*one+1); run->damage(0,80*one+1);
+    }
+    const auto saved=source->flight.CaptureCheckpoint();
+    const auto before=wall_blast_sample(*source);
+    require(saved.doors->exploding==std::vector<std::size_t>{1,0} &&
+            saved.doors->walls.size()==2 && !saved.doors->walls[0].elapsed.value() &&
+            !saved.doors->walls[1].elapsed.value() && same(before,wall_blast_sample(control)),
+            "wall order: equal-age start");
+    source.reset();
+    auto once=fresh(),repeated=fresh(),reversed=fresh();
+    const auto empty=wall_blast_sample(*once);
+    unsigned rejects=0;
+    for (unsigned which=0;which<4;++which) {
+        auto bad=saved;
+        if (which==0) bad.doors->exploding.pop_back();
+        if (which==1) bad.doors->exploding[1]=bad.doors->exploding[0];
+        if (which==2) bad.doors->walls[0].held_frame=4;
+        if (which==3) bad.launcher.wall_sounds.emplace_back();
+        reject_checkpoint([&]{once->flight.RestoreCheckpoint(bad);},"wall order: invalid checkpoint admitted");
+        require(same(empty,wall_blast_sample(*once)) && once->no_replay(),"wall order: invalid checkpoint contaminated baseline");
+        ++rejects;
+    }
+    once->flight.RestoreCheckpoint(saved); repeated->flight.RestoreCheckpoint(saved);
+    auto alternate=saved; std::reverse(alternate.doors->exploding.begin(),alternate.doors->exploding.end());
+    reversed->flight.RestoreCheckpoint(alternate);
+    require(same(before,wall_blast_sample(*reversed)) && reversed->no_replay(),
+            "wall order: pre-tick projections differ");
+    unsigned comparisons=0,loads=3,first_effect=0,first_motion=0,first_damage=0;
+    for (unsigned n=1;n<=182;++n) {
+        if (n>1) for (auto* run:{&control,once.get(),repeated.get(),reversed.get()}) run->tick(n);
+        const auto expected=wall_blast_sample(control),other=wall_blast_sample(*reversed);
+        require(same(expected,wall_blast_sample(*once)) && same(expected,wall_blast_sample(*repeated)) &&
+                once->no_replay() && repeated->no_replay(),"wall order: restore differs at "+std::to_string(n));
+        comparisons+=2;
+        wall_effect_oracle(control,n,{1,0});
+        wall_effect_oracle(*reversed,n,{0,1});
+        if (!first_effect && !expected.gameplay.impacts.empty()) {
+            require(expected.gameplay.impacts.size()==2 && other.gameplay.impacts.size()==2 &&
+                    expected.gameplay.impacts[0].segment==2 && other.gameplay.impacts[0].segment==1 &&
+                    expected.gameplay.impacts[1].position!=other.gameplay.impacts[0].position,
+                    "wall order: reassigning random draws did not change near-wall birth");
+            first_effect=n;
+        }
+        if (!first_motion && !same(expected.gameplay.pose,other.gameplay.pose)) first_motion=n;
+        if (!first_damage && expected.gameplay.pilot.shields!=other.gameplay.pilot.shields) first_damage=n;
+        if (n==12) {
+            // One raw unit of age is not a valid completed fixed-clock span.
+            const auto snapshot=repeated->flight.CaptureCheckpoint();
+            auto bad=snapshot; ++*bad.doors->walls[0].elapsed;
+            auto retry=fresh();
+            reject_checkpoint([&]{retry->flight.RestoreCheckpoint(bad);},"wall order: invalid age accepted");
+            require(same(empty,wall_blast_sample(*retry)) && retry->no_replay(),"wall order: invalid age contaminated baseline");
+            ++rejects;
+            retry->flight.RestoreCheckpoint(snapshot); ++loads;
+            require(same(expected,wall_blast_sample(*retry)) && retry->no_replay(),"wall order: valid age retry");
+            ++comparisons;
+        }
+        if (n<182) {
+            const auto checkpoint=repeated->flight.CaptureCheckpoint();
+            require(same(expected,wall_blast_sample(*repeated)),"wall order: capture changed live state");
+            repeated.reset(); repeated=fresh(); repeated->flight.RestoreCheckpoint(checkpoint); ++loads;
+            require(same(expected,wall_blast_sample(*repeated)) && repeated->no_replay(),"wall order: repeat restore");
+            ++comparisons;
+        }
+        if (n==12 || n==46 || n==47 || n==61 || n==180)
+            std::cout<<"wall order tick "<<n<<" effects "<<expected.gameplay.impacts.size()
+                     <<" shields "<<expected.gameplay.pilot.shields<<"/"<<other.gameplay.pilot.shields
+                     <<" z "<<expected.gameplay.pose.ship.position[2]<<"/"<<other.gameplay.pose.ship.position[2]<<'\n';
+    }
+    require(first_effect==12 && first_motion && first_damage &&
+            control.gun->Impacts().empty() && repeated->gun->Impacts().empty(),
+            "wall order: missing causal pressure divergence or expiry");
+    const auto a=control.gun->TakeWallSounds(),b=once->gun->TakeWallSounds(),c=repeated->gun->TakeWallSounds();
+    require(a.size()==2 && same_wall_sounds(a,b) && same_wall_sounds(a,c) &&
+            repeated->gun->TakeWallSounds().empty(),"wall order: pending sounds");
+    const auto drained=repeated->flight.CaptureCheckpoint();
+    repeated.reset(); repeated=fresh(); repeated->flight.RestoreCheckpoint(drained); ++loads;
+    require(repeated->gun->TakeWallSounds().empty() && same(wall_blast_sample(control),wall_blast_sample(*repeated)),
+            "wall order: consumed sounds replayed"); ++comparisons;
+    require(comparisons==547 && loads==186 && rejects==5,"wall order: totals");
+    std::cout<<"wall order first effect "<<first_effect<<" first motion "<<first_motion<<" first shield "<<first_damage
+             <<"; "<<comparisons<<" comparisons, "<<loads<<" loads, "<<rejects<<" rejected, two sounds\n";
+}
+
 } // namespace
 
 int main()
@@ -3862,6 +4133,8 @@ int main()
         ordered_door_restore();
         buffered_restore();
         capture_exclusion_controls();
+        wall_picture_history_restore();
+        wall_explosion_order_restore();
         std::cout << "NATIVE TICK OBSERVER PASS\n";
         return 0;
     } catch (const std::exception& e) {
