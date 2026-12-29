@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="700" viewBox="0 0 1180 700" role="img" aria-labelledby="title desc">
+  <title id="title">Erzeugte Roboter: verschiedene Ursprünge und unabhängige Lebenszeiten</title>
+  <desc id="desc">Die erste Fabrik erzeugt Slot 6. Er wird bei Tick 58 getötet, bei Tick 72 werden zwei Nachkommen freigesetzt, bei 87 verschwindet sein Rumpf; die Explosion lebt unabhängig weiter. Die zweite Fabrik erzeugt gleichen Robotertyp in Slot 9. Im separaten Bosslauf belegt dessen Helfer die letzte globale Fabrikquote, der Boss darf weitere Helfer erzeugen.</desc>
+  <rect x="1" y="1" width="1178" height="698" rx="14" fill="#f8fafc" stroke="#c4cbd4"/>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L10 3.5L0 7Z" fill="#64748b"/></marker>
+  </defs>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c">
+    <text x="28" y="34" font-size="24" font-weight="bold">Geburt ist nicht gleich Geburt – Tod ist nicht gleich Entfernung</text>
+    <text x="28" y="61" font-size="15" fill="#475569">Zwei getrennte synthetische Native-Läufe · 60 Hz · Q = 65536 · abgeschlossene Ticks</text>
+    <text x="28" y="99" font-size="18" font-weight="bold">A · Fabrik, Schaden und Nachkommen</text>
+    <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M200 148H230"/><path d="M390 148H420"/><path d="M580 148H610"/><path d="M770 148H800"/><path d="M960 148H990"/>
+      <path d="M890 184V355H1010"/>
+    </g>
+    <g stroke-width="1.5">
+      <rect x="40" y="112" width="160" height="72" rx="9" fill="#dbeafe" stroke="#60a5fa"/>
+      <rect x="230" y="112" width="160" height="72" rx="9" fill="#dcfce7" stroke="#4ade80"/>
+      <rect x="420" y="112" width="160" height="72" rx="9" fill="#fef3c7" stroke="#f59e0b"/>
+      <rect x="610" y="112" width="160" height="72" rx="9" fill="#fee2e2" stroke="#f87171"/>
+      <rect x="800" y="112" width="160" height="72" rx="9" fill="#dbeafe" stroke="#60a5fa"/>
+      <rect x="990" y="112" width="150" height="72" rx="9" fill="#e2e8f0" stroke="#94a3b8"/>
+    </g>
+    <g text-anchor="middle" font-size="14">
+      <text x="120" y="134" font-weight="bold">32 · Fabrik 0</text><text x="120" y="154">Slot 6 · 4Q Schild</text><text x="120" y="173">Morph beginnt</text>
+      <text x="310" y="134" font-weight="bold">40 · Treffer</text><text x="310" y="154">2Q Schild</text><text x="310" y="173">weiter lebend</text>
+      <text x="500" y="134" font-weight="bold">49 · Null</text><text x="500" y="154">0 Schild</text><text x="500" y="173">noch lebend</text>
+      <text x="690" y="134" font-weight="bold">58 · Kill</text><text x="690" y="154">−Q · 123 Punkte</text><text x="690" y="173">Morph weg ab 59</text>
+      <text x="880" y="134" font-weight="bold">72 · Zerfall</text><text x="880" y="154">zweite Explosion</text><text x="880" y="173">Kinder + Trümmer</text>
+      <text x="1065" y="134" font-weight="bold">87 · Rumpf weg</text><text x="1065" y="154">Slot 6 bleibt</text><text x="1065" y="173">Blast lebt weiter</text>
+    </g>
+    <!-- Children are born at breakup, not at kill: route from breakup node. -->
+    <path d="M880 184V213H505V240" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M725 213V240" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="400" y="240" width="210" height="74" rx="9" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.5"/>
+    <rect x="620" y="240" width="210" height="74" rx="9" fill="#dbeafe" stroke="#60a5fa" stroke-width="1.5"/>
+    <rect x="910" y="240" width="230" height="74" rx="9" fill="#dcfce7" stroke="#4ade80" stroke-width="1.5"/>
+    <g text-anchor="middle" font-size="14">
+      <text x="505" y="263" font-weight="bold">72 · Slot 7 / Typ 3</text><text x="505" y="283">Kind von Slot 6</text><text x="505" y="302">Radius Q/2</text>
+      <text x="725" y="263" font-weight="bold">72 · Slot 8 / Typ 3</text><text x="725" y="283">Kind von Slot 6</text><text x="725" y="302">Radius Q/2</text>
+      <text x="1025" y="263" font-weight="bold">81 · Slot 9 / Typ 3</text><text x="1025" y="283">Fabrik 1 · anderer Ursprung</text><text x="1025" y="302">Radius Q</text>
+    </g>
+    <rect x="32" y="237" width="340" height="81" rx="9" fill="#fff" stroke="#cbd5e1"/>
+    <text x="48" y="262" font-size="15" font-weight="bold">Gleicher Typ ≠ gleiche Identität</text>
+    <text x="48" y="285" font-size="14">Factory (Station) oder Child (Elternslot)</text>
+    <text x="48" y="305" font-size="14">Geordnete Slots: 6 → 7 → 8 → 9.</text>
+    <rect x="1010" y="338" width="130" height="40" rx="8" fill="#e2e8f0" stroke="#94a3b8"/>
+    <text x="1075" y="362" font-size="14" text-anchor="middle">eigener Blast</text>
+    <text x="32" y="358" font-size="15" fill="#475569">165 frische Restores · 330 Zustandsvergleiche · 3 gezielt ungültige Varianten abgewiesen</text>
+    <line x1="30" x2="1150" y1="394" y2="394" stroke="#cbd5e1"/>
+    <text x="28" y="427" font-size="18" font-weight="bold">B · Boss und globale Fabrikquote (eigener Lauf)</text>
+    <g stroke-width="1.5">
+      <rect x="40" y="451" width="300" height="99" rx="10" fill="#dbeafe" stroke="#60a5fa"/>
+      <rect x="430" y="451" width="320" height="99" rx="10" fill="#fef3c7" stroke="#f59e0b"/>
+      <rect x="840" y="451" width="300" height="99" rx="10" fill="#dbeafe" stroke="#60a5fa"/>
+    </g>
+    <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M340 500H430"/><path d="M750 500H840"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="190" y="478" font-size="17" font-weight="bold">211 · M = 14</text>
+      <text x="190" y="501" font-size="15">14 Fabrikroboter</text>
+      <text x="190" y="524" font-size="14">Slots 6–19</text>
+      <text x="590" y="478" font-size="17" font-weight="bold">241 · M = 15</text>
+      <text x="590" y="501" font-size="15">Boss-Helfer 20 · ohne Morph</text>
+      <text x="590" y="524" font-size="14">letzte Fabrik eingefroren</text>
+      <text x="990" y="478" font-size="17" font-weight="bold">482 · M = 16</text>
+      <text x="990" y="501" font-size="15">Boss-Helfer 21 · mit Morph</text>
+      <text x="990" y="524" font-size="14">Fabrik weiterhin eingefroren</text>
+    </g>
+    <rect x="40" y="575" width="1100" height="86" rx="10" fill="#fff" stroke="#cbd5e1"/>
+    <text x="58" y="600" font-size="16" font-weight="bold">M = Fabrik + Boss-Erzeugungen; direkte Nachkommen erhöhen M nicht.</text>
+    <text x="58" y="623" font-size="15">Fabrik: M &lt; K + 15 (K = registrierte Kills). Boss: eigene Helfergrenze und Platzprüfung.</text>
+    <text x="58" y="645" font-size="14" fill="#475569">500 native Laufvergleiche · Boss-Checkpoint bewusst ausgeschlossen (Ticks 1, 241, 500).</text>
+  </g>
+</svg>
