@@ -66,8 +66,8 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win-root", type=Path, required=True,
                         help="trusted Win64 checkout or complete source export at the recorded revision")
-    parser.add_argument("--series", choices=("tick", "generated"), default="tick",
-                        help="select the historical tick pin or generated-robot pin")
+    parser.add_argument("--series", choices=("tick", "generated", "offspring"), default="tick",
+                        help="select the exact evidence series and its matching observer")
     parser.add_argument("--cxx", default="g++", help="GNU-compatible C++17 compiler")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--sanitize", action="store_true", help="undefined behavior sanitizer")
@@ -75,8 +75,11 @@ def run():
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
-    manifest_path = MANIFEST if args.series == "tick" else MANIFEST.with_name("D1_NATIVE_GENERATED_EVIDENCE.json")
-    probe_path = PROBE if args.series == "tick" else PROBE.with_name("d1_native_generated_observer.cpp")
+    manifests = {"tick": MANIFEST, "generated": MANIFEST.with_name("D1_NATIVE_GENERATED_EVIDENCE.json"),
+                 "offspring": MANIFEST.with_name("D1_NATIVE_OFFSPRING_EVIDENCE.json")}
+    probes = {"tick": PROBE, "generated": PROBE.with_name("d1_native_generated_observer.cpp"),
+              "offspring": PROBE.with_name("d1_native_offspring_observer.cpp")}
+    manifest_path, probe_path = manifests[args.series], probes[args.series]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(manifest)
     with tempfile.TemporaryDirectory(prefix="d1-tick-observer-") as directory:
