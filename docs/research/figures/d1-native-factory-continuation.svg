@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="800" viewBox="0 0 1060 800">
+<title>Aktivierungsreihenfolge, Roboteridentität und Morphhierarchie</title>
+<defs>
+ <style>text{font-family:DejaVu Sans,sans-serif;fill:#17324b;font-size:16px}.head{font-size:23px;font-weight:bold}.label{font-size:18px;font-weight:bold}.small{font-size:14px}.box{stroke:#8098aa;stroke-width:1.5}.edge{fill:none;stroke:#35516a;stroke-width:2;marker-end:url(#arrow)}</style>
+ <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#35516a"/></marker>
+</defs>
+<rect width="1060" height="800" fill="#fff"/>
+<text x="530" y="34" text-anchor="middle" class="head">Roboterfabriken: Aktivierung, Geburtsfolge und unabhängige Slots</text>
+<text x="530" y="58" text-anchor="middle" class="small">Tatsächliche native Flugkreuzungen · künstliche Modelle · abgeschlossene Ticks</text>
+
+<rect x="36" y="78" width="475" height="83" rx="11" fill="#fff1cd" class="box"/>
+<text x="273" y="102" text-anchor="middle" class="label">Tick 21 · Trigger A</text>
+<text x="273" y="126" text-anchor="middle">Linkreihenfolge: Station 1 → 0</text>
+<text x="273" y="148" text-anchor="middle" class="small">Stationsvisite: 0 → 1 · Gitter 0,1 · noch kein Roboter</text>
+<rect x="549" y="78" width="475" height="83" rx="11" fill="#fff1cd" class="box"/>
+<text x="786" y="102" text-anchor="middle" class="label">Tick 104 · Trigger B</text>
+<text x="786" y="126" text-anchor="middle">Aktiviert Station 2</text>
+<text x="786" y="148" text-anchor="middle" class="small">Gitter 2 · noch kein dritter Roboter</text>
+
+<path d="M273 161V180H190V195" class="edge"/>
+<path d="M273 180H510V195" class="edge"/>
+<path d="M786 161V180H870V195" class="edge"/>
+<rect x="36" y="197" width="308" height="82" rx="10" class="box" fill="#dbeaf8"/>
+<text x="190" y="222" text-anchor="middle" class="label">Tick 52 · Station 0</text>
+<text x="190" y="246" text-anchor="middle">Roboter-Slot 6 / Typ 2</text>
+<text x="190" y="267" text-anchor="middle" class="small">Raum 4 · Morph fertig: 100</text>
+<rect x="376" y="197" width="308" height="82" rx="10" class="box" fill="#dbeaf8"/>
+<text x="530" y="222" text-anchor="middle" class="label">Tick 52 · Station 1</text>
+<text x="530" y="246" text-anchor="middle">Roboter-Slot 7 / Typ 4</text>
+<text x="530" y="267" text-anchor="middle" class="small">Raum 3 · Morph fertig: 100</text>
+<rect x="716" y="197" width="308" height="82" rx="10" class="box" fill="#dbeaf8"/>
+<text x="870" y="222" text-anchor="middle" class="label">Tick 135 · Station 2</text>
+<text x="870" y="246" text-anchor="middle">Roboter-Slot 8 / Typ 10</text>
+<text x="870" y="267" text-anchor="middle" class="small">Raum 5 · Morph fertig: 173</text>
+
+<text x="36" y="307" class="label">Roboterslots (unveränderlicher Level-Präfix 0–5 + Geburtsfolge)</text>
+<g class="box">
+ <rect x="36" y="318" width="104" height="47" rx="5" fill="#edf2f7"/>
+ <rect x="146" y="318" width="104" height="47" rx="5" fill="#edf2f7"/>
+ <rect x="256" y="318" width="104" height="47" rx="5" fill="#e1f3e7"/>
+ <rect x="366" y="318" width="104" height="47" rx="5" fill="#edf2f7"/>
+ <rect x="476" y="318" width="104" height="47" rx="5" fill="#edf2f7"/>
+ <rect x="586" y="318" width="104" height="47" rx="5" fill="#edf2f7"/>
+ <rect x="696" y="318" width="104" height="47" rx="5" fill="#dbeaf8"/>
+ <rect x="806" y="318" width="104" height="47" rx="5" fill="#dbeaf8"/>
+ <rect x="916" y="318" width="108" height="47" rx="5" fill="#dbeaf8"/>
+</g>
+<g text-anchor="middle"><text x="88" y="347">0 frei</text><text x="198" y="347">1 frei</text><text x="308" y="347">2 Level</text><text x="418" y="347">3 frei</text><text x="528" y="347">4 frei</text><text x="638" y="347">5 frei</text><text x="748" y="347">6 Typ 2</text><text x="858" y="347">7 Typ 4</text><text x="970" y="347">8 Typ 10</text></g>
+<text x="36" y="390" class="small">„frei“ = fehlender Zielslot im festen Präfix, nicht für diese Erzeugung wiederverwendbar. Morphende und fertige Roboter behalten ihre Nummer.</text>
+
+<rect x="36" y="407" width="988" height="106" rx="11" class="box" fill="#edf2f7"/>
+<text x="54" y="432" class="label">Separater Effekt-/Bolzenpool</text>
+<text x="185" y="457" text-anchor="middle">21: Gitter [0,1]</text>
+<text x="446" y="457" text-anchor="middle">104: Gitter [0,1,2]</text>
+<text x="695" y="457" text-anchor="middle">141: 0,1 frei</text>
+<text x="912" y="457" text-anchor="middle">143: Bolzen [1,0]</text>
+<path d="M278 452H337" class="edge"/><path d="M552 452H593" class="edge"/><path d="M777 452H809" class="edge"/>
+<text x="530" y="490" text-anchor="middle" class="small">Gitter 2 bleibt bei 143 erhalten; gemeinsame Freiliste liefert beide freigewordenen Nummern. Keine Roboter-Slot-Änderung.</text>
+
+<text x="36" y="544" class="label">Morph-Hierarchie: Kind wächst schon im Abschluss-Tick des Elternteils</text>
+<rect x="36" y="559" width="303" height="200" rx="10" class="box" fill="#fff"/>
+<rect x="125" y="574" width="126" height="38" rx="7" class="box" fill="#dbeaf8"/>
+<text x="188" y="598" text-anchor="middle">Wurzel 0</text>
+<path d="M188 612V626H110V637" class="edge"/><path d="M188 626H264V637" class="edge"/>
+<rect x="51" y="639" width="118" height="38" rx="7" class="box" fill="#e1f3e7"/><text x="110" y="663" text-anchor="middle">Kind 1</text>
+<rect x="205" y="639" width="118" height="38" rx="7" class="box" fill="#e1f3e7"/><text x="264" y="663" text-anchor="middle">Kind 2</text>
+<path d="M110 677V692" class="edge"/><rect x="51" y="694" width="118" height="38" rx="7" class="box" fill="#e1f3e7"/><text x="110" y="718" text-anchor="middle">Enkel 3</text>
+<rect x="359" y="559" width="665" height="200" rx="10" class="box" fill="#fff"/>
+<rect x="371" y="572" width="640" height="34" rx="5" fill="#dbeaf8"/>
+<text x="386" y="594" class="label">Teil</text><text x="556" y="594" class="label">Slots 6,7</text><text x="816" y="594" class="label">Slot 8</text>
+<g>
+<text x="386" y="628">0 Wurzel</text><text x="556" y="628">53 → 72</text><text x="816" y="628">136 → 145</text>
+<text x="386" y="659">1 Kind</text><text x="556" y="659">72 → 91</text><text x="816" y="659">145 → 164</text>
+<text x="386" y="690">2 Kind</text><text x="556" y="690">72 → 81</text><text x="816" y="690">145 → 154</text>
+<text x="386" y="721">3 Enkel</text><text x="556" y="721">91 → 100</text><text x="816" y="721">164 → 173</text>
+</g>
+<text x="530" y="783" text-anchor="middle" class="small">DIFF: tatsächliche Geburtsfolge + eigene Gitteralter und Poolordnung + nur aktive Morph-Punktdaten.</text>
+</svg>
