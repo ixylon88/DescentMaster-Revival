@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640">
+ <defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker>
+ </defs>
+ <rect width="1000" height="640" rx="18" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans, sans-serif" fill="#182c45">
+  <text x="34" y="46" font-size="26" font-weight="bold">Spielerexplosion: Zurechnung und Kapazität</text>
+  <text x="34" y="74" font-size="16">Nativer synthetischer Zeuge · Q = 65536 · neuer Pin nach Win64 #234</text>
+  <rect x="34" y="104" width="290" height="112" rx="12" fill="#e1e9f1" stroke="#71859c"/>
+  <rect x="355" y="104" width="290" height="112" rx="12" fill="#dceeff" stroke="#487eb2"/>
+  <rect x="676" y="104" width="290" height="112" rx="12" fill="#dff4e3" stroke="#539b62"/>
+  <g font-size="18" font-weight="bold"><text x="54" y="131">Tick 1 · Roboterschuss</text><text x="375" y="131">Tick 122 · Spielerblast</text><text x="696" y="131">Fortsetzung</text></g>
+  <g font-size="16"><text x="54" y="159">2 Robotertode, +0 Punkte</text><text x="54" y="184">49.900 Punkte · 1 Leben</text><text x="375" y="159">Slot 7, +100 Punkte</text><text x="375" y="184">50.000 Punkte · 2 Leben</text><text x="696" y="159">Leben erst jetzt abbuchen</text><text x="696" y="184">1 Leben · Wiedereinstieg</text></g>
+  <g stroke="#43556b" stroke-width="2.5" marker-end="url(#arrow)"><path d="M324 160H350"/><path d="M645 160H671"/></g>
+  <text x="34" y="260" font-size="21" font-weight="bold">A · Geschätzte Objektbelegung am Ghost-Übergang</text>
+  <rect x="34" y="282" width="932" height="124" rx="12" fill="#fff3d4" stroke="#b8994d"/>
+  <g font-size="17"><text x="54" y="315">348 reservierte Indizes + Spieler = 349</text><text x="54" y="341">Mit einem Quad-Drop: Schätzung = 350</text><text x="54" y="376" font-size="15">Ghost und Sound in beiden Fällen; nicht der gemeinsame DOS-Allokator.</text></g>
+  <rect x="646" y="295" width="300" height="32" rx="7" fill="#dff4e3" stroke="#539b62"/><rect x="646" y="333" width="300" height="32" rx="7" fill="#e1e9f1" stroke="#71859c"/>
+  <g font-size="16" font-weight="bold"><text x="659" y="316">Blast: 100Q → 60Q</text><text x="659" y="354">Kein Blast: 100Q → 100Q</text></g>
+  <text x="34" y="450" font-size="21" font-weight="bold">B · Tatsächlicher visueller Impact-Puffer</text>
+  <rect x="34" y="472" width="385" height="120" rx="12" fill="#e1e9f1" stroke="#71859c"/>
+  <rect x="565" y="472" width="401" height="120" rx="12" fill="#dceeff" stroke="#487eb2"/>
+  <g font-size="18" font-weight="bold"><text x="54" y="502">128 / 0 sichtbare Effekte</text><text x="585" y="502">128 / 2 sichtbare Effekte</text></g>
+  <g font-size="16"><text x="54" y="530">Vor der Sekundärwaffe</text><text x="54" y="556">Gleicher Flug, gleicher Gegner</text><text x="585" y="530">Slots 26, 27 im vollen FIFO recycelt</text><text x="585" y="556">Beide: 1 Abschuss · +100 Punkte</text></g>
+  <path d="M419 531H559" stroke="#43556b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="437" y="515" font-size="15" font-weight="bold">2 Blasts</text>
+  <text x="34" y="620" font-size="15">EXP-02 bleibt wirksam; visuelle Speicherung und radiale Spiellogik sind getrennt.</text>
+ </g>
+</svg>
