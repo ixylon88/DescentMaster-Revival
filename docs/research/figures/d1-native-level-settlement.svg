@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="740" viewBox="0 0 1160 740" role="img" aria-labelledby="title desc">
+  <title id="title">Geiselaufnahme, Abrechnung und Pilotenübergabe</title>
+  <desc id="desc">Die Geiselaufnahme bringt sofort Punkte und kann ein Extraleben auslösen. Nur ein erfolgreicher Ausgang schreibt die Geisel als gerettet gut. Bei gescheitertem Ausgang gehen Passagiere verloren; das letzte Leben führt ohne Bonus zu Game Over. Die neue Mine übernimmt den abgerechneten Piloten, nicht die alten Objektidentitäten.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0L8 3L0 6Z" fill="#435b6c"/></marker></defs>
+  <rect width="1160" height="740" rx="20" fill="#f7fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#153247" text-anchor="middle">
+    <text x="580" y="46" font-size="26" font-weight="bold">Geiseln, Levelbonus und neue Mine</text>
+    <text x="580" y="76" font-size="15">Synthetische Messung · Schwierigkeit 4 · Zeit in abgeschlossenen 60-Hz-Ticks</text>
+    <g stroke="#456579" stroke-width="1.5">
+      <rect x="370" y="101" width="420" height="84" rx="12" fill="#e1eff8"/>
+      <rect x="370" y="217" width="420" height="95" rx="12" fill="#e1f3e7"/>
+      <rect x="36" y="366" width="345" height="112" rx="12" fill="#d9f0e2"/>
+      <rect x="407" y="366" width="345" height="112" rx="12" fill="#fff0d4"/>
+      <rect x="779" y="366" width="345" height="112" rx="12" fill="#f6e3e3"/>
+      <rect x="90" y="520" width="980" height="93" rx="12" fill="#e1eff8"/>
+      <rect x="90" y="651" width="980" height="58" rx="12" fill="#f1edf8"/>
+    </g>
+    <g fill="none" stroke="#435b6c" stroke-width="2.4" marker-end="url(#arrow)">
+      <path d="M580 185V217"/><path d="M580 312V337H208V366"/><path d="M580 312V366"/><path d="M580 337H951V366"/>
+      <path d="M208 478V520"/><path d="M580 478V520"/><path d="M580 613V651"/>
+    </g>
+    <g font-size="17" font-weight="bold">
+      <text x="580" y="128">Eintritt: 49.000 Punkte · 1 / 3 Leben</text>
+      <text x="580" y="243">Aufnahme: +1.000 Punkte</text>
+      <text x="208" y="394">Normal / Geheim · Tick 61</text>
+      <text x="580" y="394">Fehlschlag · Tick 2044</text>
+      <text x="951" y="394">Letztes Leben · Tick 2044</text>
+      <text x="580" y="547">Abrechnung vor dem Besitzerwechsel</text>
+      <text x="580" y="675">Neue Mine: eigener Objektbestand und neue Eintrittsbasis</text>
+    </g>
+    <g font-size="15">
+      <text x="580" y="153">2 Geiselplatzierungen · 0 Passagiere</text>
+      <text x="580" y="173">Schild 125 · Energie 80</text>
+      <text x="580" y="269">50.000 Punkte · +1 Leben · 1 Passagier</text>
+      <text x="580" y="293">Normal/Geheim Tick 7 · Fehlläufe Tick 21</text>
+      <text x="208" y="422">1 Geisel kampagnenweit gerettet</text>
+      <text x="208" y="445">Bonus +12.250 → 62.250</text>
+      <text x="208" y="465">Normal 11 / Geheim −1</text>
+      <text x="580" y="422">−1 Leben · 0 Geiseln gerettet</text>
+      <text x="580" y="445">Schild + Energie auf null</text>
+      <text x="580" y="465">Skillbonus +1.500 → 51.500</text>
+      <text x="951" y="422">Separater Start: 48.000 / 1 Leben</text>
+      <text x="951" y="445">49.000 nach Aufnahme · 0 Leben</text>
+      <text x="951" y="465">Game Over: kein Bonus / keine Route</text>
+      <text x="580" y="572">Score, Leben, Inventar bleiben getrennt von Platzierungen und Passagieren.</text>
+      <text x="580" y="594">Finaler Schiffsbonus verwendet die Leben vor seiner Gutschrift, nicht danach.</text>
+      <text x="580" y="696">Energie / Schild mindestens 100 · Concussions mindestens 7 − d · lokale Geiselwerte zurückgesetzt</text>
+    </g>
+  </g>
+</svg>
