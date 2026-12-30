@@ -61,6 +61,8 @@ def normalize(data):
 
 def reference_sources(historical, reference):
     """Match the pinned build recipe for just the files used here."""
+    # git apply runs in a temporary working directory, not the caller cwd.
+    historical, reference = historical.resolve(), reference.resolve()
     verify_tree(historical, HISTORICAL)
     verify_tree(reference, REFERENCE)
     with tempfile.TemporaryDirectory(prefix="d1w-original-") as tmp:
