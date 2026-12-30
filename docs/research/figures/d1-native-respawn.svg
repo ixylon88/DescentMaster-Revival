@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="750" viewBox="0 0 1160 750" font-family="DejaVu Sans, sans-serif">
+  <title>Gewöhnlicher Respawn: dieselbe Mine und selektive Bereinigung</title>
+  <desc>DOS entfernt gewöhnliche Geschosse; der Win64-Messlauf erhält sie und ein altes Geschoss tötet den neuen Piloten erneut.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43566b"/></marker></defs>
+  <rect x="0" y="0" width="1160" height="750" fill="#f8fafc"/>
+  <g fill="#183249">
+    <text x="40" y="43" font-size="27" font-weight="bold">Neues Schiff, dieselbe Mine</text>
+    <text x="40" y="74" font-size="16">Intakter Reaktor · gewöhnlicher Einzelspielertod · Win64-Messung, DOS-Quellvergleich</text>
+  </g>
+  <g stroke-width="1.5" stroke="#71859d">
+    <rect x="40" y="100" width="520" height="154" rx="14" fill="#e0edf9"/>
+    <rect x="600" y="100" width="520" height="154" rx="14" fill="#e3f2e7"/>
+  </g>
+  <g fill="#183249" font-size="17">
+    <text x="58" y="129" font-weight="bold">Schiff: zurücksetzen</text>
+    <text x="58" y="158">100Q Schild und Energie, Basislaser, 3 Missiles</text>
+    <text x="58" y="185">Passagiere, alte Ausrüstung und Schiffscues weg</text>
+    <text x="58" y="212">ein Leben abbuchen, Startpose wiederherstellen</text>
+    <text x="618" y="129" font-weight="bold">Mine: erhalten / selektiv bereinigen</text>
+    <text x="618" y="158">Tür, Reaktor, Schlüsselbesitz, entfernte Geisel</text>
+    <text x="618" y="185">Objektidentitäten, Drops, Score, kumulative Zeit</text>
+    <text x="618" y="212">Fabrik deaktivieren; Leben und Kapazität behalten</text>
+  </g>
+  <g stroke="#71859d" stroke-width="1.5">
+    <rect x="40" y="277" width="520" height="102" rx="14" fill="#e3f2e7"/>
+    <rect x="600" y="277" width="520" height="102" rx="14" fill="#fff0df"/>
+  </g>
+  <g fill="#183249" font-size="16">
+    <text x="58" y="303" font-weight="bold">DOS: clear_transient_objects(0)</text>
+    <text x="58" y="330">Normale Waffen, Feuerbälle, Trümmer löschen</text>
+    <text x="58" y="355">Proximity-Bomben aus Waffenregel ausnehmen</text>
+    <text x="618" y="303" font-weight="bold">Win64 0.0.118-13: NewShip()</text>
+    <text x="618" y="330">7 normale Geschosse + 14 Impakte bleiben</text>
+    <text x="618" y="355">Proximity-Bombe bleibt (separater Lauf)</text>
+  </g>
+  <text x="40" y="418" fill="#183249" font-size="21" font-weight="bold">Gemessene Folge (60 Hz, Zeitachse nicht maßstäblich)</text>
+  <g stroke="#43566b" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M176 482H222"/><path d="M364 482H410"/><path d="M552 482H598"/><path d="M740 482H786"/><path d="M928 482H974"/>
+  </g>
+  <g stroke="#71859d" stroke-width="1.5">
+    <rect x="34" y="444" width="142" height="77" rx="10" fill="#f9e3e3"/>
+    <rect x="222" y="444" width="142" height="77" rx="10" fill="#fff0df"/>
+    <rect x="410" y="444" width="142" height="77" rx="10" fill="#e0edf9"/>
+    <rect x="598" y="444" width="142" height="77" rx="10" fill="#f9e3e3"/>
+    <rect x="786" y="444" width="142" height="77" rx="10" fill="#fff0df"/>
+    <rect x="974" y="444" width="142" height="77" rx="10" fill="#e0edf9"/>
+  </g>
+  <g fill="#183249" font-size="15" text-anchor="middle">
+    <text x="105" y="468" font-weight="bold">119</text><text x="105" y="490">Tod</text><text x="105" y="509">3 Leben</text>
+    <text x="293" y="468" font-weight="bold">240</text><text x="293" y="490">Explosion</text><text x="293" y="509">Ghost</text>
+    <text x="481" y="468" font-weight="bold">245</text><text x="481" y="490">Continue</text><text x="481" y="509">2 Leben</text>
+    <text x="669" y="468" font-weight="bold">256</text><text x="669" y="490">erneuter Tod</text><text x="669" y="509">altes Geschoss</text>
+    <text x="857" y="468" font-weight="bold">377</text><text x="857" y="490">Explosion</text><text x="857" y="509">Ghost</text>
+    <text x="1045" y="468" font-weight="bold">382</text><text x="1045" y="490">Continue</text><text x="1045" y="509">1 Leben</text>
+  </g>
+  <path d="M481 530V551H669V530" fill="none" stroke="#a34a32" stroke-width="2"/>
+  <text x="575" y="575" text-anchor="middle" fill="#8a3722" font-size="16" font-weight="bold">11 Ticks = 0,183 s · auch ohne neues gegnerisches Feuer</text>
+  <rect x="40" y="600" width="1080" height="110" rx="14" fill="#e7eef6" stroke="#71859d"/>
+  <g font-size="16" fill="#183249">
+    <text x="58" y="628" font-weight="bold">DIFF: getrennte Generationen, keine neue Mine</text>
+    <text x="58" y="654">Schiff neu · Mine bleibt · Score 50.123 · Eintritt 49.000 · Uhr läuft weiter · 11+1 frische Restores</text>
+    <text x="58" y="681">Während Tod kein Capture. Proximity-Bindung auch danach nicht zugelassen. Win64-Bug #258.</text>
+  </g>
+</svg>
