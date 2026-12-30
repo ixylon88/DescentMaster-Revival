@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="525" viewBox="0 0 960 525" role="img" aria-labelledby="title desc">
+  <title id="title">Kampagnenfortsetzung: drei notwendige logische Zustandsgruppen</title>
+  <desc id="desc">Eintrittsbasis, abgeschlossene Kampagne und aktive Mine werden gemeinsam validiert. Eine falsch rekonstruierte Basis verändert erst die Bonusabrechnung; fehlende Statistik verfälscht die Highscore-Zeile.</desc>
+  <defs><marker id="tip" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#28718b"/></marker></defs>
+  <rect x="1" y="1" width="958" height="523" rx="18" fill="#f5f8fc" stroke="#c8d6e0"/>
+  <g font-family="Arial, sans-serif" fill="#142a3b" text-anchor="middle">
+    <text x="480" y="34" font-size="22" font-weight="bold">Spätere Mine wiederherstellen und genau einmal abrechnen</text>
+    <g stroke="#6e9aaf" stroke-width="1.7" fill="#e6f4f9">
+      <rect x="35" y="57" width="274" height="94" rx="12"/><rect x="343" y="57" width="274" height="94" rx="12"/><rect x="651" y="57" width="274" height="94" rx="12"/>
+    </g>
+    <g font-size="17" font-weight="bold"><text x="172" y="82">B · Eintrittsbasis</text><text x="480" y="82">C · Kampagnenaggregat</text><text x="788" y="82">L · aktive Mine</text></g>
+    <g font-size="15"><text x="172" y="107">12.698 Eintrittspunkte</text><text x="172" y="129">1 Eintrittskill · Regeln / Mine</text><text x="480" y="107">61 Ticks · 1 / 1 Roboter</text><text x="480" y="129">1 / 2 Geiseln · Slot 10</text><text x="788" y="107">Tick 25 · 13.821 Punkte</text><text x="788" y="129">2 Kills · 1 Passagier</text></g>
+    <g fill="none" stroke="#28718b" stroke-width="2.3" marker-end="url(#tip)"><path d="M172 151 V178 H392"/><path d="M480 151 V175"/><path d="M788 151 V178 H568"/><path d="M480 228 V260"/><path d="M480 325 V353"/></g>
+    <rect x="390" y="177" width="180" height="51" rx="10" fill="#d5e9f1" stroke="#6e9aaf"/>
+    <text x="480" y="208" font-size="17" font-weight="bold">Gemeinsam prüfen</text>
+    <rect x="275" y="264" width="410" height="61" rx="11" fill="#e1eef4" stroke="#6e9aaf"/>
+    <text x="480" y="286" font-size="17" font-weight="bold">Fortsetzung bis Ausgang, Tick 61</text><text x="480" y="308" font-size="15">Ununterbrochen = korrekt wiederhergestellt</text>
+    <rect x="275" y="357" width="410" height="66" rx="11" fill="#d9efe3" stroke="#699b7f"/>
+    <text x="480" y="380" font-size="17" font-weight="bold">Bonus + Kampagnenbuchung</text><text x="480" y="403" font-size="15">25.396 Punkte · 100 % Abschussquote</text>
+    <rect x="35" y="357" width="216" height="66" rx="11" fill="#fce9d9" stroke="#c48e59"/>
+    <text x="143" y="380" font-size="16" font-weight="bold">B falsch: Score 0</text><text x="143" y="403" font-size="15">+19.100 Bonuspunkte</text>
+    <rect x="709" y="357" width="216" height="66" rx="11" fill="#fce9d9" stroke="#c48e59"/>
+    <text x="817" y="380" font-size="16" font-weight="bold">C fehlt</text><text x="817" y="403" font-size="15">200 % statt 100 %</text>
+    <path d="M251 390 H267 M709 390 H693" fill="none" stroke="#c48e59" stroke-width="2" stroke-dasharray="5 4"/>
+    <rect x="140" y="447" width="680" height="52" rx="10" fill="#fff" stroke="#c8d6e0"/>
+    <text x="480" y="468" font-size="15" font-weight="bold">Fluchtzeit getrennt: +748 Ticks (Kandidat #266)</text><text x="480" y="488" font-size="14">Synthetische Messung – keine Freigabe für ein Speicherformat</text>
+  </g>
+</svg>
