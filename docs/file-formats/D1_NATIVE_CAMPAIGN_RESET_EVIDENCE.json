@@ -1,0 +1,606 @@
+{
+  "repository": "ixylon88/Descent-Win64",
+  "revision": "8acd52752e614436f62d3a4d76a9c81d4ad20245",
+  "scope": "Portable core, abort and result pages, high-score screen and staged user file transaction across campaign reset",
+  "sources": [
+    "src/core/d1_bonus.cpp",
+    "src/core/d1_collision.cpp",
+    "src/core/d1_death.cpp",
+    "src/core/d1_death_effects.cpp",
+    "src/core/d1_doors.cpp",
+    "src/core/d1_doorway.cpp",
+    "src/core/d1_drops.cpp",
+    "src/core/d1_effects.cpp",
+    "src/core/d1_endlevel.cpp",
+    "src/core/d1_explosion.cpp",
+    "src/core/d1_fusion.cpp",
+    "src/core/d1_homing.cpp",
+    "src/core/d1_inventory.cpp",
+    "src/core/d1_laser.cpp",
+    "src/core/d1_matcen.cpp",
+    "src/core/d1_pickup_feedback.cpp",
+    "src/core/d1_pickups.cpp",
+    "src/core/d1_powerup_animation.cpp",
+    "src/core/d1_progression.cpp",
+    "src/core/d1_proximity.cpp",
+    "src/core/d1_reactor.cpp",
+    "src/core/d1_robot_ai.cpp",
+    "src/core/d1_robot_boss.cpp",
+    "src/core/d1_robot_cloak.cpp",
+    "src/core/d1_robot_contact.cpp",
+    "src/core/d1_robot_evasion.cpp",
+    "src/core/d1_robot_factory.cpp",
+    "src/core/d1_robot_fire.cpp",
+    "src/core/d1_robot_flee.cpp",
+    "src/core/d1_robot_hits.cpp",
+    "src/core/d1_robot_joints.cpp",
+    "src/core/d1_robot_offspring.cpp",
+    "src/core/d1_robot_path.cpp",
+    "src/core/d1_smart.cpp",
+    "src/core/d1_triggers.cpp",
+    "src/core/door_checkpoint.cpp",
+    "src/core/drop_checkpoint.cpp",
+    "src/core/effect_checkpoint.cpp",
+    "src/core/fixed_math.cpp",
+    "src/core/fixed_vector.cpp",
+    "src/core/flight_alignment.cpp",
+    "src/core/flight_checkpoint.cpp",
+    "src/core/flight_physics.cpp",
+    "src/core/flight_simulation.cpp",
+    "src/core/matcen_checkpoint.cpp",
+    "src/core/pilot_controls.cpp",
+    "src/core/reactor_checkpoint.cpp",
+    "src/core/robot_checkpoint.cpp",
+    "src/core/ship_movement.cpp",
+    "src/core/trigger_checkpoint.cpp"
+  ],
+  "blobs": [
+    {
+      "path": "CMakeLists.txt",
+      "sha": "a7c40750ec3317e903f735829209e51607249efe"
+    },
+    {
+      "path": "src/app/wall_action_report.h",
+      "sha": "64ce767102f0224e3f25fa4bc1adccc83e6c9d68"
+    },
+    {
+      "path": "src/core/d1_acos_table.h",
+      "sha": "33f290432ca90ae994f83d4fa9e25a5b5ece474d"
+    },
+    {
+      "path": "src/core/d1_bonus.cpp",
+      "sha": "44b45a3fc59b2af304f0f35dca73a37196a4f0e1"
+    },
+    {
+      "path": "src/core/d1_bonus.h",
+      "sha": "6887f743fc762fb8a3b6f4feb10d3b54f6435ede"
+    },
+    {
+      "path": "src/core/d1_collision.cpp",
+      "sha": "98c8033c6906f5e5f02b2b11d3760aca21d0a050"
+    },
+    {
+      "path": "src/core/d1_collision.h",
+      "sha": "64397873cc7af149bce00c53ac884d6e5db8d907"
+    },
+    {
+      "path": "src/core/d1_death_effects.cpp",
+      "sha": "668e1caf000ea829973aab86b7f09d080d96ff6d"
+    },
+    {
+      "path": "src/core/d1_death_effects.h",
+      "sha": "a69bdc7dfacd8b2a1eb9159065d48364de3507e2"
+    },
+    {
+      "path": "src/core/d1_death.cpp",
+      "sha": "5dbbba5629703c2d35558d907c22c10d2d8d8603"
+    },
+    {
+      "path": "src/core/d1_death.h",
+      "sha": "1c586b520b28a7e09d3655d19cbc33b692eb1a86"
+    },
+    {
+      "path": "src/core/d1_doors.cpp",
+      "sha": "129bb8b04c2ab4f22855420169781cc23e83d73b"
+    },
+    {
+      "path": "src/core/d1_doors.h",
+      "sha": "dd76bb356e5fc5af679c53deae72c2f9c1f1723e"
+    },
+    {
+      "path": "src/core/d1_doorway.cpp",
+      "sha": "6f288343912c869a5a3f49929292a1cd08c2dc78"
+    },
+    {
+      "path": "src/core/d1_doorway.h",
+      "sha": "c5d178cd8ab392003e39166066657a2309fffcb2"
+    },
+    {
+      "path": "src/core/d1_drops.cpp",
+      "sha": "d7f57b87197f49977784525b572f7d421a2085c2"
+    },
+    {
+      "path": "src/core/d1_effects.cpp",
+      "sha": "04831fcc06be810c70b4d2da62f135f23c19e1cc"
+    },
+    {
+      "path": "src/core/d1_effects.h",
+      "sha": "f5e3c42aaedaf811feadf4b38773e5a1be24fa78"
+    },
+    {
+      "path": "src/core/d1_endlevel.cpp",
+      "sha": "6c79cbca208c8d1612e28fd13821126a068d9246"
+    },
+    {
+      "path": "src/core/d1_endlevel.h",
+      "sha": "c0aecc2bdaa19a987888be6eebe3748598d22b6d"
+    },
+    {
+      "path": "src/core/d1_explosion.cpp",
+      "sha": "b279f1cdb44f49d06a12f5078475729a32d29179"
+    },
+    {
+      "path": "src/core/d1_explosion.h",
+      "sha": "503ab8a0cfaafc7a226578d2980ebdc87597001d"
+    },
+    {
+      "path": "src/core/d1_flash.h",
+      "sha": "41b8148a716b3b452faf2275c9ad312f1c8d6e2c"
+    },
+    {
+      "path": "src/core/d1_fusion.cpp",
+      "sha": "b973b51273124f99b829cbbad6c195c8ee27584a"
+    },
+    {
+      "path": "src/core/d1_fusion.h",
+      "sha": "89312afd3b52cb9039a3b628693164130fa08922"
+    },
+    {
+      "path": "src/core/d1_homing.cpp",
+      "sha": "ed597bfae13f918387524f09ee2bb453603d8ece"
+    },
+    {
+      "path": "src/core/d1_homing.h",
+      "sha": "28df91c35f9278b70b71fca9c69f2d7e27cbe08b"
+    },
+    {
+      "path": "src/core/d1_inventory.cpp",
+      "sha": "a6200703b495e04b627491635db446781cc23535"
+    },
+    {
+      "path": "src/core/d1_inventory.h",
+      "sha": "f32c07da2251976ba6d43afd64ed3399bde3dfd1"
+    },
+    {
+      "path": "src/core/d1_laser.cpp",
+      "sha": "0adbf98f55f17482107cb44ae8a0349903f866a5"
+    },
+    {
+      "path": "src/core/d1_laser.h",
+      "sha": "848870ffe4e74cf66abf36d81a2e3f53492d24ca"
+    },
+    {
+      "path": "src/core/d1_matcen.cpp",
+      "sha": "62f9f3aea3227132362453759247fd71ab85bbb8"
+    },
+    {
+      "path": "src/core/d1_matcen.h",
+      "sha": "d3011ac1340e9fbc0c8c7dfa8da6fdef89ad26ef"
+    },
+    {
+      "path": "src/core/d1_pickup_feedback.cpp",
+      "sha": "8b6e912b1a8e00ef8642b0180362a0107191dc65"
+    },
+    {
+      "path": "src/core/d1_pickups.cpp",
+      "sha": "b58f2bea60862dd1932161c7c4a72509866232d0"
+    },
+    {
+      "path": "src/core/d1_pickups.h",
+      "sha": "17dd71d1249dda361cb91024fd2c68f19c0194f3"
+    },
+    {
+      "path": "src/core/d1_powerup_animation.cpp",
+      "sha": "92e4d094568da16c8a8a1ac08660a01040ccdd54"
+    },
+    {
+      "path": "src/core/d1_powerup_animation.h",
+      "sha": "416085367ea53be63ddd8c279b5d5eccec1dfe19"
+    },
+    {
+      "path": "src/core/d1_progression.cpp",
+      "sha": "71d15301f07cbc6dbd20be5f8af8210eca6b04e9"
+    },
+    {
+      "path": "src/core/d1_progression.h",
+      "sha": "dc5db0afaf32118e861fa71d50952a9bafa09006"
+    },
+    {
+      "path": "src/core/d1_proximity.cpp",
+      "sha": "ed76936fe53233400b7eefcf2f5172f118c639d7"
+    },
+    {
+      "path": "src/core/d1_random.h",
+      "sha": "4e90ff9055b0da77512b0d8283ba208e0198855c"
+    },
+    {
+      "path": "src/core/d1_reactor.cpp",
+      "sha": "7e4369717366a47a9a0ea0c365ca4e546f31a5b9"
+    },
+    {
+      "path": "src/core/d1_reactor.h",
+      "sha": "7039d59134b286056c57819bde58e36358aa9a15"
+    },
+    {
+      "path": "src/core/d1_robot_ai.cpp",
+      "sha": "691488c4a58cfcfa3f6e20c7e0bb9c126f668666"
+    },
+    {
+      "path": "src/core/d1_robot_ai.h",
+      "sha": "187147ac3875cb62adfbba66ce75845e11d81d59"
+    },
+    {
+      "path": "src/core/d1_robot_boss.cpp",
+      "sha": "2dcff46fa5636a4ad2ed51bf742e7b5ed660b58e"
+    },
+    {
+      "path": "src/core/d1_robot_boss.h",
+      "sha": "65896ec2222753f53e4a0999ee96a061e1640650"
+    },
+    {
+      "path": "src/core/d1_robot_cloak.cpp",
+      "sha": "626fa7fa4db8646586e499e0dbed9cde4ec0da96"
+    },
+    {
+      "path": "src/core/d1_robot_contact.cpp",
+      "sha": "7b4d49d1594d478b97906e4754514a7190fcff82"
+    },
+    {
+      "path": "src/core/d1_robot_evasion.cpp",
+      "sha": "908fc75e638ce83b53fb1428f5e4178dbb5fdf22"
+    },
+    {
+      "path": "src/core/d1_robot_factory.cpp",
+      "sha": "4d64a76afa31b1046b7e84b022cdadced0fb002a"
+    },
+    {
+      "path": "src/core/d1_robot_fire.cpp",
+      "sha": "adb33b11f3c17be6a5173b8e9abc91aa19048d0b"
+    },
+    {
+      "path": "src/core/d1_robot_flee.cpp",
+      "sha": "b3c7d2d325faa49496ccdce370e4672536d2ce70"
+    },
+    {
+      "path": "src/core/d1_robot_hits.cpp",
+      "sha": "a6d242127184d8d6b9df02fcd2976c7358169428"
+    },
+    {
+      "path": "src/core/d1_robot_joints.cpp",
+      "sha": "fb0938dde1ca790ed77831d2230aa5f867961bab"
+    },
+    {
+      "path": "src/core/d1_robot_joints.h",
+      "sha": "bb1b27c71dda9799df5fd1b9c0811039cd71fb83"
+    },
+    {
+      "path": "src/core/d1_robot_offspring.cpp",
+      "sha": "f17670af9b809f7bf896e2a113c6e4f66b60646f"
+    },
+    {
+      "path": "src/core/d1_robot_offspring.h",
+      "sha": "00617693c30a4d44155536b15871882388e97e74"
+    },
+    {
+      "path": "src/core/d1_robot_path.cpp",
+      "sha": "ff124670ba959cdb5830e53c1ce29025e7295d47"
+    },
+    {
+      "path": "src/core/d1_sine_table.h",
+      "sha": "631db762bacf6e826ea372e556d750cc47969740"
+    },
+    {
+      "path": "src/core/d1_smart.cpp",
+      "sha": "42f56e716b47b171618da8c687caf9d20297ff86"
+    },
+    {
+      "path": "src/core/d1_triggers.cpp",
+      "sha": "0500c528692997380f1ea5f55ee6a21e8a4b85d3"
+    },
+    {
+      "path": "src/core/d1_triggers.h",
+      "sha": "b085c3727da1affe43cb820aa00aaeb4cdb25521"
+    },
+    {
+      "path": "src/core/door_checkpoint.cpp",
+      "sha": "c945d03c8c2986466b9e5e3d3ddcb7d07e455c3a"
+    },
+    {
+      "path": "src/core/drop_checkpoint.cpp",
+      "sha": "6bc07000fa7c75378ae2d6006ad98f6ae646d5dc"
+    },
+    {
+      "path": "src/core/effect_checkpoint.cpp",
+      "sha": "75df5a1799f239a2a2d2f5909c793bb11b9606e6"
+    },
+    {
+      "path": "src/core/fixed_math.cpp",
+      "sha": "00554fa155416c9183ba90adc075ea83abeb18e7"
+    },
+    {
+      "path": "src/core/fixed_math.h",
+      "sha": "7cc4cddd17197cab171267545ed0aa797bb7c921"
+    },
+    {
+      "path": "src/core/fixed_vector.cpp",
+      "sha": "7aed203e8d97da058c2d2cb9e6201fe5bf5b8060"
+    },
+    {
+      "path": "src/core/fixed_vector.h",
+      "sha": "0ef4ef819289c8c82c0eb41999b8d9986dba3376"
+    },
+    {
+      "path": "src/core/flight_alignment.cpp",
+      "sha": "78bd29b87bcb92172db456bf5fbc176c11452a4d"
+    },
+    {
+      "path": "src/core/flight_alignment.h",
+      "sha": "75bac4290e3867e6ab97e27dc951df6ed6ecd1a4"
+    },
+    {
+      "path": "src/core/flight_checkpoint.cpp",
+      "sha": "a92f6a979f56ab1af0bbde7284e57ea6e2f14383"
+    },
+    {
+      "path": "src/core/flight_checkpoint.h",
+      "sha": "4f9e69b61603c94d910ea3f1d23cd8f0efd0ed5d"
+    },
+    {
+      "path": "src/core/flight_physics.cpp",
+      "sha": "d42ef7c248dd72f27e46a524b41cf15ce9ad3f33"
+    },
+    {
+      "path": "src/core/flight_physics.h",
+      "sha": "5d6a1e653c3d2c3c49a1e658195061fc5e8c0762"
+    },
+    {
+      "path": "src/core/flight_simulation.cpp",
+      "sha": "01e398b57636632aac3a0e1758a11ea93083fbd8"
+    },
+    {
+      "path": "src/core/flight_simulation.h",
+      "sha": "8c99a2d3c37c32df1a443b39552db5a5604f9d43"
+    },
+    {
+      "path": "src/core/matcen_checkpoint.cpp",
+      "sha": "4219beac6d4576fed56a29c37e11428d23704248"
+    },
+    {
+      "path": "src/core/menu_commands.h",
+      "sha": "5114805ffcf49efb7bcf78b3e194a526eb6aded1"
+    },
+    {
+      "path": "src/core/menu_input.h",
+      "sha": "807fb25e336a82deadb4b16c5dd9c3aa8eb5fa3b"
+    },
+    {
+      "path": "src/core/pilot_controls.cpp",
+      "sha": "47e3c357dc2526a050af317381987c5534286f8f"
+    },
+    {
+      "path": "src/core/pilot_controls.h",
+      "sha": "8f555b7b35b12d8159105be79229e0ac279a8b5b"
+    },
+    {
+      "path": "src/core/reactor_checkpoint.cpp",
+      "sha": "e515f80fc741b3255ff97462d6c4dfc3edcc4c35"
+    },
+    {
+      "path": "src/core/robot_checkpoint.cpp",
+      "sha": "180008969352dc921bb2e3ef3fafd516887b5048"
+    },
+    {
+      "path": "src/core/ship_movement.cpp",
+      "sha": "3804d041a273b08ecbccad7e1d948950039ac927"
+    },
+    {
+      "path": "src/core/ship_movement.h",
+      "sha": "9ecae8a2c8da88f0e03526934a514c379b240b3c"
+    },
+    {
+      "path": "src/core/trigger_checkpoint.cpp",
+      "sha": "cd66cbca358a6d1a9230e107754047eba4f8e437"
+    },
+    {
+      "path": "src/formats/byte_reader.h",
+      "sha": "85d5a1199e16f2ef29e864fdc76766e1f295e7cd"
+    },
+    {
+      "path": "src/formats/d1_effect_clips.h",
+      "sha": "bb27f2341e3d3f7938043aeb4dc605542f8fb680"
+    },
+    {
+      "path": "src/formats/d1_high_scores.cpp",
+      "sha": "cccec43fb6b70954981b78ffaf000934bfee6a33"
+    },
+    {
+      "path": "src/formats/d1_high_scores.h",
+      "sha": "a093e9d310484fe47afbe8763243f04d5afc6678"
+    },
+    {
+      "path": "src/formats/d1_lasers.h",
+      "sha": "4f9fb6f4c24db14612d618ad9398110f231164cf"
+    },
+    {
+      "path": "src/formats/d1_level.h",
+      "sha": "63a26b41f960ea742bbc45c7701fbcc7a66279ab"
+    },
+    {
+      "path": "src/formats/d1_menu.h",
+      "sha": "fe8105063af2ba2e53239edbed743944d01f96df"
+    },
+    {
+      "path": "src/formats/d1_models.h",
+      "sha": "5282c077dc5d5d5b26bece51bfd60fdd204a1232"
+    },
+    {
+      "path": "src/formats/d1_objects.h",
+      "sha": "5ca2c79a89071923eb28f3284c5fd86af58c2cb5"
+    },
+    {
+      "path": "src/formats/d1_pig_tables.h",
+      "sha": "804fb8e13f4a754486b0afca971475453e142684"
+    },
+    {
+      "path": "src/formats/d1_pilots.h",
+      "sha": "224f0ea846d6c19f318451d59729ce56d1ac39b9"
+    },
+    {
+      "path": "src/formats/d1_powerups.h",
+      "sha": "630e2d3e91bd8c02584e76a4cde2cab34523a205"
+    },
+    {
+      "path": "src/formats/d1_ship.h",
+      "sha": "00b105640061d6c12927c2abc0ee2d71ec80fb2b"
+    },
+    {
+      "path": "src/formats/d1_textures.cpp",
+      "sha": "b184dc43aab775a08c8aabeb2d85563be7caf0e2"
+    },
+    {
+      "path": "src/formats/d1_textures.h",
+      "sha": "e571db4d78f992dfaec9887e1bd617c3dd9d67e2"
+    },
+    {
+      "path": "src/formats/d1_titles.h",
+      "sha": "b7d1fdd9ebf8c9e84c97520c1a0ecacae06b604d"
+    },
+    {
+      "path": "src/formats/d1_wall_clips.h",
+      "sha": "6f503803aa3fe64483b32bee19d52fe7bed26882"
+    },
+    {
+      "path": "src/formats/hog_archive.h",
+      "sha": "43140c96a5f8f7f24fd3ab511e5e31ebdc1b5782"
+    },
+    {
+      "path": "src/formats/user_file.cpp",
+      "sha": "edad3476ab58aa3d4348f67876a0cee45b1639a2"
+    },
+    {
+      "path": "src/formats/user_file.h",
+      "sha": "235611e123a3c95ffa081a7fab6468fa38427132"
+    },
+    {
+      "path": "src/renderer/render_types.h",
+      "sha": "2093b44c9ad57ceb2f11471942fb80df3409fa82"
+    },
+    {
+      "path": "src/scene/control_editor.h",
+      "sha": "a3e05ff429bb4162f5562b42af1813d43aba76af"
+    },
+    {
+      "path": "src/scene/d1_detail.h",
+      "sha": "548bd93efaa94f1ece4e83c0087ccd234505e802"
+    },
+    {
+      "path": "src/scene/d1_material.h",
+      "sha": "04e8d2ce64aa0a94515a3dc1311125138bb834eb"
+    },
+    {
+      "path": "src/scene/high_scores.cpp",
+      "sha": "630c320fcc919616104fbb2bcecdbecede7d738c"
+    },
+    {
+      "path": "src/scene/high_scores.h",
+      "sha": "72a1fca2d0d79904e4373560e8904f00de43432d"
+    },
+    {
+      "path": "src/scene/level_results.cpp",
+      "sha": "92d98ee87fb39e5da7e3dc2319bb863a712c6502"
+    },
+    {
+      "path": "src/scene/level_results.h",
+      "sha": "918b63a2bda58ac3985e0db92333c2d061180d6d"
+    },
+    {
+      "path": "src/scene/main_menu.cpp",
+      "sha": "8b82fa6d7de0e85da343d15f4e65209571ac1920"
+    },
+    {
+      "path": "src/scene/main_menu.h",
+      "sha": "63ef6c002836a30c13f583a46302074438d1a4fd"
+    },
+    {
+      "path": "src/scene/menu_page.cpp",
+      "sha": "0865aab4e71d9a596d9883277ddebfdbae98dfc8"
+    },
+    {
+      "path": "src/scene/menu_page.h",
+      "sha": "e730c642729029c42d8c60268cf6585cbba831db"
+    },
+    {
+      "path": "src/scene/movement_report.h",
+      "sha": "41198d24c019f9e8b012766834a8b8e530d521d7"
+    },
+    {
+      "path": "src/scene/pilots.h",
+      "sha": "f2b7888323d993f605af3f100b4fc06434d0dff5"
+    },
+    {
+      "path": "src/scene/preferences.h",
+      "sha": "5a0263aff2654526db39a99ac67f1d85afcfce03"
+    },
+    {
+      "path": "src/scene/titles.h",
+      "sha": "354af00653d04b2ae998030edc1cc00c49ca612b"
+    },
+    {
+      "path": "tests/collision_fixtures.h",
+      "sha": "85f59a58d791c275d4e591fe2d4fd99549f386ed"
+    }
+  ],
+  "scene_sources": [
+    "src/scene/high_scores.cpp",
+    "src/scene/level_results.cpp",
+    "src/scene/main_menu.cpp",
+    "src/scene/menu_page.cpp"
+  ],
+  "scene_headers": [
+    "src/core/menu_commands.h",
+    "src/core/menu_input.h",
+    "src/formats/byte_reader.h",
+    "src/formats/d1_effect_clips.h",
+    "src/formats/d1_high_scores.h",
+    "src/formats/d1_lasers.h",
+    "src/formats/d1_level.h",
+    "src/formats/d1_menu.h",
+    "src/formats/d1_models.h",
+    "src/formats/d1_objects.h",
+    "src/formats/d1_pig_tables.h",
+    "src/formats/d1_pilots.h",
+    "src/formats/d1_powerups.h",
+    "src/formats/d1_ship.h",
+    "src/formats/d1_textures.h",
+    "src/formats/d1_titles.h",
+    "src/formats/d1_wall_clips.h",
+    "src/formats/hog_archive.h",
+    "src/formats/user_file.h",
+    "src/renderer/render_types.h",
+    "src/scene/control_editor.h",
+    "src/scene/d1_detail.h",
+    "src/scene/d1_material.h",
+    "src/scene/high_scores.h",
+    "src/scene/level_results.h",
+    "src/scene/main_menu.h",
+    "src/scene/menu_page.h",
+    "src/scene/pilots.h",
+    "src/scene/preferences.h",
+    "src/scene/titles.h"
+  ],
+  "format_sources": [
+    "src/formats/d1_high_scores.cpp",
+    "src/formats/d1_textures.cpp",
+    "src/formats/user_file.cpp"
+  ]
+}
