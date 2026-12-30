@@ -30,21 +30,28 @@ def validate_manifest(manifest):
         raise ValueError("duplicate blob path")
     scene_sources = manifest.get("scene_sources", [])
     scene_headers = manifest.get("scene_headers", [])
-    if scene_sources not in ([], ["src/scene/high_scores.cpp"]):
+    campaign_scene = ["src/scene/high_scores.cpp", "src/scene/level_results.cpp",
+                      "src/scene/main_menu.cpp", "src/scene/menu_page.cpp"]
+    format_sources = manifest.get("format_sources", [])
+    campaign_formats = ["src/formats/d1_high_scores.cpp", "src/formats/d1_textures.cpp",
+                        "src/formats/user_file.cpp"]
+    if scene_sources not in ([], ["src/scene/high_scores.cpp"], campaign_scene):
         raise ValueError("unexpected scene implementation")
+    if format_sources != (campaign_formats if scene_sources == campaign_scene else []):
+        raise ValueError("unexpected format implementation")
     if len(scene_headers) != len(set(scene_headers)) or any(
             not re.fullmatch(r"src/(?:core|scene|formats|renderer)/[a-zA-Z0-9_]+\.h", p)
-            for p in scene_headers) or not set(scene_headers + scene_sources).issubset(paths):
+            for p in scene_headers) or not set(scene_headers + scene_sources + format_sources).issubset(paths):
         raise ValueError("unexpected scene header graph")
     for entry in manifest["blobs"]:
         path = entry["path"]
-        if not (path in scene_sources + scene_headers or path in {"CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h", "src/app/wall_action_report.h"}
+        if not (path in scene_sources + scene_headers + format_sources or path in {"CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h", "src/app/wall_action_report.h"}
                 or re.fullmatch(r"src/core/[a-zA-Z0-9_]+\.(?:cpp|h)", path)):
             raise ValueError("unexpected evidence path: " + path)
         if not re.fullmatch(r"[a-f0-9]{40}", entry["sha"]):
             raise ValueError("invalid Git blob ID")
     cpp = sorted(p for p in paths if p.endswith(".cpp"))
-    if cpp != sorted(manifest["sources"] + scene_sources) or not {
+    if cpp != sorted(manifest["sources"] + scene_sources + format_sources) or not {
             "CMakeLists.txt", "tests/collision_fixtures.h", "src/scene/movement_report.h",
             "src/app/wall_action_report.h"
             }.issubset(paths):
@@ -74,7 +81,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win-root", type=Path, required=True,
                         help="trusted Win64 checkout or complete source export at the recorded revision")
-    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss", "boss-lifecycle", "boss-exit", "settlement", "respawn", "respawn-ai", "campaign"), default="tick",
+    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss", "boss-lifecycle", "boss-exit", "settlement", "respawn", "respawn-ai", "campaign", "campaign-reset"), default="tick",
                         help="select the exact evidence series and its matching observer")
     parser.add_argument("--cxx", default="g++", help="GNU-compatible C++17 compiler")
     parser.add_argument("--jobs", type=int, default=4)
@@ -91,7 +98,8 @@ def run():
                  "settlement": MANIFEST.with_name("D1_NATIVE_BOSS_EXIT_EVIDENCE.json"),
                  "respawn": MANIFEST.with_name("D1_NATIVE_BOSS_EXIT_EVIDENCE.json"),
                  "respawn-ai": MANIFEST.with_name("D1_NATIVE_RESPAWN_AI_EVIDENCE.json"),
-                 "campaign": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_EVIDENCE.json")}
+                 "campaign": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_EVIDENCE.json"),
+                 "campaign-reset": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_RESET_EVIDENCE.json")}
     probes = {"tick": PROBE, "generated": PROBE.with_name("d1_native_generated_observer.cpp"),
               "offspring": PROBE.with_name("d1_native_offspring_observer.cpp"),
               "boss": PROBE.with_name("d1_native_boss_gate_observer.cpp"),
@@ -100,7 +108,8 @@ def run():
               "settlement": PROBE.with_name("d1_native_level_settlement_observer.cpp"),
               "respawn": PROBE.with_name("d1_native_respawn_observer.cpp"),
               "respawn-ai": PROBE.with_name("d1_native_respawn_ai_observer.cpp"),
-              "campaign": PROBE.with_name("d1_native_campaign_observer.cpp")}
+              "campaign": PROBE.with_name("d1_native_campaign_observer.cpp"),
+              "campaign-reset": PROBE.with_name("d1_native_campaign_reset_observer.cpp")}
     manifest_path, probe_path = manifests[args.series], probes[args.series]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(manifest)
@@ -113,14 +122,14 @@ def run():
             return
         flags = ["-std=c++17", "-O2", "-I", str(copied / "src"), "-I", str(copied / "tests")]
         if manifest.get("scene_sources"):
-            # Retain actual ScoreProgress functions, not unrelated menu rendering.
+            # Retain selected native scene/format functions, not unrelated owners.
             flags += ["-ffunction-sections", "-fdata-sections"]
         if args.sanitize:
             flags += ["-fsanitize=undefined", "-fno-sanitize-recover=all"]
         subprocess.run([args.cxx, "--version"], check=True)
         probe = root / "probe.cpp"
         probe.write_bytes(probe_path.read_bytes())
-        sources = [copied / p for p in manifest["sources"] + manifest.get("scene_sources", [])] + [probe]
+        sources = [copied / p for p in manifest["sources"] + manifest.get("scene_sources", []) + manifest.get("format_sources", [])] + [probe]
 
         def compile_one(pair):
             index, source = pair
