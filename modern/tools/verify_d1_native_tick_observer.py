@@ -81,7 +81,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win-root", type=Path, required=True,
                         help="trusted Win64 checkout or complete source export at the recorded revision")
-    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss", "boss-lifecycle", "boss-exit", "settlement", "respawn", "respawn-ai", "campaign", "campaign-reset"), default="tick",
+    parser.add_argument("--series", choices=("tick", "generated", "offspring", "boss", "boss-lifecycle", "boss-exit", "settlement", "respawn", "respawn-ai", "campaign", "campaign-reset", "campaign-resume-dev", "campaign-resume-candidate"), default="tick",
                         help="select the exact evidence series and its matching observer")
     parser.add_argument("--cxx", default="g++", help="GNU-compatible C++17 compiler")
     parser.add_argument("--jobs", type=int, default=4)
@@ -99,7 +99,9 @@ def run():
                  "respawn": MANIFEST.with_name("D1_NATIVE_BOSS_EXIT_EVIDENCE.json"),
                  "respawn-ai": MANIFEST.with_name("D1_NATIVE_RESPAWN_AI_EVIDENCE.json"),
                  "campaign": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_EVIDENCE.json"),
-                 "campaign-reset": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_RESET_EVIDENCE.json")}
+                 "campaign-reset": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_RESET_EVIDENCE.json"),
+                 "campaign-resume-dev": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_RESUME_DEV_EVIDENCE.json"),
+                 "campaign-resume-candidate": MANIFEST.with_name("D1_NATIVE_CAMPAIGN_RESUME_CANDIDATE_EVIDENCE.json")}
     probes = {"tick": PROBE, "generated": PROBE.with_name("d1_native_generated_observer.cpp"),
               "offspring": PROBE.with_name("d1_native_offspring_observer.cpp"),
               "boss": PROBE.with_name("d1_native_boss_gate_observer.cpp"),
@@ -109,7 +111,9 @@ def run():
               "respawn": PROBE.with_name("d1_native_respawn_observer.cpp"),
               "respawn-ai": PROBE.with_name("d1_native_respawn_ai_observer.cpp"),
               "campaign": PROBE.with_name("d1_native_campaign_observer.cpp"),
-              "campaign-reset": PROBE.with_name("d1_native_campaign_reset_observer.cpp")}
+              "campaign-reset": PROBE.with_name("d1_native_campaign_reset_observer.cpp"),
+              "campaign-resume-dev": PROBE.with_name("d1_native_campaign_resume_observer.cpp"),
+              "campaign-resume-candidate": PROBE.with_name("d1_native_campaign_resume_observer.cpp")}
     manifest_path, probe_path = manifests[args.series], probes[args.series]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     validate_manifest(manifest)
@@ -121,6 +125,8 @@ def run():
         if args.check_only:
             return
         flags = ["-std=c++17", "-O2", "-I", str(copied / "src"), "-I", str(copied / "tests")]
+        if args.series == "campaign-resume-candidate":
+            flags += ["-DPROBE_COMMIT_SCORE"]
         if manifest.get("scene_sources"):
             # Retain selected native scene/format functions, not unrelated owners.
             flags += ["-ffunction-sections", "-fdata-sections"]
