@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="575" viewBox="0 0 920 575">
+  <title>R2a: ein neues Schiff in derselben Mine</title>
+  <desc>Die Zweige A ohne Laden und B nach echtem Neustart nutzen denselben Spielstand. Nach genau einem Tod und Bestätigung wird das Schiff neu initialisiert, während Mine und Bilanz fortgeführt werden.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#41536b"/></marker></defs>
+  <rect width="920" height="575" rx="18" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c" font-size="16" text-anchor="middle">
+    <text x="460" y="35" font-size="24" font-weight="bold">R2a · Ein neues Schiff in derselben Mine</text>
+    <rect x="260" y="55" width="400" height="70" rx="12" fill="#dceaf8" stroke="#7097c0"/>
+    <text x="460" y="82" font-weight="bold">C · Gemeinsamer Originalspielstand</text>
+    <text x="460" y="105">Reaktor intakt · mindestens zwei Leben</text>
+    <g fill="none" stroke="#41536b" stroke-width="2.2" marker-end="url(#arrow)">
+      <path d="M380 125V140H230V155"/>
+      <path d="M540 125V140H690V155"/>
+      <path d="M230 218V247H370V260"/>
+      <path d="M690 218V247H550V260"/>
+      <path d="M460 326V347H230V365"/>
+      <path d="M460 347H690V365"/>
+    </g>
+    <rect x="65" y="155" width="330" height="63" rx="10" fill="#e0eefc" stroke="#7097c0"/>
+    <text x="230" y="181" font-weight="bold">A · Direkt weiterspielen</text><text x="230" y="202">C nicht erneut laden</text>
+    <rect x="525" y="155" width="330" height="63" rx="10" fill="#e0eefc" stroke="#7097c0"/>
+    <text x="690" y="181" font-weight="bold">B · Neustart + Restore</text><text x="690" y="202">Bytegleiche Kopie von C</text>
+    <rect x="260" y="260" width="400" height="66" rx="10" fill="#fff1d2" stroke="#c69a43"/>
+    <text x="460" y="285" font-weight="bold">Je Zweig: genau ein gewöhnlicher Tod</text><text x="460" y="307">Explosion abwarten, danach bestätigen</text>
+    <rect x="45" y="365" width="370" height="126" rx="12" fill="#e5f4e9" stroke="#6b9b78"/>
+    <text x="230" y="391" font-weight="bold">Schiff · neu</text>
+    <text x="230" y="416">100 Schild / Energie · Basiswaffen</text>
+    <text x="230" y="440">Geiseln an Bord, Tarnung, Quad → 0</text>
+    <text x="230" y="464">Leben: C − 1</text>
+    <rect x="505" y="365" width="370" height="126" rx="12" fill="#e0eefc" stroke="#7097c0"/>
+    <text x="690" y="391" font-weight="bold">Mine und Bilanz · fortgeführt</text>
+    <text x="690" y="416">Schlüssel, Eintrittsscore, Kills</text>
+    <text x="690" y="440">Reaktor intakt, positive Zeitdifferenz</text>
+    <text x="690" y="464">Kein erneutes Level-Laden</text>
+    <text x="460" y="524" font-size="15" font-weight="bold">R_A / R_B · unmittelbar nach Respawn speichern</text>
+    <text x="460" y="549" font-size="14">Stille Versuchsstrecke: Welt läuft weiter. Keine Behauptung identischer Ticks oder aller Objektzustände.</text>
+  </g>
+</svg>

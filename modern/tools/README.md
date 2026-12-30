@@ -4955,3 +4955,33 @@ were separately inspected, not OCR'd. The 79/3 resource counts are reported
 from a separate original-resource count, not rerun here. Actual retail
 execution occurred in the separate authorized session; this is offline
 validation. Private raw archives and individual fingerprints remain outside Git.
+
+### Registered DOS 1.5 ordinary respawn (R2a)
+
+[Protocol, source and limitations](../../docs/file-formats/D1_RETAIL_RESPAWN.md).
+Python 3 standard library only (locally Python 3.12.16); reuses
+`inspect_d1_layout.py`, `verify_d1_retail_bonus_pair.py` and
+`verify_d1_retail_normal_handoff.py`. No original resources or executable
+are distributed. Supply the original mine segment count independently;
+do not infer it from the test save and present inference as a resource oracle.
+
+```sh
+python3 modern/tools/verify_d1_retail_respawn.py --self-test
+python3 modern/tools/verify_d1_retail_respawn.py --archive "$PRIVATE_R2_ZIP" \
+    --level "$LEVEL" --difficulty "$DIFFICULTY" --segments "$SEGMENTS"
+# Or three explicitly supplied saves:
+python3 modern/tools/verify_d1_retail_respawn.py --common "$C" \
+    --a-respawn "$RA" --b-respawn "$RB" \
+    --level "$LEVEL" --difficulty "$DIFFICULTY" --segments "$SEGMENTS"
+# Optional repeated --retain-slot N for independently chosen untouched live slots.
+# Prior #353 archive calibration, not evidence of respawn:
+python3 modern/tools/verify_d1_retail_respawn.py --calibrate-handoff "$PRIVATE_R1_ZIP" \
+    --level 2 --difficulty 2
+```
+
+Expected self-test: positive, hour carry, 25 negative controls; archive
+positive and four negatives. Expected prior calibration: three mine-2
+destroyed flags 1 and two mine-3 flags 0, candidate counts 403 / 498.
+Actual R2a pending. Both branches must satisfy the quiet-case projections;
+a report and screenshots must still be reviewed separately. No writes
+to saves, no save admission, no execution of game or archive members.
