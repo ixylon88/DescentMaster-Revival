@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="490" viewBox="0 0 1000 490" role="img" aria-labelledby="title desc">
+<title id="title">Beobachteter Minenwechsel in beiden DOS-Läufen</title>
+<desc id="desc">Mine 2: 11530 Eintritt, 20530 Punkte vor Bonus; beide erhalten 4500. Mine 3: 25030 neue Eintrittsbasis, Gesamtroboter 182 und Geiseln 7, Kills insgesamt 24. Schilde und Energie erst nach Bonus auf 100.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="strokeWidth" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#32617b"/></marker></defs>
+<rect x="1" y="1" width="998" height="488" rx="18" fill="#f5f8fa" stroke="#b1c8d7"/>
+<g font-family="Arial,sans-serif" fill="#17364b" text-anchor="middle" font-size="17">
+<text x="500" y="36" font-size="24" font-weight="bold">Mine 2 → Mine 3 · beide Original-DOS-Läufe</text>
+<rect x="220" y="55" width="560" height="75" rx="12" fill="#e2edf4" stroke="#9dbcd0"/>
+<text x="500" y="78" font-weight="bold">Gemeinsamer Spielstand · Hotshot</text><text x="500" y="102">Eintritt 11.530 · laufender Score 20.530 · 1 Leben</text><text x="500" y="122" font-size="15">0,9344 Schild · 0 Energie · 24 Kills gesamt</text>
+<g stroke="#32617b" stroke-width="2.5" fill="none" marker-end="url(#arr)"><path d="M500 130 V145 H250 V161"/><path d="M500 130 V145 H750 V161"/></g>
+<rect x="42" y="164" width="416" height="76" rx="12" fill="#e1f2e7" stroke="#9fc4ac"/>
+<rect x="542" y="164" width="416" height="76" rx="12" fill="#e2edf4" stroke="#9dbcd0"/>
+<text x="250" y="187" font-weight="bold">A · ohne erneutes Laden</text><text x="250" y="210">9.000 Minenpunkte × ½ = 4.500</text><text x="250" y="230" font-weight="bold">Endscore 25.030</text>
+<text x="750" y="187" font-weight="bold">B · nach Prozessneustart laden</text><text x="750" y="210">9.000 Minenpunkte × ½ = 4.500</text><text x="750" y="230" font-weight="bold">Endscore 25.030</text>
+<g stroke="#32617b" stroke-width="2.5" fill="none" marker-end="url(#arr)"><path d="M250 240 V254 H500 V272"/><path d="M750 240 V254 H500 V272"/></g>
+<rect x="48" y="275" width="904" height="150" rx="13" fill="#e1f2e7" stroke="#9fc4ac"/>
+<text x="500" y="303" font-size="20" font-weight="bold">Mine 3 · neuer Eintrittsscore = 25.030</text>
+<path d="M500 315 V410" stroke="#9fc4ac" stroke-width="1.5"/>
+<text x="270" y="333" font-weight="bold">Kampagnenbilanz</text><text x="270" y="355">Kills: 24 + 0 = 24</text><text x="270" y="377">Roboter: 103 + 79 = 182</text><text x="270" y="399">Geiseln: 4 + 3 = 7</text>
+<text x="730" y="333" font-weight="bold">Neuer lokaler Zustand</text><text x="730" y="355">Schilde / Energie: 100 / 100</text><text x="730" y="377">Concussion: 0 → 5 · Leben: 1</text><text x="730" y="399">Lokale Kills: 0 · Schlüssel: 0</text>
+<text x="500" y="453" font-size="15" fill="#455e70">Bonusbilder byteidentisch · Zeitwerte je Lauf unterschiedlich · kein exakter Tickvergleich</text>
+<text x="500" y="475" font-size="14" fill="#455e70">Vorliegende Originalaufnahmen und Speicherpräfixe unabhängig ausgewertet.</text>
+</g></svg>
