@@ -4861,3 +4861,29 @@ inkscape docs/research/figures/d1-visibility-minimal-caller-observer.svg --expor
 Local PASS: 49 observation-v1 controls; Inkscape 1.4 render/inspection.
 No local DOS or real-mission run, save-format change, complete
 v1 export or global non-interference claim.
+
+### Historical DOS witness readiness and path handling
+
+[Prioritized runtime comparison protocol](../../docs/file-formats/D1_HISTORICAL_RUNTIME_PRIORITIES.md).
+The host/staging verifier `verify_d1_dos_ai_witness.py` accepts exact
+historical and reference input roots, either absolute or relative to the
+invocation directory. `reference_sources` in `prepare_d1_dos_ai_witness.py`
+resolves roots before `git apply` changes into a temporary directory.
+The host verifier compares relative-root and absolute-root normalized
+bytes for same-volume paths. Use the exact raw source blobs from
+historical `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1` and reference
+`dc623d634c5f53f3d0a6b959f19ba69cf97fa3ac` as before:
+
+```sh
+python3 modern/tools/verify_d1_dos_ai_witness.py --historical "$HISTORICAL" --reference "$REFERENCE"
+python3 modern/tools/verify_d1_dos_ai_witness.py --historical relative/historical --reference relative/reference
+```
+
+Both absolute and relative invocations passed in Debian 13 x86-64 with
+Python 3.12.16, GCC 14.2.0 and Git 2.56.1: 14 exact input blobs, 3 staged
+modules, 10 optimized/UBSan native adapter/decoder scenarios, 10
+truncation and 10 no-overwrite tests each. No Watcom or DOSBox available
+locally; target ABI/build/runtime remain deferred in
+[Descent #50](https://github.com/ixylon88/Descent/issues/50). The private
+runner still uses its original pinned public tool revision and absolute
+paths; the path correction does not change diagnostic C or trace format.

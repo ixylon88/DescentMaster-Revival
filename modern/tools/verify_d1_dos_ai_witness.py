@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate a prospective DOS boundary trace, or run independent host/staging tests."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -184,6 +185,14 @@ int main(int argc, char **argv)
 
 def test(historical, reference, cc):
     sources = prep.reference_sources(historical, reference)
+    # Regression: git apply changes cwd internally. Relative roots must give
+    # the same normalized source bytes as absolute roots (same-volume paths).
+    try:
+        relative = tuple(Path(os.path.relpath(root)) for root in (historical, reference))
+    except ValueError:  # Windows paths on different drives cannot be relative.
+        relative = None
+    if relative is not None:
+        require(prep.reference_sources(*relative) == sources, "relative source roots differ")
     overlay = prep.instrument(sources)
     require(set(overlay) == set(prep.SOURCES), "overlay changed unexpected files")
     # Input blob identities before/after; only the private temporary copy changed.
