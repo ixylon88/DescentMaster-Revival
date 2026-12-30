@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660" role="img" aria-labelledby="title desc">
+  <title id="title">Kampagnenreset und Highscore-Gutschrift</title>
+  <desc id="desc">Nein oder Escape setzt die laufende Mine fort. Ja verwirft den Lauf ohne Highscore. Ein Minenreset erhält den Eintrittsscore, New Game setzt das Kampagnenaggregat zurück. Ein bestätigter terminaler Ranglistenplatz wird separat einmal gespeichert.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker></defs>
+  <rect width="1000" height="660" rx="18" fill="#f8fafc"/>
+  <g font-family="sans-serif" fill="#172b47">
+    <text x="34" y="40" font-size="24" font-weight="bold">Kampagne, Mine und Bestenliste sind getrennte Besitzer</text>
+    <text x="34" y="65" font-size="15">Kontrollierter nativer Lauf · Abbruch und Rücksetzung · keine Originalspieldaten</text>
+    <rect x="34" y="94" width="296" height="100" rx="12" fill="#e0f2fe" stroke="#3b82a0" stroke-width="1.5"/>
+    <text x="50" y="118" font-size="17" font-weight="bold">Aktive Mine nach Levelwechsel</text>
+    <text x="50" y="145" font-size="15">13.623 Punkte · Tick 90</text>
+    <text x="50" y="168" font-size="15">61 Kampagnen-Ticks verbucht</text>
+    <path d="M330 144H366" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M480 92L590 144L480 196L370 144Z" fill="#fef3c7" stroke="#c49b31" stroke-width="1.5"/>
+    <text x="480" y="138" font-size="17" text-anchor="middle" font-weight="bold">Abbruch</text>
+    <text x="480" y="158" font-size="15" text-anchor="middle">bestätigen?</text>
+    <path d="M590 144H631" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="601" y="133" font-size="14">Ja</text>
+    <rect x="636" y="94" width="330" height="100" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="652" y="118" font-size="17" font-weight="bold">Lauf verlassen</text>
+    <text x="652" y="145" font-size="15">Keine neue Kampagnenbuchung</text>
+    <text x="652" y="168" font-size="15">Keine Highscore-Speicherung</text>
+    <path d="M480 196V221H182V194" stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <text x="265" y="213" font-size="14">Nein / Escape → gleiche Mine</text>
+    <g fill="#e0f2fe" stroke="#3b82a0" stroke-width="1.5">
+      <rect x="34" y="259" width="456" height="112" rx="12"/>
+      <rect x="510" y="259" width="456" height="112" rx="12"/>
+    </g>
+    <g font-size="17" font-weight="bold"><text x="50" y="285">Kontrollvariante: Diagnose-Minenreset</text><text x="526" y="285">Neue Kampagne</text></g>
+    <g font-size="15"><text x="50" y="312">Eintrittsbasis: 12.500 Punkte · lokaler Tick 0</text><text x="50" y="335">Vorher verbuchte 61 Ticks bleiben</text>
+      <text x="526" y="312">Neuer Pilot: 0 Punkte · 3 Leben · lokaler Tick 0</text><text x="526" y="335">Kampagnenaggregat: 0 · Profil/Highscore bleiben</text></g>
+    <text x="34" y="405" font-size="20" font-weight="bold">Separater terminaler Ablauf (Finale / Game Over)</text>
+    <g fill="#dcfce7" stroke="#5b9c68" stroke-width="1.5">
+      <rect x="34" y="426" width="272" height="116" rx="12"/>
+      <rect x="364" y="426" width="272" height="116" rx="12"/>
+      <rect x="694" y="426" width="272" height="116" rx="12"/>
+    </g>
+    <g font-size="17" font-weight="bold"><text x="50" y="452">Ergebnis</text><text x="380" y="452">Platzierter Score</text><text x="710" y="452">Dateitransaktion</text></g>
+    <g font-size="15">
+      <text x="50" y="478">Finaler Bonus einmal</text><text x="50" y="500">Game Over: kein Bonus</text><text x="50" y="522">Kampagnenbuchung einmal</text>
+      <text x="380" y="478">Bestätigung erforderlich</text><text x="380" y="500">Ein TakeSave-Impuls</text><text x="380" y="522">Nicht platziert: nur Anzeige</text>
+      <text x="710" y="478">294 Bytes geprüft</text><text x="710" y="500">Staging und Aktivierung</text><text x="710" y="522">Kein doppeltes Save</text>
+    </g>
+    <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M306 485H359"/><path d="M636 485H689"/></g>
+    <rect x="34" y="562" width="932" height="70" rx="12" fill="#fff1e0" stroke="#c27c35" stroke-width="1.5"/>
+    <text x="50" y="588" font-size="16" font-weight="bold">Dateifehler: neun ungültige Ursprungsdateien blieben byteidentisch</text>
+    <text x="50" y="610" font-size="15">Abbruch oder New Game löscht nie die bestehende Rangliste; expliziter Reset ist separat.</text>
+  </g>
+</svg>
