@@ -4887,3 +4887,24 @@ locally; target ABI/build/runtime remain deferred in
 [Descent #50](https://github.com/ixylon88/Descent/issues/50). The private
 runner still uses its original pinned public tool revision and absolute
 paths; the path correction does not change diagnostic C or trace format.
+
+### Retail D1 final-mine bonus pair (private evidence)
+
+[Protocol and observed values](../../docs/file-formats/D1_RETAIL_BONUS_PAIR.md).
+`verify_d1_retail_bonus_pair.py` reads the supplied private ZIP directly, checks
+its ten member digests and optional three individual-file copies, and compares
+three bounded Registered v7 player prefixes against the transcribed result
+screens and source-derived arithmetic. It never extracts or executes archive
+contents or writes the saves. Not a complete structure/resource validator.
+
+```sh
+python3 modern/tools/verify_d1_retail_bonus_pair.py --self-test
+python3 modern/tools/verify_d1_retail_bonus_pair.py --archive "$PAIR_ZIP" \
+  --standalone-save "$COMMON_SAVE" --standalone-a "$IMAGE_A" --standalone-b "$IMAGE_B"
+```
+
+Python 3.12.16: positive synthetic bonus and seven bad-prefix control cases,
+private archive plus exact standalone copies and both bonus projections PASS;
+providing the A image as the common save is rejected. No DOS execution by
+this tool. The actual retail run is separately reported in the supplied
+private record. Private images/saves/archive stay outside Git.

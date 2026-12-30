@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="438" viewBox="0 0 960 438" role="img" aria-labelledby="title desc">
+  <title id="title">Original-DOS: Eintrittsscore bleibt beim Wiederherstellen erhalten</title>
+  <desc id="desc">Gemeinsamer Spielstand mit Eintrittsscore 60765 und Live-Score 106865. A wird direkt fortgesetzt, B neu geladen. Unterschiedliche Kampfpunkte führen zu unterschiedlichen, jeweils exakt berechneten Skillboni. Vorherige Kill- und Roboterwerte bleiben in beiden Kontrollspielständen unverändert rekonstruierbar.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L8 4.5 L0 9Z" fill="#286581"/></marker></defs>
+  <rect x="1" y="1" width="958" height="436" rx="18" fill="#f5f8fc" stroke="#bdcdd9"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" fill="#18334a">
+    <text x="480" y="33" font-size="23" font-weight="bold">Mine 27 · gespeicherter Eintrittsscore und echter Skillbonus</text>
+    <rect x="265" y="52" width="430" height="79" rx="12" fill="#e3edf4" stroke="#78a0b7"/>
+    <text x="480" y="76" font-size="18" font-weight="bold">Gemeinsamer Spielstand · Insane</text>
+    <text x="480" y="99" font-size="16">Eintritt 60.765 · aktuell 106.865</text><text x="480" y="119" font-size="14">145 Leben · zuvor verbuchte Statistik</text>
+    <g fill="none" stroke="#286581" stroke-width="2.3" marker-end="url(#arrow)"><path d="M480 131V149H248V170"/><path d="M480 131V149H712V170"/></g>
+    <rect x="34" y="171" width="428" height="143" rx="12" fill="#e6f4ec" stroke="#83ad94"/>
+    <rect x="498" y="171" width="428" height="143" rx="12" fill="#e7f0f8" stroke="#86a9c2"/>
+    <g font-size="18" font-weight="bold"><text x="248" y="196">A · ohne erneutes Laden</text><text x="712" y="196">B · nach Prozessneustart laden</text></g>
+    <g font-size="15"><text x="248" y="219">135.565 − 60.765 = 74.800</text><text x="712" y="219">126.565 − 60.765 = 65.800</text><text x="248" y="243">Skillbonus = 112.200</text><text x="712" y="243">Skillbonus = 98.700</text><text x="248" y="267">Bonus gesamt 3.620.075</text><text x="712" y="267">Bonus gesamt 3.709.325</text></g>
+    <g font-size="20" font-weight="bold"><text x="248" y="296">Endscore 3.755.640</text><text x="712" y="296">Endscore 3.835.890</text></g>
+    <g fill="none" stroke="#286581" stroke-width="2.3" marker-end="url(#arrow)"><path d="M248 314V330H428V345"/><path d="M712 314V330H532V345"/></g>
+    <rect x="177" y="346" width="606" height="64" rx="12" fill="#fff" stroke="#83ad94"/>
+    <text x="480" y="370" font-size="17" font-weight="bold">Beide Bonusrechnungen passen exakt zur Eintrittsbasis.</text><text x="480" y="392" font-size="14">Vorherige Statistik separat erhalten · unterschiedliche Kampfverläufe</text>
+    <text x="480" y="426" font-size="13" fill="#51697a">Abschlussbilder + Kontroll-Saves; keine identische Tickfolge oder vollständige Kampagne behauptet.</text>
+  </g>
+</svg>
