@@ -4908,3 +4908,30 @@ private archive plus exact standalone copies and both bonus projections PASS;
 providing the A image as the common save is rejected. No DOS execution by
 this tool. The actual retail run is separately reported in the supplied
 private record. Private images/saves/archive stay outside Git.
+
+### Retail D1 normal-mine handoff (R1, pending actual pair)
+
+[Procedure, independent observations and scope](../../docs/file-formats/D1_RETAIL_NORMAL_HANDOFF.md).
+`verify_d1_retail_normal_handoff.py` imports the bounded v7 prefix parser
+from `verify_d1_retail_bonus_pair.py` (original defaults unchanged).
+It reads only the common, two pre-exit and two new-entry prefixes,
+compares each seven-row observed non-final result independently, and
+checks score/baseline, count/hostage and life accounting, inventory floors,
+flag/timer resets, short-clock projection and optional independent resource
+counts. No mutation, full file/resource validation or game execution.
+
+```sh
+python3 modern/tools/verify_d1_retail_normal_handoff.py --self-test
+python3 modern/tools/verify_d1_retail_bonus_pair.py --self-test
+python3 modern/tools/verify_d1_retail_normal_handoff.py --level "$LEVEL" --difficulty "$DIFFICULTY" \
+  --common "$C" --a-exit "$XA" --a-entry "$NA" --a-bonus $A_ROWS \
+  --b-exit "$XB" --b-entry "$NB" --b-bonus $B_ROWS
+```
+
+Rows and optional `--next-counts ROBOTS HOSTAGES` must come from independent
+observations as described in the procedure. Python 3.12.16 locally:
+two synthetic branches, LVL-01 and absent-count control; 29 rejected
+controls PASS. Original final-mine checker self-test and private actual
+archive regression PASS. Source-only timing phase relation does not force
+equal GameTime/campaign deltas. Real normal-mine files/screens not yet
+available; no new original run. Private evidence remains outside Git.
