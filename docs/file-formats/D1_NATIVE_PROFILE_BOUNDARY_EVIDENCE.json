@@ -1,0 +1,431 @@
+{
+  "repository": "ixylon88/Descent-Win64",
+  "revision": "afe7f2a7fe556fcb136ded457caa33139c37bbb5",
+  "scope": "Portable pilot, options, slot-preview, score ledger and bonus owners; static flight/checkpoint boundaries; no flight restore or app execution",
+  "sources": [
+    "src/core/d1_bonus.cpp",
+    "src/core/d1_progression.cpp",
+    "src/core/fixed_math.cpp",
+    "src/core/fixed_vector.cpp",
+    "src/core/pilot_controls.cpp",
+    "src/formats/d1_high_scores.cpp",
+    "src/formats/d1_level.cpp",
+    "src/formats/d1_pilots.cpp",
+    "src/formats/d1_textures.cpp",
+    "src/formats/hog_archive.cpp",
+    "src/formats/user_file.cpp",
+    "src/scene/control_editor.cpp",
+    "src/scene/d1_material.cpp",
+    "src/scene/high_scores.cpp",
+    "src/scene/main_menu.cpp",
+    "src/scene/menu_page.cpp",
+    "src/scene/pilots.cpp",
+    "src/scene/preferences.cpp"
+  ],
+  "blobs": [
+    {
+      "path": "src/core/d1_acos_table.h",
+      "sha": "33f290432ca90ae994f83d4fa9e25a5b5ece474d"
+    },
+    {
+      "path": "src/core/d1_bonus.cpp",
+      "sha": "44b45a3fc59b2af304f0f35dca73a37196a4f0e1"
+    },
+    {
+      "path": "src/core/d1_bonus.h",
+      "sha": "6887f743fc762fb8a3b6f4feb10d3b54f6435ede"
+    },
+    {
+      "path": "src/core/d1_collision.h",
+      "sha": "64397873cc7af149bce00c53ac884d6e5db8d907"
+    },
+    {
+      "path": "src/core/d1_death_effects.h",
+      "sha": "7ca8d487f68c0ba960963fda1336e60ac19da16e"
+    },
+    {
+      "path": "src/core/d1_death.h",
+      "sha": "580b5fcecdd560a0e6e56a16ac68323f404789df"
+    },
+    {
+      "path": "src/core/d1_doors.h",
+      "sha": "dd76bb356e5fc5af679c53deae72c2f9c1f1723e"
+    },
+    {
+      "path": "src/core/d1_doorway.h",
+      "sha": "c5d178cd8ab392003e39166066657a2309fffcb2"
+    },
+    {
+      "path": "src/core/d1_effects.h",
+      "sha": "f5e3c42aaedaf811feadf4b38773e5a1be24fa78"
+    },
+    {
+      "path": "src/core/d1_explosion.h",
+      "sha": "503ab8a0cfaafc7a226578d2980ebdc87597001d"
+    },
+    {
+      "path": "src/core/d1_flash.h",
+      "sha": "41b8148a716b3b452faf2275c9ad312f1c8d6e2c"
+    },
+    {
+      "path": "src/core/d1_fusion.h",
+      "sha": "89312afd3b52cb9039a3b628693164130fa08922"
+    },
+    {
+      "path": "src/core/d1_homing.h",
+      "sha": "28df91c35f9278b70b71fca9c69f2d7e27cbe08b"
+    },
+    {
+      "path": "src/core/d1_inventory.h",
+      "sha": "f32c07da2251976ba6d43afd64ed3399bde3dfd1"
+    },
+    {
+      "path": "src/core/d1_laser.h",
+      "sha": "3b3549e502a5891237ba366f6043b2f731138f4d"
+    },
+    {
+      "path": "src/core/d1_matcen.h",
+      "sha": "d3011ac1340e9fbc0c8c7dfa8da6fdef89ad26ef"
+    },
+    {
+      "path": "src/core/d1_pickups.h",
+      "sha": "17dd71d1249dda361cb91024fd2c68f19c0194f3"
+    },
+    {
+      "path": "src/core/d1_powerup_animation.h",
+      "sha": "416085367ea53be63ddd8c279b5d5eccec1dfe19"
+    },
+    {
+      "path": "src/core/d1_progression.cpp",
+      "sha": "71d15301f07cbc6dbd20be5f8af8210eca6b04e9"
+    },
+    {
+      "path": "src/core/d1_progression.h",
+      "sha": "dc5db0afaf32118e861fa71d50952a9bafa09006"
+    },
+    {
+      "path": "src/core/d1_reactor.h",
+      "sha": "7039d59134b286056c57819bde58e36358aa9a15"
+    },
+    {
+      "path": "src/core/d1_robot_ai.h",
+      "sha": "187147ac3875cb62adfbba66ce75845e11d81d59"
+    },
+    {
+      "path": "src/core/d1_robot_boss.h",
+      "sha": "65896ec2222753f53e4a0999ee96a061e1640650"
+    },
+    {
+      "path": "src/core/d1_robot_joints.h",
+      "sha": "bb1b27c71dda9799df5fd1b9c0811039cd71fb83"
+    },
+    {
+      "path": "src/core/d1_sine_table.h",
+      "sha": "631db762bacf6e826ea372e556d750cc47969740"
+    },
+    {
+      "path": "src/core/d1_triggers.h",
+      "sha": "b085c3727da1affe43cb820aa00aaeb4cdb25521"
+    },
+    {
+      "path": "src/core/fixed_math.cpp",
+      "sha": "00554fa155416c9183ba90adc075ea83abeb18e7"
+    },
+    {
+      "path": "src/core/fixed_math.h",
+      "sha": "7cc4cddd17197cab171267545ed0aa797bb7c921"
+    },
+    {
+      "path": "src/core/fixed_vector.cpp",
+      "sha": "7aed203e8d97da058c2d2cb9e6201fe5bf5b8060"
+    },
+    {
+      "path": "src/core/fixed_vector.h",
+      "sha": "0ef4ef819289c8c82c0eb41999b8d9986dba3376"
+    },
+    {
+      "path": "src/core/flight_physics.h",
+      "sha": "5d6a1e653c3d2c3c49a1e658195061fc5e8c0762"
+    },
+    {
+      "path": "src/core/flight_simulation.h",
+      "sha": "8c99a2d3c37c32df1a443b39552db5a5604f9d43"
+    },
+    {
+      "path": "src/core/menu_commands.h",
+      "sha": "5114805ffcf49efb7bcf78b3e194a526eb6aded1"
+    },
+    {
+      "path": "src/core/menu_input.h",
+      "sha": "807fb25e336a82deadb4b16c5dd9c3aa8eb5fa3b"
+    },
+    {
+      "path": "src/core/pilot_controls.cpp",
+      "sha": "47e3c357dc2526a050af317381987c5534286f8f"
+    },
+    {
+      "path": "src/core/pilot_controls.h",
+      "sha": "8f555b7b35b12d8159105be79229e0ac279a8b5b"
+    },
+    {
+      "path": "src/formats/byte_reader.h",
+      "sha": "85d5a1199e16f2ef29e864fdc76766e1f295e7cd"
+    },
+    {
+      "path": "src/formats/d1_effect_clips.h",
+      "sha": "bb27f2341e3d3f7938043aeb4dc605542f8fb680"
+    },
+    {
+      "path": "src/formats/d1_high_scores.cpp",
+      "sha": "cccec43fb6b70954981b78ffaf000934bfee6a33"
+    },
+    {
+      "path": "src/formats/d1_high_scores.h",
+      "sha": "a093e9d310484fe47afbe8763243f04d5afc6678"
+    },
+    {
+      "path": "src/formats/d1_lasers.h",
+      "sha": "4f9fb6f4c24db14612d618ad9398110f231164cf"
+    },
+    {
+      "path": "src/formats/d1_level.cpp",
+      "sha": "2aee089f433f2a86909e46ed84040bddaa0d6142"
+    },
+    {
+      "path": "src/formats/d1_level.h",
+      "sha": "63a26b41f960ea742bbc45c7701fbcc7a66279ab"
+    },
+    {
+      "path": "src/formats/d1_menu.h",
+      "sha": "fe8105063af2ba2e53239edbed743944d01f96df"
+    },
+    {
+      "path": "src/formats/d1_models.h",
+      "sha": "5282c077dc5d5d5b26bece51bfd60fdd204a1232"
+    },
+    {
+      "path": "src/formats/d1_objects.h",
+      "sha": "5ca2c79a89071923eb28f3284c5fd86af58c2cb5"
+    },
+    {
+      "path": "src/formats/d1_pig_tables.h",
+      "sha": "804fb8e13f4a754486b0afca971475453e142684"
+    },
+    {
+      "path": "src/formats/d1_pilots.cpp",
+      "sha": "007c69a973a02f534f318f00eecff29c71bdcc35"
+    },
+    {
+      "path": "src/formats/d1_pilots.h",
+      "sha": "224f0ea846d6c19f318451d59729ce56d1ac39b9"
+    },
+    {
+      "path": "src/formats/d1_powerups.h",
+      "sha": "630e2d3e91bd8c02584e76a4cde2cab34523a205"
+    },
+    {
+      "path": "src/formats/d1_ship.h",
+      "sha": "00b105640061d6c12927c2abc0ee2d71ec80fb2b"
+    },
+    {
+      "path": "src/formats/d1_textures.cpp",
+      "sha": "b184dc43aab775a08c8aabeb2d85563be7caf0e2"
+    },
+    {
+      "path": "src/formats/d1_textures.h",
+      "sha": "e571db4d78f992dfaec9887e1bd617c3dd9d67e2"
+    },
+    {
+      "path": "src/formats/d1_titles.h",
+      "sha": "b7d1fdd9ebf8c9e84c97520c1a0ecacae06b604d"
+    },
+    {
+      "path": "src/formats/d1_wall_clips.h",
+      "sha": "6f503803aa3fe64483b32bee19d52fe7bed26882"
+    },
+    {
+      "path": "src/formats/d1_walls.h",
+      "sha": "8825dca82f725ca0ca12dfba367e6c69bf799169"
+    },
+    {
+      "path": "src/formats/hog_archive.cpp",
+      "sha": "31c53d92804480be8b874116cc875ecc8e37059a"
+    },
+    {
+      "path": "src/formats/hog_archive.h",
+      "sha": "43140c96a5f8f7f24fd3ab511e5e31ebdc1b5782"
+    },
+    {
+      "path": "src/formats/user_file.cpp",
+      "sha": "edad3476ab58aa3d4348f67876a0cee45b1639a2"
+    },
+    {
+      "path": "src/formats/user_file.h",
+      "sha": "235611e123a3c95ffa081a7fab6468fa38427132"
+    },
+    {
+      "path": "src/renderer/render_types.h",
+      "sha": "2093b44c9ad57ceb2f11471942fb80df3409fa82"
+    },
+    {
+      "path": "src/scene/camera_math.h",
+      "sha": "3497f9a0b5ae19fd76e746998f2fd055a58934fb"
+    },
+    {
+      "path": "src/scene/control_editor.cpp",
+      "sha": "c46de4c0bec2c6101bdc6d83f9648c4455e63e7f"
+    },
+    {
+      "path": "src/scene/control_editor.h",
+      "sha": "a3e05ff429bb4162f5562b42af1813d43aba76af"
+    },
+    {
+      "path": "src/scene/d1_detail.h",
+      "sha": "548bd93efaa94f1ece4e83c0087ccd234505e802"
+    },
+    {
+      "path": "src/scene/d1_material.cpp",
+      "sha": "a16876141465b7f04cab2c69f9d257728c22b1b8"
+    },
+    {
+      "path": "src/scene/d1_material.h",
+      "sha": "04e8d2ce64aa0a94515a3dc1311125138bb834eb"
+    },
+    {
+      "path": "src/scene/flight_camera.h",
+      "sha": "72a7dab6fde0d0bfc800283ef278768f790752db"
+    },
+    {
+      "path": "src/scene/high_scores.cpp",
+      "sha": "630c320fcc919616104fbb2bcecdbecede7d738c"
+    },
+    {
+      "path": "src/scene/high_scores.h",
+      "sha": "72a1fca2d0d79904e4373560e8904f00de43432d"
+    },
+    {
+      "path": "src/scene/laser_scene.h",
+      "sha": "10f0618d1cd27dd240975519fc6dc53506e7e16c"
+    },
+    {
+      "path": "src/scene/level_results.h",
+      "sha": "918b63a2bda58ac3985e0db92333c2d061180d6d"
+    },
+    {
+      "path": "src/scene/main_menu.cpp",
+      "sha": "8b82fa6d7de0e85da343d15f4e65209571ac1920"
+    },
+    {
+      "path": "src/scene/main_menu.h",
+      "sha": "63ef6c002836a30c13f583a46302074438d1a4fd"
+    },
+    {
+      "path": "src/scene/menu_page.cpp",
+      "sha": "0865aab4e71d9a596d9883277ddebfdbae98dfc8"
+    },
+    {
+      "path": "src/scene/menu_page.h",
+      "sha": "e730c642729029c42d8c60268cf6585cbba831db"
+    },
+    {
+      "path": "src/scene/mine_scene.h",
+      "sha": "010c92e08cc82de7a28fe0e7919eeec435943064"
+    },
+    {
+      "path": "src/scene/mine_visibility.h",
+      "sha": "e6775b1fe06276f1679250f08deba21107ae41ec"
+    },
+    {
+      "path": "src/scene/model_mesh.h",
+      "sha": "6c158c012e47b7500100da86a0a08ceafb679072"
+    },
+    {
+      "path": "src/scene/movement_report.h",
+      "sha": "41198d24c019f9e8b012766834a8b8e530d521d7"
+    },
+    {
+      "path": "src/scene/object_order.h",
+      "sha": "9e3818c3be30e3d5010f61b07e84a46b511f638f"
+    },
+    {
+      "path": "src/scene/pilots.cpp",
+      "sha": "cbfb9a8ba551cc47771226c70debdb27bc03da79"
+    },
+    {
+      "path": "src/scene/pilots.h",
+      "sha": "f2b7888323d993f605af3f100b4fc06434d0dff5"
+    },
+    {
+      "path": "src/scene/preferences.cpp",
+      "sha": "be0e8c896bb49781b9eaf92dae32903bd4031d2b"
+    },
+    {
+      "path": "src/scene/preferences.h",
+      "sha": "5a0263aff2654526db39a99ac67f1d85afcfce03"
+    },
+    {
+      "path": "src/scene/robot_scene.h",
+      "sha": "b71b56eb40c1abb606e9a54b9af21b12d5ad685e"
+    },
+    {
+      "path": "src/scene/titles.h",
+      "sha": "354af00653d04b2ae998030edc1cc00c49ca612b"
+    },
+    {
+      "path": "src/scene/wall_policy.h",
+      "sha": "2754d0fdb650dc36698daeeb0b58d94dc2796b32"
+    }
+  ],
+  "static_win": [
+    {
+      "path": "src/app/main.cpp",
+      "sha": "d9a7f2977cb45bb9ed08b1331f5b4c243b26b054"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "sha": "302fd539695241a8a3ba7fc9f84cf801527bc399"
+    },
+    {
+      "path": "src/core/flight_checkpoint.h",
+      "sha": "4f9e69b61603c94d910ea3f1d23cd8f0efd0ed5d"
+    },
+    {
+      "path": "src/core/flight_checkpoint.cpp",
+      "sha": "a92f6a979f56ab1af0bbde7284e57ea6e2f14383"
+    },
+    {
+      "path": "src/core/d1_pickups.cpp",
+      "sha": "b58f2bea60862dd1932161c7c4a72509866232d0"
+    }
+  ],
+  "dos": {
+    "repository": "ixylon88/Descent",
+    "revision": "f6fb1c30a06725b403dfa7db4b251ecea1c3efc1",
+    "blobs": [
+      {
+        "path": "MAIN/STATE.C",
+        "sha": "49acde87f394f336ab9167b3970d701ad7494204"
+      },
+      {
+        "path": "MAIN/PLAYSAVE.C",
+        "sha": "c8d4dc1bae99b33d01236cb841f24c8cdb47d025"
+      },
+      {
+        "path": "MAIN/GAMESEQ.C",
+        "sha": "5084cffcd0a6dea4f9fb9cd0ab578efd24684c1f"
+      },
+      {
+        "path": "MAIN/GAME.C",
+        "sha": "a8b96b8c0dab275761f8e181b8dd225f85a4e19d"
+      },
+      {
+        "path": "MAIN/MENU.C",
+        "sha": "5c2ebafe2c577f505324e5400514c130441f1e21"
+      },
+      {
+        "path": "MAIN/CONFIG.C",
+        "sha": "63dae315f34a849d44fb6688bd3d945e8ebc57e6"
+      }
+    ]
+  }
+}

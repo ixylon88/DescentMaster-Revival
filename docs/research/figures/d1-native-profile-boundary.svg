@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker></defs>
+  <rect width="1000" height="660" rx="20" fill="#f3f6f9"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#182b44">
+    <text x="34" y="46" font-size="25" font-weight="bold">Ein Spielstand ist kein Pilotenprofil</text>
+    <text x="34" y="72" font-size="15">Kandidat und getrennte Dateibesitzer · vorgeschlagene Ladegrenze</text>
+    <g stroke-width="1.5">
+      <rect x="34" y="98" width="280" height="108" rx="12" fill="#dceff9" stroke="#3584ad"/>
+      <rect x="354" y="98" width="290" height="108" rx="12" fill="#dceff9" stroke="#3584ad"/>
+      <rect x="686" y="98" width="280" height="108" rx="12" fill="#dceff9" stroke="#3584ad"/>
+      <path d="M174 206V228H500V248M500 206V248M826 206V228H500" fill="none" stroke="#334155" marker-end="url(#arrow)"/>
+      <path d="M500 248L650 306L500 364L350 306Z" fill="#fff1c7" stroke="#c28c24"/>
+      <rect x="34" y="268" width="270" height="82" rx="12" fill="#eef1f6" stroke="#8291a3"/>
+      <path d="M350 306H306" stroke="#334155" marker-end="url(#arrow)" fill="none"/>
+      <rect x="686" y="265" width="280" height="82" rx="12" fill="#d9f8e6" stroke="#4b9b66"/>
+      <path d="M650 306H684" stroke="#334155" marker-end="url(#arrow)" fill="none"/>
+      <rect x="34" y="420" width="285" height="110" rx="12" fill="#dceff9" stroke="#3584ad"/>
+      <rect x="357" y="420" width="285" height="110" rx="12" fill="#eef1f6" stroke="#8291a3"/>
+      <rect x="680" y="420" width="286" height="110" rx="12" fill="#eef1f6" stroke="#8291a3"/>
+      <path d="M826 347V382H176V418" fill="none" stroke="#334155" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+      <rect x="34" y="565" width="932" height="65" rx="12" fill="#fff0df" stroke="#c98238"/>
+    </g>
+    <g font-size="16" font-weight="bold">
+      <text x="50" y="125">B · Eintrittsbasis</text><text x="370" y="125">C · Verbuchte Kampagne</text><text x="702" y="125">L · Aktive Mine</text>
+      <text x="500" y="300" text-anchor="middle">Kandidat vollständig</text><text x="500" y="320" text-anchor="middle">und konsistent?</text>
+      <text x="50" y="293">Ablehnen / Abbrechen</text><text x="702" y="290">Neue Instanz publizieren</text>
+      <text x="50" y="447">P · Pilotenprofil</text><text x="373" y="447">O · Maschinenoptionen</text><text x="696" y="447">H · Bestenliste</text>
+      <text x="50" y="591">Nativer Kontrollversuch: zwei unabhängige Commit-Ergebnisse</text>
+    </g>
+    <g font-size="14">
+      <text x="50" y="153">Ressourcen · Spielregeln</text><text x="50" y="175">Eintrittsscore und Pilot</text>
+      <text x="370" y="153">Vorherige Mine(n) · Zeit</text><text x="370" y="175">Nenner und Rettungen</text>
+      <text x="702" y="153">Logische Änderungen</text><text x="702" y="175">Tick · Rest · aktive Identitäten</text>
+      <text x="320" y="291">Nein</text><text x="657" y="291">Ja</text>
+      <text x="50" y="319">Alte Instanz und Dateien bleiben</text><text x="702" y="316">Kein doppeltes Finish</text>
+      <text x="395" y="376">Nur regelkonformer separater Grant</text>
+      <text x="50" y="473">Monotoner Level-Fortschritt</text><text x="50" y="495">Älterer Save senkt ihn nicht</text>
+      <text x="373" y="473">Eigene Datei und Entscheidung</text><text x="373" y="495">Nicht aus Save zurückdrehen</text>
+      <text x="696" y="473">Nur bestätigter Abschluss</text><text x="696" y="495">Kein erneutes Eintragen beim Load</text>
+      <text x="50" y="614">Profil blockiert → Optionen können committen; umgekehrt ebenso. Sitzung und Datei unterscheiden.</text>
+    </g>
+  </g>
+</svg>
