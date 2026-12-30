@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title desc">
+  <title id="title">Kampagnenbuchung über zwei Tode und drei Minen</title>
+  <desc id="desc">Die erste Mine bleibt über zwei Respawns erhalten. Nur der Minenabschluss addiert Zeit, Nenner und Rettungen. Der separate Fluchtcontroller wird bisher nicht verbucht.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker></defs>
+  <rect x="0" y="0" width="1000" height="620" rx="18" fill="#f8fafc"/>
+  <g font-family="sans-serif" fill="#172b47">
+    <text x="35" y="42" font-size="25" font-weight="bold">Kampagnenfortschritt: Schiff ≠ Mine ≠ Buchung</text>
+    <text x="35" y="68" font-size="15">Kontrollierter nativer Lauf · 60 Hz · drei Minen · zwei gewöhnliche Tode</text>
+    <g fill="#e0f2fe" stroke="#3b82a0" stroke-width="1.5">
+      <rect x="35" y="99" width="290" height="185" rx="13"/><rect x="355" y="99" width="290" height="185" rx="13"/>
+      <rect x="675" y="99" width="290" height="185" rx="13"/>
+    </g>
+    <g font-size="17" font-weight="bold"><text x="52" y="126">Level 10</text><text x="372" y="126">Geheimlevel −1</text><text x="692" y="126">Level 11</text></g>
+    <g font-size="15">
+      <text x="52" y="151">Start: 24.000 Punkte · 3 Leben</text>
+      <rect x="52" y="163" width="256" height="37" rx="7" fill="#fef3c7" stroke="#d4a72c"/>
+      <text x="63" y="186">Tod 1 → Continue bei Tick 245</text>
+      <rect x="52" y="208" width="256" height="37" rx="7" fill="#fef3c7" stroke="#d4a72c"/>
+      <text x="63" y="231">Tod 2 → Continue bei Tick 707</text>
+      <text x="52" y="267">Geheim-Ausgang bei Tick 768</text>
+      <text x="372" y="154">Neue Mine, alter Pilot</text>
+      <text x="372" y="179">1 Geisel an Bord</text><text x="372" y="204">Normaler Ausgang Tick 61</text>
+      <text x="372" y="233">Separater Fluchtcontroller:</text><text x="372" y="255" font-weight="bold">748 zusätzliche Ticks</text>
+      <text x="692" y="154">Neue Mine, letztes Leben</text>
+      <text x="692" y="179">Geiselkontakt: +1.000 Punkte</text>
+      <text x="692" y="204">Countdown / weißes Bild</text>
+      <text x="692" y="233">Game Over: Tick 2044</text>
+      <text x="692" y="255">Kein Abschlussbonus</text>
+    </g>
+    <g stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)">
+      <path d="M180 285V326"/><path d="M500 285V326"/><path d="M820 285V326"/>
+      <path d="M325 190H352"/><path d="M645 190H672"/>
+    </g>
+    <g fill="#dcfce7" stroke="#5b9c68" stroke-width="1.5">
+      <rect x="35" y="328" width="290" height="118" rx="12"/><rect x="355" y="328" width="290" height="118" rx="12"/><rect x="675" y="328" width="290" height="118" rx="12"/>
+    </g>
+    <g font-size="16"><text x="52" y="353" font-weight="bold">Buchung 1 · 768 Ticks</text><text x="52" y="380">34.223 Punkte · 1 Leben</text><text x="52" y="404">0/2 Geiseln · 1/1 Roboter</text>
+      <text x="372" y="353" font-weight="bold">Buchung 2 · 829 Ticks</text><text x="372" y="380">46.723 Punkte · 1 Leben</text><text x="372" y="404">1/4 Geiseln · 1/1 Roboter</text>
+      <text x="692" y="353" font-weight="bold">Buchung 3 · 2873 Ticks</text><text x="692" y="380">47.723 Punkte · 0 Leben</text><text x="692" y="404">1/6 Geiseln · 1/1 Roboter</text>
+    </g>
+    <g stroke="#334155" stroke-width="2.2" fill="none" marker-end="url(#arrow)"><path d="M326 387H352"/><path d="M646 387H672"/></g>
+    <rect x="35" y="478" width="930" height="107" rx="12" fill="#fff1e0" stroke="#c27c35" stroke-width="1.5"/>
+    <text x="53" y="506" font-size="17" font-weight="bold">Offener Zeitvergleich: Fluchtzeit fehlt beim Win64-Finish</text>
+    <text x="53" y="531" font-size="16">Nach Buchung 2: 829 Flugticks = 13 s (ganze Sekunden)</text>
+    <text x="53" y="555" font-size="16">Mit 748 beobachteten Fluchtticks: 1577 Ticks = 26 s · Win64 #262</text>
+    <path d="M500 258V304H650V465H500V477" fill="none" stroke="#b45309" stroke-dasharray="6 5" stroke-width="2" marker-end="url(#arrow)"/>
+  </g>
+</svg>
