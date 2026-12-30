@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="604" viewBox="0 0 1000 604" role="img" aria-labelledby="title desc">
+  <title id="title">Zwei unabhängige Pfade für historische Laufzeitbeobachtungen</title>
+  <desc id="desc">Nach gleicher Identitätsprüfung kann das Originalspiel sofort durch Speichern, Fortsetzen und erneutes Laden geprüft werden. Der instrumentierte Pfad benötigt zuerst Watcom-ABI, isolierten Build und Zieltests. Die Evidenz bleibt getrennt und fließt anschließend in die Port- und Editorplanung ein.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L8 4.5 L0 9Z" fill="#286581"/></marker></defs>
+  <rect x="1" y="1" width="998" height="602" rx="19" fill="#f5f8fc" stroke="#c2d0db"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" fill="#18334a">
+    <text x="500" y="35" font-size="24" font-weight="bold">Historische DOS-Laufzeitvergleiche: zwei unabhängige Pfade</text>
+    <rect x="270" y="52" width="460" height="63" rx="12" fill="#e4edf3" stroke="#7c9db1"/>
+    <text x="500" y="75" font-weight="bold" font-size="17">Q0 · Identität / Versuchsbedingungen</text><text x="500" y="98" font-size="14">Binary · Daten · Ausgangszustand · Eingaben · Evidenztyp</text>
+    <g stroke="#286581" stroke-width="2.3" fill="none" marker-end="url(#arrow)"><path d="M500 115 V133 H253 V153"/><path d="M500 115 V133 H747 V153"/></g>
+    <rect x="35" y="154" width="435" height="299" rx="13" fill="#eaf5ee" stroke="#86ac94"/>
+    <rect x="530" y="154" width="435" height="299" rx="13" fill="#edf3fa" stroke="#8eabc6"/>
+    <text x="252" y="180" font-size="19" font-weight="bold">R · Originalspiel (Retail)</text><text x="252" y="202" font-size="14">Sofort möglich – kein neuer Build</text>
+    <text x="747" y="180" font-size="19" font-weight="bold">I · Instrumentierter DOS-Build</text><text x="747" y="202" font-size="14">Separater x64 Linux-/WSL2-Lauf</text>
+    <rect x="57" y="215" width="391" height="64" rx="10" fill="#fff" stroke="#86ac94"/>
+    <text x="252" y="237" font-weight="bold" font-size="16">R1 · Spätere Mine, echter Save/Reload</text><text x="252" y="258" font-size="14">A: speichern + weiter · B: identischen Slot laden</text>
+    <rect x="552" y="215" width="391" height="64" rx="10" fill="#fff4d9" stroke="#c7a361"/>
+    <text x="747" y="237" font-weight="bold" font-size="16">I0 · ABI, Build, Starttests</text><text x="747" y="258" font-size="14">Watcom/DOSBox noch nicht ausgeführt (#50)</text>
+    <g stroke="#286581" stroke-width="2" marker-end="url(#arrow)"><path d="M252 279V295"/><path d="M747 279V295"/></g>
+    <rect x="57" y="296" width="391" height="61" rx="10" fill="#fff" stroke="#86ac94"/>
+    <text x="252" y="319" font-weight="bold" font-size="16">Bonus, Übergang, sichtbare Zustände</text><text x="252" y="339" font-size="14">Pro Pfad nur tatsächlich bekannte Eingaben</text>
+    <rect x="552" y="296" width="391" height="61" rx="10" fill="#fff" stroke="#8eabc6"/>
+    <text x="747" y="319" font-weight="bold" font-size="16">I1 · Level 1, erster KI-Sichtaufruf</text><text x="747" y="339" font-size="14">Trace-Gültigkeit, Wiederholbarkeit, Identität</text>
+    <g stroke="#286581" stroke-width="2" marker-end="url(#arrow)"><path d="M252 357V373"/><path d="M747 357V373"/></g>
+    <rect x="57" y="374" width="391" height="62" rx="10" fill="#fff" stroke="#86ac94"/>
+    <text x="252" y="396" font-weight="bold" font-size="16">R2 – R4 · Schrittweise weitere Fälle</text><text x="252" y="417" font-size="14">Respawn, Abbruch, Profil, Tür, Fabrik</text>
+    <rect x="552" y="374" width="391" height="62" rx="10" fill="#fff" stroke="#8eabc6"/>
+    <text x="747" y="396" font-weight="bold" font-size="16">I2 – I6 · Gezielte neue Beobachter</text><text x="747" y="417" font-size="14">Restore, KI, Lebenszyklen, FVI, Grenzen</text>
+    <g stroke="#286581" stroke-width="2.3" fill="none" marker-end="url(#arrow)"><path d="M252 453V471H440V486"/><path d="M747 453V471H560V486"/></g>
+    <rect x="211" y="486" width="578" height="77" rx="12" fill="#e3eef4" stroke="#7c9db1"/>
+    <text x="500" y="512" font-size="18" font-weight="bold">Evidenz getrennt erfassen → #301</text><text x="500" y="533" font-size="14">Originalbeobachtung ≠ Target-Trace ≠ Host-Native ≠ statische Analyse</text><text x="500" y="551" font-size="14">Nutzen für Win64-DIFF, Editor und gezielte patch15a-Regressionen</text>
+    <text x="500" y="589" font-size="13" fill="#51697a">Kein Originaldaten-Upload, keine private GitHub Actions, keine neue Schreibfreigabe.</text>
+  </g>
+</svg>
