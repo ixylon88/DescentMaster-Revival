@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760" font-family="DejaVu Sans,sans-serif">
+<title>Aktive Pfade und Boss-Zeit beim Respawn</title>
+<desc>DOS invalidiert CT_AI-Pfade; Win64 erhält den Pfad und die Vergleichsinstanz plant neu. Boss-Kontakt bleibt gespeichert und wird nach Respawn verbraucht.</desc>
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43566b"/></marker></defs>
+<rect width="1180" height="760" fill="#f8fafc"/>
+<g fill="#183249">
+<text x="36" y="42" font-size="27" font-weight="bold">Respawn: KI-Route und Boss-Latch sind getrennte Zustände</text>
+<text x="36" y="71" font-size="16">Win64 0.0.118-14 · synthetische Messung bei 60 Hz · DOS separat statisch untersucht</text>
+<text x="36" y="108" font-size="21" font-weight="bold">Fluchtpfad vor Continue: Räume 3 → 4 → 5 → 6 → 7</text>
+</g>
+<g stroke="#71859d" fill="#e1edf9" stroke-width="1.5">
+<rect x="36" y="123" width="104" height="45" rx="8"/><rect x="158" y="123" width="104" height="45" rx="8" fill="#e4f2e7"/><rect x="280" y="123" width="104" height="45" rx="8"/><rect x="402" y="123" width="104" height="45" rx="8"/><rect x="524" y="123" width="104" height="45" rx="8"/>
+</g>
+<g fill="#183249" font-size="17" font-weight="bold" text-anchor="middle">
+<text x="88" y="151">3</text><text x="210" y="151">4</text><text x="332" y="151">5</text><text x="454" y="151">6</text><text x="576" y="151">7</text>
+</g>
+<text x="654" y="151" fill="#183249" font-size="16">Cursor 1 · aktives Wegziel Raum 4</text>
+<g stroke="#71859d" stroke-width="1.4">
+<rect x="36" y="188" width="530" height="146" rx="13" fill="#fff0df"/>
+<rect x="614" y="188" width="530" height="146" rx="13" fill="#e4f2e7"/>
+</g>
+<g fill="#183249" font-size="16">
+<text x="54" y="215" font-weight="bold">Win64: unveränderter Pfad beim Respawn</text>
+<text x="54" y="242">Tick 167: Cursor 1, z roh = 8.762.123</text>
+<text x="54" y="268">Pfad-RNG unverändert: 2.516.284.547</text>
+<text x="54" y="294">Port-Bug #260 · keine automatische Invalidation</text>
+<text x="632" y="215" font-weight="bold">DOS invalidiert · Win64-Gegenprobe invalidiert</text>
+<text x="632" y="242">Tick 167: Cursor 0, z roh = 8.753.933</text>
+<text x="632" y="268">Neue Pfad-RNG: 836.760.821</text>
+<text x="632" y="294">Nur Pfad geleert; kein historischer Lauf</text>
+</g>
+<text x="590" y="358" font-weight="bold" fill="#183249" text-anchor="middle" font-size="16">Unterschied schon nach einem Tick: 8190/Q ≈ 0,125 Einheiten</text>
+<g fill="#183249">
+<text x="36" y="401" font-size="21" font-weight="bold">Boss-Kontakt-Latch und Uhren (Zeitachse nicht maßstäblich)</text>
+</g>
+<g stroke="#43566b" stroke-width="2" fill="none" marker-end="url(#ar)">
+<path d="M250 463H278"/><path d="M494 463H522"/><path d="M738 463H766"/><path d="M982 463H1008"/>
+</g>
+<g stroke="#71859d" stroke-width="1.4">
+<rect x="36" y="421" width="214" height="94" rx="10" fill="#f8e1e1"/>
+<rect x="278" y="421" width="216" height="94" rx="10" fill="#fff0df"/>
+<rect x="522" y="421" width="216" height="94" rx="10" fill="#e1edf9"/>
+<rect x="766" y="421" width="216" height="94" rx="10" fill="#e4f2e7"/>
+<rect x="1008" y="421" width="136" height="94" rx="10" fill="#f8e1e1"/>
+</g>
+<g fill="#183249" font-size="14" text-anchor="middle">
+<text x="143" y="445" font-weight="bold">40 · Tod</text><text x="143" y="468">Bosszeit 43.690</text><text x="143" y="490">stoppt</text>
+<text x="386" y="445" font-weight="bold">155 · Treffer</text><text x="386" y="468">hit = wahr</text><text x="386" y="490">Bosszeit 43.690</text>
+<text x="630" y="445" font-weight="bold">166 · Respawn</text><text x="630" y="468">Flugzeit 181.316</text><text x="630" y="490">Bosszeit 43.690</text>
+<text x="874" y="445" font-weight="bold">167 · Tarnung</text><text x="874" y="468">hit = falsch</text><text x="874" y="490">Bosszeit 44.782</text>
+<text x="1076" y="445" font-weight="bold">199</text><text x="1076" y="468">erneuter Tod</text><text x="1076" y="490">Feuer aktiv</text>
+</g>
+<path d="M143 524V544H630V524" fill="none" stroke="#925318" stroke-width="2"/>
+<text x="386" y="567" text-anchor="middle" fill="#925318" font-size="15" font-weight="bold">126 fehlende AI-Schritte · Flugzeit läuft weiter</text>
+<g stroke="#71859d" stroke-width="1.4">
+<rect x="36" y="590" width="530" height="118" rx="12" fill="#e3eef9"/><rect x="614" y="590" width="530" height="118" rx="12" fill="#e4f2e7"/>
+</g>
+<g fill="#183249" font-size="16">
+<text x="54" y="618" font-weight="bold">DOS: Boss_been_hit</text>
+<text x="54" y="645">Schadenshandler setzt dieses Feld.</text>
+<text x="54" y="672">Beim Respawn gelöscht.</text>
+<text x="632" y="618" font-weight="bold">DOS: Boss_hit_this_frame → Win64 cycle.hit</text>
+<text x="632" y="645">Waffenkontakt setzt es; steuert Tarnung/Teleport.</text>
+<text x="632" y="672">Nicht durch Boss_been_hit-Reset löschen!</text>
+</g>
+<text x="36" y="739" fill="#183249" font-size="14">DIFF: Pfad/Invalidation, RNG, persistente Roboteridentität, Kontakt-Latch und lokale Zeit getrennt speichern.</text>
+</svg>
