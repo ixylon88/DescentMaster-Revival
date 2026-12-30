@@ -32,15 +32,17 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-def parse(data):
+def parse(data, expected_level=27, expected_difficulty=4):
     def i(offset):
         return unpack_from("<i", data, offset)[0]
 
     require(len(data) >= PLAYER + PLAYER_BYTES + 14, "short fixed prefix")
     require(data[:4] == b"DGSS" and i(4) == 7, "not the expected v7 prefix")
-    require(i(5028) == 0 and i(5041) == 27 and data[PLAYER + 41] == 27,
-            "not the specified ordinary save in mine 27")
-    require(i(PLAYER + PLAYER_BYTES + 2) == 4 and
+    require(1 <= expected_level <= 27 and i(5028) == 0 and
+            i(5041) == expected_level and data[PLAYER + 41] == expected_level,
+            "not the specified ordinary save in the expected mine")
+    require(0 <= expected_difficulty <= 4 and
+            i(PLAYER + PLAYER_BYTES + 2) == expected_difficulty and
             i(PLAYER + PLAYER_BYTES + 6) == 0, "difficulty or cheat flag")
     p = PLAYER
     level_kills, total_kills, level_robots, total_robots = unpack_from("<hhhh", data, p + 96)
