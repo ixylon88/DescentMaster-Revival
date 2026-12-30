@@ -4909,7 +4909,7 @@ providing the A image as the common save is rejected. No DOS execution by
 this tool. The actual retail run is separately reported in the supplied
 private record. Private images/saves/archive stay outside Git.
 
-### Retail D1 normal-mine handoff (R1, pending actual pair)
+### Retail D1 normal-mine handoff (R1, actual pair in #353)
 
 [Procedure, independent observations and scope](../../docs/file-formats/D1_RETAIL_NORMAL_HANDOFF.md).
 `verify_d1_retail_normal_handoff.py` imports the bounded v7 prefix parser
@@ -4933,5 +4933,25 @@ observations as described in the procedure. Python 3.12.16 locally:
 two synthetic branches, LVL-01 and absent-count control; 29 rejected
 controls PASS. Original final-mine checker self-test and private actual
 archive regression PASS. Source-only timing phase relation does not force
-equal GameTime/campaign deltas. Real normal-mine files/screens not yet
-available; no new original run. Private evidence remains outside Git.
+equal GameTime/campaign deltas. At #352 real normal-mine files/screens were not yet available; the actual evidence follows below. Private evidence remains outside Git.
+
+#### Actual ordinary-mine pair (#353)
+
+The bounded archive mode additionally verifies inventory/digests, optionally
+links the preparation save, checks manually observed rows against the archive
+transcription, and runs the same #352 handoff checker. It never extracts or
+executes a member; caps: 64 non-directory members, 8 MiB each, 32 MiB total.
+
+```sh
+python3 modern/tools/verify_d1_retail_normal_handoff.py --archive "$PAIR_ZIP" \
+  --preparation "$PREPARATION_ZIP" --level 2 --difficulty 2 --next-counts 79 3 \
+  --a-bonus 0 0 0 4500 0 4500 25030 --b-bonus 0 0 0 4500 0 4500 25030
+```
+
+Python 3.12.16: 29 existing negative semantic controls and four new archive
+controls, actual 11 + 10 member digests, preparation link and both branches
+PASS; deliberately wrong observed A total score 25031 rejected. The images
+were separately inspected, not OCR'd. The 79/3 resource counts are reported
+from a separate original-resource count, not rerun here. Actual retail
+execution occurred in the separate authorized session; this is offline
+validation. Private raw archives and individual fingerprints remain outside Git.
