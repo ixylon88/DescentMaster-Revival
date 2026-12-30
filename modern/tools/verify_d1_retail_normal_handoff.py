@@ -6,8 +6,12 @@ not full file validity, save admission, authentic provenance, or live execution.
 Observed bonus rows are supplied independently from each result screen.
 """
 import argparse
+import re
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from struct import pack_into, unpack_from
+from zipfile import BadZipFile, ZipFile
 
 from verify_d1_retail_bonus_pair import PLAYER, PLAYER_BYTES, parse, require
 
@@ -147,6 +151,114 @@ def compare(common_data, captures, level, difficulty, next_counts, max_entry_sec
         print("Resource count oracle absent: ledger arithmetic only, initial denominator not independently verified.")
 
 
+def archive_members(archive):
+    """Verify a small private evidence ZIP; never extract or run a member."""
+    with ZipFile(archive) as z:
+        infos = z.infolist()
+        require(0 < len(infos) <= 64 and
+                all(not i.is_dir() and 0 <= i.file_size <= 8*1024*1024 for i in infos) and
+                sum(i.file_size for i in infos) <= 32*1024*1024,
+                "archive outside bounded evidence domain")
+        names = [i.filename for i in infos]
+        require(len(names) == len(set(names)) and "SHA256SUMS.txt" in names,
+                "duplicate member or missing manifest")
+        manifest = {}
+        for line in z.read("SHA256SUMS.txt").decode("ascii").splitlines():
+            parts = line.split("  ", 1)
+            require(len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]), "invalid manifest row")
+            digest, name = parts
+            require(name not in manifest and name != "SHA256SUMS.txt", "duplicate manifest row")
+            manifest[name] = digest
+        require(set(manifest) == set(names) - {"SHA256SUMS.txt"}, "manifest coverage")
+        members = {name: z.read(name) for name in manifest}
+        require(all(sha256(data).hexdigest() == manifest[name] for name, data in members.items()),
+                "archive member digest mismatch")
+        return members
+
+
+def member(members, pattern):
+    names = [n for n in members if re.fullmatch(pattern, n, re.IGNORECASE)]
+    require(len(names) == 1, "missing or ambiguous evidence member: " + pattern)
+    return members[names[0]]
+
+
+def preparation_link(start, common, level, difficulty):
+    earlier, current = prefix(start, level, difficulty), prefix(common, level, difficulty)
+    require(start[PLAYER:PLAYER+9] == common[PLAYER:PLAYER+9], "preparation pilot mismatch")
+    require(earlier["entry"] == earlier["score"] == current["entry"] and
+            earlier["level_kills"] == 0 and 1 <= earlier["starting_level"] < level and
+            current["starting_level"] == earlier["starting_level"], "preparation entry mismatch")
+    for total, local in (("total_kills", "level_kills"), ("total_robots", "level_robots")):
+        require(earlier[total]-earlier[local] == current[total]-current[local], "preparation prior count mismatch")
+    require(earlier["hostages"]-earlier["hostages_level"] == current["hostages"]-current["hostages_level"] and
+            earlier["rescued"] == current["rescued"], "preparation hostage projection mismatch")
+    previous_time = total_time(earlier)-level_time(earlier)
+    require(previous_time == total_time(current)-level_time(current) and
+            total_time(current) >= total_time(earlier), "preparation clock projection mismatch")
+    print("Preparation link PASS: previous kills", earlier["total_kills"],
+          "robots", earlier["total_robots"]-earlier["level_robots"],
+          "hostages", earlier["hostages"]-earlier["hostages_level"],
+          "time raw", previous_time, "new mine score", current["entry"])
+
+
+def compare_archives(archive, preparation, level, difficulty, rows_a, rows_b, next_counts, max_entry_seconds):
+    members = archive_members(archive)
+    print("PASS", len(members), "pair archive member digests")
+    common = member(members, r"C\.SG[0-9]")
+    report = member(members, r"README\.txt").decode("utf-8")
+    require(sha256(common).hexdigest() in report, "common hash absent from trial record")
+    screens = member(members, r"screens\.txt").decode("ascii").splitlines()
+    transcribed = [tuple(map(int, row.split())) for row in screens if row.strip()]
+    require(transcribed == [tuple(rows_a), tuple(rows_b)], "independent screenshot rows disagree with archive transcription")
+    images = [member(members, label+r"/bonus\.png") for label in ("A", "B")]
+    print("Bonus image bytes identical:", images[0] == images[1])
+    if preparation is not None:
+        prep = archive_members(preparation)
+        print("PASS", len(prep), "preparation archive member digests")
+        start = member(prep, r"Start/[^/]+\.SG[0-9]")
+        require(sha256(start).hexdigest() in report, "preparation hash absent from trial record")
+        preparation_link(start, common, level, difficulty)
+    captures = [(label, member(members, label+r"/X\.SG[0-9]"),
+                 member(members, label+r"/N\.SG[0-9]"), rows)
+                for label, rows in (("A", rows_a), ("B", rows_b))]
+    compare(common, captures, level, difficulty, next_counts, max_entry_seconds)
+    # The numerical baseline counterfactuals are not additional game runs.
+    for label, old_bytes, _, observed in captures:
+        p = prefix(old_bytes, level, difficulty)
+        def alternative(base):
+            raw = (p["score"]-base)*(difficulty-1)
+            return raw//200*100 if 0 <= raw <= INT_MAX else "outside signed domain"
+        zero = alternative(0)
+        current = alternative(prefix(common, level, difficulty)["score"])
+        print(label, "skill actual / zero base / common-save score base:", observed[3], zero, current)
+    print("Archive/PREFIX comparison only; source independently counted initial resources are supplied arguments.")
+
+
+def archive_self_test():
+    def package(rows, entries):
+        b = BytesIO()
+        with ZipFile(b, "w") as z:
+            for name, data in entries:
+                z.writestr(name, data)
+            z.writestr("SHA256SUMS.txt", rows)
+        b.seek(0)
+        return b
+    digest=sha256(b"a").hexdigest()
+    row=digest+"  one.txt\n"
+    require(archive_members(package(row,[("one.txt",b"a")])) == {"one.txt":b"a"}, "archive synthetic positive")
+    rejected=0
+    for rows, entries in ((row,[("one.txt",b"b")]), (row+row,[("one.txt",b"a")]),
+                          (row,[("one.txt",b"a"),("extra.txt",b"x")]),
+                          ("bad  one.txt\n",[("one.txt",b"a")])):
+        try:
+            archive_members(package(rows,entries))
+        except ValueError:
+            rejected+=1
+        else:
+            raise ValueError("bad archive accepted")
+    print("PASS: one synthetic manifest archive;", rejected, "rejected archive controls")
+
+
 def self_test():
     # Invented scalar prefix fixtures in memory; no complete save generated.
     def fixture(level, **changes):
@@ -256,6 +368,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test",action="store_true")
     parser.add_argument("--common",type=Path)
+    parser.add_argument("--archive",type=Path)
+    parser.add_argument("--preparation",type=Path)
     parser.add_argument("--level",type=int)
     parser.add_argument("--difficulty",type=int)
     for run in ("a","b"):
@@ -268,20 +382,29 @@ def main():
     supplied=(args.common,args.level,args.difficulty,args.a_exit,args.a_entry,args.a_bonus,
               args.b_exit,args.b_entry,args.b_bonus)
     if args.self_test:
-        if any(x is not None for x in supplied) or args.next_counts is not None:
+        if any(x is not None for x in supplied) or args.next_counts is not None or args.archive or args.preparation:
             parser.error("choose self-test or pair comparison")
         self_test()
+        archive_self_test()
     else:
-        if any(x is None for x in supplied) or not 1 <= args.max_entry_seconds <= 60:
-            parser.error("supply common, level, difficulty, both exit/entry captures and seven bonus rows each")
+        if not 1 <= args.max_entry_seconds <= 60 or any(x is None for x in (args.level,args.difficulty,args.a_bonus,args.b_bonus)):
+            parser.error("supply level, difficulty, and seven independently observed bonus rows each")
         if args.next_counts is not None and not (0 <= args.next_counts[0] <= 32767 and 0 <= args.next_counts[1] <= 255):
             parser.error("next counts outside field domain")
-        captures=(("A",read_prefix(args.a_exit),read_prefix(args.a_entry),args.a_bonus),
-                  ("B",read_prefix(args.b_exit),read_prefix(args.b_entry),args.b_bonus))
+        counts = tuple(args.next_counts) if args.next_counts is not None else None
         try:
-            compare(read_prefix(args.common),captures,args.level,args.difficulty,
-                    tuple(args.next_counts) if args.next_counts is not None else None,args.max_entry_seconds)
-        except ValueError as exc:
+            if args.archive is not None:
+                if any(x is not None for x in (args.common,args.a_exit,args.a_entry,args.b_exit,args.b_entry)):
+                    parser.error("choose archive or five separate save inputs")
+                compare_archives(args.archive,args.preparation,args.level,args.difficulty,
+                                 args.a_bonus,args.b_bonus,counts,args.max_entry_seconds)
+            else:
+                if args.preparation is not None or any(x is None for x in supplied):
+                    parser.error("preparation requires archive; otherwise supply all five save inputs")
+                captures=(("A",read_prefix(args.a_exit),read_prefix(args.a_entry),args.a_bonus),
+                          ("B",read_prefix(args.b_exit),read_prefix(args.b_entry),args.b_bonus))
+                compare(read_prefix(args.common),captures,args.level,args.difficulty,counts,args.max_entry_seconds)
+        except (ValueError, BadZipFile, OSError, UnicodeError) as exc:
             parser.exit(1,"NOT AGREED OR NOT COMPARABLE: "+str(exc)+"\n")
 
 

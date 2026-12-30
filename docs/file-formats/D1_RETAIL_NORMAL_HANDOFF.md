@@ -8,8 +8,8 @@ DMR base `756eb5bd65c3b2474caec689cb8b9fe605ca415d` (both #351 public
 workflows successful). Historical source pin
 `f6fb1c30a06725b403dfa7db4b251ecea1c3efc1`; independently matched the
 GAMESEQ.C, STATE.C, PLAYER.H and GAME.C Git blobs, and reviewed GAUGES.C.
-This step is source analysis and a **synthetic, read-only evidence
-checker**. No new retail execution. The final-mine evidence of #351
+As of #352 this step was source analysis and a **synthetic, read-only evidence
+checker**. The actual pair was acquired subsequently in #353 (see the observed section below). The final-mine evidence of #351
 remains valid; it cannot establish a normal exit to a subsequent mine.
 DOSBox and the Watcom tools are not available in this research environment.
 
@@ -210,3 +210,175 @@ Win64 #177 should retain separate campaign ledger and current-mine
 baseline, commit settlement exactly once, then create the fresh mine;
 do not infer previous totals solely from current objects or replay credit
 on load. Existing LVL-01 remains in DOS #83 / Win64 #141 / #177.
+
+## Observed Registered DOS 1.5 normal exit (PR #353, 30 December 2026)
+
+[Research PR #353](https://github.com/ixylon88/DescentMaster-Revival/pull/353)
+records the actual R1 ordinary-mine result, following the protocol above.
+DMR base `566fa00ec64c1d6e4558d8f0e744838d6766f891` (#352 merged, both
+public workflows passed). The previous paragraphs describe the source and
+synthetic scope **at #352**, not a claim that the runtime result below was
+already known then.
+
+### Evidence and capture qualification
+
+Two authorized private ZIPs from the separate Win64 research session were
+independently checked. They contain a preparation save from the previous
+mine, a common outgoing save C, two last outgoing saves X, two fresh
+next-mine saves N, two actual result images, images after arrival and trial
+notes. All 10 preparation and 11 pair manifest digests matched their
+bytes; the preparation and C fingerprints match the recorded linkage.
+The two result PNG files are byte-identical; each was viewed and the
+seven bonus values transcribed independently. The arrival images were
+also viewed; the new level is independently identified by the N prefixes.
+No raw save, screenshot, archive member or individual fingerprint is
+published. The supplied archive contains no standalone game binaries;
+this session did not execute DOS or the separate Win64 verifier.
+
+The reported game is original Registered 1.5 (same executable/HOG/PIG
+identity as #351, private report), stock mission, Hotshot (`d=2`), single
+player, cheat flag zero in all five main and the preparation prefixes.
+The reported procedure starts an ordinary campaign at mine 1 (one life
+remaining after earlier losses and multiple attempts), uses DOSBox normal
+core at 32,000 fixed cycles, 32 MiB, svga_s3, audio disabled, emulators
+8.5.3 with Node 24.24.0, Win64 diagnostic tooling based on
+`ab417c1b50e31ea80525f4313fd03e83a01820d6`. The executable and original
+resources are not included here and were not independently hashed in this
+session. This is a real reported retail trial, not live port gameplay.
+The preparation image shows mine 1 complete with an initial 6,900 score,
+zero shield and hostage bonus, 1,230 energy and 3,400 skill bonus, i.e.
+4,630 total bonus and 11,530 total score. The corresponding mine 2 save
+independently has entry = current score = 11,530, 0 local kills / 8 total,
+100 shields and energy and one life. Before the final pair there were
+multiple attempts and genuine reloads; A means only the **common-save to
+exit** interval without another load, not an uninterrupted whole campaign.
+
+The report places C during the live reactor countdown, before the normal
+exit trigger; A continues the same process, B loads an identical C copy in
+a separate freshly started DOSBox/game process. Both X controls reportedly
+were saved but never loaded; both reached the normal exit, shortened the
+exit animation, confirmed the actual result and immediately saved N in
+mine 3. No observed further hit, pickup, kill, score change, birth or ship
+loss from C to settlement, nor flight/fire actions before N. The report
+places A/X and B/X in adjacent segments and gives matching short input
+holds, not equal gameplay ticks. Save captures may perturb timing or state.
+The reactor/segment details and process restart are recorded observations
+in the supplied trial note, not independently decoded/instrumented in
+this session. The actual paired result is thus bounded to the stated
+quiet route, with no passenger on board, successful ordinary exit and no
+life threshold crossing.
+
+### Independent verification of bonus and entry ownership
+
+| Quantity | Preparation | C and both X | Both N |
+|---|---:|---:|---:|
+| Level | 2 | 2 | 3 |
+| Entry score | 11,530 | 11,530 | 25,030 |
+| Current score | 11,530 | 20,530 | 25,030 |
+| Lives | 1 | 1 | 1 |
+| Shields, raw | 6,553,600 | 61,234 | 6,553,600 |
+| Energy, raw | 6,553,600 | 0 | 6,553,600 |
+| Concussion ammo | 5 | 0 | 5 |
+| Laser (stored index) | 0 | 1 | 1 |
+| Flags | 0 | 6 (blue/red keys) | 0 |
+| Local / total kills | 0 / 8 | 16 / 24 | 0 / 24 |
+| Local / total robots | 64 / 103 | 64 / 103 | 79 / 182 |
+| Local / total hostages | 2 / 4 | 2 / 4 | 3 / 7 |
+| Passengers / total rescued | 0 / 0 | 0 / 0 | 0 / 0 |
+
+`61234 / 65536 = 0.934356689453125` shield units. The note reports that the
+HUD showed 1; the source bonus uses the whole positive fixed-point
+component, hence shield bonus 0. This is a useful fractional-boundary
+case with zero energy and the last life (not excessive edited resources
+like #351). New mine **after settlement** floors both to 100 and concussion
+ammo to 5 (`7-d`). Laser index 1 survives (displayed as level 2 in both N
+cockpits), keys and cloak timestamp reset; no whole ship/inventory reset.
+
+| Actual result row (viewed A and B) | A | B |
+|---|---:|---:|
+| Shield | 0 | 0 |
+| Energy | 0 | 0 |
+| Hostage | 0 | 0 |
+| Skill | 4,500 | 4,500 |
+| Full rescue | absent (0) | absent (0) |
+| Total bonus | 4,500 | 4,500 |
+| Total score | 25,030 | 25,030 |
+
+There is no final ship bonus. Raw skill `(20530−11530)*(2−1)/2=4500`;
+using zero entry would predict 10,200, using common-save current score
+would predict 0. Both alternatives are independently discriminated by
+the actual absolute image values, not just by A=B. New entry and current
+scores both equal `20530+4500=25030`, so no duplicate prior bonus when the
+next mine's skill bonus is computed. The two paths add no extra life;
+no positive extra-life or hostage-credit observation is claimed here.
+
+![Observed common-score and denominator settlement in both DOS routes](../research/figures/d1-retail-normal-handoff-observed.svg)
+
+### Campaign ledger and precise time comparison
+
+From the preparation and C, the pre-mine-2 projections stay 8 earlier
+kills, 39 earlier robot counts, 2 earlier hostage counts, and
+`5,347,661 / 65536 = 81.598831 s` earlier cumulative time. At each N,
+subtract the **new** local denominators: `182−79=103` and `7−3=4`, exactly
+the outgoing totals. Total kills remain 24 while local kills reset to 0.
+The separately reported resource-derived counts for mine 3 (79/3) were
+produced in the other session by DescentMineIndex from its original level
+resources, not from either N. They were supplied as independent expected
+values to the checker, but the original HOG/PIG and count tool were not
+re-executed here. This distinction matters: without that reported oracle
+we can still certify the arithmetic and agreement of the two N prefixes,
+not an independently repeated count of the original level.
+
+| Clock raw 16.16 units | C | A/X | B/X | A/N | B/N |
+|---|---:|---:|---:|---:|---:|
+| `time_level` | 10,708,108 | 10,762,744 | 10,743,806 | 40,510 | 38,098 |
+| `time_total` | 16,055,769 | 16,110,405 | 16,091,467 | 16,287,121 | 16,261,642 |
+| `GameTime` | 16,055,769 | 16,110,405 | 16,091,467 | 16,287,121 | 16,261,642 |
+| Hour bytes (local / total) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+`T_transition = T_total_N − time_level_N` yields 16,246,611 and 16,223,544
+raw units, respectively (247.903610 s and 247.551636 s). Relative to the
+last X these are positive unobserved residual intervals of 2.078339 s and
+2.015335 s. The new mine snapshots were taken after 0.618134 s / 0.581329 s
+of recorded local time. Their total and game clocks differ between runs;
+these are coherent branch-specific values, not an exact tick alignment.
+Earlier clock deltas within this trial happen to agree (as in #351),
+without overriding the source phase qualification above. No prior local
+hour nonzero: LVL-01 remains a source/synthetic finding, not tested here.
+
+### Reproducible private check and bounded disposition
+
+The existing checker is extended with a bounded archive input (up to 64
+non-directory members, 8 MiB each and 32 MiB total), verifies exact checksum
+inventory and preparation linkage, compares the manually observed rows
+with the supplied transcription, reads the six prefixes and calls the
+same two-branch semantic checker introduced in #352. The image bytes are
+compared without OCR; screenshot observation remains manual. Neither
+archive is extracted or any contained executable/script executed. The
+separate five-file mode is unchanged. Record the original private paths
+and sources, then run:
+
+```sh
+python3 modern/tools/verify_d1_retail_normal_handoff.py --self-test
+python3 modern/tools/verify_d1_retail_normal_handoff.py \
+  --archive "$PAIR_ZIP" --preparation "$PREPARATION_ZIP" \
+  --level 2 --difficulty 2 --next-counts 79 3 \
+  --a-bonus 0 0 0 4500 0 4500 25030 \
+  --b-bonus 0 0 0 4500 0 4500 25030
+```
+
+Python 3.12.16 locally: 29 pre-existing negative semantic controls plus
+4 rejected synthetic archive controls, one manifest positive, actual
+pair (11 digests) and preparation (10 digests), both actual branch checks,
+preparation linkage and independent row comparison PASS. Changing the
+A total score argument to 25031 rejected the mismatch before handoff
+validation. No game run in this session; no new DOS or Win64 defect, no
+admission or correction. R1 now has actual final-mine (#351) and ordinary
+mine 2→3 evidence. It is not a full campaign, non-interference, exact
+tick, positive rescue/life-credit or natural no-death comparison.
+R2 (intact-reactor death/respawn, followed by ordinary/secret transition)
+is next retail priority; particularly useful would be a nonzero passenger
+case and a positive settlement life crossing if naturally reachable.
+I0/I1/I2 and the high-score evidence remain separate open work. Keep
+[DMR #301](https://github.com/ixylon88/DescentMaster-Revival/issues/301)
+and [Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177) open.
