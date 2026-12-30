@@ -1,0 +1,25 @@
+# Gewöhnlicher Spielertod: neues Schiff, dieselbe Mine
+
+[PR #344](https://github.com/ixylon88/DescentMaster-Revival/pull/344) · [Technisches Protokoll und Reproduktion](../file-formats/D1_NATIVE_RESPAWN_OBSERVER.md). Descent-Win64 0.0.118-13, unveränderter Pin 7775e595a38558481e8e6347fb2cc49b171618a6. Historische Quellen f6fb1c30a06725b403dfa7db4b251ecea1c3efc1; statischer DOS-Vergleich, native Win64-Kernmessung mit künstlichen Daten.
+
+![Zwei getrennte Zustandsbesitzer und die gemessene Respawn-Folge](figures/d1-native-respawn.svg)
+
+## Was bleibt, was wird ersetzt?
+
+Bei intaktem Reaktor wird historisch kein neues Level geladen. [GAMESEQ.C:1336–1392](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C#L1336-L1392) bucht ein Leben ab; nur mit verbleibendem Leben erfolgt der Respawn. Ausrüstung, Schild und Energie werden neu initialisiert, Schlüssel, Score, Kill-Zähler und die bereits veränderte Mine bleiben. Die Geisel an Bord geht verloren, ihre Position wird jedoch nicht neu bestückt und die bereits gutgeschriebenen 1.000 Punkte werden nicht abgezogen. [StartLevel](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAMESEQ.C#L1630-L1672) schaltet Fabriken ab, nicht auf volle Quote zurück. Auch die kumulative Spielzeit wird nicht auf null gesetzt.
+
+Eine selektive Bereinigung ist wesentlich: [OBJECT.C:2222–2240](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2222-L2240) löscht gewöhnliche Waffenobjekte, Feuerbälle, Trümmer und als explodierend gekennzeichnete Nichtleerobjekte; die Waffenregel lässt Proximity-Bomben bestehen. Alte KI-Pfade und Boss_been_hit werden ebenfalls historisch zurückgesetzt, keine vollständige KI-Neuinitialisierung. Die konkrete Folgewirkung für aktive Pfade und Bosszustände ist noch nicht gemessen.
+
+## Messung bei 60 Hz
+
+Zwei Schiffe, 49.000 Punkte bei Eintritt, acht synthetische Räume. Tür/Fabrik direkt aktiviert; echte Projektil- und Pickup-Kontakte. Geisel bei 7 (50.000 Punkte, zusätzliches Leben), Roboter bei 8 (+123), Schlüssel bei 18, Fabrikgeburt bei 32. Reaktor schießt mit bewusst starken künstlichen Projektilen. Tod 119, Explosion 240 (Zeit strikt >2 Sekunden seit Tod), Continue 245. Bis dahin drei Leben, danach zwei; voller Schild und Energie, Basislaser, drei Concussions, Schlüssel erhalten. Keine Passagiere, entfernte Geisel und Schlüssel bleiben entfernt, zweite Geisel bleibt platziert. Score 50.123, derselbe Eintrittswert 49.000 und kumulative Tickzähler. Drei Drops, vier geordnete Roboterslots, Tür/Reaktor unverändert; Fabrik deaktiviert, zwei Aktivierungsleben und Kapazität sechs bleiben, ebenso Timer und Formationsfeld. Keine zweite Abbuchung bei erneutem Continue.
+
+**Überraschung:** Sieben gewöhnliche Reaktorgeschosse und 14 Impakteinträge sind unmittelbar vor und nach Continue identisch. Trotz 100Q Schild stirbt der Pilot schon bei 256 erneut (11 Ticks, etwa 0,183 s). Ein frisch wiederhergestellter Kontrolllauf mit komplett abgeschaltetem neuen Roboter- und Reaktorfeuer erreicht dieselben Schildwerte und dieselbe Todesphase bis 256: ein bereits fliegendes Geschoss reicht aus. [Win64-Bug #258](https://github.com/ixylon88/Descent-Win64/issues/258) angelegt; dies ist eine Abweichung des Ports von der historischen Bereinigung, kein zusätzlicher DOS-Bug.
+
+Die zweite Explosion bei 377 und Continue 382 führen zu einem verbleibenden Leben, unverändertem Score und derselben Mine. Fresh Restore erfolgreich. Separat mit einem Leben und 47.000 Eintrittspunkten: 48.123 beim Tod, kein Extraleben, GameOver nach Continue, keine weiteren Ticks. Dritte Variante mit realer Proximity-Bombenablage bei 45: eine Bombe und vier Drops bleiben erhalten; wegen gebundenem, nicht unterstütztem Proximity-Eigentümer bleibt Capture ausdrücklich auch nach Respawn abgewiesen.
+
+## Bedeutung für einen logischen DIFF
+
+Eine neue Schiffsgeneration ist keine neue Minengeneration. Erhaltene Objekte und entfernte Platzierungen, Fabrikquote, Reaktor-/Türzustände, Eintritts- und aktueller Score, kumulative Zeit, neue Schiffsausrüstung, verlorene Passagiere und Effekt-/Feedbackzustände dürfen nicht aus einem einzigen Zurücksetz-Flag abgeleitet werden. Im unterstützten Fall elf frische Restores nach dem ersten Respawn (245–255), ein weiterer nach dem zweiten (382). Ein noch ausstehender Appearance-Cue wird einmal ausgegeben; ein bereits abgeholter nicht wiederholt. Absichtlich inkonsistenter Last-Rescue-Timer wird vor Publikation abgewiesen, gültiger Retry erfolgreich. Capture während der Todesphase nicht zugelassen (127 Abweisungen je Lauf in der ersten Todesphase).
+
+Optimiert und UBSan erfolgreich, identische Ausgabe; sieben ältere Serien nur blobgenau geprüft. Keine echten DOS-/Windows-Level oder Audiosignale, keine Save-Dateien, kein neues Format, keine Erweiterung der Capture-Zulassung. Historische RSP-01/DOS #81 und KI-17/DOS #26 bleiben bestehende Befunde. Nächster Schritt: tatsächliche aktive Pfad- und Boss-Latch-Zustände beim Respawn sowie kampagnenweite Zeit-/Score- und Statistikfortschreibung.
