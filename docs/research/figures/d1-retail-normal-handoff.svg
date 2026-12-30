@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520" role="img" aria-labelledby="title desc">
+<title id="title">Normaler Minenwechsel: Abrechnung vor Initialisierung</title>
+<desc id="desc">Fortsetzung und Wiederherstellung führen beide zur Abrechnung der alten Mine. Erst danach wird die neue Mine initialisiert. Kampagnenbilanz und lokale Zustände haben unterschiedliche Lebensdauer.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#32617b"/></marker></defs>
+<rect x="1" y="1" width="998" height="518" rx="18" fill="#f5f8fa" stroke="#b1c8d7"/>
+<g font-family="Arial, sans-serif" fill="#17364b" text-anchor="middle">
+<text x="500" y="37" font-size="25" font-weight="bold">Normaler Minenwechsel: Bilanz zuerst, neue Mine danach</text>
+<g font-size="17">
+<rect x="285" y="56" width="430" height="60" rx="12" fill="#e2edf4" stroke="#9dbcd0"/><text x="500" y="80" font-weight="bold">C · identischer Spielstand in Mine n</text><text x="500" y="101">Eintrittsscore, laufender Score, Kampagnenbilanz</text>
+<g stroke="#32617b" stroke-width="2.5" fill="none" marker-end="url(#arrow)"><path d="M500 116 V131 H260 V149"/><path d="M500 116 V131 H740 V149"/></g>
+<rect x="80" y="151" width="360" height="50" rx="11" fill="#e1f2e7" stroke="#9fc4ac"/><text x="260" y="181" font-weight="bold">A · ohne Laden weiter</text>
+<rect x="560" y="151" width="360" height="50" rx="11" fill="#e2edf4" stroke="#9dbcd0"/><text x="740" y="181" font-weight="bold">B · nach Prozessneustart laden</text>
+<g stroke="#32617b" stroke-width="2.5" fill="none" marker-end="url(#arrow)"><path d="M260 201 V214 H500 V231"/><path d="M740 201 V214 H500 V231"/></g>
+<rect x="220" y="233" width="560" height="81" rx="12" fill="#fff2d6" stroke="#d8bc75"/><text x="500" y="257" font-weight="bold">X → S · alte Mine abrechnen (je Lauf)</text><text x="500" y="280">Passagiere gutschreiben · Bonus aus X · Extraleben</text><text x="500" y="301">S.total_score = X.score + Bonus</text>
+<path d="M500 314 V335" stroke="#32617b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="62" y="337" width="876" height="128" rx="13" fill="#e1f2e7" stroke="#9fc4ac"/>
+<text x="500" y="363" font-size="20" font-weight="bold">N · Mine n + 1 (frisch initialisiert)</text>
+<path d="M500 377 V448" stroke="#9fc4ac" stroke-width="1.5"/>
+<text x="280" y="389" font-weight="bold">Kampagne bleibt erhalten</text><text x="280" y="411">Score = neuer Eintrittsscore · Leben</text><text x="280" y="432">Gesamtzeit · Kills · alte Nenner + neue Mine</text><text x="280" y="453">Rettungsgutschrift genau einmal</text>
+<text x="720" y="389" font-weight="bold">Lokaler Zustand beginnt neu</text><text x="720" y="411">Kills = 0 · Passagiere = 0 · Schlüssel aus</text><text x="720" y="432">Zeitrest neu* · neue Objekt-/KI-Zustände</text><text x="720" y="453">Energie/Schild mindestens 100 · Munition</text>
+<text x="500" y="495" font-size="15" fill="#455e70">* LVL-01: historischer Stundenbyte bleibt erhalten. Echter DOS-Minenwechsel noch ausstehend.</text>
+</g></g></svg>
