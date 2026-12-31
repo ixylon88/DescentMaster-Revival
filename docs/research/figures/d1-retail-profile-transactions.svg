@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="700" viewBox="0 0 1040 700" role="img" aria-labelledby="title description">
+  <title id="title">R3 observed independent slot, pilot and ranking file owners</title>
+  <desc id="description">Two process lifetimes with persistent pilot unlock, ranking after Game Over, and independently created slots. Campaign reset differs from process clock.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#46617a"/></marker></defs>
+  <rect x="1" y="1" width="1038" height="698" rx="18" fill="#fff" stroke="#cad3df"/>
+  <g font-family="sans-serif" fill="#17283c" text-anchor="middle">
+    <text x="520" y="35" font-size="24" font-weight="bold">R3 · Independent persistent transactions</text>
+    <rect x="31" y="53" width="978" height="362" rx="15" fill="#f3f6fa" stroke="#cad3df"/>
+    <text x="520" y="81" font-size="18" font-weight="bold">Process 1 · new pilot, two old saves, no score file</text>
+    <g font-size="15">
+      <rect x="52" y="100" width="286" height="62" rx="9" fill="#e5effb" stroke="#729ac8"/>
+      <text x="195" y="125" font-weight="bold">SG0 / SG1 · previous R2b</text><text x="195" y="148">Unchanged throughout</text>
+      <rect x="377" y="100" width="286" height="62" rx="9" fill="#fff4d6" stroke="#b37f16"/>
+      <text x="520" y="125" font-weight="bold">Cancel save/load · abort</text><text x="520" y="148">No new slot or ranking</text>
+      <rect x="702" y="100" width="286" height="62" rx="9" fill="#e6f4ea" stroke="#4d9469"/>
+      <text x="845" y="125" font-weight="bold">PLR created · highest = 1</text><text x="845" y="148">New Hotshot game updates skill</text>
+      <g stroke="#46617a" stroke-width="2" marker-end="url(#arrow)"><path d="M195 162 V189"/><path d="M520 162 V189"/><path d="M845 162 V189"/></g>
+      <rect x="52" y="193" width="286" height="80" rx="9" fill="#e5effb" stroke="#729ac8"/>
+      <text x="195" y="219" font-weight="bold">Confirm saving / restoring</text><text x="195" y="242">SG2 new mine 1; SG3 mine 2</text><text x="195" y="261">Mine 2 keeps its old points</text>
+      <rect x="377" y="193" width="286" height="80" rx="9" fill="#fff4d6" stroke="#b37f16"/>
+      <text x="520" y="219" font-weight="bold">Game Over → first-place text</text><text x="520" y="242">HI absent through prompt</text><text x="520" y="261">Dismiss → one ranked entry</text>
+      <rect x="702" y="193" width="286" height="80" rx="9" fill="#e6f4ea" stroke="#4d9469"/>
+      <text x="845" y="219" font-weight="bold">Restore mine 2</text><text x="845" y="242">Highest = 2 (one byte)</text><text x="845" y="261">Independent monotonic unlock</text>
+    </g>
+    <g stroke="#46617a" fill="none" stroke-width="2"><path d="M195 273 V300 H845 V273"/><path d="M520 273 V313" marker-end="url(#arrow)"/></g>
+    <rect x="202" y="317" width="636" height="78" rx="10" fill="#e5effb" stroke="#729ac8"/>
+    <text x="520" y="341" font-size="18" font-weight="bold">New campaign at mine 2 · SG4</text>
+    <text x="520" y="364" font-size="15">0 points · 3 lives · local = total counts · PLR and HI unchanged</text>
+    <text x="520" y="385" font-size="15" font-weight="bold">GameTime − new campaign time ≈ 108 s</text>
+    <path d="M520 415 V436" stroke="#46617a" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="31" y="440" width="978" height="183" rx="15" fill="#f3f6fa" stroke="#cad3df"/>
+    <text x="520" y="468" font-size="18" font-weight="bold">Process 2 · same persisted file identities at boot</text>
+    <g font-size="15">
+      <rect x="52" y="488" width="286" height="62" rx="9" fill="#e6f4ea" stroke="#4d9469"/>
+      <text x="195" y="512" font-weight="bold">PLR remains highest = 2</text><text x="195" y="535">Old mine 1 does not lower it</text>
+      <rect x="377" y="488" width="286" height="62" rx="9" fill="#e6f4ea" stroke="#4d9469"/>
+      <text x="520" y="512" font-weight="bold">HI byte-identical</text><text x="520" y="535">No repeated settlement</text>
+      <rect x="702" y="488" width="286" height="62" rx="9" fill="#e5effb" stroke="#729ac8"/>
+      <text x="845" y="512" font-weight="bold">Restore SG2 · save SG5</text><text x="845" y="535">SG0–4 byte-identical</text>
+    </g>
+    <text x="520" y="579" font-size="16">CFG size/digest changes separately; raw configuration is not available</text>
+    <text x="520" y="603" font-size="15">Two independent repetitions · 108 checkpoints · 1,404 file observations</text>
+    <text x="520" y="662" font-size="15" fill="#51647b">Observed paused snapshots; no proof of atomic I/O, identical writes or exact resumed ticks.</text>
+  </g>
+</svg>

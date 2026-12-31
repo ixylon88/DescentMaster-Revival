@@ -151,11 +151,11 @@ def compare(common_data, captures, level, difficulty, next_counts, max_entry_sec
         print("Resource count oracle absent: ledger arithmetic only, initial denominator not independently verified.")
 
 
-def archive_members(archive):
-    """Verify a small private evidence ZIP; never extract or run a member."""
+def archive_members(archive, *, max_members=64):
+    """Verify a bounded private evidence ZIP; never extract or run a member."""
     with ZipFile(archive) as z:
         infos = z.infolist()
-        require(0 < len(infos) <= 64 and
+        require(0 < len(infos) <= max_members and
                 all(not i.is_dir() and 0 <= i.file_size <= 8*1024*1024 for i in infos) and
                 sum(i.file_size for i in infos) <= 32*1024*1024,
                 "archive outside bounded evidence domain")
