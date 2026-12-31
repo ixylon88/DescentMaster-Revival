@@ -4985,3 +4985,41 @@ destroyed flags 1 and two mine-3 flags 0, candidate counts 403 / 498.
 Actual R2a pending. Both branches must satisfy the quiet-case projections;
 a report and screenshots must still be reviewed separately. No writes
 to saves, no save admission, no execution of game or archive members.
+
+### R2a observations and I0/I1 actual DOS evidence (#355)
+
+[Retail observations](../../docs/file-formats/D1_RETAIL_RESPAWN.md#actual-registered-dos-15-r2a-observations-pr-355)
+and [instrumented results](../../docs/file-formats/D1_DOS_AI_BOUNDARY_WITNESS.md#6-first-actual-isolated-dos4g-build-and-gameplay-exports-pr-355).
+Run Python 3.12.16 or compatible standard-library Python. Use the actual
+private archives with their included manifests; no assets or game
+executables are needed to review them. For the independent prior
+decoder, obtain a separate checkout at 6c8e276c5858486366aece2051455518288ad5e9;
+the tool checks the two exact decoder/preparation Git blob IDs before
+executing the pinned decoder (never an archive member). From a current
+checkout:
+
+```sh
+python3 modern/tools/verify_d1_runtime_evidence.py --self-test
+python3 modern/tools/verify_d1_retail_respawn.py --archive "$PRIVATE_QUIET_ZIP" \
+    --level 1 --difficulty 2 --segments 285 \
+    --retain-slot 20 --retain-slot 25 --retain-slot 34 --retain-slot 35
+# Same strict command on the collateral ZIP must reject "quiet-case ledger changed: score".
+python3 modern/tools/verify_d1_runtime_evidence.py \
+    --quiet "$PRIVATE_QUIET_ZIP" --collateral "$PRIVATE_COLLATERAL_ZIP" \
+    --instrumented "$PRIVATE_I0_I1_ZIP" --segments 285 \
+    --pinned-tools "$PINNED_DMR/modern/tools"
+```
+
+Each archive flag can also be used separately; segment count is sourced
+independently from original resource indexing, not guessed from a
+save. Current checker reuses #354 intact ship/clock/identity assertions,
+with explicit collateral case score/kill projections and separately
+declared screenshot/endpoint evidence. Expected: quiet 16 digests,
+collateral 28 (2 + 3 scopes), instrumented 63; 7 successful dual
+decoder comparisons (expected complete/IDLE/incomplete classes);
+4 endpoint projections plus common. Six artificial collateral negatives
+and three private temporary/in-memory controls PASS. Reported equal
+private HOG/PIG digests across both lanes checked, without the asset
+bytes. Actual run provenance and time alignment remain report-level;
+no new game execution or save modification. Review PNG evidence
+privately; no raw archives, fingerprints or traces in Git.
