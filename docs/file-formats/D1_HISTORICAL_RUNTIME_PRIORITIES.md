@@ -272,3 +272,21 @@ available. Both can proceed independently.
   (especially real passenger credit following respawn) separately
   delivered but not yet qualified; R2b extension and signed secret
   route remain open. I1 alignment and I2–I6 separately outstanding.
+
+## 9. Progress after #358 (31 December 2026)
+
+- R4 stable environment scope observed and independently qualified:
+  [R4 evidence and checker](D1_RETAIL_ENVIRONMENT.md), eight separate
+  processes and 30 saves. Two prior anchors and four exact intra-R4
+  seed links, paired door open/close/reopen and legal passage, denied
+  access without key and retained pickup, symmetrical blasted grate
+  with positive residual HPS, first hostage retained and second
+  collected after fresh load as well as uninterrupted continuation.
+  A reverse passage without new shot confirms destruction is not merely
+  a stable picture. No campaign hostage credit before exit, no new
+  independently established DOS defect.
+- Optional factory, active moving-wall restore/timing, independently
+  linked death with key, H/T passenger settlement, signed secret
+  route and I1 alignment/I2–I6 remain distinct. Next review the
+  supplemental H/T evidence before treating the positive hostage
+  settlement extension of R2b as complete.

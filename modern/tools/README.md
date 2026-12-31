@@ -5079,3 +5079,28 @@ handoff and respawn self-tests PASS. No executable, private file,
 individual digest, raw screen or trace committed. Supplemental non-R3
 cases are only verified for manifest integrity. No game execution,
 complete file validation, I/O-failure proof or new defect.
+
+## R4 retail environment continuation
+
+The bounded read-only checker covers the delivered R4 repeat in stock mine
+1 (285 segments), Hotshot. Supply privately retained original archive
+names (the supplemental catalog uses them). See
+[the R4 evidence document](../../docs/file-formats/D1_RETAIL_ENVIRONMENT.md)
+for independent endpoint expectations, source references and limits.
+
+```sh
+python3 modern/tools/verify_d1_retail_environment.py \
+  --archive "$PRIVATE_R4_ZIP" --r2b "$PRIVATE_R2B_ZIP" \
+  --supplement "$PRIVATE_SUPPLEMENT_ZIP" --segments 285 --negative-controls
+```
+
+Optional `--private-contact-sheet /path/outside/repository/r4-review.png`
+requires Pillow (13.0.0 used). Review the ordered pictures separately;
+the automated check verifies PNG headers and reported marker order, not
+pixel semantics. Do not commit the sheet, images, archive bytes or
+individual hashes. Python 3.12.16: 103+12+307 manifest entries, 30 DGSS
+observations, six exact seed links, selected input order and eight
+mutated negative cases PASS. No game execution or private workflow
+required. Supplemental non-R4 cases checked for integrity, not semantic
+qualification. The two independent key/respawn seeds have no exact
+earlier transition witness. No synthetic gameplay data needed.

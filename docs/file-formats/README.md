@@ -119,3 +119,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 retail DOS successful handoff after respawn (R2b)](D1_RETAIL_POST_RESPAWN_HANDOFF.md) — byte-identical prior R2a anchor, independently verified ordinary mine 1 → 2 continuation, branch-specific settlement, retained lives and exact-once campaign denominators; secret and positive rescue cases open.
 
 - [D1 retail DOS menu, pilot and score transactions (R3)](D1_RETAIL_PROFILE_TRANSACTIONS.md) — two separate real repetitions, 108 checkpoints, 1,404 file observations, restore-driven unlock, independent ranking and slot identity, and actual process-clock versus campaign reset.
+
+- [D1 retail R4 environment continuation](D1_RETAIL_ENVIRONMENT.md) — actual stable key, paired door, grate and hostage save/reload and passage witnesses; destroyed wall with positive residual HPS.
