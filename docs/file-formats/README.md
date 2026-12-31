@@ -125,3 +125,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 supplemental H/T retail hostage settlement](D1_RETAIL_HOSTAGE_SETTLEMENT.md) — actual key-retaining ordinary death, two hostage pickups, exact destroyed-reactor reload, positive campaign rescue credit and bounded final-shield settlement.
 
 - [D1 I1 replay alignment](D1_I1_REPLAY_ALIGNMENT.md) — four additional real DOS/4G processes, four repeated selected traces (one byte-identical cross-series pair), later divergence, matched host route but unaligned native ticks, and unresolved intermediate-build provenance.
+
+- [D1 controlled I1 timing and I2 restore](D1_CONTROLLED_CLOCKS_AND_RESTORE.md) — fixed virtual input schedule, module/selector and external-sampling-off controls, native clock divergence, actual pending laser reset and campaign score ledger, DGSS title suffix serialization defect (DOS #127 / Win64 #284).
