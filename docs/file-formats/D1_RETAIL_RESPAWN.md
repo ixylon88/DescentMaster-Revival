@@ -154,3 +154,143 @@ separate; no new status assertion about their fixes.
 See [tool usage](../../modern/tools/README.md#registered-dos-15-ordinary-respawn-r2a).
 After R2a, continue a separately anchored ordinary/secret exit (R2b),
 preferably with positive hostage credit or natural extra life if feasible.
+
+## Actual Registered DOS 1.5 R2a observations (PR #355)
+
+Two private original-game archives, supplied on 31 December 2026 after
+#354; neither the retail program nor its assets were run/read again in
+this research session. SHA-256 manifest coverage and member integrity
+independently verified (16 + 28 members); common-save hashes agree with
+each report, and the reported HOG/PIG hashes match the separate I0/I1
+input manifest. Actual external binary/resource hashes and fresh-process
+events are report evidence, not independently re-hashed files here.
+Original Registered v1.5 (5 January 1996), stock mine 1, skill 2,
+285 segments reported independently counted from the original resources
+with DescentMineIndex. Linux x64, Node 24.24.0, emulators 8.5.3 (DOSBox),
+pngjs 7.0.0, SVGA S3, 32 MiB, normal core, 32,000 fixed cycles, keyboard,
+no sound/network, diagnostic code pin
+[Win64 3281748c808c](https://github.com/ixylon88/Descent-Win64/tree/3281748c808c59d747f54e8cc720b6e6dcbb4954).
+Separate disposable installations, direct A continuation and fresh
+process B loading identical C according to trial record; R never came
+back into a game. No editor or cheats. Images reviewed independently,
+including the death prompt and return to the cockpit (briefly retained
+SHIP DESTROYED text and appearance effect). HUD extra-ship icons are
+not the saved total life byte. The pre-C flight screenshot may precede
+the last ammunition expenditure; saved C is the numeric anchor.
+
+![Quiet and collateral respawn outcomes and the separate instrumentation qualification](../research/figures/d1-runtime-evidence.svg)
+
+### Quiet pair: old ship lost, mine retained
+
+The existing #354 strict checker passes unchanged with four optional
+witness slots (20 powerup, 25 robot, 34 and 35 hostages) in both branches.
+The saved active reactor flag is 0, one same reactor slot/signature/id/
+segment in each C/R. All 38 robot snapshot identities are retained; all
+four optional witnesses retain slot/signature/type/id, not necessarily
+pose. The confirmed ship returns from segment 12 to segment 0. No new
+kill/birth, score, or pickup in the reported interval; no ship input
+until confirmation. The last missile was already present in C; own
+splash damage is consistent with the route, but unobserved as a causal
+event. No hostage aboard, no key in this control.
+
+| Saved field | C | A/R | B/R |
+|---|---:|---:|---:|
+| Lives | 3 | 2 | 2 |
+| Score / entry | 200 / 0 | 200 / 0 | 200 / 0 |
+| Kill ledger local / total | 1 / 1 | 1 / 1 | 1 / 1 |
+| Local / total time (each clock, raw) | 912843 | 1122163 | 1107958 |
+| Energy (raw) | 5865472 | 6553600 | 6553600 |
+| Shields (raw) | 486683 | 6553600 | 6553600 |
+| Concussion | 0 | 5 | 5 |
+| Key bits | 0 | 0 | 0 |
+
+Elapsed 209320 and 195115 raw (3.193970 and 2.977219 s),
+exactly equal local/total increments separately within each branch.
+The base selection/ownership, reset flags/timers/killer, zero passengers,
+all other ledger fields satisfy the bounded model. As the entry score
+is zero in mine 1, this is not a discriminating later-mine entry-score
+or positive prior-campaign test. No natural passenger-loss observation.
+
+### Collateral pair: the death interval is not a frozen world
+
+**Expected rejection** by the unchanged quiet-case checker: score differs.
+Do not discard this real outcome. Independent screen observations:
+score 1,200 in the dying phase, 1,400 with +200 in the exploded /
+confirmation-ready phase, still 1,400 after returning to live flight,
+in both A and B. The saved ship starts in segment 133, returns to 0.
+The red key bit (4) persists in all three saves. One matched robot
+snapshot (slot/signature 18/18, type 2, id 3) is absent at each R;
+no new robot identities; 34→33 records of type robot. The local and
+total kill counts each increase by one, denominators stay 39/39
+and hostage denominators 2/2 (credited rescues 0).
+
+| Saved field | C | A/R | B/R |
+|---|---:|---:|---:|
+| Lives | 2 | 1 | 1 |
+| Score / entry | 1200 / 0 | 1400 / 0 | 1400 / 0 |
+| Kills local / total | 5 / 5 | 6 / 6 | 6 / 6 |
+| Local / total time (each clock, raw) | 3536509 | 3751754 | 3765274 |
+| Shield / energy (raw) | 779433 / 6324224 | 6553600 / 6553600 | 6553600 / 6553600 |
+| Concussion | 6 | 5 | 5 |
+| Key bits | 4 | 4 | 4 |
+
+Elapsed 215245 and 228765 raw (3.284378 and 3.490677 s).
+All four optional snapshot witnesses and the same intact reactor remain.
+In the report the nearest robot was about 21 game units from C and
+both branches flew backward before dying; this is not the measured
+position at the death blast. No shots after C are reported, not an
+assertion about every earlier projectile or unseen event.
+
+Three distinct, **unpaired** supplementary controls Q/F/N preserve
+the same one-life debit, base ship, intact reactor and mine-local
+clock projection. The screenshot score increments and raw endpoint
+ledgers agree:
+
+| Case | Score transition | Kills | Lost robot slot/signature, id | Elapsed raw |
+|---|---:|---:|---|---:|
+| Q | 1200→1400 | 5→6 | 18/18, 3 | 495260 |
+| F | 1200→1400 | 5→6 | 16/16, 3 | 221666 |
+| N | 600→900 | 3→4 | 43/43, 4 | 199327 |
+
+Each loses exactly one robot snapshot identity and gains none. Q/F
+retain red; N has no key and its anchor includes a fired missile, so
+the damage producer is particularly ambiguous. Q's return screenshot
+still shows the transition; the subsequent actual R save is the live
+numeric anchor. Neither endpoints nor screenshots prove exact target
+lifetime, instantaneous causality, geometry or all intermediate events.
+
+Source mechanism:
+[OBJECT.C:1697–1728](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L1697-L1728)
+dispatches the player blast at the death transition;
+[FIREBALL.C:307–317](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L307-L317)
+assigns maximum damage 50Q, radius 40Q, force 150Q and player parent.
+[147–215](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L147-L215):
+successful effect allocation, eligible recipient, strict range and
+visibility before falloff damage/force, robot kill and player score
+credit. [COLLIDE.C:1233–1272](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/COLLIDE.C#L1233-L1272)
+subtracts damage and increments both kill counts on the lethal transition.
+This explains a reachable producer consistent with the screenshots,
+not a traced assignment of the observed death to that producer.
+The result supports the existing native [Win64 #233](https://github.com/ixylon88/Descent-Win64/issues/233)
+audit and its already documented #234 regression, not a new DOS bug
+or a newly tested port result. The important checkpoint obligation:
+book death-interval score/kill changes before the later ship reset;
+never revert them to the pre-death snapshot or apply the blast twice.
+
+### Independent checks and remaining scope
+
+Python 3.12.16: strict #354 quiet pair PASS, collateral pair deliberately
+rejected by that same quiet rule. New
+[scoped follow-up checker](../../modern/tools/verify_d1_runtime_evidence.py)
+uses independently observed score increments and expected missing robot
+snapshot identities, checks increments in **both** kill counts, rejects
+a life-credit threshold crossing (outside these runs), and then invokes
+the intact #354 ship/ledger/time model on that explicitly projected
+baseline, without adjusting or rewriting any game data. Two collateral
+branches and three unpaired supplements pass. Artificial positive and
+six semantic negatives pass. No unobserved event is fabricated. In all
+seven post-death saves the reactor is intact; the returned ship is in
+segment 0 with base inventory, full shield/energy and one fewer life.
+No positive passenger-loss or later-mine prior-ledger witness in R2a;
+R2b ordinary/secret handoff still pending, preferably with naturally
+rescued hostage or extra life if practical. No new DOS defect.
