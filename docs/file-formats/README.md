@@ -121,3 +121,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 retail DOS menu, pilot and score transactions (R3)](D1_RETAIL_PROFILE_TRANSACTIONS.md) — two separate real repetitions, 108 checkpoints, 1,404 file observations, restore-driven unlock, independent ranking and slot identity, and actual process-clock versus campaign reset.
 
 - [D1 retail R4 environment continuation](D1_RETAIL_ENVIRONMENT.md) — actual stable key, paired door, grate and hostage save/reload and passage witnesses; destroyed wall with positive residual HPS.
+
+- [D1 supplemental H/T retail hostage settlement](D1_RETAIL_HOSTAGE_SETTLEMENT.md) — actual key-retaining ordinary death, two hostage pickups, exact destroyed-reactor reload, positive campaign rescue credit and bounded final-shield settlement.
