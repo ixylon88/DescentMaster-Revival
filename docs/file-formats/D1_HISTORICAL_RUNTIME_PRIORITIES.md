@@ -324,3 +324,21 @@ available. Both can proceed independently.
   shared observation boundary and native input/time alignment are
   a separate qualification task, not implied by replay repeatability.
   Outstanding retail cases from #359 remain distinct.
+
+## 12. Progress after #361 (31 December 2026)
+
+- [Controlled I1/I2](D1_CONTROLLED_CLOCKS_AND_RESTORE.md): two
+  sampled and one blind run per role/route, fixed virtual time
+  and exact shared exported bytes within each. 12 I1 timing roles
+  separate filename, relink, module subsets and selection; native
+  reference/witness difference begins frame 2, matched selector
+  agrees through frame 11 then differs at frame 12. General native
+  alignment/overhead still open; stronger scoped read-only observer
+  qualification under this test clock. I2 demonstrates cancel/save
+  vs cold/warm primary-clock reset and shot effects, and late-score
+  restore/accounting. Two exact retail seed links. New separate
+  deterministic title-writing defect DOS #127 / Win64 #284.
+- Next I3: qualify a specifically shared phase/identity projection
+  with fixed/raw time, render publication/AI consumer ordering;
+  preserve observed native step divergence and blind controls.
+  I4–I6 and outstanding retail cases still separate.
