@@ -117,3 +117,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 actual DOS/4G boundary build and gameplay](D1_DOS_AI_BOUNDARY_WITNESS.md#6-first-actual-isolated-dos4g-build-and-gameplay-exports-pr-355) — I0 Watcom selector workaround, five target fixtures, two repeated complete actual I1 traces, reference alignment and non-interference still open.
 
 - [D1 retail DOS successful handoff after respawn (R2b)](D1_RETAIL_POST_RESPAWN_HANDOFF.md) — byte-identical prior R2a anchor, independently verified ordinary mine 1 → 2 continuation, branch-specific settlement, retained lives and exact-once campaign denominators; secret and positive rescue cases open.
+
+- [D1 retail DOS menu, pilot and score transactions (R3)](D1_RETAIL_PROFILE_TRANSACTIONS.md) — two separate real repetitions, 108 checkpoints, 1,404 file observations, restore-driven unlock, independent ranking and slot identity, and actual process-clock versus campaign reset.
