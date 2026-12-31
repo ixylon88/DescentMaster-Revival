@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="590" viewBox="0 0 1020 590">
+  <title>Originalspiel und instrumentierte DOS-Referenz: zwei unabhängige Evidenzpfade</title>
+  <desc>R2a quiet und collateral mit gleicher Respawn-Regel, aber unterschiedlicher Wertung. I0 Zielbau erfolgreich, I1 zweifach gleiche ausgewählte Sichtentscheidung; keine Taktgleichheit oder Nichtbeeinflussung nachgewiesen.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#41536b"/></marker></defs>
+  <rect x="0" y="0" width="1020" height="590" rx="18" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#17283c" font-size="16" text-anchor="middle">
+    <text x="510" y="35" font-size="24" font-weight="bold">Originalspiel und DOS-Messprogramm · #355</text>
+    <rect x="26" y="57" width="474" height="505" rx="16" stroke="#a8bacd" fill="#eff5fa"/>
+    <rect x="520" y="57" width="474" height="505" rx="16" stroke="#a8bacd" fill="#eff5fa"/>
+    <text x="263" y="88" font-weight="bold" font-size="20">R2a · Retail-DOS 1.5</text>
+    <text x="757" y="88" font-weight="bold" font-size="20">I0/I1 · Referenz + Witness</text>
+    <rect x="43" y="110" width="207" height="118" rx="12" fill="#e5f4e9" stroke="#6b9b78"/>
+    <rect x="276" y="110" width="207" height="118" rx="12" fill="#fff1d2" stroke="#c69a43"/>
+    <text x="146" y="137" font-weight="bold">Ruhig · A und B</text>
+    <text x="146" y="163">200 → 200 Punkte</text>
+    <text x="146" y="189">1 → 1 Abschuss</text>
+    <text x="146" y="213">38 → 38 Roboter</text>
+    <text x="379" y="137" font-weight="bold">Kollateral · A und B</text>
+    <text x="379" y="163">1200 → 1400 Punkte</text>
+    <text x="379" y="189">5 → 6 Abschüsse</text>
+    <text x="379" y="213">34 → 33 Roboter</text>
+    <g fill="none" stroke="#41536b" stroke-width="2.2" marker-end="url(#arrow)">
+      <path d="M146 228V248H210V267"/><path d="M379 228V248H316V267"/>
+      <path d="M757 205V231"/><path d="M757 368V392"/>
+    </g>
+    <rect x="63" y="267" width="400" height="116" rx="12" fill="#e0eefc" stroke="#7097c0"/>
+    <text x="263" y="293" font-weight="bold">Dasselbe Respawn-Prinzip</text>
+    <text x="263" y="318">−1 Leben · 100 Schild / Energie</text>
+    <text x="263" y="342">Reaktor erhalten · zurück in Startsegment</text>
+    <text x="263" y="366">Roter Schlüssel im Kollateralfall erhalten</text>
+    <rect x="63" y="400" width="400" height="112" rx="12" fill="#fff" stroke="#a8bacd"/>
+    <text x="263" y="425" font-weight="bold">Welt läuft während des Todes weiter</text>
+    <text x="263" y="451">Drei Zusatzläufe: +200 / +200 / +300</text>
+    <text x="263" y="474">Schadensquelle nicht intern beobachtet</text>
+    <text x="263" y="496">Win64-Audit #233 / Regression #234</text>
+    <rect x="557" y="110" width="400" height="95" rx="12" fill="#e5f4e9" stroke="#6b9b78"/>
+    <text x="757" y="136" font-weight="bold">I0 · Tatsächlicher DOS-Zielbau</text>
+    <text x="757" y="160">ABI · Starts · 1990 Grafikprüfungen</text>
+    <text x="757" y="184">3 vollständig · 1 IDLE · 1 unvollständig</text>
+    <rect x="557" y="231" width="400" height="137" rx="12" fill="#e0eefc" stroke="#7097c0"/>
+    <text x="757" y="258" font-weight="bold">I1 · 2 tatsächliche Witness-Läufe</text>
+    <text x="757" y="282">Frame 11 · Roboter 8 · 19 Records</text>
+    <text x="757" y="307">HIT_WALL · kein Retry · Caller 0</text>
+    <text x="757" y="331">17 Records gleich · 2 verschieden</text>
+    <text x="757" y="352" font-size="14">GameTime, FrameTime und Ziel-y</text>
+    <rect x="557" y="392" width="400" height="120" rx="12" fill="#fff1d2" stroke="#c69a43"/>
+    <text x="757" y="420" font-weight="bold">Grenze des Nachweises</text>
+    <text x="757" y="447">Auch Referenz-Endstände verschieden</text>
+    <text x="757" y="472">Keine exakte Taktgleichheit</text>
+    <text x="757" y="495">Rückwirkungsfreiheit weiterhin offen</text>
+    <text x="510" y="545" font-size="14" font-weight="bold">107 private Manifest-Einträge geprüft · keine Originalbytes oder Rohspuren veröffentlicht</text>
+  </g>
+</svg>
