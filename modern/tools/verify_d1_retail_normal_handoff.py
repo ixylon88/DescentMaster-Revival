@@ -52,7 +52,10 @@ def level_time(p):
 
 
 def settled(p, difficulty):
-    raw_skill = (p["score"] - p["entry"]) * (difficulty - 1)
+    require(0 <= difficulty <= 4, "difficulty outside retail domain")
+    # GAMESEQ.C:1062-1066 bypasses the product for Trainee and Rookie.
+    require(0 <= p["entry"] <= p["score"], "entry score outside positive domain")
+    raw_skill = (p["score"] - p["entry"]) * (difficulty - 1) if difficulty > 1 else 0
     require(0 <= raw_skill <= INT_MAX, "skill product outside signed domain")
     multiplier = difficulty + 1
     shield = (p["shields"] // Q) * 10 * multiplier
