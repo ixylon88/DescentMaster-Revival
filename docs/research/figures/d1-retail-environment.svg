@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="675" viewBox="0 0 1000 675" role="img" aria-labelledby="title desc">
+  <title id="title">R4: gespeicherter Zustand und erneute Interaktion</title>
+  <desc id="desc">Rote Tür nach Schlüsselaufnahme; zerstörtes Gitter mit positiven Resttrefferpunkten; zwei Geiseln über fortgesetzten und neu geladenen Zweig.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="998" height="673" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <g font-family="sans-serif" fill="#17283c" font-size="16">
+    <text x="30" y="37" font-size="25" font-weight="bold">R4 · Zustand speichern, Interaktion erneut ermöglichen</text>
+    <text x="30" y="67" font-size="15">DOS Registered 1.5 · Mine 1 · 30 Spielstände · beobachtete Folgeaktionen</text>
+    <text x="30" y="105" font-weight="bold" font-size="19">Rote Tür · zwei Seiten, ein aktiver Türvorgang</text>
+    <g stroke="#64748b">
+      <rect x="30" y="123" width="210" height="72" rx="11" fill="#fff3cd"/>
+      <rect x="274" y="123" width="210" height="72" rx="11" fill="#dbeafe"/>
+      <rect x="518" y="123" width="210" height="72" rx="11" fill="#e2e8f0"/>
+      <rect x="762" y="123" width="208" height="72" rx="11" fill="#dcfce7"/>
+    </g>
+    <text x="135" y="150" text-anchor="middle" font-weight="bold">Kein Schlüssel</text>
+    <text x="135" y="174" text-anchor="middle">Zugang verweigert</text>
+    <text x="379" y="150" text-anchor="middle" font-weight="bold">Aufnahme / Laden</text>
+    <text x="379" y="174" text-anchor="middle">Flag 4, Objekt weg</text>
+    <text x="623" y="150" text-anchor="middle" font-weight="bold">Geschlossen laden</text>
+    <text x="623" y="174" text-anchor="middle">Flags 16, Phase 0</text>
+    <text x="866" y="150" text-anchor="middle" font-weight="bold">Wiederöffnung</text>
+    <text x="866" y="174" text-anchor="middle">Passage, 18 / 2</text>
+    <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M241 159H272" stroke-dasharray="5 4"/><path d="M485 159H516" stroke-dasharray="5 4"/><path d="M729 159H760"/>
+    </g>
+    <text x="30" y="220" font-size="14">Gestrichelt: getrennte Versuchsanker, kein bytegenauer durchgehender Flug. Letzte Passage: ein aktiver Eintrag.</text>
+    <path d="M30 240H970" stroke="#cbd5e1"/>
+    <text x="30" y="271" font-weight="bold" font-size="19">Gitter · HP allein bestimmen die Passage nicht</text>
+    <g stroke="#64748b">
+      <rect x="30" y="287" width="270" height="82" rx="11" fill="#e2e8f0"/>
+      <rect x="365" y="287" width="270" height="82" rx="11" fill="#fff3cd"/>
+      <rect x="700" y="287" width="270" height="82" rx="11" fill="#dcfce7"/>
+    </g>
+    <text x="165" y="316" text-anchor="middle" font-weight="bold">100 HP · Flag 0</text>
+    <text x="165" y="342" text-anchor="middle">Gitter intakt</text>
+    <text x="500" y="316" text-anchor="middle" font-weight="bold">60 HP · Flag 0</text>
+    <text x="500" y="342" text-anchor="middle">Beschädigt</text>
+    <text x="835" y="316" text-anchor="middle" font-weight="bold">10 HP · Flag 1</text>
+    <text x="835" y="342" text-anchor="middle">Zerstört, Rückweg nach Laden</text>
+    <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M301 328H363"/><path d="M636 328H698"/></g>
+    <text x="30" y="395" font-size="14">Beide Wandflächen: HPS und Flag stimmen überein. Rückweg ohne erneuten Schuss.</text>
+    <path d="M30 414H970" stroke="#cbd5e1"/>
+    <text x="30" y="445" font-weight="bold" font-size="19">Geiseln · Objektentfernung und Spielerbilanz gemeinsam erhalten</text>
+    <g stroke="#64748b">
+      <rect x="30" y="480" width="218" height="84" rx="11" fill="#e2e8f0"/>
+      <rect x="331" y="480" width="252" height="84" rx="11" fill="#dbeafe"/>
+      <rect x="720" y="460" width="250" height="64" rx="11" fill="#dcfce7"/>
+      <rect x="720" y="546" width="250" height="64" rx="11" fill="#dcfce7"/>
+    </g>
+    <text x="139" y="508" text-anchor="middle" font-weight="bold">400 Punkte</text>
+    <text x="139" y="535" text-anchor="middle">0 an Bord / 2 Objekte</text>
+    <text x="457" y="507" text-anchor="middle" font-weight="bold">1.400 · exakter Anker</text>
+    <text x="457" y="534" text-anchor="middle">1 an Bord / 1 Objekt</text>
+    <text x="845" y="486" text-anchor="middle" font-weight="bold">A · fortgesetzt</text>
+    <text x="845" y="508" text-anchor="middle">2.400 · 2 an Bord / 0 Objekte</text>
+    <text x="845" y="572" text-anchor="middle" font-weight="bold">B · neu geladen</text>
+    <text x="845" y="594" text-anchor="middle">2.400 · 2 an Bord / 0 Objekte</text>
+    <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M249 522H329"/><path d="M584 522H650V492H718"/><path d="M584 522H650V578H718"/></g>
+    <text x="30" y="649" font-size="15">Keine Bonusabrechnung, keine Gleichheit aller Simulationstakte oder Koordinaten behauptet.</text>
+  </g>
+</svg>
