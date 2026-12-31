@@ -5158,3 +5158,27 @@ check only, `--private-contact-sheet /path/outside/repository/replay.png`
 uses Pillow 13.0.0. See [pins, reproduction and qualifications](../../docs/file-formats/D1_I1_REPLAY_ALIGNMENT.md).
 The checker does not run DOS, establish native scheduling equivalence
 or estimate overhead.
+
+## Controlled I1 timing and I2 restore
+
+```sh
+python3 modern/tools/verify_d1_controlled_clocks.py \
+  --timing "$PRIVATE_TIMING_ZIP" --clock "$PRIVATE_I1_I2_ZIP" \
+  --replay "$PRIVATE_I1_REPLAY_ZIP" --r2b "$PRIVATE_R2B_ZIP" \
+  --mine02 "$PRIVATE_MINE02_AB_ZIP" --pinned-tools "$PINNED_DMR_TOOLS" \
+  --win-tools "$PINNED_WIN64_DOSBOX_TOOLS" --negative-controls
+```
+
+Use the original private I1 Timing, I1/I2, I1 Replay, R2b and
+Mine02-AB ZIPs; the original two DMR decoder tools 6c8e276c5858
+and Win64 offline producer tools 44d638ab6d45 (exact Git blob
+IDs checked). Python 3.12.16: 771 new + 71 earlier payloads,
+60 captured runs (overlapping I1 roles), 2352 advance rows, six
+dual-decoder checks, two byte-identical retail anchors, four
+primary consumer/energy/projectile cases and two score cases PASS.
+Five negative controls and artificial unused-title positive PASS.
+The checker also runs the exact producer's two offline readers,
+not their capture/build entry points.
+[Details and full capture instructions](../../docs/file-formats/D1_CONTROLLED_CLOCKS_AND_RESTORE.md).
+No private data is written to Git; no actual DOS restart/rebuild,
+retail equivalence or wall-time overhead inferred from this review.
