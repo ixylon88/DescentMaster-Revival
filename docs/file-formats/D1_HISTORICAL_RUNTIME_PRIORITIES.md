@@ -290,3 +290,20 @@ available. Both can proceed independently.
   route and I1 alignment/I2–I6 remain distinct. Next review the
   supplemental H/T evidence before treating the positive hostage
   settlement extension of R2b as complete.
+
+## 10. Progress after #359 (31 December 2026)
+
+- H/T supplemental R2b extension evaluated:
+  [hostage settlement and shield-interval evidence](D1_RETAIL_HOSTAGE_SETTLEMENT.md).
+  H Hotshot reaches mine 2 twice from the same destroyed-reactor
+  state after the earlier collateral respawn; no passengers. T Trainee
+  has one actual ordinary death with retained red key, then rescues both
+  hostages, saves after destroying the reactor, and exits both directly
+  and after exact reload. Both branches credit two campaign rescues
+  exactly once and clear local passengers. The screen-implied final
+  integer shield is bounded rather than independently known from X;
+  all other projection/settlement checks pass. No new defect.
+- Positive passenger credit after an ordinary death now demonstrated
+  on Trainee; no positive passenger-loss-on-death or quiet-Hotshot
+  positive-passenger pair, no signed secret route. I1 reference alignment
+  and I2–I6 separately outstanding; inspect the delivered I1 replay next.
