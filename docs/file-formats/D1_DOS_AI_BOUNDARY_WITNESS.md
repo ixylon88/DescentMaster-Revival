@@ -353,3 +353,16 @@ Track [DOS #50](https://github.com/ixylon88/Descent/issues/50),
 Next: I1 alignment/non-interference controls using separately
 qualified scheduling, then I2 and higher case-specific observers;
 do not widen the interpretation of this trace.
+
+## 7. I1 replay and alignment qualification
+
+[Detailed replay evidence and reproducible checker](D1_I1_REPLAY_ALIGNMENT.md):
+four additional independent processes with matching declared host input
+groups and exact shared start/configuration. Four actual selected traces
+in total, three byte classes, one identical cross-series pair.
+Later snapshots still differ even for that identical pair; all eight
+retain the same 66 selected object identities. The build reports agree
+on both final executable digests but 82 of 83 normalized baseline-link
+input digests differ. Neither actual rebuild parity nor observer
+non-interference is established. I1 native alignment remains open;
+I2 may proceed as a separately qualified exploratory observer.
