@@ -230,3 +230,24 @@ implementation or save-write admission. Update existing #301 rather than
 creating a duplicate research backlog. **Next executable step: R1**;
 **next instrumental step: I0** when the qualified WSL2/toolchain is
 available. Both can proceed independently.
+
+## 6. Progress after #355 (31 December 2026)
+
+- R1 final and normal entry/settlement completed within observed scope
+  ([#351](D1_RETAIL_BONUS_PAIR.md), [#353](D1_RETAIL_NORMAL_HANDOFF.md)).
+- R2a ordinary death/respawn at intact reactor observed in two retail
+  pairs: quiet plus collateral, and three unpaired supplements.
+  [Evidence and scope](D1_RETAIL_RESPAWN.md). Key retention and positive
+  death-interval score/kill increments observed; no passenger loss or
+  nonzero earlier-mine entry ledger. R2b, R3 and R4 remain open.
+- I0 actual target build/ABI/startup/graphics/synthetic gates reported
+  passed on Linux x64 with local Watcom environment workaround. I1
+  first selected actual boundary reached and complete twice;
+  [independent archive and trace validation](D1_DOS_AI_BOUNDARY_WITNESS.md#6-first-actual-isolated-dos4g-build-and-gameplay-exports-pr-355).
+  WSL2 is not a necessary prerequisite for these already delivered
+  runs. I1 reference alignment/non-interference is not qualified,
+  I2–I6 remain separately deferred. Do not equate reported equal
+  external inputs with matching raw input/tick schedules.
+- No new DOS engine fault established. Track the existing DOS #50,
+  DMR #301 and Win64 #177/#178/#233; do not close individual audits
+  solely on these observations.
