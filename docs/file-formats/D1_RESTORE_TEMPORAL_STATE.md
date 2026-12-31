@@ -219,3 +219,16 @@ No production rules or write authorization changed. Next:
 identify remaining runtime-dependent object fields (e.g. active
 contact/creator state and alternative reload reconstruction) before
 further validation changes; retain explicit unknowns.
+
+## Actual controlled I2 follow-up (#361)
+
+[Controlled clocks and restore](D1_CONTROLLED_CLOCKS_AND_RESTORE.md)
+independently verifies the historical reset contract with two sampled
+and one blind reference capture each: cancel/save-through preserve
+a pending quarter-second primary deadline; cold/warm reload reset
+next/last clocks, allow two new laser bolts and debit half an energy
+unit on a press inside the old deadline. All four then have the
+same next deadline. Compare the actual consumer and ordered weapon
+identities, not just the later scalar deadline. Warm restore
+samples can show a clock before the settled player projection; this
+is not itself proof of a consumer running on partial state.
