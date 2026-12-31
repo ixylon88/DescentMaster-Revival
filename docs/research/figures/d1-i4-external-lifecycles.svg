@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760">
+<title>I4: observed lifecycle and checkpoint boundaries</title>
+<desc>Five schematic observation rows, not a common time scale. Door timing carries over; saving completes morph; a pending explosion decision differs after restore; boss gate retry; two reactor clock domains.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6Z" fill="#43556a"/></marker></defs>
+<rect width="1000" height="760" rx="18" fill="#f2f6fa"/>
+<g font-family="sans-serif" fill="#142b43">
+<text x="35" y="40" font-weight="bold" font-size="26">I4 – Lebenszyklen und Speichergrenzen</text>
+<text x="35" y="65" font-size="15">Beobachtete Zustandsübergänge · Zeitwerte raw Q16 · schematisch, keine gemeinsame Zeitskala</text>
+<g fill="#fff" stroke="#bccbd8"><rect x="25" y="82" width="950" height="121" rx="12"/><rect x="25" y="213" width="950" height="121" rx="12"/><rect x="25" y="344" width="950" height="121" rx="12"/><rect x="25" y="475" width="950" height="121" rx="12"/><rect x="25" y="606" width="950" height="125" rx="12"/></g>
+<g font-weight="bold" font-size="18"><text x="43" y="109">1 · Automatische Tür</text><text x="43" y="240">2 · Roboterfabriken</text><text x="43" y="371">3 · Verzögerte Explosion</text><text x="43" y="502">4 · Boss-Gate</text><text x="43" y="633">5 · Reaktor und Ausgang</text></g>
+<g stroke="#43556a" stroke-width="2" marker-end="url(#arrow)" fill="none">
+<path d="M260 151H315"/><path d="M540 151H605"/><path d="M260 282H315"/><path d="M540 282H605"/>
+<path d="M260 414H315"/><path d="M540 414H605"/><path d="M260 545H315"/><path d="M540 545H605"/>
+<path d="M260 675H315"/><path d="M540 675H605"/>
+</g>
+<g stroke="#9eb4c9" fill="#e1efff"><rect x="43" y="122" width="217" height="58" rx="9"/><rect x="315" y="253" width="225" height="58" rx="9"/><rect x="605" y="253" width="342" height="58" rx="9"/><rect x="43" y="384" width="217" height="58" rx="9"/><rect x="43" y="515" width="217" height="58" rx="9"/><rect x="605" y="515" width="342" height="58" rx="9"/><rect x="43" y="646" width="217" height="58" rx="9"/></g>
+<g fill="#fff1cd" stroke="#d3b76d"><rect x="315" y="122" width="225" height="58" rx="9"/><rect x="315" y="384" width="225" height="58" rx="9"/><rect x="315" y="515" width="225" height="58" rx="9"/></g>
+<g fill="#e7f6e8" stroke="#8ebd90"><rect x="43" y="253" width="217" height="58" rx="9"/><rect x="605" y="384" width="342" height="58" rx="9"/><rect x="315" y="646" width="225" height="58" rx="9"/><rect x="605" y="646" width="342" height="58" rx="9"/></g>
+<rect x="605" y="122" width="342" height="58" rx="9" fill="#ffe5e1" stroke="#ce938c"/>
+<g font-size="15" text-anchor="middle">
+<text x="151" y="145">Öffnung</text><text x="151" y="166">t = 0</text>
+<text x="427" y="145">Warten beginnt</text><text x="427" y="166">Timer = 60472 ≠ 0</text>
+<text x="776" y="145">Schließt bei 329500</text><text x="776" y="166">Wartezeit ≈ 4,105 s statt 5 s · DW-01</text>
+<text x="151" y="276">2 Roboter im Morph</text><text x="151" y="297">T = 16426101</text>
+<text x="427" y="276">Speichern</text><text x="427" y="297">kein Zeitschritt</text>
+<text x="776" y="276">2 fertige Roboter</text><text x="776" y="297">T weiterhin 16426101</text>
+<text x="151" y="407">Tötung: +200 Punkte</text><text x="151" y="428">einmalig</text>
+<text x="427" y="407">Save vor Zerfall</text><text x="427" y="428">Zufallswahl ausstehend</text>
+<text x="776" y="407">Nach Restore: zusätzliche Energie</text><text x="776" y="428">kein zweiter Kill / keine zweiten Punkte</text>
+<text x="151" y="538">Gate-Frist 3Q</text><text x="151" y="559">Versuch</text>
+<text x="427" y="538">Fehlversuch</text><text x="427" y="559">Last = T − 3/4 Intervall</text>
+<text x="776" y="538">Rest bis nächster Frist = 1/4 Intervall</text><text x="776" y="559">Erfolg: Last = T, beide Nenner +1</text>
+<text x="151" y="669">Restore</text><text x="151" y="690">ein beobachteter Schritt</text>
+<text x="427" y="669">Raw = 15537</text><text x="427" y="690">Station: +15537</text>
+<text x="776" y="669">Begrenzt = 13107</text><text x="776" y="690">Tür und Spielzeit: +13107</text>
+</g></g></svg>

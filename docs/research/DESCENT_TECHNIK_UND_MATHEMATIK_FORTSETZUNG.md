@@ -13198,3 +13198,70 @@ Vier vollständige 19-Record-Spuren: gleiche Auswahl Frame 11, Roboter 8/8, Spie
 **Neu RST-10 – Verlust der gespeicherten Schiffsgeschwindigkeit beim kalten Restore:** Identischer bewegter Save, beide zunächst restauriert. Vor dem jeweils ersten positiven Schritt bei derselben gespeicherten Uhr: Schiff kalt [0,0,0], warm [-221899,112622,923] raw; Roboter in beiden [234032,-47985,115193]. dt 13107/2690 erst danach, also keine Verwechslung mit divergierenden Flugbahnen. [GAME.C:2001–2010](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/GAME.C#L2001-L2010) fly_init beim Eintritt ins Spiel (2713) löscht neben v auch Schub, Rotationsgeschwindigkeit und Rotationsschub (letztere nur statisch belegt). [DOS #128](https://github.com/ixylon88/Descent/issues/128) gezielt patch15a, frische Spielstarts/Schiffe getrennt. [Win64 #288](https://github.com/ixylon88/Descent-Win64/issues/288) strukturell vermieden am nativen Checkpoint (vollständige Übernahme saved.ship, aktuelle Quelle 26ab3874ad54); DIFF und künftige Ladewege absichern, kein behaupteter Port-Fehler. Temporäre ungültige Objekttypen beim warmen Laden bestätigen nur Zwischenzustände, nicht ihre Nutzung (bestehendes RST-09).
 
 **Tests:** Beide gepinnten Producer-Prüfer plus unabhängige DGSS-Projektion, 1113 + 1569 positive Advances (warm inklusive ausgehendem Flug), fünf Negativkontrollen PASS. Keine Retail-/Win64-Äquivalenz, keine ungemessene interne Verzweigung behauptet. Nächster Schritt I4 Türzustand/Sichtabfragen.
+
+### 31.12.2026 – I4: Türen, Fabriken, Explosionen, Boss und Reaktor
+
+[PR #363](https://github.com/ixylon88/DescentMaster-Revival/pull/363) –
+[technische Details und Quellen](../file-formats/D1_I4_EXTERNAL_LIFECYCLES.md),
+[unabhängiger Prüfer](../../modern/tools/verify_d1_i4_lifecycles.py).
+Fünf private Pakete (Win64 #287/#289/#290/#292/#294), 42 Routen mit
+je zwei beobachteten Wiederholungen und einem Blindlauf. Dasselbe
+I0-Referenzprogramm (kein Retail-Executable), gepinnte Reader,
+exakte frühere Spielstandsanker; Fabrik-Startpose auf Kopie verändert.
+
+![I4: fünf beobachtete Lebenszyklen und Speichergrenzen](figures/d1-i4-external-lifecycles.svg)
+
+**DW-01 jetzt zur Laufzeit bestätigt:** Türpaar 2/3 tritt bei 60472
+raw in den Wartezustand ein, beginnt bei 329500 zu schließen.
+(329500−60472)/65536 = 4,105 s statt fünf Sekunden; die drei
+weiteren Übergänge beginnen ebenfalls mit Restzeit. Ursache:
+[WALL.C:601–635](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/WALL.C#L601-L635)
+setzt den falschen ActiveDoors-Timer zurück. Bestehende
+[DOS #44](https://github.com/ixylon88/Descent/issues/44) und
+[Win64 #182](https://github.com/ixylon88/Descent-Win64/issues/182)
+ergänzen, kein doppeltes Bug-Issue. Erste Schließphase kurzzeitig
+nur eine Seite; Sichtbarkeit/Passage nicht mit Phasenum allein gleichsetzen.
+
+**Speichern verändert die Welt:** Zwei Fabriken erzeugen unabhängig je
+einen Roboter, Kapazität 5Q→4Q, beide Roboternenner +2, eindeutige
+Creator und Signaturen trotz variierender Slots. Vor und nach
+Speichern bei genau T=16426101 wechseln beide von Morph (11,1,6)
+zu fertig (1,1,1); die ungespeicherte Kontrolle morphiert noch.
+[STATE.C:687–708](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/STATE.C#L687-L708)
+vollendet Morphs absichtlich im laufenden Spiel. Auch ein Boss-Helfer
+wird so fertiggestellt. Logischer DIFF muss Identität, Morph-Kontext und
+Fortschritt erhalten, ohne Speicherung als Spielaktion.
+
+**Verzögerte Explosion:** +200 Punkte und Kill-Zähler +1 genau einmal,
+anschließend ausstehende Zufallsentscheidung. Kalt/warm vor Zerfall
+gespeichert: zusätzliche Energie (Signatur 135), durchgehende und
+später gespeicherte Routen ohne diese Energie. Keine zweite Tötung.
+[FIREBALL.C:1046–1132](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FIREBALL.C#L1046-L1132).
+Historischer RNG-Zustand fehlt im Save; kein isolierter Seed-/Draw-Nachweis.
+DIFF braucht ausstehende Entscheidungen und deren Zufallsstrom.
+
+**Boss:** Insane, Teleport 8Q, Tarnintervall 10Q, Dauer 7Q, Gate 3Q.
+Strikte mittlere Tarnphase, eigener Gate-Retry: Rücksetzung auf
+T−3/4 Intervall, Rest 1/4 Intervall. Auch 44→44 kann ein Teleport sein.
+Zwei Todeskanten um 6Q (389293→395201 und 390816→396152),
+Countdown 30→29, kein zweiter Boss-Score. Native Validierung fand
+separat [Win64 #291](https://github.com/ixylon88/Descent-Win64/issues/291)
+(veraltete Tarnfrist während Todesrolle), behoben durch
+[#293](https://github.com/ixylon88/Descent-Win64/pull/293); kein DOS-Fehler.
+
+**Reaktor:** +5000 Punkte einmal, selbst ohne zusätzliche Schüsse bei
+bereits fliegenden Bolts. Raw RealFrameTime für Stationsuhr, begrenztes
+FrameTime für Tür, Schussfrist, GameTime. Beispiel erster Schritt:
+15537 vs 13107, Station 30783→46320, Tür 25679→38786. Sechs
+abweichende Countdown-Schritte. Nichtautomatische Exit-Tür: finale
+Passageflaggen gesetzt, phase Opening bleibt bei entferntem Aktiv-Eintrag,
+keine schädliche Nutzung belegt. Countdown 50−5·Skill−floor(timer/Q).
+
+**Prüfungen:** 1635 Manifest-Payloads, 126 Captures, 60 DGSS-Anker
+(42 Start, 8 Rewind, 10 neue Saves), 3572 positive Schritte, sechs
+Negativkontrollen und alle fünf gepinnten Producer-Offlineprüfer PASS.
+Keine neue Ausführung des Gastes oder nativen C++-Programms in diesem
+Review; native Producerresultate getrennt dokumentiert. Keine private
+Rohdatei im Repo, keine vollständige I4-/Retail-/Win64-Gleichheit
+behauptet. Bestehende Audits #176/#177/#182/#183 sind relevant;
+weitere FVI-Verbraucher und I5/I6 bleiben getrennte Aufgaben.

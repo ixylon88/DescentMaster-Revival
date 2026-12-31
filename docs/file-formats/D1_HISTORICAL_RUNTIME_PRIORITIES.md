@@ -356,3 +356,16 @@ available. Both can proceed independently.
   No proof of precise internal consumers, retail equivalence or complete
   AI coverage. Next I4: scoped door/visibility phase probes; no new
   witness build needed for these offline captures.
+
+### I4 external lifecycle and checkpoint observations
+
+- Five scoped source-built reference packages verified:
+  [doors, factories, explosions, boss and reactor](D1_I4_EXTERNAL_LIFECYCLES.md).
+  126 captures, 60 DGSS anchors; DW-01 runtime confirmation (existing
+  DOS #44 / Win64 #182), explicit save-side morph completion,
+  pending random-drop divergence, boss gate/death-clock boundaries,
+  raw countdown versus bounded simulation. Native-only #291 fixed in
+  Win64 #293. No new historical bug issue; retain the existing audit
+  and differential-save requirements. These are not retail or
+  tick-aligned native equivalence tests; unsampled internal consumers,
+  nested FVI, other lifecycle cases and I5/I6 remain open.
