@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640" role="img" aria-labelledby="title desc">
+  <title id="title">Geiselgutschrift nach Tod und Wiederherstellung (Trainee)</title>
+  <desc id="desc">Roter Schlüssel bleibt nach dem Tod. Zwei Geiseln werden erst als Passagiere gespeichert. Direkter Ausgang und Laden des Zustands mit zerstörtem Reaktor führen zu zwei endgültigen Gutschriften.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0L9 3L0 6Z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="998" height="638" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <g font-family="sans-serif" fill="#17283c" font-size="16">
+    <text x="30" y="39" font-size="25" font-weight="bold">Geiseln · Aufnahme ist noch keine Kampagnengutschrift</text>
+    <text x="30" y="68" font-size="15">Trainee · Mine 1 → 2 · echte DOS-1.5-Spielstände · zwei Ausgänge</text>
+    <text x="30" y="105" font-weight="bold" font-size="19">Gewöhnlicher Tod, danach beide Geiseln retten</text>
+    <g stroke="#64748b">
+      <rect x="30" y="122" width="210" height="88" rx="11" fill="#fff3cd"/>
+      <rect x="274" y="122" width="210" height="88" rx="11" fill="#dbeafe"/>
+      <rect x="518" y="122" width="210" height="88" rx="11" fill="#dcfce7"/>
+      <rect x="762" y="122" width="208" height="88" rx="11" fill="#dcfce7"/>
+    </g>
+    <text x="135" y="147" text-anchor="middle" font-weight="bold">Schlüssel erworben</text>
+    <text x="135" y="170" text-anchor="middle">500 · 3 Leben</text>
+    <text x="135" y="192" text-anchor="middle">Flag 4 · 0 an Bord</text>
+    <text x="379" y="147" text-anchor="middle" font-weight="bold">Tod / Respawn</text>
+    <text x="379" y="170" text-anchor="middle">500 · 2 Leben</text>
+    <text x="379" y="192" text-anchor="middle">Flag 4 · 0 an Bord</text>
+    <text x="623" y="147" text-anchor="middle" font-weight="bold">Erste Geisel</text>
+    <text x="623" y="170" text-anchor="middle">1.900 · 1 an Bord</text>
+    <text x="623" y="192" text-anchor="middle">1 Weltobjekt</text>
+    <text x="866" y="147" text-anchor="middle" font-weight="bold">Zweite Geisel</text>
+    <text x="866" y="170" text-anchor="middle">2.900 · 2 an Bord</text>
+    <text x="866" y="192" text-anchor="middle">0 Weltobjekte</text>
+    <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M241 166H272"/><path d="M485 166H516"/><path d="M729 166H760"/></g>
+    <text x="30" y="237" font-size="14">Kampagnenzähler geretteter Geiseln bleibt bei allen vier Zuständen 0.</text>
+    <path d="M30 257H970" stroke="#cbd5e1"/>
+    <text x="30" y="288" font-weight="bold" font-size="19">Nach Reaktorzerstörung: gleicher Start, zwei erfolgreiche Abrechnungen</text>
+    <g stroke="#64748b">
+      <rect x="30" y="341" width="250" height="100" rx="11" fill="#dbeafe"/>
+      <rect x="353" y="305" width="257" height="80" rx="11" fill="#e2e8f0"/>
+      <rect x="353" y="402" width="257" height="80" rx="11" fill="#e2e8f0"/>
+      <rect x="697" y="341" width="273" height="100" rx="11" fill="#dcfce7"/>
+    </g>
+    <text x="155" y="366" text-anchor="middle" font-weight="bold">C · exakt gespeicherter Anker</text>
+    <text x="155" y="391" text-anchor="middle">8.200 · 2 an Bord</text>
+    <text x="155" y="416" text-anchor="middle">0 gerettet · Reaktor zerstört</text>
+    <text x="481" y="334" text-anchor="middle" font-weight="bold">A · ohne Laden</text>
+    <text x="481" y="359" text-anchor="middle">Ausgang · +4.030 Bonus</text>
+    <text x="481" y="431" text-anchor="middle" font-weight="bold">B · frischer Prozess</text>
+    <text x="481" y="456" text-anchor="middle">C laden · Ausgang · +4.030</text>
+    <text x="833" y="366" text-anchor="middle" font-weight="bold">N · Mine 2, beide Zweige</text>
+    <text x="833" y="391" text-anchor="middle">12.230 · 0 an Bord</text>
+    <text x="833" y="416" text-anchor="middle">2 gerettet · 2 Leben</text>
+    <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M281 390H316V345H351"/><path d="M281 390H316V442H351"/><path d="M611 345H652V390H695"/><path d="M611 442H652V390H695"/></g>
+    <path d="M30 504H970" stroke="#cbd5e1"/>
+    <text x="30" y="534" font-weight="bold" font-size="19">Bonus 4.030 = 540 + 490 + 1.000 + 0 + 2.000</text>
+    <text x="30" y="559">Schild · Energie · Geiseln · Skill · alle gerettet</text>
+    <text x="30" y="584" font-size="15">Schildbonus verrät nur den ganzzahligen Endwert 54; letzte X-Schilde ≈ 57,48 / 55,48.</text>
+    <text x="30" y="609" font-size="15">Kampagnencredit beim Ausgang genau einmal; kein Beleg für Tod mit Passagieren oder exakte Timings.</text>
+  </g>
+</svg>

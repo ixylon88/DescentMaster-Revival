@@ -5104,3 +5104,34 @@ mutated negative cases PASS. No game execution or private workflow
 required. Supplemental non-R4 cases checked for integrity, not semantic
 qualification. The two independent key/respawn seeds have no exact
 earlier transition witness. No synthetic gameplay data needed.
+
+## Supplemental H/T retail hostage settlement
+
+Use the privately retained supplemental bundle and R2a collateral archive
+with its original archive name (catalog linkage). This bounded checker
+reuses the existing ordinary-death, exact-layout and strict handoff
+helpers; the latter's settlement formula now also handles the historical
+zero-skill gate for difficulty 0/1.
+
+```sh
+python3 modern/tools/verify_d1_retail_hostage_settlement.py \
+  --supplement "$PRIVATE_SUPPLEMENT_ZIP" --collateral "$PRIVATE_R2A_COLLATERAL_ZIP" \
+  --negative-controls
+```
+
+Optional `--private-contact-sheet /path/outside/repository/ht-review.png`
+requires Pillow 13.0.0 (used to independently inspect all four bonus
+pictures and selected death, pickup and arrival pictures). Do not commit
+pictures, private archive data, individual hashes or pilot identifiers.
+Python 3.12.16: 307+28 manifest payloads, 52 H/T save snapshots plus one
+prior C, four seed links, four bounded settlements, ordinary death
+projection, ten negative controls and three skill-gate cases PASS.
+Normal handoff/R2b/respawn self-tests PASS. The screen gives the final
+integer shield floor, not the exact raw shield at the exit; the
+conservative <10 HP net-reduction domain is a checker condition, not an
+independent damage measurement. Other fields and the campaign credit
+are independently checked. See [the detailed evidence
+and limits](../../docs/file-formats/D1_RETAIL_HOSTAGE_SETTLEMENT.md).
+Existing R4 archive and eight negative controls, profile-transaction
+artificial self-test and 12 negative controls, and both altered modules'
+Python compilation also PASS.
