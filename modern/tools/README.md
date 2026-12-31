@@ -5205,3 +5205,24 @@ both flights), five negative controls PASS. Cheat-enabled endpoint
 projection explicitly masks only the cheat-enable word in an in-memory
 copy for the older retail-only parser and verifies the actual word
 separately. No private files, game build or guest execution required.
+
+## I4 external lifecycles
+
+```sh
+python3 modern/tools/verify_d1_i4_lifecycles.py \
+  --door "$PRIVATE_I4_DOOR" --factory "$PRIVATE_I4_FACTORY" \
+  --explosion "$PRIVATE_I4_EXPLOSION" --boss "$PRIVATE_I4_BOSS" \
+  --reactor "$PRIVATE_I4_REACTOR" --motion "$PRIVATE_I3_MOTION" \
+  --retail "$PRIVATE_RETAIL_NACHWEISE" --mine03 "$PRIVATE_MINE02_AB" \
+  --mine27 "$PRIVATE_MINE27_AB" --win-tools "$PINNED_WIN64_DOSBOX_TOOLS" \
+  --negative-controls
+```
+
+All nine inputs are separately supplied private ZIPs. The Win64 tools
+directory is `tools/diagnostics/dosbox` from exact commit
+`16dc45c6a9ddd88765c71afcd830b2bef99cb67b`; the verifier checks all
+26 required Git blob IDs and executes the five pinned offline readers.
+Python 3.12.16; no guest execution or extraction of ZIP members.
+Expected: 1635 new payloads, 126 captures, 60 DGSS anchors, 3572
+positive advances and six negative controls PASS. See
+[I4 source pins, archive origins and limits](../../docs/file-formats/D1_I4_EXTERNAL_LIFECYCLES.md).
