@@ -5048,3 +5048,34 @@ python3 modern/tools/verify_d1_retail_post_respawn_handoff.py \
 ```
 
 Python 3.12.16: artificial passenger-credit pair plus 12 negative controls, actual prior 16 + R2b 12 manifest entries, exact R linkage and both actual handoffs PASS. Unchanged bonus, ordinary-handoff, respawn and layout self-tests PASS. Keep both archives and individual fingerprints private. No game execution or new defect in this review.
+
+### Registered DOS 1.5 menu, pilot and score transactions (R3)
+
+[Evidence and scope](../../docs/file-formats/D1_RETAIL_PROFILE_TRANSACTIONS.md).
+Read-only checker for the primary R3 ZIP and compact R3 subsection of the
+supplementary archive, linked to the prior R2b archive. Validate every
+manifest member and 13-file observation at each of 54 checkpoints per
+trial, only CFG by reported digest/size (no raw CFG). Verify ordered input
+labels and expected file changes, R2b seed bytes, v7 PLR/DHS v1 fields,
+bounded DGSS v7 projection and independent screen rows.
+The existing manifest helper retains its default bound of 64 members;
+R3 explicitly permits up to 400 (unchanged 8 MiB/member, 32 MiB total).
+Supply the neutral test filename stem and independently transcribed
+top-row scores and seconds (primary, repeat):
+
+```sh
+python3 modern/tools/verify_d1_retail_profile_transactions.py --self-test
+python3 modern/tools/verify_d1_retail_profile_transactions.py \
+  --archive "$PRIVATE_R3_ZIP" --supplement "$PRIVATE_SUPPLEMENT_ZIP" \
+  --r2b "$PRIVATE_R2B_ZIP" --pilot-stem COMPARE \
+  --scores 12275 12675 --seconds 108 108
+```
+
+Python 3.12.16: artificial profile, score, timeline and 12 negative
+controls PASS; 12 + 82 + 307 manifest entries, 108 checkpoints/1,404
+file observations and two actual repetitions PASS; seven negative
+in-memory controls per actual trial PASS. Normal handoff, post-respawn
+handoff and respawn self-tests PASS. No executable, private file,
+individual digest, raw screen or trace committed. Supplemental non-R3
+cases are only verified for manifest integrity. No game execution,
+complete file validation, I/O-failure proof or new defect.
