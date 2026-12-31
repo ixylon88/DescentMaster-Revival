@@ -123,3 +123,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 retail R4 environment continuation](D1_RETAIL_ENVIRONMENT.md) — actual stable key, paired door, grate and hostage save/reload and passage witnesses; destroyed wall with positive residual HPS.
 
 - [D1 supplemental H/T retail hostage settlement](D1_RETAIL_HOSTAGE_SETTLEMENT.md) — actual key-retaining ordinary death, two hostage pickups, exact destroyed-reactor reload, positive campaign rescue credit and bounded final-shield settlement.
+
+- [D1 I1 replay alignment](D1_I1_REPLAY_ALIGNMENT.md) — four additional real DOS/4G processes, four repeated selected traces (one byte-identical cross-series pair), later divergence, matched host route but unaligned native ticks, and unresolved intermediate-build provenance.
