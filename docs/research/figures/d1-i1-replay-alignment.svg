@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="550" viewBox="0 0 1000 550" role="img" aria-labelledby="title desc">
+  <title id="title">I1 replay: same selected trace does not imply the same later save</title>
+  <desc id="desc">The original and replay share an exact seed and twelve declared host action groups. Four complete selected boundary traces have three exact classes, and two are byte identical. The identical pair differs at its later snapshot. Native alignment and non-interference remain open.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#536679"/></marker></defs>
+  <rect width="1000" height="550" fill="#fff"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#192d3e" text-anchor="middle">
+    <text x="500" y="35" font-size="24" font-weight="bold">I1 replay: repeatability ≠ non-interference</text>
+    <rect x="215" y="57" width="570" height="65" rx="12" fill="#e9edf0" stroke="#718291"/>
+    <text x="500" y="82" font-weight="bold" font-size="18">Byte-identical starting save</text>
+    <text x="500" y="105" font-size="15">12 matching declared host action groups; native ticks not aligned</text>
+    <g fill="none" stroke="#536679" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M500 122V145H250V165"/><path d="M500 122V145H750V165"/>
+    </g>
+    <rect x="45" y="168" width="410" height="125" rx="12" fill="#e5f1fb" stroke="#7299b4"/>
+    <rect x="545" y="168" width="410" height="125" rx="12" fill="#e5f1fb" stroke="#7299b4"/>
+    <g font-size="18" font-weight="bold"><text x="250" y="194">Initial series</text><text x="750" y="194">Replay series</text></g>
+    <g font-size="15"><text x="250" y="218">ref1 / ref2: no internal trace</text><text x="750" y="218">ref1 / ref2: no internal trace</text></g>
+    <rect x="75" y="230" width="167" height="48" rx="8" fill="#d9f1df" stroke="#428359"/>
+    <rect x="257" y="230" width="167" height="48" rx="8" fill="#fff2cd" stroke="#a28535"/>
+    <rect x="575" y="230" width="167" height="48" rx="8" fill="#fff2cd" stroke="#a28535"/>
+    <rect x="757" y="230" width="167" height="48" rx="8" fill="#d9f1df" stroke="#428359"/>
+    <g font-size="15" font-weight="bold"><text x="158" y="259">wit1 · Class A</text><text x="340" y="259">wit2 · Class B</text><text x="658" y="259">wit1 · Class C</text><text x="840" y="259">wit2 · Class A</text></g>
+    <path d="M158 278V316H840V278" fill="none" stroke="#428359" stroke-width="3"/>
+    <rect x="291" y="301" width="418" height="38" rx="8" fill="#e0f3e5" stroke="#428359"/>
+    <text x="500" y="325" font-size="16" font-weight="bold">Class A: all 19 records byte-identical</text>
+    <path d="M158 316V367" stroke="#536679" stroke-width="2" fill="none" marker-end="url(#arrow)"/><path d="M840 316V367" stroke="#536679" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <rect x="45" y="370" width="410" height="78" rx="10" fill="#eceff2" stroke="#718291"/>
+    <rect x="545" y="370" width="410" height="78" rx="10" fill="#eceff2" stroke="#718291"/>
+    <g font-size="17" font-weight="bold"><text x="250" y="396">Later save: initial wit1</text><text x="750" y="396">Later save: replay wit2</text></g>
+    <g font-size="15"><text x="250" y="421">GameTime 600277 · shields 5744221</text><text x="750" y="421">GameTime 595554 · shields 5743378</text><text x="500" y="463">Replay − initial: time −4723 raw, shields −843 raw</text></g>
+    <rect x="135" y="480" width="730" height="51" rx="10" fill="#fff2cd" stroke="#a28535"/>
+    <text x="500" y="503" font-size="17" font-weight="bold">Selected outcome repeated. Native reference alignment remains open.</text>
+    <text x="500" y="521" font-size="13">Differences do not establish observer interference or overhead.</text>
+  </g>
+</svg>
