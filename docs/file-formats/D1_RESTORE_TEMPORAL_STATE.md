@@ -232,3 +232,16 @@ same next deadline. Compare the actual consumer and ordered weapon
 identities, not just the later scalar deadline. Warm restore
 samples can show a clock before the settled player projection; this
 is not itself proof of a consumer running on partial state.
+
+## I3 moving-save restore boundary
+
+[I3 Motion](D1_I3_EXTERNAL_OBSERVATIONS.md#4-new-independent-restore-defect-rst-10)
+establishes a further independent field-validity distinction. Both
+ordinary restore routes read the saved object motion record, but main
+game entry zeros ship velocity through fly_init before the first
+positive native step, while in-flight restore retains it. Robot
+velocity remains saved in both. Source also clears thrust, rotational
+velocity and rotational thrust (not separately observed). RST-10
+[DOS #128](https://github.com/ixylon88/Descent/issues/128) / [Win64 #288](https://github.com/ixylon88/Descent-Win64/issues/288):
+preserve legitimate stored physics on both load paths, separate fresh
+ship initialization; no claim that their subsequent steps are equal.

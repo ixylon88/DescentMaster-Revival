@@ -5182,3 +5182,26 @@ not their capture/build entry points.
 [Details and full capture instructions](../../docs/file-formats/D1_CONTROLLED_CLOCKS_AND_RESTORE.md).
 No private data is written to Git; no actual DOS restart/rebuild,
 retail equivalence or wall-time overhead inferred from this review.
+
+## I3 external view and motion
+
+```sh
+python3 modern/tools/verify_d1_i3_observations.py \
+  --timing "$PRIVATE_TIMING_ZIP" --view "$PRIVATE_I3_ZIP" \
+  --motion "$PRIVATE_I3_MOTION_ZIP" \
+  --view-tools "$PINNED_WIN64_285_DOSBOX_TOOLS" \
+  --motion-tools "$PINNED_WIN64_286_DOSBOX_TOOLS" --negative-controls
+```
+
+The two separate tools directories are the exact offline Python modules
+from Win64 commits 2195c48b577c and 956dc0b2f7e1, respectively (see
+[full pins and details](../../docs/file-formats/D1_I3_EXTERNAL_OBSERVATIONS.md)).
+Use the earlier private I1 Timing ZIP and two actual I3 packages.
+The independent checker verifies tool blob IDs before invoking their
+offline readers, and reads all evidence from bounded ZIP manifests
+without extracting or running members. Python 3.12.16: 488 new
+payloads, 39 captures, 1113 + 1569 positive advances (warm includes
+both flights), five negative controls PASS. Cheat-enabled endpoint
+projection explicitly masks only the cheat-enable word in an in-memory
+copy for the older retail-only parser and verifies the actual word
+separately. No private files, game build or guest execution required.

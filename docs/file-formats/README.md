@@ -127,3 +127,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 I1 replay alignment](D1_I1_REPLAY_ALIGNMENT.md) — four additional real DOS/4G processes, four repeated selected traces (one byte-identical cross-series pair), later divergence, matched host route but unaligned native ticks, and unresolved intermediate-build provenance.
 
 - [D1 controlled I1 timing and I2 restore](D1_CONTROLLED_CLOCKS_AND_RESTORE.md) — fixed virtual input schedule, module/selector and external-sampling-off controls, native clock divergence, actual pending laser reset and campaign score ledger, DGSS title suffix serialization defect (DOS #127 / Win64 #284).
+
+- [D1 I3 external observations](D1_I3_EXTERNAL_OBSERVATIONS.md) — view publication, weapon-generation warning/velocity/damage contrast, paired contact impulse, allocated path/cursor, shared cloak estimates and exact moving-save cold/warm restore defect (DOS #128 / Win64 #288).

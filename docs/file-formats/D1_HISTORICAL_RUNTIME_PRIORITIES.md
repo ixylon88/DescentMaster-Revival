@@ -342,3 +342,17 @@ available. Both can proceed independently.
   with fixed/raw time, render publication/AI consumer ordering;
   preserve observed native step divergence and blind controls.
   I4–I6 and outstanding retail cases still separate.
+
+### I3 actual external view and motion observations
+
+- I3 view and motion complete for the bounded source-built reference cases:
+  [observations and RST-10](D1_I3_EXTERNAL_OBSERVATIONS.md). Thirteen routes,
+  39 captures, exact matched blind exports, save and producer provenance
+  verified. Separate frame/advance and rendered list/AI warning/collision
+  evidence. Actual paired nonlethal contacts, path replacement and shared
+  cloak estimates; cold/warm movement loss before the next step
+  ([DOS #128](https://github.com/ixylon88/Descent/issues/128),
+  [Win64 #288](https://github.com/ixylon88/Descent-Win64/issues/288)).
+  No proof of precise internal consumers, retail equivalence or complete
+  AI coverage. Next I4: scoped door/visibility phase probes; no new
+  witness build needed for these offline captures.
