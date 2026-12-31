@@ -131,3 +131,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 I3 external observations](D1_I3_EXTERNAL_OBSERVATIONS.md) — view publication, weapon-generation warning/velocity/damage contrast, paired contact impulse, allocated path/cursor, shared cloak estimates and exact moving-save cold/warm restore defect (DOS #128 / Win64 #288).
 
 - [D1 I4 external lifecycles](D1_I4_EXTERNAL_LIFECYCLES.md) — five packages, automatic door DW-01 runtime confirmation, save-induced morph completion, delayed random item choice, boss clocks and reactor dual-clock continuation.
+
+- [D1 I5 nested observations](D1_I5_NESTED_OBSERVATIONS.md) — actual nested sight and movement/trigger paths; runtime FVI-02, FVI-04 and FVI-07 omission; strict and lineage-qualified native comparisons.

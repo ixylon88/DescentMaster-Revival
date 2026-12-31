@@ -369,3 +369,15 @@ available. Both can proceed independently.
   and differential-save requirements. These are not retail or
   tick-aligned native equivalence tests; unsampled internal consumers,
   nested FVI, other lifecycle cases and I5/I6 remain open.
+
+### I5 nested sight and player movement
+
+- [Two scoped I5 packages](D1_I5_NESTED_OBSERVATIONS.md): 36 captures,
+  18 DGSS projections; actual FVI-02 finite false contact (DOS #35),
+  FVI-04 18 mixed-wall returns (DOS #36), FVI-07 four skipped child
+  copies (DOS #49, not an observed overread). Current Win64 #178:
+  FVI-02 retained, FVI-04 structurally avoided, FVI-07 bounded
+  read with historical omission retained. Compiled native strict sight
+  expected differences; separate lineage check and player sweep/path
+  comparisons pass. Distinct from broad AI scheduling, object-contact
+  reactions, other FVI clients and I6. No full runtime closure.
