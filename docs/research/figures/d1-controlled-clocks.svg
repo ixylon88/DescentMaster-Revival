@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" role="img" aria-labelledby="title desc">
+<title id="title">Controlled I1 timing and I2 restore</title><desc id="desc">The raw delta differs in frame one but clamps to the same step; baseline and witness differ in frame two, before the selected boundary at frame eleven. The matched selector differs after the boundary. Save through and cancel preserve the pending deadline, but restore reopens the laser gate. The same later deadline masks different shot outcomes.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#46617a"/></marker></defs>
+<rect width="1000" height="680" fill="#fff"/><g font-family="DejaVu Sans,sans-serif" fill="#183047" text-anchor="middle">
+<text x="500" y="33" font-size="24" font-weight="bold">I1 · Native divergence precedes selected capture</text>
+<rect x="30" y="53" width="940" height="255" rx="14" fill="#f3f6fa" stroke="#9eb1c5"/>
+<g font-size="16" font-weight="bold"><text x="155" y="82">Frame 1</text><text x="385" y="82">Frame 2</text><text x="615" y="82">Frame 11</text><text x="845" y="82">Frame 12</text></g>
+<g fill="#e2effa" stroke="#7299b4"><rect x="50" y="96" width="210" height="99" rx="10"/><rect x="280" y="96" width="210" height="99" rx="10"/></g>
+<rect x="510" y="96" width="210" height="99" rx="10" fill="#fff2cd" stroke="#a28535"/><rect x="740" y="96" width="210" height="99" rx="10" fill="#e1f3e5" stroke="#4d8c62"/>
+<g font-size="15"><text x="155" y="122">Raw: 13676 / 13675</text><text x="155" y="148">Both clamp to 13107</text><text x="155" y="175" font-weight="bold">same applied step</text>
+<text x="385" y="122">Step: 3379 / 3384</text><text x="385" y="148" font-weight="bold">Reference ≠ witness</text><text x="385" y="175">neutral controls</text>
+<text x="615" y="122">Selected FVI caller</text><text x="615" y="148">idle / armed agree</text><text x="615" y="175">through frame 11</text>
+<text x="845" y="122">Matched selector</text><text x="845" y="148">step 2797 / 2806</text><text x="845" y="175" font-weight="bold">+9 raw units</text></g>
+<g stroke="#46617a" stroke-width="2" marker-end="url(#arrow)"><path d="M260 146H278"/><path d="M490 146H508"/><path d="M720 146H738"/></g>
+<text x="500" y="229" font-size="15">Same virtual host schedule ≠ same native frame advances.</text><text x="500" y="254" font-size="15">Sampled repeats and blind shared exports match within each role.</text><text x="500" y="282" font-size="14">Raw clock units are 1/65536 s of simulation, not elapsed observer cost.</text>
+<text x="500" y="349" font-size="24" font-weight="bold">I2 · Same later deadline can hide a different shot</text>
+<rect x="220" y="365" width="560" height="64" rx="10" fill="#e2effa" stroke="#7299b4"/><text x="500" y="391" font-size="18" font-weight="bold">Saved at T = 4342677; pending until T + 16384</text><text x="500" y="414" font-size="14">All four later primary requests arrive before the old deadline.</text>
+<g stroke="#46617a" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M500 429V441H260V455"/><path d="M500 429V441H740V455"/></g>
+<rect x="40" y="457" width="440" height="124" rx="10" fill="#f0f3f6" stroke="#8c9dad"/><rect x="520" y="457" width="440" height="124" rx="10" fill="#fff2cd" stroke="#a28535"/>
+<g font-size="17" font-weight="bold"><text x="260" y="482">A / B · cancel or save-through</text><text x="740" y="482">C / D · cold or warm restore</text></g>
+<g font-size="15"><text x="260" y="508">Old deadline retained; request blocked</text><text x="740" y="508">Next and last clocks reset to T</text><text x="260" y="539">0 new bolts · energy unchanged</text><text x="740" y="539">2 new bolts · energy −0.5</text><text x="260" y="564">Old bolt identities preserved</text><text x="740" y="564">New bolt birth at actual press</text></g>
+<path d="M260 581V594H740V581" fill="none" stroke="#46617a" stroke-width="2"/><path d="M500 594V608" fill="none" stroke="#46617a" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="170" y="610" width="660" height="50" rx="10" fill="#e1f3e5" stroke="#4d8c62"/><text x="500" y="633" font-size="17" font-weight="bold">All later next deadlines equal 4359061</text><text x="500" y="651" font-size="13">Compare the consumer, identity, energy and phase—not just the final scalar.</text>
+</g></svg>
