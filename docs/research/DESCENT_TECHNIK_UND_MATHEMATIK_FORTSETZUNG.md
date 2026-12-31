@@ -13265,3 +13265,76 @@ Review; native Producerresultate getrennt dokumentiert. Keine private
 Rohdatei im Repo, keine vollständige I4-/Retail-/Win64-Gleichheit
 behauptet. Bestehende Audits #176/#177/#182/#183 sind relevant;
 weitere FVI-Verbraucher und I5/I6 bleiben getrennte Aufgaben.
+
+### 31.12.2026 – I5: verschachtelte Sichtabfragen, Bewegungsversuche und Trigger
+
+[PR #364](https://github.com/ixylon88/DescentMaster-Revival/pull/364) –
+[technische Details und Quellen](../file-formats/D1_I5_NESTED_OBSERVATIONS.md),
+[unabhängiger Prüfer](../../modern/tools/verify_d1_i5_observations.py).
+Zwei private Pakete (Win64 #295/#296), jeweils sechs Routen mit zwei
+beobachteten Wiederholungen und Blindkontrolle. Prozesslokale
+Normal-Core-Beobachtung an Instruktionsgrenzen, unveränderte I0-Gastdatei,
+keine Retail-/Windows-Gleichsetzung. 405 gemeinsame frühere Dateien
+bytegleich, 125 Win64-Git-Blobs geprüft. Beobachtungs- und Entscheidungsebene
+getrennt; keine Zeitäquivalenz für andere Geschwindigkeiten.
+
+![I5: endlicher Kugelschnitt, Feldherkunft und tatsächlicher Bewegungspfad](figures/d1-i5-nested-observations.svg)
+
+**FVI-04, falsche Wandzuordnung:** 1414 KI-Sichtabfragen, 3132 Visits,
+maximale Tiefe 5, 992 zusätzliche Stackbytes je Kind in dieser
+Binärdatei, sechs Geschwisterfälle. 30 verworfene Kindtreffer, 18
+inkonsistente Wandfelder (2 cloak/16 sham). Beispiel cloak-32:
+45,268 Einheiten zur wirklichen Wand 19/1, verworfene Wand 16/3
+85,036 Einheiten entfernt. Der nähere Punkt bleibt, aber die zuletzt
+geschriebene Seite wird publiziert. [FVI.C:1166–1212](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1166-L1212),
+[DOS #36](https://github.com/ixylon88/Descent/issues/36), Win64
+strukturell vermieden (ganzes Trefferobjekt übernommen).
+Keine abweichende Sichtentscheidung in diesen Fällen. 304 Tarnabfragen
+mit vom echten Piloten abweichendem Ziel, 889 Sicht 0, 525 Sicht 2,
+Zwischenwert 1 nur synthetisch; sechs Sonderkantenfälle ohne
+qualifizierte Punktfelder.
+
+**FVI-02, geometrisch zu früher Kontakt:** bump Frame 29, Versuch 0,
+Roboterslot/Signatur 8/8. Länge 1,890154; erster Wurzelschnitt auf
+unendlicher Gerade 2,055499, also 0,165345 Einheiten jenseits des
+Endpunkts. Bei u=b−a, w=c−a, L=u·u, t=u·w, D=t²−L(w·w−r²)
+gilt exakt ganzzahlig 0 < D < (t−L)² und t>L>0; Eintrittsparameter
+(t−sqrt(D))/L > 1. Trotzdem liefert DOS Distanz 1 raw und den
+Startpunkt als Objekttreffer [FVI.C:682–720](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L682-L720).
+[DOS #35](https://github.com/ixylon88/Descent/issues/35) jetzt tatsächlich
+in Spielerbewegung nachgewiesen. Win64 übernimmt diese historische
+Regel ausdrücklich, nicht strukturell vermieden; lokale native
+Reproduktion inklusive künstlichem Fall. Keine isolierte Messung der
+nachfolgenden Schadensreaktion.
+
+**FVI-07, Pfadkopie:** Vier erreichte falsche Kopierbedingungen
+i=1, Kindlänge=1, ii=0. Bend Frame 38 Versuch 1: betrachtet [15,24],
+rohe Liste [15], Wrapper ergänzt das tatsächliche Endsegment 24.
+[FVI.C:1177–1207](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/FVI.C#L1177-L1207),
+[DOS #49](https://github.com/ixylon88/Descent/issues/49): Auslassung
+belegt, kein Überlesen beobachtet. Win64 begrenzt Kopie strukturell
+auf gültige Kindliste, behält die falsche Eintrittsbedingung aus
+Kompatibilitätsgründen. [Win64 #178](https://github.com/ixylon88/Descent-Win64/issues/178)
+verknüpft alle drei Fälle getrennt.
+
+**Verbraucher:** Betrachtete und publizierte Liste unterscheiden
+sich in 182/826 Sweeps. 725 Bewegungen, 101 Wiederholungen, 33 Rollbacks,
+18 tatsächliche Raumwechsel. Fabrikroute Frame 37, T=16381192:
+320→319 Seite 5, Trigger 0, beide Fabriken 213/214 in Reihenfolge,
+jeweils Aktivierung und Restquote 3→2. Idle besucht bei Suche den
+Nachbarn ohne Trigger. [OBJECT.C:2007–2023](https://github.com/ixylon88/Descent/blob/f6fb1c30a06725b403dfa7db4b251ecea1c3efc1/MAIN/OBJECT.C#L2007-L2023).
+DIFF #177 muss nach abgeschlossenem Tick Zustand und Effekte erhalten,
+nicht Suchpfade als echte Traversierung oder Trigger erneut verwenden.
+
+**Tests:** 479 Manifest-Payloads, 36 Captures, 18 DGSS-Projektionen,
+1193 positive Schritte; drei neue Negativkontrollen, beide gepinnten
+Offlineprüfer, 32 Archiv-Negativkontrollen und zehn Unit-Tests PASS.
+GCC 14.2.0, C++17 lokal kompiliert: strikter Sichtvergleich meldet
+absichtlich Exit 1 (1404 Strahlen, 3371 Kugeltests; 18 Wand- und zwei
+gemeinsame Raumzuordnungen, null Sicht-/Punkt-/Kugelabweichungen).
+Separater Herkunftstest Exit 0. Spieler Exit 0: 826 Sweeps, 338
+Kugelabstände, 721 vollständige Bewegungen ohne Objekttreffer,
+18 Raumwechsel, zwei Fabrikcallbacks, keine Abweichung in
+verglichenen Feldern. 19 native synthetische Negativkontrollen PASS.
+Keine neue Gast-/Windows-Ausführung, keine Vollabdeckung weiterer
+FVI-Clients, Radius-null-Wiederholung, Überlauf oder Folgephasen.

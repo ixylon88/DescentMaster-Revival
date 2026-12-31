@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="780" viewBox="0 0 1000 780">
+<title>I5 – endliche Abfragen, Feldherkunft und Bewegungspfad</title>
+<desc>Three schematic panels: a finite motion ending before its first mathematical sphere hit; a closer winning wall and a farther losing wall with inconsistent published side; visited rooms versus reconstructed path and trigger consumer.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6Z" fill="#43556a"/></marker></defs>
+<rect width="1000" height="780" rx="18" fill="#f2f6fa"/>
+<g font-family="sans-serif" fill="#192d43">
+<text x="34" y="40" font-weight="bold" font-size="26">I5 – Suchergebnis und tatsächliche Spielwirkung</text>
+<text x="34" y="65" font-size="15">Schematische Fälle aus den Messungen · keine Originalgeometrie</text>
+<g fill="#fff" stroke="#bccbd8"><rect x="25" y="82" width="950" height="210" rx="12"/><rect x="25" y="302" width="950" height="230" rx="12"/><rect x="25" y="542" width="950" height="211" rx="12"/></g>
+<g font-weight="bold" font-size="18"><text x="44" y="110">FVI-02 · Endlicher Weg erreicht die Kugel nicht</text><text x="44" y="330">FVI-04 · Die veröffentlichte Wand stammt aus einer verworfenen Verzweigung</text><text x="44" y="570">FVI-07 · Besuchte Räume sind nicht automatisch durchflogene Räume</text></g>
+<circle cx="842" cy="174" r="84" fill="#e1efff" stroke="#80a8ce" stroke-width="2"/>
+<path d="M85 210H590" stroke="#2f7196" stroke-width="5" marker-end="url(#arrow)"/>
+<path d="M590 210H931" stroke="#657589" stroke-dasharray="9 6" stroke-width="2"/>
+<circle cx="85" cy="210" r="7" fill="#bb4a42"/><circle cx="590" cy="210" r="6" fill="#2f7196"/><circle cx="766" cy="210" r="7" fill="#338268"/>
+<g font-size="15"><text x="85" y="242" text-anchor="middle">Start a</text><text x="590" y="242" text-anchor="middle">Ende b</text><text x="766" y="280" text-anchor="middle">Erster Schnitt: 2,055499</text><text x="842" y="164" text-anchor="middle">Kugel</text><text x="842" y="184" text-anchor="middle">mit Summenradius</text></g>
+<text x="330" y="196" text-anchor="middle" font-size="15">Endliche Bewegung: 1,890154</text>
+
+<text x="45" y="266" font-size="14" font-weight="bold" fill="#a63e36">DOS / Win64: falscher Treffer am Start</text>
+<!-- The geometry is schematic: two competing distances, not a reconstruction. -->
+<g fill="#e1efff" stroke="#9eb4c9"><rect x="45" y="354" width="205" height="61" rx="9"/><rect x="320" y="354" width="270" height="61" rx="9"/></g>
+<rect x="320" y="435" width="270" height="61" rx="9" fill="#f4e5e3" stroke="#c28e85"/>
+<rect x="680" y="354" width="266" height="143" rx="9" fill="#fff1cd" stroke="#dbba70"/>
+<g stroke="#43556a" stroke-width="2" marker-end="url(#arrow)" fill="none"><path d="M250 384H320"/><path d="M250 384Q285 384 285 466H320"/><path d="M590 384H680"/><path d="M590 466H625Q644 466 644 426H680" stroke-dasharray="6 5"/></g>
+<g text-anchor="middle" font-size="15"><text x="147" y="379">Elternaufruf</text><text x="147" y="400">gleicher Ursprung</text>
+<text x="455" y="379">Gewinner: Wand 19/1</text><text x="455" y="400">Entfernung 45,268</text>
+<text x="455" y="460">Verworfen: Wand 16/3</text><text x="455" y="481">Entfernung 85,036</text>
+<text x="813" y="377" font-weight="bold">DOS-Ergebnis</text><text x="813" y="403">Punkt vom Gewinner</text><text x="813" y="426">Wand-ID vom Verlierer</text>
+<text x="813" y="459" font-weight="bold" fill="#285e46">Win64: konsistente Einheit</text><text x="813" y="480">Gewinnerpunkt + Gewinnerwand</text></g>
+<g fill="#e1efff" stroke="#9eb4c9"><rect x="45" y="592" width="220" height="61" rx="9"/><rect x="315" y="592" width="225" height="61" rx="9"/></g>
+<rect x="600" y="592" width="346" height="61" rx="9" fill="#e3f3e7" stroke="#94bd9b"/>
+<g stroke="#43556a" stroke-width="2" marker-end="url(#arrow)" fill="none"><path d="M265 622H315"/><path d="M540 622H600"/></g>
+<g text-anchor="middle" font-size="15"><text x="155" y="616">Suche besucht [15, 24]</text><text x="155" y="637">kein Triggerverbrauch</text>
+<text x="427" y="616">Roher Pfad: [15]</text><text x="427" y="637">Kindkopie übersprungen</text>
+<text x="773" y="616">Wrapper ergänzt Endraum 24</text><text x="773" y="637">Publiziert [15, 24]</text></g>
+<rect x="45" y="675" width="901" height="50" rx="8" fill="#f0f3f6" stroke="#c0cbd5"/>
+<text x="495" y="696" text-anchor="middle" font-size="15" font-weight="bold">Erst nach tatsächlichem Raumwechsel: geordnete Triggerprüfung</text>
+<text x="495" y="716" text-anchor="middle" font-size="14">18 Raumwechsel · Fabrikroute: 2 Aktivierungen · Idle: keine</text>
+</g></svg>

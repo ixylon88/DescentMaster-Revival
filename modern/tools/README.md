@@ -5226,3 +5226,27 @@ Python 3.12.16; no guest execution or extraction of ZIP members.
 Expected: 1635 new payloads, 126 captures, 60 DGSS anchors, 3572
 positive advances and six negative controls PASS. See
 [I4 source pins, archive origins and limits](../../docs/file-formats/D1_I4_EXTERNAL_LIFECYCLES.md).
+
+## I5 nested sight and movement
+
+```sh
+python3 -B modern/tools/verify_d1_i5_observations.py \
+  --sight "$PRIVATE_I5_SIGHT" --player "$PRIVATE_I5_PLAYER" \
+  --view "$PRIVATE_I3_VIEW" --motion "$PRIVATE_I3_MOTION" \
+  --factory "$PRIVATE_I4_FACTORY" --reactor "$PRIVATE_I4_REACTOR" \
+  --win-checkout "$PINNED_WIN64_CHECKOUT" --native
+```
+
+All six inputs are separately supplied private ZIPs. The Win64 checkout
+is exact commit `fe8e160bbc416aae6fde9be4f58695a506a4d31d` (includes
+#295 and #296); the verifier validates 125 Git blob IDs before running
+offline readers and tests. Python 3.12.16, GCC 14.2.0, C++17, no DOS
+or Windows executable required. Without `--native` run offline only.
+Expected independent PASS: 479 new manifest payloads, 36 captures,
+18 DGSS anchors, 1193 positive steps, three mutation controls and finite
+geometry control. Both producer archive tests and 10 unit tests PASS.
+With `--native`, strict sight deliberately returns 1 (18 side identities,
+two shared rooms, all LOS/points/spheres equal); lineage mode returns 0,
+player returns 0, and 19 native synthetic negative controls pass.
+No raw outputs or geometry belong in the repository. See
+[I5 evidence, limits and source pins](../../docs/file-formats/D1_I5_NESTED_OBSERVATIONS.md).
