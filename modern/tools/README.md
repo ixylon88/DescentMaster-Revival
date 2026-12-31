@@ -5023,3 +5023,28 @@ private HOG/PIG digests across both lanes checked, without the asset
 bytes. Actual run provenance and time alignment remain report-level;
 no new game execution or save modification. Review PNG evidence
 privately; no raw archives, fingerprints or traces in Git.
+
+### Registered DOS 1.5 ordinary handoff after respawn (R2b)
+
+[Evidence and protocol](../../docs/file-formats/D1_RETAIL_POST_RESPAWN_HANDOFF.md).
+The verifier is read-only and links the actual R bytes to the chosen
+previous quiet R2a branch, requalifies both prior respawn pairs, checks
+a new C recapture and each bounded outgoing/next-mine layout, reactor
+phase and campaign settlement. Independently transcribe each bonus image
+in shield, energy, hostage, skill, full rescue, total bonus, total score
+order. Supply independently counted segment and denominator values for
+both mines. No extract/run, no complete save validation or authenticity
+claim. The ordinary route intentionally excludes secret saves.
+
+```sh
+python3 modern/tools/verify_d1_retail_post_respawn_handoff.py --self-test
+python3 modern/tools/verify_d1_retail_post_respawn_handoff.py \
+  --archive "$PRIVATE_R2B_ZIP" --respawn-archive "$PRIVATE_R2A_ZIP" \
+  --respawn-branch A --level 1 --difficulty 2 \
+  --segments 285 --next-segments 403 --old-counts 39 2 --next-counts 64 2 \
+  --retain-slot 20 --retain-slot 25 --retain-slot 34 --retain-slot 35 \
+  --a-bonus 780 1095 0 3400 0 5275 12075 \
+  --b-bonus 780 1020 0 3400 0 5200 12000
+```
+
+Python 3.12.16: artificial passenger-credit pair plus 12 negative controls, actual prior 16 + R2b 12 manifest entries, exact R linkage and both actual handoffs PASS. Unchanged bonus, ordinary-handoff, respawn and layout self-tests PASS. Keep both archives and individual fingerprints private. No game execution or new defect in this review.

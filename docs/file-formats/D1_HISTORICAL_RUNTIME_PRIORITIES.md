@@ -251,3 +251,8 @@ available. Both can proceed independently.
 - No new DOS engine fault established. Track the existing DOS #50,
   DMR #301 and Win64 #177/#178/#233; do not close individual audits
   solely on these observations.
+
+## 7. Progress after #356 (31 December 2026)
+
+- R2b ordinary mine 1 → 2 observed and independently checked against the exact prior quiet R2a A/R bytes. Both two-life routes retain seven total kills, settle with branch-specific actual energy bonuses, preserve the original entry-score basis, and add mine 2 denominators once. [Evidence, checker and limits](D1_RETAIL_POST_RESPAWN_HANDOFF.md). No positive hostage, natural life award, later-mine post-death entry-score or signed secret witness; these remain targeted extensions, not completed cases.
+- R3 is the next independent retail priority (disposable pilot, save/load and cancel/confirm, abort/new campaign and high-score file identity). R4 and I1 alignment/I2–I6 remain open. No new historical defect, no changed native port implementation, no private Actions run.
