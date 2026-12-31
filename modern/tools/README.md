@@ -5135,3 +5135,26 @@ and limits](../../docs/file-formats/D1_RETAIL_HOSTAGE_SETTLEMENT.md).
 Existing R4 archive and eight negative controls, profile-transaction
 artificial self-test and 12 negative controls, and both altered modules'
 Python compilation also PASS.
+
+## Repeated I1 DOS/4G witness and reference alignment
+
+```sh
+python3 modern/tools/verify_d1_i1_replay.py \
+  --original "$PRIVATE_I0_I1_ZIP" --replay "$PRIVATE_I1_REPLAY_ZIP" \
+  --pinned-tools "$PINNED_DMR_TOOLS" --win64-runner "$PINNED_WIN64_RUNNER" \
+  --negative-controls
+```
+
+Use the original I0/I1 and later I1 replay archives, private throughout.
+Both pinned original DMR tools (6c8e276c5858) and the actual Win64
+route file (38ea24edba) are checked by Git blob identity. The
+independent verifier runs the earlier I0/I1 validation first, then
+rechecks matching declared action groups (no script execution),
+manifest/config links, readback lengths, endpoint saves, exact
+trace equivalence and reported build-input differences. Python
+3.12.16: 111 payloads, nine dual-decoder checks, eight endpoint
+projections and six new negative controls PASS. For a private visual
+check only, `--private-contact-sheet /path/outside/repository/replay.png`
+uses Pillow 13.0.0. See [pins, reproduction and qualifications](../../docs/file-formats/D1_I1_REPLAY_ALIGNMENT.md).
+The checker does not run DOS, establish native scheduling equivalence
+or estimate overhead.
