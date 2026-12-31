@@ -115,3 +115,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 retail DOS ordinary respawn (R2a)](D1_RETAIL_RESPAWN.md) — intact-reactor saved-state anchors, one-life debit, renewed ship, retained-mine/campaign projections and controlled two-branch procedure; actual quiet and collateral pairs, three supplementary runs, four retained-object witnesses and death-interval score/kill accounting checked in #355.
 
 - [D1 actual DOS/4G boundary build and gameplay](D1_DOS_AI_BOUNDARY_WITNESS.md#6-first-actual-isolated-dos4g-build-and-gameplay-exports-pr-355) — I0 Watcom selector workaround, five target fixtures, two repeated complete actual I1 traces, reference alignment and non-interference still open.
+
+- [D1 retail DOS successful handoff after respawn (R2b)](D1_RETAIL_POST_RESPAWN_HANDOFF.md) — byte-identical prior R2a anchor, independently verified ordinary mine 1 → 2 continuation, branch-specific settlement, retained lives and exact-once campaign denominators; secret and positive rescue cases open.
