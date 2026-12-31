@@ -181,3 +181,16 @@ non-interference and overhead **open**. Follow
 [DOS #50](https://github.com/ixylon88/Descent/issues/50) and
 [Win64 #178](https://github.com/ixylon88/Descent-Win64/issues/178).
 No newly established original engine defect or Win64 defect.
+
+## Controlled clock follow-up (#361)
+
+[Controlled I1 timing and I2 restore](D1_CONTROLLED_CLOCKS_AND_RESTORE.md)
+qualifies a fixed virtual host schedule and two sampled/one blind
+capture per variant. Native reference/witness divergence begins at
+applied frame 2, before the selected frame 11. The matched pickup/robot
+selector pair agrees through frame 11 then diverges at frame 12.
+The external sampling-off controls match all shared exported bytes
+under the pinned test clock; full native reference alignment and
+general non-interference/overhead remain unqualified. A separate
+post-NUL DGSS title serialization defect is tracked by DOS #127
+and Win64 #284.
