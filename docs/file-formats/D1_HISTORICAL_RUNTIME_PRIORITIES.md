@@ -307,3 +307,20 @@ available. Both can proceed independently.
   on Trainee; no positive passenger-loss-on-death or quiet-Hotshot
   positive-passenger pair, no signed secret route. I1 reference alignment
   and I2–I6 separately outstanding; inspect the delivered I1 replay next.
+
+## 11. Progress after #360 (31 December 2026)
+
+- [I1 replay alignment](D1_I1_REPLAY_ALIGNMENT.md): independently
+  checked four additional real processes, same exact initial save,
+  matching declared 12 host action groups, same input/config claims.
+  Four complete selected boundary traces in total, one byte-identical
+  cross-series pair and only two varying records. Later endpoint
+  clocks/shields/positions still differ; coarse selected object
+  identities agree. Native tick alignment/non-interference/overhead
+  remain unqualified. Final executable digests are reported stable
+  despite 82 of 83 intermediate link-input digests differing; track
+  separately under DOS #50. No new historical bug.
+- Next: case-specific I2 evidence if delivered, explicitly exploratory;
+  shared observation boundary and native input/time alignment are
+  a separate qualification task, not implied by replay repeatability.
+  Outstanding retail cases from #359 remain distinct.
