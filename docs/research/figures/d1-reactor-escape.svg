@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="480" viewBox="0 0 1040 480" font-family="DejaVu Sans, sans-serif">
+  <rect width="1040" height="480" fill="#f7fafc"/>
+  <text x="30" y="38" font-size="24" font-weight="bold" fill="#15293d">Detonation ≠ Ende der Flucht</text>
+  <text x="30" y="65" font-size="15" fill="#42576b">Künstlicher Win64-Versuch · Schwierigkeit 4 · Zeitachse schematisch</text>
+  <g stroke="#b8c5d1" stroke-width="1" stroke-dasharray="4 4">
+    <path d="M225 89V244 M550 89V244 M774 89V244 M945 89V244"/>
+  </g>
+  <g text-anchor="middle" fill="#15293d" font-size="15">
+    <text x="225" y="101" font-weight="bold">42</text><text x="225" y="122">Reaktor zerstört</text>
+    <text x="550" y="101" font-weight="bold">1842</text><text x="550" y="122">Detonation</text>
+    <text x="774" y="101" font-weight="bold">2084</text><text x="774" y="122">Weiß = 64</text>
+    <text x="945" y="101" font-weight="bold">2085</text><text x="945" y="122">Weiß = 65</text>
+  </g>
+  <text x="30" y="158" font-size="15" font-weight="bold" fill="#15293d">Stationär</text>
+  <path d="M225 154H550" stroke="#286b9c" stroke-width="12" stroke-linecap="round"/>
+  <path d="M550 154H945" stroke="#d39a2e" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="945" cy="154" r="13" fill="#b74a3a" stroke="white" stroke-width="3"/>
+  <g text-anchor="middle" font-size="14">
+    <text x="387" y="181" fill="#286b9c">30 Sekunden Countdown</text>
+    <text x="746" y="181" fill="#806020">Flucht weiter möglich</text>
+    <text x="945" y="196" fill="#9b392b">Verloren</text>
+  </g>
+  <text x="30" y="232" font-size="15" font-weight="bold" fill="#15293d">Fluchtprobe</text>
+  <path d="M550 228H774" stroke="#146b65" stroke-width="12" stroke-linecap="round"/>
+  <path d="M774 228H945" stroke="#146b65" stroke-width="3" stroke-dasharray="6 4"/>
+  <circle cx="945" cy="228" r="13" fill="#146b65" stroke="white" stroke-width="3"/>
+  <text x="550" y="256" font-size="14" fill="#146b65" text-anchor="middle">Detonation bereits erfolgt</text>
+  <text x="945" y="256" font-size="14" fill="#146b65" text-anchor="middle">Entkommen</text>
+  <rect x="30" y="286" width="980" height="160" rx="8" fill="#e7eef4"/>
+  <text x="49" y="314" font-weight="bold" font-size="16" fill="#15293d">Reihenfolge am Tick 2085: Flucht hat Vorrang</text>
+  <g stroke="#64788c" stroke-width="2" fill="none">
+    <path d="M221 366H270 M414 366H469 M623 366H688"/>
+    <path d="M264 361l6 5-6 5 M463 361l6 5-6 5 M682 361l6 5-6 5"/>
+    <path d="M342 394V424H688" stroke="#64788c" stroke-dasharray="5 4"/>
+    <path d="M682 419l6 5-6 5" stroke-dasharray="none"/>
+  </g>
+  <g font-size="14" text-anchor="middle" fill="#15293d">
+    <rect x="49" y="344" width="172" height="44" rx="7" stroke="#93b3cc" fill="#d5e8f4"/>
+    <text x="135" y="371">Bewegung</text>
+    <path d="M342 337L414 366L342 395L270 366Z" stroke="#d4ad4d" fill="#fff1ce"/>
+    <text x="342" y="362">Ausgang</text><text x="342" y="379">erreicht?</text>
+    <text x="440" y="355">Ja</text>
+    <rect x="469" y="344" width="154" height="44" rx="7" stroke="#62a891" fill="#d6f0e5"/>
+    <text x="546" y="371">Exit festhalten</text>
+    <rect x="688" y="344" width="285" height="44" rx="7" stroke="#62a891" fill="#d6f0e5"/>
+    <text x="830" y="362">Countdown nicht mehr</text><text x="830" y="379">fortschreiben</text>
+    <text x="520" y="417">Nein</text>
+    <rect x="688" y="406" width="285" height="36" rx="7" stroke="#d2a3a2" fill="#fbe4e2"/>
+    <text x="830" y="429">Weiß &gt; 64: Verlust</text>
+  </g>
+</svg>
