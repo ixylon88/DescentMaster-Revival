@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="590" viewBox="0 0 1000 590">
+  <defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8Z" fill="#375374"/></marker><marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8Z" fill="#a7433b"/></marker></defs>
+  <rect x="1" y="1" width="998" height="588" rx="18" fill="#fbfcff" stroke="#c6d3e2"/>
+  <g font-family="Liberation Sans, Arial, sans-serif" fill="#193047" text-anchor="middle">
+    <text x="500" y="33" font-size="23" font-weight="bold">Mine → Abrechnung → nächste Mine</text>
+    <g font-size="15"><rect x="35" y="63" width="265" height="83" rx="12" fill="#e9eef4" stroke="#94a6bc"/><text x="167" y="86" font-weight="bold">Eintritt / Kampagnenbilanz</text><text x="167" y="110">Eintrittspunkte 12.500</text><text x="167" y="130">bisher 3 gerettet, 179 Ticks</text>
+    <rect x="367" y="63" width="265" height="83" rx="12" fill="#e4f0ff" stroke="#85a9d2"/><text x="500" y="86" font-weight="bold">Laufende Mine</text><text x="500" y="110">Geiselkontakt: +1.000</text><text x="500" y="130">Reaktor: +5.000, Countdown</text>
+    <rect x="700" y="63" width="265" height="83" rx="12" fill="#e9f4e7" stroke="#83b084"/><text x="832" y="86" font-weight="bold">Live-Checkpoint</text><text x="832" y="110">Eintritt, Bilanz, Pilot, Uhr</text><text x="832" y="130">getrennt erhalten</text>
+    <path d="M300 104H365" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M632 104H698" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M500 147V172" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M500 173L631 221 500 269 369 221Z" fill="#fff1c8" stroke="#c4a34a"/><text x="500" y="216" font-weight="bold">Welcher Ausgang?</text><text x="500" y="237">Leben / Tod</text>
+    <rect x="35" y="292" width="290" height="87" rx="12" fill="#e3f2e7" stroke="#7aa787"/><text x="180" y="316" font-weight="bold">Lebende Flucht</text><text x="180" y="339">Geiseln gerettet; Bonus</text><text x="180" y="360">Normal: Flugzeit +439 Ticks</text>
+    <rect x="355" y="292" width="290" height="87" rx="12" fill="#e9eef4" stroke="#94a6bc"/><text x="500" y="316" font-weight="bold">Tod / Überblendung</text><text x="500" y="339">Leben −1, Geiseln verloren</text><text x="500" y="360">letztes Leben: kein Bonus</text>
+    <rect x="675" y="292" width="290" height="87" rx="12" fill="#fde9e3" stroke="#b95749"/><text x="820" y="316" font-weight="bold">TRG-04: tot + Geheimausgang</text><text x="820" y="339">Bonus trotz Tod; Leben bleibt</text><text x="820" y="360">Audit, nicht live zugelassen</text>
+    <path d="M369 221H180V290" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M500 269V290" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M631 221H820V290" fill="none" stroke="#a7433b" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#r)"/>
+    <text x="270" y="208" font-size="13">lebend</text><text x="744" y="208" font-size="13" fill="#a7433b">fehlerhafter Pfad</text>
+    <rect x="35" y="423" width="610" height="67" rx="12" fill="#e4f0ff" stroke="#85a9d2"/><text x="340" y="448" font-weight="bold">Einmalige Resultat-Transaktion</text><text x="340" y="471">Bonus → Bilanz → signiertes nächstes Level / Ende</text>
+    <path d="M180 379V421" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M500 379V421" fill="none" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><rect x="675" y="423" width="290" height="67" rx="12" fill="#fff3f0" stroke="#b95749"/><text x="820" y="448" font-weight="bold">Quarantäne der Messung</text><text x="820" y="471">DOS #130 · Win64 #324</text><path d="M820 379V421" stroke="#a7433b" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#r)"/>
+    <path d="M340 490V511" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><rect x="35" y="513" width="610" height="53" rx="12" fill="#e9f4e7" stroke="#83b084"/><text x="340" y="535" font-weight="bold">Neuer Eintritt (falls vorhanden)</text><text x="340" y="554">Neue Mine, alte abgeschlossene Bilanz, frische Uhr</text>
+    <text x="820" y="540" font-size="13">Gestrichelt: fehlerhafter Sonderpfad</text></g>
+  </g>
+</svg>
