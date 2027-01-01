@@ -142,3 +142,6 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 native logical-delta disk acceptance](D1_NATIVE_DIFF_ACCEPTANCE.md) — eleven staged gates, five independent disk trial lanes, fifteen first-consumer cases, independent editor and cost comparison; no new native schema or disk test execution.
 
 - [D1 logical-delta group contract](D1_LOGICAL_DIFF_CONTRACT.md) — explicit initial-mine recipe (effective resources, rules and mine-entry pilot), separate campaign ledger, exact logical operations and omission rules, one authority per overlapping semantic owner; the [86-row classification](D1_LOGICAL_DIFF_CLASSIFICATION.md) ([TSV](D1_LOGICAL_DIFF_CLASSIFICATION.tsv)) joins nine primary storage classes to prior policies, current native sources and first discriminating consumers. Conditional derivations, non-admitted phases and member-level schema work remain open.
+
+  - [Research addendum to PR #368 (German)](../research/appendices/D1_LOGICAL_DIFF_CLASSIFICATION.md) — basis, nine storage classes, consequences for the editor and next field-contract gate.
+  - [Verifier reproduction guide](../../modern/tools/D1_LOGICAL_DIFF_CLASSIFICATION.md) — commands, observed results and scope limits.
