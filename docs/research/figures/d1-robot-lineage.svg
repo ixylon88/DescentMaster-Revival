@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470">
+ <title>Sechs nachfolgende Generationen: logische Identität und physisches Objektbudget</title>
+ <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+ <rect width="1000" height="470" fill="#fff"/>
+ <g font-family="sans-serif" fill="#18334c">
+  <text x="30" y="34" font-size="21" font-weight="bold">Geburtsreferenzen bleiben über den Tod hinaus gültig</text>
+  <text x="30" y="60" font-size="14">Künstlicher Präfix 346 · typisierte Eltern-Kind-Kette · am Ende alle dargestellten Rümpfe entfernt</text>
+  <g stroke="#688db0" fill="#e1effb">
+   <rect x="30" y="88" width="110" height="73" rx="8"/><rect x="168" y="88" width="110" height="73" rx="8"/>
+   <rect x="306" y="88" width="110" height="73" rx="8"/><rect x="444" y="88" width="110" height="73" rx="8"/>
+   <rect x="582" y="88" width="110" height="73" rx="8"/>
+  </g>
+  <g stroke="#75a58a" fill="#def2e5">
+   <rect x="720" y="88" width="110" height="73" rx="8"/><rect x="858" y="88" width="110" height="73" rx="8"/>
+  </g>
+  <g stroke="#43556b" stroke-width="2" marker-end="url(#arrow)">
+   <path d="M140 123H164"/><path d="M278 123H302"/><path d="M416 123H440"/><path d="M554 123H578"/>
+   <path d="M692 123H716"/><path d="M830 123H854"/>
+  </g>
+  <g font-size="15" font-weight="bold" text-anchor="middle">
+   <text x="85" y="115">Slot 1</text><text x="223" y="115">ID 346</text><text x="361" y="115">ID 347</text>
+   <text x="499" y="115">ID 348</text><text x="637" y="115">ID 349</text><text x="775" y="115">ID 350</text><text x="913" y="115">ID 351</text>
+  </g>
+  <g font-size="13" text-anchor="middle">
+   <text x="85" y="140">Original</text><text x="223" y="140">Gen. 1</text><text x="361" y="140">Gen. 2</text>
+   <text x="499" y="140">Gen. 3</text><text x="637" y="140">Gen. 4</text><text x="775" y="140">Gen. 5</text><text x="913" y="140">Gen. 6</text>
+  </g>
+  <path d="M720 169V181H968V169" fill="none" stroke="#75a58a" stroke-width="2"/>
+  <text x="844" y="202" font-size="14" font-weight="bold" text-anchor="middle">Gültige logische IDs ≥ 350</text>
+  <rect x="30" y="219" width="940" height="66" rx="8" fill="#f3f5f8" stroke="#9ca9b7"/>
+  <text x="48" y="244" font-size="16" font-weight="bold">Endzustand: 7 Todesdatensätze · 0 aktive erzeugte Rümpfe</text>
+  <text x="48" y="267" font-size="14">Logischer Adressumfang 352 · Budgetbelegung 347 · höchster gemessener Budgetstand 350</text>
+  <text x="30" y="321" font-size="18" font-weight="bold">Gegenversuch: künstlicher Präfix 347</text>
+  <g stroke="#688db0" fill="#e1effb"><rect x="30" y="340" width="210" height="76" rx="8"/><rect x="272" y="340" width="235" height="76" rx="8"/></g>
+  <rect x="539" y="340" width="210" height="76" rx="8" fill="#fff0d5" stroke="#c18c43"/>
+  <rect x="781" y="340" width="189" height="76" rx="8" fill="#def2e5" stroke="#75a58a"/>
+  <g stroke="#43556b" stroke-width="2" marker-end="url(#arrow)"><path d="M240 378H268"/><path d="M507 378H535"/><path d="M749 378H777"/></g>
+  <g font-size="15" font-weight="bold"><text x="44" y="363">Kind ID 347</text><text x="286" y="363">Kind zerfällt</text><text x="553" y="363">Enkel nicht erzeugt</text><text x="795" y="363">Plätze wieder frei</text></g>
+  <g font-size="13"><text x="44" y="387">Ein Kind erzeugt</text><text x="286" y="387">Präfix + Rumpf +</text><text x="286" y="404">Pilot + Blast = 350</text><text x="553" y="387">RNG +3 Abrufe</text><text x="795" y="387">Keine Wiederholung</text></g>
+  <text x="30" y="451" font-size="14" font-weight="bold">DIFF: Append-Liste, Todesliste, aktive Belegung und Zufallsstrom niemals gleichsetzen.</text>
+ </g>
+</svg>
