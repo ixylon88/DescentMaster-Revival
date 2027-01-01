@@ -60,8 +60,26 @@ A selected native resource identity is the
 [effective input contract](https://github.com/ixylon88/Descent-Win64/blob/f5be91e9302cc7b711e10be7facfbd93a47e1446/docs/savegames.md#resource-identity):
 loaded level bytes, stock mission including unvisited mines, PIG table
 prefix and masks under the actual mode. Whole HOG/PIG digests diagnose
-repacking, no raw resources in the delta. Equality of HOG/PIG files
-is insufficient if a rule selects different collision masks (I6).
+repacking; no raw resources in the delta. **Always compare both recorded
+whole-file digests with freshly verified inputs. For native save/editor
+writes, exact equality of both HOG and PIG digests is a necessary
+condition** (not sufficient: the logical identity, rules, full candidate
+and transaction still require validation). Semantic equivalence after
+repacking does not authorize edits; keep read/restore policy separate.
+Do not bless a mismatch by silently updating the recorded digests.
+See [Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177)
+and the [combined pilot/placement research](D1_STOCK_PILOT_PLACEMENT_RESEARCH.md).
+Equality of HOG/PIG files is insufficient if a rule selects different
+collision masks (I6).
+
+Historical DOS DGSS v7 carries no original HOG/PIG fingerprint.
+Resolve the selected game-directory resource context, correlate the
+save with those actual files, validate the entire supported snapshot,
+and preserve the same resource identity through the edit transaction.
+That is current association, not proof of historical origin
+([context profile](D1_RESOURCE_CONTEXT_PROFILE.md),
+[resource receipt](D1_ACTIVATION_RECEIPT_V3.md), #54). Neither same-folder
+proximity nor a matching filename authorizes writing on its own.
 Do not normalize incompatible rules into matching ones. A schema
 version and simulation-rule version must remain independent.
 
