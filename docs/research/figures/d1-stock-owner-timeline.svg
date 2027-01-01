@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510">
+ <title>Getrennte Zeitachsen von Rettung, Rückmeldung und Robotertod</title>
+ <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+ <rect width="1000" height="510" fill="#fff"/>
+ <g font-family="sans-serif" fill="#18334c">
+ <text x="30" y="34" font-size="21" font-weight="bold">Originalmine 1 · Geiselabholung</text>
+ <text x="30" y="60" font-size="13">Zeitwerte in rohen Q16.16-Einheiten; Rest ist der Subtick-Akkumulator.</text>
+ <g fill="#e1effb" stroke="#688db0">
+ <rect x="30" y="83" width="210" height="113" rx="8"/><rect x="273" y="83" width="210" height="113" rx="8"/>
+ <rect x="516" y="83" width="210" height="113" rx="8"/><rect x="759" y="83" width="210" height="113" rx="8"/>
+ </g>
+ <g stroke="#43556b" stroke-width="2" marker-end="url(#arrow)"><path d="M240 140H269"/><path d="M483 140H512"/><path d="M726 140H755"/></g>
+ <g font-size="15" font-weight="bold"><text x="44" y="107">Abholung</text><text x="287" y="107">Ton zugestellt / Reload</text><text x="530" y="107">+ 1 ns</text><text x="773" y="107">Nächster Tick</text></g>
+ <g font-size="14"><text x="44" y="131">Tick 2 · Rest 40</text><text x="44" y="153">Rettung = 2184</text><text x="44" y="175">HUD 196608 · Ton 91</text><text x="287" y="131">Tick 2 · Rest 40</text><text x="287" y="153">Rettung = 2184</text><text x="287" y="175">HUD 196608 · kein Ton</text><text x="530" y="131">Tick 2 · Rest 100</text><text x="530" y="153">Rettung = 2184</text><text x="530" y="175">HUD unverändert</text><text x="773" y="131">Tick 3 · Rest 60</text><text x="773" y="153">Rettung = 2184</text><text x="773" y="175">HUD 195516 · kein Ton</text></g>
+ <rect x="30" y="211" width="939" height="37" rx="7" fill="#def2e5" stroke="#75a58a"/>
+ <text x="45" y="235" font-size="15">Passagier +1 und Punkte +1000 bleiben erhalten · Zustellung ändert keine Simulationszeit</text>
+ <text x="30" y="290" font-size="21" font-weight="bold">Künstlicher Korridor · gewöhnlicher Robotertod</text>
+ <g fill="#f3f5f8" stroke="#8895a4"><rect x="30" y="311" width="282" height="111" rx="8"/><rect x="358" y="311" width="282" height="111" rx="8"/><rect x="686" y="311" width="282" height="111" rx="8"/></g>
+ <g stroke="#43556b" stroke-width="2" marker-end="url(#arrow)"><path d="M312 365H354"/><path d="M640 365H682"/></g>
+ <g font-size="15" font-weight="bold"><text x="44" y="337">Tick 7 · getötet</text><text x="372" y="337">Tick 21 · Zerfall</text><text x="700" y="337">Tick 36 · entfernt / Reload</text></g>
+ <g font-size="14"><text x="44" y="364">Slot 1 · Alter 1092</text><text x="44" y="386">Kill-Meldung einmal zustellbar</text><text x="372" y="364">Slot 1 · Alter 16384</text><text x="372" y="386">Keine erneute Gutschrift</text><text x="700" y="364">Slot 1 · Alter abwesend</text><text x="700" y="386">Todesdatensatz bleibt erhalten</text></g>
+ <rect x="30" y="439" width="939" height="40" rx="7" fill="#def2e5" stroke="#75a58a"/><text x="45" y="464" font-size="15">Dauerhafte Bilanz: 1200 → 1700 Punkte · 7 → 8 Kills · unabhängig von der Kill-Meldung</text>
+ </g>
+</svg>

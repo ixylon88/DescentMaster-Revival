@@ -13611,3 +13611,8 @@ Die vorangegangenen, separat gepflegten Forschungsanhänge #368–375 sind über
 
 [PR #377](https://github.com/ixylon88/DescentMaster-Revival/pull/377) · [Forschungsanhang](appendices/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md) · [Vertrag](../file-formats/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md).
 Alle 30 Minenidentitäten sind gegen die neue Win64-#317-Diagnose geprüft; vier kombinierte persistente Forschungsprojektionen und 43 Negativkontrollen. Win64-Schreibfreigabe verlangt zukünftig die exakten HOG/PIG-Hashes zusätzlich zur vollständigen Validierung. DOS-Ressourcenzuordnung bleibt gegenwartsbezogen, nicht historisch beweisbar. Kein neuer nativer Lauf, keine Schreibfreigabe.
+
+### PR #378 – Rettungszeitpunkt, Rückmeldung, Simulationstakt und Robotertod
+
+[PR #378](https://github.com/ixylon88/DescentMaster-Revival/pull/378) · [Forschungsanhang](appendices/D1_STOCK_OWNER_RESEARCH.md) · [Vertrag](../file-formats/D1_STOCK_OWNER_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_STOCK_OWNER_RESEARCH.md).
+Native Linux-Messung am gepinnten Win64-#317-Baum: Originalminenabholungen und ein getrennt gekennzeichneter künstlicher Robotertod. Rettungsereignis, HUD, ausstehende Tonzustellung, Subtick-Rest und dauerhafte Todesliste besitzen jeweils eigene Autorität. 204 Compilerabhängigkeiten geprüft, 22 persistente Teilprojektionen, 20 native und 19 unabhängige Negativkontrollen. Keine vollständige native Disk-Aktivierung, kein neuer historischer Fehler, keine Schreibfreigabe.
