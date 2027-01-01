@@ -1,8 +1,8 @@
 {
   "win64": {
-    "commit": "f5be91e9302cc7b711e10be7facfbd93a47e1446",
+    "commit": "4600b1a88740188acb4e1b3e795329be4f097592",
     "files": {
-      "CMakeLists.txt": "78b2bebe5cc57ae5e7d78452053f7a2679525332",
+      "CMakeLists.txt": "e414f6edf4151ab55d88486574bd7df50ec0723f",
       "src/core/d1_acos_table.h": "33f290432ca90ae994f83d4fa9e25a5b5ece474d",
       "src/core/d1_bonus.cpp": "44b45a3fc59b2af304f0f35dca73a37196a4f0e1",
       "src/core/d1_bonus.h": "6887f743fc762fb8a3b6f4feb10d3b54f6435ede",
@@ -74,8 +74,8 @@
       "src/core/fixed_vector.h": "0ef4ef819289c8c82c0eb41999b8d9986dba3376",
       "src/core/flight_alignment.cpp": "78bd29b87bcb92172db456bf5fbc176c11452a4d",
       "src/core/flight_alignment.h": "75bac4290e3867e6ab97e27dc951df6ed6ecd1a4",
-      "src/core/flight_checkpoint.cpp": "142c2bb32676731fd84d97ac3a86ffaa7058bfe7",
-      "src/core/flight_checkpoint.h": "0dae5a7ada1c5ed5226931e8c2362bf242996587",
+      "src/core/flight_checkpoint.cpp": "4cd8f2de9c1d1fb7ccdbadcf17d1c497f16926a1",
+      "src/core/flight_checkpoint.h": "684cf388629649679720f5034e6515c4137048a1",
       "src/core/flight_physics.cpp": "d42ef7c248dd72f27e46a524b41cf15ce9ad3f33",
       "src/core/flight_physics.h": "5d6a1e653c3d2c3c49a1e658195061fc5e8c0762",
       "src/core/flight_simulation.cpp": "01e398b57636632aac3a0e1758a11ea93083fbd8",
@@ -178,12 +178,13 @@
     ]
   },
   "research": {
-    "commit": "89e59927d180be714e3609a039bb886406eaed9f",
+    "commit": "b7df2f6f047f40def0849285d2a2e3193e03f323",
     "files": {
       "docs/file-formats/D1_THREE_ROOM_FIELD_CONTRACT.md": "f8a9404511325cbc0a188ad61803235f344a7c56",
       "docs/file-formats/D1_THREE_ROOM_FIELDS.tsv": "672212e126ec4e3868adec9a8ce91610b464f8f6",
       "docs/file-formats/D1_THREE_ROOM_EVIDENCE.json": "574a79fce5d1ddc31753e34435f698217505f6ca",
-      "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv": "5e65331ee4a86782d281d3a398fab6dca2a0417e"
+      "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv": "5e65331ee4a86782d281d3a398fab6dca2a0417e",
+      "docs/file-formats/D1_THREE_ROOM_NATIVE_PROJECTION.md": "4fd9729d1e4432c8549a85a7ad75febc9933c1d4"
     }
   }
 }

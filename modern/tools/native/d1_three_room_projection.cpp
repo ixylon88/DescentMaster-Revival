@@ -193,7 +193,7 @@ struct D1ResearchProjection {
     }
     static void gates_and_recipe(Out& o,const Run& r) {
         const auto& f=r.flight; const auto& g=*r.gun;
-        o.symbol("recipe.profile","A"); o.num("recipe.radius","i32",f.radius_);
+        o.symbol("recipe.profile",r.items->FirstDrop() ? "P" : "A"); o.num("recipe.radius","i32",f.radius_);
         projection::motion(o,"recipe.start",f.start_);
         o.num("recipe.ship.mass","i32",f.ship_.mass); o.num("recipe.ship.drag","i32",f.ship_.drag);
         o.num("recipe.ship.max_thrust","i32",f.ship_.max_thrust);
@@ -258,10 +258,34 @@ struct D1ResearchProjection {
         feedback(o,"feedback",s.feedback);
         const auto& it=s.items;
         NUM("items",it,placed,"u32"); o.count("items.removed",it.removed.size());
+        for (std::size_t i=0;i<it.removed.size();++i) {
+            const auto& tomb=it.removed[i]; const auto p="items.removed."+std::to_string(i);
+            o.num(p+".slot","u32",tomb.slot); o.num(p+".id","u32",tomb.id);
+            o.symbol(p+".kind",pickup(tomb.kind));
+        }
         o.boolean("items.last_rescue.present",it.last_rescue.has_value());
         NUM("items",it,slots,"u32"); NUM("items",it,equipment_random,"u32"); o.count("items.live",it.live.size());
-        Require(it.removed.empty() && it.live.empty() && !it.last_rescue,"non-A pickup record");
+        Require(it.live.empty() && !it.last_rescue && (it.placed==0 || it.placed==2),"non-profile pickup record");
+        if (it.placed) {
+            // Fixed basis definitions are read from their actual owner;
+            // current live membership is a separate derived observation.
+            const auto& owner=*r.items;
+            Require(owner.definitions_.size()==2 && owner.Objects().size()==2,"unexpected pickup extent");
+            for (std::size_t i=0;i<it.placed;++i) {
+                const auto& d=owner.definitions_[i]; const auto& body=owner.Objects()[i];
+                const auto p="recipe.pickups."+std::to_string(i), q="derived.pickups."+std::to_string(i);
+                o.num(p+".id","u32",d.id); o.symbol(p+".kind",pickup(d.kind));
+                o.num(p+".count","i32",d.count); o.vec(p+".position",d.sphere.position);
+                o.num(p+".segment","i32",d.sphere.segment); o.num(p+".radius","i32",d.sphere.radius);
+                o.boolean(p+".active",d.sphere.active); o.num(p+".sound","i32",owner.Sound(d.id));
+                o.boolean(q+".present",owner.Present(i)); o.boolean(q+".active",body.active);
+                o.vec(q+".position",body.position); o.num(q+".segment","i32",body.segment);
+                o.num(q+".radius","i32",body.radius); o.num(q+".id","u32",owner.PowerupId(i));
+            }
+        }
         const auto& l=s.launcher;
+        Require(l.lava_random==r.gun->lava_random_ && l.last_lava_hiss==r.gun->last_lava_hiss_,
+                "lava checkpoint differs from live owner");
         NUM("launcher",l,level_slots,"u32"); NUM("launcher.clock",l.clock,next,"i64"); NUM("launcher.clock",l.clock,last,"i64");
         NUM("launcher",l,next_flare,"i64"); NUM("launcher",l,next_missile,"i64"); NUM("launcher",l,offset,"i32");
         NUM("launcher",l,primary,"u32"); NUM("launcher",l,secondary,"u32"); NUM("launcher",l,side_port,"u32");
@@ -316,55 +340,142 @@ void snapshot(const Run& r,const char* lane,const std::string& anchor) {
     Require(a.rows==b.rows,"read-only extraction changed the projected state");
     a.write(lane,anchor);
 }
-void release_and_arm(Run& r) {
-    Require(r.gun->TakeAppearanceSound()==73 && r.gun->TakeAppearanceSound()==-1,"appearance cue differs");
-    ArmMissile(r);
+std::unique_ptr<Run> make_run(bool p) {
+    if (!p) return std::make_unique<Run>();
+    // Invented placement and sample recipe; no stock resources are loaded.
+    std::vector<PickupDefinition> placements{
+        {{{0,0,0},one,0,true},4,1,PickupKind::Powerup},
+        {{{0,0,80*one},one,2,true},5,1,PickupKind::Powerup}};
+    DropTypes types{};
+    types[4].sound=74; types[5].sound=75;
+    return std::make_unique<Run>(6*one,std::move(placements),types);
 }
-void native_projection() {
-    // All geometry and input definitions come from the actual native fixture.
+void load(std::unique_ptr<Run>& current,const FlightCheckpoint& saved,bool p) {
+    auto candidate=make_run(p);
+    Require(!candidate->flight.Ticks(),"recipient was preplayed");
+    candidate->flight.RestoreCheckpoint(saved);
+    current.swap(candidate);
+}
+void check_keys(const Run& r,bool collected) {
+    Require(r.items->FirstDrop()==2 && r.items->Objects().size()==2 &&
+            r.items->PowerupId(0)==4 && r.items->PowerupId(1)==5 &&
+            r.items->Present(0)==!collected && r.items->Objects()[0].active==!collected &&
+            r.items->Present(1) && r.items->Objects()[1].active &&
+            r.items->Player().flags==(collected ? 2u : 0u),"pickup identities or flags changed");
+}
+void consume_pickup_cue(Run& r) {
+    std::vector<int> sounds;
+    r.items->PlaySounds([&](int sound){ sounds.push_back(sound); });
+    Require(sounds==std::vector<int>{74},"pickup cue missing or duplicated");
+    r.items->PlaySounds([&](int){ throw std::logic_error("pickup cue replayed"); });
+}
+void p_rejections(const FlightCheckpoint& saved,const Run& good) {
+    const auto pristine=D1ResearchProjection::capture(good).rows;
+    for (unsigned i=0;i<5;++i) {
+        auto wrong=saved;
+        auto& removed=wrong.items.removed;
+        switch(i) {
+        case 0: removed.push_back(removed.front()); break;
+        case 1: removed[0].slot=2; break;
+        case 2: removed[0].id=5; break;
+        case 3: removed[0].kind=PickupKind::Hostage; break;
+        case 4: wrong.items.placed=1; break;
+        }
+        auto candidate=make_run(true);
+        const auto before=D1ResearchProjection::capture(*candidate,true).rows;
+        Reject([&]{candidate->flight.RestoreCheckpoint(wrong);});
+        Require(before==D1ResearchProjection::capture(*candidate,true).rows,
+                "failed restore changed fresh recipient");
+    }
+    auto wrong_profile=make_run(false);
+    Reject([&]{wrong_profile->flight.RestoreCheckpoint(saved);});
+    Require(pristine==D1ResearchProjection::capture(good).rows,"invalid candidates changed active flight");
+    std::cerr<<"P NATIVE NEGATIVE PASS: five malformed tombstones/extents and incompatible A recipe\n";
+}
+void native_projection(bool p) {
     std::cout<<"D1-NATIVE-PROJECTION\t1\n";
-    Run base;
-    D1ResearchProjection::capture(base,true).write("base","unplayed");
-    Run control, untouched;
-    FirstTick(control); FirstTick(untouched);
-    const auto saved=SavedFirstTick();  // source is reset and destroyed before restore
-    std::unique_ptr<Run> cold,warm=std::make_unique<Run>(),repeat;
+    auto base=make_run(p);
+    D1ResearchProjection::capture(*base,true).write("base","unplayed");
+    if (p) {
+        // At zero completed ticks the actual overlapping key is still present.
+        check_keys(*base,false);
+        FlightAxes tap; tap.fire=true;
+        Require(!OneOrdinaryTick(base->flight,tap,8'000'000) && !base->flight.Ticks(),"early tick");
+        check_keys(*base,false);
+        Reject([&]{base->flight.CaptureCheckpoint();});
+        std::cerr<<"P CONTACT GATE PASS: zero ticks, both keys present; capture refused\n";
+    }
+    auto ctrl=make_run(p), un=make_run(p), source=make_run(p);
+    auto& control=*ctrl; auto& untouched=*un;
+    FirstTick(control); FirstTick(untouched); FirstTick(*source);
+    const auto saved=source->flight.CaptureCheckpoint();
+    if (p) {
+        check_keys(*source,true);
+        Require(saved.items.removed.size()==1 && saved.items.removed[0].slot==0 &&
+                saved.items.removed[0].id==4 && saved.items.removed[0].kind==PickupKind::Powerup,
+                "missing actual blue pickup tombstone");
+    }
+    source->flight.Reset(); source.reset();
+    std::unique_ptr<Run> cold,warm=make_run(p),repeat;
     FlightAxes other; other.fire_secondary=other.fire_flare=true;
     warm->flight.Advance(other,74'000'000);
     Require(warm->flight.Ticks()==4 && warm->gun->Bolts().size()==2,"missing outgoing history");
+    if (p) consume_pickup_cue(*warm); // outgoing recipient has different delivery history
     snapshot(*warm,"outgoing","unrelated");
-    Load(cold,saved); Load(warm,saved); Load(repeat,saved);
+    load(cold,saved,p); load(warm,saved,p); load(repeat,saved,p);
     auto each=[&](const std::string& a) {
         snapshot(control,"control",a); snapshot(*cold,"cold",a); snapshot(*warm,"warm",a); snapshot(*repeat,"repeat",a);
     };
     each("first");
-    for (auto* r:{&control,&untouched,cold.get(),warm.get(),repeat.get()}) release_and_arm(*r);
-    const auto buffered=repeat->flight.CaptureCheckpoint(); Load(repeat,buffered);
+    if (p) p_rejections(saved,control);
+    for (auto* r:{&control,&untouched,cold.get(),warm.get(),repeat.get()}) {
+        Require(r->gun->TakeAppearanceSound()==73 && r->gun->TakeAppearanceSound()==-1,"appearance cue differs");
+        if (p) { check_keys(*r,true); consume_pickup_cue(*r); }
+    }
+    if (p) {
+        each("cue-consumed");
+        const auto delivered=repeat->flight.CaptureCheckpoint(); load(repeat,delivered,p);
+        repeat->items->PlaySounds([&](int){ throw std::logic_error("restored a delivered pickup cue"); });
+        Require(repeat->gun->TakeAppearanceSound()==-1,"restored a delivered appearance cue");
+        snapshot(*repeat,"reload","cue-consumed");
+    }
+    for (auto* r:{&control,&untouched,cold.get(),warm.get(),repeat.get()}) ArmMissile(*r);
+    const auto buffered=repeat->flight.CaptureCheckpoint(); load(repeat,buffered,p);
     Require(repeat->gun->TakeAppearanceSound()==-1,"consumed cue replayed");
     each("buffered");
     for (unsigned n=2;n<=40;++n) {
         auto axes=Turn(); axes.pitch=n<=5 ? 1:0; axes.fire=n==15||n==16;
         axes.fire_flare=n==13||n==14||n==28; axes.fire_secondary=n==31||n==32;
         const auto ns=n==2 ? 1 : TickEnd(n)-TickEnd(n-1);
-        for (auto* r:{&control,&untouched,cold.get(),warm.get(),repeat.get()})
+        for (auto* r:{&control,&untouched,cold.get(),warm.get(),repeat.get()}) {
             Require(OneOrdinaryTick(r->flight,axes,ns) && r->flight.Ticks()==n,"unexpected native dispatch");
+            if (p) {
+                check_keys(*r,true);
+                r->items->PlaySounds([&](int){ throw std::logic_error("unexpected pickup cue after contact"); });
+            }
+        }
         each("tick"+std::to_string(n));
         auto cp=repeat->flight.CaptureCheckpoint();
         if (n==2) Require(repeat->gun->TakeSecondaryFire().count==1,"capture drained launch report");
-        Load(repeat,cp);
+        load(repeat,cp,p);
         if (n==2) Require(!repeat->gun->TakeSecondaryFire().count,"launch report replayed");
         snapshot(*repeat,"reload","tick"+std::to_string(n));
     }
     snapshot(untouched,"untouched","tick40");
-    Load(warm,saved); snapshot(*warm,"reused","first");
+    load(warm,saved,p); snapshot(*warm,"reused","first");
+    if (p) {
+        check_keys(*warm,true); consume_pickup_cue(*warm);
+        std::cerr<<"P NATIVE CONTACT PASS: blue removed; red remained active through tick 40; cue phase restored\n";
+    }
     std::cout<<"DONE\n";
 }
 } // namespace
 int main(int argc,char** argv) {
     try {
         if (argc==2 && std::string(argv[1])=="--existing-test") { TestFlightContinuation(); return 0; }
-        if (argc!=1) throw std::invalid_argument("unexpected native probe argument");
-        native_projection();
+        const bool p=argc==2 && std::string(argv[1])=="--pickup";
+        if (argc!=1 && !p) throw std::invalid_argument("unexpected native probe argument");
+        native_projection(p);
         return 0;
     } catch (const std::exception& e) { std::cerr<<e.what()<<"\n"; return 1; }
 }
