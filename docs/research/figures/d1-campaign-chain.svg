@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650">
+  <defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8Z" fill="#375374"/></marker><marker id="g" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8Z" fill="#45815e"/></marker></defs>
+  <rect x="1" y="1" width="998" height="648" rx="18" fill="#fbfcff" stroke="#c6d3e2"/>
+  <g font-family="Liberation Sans, Arial, sans-serif" fill="#193047" text-anchor="middle">
+    <text x="500" y="34" font-size="23" font-weight="bold">Zwei unterschiedliche Zustandsabhängigkeiten</text>
+    <text x="500" y="68" font-size="18" font-weight="bold">A · Geheimlevel: gleicher Nachfolger, andere Vorgeschichte</text>
+    <g font-size="15"><rect x="35" y="92" width="175" height="67" rx="11" fill="#e4f0ff" stroke="#85a9d2"/><text x="122" y="117" font-weight="bold">Level 10</text><text x="122" y="140">12.500 Eintrittspunkte</text>
+    <rect x="357" y="171" width="252" height="65" rx="11" fill="#e9f4e7" stroke="#83b084"/><text x="483" y="196" font-weight="bold">Geheimlevel −1</text><text x="483" y="218">zusätzliche Abrechnung</text>
+    <rect x="751" y="92" width="214" height="67" rx="11" fill="#e4f0ff" stroke="#85a9d2"/><text x="858" y="115" font-weight="bold">Level 11</text><text x="858" y="138">gleiche Minenbasis</text>
+    <path d="M210 125H749" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><text x="483" y="113" font-size="14">normal: 38.900 Punkte · 718 Ticks</text>
+    <path d="M122 159V203H355" stroke="#45815e" stroke-width="2" fill="none" marker-end="url(#g)"/><path d="M609 203H858V161" stroke="#45815e" stroke-width="2" fill="none" marker-end="url(#g)"/><text x="735" y="222" font-size="13" fill="#35654a">über −1: 80.200 Punkte</text><text x="735" y="240" font-size="13" fill="#35654a">818 Ticks</text>
+    <rect x="35" y="253" width="930" height="40" rx="9" fill="#e9eef4" stroke="#94a6bc"/><text x="500" y="277" font-size="15">Eintrittspunkte und Bilanz bleiben eigene Zustandsbesitzer — Levelnummer ≠ Vorgeschichte</text>
+    <text x="500" y="334" font-size="18" font-weight="bold">B · Lebensbonus: vom Punktestand zum realen Trefferzeitpunkt</text>
+    <rect x="35" y="356" width="430" height="64" rx="11" fill="#e4f0ff" stroke="#85a9d2"/><text x="250" y="380" font-weight="bold">47.000 + 2.000 Punkte</text><text x="250" y="402">noch kein Extraleben</text>
+    <rect x="535" y="356" width="430" height="64" rx="11" fill="#e9f4e7" stroke="#83b084"/><text x="750" y="380" font-weight="bold">49.800 + 2.000 Punkte</text><text x="750" y="402">50.000 überschritten: +1 Leben</text>
+    <path d="M250 420V438" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M750 420V438" stroke="#45815e" stroke-width="2" marker-end="url(#g)"/>
+    <rect x="35" y="441" width="430" height="77" rx="11" fill="#e9eef4" stroke="#94a6bc"/><text x="250" y="465" font-weight="bold">Nur Pickup-Farbe</text><text x="250" y="488">separater Pickup-Zufall</text><text x="250" y="507">Waffenversatz: 104.857 (Rohwert)</text>
+    <rect x="535" y="441" width="430" height="77" rx="11" fill="#fff1c8" stroke="#c4a34a"/><text x="750" y="465" font-weight="bold">Weißer Kampf-Farbblitz</text><text x="750" y="488">Abklingen verbraucht Waffen-Zufall</text><text x="750" y="507">Waffenversatz: 52.428 (Rohwert)</text>
+    <path d="M250 518V538" stroke="#375374" stroke-width="2" marker-end="url(#a)"/><path d="M750 518V538" stroke="#45815e" stroke-width="2" marker-end="url(#g)"/>
+    <rect x="35" y="541" width="430" height="62" rx="11" fill="#e4f0ff" stroke="#85a9d2"/><text x="250" y="565" font-weight="bold">Reaktor zerstört: Tick 42</text><text x="250" y="587">Extraleben erst durch Reaktorpunkte</text>
+    <rect x="535" y="541" width="430" height="62" rx="11" fill="#e9f4e7" stroke="#83b084"/><text x="750" y="565" font-weight="bold">Reaktor zerstört: Tick 43</text><text x="750" y="587">Extraleben bereits beim Geiselkontakt</text>
+    <text x="500" y="630" font-size="13">Synthetische native Win64-Messung, kein Nachweis desselben DOS-Tick-Effekts.</text></g>
+  </g>
+</svg>

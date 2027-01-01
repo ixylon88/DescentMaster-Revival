@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <optional>
+#include <utility>
 
 namespace {
 using namespace descent;
@@ -217,7 +219,7 @@ unsigned Escape(Run& a,Run& b,D1Endlevel& x,D1Endlevel& y) {
     x.Advance(*a.mine,100'000'000); y.Advance(*b.mine,100'000'000); Check(x.Ticks()==ticks && y.Ticks()==ticks,"terminal escape repeated");
     return ticks;
 }
-void Results(Run& a,Run& b) {
+std::pair<std::optional<LevelEntry>,std::optional<LevelEntry>> Results(Run& a,Run& b,bool preview=true) {
     Equal(a,b);
     D1Endlevel x,y;const auto elapsed=Escape(a,b,x,y);
     const auto before=a.State();
@@ -262,11 +264,16 @@ void Results(Run& a,Run& b) {
         // New immutable fixture recipe plus the actual consumed entry pilot,
         // not an attempt to load any original HOG.
         Lane successor{"successor",n,false,false,next->pilot.lives,0,false};
-        Run dest(successor,*next,a.prior);dest.Tick(1,false);dest.Drain();const auto save=dest.Save();
-        auto loaded=Restore(dest,save);Equal(dest,*loaded,true);
-        std::cout<<"{\"slot\":"<<n<<",\"pilot\":"<<Player(next->pilot)<<",\"first_cut\":"<<dest.State(true)<<'}';
+        std::cout<<"{\"slot\":"<<n<<",\"pilot\":"<<Player(next->pilot);
+        if(preview) {
+            Run dest(successor,*next,a.prior);dest.Tick(1,false);dest.Drain();const auto save=dest.Save();
+            auto loaded=Restore(dest,save);Equal(dest,*loaded,true);
+            std::cout<<",\"first_cut\":"<<dest.State(true);
+        }
+        std::cout<<'}';
     } else std::cout<<"null";
     std::cout<<"}\n";
+    return {next,other};
 }
 void Explore(Lane l) {
     Run a(l);std::unique_ptr<Run> b;
@@ -319,11 +326,138 @@ void DeadExitAudit() {
         if(l.secret) Results(*b,*c);
     }
 }
+
+struct Leg { int slot; MineExit exit; bool full; };
+struct Chain { const char* name; bool direct; std::vector<Leg> legs; };
+const std::vector<Chain> chains={
+    {"s1",false,{{10,MineExit::Secret,false},{-1,MineExit::Normal,true},{11,MineExit::Normal,false},{12,MineExit::None,false}}},
+    {"skip_s1",false,{{10,MineExit::Normal,false},{11,MineExit::Normal,false},{12,MineExit::None,false}}},
+    {"s2_failed",false,{{21,MineExit::Secret,true},{-2,MineExit::Failed,false},{22,MineExit::Normal,true},{23,MineExit::None,false}}},
+    {"s3_final",false,{{24,MineExit::Secret,false},{-3,MineExit::Normal,true},{25,MineExit::Normal,false},{26,MineExit::Normal,true},{27,MineExit::Normal,true}}},
+    {"direct_s2",true,{{-2,MineExit::Normal,false},{22,MineExit::Normal,false},{23,MineExit::None,true}}}
+};
+// A rendered tint is not sufficient: the combat and pickup tracks own different random streams.
+std::string ContinuationOwners(const Run& r) {
+    const auto f=r.Save().flight;const auto& g=f.launcher;const auto p=f.palette.CaptureState();
+    std::ostringstream s;s<<"{\"weapon_random\":"<<g.weapon_random<<",\"pursuit_random\":"<<g.pursuit_random
+     <<",\"offset\":"<<g.offset<<",\"combat\":["<<p.palette[0]<<','<<p.palette[1]<<','<<p.palette[2]
+     <<"],\"mixed\":";
+    if(p.mixed)s<<'['<<(*p.mixed)[0]<<','<<(*p.mixed)[1]<<','<<(*p.mixed)[2]<<']';else s<<"null";
+    s<<",\"pickup_random\":"<<p.pickup_random<<",\"pending_fusion\":"<<(p.pending_fusion_draw?"true":"false")<<",\"bolts\":[";
+    for(std::size_t i=0;i<g.bolts.size();++i) {
+        if(i)s<<',';
+        const auto& b=g.bolts[i];s<<'['<<b.slot<<','<<b.pilot_shot<<','<<b.segment<<',';Vec(s,b.position);s<<',';Vec(s,b.velocity);s<<']';
+    }
+    s<<"]}";return s.str();
 }
-int main() {
+void PaletteProbe() {
+    // Identical full-rescue placement, entry pilot and prior history except for score.
+    for(const bool extra:{false,true}) {
+        Lane lane{extra?"extra":"ordinary",23,false,true,3,0,false};auto e=Entry(lane);e.pilot.score=extra?49800:47000;
+        Run a(lane,e,Prior(lane));auto b=std::make_unique<Run>(lane,e,Prior(lane));
+        for(unsigned t=1;t<=60;++t) {
+            a.Tick(t);b->Tick(t);Equal(a,*b);a.Drain();b->Drain();
+            const bool cut=t==1 || t==12 || t==30 || t==31 || t==42 || t==43 || t==60;
+            if(cut)b=Restore(*b,b->Save());
+            Equal(a,*b,true);const auto owners=ContinuationOwners(a);
+            Check(owners==ContinuationOwners(*b),"palette/weapon RNG continuation");
+            std::cout<<"{\"palette_probe\":\""<<lane.name<<"\",\"step\":"<<t<<",\"cut\":"<<(cut?"true":"false")
+                     <<",\"state\":"<<a.State(true)<<",\"continuation\":"<<owners<<"}\n";
+        }
+    }
+}
+void ChainReject(Run& a) {
+    const auto good=a.Save();
+    const auto check=[&](const char* label,auto change) {
+        auto bad=good;change(bad);bool refused=false;
+        const ScoreProgress sentinel{1,1,1,1,1,1};Run b(a.lane,good.Entry(),sentinel);
+        try{bad.Restore(b.entry.name,b.level,b.flight,b.prior);}catch(const std::invalid_argument&){refused=true;}
+        Check(refused && b.flight.Ticks()==0 && Progress(b.prior)==Progress(sentinel) &&
+              Player(b.pilot->Player())==Player(good.Entry().pilot),"chain rejection published state");
+        good.Restore(b.entry.name,b.level,b.flight,b.prior);Equal(a,b,true);
+        std::cout<<"{\"chain_reject\":\""<<label<<"\"}\n";
+    };
+    check("wrong_slot",[](auto& f){f.mine.number=f.mine.number<0 ? -f.mine.number : -1;});
+    check("wrong_predecessor",[](auto& f){f.completed.last=0; if(!f.completed.first)f.completed.last=1;});
+    if(good.completed.first) {
+        check("missing_history",[](auto& f){f.completed={};});
+        check("reversed_history",[](auto& f){f.completed.first=27;});
+    } else check("phantom_entry_score",[](auto& f){f.flight.entry.score=1;});
+}
+void AliasProbe(Run& a) {
+    const auto good=a.Save();auto changed=good;
+    const int last=changed.completed.last;
+    if(last!=-1 && last!=-2 && last!=-3 && last!=10) return;
+    const int source=last==-1 ? 10 : last==-2 ? 21 : last==-3 ? 24 : -1;
+    if(NextLevel(source,27,MineExit::Normal)!=a.lane.level) return;
+    changed.completed.last=source;
+    const ScoreProgress sentinel{1,1,1,1,1,1};Run dest(a.lane,good.Entry(),sentinel);
+    bool accepted=true;
+    try{changed.Restore(dest.entry.name,dest.level,dest.flight,dest.prior);}
+    catch(const std::invalid_argument&){accepted=false;}
+    Check(accepted==(good.completed.first>0),"route alias admission changed");
+    if(accepted) {
+        Check(Progress(dest.prior)==Progress(changed.completed) && Player(dest.pilot->Player())==Player(a.pilot->Player()),"route alias state");
+        // Validation establishes possible route, not a particular measured history.
+        std::cout<<"{\"alias\":true,\"before\":"<<a.State(true)<<",\"after\":"<<dest.State(true)<<"}\n";
+    } else {
+        Check(dest.flight.Ticks()==0 && Progress(dest.prior)==Progress(sentinel),"rejected direct secret alias published");
+        std::cout<<"{\"alias\":false,\"before\":"<<a.State(true)<<",\"altered_last\":"<<source<<"}\n";
+    }
+}
+void CampaignChain(const Chain& chain) {
+    const auto& first=chain.legs.front();Lane seed{chain.name,first.slot,first.exit==MineExit::Secret,first.full,3,0,false};
+    LevelEntry entry=Entry(seed);ScoreProgress prior=Prior(seed);
+    if(chain.direct) {entry.pilot=PlayerResources{};entry.pilot.inventory=NewShipInventory(4);prior={};}
+    auto second_entry=entry;auto second_prior=prior;
+    for(std::size_t i=0;i<chain.legs.size();++i) {
+        const auto leg=chain.legs[i];Lane lane{chain.name,leg.slot,leg.exit==MineExit::Secret,leg.full,entry.pilot.lives,0,false};
+        Check(entry.name==Name(leg.slot) && entry.name==second_entry.name && Player(entry.pilot)==Player(second_entry.pilot) &&
+              Progress(prior)==Progress(second_prior),"actual next entry differs from route");
+        auto a=std::make_unique<Run>(lane,entry,prior),b=std::make_unique<Run>(lane,second_entry,second_prior);
+        std::cout<<"{\"chain\":\""<<chain.name<<"\",\"leg\":"<<i<<",\"slot\":"<<leg.slot
+                 <<",\"name\":\""<<entry.name<<"\",\"start\":"<<a->State()<<"}\n";
+        const unsigned finish=leg.exit==MineExit::Failed?220:leg.exit==MineExit::None?99:100;
+        for(unsigned t=1;t<=finish;++t) {
+            if(leg.exit==MineExit::Failed && t==100){a->Kill();b->Kill();}
+            if(t==100 && leg.exit!=MineExit::Failed) {
+                // Match the explicit pose change in both branches, then use real movement/trigger dispatch.
+                a=Restore(*a,Boundary(*a));b=Restore(*b,Boundary(*b));Equal(*a,*b,true);
+                std::cout<<"{\"chain_boundary\":"<<a->State(true)<<"}\n";
+            }
+            a->Tick(t);b->Tick(t);Equal(*a,*b);
+            std::cout<<"{\"chain_step\":"<<t<<",\"state\":"<<a->State()<<"}\n";
+            a->Drain();b->Drain();
+            if(t==1 || t==3 || t==12 || t==42 || t==43 || t==60 || t==99) {
+                const auto f=b->Save();b=Restore(*b,f);Equal(*a,*b,true);
+                const auto owners=ContinuationOwners(*a);Check(owners==ContinuationOwners(*b),"chain palette/weapon RNG continuation");
+                std::cout<<"{\"chain_cut\":"<<a->State(true)<<",\"continuation\":"<<owners<<"}\n";
+                if(t==1){ChainReject(*a);AliasProbe(*a);}
+            }
+            if(leg.exit==MineExit::Failed && t==220) {
+                Check(a->flight.Death().Stage()==DeathStage::Exploded && b->flight.Death().Stage()==DeathStage::Exploded,"secret failed death did not explode");
+                Check(a->flight.ContinueAfterDeath() && b->flight.ContinueAfterDeath() && !a->flight.ContinueAfterDeath() && !b->flight.ContinueAfterDeath(),"secret death debit");
+                Equal(*a,*b);std::cout<<"{\"chain_ack\":"<<a->State()<<"}\n";
+            }
+        }
+        Check(a->flight.Exit()==leg.exit && b->flight.Exit()==leg.exit,"chain exit outcome");
+        if(leg.exit==MineExit::None){Check(i+1==chain.legs.size(),"open mine not last");continue;}
+        const auto next=Results(*a,*b,false);prior=a->prior;second_prior=b->prior;
+        if(i+1==chain.legs.size()) Check(!next.first && !next.second,"final chain destination");
+        else {Check(next.first && next.second,"missing chain successor");entry=*next.first;second_entry=*next.second;}
+    }
+}
+}
+int main(int argc,char** argv) {
     try {
-        for(const auto& l:lanes) Explore(l);
-        DeadExitAudit();
+        if(argc==2 && std::string(argv[1])=="campaign-chain") {
+            for(const auto& chain:chains) CampaignChain(chain);
+            PaletteProbe();
+        } else {
+            Check(argc==1,"unknown scenario");
+            for(const auto& l:lanes) Explore(l);
+            DeadExitAudit();
+        }
         std::cout<<"{\"status\":\"PASS\"}\n";
     } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
