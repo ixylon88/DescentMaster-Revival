@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="503" viewBox="0 0 1000 503">
+ <title>Nachkommen: Objektplatz und Zufallsstrom sind verschiedene Zustände</title>
+ <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556b"/></marker></defs>
+ <rect width="1000" height="503" fill="#fff"/>
+ <g font-family="sans-serif" fill="#18334c">
+  <text x="30" y="34" font-size="21" font-weight="bold">Zwei angeforderte Kinder · feste Inhalte · Zufallsseed 1</text>
+  <text x="30" y="60" font-size="14">Native Korridorversuche: Störung der Flugrichtung bezieht drei Zufallswerte vor der Platzprüfung.</text>
+  <g font-size="15" font-weight="bold">
+   <text x="30" y="101">Freie Plätze</text><text x="245" y="101">Erster Versuch</text><text x="485" y="101">Zweiter Versuch</text><text x="755" y="101">Persistente Differenz</text>
+  </g>
+  <g stroke="#c6d0db" stroke-width="1"><path d="M30 114H970"/><path d="M30 216H970"/><path d="M30 315H970"/></g>
+  <g fill="#e1effb" stroke="#688db0">
+   <rect x="30" y="129" width="180" height="70" rx="8"/><rect x="30" y="228" width="180" height="70" rx="8"/><rect x="30" y="327" width="180" height="70" rx="8"/>
+  </g>
+  <g fill="#def2e5" stroke="#75a58a">
+   <rect x="245" y="129" width="205" height="70" rx="8"/><rect x="485" y="129" width="205" height="70" rx="8"/>
+   <rect x="245" y="228" width="205" height="70" rx="8"/>
+  </g>
+  <g fill="#fff0d5" stroke="#c18c43">
+   <rect x="485" y="228" width="205" height="70" rx="8"/><rect x="245" y="327" width="205" height="70" rx="8"/>
+  </g>
+  <rect x="485" y="327" width="205" height="70" rx="8" fill="#f3f5f8" stroke="#9ca9b7" stroke-dasharray="6 4"/>
+  <g fill="#e1effb" stroke="#688db0"><rect x="735" y="129" width="235" height="70" rx="8"/><rect x="735" y="228" width="235" height="70" rx="8"/><rect x="735" y="327" width="235" height="70" rx="8"/></g>
+  <g stroke="#43556b" stroke-width="2" marker-end="url(#arrow)">
+   <path d="M210 164H241"/><path d="M450 164H481"/><path d="M690 164H731"/>
+   <path d="M210 263H241"/><path d="M450 263H481"/><path d="M690 263H731"/>
+   <path d="M210 362H241"/><path d="M450 362H481" stroke-dasharray="5 4"/><path d="M690 362H731"/>
+  </g>
+  <g font-size="15" font-weight="bold">
+   <text x="45" y="154">Mindestens 2</text><text x="260" y="154">+3 Abrufe</text><text x="500" y="154">+3 Abrufe</text><text x="750" y="154">2 neue Identitäten</text>
+   <text x="45" y="253">Genau 1</text><text x="260" y="253">+3 Abrufe</text><text x="500" y="253">+3 Abrufe</text><text x="750" y="253">1 neue Identität</text>
+   <text x="45" y="352">Keiner</text><text x="260" y="352">+3 Abrufe</text><text x="500" y="352">0 Abrufe</text><text x="750" y="352">Keine neue Identität</text>
+  </g>
+  <g font-size="14">
+   <text x="45" y="178">Präfix 2</text><text x="260" y="178">Kind erzeugt</text><text x="500" y="178">Kind erzeugt</text><text x="750" y="178">RNG = 2516284547</text>
+   <text x="45" y="277">Präfix 347</text><text x="260" y="277">Kind erzeugt</text><text x="500" y="277">Platz fehlt → Abbruch</text><text x="750" y="277">RNG = 2516284547</text>
+   <text x="45" y="376">Präfix 348</text><text x="260" y="376">Platz fehlt → Abbruch</text><text x="500" y="376">Nicht erreicht</text><text x="750" y="376">RNG = 662824084</text>
+  </g>
+  <rect x="30" y="421" width="940" height="52" rx="8" fill="#def2e5" stroke="#75a58a"/>
+  <text x="47" y="443" font-size="15" font-weight="bold">Feldvertrag: Objekt-DIFF und RNG-DIFF unabhängig speichern.</text>
+  <text x="47" y="462" font-size="14">Eine leere Liste neuer Roboter kann einen veränderten Zufallsstrom besitzen.</text>
+ </g>
+</svg>
