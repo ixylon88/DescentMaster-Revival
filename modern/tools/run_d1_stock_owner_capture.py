@@ -26,11 +26,11 @@ def blob(data):
     return hashlib.sha1(f"blob {len(data)}\0".encode()+data).hexdigest()
 
 
-def build(root,output,compiler,jobs):
+def build(root,output,compiler,jobs,adapter=None):
     pin=json.loads((HERE/"d1_stock_owner_source_pin.json").read_text())
     for name,digest in pin["files"].items():
         require(blob((root/name).read_bytes())==digest,f"wrong pinned file {name}")
-    adapter=HERE/"d1_stock_owner_capture.cpp"
+    adapter=(adapter or HERE/"d1_stock_owner_capture.cpp").resolve()
     sources=[root/name for name in pin["sources"]]+[adapter]
     objects=output/"objects"
     objects.mkdir()
