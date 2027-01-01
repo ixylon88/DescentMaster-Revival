@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Build a read-only native projection in an isolated, verified research copy.
+
+No regular Win64 checkout modifications, game resources, platform build or save codec.
+Requires authorized source files from the exact pinned Win64 revision and g++/clang++.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / "modern/tools/d1_three_room_native_inputs.json"
+PROBE = ROOT / "modern/tools/native/d1_three_room_projection.cpp"
+FRIENDS = {
+    "src/core/flight_simulation.h": ["FlightSimulation"],
+    "src/core/d1_laser.h": ["D1Laser", "HomingWarning"],
+    "src/core/d1_flash.h": ["D1Flash"],
+    "src/core/d1_death_effects.h": ["D1Debris"],
+}
+
+
+def blob(data):
+    return hashlib.sha1(f"blob {len(data)}\0".encode("ascii") + data).hexdigest()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def verify(root, pins):
+    for name, expected in pins.items():
+        p = Path(name)
+        require(not p.is_absolute() and ".." not in p.parts, "invalid manifest path")
+        data = (root / p).read_bytes()
+        require(blob(data) == expected, f"source mismatch: {name}")
+
+
+def research_copy(source, stage, pins):
+    """Only copy pinned source files; exact class friend declarations in separate headers."""
+    for name in pins:
+        src = source / name
+        dst = stage / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        data = src.read_bytes()
+        require(blob(data) == pins[name], f"source changed while copying: {name}")
+        if name in FRIENDS:
+            text = data.decode("utf-8")
+            pragma = "#pragma once"
+            require(text.count(pragma) == 1, f"unexpected pragma in {name}")
+            text = text.replace(pragma, pragma+"\nstruct D1ResearchProjection;", 1)
+            for cls in FRIENDS[name]:
+                anchor = f"class {cls} final {{"
+                require(text.count(anchor) == 1, f"unexpected class declaration: {cls}")
+                text = text.replace(anchor, anchor+"\n    friend struct ::D1ResearchProjection;", 1)
+            data = text.encode("utf-8")
+        dst.write_bytes(data)
+
+
+def run_command(argv, **kwargs):
+    return subprocess.run(argv, check=False, **kwargs)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--win64", required=True, type=Path, help="authorized pinned source tree")
+    parser.add_argument("--output", required=True, type=Path, help="new directory, outside both source trees")
+    parser.add_argument("--compiler", default="g++")
+    parser.add_argument("--jobs", default=4, type=int)
+    args = parser.parse_args()
+    require(1 <= args.jobs <= 16, "jobs must be 1..16")
+    src = args.win64.resolve()
+    out = args.output.resolve()
+    require(not out.exists(), "output directory already exists")
+    require(not out.is_relative_to(src) and not out.is_relative_to(ROOT), "output must be outside source trees")
+    compiler = shutil.which(args.compiler)
+    require(compiler is not None, "compiler not found")
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    native = manifest["win64"]
+    verify(src, native["files"])
+    verify(ROOT, manifest["research"]["files"])
+    sources = native["core_sources"]
+    require(len(sources) == len(set(sources)) and all(s in native["files"] and s.startswith("src/core/") and s.endswith(".cpp") for s in sources),
+            "invalid build list")
+    out.mkdir(parents=True)
+    metadata = {
+        "native_commit": native["commit"], "native_source_files": len(native["files"]),
+        "research_input_commit": manifest["research"]["commit"],
+        "compiler_version": subprocess.check_output([compiler,"--version"],text=True).splitlines()[0],
+        "build_flags": ["-std=c++20","-O0","-g0","-ffunction-sections","-fdata-sections"],
+        "extractor_sha256": hashlib.sha256(PROBE.read_bytes()).hexdigest(),
+        "manifest_sha256": hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
+        "status": "incomplete",
+    }
+    meta = out / "run.json"
+    meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="d1-native-research-") as work:
+        stage = Path(work) / "source"
+        stage.mkdir()
+        research_copy(src, stage, native["files"])
+        # The probe itself belongs to DescentMaster. It includes the pinned
+        # Win64 fixture in its own translation unit, not a reconstructed mine.
+        probe = stage / "tests/dm_native_projection.cpp"
+        shutil.copyfile(PROBE, probe)
+        flags = [compiler,*metadata["build_flags"],"-I",str(stage/"src"),"-I",str(stage/"tests")]
+        objects = Path(work) / "objects"; objects.mkdir()
+        files = [stage / name for name in sources] + [probe]
+
+        def compile_one(job):
+            i, p = job
+            object_path = objects / f"{i}.o"
+            proc = run_command([*flags,"-c",str(p),"-o",str(object_path)],capture_output=True,text=True)
+            return p.relative_to(stage).as_posix(), object_path, proc
+
+        with (out / "build.log").open("w",encoding="utf-8") as log:
+            log.write(metadata["compiler_version"]+"\n")
+            log.write("flags: "+" ".join(metadata["build_flags"])+"; isolated source copy\n")
+            with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+                results = list(executor.map(compile_one,enumerate(files)))
+            for name, _, proc in results:
+                log.write(f"{name}: {proc.returncode}\n")
+                # Compiler diagnostics may contain temporary paths; never publish
+                # raw local logs to the public source repository.
+                log.write(proc.stdout+proc.stderr)
+            require(all(proc.returncode==0 for _,_,proc in results),"compile failed; see build.log")
+            binary = Path(work)/"projection"
+            proc = run_command([compiler,"-Wl,--gc-sections",*[str(obj) for _,obj,_ in results],"-o",str(binary)],
+                               capture_output=True,text=True)
+            log.write(f"link: {proc.returncode}\n"+proc.stdout+proc.stderr)
+            require(proc.returncode==0,"link failed; see build.log")
+            print("native probe compiled and linked",flush=True)
+        with (out/"existing-tests.log").open("w",encoding="utf-8") as log:
+            result = run_command([str(binary),"--existing-test"],stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
+        require(result.returncode==0,"existing native fixture failed; see existing-tests.log")
+        print("existing continuation fixture passed",flush=True)
+        with (out/"native-projection.tsv").open("w",encoding="utf-8") as target, (out/"projection.log").open("w",encoding="utf-8") as log:
+            result = run_command([str(binary)],stdout=target,stderr=log,text=True,timeout=60)
+        require(result.returncode==0,"projection failed; see projection.log")
+    verify(src,native["files"]) # prove original source unchanged
+    metadata["projection_sha256"] = hashlib.sha256((out/"native-projection.tsv").read_bytes()).hexdigest()
+    metadata["status"]="native extraction completed; independent logical validation required"
+    meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+    print("NATIVE PROJECTION COMPLETE",flush=True)
+
+
+if __name__=="__main__":
+    main()
