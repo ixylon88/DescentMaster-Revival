@@ -53,3 +53,5 @@ oder Editor-Schreibzugriff. Nächster Schritt im
 ist ein kleines versioniertes Forschungs-Dateiformat mit unabhängigem
 Leser, strikten Grenzen und transaktionaler Aktivierung. Der
 historische Bugbestand bleibt unverändert.
+
+Fortsetzung: [Erster persistenter Drei-Raum-DIFF](D1_THREE_ROOM_RESEARCH_DISK.md).

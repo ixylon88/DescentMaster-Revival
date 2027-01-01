@@ -80,3 +80,5 @@ python3 -m zipfile -t /tmp/Native-Reconstruction-Evidence.zip
 
 Omit field-contract.log if not reproduced with its historical pins.
 Do not commit the private archive, traces or external source.
+
+Follow-up: [persistent research disk format and independent reader](D1_THREE_ROOM_RESEARCH_DISK.md).

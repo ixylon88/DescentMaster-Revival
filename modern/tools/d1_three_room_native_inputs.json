@@ -178,14 +178,15 @@
     ]
   },
   "research": {
-    "commit": "4996bc7977ec665bbdcd38489fd8d8004d3245fa",
+    "commit": "44c04898791ee49aff6c20cf4321bc31b505360d",
     "files": {
       "docs/file-formats/D1_THREE_ROOM_FIELD_CONTRACT.md": "f8a9404511325cbc0a188ad61803235f344a7c56",
       "docs/file-formats/D1_THREE_ROOM_FIELDS.tsv": "672212e126ec4e3868adec9a8ce91610b464f8f6",
       "docs/file-formats/D1_THREE_ROOM_EVIDENCE.json": "574a79fce5d1ddc31753e34435f698217505f6ca",
       "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv": "5e65331ee4a86782d281d3a398fab6dca2a0417e",
       "docs/file-formats/D1_THREE_ROOM_NATIVE_PROJECTION.md": "4fd9729d1e4432c8549a85a7ad75febc9933c1d4",
-      "docs/file-formats/D1_THREE_ROOM_PICKUP_PROJECTION.md": "2358f8b7dccb11ff6cd4aaeacc0a528972aef4b0"
+      "docs/file-formats/D1_THREE_ROOM_PICKUP_PROJECTION.md": "2358f8b7dccb11ff6cd4aaeacc0a528972aef4b0",
+      "docs/file-formats/D1_THREE_ROOM_NATIVE_RECONSTRUCTION.md": "ce57b0ac07607d4921839c6b6c00c0ea3b6ef524"
     }
   }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build a read-only native projection in an isolated, verified research copy.
 
-No regular Win64 checkout modifications, game resources, platform build or save codec.
+No regular Win64 checkout modifications, game resources or platform build.
+Optional isolated research disk path; no production save codec.
 Requires authorized source files from the exact pinned Win64 revision and g++/clang++.
 """
 import argparse
@@ -87,9 +88,11 @@ def main():
     parser.add_argument("--jobs", default=4, type=int)
     parser.add_argument("--profile", choices=("A","P","both"), default="A")
     parser.add_argument("--reconstruct", action="store_true", help="independently rebuild logical A/P authorities and restore them natively")
+    parser.add_argument("--disk", action="store_true", help="restore only from the independently read committed research ZIPs")
     args = parser.parse_args()
     require(1 <= args.jobs <= 16, "jobs must be 1..16")
     require(not args.reconstruct or args.profile=="both","reconstruction requires paired A/P")
+    require(not args.disk or args.reconstruct, "disk requires --reconstruct and paired A/P")
     src = args.win64.resolve()
     out = args.output.resolve()
     require(not out.exists(), "output directory already exists")
@@ -107,7 +110,7 @@ def main():
     metadata = {
         "native_commit": native["commit"],
         "profiles": args.profile,
-        "reconstruction": args.reconstruct, "native_source_files": len(native["files"]),
+        "reconstruction": args.reconstruct, "research_disk": args.disk, "native_source_files": len(native["files"]),
         "research_input_commit": manifest["research"]["commit"],
         "compiler_version": subprocess.check_output([compiler,"--version"],text=True).splitlines()[0],
         "build_flags": ["-std=c++20","-O0","-g0","-ffunction-sections","-fdata-sections"],
@@ -117,6 +120,9 @@ def main():
         "manifest_sha256": hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
         "status": "incomplete",
     }
+    if args.disk:
+        metadata["disk_tool_sha256"] = {name: hashlib.sha256((PROBE.parent.parent/name).read_bytes()).hexdigest()
+            for name in ("write_d1_research_save.py","read_d1_research_save.py","verify_d1_three_room_projection.py","verify_d1_three_room_reconstruction.py")}
     meta = out / "run.json"
     meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="d1-native-research-") as work:
@@ -180,22 +186,52 @@ def main():
                                         str(out/capture),*options],stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
                 require(result.returncode==0,f"independent {profile} projection validation failed")
                 authority=out/f"authority-{profile}.tsv"
-                with (out / f"prepare-{profile}.log").open("w",encoding="utf-8") as log:
-                    result=run_command([sys.executable,str(tools_dir/"prepare_d1_three_room_reconstruction.py"),
-                                        "--profile",profile,str(out/capture),str(authority)],
-                                       stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
-                require(result.returncode==0,f"independent {profile} authority reconstruction failed")
+                if args.disk:
+                    disk_dir=out/f"disk-{profile}"
+                    with (out/f"disk-write-{profile}.log").open("w",encoding="utf-8") as log:
+                        result=run_command([sys.executable,str(tools_dir/"write_d1_research_save.py"),
+                                            "--profile",profile,"--projection",str(out/capture),"--output",str(disk_dir)],
+                                           stdout=log,stderr=subprocess.STDOUT,text=True,timeout=120)
+                    require(result.returncode==0,f"staged disk write {profile} failed")
+                    # Different process; reader gets the registered unplayed
+                    # basis and committed archive paths only, no played trace.
+                    with (out/f"disk-read-{profile}.log").open("w",encoding="utf-8") as log:
+                        result=run_command([sys.executable,str(tools_dir/"read_d1_research_save.py"),
+                                            "--profile",profile,"--basis",str(disk_dir/"basis.tsv"),
+                                            "--directory",str(disk_dir),"--output",str(authority)],
+                                           stdout=log,stderr=subprocess.STDOUT,text=True,timeout=120)
+                    require(result.returncode==0,f"independent disk read {profile} failed")
+                else:
+                    with (out / f"prepare-{profile}.log").open("w",encoding="utf-8") as log:
+                        result=run_command([sys.executable,str(tools_dir/"prepare_d1_three_room_reconstruction.py"),
+                                            "--profile",profile,str(out/capture),str(authority)],
+                                           stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
+                    require(result.returncode==0,f"independent {profile} authority reconstruction failed")
                 with (out / f"restored-{profile}.tsv").open("w",encoding="utf-8") as target, (out/f"restore-{profile}.log").open("w",encoding="utf-8") as log:
                     result=run_command([str(binary),"--reconstruct-"+profile,str(authority)],stdout=target,stderr=log,text=True,timeout=120)
                 require(result.returncode==0,f"native inverse {profile} failed; see restore-{profile}.log")
                 print(f"{profile} native overlay restoration complete",flush=True)
+                if args.disk:
+                    with (out/f"readback-{profile}.log").open("w",encoding="utf-8") as log:
+                        result=run_command([sys.executable,str(tools_dir/"verify_d1_three_room_reconstruction.py"),
+                                            "--profile",profile,str(out/capture),str(out/f"restored-{profile}.tsv")],
+                                           stdout=log,stderr=subprocess.STDOUT,text=True,timeout=120)
+                    require(result.returncode==0,f"independent native readback {profile} failed")
+                    print(f"{profile} independently checked disk continuation complete",flush=True)
     verify(src,native["files"]) # prove original source unchanged
     metadata["projection_sha256"] = {filename: hashlib.sha256((out/filename).read_bytes()).hexdigest()
                                      for filename,_,_ in runs}
     if args.reconstruct:
         metadata["reconstructed_sha256"] = {name: hashlib.sha256((out/name).read_bytes()).hexdigest()
             for profile in ("A","P") for name in (f"authority-{profile}.tsv",f"restored-{profile}.tsv")}
-    metadata["status"]="native extraction and requested restoration completed; independent output check required"
+    if args.disk:
+        for name,expected in metadata["disk_tool_sha256"].items():
+            require(hashlib.sha256((PROBE.parent.parent/name).read_bytes()).hexdigest()==expected,
+                    "disk tool changed during run: "+name)
+        metadata["disk_sha256"] = {p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+            for profile in ("A","P") for p in sorted((out/f"disk-{profile}").iterdir()) if p.is_file()}
+    metadata["status"]=("disk write/read, native reconstruction and independent output checks completed" if args.disk
+                        else "native extraction and requested restoration completed; independent output check required")
     meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
     print("NATIVE PROJECTION COMPLETE",flush=True)
 
