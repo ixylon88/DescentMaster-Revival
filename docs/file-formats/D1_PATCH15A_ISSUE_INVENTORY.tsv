@@ -1,0 +1,122 @@
+issue	state_at_cutoff	triage_group	title
+4	open	investigation	Suspected historical PIG format defect: duplicate sound-map serialization
+5	closed	known-grate	Level 21 rendering bug: a drone overpaints the opaque post between adjacent grates
+7	open	investigation	Suspected FVI visited-list boundary defect after recursive unwinding (D1)
+9	open	ai-clock	KI-02: Near-path endpoint reversal can leave an out-of-owner cursor
+10	open	ai-clock	KI-01: Direct robot-hit reaction compares AIB behavior with AIM mode constants
+11	open	ai-clock	D1: Robot motion-leading branch cancels its own target displacement
+12	open	ai-clock	D1: Robot leading stationary checks take absolute value of Boolean comparisons
+13	open	ai-clock	KI-04: Near-path cursor clamp retains stale goal distance and segment
+14	open	ai-clock	KI-03: Path follower reads a waypoint before validating the cursor and ownership
+15	open	ai-clock	KI-06: Save and restore omit the AI path-pool allocation frontier
+16	open	ai-clock	KI-05: Station FOLLOW_PATH reads endpoint before validating a path
+17	open	ai-clock	KI-07: Cloak movement boost tests a player flag in the object-byte domain
+18	open	ai-clock	KI-08: Retreat direction uses a negative signed left shift
+19	open	ai-clock	KI-10: Path BFS reconstruction assumes a nonempty discovery queue
+20	open	ai-clock	KI-09: Far-path jump probability mixes fixed-point and shifted RNG domains
+21	open	other-target	KI-11: EDITOR player-path door predicate does not guard the no-wall sentinel
+22	open	ai-clock	KI-14: Boss destination-list capacity can be exceeded within the side loop
+23	open	ai-clock	KI-12: Path BFS depth fallback can replace an already discovered requested goal
+24	open	ai-clock	KI-13: Boss destination-list traversal can discover the seeded segment twice
+25	open	ai-clock	KI-18: Failed ordinary robot allocation still increments player robot statistics
+26	open	ai-clock	KI-17: Materializer disable loop indexes the mixed station table with robot-center count
+27	open	ai-clock	KI-15: Boss teleport candidate fit differs from actual full-radius center placement
+28	open	ai-clock	KI-16: Signed materializer creator tag defeats station-local robot count
+29	open	runtime-anchored	D1: Signed GameTime reaches its range limit after 32768 simulation seconds
+30	open	other-target	KI-22: Debug alternate render traversal reads child sentinel before doorway filter
+31	open	ai-clock	KI-20: Morph renderer lacks a release guard for missing runtime context
+32	open	ai-clock	KI-21: Terminal morph update falls through to local AI before deletion guard
+33	open	ai-clock	KI-19: Visibility fallback changes ray origin without updating its direction
+34	open	query-world	FVI-01: Exact inward start contact is encoded as no object hit
+35	open	runtime-anchored	FVI-02: Sphere intersection beyond finite query endpoint becomes a start hit
+36	open	runtime-anchored	FVI-04: Losing recursive wall candidate does not restore all hit fields
+37	open	query-world	FVI-06: Bad-start return leaves requested segment list undefined for player physics
+38	open	query-world	FVI-03: Special face edge check consumes parameters after failed line-line solver
+39	open	query-world	FVI-05: Radius-zero retry can return a mixed first-pass and retry result
+40	open	query-world	VIS-01: Render-derived homing acquisition does not revalidate candidate object identity
+41	open	query-world	DW-02: Linked automatic-door closing obstruction repeats the first part
+42	open	query-world	DW-04: Active-door frame loop skips the successor after removing the current entry
+43	open	query-world	DW-03: Completing a linked door can change its active record during the part loop
+44	open	runtime-anchored	DW-01: Automatic door waiting phase inherits opening time instead of starting at zero
+45	open	query-world	EXP-01: Ownerless radial wall effect reaches unqualified robot-parent type lookup
+46	open	query-world	DW-05: Active-door admission fails to enforce list capacity before append
+47	open	query-world	EXP-03: Powerup disappearance effect can be requested twice across exact-zero lifetime
+48	open	query-world	EXP-02: Weapon lifetime expiry can dispatch its radial explosion twice in one update
+49	open	runtime-anchored	FVI-07: Recursive hit-path copy tests the visited index instead of the copy index
+51	open	query-world	FVI-08: Transparent-wall texel lookup uses swept sphere center instead of face contact
+52	open	query-world	FVI-09: Ordinary projected edge test reports wall collision on a fully clear folded-side sweep
+53	open	object-lifetime	COL-01: Stuck-wall cleanup discards live wall index zero and violates the empty-table count
+54	open	object-lifetime	COL-02: Stuck-weapon release uses a reused object slot without checking its signature
+55	open	object-lifetime	COL-03: Persistent projectile remembers target slot without its generation
+56	open	object-lifetime	COL-04: Robot ram-kill score reads weapon-parent signature from nonweapon control union
+57	open	object-lifetime	COL-05: Free proximity retries bypass the fixed ignore-list capacity check
+58	open	object-lifetime	EXP-04: Self-owned radial blast attenuates only two rotation axes twice
+59	open	object-lifetime	EXP-05: Radial robot filtering uses a recycled owner slot instead of stored identity
+60	open	object-lifetime	EXP-06: Lethal player damage subtracts a null killer pointer instead of storing the no-killer sentinel
+61	open	object-lifetime	SMT-01: Smart child ancestry follows recycled owner slots without validating identity or termination
+62	open	object-lifetime	HOM-01: Stored Homing target index can retain a deleted or unrelated object as the original goal
+63	open	object-lifetime	SMT-02: Smart split can choose robots already killed by its own radial blast
+64	open	object-lifetime	EXP-07: Delayed nonrobot explosion obtains its second sound from the robot ID domain
+65	open	runtime-anchored	OBJ-02: Restoring live debris resets the quota counter without recounting occupied records
+66	open	object-lifetime	DROP-02: Suppressed egg batch returns an indeterminate object index
+67	open	other-target	ATT-01: Debug attachment unlink assertions assign indices instead of comparing them
+68	open	object-lifetime	DROP-01: Robot offspring collision radius is selected from the object-type index rather than the child robot model
+69	open	object-lifetime	DROP-03: Nearby powerup search follows the external-exit sentinel as a segment index
+70	open	runtime-anchored	OBJ-01: Object-pressure reclamation stops at a shrinking candidate prefix
+71	open	network	NET-01: Drop-route wall predicate checks the no-wall sentinel too late
+72	open	network	NET-02: Drop-route admission does not require an actual neighboring segment
+73	open	network	NET-10: Cooperative key drop and local robot ownership cleanup are mutually exclusive
+74	open	network	NET-03: Drop-route breadth-first search does not mark its seed visited
+75	open	network	NET-05: Drop-route frontier lacks a release-mode capacity contract
+76	open	network	NET-09: Matching birth seeds do not establish matching initial robot-drop motion
+77	open	network	NET-07: Fallback drop selection does not sample the full eligible segment set
+78	open	network	NET-08: Partial robot contents admission is not reconciled with object identity
+79	open	network	NET-06: Drop-segment caller uses a failed search result before retrying
+80	open	network	NET-04: Drop-route search inspects the frontier after exhausting it
+81	open	restore-world	RSP-01: Death-camera allocation fallback treats a borrowed viewer as an owned object
+82	open	restore-world	RST-01: Between-level restore initializes the next level with the previous difficulty
+83	open	restore-world	LVL-01: Level-time hour counter survives a new-level reset
+84	open	restore-world	RST-03: Lunacy restoration is not symmetric across in-game restores
+85	open	restore-world	RST-02: Restore applies pilot unlock policy before reading saved cheat status
+86	open	restore-world	WST-02: Pending wall explosion retains its old mine scope across construction
+87	open	restore-world	TRG-03: Illusion visibility update assumes an existing reciprocal wall
+88	open	restore-world	WST-01: Mid-level save omits the running exploding-wall timeline
+89	open	restore-world	WST-03: Refused exploding-wall admission leaves the final texture without an owner
+90	open	restore-world	TRG-01: One-shot trigger bookkeeping does not prevent subsequent activation
+91	open	restore-world	RST-04: Saved stuck projectiles lose their wall-release association
+92	open	restore-world	TRG-02: One-shot paired-trigger update does not guard the opposite no-trigger sentinel
+93	open	restore-world	WST-04: Repeated wall toggle can schedule destruction of an already blasted wall
+94	open	restore-world	RCT-01: Size-mismatched reactor-link reader has empty array-read loops
+95	open	restore-world	EFX-01: Restored intermediate destruction overlay loses its one-shot completion owner
+96	open	weapon-feedback	WPN-01: Primary catch-up charges cumulative rather than incremental salvo energy
+97	open	weapon-feedback	WPN-02: Canceling Fusion auto-fire on weapon change leaves a charged state
+98	open	weapon-feedback	RST-05: Flare cooldown retains an outgoing-session absolute deadline on restore
+99	open	weapon-feedback	RST-06: Spreadfire alternation is not restored and follows later shot history
+100	open	weapon-feedback	RST-07: Alternating Concussion/Homing muzzle phase survives restore from unrelated play
+101	open	weapon-feedback	HUD-01: Full HUD message ring evicts oldest notice before suppressing duplicate
+102	open	weapon-feedback	HUD-02: Restoring an earlier GameTime can suppress homing warning until outgoing beep clock catches up
+103	open	weapon-feedback	HUD-03: Score increment presentation can survive loading an older player score
+104	open	weapon-feedback	AUD-01: New single-player key requests its pickup sound twice
+105	open	weapon-feedback	KI-23: Valid world-origin robot muzzle is mistaken for the no-gun sentinel
+106	open	weapon-feedback	DMG-01: Unreachable invulnerability hit-feedback branch
+107	open	weapon-feedback	COL-06: Materializer collision uses an uninitialized exit direction when no side is flyable
+108	open	weapon-feedback	DROP-04: Robot offspring skip local AI initialization and can inherit previous-owner state
+109	open	weapon-feedback	AUD-02: Robot small-fireball sound request cannot reach the playback call
+110	open	weapon-feedback	EL-01: Exact-zero lookback timer skips the camera speed reduction
+111	open	campaign-score	SCO-01: Extra-life awards can wrap the remaining-ship count to zero
+112	open	campaign-score	SCO-02: Signed hour counters cannot represent 128 hours of campaign play
+113	open	campaign-score	SCO-03: Robot death counters narrow beyond the signed-short range
+114	open	campaign-score	SCO-04: High-score robot death percentage narrows without a range check
+115	open	campaign-score	SCO-05: Invalid existing high-score table becomes an empty writable baseline
+116	open	campaign-score	SCO-06: High-score save truncates the previous table before checking write completion
+117	open	campaign-score	SCO-07: Confirmed high-score reset ignores a failed file deletion
+118	open	campaign-score	RST-08: Secondary weapon deadline is not reinitialized on a new campaign
+119	open	file-safety	SAV-01: Save-slot writer truncates the previous game and reports success after unchecked output
+120	open	file-safety	RST-09: Restore publishes a running state before the complete save has been read
+121	open	file-safety	PLR-01: Pilot-file update destroys the last valid profile on an output failure
+122	open	file-safety	PLR-02: Legacy v4 pilot migration discards embedded slots even when conversion fails
+123	open	file-safety	PLR-03: Short pilot-file reads use errno as though it always indicated failure
+124	open	file-safety	CFG-01: Configuration save truncates the previous file and ignores failed writes and close
+125	open	file-safety	CFG-02: Pilot writer overwrites the configuration-save failure result
+127	open	runtime-anchored	DGSS save description writes uninitialized bytes after the string terminator
+128	open	runtime-anchored	RST-10: Menu restore discards saved player momentum before the first simulation step

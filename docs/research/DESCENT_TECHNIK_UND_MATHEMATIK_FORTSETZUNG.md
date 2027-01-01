@@ -13524,3 +13524,80 @@ Wiederholung aller erfolgreichen Flüge.
 PASS; sieben Negativtests OK. SVG mit Inkscape gerendert und
 visuell geprüft. Keine neue Gast-, native C++- oder PIG-Ausführung;
 kein neuer Verhaltenspatch. Die CI ist unabhängig davon zu prüfen.
+
+### 01.01.2027 – Abnahmekriterien für 1.5a und den nativen logischen DIFF (PR #367)
+
+Nach der [Abschlussmatrix aus #366](../file-formats/D1_RUNTIME_COMPLETION_MATRIX.md)
+werden zwei voneinander unabhängige Abnahmeverträge definiert:
+[DOS 1.5a](../file-formats/D1_PATCH15A_ACCEPTANCE.md) und
+[Win64 DIFF](../file-formats/D1_NATIVE_DIFF_ACCEPTANCE.md). Beide
+sind vorgeschlagene Prüfpläne, noch keine Implementierung oder Freigabe.
+
+![Getrennte Abnahme der DOS-Fehlerkorrektur und des nativen Disk-Roundtrips](figures/d1-acceptance-gates.svg)
+
+Im DOS-Repo gibt es am Stichtag 121 Bug-markierte Issues (120 offen,
+#5 geschlossen). Der [vollständige Index](../file-formats/D1_PATCH15A_ISSUE_INVENTORY.tsv)
+ordnet sie in zwölf Gruppen ein. Die neun Laufzeitbefunde sind eine
+Teilmenge: Titel #127, Tür #44, Trümmer #65, Reclamation #70, FVI
+#35/#36/#49, Momentum #128 und Uhr #29. Die vorhandene
+Grate-Korrektur #5 bleibt Regression. Fünf weitere Fehlerfallgruppen
+für Datei-Transaktionen #115–#117 und #119–#125 trennen Schreib-,
+Lese-, Migrations-, Status- und Aktivierungsfehler. Untersuchung
+#4/#7, EDITOR-/Debug-#21/#30/#67 und Netzwerk-#71–#80 dürfen nicht
+pauschal als bestätigte Retail-Fehler bewertet werden. Das neue
+übergeordnete [Release-Plan-Issue DOS #129](https://github.com/ixylon88/Descent/issues/129)
+verlangt eine begründete Entscheidung pro Ticket, nicht die
+Korrektur aller 120 offenen Tickets in einer Veröffentlichung.
+Die Patchserie bleibt auf patch15a; historical und dev unverändert.
+Für jeden ausgewählten Fix werden A (Referenz), B (bisherige Serie)
+und C (B + ein Fix) mit gleicher qualifizierter Eingabe verglichen:
+C erfüllt das korrigierte Prädikat, B/C bleiben für nicht betroffene
+Kontrollen äquivalent. Bevor eine Freigabe erfolgt, sind kumulative
+Regression, Quellen-/Buildidentität, Datei-/Regelkompatibilität und
+offene Entscheidungen erforderlich. Keine Annahme allgemeiner
+DOS-Dateisystem-Atomarität bei Stromausfall. #29 erfordert vor einer
+Korrektur eine eigene Uhren- und Legacy-Repräsentationsentscheidung,
+nicht einfach das Ersetzen eines einzelnen Vergleichs.
+
+Für den nativen Speicher gilt bei geprüftem Ausgangszustand B und
+zugelassenem Zustand X die logische Rückgewinnung
+R_B(D_B(X)) ≡ X. Außerdem müssen alle jeweils beobachteten
+Entscheidungen für gleiche aufgelöste Eingaben und notwendige
+Beobachtungsstimuli übereinstimmen, einschließlich Reihenfolge,
+Identität, Fristen, RNG-Verbrauch und tatsächlich ausgelöster
+Ereignisse. Fehlende Operation auf einer Baseline-ID bedeutet
+unverändert, Null ist ein Wert, Entfernung explizit, neue Identität
+bleibt neu auch bei wiederverwendeter Slotnummer. Ein erneuter
+Load wird stets gegen den ursprünglichen Minenzustand B aufgebaut,
+nicht auf den letzten Spielstand angewandt. Versioniertes JSON in
+deterministischem ZIP bleibt der geplante Transport; konkrete
+Feldnamen, Schema und ausreichende Ressourcengrenzen sind noch offen.
+
+Elf Disk-Gates D00–D10 trennen Identität/Regeln, logische Differenz,
+begrenzte Dateiadmission, neutrale Erfassung, Schreib-/Lesetransaktion,
+ersten Roundtrip, alle W-Familien, Kampagne, unabhängigen Editor
+und Produktabnahme. Fünf Lanes: A gleiches Menü ohne Speichern,
+B Speichern und Weiterflug, C echter Kaltstart mit derselben Datei,
+D Warmstart nach anderem Spielverlauf, E verfälschte Datei/Fehler
+und gültiger Wiederholungsversuch. Noch keine native Disk-Ausführung.
+Die erste Abnahme soll den vorhandenen Drei-Raum-Vergleich bis Tick
+40 nutzen, ergänzt um eine tatsächlich erreichte nichttriviale
+logische Differenz, notfalls in getrennten kleinen Fixtures.
+Alle W01–W15 erhalten diskriminierende erste Verbraucher und
+Negativkontrollen. Spätere Mine mit korrektem Eintrittsscore und
+genau einmaliger Bonusabrechnung, sowie der unabhängige Full-Map-
+Edit (1024 → 1536 nur im aktuellen Pilot; Mineneintritt 1024,
+Energie 49152, zwei Plasma-Bolzen) folgen als eigene Prüfungen.
+Keine gemeinsam benutzte Codec-Implementierung, kein DOS-Import
+als Voraussetzung. Dokumentiere unkomprimierte/komprimierte Größe,
+Zeit und Spitzen-Speicher an leeren, spärlich und dicht geänderten
+Minen; keine Semantik für eine bessere Kompressionszahl opfern.
+
+**Prüfung:** Python 3.12.16, [Katalogprüfer](../../modern/tools/verify_d1_acceptance.py)
+121 Issues, 12 Gruppen, 10 Patchfälle, 5 Datei-Fälle, 11 Disk-Gates,
+15 W-Familien, 5 Lanes, 7 relative Links, 10 Research-, 4 Win64- und
+1 DOS-Dokumentblob PASS, acht Negativtests OK. SVG gerendert und
+visuell geprüft. Keine neue DOS-/Win64-Ausführung, kein Test der
+zukünftigen Disk-Dateien und kein Fehlerfix. Beide Freigaben sind
+unabhängig; die Strukturprüfung ist nicht mit der tatsächlichen
+Abnahme gleichzusetzen.
