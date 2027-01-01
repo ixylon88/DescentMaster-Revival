@@ -1,0 +1,186 @@
+{
+  "revision": 1,
+  "sources": {
+    "CLASS": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv",
+      "blob": "5e65331ee4a86782d281d3a398fab6dca2a0417e",
+      "pr": 368
+    },
+    "HIST": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_PERSISTENCE_MATRIX.tsv",
+      "blob": "ccf09377edf8396d7a0916feb93218fe294a86df"
+    },
+    "FIELDS": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_THREE_ROOM_FIELDS.tsv",
+      "blob": "672212e126ec4e3868adec9a8ce91610b464f8f6",
+      "pr": 370
+    },
+    "DISK": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_THREE_ROOM_RESEARCH_DISK.md",
+      "blob": "95eeb9934446e1593e8e9ea8e961741181fe1897",
+      "pr": 374
+    },
+    "INTEROP": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_THREE_ROOM_CODEC_INTEROP.md",
+      "blob": "ae062f25ad0c91ac5e9d7bd3abe6a425889a3721",
+      "pr": 375
+    },
+    "STOCK": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_STOCK_PLACEMENT_RESEARCH.md",
+      "blob": "35db430539eea98dea0f5b40eba88d189ae41e68",
+      "pr": 376
+    },
+    "PILOT": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md",
+      "blob": "06e430c6d2cddac946b9ff66ad7cb8da292db1e8",
+      "pr": 377
+    },
+    "OWNER": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_STOCK_OWNER_RESEARCH.md",
+      "blob": "f6af18ff1bd781c4e0aa7df25d4d969d1b80f959",
+      "pr": 378
+    },
+    "GEN": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_GENERATED_ROBOT_RESEARCH.md",
+      "blob": "2f6ac1d061ccada4d4069928ecb5965b17316547",
+      "pr": 379
+    },
+    "LINEAGE": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_ROBOT_LINEAGE_RESEARCH.md",
+      "blob": "089d97867c78736f9691af43d6889df5685ba277",
+      "pr": 380
+    },
+    "FACTORY": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_FACTORY_MORPH_RESEARCH.md",
+      "blob": "546448e217ef5a620298ccc786ccd2fd517b1347",
+      "pr": 381
+    },
+    "GATE": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_BOSS_GATE_RESEARCH.md",
+      "blob": "22fcdeb83804d46d80b23fca6fdde95d4a83a722",
+      "pr": 382
+    },
+    "CYCLE": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_BOSS_CYCLE_RESEARCH.md",
+      "blob": "8d016bb6941267922761093f247c276f35222aa4",
+      "pr": 383
+    },
+    "REACTOR": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_REACTOR_ESCAPE_RESEARCH.md",
+      "blob": "fb8b53b7f674bea603b0b3e53c5b57238bd521b4",
+      "pr": 384
+    },
+    "SETTLE": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_CAMPAIGN_SETTLEMENT_RESEARCH.md",
+      "blob": "d2b32a7851799e33ffbfd3084d53e7f5e8d6e9fa",
+      "pr": 385
+    },
+    "CHAIN": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_CAMPAIGN_CHAIN_RESEARCH.md",
+      "blob": "562ebe8e5eafae26d4ddd29a9884ed203e4f1e49",
+      "pr": 386
+    },
+    "ACCEPT": {
+      "repo": "ixylon88/DescentMaster-Revival",
+      "commit": "ddbf8daa13161d2b0f5c5873e08453b6de189b97",
+      "path": "docs/file-formats/D1_NATIVE_DIFF_ACCEPTANCE.md",
+      "blob": "cf504fdc7f690b0d382a2aac9f57eab6c4fb3a40"
+    },
+    "REVIEW": {
+      "repo": "ixylon88/Descent-Win64",
+      "commit": "c4bfbfda96d8d37b1fe736c5ae83976bfbc2816b",
+      "path": "docs/save-group-review.md",
+      "blob": "8cac9d7dea21cf626ee92d619f969019f1b31f2f"
+    },
+    "CONT": {
+      "repo": "ixylon88/Descent-Win64",
+      "commit": "c4bfbfda96d8d37b1fe736c5ae83976bfbc2816b",
+      "path": "docs/continuation.md",
+      "blob": "ed47634e2dd456bcbd92e29970b203a943cf9cac"
+    },
+    "SAVE": {
+      "repo": "ixylon88/Descent-Win64",
+      "commit": "c4bfbfda96d8d37b1fe736c5ae83976bfbc2816b",
+      "path": "docs/savegames.md",
+      "blob": "ebdfdb331bbc9fc96967410699a698fc5be9c55e"
+    }
+  },
+  "audits": {
+    "LAVA": {
+      "issue": "https://github.com/ixylon88/Descent-Win64/issues/307",
+      "disposition": "Correction #308 documented at pinned Win64 revision",
+      "groups": [
+        "FX-04",
+        "RNG-01",
+        "HUD-05"
+      ]
+    },
+    "BOSS": {
+      "issue": "https://github.com/ixylon88/Descent-Win64/issues/320",
+      "disposition": "Closed; current continuation documents effective cloak regression; historical research failure remains quarantined",
+      "groups": [
+        "AI-12",
+        "AI-14"
+      ]
+    },
+    "WRECK": {
+      "issue": "https://github.com/ixylon88/Descent-Win64/issues/322",
+      "disposition": "Closed; current continuation documents prior impossible wreck RNG refusal; historical malformed lane remains quarantined",
+      "groups": [
+        "RCT-03",
+        "RNG-01"
+      ]
+    },
+    "TRG04": {
+      "issue": "https://github.com/ixylon88/Descent-Win64/issues/324",
+      "dos": "https://github.com/ixylon88/Descent/issues/130",
+      "disposition": "Open native audit; dying secret-exit lane quarantined; no valid continuation from that outcome",
+      "groups": [
+        "PLY-07",
+        "WALL-03",
+        "PLY-06",
+        "CTX-03"
+      ]
+    },
+    "LATE_ROLL": {
+      "issue": "https://github.com/ixylon88/Descent-Win64/issues/291",
+      "disposition": "Closed; late valid death-roll checkpoints qualified in the earlier fix and #383 positive lane",
+      "groups": [
+        "AI-12",
+        "AI-14"
+      ]
+    }
+  }
+}
