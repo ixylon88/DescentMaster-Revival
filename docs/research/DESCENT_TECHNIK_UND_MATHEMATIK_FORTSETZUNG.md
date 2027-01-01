@@ -13601,3 +13601,8 @@ visuell geprüft. Keine neue DOS-/Win64-Ausführung, kein Test der
 zukünftigen Disk-Dateien und kein Fehlerfix. Beide Freigaben sind
 unabhängig; die Strukturprüfung ist nicht mit der tatsächlichen
 Abnahme gleichzusetzen.
+
+### PR #376 – Verifizierte Originalminenbasis und begrenzte Abholdifferenz
+
+[PR #376](https://github.com/ixylon88/DescentMaster-Revival/pull/376) · [Ausführlicher Forschungsanhang](appendices/D1_STOCK_PLACEMENT_RESEARCH.md) · [Formatvertrag](../file-formats/D1_STOCK_PLACEMENT_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_STOCK_PLACEMENT_RESEARCH.md).
+Die vorangegangenen, separat gepflegten Forschungsanhänge #368–375 sind über die [Formatübersicht](../file-formats/README.md) erreichbar. Die unabhängige Prüfung aller 30 Originalminen und vier begrenzter Datei-Roundtrips ist keine Freigabe vollständiger Spielstände.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+<title id="title">Verifizierte Minenbasis und logische Abholdifferenz</title><desc id="desc">Original-HOG und PIG liefern Basis und Ordinale. Der native Versuch liefert drei Abholbeispiele. Übereinstimmung erlaubt eine kleine Forschungsdatei. Rekonstruktion liefert nur eine Anwesenheitsprojektion.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556a"/></marker></defs>
+<rect width="900" height="430" rx="14" fill="#f8fafc"/>
+<g font-family="sans-serif" font-size="16" fill="#17283c" text-anchor="middle">
+<rect x="25" y="24" width="385" height="86" rx="12" fill="#e2e8f0" stroke="#64748b"/><text x="218" y="51" font-weight="bold">Original-HOG und PIG</text><text x="218" y="76">30 Minen · 998 Gameplay-Masken</text><text x="218" y="97">77 Originalobjekte in Level 1</text>
+<rect x="490" y="24" width="385" height="86" rx="12" fill="#e2e8f0" stroke="#64748b"/><text x="682" y="51" font-weight="bold">Vorheriger Win64-Versuch (#316)</text><text x="682" y="76">Originalordinal → Abholslot</text><text x="682" y="97">13 → 5 · 34 → 24 · 2,6 → 0,3</text>
+<path d="M218 110V134H682V110" stroke="#43556a" stroke-width="2" fill="none"/><path d="M450 134V151" stroke="#43556a" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="244" y="151" width="412" height="64" rx="12" fill="#dcfce7" stroke="#15803d"/><text x="450" y="178" font-weight="bold">Unabhängig verifizierte Minenbasis</text><text x="450" y="200">Name, fünf Hashes, Anfangszustand</text>
+<path d="M450 215V243" stroke="#43556a" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="244" y="243" width="412" height="65" rx="12" fill="#dbeafe" stroke="#2563eb"/><text x="450" y="269" font-weight="bold">Forschungsdatei: Basis und D = [13]</text><text x="450" y="292">Ein Originalobjekt entfernt, 511 Byte</text>
+<path d="M450 308V334" stroke="#43556a" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="244" y="334" width="412" height="72" rx="12" fill="#dcfce7" stroke="#15803d"/><text x="450" y="361" font-weight="bold">Nur feste Anwesenheitsprojektion</text><text x="450" y="384">p(o) = b(o) UND o ∉ D</text>
+<rect x="25" y="335" width="191" height="70" rx="10" fill="#fef3c7" stroke="#b45309"/><text x="121" y="359">Keine Pilotwerte,</text><text x="121" y="382">keine Zeitgeber</text>
+<rect x="684" y="335" width="191" height="70" rx="10" fill="#fef3c7" stroke="#b45309"/><text x="779" y="359">Kein vollständiger</text><text x="779" y="382">Spielstand</text>
+</g></svg>
