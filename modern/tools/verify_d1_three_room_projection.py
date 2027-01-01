@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent, fail-closed logical validation of the synthetic A projection.
+"""Independent, fail-closed logical validation of the synthetic A and P projections.
 
 No native headers, executable, checkpoint validator or serialized-byte comparison
 is used. The output is a research projection, not a savegame codec.
@@ -25,7 +25,15 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def parse(path):
+def itinerary(profile):
+    anchors = ANCHORS if profile == "A" else ["first", "cue-consumed", *ANCHORS[1:]]
+    keys = EXPECTED if profile == "A" else EXPECTED | {
+        (lane, "cue-consumed") for lane in ("control","cold","warm","repeat","reload")}
+    return anchors, keys
+
+
+def parse(path, profile="A"):
+    _, expected = itinerary(profile)
     require(path.stat().st_size <= 64 * 1024 * 1024, "projection too large")
     result = {}
     with path.open(encoding="ascii", newline="") as stream:
@@ -38,7 +46,7 @@ def parse(path):
             parts = line.rstrip("\n").split("\t")
             require(len(parts) == 3 and parts[0] == "SNAP" and line.endswith("\n"), "snapshot header")
             key = tuple(parts[1:])
-            require(key in EXPECTED and key not in result, f"unexpected or duplicate snapshot {key}")
+            require(key in expected and key not in result, f"unexpected or duplicate snapshot {key}")
             rows = {}
             while True:
                 line = stream.readline()
@@ -60,7 +68,7 @@ def parse(path):
                     require(typ in ("enum", "robot-ref", "owner") and re.fullmatch(r"[A-Za-z0-9:]+", val), f"{field}: type")
                 rows[field] = (typ, val)
             result[key] = rows
-    require(result.keys() == EXPECTED, "missing snapshot")
+    require(result.keys() == expected, "missing snapshot")
     return result
 
 
@@ -117,10 +125,10 @@ class Fields:
         contained(pos, seg, p)
         return pos, seg
 
-    def player(self, p, entry=False):
+    def player(self, p, entry=False, flags=0):
         for k in ("energy", "shields"):
             self.n(p+"."+k, lo=0, hi=100*ONE, eq=100*ONE if entry else None)
-        for k, t, v in (("flags","u32",0),("lives","u8",3),("signature","u32",0),
+        for k, t, v in (("flags","u32",flags),("lives","u8",3),("signature","u32",0),
                         ("total_kills","u32",0),("score","i32",0),("hostages_on_board","u8",0),
                         ("cloak_time","i64",0),("invulnerable_time","i64",0)):
             self.n(p+"."+k, t, eq=v)
@@ -145,9 +153,9 @@ def contained(pos, seg, p):
             and (40*seg-20)*ONE <= pos[2] <= (40*seg+20)*ONE, f"{p}: point outside room")
 
 
-def validate(rows, n):
+def validate(rows, n, profile="A"):
     f = Fields(rows)
-    f.e("recipe.profile", "A")
+    f.e("recipe.profile", profile)
     f.n("recipe.radius", eq=ONE)
     start, segment = f.motion("recipe.start")
     require(start == [0,0,0] and segment == 0, "recipe start")
@@ -195,7 +203,7 @@ def validate(rows, n):
     for p in ("fire","secondary","flare"):
         f.b("flight."+p)
     f.n("flight.drops","u32",eq=0)
-    f.player("flight.entry",True); secondary=f.player("flight.pilot")
+    f.player("flight.entry",True); secondary=f.player("flight.pilot",flags=2 if profile=="P" and n else 0)
     for p in ("doors","triggers","effects"):
         f.b("flight."+p+".present",False)
     f.n("flight.debris_limit","u32",eq=15); f.b("flight.animated_pickups",False)
@@ -212,7 +220,26 @@ def validate(rows, n):
     f.arr("feedback.sounds",f.c("feedback.sounds",350),lo=0,hi=2**31-1)
     for i in range(f.c("feedback.selections",350)):
         p=f"feedback.selections.{i}"; f.n(p+".id",lo=153,hi=156); f.b(p+".restart")
-    f.n("items.placed","u32",eq=0); f.c("items.removed",0); f.b("items.last_rescue.present",False)
+    if profile=="P":
+        f.n("items.placed","u32",eq=2)
+        f.c("items.removed",2,eq=int(n>0))
+        if n:
+            f.n("items.removed.0.slot","u32",eq=0)
+            f.n("items.removed.0.id","u32",eq=4)
+            f.e("items.removed.0.kind","Powerup")
+        for i in range(2):
+            q=f"recipe.pickups.{i}"; r=f"derived.pickups.{i}"
+            pos=[0,0,i*80*ONE]; present=i==1 or not n
+            f.n(q+".id","u32",eq=4+i); f.e(q+".kind","Powerup")
+            f.n(q+".count",eq=1); require(f.arr(q+".position",3)==pos,"fixed pickup position")
+            f.n(q+".segment",eq=2*i); f.n(q+".radius",eq=ONE); f.b(q+".active",True)
+            f.n(q+".sound",eq=74+i)
+            f.b(r+".present",present); f.b(r+".active",present)
+            require(f.arr(r+".position",3)==pos,"pickup position changed")
+            f.n(r+".segment",eq=2*i); f.n(r+".radius",eq=ONE); f.n(r+".id","u32",eq=4+i)
+    else:
+        f.n("items.placed","u32",eq=0); f.c("items.removed",0)
+    f.b("items.last_rescue.present",False)
     f.n("items.slots","u32",eq=0); f.n("items.equipment_random","u32"); f.c("items.live",0)
     p="launcher"
     f.n(p+".level_slots","u32",eq=2)
@@ -335,7 +362,7 @@ def logical(rows):
 
 SEQUENCES = ("launcher.bolts", "launcher.free_slots", "launcher.alerts",
              "launcher.rendered.candidates", "launcher.rendered.drawn", "launcher.sounds",
-             "feedback.messages", "feedback.sounds", "feedback.selections", "palette.mixed")
+             "feedback.messages", "feedback.sounds", "feedback.selections", "palette.mixed", "items.removed")
 
 
 def group(rows, prefix):
@@ -381,16 +408,16 @@ def tick_for(key):
         return 0
     if lane=="outgoing":
         return 4
-    return 1 if anchor in ("first","buffered") else int(anchor[4:])
+    return 1 if anchor in ("first","cue-consumed","buffered") else int(anchor[4:])
 
 
-def validate_anchors(snapshots):
+def validate_anchors(snapshots, profile="A"):
     def at(a, p, expected):
         require(value(snapshots["control",a],p)==expected,f"{a}: anchor {p}")
-    for a in ANCHORS:
+    for a in itinerary(profile)[0]:
         n=tick_for(("control",a))
         # Integer nanoseconds crossing tick boundary, with exact accumulated residue.
-        remainder=200000000 if a=="first" else 999999980 if a=="buffered" else ((n*1000000000+59)//60)*60-n*1000000000
+        remainder=200000000 if a in ("first","cue-consumed") else 999999980 if a=="buffered" else ((n*1000000000+59)//60)*60-n*1000000000
         at(a,"flight.remainder",remainder)
         at(a,"launcher.frame",n)
         at(a,"launcher.appearance_sound_pending",a=="first")
@@ -408,7 +435,7 @@ def validate_anchors(snapshots):
             at(a,p,v)
 
 
-def self_test(base, final):
+def self_test(base, final, profile="A"):
     # Mutations are made to actual values, not separate toy fixtures.
     def reject(fun, name):
         try:
@@ -426,17 +453,17 @@ def self_test(base, final):
         ("launcher.bolts.0.owner_robot",("owner","placed:1")), ("launcher.free_slots.0",final["launcher.free_slots.1"]),
         ("derived.flight_time",("i64",0)), ("gate.lava_random",("u32",2)),
         ("recipe.laser.0.energy",("i32",0)), ("flight.secondary",("u8",0))):
-        reject(lambda:validate(change(p,v),40),p)
-    reject(lambda:validate(missing("launcher.warning.elapsed"),40),"missing quiet warning timer")
+        reject(lambda:validate(change(p,v),40,profile),p)
+    reject(lambda:validate(missing("launcher.warning.elapsed"),40,profile),"missing quiet warning timer")
     # These are legal states in isolation, not continuations of the same state.
     swapped=dict(final)
     a,b="launcher.free_slots.0","launcher.free_slots.1"
     swapped[a],swapped[b]=swapped[b],swapped[a]
-    validate(swapped,40)
+    validate(swapped,40,profile)
     require(logical(swapped)!=logical(final) and rebuild(base,make_delta(base,swapped))==logical(swapped),
             "free order not preserved")
     quiet=change("launcher.warning.elapsed",("i32",0))
-    validate(quiet,40)
+    validate(quiet,40,profile)
     require(logical(quiet)!=logical(final) and rebuild(base,make_delta(base,quiet))==logical(quiet),
             "quiet timer not preserved")
     scalars,seq=make_delta(base,final)
@@ -445,18 +472,164 @@ def self_test(base, final):
     print("NEGATIVE/SENSITIVITY PASS: 12 rejected mutations; 2 legal but unequal states")
 
 
+def pickup_membership(base, authority):
+    """Derive membership from immutable placed definitions + canonical tombstones.
+    Never collect an item during reconstruction or renumber an untouched placement.
+    Strictly limited to the P recipe, not general save admission.
+    """
+    require(authority.get("items.placed")==("u32",2),"P placement extent")
+    count=authority.get("items.removed.count")
+    require(count in (("u32",0),("u32",1)),"P tombstone count")
+    n=count[1]
+    expected={"items.removed.count"}
+    removed=set()
+    for i in range(n):
+        p=f"items.removed.{i}"
+        slot=authority.get(p+".slot")
+        require(slot==("u32",0),"non-blue or invalid tombstone slot in P")
+        q=f"recipe.pickups.{slot[1]}"
+        require(authority.get(p+".id")==base[q+".id"] and
+                authority.get(p+".kind")==base[q+".kind"],"tombstone identity differs from basis")
+        removed.add(slot[1])
+        expected.update(p+"."+x for x in ("slot","id","kind"))
+    require(set(group(authority,"items.removed"))==expected,"missing or extra tombstone leaf")
+    require(authority.get("flight.pilot.flags")==("u32",2 if removed else 0),
+            "P key ownership and tombstone disagree")
+    derived={}
+    for i in range(2):
+        p=f"recipe.pickups.{i}"; q=f"derived.pickups.{i}"
+        present=base[p+".active"][1] and i not in removed
+        derived[q+".present"]=("bool",present)
+        derived[q+".active"]=("bool",present)
+        for k in ("id","segment","radius","position.0","position.1","position.2"):
+            derived[q+"."+k]=base[p+"."+k]
+    return derived
+
+
+def pickup_phase(rows, key):
+    """Independent 16.16 timing and private pickup RNG oracle for this flight."""
+    n=tick_for(key); lane,anchor=key
+    def at(p,v):
+        require(value(rows,p)==v,f"{key}: {p} != {v}")
+    def time(t):
+        return t*ONE//60
+    # In this no-combat-tint profile the underlying palette is always zero.
+    for i in range(3):
+        at(f"palette.palette.{i}",0)
+    color=15 if n else 0
+    mixed=bool(n); random=1
+    for tick in range(2,n+1):
+        if not mixed:
+            break
+        if color==0:
+            mixed=False
+        else:
+            random=(1103515245*random+12345)%2**32
+            dt=time(tick)-time(tick-1)
+            color-=int((random//65536)%32768 < 8*dt)
+    at("palette.pickup_random",random)
+    at("palette.mixed.present",mixed)
+    if mixed:
+        for i,v in enumerate((0,0,color)):
+            at(f"palette.mixed.{i}",v)
+    pending=anchor=="first" # reused first has pending cue again
+    at("feedback.sounds.count",int(pending))
+    if pending:
+        at("feedback.sounds.0",74)
+    at("feedback.added",0)
+    at("feedback.score_time",2*ONE if n else 0)
+    # A key posts its HUD line after the first tick's message advance.
+    # The later weapon selection posts before advance on tick 32.
+    auto_switch=n>=32
+    at("feedback.messages.count",int(n>0)+int(auto_switch))
+    if n:
+        at("feedback.messages.0.id",4); at("feedback.messages.0.kind","Powerup")
+        at("feedback.messages.0.used",True); at("feedback.messages.0.value",0)
+    if auto_switch:
+        at("feedback.messages.1.id",0); at("feedback.messages.1.kind","SecondarySelection")
+        at("feedback.messages.1.used",True); at("feedback.messages.1.value",0)
+        at("feedback.selections.count",1); at("feedback.selections.0.id",154)
+        at("feedback.selections.0.restart",True)
+    else:
+        at("feedback.selections.count",0)
+    at("feedback.message_time",3*ONE-(time(n)-time(31 if auto_switch else 1)) if n else 0)
+
+
+def pickup_controls(base, first, final):
+    """Mutate actual P rows and abstract overlays; reject, never repair."""
+    def reject(fun, name):
+        try:
+            fun()
+        except ValueError:
+            return
+        raise ValueError(f"P negative accepted: {name}")
+    def changed(rows,p,v):
+        bad=dict(rows); bad[p]=v; return bad
+    for p,v in (
+        ("items.removed.0.slot",("u32",1)),("items.removed.0.slot",("u32",2)),
+        ("items.removed.0.kind",("enum","Hostage")),("items.removed.0.id",("u32",5)),
+        ("items.removed.count",("u32",2)),("items.placed",("u32",1)),
+        ("flight.pilot.flags",("u32",0)),("derived.pickups.0.present",("bool",True)),
+        ("derived.pickups.1.active",("bool",False)),("recipe.pickups.1.position.2",("i32",0)),
+        ("recipe.pickups.0.sound",("i32",75)),("recipe.profile",("enum","A"))):
+        reject(lambda:validate(changed(final,p,v),40,"P"),p)
+    for p,v in (
+        ("feedback.sounds.0",("i32",75)),("feedback.sounds.count",("u32",0)),
+        ("palette.mixed.2",("i32",14)),("palette.pickup_random",("u32",2)),
+        ("feedback.messages.0.id",("u32",5))):
+        reject(lambda:pickup_phase(changed(first,p,v),("control","first")),p)
+    def bad_overlay(change):
+        scalars,seq=make_delta(base,final)
+        change(scalars,seq)
+        authority=rebuild(base,(scalars,seq))
+        pickup_membership(base,authority)
+    reject(lambda:bad_overlay(lambda s,q:q.pop("items.removed")),"missing removal operation")
+    reject(lambda:bad_overlay(lambda s,q:q["items.removed"].pop("items.removed.0.kind")),"incomplete tombstone")
+    reject(lambda:bad_overlay(lambda s,q:q["items.removed"].update({"items.removed.0.slot":("u32",1)})),"wrong placed identity")
+    reject(lambda:bad_overlay(lambda s,q:s.update({"derived.pickups.0.active":("bool",True)})),"derived edit")
+    reject(lambda:bad_overlay(lambda s,q:s.update({"recipe.pickups.0.id":("u32",5)})),"basis edit")
+    reject(lambda:bad_overlay(lambda s,q:s.update({"flight.pilot.flags":("u32",0)})),"missing key flag")
+    print("P NEGATIVE PASS: 17 field/phase mutations; 6 overlay mutations")
+
+
+def paired_control(a, p):
+    # Both profiles use identical inputs and compare all non-pickup owners.
+    # Permit differences only in explicitly qualified pickup-specific fields.
+    extras=("recipe.pickups.","derived.pickups.","items.removed.","feedback.","palette.mixed.")
+    exceptions={"recipe.profile","items.placed","flight.pilot.flags","palette.pickup_random"}
+    count=0
+    for key,rows in a.items():
+        other=p[key]
+        different={k for k in rows.keys()|other.keys() if rows.get(k)!=other.get(k)}
+        unexpected={k for k in different if k not in exceptions and not k.startswith(extras)}
+        require(not unexpected,f"A/P unrelated state changed at {key}: {sorted(unexpected)}")
+        count+=1
+    print(f"A/P ISOLATION PASS: {count} paired snapshots, all non-pickup fields equal")
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("projection",type=Path)
+    parser.add_argument("--profile",choices=("A","P"),default="A")
+    parser.add_argument("--control-a",type=Path,help="paired A trace, required for P")
+    parser.add_argument("--previous-a",type=Path,help="optional exact previous A trace")
     args=parser.parse_args()
-    snapshots=parse(args.projection)
+    require(args.profile=="A" or args.control_a is not None,"P requires paired A")
+    require(not args.previous_a or args.profile=="A","previous A only valid for A")
+    snapshots=parse(args.projection,args.profile)
+    if args.previous_a:
+        require(args.projection.read_bytes()==args.previous_a.read_bytes(),"previous A projection differs")
+        print("PREVIOUS A PASS: byte-identical projection")
     rows_count=sum(map(len,snapshots.values()))
     base=snapshots["base","unplayed"]
     basis={k:v for k,v in base.items() if k.startswith(("recipe.","gate.","flight.entry."))}
     compared=cache_diffs=0
     for key,rows in snapshots.items():
         try:
-            validate(rows,tick_for(key))
+            validate(rows,tick_for(key),args.profile)
+            if args.profile=="P":
+                pickup_phase(rows,key)
+                require(pickup_membership(base,logical(rows))==group(rows,"derived.pickups"),"pickup membership")
             require(all(rows.get(k)==v for k,v in basis.items()),"basis changed")
             lane,a=key
             if lane not in ("base","outgoing","control"):
@@ -464,28 +637,37 @@ def main():
                 different={k for k in rows.keys()|control.keys() if rows.get(k)!=control.get(k)}
                 require(not different-{"observation.pilot_radius"},f"continuation mismatch: {sorted(different)}")
                 # Cold/warm/repeated restores reset the cache until first MoveRobots.
-                restored=(lane in ("reload","reused") or a in ("first","buffered")
+                restored=(lane in ("reload","reused") or a in ("first","cue-consumed","buffered")
                           )
                 require(value(rows,"observation.pilot_radius")==(0 if restored else ONE),
                         "unexpected cache phase")
                 cache_diffs+=bool(different); compared+=1
         except ValueError as exc:
             raise ValueError(f"{key}: {exc}") from exc
-    validate_anchors(snapshots)
+    validate_anchors(snapshots,args.profile)
     reconstructed=0
     delta_sizes=[]
-    for a in ANCHORS:
+    for a in itinerary(args.profile)[0]:
         state=snapshots["control",a]
         delta=make_delta(base,state)
         expected=logical(state)
         require(rebuild(base,delta)==expected and rebuild(base,delta)==expected,f"{a}: logical delta round trip")
+        if args.profile=="P":
+            require(pickup_membership(base,rebuild(base,delta))==group(state,"derived.pickups"),f"{a}: reconstructed membership")
         reconstructed+=1
         delta_sizes.append(len(delta[0])+sum(map(len,delta[1].values())))
-    self_test(base,snapshots["control","tick40"])
+    self_test(base,snapshots["control","tick40"],args.profile)
+    if args.profile=="P":
+        pickup_controls(base,snapshots["control","first"],snapshots["control","tick40"])
+        control=parse(args.control_a)
+        for key,rows in control.items():
+            validate(rows,tick_for(key))
+        paired_control(control,snapshots)
+        print(f"P MEMBERSHIP/PALETTE/CUE PASS: {len(snapshots)} snapshots; {reconstructed} reconstructed placed-identity views")
     print(f"NATIVE FIELD VALIDATION PASS: {len(snapshots)} snapshots, {rows_count} typed field rows")
     print(f"CONTINUATION PASS: {compared} comparisons; {cache_diffs} pilot-radius cache-only differences")
     print(f"LOGICAL DIFF MODEL PASS: {reconstructed} control anchors; {min(delta_sizes)}..{max(delta_sizes)} explicit field rows per overlay")
-    print("No native restore from overlay, disk codec, editor write path, or profile P tested.")
+    print("No native restore from overlay, disk codec, editor write path, or actual game assets tested.")
 
 
 if __name__=="__main__":

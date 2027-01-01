@@ -43,3 +43,11 @@ all expected rows and anchors, then compares the actual typed
 values, not hashes or a packed memory image. Its negative controls
 use the extracted native values. The abstract overlay must not be
 treated as a production codec or storage-size measurement.
+
+## Later A/P reproduction
+
+The output above records #371 at its original source pin. For the
+updated native manifest and runner (including the A rerun, P pickup
+fixture and the optional exact comparison to the prior A trace), use
+[the A/P reproduction guide](D1_THREE_ROOM_PICKUP_PROJECTION.md).
+The #371 version remains available at its merged commit.

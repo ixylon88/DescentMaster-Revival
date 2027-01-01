@@ -21,6 +21,7 @@ FRIENDS = {
     "src/core/d1_laser.h": ["D1Laser", "HomingWarning"],
     "src/core/d1_flash.h": ["D1Flash"],
     "src/core/d1_death_effects.h": ["D1Debris"],
+    "src/core/d1_pickups.h": ["D1Pickups"],
 }
 
 
@@ -42,7 +43,7 @@ def verify(root, pins):
 
 
 def research_copy(source, stage, pins):
-    """Only copy pinned source files; exact class friend declarations in separate headers."""
+    """Only copy pinned files; grant read access and parameterize the test fixture."""
     for name in pins:
         src = source / name
         dst = stage / name
@@ -59,6 +60,17 @@ def research_copy(source, stage, pins):
                 require(text.count(anchor) == 1, f"unexpected class declaration: {cls}")
                 text = text.replace(anchor, anchor+"\n    friend struct ::D1ResearchProjection;", 1)
             data = text.encode("utf-8")
+        if name == "tests/flight_continuation_tests.cpp":
+            # Only the synthetic fixture constructor is parameterized. Default
+            # arguments preserve all existing A tests. Neither Contact nor any
+            # production dispatch is modified.
+            text = data.decode("utf-8")
+            anchor = "explicit Run(Fixed target_x=6*one)"
+            require(text.count(anchor) == 1, "unexpected fixture constructor")
+            text = text.replace(anchor,
+                "explicit Run(Fixed target_x=6*one, std::vector<PickupDefinition> placements={}, DropTypes types={})"
+                "\n        : items(std::make_shared<D1Pickups>(std::move(placements),Pilot(),2,types))", 1)
+            data = text.encode("utf-8")
         dst.write_bytes(data)
 
 
@@ -72,6 +84,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="new directory, outside both source trees")
     parser.add_argument("--compiler", default="g++")
     parser.add_argument("--jobs", default=4, type=int)
+    parser.add_argument("--profile", choices=("A","P","both"), default="A")
     args = parser.parse_args()
     require(1 <= args.jobs <= 16, "jobs must be 1..16")
     src = args.win64.resolve()
@@ -89,7 +102,8 @@ def main():
             "invalid build list")
     out.mkdir(parents=True)
     metadata = {
-        "native_commit": native["commit"], "native_source_files": len(native["files"]),
+        "native_commit": native["commit"],
+        "profiles": args.profile, "native_source_files": len(native["files"]),
         "research_input_commit": manifest["research"]["commit"],
         "compiler_version": subprocess.check_output([compiler,"--version"],text=True).splitlines()[0],
         "build_flags": ["-std=c++20","-O0","-g0","-ffunction-sections","-fdata-sections"],
@@ -138,11 +152,19 @@ def main():
             result = run_command([str(binary),"--existing-test"],stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
         require(result.returncode==0,"existing native fixture failed; see existing-tests.log")
         print("existing continuation fixture passed",flush=True)
-        with (out/"native-projection.tsv").open("w",encoding="utf-8") as target, (out/"projection.log").open("w",encoding="utf-8") as log:
-            result = run_command([str(binary)],stdout=target,stderr=log,text=True,timeout=60)
-        require(result.returncode==0,"projection failed; see projection.log")
+        runs = []
+        if args.profile in ("A","both"):
+            runs.append(("native-projection.tsv","projection.log",[]))
+        if args.profile in ("P","both"):
+            runs.append(("pickup-projection.tsv","pickup-projection.log",["--pickup"]))
+        for filename,logfile,options in runs:
+            with (out / filename).open("w",encoding="utf-8") as target, (out / logfile).open("w",encoding="utf-8") as log:
+                result = run_command([str(binary),*options],stdout=target,stderr=log,text=True,timeout=60)
+            require(result.returncode==0,f"projection failed; see {logfile}")
+            print(f"{filename} completed",flush=True)
     verify(src,native["files"]) # prove original source unchanged
-    metadata["projection_sha256"] = hashlib.sha256((out/"native-projection.tsv").read_bytes()).hexdigest()
+    metadata["projection_sha256"] = {filename: hashlib.sha256((out/filename).read_bytes()).hexdigest()
+                                     for filename,_,_ in runs}
     metadata["status"]="native extraction completed; independent logical validation required"
     meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
     print("NATIVE PROJECTION COMPLETE",flush=True)

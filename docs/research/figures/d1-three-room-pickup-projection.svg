@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="540" viewBox="0 0 1160 540" role="img" aria-labelledby="title description">
+  <title id="title">Logische Rekonstruktion einer tatsächlichen Schlüsselaufnahme</title>
+  <desc id="description">Unbespielte Basis mit zwei festen Platzierungen, echte Aufnahme des blauen Schlüssels, Tombstone für Slot null. Der rote Schlüssel behält Slot eins. Der Ton kann bei unveränderter Zeit noch ausstehen oder verbraucht sein.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L11 6 L1 11 Z" fill="#43586b"/></marker>
+    <style>
+      text { font-family: sans-serif; fill: #182b3c; }
+      .heading { font-size: 24px; font-weight: 700; }
+      .sub { font-size: 18px; font-weight: 600; }
+      .body { font-size: 17px; }
+      .small { font-size: 15px; }
+      .arrow { stroke: #43586b; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1160" height="540" rx="18" fill="#ffffff"/>
+  <text x="34" y="42" class="heading">P: Eine Aufnahme ändert die Präsenz, nicht die Platzierungsidentität</text>
+  <g transform="translate(30 77)">
+    <rect width="310" height="286" rx="16" fill="#eff3f7" stroke="#90a5b7" stroke-width="2"/>
+    <text x="20" y="35" class="sub">Unbespielte Basis</text>
+    <text x="20" y="62" class="small">Tick 0 · beide Schlüssel vorhanden</text>
+    <rect x="18" y="84" width="274" height="65" rx="10" fill="#dfedfc" stroke="#4382b9"/>
+    <circle cx="45" cy="116" r="13" fill="#236ec0"/>
+    <path d="M45 116 h26 v10 h-7 v-4 h-6 v-6" fill="none" stroke="#236ec0" stroke-width="5"/>
+    <text x="84" y="110" class="body">Slot 0 · ID 4</text>
+    <text x="84" y="132" class="small">Blau · Raum 0 · aktiv</text>
+    <rect x="18" y="159" width="274" height="65" rx="10" fill="#fbe7e5" stroke="#bd605b"/>
+    <circle cx="45" cy="191" r="13" fill="#b13a37"/>
+    <path d="M45 191 h26 v10 h-7 v-4 h-6 v-6" fill="none" stroke="#b13a37" stroke-width="5"/>
+    <text x="84" y="185" class="body">Slot 1 · ID 5</text>
+    <text x="84" y="207" class="small">Rot · Raum 2 · aktiv</text>
+    <text x="20" y="256" class="body">Schlüsselbit: 0</text>
+  </g>
+  <path class="arrow" d="M347 220 H414"/>
+  <g transform="translate(425 77)">
+    <rect width="310" height="286" rx="16" fill="#fff6d8" stroke="#c4a249" stroke-width="2"/>
+    <text x="20" y="35" class="sub">Tatsächliche Aufnahme</text>
+    <text x="20" y="62" class="small">Tick 1 · durch native Spielsteuerung</text>
+    <rect x="18" y="84" width="274" height="65" rx="10" fill="#f4f4f4" stroke="#6b8193" stroke-dasharray="6 4"/>
+    <text x="34" y="110" class="body">Tombstone: Slot 0 · ID 4</text>
+    <text x="34" y="132" class="small">Powerup · nicht mehr präsent</text>
+    <rect x="18" y="159" width="274" height="65" rx="10" fill="#fbe7e5" stroke="#bd605b"/>
+    <text x="34" y="185" class="body">Slot 1 · ID 5</text>
+    <text x="34" y="207" class="small">weiterhin aktiv</text>
+    <text x="20" y="256" class="body">Schlüsselbit: 2</text>
+  </g>
+  <path class="arrow" d="M742 220 H809"/>
+  <g transform="translate(820 77)">
+    <rect width="310" height="286" rx="16" fill="#e1f3ea" stroke="#6ca488" stroke-width="2"/>
+    <text x="20" y="35" class="sub">Unabhängige Rekonstruktion</text>
+    <text x="20" y="62" class="small">Basis minus Tombstone-Menge</text>
+    <rect x="18" y="84" width="274" height="65" rx="10" fill="#f4f4f4" stroke="#6b8193" stroke-dasharray="6 4"/>
+    <text x="34" y="110" class="body">Slot 0: nicht präsent</text>
+    <text x="34" y="132" class="small">Keine erneute Kontaktverarbeitung</text>
+    <rect x="18" y="159" width="274" height="65" rx="10" fill="#fbe7e5" stroke="#bd605b"/>
+    <text x="34" y="185" class="body">Slot 1 bleibt Slot 1</text>
+    <text x="34" y="207" class="small">ID, Raum, Radius unverändert</text>
+    <text x="20" y="256" class="body">Schlüsselbit separat prüfen</text>
+  </g>
+  <rect x="30" y="389" width="1100" height="118" rx="14" fill="#eaf1f8" stroke="#7b98b3" stroke-width="1.5"/>
+  <text x="52" y="416" class="sub">Gleicher Tick 1, gleicher DIFF der Platzierungen – verschiedene Tonphase</text>
+  <rect x="52" y="435" width="320" height="49" rx="10" fill="#fff" stroke="#7b98b3"/>
+  <text x="72" y="464" class="body">Pickup-Ton 74 ausstehend</text>
+  <path class="arrow" d="M379 460 H468"/>
+  <text x="393" y="447" class="small">Ausgabe</text>
+  <rect x="479" y="435" width="320" height="49" rx="10" fill="#fff" stroke="#7b98b3"/>
+  <text x="499" y="464" class="body">Tonwarteschlange leer</text>
+  <text x="820" y="456" class="small">Tint, HUD und Besitz bleiben</text>
+  <text x="820" y="477" class="small">beim Ausgeben unverändert.</text>
+</svg>
