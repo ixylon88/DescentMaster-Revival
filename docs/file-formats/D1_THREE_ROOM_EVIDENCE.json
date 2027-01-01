@@ -1,0 +1,59 @@
+{
+  "research": {
+    "commit": "8170debe2985696a9bd3d4aed13b75dce05db4bc",
+    "files": {
+      "docs/file-formats/D1_CONTINUATION_PROTOCOL.md": "da9d4ae44b287203356826ea41f97af4aafbd609",
+      "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv": "5e65331ee4a86782d281d3a398fab6dca2a0417e",
+      "docs/file-formats/D1_LOGICAL_DIFF_CONTRACT.md": "8689c0fefee0ab8c298b2bcf2cb394ab683cb978",
+      "docs/file-formats/D1_NATIVE_DIFF_ACCEPTANCE.md": "cf504fdc7f690b0d382a2aac9f57eab6c4fb3a40"
+    }
+  },
+  "win64": {
+    "commit": "f5be91e9302cc7b711e10be7facfbd93a47e1446",
+    "files": {
+      "src/core/d1_collision.h": "64397873cc7af149bce00c53ac884d6e5db8d907",
+      "src/core/d1_death_effects.h": "7ca8d487f68c0ba960963fda1336e60ac19da16e",
+      "src/core/d1_explosion.cpp": "b279f1cdb44f49d06a12f5078475729a32d29179",
+      "src/core/d1_flash.h": "41b8148a716b3b452faf2275c9ad312f1c8d6e2c",
+      "src/core/d1_fusion.cpp": "b973b51273124f99b829cbbad6c195c8ee27584a",
+      "src/core/d1_homing.cpp": "ed597bfae13f918387524f09ee2bb453603d8ece",
+      "src/core/d1_homing.h": "28df91c35f9278b70b71fca9c69f2d7e27cbe08b",
+      "src/core/d1_inventory.h": "f32c07da2251976ba6d43afd64ed3399bde3dfd1",
+      "src/core/d1_laser.cpp": "065ab1529eca2857cc22391471805d26a78ed1ec",
+      "src/core/d1_laser.h": "65a7966b3176edcb306b4ada07c6644feb70534b",
+      "src/core/d1_matcen.h": "d3011ac1340e9fbc0c8c7dfa8da6fdef89ad26ef",
+      "src/core/d1_pickup_feedback.cpp": "8b6e912b1a8e00ef8642b0180362a0107191dc65",
+      "src/core/d1_pickups.cpp": "b58f2bea60862dd1932161c7c4a72509866232d0",
+      "src/core/d1_pickups.h": "30216faf2aa62cdc820016ccbe0d1e8412ff296a",
+      "src/core/d1_powerup_animation.h": "416085367ea53be63ddd8c279b5d5eccec1dfe19",
+      "src/core/d1_random.h": "4e90ff9055b0da77512b0d8283ba208e0198855c",
+      "src/core/d1_reactor.cpp": "7e4369717366a47a9a0ea0c365ca4e546f31a5b9",
+      "src/core/d1_robot_ai.h": "187147ac3875cb62adfbba66ce75845e11d81d59",
+      "src/core/d1_robot_contact.cpp": "7b4d49d1594d478b97906e4754514a7190fcff82",
+      "src/core/d1_robot_joints.h": "bb1b27c71dda9799df5fd1b9c0811039cd71fb83",
+      "src/core/drop_checkpoint.cpp": "6bc07000fa7c75378ae2d6006ad98f6ae646d5dc",
+      "src/core/fixed_math.h": "7cc4cddd17197cab171267545ed0aa797bb7c921",
+      "src/core/fixed_vector.h": "0ef4ef819289c8c82c0eb41999b8d9986dba3376",
+      "src/core/flight_checkpoint.cpp": "142c2bb32676731fd84d97ac3a86ffaa7058bfe7",
+      "src/core/flight_checkpoint.h": "0dae5a7ada1c5ed5226931e8c2362bf242996587",
+      "src/core/flight_physics.cpp": "d42ef7c248dd72f27e46a524b41cf15ce9ad3f33",
+      "src/core/flight_physics.h": "5d6a1e653c3d2c3c49a1e658195061fc5e8c0762",
+      "src/core/flight_simulation.cpp": "01e398b57636632aac3a0e1758a11ea93083fbd8",
+      "src/core/flight_simulation.h": "8c99a2d3c37c32df1a443b39552db5a5604f9d43",
+      "src/core/matcen_checkpoint.cpp": "4219beac6d4576fed56a29c37e11428d23704248",
+      "src/core/robot_checkpoint.cpp": "f9021ae6da62e6231514213ea6fe556cce257d83",
+      "src/core/ship_movement.cpp": "3804d041a273b08ecbccad7e1d948950039ac927",
+      "src/data/save_identity.h": "ad4e11542677c0b364d0a3171e4271ee14e9f847",
+      "src/scene/campaign_checkpoint.cpp": "f0db8684e13ce06d5b8ae5499aeb7379a40ae0b4",
+      "src/scene/campaign_checkpoint.h": "fe407ad0eb4dbe9b2292abc26bc1a16e6a6ef350",
+      "src/scene/high_scores.h": "72a1fca2d0d79904e4373560e8904f00de43432d",
+      "tests/campaign_checkpoint_tests.cpp": "281d318bd71fafe7f24f251b6c76f268bc9f0ffe",
+      "tests/collision_fixtures.h": "85f59a58d791c275d4e591fe2d4fd99549f386ed",
+      "tests/continuation_fixture.h": "5f9ca236ca9dcf30207483635daeb5961347772d",
+      "tests/drop_continuation_tests.cpp": "3852c5a8ac0de54d48393a759dd11831829e4985",
+      "tests/flight_continuation_tests.cpp": "28f0a84b0c8828e44a9bba3e36eae8729ea880e5",
+      "tests/laser_fixtures.h": "92014551123d813befa7891993c46dd22cc4de77",
+      "tests/trigger_runtime_fixtures.h": "8adb35642a8dccd37d2955f26fc439fa5a029d31"
+    }
+  }
+}
