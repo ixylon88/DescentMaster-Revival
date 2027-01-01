@@ -13338,3 +13338,112 @@ Kugelabstände, 721 vollständige Bewegungen ohne Objekttreffer,
 verglichenen Feldern. 19 native synthetische Negativkontrollen PASS.
 Keine neue Gast-/Windows-Ausführung, keine Vollabdeckung weiterer
 FVI-Clients, Radius-null-Wiederholung, Überlauf oder Folgephasen.
+
+### 01.01.2027 – I6: Zeitgrenzen, Objektkapazität, Ressourcen, Sound und Zufall
+
+[PR #365](https://github.com/ixylon88/DescentMaster-Revival/pull/365) ·
+[technische Details, Quellen und Reproduktion](../file-formats/D1_I6_BOUNDARY_COMPARISONS.md) ·
+[unabhängiger Prüfer](../../modern/tools/verify_d1_i6_boundaries.py) ·
+[Research #301](https://github.com/ixylon88/DescentMaster-Revival/issues/301).
+Zehn private Pakete aus [Win64 #297–306](https://github.com/ixylon88/Descent-Win64/blob/4b028a1043459f6028e64f5a22d1a9e62a171fb8/docs/dos-comparisons.md),
+festes historisches Quellobjekt f6fb1c30a06725b403dfa7db4b251ecea1c3efc1;
+I0-Build aus 01ef2ff74fb410b65e70b702272f0219043c19e6, nicht Retail.
+118 Routen, davon 90 paarweise (je zwei Retail, zwei I0 beobachtet
+und ein I0 blind); Sound/RNG je zweimal beobachtetes und einmal blindes
+Retail. 264 Retail- und 270 I0-Prozesse = 534 archivierte Ausführungen;
+keine neue Gastausführung. Innerhalb derselben Route/Engine sind
+gemeinsame Blind-/Messausgaben bytegleich, nicht zwischen den Engines.
+
+![I6: absolute und relative Zeit, negative Trümmerquote und fortlaufender Zufallszustand](figures/d1-i6-boundaries.svg)
+
+**Clock und Boss:** Q=65536, B=2³¹. B/Q = 32768 s = 9 h 6 min 8 s
+ab Null; bereits T+d kann vor T überlaufen. Beobachtete Maschinenwerte
+signed32(x)=((x+B) mod 2³²)−B, keine definierte C-Überlaufarithmetik.
+Ein kurzer Primärimpuls ergibt in beiden DOS-Binärdateien 2 / 40 / 2
+Bolts und 99,5 / 0 / 99,5 Energie (gewöhnlich / Grenze / kalter
+negativer Idle-Save); Fackeln 1 / 2 / 1. Kein Absturz beobachtet.
+Mine 27: vor der Grenze vorzeitige Enttarnung; an der Grenze Rücksetzen
+der Sprung-/Gate-Uhren auf −B. Bei unveränderter relativer Todeszeit:
+Countdown bereits bei Alter 389293 statt erst nach 393216 raw
+(5,940 s vs 6 s), oder nach negativer Wiederherstellung noch nicht
+bei 465608 raw = 7,105 s in Retail; keine Aussage über ewigen Stillstand.
+Nur I0 offenbart die einzelnen Sprünge, Gates und Ablaufaufrufe.
+[DOS #29](https://github.com/ixylon88/Descent/issues/29) und
+[Win64 #175](https://github.com/ixylon88/Descent-Win64/issues/175)
+erhalten die qualifizierte Laufzeitevidenz. Win64 ab 0.0.112 breite
+Zeitstempel; native Producer-Proben qualifizieren diese Verbraucher,
+historische Importpolitik und echter Langzeitlauf bleiben ausstehend.
+
+**Relativzeiten:** Türöffnung, Warten, Schließen und sechs kalte
+Aktivzustände pro DOS-Engine beenden den Zyklus auch bei negativem
+GameTime. 1782 I0-Zustände, sechs Grenzübergänge; Warten zählt nach wie
+vor die Öffnungszeit mit (DW-01,
+[DOS #44](https://github.com/ixylon88/Descent/issues/44),
+[Win64 #182](https://github.com/ixylon88/Descent-Win64/issues/182)).
+Reaktor +5000 genau einmal bei −B; nach Restore 39 s, beide Exit-Flächen
+passierbar. Station benutzt echte Dauer, Türen die begrenzte Simulation.
+Detonation: bei Weißwert 64 lebendig, 65 Tod, beobachtet in I0, beide
+DOS-Binärdateien in fünf beschleunigten Routen Verlust genau eines
+Lebens, 3400 Skillbonus, Mine 2 mit 10200 Punkten, 100/100. Altes
+Sekundenfeld −4 ist ohne Zerstörungsflag kein aktiver neuer Countdown.
+
+**Objekte:** 348/349/350 belegte Records → 2/1/0 I0-Zuteilungen,
+auch beim Fehlschlag 0,5 Energie in beiden DOS-Binärdateien. Gleicher
+erster Save, danach I0-Freiliste 30,20 fortgesetzt vs 20,30 kalt,
+Signaturen ebenfalls verschieden. Leerer Typ 255 bleibt leer trotz
+alter Waffenbytes. Retained identity ≠ belegter Platz ≠ Freigabereihenfolge.
+OBJ-01: 331 Belegungen, DBFL entfernt D, LFBD entfernt L,
+PDFL entfernt nichts (P=geschützter Feuerball); bei vier Überschuss
+DB/F/L vs LFBD. Die verkleinerte Defizitgrenze beschneidet den Scan.
+[DOS #70](https://github.com/ixylon88/Descent/issues/70),
+[Win64 #183](https://github.com/ixylon88/Descent-Win64/issues/183).
+OBJ-02: bei 15 gespeicherten Trümmern wird I0-Quote 0, nach Entfernen
+−8,−12,−14,−15. Retail bestätigt Objektgruppen, nicht den internen
+Zähler. Neuerzeugung bei negativer Quote noch nicht gemessen.
+[DOS #65](https://github.com/ixylon88/Descent/issues/65),
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177);
+Win64 strukturell vermieden in Memory, Disk-Roundtrip offen.
+Synthetische stationäre Records sind keine Häufigkeitsaussage zur Kampagne.
+
+**Ressourcen und Ton:** I0 904 logische Bitmap-IDs in beiden Modi,
+904 vs 587 Bilder, 1341630 vs 876750 Cachebytes (464880 bzw. 34,65 %
+Ersparnis). Aktueller Startmodus bestimmt die Rekonstruktion. 317
+Aliase, 54 veränderte 64×64-Masken, 18 in Texturtabelle. Producer:
+202/526 Flächen-/Framekombinationen unterscheiden die Lochmaske,
+324 Löcher an Segment 91 Seite 5 Clip 3 Frame 1 vom Substitut
+geschlossen. Noch kein Schusstest, daher [#184](https://github.com/ixylon88/Descent-Win64/issues/184)
+und [#178](https://github.com/ixylon88/Descent-Win64/issues/178)
+als Audit, kein neuer Kollisionsbug. Retail Host-Mixer (keine Musik):
+Default/full Effekte 13/23, low beide 16, kaltes Laden fliegender
+Waffen führt zur Türöffnung und neuem Cue 142, muted still, kein
+erneuter Schuss. Producer-Ähnlichkeit mindestens 0,996233,
+hier nur Manifest-, Signalumfangs- und Wiederholungsnachweis,
+kein erneuter Vergleich gegen Roh-PIG. [DOS #4](https://github.com/ixylon88/Descent/issues/4)
+bleibt vorläufige redundante Soundtabellen-Frage.
+
+**Zufall:** Retail-Instruktionsbeobachtung (kein zusätzlicher I0-Lauf):
+15945 aufeinanderfolgende Draws je beobachteter Serie, keine
+Neuaussaat seit Prozessstart. s'=(1103515245·s+12345) mod 2³²,
+r=(s>>16)&32767; Fackel-Lebensdauer 5Q+4(r−16384). Bei gleicher
+Ausgangsdatei fünf gespeicherte Fackeln, vier Anfangslebensdauern
+341504 / 322472 / 389324 / 374276 raw. Draw 1805 kann Palette
+oder Laser versorgen; selbst zusätzliches Nichtstun ändert das
+Ergebnis. Uhr/Energie werden zurückgesetzt, PRNG-Wort läuft weiter.
+Keine deterministische DGSS-Zusage ableiten, kein zusätzlicher
+DOS-Quellbug daraus behauptet. DIFF #177 muss sämtliche logischen
+Streamzustände vor dem ersten Verbraucher, nicht nur den Seed sichern.
+Der native Port trennt Streams und hält sie in Memory; Disk-Vertrag
+bleibt zu definieren. Sound-Cue, Cache-Offset und PRNG gehören
+verschiedenen Besitzern und erfordern unterschiedliche Speicherregeln.
+
+**Prüfung:** Python 3.12.16; 72 gepinnte Python-Blobs geprüft, 6194
+Manifest-Payloads, 544 DGSS-Ausgabeprojektionen, 534 Captures.
+Alle zehn Producer-Offlineprüfer, zehn Herkunftsprüfungen (189
+gemeinsame Dateien) und 234 Archiv-Negativkontrollen PASS.
+Keine neue Ausführung des Gastes, des nativen Probeprogramms,
+keine erneute Roh-PIG-Prüfung, keine echte Windows-Langzeitmessung.
+Historische Quellenfehler #29/#44/#65/#70 werden nicht als neue
+Dubletten angelegt; getrennte 1.5a-Fix-PRs bleiben erforderlich.
+Für DIFF, Editor und 1.5a explizite Grenzen und Regressionen aus dem
+[Detailbericht](../file-formats/D1_I6_BOUNDARY_COMPARISONS.md) übernehmen,
+keine Regeländerung oder pauschale Issue-Schließung.

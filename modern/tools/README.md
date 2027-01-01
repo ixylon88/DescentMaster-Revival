@@ -5250,3 +5250,32 @@ two shared rooms, all LOS/points/spheres equal); lineage mode returns 0,
 player returns 0, and 19 native synthetic negative controls pass.
 No raw outputs or geometry belong in the repository. See
 [I5 evidence, limits and source pins](../../docs/file-formats/D1_I5_NESTED_OBSERVATIONS.md).
+
+### I6 boundary comparison review
+
+Use Python 3.12 (review: 3.12.16), the ten private `Descent-Win64-DOS-I6-*.zip` packets and the four earlier ZIPs (`I1-I2`, `I4-Door`, `I4-Reactor`, `I4-Boss`). Supply a separate Win64 checkout at `4b028a1043459f6028e64f5a22d1a9e62a171fb8`. Keep directories and private assets outside Git. Only offline operations are performed:
+
+```sh
+python3 -B modern/tools/verify_d1_i6_boundaries.py \
+  --i6 /private/i6 --prior /private/prior --win64 /checkout/Descent-Win64
+```
+
+The wrapper validates the 72 producer Python Git blob IDs in
+`d1_i6_producer_pins.json`, bounds and reads archives without extraction,
+compares repeats/blind controls, independently reads DGSS output
+projections and selected raw fields, checks the LCG and mixer extents,
+then executes every pinned producer previous-pair checker and archive
+mutation test. All ten previous-pair checks (189 common files) and 234
+negative controls passed. Expect
+`I6 INDEPENDENT PASS 6194 manifest payloads {'ref': 270, 'retail': 264} 544 DGSS output projections`.
+The ten container SHA-256 digests and evidence scope are listed in
+[the report](../../docs/file-formats/D1_I6_BOUNDARY_COMPARISONS.md).
+Predecessor ZIP digests: I1-I2
+`cca98a5fb2bee1bb4549216db73e723147c4ee84c3e6f05964a93d3f7f5fae3e`;
+I4-Door `b94bbdc8a0178cfbd363ab816cce333d745e54cee0612bedb9788cb91c7c8240`;
+I4-Reactor `b7ef6199a36cb9a7877c47ea68c40c2e44789b4b2d55a3abc5f90b4788e19c66`;
+I4-Boss `33a02a23dbbf1ad397568066a6b867cc392744cab38d9ee1275d1661f92c79ef`.
+Optional `--pig /private/game/DESCENT.PIG` also invokes the Sound and
+Random producer source checks; not run in this review. Producer native
+replays and raw PIG decoding are not re-executed by this wrapper.
+No emulation, executable, private asset or waveform export.
