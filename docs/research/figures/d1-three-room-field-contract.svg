@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650" role="img" aria-labelledby="title desc">
+  <title id="title">Drei unabhängige Identitätsräume im ersten logischen DIFF</title>
+  <desc id="desc">Roboterplatzierung 1 ist ein gültiges Homing-Ziel, Roboterplatzierung 0 ist leer. Ein geplanter Pickup-Nachtrag entfernt nur den blauen Schlüssel an Pickup-Slot 0. Neue Schüsse haben eigene Sequenzidentitäten und belegen getrennte Pool-Slots, deren freie Reihenfolge erhalten werden muss.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6Z" fill="#46617a"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,Arial,sans-serif;fill:#173047}
+      .title{font-size:23px;font-weight:700}
+      .subtitle{font-size:14px;fill:#42576a}
+      .heading{font-size:17px;font-weight:700}
+      .label{font-size:15px;font-weight:700}
+      .small{font-size:13px}
+      .rule{font-size:14px;font-weight:600}
+      .box{stroke:#829cb3;stroke-width:1.4;rx:12}
+      .blue{fill:#e3edf8;stroke:#6f92b5}
+      .green{fill:#e2f2eb;stroke:#599781}
+      .yellow{fill:#fff4d8;stroke:#bd9c4a}
+      .grey{fill:#edf1f4;stroke:#9baab7}
+      .arrow{stroke:#46617a;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1040" height="650" fill="#f8fafc"/>
+  <text x="520" y="33" class="title" text-anchor="middle">Drei unabhängige Identitätsräume</text>
+  <text x="520" y="56" class="subtitle" text-anchor="middle">Gleiche numerische IDs bedeuten nicht das gleiche Objekt.</text>
+  <rect x="25" y="77" width="990" height="148" class="box" fill="#fff"/>
+  <text x="45" y="104" class="heading">A · Unveränderliche Roboterplatzierungen</text>
+  <rect x="45" y="119" width="215" height="78" class="box grey"/>
+  <text x="152" y="145" class="label" text-anchor="middle">Roboter-Slot 0</text>
+  <text x="152" y="169" class="small" text-anchor="middle">leer · kein Ziel</text>
+  <rect x="284" y="119" width="215" height="78" class="box blue"/>
+  <text x="391" y="145" class="label" text-anchor="middle">Roboter-Slot 1</text>
+  <text x="391" y="169" class="small" text-anchor="middle">stationäres Ziel</text>
+  <path d="M525 158 H650" class="arrow"/>
+  <rect x="667" y="119" width="323" height="78" class="box green"/>
+  <text x="829" y="144" class="label" text-anchor="middle">Gültige Homing-Referenz</text>
+  <text x="829" y="169" class="small" text-anchor="middle">Roboter 1 oder explizit kein Ziel</text>
+  <rect x="25" y="236" width="990" height="150" class="box" fill="#fff"/>
+  <text x="45" y="263" class="heading">P · Geplante Pickup-Erweiterung (noch nicht ausgeführt)</text>
+  <rect x="45" y="279" width="215" height="80" class="box yellow"/>
+  <text x="152" y="305" class="label" text-anchor="middle">Pickup-Slot 0 · ID 4</text>
+  <text x="152" y="330" class="small" text-anchor="middle">blauer Schlüssel</text>
+  <rect x="284" y="279" width="215" height="80" class="box grey"/>
+  <text x="391" y="305" class="label" text-anchor="middle">Pickup-Slot 1 · ID 5</text>
+  <text x="391" y="330" class="small" text-anchor="middle">roter Schlüssel bleibt</text>
+  <path d="M525 319 H650" class="arrow"/>
+  <rect x="667" y="279" width="323" height="80" class="box green"/>
+  <text x="829" y="305" class="label" text-anchor="middle">Entfernung von Slot 0</text>
+  <text x="829" y="330" class="small" text-anchor="middle">mit Schlüsselbit · keine neue Aufnahme</text>
+  <rect x="25" y="398" width="990" height="204" class="box" fill="#fff"/>
+  <text x="45" y="425" class="heading">A/P · Neue Pilotprojektile und gemeinsame Allokation</text>
+  <rect x="45" y="444" width="242" height="78" class="box blue"/>
+  <text x="166" y="469" class="label" text-anchor="middle">Schussidentität</text>
+  <text x="166" y="493" class="small" text-anchor="middle">Pilot + Schusssequenz</text>
+  <path d="M288 483 H326" class="arrow"/>
+  <rect x="342" y="444" width="233" height="78" class="box blue"/>
+  <text x="458" y="469" class="label" text-anchor="middle">Belegter Pool-Slot</text>
+  <text x="458" y="493" class="small" text-anchor="middle">wiederverwendbarer Index</text>
+  <rect x="603" y="444" width="387" height="78" class="box green"/>
+  <text x="796" y="469" class="label" text-anchor="middle">Freie Slots F</text>
+  <text x="796" y="493" class="small" text-anchor="middle">geordnete Folge · nächste Belegung F[0]</text>
+  <rect x="45" y="540" width="945" height="43" class="box grey"/>
+  <text x="517" y="567" class="rule" text-anchor="middle">Belegt und frei disjunkt · genau 256 Pool-Slots · höchstens 128 aktive Bolzen</text>
+  <text x="520" y="629" text-anchor="middle" class="subtitle">Abbildung zeigt logische Regeln, keine gemessenen konkreten Pool-Slotnummern.</text>
+</svg>

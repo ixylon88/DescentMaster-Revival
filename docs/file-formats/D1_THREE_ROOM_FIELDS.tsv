@@ -1,0 +1,151 @@
+record	members	mode	domain	groups	source	rule
+Envelope	contract_version,rules_id,recipe_id	CONTEXT	exact supported identifiers	CTX-01,CTX-03,CTX-05,CTX-06	tests/flight_continuation_tests.cpp	Proposed logical identifiers; independently registered A or P recipe and compatible rules; never trust a name alone.
+Envelope	phase	GATE	live ordinary completed tick	PLY-07,FX-03,OBS-03	src/core/flight_checkpoint.cpp	No transition/death/exit/capture inside dispatch; no multiplayer; no tick advanced just to save.
+Envelope	profile	CONTEXT	A or P	CTX-01,CTX-03	tests/flight_continuation_tests.cpp	A=unmodified Run; P=proposed pickup variant, independently registered, not executed.
+Envelope	resource_identity,campaign_ledger,automap,GPU_preview	OUTSIDE	not represented in this fixture	CTX-02,CTX-04,CTX-07,CTX-08,PLY-01,OBS-04,OBS-05,OBS-07	src/scene/campaign_checkpoint.h	Standalone synthetic flight only; no fabricated stock SaveIdentity or zero campaign total for real mine; no map or preview publication.
+Recipe	start,ship_parameters,radius,collision,gun_points,weapon_definitions,robot_placements,pickup_placements,appearance_duration,appearance_sound,capabilities	CONTEXT	immutable typed recipe	CTX-03,CTX-04,CTX-05,CTX-06,PLY-04,OBJ-01,WPN-04,AI-02,HUD-05	tests/flight_continuation_tests.cpp	Construct independently from fixture and identify exact revision/parameters; no mutable geometry/definition edits; P differs in fixed placements.
+FlightCheckpoint	segments,difficulty,auto_level,debris_limit,animated_pickups	BASIS	3; 2; false; 15; false	CTX-05,OBJ-07	src/core/flight_checkpoint.h	Match fresh Run; check as construction data, not editable live fields.
+FlightCheckpoint	entry	ANCHOR	PlayerResources	PLY-01	src/core/flight_checkpoint.h	Entire entry record specified below; immutable for an admitted recipe; never synthesize from live pilot.
+FlightCheckpoint	pilot	PATCH	PlayerResources	PLY-01,PLY-02,PLY-03,PLY-06	src/core/flight_checkpoint.h	Sparse exact live replacements against entry-derived baseline; domains below.
+FlightCheckpoint	ship	PATCH	FlightState	PLY-04	src/core/flight_checkpoint.h	Exact fixed pose and velocities; no normalization.
+FlightCheckpoint	ticks	ANCHOR	u64; 1..40 in first trial	TIME-01,TIME-03	src/core/flight_simulation.h	Native bound 0<t<max_ticks; independent of wall time; do not broaden trial beyond qualified horizon.
+FlightCheckpoint	remainder	ANCHOR	u64; 0..999999999	TIME-04	src/core/flight_checkpoint.cpp	Scaled ns*60 residual, not elapsed loading time.
+FlightCheckpoint	pitch	PATCH	fix; -546..546	TIME-04	src/core/flight_checkpoint.cpp	Signed ramp, not an angle; native longest_step=1093, integer half.
+FlightCheckpoint	heading	PATCH	fix; -1093..1093	TIME-04	src/core/flight_checkpoint.cpp	Signed ramp, retained before the next control.
+FlightCheckpoint	cruise	PATCH	i32; 0..100	TIME-04	src/core/flight_checkpoint.cpp	Percent; preserve exact zero.
+FlightCheckpoint	fire,secondary,flare	PATCH	bool	TIME-04,WPN-01	src/core/flight_checkpoint.cpp	Buffered taps may exist after a zero-tick host call; do not consume while writing.
+FlightCheckpoint	drops	FIXED	u32; 0	TIME-04,WPN-06	src/core/flight_checkpoint.cpp	Native admits up to secondary_capacity[2]=10 but this recipe has no Proximity.
+FlightCheckpoint	doors,triggers,effects	FIXED	absent option	WALL-01,WALL-02,WALL-03,WALL-04,WALL-05,WALL-06,WALL-07,WALL-08,RCT-01,RCT-02,RCT-05	src/core/flight_checkpoint.cpp	Owners absent in Run; reject presence and any active wall/countdown state; do not map absence to an empty active owner.
+FlightCheckpoint	palette	PATCH	D1Flash	HUD-04,RNG-01	src/core/flight_checkpoint.h	Private member mapping below, not visible RGB only.
+FlightCheckpoint	launcher	PATCH	LauncherCheckpoint	OBJ-04,WPN-01,AI-01,RNG-01	src/core/flight_checkpoint.h	Exact nested duties below.
+FlightCheckpoint	feedback	PATCH	FeedbackCheckpoint	HUD-03,HUD-05	src/core/flight_checkpoint.h	Pending display/sound and cursor independent of score.
+FlightCheckpoint	items	PATCH	PickupCheckpoint	PLY-05,OBJ-01,FX-02,RNG-01	src/core/flight_checkpoint.h	Explicit removed placements, separately checked drop pool.
+Derived	flight_time,pickup_time	DERIVE	i64 ticks in 1/65536 s	TIME-03	src/core/flight_checkpoint.cpp	TimeAt(ticks), set BeginTick once; do not write two independent clocks.
+PlayerResources	energy,shields	PATCH	fix	PLY-01,PLY-03	src/core/d1_pickups.h	Raw signed 16.16; narrow A/P range 0..100one (no energy or shield pickup); reject outside rather than clamp; not a universal pilot bound.
+PlayerResources	flags	PATCH	u32 bitmask	PLY-01,PLY-03,OBS-04	src/core/d1_pickups.h	A=0; proposed P=0 or blue key bit 2; no unknown/cheat/timed/quad flags in this profile.
+PlayerResources	lives,hostages_on_board	FIXED	u8; 3,0	PLY-01,PLY-06,PLY-07	src/core/d1_pickups.h	No death/rescue; demand recipe values for entry and live, not inferred from score.
+PlayerResources	dead,ghost,endlevel	FIXED	bool false	PLY-07	src/core/d1_pickups.h	Each flag false at both boundaries.
+PlayerResources	inventory	PATCH	WeaponInventory	PLY-02	src/core/d1_inventory.h	Member domains below; same layout for entry and live, not raw memory.
+PlayerResources	cloak_time,invulnerable_time	FIXED	time64; 0	PLY-03,TIME-03	src/core/flight_checkpoint.cpp	Neither activated in A/P; dormant expired timestamps in broader profiles must not be collapsed.
+PlayerResources	signature	FIXED	u32; recipe entry	PLY-01,OBJ-02	src/core/d1_pickups.h	Match entry; no slot/generation inference.
+PlayerResources	total_kills	FIXED	u32; 0	PLY-01,PLY-06,AI-14	src/core/flight_checkpoint.cpp	No deaths; saturation rule belongs to normal live validation; do not add kills on restore.
+PlayerResources	score	PATCH	i32	PLY-01,PLY-06,HUD-03	src/core/d1_pickups.h	Exact total independent of popup; entry and live zero for A/P (no score-awarding pickup or kill).
+WeaponInventory	primary_flags,secondary_flags,laser_level	FIXED	u8; 1,3,0	PLY-02,WPN-04	src/core/d1_inventory.h	A/P unchanged; support only Laser L1, Concussion and Homing ownership.
+WeaponInventory	primary_ammo	FIXED	u16[5]; all zero	PLY-02	src/core/d1_inventory.h	No Vulcan; preserve five positions; no generic ammo limit claim.
+WeaponInventory	secondary_ammo	PATCH	u16[5]; capacities 20,10,10,5,5	PLY-02,WPN-01	src/core/d1_inventory.h	Entry [6,2,0,0,0]; Run consumes Homing; inactive slots zero, verify ownership and fixture trace.
+WeaponInventory	primary	FIXED	u8; 0	PLY-02	src/core/d1_inventory.h	Laser selected; immutable within first trace.
+WeaponInventory	secondary	PATCH	u8; 0 or 1	PLY-02	src/core/flight_checkpoint.cpp	Owned and available; an empty selected slot is allowed; do not auto-switch in decoder.
+FlightState	position,velocity,rotational_velocity	PATCH	vec3fix	PLY-04,OBJ-03	src/core/flight_physics.h	Position world units; velocity world units/s; angular velocity native fixed rate; exact components, pose in room.
+FlightState	orientation	PATCH	mat3fix (right/up/forward)	PLY-04,OBJ-03	src/core/flight_physics.h	Do not transpose, float-convert or orthonormalize; owner validation checks axis ranges/length and FixOrientation validity.
+FlightState	turnroll	PATCH	i16 angle (65536/turn)	PLY-04,OBJ-03	src/core/flight_physics.h	Signed wrapped angle, not fixed seconds.
+FlightState	segment	PATCH	room 0..2	PLY-04,OBJ-03	src/core/flight_physics.h	Typed geometry reference; Contains(position,segment).
+LauncherCheckpoint	level_slots	BASIS	bounded index extent=2	OBJ-01,OBJ-04,WPN-05	src/core/flight_checkpoint.cpp	Slot 0 empty, slot 1 stationary target; trailing empty slots are phase input; no compacting.
+LauncherCheckpoint	clock	PATCH	LaserClock	WPN-01	src/core/flight_checkpoint.h	Independent next/last, do not recalculate from held input.
+LauncherCheckpoint	next_flare,next_missile	PATCH	time64	WPN-01,WPN-02	src/core/flight_checkpoint.h	Absolute native clock, keep expired values; compare first blocked and allowed consumer.
+LauncherCheckpoint	offset	PATCH	fix	WPN-02,RNG-01	src/core/flight_checkpoint.cpp	Exact previous laser offset; secondary uses it; no redraw from seed.
+LauncherCheckpoint	primary,secondary	DERIVE	u32; from pilot.inventory.primary/secondary	PLY-02,WPN-01	src/core/flight_checkpoint.cpp	One authority; verify captured duplicates agree, reconstruct echoes before native validation.
+LauncherCheckpoint	side_port,frame	ANCHOR	u32	WPN-02,TIME-02	src/core/flight_checkpoint.cpp	Alternating port and independent weapon phase retained; do not infer from ticks or live count.
+LauncherCheckpoint	spread_horizontal,proximity,smart,mega	FIXED	bool false	WPN-02,WPN-06,WPN-07,CTX-05	src/core/flight_checkpoint.cpp	No such definitions/plane in A/P; reject true.
+LauncherCheckpoint	shot_sequence,pending_warning	ANCHOR	u64	OBJ-02,OBJ-04,AI-10,WPN-04	src/core/flight_checkpoint.cpp	Warning <= frontier; sequence 0 is no shot; historical warning need not refer to a currently live bolt.
+LauncherCheckpoint	weapon_random,pursuit_random,item_random,offspring_random,path_random,robot_random,claw_random,alert_random	ANCHOR	u32	RNG-01,AI-04,AI-07,WPN-04	src/core/flight_checkpoint.cpp	Eight distinct stream words; even dormant; zero is legitimate integer not replacement seed.
+LauncherCheckpoint	cloak	PATCH	CloakCheckpoint	AI-08,AI-09,RNG-01	src/core/flight_checkpoint.h	Inactive search and separate word, no fabricated estimates.
+LauncherCheckpoint	agitation	PATCH	u32; 0..100	AI-01	src/core/flight_checkpoint.cpp	Exact; no resetting between reads.
+LauncherCheckpoint	robot_fire	BASIS	bool recipe true	CTX-05,AI-01	src/core/robot_checkpoint.cpp	Native ValidateCombat requires matching control mode.
+LauncherCheckpoint	pending_alerts	PATCH	u32; 0..64	AI-07	src/core/robot_checkpoint.cpp	Submission count, not number of rooms; zero iff alerts empty.
+LauncherCheckpoint	alerts	ORDER	ordered Alert records; unique ascending room	AI-07	src/core/robot_checkpoint.cpp	Native room urgency projection; no fabricated event list.
+LauncherCheckpoint	muzzle_lights	PATCH	MuzzleLight[8]	OBJ-09,AI-05,HUD-05	src/core/robot_checkpoint.cpp	Fixed 8 entries; every typed member, no stale bytes.
+LauncherCheckpoint	next_muzzle_light	PATCH	index 0..7	OBJ-04,AI-05	src/core/robot_checkpoint.cpp	Ring cursor independent of visible count.
+LauncherCheckpoint	bolts	ORDER	ordered LaserBolt records; length<=128	WPN-04,OBJ-04,OBJ-05	src/core/robot_checkpoint.cpp	All current records new relative to B; identity=(pilot,shot sequence), separate reusable slot; strictly increasing direct sequences.
+LauncherCheckpoint	impacts	FIXED	empty sequence	WPN-07,OBJ-06,FX-01	src/core/flight_checkpoint.cpp	Narrow no-impact checkpoint profile; if an impact is live use a later qualified profile; no silent drop.
+LauncherCheckpoint	fusion,reactor	FIXED	absent options	WPN-03,RCT-01,RCT-03,RCT-04	src/core/flight_checkpoint.cpp	Match absence of definitions/owners in Run.
+LauncherCheckpoint	free_slots	ORDER	ordered distinct pool IDs 0..255	OBJ-04,WPN-07	src/core/flight_checkpoint.cpp	Exactly complement of bolt/impact claims, with native order; 128+128 capacity, not 128.
+LauncherCheckpoint	targets	PATCH	one LevelRobot keyed by placed slot 1	OBJ-01,AI-02,AI-06	src/core/robot_checkpoint.cpp	Match placement descriptor before applying mutable members; no invented robot in empty slot 0.
+LauncherCheckpoint	bosses,generated,deaths	FIXED	empty sequences	AI-12,AI-13,AI-14,FAC-03,FAC-04,FX-01,FX-02,OBJ-08	src/core/robot_checkpoint.cpp	No bosses, generated identities or death phases permitted; do not convert to tombstones.
+LauncherCheckpoint	factories	FIXED	FactoryCheckpoint no stations	FAC-01,FAC-02,RNG-01	src/core/matcen_checkpoint.cpp	Explicit count, duration and stream below; no forming objects.
+LauncherCheckpoint	debris	FIXED	D1Debris no pieces	OBJ-07,FX-02,RNG-01	src/core/d1_death_effects.h	Empty and word matches pristine seed; adapter must explicitly inspect it.
+LauncherCheckpoint	rendered	ORDER	RenderedRobots	OBS-01,OBS-02,WPN-05,AI-10	src/core/d1_homing.h	Two independent observations; no new render on restore.
+LauncherCheckpoint	warning	PATCH	HomingWarning	HUD-01,HUD-02	src/core/d1_laser.h	Even during silence cadence advances; private fields below.
+LauncherCheckpoint	appearance	PATCH	PlayerAppearance	PLY-07,FX-01,HUD-05	src/core/d1_laser.h	Full typed record; expiry may keep segment set.
+LauncherCheckpoint	appearance_sound_pending	PATCH	bool	HUD-05	src/core/flight_checkpoint.cpp	True maps to recipe sound ID; false means already consumed/not queued; never replay launch report.
+LauncherCheckpoint	sounds	ORDER	CombatSound[] length<=128	HUD-05	src/core/flight_checkpoint.cpp	Native queue order and balance; only allowed actual cue sources; host device buffers excluded.
+LauncherCheckpoint	wall_sounds	FIXED	empty sequence	HUD-05,WALL-06	src/core/flight_checkpoint.cpp	No wall explosion owner.
+LaserClock	next,last	PATCH	time64	WPN-01,TIME-03	src/core/d1_laser.h	Two exact instants, no unsigned conversion, no rearm during load.
+CloakCheckpoint	random	ANCHOR	u32	RNG-01,AI-08	src/core/flight_checkpoint.cpp	Retain search stream even while inactive.
+CloakCheckpoint	active	FIXED	absent option	AI-08,AI-09	src/core/flight_checkpoint.cpp	No active eight-estimate search; stale internal inactive estimates not a logical record.
+MuzzleLight	position	PATCH	vec3fix	AI-05,OBJ-09	src/core/robot_checkpoint.cpp	Full record; when remaining>0 native Contains.
+MuzzleLight	segment	PATCH	room or -1	AI-05,OBJ-09	src/core/robot_checkpoint.cpp	Absent room sentinel only for inactive record in this profile.
+MuzzleLight	remaining	PATCH	fix; 0..21845	AI-05,OBJ-09	src/core/robot_checkpoint.cpp	Duration one/3 truncated; exact zero.
+Alert	room,strength	ORDER	room; named RobotAlert Shot/Wall/Contact/Hit	AI-07	src/core/robot_checkpoint.cpp	Unique ascending room; None omitted from room projection; pending count retained independently.
+LaserBolt	slot	NEW	pool ID 0..255	OBJ-02,OBJ-04,WPN-04	src/core/flight_checkpoint.cpp	Claim slot uniquely, never substitute shot ID.
+LaserBolt	pilot_shot	NEW	u64; 1..shot_sequence	OBJ-02,OBJ-04,WPN-04,AI-10	src/core/robot_checkpoint.cpp	Stable direct pilot-launch identity in this profile only; order strictly increasing; no Smart child/hostile identity scheme here.
+LaserBolt	weapon	NEW	named Laser/Concussion/Homing/Flare	WPN-04	src/core/d1_laser.h	Use semantic variant, not C++ enum ordinal; verify actual definition for level.
+LaserBolt	level	NEW	u32	WPN-04,PLY-02	src/core/robot_checkpoint.cpp	Laser level 0 in A/P; nonlaser Level 0; exact recipe definition.
+LaserBolt	position,velocity	NEW	vec3fix	OBJ-03,WPN-04	src/core/d1_laser.h	Current position + velocity, not derived from remaining life or firing history.
+LaserBolt	orientation	NEW	mat3fix	OBJ-03,WPN-04,WPN-05	src/core/d1_laser.h	Retain all nine raw components; no derived vector orientation.
+LaserBolt	segment	NEW	room 0..2	OBJ-03,WPN-04	src/core/robot_checkpoint.cpp	Contains position in receiving geometry.
+LaserBolt	life,radius,damage_multiplier,age,shields	NEW	fix	OBJ-03,WPN-04,WPN-06	src/core/robot_checkpoint.cpp	Life and age raw seconds, radius world units, multiplier dimensionless, shields raw strength; life>=0 including zero; definition and variant constraints, no guesses from current selection.
+LaserBolt	goal,tracking	NEW	optional placed robot slot 1	WPN-05,OBS-01	src/core/robot_checkpoint.cpp	Native -1 maps to none; initial goal and current lock independent; slot 0 invalid even in range.
+LaserBolt	last_hit	NEW	optional placed robot slot 1	WPN-06	src/core/robot_checkpoint.cpp	-1=none, -2=pilot not admitted on pilot bolts; not a current lock.
+LaserBolt	owner_robot	FIXED	pilot (native -1)	OBJ-02,WPN-04,WPN-06	src/core/robot_checkpoint.cpp	No robot or reactor projectiles; owner type distinct from none.
+LaserBolt	bouncing,silent	NEW	bool	WPN-06,WPN-04	src/core/d1_laser.h	Exact Boolean; native rule/actual weapon trace, no Smart fragments or Proximity.
+LaserBolt	pilot_distance	FIXED	fix; -1	HUD-01,WPN-05	src/core/d1_laser.h	No hostile Homing tracking pilot.
+LaserBolt	stuck_segment,stuck_side	NEW	room-or-none; side-or-none 0..5	WPN-08,OBJ-06	src/core/robot_checkpoint.cpp	Canonical native -1 per field; verify stationary flare/attachment and released side with life<=one/4; only valid geometry.
+LevelRobot	slot,segment,position,type,behavior,mounts,weapon,animated,movable	BASIS	exact placement descriptor	OBJ-01,AI-02,CTX-05	src/core/robot_checkpoint.cpp	Native validator matches all nine; fixed slot 1 and spawn room 2, immutable position not current motion.
+LevelRobot	shields	PATCH	fix; >=0 <= type.strength	AI-14,OBJ-03	src/core/robot_checkpoint.cpp	Zero still live; no killed hull in profile.
+LevelRobot	motion	PATCH	FlightState	OBJ-03,AI-02	src/core/robot_checkpoint.cpp	Current pose (not placement); native robot pose validator, stationary fixture.
+LevelRobot	awareness	PATCH	RobotAwareness	AI-02,AI-03,AI-06,AI-10,AI-11	src/core/robot_checkpoint.cpp	Keep whole typed logical record even when many fields equal B.
+LevelRobot	joints	PATCH	RobotJoints	AI-05,OBJ-09	src/core/robot_checkpoint.cpp	Exact typed logical values; no animation pointer.
+RobotAwareness	intent,pursuit	PATCH	named enum	AI-02,AI-11	src/core/robot_checkpoint.cpp	Idle..Evade and Direct/Follow/Still/OpenDoor; no unknown values.
+RobotAwareness	path	PATCH	RobotPath	AI-03,AI-04	src/core/robot_checkpoint.cpp	Ordered route record; no DOS shared path pool.
+RobotAwareness	goal_side	PATCH	i32; -1..5	AI-02,AI-03	src/core/robot_checkpoint.cpp	-1 no side; valid concrete side otherwise.
+RobotAwareness	visibility,previous_visibility	PATCH	i32; 0..2	AI-06,OBS-02	src/core/robot_checkpoint.cpp	Distinct current and remembered uncloaked observation.
+RobotAwareness	since_check	PATCH	fix; -1639..131072	AI-06	src/core/robot_checkpoint.cpp	Native longest_step=1093, lower=-3*1093/2 truncated toward zero.
+RobotAwareness	memory,alert	PATCH	fix; memory 0..8one, alert 0..3one	AI-06,AI-07	src/core/robot_checkpoint.cpp	Relative durations, not absolute times.
+RobotAwareness	last_seen	PATCH	vec3fix	AI-09	src/core/robot_checkpoint.cpp	Exact belief; not necessarily present position.
+RobotAwareness	skip	PATCH	u32; 0..2	AI-11	src/core/robot_checkpoint.cpp	Skip decisions, not frame number.
+RobotAwareness	pursuing	PATCH	bool	AI-02	src/core/robot_checkpoint.cpp	Independent of intent enum.
+RobotAwareness	danger_shot	PATCH	u64; <=shot_sequence	AI-10	src/core/robot_checkpoint.cpp	0 none, historical shot identity may no longer be live; no lookup by free slot.
+RobotAwareness	next_fire	PATCH	fix; -8one-1093..max(skill.firing_wait,5one)	AI-06	src/core/robot_checkpoint.cpp	Relative timer; use receiving skill at difficulty 2.
+RobotAwareness	gun,rapid	PATCH	u32; gun<mounts or 0, rapid<max(1,burst)	AI-05,AI-06	src/core/robot_checkpoint.cpp	Fixture no guns; verify receiver skill.
+RobotAwareness	stimulus	PATCH	named RobotAlert None..Hit	AI-07	src/core/robot_checkpoint.cpp	Exact highest urgency, independent of pending room count.
+RobotPath	count,index,direction,submode	PATCH	i32; count 0..31; index 0..max(1,count)-1; direction ±1; submode -1/0/255	AI-03,AI-04	src/core/robot_checkpoint.cpp	Preserve count/cursor including explicit empty; no index reconstruction.
+RobotPath	segments,points	ORDER	i32[31],vec3fix[31]	AI-03,AI-04	src/core/d1_robot_ai.h	Active prefix rooms valid; keep typed full arrays provisionally against B; no raw padding and no claim inactive tail derivation yet.
+RobotJoints	angles,goals,rates	PATCH	i16[10][3] native angle/rate	AI-05,OBJ-09	src/core/d1_robot_joints.h	10 model parts, pitch/bank/heading; keep actual values even if not animated.
+RobotJoints	current,goal	PATCH	named RobotAction Rest..Recoil	AI-05	src/core/robot_checkpoint.cpp	Separate current/goal.
+D1Flash	palette_	PATCH	i32[3]; each -30..30	HUD-04,RNG-01	src/core/d1_flash.h	Underlying combat tint, not visible composite.
+D1Flash	mixed_	PATCH	optional i32[3]; each -30..30	HUD-04	src/core/d1_flash.h	Absent distinct from equal-to-palette or all-zero mixed color.
+D1Flash	pickup_random_	ANCHOR	u32	RNG-01,HUD-04	src/core/d1_flash.h	Independent pickup fade stream.
+D1Flash	pending_fusion_draw_	FIXED	bool false	HUD-04,RNG-01,WPN-03	src/core/d1_explosion.cpp	Completed boundary after FinishFade; assert false explicitly before omission, no mid-fade capture.
+RenderedRobots	objects_,count_	ORDER	active list length<=50 of placed robot IDs	OBS-01,WPN-05	src/core/d1_homing.h	Count derived from active prefix; preserve duplicate/order; inactive array cells not logical state.
+RenderedRobots	drawn_	ORDER	unique ordered placed robot IDs	OBS-02,AI-10	src/core/d1_homing.h	Full first-seen observations; candidate prefix members belong to drawn list; never derive full list from truncated candidates.
+HomingWarning	distance_	FIXED	fix; -1	HUD-01	src/core/d1_homing.cpp	No hostile shots; no incoming target.
+HomingWarning	elapsed_	PATCH	fix; 0..65536	HUD-02	src/core/d1_homing.cpp	Advances on quiet ticks and saturates; preserve even with no threat.
+HomingWarning	pending_	FIXED	bool false	HUD-02,HUD-05	src/core/d1_homing.cpp	No threat; fixture never schedules beep.
+PlayerAppearance	position	PATCH	vec3fix	PLY-07,HUD-05	src/core/d1_laser.cpp	Creation position, not current ship pose.
+PlayerAppearance	remaining,left,right	PATCH	fix; remaining 0..one, pan 0..one	HUD-05	src/core/d1_laser.cpp	One-second fixture duration; stereo at creation, not current camera.
+PlayerAppearance	segment	PATCH	room or -1	PLY-07,HUD-05	src/core/d1_laser.cpp	Expiry retains room to prevent re-arming.
+CombatSound	id,segment	PATCH	i32; sample id >=0, room or -1	HUD-05	src/core/d1_laser.h	Validate actual allowed definition/cue source; no arbitrary sound replay.
+CombatSound	position	PATCH	vec3fix	HUD-05	src/core/d1_laser.h	Stored source position; nonspatial sentinel separate.
+CombatSound	left,right	PATCH	fix; 0..one	HUD-05	src/core/d1_laser.h	Exact queued balance; runtime device preferences not serialized.
+CombatSound	cue	PATCH	named CombatCue	HUD-05	src/core/d1_laser.h	Only fixture-reachable cause; retain cause even when sample IDs coincide.
+FeedbackCheckpoint	added	PATCH	i32	HUD-03,PLY-06	src/core/flight_checkpoint.cpp	Popup amount, not award; nonzero requires remaining score time.
+FeedbackCheckpoint	score_time,message_time	PATCH	fix; 0..4one and 0..3one	HUD-03	src/core/flight_checkpoint.cpp	Exact remaining timers.
+FeedbackCheckpoint	messages	ORDER	PickupResult[] length<=3	HUD-03	src/core/flight_checkpoint.cpp	Read ordered pending visible lines without granting pickup.
+FeedbackCheckpoint	sounds	ORDER	nonnegative i32 IDs	HUD-05	src/core/flight_checkpoint.cpp	Undelivered pickup cues; use profile bound before allocation.
+FeedbackCheckpoint	selections	ORDER	SelectionSound[] length<=350	HUD-03,HUD-05	src/core/flight_checkpoint.cpp	Ordered independently; cap and validate each.
+PickupResult	id,used,value,kind	PATCH	u32,bool,i32,named PickupKind	HUD-03	src/core/d1_inventory.h	Powerup supported ID, other native messages id<5; actual profile source.
+SelectionSound	id,restart	PATCH	i32 153..156,bool	HUD-05	src/core/d1_pickups.h	Restart bit not a repeat count.
+PickupCheckpoint	placed	BASIS	extent A=0; proposed P=2	PLY-05,OBJ-01	src/core/drop_checkpoint.cpp	Fixed definitions; pickup namespace distinct from robot prefix and bolts.
+PickupCheckpoint	removed	LIFE	ordered Removed[]	PLY-05,OBJ-01,OBJ-02	src/core/drop_checkpoint.cpp	A empty; P one actual collected active blue key; second placement remains baseline; strict ascending unique slot.
+PickupCheckpoint	last_rescue	FIXED	absent option	PLY-05,PLY-06	src/core/flight_checkpoint.cpp	No hostage; absence not timestamp zero.
+PickupCheckpoint	slots,live	FIXED	drop extent 0 and empty sequence	PLY-05,FX-02,OBJ-01	src/core/drop_checkpoint.cpp	No dynamic drops; unused holes not inferred if future profile admits pool.
+PickupCheckpoint	equipment_random	ANCHOR	u32	RNG-01,FX-02	src/core/drop_checkpoint.cpp	Separate equipment scatter word.
+Removed	slot,kind,id	LIFE	placed index; Powerup; recipe ID	PLY-05,OBJ-02	src/core/drop_checkpoint.cpp	Match original active placement; P blue-key ID4 only for collected slot 0; no simulated collection on restoration.
+FactoryCheckpoint	count,duration,changed	FIXED	0,0,empty	FAC-01,FAC-02	src/core/matcen_checkpoint.cpp	No stations or changes; duration matches receiving recipe (not guessed).
+FactoryCheckpoint	random	ANCHOR	u32	RNG-01,FAC-02	src/core/matcen_checkpoint.cpp	Independent generator random word even without station.
+D1Debris	debris_,random_	FIXED	empty sequence; seed 1	OBJ-07,FX-02,RNG-01	src/core/d1_death_effects.h	No breakup, inspect actual state; if different reject this profile.
+DeferredNative	lava_random_,last_lava_hiss_	GATE	u32,time64	RNG-01,HUD-05,FX-04	src/core/d1_robot_contact.cpp	A/P no wall adapter; source omission tracked Win64 #307; forbid damaging wall contact, not generic omission.
+External	secondary_launch_report,observers,host_input,device_audio,render_cache	OUTSIDE	no logical authority	TIME-05,OBJ-10,OBS-06,OBS-07,HUD-05	tests/flight_continuation_tests.cpp	No outgoing report replay; no GPU/OS state or capture-side rendering; pending logical events retained in owners above.
+Derived	used_slots,bodies	DERIVE	count and collision projection	OBJ-01,OBJ-03,OBJ-04,OBJ-05	src/core/flight_checkpoint.cpp	Rebuild occupancy count from bolts plus impacts, install ordered free tail; native RestoreCombat reconstructs hull from recipe and logical robot state.
+Derived	pilot_radius	DERIVE	fix from recipe radius	PLY-04,OBJ-05	src/core/d1_robot_contact.cpp	MoveRobots assigns it before later eligible consumers; no hostile shots or reactor in this profile; qualify read order before extending.
+DeferredNative	death_state,failed_escape,exit_motion,pending_births,pending_item_drops,pending_kills,matcen_audio	GATE	no active state or history in A/P	PLY-07,FX-03,AI-14,FAC-03,FAC-04,RCT-05,FX-02,HUD-05	src/core/d1_laser.h	Profile-specific absence/pristine owner predicate; not a claim these are all irrelevant for general saves; no report may be accidentally executed on load.

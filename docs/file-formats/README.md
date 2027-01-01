@@ -145,3 +145,5 @@ Descriptions based on reproducible observations and source references, not redis
 
   - [Research addendum to PR #368 (German)](../research/appendices/D1_LOGICAL_DIFF_CLASSIFICATION.md) — basis, nine storage classes, consequences for the editor and next field-contract gate.
   - [Verifier reproduction guide](../../modern/tools/D1_LOGICAL_DIFF_CLASSIFICATION.md) — commands, observed results and scope limits.
+
+- [D1 three-room logical field contract](D1_THREE_ROOM_FIELD_CONTRACT.md) — a narrow source-reviewed field contract for the existing synthetic flight A and a proposed separate pickup variant P, with explicit admission gates, member domains, independent identity spaces, ordered pool, private-state adapters and first disk acceptance lanes. [150-clause TSV](D1_THREE_ROOM_FIELDS.tsv) · [research addendum](../research/appendices/D1_THREE_ROOM_FIELD_CONTRACT.md) · [verifier guide](../../modern/tools/D1_THREE_ROOM_FIELD_CONTRACT.md). Not an implemented codec or general save/editor admission.
