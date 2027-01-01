@@ -120,7 +120,7 @@ def rejected(label, fn):
     raise ValueError("unexpected acceptance: "+label)
 
 
-def controls(profile, directory, basis, objects, archives):
+def controls(profile, directory, basis, objects, archives, observe=None):
     anchor = "first"
     valid = archives[anchor]
     d = objects[anchor]
@@ -131,6 +131,8 @@ def controls(profile, directory, basis, objects, archives):
         nonlocal count
         rejected(label, lambda: reader.decode_bytes(data, check_basis, profile, expect))
         count += 1
+        if observe is not None:
+            observe(label, data, expect, None)
 
     def invalid_delta(label, change):
         altered = copy.deepcopy(d)
@@ -190,14 +192,20 @@ def controls(profile, directory, basis, objects, archives):
     current = reader.decode_bytes(valid,basis,profile,anchor)
     energy=current[1]["flight.pilot.energy"][1]
     changed["set"]["flight.pilot.energy"]=["i32",energy-1]
-    altered=reader.decode_bytes(archive_bytes(profile,anchor,b,canonical(changed)),basis,profile,anchor)
+    changed_bytes=archive_bytes(profile,anchor,b,canonical(changed))
+    altered=reader.decode_bytes(changed_bytes,basis,profile,anchor)
     v.require(altered != current, "legal difference not detected")
+    if observe is not None:
+        observe("energy difference", changed_bytes, anchor, altered[1])
 
     reordered=copy.deepcopy(d)
     pool=reordered["replace"]["launcher.free_slots"]
     pool["0"],pool["1"]=pool["1"],pool["0"]
-    reordered_state=reader.decode_bytes(archive_bytes(profile,anchor,b,canonical(reordered)),basis,profile,anchor)
+    reordered_bytes=archive_bytes(profile,anchor,b,canonical(reordered))
+    reordered_state=reader.decode_bytes(reordered_bytes,basis,profile,anchor)
     v.require(reordered_state != current,"legal pool ordering difference not detected")
+    if observe is not None:
+        observe("pool order difference", reordered_bytes, anchor, reordered_state[1])
 
     # Actual staged failures against an existing valid slot.
     slot = directory/"transaction-trial.zip"

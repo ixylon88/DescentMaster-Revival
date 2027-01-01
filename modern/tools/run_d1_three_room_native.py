@@ -89,10 +89,12 @@ def main():
     parser.add_argument("--profile", choices=("A","P","both"), default="A")
     parser.add_argument("--reconstruct", action="store_true", help="independently rebuild logical A/P authorities and restore them natively")
     parser.add_argument("--disk", action="store_true", help="restore only from the independently read committed research ZIPs")
+    parser.add_argument("--disk-input", type=Path, help="directory with independently encoded disk-A and disk-P; no Python encoding")
     args = parser.parse_args()
     require(1 <= args.jobs <= 16, "jobs must be 1..16")
     require(not args.reconstruct or args.profile=="both","reconstruction requires paired A/P")
     require(not args.disk or args.reconstruct, "disk requires --reconstruct and paired A/P")
+    require(args.disk_input is None or args.disk, "external disk input requires --disk")
     src = args.win64.resolve()
     out = args.output.resolve()
     require(not out.exists(), "output directory already exists")
@@ -110,7 +112,7 @@ def main():
     metadata = {
         "native_commit": native["commit"],
         "profiles": args.profile,
-        "reconstruction": args.reconstruct, "research_disk": args.disk, "native_source_files": len(native["files"]),
+        "reconstruction": args.reconstruct, "research_disk": args.disk, "external_disk": args.disk_input is not None, "native_source_files": len(native["files"]),
         "research_input_commit": manifest["research"]["commit"],
         "compiler_version": subprocess.check_output([compiler,"--version"],text=True).splitlines()[0],
         "build_flags": ["-std=c++20","-O0","-g0","-ffunction-sections","-fdata-sections"],
@@ -188,11 +190,28 @@ def main():
                 authority=out/f"authority-{profile}.tsv"
                 if args.disk:
                     disk_dir=out/f"disk-{profile}"
-                    with (out/f"disk-write-{profile}.log").open("w",encoding="utf-8") as log:
-                        result=run_command([sys.executable,str(tools_dir/"write_d1_research_save.py"),
-                                            "--profile",profile,"--projection",str(out/capture),"--output",str(disk_dir)],
-                                           stdout=log,stderr=subprocess.STDOUT,text=True,timeout=120)
-                    require(result.returncode==0,f"staged disk write {profile} failed")
+                    if args.disk_input is not None:
+                        # Accept only the named neutral research archives and
+                        # basis. No Python writer or prior authority input.
+                        source=args.disk_input.resolve()/f"disk-{profile}"
+                        disk_dir.mkdir()
+                        names=sorted(p.name for p in source.glob("*.d1research.zip"))
+                        require(len(names)==(41 if profile=="A" else 42),"external disk file count")
+                        for name in ["basis.tsv",*names]:
+                            with (source/name).open("rb") as f:
+                                data=f.read(512*1024+1)
+                            require(len(data)<=512*1024,"external disk limit")
+                            (disk_dir/name).write_bytes(data)
+                            with (source/name).open("rb") as f:
+                                require(f.read(512*1024+1)==(disk_dir/name).read_bytes(),"external input changed")
+                        (out/f"disk-write-{profile}.log").write_text(
+                            f"EXTERNAL DISK INPUT {profile}: {len(names)} files copied without encoding\n",encoding="ascii")
+                    else:
+                        with (out/f"disk-write-{profile}.log").open("w",encoding="utf-8") as log:
+                            result=run_command([sys.executable,str(tools_dir/"write_d1_research_save.py"),
+                                                "--profile",profile,"--projection",str(out/capture),"--output",str(disk_dir)],
+                                               stdout=log,stderr=subprocess.STDOUT,text=True,timeout=120)
+                        require(result.returncode==0,f"staged disk write {profile} failed")
                     # Different process; reader gets the registered unplayed
                     # basis and committed archive paths only, no played trace.
                     with (out/f"disk-read-{profile}.log").open("w",encoding="utf-8") as log:
@@ -230,7 +249,8 @@ def main():
                     "disk tool changed during run: "+name)
         metadata["disk_sha256"] = {p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
             for profile in ("A","P") for p in sorted((out/f"disk-{profile}").iterdir()) if p.is_file()}
-    metadata["status"]=("disk write/read, native reconstruction and independent output checks completed" if args.disk
+    metadata["status"]=("external disk input, independent read, native reconstruction and readback completed" if args.disk_input is not None
+                        else "disk write/read, native reconstruction and independent output checks completed" if args.disk
                         else "native extraction and requested restoration completed; independent output check required")
     meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
     print("NATIVE PROJECTION COMPLETE",flush=True)

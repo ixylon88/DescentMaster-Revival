@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="535" viewBox="0 0 1160 535" role="img" aria-labelledby="title desc">
+ <title id="title">Unabhängige DIFF-Codecs im Kreuzvergleich</title>
+ <desc id="desc">Zwei eigenständige Schreiber erzeugen Dateien aus neutraler Autorität. Der jeweils andere Leser rekonstruiert diese. Beide Dateipaare und alle Feldwerte stimmen überein. C++-Dateien werden im nativen Prüfharness fortgesetzt.</desc>
+ <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#466078"/></marker></defs>
+ <rect width="1160" height="535" rx="20" fill="#f8fafc"/>
+ <g font-family="DejaVu Sans,sans-serif" fill="#162c43" text-anchor="middle">
+  <text x="580" y="46" font-size="26" font-weight="bold">Zwei Implementierungen – eine logische Autorität</text>
+  <g stroke="#8ba1b5" stroke-width="1.5">
+   <rect x="28" y="160" width="210" height="105" rx="12" fill="#e7edf3"/>
+   <rect x="295" y="86" width="210" height="94" rx="12" fill="#e0edff"/>
+   <rect x="295" y="244" width="210" height="94" rx="12" fill="#e0edff"/>
+   <rect x="559" y="86" width="210" height="94" rx="12" fill="#fff1cd"/>
+   <rect x="559" y="244" width="210" height="94" rx="12" fill="#fff1cd"/>
+   <rect x="824" y="86" width="308" height="94" rx="12" fill="#e1f4e8"/>
+   <rect x="824" y="244" width="308" height="94" rx="12" fill="#e1f4e8"/>
+   <rect x="295" y="398" width="837" height="100" rx="12" fill="#e1f4e8"/>
+  </g>
+  <g stroke="#466078" stroke-width="2.4" marker-end="url(#arrow)" fill="none">
+   <path d="M238 197H266V133H293"/><path d="M238 228H266V291H293"/>
+   <path d="M505 133H557"/><path d="M505 291H557"/>
+   <path d="M769 133H822"/><path d="M769 291H822"/>
+   <path d="M978 338V396"/>
+  </g>
+  <g font-size="17">
+   <text x="133" y="193" font-weight="bold">Neutrale Basis B</text>
+   <text x="133" y="218">+ Autorität R</text><text x="133" y="241" font-size="14">dieselben Testdaten</text>
+   <text x="400" y="121" font-weight="bold">Python-Schreiber</text><text x="400" y="151">eigene DIFF-Bildung</text>
+   <text x="400" y="279" font-weight="bold">C++-Schreiber</text><text x="400" y="309">eigene DIFF-Bildung</text>
+   <text x="664" y="121" font-weight="bold">83 ZIP-Dateien</text><text x="664" y="151">Python → C++</text>
+   <text x="664" y="279" font-weight="bold">83 ZIP-Dateien</text><text x="664" y="309">C++ → Python</text>
+   <text x="978" y="121" font-weight="bold">C++-Leser</text><text x="978" y="151">R exakt rekonstruiert</text>
+   <text x="978" y="279" font-weight="bold">Python-Leser</text><text x="978" y="309">R exakt rekonstruiert</text>
+   <text x="664" y="216" font-weight="bold" font-size="15">83 Dateipaare byteidentisch</text>
+   <text x="714" y="430" font-weight="bold">Nativer Prüfharness: 83 Restores · 1.764 Zustandsvergleiche</text>
+   <text x="714" y="459">120 ungültige Archive abgelehnt · 6 gültige Abweichungen unterschieden</text>
+   <text x="714" y="481" font-size="14">Forschungszustand; keine Produktions- oder Editor-Schreibfreigabe</text>
+  </g>
+ </g>
+</svg>
