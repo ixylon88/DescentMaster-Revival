@@ -5308,3 +5308,32 @@ gameplay conclusions are tested by this structural checker. GitHub CI is
 separate. The explanatory SVG can be visually checked with
 Inkscape, e.g.
 `inkscape docs/research/figures/d1-runtime-completion.svg --export-filename=/tmp/d1-runtime-completion.png`.
+
+### D1 1.5a and native DIFF acceptance catalog check
+
+Python 3.12.16 standard library; from repository root:
+
+```sh
+python3 modern/tools/verify_d1_acceptance.py --self-test
+# Optional: include pinned independent source snapshots:
+python3 modern/tools/verify_d1_acceptance.py --win64 /path/to/Win64-checkout --dos /path/to/patch15a-checkout --self-test
+```
+
+[Patch catalog](../../docs/file-formats/D1_PATCH15A_ACCEPTANCE.md),
+[native catalog](../../docs/file-formats/D1_NATIVE_DIFF_ACCEPTANCE.md),
+[issue snapshot](../../docs/file-formats/D1_PATCH15A_ISSUE_INVENTORY.tsv),
+[source pins](d1_acceptance_pins.json). The snapshot was obtained by
+listing DOS issues with state=all, per_page=100, pages 1 and 2, omitting
+pull requests and issues without the bug label, and recording only number,
+state, routing group and title. It is not a live synchronization tool.
+The checker reuses the completion-matrix table and pin helpers, verifies
+exact issue membership and group counts, ten patch cases, five file
+cases, eleven disk gates, all 15 W families, five disk lanes, local links
+and documentary source Git blob identities. Optional checkouts must
+match the pinned historical versions. Actual local result:
+`ACCEPTANCE CATALOG PASS 121 issues / 12 groups, 10 patch cases, 5 file cases, 11 disk gates, 15 witness families, 5 disk lanes, 7 relative links, 10 research blobs; Win64 blobs: 4; DOS blobs: 1`.
+Eight negative tests OK (omitted/duplicate issue, wrong group/count/link,
+missing gate/family/lane). No DOS build, native disk I/O, game run,
+resource scan or compatibility proof is performed by this checker.
+The SVG visual check uses
+`inkscape docs/research/figures/d1-acceptance-gates.svg --export-filename=/tmp/d1-acceptance-gates.png`.

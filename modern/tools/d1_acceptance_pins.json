@@ -1,0 +1,32 @@
+{
+  "research": {
+    "commit": "fcc70304347a19c885101edc0a425d9167846e18",
+    "files": {
+      "docs/file-formats/D1_CONTINUATION_PROJECTIONS.md": "1977844179cbd1b6c586d1c6647e21919bc576b6",
+      "docs/file-formats/D1_CONTINUATION_PROTOCOL.md": "da9d4ae44b287203356826ea41f97af4aafbd609",
+      "docs/file-formats/D1_CONTROLLED_CLOCKS_AND_RESTORE.md": "dd5cc905e6b92ace955d3e403bbe3577751d9fbf",
+      "docs/file-formats/D1_I3_EXTERNAL_OBSERVATIONS.md": "16b7023fafccee0d96fa6461ca428beca815ab89",
+      "docs/file-formats/D1_I4_EXTERNAL_LIFECYCLES.md": "69d2e619a8b813e5e42d689ba9ec1d8a2a030742",
+      "docs/file-formats/D1_I5_NESTED_OBSERVATIONS.md": "630135e44ef0c1b26e56fbdda873b8566986ede6",
+      "docs/file-formats/D1_I6_BOUNDARY_COMPARISONS.md": "18d967c3b8ce0ccd993d84b8ffb3152d69186faa",
+      "docs/file-formats/D1_PERSISTENCE_CONSOLIDATION.md": "9206da237eceb17bddbdfa445780ca93abb3d91b",
+      "docs/file-formats/D1_PERSISTENCE_MATRIX.md": "46a6a623a0c2840e74f6959fb74e765ab8a11cff",
+      "docs/file-formats/D1_RUNTIME_COMPLETION_MATRIX.md": "c45bb2c909dca916b8066d4d2b239b35a943c268"
+    }
+  },
+  "win64": {
+    "commit": "f5be91e9302cc7b711e10be7facfbd93a47e1446",
+    "files": {
+      "docs/continuation.md": "84242f6619c5cc27d613f4a11f049175ac8804da",
+      "docs/dos-comparisons.md": "f829df7cfdc33b54782ad1386eae98d878829f45",
+      "docs/original-game-fixes.md": "487dfbe40e4dbe21762b0f07d7f6a76fa5e005e2",
+      "docs/savegames.md": "e85f1291067ac66d7935de543bbee2332ab4145f"
+    }
+  },
+  "dos": {
+    "commit": "eb75e1ff01e6b3b7f266c096edd20606cd6fbbe9",
+    "files": {
+      "docs/development.md": "6fa4f9e6412b0abaa187346fa706ec48c70281db"
+    }
+  }
+}

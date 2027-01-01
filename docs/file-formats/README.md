@@ -137,3 +137,6 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 I6 boundary comparisons](D1_I6_BOUNDARY_COMPARISONS.md) — 118 routes, observed signed-clock failures and surviving relative phases, slot and quota invariants, resource aliases, sound delivery and process RNG continuity; independently reviewed private evidence and DIFF requirements.
 
 - [D1 R/I runtime completion matrix](D1_RUNTIME_COMPLETION_MATRIX.md) — synthesis after #365: all 12 planned work packages and supplemental H/T, 34 evidence rows, nine historical defect crosswalks, 15 witness families, ten research backlog groups and project-specific acceptance gates. Not a blanket declaration of runtime parity or disk-save readiness.
+
+- [D1 DOS 1.5a patch and release acceptance](D1_PATCH15A_ACCEPTANCE.md) — ten scoped patch cases (nine new candidate fixes and existing grate regression), five separate file-failure cases, the [121-ticket cutoff inventory](D1_PATCH15A_ISSUE_INVENTORY.tsv) and explicit release decisions; no patch execution.
+- [D1 native logical-delta disk acceptance](D1_NATIVE_DIFF_ACCEPTANCE.md) — eleven staged gates, five independent disk trial lanes, fifteen first-consumer cases, independent editor and cost comparison; no new native schema or disk test execution.
