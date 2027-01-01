@@ -135,3 +135,5 @@ Descriptions based on reproducible observations and source references, not redis
 - [D1 I5 nested observations](D1_I5_NESTED_OBSERVATIONS.md) — actual nested sight and movement/trigger paths; runtime FVI-02, FVI-04 and FVI-07 omission; strict and lineage-qualified native comparisons.
 
 - [D1 I6 boundary comparisons](D1_I6_BOUNDARY_COMPARISONS.md) — 118 routes, observed signed-clock failures and surviving relative phases, slot and quota invariants, resource aliases, sound delivery and process RNG continuity; independently reviewed private evidence and DIFF requirements.
+
+- [D1 R/I runtime completion matrix](D1_RUNTIME_COMPLETION_MATRIX.md) — synthesis after #365: all 12 planned work packages and supplemental H/T, 34 evidence rows, nine historical defect crosswalks, 15 witness families, ten research backlog groups and project-specific acceptance gates. Not a blanket declaration of runtime parity or disk-save readiness.

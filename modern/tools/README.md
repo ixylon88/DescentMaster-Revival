@@ -5279,3 +5279,32 @@ Optional `--pig /private/game/DESCENT.PIG` also invokes the Sound and
 Random producer source checks; not run in this review. Producer native
 replays and raw PIG decoding are not re-executed by this wrapper.
 No emulation, executable, private asset or waveform export.
+
+### D1 R/I completion-matrix structural check
+
+From the repository root with Python 3.12.16 (standard library only):
+
+```sh
+python3 modern/tools/verify_d1_runtime_completion.py --self-test
+# Optional: also check a separate Win64 checkout at the reviewed commit.
+python3 modern/tools/verify_d1_runtime_completion.py --win64 /path/to/Win64-checkout --self-test
+```
+
+[Matrix](../../docs/file-formats/D1_RUNTIME_COMPLETION_MATRIX.md);
+[pins](d1_runtime_completion_pins.json). The verifier checks 34 required
+evidence rows with their tiers, nine DOS/Win64 crosswalks, 15 witness
+families, ten #301 checklist groups, relative link destinations and
+20 exact research source blob IDs (plus four Win64 documentary blobs
+with the optional argument). Blob IDs use Git's SHA-1 blob framing; the
+pinned commit IDs identify a historical review snapshot. For a later
+changed checkout, supply the matching reviewed document versions to
+recheck the snapshot, rather than silently updating a mismatch.
+Seven negative controls (removed/duplicate row, wrong tier, missing
+family, missing audit, broken link, incorrect pin) are required to fail
+their corresponding checks. Actual verification at the review cutoff:
+`MATRIX PASS 34 evidence rows, 9 defects, 15 witness families, 10 backlog groups, 20 relative links, 20 research blobs; 4 Win64 blobs`
+and seven unit tests OK. No private inputs, guest/native execution or
+gameplay conclusions are tested by this structural checker. GitHub CI is
+separate. The explanatory SVG can be visually checked with
+Inkscape, e.g.
+`inkscape docs/research/figures/d1-runtime-completion.svg --export-filename=/tmp/d1-runtime-completion.png`.
