@@ -32,6 +32,31 @@ def itinerary(profile):
     return anchors, keys
 
 
+def read_fields(stream):
+    """Read one bounded snapshot body; shared by the independent readback checker."""
+    rows = {}
+    while True:
+        line = stream.readline()
+        if line == "END\n":
+            break
+        parts = line.rstrip("\n").split("\t")
+        require(len(parts) == 4 and parts[0] == "F" and line.endswith("\n"), "field row")
+        _, field, typ, val = parts
+        require(re.fullmatch(r"[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*", field)
+                and field not in rows and len(rows) < 4096, f"invalid/duplicate field {field}")
+        if typ in BOUNDS:
+            require(re.fullmatch(r"0|-?[1-9][0-9]{0,19}", val), f"{field}: integer syntax")
+            val = int(val)
+            require(BOUNDS[typ][0] <= val <= BOUNDS[typ][1], f"{field}: width")
+        elif typ == "bool":
+            require(val in ("true", "false"), f"{field}: boolean syntax")
+            val = val == "true"
+        else:
+            require(typ in ("enum", "robot-ref", "owner") and re.fullmatch(r"[A-Za-z0-9:]+", val), f"{field}: type")
+        rows[field] = (typ, val)
+    return rows
+
+
 def parse(path, profile="A"):
     _, expected = itinerary(profile)
     require(path.stat().st_size <= 64 * 1024 * 1024, "projection too large")
@@ -47,26 +72,7 @@ def parse(path, profile="A"):
             require(len(parts) == 3 and parts[0] == "SNAP" and line.endswith("\n"), "snapshot header")
             key = tuple(parts[1:])
             require(key in expected and key not in result, f"unexpected or duplicate snapshot {key}")
-            rows = {}
-            while True:
-                line = stream.readline()
-                if line == "END\n":
-                    break
-                parts = line.rstrip("\n").split("\t")
-                require(len(parts) == 4 and parts[0] == "F" and line.endswith("\n"), "field row")
-                _, field, typ, val = parts
-                require(re.fullmatch(r"[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*", field)
-                        and field not in rows and len(rows) < 4096, f"invalid/duplicate field {field}")
-                if typ in BOUNDS:
-                    require(re.fullmatch(r"0|-?[1-9][0-9]{0,19}", val), f"{field}: integer syntax")
-                    val = int(val)
-                    require(BOUNDS[typ][0] <= val <= BOUNDS[typ][1], f"{field}: width")
-                elif typ == "bool":
-                    require(val in ("true", "false"), f"{field}: boolean syntax")
-                    val = val == "true"
-                else:
-                    require(typ in ("enum", "robot-ref", "owner") and re.fullmatch(r"[A-Za-z0-9:]+", val), f"{field}: type")
-                rows[field] = (typ, val)
+            rows = read_fields(stream)
             result[key] = rows
     require(result.keys() == expected, "missing snapshot")
     return result

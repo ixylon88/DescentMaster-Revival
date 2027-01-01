@@ -173,6 +173,8 @@ struct D1ResearchProjection {
     using Out=projection::Out;
     using FlightCheckpoint=descent::physics::FlightCheckpoint;
 
+    static FlightCheckpoint decode(const Run& recipient, const projection::Rows& input);
+
     static FlightCheckpoint fresh(const Run& r) {
         const auto& f=r.flight;
         Require(!f.ticks_ && !f.pending_ && !f.Finished() && !f.death_.Active(),
@@ -470,8 +472,12 @@ void native_projection(bool p) {
     std::cout<<"DONE\n";
 }
 } // namespace
+#include "d1_three_room_reconstruction.h"
 int main(int argc,char** argv) {
     try {
+        if (argc==3 && (std::string(argv[1])=="--reconstruct-A" || std::string(argv[1])=="--reconstruct-P")) {
+            reconstruction::run(argv[2],std::string(argv[1])=="--reconstruct-P"); return 0;
+        }
         if (argc==2 && std::string(argv[1])=="--existing-test") { TestFlightContinuation(); return 0; }
         const bool p=argc==2 && std::string(argv[1])=="--pickup";
         if (argc!=1 && !p) throw std::invalid_argument("unexpected native probe argument");
