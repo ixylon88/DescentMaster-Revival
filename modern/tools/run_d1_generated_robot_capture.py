@@ -12,7 +12,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win64-root",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
-    parser.add_argument("--scenario",choices=("release","lineage"),default="release")
+    parser.add_argument("--scenario",choices=("release","lineage","factory"),default="release")
     parser.add_argument("--compiler",default="g++")
     parser.add_argument("--jobs",type=int,default=6)
     args=parser.parse_args()
@@ -21,7 +21,8 @@ def main():
     require(not output.is_relative_to(root),"output outside checkout")
     output.mkdir()
     adapter=HERE/{"release":"d1_generated_robot_capture.cpp",
-                  "lineage":"d1_robot_lineage_capture.cpp"}[args.scenario]
+                  "lineage":"d1_robot_lineage_capture.cpp",
+                  "factory":"d1_factory_morph_capture.cpp"}[args.scenario]
     binary,deps,commit=build(root,output,args.compiler,args.jobs,adapter)
     result=subprocess.run([str(binary)],cwd=root,capture_output=True,text=True,timeout=300)
     (output/"observations.jsonl").write_text(result.stdout)
@@ -32,7 +33,7 @@ def main():
                 win64_commit=commit,source_blobs=deps,adapter_sha256=sha(adapter.read_bytes()),
                 observations_sha256=sha((output/"observations.jsonl").read_bytes()))
     (output/"native-run.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
-    label="GENERATED ROBOT" if args.scenario=="release" else "ROBOT LINEAGE"
+    label={"release":"GENERATED ROBOT","lineage":"ROBOT LINEAGE","factory":"FACTORY MORPH"}[args.scenario]
     print(f"{label} CAPTURE PASS: {len(deps)} pinned dependencies")
 
 

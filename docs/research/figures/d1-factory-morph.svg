@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="490" viewBox="0 0 1000 490">
+ <title>Fabrikproduktion: drei getrennte Grenzen und Morph-Hierarchie</title>
+ <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker></defs>
+ <rect width="1000" height="490" rx="14" fill="#fff"/>
+ <g font-family="sans-serif" fill="#17283c" font-size="16">
+ <text x="35" y="38" font-size="24" font-weight="bold">Fabrik: drei unabhängige Grenzen</text>
+ <g stroke="#64748b" stroke-width="1.5">
+ <rect x="35" y="62" width="290" height="80" rx="10" fill="#fef3c7"/>
+ <rect x="355" y="62" width="290" height="80" rx="10" fill="#fef3c7"/>
+ <rect x="675" y="62" width="290" height="80" rx="10" fill="#fef3c7"/>
+ <rect x="35" y="172" width="290" height="88" rx="10" fill="#e2e8f0"/>
+ <rect x="355" y="172" width="290" height="88" rx="10" fill="#e2e8f0"/>
+ <rect x="675" y="172" width="290" height="88" rx="10" fill="#dbeafe"/>
+ <g stroke="#334155" marker-end="url(#arrow)"><path d="M180 142V166"/><path d="M500 142V166"/><path d="M820 142V166"/></g>
+ </g>
+ <g text-anchor="middle">
+ <text x="180" y="90" font-weight="bold">Produktionsquote voll</text><text x="180" y="116">15 + Kills erreicht</text>
+ <text x="500" y="90" font-weight="bold">Objektbudget voll</text><text x="500" y="116">350 belegte Plätze</text>
+ <text x="820" y="90" font-weight="bold">Morph-Budget voll</text><text x="820" y="116">5 aktive Modelle</text>
+ <text x="180" y="198">Fabrik-Timer eingefroren</text><text x="180" y="222">Aktivierungszeit läuft weiter</text><text x="180" y="244">Kein Versuch verbraucht</text>
+ <text x="500" y="198">Versuch + Typ-RNG verbraucht</text><text x="500" y="222">Keine Geburt</text><text x="500" y="244">Keine logische ID</text>
+ <text x="820" y="198">Geburt findet statt</text><text x="820" y="222">Logische ID vergeben</text><text x="820" y="244">Kein laufender Morph</text>
+ </g>
+ <text x="35" y="306" font-size="21" font-weight="bold">Hierarchie eines tatsächlich materialisierten Roboters</text>
+ <g stroke="#64748b" stroke-width="1.5">
+ <rect x="35" y="329" width="290" height="110" rx="10" fill="#dbeafe"/>
+ <rect x="355" y="329" width="290" height="110" rx="10" fill="#dcfce7"/>
+ <rect x="675" y="329" width="290" height="110" rx="10" fill="#dcfce7"/>
+ <g stroke="#334155" marker-end="url(#arrow)"><path d="M325 384H349"/><path d="M645 384H669"/></g>
+ </g>
+ <g text-anchor="middle">
+ <text x="180" y="355" font-weight="bold">Tick 33: Geburt</text><text x="180" y="380">Wurzel wächst: ±65536</text><text x="180" y="404">Restzeit 21845</text><text x="180" y="426">Kind verborgen</text>
+ <text x="500" y="355" font-weight="bold">Tick 53: Kind wächst</text><text x="500" y="380">Wurzel fertig</text><text x="500" y="404">Kind y = 3279</text><text x="500" y="426">Restzeit 42597</text>
+ <text x="820" y="355" font-weight="bold">Tick 92: fertig</text><text x="820" y="380">Beide Teile vollständig</text><text x="820" y="404">Keine Morph-Liste mehr</text><text x="820" y="426">Roboter-ID bleibt</text>
+ </g>
+ <text x="35" y="470" font-size="14" fill="#475569">Kontrollierte Win64-Läufe; Rohwerte in 16.16-Festkommaarithmetik, keine Originalspiel-Assets.</text>
+ </g>
+</svg>
