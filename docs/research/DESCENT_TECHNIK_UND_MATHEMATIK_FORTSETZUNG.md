@@ -13666,3 +13666,27 @@ Sechs synthetische native Linux-Lanes am gepinnten Win64-#317-Baum: tatsächlich
 [PR #386](https://github.com/ixylon88/DescentMaster-Revival/pull/386) · [Forschungsanhang](appendices/D1_CAMPAIGN_CHAIN_RESEARCH.md) · [Formatvertrag](../file-formats/D1_CAMPAIGN_CHAIN_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_CAMPAIGN_CHAIN_RESEARCH.md).
 
 Fünf künstliche native Kampagnenketten am gepinnten Win64-#317-Baum mit 19 Minenbesuchen und 15 tatsächlichen Resultat-Transaktionen: Geheimlevel −1/−2/−3 verlassen zur normalen Folgemine, auch nach Tod bei −2; normaler Bypass, direkter Start in −2, Abschluss bei Level 27. Die tatsächliche Eintrittsübergabe der beiden Zweige bleibt getrennt von laufenden Pilotwerten und abgeschlossener Bilanz. Gleiche Minenbasis 11 kann nach 10 oder −1 unterschiedliche Punkte und Bilanz besitzen. Vier alternative, strukturell mögliche Vorgänger werden nativ akzeptiert, die Umkehr beim direkten Start wird abgelehnt; beobachtungsgebundener Reader lehnt Veränderungen der tatsächlich gemessenen Historie ab. Zusätzlicher kontrollierter Farb-/Waffenversuch: 47.000 vs 49.800 Eintrittspunkte, je zwei Geiseln, nur einer erhält bereits beim Kontakt Extraleben. Weißer Kampf-Farbblitz verbraucht im Win64-Kern beim Abklingen Waffen-RNG (reiner Pickup-Farbanteil separat); zweite Salve erhält 104857 vs 52428 festen Versatz, Reaktor fällt bei Tick 42 vs 43. Historisches DOS nutzt globale Zufallsziehungen auch für neutrale schnelle Paletten-Fades; kein Nachweis desselben DOS-Tick-Effekts, kein neuer historischer Fehler. 202 Compilerabhängigkeiten, 2016 gekoppelte Kampagnen-Ticks + 120 gekoppelte Farb-Ticks, 133 persistente Fragmente, 75 native und 1471 beobachtungsgebundene Ablehnungen, vier alternative Vorgänger und eine zusätzliche Umkehrverweigerung. 14 zusätzliche Palette-Restore-Schnitte. #385 vollständig erneut bestanden, Messdaten byteidentisch. [Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177), [#97](https://github.com/ixylon88/Descent-Win64/issues/97); keine Originalminen-/Windows-/DOS-Ausführung, produktive Schreibfreigabe oder native Disk-Aktivierung.
+
+### Abschlussmatrix der 86 Speichergruppen nach PR #386
+
+[Forschungsanhang](appendices/D1_INTEGRATION_MATRIX.md) ·
+[Integrationsmatrix](../file-formats/D1_INTEGRATION_MATRIX.md) ·
+[Reproduktion](../../modern/tools/D1_INTEGRATION_MATRIX.md).
+
+Die neun Speicherklassen bleiben unverändert. Die Matrix verbindet jede
+Gruppe mit dem nativen Besitzer, dem eng begrenzten Laufzeit- oder
+Projektionsbeleg, der persistenten Forschungsrepräsentation und dem
+nächsten Abnahmekriterium. 69 Gruppen haben einen begrenzten
+Folgekonsumenten-/Laufzeitvergleich, fünf eine Projektion oder
+Identitäts-/Werteprüfung, zwei hier nur den Vertrag; drei sind
+Phasengrenzen, sieben externe Zustände. 42 Gruppen berühren A/P-Klauseln,
+45 ein eingeschränktes Fragment (24 Überschneidungen).
+Keine Gruppe ist dadurch für eine produktive Datei freigegeben.
+Die vollständigen HOG/PIG-Prüfsummen, Basis, Regeln, Kandidatenprüfung
+und Transaktion bleiben Schreib-/Änderungsvoraussetzung. Der offene
+TRG-04-Fall ist ausgeschlossen; die geschlossenen Win64-Befunde
+bleiben als negative historische Evidenz sichtbar. Keine neue
+Laufzeitmessung, sondern gepinnte und reproduzierbar geprüfte
+Zusammenführung der bisherigen Arbeit.
+
+![Integrationsstand](figures/d1-integration-matrix.svg)

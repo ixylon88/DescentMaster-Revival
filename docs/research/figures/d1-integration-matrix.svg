@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430" role="img" aria-labelledby="title description">
+  <title id="title">86 Speichergruppen: drei unabhängige Dimensionen</title>
+  <desc id="description">Evidenz: 69 begrenzte Laufzeitvergleiche, 5 Projektionen, 2 Vertragsgruppen, 3 Phasengrenzen, 7 externe. Dateiforschung: 18 A/P, 24 beides, 21 Fragmente, 13 ohne qualifizierte Repräsentation, 10 außerhalb. Produkt: 76 gesperrt, 10 außerhalb.</desc>
+  <rect x="1" y="1" width="998" height="428" rx="14" fill="#ffffff" stroke="#bac5d2" stroke-width="2"/>
+  <g font-family="system-ui, sans-serif" fill="#182c46">
+    <text x="34" y="41" font-weight="700" font-size="23">Dieselben 86 Gruppen, drei verschiedene Fragen</text>
+    <text x="34" y="67" font-size="14">Jede Zeile summiert sich auf 86; die Messgrenze bleibt pro Gruppe erhalten.</text>
+    <text x="34" y="111" font-weight="700" font-size="17">Laufzeit und Projektion</text>
+    <g transform="translate(34 123)">
+      <rect width="748.6" height="36" rx="3" fill="#267a66"/>
+      <rect x="748.6" width="54.25" height="36" fill="#3676b5"/>
+      <rect x="802.85" width="21.7" height="36" fill="#e1ae4c"/>
+      <rect x="824.55" width="32.55" height="36" fill="#8969b2"/>
+      <rect x="857.1" width="75.9" height="36" rx="3" fill="#95a0ad"/>
+      <g fill="white" font-size="15" font-weight="700" text-anchor="middle">
+        <text x="374" y="23">69 R</text><text x="776" y="23">5</text><text x="841" y="23">3</text><text x="895" y="23">7</text>
+      </g>
+      <text x="813.7" y="23" font-size="12" font-weight="700" text-anchor="middle">2</text>
+    </g>
+    <text x="34" y="181" font-size="13">69 R: begrenzter Vergleich · 5 P: Projektion · 2 C: Vertrag · 3 G: Grenze · 7 X: extern</text>
+    <text x="34" y="222" font-weight="700" font-size="17">Persistente Forschungsrepräsentation</text>
+    <g transform="translate(34 234)">
+      <rect width="195.3" height="36" rx="3" fill="#3676b5"/>
+      <rect x="195.3" width="260.4" height="36" fill="#267a66"/>
+      <rect x="455.7" width="227.85" height="36" fill="#8969b2"/>
+      <rect x="683.55" width="141.05" height="36" fill="#e1ae4c"/>
+      <rect x="824.6" width="108.4" height="36" rx="3" fill="#95a0ad"/>
+      <g text-anchor="middle" fill="white" font-size="15" font-weight="700">
+        <text x="98" y="23">18 A/P</text><text x="325" y="23">24 beide</text><text x="570" y="23">21 Fragment</text><text x="879" y="23">10 außen</text>
+      </g>
+      <text x="754" y="23" text-anchor="middle" font-size="15" font-weight="700">13 ohne</text>
+    </g>
+    <text x="34" y="292" font-size="13">42 mit A/P-Anteil · 45 mit Fragmentanteil · keine allgemeine Decoder-Zulassung</text>
+    <text x="34" y="333" font-weight="700" font-size="17">Produktive Schreib- und Ladefreigabe</text>
+    <g transform="translate(34 345)">
+      <rect width="824.6" height="36" rx="3" fill="#a44d4e"/>
+      <rect x="824.6" width="108.4" height="36" rx="3" fill="#95a0ad"/>
+      <g fill="white" font-size="15" font-weight="700" text-anchor="middle">
+        <text x="412" y="23">76 gesperrt</text><text x="879" y="23">10 außen</text>
+      </g>
+    </g>
+    <text x="34" y="405" font-size="14" font-weight="600">0 produktiv zugelassen. Einzelbelege ersetzen weder Gesamtvalidierung noch Transaktion.</text>
+  </g>
+</svg>
