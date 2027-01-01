@@ -1,6 +1,6 @@
 {
   "win64": {
-    "commit": "4600b1a88740188acb4e1b3e795329be4f097592",
+    "commit": "9e5f9c170830d58f0566a850b975109b0a899019",
     "files": {
       "CMakeLists.txt": "e414f6edf4151ab55d88486574bd7df50ec0723f",
       "src/core/d1_acos_table.h": "33f290432ca90ae994f83d4fa9e25a5b5ece474d",
@@ -178,13 +178,14 @@
     ]
   },
   "research": {
-    "commit": "b7df2f6f047f40def0849285d2a2e3193e03f323",
+    "commit": "4996bc7977ec665bbdcd38489fd8d8004d3245fa",
     "files": {
       "docs/file-formats/D1_THREE_ROOM_FIELD_CONTRACT.md": "f8a9404511325cbc0a188ad61803235f344a7c56",
       "docs/file-formats/D1_THREE_ROOM_FIELDS.tsv": "672212e126ec4e3868adec9a8ce91610b464f8f6",
       "docs/file-formats/D1_THREE_ROOM_EVIDENCE.json": "574a79fce5d1ddc31753e34435f698217505f6ca",
       "docs/file-formats/D1_LOGICAL_DIFF_CLASSIFICATION.tsv": "5e65331ee4a86782d281d3a398fab6dca2a0417e",
-      "docs/file-formats/D1_THREE_ROOM_NATIVE_PROJECTION.md": "4fd9729d1e4432c8549a85a7ad75febc9933c1d4"
+      "docs/file-formats/D1_THREE_ROOM_NATIVE_PROJECTION.md": "4fd9729d1e4432c8549a85a7ad75febc9933c1d4",
+      "docs/file-formats/D1_THREE_ROOM_PICKUP_PROJECTION.md": "2358f8b7dccb11ff6cd4aaeacc0a528972aef4b0"
     }
   }
 }

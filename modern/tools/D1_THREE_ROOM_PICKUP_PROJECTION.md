@@ -83,3 +83,5 @@ python3 -m zipfile -t /tmp/Native-AP-Evidence.zip
 Redirect the independent verifier output to the named validation logs
 if retaining the archive. Optionally retain the historical field-table
 checker output as field-contract.log. Do not commit the ZIP.
+
+Follow-up: [actual native inverse from independently reconstructed authority](D1_THREE_ROOM_NATIVE_RECONSTRUCTION.md).

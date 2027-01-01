@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,8 +86,10 @@ def main():
     parser.add_argument("--compiler", default="g++")
     parser.add_argument("--jobs", default=4, type=int)
     parser.add_argument("--profile", choices=("A","P","both"), default="A")
+    parser.add_argument("--reconstruct", action="store_true", help="independently rebuild logical A/P authorities and restore them natively")
     args = parser.parse_args()
     require(1 <= args.jobs <= 16, "jobs must be 1..16")
+    require(not args.reconstruct or args.profile=="both","reconstruction requires paired A/P")
     src = args.win64.resolve()
     out = args.output.resolve()
     require(not out.exists(), "output directory already exists")
@@ -103,11 +106,14 @@ def main():
     out.mkdir(parents=True)
     metadata = {
         "native_commit": native["commit"],
-        "profiles": args.profile, "native_source_files": len(native["files"]),
+        "profiles": args.profile,
+        "reconstruction": args.reconstruct, "native_source_files": len(native["files"]),
         "research_input_commit": manifest["research"]["commit"],
         "compiler_version": subprocess.check_output([compiler,"--version"],text=True).splitlines()[0],
         "build_flags": ["-std=c++20","-O0","-g0","-ffunction-sections","-fdata-sections"],
         "extractor_sha256": hashlib.sha256(PROBE.read_bytes()).hexdigest(),
+        "inverse_sha256": hashlib.sha256(PROBE.with_name("d1_three_room_reconstruction.h").read_bytes()).hexdigest(),
+        "independent_preparer_sha256": hashlib.sha256((PROBE.parent.parent/"prepare_d1_three_room_reconstruction.py").read_bytes()).hexdigest(),
         "manifest_sha256": hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
         "status": "incomplete",
     }
@@ -121,6 +127,7 @@ def main():
         # Win64 fixture in its own translation unit, not a reconstructed mine.
         probe = stage / "tests/dm_native_projection.cpp"
         shutil.copyfile(PROBE, probe)
+        shutil.copyfile(PROBE.with_name("d1_three_room_reconstruction.h"),probe.with_name("d1_three_room_reconstruction.h"))
         flags = [compiler,*metadata["build_flags"],"-I",str(stage/"src"),"-I",str(stage/"tests")]
         objects = Path(work) / "objects"; objects.mkdir()
         files = [stage / name for name in sources] + [probe]
@@ -162,10 +169,33 @@ def main():
                 result = run_command([str(binary),*options],stdout=target,stderr=log,text=True,timeout=60)
             require(result.returncode==0,f"projection failed; see {logfile}")
             print(f"{filename} completed",flush=True)
+        if args.reconstruct:
+            # Python is an independent process and receives only diagnostic
+            # projections; the native recipient receives only rebuilt authority.
+            for profile,capture in (("A","native-projection.tsv"),("P","pickup-projection.tsv")):
+                options=[] if profile=="A" else ["--profile","P","--control-a",str(out/"native-projection.tsv")]
+                tools_dir=PROBE.parent.parent
+                with (out / f"validation-{profile}.log").open("w",encoding="utf-8") as log:
+                    result=run_command([sys.executable,str(tools_dir/"verify_d1_three_room_projection.py"),
+                                        str(out/capture),*options],stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
+                require(result.returncode==0,f"independent {profile} projection validation failed")
+                authority=out/f"authority-{profile}.tsv"
+                with (out / f"prepare-{profile}.log").open("w",encoding="utf-8") as log:
+                    result=run_command([sys.executable,str(tools_dir/"prepare_d1_three_room_reconstruction.py"),
+                                        "--profile",profile,str(out/capture),str(authority)],
+                                       stdout=log,stderr=subprocess.STDOUT,text=True,timeout=60)
+                require(result.returncode==0,f"independent {profile} authority reconstruction failed")
+                with (out / f"restored-{profile}.tsv").open("w",encoding="utf-8") as target, (out/f"restore-{profile}.log").open("w",encoding="utf-8") as log:
+                    result=run_command([str(binary),"--reconstruct-"+profile,str(authority)],stdout=target,stderr=log,text=True,timeout=120)
+                require(result.returncode==0,f"native inverse {profile} failed; see restore-{profile}.log")
+                print(f"{profile} native overlay restoration complete",flush=True)
     verify(src,native["files"]) # prove original source unchanged
     metadata["projection_sha256"] = {filename: hashlib.sha256((out/filename).read_bytes()).hexdigest()
                                      for filename,_,_ in runs}
-    metadata["status"]="native extraction completed; independent logical validation required"
+    if args.reconstruct:
+        metadata["reconstructed_sha256"] = {name: hashlib.sha256((out/name).read_bytes()).hexdigest()
+            for profile in ("A","P") for name in (f"authority-{profile}.tsv",f"restored-{profile}.tsv")}
+    metadata["status"]="native extraction and requested restoration completed; independent output check required"
     meta.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
     print("NATIVE PROJECTION COMPLETE",flush=True)
 

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="570" viewBox="0 0 1160 570" role="img" aria-labelledby="title desc">
+  <title id="title">Native Rückkonstruktion aus logischer Differenz</title>
+  <desc id="desc">Basis und logische Differenz werden unabhängig rekonstruiert. Ein frischer nativer Kandidat wird geprüft; erst nach Rücklesen wird die laufende Instanz ersetzt. Die anschließende Fortsetzung wird gegen die Referenz geprüft.</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#466078"/></marker></defs>
+  <rect width="1160" height="570" rx="20" fill="#f8fafc"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#162c43" text-anchor="middle">
+    <text x="580" y="46" font-size="26" font-weight="bold">Vom logischen DIFF zur nativen Fortsetzung</text>
+    <g stroke="#8ba1b5" stroke-width="1.5">
+      <rect x="28" y="82" width="220" height="92" rx="12" fill="#e7edf3"/>
+      <rect x="306" y="82" width="250" height="92" rx="12" fill="#e0edff"/>
+      <rect x="614" y="82" width="250" height="92" rx="12" fill="#e0edff"/>
+      <rect x="922" y="82" width="210" height="92" rx="12" fill="#e1f4e8"/>
+      <rect x="900" y="234" width="232" height="96" rx="12" fill="#e1f4e8"/>
+      <rect x="614" y="234" width="228" height="96" rx="12" fill="#e1f4e8"/>
+      <rect x="28" y="234" width="250" height="96" rx="12" fill="#f4e6e3"/>
+      <rect x="28" y="390" width="340" height="110" rx="12" fill="#e7edf3"/>
+      <rect x="614" y="390" width="518" height="110" rx="12" fill="#e1f4e8"/>
+      <polygon points="1016,190 1041,211 1016,232 991,211" fill="#fff1cd"/>
+    </g>
+    <g stroke="#466078" stroke-width="2.4" marker-end="url(#arrow)" fill="none">
+      <path d="M248 128H304"/><path d="M556 128H612"/><path d="M864 128H920"/>
+      <path d="M1016 174V188"/><path d="M1016 232V233"/>
+      <path d="M900 282H844"/><path d="M728 330V388"/>
+      <path d="M991 211H153V232" stroke-dasharray="6 5"/>
+      <path d="M368 445H612"/>
+    </g>
+    <g font-size="17">
+      <text x="138" y="113" font-weight="bold">Basis B + Delta D</text><text x="138" y="145" font-size="15">unabhängiger Python-Pfad</text>
+      <text x="431" y="113" font-weight="bold">R = rebuild(B, D)</text><text x="431" y="145">typisierte Autorität</text>
+      <text x="739" y="113" font-weight="bold">Nativer Kandidat</text><text x="739" y="145">frische Basis + R</text>
+      <text x="1027" y="113" font-weight="bold">Native Restore</text><text x="1027" y="141">+ Rücklesen</text>
+      <text x="1016" y="216" font-size="13" font-weight="bold">OK?</text><text x="913" y="204" font-size="14">Nein</text>
+      <text x="1067" y="225" font-size="14">Ja</text>
+      <text x="1016" y="269" font-weight="bold">Aktive Instanz</text><text x="1016" y="298">ersetzen</text>
+      <text x="728" y="269" font-weight="bold">Alle Restphasen</text><text x="728" y="298">bis Tick 40 ausführen</text>
+      <text x="153" y="269" font-weight="bold">Ablehnung</text><text x="153" y="298">Altzustand unverändert</text>
+      <text x="198" y="427" font-weight="bold">Ununterbrochener Referenzflug</text><text x="198" y="457">keine Checkpoint-Kopie</text><text x="198" y="480" font-size="14">nur Vergleichsorakel</text>
+      <text x="873" y="425" font-weight="bold">83 Wiederherstellungen · 1764 Zustandsvergleiche</text>
+      <text x="873" y="454">166 unabhängige Rücklesevergleiche</text><text x="873" y="479" font-size="14">Radius-Cache: 0 bis zum nächsten regulären Tick</text>
+      <text x="580" y="543" font-size="16">Forschungsinterchange — noch kein persistentes Dateiformat</text>
+    </g>
+  </g>
+</svg>
