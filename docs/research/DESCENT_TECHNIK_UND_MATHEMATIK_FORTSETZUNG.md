@@ -13606,3 +13606,8 @@ Abnahme gleichzusetzen.
 
 [PR #376](https://github.com/ixylon88/DescentMaster-Revival/pull/376) · [Ausführlicher Forschungsanhang](appendices/D1_STOCK_PLACEMENT_RESEARCH.md) · [Formatvertrag](../file-formats/D1_STOCK_PLACEMENT_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_STOCK_PLACEMENT_RESEARCH.md).
 Die vorangegangenen, separat gepflegten Forschungsanhänge #368–375 sind über die [Formatübersicht](../file-formats/README.md) erreichbar. Die unabhängige Prüfung aller 30 Originalminen und vier begrenzter Datei-Roundtrips ist keine Freigabe vollständiger Spielstände.
+
+### PR #377 – Gemeinsamer Eintrittspilot, Originalobjekte und exakte Schreibbasis
+
+[PR #377](https://github.com/ixylon88/DescentMaster-Revival/pull/377) · [Forschungsanhang](appendices/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md) · [Vertrag](../file-formats/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md) · [Reproduktion](../../modern/tools/D1_STOCK_PILOT_PLACEMENT_RESEARCH.md).
+Alle 30 Minenidentitäten sind gegen die neue Win64-#317-Diagnose geprüft; vier kombinierte persistente Forschungsprojektionen und 43 Negativkontrollen. Win64-Schreibfreigabe verlangt zukünftig die exakten HOG/PIG-Hashes zusätzlich zur vollständigen Validierung. DOS-Ressourcenzuordnung bleibt gegenwartsbezogen, nicht historisch beweisbar. Kein neuer nativer Lauf, keine Schreibfreigabe.
