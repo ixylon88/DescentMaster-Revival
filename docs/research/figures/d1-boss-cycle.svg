@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="460" viewBox="0 0 1000 460" font-family="DejaVu Sans, sans-serif">
+  <rect width="1000" height="460" fill="#f7fafc"/>
+  <text x="32" y="39" font-size="24" font-weight="bold" fill="#15293d">Der Boss stirbt getarnt: native Wiederherstellung</text>
+  <text x="32" y="68" font-size="15" fill="#42576b">Künstlicher Win64-Versuch · Zeitachse schematisch · Tick 434 ist die erste Abweichung</text>
+  <g stroke="#b8c5d1" stroke-width="1" stroke-dasharray="4 4">
+    <path d="M170 112V342 M320 112V342 M520 112V342 M620 112V342 M770 112V342 M910 112V342"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#15293d">
+    <text x="170" y="99">13</text><text x="320" y="99">101</text><text x="520" y="99">433</text><text x="620" y="99">434</text><text x="770" y="99">462</text><text x="910" y="99">491</text>
+    <text x="170" y="125">Tarnung</text><text x="320" y="125">Tod</text><text x="520" y="125">Frist</text><text x="620" y="125">Laden</text><text x="770" y="125">Übergabe</text><text x="910" y="125">Rumpf weg</text>
+  </g>
+  <rect x="320" y="147" width="450" height="30" rx="6" fill="#dbe5ed"/>
+  <text x="545" y="167" text-anchor="middle" font-size="15" fill="#15293d">Todesrolle: Uhr läuft, normale Tarnlogik ausgesetzt</text>
+  <text x="32" y="217" font-size="15" font-weight="bold" fill="#15293d">Weiterflug</text>
+  <path d="M170 214H910" stroke="#146b65" stroke-width="12" stroke-linecap="round"/>
+  <text x="534" y="243" font-size="15" fill="#146b65">Tarnflag bleibt aktiv</text>
+  <text x="32" y="287" font-size="15" font-weight="bold" fill="#15293d">Laden</text>
+  <path d="M170 284H620" stroke="#146b65" stroke-width="12" stroke-linecap="round"/>
+  <path d="M620 284H910" stroke="#b74a3a" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="620" cy="284" r="10" fill="#b74a3a" stroke="#ffffff" stroke-width="3"/>
+  <text x="635" y="313" font-size="15" fill="#9b392b">Tarnflag fälschlich inaktiv</text>
+  <rect x="32" y="365" width="936" height="65" rx="8" fill="#e7eef4"/>
+  <text x="49" y="391" font-size="16" font-weight="bold" fill="#15293d">Schluss: gleicher Zeitwert ≠ gleiche effektive Phase.</text>
+  <text x="49" y="414" font-size="15" fill="#42576b">Win64 #320 · beide Tarnflags differieren; keine neue DOS-Fehlerbehauptung.</text>
+</svg>

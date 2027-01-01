@@ -12,7 +12,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--win64-root",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
-    parser.add_argument("--scenario",choices=("release","lineage","factory","gate"),default="release")
+    parser.add_argument("--scenario",choices=("release","lineage","factory","gate","boss-cycle"),default="release")
     parser.add_argument("--compiler",default="g++")
     parser.add_argument("--jobs",type=int,default=6)
     args=parser.parse_args()
@@ -23,7 +23,8 @@ def main():
     adapter=HERE/{"release":"d1_generated_robot_capture.cpp",
                   "lineage":"d1_robot_lineage_capture.cpp",
                   "factory":"d1_factory_morph_capture.cpp",
-                  "gate":"d1_boss_gate_capture.cpp"}[args.scenario]
+                  "gate":"d1_boss_gate_capture.cpp",
+                  "boss-cycle":"d1_boss_cycle_capture.cpp"}[args.scenario]
     binary,deps,commit=build(root,output,args.compiler,args.jobs,adapter)
     result=subprocess.run([str(binary)],cwd=root,capture_output=True,text=True,timeout=300)
     (output/"observations.jsonl").write_text(result.stdout)
@@ -34,7 +35,7 @@ def main():
                 win64_commit=commit,source_blobs=deps,adapter_sha256=sha(adapter.read_bytes()),
                 observations_sha256=sha((output/"observations.jsonl").read_bytes()))
     (output/"native-run.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
-    label={"release":"GENERATED ROBOT","lineage":"ROBOT LINEAGE","factory":"FACTORY MORPH","gate":"BOSS GATE"}[args.scenario]
+    label={"release":"GENERATED ROBOT","lineage":"ROBOT LINEAGE","factory":"FACTORY MORPH","gate":"BOSS GATE","boss-cycle":"BOSS CYCLE"}[args.scenario]
     print(f"{label} CAPTURE PASS: {len(deps)} pinned dependencies")
 
 
