@@ -1,0 +1,53 @@
+{
+  "research": {
+    "commit": "1823e980b8430092f6d1ddadf7b0b4684aa05e0a",
+    "files": {
+      "docs/file-formats/D1_CONTINUATION_CASES.tsv": "950762393e3c4eeb89eb5e8c572f90ceb7d61da6",
+      "docs/file-formats/D1_CONTINUATION_PROJECTIONS.md": "1977844179cbd1b6c586d1c6647e21919bc576b6",
+      "docs/file-formats/D1_CONTINUATION_PROJECTIONS.tsv": "65542ffecadfc3e920e6810b5ce5c162fb1911bf",
+      "docs/file-formats/D1_CONTINUATION_PROTOCOL.md": "da9d4ae44b287203356826ea41f97af4aafbd609",
+      "docs/file-formats/D1_I3_EXTERNAL_OBSERVATIONS.md": "16b7023fafccee0d96fa6461ca428beca815ab89",
+      "docs/file-formats/D1_I4_EXTERNAL_LIFECYCLES.md": "69d2e619a8b813e5e42d689ba9ec1d8a2a030742",
+      "docs/file-formats/D1_I5_NESTED_OBSERVATIONS.md": "630135e44ef0c1b26e56fbdda873b8566986ede6",
+      "docs/file-formats/D1_I6_BOUNDARY_COMPARISONS.md": "18d967c3b8ce0ccd993d84b8ffb3152d69186faa",
+      "docs/file-formats/D1_NATIVE_DIFF_ACCEPTANCE.md": "cf504fdc7f690b0d382a2aac9f57eab6c4fb3a40",
+      "docs/file-formats/D1_PERSISTENCE_CONSOLIDATION.md": "9206da237eceb17bddbdfa445780ca93abb3d91b",
+      "docs/file-formats/D1_PERSISTENCE_MATRIX.md": "46a6a623a0c2840e74f6959fb74e765ab8a11cff",
+      "docs/file-formats/D1_PERSISTENCE_MATRIX.tsv": "ccf09377edf8396d7a0916feb93218fe294a86df",
+      "docs/file-formats/D1_RUNTIME_COMPLETION_MATRIX.md": "c45bb2c909dca916b8066d4d2b239b35a943c268"
+    }
+  },
+  "win64": {
+    "commit": "f5be91e9302cc7b711e10be7facfbd93a47e1446",
+    "files": {
+      "docs/continuation.md": "84242f6619c5cc27d613f4a11f049175ac8804da",
+      "docs/dos-comparisons.md": "f829df7cfdc33b54782ad1386eae98d878829f45",
+      "docs/original-game-fixes.md": "487dfbe40e4dbe21762b0f07d7f6a76fa5e005e2",
+      "docs/savegames.md": "e85f1291067ac66d7935de543bbee2332ab4145f",
+      "src/core/d1_death_effects.h": "7ca8d487f68c0ba960963fda1336e60ac19da16e",
+      "src/core/d1_flash.h": "41b8148a716b3b452faf2275c9ad312f1c8d6e2c",
+      "src/core/d1_fusion.h": "89312afd3b52cb9039a3b628693164130fa08922",
+      "src/core/d1_homing.h": "28df91c35f9278b70b71fca9c69f2d7e27cbe08b",
+      "src/core/d1_laser.h": "65a7966b3176edcb306b4ada07c6644feb70534b",
+      "src/core/d1_pickups.h": "30216faf2aa62cdc820016ccbe0d1e8412ff296a",
+      "src/core/d1_reactor.h": "7039d59134b286056c57819bde58e36358aa9a15",
+      "src/core/d1_robot_ai.h": "187147ac3875cb62adfbba66ce75845e11d81d59",
+      "src/core/d1_robot_boss.h": "65896ec2222753f53e4a0999ee96a061e1640650",
+      "src/core/door_checkpoint.cpp": "c945d03c8c2986466b9e5e3d3ddcb7d07e455c3a",
+      "src/core/drop_checkpoint.cpp": "6bc07000fa7c75378ae2d6006ad98f6ae646d5dc",
+      "src/core/effect_checkpoint.cpp": "75df5a1799f239a2a2d2f5909c793bb11b9606e6",
+      "src/core/flight_checkpoint.cpp": "142c2bb32676731fd84d97ac3a86ffaa7058bfe7",
+      "src/core/flight_checkpoint.h": "0dae5a7ada1c5ed5226931e8c2362bf242996587",
+      "src/core/flight_simulation.h": "8c99a2d3c37c32df1a443b39552db5a5604f9d43",
+      "src/core/matcen_checkpoint.cpp": "4219beac6d4576fed56a29c37e11428d23704248",
+      "src/core/reactor_checkpoint.cpp": "e515f80fc741b3255ff97462d6c4dfc3edcc4c35",
+      "src/core/robot_checkpoint.cpp": "f9021ae6da62e6231514213ea6fe556cce257d83",
+      "src/core/trigger_checkpoint.cpp": "cd66cbca358a6d1a9230e107754047eba4f8e437",
+      "src/data/save_identity.cpp": "87701364d624e1f169f814715885b798b277ca8f",
+      "src/data/save_identity.h": "ad4e11542677c0b364d0a3171e4271ee14e9f847",
+      "src/scene/automap.h": "f72c850c3336d304fb45057478f5f78386f1dc21",
+      "src/scene/campaign_checkpoint.cpp": "f0db8684e13ce06d5b8ae5499aeb7379a40ae0b4",
+      "src/scene/campaign_checkpoint.h": "fe407ad0eb4dbe9b2292abc26bc1a16e6a6ef350"
+    }
+  }
+}
