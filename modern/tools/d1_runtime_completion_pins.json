@@ -1,0 +1,36 @@
+{
+  "research": {
+    "commit": "ba9d3d229fd4538241462868fb8531142bd33723",
+    "files": {
+      "docs/file-formats/D1_CONTINUATION_PROJECTIONS.md": "1977844179cbd1b6c586d1c6647e21919bc576b6",
+      "docs/file-formats/D1_CONTINUATION_PROTOCOL.md": "da9d4ae44b287203356826ea41f97af4aafbd609",
+      "docs/file-formats/D1_CONTROLLED_CLOCKS_AND_RESTORE.md": "dd5cc905e6b92ace955d3e403bbe3577751d9fbf",
+      "docs/file-formats/D1_DOS_AI_BOUNDARY_WITNESS.md": "cf18fdf458f8b80b511998ed5d35625f18dbf456",
+      "docs/file-formats/D1_HISTORICAL_RUNTIME_PRIORITIES.md": "201a4f3a5aa7c04beacef09733fb333953f27c8c",
+      "docs/file-formats/D1_I1_REPLAY_ALIGNMENT.md": "96e6367eb359ac895b2ca375c6d672406bcb6b5f",
+      "docs/file-formats/D1_I3_EXTERNAL_OBSERVATIONS.md": "16b7023fafccee0d96fa6461ca428beca815ab89",
+      "docs/file-formats/D1_I4_EXTERNAL_LIFECYCLES.md": "69d2e619a8b813e5e42d689ba9ec1d8a2a030742",
+      "docs/file-formats/D1_I5_NESTED_OBSERVATIONS.md": "630135e44ef0c1b26e56fbdda873b8566986ede6",
+      "docs/file-formats/D1_I6_BOUNDARY_COMPARISONS.md": "18d967c3b8ce0ccd993d84b8ffb3152d69186faa",
+      "docs/file-formats/D1_ORIGINAL_GAME_LOAD_TESTS.md": "17fe3b9e9155e9af4e3f1724b678e578cd818397",
+      "docs/file-formats/D1_PERSISTENCE_CONSOLIDATION.md": "9206da237eceb17bddbdfa445780ca93abb3d91b",
+      "docs/file-formats/D1_PERSISTENCE_MATRIX.md": "46a6a623a0c2840e74f6959fb74e765ab8a11cff",
+      "docs/file-formats/D1_RETAIL_BONUS_PAIR.md": "ae7b0fee71df8942e5d21bbc990472d13626f93f",
+      "docs/file-formats/D1_RETAIL_ENVIRONMENT.md": "33b1f623be539ae4f1e3298a38e2f56c8f328683",
+      "docs/file-formats/D1_RETAIL_HOSTAGE_SETTLEMENT.md": "a460508ea62e4221b5b372529899d9f7b18916c6",
+      "docs/file-formats/D1_RETAIL_NORMAL_HANDOFF.md": "f4b8a2a5d483f74cd0c2bfc1c52f64b4c37bfd7b",
+      "docs/file-formats/D1_RETAIL_POST_RESPAWN_HANDOFF.md": "444ae8fe285a5cf13d8ca684364a4c35e18e2a26",
+      "docs/file-formats/D1_RETAIL_PROFILE_TRANSACTIONS.md": "d8ffd3e61ef7df964c35f31747b3fe98841ce82d",
+      "docs/file-formats/D1_RETAIL_RESPAWN.md": "24d39bbcf79cb623ea4f2a60b0c16f6ea813a888"
+    }
+  },
+  "win64": {
+    "commit": "f5be91e9302cc7b711e10be7facfbd93a47e1446",
+    "files": {
+      "docs/continuation.md": "84242f6619c5cc27d613f4a11f049175ac8804da",
+      "docs/dos-comparisons.md": "f829df7cfdc33b54782ad1386eae98d878829f45",
+      "docs/original-game-fixes.md": "487dfbe40e4dbe21762b0f07d7f6a76fa5e005e2",
+      "docs/savegames.md": "e85f1291067ac66d7935de543bbee2332ab4145f"
+    }
+  }
+}

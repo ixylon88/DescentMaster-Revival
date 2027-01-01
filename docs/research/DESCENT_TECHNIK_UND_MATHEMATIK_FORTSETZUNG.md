@@ -13447,3 +13447,80 @@ Dubletten angelegt; getrennte 1.5a-Fix-PRs bleiben erforderlich.
 Für DIFF, Editor und 1.5a explizite Grenzen und Regressionen aus dem
 [Detailbericht](../file-formats/D1_I6_BOUNDARY_COMPARISONS.md) übernehmen,
 keine Regeländerung oder pauschale Issue-Schließung.
+
+### 01.01.2027 – Abschlussmatrix der R- und I-Versuchsreihe (PR #366)
+
+Die [Abschlussmatrix](../file-formats/D1_RUNTIME_COMPLETION_MATRIX.md)
+führt die seit #351 überprüften Ergebnisse zusammen. Alle zwölf
+ursprünglich geplanten Pakete Q0, R1–R4 und I0–I6 sind bearbeitet;
+H/T ergänzt die positive Geiselrettung. Die 34 Evidenzzeilen sind
+keine 34 unabhängigen Flüge und ersetzen weder die 86 semantischen
+Speichergruppen noch die 15 W-Familien. Qualifikation, tatsächliche
+Retail-Beobachtung, tatsächliche I0-Beobachtung, vergleichbare
+Endpunktprojektion und separat ausgeführter nativer Test werden
+unterschieden. Modelle, statische Befunde, Producer-Berichte und
+nicht erreichte Verbraucher werden ausdrücklich begrenzt.
+
+![Getrennte Laufzeitbeobachtungen, Abschlussmatrix und projektspezifische Abnahme](figures/d1-runtime-completion.svg)
+
+Die tatsächlichen Kontrollketten reichen vom späteren Level und
+der Bonusrechnung (#351/#353) über Respawn und Übergang (#355/#356),
+Pilot-/Highscore-Transaktionen (#357), Mine (#358), H/T (#359),
+I0/I1 einschließlich Build- und Alignmentgrenzen (#355/#360),
+I1/I2 mit gesteuerten Uhren und erster Waffenentscheidung (#361),
+bis I3 Sicht/Bewegung (#362), I4 Lebenszyklen (#363), I5 FVI (#364)
+und I6 außergewöhnlichen Grenzen (#365). Allein I3–I6 umfassen
+185 berichtete Routendefinitionen und 735 archivierte Capture-Vorkommen;
+Kontrollen und frühere Artefakte dürfen nicht als unabhängige Stichproben
+mehrfach gezählt werden. I6 umfasst 264 Retail- und 270 I0-Captures,
+6194 Manifest-Payloads, 544 DGSS-Projektionen, 189 Herkunftsvergleiche
+und 234 Negativkontrollen. Diese Zahlen sind übernommene frühere
+Prüfresultate, keine erneute Gastausführung.
+
+Neun eigenständige historische Bug-Tickets mit Laufzeitbezug aus
+dieser Reihe sind den Win64-Audits und konkreten 1.5a-Abnahmen
+zugeordnet: [DOS #29](https://github.com/ixylon88/Descent/issues/29)
+(Uhr), [#44](https://github.com/ixylon88/Descent/issues/44) (Türwartezeit),
+[#65](https://github.com/ixylon88/Descent/issues/65) (Trümmerquote),
+[#70](https://github.com/ixylon88/Descent/issues/70) (Reclamation),
+[#35](https://github.com/ixylon88/Descent/issues/35) (FVI-02),
+[#36](https://github.com/ixylon88/Descent/issues/36) (FVI-04),
+[#49](https://github.com/ixylon88/Descent/issues/49) (FVI-07;
+Auslassung erreicht, Überlesen nicht erreicht),
+[#127](https://github.com/ixylon88/Descent/issues/127) (Titelsuffix)
+und [#128](https://github.com/ixylon88/Descent/issues/128)
+(Impuls bei Restore). Kein neuer eigenständiger Bug aus der
+Zusammenführung; keine Dubletten. Keine pauschale Korrekturzusage.
+Sound #4 bleibt vorläufig, RST-09 #120 ohne erreichten Verbraucher.
+Die neun DOS-Issues bleiben offen und sind getrennt gegen patch15a
+zu bearbeiten. In-Memory-Vermeidung ist keine Disk-Vermeidung;
+FVI-02, die FVI-07-Guard-Auslassung und DW-01 bleiben als
+Kompatibilitätsentscheidungen getrennt.
+
+Die eigentliche Synergie liegt in drei unterschiedlichen
+Abnahmeverträgen: DOS gezielte Korrektur des Quellfehlers,
+Win64 vollständige logische Zustandsdifferenz mit effektiver
+Ressourcenidentität und erster realer Entscheidung nach
+Wiederherstellung, DescentMaster semantische DGSS-Feldvalidierung
+und unabhängige Datei-Transaktionen. Ein Seed allein genügt nicht
+für PRNG-Fortsetzung; ein Cache-Offset ist keine logische
+Texturidentität; ein alter Sound-Cue ist kein neues Ereignis.
+Ein gültiger Spielstand darf keine doppelte Bonus- oder
+Lebenszyklusabrechnung verursachen. Die Matrix verbindet deshalb
+alle W01–W15 mit konkreten R/I-Ankern, ohne ein Diskformat
+vorwegzunehmen.
+
+Die zehn Gruppen aus [#301](https://github.com/ixylon88/DescentMaster-Revival/issues/301)
+bleiben mit ihren tatsächlichen Restfällen verknüpft: I1-Alignment,
+gezielte FVI-08/09- und Kontaktverbraucher, fehlende Retail-Secret-,
+Extra-Life-, Geiselverlust- und Fehlerdateipfade sowie der native
+Disk-Roundtrip ([Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177)).
+Gezielte Einzelfälle nur bei konkretem Erkenntnisbedarf, keine
+Wiederholung aller erfolgreichen Flüge.
+
+**Prüfung:** Python 3.12.16, [Strukturprüfer](../../modern/tools/verify_d1_runtime_completion.py):
+34 Evidenzzeilen, 9 Bug-Zuordnungen, 15 W-Familien, 10 Backlog-Gruppen,
+20 relative Links, 20 gepinnte Research- und 4 gepinnte Win64-Blobs
+PASS; sieben Negativtests OK. SVG mit Inkscape gerendert und
+visuell geprüft. Keine neue Gast-, native C++- oder PIG-Ausführung;
+kein neuer Verhaltenspatch. Die CI ist unabhängig davon zu prüfen.
