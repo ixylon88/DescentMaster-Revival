@@ -91,3 +91,5 @@ python3 -m zipfile -c /tmp/Native-Research-Disk-Evidence.zip \
     restored-A.tsv restored-P.tsv readback-A.log readback-P.log
 python3 -m zipfile -t /tmp/Native-Research-Disk-Evidence.zip
 ```
+
+Follow-up: [independent C++ and Python codec interoperability](D1_THREE_ROOM_CODEC_INTEROP.md).

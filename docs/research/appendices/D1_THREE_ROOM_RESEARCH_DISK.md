@@ -59,3 +59,5 @@ Die nächste unabhängige Codec-Implementierung im Port muss gegen
 diese Dateien und die Negativfälle geprüft werden, bevor der Editor
 kontrollierte Änderungen vornimmt. [Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177)
 bleibt offen; kein neuer historischer DOS-Befund.
+
+Fortsetzung: [Interoperabilität unabhängiger DIFF-Codecs](D1_THREE_ROOM_CODEC_INTEROP.md).
