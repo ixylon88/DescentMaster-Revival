@@ -92,7 +92,7 @@ static void sha_add(Digest *d, const unsigned char *p, unsigned n)
 static void sha_hex(Digest *d, char hex[65])
 {
     static const char digits[]="0123456789abcdef";
-    /* Length is bounded by MEMBER_LIMIT; high 32 bits of bit length zero. */
+    /* Length is bounded by ARCHIVE_LIMIT; high 32 bits of bit length zero. */
     Word bits=(Word)(d->length*8UL), value;
     unsigned i,j;
     sha_byte(d,128);
@@ -130,12 +130,21 @@ void dms_research_hash_init(DmsResearchHash *hash)
     sha_init(&hash->digest);
     hash->crc=(Word)0xffffffffUL;
 }
-int dms_research_hash_add(DmsResearchHash *hash,const unsigned char *bytes,unsigned size)
+static int hash_add_bounded(DmsResearchHash *hash,const unsigned char *bytes,unsigned size,
+    unsigned long limit)
 {
-    if ((unsigned long)size>MEMBER_LIMIT-hash->digest.length) return 0;
+    if (hash->digest.length>limit||(unsigned long)size>limit-hash->digest.length) return 0;
     sha_add(&hash->digest,bytes,size);
     hash->crc=crc_add(hash->crc,bytes,size);
     return 1;
+}
+int dms_research_hash_add(DmsResearchHash *hash,const unsigned char *bytes,unsigned size)
+{
+    return hash_add_bounded(hash,bytes,size,MEMBER_LIMIT);
+}
+int dms_research_hash_add_archive(DmsResearchHash *hash,const unsigned char *bytes,unsigned size)
+{
+    return hash_add_bounded(hash,bytes,size,ARCHIVE_LIMIT);
 }
 void dms_research_hash_finish(DmsResearchHash *hash,char sha256[65],unsigned long *crc32)
 {

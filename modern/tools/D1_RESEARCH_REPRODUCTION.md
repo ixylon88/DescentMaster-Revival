@@ -54,6 +54,7 @@ reproduction route.
 | #394: public generated cases and runtime controls | `verify_d1_research_public.py`, `verify_d1_sanitizer_runtime.py` |
 | #395: native staging / file identity | `verify_d1_research_files.py` |
 | Research receipt and old DGSS regression | `verify_d1_research_receipt.py`, `verify_d1_receipt_regression.py` |
+| Fresh held-stream and intent review | `verify_d1_research_review.py` |
 | Source comparison, local inventory, evidence ZIP | `research_evidence.py`, `test_research_evidence.py` |
 
 All paths in the table are relative to `modern/tools/`. The registered six
@@ -61,8 +62,8 @@ standalone readers accept `--evidence`, `--cc`, `--sanitize` and `--report`;
 the file gate accepts `--evidence` optionally. The public lane does not prove
 registered positive candidate creation. See the format-specific documents and
 historical PRs for the individual earlier matrices, source paths and digests.
-Native file preparation on Windows uses the existing standalone
-`verify_d1_research_files.py --cc cl` in a Visual Studio Developer Command
+Native file preparation and fresh review on Windows use the standalone
+`verify_d1_research_files.py --cc cl` and `verify_d1_research_review.py --cc cl` in a Visual Studio Developer Command
 Prompt. The Linux runner does not establish Windows, Win16 or DOS execution.
 
 ## Evidence and retained local tools

@@ -13972,3 +13972,61 @@ ZIP-Fingerabdrücke und persistente, rückgelesene Quittung vor der
 kontrollierten Vorwärtsrotation ohne Überschreiben.
 
 ![Forschungsquittung mit unabhängiger Nachweisgrenze und rein lesender Zustandsklassifizierung](figures/d1-research-receipt.svg)
+
+### PR #397 – Frische Inhalts- und Auftragsprüfung über gehaltene Dateihandles
+
+[PR #397](https://github.com/ixylon88/DescentMaster-Revival/pull/397) ·
+[Format- und Prüfvertrag](../file-formats/D1_RESEARCH_FRESH_REVIEW.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_review.py) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Nachtrag zu #396: Die öffentliche Linux-CI hat den neuen gemeinsamen
+Runner samt LeakSanitizer-Laufzeitkontrolle und Quittungsmatrix
+erfolgreich ausgeführt ([Linux](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53313765596)).
+Auch die modernen C89-/Win32- und Legacy-Workflows waren erfolgreich.
+Das zuvor separate lokale Nachweisarchiv bleibt privat.
+
+Ein frischer, rein lesender Research-Scope bindet vor der Interpretation
+sämtliche drei bzw. vier gewöhnlichen Einzel-Link-Dateien an das
+ausgewählte Verzeichnis. Anders als bei der Vorbereitung gibt es
+keinen CREATE_NEW-Zielpfad, keinen DELETE-Zugriff und keine
+Stage-Erzeugung. Bereits vor der Vorbereitung unabhängig festgehaltene
+Größe und SHA-256 von Original und Basis (bei Restore zusätzlich die
+historische Quelle) müssen mit der frischen Beobachtung übereinstimmen.
+Für die vollständigen ZIP-Fingerabdrücke wird derselbe C89-SHA-256-Kern
+mit eigener 512-KiB-Grenze in 512-Byte-Blöcken genutzt; für Basis und
+bisherige Mitglieder bleibt die 256-KiB-Grenze bestehen.
+
+Save validiert den tatsächlich neu gelesenen Kandidaten vollständig,
+baut den Auftrag aus den unabhängigen Soll-/Altwerten erneut auf und
+vergleicht danach jede kanonisch geordnete Zeile der separat
+validierten Stage einschließlich aller unveränderten Felder. Ein
+gültiger anderer Anker oder eine gültige, aber nicht beauftragte
+Änderung genügt nicht. Restore validiert auch die separate historische
+Quelle vollständig und fordert zusätzlich zu Größe und SHA-256 die
+Bytegleichheit der Stage mit dieser Quelle; der Anker darf sich vom
+bisher aktiven Original unterscheiden. Die vollständigen Fingerabdrücke
+aller Streams werden nach der Semantikprüfung wiederholt; der native
+Scope muss anschließend seine Namens-/Handle-Bindungen und Freigabe
+bestätigen. STREAMS_ONLY ist eine geschlossene Beobachtung, keine
+Lease. POSIX kann konkurrierende Same-User-Schreibzugriffe weiterhin
+nicht generell ausschließen. Win32 nutzt gehaltene gewöhnliche
+Schreib-/Löschzugriffe verweigernde Leser.
+
+Öffentlich lokal je 32 unabhängige SHA-256-/Längengrenzprüfungen,
+16 Verweigerungen und eine Bindungskontrolle auf Linux in strengem
+C89 und ASan/UBSan bestanden. Eine separat bereitgestellte private
+Referenzmatrix hat positive Save- und Restore-Prüfungen samt
+Ablehnungen gültiger abweichender Kandidaten und veralteter
+Erwartungen in beiden Lanes bestätigt. Das lokale LSan wurde
+ausdrücklich nicht ausgeführt; die öffentliche CI fordert den
+Laufzeitnachweis unverändert ein. Der neue Test ist in den
+gemeinsamen Runner und den nativen Win32-Test integriert.
+Keine Originalspielausführung, keine neuen historischen DOS-Fehler,
+keine Schreibfreigabe. Die Erfassung der unabhängigen Soll-Fingerabdrücke
+vor der Vorbereitung im Produktablauf steht noch aus. Nächste Stufe:
+vollständige Prüfung mit den frischen nativen Quittungsidentitäten in
+einem weiterhin gehaltenen Scope, exklusive persistente Quittung und
+unabhängiger Rücklesetest vor einer kontrollierten Rotation.
+
+![Erneute vollständige Fingerabdrücke, unabhängiger Save-Auftrag oder bytegenaue Restore-Kopie](figures/d1-research-fresh-review.svg)

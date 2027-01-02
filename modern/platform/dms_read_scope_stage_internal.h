@@ -66,6 +66,9 @@ int dms_read_scope_copy_stage(DmsReadScope *scope, const char *source, const cha
    paths and -1, with the caller holding the checked directory chain.
    No recovery/rotation/DELETE capability. Caller owns the directory. */
 DmsReadScope *dms_read_scope_create_research(const char *stage, int directory_fd);
+/* Strict ordinary read-only review of three or four already existing
+   files; no designated creation target and no write/DELETE capability. */
+DmsReadScope *dms_read_scope_create_research_review(int directory_fd,int with_restore);
 
 /* Strict Win32 preparation scope: same recovery capacity and ordinary
    read acquisition rules, plus one explicitly designated .tmp creation.

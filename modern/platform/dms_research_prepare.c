@@ -20,8 +20,8 @@ struct DmsResearchFiles {
     DmsReadScope *scope;
     DmsResearchPrepareReport *report;
     char directory[RESEARCH_PATH_MAX];
-    char key[3][RESEARCH_PATH_MAX];
-    int held;
+    char key[4][RESEARCH_PATH_MAX];
+    int held,review,has_restore;
 #ifdef _WIN32
     DmsDirectoryChain *chain;
 #else
@@ -169,8 +169,9 @@ FILE *dms_research_files_borrow(DmsResearchFiles *f,DmsResearchFileRole role)
 {
     DmsReadAccess *a;
     FILE *stream;
-    if (!f||f->held||role<DMS_RESEARCH_FILE_SOURCE||role>DMS_RESEARCH_FILE_STAGE||
-        (role==DMS_RESEARCH_FILE_STAGE&&!f->report->stage_sealed)) return NULL;
+    if (!f||f->held||role<DMS_RESEARCH_FILE_SOURCE||role>DMS_RESEARCH_FILE_RESTORE||
+        (role==DMS_RESEARCH_FILE_RESTORE&&!f->has_restore)||
+        (role==DMS_RESEARCH_FILE_STAGE&&!f->review&&!f->report->stage_sealed)) return NULL;
     a=dms_read_scope_access(f->scope);
     stream=a->open(a->context,f->key[(unsigned)role]);
     if (!stream) f->held=1;
@@ -187,14 +188,14 @@ int dms_research_files_release(DmsResearchFiles *f,FILE *stream)
 FILE *dms_research_files_begin(DmsResearchFiles *f)
 {
     FILE *writer;
-    if (!f||f->report->stage_created||!dms_research_files_check(f)) return NULL;
+    if (!f||f->review||f->report->stage_created||!dms_research_files_check(f)) return NULL;
     writer=dms_read_scope_stage_begin(f->scope,f->key[2],&f->report->stage_created);
     if (!writer) f->held=1;
     return writer;
 }
 int dms_research_files_seal(DmsResearchFiles *f,FILE *writer)
 {
-    if (!f||f->held||!writer||!dms_read_scope_stage_seal(f->scope,writer)) {
+    if (!f||f->review||f->held||!writer||!dms_read_scope_stage_seal(f->scope,writer)) {
         if (f) f->held=1;
         return 0;
     }
@@ -212,39 +213,56 @@ int dms_research_files_finish(DmsResearchFiles *f)
     free(f);
     return ok;
 }
-DmsResearchFiles *dms_research_files_open(const char *directory,const char *source,
-    const char *basis,const char *stage,DmsResearchPrepareReport *report)
+static DmsResearchFiles *open_files(const char *directory,const char *source,
+    const char *basis,const char *stage,const char *restore,int review,DmsResearchPrepareReport *report)
 {
     DmsResearchFiles *f;
-    FILE *a=NULL,*b=NULL;
+    FILE *stream;
+    unsigned i,count=review?(restore?4U:3U):2U;
+    int fd=-1,ok=1;
     if (!report||!directory||!*directory||strlen(directory)>=RESEARCH_PATH_MAX||
-        !dms_research_leaf_names(source,basis,stage)) return NULL;
+        !dms_research_leaf_names(source,basis,stage)||
+        (restore&&(!review||!leaf(restore)||equal_folded(restore,source)||
+                   equal_folded(restore,basis)||equal_folded(restore,stage)))) return NULL;
     f=(DmsResearchFiles *)calloc(1U,sizeof(*f));
     if (!f) return NULL;
-    f->report=report;
+    f->report=report; f->review=review; f->has_restore=restore!=NULL;
 #ifndef _WIN32
     f->dirfd=-1;
 #endif
     strcpy(f->directory,directory);
-    if (!directory_open(f)||!key(f,0U,source)||!key(f,1U,basis)||!key(f,2U,stage)) goto fail;
-#ifdef _WIN32
-    f->scope=dms_read_scope_create_research(f->key[2],-1);
-#else
-    f->scope=dms_read_scope_create_research(f->key[2],f->dirfd);
+    if (!directory_open(f)||!key(f,0U,source)||!key(f,1U,basis)||!key(f,2U,stage)||
+        (restore&&!key(f,3U,restore))) goto fail;
+#ifndef _WIN32
+    fd=f->dirfd;
 #endif
+    f->scope=review?dms_read_scope_create_research_review(fd,f->has_restore):
+        dms_read_scope_create_research(f->key[2],fd);
     if (!f->scope) goto fail;
     report->directory_observed=1;
-    a=dms_research_files_borrow(f,DMS_RESEARCH_FILE_SOURCE);
-    if (a) b=dms_research_files_borrow(f,DMS_RESEARCH_FILE_BASIS);
-    if (a) (void)dms_research_files_release(f,a);
-    if (b) (void)dms_research_files_release(f,b);
-    if (a&&b&&dms_research_files_check(f)) return f;
+    /* All bindings are acquired before any interpretation; releasing a
+       borrow does not close its native handle. */
+    for (i=0;i<count;++i) {
+        stream=dms_research_files_borrow(f,(DmsResearchFileRole)i);
+        if (!stream||!dms_research_files_release(f,stream)) { ok=0; break; }
+    }
+    if (ok&&dms_research_files_check(f)) return f;
     (void)dms_research_files_finish(f);
     return NULL;
 fail:
     (void)directory_close(f);
     free(f);
     return NULL;
+}
+DmsResearchFiles *dms_research_files_open(const char *directory,const char *source,
+    const char *basis,const char *stage,DmsResearchPrepareReport *report)
+{
+    return open_files(directory,source,basis,stage,NULL,0,report);
+}
+DmsResearchFiles *dms_research_files_open_review(const char *directory,const char *source,
+    const char *basis,const char *stage,const char *restore,DmsResearchPrepareReport *report)
+{
+    return open_files(directory,source,basis,stage,restore,1,report);
 }
 static int sink(void *context,const char *bytes,unsigned size)
 {

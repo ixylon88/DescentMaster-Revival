@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+<title>Erneute vollständige Prüfungen über gehaltene Dateihandles</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43556e"/></marker></defs>
+<rect width="1000" height="660" rx="18" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#152b42" text-anchor="middle">
+<text x="500" y="33" font-size="21" font-weight="bold">Frische Prüfgrenze vor einer späteren Aktivierung</text>
+<g stroke="#72869e" stroke-width="1.5">
+<rect x="25" y="57" width="275" height="82" rx="12" fill="#e2e8f0"/>
+<rect x="350" y="57" width="300" height="82" rx="12" fill="#dbeafe"/>
+<rect x="700" y="57" width="275" height="82" rx="12" fill="#e2e8f0"/>
+<rect x="335" y="178" width="330" height="76" rx="12" fill="#dcfce7"/>
+<rect x="30" y="299" width="440" height="99" rx="12" fill="#dbeafe"/>
+<rect x="530" y="299" width="440" height="99" rx="12" fill="#dbeafe"/>
+<rect x="280" y="444" width="440" height="79" rx="12" fill="#dcfce7"/>
+<rect x="25" y="559" width="275" height="65" rx="12" fill="#fee2e2"/>
+<rect x="350" y="559" width="300" height="65" rx="12" fill="#dcfce7"/>
+<rect x="700" y="559" width="275" height="65" rx="12" fill="#e2e8f0" stroke-dasharray="6 4"/>
+</g>
+<g font-size="16"><text x="162" y="89" font-weight="bold">Unabhängige Erwartung</text><text x="162" y="113">frühere Größe / SHA-256</text>
+<text x="500" y="87" font-weight="bold">Gehaltene Dateibindungen</text><text x="500" y="109">Original · Basis · Stage</text><text x="500" y="129" font-size="13">Restore: zusätzliche historische Quelle</text>
+<text x="837" y="89" font-weight="bold">Unabhängiger Auftrag</text><text x="837" y="113">Save oder Restore</text>
+<text x="500" y="207" font-weight="bold">1. Gesamtfingerabdrücke</text><text x="500" y="231">Bytezahl + SHA-256 vergleichen</text>
+<text x="250" y="329" font-weight="bold">2a. Save: vollständige logische Prüfung</text><text x="250" y="353">Neu gelesene Quelle → unabhängiger Plan</text><text x="250" y="376">Alle kanonischen Stage-Zeilen gleich?</text>
+<text x="750" y="329" font-weight="bold">2b. Restore: vollständige Kopie</text><text x="750" y="353">Quelle, historische Quelle, Stage gültig?</text><text x="750" y="376">Historische Quelle = Stage bytegenau?</text>
+<text x="500" y="471" font-weight="bold">3. Erneute Gesamtfingerabdrücke</text><text x="500" y="495">Identität und Namensbindung bis zum Schließen prüfen</text>
+<text x="162" y="585" font-weight="bold">Hold bei Abweichung</text><text x="162" y="607" font-size="14">Nichts verändern</text>
+<text x="500" y="585" font-weight="bold">Nur STREAMS_ONLY</text><text x="500" y="607" font-size="14">Beobachtung, keine Freigabe</text>
+<text x="837" y="585" font-weight="bold">Spätere Stufe</text><text x="837" y="607" font-size="14">Persistente D1RX-Quittung</text>
+<text x="500" y="645" font-size="14">Zwei Prüfpassagen über dieselben gehaltenen Dateien – keine Aktivierung und keine Lease nach dem Schließen.</text>
+</g></g>
+<g fill="none" stroke="#43556e" stroke-width="2" marker-end="url(#arrow)">
+<path d="M162 139V158H410V178"/><path d="M500 139V178"/><path d="M837 139V158H590V178"/>
+<path d="M500 254V274H250V299"/><path d="M500 254V274H750V299"/>
+<path d="M250 398V420H395V444"/><path d="M750 398V420H605V444"/>
+<path d="M500 523V559"/><path d="M280 483H162V559" stroke-dasharray="6 4"/><path d="M650 592H700" stroke-dasharray="6 4"/>
+</g></svg>
