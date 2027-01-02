@@ -1,4 +1,6 @@
-#include "../platform/dms_research_reopen.h"
+#include "../platform/dms_research_reopen_internal.h"
+#include "../platform/dms_research_confirm.h"
+#include <errno.h>
 #include "../platform/dms_research_receipt_files.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +33,7 @@ static int route(void)
     return 0;
 }
 static int streams(const char *dir,const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,
-    char **ids,DmsResearchReopenReport *report)
+    char **ids,DmsResearchReopenReport *report,DmsResearchObservationEvidence *evidence)
 {
     DmsResearchRecoveryStreams f;
     const char *names[DMS_REOPEN_COUNT];
@@ -54,10 +56,160 @@ static int streams(const char *dir,const DmsResearchReceiptNames *n,const DmsRes
         f.metadata[i].id.low=strtoul(ids[i],NULL,10);
         f.metadata[i].size_low=(unsigned long)size;
     }
-    if (ok) dms_research_reopen_streams(n,q,&f,report);
+    if (ok) dms_research_capture_streams(n,q,&f,report,evidence);
     for (i=0;i<count;++i) if (f.stream[i]&&fclose(f.stream[i])) ok=0;
     return ok;
 }
+/* Synthetic comparison tests exercise the witness contract, not an
+   independently validated receipt or a native confirmation. */
+static int model(void)
+{
+    DmsResearchObservationEvidence a,b;
+    unsigned i,j,checks=0;
+    int restore,layout;
+    const int roles[3][3]={{1,0,2},{0,1,2},{2,1,0}};
+    const char *names[6]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx","history.zip"};
+    for (restore=0;restore<2;++restore) for (layout=0;layout<3;++layout) {
+        memset(&a,0,sizeof(a)); a.valid=1; a.matched=86; a.directory.volume=9; a.directory.low=1;
+        a.state=(DmsRecoveryState)(layout+2);
+        for (i=0;i<3U;++i) a.observation[i]=(DmsRecoveryObservation)roles[layout][i];
+        if (!dms_research_recovery_route(a.observation,&a.original_index,&a.stage_index)) return 4;
+        for (i=0;i<(restore?6U:5U);++i) {
+            strcpy(a.leaf[i],names[i]);
+            if (i<3U&&!roles[layout][i]) continue;
+            a.present_mask|=1U<<i;
+            a.object[i].id.volume=9; a.object[i].id.low=i+2U;
+            a.object[i].size_low=100U+i;
+            memset(a.object[i].sha256,(int)i+1,sizeof(a.object[i].sha256));
+        }
+        b=a;
+        if (!dms_research_same_observation(&a,&b)||dms_research_same_observation(&a,&a)) return 5;
+#define MUTATE(expr) do { b=a; expr; if (dms_research_same_observation(&a,&b)) return 6; ++checks; } while (0)
+        MUTATE(b.valid=0);
+        MUTATE(b.matched++);
+        MUTATE(b.directory.volume++);
+        MUTATE(b.directory.high++);
+        MUTATE(b.directory.low++);
+        MUTATE(b.state=DMS_REC_FOREIGN_SLOT);
+        MUTATE(b.state=DMS_REC_INCONSISTENT);
+        MUTATE(b.original_index=b.stage_index);
+        MUTATE(b.stage_index=b.original_index);
+        for (i=0;i<3U;++i) { MUTATE(b.observation[i]=DMS_REC_UNKNOWN); }
+        for (i=0;i<6U;++i) {
+            MUTATE(b.present_mask^=1U<<i);
+            MUTATE(b.leaf[i][0]='X');
+            MUTATE(memset(b.leaf[i],'X',sizeof(b.leaf[i])));
+            if (!(a.present_mask&(1U<<i))) continue;
+            MUTATE(b.object[i].id.volume++);
+            MUTATE(b.object[i].id.high++);
+            MUTATE(b.object[i].id.low++);
+            MUTATE(b.object[i].size_high++);
+            MUTATE(b.object[i].size_low++);
+            for (j=0;j<32U;++j) { MUTATE(b.object[i].sha256[j]^=1); }
+        }
+        for (i=0;i<sizeof(a.wire);++i) { MUTATE(b.wire[i]^=1); }
+#undef MUTATE
+    }
+    printf("6 %u\n",checks);
+    return 0;
+}
+static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchReviewRequest *q,
+    char **ids,int native)
+{
+    DmsResearchObservationEvidence a,b;
+    DmsResearchReopenReport r;
+    DmsResearchConfirmReport c;
+    DmsResearchRecoveryOffer *offer=NULL;
+    DmsResearchConfirmStatus status;
+    DmsResearchReceiptNames second=*n;
+    char digits[6][16],*p[6];
+    int selected,variation,i;
+    memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+    memset(&r,0,sizeof(r)); memset(&c,0,sizeof(c));
+    if (native) {
+        status=dms_research_recovery_offer(dir,n,q,&offer,&c);
+        r=c.observation;
+    } else {
+        if (!streams(dir,n,q,ids,&r,&a)) return 7;
+        status=r.status!=DMS_REOPEN_OBSERVED_ONLY?DMS_CONFIRM_OBSERVATION_HELD:
+            dms_research_confirmable_state(r.state)?DMS_CONFIRM_OFFERED_ONLY:DMS_CONFIRM_STATE_HELD;
+    }
+    printf("%d %d %d\n",(int)status,(int)r.state,(int)r.status); fflush(stdout);
+    if (scanf("%d %d",&selected,&variation)!=2) { dms_research_recovery_discard(&offer); return 8; }
+    for (i=0;i<6;++i) {
+        p[i]=digits[i];
+        if (scanf("%15s",digits[i])!=1) { dms_research_recovery_discard(&offer); return 8; }
+    }
+    if (variation==1) q->original.sha256[0]=q->original.sha256[0]=='0'?'1':'0';
+    if (variation==2) second.receipt="other.d1rx";
+    if (native) {
+        if (variation==3) { dms_research_recovery_discard(&offer); dms_research_recovery_discard(&offer); }
+        status=dms_research_recovery_confirm(dir,&second,q,(DmsRecoveryState)selected,&offer,
+            variation==4?NULL:&c);
+        if (variation==4) memset(&c,0,sizeof(c));
+        printf("%d %d %d\n",(int)status,(int)c.observation.state,(int)c.observation.status);
+        if (offer||dms_research_recovery_confirm(dir,n,q,(DmsRecoveryState)selected,&offer,&c)!=DMS_CONFIRM_ARGUMENT)
+            return 9;
+    } else {
+        if (status!=DMS_CONFIRM_OFFERED_ONLY) status=DMS_CONFIRM_ARGUMENT;
+        else if (selected!=(int)a.state) status=DMS_CONFIRM_STATE_HELD;
+        else {
+            if (!streams(dir,&second,q,p,&r,&b)) return 10;
+            status=r.status!=DMS_REOPEN_OBSERVED_ONLY?DMS_CONFIRM_OBSERVATION_HELD:
+                dms_research_same_observation(&a,&b)?DMS_CONFIRM_CONFIRMED_ONLY:DMS_CONFIRM_DIFFERENT;
+        }
+        printf("%d %d %d\n",(int)status,(int)r.state,(int)r.status);
+    }
+    return 0;
+}
+
+#ifdef _WIN32
+/* Native public binding-only comparison: synthetic files cannot mint
+   a semantic offer. All handles are closed before the handshake. */
+static int binding(const char *dir,DmsRecoveryScopeEvidence *out,DmsDirectoryChainEvidence *chain_out)
+{
+    const char *names[5]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx"};
+    char path[260];
+    unsigned i;
+    DmsDirectoryChainReport cr;
+    DmsReadScopeReport sr;
+    DmsDirectoryChain *chain=dms_directory_chain_open(dir,&cr);
+    DmsReadScope *scope;
+    DmsReadAccess *access;
+    FILE *f;
+    int ok=0;
+    if (!chain) return 0;
+    scope=dms_read_scope_create_recovery(0);
+    if (!scope) goto done;
+    access=dms_read_scope_access(scope);
+    for (i=0;i<5U;++i) {
+        if (strlen(dir)+strlen(names[i])+2U>sizeof(path)) goto done;
+        strcpy(path,dir); strcat(path,"\\"); strcat(path,names[i]);
+        errno=0; f=access->open(access->context,path);
+        if (!f) { if (errno!=ENOENT) goto done; }
+        else if (access->close(access->context,f)) goto done;
+    }
+    ok=dms_read_scope_recovery_evidence(scope,out)&&dms_directory_chain_evidence(chain,chain_out);
+done:
+    if (scope&&dms_read_scope_finish(scope,&sr)!=DMS_SCOPE_STABLE_OBSERVED) ok=0;
+    if (!dms_directory_chain_matches(chain)) ok=0;
+    if (!dms_directory_chain_close(chain)) ok=0;
+    return ok;
+}
+static int binding_pair(const char *dir)
+{
+    DmsRecoveryScopeEvidence a,b;
+    DmsDirectoryChainEvidence ca,cb;
+    int go;
+    if (!binding(dir,&a,&ca)) return 11;
+    printf("1\n"); fflush(stdout);
+    if (scanf("%d",&go)!=1||go!=1) return 12;
+    if (!binding(dir,&b,&cb)) printf("0 0 0\n");
+    else printf("1 %d %d\n",dms_read_scope_same_recovery_evidence(&a,&b),
+        dms_directory_chain_same_evidence(&ca,&cb));
+    return 0;
+}
+#endif
 int main(int argc,char **argv)
 {
     DmsResearchReceiptNames n;
@@ -66,6 +218,10 @@ int main(int argc,char **argv)
     DmsResearchRecordReport record;
     unsigned i;
     if (argc==2&&!strcmp(argv[1],"route")) return route();
+    if (argc==2&&!strcmp(argv[1],"model")) return model();
+#ifdef _WIN32
+    if (argc==3&&!strcmp(argv[1],"binding-pair")) return binding_pair(argv[2]);
+#endif
     if (argc<17) return 1;
     memset(&q,0,sizeof(q)); memset(&report,0,sizeof(report));
     n.original="slot.zip"; n.basis="basis.tsv"; n.stage="next.tmp";
@@ -78,12 +234,14 @@ int main(int argc,char **argv)
         q.edit[i].key=argv[17+4U*i]; q.edit[i].type=argv[18+4U*i];
         q.edit[i].expected_old=argv[19+4U*i]; q.edit[i].new_value=argv[20+4U*i];
     }
+    if (!strcmp(argv[1],"model-pair")||!strcmp(argv[1],"native-pair"))
+        return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-pair"));
     if (!strcmp(argv[1],"native")) dms_research_reopen_receipt(argv[2],&n,&q,&report);
     else if (!strcmp(argv[1],"record")) {
         dms_research_record_receipt(argv[2],&n,&q,&record);
         printf("%d %d %d %d %d %d\n",(int)record.status,(int)record.review_status,
             record.receipt_created,record.receipt_flushed,record.receipt_readback,record.rechecked);
         return 0;
-    } else if (strcmp(argv[1],"streams")||!streams(argv[2],&n,&q,argv+5,&report)) return 3;
+    } else if (strcmp(argv[1],"streams")||!streams(argv[2],&n,&q,argv+5,&report,NULL)) return 3;
     print_report(&report); return 0;
 }

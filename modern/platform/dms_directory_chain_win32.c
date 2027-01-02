@@ -96,6 +96,36 @@ int dms_directory_chain_observe(const DmsDirectoryChain *chain,
     return 1;
 }
 
+int dms_directory_chain_evidence(const DmsDirectoryChain *chain,
+    DmsDirectoryChainEvidence *out)
+{
+    size_t i;
+    if (!out) return 0;
+    memset(out,0,sizeof(*out));
+    if (!dms_directory_chain_matches(chain)) return 0;
+    strcpy(out->path,chain->path);
+    for (i=0;i<chain->held;++i) {
+        out->id[i].volume=chain->identity[i].dwVolumeSerialNumber;
+        out->id[i].high=chain->identity[i].nFileIndexHigh;
+        out->id[i].low=chain->identity[i].nFileIndexLow;
+    }
+    out->count=chain->held;
+    return 1;
+}
+
+int dms_directory_chain_same_evidence(const DmsDirectoryChainEvidence *a,
+    const DmsDirectoryChainEvidence *b)
+{
+    size_t i;
+    if (!a||!b||a==b||!a->count||a->count>DMS_DIRECTORY_PREFIX_LIMIT||
+        a->count!=b->count||!memchr(a->path,0,sizeof(a->path))||
+        !memchr(b->path,0,sizeof(b->path))||strcmp(a->path,b->path)) return 0;
+    for (i=0;i<a->count;++i)
+        if (a->id[i].volume!=b->id[i].volume||a->id[i].high!=b->id[i].high||
+            a->id[i].low!=b->id[i].low) return 0;
+    return 1;
+}
+
 DmsDirectoryChain *dms_directory_chain_open(const char *path,
     DmsDirectoryChainReport *report)
 {
