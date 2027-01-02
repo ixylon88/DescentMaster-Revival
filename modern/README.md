@@ -970,3 +970,10 @@ checks only the physical revision-1 synthetic A/P archive, exact manifest,
 registered independent basis and byte integrity. It does not parse the
 logical delta, publish pilot values or grant read/edit/load admission.
 The production editor still does not support native Win64 save files.
+
+The next separate [ANSI C89 typed logical-delta probe](../docs/file-formats/D1_RESEARCH_DELTA_C89.md)
+checks canonical JSON, typed scalar membership against the registered basis,
+complete ordered collection extents and limited phase relationships.
+Its FIELDS_ONLY status does not constitute a reconstructed candidate,
+and the three deferred cross-owner negative cases are explicitly tracked.
+This is still a development-only read-only probe, not editor support.

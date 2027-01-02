@@ -1,4 +1,4 @@
-#include "dms_research_envelope.h"
+#include "dms_research_stream.h"
 
 #include <limits.h>
 #include <string.h>
@@ -139,6 +139,60 @@ static Word crc_add(Word crc, const unsigned char *p, unsigned n)
     return crc;
 }
 
+/* One buffered, hashed pass per input stream. Hash/CRC are fed when a
+   chunk is fetched, regardless of how many bytes the visitor consumes. */
+struct DmsResearchStream {
+    FILE *file;
+    unsigned long left;
+    unsigned at, used;
+    unsigned char buffer[CHUNK];
+    Word crc;
+    Digest digest;
+    int failed;
+};
+
+static void stream_init(DmsResearchStream *s, FILE *file, unsigned long size)
+{
+    s->file=file;
+    s->left=size;
+    s->at=s->used=0;
+    s->crc=(Word)0xffffffffUL;
+    s->failed=0;
+    sha_init(&s->digest);
+}
+
+int dms_research_stream_get(DmsResearchStream *s)
+{
+    unsigned n;
+    if (s->failed)
+        return EOF;
+    if (s->at==s->used) {
+        if (!s->left)
+            return EOF;
+        n=(unsigned)(s->left>CHUNK?CHUNK:s->left);
+        if (fread(s->buffer,1,n,s->file)!=n) {
+            s->failed=1;
+            return EOF;
+        }
+        s->left-=n;
+        s->at=0;
+        s->used=n;
+        s->crc=crc_add(s->crc,s->buffer,n);
+        sha_add(&s->digest,s->buffer,n);
+    }
+    return s->buffer[s->at++];
+}
+
+static int stream_finish(DmsResearchStream *s, char hash[65])
+{
+    while (dms_research_stream_get(s)!=EOF)
+        ;
+    if (s->failed || s->left)
+        return 0;
+    sha_hex(&s->digest,hash);
+    return 1;
+}
+
 static unsigned le16(const unsigned char *p)
 {
     return (unsigned)p[0] | ((unsigned)p[1] << 8);
@@ -174,13 +228,15 @@ static int file_size(FILE *f, unsigned long *size)
    Bounds use subtraction after checking offset, avoiding overflow. */
 static DmsResearchEnvelopeStatus local_member(
     FILE *f, unsigned long total, unsigned long *position, const char *name,
-    Member *m, char *manifest, char *delta_hash)
+    Member *m, char *manifest, char *delta_hash, DmsResearchVisit visit,
+    void *context, DmsResearchStream *basis_stream)
 {
-    unsigned char h[30], b[CHUNK], actual[16];
-    unsigned n, take;
-    unsigned long left;
-    Word crc=(Word)0xffffffffUL;
-    Digest digest;
+    unsigned char h[30], actual[16];
+    unsigned n;
+    unsigned long i;
+    char unused_hash[65];
+    int c;
+    DmsResearchStream stream;
     m->offset=*position;
     n=(unsigned)strlen(name);
     if (*position > total || total-*position < 30UL+n)
@@ -199,30 +255,25 @@ static DmsResearchEnvelopeStatus local_member(
         return DMS_RESEARCH_ZIP;
     if (manifest && m->size>MANIFEST_LIMIT)
         return DMS_RESEARCH_MANIFEST;
-    left=m->size;
-    sha_init(&digest);
-    while (left) {
-        take=(unsigned)(left>CHUNK?CHUNK:left);
-        if (!exact(f,b,take))
-            return DMS_RESEARCH_IO;
-        crc=crc_add(crc,b,take);
-        if (manifest)
-            memcpy(manifest+(m->size-left),b,take);
-        if (delta_hash)
-            sha_add(&digest,b,take);
-        left-=take;
-    }
-    *position+=m->size;
-    if ((crc^(Word)0xffffffffUL)!=m->crc)
-        return DMS_RESEARCH_ZIP;
+    stream_init(&stream,f,m->size);
     if (manifest) {
-        /* Embedded NUL is not part of canonical ASCII JSON. */
-        if (memchr(manifest,0,(size_t)m->size)!=NULL)
-            return DMS_RESEARCH_MANIFEST;
+        for (i=0;i<m->size;++i) {
+            c=dms_research_stream_get(&stream);
+            if (c==EOF)
+                return DMS_RESEARCH_IO;
+            manifest[i]=(char)c;
+        }
         manifest[m->size]='\0';
+    } else if (visit && basis_stream) {
+        visit(context,&stream,basis_stream);
     }
-    if (delta_hash)
-        sha_hex(&digest,delta_hash);
+    if (!stream_finish(&stream,delta_hash?delta_hash:unused_hash))
+        return DMS_RESEARCH_IO;
+    *position+=m->size;
+    if ((stream.crc^(Word)0xffffffffUL)!=m->crc)
+        return DMS_RESEARCH_ZIP;
+    if (manifest && memchr(manifest,0,(size_t)m->size)!=NULL)
+        return DMS_RESEARCH_MANIFEST;
     return DMS_RESEARCH_ENVELOPE_ONLY;
 }
 
@@ -301,54 +352,46 @@ static int parse_manifest(const char *p, DmsResearchEnvelope *out)
         *p=='\0';
 }
 
-static int check_basis(FILE *basis, const DmsResearchEnvelope *result)
+static int check_basis(DmsResearchStream *basis, const DmsResearchEnvelope *result)
 {
     static const char *registered[2]={
         "0d5b7e94664cd1e0545db0c82e665c8f615559f7e017a94ba7e0f37e46e3684c",
         "903ee735cbf7f51f55b5bc3731ef1d12f66a806e1b0294bfc72740935ec5ddef"
     };
-    unsigned char b[CHUNK];
     char hash[65];
-    unsigned long left;
-    unsigned n;
-    Digest d;
-    if (strcmp(result->basis_sha256,registered[result->profile=='P'])!=0 ||
-        !file_size(basis,&left) || left>MEMBER_LIMIT)
-        return 0;
-    sha_init(&d);
-    while (left) {
-        n=(unsigned)(left>CHUNK?CHUNK:left);
-        if (!exact(basis,b,n))
-            return 0;
-        sha_add(&d,b,n);
-        left-=n;
-    }
-    if (fgetc(basis)!=EOF || ferror(basis))
-        return 0;
-    sha_hex(&d,hash);
-    return !strcmp(hash,result->basis_sha256);
+    return strcmp(result->basis_sha256,registered[result->profile=='P'])==0 &&
+        stream_finish(basis,hash) && fgetc(basis->file)==EOF &&
+        !ferror(basis->file) && !strcmp(hash,result->basis_sha256);
 }
 
-DmsResearchEnvelopeStatus dms_research_check_envelope(
-    FILE *archive, FILE *basis, DmsResearchEnvelope *out)
+DmsResearchEnvelopeStatus dms_research_visit_envelope(
+    FILE *archive, FILE *basis, DmsResearchEnvelope *out,
+    DmsResearchVisit visit, void *context)
 {
-    unsigned long total,pos=0;
+    unsigned long total,pos=0,basis_size;
     unsigned char end[22];
     char manifest[MANIFEST_LIMIT+1], delta_hash[65];
     Member m[2];
     DmsResearchEnvelope result;
     DmsResearchEnvelopeStatus status;
+    DmsResearchStream basis_stream;
+    int basis_bounded;
     const unsigned long central_size=46UL+13UL+46UL+10UL;
     if (!archive || !basis || archive==basis || !out ||
         !file_size(archive,&total))
         return DMS_RESEARCH_IO;
     if (total>ARCHIVE_LIMIT)
         return DMS_RESEARCH_ZIP;
+    basis_bounded=file_size(basis,&basis_size) && basis_size<=MEMBER_LIMIT;
+    if (basis_bounded)
+        stream_init(&basis_stream,basis,basis_size);
     memset(&result,0,sizeof result);
-    status=local_member(archive,total,&pos,"manifest.json",m,manifest,NULL);
+    status=local_member(archive,total,&pos,"manifest.json",m,manifest,NULL,
+                        NULL,NULL,NULL);
     if (status!=DMS_RESEARCH_ENVELOPE_ONLY)
         return status;
-    status=local_member(archive,total,&pos,"delta.json",m+1,NULL,delta_hash);
+    status=local_member(archive,total,&pos,"delta.json",m+1,NULL,delta_hash,
+                        visit,context,basis_bounded?&basis_stream:NULL);
     if (status!=DMS_RESEARCH_ENVELOPE_ONLY)
         return status;
     if (total-pos!=central_size+22UL ||
@@ -363,11 +406,17 @@ DmsResearchEnvelopeStatus dms_research_check_envelope(
         return DMS_RESEARCH_MANIFEST;
     if (strcmp(delta_hash,result.delta_sha256))
         return DMS_RESEARCH_DELTA_DIGEST;
-    if (!check_basis(basis,&result))
+    if (!basis_bounded || !check_basis(&basis_stream,&result))
         return DMS_RESEARCH_BASIS;
     result.delta_size=m[1].size;
     *out=result;
     return DMS_RESEARCH_ENVELOPE_ONLY;
+}
+
+DmsResearchEnvelopeStatus dms_research_check_envelope(
+    FILE *archive, FILE *basis, DmsResearchEnvelope *out)
+{
+    return dms_research_visit_envelope(archive,basis,out,NULL,NULL);
 }
 
 const char *dms_research_envelope_status(DmsResearchEnvelopeStatus status)

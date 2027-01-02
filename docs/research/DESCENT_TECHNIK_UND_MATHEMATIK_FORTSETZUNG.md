@@ -13715,3 +13715,28 @@ Keine Originalressourcen, neue Flugmessung, Windows-/DOS-Ausführung,
 Schreibfreigabe oder neu etablierter Fehler.
 
 ![Hüllenprüfung und weiterhin getrennte Spielstandszulassung](figures/d1-research-envelope-c89.svg)
+
+### PR #389 – Unabhängige ANSI-C89-Prüfung der logischen JSON-Differenz
+
+[PR #389](https://github.com/ixylon88/DescentMaster-Revival/pull/389) ·
+[Forschungsanhang](appendices/D1_RESEARCH_DELTA_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_DELTA_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_DELTA_C89.md).
+
+Kanonische typisierte JSON-Paare, skalare Feldmitgliedschaft per
+Merge-Join mit der unabhängig registrierten Basis, Pflichtanker,
+exakte Integer-Grenzen ohne 64-Bit-Arithmetik, elf vollständige
+Besitzergruppen und begrenzte Phasenbeziehungen. Lexikografisch
+sortierte Indizes müssen numerisch vollständig sein. Hüllenprüfung
+und Feldparser verbrauchen dieselben gehashten Bytes. 117 der 120
+bekannten ungültigen Dateien werden abgewiesen; zwei Frontiers und
+ein fehlender Cue erfordern absolute Kandidatenbeziehungen.
+83+83 positive Archive, sechs zulässige Abweichungen sowie 146 neue
+Grenzfälle; 438 Fälle pro striktem C89-/ASan-/UBSan-Lauf, zusätzlich
+je 353 Hüllenregressionen. LeakSanitizer umgebungsbedingt deaktiviert.
+FIELDS_ONLY ist keine Kandidaten- oder Schreibzulassung. Keine neue
+Flugmessung, Originalmine, Windows-/DOS-Ausführung oder neuer
+historischer Fehler. Nächste Stufe: private absolute Rekonstruktion
+und unabhängige Prüfung der Besitzerbeziehungen.
+
+![Feldprüfung und weiterhin getrennte Kandidatenzulassung](figures/d1-research-delta-c89.svg)

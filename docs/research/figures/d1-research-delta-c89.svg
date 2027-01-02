@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="500" viewBox="0 0 1040 500">
+  <title>Unabhängige logische Delta-Prüfung in C89</title>
+  <desc>Von 120 bekannten Negativfällen erkennt die Hülle 46, die Feldprüfung weitere 71; drei benötigen Kandidatenprüfung. Keine Schreibfreigabe.</desc>
+  <rect x="0" y="0" width="1040" height="500" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#152941">
+    <text x="35" y="48" font-size="26" font-weight="bold">Logische Delta-Prüfung: 117 von 120 Negativfällen erkannt</text>
+    <text x="36" y="80" font-size="16">Bekannter A/P-Interoperabilitätskorpus (#375), zusätzliche unabhängige C89-Stufe</text>
+    <rect x="35" y="108" width="371.83" height="48" rx="5" fill="#35698b"/>
+    <rect x="406.83" y="108" width="573.92" height="48" fill="#237e69"/>
+    <rect x="980.75" y="108" width="24.25" height="48" rx="3" fill="#c17d24"/>
+    <g fill="#fff" font-weight="bold" font-size="18"><text x="50" y="139">46 Hülle</text><text x="427" y="139">71 zusätzliche logische Ablehnungen</text></g>
+    <path d="M993 157 V180 H842" fill="none" stroke="#996115" stroke-width="2"/>
+    <text x="837" y="186" font-size="15" text-anchor="end" fill="#805112">3 Kandidatenbeziehungen offen</text>
+    <g stroke-width="2">
+      <rect x="35" y="224" width="295" height="152" rx="12" fill="#fff" stroke="#35698b"/>
+      <rect x="372" y="224" width="295" height="152" rx="12" fill="#fff" stroke="#237e69"/>
+      <rect x="709" y="224" width="295" height="152" rx="12" fill="#fff8eb" stroke="#c17d24" stroke-dasharray="6 4"/>
+      <path d="M330 300 H366 m-9 -6 9 6 -9 6 M667 300 H703 m-9 -6 9 6 -9 6" fill="none" stroke="#64758a"/>
+    </g>
+    <g font-size="19" font-weight="bold"><text x="53" y="254">ENVELOPE_ONLY</text><text x="391" y="254">FIELDS_ONLY</text><text x="728" y="254">Nächster Schritt</text></g>
+    <g font-size="15"><text x="53" y="283">ZIP, CRC und SHA-256</text><text x="53" y="309">Manifest und exakte Basis</text><text x="53" y="335">Keine logische Zulassung</text>
+      <text x="391" y="283">Typen, Anker und Feldnamen</text><text x="391" y="309">Elf geordnete Besitzergruppen</text><text x="391" y="335">Begrenzte Phasenprüfung</text>
+      <text x="728" y="283">Absolute Rekonstruktion B ⊕ Δ</text><text x="728" y="309">Frontier, Cue, Pool-Relationen</text><text x="728" y="335">Vollständiger Kandidat</text>
+    </g>
+    <rect x="35" y="403" width="969" height="61" rx="10" fill="#e1e9f1"/>
+    <text x="54" y="428" font-size="17" font-weight="bold">Keine produktive Spielstandszulassung</text>
+    <text x="54" y="451" font-size="15">Ressourcenprüfsummen, vollständige Kandidatenprüfung und Transaktionsgrenze bleiben erforderlich.</text>
+  </g>
+</svg>
