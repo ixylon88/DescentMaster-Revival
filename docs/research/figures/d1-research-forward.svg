@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">Kontrollierte Vorwärtsrotation</title>
+  <desc id="desc">Original und Stage wandern mit jeweils einem neuen Angebot in die nächste Rolle; unklare Versuche verlangen eine neue Beobachtung.</desc>
+  <rect width="960" height="420" fill="#f1f5f9" rx="14"/>
+  <g font-family="sans-serif" font-size="15" fill="#172b42">
+    <g fill="#e1effc" stroke="#487bad" stroke-width="1.5">
+      <rect x="22" y="28" width="272" height="150" rx="10"/>
+      <rect x="344" y="28" width="272" height="150" rx="10"/>
+      <rect x="666" y="28" width="272" height="150" rx="10"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold">
+      <text x="158" y="52">Original im Slot</text><text x="480" y="52">Backup-Lücke</text><text x="802" y="52">Stage im Slot</text>
+    </g>
+    <g fill="#fff" stroke="#b3c5d6">
+      <rect x="38" y="65" width="240" height="30" rx="4"/><rect x="38" y="99" width="240" height="30" rx="4"/><rect x="38" y="133" width="240" height="30" rx="4"/>
+      <rect x="360" y="65" width="240" height="30" rx="4"/><rect x="360" y="99" width="240" height="30" rx="4"/><rect x="360" y="133" width="240" height="30" rx="4"/>
+      <rect x="682" y="65" width="240" height="30" rx="4"/><rect x="682" y="99" width="240" height="30" rx="4"/><rect x="682" y="133" width="240" height="30" rx="4"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="158" y="85">Slot: Original</text><text x="158" y="119">Backup: fehlt</text><text x="158" y="153">Temp: Stage</text>
+      <text x="480" y="85">Slot: fehlt</text><text x="480" y="119">Backup: Original</text><text x="480" y="153">Temp: Stage</text>
+      <text x="802" y="85">Slot: Stage</text><text x="802" y="119">Backup: Original</text><text x="802" y="153">Temp: fehlt</text>
+    </g>
+    <path d="M294 105 H339 M616 105 H661" stroke="#487bad" stroke-width="2.5" fill="none"/>
+    <path d="M330 99 L340 105 L330 111 M652 99 L662 105 L652 111" fill="none" stroke="#487bad" stroke-width="2.5"/>
+    <text x="319" y="93" text-anchor="middle" font-size="12">1</text><text x="641" y="93" text-anchor="middle" font-size="12">2</text>
+    <rect x="25" y="204" width="910" height="76" rx="9" fill="#d8f3e3" stroke="#398258"/>
+    <text x="480" y="229" text-anchor="middle" font-weight="bold">Pro Schritt: neues Angebot → gehaltene Vollprüfung → genau ein No-Replace-Rename</text>
+    <text x="480" y="254" text-anchor="middle">Erneute vollständige Prüfung: E_nach = T(E) • Quittung und übrige Identitäten unverändert</text>
+    <path d="M480 280 V300" stroke="#487bad" stroke-width="2" fill="none"/>
+    <rect x="25" y="300" width="440" height="68" rx="9" fill="#d8f3e3" stroke="#398258"/>
+    <rect x="495" y="300" width="440" height="68" rx="9" fill="#fce8e7" stroke="#b34b48"/>
+    <text x="245" y="326" text-anchor="middle" font-weight="bold">MOVED_ONLY</text><text x="245" y="349" text-anchor="middle">Genau ein bestätigter Übergang</text>
+    <text x="715" y="326" text-anchor="middle" font-weight="bold">RECOVERY_REQUIRED</text><text x="715" y="349" text-anchor="middle">Neu beobachten – kein Wiederholen</text>
+    <text x="480" y="397" text-anchor="middle" font-size="14">Kein Überschreiben • kein Rollback • keine automatische Fortsetzung • keine Crash-Durabilitätsaussage</text>
+  </g>
+</svg>

@@ -99,9 +99,8 @@ def public(exe,work):
     return c
 
 
-def retained(exe,work,evidence):
+def reference_cases(work,evidence):
     raw=evidence.read_bytes(); need(sha(raw)==EVIDENCE_SHA,"wrong retained exchange")
-    c=collections.Counter()
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         for profile in "AP":
             basis=z.read(f"neutral/{profile}/basis.tsv")
@@ -121,55 +120,61 @@ def retained(exe,work,evidence):
                 stage=history if restore else candidate
                 hist=history if restore else None
                 e=() if restore else edits
-                for mode in ("model-pair","native-pair") if os.name=="nt" else ("model-pair",):
-                    prefix=f"private_{mode}_{'restore' if restore else 'save'}"
-                    def prepare(label,triple):
-                        d=work/f"{profile}-{restore}-{mode}-{label}"
-                        setup(d,original,basis,stage,hist)
-                        w=wire(d,original,basis,stage,e,hist,mode=="native-pair")
-                        if mode=="native-pair":
-                            need(call(exe,d,"record",original,basis,e,hist)==[8,9,1,1,1,1],"native record")
-                            need((d/NAMES[4]).read_bytes()==w,"native independent receipt")
-                        else: (d/NAMES[4]).write_bytes(w)
-                        return d,layout(d,triple)
-                    for triple in (BEFORE,GAP,COMPLETE,FOREIGN,INCONSISTENT):
-                        d,ids=prepare("".join(map(str,triple)),triple)
-                        st=state(*triple)
-                        ok=triple in (BEFORE,GAP,COMPLETE)
-                        pair(exe,d,mode,original,basis,e,hist,ids,[OFFERED if ok else STATE_HELD,st,OBSERVED],
-                             [CONFIRMED,st,OBSERVED] if ok else [ARGUMENT])
-                        c[prefix+("_confirmed" if ok else "_state_held")]+=1
-                    for label in ("receipt-id","layout","leaf","request","selection","bytes","unrelated") + (
-                            ("cancel","null-report") if mode=="native-pair" else ()):
-                        d,ids=prepare(label,BEFORE)
-                        args={}
-                        expected=[DIFFERENT,2,OBSERVED]
-                        if label=="receipt-id":
-                            args["mutation"]=lambda:replace(d,NAMES[4])
-                            args["second_ids"]=(*ids[:4],8,ids[5])
-                        elif label=="layout":
-                            args["mutation"]=lambda:(d/NAMES[0]).rename(d/NAMES[1])
-                            args["second_ids"]=(0,2,*ids[2:])
-                            expected=[DIFFERENT,3,OBSERVED]
-                        elif label=="leaf":
-                            args.update(mutation=lambda:(d/NAMES[4]).rename(d/"other.d1rx"),variation=2)
-                        elif label=="request":
-                            args["variation"]=1; expected=[OBSERVATION_HELD]
-                        elif label=="selection":
-                            args["selected"]=3; expected=[STATE_HELD]
-                        elif label=="bytes":
-                            args["mutation"]=lambda:(d/NAMES[4]).write_bytes(b"broken")
-                            expected=[OBSERVATION_HELD]
-                        elif label=="unrelated":
-                            args["mutation"]=lambda:(d/"other.txt").write_bytes(b"unrelated")
-                            expected=[CONFIRMED,2,OBSERVED]
-                        elif label=="cancel":
-                            args["variation"]=3; expected=[ARGUMENT]
-                        elif label=="null-report":
-                            args["variation"]=4; expected=[ARGUMENT]
-                        pair(exe,d,mode,original,basis,e,hist,ids,[OFFERED,2,OBSERVED],expected,**args)
-                        c[prefix+"_"+label]+=1
+                yield profile,restore,original,basis,stage,hist,e
     need(evidence.read_bytes()==raw,"retained input changed")
+
+
+def retained(exe,work,evidence):
+    c=collections.Counter()
+    for profile,restore,original,basis,stage,hist,e in reference_cases(work,evidence):
+        for mode in ("model-pair","native-pair") if os.name=="nt" else ("model-pair",):
+            prefix=f"private_{mode}_{'restore' if restore else 'save'}"
+            def prepare(label,triple):
+                d=work/f"{profile}-{restore}-{mode}-{label}"
+                setup(d,original,basis,stage,hist)
+                w=wire(d,original,basis,stage,e,hist,mode=="native-pair")
+                if mode=="native-pair":
+                    need(call(exe,d,"record",original,basis,e,hist)==[8,9,1,1,1,1],"native record")
+                    need((d/NAMES[4]).read_bytes()==w,"native independent receipt")
+                else: (d/NAMES[4]).write_bytes(w)
+                return d,layout(d,triple)
+            for triple in (BEFORE,GAP,COMPLETE,FOREIGN,INCONSISTENT):
+                d,ids=prepare("".join(map(str,triple)),triple)
+                st=state(*triple)
+                ok=triple in (BEFORE,GAP,COMPLETE)
+                pair(exe,d,mode,original,basis,e,hist,ids,[OFFERED if ok else STATE_HELD,st,OBSERVED],
+                     [CONFIRMED,st,OBSERVED] if ok else [ARGUMENT])
+                c[prefix+("_confirmed" if ok else "_state_held")]+=1
+            for label in ("receipt-id","layout","leaf","request","selection","bytes","unrelated") + (
+                    ("cancel","null-report") if mode=="native-pair" else ()):
+                d,ids=prepare(label,BEFORE)
+                args={}
+                expected=[DIFFERENT,2,OBSERVED]
+                if label=="receipt-id":
+                    args["mutation"]=lambda:replace(d,NAMES[4])
+                    args["second_ids"]=(*ids[:4],8,ids[5])
+                elif label=="layout":
+                    args["mutation"]=lambda:(d/NAMES[0]).rename(d/NAMES[1])
+                    args["second_ids"]=(0,2,*ids[2:])
+                    expected=[DIFFERENT,3,OBSERVED]
+                elif label=="leaf":
+                    args.update(mutation=lambda:(d/NAMES[4]).rename(d/"other.d1rx"),variation=2)
+                elif label=="request":
+                    args["variation"]=1; expected=[OBSERVATION_HELD]
+                elif label=="selection":
+                    args["selected"]=3; expected=[STATE_HELD]
+                elif label=="bytes":
+                    args["mutation"]=lambda:(d/NAMES[4]).write_bytes(b"broken")
+                    expected=[OBSERVATION_HELD]
+                elif label=="unrelated":
+                    args["mutation"]=lambda:(d/"other.txt").write_bytes(b"unrelated")
+                    expected=[CONFIRMED,2,OBSERVED]
+                elif label=="cancel":
+                    args["variation"]=3; expected=[ARGUMENT]
+                elif label=="null-report":
+                    args["variation"]=4; expected=[ARGUMENT]
+                pair(exe,d,mode,original,basis,e,hist,ids,[OFFERED,2,OBSERVED],expected,**args)
+                c[prefix+"_"+label]+=1
     return c
 
 

@@ -36,11 +36,11 @@ def build(work,cc,sanitize):
     src+=["modern/core/dms_research_review.c","modern/tests/research_reopen_probe.c"]
     src+=["modern/platform/dms_"+x+".c" for x in
           ("activation_receipt","activation_sequence","research_receipt","research_receipt_bind",
-           "research_receipt_files","research_reopen","research_confirm")]
+           "research_receipt_files","research_reopen","research_confirm","research_forward")]
     if os.name=="nt":
         need(not sanitize,"Windows sanitizer lane unsupported")
         src+=["modern/platform/dms_"+x+".c" for x in
-              ("directory_chain_win32","directory_prefixes","fingerprint_win32","research_record_win32")]
+              ("directory_chain_win32","directory_prefixes","fingerprint_win32","research_record_win32","rename_win32")]
         cmd=[cc,"/nologo","/W4","/WX","/TC","/MT","/D_CRT_SECURE_NO_WARNINGS",
              *[str(ROOT/p) for p in src],f"/Fe:{exe}","/link","bcrypt.lib"]
     else:

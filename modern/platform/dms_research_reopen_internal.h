@@ -29,6 +29,7 @@ DmsResearchReopenStatus dms_research_capture_streams(const DmsResearchReceiptNam
 /* Comparison of previously validated independent witnesses, not a way
    to validate fabricated observations or obtain a move authorization. */
 int dms_research_confirmable_state(DmsRecoveryState state);
+int dms_research_observation_eligible(const DmsResearchObservationEvidence *evidence);
 int dms_research_same_observation(const DmsResearchObservationEvidence *a,
     const DmsResearchObservationEvidence *b);
 
