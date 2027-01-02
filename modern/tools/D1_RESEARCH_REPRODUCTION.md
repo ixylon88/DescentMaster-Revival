@@ -55,6 +55,7 @@ reproduction route.
 | #395: native staging / file identity | `verify_d1_research_files.py` |
 | Research receipt and old DGSS regression | `verify_d1_research_receipt.py`, `verify_d1_receipt_regression.py` |
 | Fresh held-stream and intent review | `verify_d1_research_review.py` |
+| Native research receipt recording | `verify_d1_research_record.py` |
 | Source comparison, local inventory, evidence ZIP | `research_evidence.py`, `test_research_evidence.py` |
 
 All paths in the table are relative to `modern/tools/`. The registered six
@@ -111,3 +112,13 @@ instructions remain the reference for their original experiments.
 
 See [Research receipt contract](../../docs/file-formats/D1_RESEARCH_RECEIPT.md)
 and [native file preparation](../../docs/file-formats/D1_RESEARCH_FILE_PREPARATION.md).
+
+Native research receipt recording uses the checked-in
+`verify_d1_research_record.py`. The common Linux runner covers the portable
+binding and explicit unsupported native path. In a Visual Studio Developer
+Command Prompt, `python modern/tools/verify_d1_research_record.py --cc cl`
+covers the native synthetic writer, collision refusals and independent
+wire parsing. With authorized private reference evidence add
+`--evidence C:\path\to\authorized-reference.zip` to exercise the actual
+high-level Save and Restore recording paths. Keep generated receipts
+and private evidence outside Git. See [the recording contract](../../docs/file-formats/D1_RESEARCH_RECORD.md).

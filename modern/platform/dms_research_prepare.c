@@ -165,6 +165,12 @@ int dms_research_files_check(DmsResearchFiles *f)
     }
     return 1;
 }
+#ifdef _WIN32
+int dms_research_files_directory_id(DmsResearchFiles *f,const char *directory,DmsReceiptId *id)
+{
+    return f&&f->review&&!f->held&&dms_directory_chain_observe(f->chain,directory,id);
+}
+#endif
 FILE *dms_research_files_borrow(DmsResearchFiles *f,DmsResearchFileRole role)
 {
     DmsReadAccess *a;

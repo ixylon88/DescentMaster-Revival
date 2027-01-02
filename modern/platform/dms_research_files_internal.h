@@ -2,6 +2,9 @@
 #define DMS_RESEARCH_FILES_INTERNAL_H
 
 #include "dms_research_prepare.h"
+#ifdef _WIN32
+#include "dms_activation_receipt.h"
+#endif
 
 /* Shared diagnostic file lane; the public research preparation API is
    the only format-aware caller. Test probes also use it with newly
@@ -21,6 +24,10 @@ DmsResearchFiles *dms_research_files_open_review(const char *directory,const cha
 FILE *dms_research_files_borrow(DmsResearchFiles *files,DmsResearchFileRole role);
 int dms_research_files_release(DmsResearchFiles *files,FILE *stream);
 int dms_research_files_check(DmsResearchFiles *files);
+#ifdef _WIN32
+/* Bound review directory only; the spelling must match the pinned chain. */
+int dms_research_files_directory_id(DmsResearchFiles *files,const char *directory,DmsReceiptId *id);
+#endif
 /* Writer borrowed for writes only; release it ONLY via seal. */
 FILE *dms_research_files_begin(DmsResearchFiles *files);
 int dms_research_files_seal(DmsResearchFiles *files,FILE *writer);

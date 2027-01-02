@@ -14037,3 +14037,48 @@ Die Struktur wird nun explizit initialisiert; unverändert wird sie
 nur bei STREAMS_ONLY und bestandenem abschließendem Scope-Test
 an den Aufrufer übergeben. Die Verweigerung lässt dessen Snapshot
 unberührt. Die öffentliche CI wird für die Korrektur neu ausgeführt.
+
+### PR #398 – Native Identitätsbindung und exklusive persistente D1RX-Quittung
+
+[PR #398](https://github.com/ixylon88/DescentMaster-Revival/pull/398) ·
+[Aufzeichnungsvertrag](../file-formats/D1_RESEARCH_RECORD.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_record.py) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Die frisch geprüften Inhalte und die Identitäten gehören nun zum selben
+gehaltenen Win32-Dateiscope. Original, Basis, Stage und bei Restore die
+historische Quelle bleiben gehalten, ebenso die Verzeichniskette.
+Dateigröße, Volume-Serial und File-Index stammen von denselben Streams,
+die bei der erneuten vollständigen Auftrags- und Inhaltsprüfung gelesen
+wurden. Die unabhängigen Soll-Fingerabdrücke müssen bereits vor der
+Vorbereitung festgehalten worden sein. Die 584-Byte-D1RX-Struktur
+verändert sich nicht; die Altwerte werden ohne vorzeichenbehafteten
+Überlauf in die 32-Bit-Wörter überführt, höchstens zwei ausdrücklich
+beauftragte Ressourcenänderungen in kanonischer Schlüsselreihenfolge.
+
+Backup und Quittung müssen vor und an den relevanten Prüfpunkten fehlen.
+Eine neue Quittung entsteht ausschließlich per CREATE_NEW, ohne DELETE;
+nach vollständigem Schreiben und FlushFileBuffers wird sie über denselben
+Handle vollständig einschließlich EOF rückgelesen, dekodiert und erneut
+kodiert. Name und gehaltene native Identität müssen übereinstimmen.
+Vor dem Schließen wiederholen wir die vollständige Semantikprüfung und
+die Identitätsbindung, vergleichen die daraus erzeugte zweite Quittung
+bytegenau und prüfen die gehaltene Quittung und Namensbindungen nochmals.
+Auch ein nach erfolgreicher Erzeugung fehlgeschlagener Schritt berechtigt
+nicht zum Löschen oder Wiederverwenden. Die Quittung bleibt in Quarantäne.
+
+Die portable Konstruktion wird gegen ein unabhängiges Python-Bytemodell
+geprüft, einschließlich Vorzeichengrenzen, kanonischer Reihenfolge,
+veralteter Fingerabdrücke, Alias-Identitäten und Restore-Abweichungen.
+Linux liefert ausdrücklich UNSUPPORTED für die native Aufzeichnung;
+die Win32-CI besitzt synthetische exklusive Erzeugungs-, Rücklese- und
+Kollisionstests. Ein optionaler separater MSVC-Test mit autorisiertem
+Referenzarchiv prüft auch den positiven semantischen Pfad. Die lokale
+Linux-Prüfung kann diesen nativen Pfad nicht bestätigen. Geschlossene
+RECORDED_ONLY-Beobachtung ist weder Lease noch Schreibfreigabe noch
+ein Nachweis der Stromausfallsicherheit des Verzeichniseintrags.
+Keine neuen historischen DOS-Fehler, keine Aktivierung oder Rotation.
+Als Nächstes: frisches Öffnen einer geschlossenen Quittung mit unabhängigen
+Sollwerten, erneuter nativer Bindung und Recovery-Klassifizierung.
+
+![Exklusive D1RX-Aufzeichnung mit zwei frischen Prüfungen und Quarantänegrenze](figures/d1-research-record.svg)
