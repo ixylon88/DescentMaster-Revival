@@ -1,5 +1,6 @@
 #include "dms_research_delta.h"
 #include "dms_research_stream.h"
+#include "dms_research_delta_internal.h"
 
 #include <string.h>
 
@@ -257,13 +258,13 @@ static const Owner *owner_named(const char *name)
         if (!strcmp(name,owners[i].name)) return owners+i;
     return NULL;
 }
-static int collection_member(const char *name)
+static unsigned collection_mask(const char *name)
 {
     unsigned i;
     size_t n;
     for (i=0;i<LEN(owners);++i) {
         n=strlen(owners[i].name);
-        if (!strncmp(name,owners[i].name,n)&&name[n]=='.') return 1;
+        if (!strncmp(name,owners[i].name,n)&&name[n]=='.') return 1U<<i;
     }
     return 0;
 }
@@ -279,8 +280,20 @@ typedef struct Basis {
     char profile,key[KEY_LIMIT+1];
     Value value;
     int end;
-    unsigned authority_count;
+    unsigned authority_count, replace_mask;
+    DmsResearchCollect collect;
+    void *context;
+    int sink_failed;
 } Basis;
+
+/* Collect only prospective authority; no externally visible result until
+   the authenticated reader, phase and subsequent candidate checks pass. */
+static int emit_basis(Basis *b)
+{
+    if (!b->collect||b->collect(b->context,0,b->key,b->value.type,b->value.raw)) return 1;
+    b->sink_failed=1;
+    return 0;
+}
 
 /* Basis cursor consumes the exact registered bytes, hashed by the
    envelope. For scalar keys, a merge join over two sorted streams
@@ -304,6 +317,7 @@ static int excluded(const char *k)
 static int basis_next(Basis *b)
 {
     Cursor *p=&b->cursor;
+    unsigned mask;
     while (!b->end) {
         if (p->c=='E') {
             if (!literal(p,"END\n")||p->c!=EOF) return 0;
@@ -317,7 +331,9 @@ static int basis_next(Basis *b)
             return 0;
         if (!excluded(b->key)) {
             if (++b->authority_count>ROW_LIMIT) return 0;
-            if (!collection_member(b->key)) return 1;
+            mask=collection_mask(b->key);
+            if (!mask) return 1;
+            if (!(b->replace_mask&mask)&&!emit_basis(b)) return 0;
         }
     }
     return 1;
@@ -329,7 +345,7 @@ static int basis_start(Basis *b,DmsResearchStream *s)
     if (!literal(&b->cursor,"D1-RESEARCH-BASIS\t1\t")||
         (b->cursor.c!='A'&&b->cursor.c!='P')) return 0;
     b->profile=(char)b->cursor.c; next(&b->cursor);
-    return take(&b->cursor,'\n')&&basis_next(b);
+    return take(&b->cursor,'\n');
 }
 
 /* Small absolute counts only, never arbitrary u64 conversions. */
@@ -358,6 +374,9 @@ static int index_of(const char *key,unsigned *index,const char **leaf)
 typedef struct Parsed {
     DmsResearchDeltaStatus status;
     unsigned scalar_count,collection_count,collection_leaf_count,removed_basis_leaves;
+    unsigned replace_mask;
+    DmsResearchCollect collect;
+    void *context;
     unsigned long tick,remainder,frame;
     int secondary,appearance;
     char profile;
@@ -365,7 +384,7 @@ typedef struct Parsed {
 
 static DmsResearchDeltaStatus collection(Cursor *p,const Owner *o,Parsed *r,char profile)
 {
-    char key[KEY_LIMIT+1],previous[KEY_LIMIT+1]="";
+    char key[KEY_LIMIT+1],previous[KEY_LIMIT+1]="",full[KEY_LIMIT+1];
     Value v;
     unsigned limit=o->max_count,declared=0,groups=0,highest=0,idx,
         last=0,fields=0,i,slot;
@@ -414,6 +433,11 @@ static DmsResearchDeltaStatus collection(Cursor *p,const Owner *o,Parsed *r,char
                 if (o->free_pool&&idx!=slot) changed=1;
             }
         }
+        if (r->collect) {
+            if (strlen(o->name)+1+strlen(key)>KEY_LIMIT) return DMS_DELTA_FIELD;
+            strcpy(full,o->name); strcat(full,"."); strcat(full,key);
+            if (!r->collect(r->context,1,full,v.type,v.raw)) return DMS_DELTA_MEMORY;
+        }
         if (take(p,'}')) break;
         if (!take(p,',')) return DMS_DELTA_SYNTAX;
     }
@@ -441,6 +465,7 @@ static DmsResearchDeltaStatus replacements(Cursor *p,Parsed *r,char profile)
         strcpy(previous,key);
         o=owner_named(key);
         if (!o) return DMS_DELTA_FIELD;
+        r->replace_mask|=1U<<(unsigned)(o-owners);
         ++r->collection_count;
         r->removed_basis_leaves+=o->free_pool?257U:1U;
         e=collection(p,o,r,profile); if (e) return e;
@@ -509,7 +534,8 @@ static DmsResearchDeltaStatus sets(Cursor *p,Basis *b,Parsed *r)
             e=typed(p,&v); if (e) return e;
             while (!b->end&&strcmp(b->key,key)<0) {
                 if (required(b->key)) return DMS_DELTA_ANCHOR;
-                if (!basis_next(b)) return DMS_DELTA_BASIS;
+                if (!emit_basis(b)||!basis_next(b))
+                    return b->sink_failed?DMS_DELTA_MEMORY:DMS_DELTA_BASIS;
             }
             if (b->end||strcmp(b->key,key)) return DMS_DELTA_FIELD;
             if (strcmp(v.type,b->value.type)) return DMS_DELTA_TYPE;
@@ -517,14 +543,17 @@ static DmsResearchDeltaStatus sets(Cursor *p,Basis *b,Parsed *r)
                 return DMS_DELTA_VALUE;
             if (!required(key)&&!strcmp(v.raw,b->value.raw)) return DMS_DELTA_REDUNDANT;
             e=scalar_value(key,&v,r); if (e) return e;
-            if (!basis_next(b)) return DMS_DELTA_BASIS;
+            b->value=v;
+            if (!emit_basis(b)||!basis_next(b))
+                return b->sink_failed?DMS_DELTA_MEMORY:DMS_DELTA_BASIS;
             if (take(p,'}')) break;
             if (!take(p,',')) return DMS_DELTA_SYNTAX;
         }
     }
     while (!b->end) {
         if (required(b->key)) return DMS_DELTA_ANCHOR;
-        if (!basis_next(b)) return DMS_DELTA_BASIS;
+        if (!emit_basis(b)||!basis_next(b))
+            return b->sink_failed?DMS_DELTA_MEMORY:DMS_DELTA_BASIS;
     }
     return DMS_DELTA_FIELDS_ONLY;
 }
@@ -540,6 +569,8 @@ static void visit(void *ctx,DmsResearchStream *delta,DmsResearchStream *basis)
     if (!literal(&p,"{\"replace\":")) { r->status=DMS_DELTA_SYNTAX; return; }
     r->status=replacements(&p,r,b.profile); if (r->status) return;
     if (!literal(&p,",\"set\":")) { r->status=DMS_DELTA_SYNTAX; return; }
+    b.collect=r->collect; b.context=r->context; b.replace_mask=r->replace_mask;
+    if (!basis_next(&b)) { r->status=b.sink_failed?DMS_DELTA_MEMORY:DMS_DELTA_BASIS; return; }
     r->status=sets(&p,&b,r); if (r->status) return;
     if (r->removed_basis_leaves>b.authority_count||
         b.authority_count-r->removed_basis_leaves+r->collection_leaf_count>ROW_LIMIT) {
@@ -564,14 +595,16 @@ static int phase(const Parsed *r,const DmsResearchEnvelope *e)
         r->secondary==buffered&&r->appearance==first;
 }
 
-DmsResearchDeltaStatus dms_research_check_delta(
-    FILE *archive,FILE *basis,DmsResearchDeltaInfo *out)
+DmsResearchDeltaStatus dms_research_collect_delta(
+    FILE *archive,FILE *basis,DmsResearchDeltaInfo *out,
+    DmsResearchCollect collect,void *context)
 {
     Parsed r;
     DmsResearchDeltaInfo result;
     DmsResearchEnvelopeStatus e;
     if (!out) return DMS_DELTA_IO;
     memset(&r,0,sizeof r);
+    r.collect=collect; r.context=context;
     memset(&result,0,sizeof result);
     /* Envelope has precedence, and no provisional visitor output is public. */
     e=dms_research_visit_envelope(archive,basis,&result.envelope,visit,&r);
@@ -593,6 +626,12 @@ DmsResearchDeltaStatus dms_research_check_delta(
     return DMS_DELTA_FIELDS_ONLY;
 }
 
+DmsResearchDeltaStatus dms_research_check_delta(
+    FILE *archive,FILE *basis,DmsResearchDeltaInfo *out)
+{
+    return dms_research_collect_delta(archive,basis,out,NULL,NULL);
+}
+
 const char *dms_research_delta_status(DmsResearchDeltaStatus s)
 {
     switch (s) {
@@ -610,6 +649,12 @@ const char *dms_research_delta_status(DmsResearchDeltaStatus s)
     case DMS_DELTA_VALUE: return "VALUE";
     case DMS_DELTA_REDUNDANT: return "REDUNDANT";
     case DMS_DELTA_PHASE: return "PHASE";
+    case DMS_DELTA_MEMORY: return "MEMORY";
+    case DMS_DELTA_DOMAIN: return "DOMAIN";
+    case DMS_DELTA_GEOMETRY: return "GEOMETRY";
+    case DMS_DELTA_RELATION: return "RELATION";
+    case DMS_DELTA_PICKUP: return "PICKUP";
+    case DMS_DELTA_CANDIDATE_ONLY: return "CANDIDATE_ONLY";
     }
     return "UNKNOWN";
 }

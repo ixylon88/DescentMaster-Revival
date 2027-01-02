@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="555" viewBox="0 0 1040 555">
+  <title>Absolute Rekonstruktion des logischen A/P-Kandidaten</title>
+  <desc>Basis und Delta liefern zwei sortierte Zeilenfolgen, die disjunkt zu einem privaten Kandidaten zusammengeführt werden. Absolute Beziehungen prüfen; alle 120 bekannten Negativfälle verweigert, keine Produktionszulassung.</desc>
+  <rect x="0" y="0" width="1040" height="555" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#152941">
+    <text x="34" y="43" font-size="26" font-weight="bold">Vom logischen Delta zum vollständigen A/P-Kandidaten</text>
+    <text x="35" y="72" font-size="16">Dieselben gehashten Bytes, keine zweite ungeprüfte Eingabe</text>
+    <g stroke-width="2">
+      <rect x="35" y="96" width="465" height="99" rx="12" fill="#fff" stroke="#35698b"/>
+      <rect x="540" y="96" width="465" height="99" rx="12" fill="#fff" stroke="#35698b"/>
+      <rect x="260" y="226" width="520" height="85" rx="12" fill="#e1e9f1" stroke="#35698b"/>
+      <rect x="35" y="346" width="465" height="111" rx="12" fill="#e2f2eb" stroke="#237e69"/>
+      <rect x="540" y="346" width="465" height="111" rx="12" fill="#fff5e3" stroke="#c17d24"/>
+    </g>
+    <g font-weight="bold" font-size="20"><text x="53" y="126">Basis B (registriert)</text><text x="558" y="126">Delta Δ (typisiert)</text>
+      <text x="280" y="255">Privater Kandidat C = B ⊕ Δ</text>
+      <text x="53" y="376">Absolute Beziehungen</text><text x="558" y="376">Testergebnis</text></g>
+    <g font-size="15">
+      <text x="53" y="151">Alte ersetzte Gruppen weglassen</text><text x="53" y="177">Übrige Basiswerte exakt bewahren</text>
+      <text x="558" y="151">Skalare Werte überschreiben</text><text x="558" y="177">Neue vollständige Gruppen einsetzen</text>
+      <text x="280" y="282">Zwei sortierte Folgen disjunkt zusammenführen</text><text x="280" y="301" font-size="13">Numerische Reihenfolge bleibt in den Indizes erhalten</text>
+      <text x="53" y="402">U ∩ F = ∅, U ∪ F = {0,…,255}</text><text x="53" y="426">Frontier, Geometrie, Palette und Cue</text><text x="53" y="445" font-size="13">Verweigert: keine Kandidatenausgabe</text>
+      <text x="558" y="402">166 exakte Kandidaten, 153.134 Feldzeilen</text><text x="558" y="426">120 / 120 bekannte Negativfälle erkannt</text><text x="558" y="445" font-size="13">CANDIDATE_ONLY, nicht Spielstandszulassung</text>
+    </g>
+    <g fill="none" stroke="#64758a" stroke-width="2"><path d="M267 195 V211 H456 V225 m-6 -9 6 9 6 -9"/><path d="M772 195 V211 H585 V225 m-6 -9 6 9 6 -9"/><path d="M520 311 V328 H267 V346 m-6 -9 6 9 6 -9"/><path d="M500 401 H538 m-9 -6 9 6 -9 6"/></g>
+    <rect x="35" y="481" width="970" height="51" rx="9" fill="#e1e9f1"/>
+    <text x="53" y="502" font-size="16" font-weight="bold">Weiterhin getrennt: Feldinspektion, Änderungsplanung und produktive Transaktion</text>
+    <text x="53" y="522" font-size="14">Vollständige Ressourcenidentität und alle produktiven Besitzer bleiben erforderlich.</text>
+  </g>
+</svg>

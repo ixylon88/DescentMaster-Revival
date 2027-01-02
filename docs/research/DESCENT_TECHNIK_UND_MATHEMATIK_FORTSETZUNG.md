@@ -13740,3 +13740,34 @@ historischer Fehler. Nächste Stufe: private absolute Rekonstruktion
 und unabhängige Prüfung der Besitzerbeziehungen.
 
 ![Feldprüfung und weiterhin getrennte Kandidatenzulassung](figures/d1-research-delta-c89.svg)
+
+### PR #390 – Unabhängige absolute Rekonstruktion des logischen A/P-Kandidaten in C89
+
+[PR #390](https://github.com/ixylon88/DescentMaster-Revival/pull/390) ·
+[Forschungsanhang](appendices/D1_RESEARCH_CANDIDATE_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_CANDIDATE_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_CANDIDATE_C89.md).
+
+C = B ⊕ Δ entsteht als disjunkter Merge der nicht ersetzten
+Basisblätter (mit Skalarüberschreibungen) und vollständigen
+ersetzten Gruppen, aus denselben gehashten Eingabebytes. Numerische
+Sequenzindizes bleiben erhalten. Absolute Wert-/Geometrieprüfungen,
+exakte 16.16-Orientierungsprodukte in zwei Radix-65536-Anteilen,
+Objektpoolpartition, Schussfrontier, Warnreferenzen, Renderpräfix
+sowie P-Tombstone-, Palette-RNG- und Cue-Beziehungen. 83+83
+Kandidaten ergeben 153.134 exakte Feldzeilenvergleiche gegen die
+früheren unabhängigen Autoritäten. Alle 120 bekannten Negativfälle
+werden erkannt (auch die drei aus #389), sechs+33 zulässige
+Abweichungen unabhängig verglichen. 79 neue Negativkontrollen und
+12 Allokationskontrollen; je 416 Kandidaten-, 438 Feld- und 353
+Hüllentests mit strengem C89 bzw. ASan/UBSan (LeakSanitizer
+umgebungsbedingt deaktiviert). Erfolg erst nach vollständiger
+Prüfung; unveränderter Ausgabezeiger und Eingaben bei Verweigerung.
+43.583–55.211 angeforderte Heap-Bytes unter Linux x64, keine
+16-Bit-/Prozesspeak-Messung. CANDIDATE_ONLY ist keine native
+Spielstandszulassung. Keine neue Flugmessung, Originalmine,
+Windows-/DOS-Ausführung, produktive Schreibfreigabe oder neuer
+historischer Fehler. Nächste Stufe: unabhängige Feldinspektion und
+Änderungsplanung auf dem validierten Kandidaten.
+
+![Absolute Kandidatenrekonstruktion und Beziehungen](figures/d1-research-candidate-c89.svg)
