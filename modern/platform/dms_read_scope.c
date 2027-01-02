@@ -231,7 +231,7 @@ static FILE *hold(DmsReadScope *s, DmsReadScopeStatus status)
 
 static unsigned int scope_capacity(const DmsReadScope *s)
 {
-    if (s->research) return 3U;
+    if (s->research) return s->research==2 ? 4U : 3U;
     return s->recovery == 2 ? RESTORE_CAPACITY :
         s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY;
 }
@@ -343,6 +343,23 @@ DmsReadScope *dms_read_scope_create_research(const char *stage, int directory_fd
     strcpy(s->preparation_stage, stage);
     s->research = 1;
     s->directory_fd = directory_fd;
+    return s;
+}
+
+DmsReadScope *dms_read_scope_create_research_review(int directory_fd,int with_restore)
+{
+    DmsReadScope *s;
+    if (with_restore!=0&&with_restore!=1) return NULL;
+#ifdef _WIN32
+    if (directory_fd!=-1) return NULL;
+#else
+    if (directory_fd<0) return NULL;
+#endif
+    s=dms_read_scope_create();
+    if (s) {
+        s->research=with_restore?2:1;
+        s->directory_fd=directory_fd;
+    }
     return s;
 }
 

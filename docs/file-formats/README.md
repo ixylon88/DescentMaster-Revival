@@ -196,3 +196,4 @@ Descriptions based on reproducible observations and source references, not redis
 
 - [D1 native guarded research file preparation](D1_RESEARCH_FILE_PREPARATION.md) — a narrow three-binding scope over one controlled directory, exclusive creation, retained sealed stage, full planned-row readback and final source/namespace checks. REVIEWED is research only, not activation.
 - [D1 research ZIP receipt](D1_RESEARCH_RECEIPT.md) — a separate fixed-width identity and independent Save/Restore intent contract, read-only recovery interpretation; no activation authorization. [Independent reproduction](../../modern/tools/D1_RESEARCH_REPRODUCTION.md).
+- [Fresh held-stream research review](D1_RESEARCH_FRESH_REVIEW.md) — full-file fingerprints around independent Save plan or exact Restore copy validation; no file changes or activation.

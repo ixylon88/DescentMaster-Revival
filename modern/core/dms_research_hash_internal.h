@@ -30,6 +30,8 @@ typedef struct DmsResearchHash {
 
 void dms_research_hash_init(DmsResearchHash *hash);
 int dms_research_hash_add(DmsResearchHash *hash,const unsigned char *bytes,unsigned size);
+/* Separate archive extent; the existing member limit stays unchanged. */
+int dms_research_hash_add_archive(DmsResearchHash *hash,const unsigned char *bytes,unsigned size);
 void dms_research_hash_finish(DmsResearchHash *hash,char sha256[65],unsigned long *crc32);
 
 #endif
