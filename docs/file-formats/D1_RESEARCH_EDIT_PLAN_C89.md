@@ -103,7 +103,8 @@ prospective bytes, a signature, an on-disk freshness certificate or
 permission to write. A subsequent encoder must build D_B(C′) from
 the independently verified **initial** basis, not patch the previous
 delta blindly: reverting a non-anchor leaf to B must omit that leaf
-from a new canonical delta. It is not implemented here.
+from a new canonical delta. It is not implemented in the plan itself;
+see the subsequent [independent encoder](D1_RESEARCH_ENCODE_C89.md).
 
 ## Storage
 

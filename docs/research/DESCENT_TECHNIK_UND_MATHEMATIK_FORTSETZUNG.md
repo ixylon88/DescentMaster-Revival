@@ -1,7 +1,7 @@
 # Descent – Technik und Mathematik der Engine: Fortsetzung
 
 Fortlaufender, bebilderter Forschungsbericht und Projektübergabe
-für DescentMaster-Revival. Stand: 31. Dezember 2026.
+für DescentMaster-Revival. Stand: 2. Januar 2027.
 
 ## Leseweg
 
@@ -13802,3 +13802,35 @@ Nächste Stufe: unabhängige kanonische Delta-Erzeugung gegen B
 einschließlich Rückkehr auf Basiswerte und exakter Rückleseprüfung.
 
 ![Feldinspektion und unabhängige Änderungsplanung](figures/d1-research-edit-plan-c89.svg)
+
+### PR #392 – Kanonische logische Neudifferenz und vollständige Rückleseprüfung in C89
+
+[PR #392](https://github.com/ixylon88/DescentMaster-Revival/pull/392) ·
+[Forschungsanhang](appendices/D1_RESEARCH_ENCODE_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_ENCODE_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_ENCODE_C89.md).
+
+C′ = C ⊕ P wird gegen die registrierte Anfangsbasis B statt gegen
+den zuvor geladenen Zustand verglichen. Bei C′[k] = B[k] entfällt
+ein nicht obligatorischer Skalar; Pflichtanker bleiben erhalten,
+abweichende Besitzergruppen werden vollständig ersetzt. Die erneute
+Quellhüllen- und Basisprüfung verwendet die tatsächlich gehashten
+Bytes und die unveränderte Planprovenienz. Ein 512-Byte-Bitfeld
+und eine Besitzermaske genügen für die Auswahl; keine zusätzliche
+Heap-Allokation oder kopierte Autorität im Encoder. Zählpass vor
+provisorischer Member-Ausgabe; bei Sink-Abbruch den gesamten Präfix
+verwerfen. DELTA_ONLY ist kein C89-ZIP-Schreiber. Ein unabhängiger
+Python-Testcontainer wird vom Python-Orakel und einem frischen
+C89-Kandidaten vollständig zurückgelesen. Je 330.553 exakte Zeilen
+pro Reader sowie unveränderte Quell- und Planzeilen, 362 erfolgreiche
+Member-Ausgaben einschließlich Retry. 356 neue und 356 entfallene
+Skalaroperationen, sechs Ersetzungen; 166 inverse Archivfälle
+bytegenau zum Original. 120 ungültige Quellen, acht ungültige Pläne,
+zwölf Quell- und acht Sink-Abbrüche mit erfolgreichem Retry.
+Je 490 Encoder-, 764 Plan-, 416 Kandidaten-, 438 Feld- und 353
+Hüllentests in strengem C89 und ASan/UBSan (LeakSanitizer deaktiviert).
+Keine neue Flugmessung, Originalmine, Windows-/DOS-Ausführung,
+produktive Schreibfreigabe oder neuer historischer Fehler.
+Nächste Stufe: C89-Hüllenbildung und Prüfung tatsächlicher Staging-Bytes.
+
+![Kanonische Differenz gegen die authentifizierte Anfangsbasis](figures/d1-research-encode-c89.svg)

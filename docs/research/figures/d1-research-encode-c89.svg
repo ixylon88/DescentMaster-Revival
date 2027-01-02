@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="615" viewBox="0 0 1040 615" role="img" aria-labelledby="title desc">
+  <title id="title">Neue kanonische Differenz gegen die Anfangsbasis</title>
+  <desc id="desc">Die Anfangsbasis und der unveränderliche Änderungsplan werden verglichen. Unveränderte nicht obligatorische Skalare entfallen, Anker bleiben, geänderte Besitzergruppen werden vollständig ersetzt. Der Delta-Member wird erst nach Authentifizierung ausgegeben. Ein unabhängiger Testcontainer wird mit zwei Lesern vollständig geprüft.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="1038" height="613" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#172334" text-anchor="middle">
+    <text x="520" y="34" font-size="23" font-weight="bold">Kanonische Neudifferenz: D_B(C′)</text>
+    <rect x="36" y="60" width="290" height="90" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="181" y="89" font-size="17" font-weight="bold">Anfangsbasis B</text>
+    <text x="181" y="113" font-size="14">registrierte Basisbytes</text><text x="181" y="133" font-size="14">und ursprüngliche Quellhülle</text>
+    <rect x="714" y="60" width="290" height="90" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="859" y="89" font-size="17" font-weight="bold">Geplanter Zustand C′</text>
+    <text x="859" y="113" font-size="14">unveränderliches C + Plan</text><text x="859" y="133" font-size="14">keine zusätzliche Datenkopie</text>
+    <rect x="370" y="60" width="300" height="90" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="520" y="89" font-size="17" font-weight="bold">Authentifizierung</text>
+    <text x="520" y="113" font-size="14">Basis und Quellprovenienz</text><text x="520" y="133" font-size="14">identisch zum Plan?</text>
+    <g fill="none" stroke="#334155" stroke-width="2.1" marker-end="url(#arrow)">
+      <path d="M326 105 H361"/><path d="M714 105 H679"/>
+      <path d="M520 150 V184"/>
+    </g>
+    <rect x="310" y="190" width="420" height="70" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="520" y="218" font-size="17" font-weight="bold">Merge-Join über sämtliche Feldzeilen</text>
+    <text x="520" y="243" font-size="14">512 B Auswahlbits + Besitzermaske</text>
+    <g fill="none" stroke="#334155" stroke-width="2.1" marker-end="url(#arrow)">
+      <path d="M370 260 V278 H185 V298"/><path d="M520 260 V298"/><path d="M670 260 V278 H855 V298"/>
+    </g>
+    <rect x="36" y="305" width="298" height="95" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="185" y="332" font-size="16" font-weight="bold">Gleich B, kein Pflichtanker</text>
+    <text x="185" y="355" font-size="14">Skalar bleibt / wird ausgelassen</text><text x="185" y="379" font-size="14">z. B. Energie wieder 100</text>
+    <rect x="371" y="305" width="298" height="95" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="520" y="332" font-size="16" font-weight="bold">Anderer Skalar oder Anker</text>
+    <text x="520" y="355" font-size="14">absoluter typisierter Wert</text><text x="520" y="379" font-size="14">in „set“</text>
+    <rect x="706" y="305" width="298" height="95" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="855" y="332" font-size="16" font-weight="bold">Andere Besitzergruppe</text>
+    <text x="855" y="355" font-size="14">vollständige typisierte Gruppe</text><text x="855" y="379" font-size="14">in „replace“, Indizes erhalten</text>
+    <g fill="none" stroke="#334155" stroke-width="2.1" marker-end="url(#arrow)">
+      <path d="M520 400 V428"/><path d="M855 400 V416 H664 V428"/>
+      <path d="M185 400 V416 H375 V428" stroke-dasharray="6 5"/>
+    </g>
+    <rect x="310" y="434" width="420" height="62" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="520" y="459" font-size="17" font-weight="bold">Zählpass → DELTA_ONLY</text>
+    <text x="520" y="481" font-size="14">kanonisches delta.json, nur privater Sink</text>
+    <path d="M520 496 V524" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <rect x="184" y="530" width="672" height="62" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="520" y="555" font-size="17" font-weight="bold">Test-ZIP → Python + frischer C89-Reader</text>
+    <text x="520" y="576" font-size="14">Alle rekonstruierten Zeilen = C′; keine aktive Spielstandsschreibfreigabe</text>
+  </g>
+</svg>
