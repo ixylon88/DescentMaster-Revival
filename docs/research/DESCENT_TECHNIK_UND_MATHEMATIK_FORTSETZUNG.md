@@ -14274,3 +14274,39 @@ Aktionsgrenzen, insbesondere nach dem ersten Schritt und vor einer
 eventuell späteren Quittungsarchivierung.
 
 ![Ein Vorwärtsschritt pro unabhängiger Bestätigung](figures/d1-research-forward.svg)
+
+## 402 – Externe Prozessunterbrechung und unabhängiger Wiederanlauf
+
+Nach jedem Vorwärtsschritt bleibt die D1RX-Quittung unverändert. Ein
+prozesslokales Angebot kann den Tod seines Prozesses nicht überleben.
+Insbesondere ist eine nicht empfangene Erfolgsmeldung kein Beleg dafür,
+dass die Verschiebung nicht stattgefunden hat.
+
+Wir halten einen eigens dafür kompilierten Testprozess an definierten
+Grenzen an: nach Angebot (unter POSIX vor der Fixture-Akquisition), vor
+dem Namenswechsel, nach Rückkehr des Aufrufs, nach der erneuten Prüfung
+und nach erfolgreichem Schließen. Ein separater Elternprozess prüft den
+erreichten Haltepunkt und beendet den noch lebenden Kindprozess extern.
+Die unabhängige Dateisystembeobachtung vergleicht Identitäten und Bytes;
+ein neuer C-Prozess rekonstruiert den Zustand mit dem unabhängigen
+Save-/Restore-Auftrag. Für jeden verbleibenden Schritt ist ein neues
+Angebot erforderlich. Der Endzustand verweigert eine weitere Rotation.
+
+Die öffentliche POSIX-Reihe umfasst zehn abgebrochene Fixture-Prozesse;
+die öffentliche Windows-Reihe acht native Namespace-Unterbrechungen
+sowie vier späte Fremdbelegungen bzw. verweigerte Namenswechsel.
+Die private A/P-Reihe umfasst je Plattform vierzig Unterbrechungen
+an beiden Routen, für Save und Restore. Die öffentliche Reihe erzeugt
+aus synthetischen Dateien keine semantische Freigabe. Unter POSIX
+bewegt ausschließlich der Fixture-Prozess die Dateien; die positive
+native Semantik verlangt die getrennte private Referenz unter Windows.
+
+Es handelt sich um Prozessabbrüche an nachweisbaren Aufrufgrenzen,
+nicht um Unterbrechungen innerhalb eines Systemaufrufs oder um
+Stromausfallsicherheit. Keine automatische Wiederholung, Rücknahme,
+Quittungsarchivierung oder produktive Editor-Schreibfreigabe. Kein
+neuer historischer DOS-Fehler. Als Nächstes ist zu untersuchen, wann
+eine abgeschlossene Quittung getrennt archiviert werden darf und
+welche Zustände dabei unabhängig erhalten und erkannt werden müssen.
+
+![Prozessabbruch und unabhängige Rekonstruktion](figures/d1-research-restart.svg)

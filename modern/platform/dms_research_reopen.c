@@ -1,5 +1,6 @@
 #include "dms_research_reopen_internal.h"
 #include "dms_research_forward_internal.h"
+#include "dms_research_test_checkpoint.h"
 #include "dms_receipt_wire_internal.h"
 #include <string.h>
 
@@ -344,11 +345,13 @@ DmsResearchForwardStatus dms_research_forward_native(const char *dir,
         !dms_read_scope_recovery_move_handoff(h.scope,&operand)||
         dms_read_scope_check(h.scope)!=DMS_SCOPE_STABLE_OBSERVED||
         !dms_directory_chain_matches(h.chain)) goto done;
+    DMS_RX_TEST_POINT(DMS_RX_TEST_BEFORE_MOVE);
     r->attempted=1;
     result=DMS_FORWARD_RECOVERY_REQUIRED;
     r->native_succeeded=dms_win32_rename_no_replace(
         (HANDLE)_get_osfhandle(_fileno(operand)),NULL,h.path[to],&error);
     r->native_error=error;
+    DMS_RX_TEST_POINT(DMS_RX_TEST_AFTER_CALL);
     if (!r->native_succeeded) goto done;
     /* Verify destination identity and vacated source before remapping.
        All other original cache entries remain pinned and unchanged. */
@@ -360,6 +363,7 @@ DmsResearchForwardStatus dms_research_forward_native(const char *dir,
         dms_read_scope_recovery_move_check(h.scope,h.path[to],1)!=DMS_SCOPE_STABLE_OBSERVED||
         !dms_directory_chain_matches(h.chain)) goto done;
     result=DMS_FORWARD_MOVED_ONLY;
+    DMS_RX_TEST_POINT(DMS_RX_TEST_VERIFIED);
 done:
     if (h.scope) {
         closed=r->native_succeeded?dms_read_scope_recovery_move_finish(h.scope,h.path[to],1,&r->scope):
@@ -377,6 +381,7 @@ done:
         (!stable||r->before.status==DMS_REOPEN_OBSERVED_ONLY||r->before.status==DMS_REOPEN_ARGUMENT))
         invalidate(&r->before,DMS_REOPEN_BINDING_HELD);
     free(now);
+    if (result==DMS_FORWARD_MOVED_ONLY) DMS_RX_TEST_POINT(DMS_RX_TEST_CLOSED);
     return result;
 }
 DmsResearchReopenStatus dms_research_capture_receipt(const char *directory,

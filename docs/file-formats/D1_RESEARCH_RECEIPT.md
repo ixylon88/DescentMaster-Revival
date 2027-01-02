@@ -11,6 +11,8 @@ basis and directory identities. No file is opened, read, moved, removed or
 activated by the codec. CRC is corruption detection, not a signature or proof
 of a save's validity. The first identity model is the existing Win32
 volume/file-index form; POSIX staging does not prove that identity model.
+The mnemonic used here is *Descent 1 – Research eXperimental* (D1RX);
+it denotes the four-byte magic, not a legacy game format.
 
 Save uses exactly the two currently plan-enabled fixed-point resource fields,
 with original signed i32 bit patterns and requested new values in 0..6553600.
