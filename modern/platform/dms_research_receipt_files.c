@@ -81,7 +81,7 @@ DmsResearchRecordStatus dms_research_record_receipt(const char *directory,
 {
     if (!report) return DMS_RECORD_ARGUMENT;
     memset(report,0,sizeof(*report));
-    if (!directory||!req||!dms_research_receipt_targets(names)||
+    if (!directory||!req||!dms_research_active_receipt_targets(names)||
         (req->operation==DMS_RESEARCH_REVIEW_SAVE&&(names->restore||!req->count||req->count>2U))||
         (req->operation==DMS_RESEARCH_REVIEW_RESTORE&&(!names->restore||req->count))||
         (req->operation!=DMS_RESEARCH_REVIEW_SAVE&&req->operation!=DMS_RESEARCH_REVIEW_RESTORE))

@@ -162,3 +162,15 @@ add `--sanitize` for ASan/UBSan) or
 (Windows Developer Prompt). The optional private Windows run exercises the
 real semantic offer/action rather than a synthetic namespace probe.
 See [restart experiment contract](../../docs/file-formats/D1_RESEARCH_RESTART.md).
+
+Completed receipt retirement uses `verify_d1_research_archive.py`, included
+in the Linux strict/sanitized runner and public MSVC workflow. Standalone
+`python3 modern/tools/verify_d1_research_archive.py --cc gcc` (Linux;
+add `--sanitize`) or
+`python modern/tools/verify_d1_research_archive.py --cc cl`
+(Windows Developer Prompt). The optional authorized `--evidence` input
+enables four registered Save/Restore scenarios and twenty actual externally
+terminated workers with a fresh reconstruction. On Windows the private
+lane uses the actual native offer/action; the public lane tests only
+synthetic refusal and the shared native namespace move contract. POSIX
+moves fixtures only. See [retirement contract](../../docs/file-formats/D1_RESEARCH_ARCHIVE.md).

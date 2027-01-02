@@ -14310,3 +14310,66 @@ eine abgeschlossene Quittung getrennt archiviert werden darf und
 welche Zustände dabei unabhängig erhalten und erkannt werden müssen.
 
 ![Prozessabbruch und unabhängige Rekonstruktion](figures/d1-research-restart.svg)
+
+## 403 – Getrennte Archivierung der abgeschlossenen D1RX-Quittung
+
+Auf die Unterbrechungsprüfung aus #402 folgt die eigenständige
+Quittungsarchivierung. Das Ergebnis dient auch der Planung in
+[Descent-Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177);
+die technische Referenz ist der
+[Archivierungsvertrag](../file-formats/D1_RESEARCH_ARCHIVE.md), der
+[reproduzierbare Versuch](../../modern/tools/verify_d1_research_archive.py)
+liegt im Repository.
+
+Der ausdrücklich benannte Archivpfad bleibt im selben gehaltenen
+Verzeichnis und endet auf `.archived.d1rx`. Aktive Quittung und
+Archivname werden gleichzeitig im selben Scope geprüft. Sind beide
+belegt oder beide nachweislich abwesend, ist keine eindeutige
+Zuordnung möglich. Fehler bei der Dateiöffnung sind keine Abwesenheit.
+Eine beschädigte aktive Quittung wird niemals durch ein daneben
+liegendes Archiv ersetzt. Die reservierte Archiverweiterung kann
+weiterhin rein lesend untersucht, aber nicht als aktiver Quittungsname
+für Erstellung oder Recovery-Angebote verwendet werden.
+
+Nur der unabhängig vollständig rekonstruierte Endzustand STAGE_IN_SLOT
+ist zulässig: erzeugtes Objekt im Slot, ursprüngliches Objekt im
+Backup, temporärer Name abwesend. Ein separates prozesslokales Angebot
+wird erst hierfür und nur bei fehlendem Archivnamen erstellt. Vor der
+Aktion werden dieselben sechs (Save) bzw. sieben (Restore) Bindungen,
+der unabhängige Auftrag und die Verzeichniskette erneut gehalten,
+gelesen und verglichen. DELETE wird allein für die Quittung erworben.
+Es gibt genau einen nicht überschreibenden Namenswechsel.
+
+Die erwartete Transformation E → E' ändert ausschließlich den
+Quittungsnamen. Ihre Identität, sämtliche Bytes und Prüfsummen,
+die Rollenindizes und alle Dateibindungen einschließlich des
+Backups bleiben erhalten. Die anschließende Prüfung liest aus dem
+bereits gehaltenen Stream unter der neuen logischen Rolle, kontrolliert
+den belegten Archivnamen, den frei gewordenen aktiven Namen und
+schließt den Scope. Ein neuer Prozess rekonstruiert nach einer
+Unterbrechung beide Namen ohne das alte Angebot. Ein bereits
+archivierter Endzustand erhält kein zweites Archivierungsangebot.
+
+In der strengen portablen Reihe wurden 41 reine Namens-/Zustands-
+und Vergleichsfälle, zehn öffentliche Sperren, zwanzig öffentliche
+Sperren des reservierten Suffixes, vier abgeschlossene registrierte
+Save-/Restore-Referenzen, sechzehn Sperren nichtterminaler Layouts,
+acht weitere Suffixsperren, achtundzwanzig unabhängige Verweigerungen,
+zwanzig erzwungene Prozessabbrüche und acht erneute Fortsetzungen
+bestätigt. Der öffentliche Windows-Test verwendet dieselbe native
+Namespace-Operation mit synthetischen Dateien, jedoch keine positive
+semantische Freigabe. Die positive native Referenzprüfung erfordert
+die gesonderten privaten A/P-Daten unter Windows.
+
+Die Archivierung darf nicht mit einer selbständigen Sicherung, der
+Freigabe der Backup-Datei oder einer späteren neuen Transaktion
+verwechselt werden: Werden gebundene Dateien später verändert, kann
+die historische Quittung ihre aktuelle vollständige Rekonstruktion
+verlieren. Keine automatische Löschung, keine Wiederverwendung des
+Namens, kein Stromausfallnachweis, keine produktive Schreibfreigabe
+und kein neuer historischer DOS-Fehler. Als Nächstes muss der Übergang
+von dieser abgeschlossenen, archivierten Transaktion zu einer
+weiteren unabhängig vorbereiteten Transaktion untersucht werden,
+insbesondere der Erhalt der bisherigen Backup-Identität.
+
+![Getrennte Archivierung und Wiederanlauf](figures/d1-research-archive.svg)
