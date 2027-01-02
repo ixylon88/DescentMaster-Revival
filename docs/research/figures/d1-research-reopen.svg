@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="532" viewBox="0 0 1000 532" role="img" aria-labelledby="title desc">
+  <title id="title">Reopen D1RX: roles, not names</title>
+  <desc id="desc">The independently selected five or six leaves are held. At each of three layouts find original and stage by native identity and SHA-256, independently reconstruct the request and compare the entire receipt. Foreign and inconsistent layouts hold; no moves occur.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#334155"/></marker></defs>
+  <rect x="10" y="10" width="980" height="512" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+  <g font-family="Arial, sans-serif" fill="#0f172a" font-size="16" text-anchor="middle">
+    <text x="500" y="38" font-size="24" font-weight="bold">D1RX: reconstruct roles from a fresh held observation</text>
+    <rect x="30" y="56" width="940" height="48" rx="8" fill="#e0f2fe" stroke="#0284c7"/>
+    <text x="500" y="85">Independent request + selected leaves · reopen receipt · hold directory + all names</text>
+    <text x="299" y="132" font-weight="bold">Slot</text><text x="493" y="132" font-weight="bold">Backup</text><text x="687" y="132" font-weight="bold">Temporary</text><text x="872" y="132" font-weight="bold">Observed layout</text>
+    <g stroke="#94a3b8">
+      <rect x="215" y="145" width="168" height="39" rx="6" fill="#dbeafe"/><rect x="409" y="145" width="168" height="39" rx="6" fill="#e2e8f0"/><rect x="603" y="145" width="168" height="39" rx="6" fill="#dcfce7"/>
+      <rect x="215" y="194" width="168" height="39" rx="6" fill="#e2e8f0"/><rect x="409" y="194" width="168" height="39" rx="6" fill="#dbeafe"/><rect x="603" y="194" width="168" height="39" rx="6" fill="#dcfce7"/>
+      <rect x="215" y="243" width="168" height="39" rx="6" fill="#dcfce7"/><rect x="409" y="243" width="168" height="39" rx="6" fill="#dbeafe"/><rect x="603" y="243" width="168" height="39" rx="6" fill="#e2e8f0"/>
+      <rect x="215" y="292" width="168" height="39" rx="6" fill="#fef3c7"/><rect x="409" y="292" width="168" height="39" rx="6" fill="#dbeafe"/><rect x="603" y="292" width="168" height="39" rx="6" fill="#dcfce7"/>
+    </g>
+    <g fill="#334155" text-anchor="start"><text x="36" y="170">Before rotation</text><text x="36" y="219">Gap</text><text x="36" y="268">After rotation</text><text x="36" y="317">Foreign slot</text></g>
+    <text x="299" y="170">Original</text><text x="493" y="170">Absent</text><text x="687" y="170">Stage</text><text x="872" y="170">Original active</text>
+    <text x="299" y="219">Absent</text><text x="493" y="219">Original</text><text x="687" y="219">Stage</text><text x="872" y="219">Backup gap</text>
+    <text x="299" y="268">Stage</text><text x="493" y="268">Original</text><text x="687" y="268">Absent</text><text x="872" y="268">Stage active</text>
+    <text x="299" y="317">Other</text><text x="493" y="317">Original</text><text x="687" y="317">Stage</text><text x="872" y="317" fill="#92400e">HOLD</text>
+    <rect x="31" y="357" width="288" height="61" rx="8" fill="#dbeafe" stroke="#0369a1"/><text x="175" y="382" font-weight="bold">Unique roles</text><text x="175" y="404">Native ID + complete SHA-256</text>
+    <rect x="356" y="357" width="288" height="61" rx="8" fill="#dcfce7" stroke="#15803d"/><text x="500" y="382" font-weight="bold">Independent review</text><text x="500" y="404">Save plan / exact Restore</text>
+    <rect x="681" y="357" width="288" height="61" rx="8" fill="#dcfce7" stroke="#15803d"/><text x="825" y="382" font-weight="bold">Rebuild receipt</text><text x="825" y="404">Exact wire + final checks</text>
+    <rect x="31" y="453" width="450" height="48" rx="8" fill="#fef3c7" stroke="#b45309"/><text x="256" y="483">Not proven → UNVERIFIED, hold</text>
+    <rect x="519" y="453" width="450" height="48" rx="8" fill="#e0f2fe" stroke="#0284c7"/><text x="744" y="474" font-weight="bold">OBSERVED_ONLY</text><text x="744" y="492" font-size="13">State classified; no authorization or move</text>
+  </g>
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M320 387H354"/><path d="M645 387H679"/><path d="M175 419V450"/><path d="M825 419V450"/></g>
+</svg>

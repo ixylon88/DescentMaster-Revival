@@ -330,6 +330,8 @@ jobs:
           if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_research_record.py --cc cl
           if errorlevel 1 exit /b 1
+          python modern/tools/verify_d1_research_reopen.py --cc cl
+          if errorlevel 1 exit /b 1
       - name: Compare native guarded installation reviews
         run: |
           python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe

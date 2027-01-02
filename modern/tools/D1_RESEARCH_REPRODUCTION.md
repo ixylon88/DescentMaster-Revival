@@ -56,6 +56,7 @@ reproduction route.
 | Research receipt and old DGSS regression | `verify_d1_research_receipt.py`, `verify_d1_receipt_regression.py` |
 | Fresh held-stream and intent review | `verify_d1_research_review.py` |
 | Native research receipt recording | `verify_d1_research_record.py` |
+| Closed research receipt examination | `verify_d1_research_reopen.py` |
 | Source comparison, local inventory, evidence ZIP | `research_evidence.py`, `test_research_evidence.py` |
 
 All paths in the table are relative to `modern/tools/`. The registered six
@@ -122,3 +123,13 @@ wire parsing. With authorized private reference evidence add
 `--evidence C:\path\to\authorized-reference.zip` to exercise the actual
 high-level Save and Restore recording paths. Keep generated receipts
 and private evidence outside Git. See [the recording contract](../../docs/file-formats/D1_RESEARCH_RECORD.md).
+
+Closed receipt examination uses `verify_d1_research_reopen.py`. The common
+Linux runner includes the public routing/refusal matrix and, with
+`--evidence`, the private registered portable examination under explicitly
+synthetic IDs. Real Win32 binding is never inferred on Linux. On Windows,
+`python modern/tools/verify_d1_research_reopen.py --cc cl` exercises the
+native strict scope and negative semantic path with synthetic files; the
+optional `--evidence C:\path\to\authorized-reference.zip` adds actual
+registered native recording/reopening in each independently arranged
+layout. See the [closed-observation contract](../../docs/file-formats/D1_RESEARCH_REOPEN.md).

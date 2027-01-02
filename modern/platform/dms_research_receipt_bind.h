@@ -15,6 +15,12 @@ typedef struct DmsResearchReceiptBindings {
     DmsReceiptObject original,basis,stage,restore;
 } DmsResearchReceiptBindings;
 
+/* Combine a bounded independently measured fingerprint and same-stream
+   extent. Empty ordinary foreign files are representable; the receipt
+   encoder still rejects empty participating payloads. */
+int dms_research_receipt_object(const DmsReceiptObject *meta,
+    const DmsResearchFingerprint *fp,unsigned long limit,DmsReceiptObject *out);
+
 int dms_research_receipt_targets(const DmsResearchReceiptNames *names);
 /* Shape/conversion only. The caller must actually have independently
    validated the request, bytes and native identity on held handles.

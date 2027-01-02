@@ -14082,3 +14082,70 @@ Als Nächstes: frisches Öffnen einer geschlossenen Quittung mit unabhängigen
 Sollwerten, erneuter nativer Bindung und Recovery-Klassifizierung.
 
 ![Exklusive D1RX-Aufzeichnung mit zwei frischen Prüfungen und Quarantänegrenze](figures/d1-research-record.svg)
+
+### PR #399 – Geschlossene D1RX-Quittung erneut öffnen und Transaktionszustand rekonstruieren
+
+[PR #399](https://github.com/ixylon88/DescentMaster-Revival/pull/399) ·
+[Prüfvertrag](../file-formats/D1_RESEARCH_REOPEN.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_reopen.py) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Nachtrag zu #398: Auf endgültigem PR-Commit waren alle drei öffentlichen
+Workflows erfolgreich. MSVC/x86 bestätigte vier Bytevergleiche, 35
+Konstruktionsverweigerungen, zwei semantische Verweigerungen, zwei native
+synthetische Aufzeichnungen und sechs Kollisions-/Bindungsverweigerungen
+([CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53318382039)).
+Die öffentliche Linux-CI lief einschließlich LeakSanitizer erfolgreich.
+Der private positive native Aufzeichnungspfad ist davon zu unterscheiden.
+
+Nach einem Programmabbruch lässt sich aus einem Dateinamen allein nicht
+mehr auf die Rolle einer Datei schließen: Original und Stage können
+jeweils am bisherigen oder am späteren Namen liegen. Die geschlossene
+Quittung wird über einen neu geöffneten gewöhnlichen Einzel-Link-Reader
+im erneut gehaltenen Verzeichnisscope gelesen, einschließlich exaktem EOF
+und kanonischer Rekodierung. Alle fünf bzw. sechs **unabhängig** gewählten
+Namen werden vorher beobachtet; nur der eindeutige native Nichtvorhanden-
+Befund gilt als Abwesenheit. Unlesbare Dateien, Alias-Identitäten und
+unsichere Bindungen bleiben gesperrt. Kein DELETE-Zugriff.
+
+Bezeichne die unabhängige Beobachtung eines Namens als
+ABSENT, ORIGINAL, STAGE, OTHER oder UNKNOWN. Die Identität allein genügt
+nicht: gleicher File-Index mit verändertem SHA-256 oder Umfang ist
+UNKNOWN, eine andere gewöhnliche Identität selbst bei gleichem Inhalt
+OTHER. Auch die fremde Datei wird vollständig innerhalb der Prüfgrenze
+gehasht. Genau ein Original und genau eine Stage müssen beobachtet sein;
+der Name entscheidet dabei nicht über die Rolle. Erst anschließend
+rekonstruieren wir über die erneut gebundenen Basis-/Historien-Streams
+den unabhängigen ursprünglichen Save-Auftrag bzw. die exakte Restore-Kopie.
+Aus der so geprüften Semantik und den frischen Identitäten entsteht die
+Quittung nochmals. Sie muss mit den 584 gelesenen Bytes übereinstimmen.
+Vor dem Schließen prüfen wir alle vorhandenen Inhalte und die Quittung
+erneut, sowie die nativen Namensbindungen einschließlich Abwesenheiten
+und die gehaltene Verzeichniskette.
+
+Damit lassen sich Original im Slot, die Lücke nach der Backup-Verschiebung
+und Stage im Slot unterscheiden; auch ein fremder Slot oder ein
+inkonsistentes Layout wird nach vollständiger Prüfung als zu sperrender
+Zustand erkennbar. Ist die Rollenverteilung unvollständig, liefert die
+Stufe dagegen UNVERIFIED samt diagnostischen Einzelbeobachtungen.
+Eine geschlossene OBSERVED_ONLY-Beobachtung ist keine Lease, keine
+Ausführungsfreigabe und kein Echtheitsnachweis der historischen Quittung.
+Eine bytegleiche ausgetauschte Quittung ist ohne unabhängig erhaltene
+frühere Quittungsidentität nicht als solche nachweisbar. Der externe
+ursprüngliche Auftrag muss weiterhin unabhängig festgehalten werden.
+
+Der erste strenge C89-Lauf bestätigte alle 125 modellierten
+Rollenverteilungen, zehn semantische und 25 sonstige portable
+Verweigerungen, zwei explizite UNSUPPORTED-Fälle sowie je 20 positive
+Save- und Restore-Beobachtungen der privaten Referenzdaten (fünf Layouts
+pro Fall), dazu acht unabhängige Auftrags-/Quittungs-Verweigerungen.
+Die privaten Linux-Fälle nutzen ausschließlich ausdrücklich künstliche
+Identitäten; die Win32-CI erprobt echte Namens-/Handle-Bindungen mit
+synthetischen Inhalten. Der optionale positive registrierte MSVC-Pfad
+verwendet zunächst die native Aufzeichnung aus #398. Er ist separat
+auszuführen. Kein neuer historischer DOS-Fehler, keine Aktivierung,
+kein tatsächlicher Prozessabbruch oder Stromausfalltest. Nächste Stufe:
+erneute separate Bestätigung desselben beobachteten Zustands vor einer
+eventuell späteren kontrollierten Vorwärtsrotation.
+
+![Drei normale Namenslayouts, unabhängige Rollenbestimmung und Sperrzustände](figures/d1-research-reopen.svg)
