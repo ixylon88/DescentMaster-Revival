@@ -13771,3 +13771,34 @@ historischer Fehler. Nächste Stufe: unabhängige Feldinspektion und
 Änderungsplanung auf dem validierten Kandidaten.
 
 ![Absolute Kandidatenrekonstruktion und Beziehungen](figures/d1-research-candidate-c89.svg)
+
+### PR #391 – Unabhängige Feldinspektion und prospektive Änderungsplanung in C89
+
+[PR #391](https://github.com/ixylon88/DescentMaster-Revival/pull/391) ·
+[Forschungsanhang](appendices/D1_RESEARCH_EDIT_PLAN_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_EDIT_PLAN_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_EDIT_PLAN_C89.md).
+
+Unveränderlicher geprüfter A/P-Kandidat, explizite Feldklassen:
+Eintritt, Anker, geordnete Besitzer, gesperrte Skalare und vorerst
+genau zwei planbare Ressourcen (aktuelle Energie, Schilde; i32-Fix16.16,
+0..6.553.600 roh). Exakte erwartete Altwerte, atomare Planung
+einer oder zweier absoluter Änderungen, neue Werte im Plan
+besessen, Quelle referenziert statt kopiert. Vollständige
+absolute Kandidatenprüfung arbeitet auf der prospektiven Sicht
+C′ = C ⊕ P, zwei Pläne bleiben unabhängig. 128 zusätzliche
+angeforderte Bytes pro erfolgreichem Plan unter Linux x64, keine
+16-Bit-/Prozesspeak-Messung. 172 vollständige Inspektionen,
+157.991 exakt klassifizierte Feldzeilen; alle 120 Negativquellen
+an beiden Einstiegspunkten verweigert. 198 erfolgreiche
+Planaufrufe, 358.076 exakte prospektive und 272.940 unveränderte
+Quellzeilenvergleiche. Je 764 Inspektions-/Plantests, 416
+Kandidaten-, 438 Feld- und 353 Hüllentests in strengem C89 und
+ASan/UBSan (LeakSanitizer umgebungsbedingt deaktiviert).
+PLAN_ONLY, keine Dateiänderung, Quell-Hashes bleiben Quellnachweis.
+Keine neue Flugmessung, Originalmine, Windows-/DOS-Ausführung,
+produktive Editor-/Schreibfreigabe oder neuer historischer Fehler.
+Nächste Stufe: unabhängige kanonische Delta-Erzeugung gegen B
+einschließlich Rückkehr auf Basiswerte und exakter Rückleseprüfung.
+
+![Feldinspektion und unabhängige Änderungsplanung](figures/d1-research-edit-plan-c89.svg)

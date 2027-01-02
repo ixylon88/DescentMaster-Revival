@@ -983,3 +983,10 @@ merges the authenticated basis and delta into the complete narrow A/P
 authority; cross-owner and absolute domain checks precede read-only
 publication. CANDIDATE_ONLY is distinct from a native/production save
 or any edit, load, or write right. The production editor remains unchanged.
+
+The separate [ANSI C89 field inspector and prospective edit-plan probe](../docs/file-formats/D1_RESEARCH_EDIT_PLAN_C89.md)
+classifies exact candidate rows and permits planning only two bounded live
+pilot resources (energy/shields). The immutable candidate is retained,
+not changed or cloned; the prospective view is revalidated. PLAN_ONLY
+does not authorize serialization, native restoration, or a file write.
+No production editor UI or permission has changed.

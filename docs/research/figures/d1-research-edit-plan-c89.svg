@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="570" viewBox="0 0 1040 570">
+  <title>Unveränderliche Autorität und unabhängige Änderungspläne</title>
+  <desc>Ein geprüfter Kandidat liefert eine Feldinspektion und zwei getrennte Pläne. Nur aktuelle Energie und Schilde werden als absolute Werte geplant. Beide Vorschauen sind auf denselben unveränderlichen Ausgangszustand bezogen; keine Datei wird geändert.</desc>
+  <rect x="0" y="0" width="1040" height="570" rx="18" fill="#f3f6fa"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#152941">
+    <text x="35" y="44" font-size="26" font-weight="bold">Ein Kandidat – mehrere unabhängige Änderungspläne</text>
+    <text x="35" y="74" font-size="16">Nur aktuelle Energie und aktuelle Schilde sind zunächst planbar.</text>
+    <g fill="#e1e9f1" stroke="#35698b" stroke-width="2">
+      <rect x="280" y="96" width="480" height="92" rx="12"/>
+    </g>
+    <text x="300" y="126" font-size="20" font-weight="bold">C: vollständig geprüfte A/P-Autorität</text>
+    <text x="300" y="152" font-size="15">Unveränderliche Ausgangswerte und Quellidentität</text>
+    <text x="300" y="173" font-size="14">Lesbar: Eintritt, Anker, Besitzer, Skalare, Ressourcen</text>
+    <g fill="none" stroke="#64758a" stroke-width="2"><path d="M520 188 V210 H265 V230 m-6 -9 6 9 6 -9"/><path d="M520 210 H775 V230 m-6 -9 6 9 6 -9"/></g>
+    <g stroke="#237e69" stroke-width="2" fill="#e2f2eb"><rect x="35" y="230" width="460" height="126" rx="12"/><rect x="545" y="230" width="460" height="126" rx="12"/></g>
+    <g font-size="20" font-weight="bold"><text x="54" y="260">P₁: Energie ändern</text><text x="564" y="260">P₂: Schilde ändern</text></g>
+    <g font-size="16"><text x="54" y="287">Alt: 98 Einheiten → Neu: 50 Einheiten</text><text x="564" y="287">Alt: 100 Einheiten → Neu: 75 Einheiten</text><text x="54" y="313">C₁′ = C ⊕ P₁</text><text x="564" y="313">C₂′ = C ⊕ P₂</text><text x="54" y="337" font-size="14">Alle anderen Felder exakt C</text><text x="564" y="337" font-size="14">Alle anderen Felder exakt C</text></g>
+    <g fill="none" stroke="#64758a" stroke-width="2"><path d="M265 356 V379 H520 V393 m-6 -9 6 9 6 -9"/><path d="M775 356 V379 H520"/></g>
+    <rect x="35" y="394" width="970" height="84" rx="12" fill="#fff5e3" stroke="#c17d24" stroke-width="2"/>
+    <text x="54" y="422" font-size="18" font-weight="bold">Jeder Plan wird separat vollständig geprüft</text>
+    <text x="54" y="447" font-size="15">Exakte Altwerte, Typen, Grenzen, absolute Kandidatenbeziehungen – sonst vollständige Ablehnung</text>
+    <text x="54" y="466" font-size="14">Nur 128 zusätzliche angeforderte Bytes je Plan (Linux x64); keine vollständige Kopie von C.</text>
+    <rect x="35" y="502" width="970" height="45" rx="9" fill="#e1e9f1"/>
+    <text x="54" y="531" font-size="16" font-weight="bold">PLAN_ONLY — keine Serialisierung, keine native Aktivierung, keine Schreibfreigabe</text>
+  </g>
+</svg>
