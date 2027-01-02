@@ -1,0 +1,37 @@
+name: D1 Research Codec - Linux Sanitizers
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "modern/core/**"
+      - "modern/tools/**"
+      - "modern/tests/research_public_probe.c"
+      - "modern/tests/research_sanitizer_control.c"
+      - ".github/workflows/research-sanitizers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-research-sanitizers:
+    name: Research codec - C89 ASan UBSan LSan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      LSAN_OPTIONS: exitcode=23
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          gcc --version
+          python3 --version
+      - name: Prove ASan, UBSan and LeakSanitizer are active
+        run: python3 modern/tools/verify_d1_sanitizer_runtime.py --cc gcc
+      - name: Strict C89 public synthetic fixtures
+        run: python3 modern/tools/verify_d1_research_public.py --cc gcc
+      - name: Sanitized public synthetic fixtures (leaks are fatal)
+        run: python3 modern/tools/verify_d1_research_public.py --cc gcc --sanitize
