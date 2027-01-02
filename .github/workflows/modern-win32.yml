@@ -328,48 +328,50 @@ jobs:
           if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_research_review.py --cc cl
           if errorlevel 1 exit /b 1
+          python modern/tools/verify_d1_research_record.py --cc cl
+          if errorlevel 1 exit /b 1
       - name: Compare native guarded installation reviews
         run: |
           python modern/tools/verify_d1_guarded_review.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_recovery_pair.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/verify_d1_bound_recovery.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --create
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --schema3
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --activate
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_prepare_receipt_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --activate
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_activation_interrupt_v2.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_activation_interrupt_v2.py modern/out/dms-activation-win32-tests.exe --schema3
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_bound_recovery_v2.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_bound_recovery_v3.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --archive
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --archive
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --execute-archive
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --execute-archive
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --execute-return
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_confirm_recovery_v2.py modern/out/dms-activation-win32-tests.exe --schema3 --execute-return
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_directory_ancestry_v3.py modern/out/dms-activation-win32-tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if errorlevel 1 exit /b 1
           python modern/tools/verify_d1_stage_preparation.py modern/out/dms-d1-structure-tests.exe
           python modern/tools/prepare_d1_load_tests.py modern/out/dms-d1-structure-tests.exe --self-test
           python modern/tools/verify_d1_original_roundtrip.py --self-test
