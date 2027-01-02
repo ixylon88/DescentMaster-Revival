@@ -96,3 +96,9 @@ contradictions are refused, and all 125 combinations of name observations are
 checked for each valid receipt with six proof conditions. Existing DGSS
 receipt V1–V3 and activation sequence tests must still pass.
 See [complete reproduction](../../modern/tools/D1_RESEARCH_REPRODUCTION.md).
+
+The recording and closed-observation stages are now documented separately
+in [native recording](D1_RESEARCH_RECORD.md) and
+[closed receipt recovery examination](D1_RESEARCH_REOPEN.md).
+The latter reconstructs roles in any observed layout before independent
+semantic review; the wire layout and the historical classifier are unchanged.

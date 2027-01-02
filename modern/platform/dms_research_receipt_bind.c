@@ -40,19 +40,21 @@ static int nibble(char ch)
     if (ch>='a'&&ch<='f') return ch-'a'+10;
     return -1;
 }
-static int object(const DmsReceiptObject *meta,const DmsResearchFingerprint *fp,
+int dms_research_receipt_object(const DmsReceiptObject *meta,const DmsResearchFingerprint *fp,
                   unsigned long limit,DmsReceiptObject *out)
 {
+    DmsReceiptObject result;
     unsigned i;
     int a,b;
-    if (!fp->size||fp->size>limit||meta->size_high||meta->size_low!=fp->size||
+    if (!meta||!fp||!out||fp->size>limit||meta->size_high||meta->size_low!=fp->size||
         fp->sha256[64]) return 0;
-    *out=*meta;
+    result=*meta;
     for (i=0;i<32U;++i) {
         a=nibble(fp->sha256[i*2U]); b=nibble(fp->sha256[i*2U+1U]);
         if (a<0||b<0) return 0;
-        out->sha256[i]=(unsigned char)(a*16+b);
+        result.sha256[i]=(unsigned char)(a*16+b);
     }
+    *out=result;
     return 1;
 }
 /* Canonical decimal signed i32 => wire word; no signed overflow or
@@ -91,9 +93,9 @@ int dms_research_receipt_build(const DmsResearchReceiptNames *n,
     r.pair.directory=b->directory;
     if (!copy_leaf(r.pair.leaf[0],n->original)||!copy_leaf(r.pair.leaf[1],n->backup)||
         !copy_leaf(r.pair.leaf[2],n->stage)||!copy_leaf(r.basis_leaf,n->basis)||
-        !object(&b->original,&s->original,524288UL,&r.pair.original)||
-        !object(&b->basis,&s->basis,262144UL,&r.basis)||
-        !object(&b->stage,&s->stage,524288UL,&r.pair.stage)) return 0;
+        !dms_research_receipt_object(&b->original,&s->original,524288UL,&r.pair.original)||
+        !dms_research_receipt_object(&b->basis,&s->basis,262144UL,&r.basis)||
+        !dms_research_receipt_object(&b->stage,&s->stage,524288UL,&r.pair.stage)) return 0;
     if (req->operation==DMS_RESEARCH_REVIEW_SAVE) {
         if (n->restore||!req->count||req->count>2U) return 0;
         for (i=0;i<req->count;++i) {
@@ -112,7 +114,7 @@ int dms_research_receipt_build(const DmsResearchReceiptNames *n,
             !dms_research_fingerprint_equal(&req->restore,&s->restore)||
             !dms_research_fingerprint_equal(&s->restore,&s->stage)||
             !copy_leaf(r.restore_leaf,n->restore)||
-            !object(&b->restore,&s->restore,524288UL,&r.restore)) return 0;
+            !dms_research_receipt_object(&b->restore,&s->restore,524288UL,&r.restore)) return 0;
     } else return 0;
     if (!dms_research_receipt_encode(&r,wire,sizeof(wire))) return 0;
     *out=r;
