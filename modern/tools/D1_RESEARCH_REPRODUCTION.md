@@ -133,3 +133,11 @@ native strict scope and negative semantic path with synthetic files; the
 optional `--evidence C:\path\to\authorized-reference.zip` adds actual
 registered native recording/reopening in each independently arranged
 layout. See the [closed-observation contract](../../docs/file-formats/D1_RESEARCH_REOPEN.md).
+
+Separate confirmation uses `verify_d1_research_confirm.py`, included in the
+common strict/sanitized runner and public MSVC workflow. The optional private
+reference supplies registered A/P Save/Restore streams. Native positive
+confirmation requires the authorized reference on Windows; public native
+tests exercise refusal and seven separate metadata/ancestry comparisons with
+synthetic files. The portable comparator cannot create a native offer. See
+[confirmation contract](../../docs/file-formats/D1_RESEARCH_CONFIRM.md).

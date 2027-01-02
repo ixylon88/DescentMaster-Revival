@@ -28,6 +28,18 @@ int dms_directory_chain_matches(const DmsDirectoryChain *chain);
    and return its selected leaf ID. No borrowed native handle escapes. */
 int dms_directory_chain_observe(const DmsDirectoryChain *chain,
     const char *path, DmsReceiptId *id);
+/* Ordered independently re-observed directory ancestry, not a wire
+   representation. No timestamps: unrelated directory entries can change.
+   Every prefix identity and exact selected path must match at confirmation. */
+typedef struct DmsDirectoryChainEvidence {
+    char path[DMS_DIRECTORY_PATH_SIZE];
+    size_t count;
+    DmsReceiptId id[DMS_DIRECTORY_PREFIX_LIMIT];
+} DmsDirectoryChainEvidence;
+int dms_directory_chain_evidence(const DmsDirectoryChain *chain,
+    DmsDirectoryChainEvidence *out);
+int dms_directory_chain_same_evidence(const DmsDirectoryChainEvidence *a,
+    const DmsDirectoryChainEvidence *b);
 int dms_directory_chain_close(DmsDirectoryChain *chain);
 
 #endif

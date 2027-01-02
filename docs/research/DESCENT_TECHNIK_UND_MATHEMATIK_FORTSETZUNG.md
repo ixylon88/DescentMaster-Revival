@@ -14149,3 +14149,56 @@ erneute separate Bestätigung desselben beobachteten Zustands vor einer
 eventuell späteren kontrollierten Vorwärtsrotation.
 
 ![Drei normale Namenslayouts, unabhängige Rollenbestimmung und Sperrzustände](figures/d1-research-reopen.svg)
+
+## 400 – Separate erneute Bestätigung des rekonstruierten Transaktionszustands
+
+[Prüfvertrag](../file-formats/D1_RESEARCH_CONFIRM.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_confirm.py) ·
+[Vorgänger #399](https://github.com/ixylon88/DescentMaster-Revival/pull/399) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Zwischen der Anzeige eines rekonstruierten Transaktionszustands und seiner
+Bestätigung liegen zwei **vollständig geschlossene, unabhängige** Beobachtungen.
+Nur die drei regulären Layouts Original im Slot, Original im Backup bei
+fehlendem Slot und Stage im Slot erzeugen ein ausschließlich im Prozess
+gehaltenes Angebot. Fremde und inkonsistente Zustände bleiben gesperrt.
+Die erneute Bestätigung verlangt den ausdrücklich ausgewählten zuvor
+angezeigten Zustand und den ursprünglichen unabhängigen Auftrag. Sie
+verbraucht das Angebot auch bei Verweigerung; Abbruch vernichtet es ebenfalls.
+Es wird kein Datei- oder Verzeichnishandle zwischen beiden Beobachtungen
+festgehalten.
+
+Seien E₁ und E₂ die jeweils frisch geprüften Beobachtungsvektoren. Es
+genügt nicht, dass die Zustandsklassifikation gleich ist. Wir verlangen
+E₁ = E₂: alle Namen und Abwesenheiten, Rollen und Auswahlindizes,
+vollständige Dateifingerabdrücke (einschließlich der Quittung), die exakt
+rekonstruierten 584 Quittungsbytes, die überprüfte Zeilenzahl sowie alle
+nativen Einzeldateimetadaten (Erzeugungs-/Schreibzeit, Linkzahl, Attribute,
+Identität und Länge) und die geordnete Identitätskette sämtlicher
+Verzeichnispräfixe. Zugriffszeiten und Verzeichniszeitstempel sind keine
+Vergleichskomponenten. Damit erkennt die neue Stufe insbesondere den
+bytegleichen Austausch einer Quittung zwischen den Beobachtungen, sofern
+sich ihre native Identität ändert. Eine korrekte Weiterentwicklung von
+Original im Slot zur Backup-Lücke ist trotzdem keine Bestätigung der
+vorher angezeigten Beobachtung.
+
+Die strenge portable C89-Prüfung bestätigte sechs synthetische gleiche
+Vergleichsvektoren und 4.683 einzelne Änderungen. Die private Referenz
+bestätigte zwölf reguläre Zweitbeobachtungen (je sechs Save/Restore),
+acht Sperrzustände, je vier Verweigerungen nach Quittungsidentitätswechsel,
+Layoutänderung, Umbenennung der Quittung, abweichendem Auftrag, falscher
+Zustandswahl sowie beschädigter Quittung. Vier Änderungen einer unbeteiligten
+Datei wurden zu Recht akzeptiert. Diese portablen Referenztests verwenden
+explizit künstliche IDs, keine native Freigabe. Die öffentliche MSVC-Prüfung
+ergänzt semantische Sperren und echte native Metadaten-/Namensvergleiche
+mit synthetischen Dateien; der private positive Win32-Pfad bleibt getrennt.
+
+CONFIRMED_ONLY ist weder eine Lease noch eine Verschiebungsfreigabe. Die
+Gleichheit zweier geschlossener Beobachtungen beweist keine lückenlose
+Unverändertheit dazwischen, keine historische Herkunft der Quittung und
+keine Stromausfallsicherheit. Der unabhängige Auftrag muss weiterhin
+außerhalb der Quittung erhalten bleiben. Eine spätere Aktion benötigt
+einen erneut gehaltenen, aktionsspezifischen Scope mit frischer Prüfung.
+Kein neuer historischer DOS-Fehler, keine Aktivierung oder Aufräumaktion.
+
+![Zwei getrennte Beobachtungen und einmalige Bestätigung](figures/d1-research-confirm.svg)

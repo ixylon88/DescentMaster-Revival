@@ -1,4 +1,4 @@
-#include "dms_research_reopen.h"
+#include "dms_research_reopen_internal.h"
 #include "dms_receipt_wire_internal.h"
 #include <string.h>
 
@@ -79,7 +79,7 @@ static int receipt_distinct(const DmsResearchReceipt *r,const DmsReceiptId *id)
 }
 static DmsResearchReopenStatus examine(const DmsResearchReceiptNames *n,
     const DmsResearchReviewRequest *q,const DmsResearchRecoveryStreams *f,
-    DmsResearchReopenReport *rep)
+    DmsResearchReopenReport *rep,DmsResearchObservationEvidence *evidence)
 {
     DmsResearchReceipt r,rebuilt;
     DmsResearchReviewSnapshot review;
@@ -103,6 +103,8 @@ static DmsResearchReopenStatus examine(const DmsResearchReceiptNames *n,
         !receipt_distinct(&r,&f->metadata[DMS_REOPEN_RECEIPT].id))
         return DMS_REOPEN_AUTHORITY_HELD;
     rep->receipt_identity=f->metadata[DMS_REOPEN_RECEIPT].id;
+    if (!fingerprint(f,DMS_REOPEN_RECEIPT,&first[DMS_REOPEN_RECEIPT]))
+        return DMS_REOPEN_RECEIPT_HELD;
     /* A foreign ordinary file is read and hashed too (bounded). A file
        with the recorded ID but different bytes is UNKNOWN, not OTHER. */
     for (i=0;i<3U;++i) {
@@ -127,7 +129,7 @@ static DmsResearchReopenStatus examine(const DmsResearchReceiptNames *n,
         !dms_research_receipt_encode(&rebuilt,second,sizeof(second))||memcmp(wire,second,sizeof(wire)))
         return DMS_REOPEN_AUTHORITY_HELD;
     for (i=0;i<DMS_REOPEN_COUNT;++i) {
-        if (i==DMS_REOPEN_RECEIPT||!f->stream[i]) continue;
+        if (!f->stream[i]) continue;
         if (!fingerprint(f,i,&again)||!dms_receipt_object_equal(&first[i],&again)) return DMS_REOPEN_CHANGED;
     }
     if (!receipt_bytes(f->stream[DMS_REOPEN_RECEIPT],second)||memcmp(wire,second,sizeof(wire)))
@@ -136,16 +138,43 @@ static DmsResearchReopenStatus examine(const DmsResearchReceiptNames *n,
         n->restore?&first[DMS_REOPEN_HISTORY]:NULL,1,rep->observation[0],rep->observation[1],rep->observation[2]);
     if (rep->state==DMS_REC_UNVERIFIED) return DMS_REOPEN_AUTHORITY_HELD;
     rep->matched=review.matched;
+    if (evidence) {
+        const char *names[DMS_REOPEN_COUNT];
+        names[0]=n->original; names[1]=n->backup; names[2]=n->stage;
+        names[3]=n->basis; names[4]=n->receipt; names[5]=n->restore;
+        evidence->directory=f->directory;
+        for (i=0;i<DMS_REOPEN_COUNT;++i) {
+            if (names[i]) strcpy(evidence->leaf[i],names[i]);
+            if (f->stream[i]) {
+                evidence->present_mask|=1U<<i;
+                evidence->object[i]=first[i];
+            }
+        }
+        memcpy(evidence->wire,wire,sizeof(wire));
+        evidence->state=rep->state;
+        for (i=0;i<3U;++i) evidence->observation[i]=rep->observation[i];
+        evidence->original_index=old; evidence->stage_index=stage;
+        evidence->matched=review.matched;
+        evidence->valid=1;
+    }
     return DMS_REOPEN_OBSERVED_ONLY;
 }
-DmsResearchReopenStatus dms_research_reopen_streams(const DmsResearchReceiptNames *n,
-    const DmsResearchReviewRequest *q,const DmsResearchRecoveryStreams *f,DmsResearchReopenReport *r)
+DmsResearchReopenStatus dms_research_capture_streams(const DmsResearchReceiptNames *n,
+    const DmsResearchReviewRequest *q,const DmsResearchRecoveryStreams *f,DmsResearchReopenReport *r,
+    DmsResearchObservationEvidence *evidence)
 {
+    if (evidence) memset(evidence,0,sizeof(*evidence));
     if (!r) return DMS_REOPEN_ARGUMENT;
     init(r);
     if (!f||!arguments(n,q)) return DMS_REOPEN_ARGUMENT;
-    r->status=examine(n,q,f,r);
+    r->status=examine(n,q,f,r,evidence);
     return r->status;
+}
+
+DmsResearchReopenStatus dms_research_reopen_streams(const DmsResearchReceiptNames *n,
+    const DmsResearchReviewRequest *q,const DmsResearchRecoveryStreams *f,DmsResearchReopenReport *r)
+{
+    return dms_research_capture_streams(n,q,f,r,NULL);
 }
 
 #ifdef _WIN32
@@ -164,7 +193,7 @@ static int join(char *out,const char *dir,const char *leaf)
     return 1;
 }
 static DmsResearchReopenStatus native(const char *dir,const DmsResearchReceiptNames *n,
-    const DmsResearchReviewRequest *q,DmsResearchReopenReport *r)
+    const DmsResearchReviewRequest *q,DmsResearchReopenReport *r,DmsResearchNativeObservation *evidence)
 {
     DmsDirectoryChain *chain;
     DmsDirectoryChainReport chain_report;
@@ -201,20 +230,50 @@ static DmsResearchReopenStatus native(const char *dir,const DmsResearchReceiptNa
         f.stream[i]=a->open(a->context,path[i]);
         if (!f.stream[i]||!dms_win32_stream_info(f.stream[i],&f.metadata[i])) goto release;
     }
-    status=dms_research_reopen_streams(n,q,&f,r);
+    status=dms_research_capture_streams(n,q,&f,r,evidence?&evidence->contents:NULL);
 release:
     for (i=0;i<count;++i)
         if (f.stream[i]&&a->close(a->context,f.stream[i])) status=DMS_REOPEN_CHANGED;
     if (dms_read_scope_check(scope)!=DMS_SCOPE_STABLE_OBSERVED||
         !dms_directory_chain_observe(chain,dir,&final)||
         !dms_receipt_id_equal(&f.directory,&final)) status=DMS_REOPEN_CHANGED;
+    if (evidence&&status==DMS_REOPEN_OBSERVED_ONLY) {
+        if (!dms_read_scope_recovery_evidence(scope,&evidence->scope)||
+            evidence->scope.count!=count||
+            !dms_directory_chain_evidence(chain,&evidence->chain)||
+            !evidence->chain.count||
+            !dms_receipt_id_equal(&evidence->contents.directory,
+                &evidence->chain.id[evidence->chain.count-1U])) status=DMS_REOPEN_CHANGED;
+        else for (i=0;i<count;++i) {
+            const DmsRecoveryScopeEntry *entry=&evidence->scope.entry[i];
+            const DmsReceiptObject *object=&evidence->contents.object[i];
+            if (strcmp(entry->path,path[i])||
+                entry->present!=(int)((evidence->contents.present_mask>>i)&1U)||
+                (entry->present&&(entry->metadata[0]!=object->id.volume||
+                    entry->metadata[1]!=object->id.high||entry->metadata[2]!=object->id.low||
+                    entry->metadata[3]!=object->size_high||entry->metadata[4]!=object->size_low)))
+                status=DMS_REOPEN_CHANGED;
+        }
+    }
 done:
     if (scope&&dms_read_scope_finish(scope,&r->scope)!=DMS_SCOPE_STABLE_OBSERVED)
         status=DMS_REOPEN_BINDING_HELD;
     if (!dms_directory_chain_matches(chain)) status=DMS_REOPEN_CHANGED;
     if (!dms_directory_chain_close(chain)) status=DMS_REOPEN_CHANGED;
     if (status!=DMS_REOPEN_OBSERVED_ONLY) { r->state=DMS_REC_UNVERIFIED; r->matched=0; }
+    if (evidence&&status!=DMS_REOPEN_OBSERVED_ONLY) memset(evidence,0,sizeof(*evidence));
     return status;
+}
+DmsResearchReopenStatus dms_research_capture_receipt(const char *directory,
+    const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,DmsResearchReopenReport *r,
+    DmsResearchNativeObservation *evidence)
+{
+    if (evidence) memset(evidence,0,sizeof(*evidence));
+    if (!r) return DMS_REOPEN_ARGUMENT;
+    init(r);
+    if (!directory||!arguments(n,q)) return DMS_REOPEN_ARGUMENT;
+    r->status=native(directory,n,q,r,evidence);
+    return r->status;
 }
 #endif
 DmsResearchReopenStatus dms_research_reopen_receipt(const char *directory,
@@ -224,9 +283,9 @@ DmsResearchReopenStatus dms_research_reopen_receipt(const char *directory,
     init(r);
     if (!directory||!arguments(n,q)) return DMS_REOPEN_ARGUMENT;
 #ifdef _WIN32
-    r->status=native(directory,n,q,r);
+    return dms_research_capture_receipt(directory,n,q,r,NULL);
 #else
     r->status=DMS_REOPEN_UNSUPPORTED;
-#endif
     return r->status;
+#endif
 }
