@@ -55,3 +55,13 @@ error under ptrace. The local sanitized codec run explicitly used
 leak-detection result. The Linux workflow result must be checked
 separately. No production write authorization or game compatibility
 claim follows.
+
+### First Linux CI result
+
+[PR #394 Linux run](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53302792615)
+passed on GCC 13.3.0 / Python 3.12.3. All four runtime controls
+(bounds, overflow, clean, leak) passed with detect_leaks=1; each of the
+two public runs passed all 636 cases. This establishes that LSan
+was active for that CI matrix, not for the local ptrace environment.
+The [native file preparation lane](../../docs/file-formats/D1_RESEARCH_FILE_PREPARATION.md)
+extends CI with actual exclusive staging and identity checks.

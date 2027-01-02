@@ -25,3 +25,10 @@ Gültige registrierte Kandidaten und erfolgreiches Staging sind nicht
 Gegenstand dieser öffentlichen Matrix; es folgt keine Schreibfreigabe,
 Dateisystemaktivierung oder native Spielkompatibilitätszusage.
 Nächster Schritt: Dateisystemidentität und sichere Staging-Erzeugung.
+
+**CI-Nachtrag:** Der [Linux-Lauf zu PR #394](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53302792615)
+war grün: alle vier Laufzeitkontrollen einschließlich des Lecks und
+je 636 öffentliche Fälle im strengen und im tatsächlich mit LSan
+instrumentierten Build. Die Chronik ist in den
+[Forschungsbericht](../DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md)
+übernommen; dieser Anhang bleibt Detailverweis.

@@ -35,11 +35,12 @@ static int info_native(HANDLE h, FileInfo *info)
         (info->nFileIndexHigh || info->nFileIndexLow);
 }
 
-static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict)
+static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict, int directory_fd)
 {
     HANDLE h = open_native(path, rotation, strict);
     int fd;
     FILE *f;
+    (void)directory_fd;
     if (h == INVALID_HANDLE_VALUE) {
         errno = missing_error(GetLastError(), strict) ? ENOENT : EACCES;
         return NULL;
@@ -70,7 +71,7 @@ static int current_info(FILE *f, FileInfo *info)
 }
 
 /* A metadata-only verification open, never used for parser reads. */
-static int path_info(const char *path, FileInfo *info, int rotation, int strict)
+static int path_info(const char *path, FileInfo *info, int rotation, int strict, int directory_fd)
 {
     /* Request only attributes, not data access. Fully share this short
        metadata handle so a continuously held exclusive stage writer
@@ -79,6 +80,7 @@ static int path_info(const char *path, FileInfo *info, int rotation, int strict)
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL, OPEN_EXISTING, (rotation || strict) ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, NULL);
     int ok;
+    (void)directory_fd;
     if (h == INVALID_HANDLE_VALUE)
         return missing_error(GetLastError(), strict) ? 0 : -1;
     ok = info_native(h, info) && (!(rotation || strict) ||
@@ -134,14 +136,16 @@ static int same_rotated_info(const FileInfo *initial, const FileInfo *live,
 #include <unistd.h>
 typedef struct stat FileInfo;
 
-static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict)
+static FILE *open_file(const char *path, FileInfo *info, int rotation, int strict, int directory_fd)
 {
     int fd;
     FILE *f;
-    if (rotation || strict) { errno = EACCES; return NULL; }
-    fd = open(path, O_RDONLY | O_NONBLOCK);
+    if (rotation || (strict && directory_fd < 0)) { errno = EACCES; return NULL; }
+    fd = directory_fd >= 0 ? openat(directory_fd, path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC) :
+        open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) return NULL;
-    if (fstat(fd, info) != 0 || !S_ISREG(info->st_mode)) {
+    if (fstat(fd, info) != 0 || !S_ISREG(info->st_mode) ||
+        (strict && info->st_nlink != 1)) {
         close(fd);
         errno = EACCES;
         return NULL;
@@ -157,11 +161,12 @@ static int current_info(FILE *f, FileInfo *info)
 {
     return fstat(fileno(f), info) == 0 && S_ISREG(info->st_mode);
 }
-static int path_info(const char *path, FileInfo *info, int rotation, int strict)
+static int path_info(const char *path, FileInfo *info, int rotation, int strict, int directory_fd)
 {
-    if (rotation || strict) return -1;
-    if (stat(path, info) != 0) return errno == ENOENT ? 0 : -1;
-    return S_ISREG(info->st_mode) ? 1 : -1;
+    if (rotation || (strict && directory_fd < 0)) return -1;
+    if ((directory_fd >= 0 ? fstatat(directory_fd, path, info, AT_SYMLINK_NOFOLLOW) :
+        stat(path, info)) != 0) return errno == ENOENT ? 0 : -1;
+    return S_ISREG(info->st_mode) && (!strict || info->st_nlink == 1) ? 1 : -1;
 }
 static int same_file(const FileInfo *a, const FileInfo *b)
 {
@@ -212,6 +217,8 @@ struct DmsReadScope {
     char *preparation_stage; /* sole strict CREATE_NEW target, no DELETE */
     int frozen; /* 1 old rotation, 2 single move, 3 strict activation (cached reads only) */
     int recovery; /* 0 ordinary, 1 receipt, 2 receipt + Restore source */
+    int research; /* independent research staging, never recovery or DELETE */
+    int directory_fd; /* borrowed POSIX directory capability; -1 for ordinary paths */
     unsigned int rotation_old_index, rotation_stage_index, rotation_backup_index;
 };
 
@@ -224,6 +231,7 @@ static FILE *hold(DmsReadScope *s, DmsReadScopeStatus status)
 
 static unsigned int scope_capacity(const DmsReadScope *s)
 {
+    if (s->research) return 3U;
     return s->recovery == 2 ? RESTORE_CAPACITY :
         s->recovery ? RECOVERY_CAPACITY : SCOPE_CAPACITY;
 }
@@ -236,6 +244,10 @@ static FILE *borrow(void *context, const char *path)
     if (s->report.status != DMS_SCOPE_UNCHECKED) return hold(s, s->report.status);
     if (s->frozen == 1) return hold(s, DMS_SCOPE_BUSY);
     if (!path || !*path) return hold(s, DMS_SCOPE_ARGUMENT);
+#ifndef _WIN32
+    if (s->research && (strchr(path, '/') || !strcmp(path, ".") || !strcmp(path, "..")))
+        return hold(s, DMS_SCOPE_ARGUMENT);
+#endif
     for (i = 0U; i < s->count; ++i) {
         e = &s->entries[i];
         if (strcmp(e->path, path)) continue;
@@ -258,7 +270,7 @@ static FILE *borrow(void *context, const char *path)
     if (!e->path) return hold(s, DMS_SCOPE_IO);
     strcpy(e->path, path);
     e->rotation = s->rotation_original && !strcmp(path, s->rotation_original);
-    e->stream = open_file(path, &e->initial, e->rotation, s->recovery);
+    e->stream = open_file(path, &e->initial, e->rotation, s->recovery || s->research, s->directory_fd);
     if (!e->stream && (errno != ENOENT || e->rotation)) {
         free(e->path);
         return hold(s, DMS_SCOPE_IO);
@@ -301,10 +313,36 @@ DmsReadScope *dms_read_scope_create(void)
 {
     DmsReadScope *s = (DmsReadScope *)calloc(1U, sizeof(*s));
     if (s) {
+        s->directory_fd = -1;
         s->access.context = s;
         s->access.open = borrow;
         s->access.close = release;
     }
+    return s;
+}
+
+/* Narrow, non-rotating research scope. Only the research adapter supplies
+   keys: POSIX single-component leaves relative to its retained directory,
+   Win32 full paths beneath its retained ordinary directory chain. */
+DmsReadScope *dms_read_scope_create_research(const char *stage, int directory_fd)
+{
+    DmsReadScope *s;
+    if (!stage || !*stage) return NULL;
+#ifndef _WIN32
+    if (strchr(stage, '/') || !strcmp(stage, ".") || !strcmp(stage, "..")) return NULL;
+#endif
+#ifdef _WIN32
+    if (directory_fd != -1) return NULL;
+#else
+    if (directory_fd < 0) return NULL;
+#endif
+    s = dms_read_scope_create();
+    if (!s) return NULL;
+    s->preparation_stage = (char *)malloc(strlen(stage) + 1U);
+    if (!s->preparation_stage) { free(s); return NULL; }
+    strcpy(s->preparation_stage, stage);
+    s->research = 1;
+    s->directory_fd = directory_fd;
     return s;
 }
 
@@ -403,12 +441,12 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
         /* No stable content baseline until the writer is sealed. */
         if (e->stage == 1) continue;
         if (e->stream) {
-            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation, s->recovery) != 1) {
+            if (!current_info(e->stream, &live) || path_info(name, &named, e->rotation, s->recovery || s->research, s->directory_fd) != 1) {
                 hold(s, DMS_SCOPE_CHANGED);
                 continue;
             }
 #ifdef _WIN32
-            if (s->recovery && (live.nNumberOfLinks != 1 ||
+            if ((s->recovery || s->research) && (live.nNumberOfLinks != 1 ||
                     (live.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
                     e->initial.dwFileAttributes != live.dwFileAttributes ||
                     e->initial.dwFileAttributes != named.dwFileAttributes)) {
@@ -432,7 +470,7 @@ static DmsReadScopeStatus check_bindings(DmsReadScope *s,
                 !(e->stage == 2 ? same_stage_info(&e->initial, &named) :
                     same_info(&e->initial, &named)))
                 hold(s, DMS_SCOPE_CHANGED);
-        } else if (path_info(name, &named, e->rotation, s->recovery) != 0) hold(s, DMS_SCOPE_CHANGED);
+        } else if (path_info(name, &named, e->rotation, s->recovery || s->research, s->directory_fd) != 0) hold(s, DMS_SCOPE_CHANGED);
     }
     if (!s->report.opened && !(s->recovery && s->count)) hold(s, DMS_SCOPE_ARGUMENT);
     if (s->report.status != DMS_SCOPE_UNCHECKED) return s->report.status;
@@ -653,7 +691,7 @@ DmsReadScopeStatus dms_read_scope_recovery_move_check(DmsReadScope *s,
             else {
                 (void)check_bindings(s, destination, NULL, into_cached_missing ? destination : NULL,
                     into_cached_missing ? s->rotation_original : NULL);
-                if (path_info(s->rotation_original, &named, 1, 1) != 0)
+                if (path_info(s->rotation_original, &named, 1, 1, -1) != 0)
                     hold(s, DMS_SCOPE_CHANGED);
             }
         }
@@ -742,13 +780,14 @@ static int temporary_name(const char *stage)
 
 /* Never truncate an existing destination or follow an existing alias.
    The created flag surviving an I/O failure identifies quarantine only. */
-static FILE *create_stage(const char *path, int *created, int rotation)
+static FILE *create_stage(const char *path, int *created, int rotation, int directory_fd)
 {
     int fd;
     FILE *f;
 #ifdef _WIN32
     HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE | (rotation ? DELETE : 0), 0,
         NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    (void)directory_fd;
     if (h == INVALID_HANDLE_VALUE) return NULL;
     *created = 1;
     fd = _open_osfhandle((intptr_t)h, _O_RDWR | _O_BINARY);
@@ -757,7 +796,8 @@ static FILE *create_stage(const char *path, int *created, int rotation)
     if (!f) _close(fd);
 #else
     if (rotation) { errno = EACCES; return NULL; }
-    fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
+    fd = directory_fd >= 0 ? openat(directory_fd, path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600) :
+        open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return NULL;
     *created = 1;
     f = fdopen(fd, "w+b");
@@ -787,7 +827,7 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     if (!s || s->report.status != DMS_SCOPE_UNCHECKED || !temporary_name(path))
         return NULL;
     if (s->frozen) return hold(s, DMS_SCOPE_BUSY);
-    if (s->recovery && (!s->preparation_stage ||
+    if ((s->recovery || s->research) && (!s->preparation_stage ||
         strcmp(s->preparation_stage, path))) return hold(s, DMS_SCOPE_ARGUMENT);
     if (s->count == scope_capacity(s)) return hold(s, DMS_SCOPE_CAPACITY);
     /* Never promote a cached missing/resource binding into a stage. */
@@ -801,7 +841,7 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     if (!e->path) return hold(s, DMS_SCOPE_IO);
     strcpy(e->path, path);
     e->rotation = s->rotation_original != NULL;
-    e->stream = create_stage(path, created, e->rotation);
+    e->stream = create_stage(path, created, e->rotation, s->directory_fd);
     if (!e->stream) {
         free(e->path);
         return NULL;
@@ -812,9 +852,11 @@ FILE *dms_read_scope_stage_begin(DmsReadScope *s, const char *path,
     e->borrowed = 1;
     if (!current_info(e->stream, &e->initial)) return hold(s, DMS_SCOPE_IO);
 #ifdef _WIN32
-    if (s->recovery && (e->initial.nNumberOfLinks != 1 ||
+    if ((s->recovery || s->research) && (e->initial.nNumberOfLinks != 1 ||
         (e->initial.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)))
         return hold(s, DMS_SCOPE_IO);
+#else
+    if (s->research && e->initial.st_nlink != 1) return hold(s, DMS_SCOPE_IO);
 #endif
     for (i = 0U; i + 1U < s->count; ++i)
         if (s->entries[i].stream && same_file(&e->initial, &s->entries[i].initial))
@@ -835,7 +877,14 @@ int dms_read_scope_stage_seal(DmsReadScope *s, FILE *writer)
             (void)hold(s, DMS_SCOPE_IO);
             return 0;
         }
-        if (!same_file(&e->initial, &sealed)) {
+        if (!same_file(&e->initial, &sealed)
+#ifdef _WIN32
+            || (s->research && (sealed.nNumberOfLinks != 1 ||
+                (sealed.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)))
+#else
+            || (s->research && sealed.st_nlink != 1)
+#endif
+            ) {
             (void)hold(s, DMS_SCOPE_CHANGED);
             return 0;
         }
