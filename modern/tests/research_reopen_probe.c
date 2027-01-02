@@ -124,6 +124,8 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
     DmsResearchReceiptNames second=*n;
     char digits[6][16],*p[6];
     int selected,variation,i;
+    memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+    memset(&r,0,sizeof(r)); memset(&c,0,sizeof(c));
     if (native) {
         status=dms_research_recovery_offer(dir,n,q,&offer,&c);
         r=c.observation;
