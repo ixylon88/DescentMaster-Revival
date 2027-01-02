@@ -39,6 +39,9 @@ reproduzierbare Prüfungen.
 - [D1RX-Forschungsrotation](../file-formats/D1_RESEARCH_FORWARD.md):
   experimenteller nativer Einzelschritt nach separat angebotenem Zustand;
   kein produktiver Spielstand-Schreibpfad, keine Crash-Durabilitätsaussage.
+- [D1GL-Generationszuordnung](../file-formats/D1_RESEARCH_GENERATION.md):
+  eigenständiges Forschungsformat für die prospektive Kante, noch ohne
+  native Aufnahme und Freigabe weiterer Rotation.
 - Vor der Fortsetzung GitHub-Stand von dev, offene PRs und CI prüfen.
   Die geplante vollständige Validierung ist keine bereits erteilte
   Schreibfreigabe. Keine Aussage über ungetestete Originalspiel-,
@@ -14436,3 +14439,73 @@ wird. Kein neuer historischer DOS-Fehler, keine Stromausfallgarantie
 und keine produktive Schreibfreigabe.
 
 ![Zwei Generationen mit gemeinsamem Slot und getrennten Backups](figures/d1-research-successor.svg)
+
+
+## 405 – Explizite persistierbare Generationszuordnung (D1GL)
+
+[PR #405](https://github.com/ixylon88/DescentMaster-Revival/pull/405) folgt
+auf #404; die [D1GL-Spezifikation](../file-formats/D1_RESEARCH_GENERATION.md)
+und das [unabhängige Prüfsystem](../../modern/tools/verify_d1_research_generation.py)
+sind die reproduzierbaren technischen Referenzen. Der Zusammenhang bleibt
+auch für [Descent-Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177)
+relevant.
+
+Der erste Schritt ist bewusst keine neue D1RX-Version. Stattdessen
+bildet D1GL eine gerichtete Kante R₁ → R₂. Sie enthält beide vollständigen
+kanonischen 584-Byte-Quittungen, den expliziten Archivnamen und die
+tatsächlich beobachtete Identität (Dateiindex, Größe, SHA-256) von R₁,
+den früheren aktiven Quittungsnamen, den vorgesehenen aktiven R₂-Namen
+und den expliziten D1GL-Namen. Eine CRC schließt den festen
+1.488-Byte-Datensatz ab. Es gibt keinen Zeitstempel und keinen
+vermeintlich aussagekräftigen fortlaufenden Generationszähler.
+
+![D1GL als separate prospektive Zuordnung](figures/d1-research-generation.svg)
+
+Der gemeinsame Übergang lautet weiterhin R₁.Stage = R₂.Original,
+wobei die Gleichheit alle Identitäts-, Größen- und Hashfelder umfasst.
+Gleichheit der Bytes allein reicht nicht. Auch Verzeichnis, Basis und
+die Namen der gemeinsam genutzten Rollen müssen exakt übereinstimmen.
+Alle anderen Rollen bleiben disjunkt; der Linkname darf keine andere
+Rolle aliasieren. Die alte Quittung ist an ihr tatsächliches Archivobjekt
+gebunden, R₂ dagegen vorerst nur an ihre erwarteten Bytes: Ihre spätere
+native Dateiidentität ist zum Zeitpunkt der Vorbereitung unbekannt.
+
+Ein CRC- oder Hashvergleich ist kein Provenienznachweis. Der Leser
+vergleicht separat mit der unabhängig abgeleiteten vollständigen
+Erwartung; sogar eine strukturell konsistente, neu versiegelte
+Veränderung kann daher erkannt werden. Das Erkennen einer passenden
+R₂-Datei beweist noch nicht den Abschluss ihrer Transaktion. Ist sie
+nicht vorhanden, wird sie auch nicht als passend klassifiziert.
+
+Die Tests persistieren ausschließlich in eigens angelegten
+Versuchsverzeichnissen, öffnen die Daten in neuen Prozessen und
+simulieren durch expliziten Namenswechsel die spätere zweite Rotation.
+Die alte Quittung R₁ ist dann in ihrem früheren Namensraum nicht mehr
+voll rekonstruierbar, doch die geschlossene Zuordnung ihrer
+Archividentität zu den exakten R₂-Bytes bleibt überprüfbar. Die
+Verknüpfung schreibt keine Spielstanddaten und repariert keine
+veraltete Beobachtung. Die C89-Funktionen besitzen noch kein natives
+Schreibhandle und keine Aufnahmefreigabe.
+
+Die strenge portable Reihe bestätigt vier synthetische Kanten mit
+ausschließlich struktureller Zuordnung (vier verweigerte semantische
+Handovers), 1.488 einzelne Bytepositionen mit gekipptem Bit,
+23 gezielt mutierte und neu versiegelte Verweigerungen, vier falsche
+Längen/Formate, 16 falsche Namen oder Identitätsangaben, 16 veränderte
+Quittungen, vier bytegleiche Ersatzarchive mit geänderter Identität
+sowie eine konsistente Ersatzkante, die erst der unabhängige
+Erwartungsvergleich sicher verweigert. Alle acht registrierten
+A/P-Save/Restore-Paare liefern exakt dieselben Bytes wie der Python-Oracle,
+bleiben nach der simulierten zweiten Rotation zuordenbar und verweigern
+sowohl die alte Live-Rekonstruktion als auch eine neue frische
+Handover-Freigabe. Die positive native Windows-Referenz bleibt
+eine gesonderte Ausführung.
+
+Der nächste Schritt muss die erneute gehaltene semantische Prüfung,
+die zusätzliche Namensreservierung sowie eine kontrollierte Reihenfolge
+für Erstellung, Flush, Wiederlesen und erneute Rekonstruktion von D1GL
+und R₂ festlegen. Erst danach kann über einen weiteren Namenswechsel
+nachgedacht werden. Die spätere R₂-Archivierung, die Kette mit mehr als
+zwei Generationen und die Erkennung von Verzweigungen bleiben offen.
+Kein neuer historischer DOS-Fehler, keine Stromausfallgarantie und
+keine produktive Editor-Schreibfreigabe.

@@ -577,6 +577,11 @@ done:
     }
     if (status!=DMS_SUCCESSOR_REVIEWED_ONLY) {
         r->matched=0; memset(r->prospective,0,sizeof(r->prospective));
+        memset(r->prior_wire,0,sizeof(r->prior_wire));
+        memset(&r->prior_archive,0,sizeof(r->prior_archive));
+        memset(r->prior_active,0,sizeof(r->prior_active));
+        memset(r->archive,0,sizeof(r->archive));
+        memset(r->next_active,0,sizeof(r->next_active));
         if ((status==DMS_SUCCESSOR_BINDING_HELD||status==DMS_SUCCESSOR_CHANGED)&&
             r->predecessor.status==DMS_REOPEN_OBSERVED_ONLY)
             invalidate(&r->predecessor,DMS_REOPEN_CHANGED);

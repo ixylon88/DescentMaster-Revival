@@ -17,6 +17,11 @@ typedef struct DmsResearchSuccessorReport {
     DmsReadScopeReport scope;
     unsigned matched;
     unsigned char prospective[DMS_RESEARCH_RECEIPT_SIZE]; /* only REVIEWED_ONLY */
+    /* Captured, not inferred from a name or the supplied request. */
+    unsigned char prior_wire[DMS_RESEARCH_RECEIPT_SIZE];
+    DmsReceiptObject prior_archive;
+    char prior_active[DMS_RECEIPT_LEAF], archive[DMS_RECEIPT_LEAF],
+         next_active[DMS_RECEIPT_LEAF];
 } DmsResearchSuccessorReport;
 
 /* Caller holds all streams simultaneously in one directory. The old

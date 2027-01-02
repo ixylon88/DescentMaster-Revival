@@ -100,3 +100,8 @@ each examination. Private Windows uses the genuine native receipt
 writer for predecessor setup and the actual joint held read-only
 scope. Public Windows uses the real scope with synthetic ordinary
 files; no positive semantic authority is inferred from them.
+
+The successor diagnostics are extended by the [D1GL edge contract](D1_RESEARCH_GENERATION.md)
+with the actually observed predecessor archive identity, digest, wire and
+selected receipt leaves. A separate canonical link can be prepared from
+this information; fresh held native recording remains unimplemented.

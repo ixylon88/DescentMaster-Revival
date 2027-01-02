@@ -1,4 +1,4 @@
-#include "../platform/dms_research_successor.h"
+#include "../platform/dms_research_generation.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,23 +116,80 @@ static int name_matrix(void)
     }
     printf("%u\n",checks); return 0;
 }
+/* Test-only reopen of separately persisted fixture bytes. The participant
+   metadata comes from the independent driver, not the stored link. */
+static int link_check(int argc,char **v)
+{
+    FILE *f,*a,*n,*e;
+    DmsResearchGeneration g,expected;
+    DmsReceiptObject meta;
+    int read=0,equal=0,archived=0,next=0;
+    if (argc!=13) return 1;
+    memset(&meta,0,sizeof(meta));
+    meta.id.volume=strtoul(v[9],NULL,10); meta.id.high=strtoul(v[10],NULL,10);
+    meta.id.low=strtoul(v[11],NULL,10); meta.size_low=strtoul(v[12],NULL,10);
+    f=fopen(v[2],"rb"); a=fopen(v[4],"rb"); n=fopen(v[6],"rb"); e=fopen(v[8],"rb");
+    read=dms_research_generation_read(f,v[3],&g);
+    if (read) {
+        equal=dms_research_generation_read(e,v[3],&expected)&&dms_research_generation_equal(&g,&expected);
+        archived=dms_research_generation_archive(&g,a,v[5],&meta);
+        next=dms_research_generation_next(&g,n,v[7]);
+    }
+    if (f&&fclose(f)) return 2;
+    if (a&&fclose(a)) return 2;
+    if (n&&fclose(n)) return 2;
+    if (e&&fclose(e)) return 2;
+    printf("%d %d %d %d\n",read,equal,archived,next); return 0;
+}
+static int link_mutations(const char *path)
+{
+    FILE *f=fopen(path,"rb");
+    unsigned char b[DMS_RESEARCH_GENERATION_SIZE],first[sizeof(b)];
+    DmsResearchGeneration g,sentinel;
+    unsigned i;
+    if (!f) return 1;
+    if (fread(b,1,sizeof(b),f)!=sizeof(b)||fgetc(f)!=EOF||ferror(f)) { fclose(f); return 2; }
+    if (fclose(f)||!dms_research_generation_decode(b,sizeof(b),&g)||
+        !dms_research_generation_encode(&g,first,sizeof(first))||memcmp(first,b,sizeof(b))) return 3;
+    memset(&sentinel,0xa5,sizeof(sentinel));
+    for (i=0;i<sizeof(b);++i) {
+        memcpy(&g,&sentinel,sizeof(g)); b[i]^=1U;
+        if (dms_research_generation_decode(b,sizeof(b),&g)||memcmp(&g,&sentinel,sizeof(g))) return 4;
+        b[i]^=1U;
+    }
+    printf("%u\n",(unsigned)sizeof(b)); return 0;
+}
 int main(int argc,char **argv)
 {
     DmsResearchReceiptNames p,n;
     DmsResearchReviewRequest pq,nq;
     DmsResearchSuccessorReport r;
-    int pos=3,alias;
+    int pos=3,alias,link_mode;
+    DmsResearchGeneration g;
+    unsigned char link[DMS_RESEARCH_GENERATION_SIZE];
     unsigned i;
     if (argc==2&&!strcmp(argv[1],"names")) return name_matrix();
+    if (argc>1&&!strcmp(argv[1],"link-check")) return link_check(argc,argv);
+    if (argc==3&&!strcmp(argv[1],"link-mutations")) return link_mutations(argv[2]);
     if (argc<3||(!request(argc,argv,&pos,&pq))||(!request(argc,argv,&pos,&nq))||argc!=pos+7) return 1;
     alias=atoi(argv[pos+6]);
     names(&p,&n,pq.count==0,nq.count==0);
     memset(&r,0,sizeof(r));
-    if (!strcmp(argv[1],"native"))
+    link_mode=!strcmp(argv[1],"native-link")||!strcmp(argv[1],"model-link");
+    if (!strcmp(argv[1],"native")||!strcmp(argv[1],"native-link"))
         dms_research_successor_inspect(argv[2],&p,archive,&pq,&n,&nq,&r);
-    else if (strcmp(argv[1],"model")||!fixture(argv[2],&p,&pq,&n,&nq,argv+pos,alias,&r)) return 4;
+    else if ((strcmp(argv[1],"model")&&strcmp(argv[1],"model-link"))||!fixture(argv[2],&p,&pq,&n,&nq,argv+pos,alias,&r)) return 4;
     printf("%d %d %d %d %u ",(int)r.status,(int)r.predecessor.state,(int)r.predecessor.status,
         (int)r.next_review,r.matched);
     for (i=0;i<sizeof(r.prospective);++i) printf("%02x",(unsigned)r.prospective[i]);
+    if (link_mode) {
+        memset(link,0,sizeof(link));
+        if (dms_research_generation_prepare(&r,"generation2.d1gl",&g)) {
+            if (r.status!=DMS_SUCCESSOR_REVIEWED_ONLY||
+                !dms_research_generation_encode(&g,link,sizeof(link))) return 5;
+        } else if (r.status==DMS_SUCCESSOR_REVIEWED_ONLY) return 5;
+        putchar(' ');
+        for (i=0;i<sizeof(link);++i) printf("%02x",(unsigned)link[i]);
+    }
     putchar('\n'); return 0;
 }
