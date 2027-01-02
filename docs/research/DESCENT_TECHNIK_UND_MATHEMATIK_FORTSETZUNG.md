@@ -13690,3 +13690,28 @@ Laufzeitmessung, sondern gepinnte und reproduzierbar geprüfte
 Zusammenführung der bisherigen Arbeit.
 
 ![Integrationsstand](figures/d1-integration-matrix.svg)
+
+### PR #388 – Unabhängige ANSI-C89-Prüfung der nativen Forschungsdateihülle
+
+[PR #388](https://github.com/ixylon88/DescentMaster-Revival/pull/388) ·
+[Forschungsanhang](appendices/D1_RESEARCH_ENVELOPE_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_ENVELOPE_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_ENVELOPE_C89.md).
+
+Der erste rein lesende C89-Baustein prüft A/P-ZIP-Struktur, CRC,
+kanonisches Manifest, Delta-SHA-256 und unabhängig registrierte Basis.
+Feste 512-Byte-Blöcke statt membergroßer Speicheranforderungen,
+keine Extraktion oder Änderung. 419 Hash-Einträge des früheren
+#375-Korpus verifiziert. Beide 83 Archivserien geben exakt die
+Hüllenmetadaten zurück. Von 120 früher ungültigen Dateien erkennt
+diese Stufe 46; 74 bleiben ENVELOPE_ONLY und ausdrücklich nicht
+zugelassen, ebenso keine Gleichheitsaussage aus sechs zulässigen
+abweichenden Werten. 22 neue Hash-/Blockgrenzen und 39 neue
+Ablehnungen; insgesamt 353 Fälle im strengen C89-Lauf und nochmals
+353 mit ASan/UBSan (LeakSanitizer umgebungsbedingt deaktiviert).
+Alle Eingabebytes und abgelehnten Ausgabeobjekte unverändert.
+Nächste Stufe: explizite kanonische Delta-Syntax, Typen und Struktur.
+Keine Originalressourcen, neue Flugmessung, Windows-/DOS-Ausführung,
+Schreibfreigabe oder neu etablierter Fehler.
+
+![Hüllenprüfung und weiterhin getrennte Spielstandszulassung](figures/d1-research-envelope-c89.svg)
