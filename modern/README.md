@@ -977,3 +977,9 @@ complete ordered collection extents and limited phase relationships.
 Its FIELDS_ONLY status does not constitute a reconstructed candidate,
 and the three deferred cross-owner negative cases are explicitly tracked.
 This is still a development-only read-only probe, not editor support.
+
+The separate [ANSI C89 absolute candidate probe](../docs/file-formats/D1_RESEARCH_CANDIDATE_C89.md)
+merges the authenticated basis and delta into the complete narrow A/P
+authority; cross-owner and absolute domain checks precede read-only
+publication. CANDIDATE_ONLY is distinct from a native/production save
+or any edit, load, or write right. The production editor remains unchanged.
