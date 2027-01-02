@@ -258,15 +258,23 @@ static const Owner *owner_named(const char *name)
         if (!strcmp(name,owners[i].name)) return owners+i;
     return NULL;
 }
-static unsigned collection_mask(const char *name)
+int dms_research_owner_index(const char *name)
 {
     unsigned i;
     size_t n;
     for (i=0;i<LEN(owners);++i) {
         n=strlen(owners[i].name);
-        if (!strncmp(name,owners[i].name,n)&&name[n]=='.') return 1U<<i;
+        if (!strncmp(name,owners[i].name,n)&&name[n]=='.') return (int)i;
     }
-    return 0;
+    return -1;
+}
+const char *dms_research_owner_name(unsigned index)
+{ return index<LEN(owners)?owners[index].name:NULL; }
+
+static unsigned collection_mask(const char *name)
+{
+    int i=dms_research_owner_index(name);
+    return i<0?0U:1U<<(unsigned)i;
 }
 
 static int required(const char *k)
@@ -322,10 +330,10 @@ DmsResearchKeyRole dms_research_key_role(const char *k)
     if (collection_mask(k)) return DMS_KEY_COLLECTION;
     return DMS_KEY_SCALAR;
 }
-static int basis_next(Basis *b)
+/* Read one authoritative base row, including collection leaves. */
+static int basis_read(Basis *b)
 {
     Cursor *p=&b->cursor;
-    unsigned mask;
     while (!b->end) {
         if (p->c=='E') {
             if (!literal(p,"END\n")||p->c!=EOF) return 0;
@@ -339,12 +347,21 @@ static int basis_next(Basis *b)
             return 0;
         if (!excluded(b->key)) {
             if (++b->authority_count>ROW_LIMIT) return 0;
-            mask=collection_mask(b->key);
-            if (!mask) return 1;
-            if (!(b->replace_mask&mask)&&!emit_basis(b)) return 0;
+            return 1;
         }
     }
     return 1;
+}
+static int basis_next(Basis *b)
+{
+    unsigned mask;
+    for (;;) {
+        if (!basis_read(b)) return 0;
+        if (b->end) return 1;
+        mask=collection_mask(b->key);
+        if (!mask) return 1;
+        if (!(b->replace_mask&mask)&&!emit_basis(b)) return 0;
+    }
 }
 static int basis_start(Basis *b,DmsResearchStream *s)
 {
@@ -354,6 +371,22 @@ static int basis_start(Basis *b,DmsResearchStream *s)
         (b->cursor.c!='A'&&b->cursor.c!='P')) return 0;
     b->profile=(char)b->cursor.c; next(&b->cursor);
     return take(&b->cursor,'\n');
+}
+
+static int walk_next(void *context,const char **key,const char **type,const char **value)
+{
+    Basis *b=(Basis *)context;
+    if (!basis_read(b)) return -1;
+    if (b->end) return 0;
+    *key=b->key; *type=b->value.type; *value=b->value.raw;
+    return 1;
+}
+
+int dms_research_walk_basis(DmsResearchStream *stream,DmsResearchBasisWalk walk,void *context)
+{
+    Basis b;
+    if (!stream||!walk||!basis_start(&b,stream)) return 0;
+    return walk(context,walk_next,&b)&&b.end;
 }
 
 /* Small absolute counts only, never arbitrary u64 conversions. */

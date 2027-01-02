@@ -990,3 +990,11 @@ pilot resources (energy/shields). The immutable candidate is retained,
 not changed or cloned; the prospective view is revalidated. PLAN_ONLY
 does not authorize serialization, native restoration, or a file write.
 No production editor UI or permission has changed.
+
+The separate [ANSI C89 canonical plan delta encoder](../docs/file-formats/D1_RESEARCH_ENCODE_C89.md)
+compares the prospective map against the authenticated initial basis
+and emits the bounded canonical JSON member without an extra heap map.
+DELTA_ONLY is not a manifest, ZIP or native/production save. The private
+test runner wraps the member with an independent Python ZIP writer and
+checks the entire reconstructed authority with two readers. No production
+editor permissions have changed.
