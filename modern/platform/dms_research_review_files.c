@@ -20,6 +20,7 @@ DmsResearchReviewStatus dms_research_review_files(const char *directory,
         (req->operation!=DMS_RESEARCH_REVIEW_SAVE&&req->operation!=DMS_RESEARCH_REVIEW_RESTORE))
         return DMS_REVIEW_ARGUMENT;
     memset(&report,0,sizeof(report));
+    memset(&result,0,sizeof(result));
     f=dms_research_files_open_review(directory,original,basis,stage,restore,&report);
     if (!f) { *scope=report.scope; return status; }
     for (i=0;i<count;++i) {

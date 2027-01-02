@@ -14030,3 +14030,10 @@ einem weiterhin gehaltenen Scope, exklusive persistente Quittung und
 unabhängiger Rücklesetest vor einer kontrollierten Rotation.
 
 ![Erneute vollständige Fingerabdrücke, unabhängiger Save-Auftrag oder bytegenaue Restore-Kopie](figures/d1-research-fresh-review.svg)
+
+CI-Nachtrag: MSVC/x86 meldete zunächst C4701 (potenziell nicht
+initialisierte lokale Ergebnisstruktur im Dateiscope-Wrapper).
+Die Struktur wird nun explizit initialisiert; unverändert wird sie
+nur bei STREAMS_ONLY und bestandenem abschließendem Scope-Test
+an den Aufrufer übergeben. Die Verweigerung lässt dessen Snapshot
+unberührt. Die öffentliche CI wird für die Korrektur neu ausgeführt.
