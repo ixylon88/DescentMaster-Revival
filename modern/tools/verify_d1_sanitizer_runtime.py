@@ -12,9 +12,11 @@ from verify_d1_research_envelope import ROOT, need
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default="cc")
+    parser.add_argument("--no-lsan", action="store_true", help="explicit local ASan/UBSan-only check; no leak claim")
     args = parser.parse_args()
     # Do not inherit suppression files or an accidental detect_leaks=0.
-    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:halt_on_error=1",
+    env = dict(os.environ, ASAN_OPTIONS=("detect_leaks=0:halt_on_error=1" if args.no_lsan else
+                             "detect_leaks=1:halt_on_error=1"),
                UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1",
                LSAN_OPTIONS="exitcode=23")
     with tempfile.TemporaryDirectory() as work:
@@ -28,6 +30,9 @@ def main():
                              ("overflow", b"signed integer overflow"),
                              ("clean", None),
                              ("leak", b"LeakSanitizer: detected memory leaks")):
+            if args.no_lsan and case == "leak":
+                print("Sanitizer runtime control: leak NOT RUN (explicit local mode)", flush=True)
+                continue
             result = subprocess.run([str(probe), case], env=env, capture_output=True, timeout=30)
             if marker is None:
                 ok = result.returncode == 0 and not result.stdout and not result.stderr
