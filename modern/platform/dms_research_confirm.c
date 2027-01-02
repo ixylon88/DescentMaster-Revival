@@ -74,7 +74,7 @@ DmsResearchConfirmStatus dms_research_recovery_offer(const char *directory,
 #endif
     if (!r) return DMS_CONFIRM_ARGUMENT;
     init_report(r);
-    if (!directory||!n||!q||!slot||*slot) return DMS_CONFIRM_ARGUMENT;
+    if (!directory||!dms_research_active_receipt_targets(n)||!q||!slot||*slot) return DMS_CONFIRM_ARGUMENT;
 #ifdef _WIN32
     off=(DmsResearchRecoveryOffer *)calloc(1,sizeof(*off));
     if (!off) return r->status=DMS_CONFIRM_MEMORY_HELD;
@@ -107,7 +107,7 @@ DmsResearchConfirmStatus dms_research_recovery_confirm(const char *directory,
     off=*slot;
     *slot=NULL; /* consume before checking ANY proposed confirmation */
     if (r) init_report(r);
-    if (!r||!directory||!n||!q) goto done;
+    if (!r||!directory||!dms_research_active_receipt_targets(n)||!q) goto done;
 #ifdef _WIN32
     if (!dms_research_confirmable_state(selected)||selected!=off->observation.contents.state) {
         result=DMS_CONFIRM_STATE_HELD;
@@ -156,7 +156,7 @@ DmsResearchForwardStatus dms_research_recovery_forward(const char *directory,
     }
     if (!slot||!*slot) return result;
     off=*slot; *slot=NULL;
-    if (!r||!directory||!n||!q) goto done;
+    if (!r||!directory||!dms_research_active_receipt_targets(n)||!q) goto done;
 #ifdef _WIN32
     if (selected!=off->observation.contents.state||
         !dms_research_forward_route(selected,&from,&to,&next)) result=DMS_FORWARD_STATE_HELD;

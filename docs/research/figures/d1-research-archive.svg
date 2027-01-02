@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="360" viewBox="0 0 1000 360">
+  <title>Getrennte Quittungsarchivierung: unveränderte Payload-Identitäten</title>
+  <rect x="1" y="1" width="998" height="358" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+  <g font-family="sans-serif" text-anchor="middle" fill="#172554">
+    <text x="500" y="27" font-size="21" font-weight="bold">Abgeschlossene Transaktion: nur die Quittung wechselt den Namen</text>
+    <g font-size="16"><text x="232" y="59" font-weight="bold">Vorher · ACTIVE_COMPLETE</text><text x="768" y="59" font-weight="bold">Nachher · ARCHIVED_COMPLETE</text></g>
+    <g stroke="#64748b" stroke-width="1.2">
+      <g fill="#dbeafe"><rect x="30" y="79" width="172" height="54" rx="8"/><rect x="566" y="79" width="172" height="54" rx="8"/></g>
+      <g fill="#e2e8f0"><rect x="218" y="79" width="172" height="54" rx="8"/><rect x="754" y="79" width="172" height="54" rx="8"/></g>
+      <g fill="#f1f5f9" stroke-dasharray="5 4"><rect x="218" y="148" width="214" height="56" rx="8"/><rect x="566" y="148" width="214" height="56" rx="8"/></g>
+      <g fill="#dcfce7" stroke="#15803d"><rect x="30" y="148" width="172" height="56" rx="8"/><rect x="796" y="148" width="172" height="56" rx="8"/></g>
+    </g>
+    <g font-size="14"><text x="116" y="101">Slot · Stage-ID</text><text x="116" y="120">unverändert</text><text x="304" y="101">Backup · Original-ID</text><text x="304" y="120">unverändert</text>
+      <text x="652" y="101">Slot · Stage-ID</text><text x="652" y="120">unverändert</text><text x="840" y="101">Backup · Original-ID</text><text x="840" y="120">unverändert</text>
+      <text x="116" y="170">record.d1rx</text><text x="116" y="190" font-weight="bold" fill="#14532d">Quittungs-ID Q</text>
+      <text x="325" y="170">record.archived.d1rx</text><text x="325" y="190">abwesend</text>
+      <text x="673" y="170">record.d1rx</text><text x="673" y="190">abwesend</text>
+      <text x="882" y="170">record.archived.d1rx</text><text x="882" y="190" font-weight="bold" fill="#14532d">Quittungs-ID Q</text>
+    </g>
+    <path d="M432 176 H557" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="500" y="147" font-size="13">ein Rename</text><text x="500" y="162" font-size="12">no-replace</text>
+    <g font-size="14"><text x="500" y="226">Basis, Restore-Quelle (falls vorhanden) und fehlender Temp-Name bleiben gebunden.</text></g>
+    <rect x="75" y="244" width="850" height="54" rx="8" fill="#dcfce7" stroke="#15803d"/>
+    <text x="500" y="265" font-size="16" font-weight="bold" fill="#14532d">Neuer Prozess: beide Namen + unabhängiger Auftrag + alle Identitäten prüfen</text>
+    <text x="500" y="284" font-size="14" fill="#14532d">Nur aktiv → neues Angebot möglich · nur Archiv → kein weiteres Angebot</text>
+    <rect x="215" y="311" width="570" height="32" rx="8" fill="#fef3c7" stroke="#b45309"/>
+    <text x="500" y="332" font-size="14" fill="#92400e">Beide belegt / beide abwesend / Fehler → Sperre, kein Fallback</text>
+  </g>
+</svg>

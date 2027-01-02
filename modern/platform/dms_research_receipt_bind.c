@@ -34,6 +34,24 @@ int dms_research_receipt_targets(const DmsResearchReceiptNames *n)
     }
     return suffix(n->stage,".tmp")&&suffix(n->backup,".bak")&&suffix(n->receipt,".d1rx");
 }
+/* The archived suffix is reserved from active recording and offers,
+   even under the conservative ASCII fold rule. Read-only reconstruction
+   still accepts a valid archived leaf via the structural target check. */
+int dms_research_active_receipt_targets(const DmsResearchReceiptNames *n)
+{
+    size_t len,ending=strlen(".archived.d1rx");
+    if (!dms_research_receipt_targets(n)) return 0;
+    len=strlen(n->receipt);
+    return len<ending||!dms_receipt_wire_name_equal(n->receipt+len-ending,".archived.d1rx");
+}
+int dms_research_archive_targets(const DmsResearchReceiptNames *n,const char *archive)
+{
+    DmsResearchReceiptNames other;
+    if (!dms_research_active_receipt_targets(n)||!archive||!suffix(archive,".archived.d1rx")||
+        dms_receipt_wire_name_equal(n->receipt,archive)) return 0;
+    other=*n; other.receipt=archive;
+    return dms_research_receipt_targets(&other);
+}
 static int nibble(char ch)
 {
     if (ch>='0'&&ch<='9') return ch-'0';

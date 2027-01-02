@@ -41,7 +41,7 @@ int dms_research_record_absent(DmsResearchFiles *f,const char *dir,
 {
     char backup[DMS_DIRECTORY_PATH_SIZE],target[DMS_DIRECTORY_PATH_SIZE];
     DmsReceiptId id;
-    return f&&dir&&dms_research_receipt_targets(n)&&
+    return f&&dir&&dms_research_active_receipt_targets(n)&&
         dms_research_files_check(f)&&dms_research_files_directory_id(f,dir,&id)&&
         join(backup,dir,n->backup)&&join(target,dir,n->receipt)&&
         absent(backup)&&absent(target);

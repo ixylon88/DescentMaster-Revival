@@ -22,6 +22,8 @@ int dms_research_receipt_object(const DmsReceiptObject *meta,
     const DmsResearchFingerprint *fp,unsigned long limit,DmsReceiptObject *out);
 
 int dms_research_receipt_targets(const DmsResearchReceiptNames *names);
+int dms_research_active_receipt_targets(const DmsResearchReceiptNames *names);
+int dms_research_archive_targets(const DmsResearchReceiptNames *active,const char *archive);
 /* Shape/conversion only. The caller must actually have independently
    validated the request, bytes and native identity on held handles.
    Synthetic identity records are useful in tests, not native evidence.

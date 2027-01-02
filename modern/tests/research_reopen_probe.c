@@ -1,6 +1,7 @@
 #include "../platform/dms_research_reopen_internal.h"
 #include "../platform/dms_research_confirm.h"
 #include "../platform/dms_research_forward_internal.h"
+#include "../platform/dms_research_archive_internal.h"
 #include "../platform/dms_research_test_checkpoint.h"
 #include <errno.h>
 #include "../platform/dms_research_receipt_files.h"
@@ -210,6 +211,134 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
     return 0;
 }
 
+static const char *archive_leaf="record.archived.d1rx";
+
+/* Test-only fixture presence observations. Never used by native APIs. */
+static int fixture_present(const char *dir,const char *name)
+{
+    char path[520];
+    FILE *f;
+    if (strlen(dir)+strlen(name)+2U>sizeof(path)) return -1;
+    strcpy(path,dir); strcat(path,"/"); strcat(path,name);
+    errno=0; f=fopen(path,"rb");
+    if (!f) return errno==ENOENT?0:-1;
+    return fclose(f)?-1:1;
+}
+static DmsResearchArchiveStatus model_archive(const char *dir,const DmsResearchReceiptNames *n,
+    const char *archive,const DmsResearchReviewRequest *q,char **ids,DmsResearchArchiveReport *r,
+    DmsResearchObservationEvidence *e)
+{
+    DmsResearchReceiptNames chosen=*n;
+    int which;
+    memset(r,0,sizeof(*r));
+    if (e) memset(e,0,sizeof(*e));
+    if (!dms_research_archive_targets(n,archive)) return r->status=DMS_ARCHIVE_ARGUMENT;
+    which=dms_research_archive_choice(fixture_present(dir,n->receipt),fixture_present(dir,archive));
+    if (!which) return r->status=DMS_ARCHIVE_BINDING_HELD;
+    if (which==2) chosen.receipt=archive;
+    if (!streams(dir,&chosen,q,ids,&r->observation,e)||
+        r->observation.status!=DMS_REOPEN_OBSERVED_ONLY) return r->status=DMS_ARCHIVE_OBSERVATION_HELD;
+    if (r->observation.state!=DMS_REC_STAGE_IN_SLOT) {
+        r->observation.state=DMS_REC_UNVERIFIED; r->observation.matched=0;
+        r->observation.status=DMS_REOPEN_BINDING_HELD;
+        if (e) memset(e,0,sizeof(*e));
+        return r->status=DMS_ARCHIVE_STATE_HELD;
+    }
+    return r->status=which==1?DMS_ARCHIVE_ACTIVE_COMPLETE:DMS_ARCHIVE_ARCHIVED_COMPLETE;
+}
+static void print_archive(const DmsResearchArchiveReport *r)
+{
+    printf("%d %d %d %d %d %u\n",(int)r->status,(int)r->observation.state,
+        (int)r->observation.status,r->attempted,r->native_succeeded,r->observation.matched);
+}
+static int archive_pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchReviewRequest *q,
+    char **ids,int native)
+{
+    DmsResearchArchiveOffer *offer=NULL;
+    DmsResearchArchiveReport r;
+    DmsResearchObservationEvidence a,b,predicted;
+    DmsResearchArchiveStatus status;
+    const char *destination=archive_leaf;
+    int variation;
+    memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+    if (native) status=dms_research_archive_offer(dir,n,destination,q,&offer,&r);
+    else status=model_archive(dir,n,destination,q,ids,&r,&a);
+    print_archive(&r); fflush(stdout);
+    if (native&&status==DMS_ARCHIVE_OFFERED_ONLY) DMS_RX_TEST_POINT(DMS_RX_TEST_OFFER);
+    if (scanf("%d",&variation)!=1) { dms_research_archive_discard(&offer); return 20; }
+    if (variation==1) destination="other.archived.d1rx";
+    if (variation==2) q->original.sha256[0]=q->original.sha256[0]=='0'?'1':'0';
+    if (native) {
+        if (variation==3) { dms_research_archive_discard(&offer); dms_research_archive_discard(&offer); }
+        status=dms_research_archive_move(dir,n,destination,q,&offer,variation==4?NULL:&r);
+        if (variation==4) { memset(&r,0,sizeof(r)); r.status=status; }
+        print_archive(&r);
+        if (offer||dms_research_archive_move(dir,n,destination,q,&offer,&r)!=DMS_ARCHIVE_ARGUMENT) return 21;
+    } else {
+        memset(&r,0,sizeof(r));
+        r.status=DMS_ARCHIVE_ARGUMENT;
+        if (status==DMS_ARCHIVE_ACTIVE_COMPLETE) {
+            if (!dms_research_archive_expected(&a,n,destination,&predicted)) r.status=DMS_ARCHIVE_STATE_HELD;
+            else if (model_archive(dir,n,destination,q,ids,&r,&b)!=DMS_ARCHIVE_ARCHIVED_COMPLETE)
+                r.status=DMS_ARCHIVE_OBSERVATION_HELD;
+            else r.status=dms_research_same_observation(&predicted,&b)?DMS_ARCHIVE_MOVED_ONLY:DMS_ARCHIVE_DIFFERENT;
+        }
+        print_archive(&r);
+    }
+    return 0;
+}
+static int archive_matrix(void)
+{
+    DmsResearchReceiptNames n;
+    DmsResearchObservationEvidence a,b,c;
+    const char *names[]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx","history.zip"};
+    const char *invalid[]={"record.d1rx","RECORD.d1rx","../x.archived.d1rx","x/abc.archived.d1rx",
+        "x.ARCHIVED.d1rx","x.archived.D1RX","x.archived.d1rx.","CON.archived.d1rx",
+        "COM0.archived.d1rx","a:stream.archived.d1rx","a~1.archived.d1rx",""};
+    int i,j,restore,layout;
+    unsigned k,checks=0;
+    for (i=-1;i<=2;++i) for (j=-1;j<=2;++j) {
+        if (dms_research_archive_choice(i,j)!=(i==1&&j==0?1:i==0&&j==1?2:0)) return 22;
+        ++checks;
+    }
+    n.original=names[0]; n.backup=names[1]; n.stage=names[2]; n.basis=names[3]; n.receipt=names[4];
+    n.restore=NULL;
+    if (!dms_research_archive_targets(&n,archive_leaf)) return 23;
+    ++checks;
+    for (k=0;k<sizeof(invalid)/sizeof(invalid[0]);++k) {
+        if (dms_research_archive_targets(&n,invalid[k])) return 24;
+        ++checks;
+    }
+    n.receipt="stale.ARCHIVED.d1rx";
+    if (dms_research_archive_targets(&n,archive_leaf)||dms_research_active_receipt_targets(&n)||
+        !dms_research_receipt_targets(&n)) return 25;
+    ++checks; n.receipt=names[4];
+    n.basis="RECORD.archived.d1rx";
+    if (dms_research_archive_targets(&n,archive_leaf)) return 26;
+    ++checks; n.basis=names[3];
+    for (restore=0;restore<2;++restore) for (layout=0;layout<3;++layout) {
+        int roles[3][3]={{1,0,2},{0,1,2},{2,1,0}};
+        memset(&a,0,sizeof(a)); a.valid=1; a.matched=86; a.directory.volume=9; a.directory.low=1;
+        a.state=(DmsRecoveryState)(layout+2); n.restore=restore?names[5]:NULL;
+        for (i=0;i<3;++i) a.observation[i]=(DmsRecoveryObservation)roles[layout][i];
+        if (!dms_research_recovery_route(a.observation,&a.original_index,&a.stage_index)) return 27;
+        for (k=0;k<(restore?6U:5U);++k) {
+            strcpy(a.leaf[k],names[k]); if (k<3U&&!roles[layout][k]) continue;
+            a.present_mask|=1U<<k; a.object[k].id.volume=9; a.object[k].id.low=k+2U;
+            a.object[k].size_low=100U+k;
+        }
+        if (dms_research_archive_expected(&a,&n,archive_leaf,&b)!=(layout==2)) return 28;
+        ++checks;
+        if (layout!=2) { if (b.valid) return 29; continue; }
+        c=a; memset(c.leaf[4],0,sizeof(c.leaf[4])); strcpy(c.leaf[4],archive_leaf);
+        if (!dms_research_same_observation(&b,&c)||dms_research_same_observation(&a,&b)) return 30;
+        ++checks; c=a; strcpy(c.leaf[4],"different.d1rx");
+        if (dms_research_archive_expected(&c,&n,archive_leaf,&b)) return 31;
+        ++checks;
+    }
+    printf("%u\n",checks); return 0;
+}
+
 static int forward_route(void)
 {
     int i,from,to,ok;
@@ -274,8 +403,8 @@ static int binding_pair(const char *dir)
 #include <io.h>
 static int native_step(const char *dir,DmsRecoveryState state)
 {
-    const char *names[5]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx"};
-    char path[5][260];
+    const char *names[6]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx","record.archived.d1rx"};
+    char path[6][260];
     DmsDirectoryChainReport cr;
     DmsReadScopeReport sr;
     DmsDirectoryChain *chain=NULL;
@@ -285,9 +414,10 @@ static int native_step(const char *dir,DmsRecoveryState state)
     DWORD error=0;
     DmsRecoveryState next;
     int from,to,go,ok=0,moved=0,checked=0;
-    unsigned i;
-    if (!dms_research_forward_route(state,&from,&to,&next)) return 15;
-    for (i=0;i<5U;++i) {
+    unsigned i,count=5U;
+    if (state==DMS_REC_STAGE_IN_SLOT) { from=4; to=5; count=6U; }
+    else if (!dms_research_forward_route(state,&from,&to,&next)) return 15;
+    for (i=0;i<count;++i) {
         if (strlen(dir)+strlen(names[i])+2U>sizeof(path[i])) return 15;
         strcpy(path[i],dir); strcat(path[i],"\\"); strcat(path[i],names[i]);
     }
@@ -296,10 +426,10 @@ static int native_step(const char *dir,DmsRecoveryState state)
     scope=dms_read_scope_create_recovery_move(path[from],0);
     if (!scope) goto done_step;
     access=dms_read_scope_access(scope);
-    for (i=0;i<5U;++i) {
+    for (i=0;i<count;++i) {
         errno=0; f=access->open(access->context,path[i]);
-        if (!f) { if (errno!=ENOENT||i!=(unsigned)to) goto done_step; }
-        else { if (access->close(access->context,f)||i==(unsigned)to) goto done_step; }
+        if (!f) { if (errno!=ENOENT||(i!=(unsigned)to&&!(count==6U&&i==2U))) goto done_step; }
+        else { if (access->close(access->context,f)||i==(unsigned)to||(count==6U&&i==2U)) goto done_step; }
     }
     if (!dms_read_scope_recovery_move_handoff(scope,&operand)||
         !dms_directory_chain_matches(chain)) goto done_step;
@@ -342,6 +472,7 @@ int main(int argc,char **argv)
     if (argc==2&&!strcmp(argv[1],"route")) return route();
     if (argc==2&&!strcmp(argv[1],"model")) return model();
     if (argc==2&&!strcmp(argv[1],"forward-route")) return forward_route();
+    if (argc==2&&!strcmp(argv[1],"archive-matrix")) return archive_matrix();
 #ifdef _WIN32
     if (argc==3&&!strcmp(argv[1],"binding-pair")) return binding_pair(argv[2]);
     if (argc==4&&!strcmp(argv[1],"native-step")) return native_step(argv[2],(DmsRecoveryState)atoi(argv[3]));
@@ -353,7 +484,7 @@ int main(int argc,char **argv)
     }
     /* Extra point first, then the ordinary argument vector. Reuse its
        independent request parser and real production offer/action. */
-    if (argc>=18&&!strcmp(argv[1],"native-crash-forward")) {
+    if (argc>=18&&(!strcmp(argv[1],"native-crash-forward")||!strcmp(argv[1],"native-crash-archive"))) {
         armed_point=atoi(argv[2]);
         if (armed_point<1||armed_point>5) return 17;
         argv[2]=argv[1]; ++argv; --argc;
@@ -379,8 +510,28 @@ int main(int argc,char **argv)
 #if defined(_WIN32) && defined(DMS_RESEARCH_TEST_CHECKPOINTS)
     if (!strcmp(argv[1],"native-crash-forward")) return pair(argv[2],&n,&q,argv+5,1,1);
 #endif
+    if (!strcmp(argv[1],"archive-native-pair")||!strcmp(argv[1],"archive-model-pair")
+#if defined(_WIN32) && defined(DMS_RESEARCH_TEST_CHECKPOINTS)
+        ||!strcmp(argv[1],"native-crash-archive")
+#endif
+        ) return archive_pair(argv[2],&n,&q,argv+5,strcmp(argv[1],"archive-model-pair")!=0);
+    if (!strcmp(argv[1],"archive-native")||!strcmp(argv[1],"archive-model")) {
+        DmsResearchArchiveReport ar;
+        if (!strcmp(argv[1],"archive-native")) dms_research_archive_inspect(argv[2],&n,archive_leaf,&q,&ar);
+        else model_archive(argv[2],&n,archive_leaf,&q,argv+5,&ar,NULL);
+        print_archive(&ar); return 0;
+    }
+    if (!strcmp(argv[1],"record-archived")) n.receipt=archive_leaf;
+    if (!strcmp(argv[1],"recovery-archived")) {
+        DmsResearchRecoveryOffer *off=NULL;
+        DmsResearchConfirmReport cr;
+        n.receipt=archive_leaf;
+        printf("%d\n",(int)dms_research_recovery_offer(argv[2],&n,&q,&off,&cr));
+        if (off) { dms_research_recovery_discard(&off); return 32; }
+        return 0;
+    }
     if (!strcmp(argv[1],"native")) dms_research_reopen_receipt(argv[2],&n,&q,&report);
-    else if (!strcmp(argv[1],"record")) {
+    else if (!strcmp(argv[1],"record")||!strcmp(argv[1],"record-archived")) {
         dms_research_record_receipt(argv[2],&n,&q,&record);
         printf("%d %d %d %d %d %d\n",(int)record.status,(int)record.review_status,
             record.receipt_created,record.receipt_flushed,record.receipt_readback,record.rechecked);

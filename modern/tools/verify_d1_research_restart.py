@@ -41,22 +41,25 @@ def route(st):
     return (0, 1) if st == 2 else (2, 0)
 
 
-def moved_snapshot(before, st):
-    src, dst = (NAMES[i] for i in route(st))
+def named_move_snapshot(before, src, dst):
     result = dict(before)
     need(dst not in result, "destination not absent")
     result[dst] = result.pop(src)
     return result
 
 
+def moved_snapshot(before, st):
+    src, dst = (NAMES[i] for i in route(st))
+    return named_move_snapshot(before,src,dst)
+
+
 def ids_for(st, hist):
     return tuple({0: 0, 1: 2, 2: 3}[i] for i in TRIPLES[st]) + (4, 6, 5 if hist is not None else 0)
 
 
-def fixture_worker(d, st, point):
+def fixture_worker_move(d, src, dst, point):
     # This subprocess is only called on a parent-owned isolated test fixture.
     # No production authorization; POSIX rename is not a no-replace API.
-    src, dst = (NAMES[i] for i in route(st))
     def mark(i):
         if i == point:
             print(f"checkpoint {i}", flush=True)
@@ -74,9 +77,14 @@ def fixture_worker(d, st, point):
             ident, data = before[n]
             stat = os.fstat(f.fileno())
             need((stat.st_dev,stat.st_ino)==ident and f.read()==data,"held fixture identity/bytes")
-        need(snapshot(d)==moved_snapshot(before,st),"fixture post-move verification")
+        need(snapshot(d)==named_move_snapshot(before,src,dst),"fixture post-move verification")
         mark(4)
     mark(5)
+
+
+def fixture_worker(d, st, point):
+    src,dst=(NAMES[i] for i in route(st))
+    fixture_worker_move(d,src,dst,point)
 
 
 def read_line(p):
