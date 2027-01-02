@@ -5,8 +5,10 @@ on:
     branches: [dev]
     paths:
       - "modern/core/**"
+      - "modern/platform/**"
       - "modern/tools/**"
       - "modern/tests/research_public_probe.c"
+      - "modern/tests/research_files_probe.c"
       - "modern/tests/research_sanitizer_control.c"
       - ".github/workflows/research-sanitizers.yml"
   workflow_dispatch:
@@ -35,3 +37,7 @@ jobs:
         run: python3 modern/tools/verify_d1_research_public.py --cc gcc
       - name: Sanitized public synthetic fixtures (leaks are fatal)
         run: python3 modern/tools/verify_d1_research_public.py --cc gcc --sanitize
+      - name: Strict C89 native research staging
+        run: python3 modern/tools/verify_d1_research_files.py --cc gcc
+      - name: Sanitized native research staging (leaks are fatal)
+        run: python3 modern/tools/verify_d1_research_files.py --cc gcc --sanitize

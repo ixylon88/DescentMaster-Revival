@@ -28,8 +28,9 @@ DmsResearchStageStatus dms_research_stage_plan(const DmsResearchEditPlan *plan,
     DmsResearchStageInfo *out);
 
 /* After successful flush and close, reopen actual private staging bytes
-   for read-only validation. Stable distinct binary read streams as in
-   envelope contract. Independently parse/validate the complete candidate
+   for read-only validation; alternatively retain the exclusive native
+   update stream, flush/commit and seek to zero before read-only borrows.
+   Stable distinct binary read streams as in envelope contract. Independently parse/validate the complete candidate
    and compare exact rows against the immutable plan, including all
    unchanged fields. Receipt is only a cross-check, not an authority.
    The caller must keep both file identity and plan stable. *matched

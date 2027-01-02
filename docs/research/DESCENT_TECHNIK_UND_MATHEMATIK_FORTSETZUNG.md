@@ -13870,3 +13870,52 @@ historischer Fehler. Nächste Stufe: sichere Dateisystemidentität,
 private Staging-Erzeugung und Aktivierungs-/Backup-/Restore-Gates.
 
 ![C89-Archivbildung und unabhängige Prüfung der geschlossenen Staging-Datei](figures/d1-research-stage-c89.svg)
+
+### PR #394 – Öffentliche C89-Sanitizer-Prüfung mit neu erzeugten Testeingaben
+
+[PR #394](https://github.com/ixylon88/DescentMaster-Revival/pull/394) ·
+[Detailanhang](appendices/D1_RESEARCH_PUBLIC_SANITIZERS.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_PUBLIC_SANITIZERS.md) ·
+[Linux-CI](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53302792615).
+
+Nachtrag des bereits gemergten öffentlichen Sanitizer-Schritts:
+597 Verweigerungen und 39 unabhängige Hash-/CRC-/Grenzprüfungen;
+636 Fälle je strenger C89- und ASan/UBSan-Matrix. Die künstlichen,
+unregistrierten Eingaben werden im Test selbst erzeugt. Unter
+ptrace kein lokaler LSan-Erfolg; auf GitHub GCC 13.3.0 und Python
+3.12.3 dagegen tatsächlich alle vier Laufzeitkontrollen (bounds,
+overflow, clean, leak) und beide 636-Fälle-Matrizen bestanden, mit
+detect_leaks=1. Keine positive registrierte Kandidatenbildung oder
+Schreibfreigabe aus dieser öffentlichen Matrix abgeleitet.
+
+### PR #395 – Dateisystemidentität und sichere private Staging-Erzeugung
+
+[PR #395](https://github.com/ixylon88/DescentMaster-Revival/pull/395) ·
+[Format- und Dateisystemvertrag](../file-formats/D1_RESEARCH_FILE_PREPARATION.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_files.py).
+
+Die bestehende native Dateiscope-Abstraktion erhält eine eigene
+Research-Variante: genau drei Bindungen, ein explizit gewähltes
+Arbeitsverzeichnis, Quelle und Basis lesend sowie maximal eine
+exklusive .tmp-Erzeugung. Linux: no-follow-Verzeichnispfad, gehaltenes
+Verzeichnis-FD, openat/fstatat, gewöhnliche Einzel-Link-Dateien,
+0700-Verzeichnis und 0600-Stage. Win32: vorhandene gehaltene
+Verzeichniskette und strenge Einzel-Link-Datei-Handles; nie DELETE.
+Zuerst vollständiger Kandidat und unveränderlicher Plan, dann
+erneuter Check vor CREATE_NEW/O_EXCL. Stream schreiben, Flush
+und Commit, Seal und unabhängiger vollständiger Readback derselben
+gehaltenen Datei. Abschließend Quelle und Basis inhaltlich erneut
+authentifizieren und alle Bindungen vor dem Schließen prüfen.
+Ein Hold aktiviert und löscht nichts; eine bereits erzeugte Datei
+bleibt gegebenenfalls in Quarantäne. REVIEWED beweist keine Lease
+für eine spätere Aktivierung. Linux schließt konkurrierende
+Same-User-Schreibzugriffe nicht generell aus; Win32-ACLs sind
+nicht Gegenstand dieses Schritts. Lokale öffentliche Matrix je
+26 Fälle in strengem C89 und ASan/UBSan plus die bisherige DGSS-
+Regression (113 Scope- und 445 Strukturprüfungen unter UBSan).
+Keine lokale LSan-Messung, Originalspielausführung oder neue
+historische Fehler-ID. Die echte native Windows- und Leakprüfung
+sind CI-Ergebnisse. Nächste Stufe: Aktivierung nur nach frischer
+Prüfung samt Backup-/Restore-Vertrag und Abbruchzuständen.
+
+![Gebundener Dateiscope, exklusive Erzeugung und unabhängiger Readback](figures/d1-research-file-preparation.svg)

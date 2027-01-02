@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="535" viewBox="0 0 1000 535" font-family="Arial, sans-serif">
+  <title>Native research file preparation</title>
+  <desc>A retained directory and input files remain bound during validation, exclusive creation, sealing, readback and final identity checks. Any hold quarantines created bytes and never activates a save.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#374151"/></marker></defs>
+  <rect x="14" y="12" width="972" height="511" rx="18" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="500" y="40" font-size="21" font-weight="bold" text-anchor="middle" fill="#172554">Ein gebundener Dateiscope – keine Aktivierung</text>
+  <rect x="40" y="58" width="920" height="48" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="500" y="79" font-size="16" text-anchor="middle" fill="#172554" font-weight="bold">Gebundenes Arbeitsverzeichnis + Quelle und Basis (nur lesen)</text>
+  <text x="500" y="97" font-size="13" text-anchor="middle" fill="#334155">Linux: Verzeichnis-FD / openat · Win32: gehaltene Verzeichniskette und strikte Handles</text>
+  <g stroke="#374151" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M140 183 H215"/><path d="M330 183 H390"/><path d="M505 183 H565"/><path d="M680 183 H740"/>
+    <path d="M850 183 V245 H500 V272"/>
+    <path d="M500 337 V372"/>
+  </g>
+  <g font-size="13" text-anchor="middle" fill="#172554">
+    <rect x="40" y="145" width="100" height="76" rx="9" stroke="#15803d" fill="#dcfce7"/><text x="90" y="169" font-weight="bold">Kandidat</text><text x="90" y="190">+ Plan</text><text x="90" y="207">validieren</text>
+    <rect x="215" y="145" width="115" height="76" rx="9" stroke="#15803d" fill="#dcfce7"/><text x="272" y="171" font-weight="bold">Identität</text><text x="272" y="190">neu prüfen</text><text x="272" y="207">vor Create</text>
+    <rect x="390" y="145" width="115" height="76" rx="9" stroke="#1d4ed8" fill="#dbeafe"/><text x="447" y="170" font-weight="bold">EXCL /</text><text x="447" y="189" font-weight="bold">CREATE_NEW</text><text x="447" y="207">ZIP schreiben</text>
+    <rect x="565" y="145" width="115" height="76" rx="9" stroke="#1d4ed8" fill="#dbeafe"/><text x="622" y="170" font-weight="bold">Flush +</text><text x="622" y="189">Commit</text><text x="622" y="207">+ Seek(0)</text>
+    <rect x="740" y="145" width="220" height="76" rx="9" stroke="#15803d" fill="#dcfce7"/><text x="850" y="170" font-weight="bold">Unabhängiger Readback</text><text x="850" y="189">dieselbe Stage-Datei</text><text x="850" y="207">alle Planzeilen</text>
+    <rect x="345" y="272" width="310" height="65" rx="9" stroke="#15803d" fill="#dcfce7"/><text x="500" y="295" font-weight="bold">Quelle + Basis erneut authentifizieren</text><text x="500" y="316">Scope und Verzeichnis prüfen, Handles schließen</text>
+    <rect x="345" y="372" width="310" height="70" rx="10" stroke="#2563eb" fill="#dbeafe"/><text x="500" y="398" font-weight="bold" font-size="16">REVIEWED – nur Forschung</text><text x="500" y="420">Keine Lease, kein aktiver Spielstand</text>
+  </g>
+  <path d="M40 232 H960 V452 H795" stroke="#b45309" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrow)"/>
+  <rect x="45" y="455" width="748" height="48" rx="8" fill="#fef3c7" stroke="#b45309"/>
+  <text x="419" y="476" text-anchor="middle" fill="#78350f" font-size="15" font-weight="bold">Jeder Hold → keine Aktivierung, vorhandene Dateien bewahren</text>
+  <text x="419" y="493" text-anchor="middle" fill="#78350f" font-size="13">Erzeugtes Artefakt bleibt gegebenenfalls quarantänisiert; kein automatisches Löschen.</text>
+</svg>

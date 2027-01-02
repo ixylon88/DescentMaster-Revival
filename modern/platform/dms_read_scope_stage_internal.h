@@ -60,6 +60,13 @@ int dms_read_scope_stage_seal(DmsReadScope *scope, FILE *writer);
 int dms_read_scope_copy_stage(DmsReadScope *scope, const char *source, const char *stage,
     const DmsBytePatch *bytes, unsigned int count, int *created, int *retained);
 
+/* Strict, non-rotating research scope; exactly three bindings, one
+   designated .tmp. POSIX uses a borrowed retained directory descriptor and
+   single-component keys (not AT_FDCWD); Win32 accepts the prepared full
+   paths and -1, with the caller holding the checked directory chain.
+   No recovery/rotation/DELETE capability. Caller owns the directory. */
+DmsReadScope *dms_read_scope_create_research(const char *stage, int directory_fd);
+
 /* Strict Win32 preparation scope: same recovery capacity and ordinary
    read acquisition rules, plus one explicitly designated .tmp creation.
    No DELETE, rotation, recovery handoff or exported offer evidence.
