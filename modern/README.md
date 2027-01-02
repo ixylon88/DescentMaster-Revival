@@ -962,3 +962,11 @@ See the [current engineering status and roadmap](../README.md#where-the-project-
 for the remaining work and platform sequence. The
 [continuing research journal](../docs/research/DESCENT_TECHNIK_UND_MATHEMATIK_FORTSETZUNG.md)
 records detailed evidence and reproducible tests.
+
+### Native Win64 research archives (not editor support)
+
+The separate [ANSI C89 research envelope probe](../docs/file-formats/D1_RESEARCH_ENVELOPE_C89.md)
+checks only the physical revision-1 synthetic A/P archive, exact manifest,
+registered independent basis and byte integrity. It does not parse the
+logical delta, publish pilot values or grant read/edit/load admission.
+The production editor still does not support native Win64 save files.
