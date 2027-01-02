@@ -141,3 +141,13 @@ confirmation requires the authorized reference on Windows; public native
 tests exercise refusal and seven separate metadata/ancestry comparisons with
 synthetic files. The portable comparator cannot create a native offer. See
 [confirmation contract](../../docs/file-formats/D1_RESEARCH_CONFIRM.md).
+
+Controlled single-step forward rotation uses
+`verify_d1_research_forward.py`; the common Linux strict/sanitized runner
+and public MSVC workflow include it. The portable prediction uses shared
+private fixture generation from `verify_d1_research_confirm.py`. The
+native public scope experiment uses synthetic ordinary files, explicitly
+tests late destination collision and source reoccupation, and does not
+fabricate a semantic offer. Authorized private reference evidence on a
+Windows Developer Prompt is required to exercise the full native semantic
+action. See [the forward rotation contract](../../docs/file-formats/D1_RESEARCH_FORWARD.md).

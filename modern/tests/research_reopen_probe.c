@@ -1,5 +1,6 @@
 #include "../platform/dms_research_reopen_internal.h"
 #include "../platform/dms_research_confirm.h"
+#include "../platform/dms_research_forward_internal.h"
 #include <errno.h>
 #include "../platform/dms_research_receipt_files.h"
 #include <stdio.h>
@@ -114,11 +115,13 @@ static int model(void)
     return 0;
 }
 static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchReviewRequest *q,
-    char **ids,int native)
+    char **ids,int native,int forward)
 {
-    DmsResearchObservationEvidence a,b;
+    DmsResearchObservationEvidence a,b,predicted;
     DmsResearchReopenReport r;
     DmsResearchConfirmReport c;
+    DmsResearchForwardReport move;
+    DmsResearchForwardStatus moved;
     DmsResearchRecoveryOffer *offer=NULL;
     DmsResearchConfirmStatus status;
     DmsResearchReceiptNames second=*n;
@@ -126,6 +129,7 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
     int selected,variation,i;
     memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
     memset(&r,0,sizeof(r)); memset(&c,0,sizeof(c));
+    memset(&move,0,sizeof(move)); memset(&predicted,0,sizeof(predicted));
     if (native) {
         status=dms_research_recovery_offer(dir,n,q,&offer,&c);
         r=c.observation;
@@ -142,6 +146,31 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
     }
     if (variation==1) q->original.sha256[0]=q->original.sha256[0]=='0'?'1':'0';
     if (variation==2) second.receipt="other.d1rx";
+    if (forward) {
+        if (native) {
+            if (variation==3) dms_research_recovery_discard(&offer);
+            moved=dms_research_recovery_forward(dir,&second,q,(DmsRecoveryState)selected,&offer,
+                variation==4?NULL:&move);
+            printf("%d %d %d %d %d\n",(int)moved,(int)move.before.state,(int)move.after.state,
+                move.attempted,move.native_succeeded);
+            if (offer||dms_research_recovery_forward(dir,n,q,(DmsRecoveryState)selected,&offer,&move)!=DMS_FORWARD_ARGUMENT)
+                return 13;
+        } else {
+            /* The fixture driver, not this model/probe, moves files. */
+            moved=DMS_FORWARD_ARGUMENT;
+            if (status==DMS_CONFIRM_OFFERED_ONLY) {
+                if (selected!=(int)a.state||!dms_research_forward_expected(&a,&predicted))
+                    moved=DMS_FORWARD_STATE_HELD;
+                else {
+                    if (!streams(dir,&second,q,p,&r,&b)) return 14;
+                    moved=r.status!=DMS_REOPEN_OBSERVED_ONLY?DMS_FORWARD_OBSERVATION_HELD:
+                        dms_research_same_observation(&predicted,&b)?DMS_FORWARD_MOVED_ONLY:DMS_FORWARD_DIFFERENT;
+                }
+            }
+            printf("%d %d\n",(int)moved,(int)r.state);
+        }
+        return 0;
+    }
     if (native) {
         if (variation==3) { dms_research_recovery_discard(&offer); dms_research_recovery_discard(&offer); }
         status=dms_research_recovery_confirm(dir,&second,q,(DmsRecoveryState)selected,&offer,
@@ -163,6 +192,17 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
     return 0;
 }
 
+static int forward_route(void)
+{
+    int i,from,to,ok;
+    DmsRecoveryState next;
+    for (i=-1;i<8;++i) {
+        from=to=99; next=DMS_REC_STAGE_IN_SLOT;
+        ok=dms_research_forward_route((DmsRecoveryState)i,&from,&to,&next);
+        printf("%d %d %d %d\n",ok,from,to,(int)next);
+    }
+    return 0;
+}
 #ifdef _WIN32
 /* Native public binding-only comparison: synthetic files cannot mint
    a semantic offer. All handles are closed before the handshake. */
@@ -209,6 +249,66 @@ static int binding_pair(const char *dir)
         dms_directory_chain_same_evidence(&ca,&cb));
     return 0;
 }
+/* Public synthetic namespace-only experiment with the SAME single-operand
+   scope and no-replace API. It does NOT fabricate a semantic offer. The
+   first handshake is deliberately after handoff to test a late collision. */
+#include "../platform/dms_rename_win32.h"
+#include <io.h>
+static int native_step(const char *dir,DmsRecoveryState state)
+{
+    const char *names[5]={"slot.zip","slot.bak","next.tmp","basis.tsv","record.d1rx"};
+    char path[5][260];
+    DmsDirectoryChainReport cr;
+    DmsReadScopeReport sr;
+    DmsDirectoryChain *chain=NULL;
+    DmsReadScope *scope=NULL;
+    DmsReadAccess *access;
+    FILE *f,*operand=NULL;
+    DWORD error=0;
+    DmsRecoveryState next;
+    int from,to,go,ok=0,moved=0,checked=0;
+    unsigned i;
+    if (!dms_research_forward_route(state,&from,&to,&next)) return 15;
+    for (i=0;i<5U;++i) {
+        if (strlen(dir)+strlen(names[i])+2U>sizeof(path[i])) return 15;
+        strcpy(path[i],dir); strcat(path[i],"\\"); strcat(path[i],names[i]);
+    }
+    chain=dms_directory_chain_open(dir,&cr);
+    if (!chain) goto done_step;
+    scope=dms_read_scope_create_recovery_move(path[from],0);
+    if (!scope) goto done_step;
+    access=dms_read_scope_access(scope);
+    for (i=0;i<5U;++i) {
+        errno=0; f=access->open(access->context,path[i]);
+        if (!f) { if (errno!=ENOENT||i!=(unsigned)to) goto done_step; }
+        else { if (access->close(access->context,f)||i==(unsigned)to) goto done_step; }
+    }
+    if (!dms_read_scope_recovery_move_handoff(scope,&operand)||
+        !dms_directory_chain_matches(chain)) goto done_step;
+    printf("1\n"); fflush(stdout);
+    if (scanf("%d",&go)!=1||go!=1) goto done_step;
+    moved=dms_win32_rename_no_replace((HANDLE)_get_osfhandle(_fileno(operand)),NULL,path[to],&error);
+    /* A second handshake permits deliberate reoccupation of the source
+       only after a successful native move. */
+    printf("%d\n",moved); fflush(stdout);
+    if (scanf("%d",&go)!=1||go!=1) goto done_step;
+    checked=moved&&dms_read_scope_recovery_move_check(scope,path[to],1)==DMS_SCOPE_STABLE_OBSERVED&&
+        dms_directory_chain_matches(chain);
+    ok=1;
+done_step:
+    if (scope) {
+        DmsReadScopeStatus closed=moved?dms_read_scope_recovery_move_finish(scope,path[to],1,&sr):
+            dms_read_scope_finish(scope,&sr);
+        if (closed!=DMS_SCOPE_STABLE_OBSERVED) checked=0;
+    }
+    if (chain) {
+        if (!dms_directory_chain_matches(chain)) checked=0;
+        if (!dms_directory_chain_close(chain)) checked=0;
+    }
+    if (!ok) return 16;
+    printf("%d %lu\n",checked,(unsigned long)error);
+    return 0;
+}
 #endif
 int main(int argc,char **argv)
 {
@@ -219,8 +319,10 @@ int main(int argc,char **argv)
     unsigned i;
     if (argc==2&&!strcmp(argv[1],"route")) return route();
     if (argc==2&&!strcmp(argv[1],"model")) return model();
+    if (argc==2&&!strcmp(argv[1],"forward-route")) return forward_route();
 #ifdef _WIN32
     if (argc==3&&!strcmp(argv[1],"binding-pair")) return binding_pair(argv[2]);
+    if (argc==4&&!strcmp(argv[1],"native-step")) return native_step(argv[2],(DmsRecoveryState)atoi(argv[3]));
 #endif
     if (argc<17) return 1;
     memset(&q,0,sizeof(q)); memset(&report,0,sizeof(report));
@@ -235,7 +337,9 @@ int main(int argc,char **argv)
         q.edit[i].expected_old=argv[19+4U*i]; q.edit[i].new_value=argv[20+4U*i];
     }
     if (!strcmp(argv[1],"model-pair")||!strcmp(argv[1],"native-pair"))
-        return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-pair"));
+        return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-pair"),0);
+    if (!strcmp(argv[1],"model-forward")||!strcmp(argv[1],"native-forward"))
+        return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-forward"),1);
     if (!strcmp(argv[1],"native")) dms_research_reopen_receipt(argv[2],&n,&q,&report);
     else if (!strcmp(argv[1],"record")) {
         dms_research_record_receipt(argv[2],&n,&q,&record);

@@ -1,4 +1,5 @@
 #include "dms_research_reopen_internal.h"
+#include "dms_research_forward_internal.h"
 #include "dms_receipt_wire_internal.h"
 #include <string.h>
 
@@ -181,7 +182,10 @@ DmsResearchReopenStatus dms_research_reopen_streams(const DmsResearchReceiptName
 #include "dms_directory_chain_win32.h"
 #include "dms_read_scope_stage_internal.h"
 #include "dms_fingerprint_win32.h"
+#include "dms_rename_win32.h"
 #include <errno.h>
+#include <io.h>
+#include <stdlib.h>
 
 static int join(char *out,const char *dir,const char *leaf)
 {
@@ -192,77 +196,188 @@ static int join(char *out,const char *dir,const char *leaf)
     strcpy(out+n,leaf);
     return 1;
 }
+typedef struct HeldResearch {
+    DmsDirectoryChain *chain;
+    DmsReadScope *scope;
+    char path[DMS_REOPEN_COUNT][DMS_DIRECTORY_PATH_SIZE];
+    int cache[DMS_REOPEN_COUNT]; /* logical leaf -> original held cache key, or -1 */
+    unsigned count;
+} HeldResearch;
+
+static int acquire(HeldResearch *h,const char *dir,const DmsResearchReceiptNames *n,int operand)
+{
+    DmsDirectoryChainReport chain_report;
+    DmsReadAccess *a;
+    const char *names[DMS_REOPEN_COUNT];
+    FILE *stream;
+    unsigned i;
+    memset(h,0,sizeof(*h));
+    h->count=n->restore?6U:5U;
+    names[0]=n->original; names[1]=n->backup; names[2]=n->stage;
+    names[3]=n->basis; names[4]=n->receipt; names[5]=n->restore;
+    for (i=0;i<DMS_REOPEN_COUNT;++i) h->cache[i]=-1;
+    for (i=0;i<h->count;++i) if (!join(h->path[i],dir,names[i])) return 0;
+    h->chain=dms_directory_chain_open(dir,&chain_report);
+    if (!h->chain) return 0;
+    h->scope=operand<0?dms_read_scope_create_recovery(n->restore!=NULL):
+        dms_read_scope_create_recovery_move(h->path[operand],n->restore!=NULL);
+    if (!h->scope) return 0;
+    a=dms_read_scope_access(h->scope);
+    for (i=0;i<h->count;++i) {
+        errno=0;
+        stream=a->open(a->context,h->path[i]);
+        if (!stream) { if (errno!=ENOENT) return 0; }
+        else { h->cache[i]=(int)i; if (a->close(a->context,stream)) return 0; }
+    }
+    return dms_read_scope_check(h->scope)==DMS_SCOPE_STABLE_OBSERVED;
+}
+
+static DmsResearchReopenStatus capture_held(HeldResearch *h,const char *dir,
+    const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,
+    DmsResearchReopenReport *r,DmsResearchObservationEvidence *evidence)
+{
+    DmsResearchRecoveryStreams f;
+    DmsReadAccess *a=dms_read_scope_access(h->scope);
+    DmsResearchReopenStatus status=DMS_REOPEN_BINDING_HELD;
+    unsigned i;
+    init(r);
+    memset(&f,0,sizeof(f));
+    if (evidence) memset(evidence,0,sizeof(*evidence));
+    if (!dms_directory_chain_observe(h->chain,dir,&f.directory)) return r->status=status;
+    /* After rename the held cache keys have NOT changed. Only the logical
+       mapping changes after the native binding check has proved it. */
+    for (i=0;i<h->count;++i) if (h->cache[i]>=0) {
+        f.stream[i]=a->open(a->context,h->path[h->cache[i]]);
+        if (!f.stream[i]||!dms_win32_stream_info(f.stream[i],&f.metadata[i])) goto release;
+    }
+    status=dms_research_capture_streams(n,q,&f,r,evidence);
+release:
+    for (i=0;i<h->count;++i)
+        if (f.stream[i]&&a->close(a->context,f.stream[i])) status=DMS_REOPEN_CHANGED;
+    r->status=status;
+    return status;
+}
+
+static int before_binding(HeldResearch *h,const char *dir,DmsResearchNativeObservation *e)
+{
+    DmsReceiptId id;
+    unsigned i;
+    if (dms_read_scope_check(h->scope)!=DMS_SCOPE_STABLE_OBSERVED||
+        !dms_directory_chain_observe(h->chain,dir,&id)) return 0;
+    if (!e) return 1;
+    if (!dms_receipt_id_equal(&e->contents.directory,&id)||
+        !dms_read_scope_recovery_evidence(h->scope,&e->scope)||
+        e->scope.count!=h->count||!dms_directory_chain_evidence(h->chain,&e->chain)||
+        !e->chain.count||!dms_receipt_id_equal(&e->contents.directory,&e->chain.id[e->chain.count-1U]))
+        return 0;
+    for (i=0;i<h->count;++i) {
+        const DmsRecoveryScopeEntry *entry=&e->scope.entry[i];
+        const DmsReceiptObject *object=&e->contents.object[i];
+        if (strcmp(entry->path,h->path[i])||
+            entry->present!=(int)((e->contents.present_mask>>i)&1U)||
+            (entry->present&&(entry->metadata[0]!=object->id.volume||
+                entry->metadata[1]!=object->id.high||entry->metadata[2]!=object->id.low||
+                entry->metadata[3]!=object->size_high||entry->metadata[4]!=object->size_low)))
+            return 0;
+    }
+    return 1;
+}
+
+static void invalidate(DmsResearchReopenReport *r,DmsResearchReopenStatus status)
+{
+    r->status=status; r->state=DMS_REC_UNVERIFIED; r->matched=0;
+}
+
 static DmsResearchReopenStatus native(const char *dir,const DmsResearchReceiptNames *n,
     const DmsResearchReviewRequest *q,DmsResearchReopenReport *r,DmsResearchNativeObservation *evidence)
 {
-    DmsDirectoryChain *chain;
-    DmsDirectoryChainReport chain_report;
-    DmsReadScope *scope=NULL;
-    DmsReadAccess *a;
-    DmsResearchRecoveryStreams f;
-    DmsReceiptId final;
-    const char *names[DMS_REOPEN_COUNT];
-    char path[DMS_REOPEN_COUNT][DMS_DIRECTORY_PATH_SIZE];
-    int present[DMS_REOPEN_COUNT]={0,0,0,0,0,0};
-    unsigned i,count=n->restore?6U:5U;
-    FILE *stream;
+    HeldResearch h;
     DmsResearchReopenStatus status=DMS_REOPEN_BINDING_HELD;
-    memset(&f,0,sizeof(f)); memset(&final,0,sizeof(final));
-    names[0]=n->original; names[1]=n->backup; names[2]=n->stage;
-    names[3]=n->basis; names[4]=n->receipt; names[5]=n->restore;
-    for (i=0;i<count;++i) if (!join(path[i],dir,names[i])) return status;
-    chain=dms_directory_chain_open(dir,&chain_report);
-    if (!chain) return status;
-    scope=dms_read_scope_create_recovery(n->restore!=NULL);
-    if (!scope) goto done;
-    a=dms_read_scope_access(scope);
-    /* All names, including absences, are observed before interpreting
-       even the receipt. Only strict FILE_NOT_FOUND becomes ENOENT. */
-    for (i=0;i<count;++i) {
-        errno=0;
-        stream=a->open(a->context,path[i]);
-        if (!stream) { if (errno!=ENOENT) goto done; }
-        else { present[i]=1; if (a->close(a->context,stream)) goto done; }
+    if (acquire(&h,dir,n,-1)) {
+        status=capture_held(&h,dir,n,q,r,evidence?&evidence->contents:NULL);
+        if (!before_binding(&h,dir,status==DMS_REOPEN_OBSERVED_ONLY?evidence:NULL))
+            status=DMS_REOPEN_CHANGED;
     }
-    if (dms_read_scope_check(scope)!=DMS_SCOPE_STABLE_OBSERVED||
-        !dms_directory_chain_observe(chain,dir,&f.directory)) goto done;
-    for (i=0;i<count;++i) if (present[i]) {
-        f.stream[i]=a->open(a->context,path[i]);
-        if (!f.stream[i]||!dms_win32_stream_info(f.stream[i],&f.metadata[i])) goto release;
-    }
-    status=dms_research_capture_streams(n,q,&f,r,evidence?&evidence->contents:NULL);
-release:
-    for (i=0;i<count;++i)
-        if (f.stream[i]&&a->close(a->context,f.stream[i])) status=DMS_REOPEN_CHANGED;
-    if (dms_read_scope_check(scope)!=DMS_SCOPE_STABLE_OBSERVED||
-        !dms_directory_chain_observe(chain,dir,&final)||
-        !dms_receipt_id_equal(&f.directory,&final)) status=DMS_REOPEN_CHANGED;
-    if (evidence&&status==DMS_REOPEN_OBSERVED_ONLY) {
-        if (!dms_read_scope_recovery_evidence(scope,&evidence->scope)||
-            evidence->scope.count!=count||
-            !dms_directory_chain_evidence(chain,&evidence->chain)||
-            !evidence->chain.count||
-            !dms_receipt_id_equal(&evidence->contents.directory,
-                &evidence->chain.id[evidence->chain.count-1U])) status=DMS_REOPEN_CHANGED;
-        else for (i=0;i<count;++i) {
-            const DmsRecoveryScopeEntry *entry=&evidence->scope.entry[i];
-            const DmsReceiptObject *object=&evidence->contents.object[i];
-            if (strcmp(entry->path,path[i])||
-                entry->present!=(int)((evidence->contents.present_mask>>i)&1U)||
-                (entry->present&&(entry->metadata[0]!=object->id.volume||
-                    entry->metadata[1]!=object->id.high||entry->metadata[2]!=object->id.low||
-                    entry->metadata[3]!=object->size_high||entry->metadata[4]!=object->size_low)))
-                status=DMS_REOPEN_CHANGED;
-        }
-    }
-done:
-    if (scope&&dms_read_scope_finish(scope,&r->scope)!=DMS_SCOPE_STABLE_OBSERVED)
+    if (h.scope&&dms_read_scope_finish(h.scope,&r->scope)!=DMS_SCOPE_STABLE_OBSERVED)
         status=DMS_REOPEN_BINDING_HELD;
-    if (!dms_directory_chain_matches(chain)) status=DMS_REOPEN_CHANGED;
-    if (!dms_directory_chain_close(chain)) status=DMS_REOPEN_CHANGED;
-    if (status!=DMS_REOPEN_OBSERVED_ONLY) { r->state=DMS_REC_UNVERIFIED; r->matched=0; }
-    if (evidence&&status!=DMS_REOPEN_OBSERVED_ONLY) memset(evidence,0,sizeof(*evidence));
+    if (h.chain) {
+        if (!dms_directory_chain_matches(h.chain)) status=DMS_REOPEN_CHANGED;
+        if (!dms_directory_chain_close(h.chain)) status=DMS_REOPEN_CHANGED;
+    }
+    if (status!=DMS_REOPEN_OBSERVED_ONLY) {
+        invalidate(r,status);
+        if (evidence) memset(evidence,0,sizeof(*evidence));
+    }
     return status;
+}
+
+DmsResearchForwardStatus dms_research_forward_native(const char *dir,
+    const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,
+    const DmsResearchNativeObservation *offered,DmsResearchForwardReport *r)
+{
+    HeldResearch h;
+    DmsResearchNativeObservation *now;
+    DmsResearchObservationEvidence expected,after;
+    DmsRecoveryState next;
+    DmsResearchForwardStatus result=DMS_FORWARD_OBSERVATION_HELD;
+    DmsReadScopeStatus closed;
+    FILE *operand=NULL;
+    DWORD error=0;
+    int from,to,stable=1;
+    memset(&h,0,sizeof(h));
+    if (!arguments(n,q)||!dir||!offered) return DMS_FORWARD_ARGUMENT;
+    if (!dms_research_forward_route(offered->contents.state,&from,&to,&next)||
+        !dms_research_forward_expected(&offered->contents,&expected)) return DMS_FORWARD_STATE_HELD;
+    now=(DmsResearchNativeObservation *)calloc(1,sizeof(*now));
+    if (!now) return DMS_FORWARD_MEMORY_HELD;
+    if (!acquire(&h,dir,n,from)) goto done;
+    if (capture_held(&h,dir,n,q,&r->before,&now->contents)!=DMS_REOPEN_OBSERVED_ONLY||
+        !before_binding(&h,dir,now)) goto done;
+    if (!dms_research_same_observation(&offered->contents,&now->contents)||
+        !dms_read_scope_same_recovery_evidence(&offered->scope,&now->scope)||
+        !dms_directory_chain_same_evidence(&offered->chain,&now->chain)) {
+        result=DMS_FORWARD_DIFFERENT; goto done;
+    }
+    /* No namespace mutation until full independent semantic and binding
+       equality, a currently missing destination and a successful handoff. */
+    if (h.cache[from]!=from||h.cache[to]!=-1||
+        !dms_read_scope_recovery_move_handoff(h.scope,&operand)||
+        dms_read_scope_check(h.scope)!=DMS_SCOPE_STABLE_OBSERVED||
+        !dms_directory_chain_matches(h.chain)) goto done;
+    r->attempted=1;
+    result=DMS_FORWARD_RECOVERY_REQUIRED;
+    r->native_succeeded=dms_win32_rename_no_replace(
+        (HANDLE)_get_osfhandle(_fileno(operand)),NULL,h.path[to],&error);
+    r->native_error=error;
+    if (!r->native_succeeded) goto done;
+    /* Verify destination identity and vacated source before remapping.
+       All other original cache entries remain pinned and unchanged. */
+    if (dms_read_scope_recovery_move_check(h.scope,h.path[to],1)!=DMS_SCOPE_STABLE_OBSERVED||
+        !dms_directory_chain_matches(h.chain)) goto done;
+    h.cache[to]=from; h.cache[from]=-1;
+    if (capture_held(&h,dir,n,q,&r->after,&after)!=DMS_REOPEN_OBSERVED_ONLY||
+        r->after.state!=next||!dms_research_same_observation(&expected,&after)||
+        dms_read_scope_recovery_move_check(h.scope,h.path[to],1)!=DMS_SCOPE_STABLE_OBSERVED||
+        !dms_directory_chain_matches(h.chain)) goto done;
+    result=DMS_FORWARD_MOVED_ONLY;
+done:
+    if (h.scope) {
+        closed=r->native_succeeded?dms_read_scope_recovery_move_finish(h.scope,h.path[to],1,&r->scope):
+            dms_read_scope_finish(h.scope,&r->scope);
+        if (closed!=DMS_SCOPE_STABLE_OBSERVED) stable=0;
+    }
+    if (h.chain) {
+        if (!dms_directory_chain_matches(h.chain)) stable=0;
+        if (!dms_directory_chain_close(h.chain)) stable=0;
+    }
+    if (!stable) result=r->attempted?DMS_FORWARD_RECOVERY_REQUIRED:DMS_FORWARD_OBSERVATION_HELD;
+    if (result!=DMS_FORWARD_MOVED_ONLY) invalidate(&r->after,
+        r->attempted?DMS_REOPEN_CHANGED:DMS_REOPEN_BINDING_HELD);
+    if (!r->attempted&&result==DMS_FORWARD_OBSERVATION_HELD&&
+        (!stable||r->before.status==DMS_REOPEN_OBSERVED_ONLY||r->before.status==DMS_REOPEN_ARGUMENT))
+        invalidate(&r->before,DMS_REOPEN_BINDING_HELD);
+    free(now);
+    return result;
 }
 DmsResearchReopenStatus dms_research_capture_receipt(const char *directory,
     const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,DmsResearchReopenReport *r,

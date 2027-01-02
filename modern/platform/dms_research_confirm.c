@@ -1,4 +1,5 @@
 #include "dms_research_confirm.h"
+#include "dms_research_forward_internal.h"
 #include "dms_research_reopen_internal.h"
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +9,7 @@ int dms_research_confirmable_state(DmsRecoveryState s)
     return s==DMS_REC_ORIGINAL_IN_SLOT||s==DMS_REC_ORIGINAL_IN_BACKUP||s==DMS_REC_STAGE_IN_SLOT;
 }
 
-static int eligible(const DmsResearchObservationEvidence *e)
+int dms_research_observation_eligible(const DmsResearchObservationEvidence *e)
 {
     unsigned i,mask= (1U<<DMS_REOPEN_BASIS)|(1U<<DMS_REOPEN_RECEIPT);
     int old=-1,stage=-1;
@@ -29,7 +30,7 @@ int dms_research_same_observation(const DmsResearchObservationEvidence *a,
     const DmsResearchObservationEvidence *b)
 {
     unsigned i;
-    if (a==b||!eligible(a)||!eligible(b)||a->state!=b->state||a->matched!=b->matched||
+    if (a==b||!dms_research_observation_eligible(a)||!dms_research_observation_eligible(b)||a->state!=b->state||a->matched!=b->matched||
         a->present_mask!=b->present_mask||a->original_index!=b->original_index||
         a->stage_index!=b->stage_index||!dms_receipt_id_equal(&a->directory,&b->directory)||
         memcmp(a->wire,b->wire,sizeof(a->wire))) return 0;
@@ -79,7 +80,7 @@ DmsResearchConfirmStatus dms_research_recovery_offer(const char *directory,
     if (!off) return r->status=DMS_CONFIRM_MEMORY_HELD;
     if (dms_research_capture_receipt(directory,n,q,&r->observation,&off->observation)!=DMS_REOPEN_OBSERVED_ONLY)
         r->status=DMS_CONFIRM_OBSERVATION_HELD;
-    else if (!eligible(&off->observation.contents))
+    else if (!dms_research_observation_eligible(&off->observation.contents))
         r->status=DMS_CONFIRM_STATE_HELD;
     else {
         *slot=off;
@@ -130,6 +131,41 @@ done:
 #ifdef _WIN32
     free(now);
 #endif
+    free(off);
+    if (r) r->status=result;
+    return result;
+}
+
+DmsResearchForwardStatus dms_research_recovery_forward(const char *directory,
+    const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,
+    DmsRecoveryState selected,DmsResearchRecoveryOffer **slot,DmsResearchForwardReport *r)
+{
+    DmsResearchRecoveryOffer *off;
+    DmsResearchForwardStatus result=DMS_FORWARD_ARGUMENT;
+    unsigned i;
+#ifdef _WIN32
+    int from,to;
+    DmsRecoveryState next;
+#endif
+    if (r) {
+        memset(r,0,sizeof(*r));
+        r->before.original_index=r->before.stage_index=-1;
+        r->after.original_index=r->after.stage_index=-1;
+        for (i=0;i<3U;++i)
+            r->before.observation[i]=r->after.observation[i]=DMS_REC_UNKNOWN;
+    }
+    if (!slot||!*slot) return result;
+    off=*slot; *slot=NULL;
+    if (!r||!directory||!n||!q) goto done;
+#ifdef _WIN32
+    if (selected!=off->observation.contents.state||
+        !dms_research_forward_route(selected,&from,&to,&next)) result=DMS_FORWARD_STATE_HELD;
+    else result=dms_research_forward_native(directory,n,q,&off->observation,r);
+#else
+    (void)selected;
+    result=DMS_FORWARD_UNSUPPORTED;
+#endif
+done:
     free(off);
     if (r) r->status=result;
     return result;

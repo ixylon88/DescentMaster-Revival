@@ -36,6 +36,9 @@ reproduzierbare Prüfungen.
 - [KI-Referenzverbraucher](../file-formats/D1_AI_CONSUMER_REFERENCES.md):
   bestehende Gefahrenslot-Grenze, lesende Tür-/Stationsdiagnostik;
   nächster Schwerpunkt phasenabhängige Zeit-/Festkommaarithmetik.
+- [D1RX-Forschungsrotation](../file-formats/D1_RESEARCH_FORWARD.md):
+  experimenteller nativer Einzelschritt nach separat angebotenem Zustand;
+  kein produktiver Spielstand-Schreibpfad, keine Crash-Durabilitätsaussage.
 - Vor der Fortsetzung GitHub-Stand von dev, offene PRs und CI prüfen.
   Die geplante vollständige Validierung ist keine bereits erteilte
   Schreibfreigabe. Keine Aussage über ungetestete Originalspiel-,
@@ -14202,3 +14205,72 @@ einen erneut gehaltenen, aktionsspezifischen Scope mit frischer Prüfung.
 Kein neuer historischer DOS-Fehler, keine Aktivierung oder Aufräumaktion.
 
 ![Zwei getrennte Beobachtungen und einmalige Bestätigung](figures/d1-research-confirm.svg)
+
+## 401 – Kontrollierte Vorwärtsrotation mit erneut gehaltenen Dateihandles
+
+[PR #401](https://github.com/ixylon88/DescentMaster-Revival/pull/401) ·
+[Prüfvertrag](../file-formats/D1_RESEARCH_FORWARD.md) ·
+[Reproduktion](../../modern/tools/verify_d1_research_forward.py) ·
+[Vorgänger #400](https://github.com/ixylon88/DescentMaster-Revival/pull/400) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Nachtrag zu #400: Nach expliziter Initialisierung zweier
+Testtreiber-Witnesses bestanden auf dem endgültigen PR-Commit
+alle drei öffentlichen Workflows einschließlich LeakSanitizer, MSVC/x86
+und Open Watcom. Die private positive native Prüfung bleibt davon getrennt.
+
+Die neue experimentelle Aktion nutzt dieselbe vollständig unabhängige
+Zustandsprüfung wie die rein lesende Bestätigung, jedoch unter einem
+speziell für **genau eine** Verschiebung gehaltenen Scope. Nur die beiden
+vorwärts gerichteten Übergänge sind zulässig: Original vom Slot zum
+fehlenden Backup, anschließend Stage vom Temporärnamen zum fehlenden Slot.
+Der bereits belegte Zustand Stage im Slot endet ohne Verschiebung. Die
+Backup-Lücke ist absichtlich separat beobachtbar. Für den zweiten Schritt
+brauchen wir ein neues Angebot und eine neue ausdrückliche Auswahl; die
+erste Auswahl kann nicht automatisch nochmals ausgeführt werden. Das
+Original im Backup, Quittung, Basis und gegebenenfalls historische
+Restore-Quelle bleiben erhalten.
+
+Für die erste Beobachtung der Aktion müssen alle Komponenten mit dem
+zuvor angezeigten Angebot übereinstimmen. Ausschließlich der verschiebende
+Operand erhält DELETE bei Sharing null; sämtliche übrigen Dateien bleiben
+durch gewöhnliche Reader gehalten. Das native Handle wird aus dem
+geprüften Scope übernommen; es gibt genau einen nicht überschreibenden
+Aufruf von SetFileInformationByHandle. Eine nach der Abwesenheitsprüfung
+entstandene Zieldatei kann nicht überschrieben werden. Nach dem Aufruf
+ist der tatsächliche Namenszustand zu prüfen, nicht allein sein Rückgabewert.
+
+Sei E das vor der Aktion vollständig validierte Beobachtungstupel.
+Die erlaubte Transformation T bewegt genau eine Identität samt Länge
+und SHA-256 vom Quell- zum Zielindex; sie vertauscht entsprechend
+Vorhandensein und Abwesenheit und aktualisiert Rollenindex und Zustand.
+Die physisch gehaltenen Cache-Schlüssel bleiben unverändert. Wir
+ordnen nach dem erneut verifizierten Namenswechsel lediglich den Leser
+der neuen logischen Rolle zu. Alle Inhalte werden nochmals gehasht,
+der unabhängige Auftrag vollständig geprüft und die Quittung rekonstruiert.
+Nur wenn E_nach = T(E) gilt und alle übrigen Bindungen und die geordnete
+Verzeichniskette bis zum Schließen stabil beobachtet wurden, melden wir
+MOVED_ONLY. Der native Scope lässt lediglich beim tatsächlich verschobenen
+Objekt das bereits bekannte Windows-Tunneling der Erzeugungszeit zu und
+zeichnet es auf; die Identität, Größe, Schreibzeit und übrigen
+Bindungen bleiben überprüft.
+
+Der strenge portable Lauf bestätigte neun Routeneingaben, acht unabhängig
+rekonstruierte Vorwärtsübergänge (je vier Save/Restore), zwölf Sperren für
+bereits beendete oder fremde/inkonsistente Layouts und sechzehn gezielte
+Verweigerungen. Die private portable Vergleichsreihe verwendet künstliche
+Objekt-IDs und ausschließlich durch den Testtreiber verschobene Dateien.
+Die öffentliche MSVC-Prüfung umfasst separate tatsächliche native
+Verschiebungs-/Kollisions-/Wiederbelegungsversuche mit synthetischen
+Dateien und semantische Sperren; ein positiver nativer Referenzlauf
+verlangt weiterhin separat autorisierte registrierte Daten.
+
+Nach einem unklaren nativen Versuch wird RECOVERY_REQUIRED gemeldet.
+Kein automatisches Wiederholen, Zurückrollen oder Aufräumen, keine
+atomare Slot-Ersetzung und kein Beweis der Stromausfallsicherheit.
+Kein neuer historischer DOS-Fehler. Der nächste Schritt ist die
+reproduzierbare Unterbrechungs- und Wiederanlaufprüfung dieser
+Aktionsgrenzen, insbesondere nach dem ersten Schritt und vor einer
+eventuell späteren Quittungsarchivierung.
+
+![Ein Vorwärtsschritt pro unabhängiger Bestätigung](figures/d1-research-forward.svg)
