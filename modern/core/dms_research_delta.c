@@ -314,6 +314,14 @@ static int excluded(const char *k)
         prefix(k,"observation.")||!strcmp(k,"launcher.primary")||
         !strcmp(k,"launcher.secondary");
 }
+DmsResearchKeyRole dms_research_key_role(const char *k)
+{
+    if (excluded(k)) return DMS_KEY_EXCLUDED;
+    if (prefix(k,"flight.entry.")) return DMS_KEY_ENTRY;
+    if (required(k)) return DMS_KEY_ANCHOR;
+    if (collection_mask(k)) return DMS_KEY_COLLECTION;
+    return DMS_KEY_SCALAR;
+}
 static int basis_next(Basis *b)
 {
     Cursor *p=&b->cursor;

@@ -1,4 +1,5 @@
 #include "dms_research_candidate.h"
+#include "dms_research_candidate_internal.h"
 #include "dms_research_delta_internal.h"
 
 #include <limits.h>
@@ -30,7 +31,7 @@ typedef struct Chain {
 struct DmsResearchCandidate {
     Chain chain[2];
     DmsResearchDeltaInfo info;
-    unsigned count;
+    unsigned count,references;
     unsigned long allocated;
     int overflow;
 };
@@ -64,10 +65,19 @@ void dms_research_free_candidate(DmsResearchCandidate *c)
 {
     unsigned i;
     Row *p,*n;
-    if (!c) return;
+    if (!c||--c->references) return;
     for (i=0;i<2;++i)
         for (p=c->chain[i].first;p;p=n) { n=p->next; free(p); }
     free(c);
+}
+
+/* The immutable rows may be shared by separately owned plans.
+   Ownership bookkeeping only; single-threaded contract. */
+int dms_research_candidate_retain(DmsResearchCandidate *c)
+{
+    if (!c||c->references==UINT_MAX) return 0;
+    ++c->references;
+    return 1;
 }
 
 /* Both lists contain full keys, individually sorted by the existing
@@ -104,27 +114,77 @@ unsigned dms_research_candidate_count(const DmsResearchCandidate *c)
 { return c?c->count:0; }
 unsigned long dms_research_candidate_allocated(const DmsResearchCandidate *c)
 { return c?c->allocated:0; }
-int dms_research_candidate_rows(const DmsResearchCandidate *c,DmsResearchCandidateRow visit,void *context)
+typedef struct View {
+    const DmsResearchCandidate *source;
+    const DmsResearchOverride *overrides;
+    unsigned count;
+} View;
+static const char *overridden(const View *view,const char *name,const char *original)
+{
+    unsigned i;
+    for (i=0;i<view->count;++i)
+        if (!strcmp(view->overrides[i].key,name)) return view->overrides[i].value;
+    return original;
+}
+static DmsResearchDeltaStatus overlay_shape(const DmsResearchCandidate *c,
+    const DmsResearchOverride *overrides,unsigned count);
+int dms_research_candidate_overlay_rows(const DmsResearchCandidate *c,
+    const DmsResearchOverride *overrides,unsigned count,
+    DmsResearchCandidateRow visit,void *context)
 {
     const Row *p;
-    if (!c||!visit) return 0;
+    View view;
+    if (!visit||overlay_shape(c,overrides,count)!=DMS_DELTA_FIELDS_ONLY) return 0;
+    view.source=c; view.overrides=overrides; view.count=count;
     for (p=c->chain[0].first;p;p=p->next)
-        if (!visit(context,key(p),type(p),value(p))) return 0;
+        if (!visit(context,key(p),type(p),overridden(&view,key(p),value(p)))) return 0;
     return 1;
 }
-
-static const char *get(const DmsResearchCandidate *c,const char *name)
+int dms_research_candidate_rows(const DmsResearchCandidate *c,DmsResearchCandidateRow visit,void *context)
+{
+    return dms_research_candidate_overlay_rows(c,NULL,0,visit,context);
+}
+static const Row *find(const DmsResearchCandidate *c,const char *name)
 {
     const Row *p;
     int cmp;
     for (p=c->chain[0].first;p;p=p->next) {
         cmp=strcmp(key(p),name);
-        if (!cmp) return value(p);
+        if (!cmp) return p;
         if (cmp>0) break;
     }
     return NULL;
 }
-static int eq(const DmsResearchCandidate *c,const char *name,const char *expected)
+static DmsResearchDeltaStatus overlay_shape(const DmsResearchCandidate *c,
+    const DmsResearchOverride *overrides,unsigned count)
+{
+    unsigned i,j;
+    if (!c||(count&&!overrides)) return DMS_DELTA_IO;
+    if (count>DMS_RESEARCH_OVERRIDE_LIMIT) return DMS_DELTA_EXTENT;
+    for (i=0;i<count;++i) {
+        if (!overrides[i].key||!overrides[i].value) return DMS_DELTA_IO;
+        if (!find(c,overrides[i].key)) return DMS_DELTA_FIELD;
+        for (j=0;j<i;++j)
+            if (!strcmp(overrides[j].key,overrides[i].key)) return DMS_DELTA_FIELD;
+    }
+    return DMS_DELTA_FIELDS_ONLY;
+}
+int dms_research_candidate_lookup(const DmsResearchCandidate *c,const char *name,
+                                 const char **k,const char **t,const char **v)
+{
+    const Row *p;
+    if (!c||!name||!k||!t||!v) return 0;
+    p=find(c,name);
+    if (!p) return 0;
+    *k=key(p); *t=type(p); *v=value(p);
+    return 1;
+}
+static const char *get(const View *c,const char *name)
+{
+    const Row *p=find(c->source,name);
+    return p?overridden(c,name,value(p)):NULL;
+}
+static int eq(const View *c,const char *name,const char *expected)
 {
     const char *v=get(c,name);
     return v&&!strcmp(v,expected);
@@ -132,7 +192,7 @@ static int eq(const DmsResearchCandidate *c,const char *name,const char *expecte
 /* Every name and integer kind/width has already been checked by the
    field gate against B or the owner descriptor. Only bounded signed
    domains are converted here; all u64 identities remain decimal. */
-static int num(const DmsResearchCandidate *c,const char *name,long lo,long hi,long *out)
+static int num(const View *c,const char *name,long lo,long hi,long *out)
 {
     const char *v=get(c,name);
     char *end;
@@ -143,9 +203,9 @@ static int num(const DmsResearchCandidate *c,const char *name,long lo,long hi,lo
     if (out) *out=n;
     return 1;
 }
-static int at(const DmsResearchCandidate *c,const char *name,long n)
+static int at(const View *c,const char *name,long n)
 { return num(c,name,n,n,NULL); }
-static int between(const DmsResearchCandidate *c,const char *name,long lo,long hi)
+static int between(const View *c,const char *name,long lo,long hi)
 { return num(c,name,lo,hi,NULL); }
 static int decimal_cmp(const char *a,const char *b)
 {
@@ -166,15 +226,15 @@ static void index_key(char out[129],const char *base,unsigned i)
     if (i>350U) { out[0]='\0'; return; }
     sprintf(digits,"%u",i); field(out,base,digits);
 }
-static int subrange(const DmsResearchCandidate *c,const char *base,const char *leaf,long lo,long hi,long *n)
+static int subrange(const View *c,const char *base,const char *leaf,long lo,long hi,long *n)
 {
     char k[129]; field(k,base,leaf); return num(c,k,lo,hi,n);
 }
-static int subeq(const DmsResearchCandidate *c,const char *base,const char *leaf,const char *v)
+static int subeq(const View *c,const char *base,const char *leaf,const char *v)
 {
     char k[129]; field(k,base,leaf); return eq(c,k,v);
 }
-static int arr(const DmsResearchCandidate *c,const char *base,long lo,long hi,long out[3])
+static int arr(const View *c,const char *base,long lo,long hi,long out[3])
 {
     unsigned i;
     char k[129];
@@ -206,7 +266,7 @@ static int wide_cmp(Wide a,long hi,long lo)
     if (a.high!=hi) return a.high<hi?-1:1;
     return a.low==lo?0:(a.low<lo?-1:1);
 }
-static int orientation(const DmsResearchCandidate *c,const char *base)
+static int orientation(const View *c,const char *base)
 {
     long a[3][3];
     unsigned i,j,k;
@@ -230,14 +290,14 @@ static int orientation(const DmsResearchCandidate *c,const char *base)
     }
     return 1;
 }
-static int contained(const DmsResearchCandidate *c,const char *base,long seg)
+static int contained(const View *c,const char *base,long seg)
 {
     long p[3];
     return seg>=0&&seg<=2&&arr(c,base,-100*ONE,100*ONE,p)&&
         p[0]>=-20*ONE&&p[0]<=20*ONE&&p[1]>=-20*ONE&&p[1]<=20*ONE&&
         p[2]>=(40*seg-20)*ONE&&p[2]<=(40*seg+20)*ONE;
 }
-static int motion(const DmsResearchCandidate *c,const char *base)
+static int motion(const View *c,const char *base)
 {
     char name[129];
     long seg;
@@ -249,7 +309,7 @@ static int motion(const DmsResearchCandidate *c,const char *base)
 /* Fixed and bounded authority clauses not handled by type/name syntax.
    Immutable recipe/gate projections are already bound by the exact B
    digest; derived/cache/selection mirrors are not authority rows. */
-static int domains(const DmsResearchCandidate *c)
+static int domains(const View *c)
 {
     static const char * const fixed[][2]={
         {"flight.pilot.lives","3"},{"flight.pilot.signature","0"},{"flight.pilot.total_kills","0"},
@@ -275,6 +335,7 @@ static int domains(const DmsResearchCandidate *c)
         {"launcher.wall_sounds.count","0"}
     };
     static const struct { const char *k; long lo,hi; } ranges[]={
+        {"flight.pilot.energy",0,100*ONE},{"flight.pilot.shields",0,100*ONE},
         {"flight.pilot.inventory.secondary_ammo.1",0,2},{"flight.pilot.inventory.secondary",0,1},
         {"feedback.score_time",0,4*ONE},{"feedback.message_time",0,3*ONE},
         {"launcher.targets.1.shields",0,1000*ONE},
@@ -298,7 +359,7 @@ static int domains(const DmsResearchCandidate *c)
     return arr(c,"palette.palette",-30,30,v);
 }
 
-static int geometry(const DmsResearchCandidate *c)
+static int geometry(const View *c)
 {
     unsigned i;
     long count,idx,direction,submode,seg,remaining;
@@ -336,7 +397,7 @@ static int claim_slot(unsigned char seen[32],long slot)
     if (seen[i/8]&(1U<<(i%8))) return 0;
     seen[i/8]|=(unsigned char)(1U<<(i%8)); return 1;
 }
-static int relations(const DmsResearchCandidate *c)
+static int relations(const View *c)
 {
     unsigned i;
     long count,free_count,slot,room,side,life,previous=-1,pending,drawn,candidates;
@@ -384,13 +445,13 @@ static int relations(const DmsResearchCandidate *c)
 /* P's independently reviewed narrow causal recipe: blue-key removal,
    owned cue, private palette RNG and timed feedback. The red placement
    remains B, never renumbered. A is not subject to P's feedback rules. */
-static int pickup(const DmsResearchCandidate *c)
+static int pickup(const View *c)
 {
     long n,t,color=15,dt,actual,score_time,base_tick;
     Word32 random=1;
     int mixed=1,pending,auto_switch;
     char expected[24];
-    if (c->info.envelope.profile=='A')
+    if (c->source->info.envelope.profile=='A')
         return at(c,"items.placed",0)&&at(c,"items.removed.count",0)&&at(c,"flight.pilot.flags",0);
     if (!at(c,"items.placed",2)||!at(c,"items.removed.count",1)||!at(c,"flight.pilot.flags",2)||
         !at(c,"items.removed.0.id",4)||!at(c,"items.removed.0.slot",0)||
@@ -410,7 +471,7 @@ static int pickup(const DmsResearchCandidate *c)
     if (!eq(c,"palette.pickup_random",expected)||
         !eq(c,"palette.mixed.present",mixed?"true":"false")) return 0;
     if (mixed&&(!at(c,"palette.mixed.0",0)||!at(c,"palette.mixed.1",0)||!at(c,"palette.mixed.2",color))) return 0;
-    pending=!strcmp(c->info.envelope.anchor,"first"); auto_switch=n>=32;
+    pending=!strcmp(c->source->info.envelope.anchor,"first"); auto_switch=n>=32;
     score_time=2*ONE;
     if (!at(c,"feedback.sounds.count",pending)||(pending&&!at(c,"feedback.sounds.0",74))||
         !at(c,"feedback.added",0)||!at(c,"feedback.score_time",score_time)||
@@ -424,6 +485,24 @@ static int pickup(const DmsResearchCandidate *c)
     return at(c,"feedback.selections.count",auto_switch)&&at(c,"feedback.message_time",actual);
 }
 
+/* The source has already passed authentication, canonical grammar,
+   identity and phase checks. The edit-policy caller supplies only
+   same-type authorized scalar overrides; recheck every absolute
+   predicate using the prospective view rather than only changed rows. */
+DmsResearchDeltaStatus dms_research_candidate_validate_overlay(
+    const DmsResearchCandidate *source,const DmsResearchOverride *overrides,unsigned count)
+{
+    View view;
+    DmsResearchDeltaStatus s=overlay_shape(source,overrides,count);
+    if (s) return s;
+    view.source=source; view.overrides=overrides; view.count=count;
+    if (!domains(&view)) return DMS_DELTA_DOMAIN;
+    if (!geometry(&view)) return DMS_DELTA_GEOMETRY;
+    if (!relations(&view)) return DMS_DELTA_RELATION;
+    if (!pickup(&view)) return DMS_DELTA_PICKUP;
+    return DMS_DELTA_CANDIDATE_ONLY;
+}
+
 DmsResearchDeltaStatus dms_research_build_candidate(FILE *archive,FILE *basis,DmsResearchCandidate **out)
 {
     DmsResearchCandidate *c;
@@ -431,14 +510,14 @@ DmsResearchDeltaStatus dms_research_build_candidate(FILE *archive,FILE *basis,Dm
     if (!out) return DMS_DELTA_IO;
     c=(DmsResearchCandidate *)malloc(sizeof *c);
     if (!c) return DMS_DELTA_MEMORY;
-    memset(c,0,sizeof *c); c->allocated=sizeof *c;
+    memset(c,0,sizeof *c); c->allocated=sizeof *c; c->references=1;
     s=dms_research_collect_delta(archive,basis,&c->info,collect,c);
     if (!s) {
         if (c->overflow||!merge(c)) s=DMS_DELTA_EXTENT;
-        else if (!domains(c)) s=DMS_DELTA_DOMAIN;
-        else if (!geometry(c)) s=DMS_DELTA_GEOMETRY;
-        else if (!relations(c)) s=DMS_DELTA_RELATION;
-        else if (!pickup(c)) s=DMS_DELTA_PICKUP;
+        else {
+            s=dms_research_candidate_validate_overlay(c,NULL,0);
+            if (s==DMS_DELTA_CANDIDATE_ONLY) s=DMS_DELTA_FIELDS_ONLY;
+        }
     }
     if (s) { dms_research_free_candidate(c); return s; }
     *out=c; return DMS_DELTA_CANDIDATE_ONLY;

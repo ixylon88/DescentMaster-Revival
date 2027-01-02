@@ -15,4 +15,12 @@ DmsResearchDeltaStatus dms_research_collect_delta(
     FILE *archive,FILE *basis,DmsResearchDeltaInfo *out,
     DmsResearchCollect collect,void *context);
 
+/* Namespace roles are not evidence of membership. First look up the
+   actual row in the verified candidate. Reuse the parser's rules. */
+typedef enum DmsResearchKeyRole {
+    DMS_KEY_EXCLUDED, DMS_KEY_ENTRY, DMS_KEY_ANCHOR,
+    DMS_KEY_COLLECTION, DMS_KEY_SCALAR
+} DmsResearchKeyRole;
+DmsResearchKeyRole dms_research_key_role(const char *key);
+
 #endif

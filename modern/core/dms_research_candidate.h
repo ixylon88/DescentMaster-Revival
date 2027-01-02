@@ -11,6 +11,8 @@ typedef struct DmsResearchCandidate DmsResearchCandidate;
    Streams obey the envelope input contract. No file writes. */
 DmsResearchDeltaStatus dms_research_build_candidate(
     FILE *archive,FILE *basis,DmsResearchCandidate **out);
+/* Release the caller's reference; a separately owned plan may retain
+   the immutable data. No concurrent ownership operations. */
 void dms_research_free_candidate(DmsResearchCandidate *candidate);
 const DmsResearchDeltaInfo *dms_research_candidate_info(
     const DmsResearchCandidate *candidate);
