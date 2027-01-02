@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="510" viewBox="0 0 1040 510" role="img" aria-labelledby="title desc">
+  <title id="title">D1GL: die persistierbare Zuordnung zweier Transaktionen</title>
+  <desc id="desc">R1 verbindet B0 mit B1, R2 verbindet B1 mit B2. Die separate D1GL-Datei speichert beide Quittungsbytes und die archivierte R1-Objektidentität. R2-Dateiidentität und Abschluss sind noch nicht belegt.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="1038" height="508" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#0f172a" text-anchor="middle">
+    <text x="520" y="36" font-size="23" font-weight="bold">Zwei Quittungen, eine explizite Generationskante</text>
+    <g stroke="#64748b" stroke-width="1.5">
+      <rect x="55" y="70" width="190" height="68" rx="12" fill="#e2e8f0"/>
+      <rect x="425" y="70" width="190" height="68" rx="12" fill="#dbeafe"/>
+      <rect x="795" y="70" width="190" height="68" rx="12" fill="#dcfce7"/>
+      <rect x="75" y="179" width="340" height="100" rx="12" fill="#dbeafe"/>
+      <rect x="625" y="179" width="340" height="100" rx="12" fill="#dbeafe"/>
+      <rect x="195" y="322" width="650" height="105" rx="12" fill="#fef3c7"/>
+    </g>
+    <g font-size="18" font-weight="bold"><text x="150" y="96">B₀</text><text x="520" y="96">B₁</text><text x="890" y="96">B₂</text></g>
+    <g font-size="14"><text x="150" y="120">Altes Original</text><text x="520" y="120">Exakt dasselbe Objekt</text><text x="890" y="120">Neuer Kandidat</text></g>
+    <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M245 104 H425"/><path d="M615 104 H795"/><path d="M245 279 V297 H350 V322"/><path d="M795 279 V297 H690 V322"/></g>
+    <g font-size="16"><text x="335" y="94">R₁</text><text x="705" y="94">R₂</text></g>
+    <g font-size="16" font-weight="bold"><text x="245" y="204">Archivierte R₁-Quittung</text><text x="795" y="204">Erwartete R₂-Quittung</text></g>
+    <g font-size="14"><text x="245" y="229">584 Bytes + tatsächliches Archivobjekt</text><text x="245" y="252">Datei-ID, Größe, SHA-256</text><text x="795" y="229">584 exakt abgeleitete Bytes</text><text x="795" y="252">Noch keine R₂-Dateiidentität</text></g>
+    <text x="520" y="352" font-size="20" font-weight="bold">D1GL v1 · 1.488 Bytes</text>
+    <text x="520" y="379" font-size="15">R₁.Stage = R₂.Original; Basis und Verzeichnis exakt identisch</text>
+    <text x="520" y="402" font-size="15">Beide Quittungsbytes + Archivbindung + gewählte Namen + CRC</text>
+    <text x="520" y="461" font-size="16" font-weight="bold">Eigenständiges Format ≠ Schreibfreigabe ≠ abgeschlossene zweite Transaktion</text>
+    <text x="520" y="485" font-size="14">Native Erstellung, Wiederanlauf und Nachweis der R₂-Identität folgen getrennt.</text>
+  </g>
+</svg>

@@ -37,7 +37,7 @@ def build(work,cc,sanitize,checkpoints=False,successor=False):
     src+=["modern/core/dms_research_review.c",f"modern/tests/research_{name}_probe.c"]
     src+=["modern/platform/dms_"+x+".c" for x in
           ("activation_receipt","activation_sequence","research_receipt","research_receipt_bind",
-           "research_receipt_files","research_reopen","research_confirm","research_forward","research_archive","research_successor")]
+           "research_receipt_files","research_reopen","research_confirm","research_forward","research_archive","research_successor","research_generation")]
     if os.name=="nt":
         need(not sanitize,"Windows sanitizer lane unsupported")
         src+=["modern/platform/dms_"+x+".c" for x in

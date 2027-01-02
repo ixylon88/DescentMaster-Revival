@@ -186,3 +186,16 @@ positive scenarios plus 108 refusals. The prospective receipt is compared
 with an independent Python wire oracle but never written. Native Windows
 positive reference data remains separate from public synthetic fixtures.
 See [successor handover](../../docs/file-formats/D1_RESEARCH_SUCCESSOR.md).
+
+Prospective persistent generation association uses
+`verify_d1_research_generation.py`, included in both public workflows and
+the full strict/sanitized Linux runner. Standalone:
+`python3 modern/tools/verify_d1_research_generation.py --cc gcc`
+(add `--sanitize`) or
+`python modern/tools/verify_d1_research_generation.py --cc cl`.
+The separate optional authorized reference adds all eight registered
+Save/Restore transition pairs. The Python oracle independently seals both
+D1RX wires and the captured archive binding, with fixture-only exclusive
+D1GL creation, separate process readback and second fixture rotation.
+No actual native D1GL record/write API exists yet.
+See [D1GL contract](../../docs/file-formats/D1_RESEARCH_GENERATION.md).

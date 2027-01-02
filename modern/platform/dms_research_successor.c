@@ -85,6 +85,10 @@ DmsResearchSuccessorStatus dms_research_successor_streams(const DmsResearchRecei
         (n->restore&&!role_still_matches(s->next_restore,&next.restore)))
         return r->status=DMS_SUCCESSOR_CHANGED;
     memcpy(r->prospective,wire,sizeof(wire)); r->matched=next.matched;
+    memcpy(r->prior_wire,old.wire,sizeof(old.wire));
+    r->prior_archive=old.object[DMS_REOPEN_RECEIPT];
+    strcpy(r->prior_active,p->receipt); strcpy(r->archive,archive);
+    strcpy(r->next_active,n->receipt);
     return r->status=DMS_SUCCESSOR_REVIEWED_ONLY;
 }
 
