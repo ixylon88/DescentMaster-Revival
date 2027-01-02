@@ -138,9 +138,10 @@ hashes; LeakSanitizer disabled in the traced environment. Regressions:
 764 edit-plan, 416 candidate, 438 typed-field and 353 envelope cases
 in each variant. See [reproduction](../../modern/tools/D1_RESEARCH_ENCODE_C89.md).
 
-Next: independent C89 manifest/ZIP staging, checksums computed from the
-actual emitted bytes, complete reread before any activation, then
-file transaction/identity policy. Whole HOG/PIG identity, resource-aware
+Subsequent [independent C89 manifest/ZIP staging](D1_RESEARCH_STAGE_C89.md)
+computes checksums from the
+actual emitted bytes and completely rereads the private stage before
+any activation. File transaction/identity policy remains separate. Whole HOG/PIG identity, resource-aware
 validation, schema/rules, production ownership, native continuation
 and safe activation remain separate gates. No original game resources,
 new native flight, Windows/DOS runtime, product write admission or

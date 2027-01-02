@@ -144,6 +144,29 @@ int dms_research_candidate_rows(const DmsResearchCandidate *c,DmsResearchCandida
 {
     return dms_research_candidate_overlay_rows(c,NULL,0,visit,context);
 }
+typedef struct MatchRows {
+    const Row *next;
+    unsigned count;
+} MatchRows;
+static int match_row(void *context,const char *k,const char *t,const char *v)
+{
+    MatchRows *m=(MatchRows *)context;
+    const Row *r=m->next;
+    if (!r||strcmp(k,key(r))||strcmp(t,type(r))||strcmp(v,value(r))) return 0;
+    m->next=r->next;
+    ++m->count;
+    return 1;
+}
+int dms_research_candidate_matches_rows(const DmsResearchCandidate *candidate,
+    DmsResearchRowsProducer produce,const void *source,unsigned *matched)
+{
+    MatchRows m;
+    if (!candidate||!produce||!source||!matched) return 0;
+    m.next=candidate->chain[0].first; m.count=0;
+    if (!produce(source,match_row,&m)||m.next||m.count!=candidate->count) return 0;
+    *matched=m.count;
+    return 1;
+}
 static const Row *find(const DmsResearchCandidate *c,const char *name)
 {
     const Row *p;

@@ -219,6 +219,7 @@ def main():
                   "source_sha256": {str(p.relative_to(ROOT)): sha(p.read_bytes()) for p in
                     [ROOT / "modern/core/dms_research_envelope.h",
                      ROOT / "modern/core/dms_research_envelope.c",
+                     ROOT / "modern/core/dms_research_hash_internal.h",
                      ROOT / "modern/tools/d1_research_envelope_probe.c", Path(__file__).resolve()]}}
         if args.report:
             args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
