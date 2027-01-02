@@ -30,13 +30,14 @@ INCONSISTENT=(2,0,1)
 ARGUMENT,UNSUPPORTED,BINDING,RECEIPT,AUTHORITY,ROUTE,SEMANTICS,CHANGED,OBSERVED=range(9)
 
 
-def build(work,cc,sanitize,checkpoints=False):
-    exe=work/("reopen.exe" if os.name=="nt" else "reopen")
+def build(work,cc,sanitize,checkpoints=False,successor=False):
+    name="successor" if successor else "reopen"
+    exe=work/(name+".exe" if os.name=="nt" else name)
     src=[p for p in SRC if not p.endswith("research_files_probe.c")]
-    src+=["modern/core/dms_research_review.c","modern/tests/research_reopen_probe.c"]
+    src+=["modern/core/dms_research_review.c",f"modern/tests/research_{name}_probe.c"]
     src+=["modern/platform/dms_"+x+".c" for x in
           ("activation_receipt","activation_sequence","research_receipt","research_receipt_bind",
-           "research_receipt_files","research_reopen","research_confirm","research_forward","research_archive")]
+           "research_receipt_files","research_reopen","research_confirm","research_forward","research_archive","research_successor")]
     if os.name=="nt":
         need(not sanitize,"Windows sanitizer lane unsupported")
         src+=["modern/platform/dms_"+x+".c" for x in
@@ -77,16 +78,16 @@ def real_id(path):
     return (i.volume,i.high,i.low)
 
 
-def wire(d,original,basis,stage,edits,history=None,native=False):
+def wire(d,original,basis,stage,edits,history=None,native=False,names=NAMES,ids=(2,3,4,5)):
     def ident(name,index): return real_id(d/name) if native else (9,0,index)
     directory=real_id(d) if native else (9,0,1)
     def obj(name,index,data):
         return u32(*ident(name,index),0,len(data))+bytes.fromhex(sha(data))
     pair=seal(b"DMSR"+bytes((1,2 if history is not None else 1,0,0))+
-              leaf(NAMES[0])+leaf(NAMES[1])+leaf(NAMES[2])+u32(*directory)+
-              obj(NAMES[0],2,original)+obj(NAMES[2],3,stage))
-    basis_wire=leaf(NAMES[3])+obj(NAMES[3],4,basis)
-    hist=leaf(NAMES[5])+obj(NAMES[5],5,history) if history is not None else bytes(116)
+              leaf(names[0])+leaf(names[1])+leaf(names[2])+u32(*directory)+
+              obj(names[0],ids[0],original)+obj(names[2],ids[1],stage))
+    basis_wire=leaf(names[3])+obj(names[3],ids[2],basis)
+    hist=leaf(names[5])+obj(names[5],ids[3],history) if history is not None else bytes(116)
     words=[0]*5
     for key,typ,old,new in edits:
         i=0 if key==ENERGY else 1

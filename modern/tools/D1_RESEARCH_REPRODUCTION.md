@@ -174,3 +174,15 @@ terminated workers with a fresh reconstruction. On Windows the private
 lane uses the actual native offer/action; the public lane tests only
 synthetic refusal and the shared native namespace move contract. POSIX
 moves fixtures only. See [retirement contract](../../docs/file-formats/D1_RESEARCH_ARCHIVE.md).
+
+Read-only successor handover uses `verify_d1_research_successor.py`,
+included in the common Linux strict/sanitized runner and public MSVC
+workflow. Run `python3 modern/tools/verify_d1_research_successor.py --cc gcc`
+(Linux, add `--sanitize`) or
+`python modern/tools/verify_d1_research_successor.py --cc cl`
+(Windows Developer Prompt). The optional authorized `--evidence` input
+provides eight A/P Save→Save, Save→Restore, Restore→Save, Restore→Restore
+positive scenarios plus 108 refusals. The prospective receipt is compared
+with an independent Python wire oracle but never written. Native Windows
+positive reference data remains separate from public synthetic fixtures.
+See [successor handover](../../docs/file-formats/D1_RESEARCH_SUCCESSOR.md).
