@@ -1,4 +1,5 @@
 #include "dms_research_stream.h"
+#include "dms_research_hash_internal.h"
 
 #include <limits.h>
 #include <string.h>
@@ -6,28 +7,13 @@
 /* Exact 32-bit unsigned arithmetic, including 16-bit-int targets.
    No C99 integer types, runtime endian assumption or external crypto
    dependency. SHA-256 per FIPS 180-4; CRC32 reflected ZIP polynomial. */
-#if CHAR_BIT != 8
-#error Eight-bit bytes required
-#endif
-#if UINT_MAX == 0xffffffffUL
-typedef unsigned int Word;
-#elif ULONG_MAX == 0xffffffffUL
-typedef unsigned long Word;
-#else
-#error Exact unsigned 32-bit type required
-#endif
+typedef DmsResearchWord Word;
+typedef DmsResearchDigest Digest;
 
 #define ARCHIVE_LIMIT 524288UL
 #define MEMBER_LIMIT 262144UL
 #define MANIFEST_LIMIT 512U
 #define CHUNK 512U
-
-typedef struct Digest {
-    Word h[8];
-    unsigned char block[64];
-    unsigned used;
-    unsigned long length;
-} Digest;
 
 static const Word sha_k[64] = {
     0x428a2f98UL,0x71374491UL,0xb5c0fbcfUL,0xe9b5dba5UL,0x3956c25bUL,0x59f111f1UL,0x923f82a4UL,0xab1c5ed5UL,
@@ -137,6 +123,24 @@ static Word crc_add(Word crc, const unsigned char *p, unsigned n)
         }
     }
     return crc;
+}
+
+void dms_research_hash_init(DmsResearchHash *hash)
+{
+    sha_init(&hash->digest);
+    hash->crc=(Word)0xffffffffUL;
+}
+int dms_research_hash_add(DmsResearchHash *hash,const unsigned char *bytes,unsigned size)
+{
+    if ((unsigned long)size>MEMBER_LIMIT-hash->digest.length) return 0;
+    sha_add(&hash->digest,bytes,size);
+    hash->crc=crc_add(hash->crc,bytes,size);
+    return 1;
+}
+void dms_research_hash_finish(DmsResearchHash *hash,char sha256[65],unsigned long *crc32)
+{
+    sha_hex(&hash->digest,sha256);
+    *crc32=(unsigned long)(hash->crc^(Word)0xffffffffUL);
 }
 
 /* One buffered, hashed pass per input stream. Hash/CRC are fed when a

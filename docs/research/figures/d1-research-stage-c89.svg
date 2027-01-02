@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="625" viewBox="0 0 1040 625" role="img" aria-labelledby="title desc">
+  <title id="title">C89 ZIP-Hüllenbildung und vollständige Rückleseprüfung</title>
+  <desc id="desc">Erster Pass misst Delta, zweiter Pass schreibt ZIP und vergleicht Prüfsummen. Eine private Staging-Datei wird geschlossen und neu geöffnet. Ein unabhängiger Kandidatenleser vergleicht sämtliche Zeilen mit dem Änderungsplan. Kein Zugriff auf aktiven Speicherstand.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker></defs>
+  <rect x="1" y="1" width="1038" height="623" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <g font-family="DejaVu Sans,sans-serif" fill="#172334" text-anchor="middle">
+    <text x="520" y="34" font-size="23" font-weight="bold">Vom PLAN_ONLY zur geprüften privaten ZIP-Datei</text>
+    <rect x="40" y="60" width="290" height="92" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="185" y="88" font-size="17" font-weight="bold">Unveränderlicher Plan C′</text>
+    <text x="185" y="112" font-size="14">authentifizierte Quelle + Basis</text><text x="185" y="132" font-size="14">kein aktiver Speicherstand</text>
+    <rect x="375" y="60" width="290" height="92" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="520" y="88" font-size="17" font-weight="bold">Erster Pass</text>
+    <text x="520" y="112" font-size="14">Delta-Länge, CRC32, SHA-256</text><text x="520" y="132" font-size="14">neues Manifest erzeugen</text>
+    <rect x="710" y="60" width="290" height="92" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="855" y="88" font-size="17" font-weight="bold">Zweiter Pass</text>
+    <text x="855" y="112" font-size="14">Header, Manifest, Delta</text><text x="855" y="132" font-size="14">erneut messen und vergleichen</text>
+    <g fill="none" stroke="#334155" stroke-width="2.1" marker-end="url(#arrow)">
+      <path d="M330 106 H366"/><path d="M665 106 H701"/><path d="M855 152 V180"/>
+    </g>
+    <rect x="710" y="188" width="290" height="74" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="855" y="217" font-size="16" font-weight="bold">Passdaten identisch?</text>
+    <text x="855" y="241" font-size="14">Zentralverzeichnis + EOCD</text>
+    <path d="M710 225 H673" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <rect x="375" y="188" width="290" height="74" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="520" y="217" font-size="16" font-weight="bold">STAGED_ONLY</text>
+    <text x="520" y="241" font-size="14">private Binärdatei, Flush + Close</text>
+    <path d="M520 262 V296" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <rect x="375" y="304" width="290" height="74" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="520" y="333" font-size="16" font-weight="bold">Neu öffnen, nur lesen</text>
+    <text x="520" y="357" font-size="14">Hülle, Felder, Kandidatenprüfung</text>
+    <rect x="710" y="304" width="290" height="74" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="855" y="333" font-size="16" font-weight="bold">Fehler / andere Bytes</text>
+    <text x="855" y="357" font-size="14">gesamtes Staging verwerfen</text>
+    <path d="M855 262 V296" stroke="#b91c1c" stroke-dasharray="6 4" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <path d="M665 341 H702" stroke="#b91c1c" stroke-dasharray="6 4" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <path d="M520 378 V414" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <rect x="290" y="422" width="460" height="74" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="520" y="451" font-size="16" font-weight="bold">Exakter Vergleich aller rekonstruierten Zeilen</text>
+    <text x="520" y="475" font-size="14">Kandidat = C′ (nicht nur übereinstimmende Hashes)</text>
+    <path d="M185 152 V459 H282" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <path d="M750 459 H855 V386" stroke="#b91c1c" stroke-dasharray="6 4" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <path d="M520 496 V524" stroke="#334155" stroke-width="2.1" fill="none" marker-end="url(#arrow)"/>
+    <rect x="290" y="532" width="460" height="70" rx="12" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="520" y="557" font-size="17" font-weight="bold">VERIFIED_STAGE</text>
+    <text x="520" y="580" font-size="14">noch keine Dateiaktivierung oder Schreibfreigabe</text>
+    <text x="200" y="215" text-anchor="start" font-size="13" fill="#475569">Plan als Sollzustand</text>
+  </g>
+</svg>

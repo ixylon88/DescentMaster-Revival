@@ -25,6 +25,7 @@ SOURCE_FILES = [
     "modern/core/dms_research_delta.c", "modern/tools/d1_research_delta_probe.c",
     "modern/tools/verify_d1_research_envelope.py", "modern/tools/verify_d1_research_delta.py",
     "modern/core/dms_research_delta_internal.h",
+    "modern/core/dms_research_hash_internal.h",
 ]
 COLLECTIONS = (
     "feedback.messages", "feedback.selections", "feedback.sounds", "items.removed",

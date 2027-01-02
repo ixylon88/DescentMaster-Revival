@@ -998,3 +998,11 @@ DELTA_ONLY is not a manifest, ZIP or native/production save. The private
 test runner wraps the member with an independent Python ZIP writer and
 checks the entire reconstructed authority with two readers. No production
 editor permissions have changed.
+
+The separate [ANSI C89 canonical ZIP staging API](../docs/file-formats/D1_RESEARCH_STAGE_C89.md)
+now produces the full research ZIP from PLAN_ONLY via two measured
+encoder passes, then independently verifies the actual reopened private
+staging bytes with a fresh complete candidate and exact plan comparison.
+STAGED_ONLY and VERIFIED_STAGE are distinct from a native/production save
+or an activation decision. The API does not select or replace a file;
+filesystem identity, safe transactions and production admission remain open.

@@ -26,6 +26,7 @@ SOURCES = [
     "modern/tools/read_d1_research_save.py", "modern/tools/verify_d1_three_room_projection.py",
     "modern/tools/verify_d1_research_candidate.py",
     "modern/core/dms_research_candidate_internal.h",
+    "modern/core/dms_research_hash_internal.h",
 ]
 CORE = [SOURCES[i] for i in (1, 4, 7)]
 PROBE = SOURCES[8]

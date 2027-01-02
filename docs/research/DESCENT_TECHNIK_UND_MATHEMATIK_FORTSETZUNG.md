@@ -13834,3 +13834,39 @@ produktive Schreibfreigabe oder neuer historischer Fehler.
 Nächste Stufe: C89-Hüllenbildung und Prüfung tatsächlicher Staging-Bytes.
 
 ![Kanonische Differenz gegen die authentifizierte Anfangsbasis](figures/d1-research-encode-c89.svg)
+
+### PR #393 – Unabhängige ZIP-Hüllenbildung und Prüfung tatsächlicher Staging-Bytes in C89
+
+[PR #393](https://github.com/ixylon88/DescentMaster-Revival/pull/393) ·
+[Forschungsanhang](appendices/D1_RESEARCH_STAGE_C89.md) ·
+[Formatvertrag](../file-formats/D1_RESEARCH_STAGE_C89.md) ·
+[Reproduktion](../../modern/tools/D1_RESEARCH_STAGE_C89.md).
+
+Zwei Encoderpässe über die unveränderliche Planansicht und erneut
+authentifizierte Quelle/Basis. Erster Pass misst Delta-Länge, CRC32,
+SHA-256; neues kanonisches Manifest. Zweiter Pass schreibt die ZIP32-
+Bytes explizit Little-Endian, vergleicht Maße/Hashes, erst dann
+Zentralverzeichnis und EOCD. Archivumfang = 220 + m + d für die
+beiden Membergrößen m und d. Kein zusätzlicher Heap-Datenblock im
+Writer. Jeder Abbruch verwirft den gesamten provisorischen Präfix.
+STAGED_ONLY ist keine Aktivierung. Nach Flush/Close liest ein frischer
+unabhängiger C89-Kandidat die tatsächlich erzeugte private Datei
+neu und vergleicht sämtliche Zeilen mit C′, einschließlich gesperrter
+Werte und geordneter Besitzer. Die Rückleseprüfung benötigt dabei
+vorübergehend einen zweiten Kandidaten. 380 exakte C89-ZIP-Dateien
+gegen Python-Referenz, darunter 166 inverse Archive bytegleich
+zum Original; 345.124 Zeilen pro Reader, Quell- und Planvergleich.
+120 ungültige Quellen, acht ungültige Pläne, 14 Quell- und 24
+Sink-Abbrüche/Retry (zwei Quellfehler zwischen den Pässen injiziert).
+158 Rücklese-/Quittungsverweigerungen mit erfolgreichem Retry,
+darunter gültige, aber abweichende Ressourcen, Reihenfolgen oder
+Phasen mit korrekten Prüfsummen und Quittung; vier Allokations-
+abbruchkontrollen. Je 670 Staging-, 490 Encoder-, 764 Plan-, 416
+Kandidaten-, 438 Feld- und 353 Hüllentests in strengem C89 und
+ASan/UBSan; LeakSanitizer separat versucht, unter ptrace nicht
+lauffähig. Keine Originalressourcen, native Fortsetzung, Windows-/DOS-
+Ausführung, 16-Bit-Messung, produktive Schreibfreigabe oder neuer
+historischer Fehler. Nächste Stufe: sichere Dateisystemidentität,
+private Staging-Erzeugung und Aktivierungs-/Backup-/Restore-Gates.
+
+![C89-Archivbildung und unabhängige Prüfung der geschlossenen Staging-Datei](figures/d1-research-stage-c89.svg)

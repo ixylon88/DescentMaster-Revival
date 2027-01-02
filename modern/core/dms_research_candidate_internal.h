@@ -21,4 +21,10 @@ int dms_research_candidate_overlay_rows(const DmsResearchCandidate *source,
     const DmsResearchOverride *overrides,unsigned count,
     DmsResearchCandidateRow row,void *context);
 
+/* Exact linear comparison of an independently validated candidate with
+   a producer of canonical rows (e.g. immutable planned view). */
+typedef int (*DmsResearchRowsProducer)(const void *source,DmsResearchCandidateRow row,void *context);
+int dms_research_candidate_matches_rows(const DmsResearchCandidate *candidate,
+    DmsResearchRowsProducer produce,const void *source,unsigned *matched);
+
 #endif
