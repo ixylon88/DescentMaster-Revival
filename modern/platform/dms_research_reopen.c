@@ -1,6 +1,7 @@
 #include "dms_research_reopen_internal.h"
 #include "dms_research_forward_internal.h"
 #include "dms_research_archive_internal.h"
+#include "dms_research_successor.h"
 #include "dms_research_test_checkpoint.h"
 #include "dms_receipt_wire_internal.h"
 #include <string.h>
@@ -201,12 +202,13 @@ static int join(char *out,const char *dir,const char *leaf)
 typedef struct HeldResearch {
     DmsDirectoryChain *chain;
     DmsReadScope *scope;
-    char path[DMS_REOPEN_COUNT+1][DMS_DIRECTORY_PATH_SIZE];
-    int cache[DMS_REOPEN_COUNT+1]; /* logical leaf -> original held cache key, or -1 */
+    char path[DMS_RECOVERY_SCOPE_MAX][DMS_DIRECTORY_PATH_SIZE];
+    int cache[DMS_RECOVERY_SCOPE_MAX]; /* logical leaf -> original held cache key, or -1 */
     unsigned count,total;
 } HeldResearch;
 
-static int acquire(HeldResearch *h,const char *dir,const DmsResearchReceiptNames *n,int operand,const char *extra)
+static int acquire_many(HeldResearch *h,const char *dir,const DmsResearchReceiptNames *n,int operand,
+    const char * const *extra,unsigned extra_count)
 {
     DmsDirectoryChainReport chain_report;
     DmsReadAccess *a;
@@ -215,12 +217,13 @@ static int acquire(HeldResearch *h,const char *dir,const DmsResearchReceiptNames
     unsigned i;
     memset(h,0,sizeof(*h));
     h->count=n->restore?6U:5U;
-    h->total=h->count+(extra?1U:0U);
+    h->total=h->count+extra_count;
+    if (extra_count>5U||h->total>DMS_RECOVERY_SCOPE_MAX) return 0;
     names[0]=n->original; names[1]=n->backup; names[2]=n->stage;
     names[3]=n->basis; names[4]=n->receipt; names[5]=n->restore;
-    for (i=0;i<DMS_REOPEN_COUNT+1U;++i) h->cache[i]=-1;
+    for (i=0;i<DMS_RECOVERY_SCOPE_MAX;++i) h->cache[i]=-1;
     for (i=0;i<h->count;++i) if (!join(h->path[i],dir,names[i])) return 0;
-    if (extra&&!join(h->path[h->count],dir,extra)) return 0;
+    for (i=0;i<extra_count;++i) if (!join(h->path[h->count+i],dir,extra[i])) return 0;
     h->chain=dms_directory_chain_open(dir,&chain_report);
     if (!h->chain) return 0;
     h->scope=operand<0?dms_read_scope_create_recovery(n->restore!=NULL):
@@ -234,6 +237,11 @@ static int acquire(HeldResearch *h,const char *dir,const DmsResearchReceiptNames
         else { h->cache[i]=(int)i; if (a->close(a->context,stream)) return 0; }
     }
     return dms_read_scope_check(h->scope)==DMS_SCOPE_STABLE_OBSERVED;
+}
+
+static int acquire(HeldResearch *h,const char *dir,const DmsResearchReceiptNames *n,int operand,const char *extra)
+{
+    return acquire_many(h,dir,n,operand,&extra,extra?1U:0U);
 }
 
 static DmsResearchReopenStatus capture_held(HeldResearch *h,const char *dir,
@@ -508,6 +516,74 @@ done:
     if (result==DMS_ARCHIVE_MOVED_ONLY) DMS_RX_TEST_POINT(DMS_RX_TEST_CLOSED);
     return result;
 }
+/* One simultaneous read-only scope for both generations. Old active,
+   successor backup and successor active must be actually absent. The
+   only shared streams are the current slot and the same basis. */
+DmsResearchSuccessorStatus dms_research_successor_inspect(const char *dir,
+    const DmsResearchReceiptNames *p,const char *archive,const DmsResearchReviewRequest *pq,
+    const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *nq,DmsResearchSuccessorReport *r)
+{
+    HeldResearch h;
+    DmsResearchSuccessorStreams s;
+    DmsResearchReceiptNames prior_selected;
+    DmsReadAccess *a=NULL;
+    DmsResearchSuccessorStatus status=DMS_SUCCESSOR_BINDING_HELD;
+    const char *extra[5];
+    unsigned i,k;
+    DmsReadScopeReport closed;
+    if (!r) return DMS_SUCCESSOR_ARGUMENT;
+    memset(r,0,sizeof(*r)); memset(&s,0,sizeof(s));
+    if (!dir||!dms_research_successor_targets(p,archive,n)) return DMS_SUCCESSOR_ARGUMENT;
+    prior_selected=*p; prior_selected.receipt=archive;
+    if (!arguments(&prior_selected,pq)||!arguments(n,nq)) return DMS_SUCCESSOR_ARGUMENT;
+    extra[0]=archive; extra[1]=n->stage; extra[2]=n->backup; extra[3]=n->receipt; extra[4]=n->restore;
+    if (!acquire_many(&h,dir,p,-1,extra,n->restore?5U:4U)) goto done;
+    a=dms_read_scope_access(h.scope);
+    if (!dms_directory_chain_observe(h.chain,dir,&s.predecessor.directory)) goto done;
+    s.prior_active_present=h.cache[DMS_REOPEN_RECEIPT]>=0;
+    s.next_backup_present=h.cache[h.count+2U]>=0;
+    s.next_receipt_present=h.cache[h.count+3U]>=0;
+    if (s.prior_active_present||s.next_backup_present||s.next_receipt_present) goto done;
+    for (i=0;i<h.count;++i) {
+        k=i==DMS_REOPEN_RECEIPT?h.count:i;
+        if (h.cache[k]<0) continue;
+        s.predecessor.stream[i]=a->open(a->context,h.path[k]);
+        if (!s.predecessor.stream[i]||!dms_win32_stream_info(s.predecessor.stream[i],&s.predecessor.metadata[i]))
+            goto done;
+    }
+    if (h.cache[h.count+1U]>=0) {
+        s.next_stage=a->open(a->context,h.path[h.count+1U]);
+        if (!s.next_stage||!dms_win32_stream_info(s.next_stage,&s.stage_meta)) goto done;
+    }
+    if (n->restore&&h.cache[h.count+4U]>=0) {
+        s.next_restore=a->open(a->context,h.path[h.count+4U]);
+        if (!s.next_restore||!dms_win32_stream_info(s.next_restore,&s.restore_meta)) goto done;
+    }
+    status=dms_research_successor_streams(p,archive,pq,n,nq,&s,r);
+done:
+    if (a) {
+        for (i=0;i<h.count;++i)
+            if (s.predecessor.stream[i]&&a->close(a->context,s.predecessor.stream[i])) status=DMS_SUCCESSOR_CHANGED;
+        if (s.next_stage&&a->close(a->context,s.next_stage)) status=DMS_SUCCESSOR_CHANGED;
+        if (s.next_restore&&a->close(a->context,s.next_restore)) status=DMS_SUCCESSOR_CHANGED;
+    }
+    if (h.scope) {
+        if (dms_read_scope_finish(h.scope,&closed)!=DMS_SCOPE_STABLE_OBSERVED) status=DMS_SUCCESSOR_BINDING_HELD;
+        r->scope=closed;
+    }
+    if (h.chain) {
+        if (!dms_directory_chain_matches(h.chain)) status=DMS_SUCCESSOR_BINDING_HELD;
+        if (!dms_directory_chain_close(h.chain)) status=DMS_SUCCESSOR_BINDING_HELD;
+    }
+    if (status!=DMS_SUCCESSOR_REVIEWED_ONLY) {
+        r->matched=0; memset(r->prospective,0,sizeof(r->prospective));
+        if ((status==DMS_SUCCESSOR_BINDING_HELD||status==DMS_SUCCESSOR_CHANGED)&&
+            r->predecessor.status==DMS_REOPEN_OBSERVED_ONLY)
+            invalidate(&r->predecessor,DMS_REOPEN_CHANGED);
+    }
+    return r->status=status;
+}
+
 DmsResearchReopenStatus dms_research_capture_receipt(const char *directory,
     const DmsResearchReceiptNames *n,const DmsResearchReviewRequest *q,DmsResearchReopenReport *r,
     DmsResearchNativeObservation *evidence)

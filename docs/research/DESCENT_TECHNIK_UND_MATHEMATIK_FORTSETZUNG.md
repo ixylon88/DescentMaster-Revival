@@ -14373,3 +14373,66 @@ weiteren unabhängig vorbereiteten Transaktion untersucht werden,
 insbesondere der Erhalt der bisherigen Backup-Identität.
 
 ![Getrennte Archivierung und Wiederanlauf](figures/d1-research-archive.svg)
+
+## 404 – Gemeinsame rein lesende Prüfung zweier aufeinanderfolgender Transaktionen
+
+Auf die getrennte Quittungsarchivierung aus #403 folgt der
+Namensraum- und Identitätsübergang zur nächsten Generation. Die
+[technische Spezifikation](../file-formats/D1_RESEARCH_SUCCESSOR.md)
+und das [reproduzierbare Werkzeug](../../modern/tools/verify_d1_research_successor.py)
+bleiben im Repository; dies ist zugleich für
+[Descent-Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177)
+relevant.
+
+Seien B0, B1 und B2 drei aufeinanderfolgende Spielstandobjekte.
+Die erste Transaktion verbindet B0 mit B1, die zweite B1 mit B2.
+Entscheidend ist die **identische Datei** B1: Das zuvor erzeugte
+Objekt im aktuellen Slot wird zum Original der nächsten Transaktion,
+nicht eine zufällig bytegleiche Datei und nicht B0. Der registrierte
+Minenbasisname und sein Objekt werden ebenfalls exakt geteilt.
+Alle übrigen Namen der neuen Generation müssen disjunkt bleiben,
+einschließlich bereits abwesender alter temporärer und aktiver
+Quittungsnamen. Das alte Backup B0, die archivierte Quittung R1 und
+eine gegebenenfalls gebundene Restore-Quelle bleiben unberührt.
+Eine neue Restore-Quelle darf dieselben Bytes wie B0 besitzen, muss
+hier jedoch ein separates explizit gebundenes Objekt sein.
+
+Im nativen Scope werden einschließlich der Abwesenheitsbeobachtungen
+neun bis elf Namen gemeinsam rein lesend gehalten. Die archivierte
+erste Transaktion wird mit ihrem ursprünglichen unabhängigen Auftrag
+vollständig rekonstruiert, ausschließlich STAGE_IN_SLOT zugelassen
+und danach der vorbereitete Kandidat B2 gegen B1, dieselbe Basis
+und den zweiten Auftrag unabhängig geprüft. Die daraus im Speicher
+berechnete Quittung R2 wird ausschließlich dann als diagnostische
+Vorschau ausgegeben, wenn ihr Originalobjekt exakt dem alten
+Stage-Objekt und die Basis exakt der alten Basis entsprechen.
+Anschließend wird R1 erneut vollständig rekonstruiert, werden die
+neuen Teilnehmer nochmals gehasht und alle Bindungen einschließlich
+Verzeichniskette geschlossen geprüft. Kein Schreibhandle, keine
+Dateierstellung, keine Freigabe und kein Löschen.
+
+Die strenge portable Reihe bestätigt 54 Namensregeln, 20 öffentliche
+Sperren, acht bytegenau mit dem unabhängigen Python-Oracle
+übereinstimmende prospektive Quittungen (je zwei für Save→Save,
+Save→Restore, Restore→Save und Restore→Restore), sowie 108 gezielte
+Verweigerungen. Insbesondere führt eine bytegleiche Ersatzdatei mit
+anderer Identität im Slot, eine späte/alte Belegung, eine fehlende
+oder geänderte Abhängigkeit oder ein Alias zu keiner Ausgabe einer
+prospektiven Quittung. Der öffentliche Windows-Test hält die
+tatsächlichen nativen Bindungen, verwendet aber synthetische
+Daten und erteilt keine semantische Freigabe; die positive native
+A/P-Referenz verlangt gesonderte autorisierte Daten.
+
+Ein wichtiges Folgeproblem bleibt: Wird später B1 aus dem Slot
+nach Backup2 verschoben und B2 installiert, kann R1 seine frühere
+Namensraumbeobachtung nicht mehr in derselben Form rekonstruieren,
+obwohl beide älteren Objektidentitäten erhalten sind. D1RX v1
+enthält keinen Vorgängerverweis. Die vorliegende rein lesende
+Vorschau ist daher noch keine persistente Generationenkette.
+Die nächste Untersuchung muss die explizite persistente
+Generationszuordnung und den erneuten gehaltenen Aufnahmevorgang
+trennen, bevor überhaupt ein weiterer Namenswechsel zugelassen
+wird. Kein neuer historischer DOS-Fehler, keine Stromausfallgarantie
+und keine produktive Schreibfreigabe.
+
+![Zwei Generationen mit gemeinsamem Slot und getrennten Backups](figures/d1-research-successor.svg)

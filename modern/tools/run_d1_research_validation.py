@@ -115,8 +115,8 @@ def main():
             if sanitize:
                 labels.append(run("sanitizer-runtime",[sys.executable,TOOLS/"verify_d1_sanitizer_runtime.py",
                     "--cc",args.cc]+(["--no-lsan"] if args.no_lsan else []),root,env))
-            for name in ("public","files","receipt","review","record","reopen","confirm","forward","restart","archive"):
-                extra=["--evidence",evidence] if evidence and name in ("files","review","reopen","confirm","forward","restart","archive") else []
+            for name in ("public","files","receipt","review","record","reopen","confirm","forward","restart","archive","successor"):
+                extra=["--evidence",evidence] if evidence and name in ("files","review","reopen","confirm","forward","restart","archive","successor") else []
                 labels.append(run(f"{name}-{suffix}",[sys.executable,TOOLS/f"verify_d1_research_{name}.py",
                     *flags,*extra],root,env))
             labels.append(run(f"legacy-receipt-{suffix}",[sys.executable,TOOLS/"verify_d1_receipt_regression.py",*flags],root,env))

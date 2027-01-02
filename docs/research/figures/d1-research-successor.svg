@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="340" viewBox="0 0 1000 340">
+  <title>Zwei Generationen: B1 verbindet die Transaktionen</title>
+  <rect x="1" y="1" width="998" height="338" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+  <g font-family="sans-serif" fill="#172554" text-anchor="middle">
+    <text x="500" y="28" font-size="21" font-weight="bold">Zwei Generationen · ein unveränderter Übergangspunkt</text>
+    <g font-size="15" font-weight="bold">
+      <text x="250" y="59">R1 · archivierte Transaktion</text><text x="750" y="59">R2 · prospektive Quittung (nur Speicher)</text>
+    </g>
+    <path d="M284 116 H398 M602 116 H716" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <rect x="74" y="77" width="210" height="78" rx="10" fill="#e2e8f0" stroke="#64748b"/>
+    <rect x="398" y="77" width="204" height="78" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <rect x="716" y="77" width="210" height="78" rx="10" fill="#dcfce7" stroke="#15803d"/>
+    <g font-size="18" font-weight="bold"><text x="179" y="103">B0</text><text x="500" y="103">B1</text><text x="821" y="103">B2</text></g>
+    <g font-size="14"><text x="179" y="125">altes Original · backup1</text><text x="179" y="141">bleibt erhalten</text>
+      <text x="500" y="125">alter Stage · neues Original</text><text x="500" y="141">derselbe Slot und Datei-ID</text>
+      <text x="821" y="125">neuer Stage · temp2</text><text x="821" y="141">separat vorbereitet</text>
+    </g>
+    <rect x="90" y="174" width="820" height="44" rx="8" fill="#e0e7ff" stroke="#64748b"/>
+    <text x="500" y="192" font-size="15" font-weight="bold">Gemeinsamer rein lesender Scope · 9–11 Namensbindungen</text>
+    <text x="500" y="209" font-size="13">Geteilte Basis, alte Quittung R1, getrennte Backups, ggf. getrennte Restore-Quellen</text>
+    <path d="M500 218 V239" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="185" y="241" width="630" height="38" rx="8" fill="#dcfce7" stroke="#15803d"/>
+    <text x="500" y="264" font-size="15" fill="#14532d" font-weight="bold">R1 erneut prüfen · R2 bytegenau ableiten · keine Datei schreiben</text>
+    <rect x="92" y="295" width="816" height="29" rx="8" fill="#fef3c7" stroke="#b45309"/>
+    <text x="500" y="314" font-size="13" fill="#92400e">Spätere Rotation: B1 → backup2, B2 → slot; R1 benötigt dann eine explizite Generationenzuordnung.</text>
+  </g>
+</svg>
