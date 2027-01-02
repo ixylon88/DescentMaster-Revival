@@ -30,7 +30,7 @@ INCONSISTENT=(2,0,1)
 ARGUMENT,UNSUPPORTED,BINDING,RECEIPT,AUTHORITY,ROUTE,SEMANTICS,CHANGED,OBSERVED=range(9)
 
 
-def build(work,cc,sanitize):
+def build(work,cc,sanitize,checkpoints=False):
     exe=work/("reopen.exe" if os.name=="nt" else "reopen")
     src=[p for p in SRC if not p.endswith("research_files_probe.c")]
     src+=["modern/core/dms_research_review.c","modern/tests/research_reopen_probe.c"]
@@ -48,6 +48,8 @@ def build(work,cc,sanitize):
         if sanitize: cmd+=["-fsanitize=address,undefined","-fno-sanitize-recover=all",
                            "-fno-omit-frame-pointer","-fno-pie","-no-pie"]
         cmd += [*[str(ROOT/p) for p in src],"-o",str(exe)]
+    if checkpoints:
+        cmd.insert(1,"/DDMS_RESEARCH_TEST_CHECKPOINTS" if os.name=="nt" else "-DDMS_RESEARCH_TEST_CHECKPOINTS")
     subprocess.run(cmd,cwd=work,check=True)
     return exe
 

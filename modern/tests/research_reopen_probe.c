@@ -1,11 +1,27 @@
 #include "../platform/dms_research_reopen_internal.h"
 #include "../platform/dms_research_confirm.h"
 #include "../platform/dms_research_forward_internal.h"
+#include "../platform/dms_research_test_checkpoint.h"
 #include <errno.h>
 #include "../platform/dms_research_receipt_files.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef DMS_RESEARCH_TEST_CHECKPOINTS
+static int armed_point;
+void dms_research_test_checkpoint(DmsResearchTestPoint point)
+{
+    int release;
+    if ((int)point!=armed_point) return;
+    printf("checkpoint %d\n",(int)point);
+    fflush(stdout);
+    /* Parent must kill an alive child. EOF or an unexpected resume is
+       a distinct failure, never an externally terminated test result. */
+    if (scanf("%d",&release)!=1||release!=91) exit(77);
+    exit(78);
+}
+#endif
 
 static int fp(DmsResearchFingerprint *p,const char *size,const char *sha)
 {
@@ -139,6 +155,8 @@ static int pair(const char *dir,const DmsResearchReceiptNames *n,DmsResearchRevi
             dms_research_confirmable_state(r.state)?DMS_CONFIRM_OFFERED_ONLY:DMS_CONFIRM_STATE_HELD;
     }
     printf("%d %d %d\n",(int)status,(int)r.state,(int)r.status); fflush(stdout);
+    if (native&&forward&&status==DMS_CONFIRM_OFFERED_ONLY)
+        DMS_RX_TEST_POINT(DMS_RX_TEST_OFFER);
     if (scanf("%d %d",&selected,&variation)!=2) { dms_research_recovery_discard(&offer); return 8; }
     for (i=0;i<6;++i) {
         p[i]=digits[i];
@@ -287,13 +305,16 @@ static int native_step(const char *dir,DmsRecoveryState state)
         !dms_directory_chain_matches(chain)) goto done_step;
     printf("1\n"); fflush(stdout);
     if (scanf("%d",&go)!=1||go!=1) goto done_step;
+    DMS_RX_TEST_POINT(DMS_RX_TEST_BEFORE_MOVE);
     moved=dms_win32_rename_no_replace((HANDLE)_get_osfhandle(_fileno(operand)),NULL,path[to],&error);
+    DMS_RX_TEST_POINT(DMS_RX_TEST_AFTER_CALL);
     /* A second handshake permits deliberate reoccupation of the source
        only after a successful native move. */
     printf("%d\n",moved); fflush(stdout);
     if (scanf("%d",&go)!=1||go!=1) goto done_step;
     checked=moved&&dms_read_scope_recovery_move_check(scope,path[to],1)==DMS_SCOPE_STABLE_OBSERVED&&
         dms_directory_chain_matches(chain);
+    if (checked) DMS_RX_TEST_POINT(DMS_RX_TEST_VERIFIED);
     ok=1;
 done_step:
     if (scope) {
@@ -306,6 +327,7 @@ done_step:
         if (!dms_directory_chain_close(chain)) checked=0;
     }
     if (!ok) return 16;
+    if (checked) DMS_RX_TEST_POINT(DMS_RX_TEST_CLOSED);
     printf("%d %lu\n",checked,(unsigned long)error);
     return 0;
 }
@@ -323,6 +345,20 @@ int main(int argc,char **argv)
 #ifdef _WIN32
     if (argc==3&&!strcmp(argv[1],"binding-pair")) return binding_pair(argv[2]);
     if (argc==4&&!strcmp(argv[1],"native-step")) return native_step(argv[2],(DmsRecoveryState)atoi(argv[3]));
+#ifdef DMS_RESEARCH_TEST_CHECKPOINTS
+    if (argc==5&&!strcmp(argv[1],"native-crash-step")) {
+        armed_point=atoi(argv[4]);
+        if (armed_point<2||armed_point>5) return 17;
+        return native_step(argv[2],(DmsRecoveryState)atoi(argv[3]));
+    }
+    /* Extra point first, then the ordinary argument vector. Reuse its
+       independent request parser and real production offer/action. */
+    if (argc>=18&&!strcmp(argv[1],"native-crash-forward")) {
+        armed_point=atoi(argv[2]);
+        if (armed_point<1||armed_point>5) return 17;
+        argv[2]=argv[1]; ++argv; --argc;
+    }
+#endif
 #endif
     if (argc<17) return 1;
     memset(&q,0,sizeof(q)); memset(&report,0,sizeof(report));
@@ -340,6 +376,9 @@ int main(int argc,char **argv)
         return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-pair"),0);
     if (!strcmp(argv[1],"model-forward")||!strcmp(argv[1],"native-forward"))
         return pair(argv[2],&n,&q,argv+5,!strcmp(argv[1],"native-forward"),1);
+#if defined(_WIN32) && defined(DMS_RESEARCH_TEST_CHECKPOINTS)
+    if (!strcmp(argv[1],"native-crash-forward")) return pair(argv[2],&n,&q,argv+5,1,1);
+#endif
     if (!strcmp(argv[1],"native")) dms_research_reopen_receipt(argv[2],&n,&q,&report);
     else if (!strcmp(argv[1],"record")) {
         dms_research_record_receipt(argv[2],&n,&q,&record);

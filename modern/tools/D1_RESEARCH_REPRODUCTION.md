@@ -151,3 +151,14 @@ tests late destination collision and source reoccupation, and does not
 fabricate a semantic offer. Authorized private reference evidence on a
 Windows Developer Prompt is required to exercise the full native semantic
 action. See [the forward rotation contract](../../docs/file-formats/D1_RESEARCH_FORWARD.md).
+
+External termination and restart uses `verify_d1_research_restart.py`.
+The common Linux strict/sanitized runner and public MSVC workflow execute
+the public fixtures; add the authorized reference with `--evidence` to
+exercise the registered positive reconstruction chain. Standalone:
+`python3 modern/tools/verify_d1_research_restart.py --cc gcc` (Linux;
+add `--sanitize` for ASan/UBSan) or
+`python modern/tools/verify_d1_research_restart.py --cc cl`
+(Windows Developer Prompt). The optional private Windows run exercises the
+real semantic offer/action rather than a synthetic namespace probe.
+See [restart experiment contract](../../docs/file-formats/D1_RESEARCH_RESTART.md).
