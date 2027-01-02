@@ -13919,3 +13919,56 @@ sind CI-Ergebnisse. Nächste Stufe: Aktivierung nur nach frischer
 Prüfung samt Backup-/Restore-Vertrag und Abbruchzuständen.
 
 ![Gebundener Dateiscope, exklusive Erzeugung und unabhängiger Readback](figures/d1-research-file-preparation.svg)
+
+### PR #396 – Reproduzierbare Werkzeugkette und Research-Aktivierungsquittung
+
+[PR #396](https://github.com/ixylon88/DescentMaster-Revival/pull/396) ·
+[Unabhängige Reproduktion](../../modern/tools/D1_RESEARCH_REPRODUCTION.md) ·
+[Formatvertrag D1RX](../file-formats/D1_RESEARCH_RECEIPT.md) ·
+[Win64 #177](https://github.com/ixylon88/Descent-Win64/issues/177).
+
+Nachtrag zu #395: Die damalige öffentliche Linux-CI hat die vier
+Sanitizer-Laufzeitkontrollen einschließlich LeakSanitizer, beide
+636-Fälle-Codec- und beide 26-Fälle-Dateisystemmatrizen bestanden.
+Auch die Win32- und Legacy-Workflows waren erfolgreich
+([Linux](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53305768919),
+[Win32](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53305768993),
+[Legacy](https://github.com/ixylon88/DescentMaster-Revival/actions/runs/53305769006)).
+Der reproduzierbare Einstieg ist jetzt `run_d1_research_validation.py`;
+die Einzelprogramme bleiben unabhängig ausführbar. Erfasst werden
+Compiler/Python-Version, tatsächliche Quellbytes mit Git-Blob-ID und
+SHA-256, getrennte Protokolle, Prüfergebnisse und exklusiv erzeugtes
+Archiv mit sortierten Mitgliedern, Prüfsummenliste und Rücklesekontrolle.
+Private Eingaben werden nur explizit und lesend bereitgestellt und
+nicht in den Git-Bestand übernommen. Frühere Werkzeugfassungen wurden
+in den historischen PRs bzw. im gepinnten DOS-Research-Branch gefunden;
+nicht mehr vorhandene einmalige Befehle sind dadurch nicht nachträglich
+belegt. Die bisherige vollständige Staging-Matrix bleibt die öffentliche
+Reproduktionsroute; eine zusätzliche private lokale Teilmatrix und
+historische Werkzeugtexte wurden nicht erneut veröffentlicht.
+
+Der neue 584-Byte-Quittungsvertrag D1RX verwendet die bestehende
+Identitätspaar-Codierung als eingebetteten Baustein (nicht als
+DGSS-Aktivierungstoken). Anders als bei DGSS dürfen die beiden ZIP-Größen
+verschieden sein. Quelle, Stage, Basis, Verzeichnis sowie gegebenenfalls
+die historische Restore-Quelle werden eindeutig gebunden. Save erfasst
+genau den unabhängigen Auftrag für Energie und Schilde; Restore fordert
+eine separate, inhaltlich identische Stage-Kopie. Nicht benutzte
+Felder sind null, die äußere CRC deckt sämtliche Bytes ab. Eine
+Quittung ist kein Beweis der inhaltlichen Korrektheit. Nur mit frischer
+unabhängiger Prüfung von Identitäten und Semantik ist die bestehende
+rein lesende Zustandsklassifizierung anwendbar; die Lücke nach der
+Backup-Verschiebung und ein fremd belegter Slot bleiben Hold-Zustände.
+
+Öffentliche synthetische Quittungsprüfung: sechs gültige, 1.208
+verweigerte Datensätze, 4.500 Zustands-/Nachweiskontrollen und
+unveränderte 29.411 frühere DGSS-/Aktivierungsprüfungen in strengem
+C89 und ASan/UBSan. Lokales LeakSanitizer weiterhin nicht ausgeführt;
+die öffentliche CI fordert den Leak-Kontrolltest unverändert ein.
+Kein neuer historischer DOS-Fehler, kein Schreibpfad und keine
+native Aktivierungsfreigabe. Nächste Stufe: vollständige frische
+Stream- und Auftragsvalidierung über gehaltene Handles, vollständige
+ZIP-Fingerabdrücke und persistente, rückgelesene Quittung vor der
+kontrollierten Vorwärtsrotation ohne Überschreiben.
+
+![Forschungsquittung mit unabhängiger Nachweisgrenze und rein lesender Zustandsklassifizierung](figures/d1-research-receipt.svg)

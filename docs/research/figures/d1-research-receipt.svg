@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570">
+<title>D1RX: vom geprüften Stage zur rein lesenden Quittungsinterpretation</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#43556e"/></marker></defs>
+<rect width="1000" height="570" rx="18" fill="#f8fafc"/>
+<g font-family="sans-serif" fill="#152b42" text-anchor="middle">
+<text x="500" y="34" font-size="21" font-weight="bold">Research-ZIP: Quittung ist keine Aktivierungsfreigabe</text>
+<g stroke="#72869e" stroke-width="1.5">
+<rect x="30" y="58" width="270" height="80" rx="12" fill="#e2e8f0"/><rect x="365" y="58" width="270" height="80" rx="12" fill="#e2e8f0"/><rect x="700" y="58" width="270" height="80" rx="12" fill="#e2e8f0"/>
+<rect x="170" y="181" width="660" height="90" rx="12" fill="#dbeafe"/>
+<path d="M500 294 L700 348 L500 402 L300 348 Z" fill="#fef3c7"/>
+<rect x="40" y="446" width="335" height="81" rx="12" fill="#fde8e8"/>
+<rect x="625" y="446" width="335" height="81" rx="12" fill="#dcfce7"/>
+</g>
+<g font-size="16"><text x="165" y="89" font-weight="bold">Quelle und Stage</text><text x="165" y="113">ID, Größe, SHA-256</text>
+<text x="500" y="89" font-weight="bold">Basis und Verzeichnis</text><text x="500" y="113">gehaltene Identitäten</text>
+<text x="835" y="89" font-weight="bold">Unabhängiger Auftrag</text><text x="835" y="113">Save-Maske oder Restore-Quelle</text>
+<text x="500" y="211" font-size="19" font-weight="bold">D1RX v1 · 584 Byte</text><text x="500" y="237">Identitäts-Paar + Basis + Auftrag + CRC32</text><text x="500" y="256" font-size="13">Nur Form und Bindung, kein Nachweis echter Dateiinhalte</text>
+<text x="500" y="342" font-weight="bold">Frische, unabhängige</text><text x="500" y="364">Semantik und Identitäten bestätigt?</text>
+<text x="207" y="477" font-weight="bold">Unverifiziert / Hold</text><text x="207" y="502">Nichts bewegen oder löschen.</text>
+<text x="792" y="477" font-weight="bold">Nur Zustandsinterpretation</text><text x="792" y="502">Slot / Backup / temporäre Datei</text>
+<text x="260" y="380" fill="#8b2530">Nein</text><text x="740" y="380" fill="#135b39">Ja</text>
+<text x="500" y="552" font-size="14">Native Wiederprüfung, persistierte Quittung und kontrollierte Aktivierung folgen separat.</text></g>
+</g>
+<g fill="none" stroke="#43556e" stroke-width="2" marker-end="url(#arrow)">
+<path d="M165 138 V158 H325 V181"/><path d="M500 138 V181"/><path d="M835 138 V158 H675 V181"/><path d="M500 271 V294"/><path d="M300 348 H207 V446"/><path d="M700 348 H792 V446"/>
+</g></svg>

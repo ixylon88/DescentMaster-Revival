@@ -7,9 +7,7 @@ on:
       - "modern/core/**"
       - "modern/platform/**"
       - "modern/tools/**"
-      - "modern/tests/research_public_probe.c"
-      - "modern/tests/research_files_probe.c"
-      - "modern/tests/research_sanitizer_control.c"
+      - "modern/tests/**"
       - ".github/workflows/research-sanitizers.yml"
   workflow_dispatch:
 
@@ -31,13 +29,15 @@ jobs:
         run: |
           gcc --version
           python3 --version
-      - name: Prove ASan, UBSan and LeakSanitizer are active
-        run: python3 modern/tools/verify_d1_sanitizer_runtime.py --cc gcc
-      - name: Strict C89 public synthetic fixtures
-        run: python3 modern/tools/verify_d1_research_public.py --cc gcc
-      - name: Sanitized public synthetic fixtures (leaks are fatal)
-        run: python3 modern/tools/verify_d1_research_public.py --cc gcc --sanitize
-      - name: Strict C89 native research staging
-        run: python3 modern/tools/verify_d1_research_files.py --cc gcc
-      - name: Sanitized native research staging (leaks are fatal)
-        run: python3 modern/tools/verify_d1_research_files.py --cc gcc --sanitize
+      - name: Reproduce all public C89 and sanitizer matrices (leaks are fatal)
+        run: |
+          python3 modern/tools/run_d1_research_validation.py --ref HEAD --cc gcc \
+            --out "$RUNNER_TEMP/d1-research-result"
+      - name: Retain public reproduction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-research-public-results
+          path: ${{ runner.temp }}/d1-research-result
+          retention-days: 7
+          if-no-files-found: warn
